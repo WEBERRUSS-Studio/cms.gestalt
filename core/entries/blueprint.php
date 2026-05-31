@@ -1,0 +1,703 @@
+<?php
+
+/**
+ * gestalt - blueprint
+ *
+ * Defines field schemas for collections. Parses blueprint definitions,
+ * validates entry data, and generates form schemas for the admin panel.
+ */
+
+class blueprint
+{
+    /**
+     * Supported field types and their default configurations.
+     */
+    private const FIELD_TYPES = [
+        'text'       => ['default' => '', 'input' => 'text'],
+        'textarea'   => ['default' => '', 'input' => 'textarea'],
+        'number'     => ['default' => 0, 'input' => 'number'],
+        'email'      => ['default' => '', 'input' => 'email'],
+        'url'        => ['default' => '', 'input' => 'url'],
+        'date'       => ['default' => '', 'input' => 'date'],
+        'time'       => ['default' => '', 'input' => 'time'],
+        'checkbox'   => ['default' => false, 'input' => 'checkbox'],
+        'select'     => ['default' => null, 'input' => 'select'],
+        'multiselect' => ['default' => [], 'input' => 'multiselect'],
+        'tags'       => ['default' => [], 'input' => 'tags'],
+        'file'       => ['default' => '', 'input' => 'file'],
+        'image'      => ['default' => '', 'input' => 'file'],
+        'structure'  => ['default' => [], 'input' => 'structure'],
+        'markdown'   => ['default' => '', 'input' => 'textarea'],
+    ];
+
+    /**
+     * Parsed field definitions.
+     */
+    protected array $fields = [];
+
+    /**
+     * Constructor.
+     *
+     * @param array $config blueprint configuration array
+     */
+    public function __construct(array $config = [])
+    {
+        if (!empty($config)) {
+            $this->parse($config);
+        }
+    }
+
+    /**
+     * Parse blueprint configuration and build field definitions.
+     *
+     * Handles both full blueprint arrays and simple field name lists
+     * for backward compatibility.
+     *
+     * @param array $config Raw blueprint configuration
+     * @return self
+     */
+    public function parse(array $config): self
+    {
+        $this->fields = [];
+
+        // Extract fields from config - support both 'fields' key and direct array
+        $rawFields = $config['fields'] ?? $config;
+
+        if (empty($rawFields)) {
+            return $this;
+        }
+
+        // Check if this is a simple field names array (backward compat)
+        $isSimple = $this->isSimpleFieldsArray($rawFields);
+
+        if ($isSimple) {
+            foreach ($rawFields as $fieldName) {
+                if (is_string($fieldName)) {
+                    $this->fields[$fieldName] = $this->makeFieldDefinition($fieldName, ['type' => 'text']);
+                }
+            }
+        } else {
+            foreach ($rawFields as $name => $definition) {
+                // If value is a string, treat as simple field name
+                if (is_string($name) && is_string($definition)) {
+                    $this->fields[$definition] = $this->makeFieldDefinition($definition, ['type' => 'text']);
+                    continue;
+                }
+
+                // Full blueprint definition
+                if (is_array($definition)) {
+                    $this->fields[$name] = $this->makeFieldDefinition($name, $definition);
+                }
+            }
+        }
+
+        return $this;
+    }
+
+    /**
+     * Check if the config array is a simple list of field names.
+     *
+     * @param array $fields Configuration array
+     * @return bool True if all values are strings (simple field names)
+     */
+    protected function isSimpleFieldsArray(array $fields): bool
+    {
+        foreach ($fields as $value) {
+            if (!is_string($value)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Build a normalized field definition from name and config.
+     *
+     * @param string $name field name
+     * @param array $config field configuration
+     * @return array Normalized field definition
+     */
+    protected function makeFieldDefinition(string $name, array $config): array
+    {
+        $type = strtolower($config['type'] ?? 'text');
+
+        // Fallback to text if type is not supported
+        if (!isset(self::FIELD_TYPES[$type])) {
+            $type = 'text';
+        }
+
+        $typeDefaults = self::FIELD_TYPES[$type];
+
+        return [
+            'name'        => $name,
+            'type'        => $type,
+            'label'       => $config['label'] ?? $this->humanize($name),
+            'required'    => (bool) ($config['required'] ?? false),
+            'default'     => $config['default'] ?? $typeDefaults['default'],
+            'placeholder' => $config['placeholder'] ?? '',
+            'options'     => $config['options'] ?? [],
+            'help'        => $config['help'] ?? '',
+            'width'       => $config['width'] ?? '100%',
+            'pattern'     => $config['pattern'] ?? '',
+            'min'         => $config['min'] ?? null,
+            'max'         => $config['max'] ?? null,
+            'maxlength'   => $config['maxlength'] ?? null,
+            'readonly'    => (bool) ($config['readonly'] ?? false),
+            'hidden'      => (bool) ($config['hidden'] ?? false),
+            'input'       => $typeDefaults['input'],
+        ];
+    }
+
+    /**
+     * Convert a snake_case or kebab-case field name to a human-readable label.
+     *
+     * @param string $name Raw field name
+     * @return string Human-readable label
+     */
+    protected function humanize(string $name): string
+    {
+        $name = str_replace(['-', '_'], ' ', $name);
+        return ucfirst(trim($name));
+    }
+
+    /**
+     * Get all field definitions.
+     *
+     * @return array Array of field definition arrays
+     */
+    public function fields(): array
+    {
+        return $this->fields;
+    }
+
+    /**
+     * Get a single field definition by name.
+     *
+     * @param string $name field name
+     * @return array|null field definition or null if not found
+     */
+    public function field(string $name): ?array
+    {
+        return $this->fields[$name] ?? null;
+    }
+
+    /**
+     * Get the type for a field.
+     *
+     * @param string $name field name
+     * @return string field type, defaults to 'text' if field not found
+     */
+    public function fieldType(string $name): string
+    {
+        $field = $this->field($name);
+        return $field ? $field['type'] : 'text';
+    }
+
+    /**
+     * Get the human-readable label for a field.
+     *
+     * @param string $name field name
+     * @return string field label, humanized name if not found
+     */
+    public function fieldLabel(string $name): string
+    {
+        $field = $this->field($name);
+        return $field ? $field['label'] : $this->humanize($name);
+    }
+
+    /**
+     * Check if a field is required.
+     *
+     * @param string $name field name
+     * @return bool True if the field is required
+     */
+    public function isRequired(string $name): bool
+    {
+        $field = $this->field($name);
+        return $field ? (bool) $field['required'] : false;
+    }
+
+    /**
+     * Get the default value for a field.
+     *
+     * @param string $name field name
+     * @return mixed Default value or null if field not found
+     */
+    public function defaultValue(string $name): mixed
+    {
+        $field = $this->field($name);
+        return $field ? $field['default'] : null;
+    }
+
+    /**
+     * Get the options for select/multiselect fields.
+     *
+     * @param string $name field name
+     * @return array Associative array of option values => labels
+     */
+    public function options(string $name): array
+    {
+        $field = $this->field($name);
+        return $field ? $field['options'] : [];
+    }
+
+    /**
+     * Get the help text for a field.
+     *
+     * @param string $name field name
+     * @return string Help text
+     */
+    public function helpText(string $name): string
+    {
+        $field = $this->field($name);
+        return $field ? $field['help'] : '';
+    }
+
+    /**
+     * Get the placeholder text for a field.
+     *
+     * @param string $name field name
+     * @return string Placeholder text
+     */
+    public function placeholder(string $name): string
+    {
+        $field = $this->field($name);
+        return $field ? $field['placeholder'] : '';
+    }
+
+    /**
+     * Check if a field is hidden.
+     *
+     * @param string $name field name
+     * @return bool True if the field is hidden
+     */
+    public function isHidden(string $name): bool
+    {
+        $field = $this->field($name);
+        return $field ? (bool) $field['hidden'] : false;
+    }
+
+    /**
+     * Check if a field is readonly.
+     *
+     * @param string $name field name
+     * @return bool True if the field is readonly
+     */
+    public function isReadonly(string $name): bool
+    {
+        $field = $this->field($name);
+        return $field ? (bool) $field['readonly'] : false;
+    }
+
+    /**
+     * Get the input width for a field.
+     *
+     * @param string $name field name
+     * @return string Width value (e.g. '100%', '50%')
+     */
+    public function width(string $name): string
+    {
+        $field = $this->field($name);
+        return $field ? $field['width'] : '100%';
+    }
+
+    /**
+     * Get field names in definition order.
+     *
+     * @return array Array of field name strings
+     */
+    public function fieldNames(): array
+    {
+        return array_keys($this->fields);
+    }
+
+    /**
+     * Check if a field exists in the blueprint.
+     *
+     * @param string $name field name
+     * @return bool True if the field is defined
+     */
+    public function hasField(string $name): bool
+    {
+        return isset($this->fields[$name]);
+    }
+
+    /**
+     * Get the number of defined fields.
+     *
+     * @return int field count
+     */
+    public function count(): int
+    {
+        return count($this->fields);
+    }
+
+    /**
+     * Validate entry data against the blueprint schema.
+     *
+     * Checks required fields, type constraints, patterns, min/max values,
+     * and option membership for select fields.
+     *
+     * @param array $data entry data to validate
+     * @return array Result with 'valid' (bool) and 'errors' (array of messages)
+     */
+    public function validate(array $data): array
+    {
+        $errors = [];
+
+        foreach ($this->fields as $name => $field) {
+            $value = $data[$name] ?? null;
+
+            // Required check
+            if ($field['required']) {
+                if ($value === null || $value === '') {
+                    $errors[$name] = "{$field['label']} is required.";
+                    continue;
+                }
+            }
+
+            // Skip further validation if value is empty and not required
+            if ($value === null || $value === '') {
+                continue;
+            }
+
+            // Type-specific validation
+            $errors = array_merge($errors, $this->validateField($name, $field, $value));
+        }
+
+        return [
+            'valid'  => empty($errors),
+            'errors' => $errors,
+        ];
+    }
+
+    /**
+     * Validate a single field value against its definition.
+     *
+     * @param string $name field name
+     * @param array $field field definition
+     * @param mixed $value field value
+     * @return array Array of error messages (may be empty)
+     */
+    protected function validateField(string $name, array $field, mixed $value): array
+    {
+        $errors = [];
+        $type = $field['type'];
+        $label = $field['label'];
+
+        match ($type) {
+            'email' => $this->validateEmail($label, $value, $errors),
+            'url'   => $this->validateUrl($label, $value, $errors),
+            'number' => $this->validateNumber($label, $value, $field, $errors),
+            'select' => $this->validateSelect($label, $value, $field, $errors),
+            'multiselect' => $this->validateMultiSelect($label, $value, $field, $errors),
+            default   => null,
+        };
+
+        // Pattern validation
+        if ($field['pattern'] && is_string($value)) {
+            if (!preg_match($field['pattern'], $value)) {
+                $errors[] = "{$label} does not match the required format.";
+            }
+        }
+
+        // Maxlength validation
+        if ($field['maxlength'] && is_string($value)) {
+            if (mb_strlen($value) > (int) $field['maxlength']) {
+                $errors[] = "{$label} must not exceed {$field['maxlength']} characters.";
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
+     * Validate email format.
+     */
+    protected function validateEmail(string $label, mixed $value, array &$errors): void
+    {
+        if (is_string($value) && !filter_var($value, FILTER_VALIDATE_EMAIL)) {
+            $errors[] = "{$label} must be a valid email address.";
+        }
+    }
+
+    /**
+     * Validate URL format.
+     */
+    protected function validateUrl(string $label, mixed $value, array &$errors): void
+    {
+        if (is_string($value) && !filter_var($value, FILTER_VALIDATE_URL)) {
+            $errors[] = "{$label} must be a valid URL.";
+        }
+    }
+
+    /**
+     * Validate number range and type.
+     */
+    protected function validateNumber(string $label, mixed $value, array $field, array &$errors): void
+    {
+        if (!is_numeric($value)) {
+            $errors[] = "{$label} must be a number.";
+            return;
+        }
+
+        $num = (float) $value;
+
+        if ($field['min'] !== null && $num < (float) $field['min']) {
+            $errors[] = "{$label} must be at least {$field['min']}.";
+        }
+
+        if ($field['max'] !== null && $num > (float) $field['max']) {
+            $errors[] = "{$label} must not exceed {$field['max']}.";
+        }
+    }
+
+    /**
+     * Validate select field value is in allowed options.
+     */
+    protected function validateSelect(string $label, mixed $value, array $field, array &$errors): void
+    {
+        if (!empty($field['options']) && !array_key_exists($value, $field['options'])) {
+            $errors[] = "{$label} has an invalid value.";
+        }
+    }
+
+    /**
+     * Validate multiselect field values are in allowed options.
+     */
+    protected function validateMultiSelect(string $label, mixed $value, array $field, array &$errors): void
+    {
+        if (empty($field['options'])) {
+            return;
+        }
+
+        if (!is_array($value)) {
+            $errors[] = "{$label} must be a list of values.";
+            return;
+        }
+
+        foreach ($value as $item) {
+            if (!array_key_exists($item, $field['options'])) {
+                $errors[] = "{$label} contains an invalid value: {$item}.";
+                break;
+            }
+        }
+    }
+
+    /**
+     * Generate a form schema for the admin panel.
+     *
+     * Returns a structured array describing each field's input type,
+     * label, constraints, and metadata for rendering in the admin UI.
+     *
+     * @return array Form schema suitable for JSON serialization
+     */
+    public function formSchema(): array
+    {
+        $schema = [];
+
+        foreach ($this->fields as $name => $field) {
+            // Skip hidden fields in form output
+            if ($field['hidden']) {
+                continue;
+            }
+
+            $schema[$name] = [
+                'type'        => $field['input'],
+                'label'       => $field['label'],
+                'name'        => $name,
+                'required'    => $field['required'],
+                'placeholder' => $field['placeholder'],
+                'help'        => $field['help'],
+                'width'       => $field['width'],
+                'readonly'    => $field['readonly'],
+                'default'     => $field['default'],
+            ];
+
+            // Add type-specific properties
+            match ($field['type']) {
+                'select', 'multiselect' => $schema[$name]['options'] = $this->formatOptions($field['options']),
+                'number' => $schema[$name] = array_merge($schema[$name], [
+                    'min' => $field['min'],
+                    'max' => $field['max'],
+                ]),
+                'email' => $schema[$name]['inputmode'] = 'email',
+                'url'   => $schema[$name]['inputmode'] = 'url',
+                'markdown' => $schema[$name]['editor'] = 'markdown',
+                'image' => $schema[$name]['accept'] = 'image/*',
+                'file' => $schema[$name]['accept'] = '*/*',
+                default   => null,
+            };
+
+            if ($field['pattern']) {
+                $schema[$name]['pattern'] = $field['pattern'];
+            }
+
+            if ($field['maxlength']) {
+                $schema[$name]['maxlength'] = $field['maxlength'];
+            }
+        }
+
+        return $schema;
+    }
+
+    /**
+     * Format options for select fields into label-value pairs.
+     *
+     * @param array $options Raw options array
+     * @return array Formatted options for the frontend
+     */
+    protected function formatOptions(array $options): array
+    {
+        $formatted = [];
+
+        foreach ($options as $value => $label) {
+            // If label is a string key (simple list), humanize it
+            if (is_int($value)) {
+                $value = (string) $label;
+                $label = $this->humanize($value);
+            }
+
+            $formatted[] = [
+                'value' => (string) $value,
+                'label' => is_string($label) ? $label : $this->humanize((string) $value),
+            ];
+        }
+
+        return $formatted;
+    }
+
+    /**
+     * Create a blueprint from a simple list of field names.
+     *
+     * Backward compatibility method that converts field name strings
+     * into full blueprint definitions with 'text' type.
+     *
+     * @param array $fieldNames Array of field name strings
+     * @return self New blueprint instance
+     */
+    public static function fromSimpleFields(array $fieldNames): self
+    {
+        $blueprint = new static();
+        foreach ($fieldNames as $name) {
+            if (is_string($name)) {
+                $blueprint->fields[$name] = $blueprint->makeFieldDefinition($name, ['type' => 'text']);
+            }
+        }
+        return $blueprint;
+    }
+
+    /**
+     * Create a default blueprint with common content fields.
+     *
+     * @return self blueprint with title, date, excerpt, and content fields
+     */
+    public static function default(): self
+    {
+        return new static([
+            'fields' => [
+                'title'   => ['type' => 'text', 'label' => 'Title', 'required' => true],
+                'date'    => ['type' => 'date', 'label' => 'Date'],
+                'excerpt' => ['type' => 'textarea', 'label' => 'Excerpt'],
+                'content' => ['type' => 'markdown', 'label' => 'content'],
+            ],
+        ]);
+    }
+
+    /**
+     * Merge another blueprint into this one.
+     *
+     * Fields from $other override existing fields with the same name.
+     *
+     * @param blueprint $other blueprint to merge
+     * @return self
+     */
+    public function merge(blueprint $other): self
+    {
+        $this->fields = array_merge($this->fields, $other->fields);
+        return $this;
+    }
+
+    /**
+     * Add a single field to the blueprint.
+     *
+     * @param string $name field name
+     * @param array $config field configuration
+     * @return self
+     */
+    public function addField(string $name, array $config): self
+    {
+        $this->fields[$name] = $this->makeFieldDefinition($name, $config);
+        return $this;
+    }
+
+    /**
+     * Remove a field from the blueprint.
+     *
+     * @param string $name field name
+     * @return self
+     */
+    public function removeField(string $name): self
+    {
+        unset($this->fields[$name]);
+        return $this;
+    }
+
+    /**
+     * Get fields filtered by type.
+     *
+     * @param string $type field type to filter by
+     * @return array Filtered field definitions
+     */
+    public function fieldsByType(string $type): array
+    {
+        $type = strtolower($type);
+        return array_filter($this->fields, fn ($f) => $f['type'] === $type);
+    }
+
+    /**
+     * Get only the required fields.
+     *
+     * @return array Required field definitions
+     */
+    public function requiredFields(): array
+    {
+        return array_filter($this->fields, fn ($f) => (bool) $f['required']);
+    }
+
+    /**
+     * Export the blueprint configuration as a raw array.
+     *
+     * Useful for serializing the blueprint back to YAML.
+     *
+     * @return array Exportable configuration array
+     */
+    public function export(): array
+    {
+        $output = [];
+
+        foreach ($this->fields as $name => $field) {
+            $output[$name] = [
+                'type'        => $field['type'],
+                'label'       => $field['label'] !== $this->humanize($name) ? $field['label'] : null,
+                'required'    => $field['required'] ? true : null,
+                'default'     => $field['default'] !== self::FIELD_TYPES[$field['type']]['default'] ? $field['default'] : null,
+                'placeholder' => $field['placeholder'] !== '' ? $field['placeholder'] : null,
+                'options'     => !empty($field['options']) ? $field['options'] : null,
+                'help'        => $field['help'] !== '' ? $field['help'] : null,
+                'width'       => $field['width'] !== '100%' ? $field['width'] : null,
+                'pattern'     => $field['pattern'] !== '' ? $field['pattern'] : null,
+                'min'         => $field['min'],
+                'max'         => $field['max'],
+                'maxlength'   => $field['maxlength'],
+                'readonly'    => $field['readonly'] ? true : null,
+                'hidden'      => $field['hidden'] ? true : null,
+            ];
+
+            // Remove null entries for cleaner output
+            $output[$name] = array_filter($output[$name], fn ($v) => $v !== null);
+        }
+
+        return $output;
+    }
+}

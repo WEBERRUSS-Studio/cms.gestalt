@@ -1,0 +1,3212 @@
+/**
+ * App - Main application controller for the admin panel SPA.
+ */
+
+(function () {
+    'use strict';
+
+    // DOM references
+    const loginScreen = document.getElementById('login-screen');
+    const appEl       = document.getElementById('app');
+    const loginForm   = document.getElementById('login-form');
+    const loginError  = document.getElementById('login-error');
+    const logoutBtn   = document.getElementById('logout-btn');
+    const contentArea = document.getElementById('content-area');
+    const pageTitle   = document.getElementById('page-title');
+    const navLinks    = document.querySelectorAll('.nav-link');
+
+    // ── Login ────────────────────────────────────────────────
+
+    if (loginForm) {
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const btn = loginForm.querySelector('button[type="submit"]');
+            if (btn) { btn.disabled = true; btn.textContent = 'Signing in…'; }
+
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const success  = await store.login(username, password);
+
+            if (success) {
+                // Reload so panel/index.php creates a fresh CSRF token in the new
+                // session (session_regenerate_id on login invalidates the old token).
+                window.location.reload();
+            } else {
+                if (btn) { btn.disabled = false; btn.textContent = 'Sign In'; }
+                loginError.textContent = store.get('error') || 'Login failed';
+                loginError.style.display = 'block';
+            }
+        });
+    }
+
+    // ── Logout ───────────────────────────────────────────────
+
+    if (logoutBtn) {
+        logoutBtn.addEventListener('click', () => store.logout());
+    }
+
+    // ── Navigation ───────────────────────────────────────────
+
+    navLinks.forEach(link => {
+        link.addEventListener('click', () => {
+            navLinks.forEach(l => l.classList.remove('active'));
+            link.classList.add('active');
+        });
+    });
+
+    // ── Show / hide screens ──────────────────────────────────
+
+    function showApp(username) {
+        loginScreen.style.display = 'none';
+        loginScreen.classList.remove('active');
+        appEl.style.display = 'flex';
+        appEl.classList.add('active');
+
+        const usernameEl = appEl.querySelector('.username');
+        if (usernameEl && username) {
+            usernameEl.textContent = username;
+        }
+    }
+
+    function showLogin() {
+        appEl.style.display = 'none';
+        appEl.classList.remove('active');
+        loginScreen.style.display = 'flex';
+        loginScreen.classList.add('active');
+        if (loginError) loginError.style.display = 'none';
+    }
+
+    // ── Routes ───────────────────────────────────────────────
+
+    router.register('#/pages', async () => {
+        setActiveNav('pages');
+        pageTitle.textContent = 'Pages';
+        await store.loadPages();
+
+        const pages = store.get('pages') || [];
+
+        let html = `
+            <div class="page-list-header">
+                <h3>All Pages (${pages.length})</h3>
+                <button class="btn btn-primary" onclick="showCreatePageModal()">+ New Page</button>
+            </div>
+            <table class="page-table">
+                <thead>
+                    <tr>
+                        <th>Title</th>
+                        <th>Template</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>`;
+
+        if (pages.length === 0) {
+            html += `<tr><td colspan="3" class="text-center">No pages found. Create your first page!</td></tr>`;
+        } else {
+            pages.forEach(page => {
+                const title = page.content?.title || page.title || page.slug;
+                html += `
+                    <tr>
+                        <td>
+                            <a href="#/pages/${page.slug}" class="page-title-link">${escapeHtml(title)}</a>
+                        </td>
+                        <td>${escapeHtml(page.template || 'default')}</td>
+                        <td>
+                            <div class="page-actions">
+                                <a href="#/pages/${page.slug}" class="btn btn-sm btn-outline">Edit</a>
+                                <button class="btn btn-sm btn-danger"
+                                    onclick="deletePage('${escapeHtml(page.slug)}')">Delete</button>
+                            </div>
+                        </td>
+                    </tr>`;
+            });
+        }
+
+        html += `</tbody></table>`;
+        contentArea.innerHTML = html;
+    });
+
+    router.register('#/pages/create', async () => {
+        pageTitle.textContent = 'Create New Page';
+        await store.loadSiteConfig();
+        renderPageEditor(null);
+    });
+
+    // Dynamic route: #/pages/:slug  (must come after static /pages/create)
+    router.register('#/pages/:slug', async ({ slug }) => {
+        pageTitle.textContent = 'Editing: ' + slug;
+        await store.loadPage(slug);
+        const page = store.get('currentPage');
+
+        if (page) {
+            renderPageEditor(page);
+        } else {
+            contentArea.innerHTML = '<p class="text-center">Page not found.</p>';
+        }
+    });
+
+    router.register('#/files', async () => {
+        setActiveNav('files');
+        pageTitle.textContent = 'Files';
+        await store.loadFiles();
+
+        const files = store.get('files') || [];
+        const folders = store.get('folders') || [];
+        const currentSubdir = store.get('currentSubdir') || '/';
+
+        // reset bulk selection state
+        window._selectedFiles = [];
+
+        // build breadcrumb path segments
+        let breadcrumbHtml = '';
+        if (currentSubdir === '/') {
+            breadcrumbHtml = '<span class="breadcrumb-item">Uploads</span>';
+        } else {
+            const parts = currentSubdir.split('/');
+            breadcrumbHtml = `<span class="breadcrumb-item" onclick="navigateToFolder('')">Uploads</span>`;
+            let pathSoFar = '';
+            for (let i = 0; i < parts.length; i++) {
+                pathSoFar += (pathSoFar ? '/' : '') + parts[i];
+                const isLast = i === parts.length - 1;
+                if (isLast) {
+                    breadcrumbHtml += `<span class="breadcrumb-sep">›</span><span class="breadcrumb-item breadcrumb-current">${escapeHtml(parts[i])}</span>`;
+                } else {
+                    breadcrumbHtml += `<span class="breadcrumb-sep">›</span><span class="breadcrumb-item" onclick="navigateToFolder('${escapeHtml(pathSoFar)}')">${escapeHtml(parts[i])}</span>`;
+                }
+            }
+        }
+
+        let html = `
+            <div class="file-browser-header">
+                <h3>Uploads (${files.length})</h3>
+                <div class="file-search">
+                    <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+                    <input type="text" id="file-search-input" placeholder="Search files...">
+                </div>
+                <div style="display:flex;gap:0.5rem;align-items:center;">
+                    ${files.length > 0 ? `<div class="select-all-wrapper">
+                        <input type="checkbox" id="select-all-files" onchange="toggleSelectAllFiles(this.checked)">
+                        <label for="select-all-files">Select All</label>
+                    </div>` : ''}
+                    <label class="btn btn-primary" style="cursor:pointer;">
+                        Upload File
+                        <input type="file" id="file-upload-input" style="display:none;"
+                               onchange="handleFileUpload(event)" multiple>
+                    </label>
+                </div>
+            </div>`;
+
+        // folder breadcrumb navigation
+        html += `<div class="folder-breadcrumb">${breadcrumbHtml}</div>`;
+
+        // drag-and-drop zone
+        if (files.length === 0 && folders.length === 0) {
+            html += `
+                <div class="drop-zone" id="file-drop-zone" onclick="document.getElementById('file-upload-input').click()">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline points="17 8 12 3 7 8"/>
+                        <line x1="12" y1="3" x2="12" y2="15"/>
+                    </svg>
+                    <p>Drop files here or click to upload</p>
+                </div>`;
+        } else {
+            html += `
+                <div class="drop-zone drop-zone--compact" id="file-drop-zone" onclick="document.getElementById('file-upload-input').click()">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline points="17 8 12 3 7 8"/>
+                        <line x1="12" y1="3" x2="12" y2="15"/>
+                    </svg>
+                    <p>Drop files here to upload</p>
+                </div>`;
+        }
+
+        // upload progress container
+        html += '<div class="upload-progress" id="upload-progress"></div>';
+
+        if (files.length === 0 && folders.length === 0) {
+            html += `
+                <div class="empty-state">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M15.182 15.182a4.182 4.182 0 0 1-5.926 0L4.5 10.5h15l-5.682 5.682z"/><path d="m17.182 10.5-2.5-2.5a4.5 4.5 0 0 0-6.364 0l-2.5 2.5"/></svg>
+                    <h3>No files yet</h3>
+                    <p>Upload images, documents, and other files to your media library.</p>
+                </div>`;
+        } else {
+            html += '<div class="file-grid" id="file-grid">';
+
+            // render folders first
+            folders.forEach(folder => {
+                html += `
+                    <div class="folder-item" data-folder-name="${escapeHtml(folder.name).toLowerCase()}" onclick="navigateToFolder('${escapeHtml(folder.name)}')">
+                        <div class="folder-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                        </div>
+                        <div class="file-info">
+                            <div class="file-name">${escapeHtml(folder.name)}</div>
+                            <div class="file-meta">
+                                <span class="folder-badge">folder</span>
+                                <span>${escapeHtml(folder.modifiedHuman || '')}</span>
+                            </div>
+                        </div>
+                    </div>`;
+            });
+
+            // render files
+            files.forEach(file => {
+                const ext = (file.extension || '').toLowerCase();
+                const fileType = getFileTypeCategory(ext);
+                const thumbUrl = file.thumbnail_url || null;
+                const hasThumb = file.has_thumbnail || false;
+                const baseUrl = window.location.origin + window.location.pathname;
+                const fileUrl = `/uploads/${currentSubdir === '/' ? '' : currentSubdir + '/'}${escapeHtml(file.filename)}`;
+
+                let thumbnailHtml = '';
+                if (thumbUrl && hasThumb) {
+                    thumbnailHtml = `<img src="${escapeHtml(thumbUrl)}" alt="${escapeHtml(file.filename)}" loading="lazy">`;
+                } else if (fileType === 'image') {
+                    thumbnailHtml = `<img src="${fileUrl}" alt="${escapeHtml(file.filename)}" loading="lazy">`;
+                } else {
+                    thumbnailHtml = `<div class="file-icon">${getFileIcon(ext)}</div>`;
+                }
+
+                html += `
+                    <div class="file-item" data-filename="${escapeHtml(file.filename).toLowerCase()}">
+                        <input type="checkbox" class="file-checkbox" data-filename="${escapeHtml(file.filename)}" onchange="toggleFileSelection('${escapeHtml(file.filename)}', this.checked)">
+                        ${fileType === 'image' ? `<div class="file-thumbnail" onclick="openImageLightbox('${escapeHtml(fileUrl)}', '${escapeHtml(file.filename)}', '${escapeHtml(file.sizeHuman || '')}', '${escapeHtml(file.type || '')}', '${escapeHtml(file.date || '')}')" style="cursor:pointer;">${thumbnailHtml}</div>` : `<div class="file-thumbnail">${thumbnailHtml}</div>`}
+                        <div class="file-info">
+                            <div class="file-name" title="${escapeHtml(file.filename)}">${escapeHtml(file.filename)}</div>
+                            <div class="file-meta">
+                                <span class="file-type-badge ${escapeHtml(fileType)}">${escapeHtml(fileType)}</span>
+                                <span>${escapeHtml(file.sizeHuman || '')}</span>
+                            </div>
+                        </div>
+                        <div class="file-actions">
+                            <button class="btn-copy" onclick="copyUrl('${escapeHtml(fileUrl)}', this)" title="Copy URL">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                            </button>
+                            <button class="btn-rename" onclick="startRename('${escapeHtml(file.filename)}', this)" title="Rename">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
+                            </button>
+                            <button class="btn-icon btn-danger" onclick="deleteFile('${escapeHtml(file.filename)}')" title="Delete">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                            </button>
+                        </div>
+                    </div>`;
+            });
+            html += '</div>';
+        }
+
+        contentArea.innerHTML = html;
+
+        // attach search handler
+        const searchInput = document.getElementById('file-search-input');
+        if (searchInput) {
+            searchInput.addEventListener('input', function() {
+                const query = this.value.toLowerCase().trim();
+                const items = document.querySelectorAll('.file-item');
+                items.forEach(item => {
+                    const name = item.dataset.filename || '';
+                    item.style.display = name.includes(query) ? '' : 'none';
+                });
+            });
+        }
+
+        // attach drag-and-drop handlers
+        initDragAndDrop();
+    });
+
+    router.register('#/site', async () => {
+        setActiveNav('site');
+        pageTitle.textContent = 'Site Settings';
+        await store.loadSiteConfig();
+
+        const config = store.get('siteConfig') || {};
+        const site   = config.site || {};
+
+        contentArea.innerHTML = `
+            <div class="editor-container">
+                <div class="editor-header"><h3>General Settings</h3></div>
+                <div class="editor-fields">
+                    <div class="editor-field">
+                        <label>Site Title</label>
+                        <input type="text" id="site-title" value="${escapeHtml(site.title || '')}">
+                    </div>
+                    <div class="editor-field">
+                        <label>Description</label>
+                        <textarea id="site-description" rows="3">${escapeHtml(site.description || '')}</textarea>
+                    </div>
+                    <div class="editor-field">
+                        <label>Language</label>
+                        <select id="site-language">
+                            <option value="en" ${site.language === 'en' ? 'selected' : ''}>English</option>
+                            <option value="de" ${site.language === 'de' ? 'selected' : ''}>German</option>
+                            <option value="fr" ${site.language === 'fr' ? 'selected' : ''}>French</option>
+                            <option value="es" ${site.language === 'es' ? 'selected' : ''}>Spanish</option>
+                        </select>
+                    </div>
+                    <button class="btn btn-primary" onclick="saveSiteSettings()">Save Settings</button>
+                </div>
+            </div>`;
+    });
+
+    // ── Page Editor ──────────────────────────────────────────
+
+    function renderPageEditor(page) {
+        const templates = (store.get('siteConfig')?.templates || {});
+        const templateOptions = Object.entries(templates).map(([k, v]) =>
+            `<option value="${escapeHtml(k)}" ${page?.template === k ? 'selected' : ''}>${escapeHtml(v)}</option>`
+        ).join('');
+
+        const slug    = page?.slug || '';
+        const title   = page?.content?.title || page?.title || '';
+        const tmpl    = page?.template || 'default';
+        const body    = page?.content?.content || '';
+
+        contentArea.innerHTML = `
+            <div class="editor-container">
+                <div class="editor-header">
+                    <div>
+                        <button class="btn btn-outline" onclick="router.navigate('#/pages')">← Back</button>
+                    </div>
+                    <div style="display:flex;gap:.5rem;">
+                        <button class="btn btn-outline" id="toggle-preview-btn">Toggle Preview</button>
+                        <button class="btn btn-success"  id="save-page-btn">Save Page</button>
+                    </div>
+                </div>
+
+                <div class="editor-fields">
+                    <div class="editor-field">
+                        <label>Slug</label>
+                        <input type="text" id="page-slug"
+                            value="${escapeHtml(slug)}"
+                            ${page ? 'readonly' : ''}
+                            placeholder="my-page">
+                    </div>
+                    <div class="editor-field">
+                        <label>Title</label>
+                        <input type="text" id="field-title"
+                            value="${escapeHtml(title)}"
+                            placeholder="Page Title">
+                    </div>
+                    <div class="editor-field">
+                        <label>Template</label>
+                        <select id="page-template">
+                            <option value="default" ${tmpl === 'default' ? 'selected' : ''}>Default</option>
+                            ${templateOptions}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="editor-toolbar">
+                    <button class="toolbar-btn" onclick="insertMarkdown('**','**')" title="Bold"><strong>B</strong></button>
+                    <button class="toolbar-btn" onclick="insertMarkdown('*','*')"   title="Italic"><em>I</em></button>
+                    <button class="toolbar-btn" onclick="insertMarkdown('# ','')"  title="H1">H1</button>
+                    <button class="toolbar-btn" onclick="insertMarkdown('## ','')" title="H2">H2</button>
+                    <button class="toolbar-btn" onclick="insertMarkdown('### ','')"title="H3">H3</button>
+                    <button class="toolbar-btn" onclick="insertMarkdown('- ','')"  title="List">List</button>
+                    <button class="toolbar-btn" onclick="insertMarkdown('[','](url)')" title="Link">Link</button>
+                    <button class="toolbar-btn" onclick="insertMarkdown('![alt](',')') " title="Image">Img</button>
+                    <button class="toolbar-btn" onclick="insertMarkdown('\`\`\`\n','\n\`\`\`')" title="Code">Code</button>
+                </div>
+
+                <div class="editor-body">
+                    <textarea id="page-content" class="editor-textarea"
+                        placeholder="Write your content here in Markdown…">${escapeHtml(body)}</textarea>
+                    <div class="editor-preview" id="markdown-preview">
+                        <p>Start typing to see preview…</p>
+                    </div>
+                </div>
+            </div>`;
+
+        const textarea = document.getElementById('page-content');
+        const preview  = document.getElementById('markdown-preview');
+
+        if (textarea && preview) {
+            textarea.addEventListener('input', () => {
+                preview.innerHTML = marked.parse(textarea.value);
+            });
+            if (textarea.value) {
+                preview.innerHTML = marked.parse(textarea.value);
+            }
+        }
+
+        document.getElementById('toggle-preview-btn')?.addEventListener('click', () => {
+            document.querySelector('.editor-body')?.classList.toggle('preview-hidden');
+        });
+
+        document.getElementById('save-page-btn')?.addEventListener('click', savePage);
+    }
+
+    // ── Page Actions ─────────────────────────────────────────
+
+    window.showCreatePageModal = function () {
+        contentArea.insertAdjacentHTML('beforeend', `
+            <div class="modal-overlay" id="create-page-modal">
+                <div class="modal">
+                    <div class="modal-header">
+                        <h3>Create New Page</h3>
+                        <button class="modal-close" onclick="closeModal()">&times;</button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="editor-field">
+                            <label>Slug (required)</label>
+                            <input type="text" id="new-page-slug" placeholder="my-new-page">
+                        </div>
+                        <div class="editor-field">
+                            <label>Title</label>
+                            <input type="text" id="new-page-title" placeholder="My New Page">
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
+                        <button class="btn btn-primary" onclick="createPage()">Create</button>
+                    </div>
+                </div>
+            </div>`);
+    };
+
+    window.closeModal = function () {
+        document.getElementById('create-page-modal')?.remove();
+    };
+
+    window.createPage = async function () {
+        const slug  = document.getElementById('new-page-slug').value.trim();
+        const title = document.getElementById('new-page-title').value.trim();
+
+        if (!slug) { alert('Slug is required.'); return; }
+
+        // Load templates from site config to set a default template
+        await store.loadSiteConfig();
+        const templates = store.get('siteConfig')?.templates || {};
+        const firstTemplate = Object.keys(templates)[0] || 'default';
+
+        const result = await store.createPage({ 
+            slug, 
+            title: title || slug,
+            template: firstTemplate,
+            content: ''
+        });
+        closeModal();
+
+        if (result?.success) {
+            router.navigate('#/pages/' + slug);
+        } else {
+            alert(result?.message || 'Failed to create page.');
+        }
+    };
+
+    window.savePage = async function () {
+        const slug     = document.getElementById('page-slug').value.trim();
+        const title    = document.getElementById('field-title').value.trim();
+        const template = document.getElementById('page-template').value;
+        const content  = document.getElementById('page-content').value;
+
+        if (!slug) { alert('Slug is required.'); return; }
+
+        const result = await store.updatePage(slug, { title, template, content });
+
+        if (result?.success) {
+            showToast('Page saved successfully.');
+        } else {
+            alert(result?.message || 'Failed to save page.');
+        }
+    };
+
+    window.deletePage = async function (slug) {
+        if (!confirm(`Delete "${slug}"? This cannot be undone.`)) return;
+
+        const result = await store.deletePage(slug);
+        if (result?.success) {
+            router.navigate('#/pages');
+        } else {
+            alert(result?.message || 'Failed to delete page.');
+        }
+    };
+
+    // ── File Actions ─────────────────────────────────────────
+
+    window.handleFileUpload = async function (event) {
+        const fileList = event.target.files;
+        if (!fileList || fileList.length === 0) return;
+
+        // handle multiple files
+        const files = Array.from(fileList);
+        const progressContainer = document.getElementById('upload-progress');
+        if (progressContainer) progressContainer.innerHTML = '';
+
+        for (const file of files) {
+            // add progress bar for this file
+            const progressId = 'progress-' + Math.random().toString(36).substr(2, 9);
+            if (progressContainer) {
+                progressContainer.insertAdjacentHTML('beforeend', `
+                    <div class="upload-progress-item" id="${progressId}">
+                        <span class="file-name">${escapeHtml(file.name)}</span>
+                        <div class="upload-progress-bar">
+                            <div class="upload-progress-bar-fill" id="${progressId}-fill"></div>
+                        </div>
+                        <span class="upload-progress-status" id="${progressId}-status"></span>
+                    </div>`);
+            }
+
+            try {
+                const result = await store.uploadFile(file);
+                if (result?.success) {
+                    if (progressContainer) {
+                        const fill = document.getElementById(`${progressId}-fill`);
+                        const status = document.getElementById(`${progressId}-status`);
+                        if (fill) fill.style.width = '100%';
+                        if (status) {
+                            status.classList.add('success');
+                            status.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>';
+                        }
+                    }
+                    showToast(`"${file.name}" uploaded successfully.`, 'success', 1500);
+                } else {
+                    if (progressContainer) {
+                        const status = document.getElementById(`${progressId}-status`);
+                        if (status) {
+                            status.classList.add('error');
+                            status.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+                        }
+                    }
+                    showToast(`"${file.name}": ${result?.message || 'Upload failed.'}`, 'error');
+                }
+            } catch (err) {
+                if (progressContainer) {
+                    const status = document.getElementById(`${progressId}-status`);
+                    if (status) {
+                        status.classList.add('error');
+                        status.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+                    }
+                }
+                showToast(`"${file.name}": ${err.message || 'Upload failed.'}`, 'error');
+            }
+        }
+
+        // reload files after all uploads
+        await store.loadFiles();
+        router.navigate('#/files');
+    };
+
+    window.deleteFile = async function (filename) {
+        if (!confirm(`Delete "${filename}"? This cannot be undone.`)) return;
+
+        showLoading();
+        try {
+            const result = await store.deleteFile(filename);
+            if (result?.success) {
+                showToast(`"${filename}" deleted.`, 'success');
+                router.navigate('#/files');
+            } else {
+                showToast(result?.message || 'Failed to delete file.', 'error');
+            }
+        } finally {
+            hideLoading();
+        }
+    };
+
+    // ── Folder Navigation ─────────────────────────────────────
+
+    window.navigateToFolder = function (subdir) {
+        router.navigate('#/files', { subdir: subdir });
+    };
+
+    window.showCreateFolderModal = function () {
+        const currentSubdir = store.get('currentSubdir') || '/';
+        contentArea.insertAdjacentHTML('beforeend', `
+            <div class="modal-overlay" id="create-folder-modal">
+                <div class="modal" style="max-width:400px;">
+                    <div class="modal-header">
+                        <h3>Create New Folder</h3>
+                        <button class="modal-close" onclick="closeCreateFolderModal()">&times;</button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="form-field">
+                            <label>Folder Name</label>
+                            <input type="text" id="new-folder-name" placeholder="my-folder" autofocus>
+                        </div>
+                        ${currentSubdir !== '/' ? `<div class="form-field">
+                            <label>Parent Folder</label>
+                            <input type="text" id="create-folder-parent" value="${escapeHtml(currentSubdir)}" readonly>
+                        </div>` : ''}
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-outline" onclick="closeCreateFolderModal()">Cancel</button>
+                        <button class="btn btn-primary" onclick="createFolder()">Create Folder</button>
+                    </div>
+                </div>
+            </div>`);
+        const input = document.getElementById('new-folder-name');
+        if (input) input.focus();
+    };
+
+    window.closeCreateFolderModal = function () {
+        document.getElementById('create-folder-modal')?.remove();
+    };
+
+    window.createFolder = async function () {
+        const nameInput = document.getElementById('new-folder-name');
+        if (!nameInput) return;
+        const name = nameInput.value.trim();
+        if (!name) {
+            showToast('Folder name is required.', 'error');
+            return;
+        }
+        const parentInput = document.getElementById('create-folder-parent');
+        const subdir = parentInput ? parentInput.value : '';
+
+        showLoading();
+        try {
+            const result = await store.createFolder(name, subdir);
+            if (result?.success) {
+                showToast(`Folder "${name}" created successfully.`, 'success');
+                closeCreateFolderModal();
+                router.navigate('#/files', { subdir: subdir });
+            } else {
+                showToast(result?.message || 'Failed to create folder.', 'error');
+            }
+        } finally {
+            hideLoading();
+        }
+    };
+
+    // ── Drag and Drop Upload ───────────────────────────────────
+
+    function initDragAndDrop() {
+        const dropZone = document.getElementById('file-drop-zone');
+        if (!dropZone) return;
+
+        const handleDragOver = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dropZone.classList.add('drop-zone--active');
+        };
+
+        const handleDragLeave = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dropZone.classList.remove('drop-zone--active');
+        };
+
+        const handleDrop = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dropZone.classList.remove('drop-zone--active');
+
+            const files = Array.from(e.dataTransfer.files);
+            if (files.length === 0) return;
+
+            // simulate file input change event
+            const fileInput = document.getElementById('file-upload-input');
+            if (fileInput) {
+                const dataTransfer = new DataTransfer();
+                files.forEach(f => dataTransfer.items.add(f));
+                fileInput.files = dataTransfer.files;
+                handleFileUpload({ target: fileInput });
+            }
+        };
+
+        dropZone.addEventListener('dragover', handleDragOver);
+        dropZone.addEventListener('dragleave', handleDragLeave);
+        dropZone.addEventListener('drop', handleDrop);
+
+        // also handle drag on the entire content area
+        const contentArea = document.getElementById('content-area');
+        if (contentArea) {
+            contentArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropZone.classList.add('drop-zone--active');
+            });
+            contentArea.addEventListener('dragleave', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('drop-zone--active');
+            });
+            contentArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('drop-zone--active');
+                const files = Array.from(e.dataTransfer.files);
+                if (files.length === 0) return;
+                const fileInput = document.getElementById('file-upload-input');
+                if (fileInput) {
+                    const dataTransfer = new DataTransfer();
+                    files.forEach(f => dataTransfer.items.add(f));
+                    fileInput.files = dataTransfer.files;
+                    handleFileUpload({ target: fileInput });
+                }
+            });
+        }
+    }
+
+    // ── File Rename ────────────────────────────────────────────
+
+    window.startRename = function (filename, btn) {
+        const fileItem = btn.closest('.file-item');
+        const nameEl = fileItem.querySelector('.file-name');
+        const currentName = filename;
+
+        // replace name with input
+        nameEl.innerHTML = `<input type="text" class="rename-input" value="${escapeHtml(currentName)}" id="rename-input-${escapeHtml(currentName)}">`;
+        const input = document.getElementById(`rename-input-${escapeHtml(currentName)}`);
+        input.focus();
+        input.select();
+
+        // hide rename button, show save/cancel
+        btn.style.display = 'none';
+        const actionsDiv = fileItem.querySelector('.file-actions');
+        actionsDiv.insertAdjacentHTML('beforeend', `
+            <button class="btn-copy" onclick="confirmRename('${escapeHtml(currentName)}', '${escapeHtml(currentName)}')" title="Save">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+            </button>
+            <button class="btn-icon btn-danger" onclick="cancelRename('${escapeHtml(currentName)}')" title="Cancel">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>`);
+
+        // handle enter key
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                confirmRename(currentName, currentName);
+            } else if (e.key === 'Escape') {
+                cancelRename(currentName);
+            }
+        });
+    };
+
+    window.confirmRename = async function (originalName, placeholder) {
+        const input = document.getElementById(`rename-input-${escapeHtml(originalName)}`);
+        if (!input) return;
+
+        const newName = input.value.trim();
+        if (!newName) {
+            showToast('Filename cannot be empty.', 'error');
+            return;
+        }
+        if (newName === originalName) {
+            cancelRename(originalName);
+            return;
+        }
+
+        showLoading();
+        try {
+            const result = await store.renameFile(originalName, newName);
+            if (result?.success) {
+                showToast(`Renamed to "${newName}".`, 'success');
+                router.navigate('#/files');
+            } else {
+                showToast(result?.message || 'Rename failed.', 'error');
+                cancelRename(originalName);
+            }
+        } finally {
+            hideLoading();
+        }
+    };
+
+    window.cancelRename = function (filename) {
+        router.navigate('#/files');
+    };
+
+    // ── Bulk File Operations ───────────────────────────────────
+
+    window.toggleFileSelection = function (filename, checked) {
+        if (!window._selectedFiles) window._selectedFiles = [];
+
+        if (checked) {
+            if (!window._selectedFiles.includes(filename)) {
+                window._selectedFiles.push(filename);
+            }
+        } else {
+            window._selectedFiles = window._selectedFiles.filter(f => f !== filename);
+        }
+
+        updateBulkActionBar();
+    };
+
+    window.toggleSelectAllFiles = function (checked) {
+        const checkboxes = document.querySelectorAll('.file-checkbox');
+        checkboxes.forEach(cb => {
+            cb.checked = checked;
+            const filename = cb.dataset.filename;
+            if (checked) {
+                if (!window._selectedFiles.includes(filename)) {
+                    window._selectedFiles.push(filename);
+                }
+            }
+        });
+        if (!checked) {
+            window._selectedFiles = [];
+        }
+        updateBulkActionBar();
+    };
+
+    function updateBulkActionBar() {
+        // remove existing bar
+        const existing = document.querySelector('.bulk-action-bar');
+        if (existing) existing.remove();
+
+        const selected = window._selectedFiles || [];
+        if (selected.length === 0) return;
+
+        contentArea.insertAdjacentHTML('beforeend', `
+            <div class="bulk-action-bar">
+                <span class="bulk-count">${selected.length} selected</span>
+                <button onclick="bulkCopyUrls()">Copy URLs</button>
+                <button class="bulk-danger" onclick="bulkDeleteFiles()">Delete Selected</button>
+            </div>`);
+    }
+
+    window.bulkCopyUrls = function () {
+        const selected = window._selectedFiles || [];
+        const baseUrl = window.location.origin + window.location.pathname;
+        const urls = selected.map(f => baseUrl + 'uploads/' + f).join('\n');
+
+        navigator.clipboard.writeText(urls).then(() => {
+            showToast(`${selected.length} url(s) copied to clipboard.`, 'success');
+        }).catch(() => {
+            showToast('Failed to copy urls.', 'error');
+        });
+    };
+
+    window.bulkDeleteFiles = async function () {
+        const selected = window._selectedFiles || [];
+        if (selected.length === 0) return;
+
+        if (!confirm(`Delete ${selected.length} file(s)? This cannot be undone.`)) return;
+
+        showLoading();
+        let successCount = 0;
+        let failCount = 0;
+
+        for (const filename of selected) {
+            try {
+                const result = await store.deleteFile(filename);
+                if (result?.success) {
+                    successCount++;
+                } else {
+                    failCount++;
+                }
+            } catch (err) {
+                failCount++;
+            }
+        }
+
+        hideLoading();
+        showToast(`${successCount} file(s) deleted.${failCount > 0 ? ` ${failCount} failed.` : ''}`, successCount > 0 ? 'success' : 'error');
+        router.navigate('#/files');
+    };
+
+    // ── Bulk Entry Operations ─────────────────────────────────
+
+    window.toggleEntrySelection = function (entryId, checked) {
+        if (!window._selectedEntries) window._selectedEntries = [];
+
+        if (checked) {
+            if (!window._selectedEntries.includes(entryId)) {
+                window._selectedEntries.push(entryId);
+            }
+        } else {
+            window._selectedEntries = window._selectedEntries.filter(e => e !== entryId);
+        }
+
+        updateBulkActionBar();
+    };
+
+    window.toggleSelectAllEntries = function (checked) {
+        const checkboxes = document.querySelectorAll('.entry-checkbox');
+        checkboxes.forEach(cb => {
+            cb.checked = checked;
+            const entryId = cb.dataset.entryId;
+            if (checked && !window._selectedEntries.includes(entryId)) {
+                window._selectedEntries.push(entryId);
+            }
+        });
+        if (!checked) {
+            window._selectedEntries = [];
+        }
+        updateBulkActionBar();
+    };
+
+    function updateBulkActionBar() {
+        const existing = document.querySelector('.bulk-entry-actions');
+        if (!existing) return;
+
+        const selected = window._selectedEntries || [];
+        if (selected.length === 0) {
+            existing.className = 'bulk-entry-actions';
+            existing.innerHTML = '';
+            return;
+        }
+
+        existing.className = 'bulk-entry-actions active';
+        existing.innerHTML = `
+            <span class="bulk-count">${selected.length} selected</span>
+            <button onclick="bulkPublishEntries()">Publish Selected</button>
+            <button onclick="bulkUnpublishEntries()">Unpublish Selected</button>
+            <button class="bulk-danger" onclick="bulkDeleteEntries()">Delete Selected</button>
+        `;
+    }
+
+    window.bulkPublishEntries = async function () {
+        const selected = window._selectedEntries || [];
+        if (selected.length === 0) return;
+
+        showLoading();
+        let successCount = 0;
+        let failCount = 0;
+        const collectionName = new URLSearchParams(window.location.search).get('name') ||
+            document.querySelector('#/collections/')?.params?.name || '';
+
+        // get current route name from the hash
+        const match = window.location.hash.match(/#\/collections\/([^/]+)/);
+        const colName = match ? match[1] : collectionName;
+
+        for (const entryId of selected) {
+            try {
+                const result = await store.updateEntry(colName, entryId, { status: 'published' });
+                if (result?.success) {
+                    successCount++;
+                } else {
+                    failCount++;
+                }
+            } catch (err) {
+                failCount++;
+            }
+        }
+
+        hideLoading();
+        showToast(`${successCount} entry(ies) published.${failCount > 0 ? ` ${failCount} failed.` : ''}`, successCount > 0 ? 'success' : 'error');
+        router.navigate(window.location.hash); // refresh
+    };
+
+    window.bulkUnpublishEntries = async function () {
+        const selected = window._selectedEntries || [];
+        if (selected.length === 0) return;
+
+        showLoading();
+        let successCount = 0;
+        let failCount = 0;
+
+        const match = window.location.hash.match(/#\/collections\/([^/]+)/);
+        const colName = match ? match[1] : '';
+
+        for (const entryId of selected) {
+            try {
+                const result = await store.updateEntry(colName, entryId, { status: 'draft' });
+                if (result?.success) {
+                    successCount++;
+                } else {
+                    failCount++;
+                }
+            } catch (err) {
+                failCount++;
+            }
+        }
+
+        hideLoading();
+        showToast(`${successCount} entry(ies) unpublished.${failCount > 0 ? ` ${failCount} failed.` : ''}`, successCount > 0 ? 'success' : 'error');
+        router.navigate(window.location.hash);
+    };
+
+    window.bulkDeleteEntries = async function () {
+        const selected = window._selectedEntries || [];
+        if (selected.length === 0) return;
+
+        if (!confirm(`Delete ${selected.length} entry(ies)? This cannot be undone.`)) return;
+
+        showLoading();
+        let successCount = 0;
+        let failCount = 0;
+
+        const match = window.location.hash.match(/#\/collections\/([^/]+)/);
+        const colName = match ? match[1] : '';
+
+        for (const entryId of selected) {
+            try {
+                const result = await store.deleteEntry(colName, entryId);
+                if (result?.success) {
+                    successCount++;
+                } else {
+                    failCount++;
+                }
+            } catch (err) {
+                failCount++;
+            }
+        }
+
+        hideLoading();
+        showToast(`${successCount} entry(ies) deleted.${failCount > 0 ? ` ${failCount} failed.` : ''}`, successCount > 0 ? 'success' : 'error');
+        router.navigate(window.location.hash);
+    };
+
+    // ── Collection Create Wizard ──────────────────────────────
+
+    // Wizard state
+    let collectionWizardState = {
+        step: 1,
+        name: '',
+        title: '',
+        template: '',
+        entryTemplate: '',
+        fields: [],
+    };
+
+    window.showCreateCollectionModal = function () {
+        collectionWizardState = { step: 1, name: '', title: '', template: '', entryTemplate: '', fields: [] };
+
+        const fieldTypes = [
+            { type: 'text', label: 'Text', desc: 'single-line text input' },
+            { type: 'textarea', label: 'Textarea', desc: 'multi-line text' },
+            { type: 'number', label: 'Number', desc: 'numeric value' },
+            { type: 'email', label: 'Email', desc: 'email address' },
+            { type: 'url', label: 'URL', desc: 'web address' },
+            { type: 'date', label: 'Date', desc: 'date picker' },
+            { type: 'checkbox', label: 'Checkbox', desc: 'yes/no toggle' },
+            { type: 'select', label: 'Select', desc: 'dropdown list' },
+            { type: 'tags', label: 'Tags', desc: 'comma-separated tags' },
+            { type: 'image', label: 'Image', desc: 'image upload' },
+            { type: 'markdown', label: 'Markdown', desc: 'markdown editor' },
+        ];
+
+        contentArea.insertAdjacentHTML('beforeend', `
+            <div class="modal-overlay" id="create-collection-modal">
+                <div class="modal" style="max-width:600px;">
+                    <div class="modal-header">
+                        <h3>Create New Collection</h3>
+                        <button class="modal-close" onclick="closeCollectionWizard()">&times;</button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="wizard-steps">
+                            <div class="wizard-step-indicator active" data-step="1">1</div>
+                            <div class="wizard-step-indicator" data-step="2">2</div>
+                            <div class="wizard-step-indicator" data-step="3">3</div>
+                            <div class="wizard-step-indicator" data-step="4">4</div>
+                        </div>
+                        <div class="wizard-content" id="wizard-content">
+                            ${renderWizardStep1(fieldTypes)}
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-outline" onclick="closeCollectionWizard()">Cancel</button>
+                        <button class="btn btn-primary" id="wizard-next-btn" onclick="wizardNext()">Next</button>
+                    </div>
+                </div>
+            </div>`);
+    };
+
+    function renderWizardStep1() {
+        return `
+            <h4>Step 1: Basic Info</h4>
+            <div class="form-field">
+                <label>Name (slug) <span class="required">*</span></label>
+                <input type="text" id="wizard-col-name" value="${escapeHtml(collectionWizardState.name)}" placeholder="my-collection" oninput="collectionWizardState.name = this.value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-')">
+                <div class="help-text">Unique identifier using lowercase letters, numbers, hyphens and underscores.</div>
+            </div>
+            <div class="form-field">
+                <label>Title</label>
+                <input type="text" id="wizard-col-title" value="${escapeHtml(collectionWizardState.title)}" placeholder="My Collection">
+                <div class="help-text">Display name for the collection.</div>
+            </div>`;
+    }
+
+    function renderWizardStep2() {
+        return `
+            <h4>Step 2: Template Settings</h4>
+            <div class="form-field">
+                <label>Template</label>
+                <input type="text" id="wizard-col-template" value="${escapeHtml(collectionWizardState.template)}" placeholder="news">
+                <div class="help-text">Frontend template used to render entries (e.g., "news", "event"). Leave empty to use collection name.</div>
+            </div>
+            <div class="form-field">
+                <label>Entry Template</label>
+                <input type="text" id="wizard-col-entry-template" value="${escapeHtml(collectionWizardState.entryTemplate)}" placeholder="news-item">
+                <div class="help-text">Template for individual entry pages. Leave empty for default.</div>
+            </div>`;
+    }
+
+    function renderWizardStep3(fieldTypes) {
+        let fieldsHtml = '';
+        if (collectionWizardState.fields.length > 0) {
+            fieldsHtml = '<div class="wizard-fields-list">';
+            collectionWizardState.fields.forEach((f, i) => {
+                fieldsHtml += `
+                    <div class="wizard-field-item">
+                        <span class="field-type-badge">${escapeHtml(f.type)}</span>
+                        <span>${escapeHtml(f.name)}</span>
+                        <button class="btn-icon btn-danger btn-sm" onclick="wizardRemoveField(${i})" title="Remove">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                        </button>
+                    </div>`;
+            });
+            fieldsHtml += '</div>';
+        }
+
+        let typesGridHtml = fieldTypes.map(t => `
+            <div class="field-type-option" onclick="wizardAddField('${t.type}')">
+                <div class="type-name">${t.label}</div>
+                <div class="type-desc">${t.desc}</div>
+            </div>`).join('');
+
+        return `
+            <h4>Step 3: Add Fields</h4>
+            <p style="font-size:0.85rem;color:var(--color-text-light);margin-bottom:1rem;">Click field types to add them to your collection. You can always add more later in the blueprint editor.</p>
+            ${fieldsHtml}
+            <div class="field-type-grid" style="margin-top:1rem;">
+                ${typesGridHtml}
+            </div>`;
+    }
+
+    function renderWizardStep4() {
+        const fieldsList = collectionWizardState.fields.length > 0
+            ? collectionWizardState.fields.map(f => `<li><code>${escapeHtml(f.name)}</code> (${f.type})</li>`).join('')
+            : '<li>None (will use defaults)</li>';
+
+        return `
+            <h4>Step 4: Review and Create</h4>
+            <div class="wizard-review">
+                <div class="review-row">
+                    <strong>Name:</strong> <code>${escapeHtml(collectionWizardState.name || '(empty)')}</code>
+                </div>
+                <div class="review-row">
+                    <strong>Title:</strong> ${escapeHtml(collectionWizardState.title || '(uses name)')}
+                </div>
+                <div class="review-row">
+                    <strong>Template:</strong> ${escapeHtml(collectionWizardState.template || '(uses name)')}
+                </div>
+                <div class="review-row">
+                    <strong>Entry Template:</strong> ${escapeHtml(collectionWizardState.entryTemplate || '(default)')}
+                </div>
+                <div class="review-row">
+                    <strong>Fields (${collectionWizardState.fields.length}):</strong>
+                    <ul style="margin-top:0.25rem;padding-left:1.25rem;">${fieldsList}</ul>
+                </div>
+            </div>`;
+    }
+
+    window.wizardNext = function () {
+        const state = collectionWizardState;
+
+        if (state.step === 1) {
+            const nameEl = document.getElementById('wizard-col-name');
+            const titleEl = document.getElementById('wizard-col-title');
+            state.name = nameEl ? nameEl.value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-') : '';
+            state.title = titleEl ? titleEl.value.trim() : '';
+            if (!state.name) {
+                showToast('Collection name is required.', 'error');
+                return;
+            }
+            state.step = 2;
+        } else if (state.step === 2) {
+            const templateEl = document.getElementById('wizard-col-template');
+            const entryTemplateEl = document.getElementById('wizard-col-entry-template');
+            state.template = templateEl ? templateEl.value.trim() : '';
+            state.entryTemplate = entryTemplateEl ? entryTemplateEl.value.trim() : '';
+            state.step = 3;
+        } else if (state.step === 3) {
+            state.step = 4;
+        } else if (state.step === 4) {
+            createCollectionFromWizard();
+            return;
+        }
+
+        // Re-render
+        updateWizardUI();
+    };
+
+    window.wizardBack = function () {
+        if (collectionWizardState.step > 1) {
+            collectionWizardState.step--;
+            updateWizardUI();
+        }
+    };
+
+    function updateWizardUI() {
+        const content = document.getElementById('wizard-content');
+        const nextBtn = document.getElementById('wizard-next-btn');
+        if (!content) return;
+
+        // Update step indicators
+        document.querySelectorAll('.wizard-step-indicator').forEach(el => {
+            const step = parseInt(el.dataset.step);
+            el.classList.toggle('active', step === collectionWizardState.step);
+            el.classList.toggle('completed', step < collectionWizardState.step);
+        });
+
+        // Render current step
+        const fieldTypes = [
+            { type: 'text', label: 'Text', desc: 'single-line text input' },
+            { type: 'textarea', label: 'Textarea', desc: 'multi-line text' },
+            { type: 'number', label: 'Number', desc: 'numeric value' },
+            { type: 'email', label: 'Email', desc: 'email address' },
+            { type: 'url', label: 'URL', desc: 'web address' },
+            { type: 'date', label: 'Date', desc: 'date picker' },
+            { type: 'checkbox', label: 'Checkbox', desc: 'yes/no toggle' },
+            { type: 'select', label: 'Select', desc: 'dropdown list' },
+            { type: 'tags', label: 'Tags', desc: 'comma-separated tags' },
+            { type: 'image', label: 'Image', desc: 'image upload' },
+            { type: 'markdown', label: 'Markdown', desc: 'markdown editor' },
+        ];
+
+        switch (collectionWizardState.step) {
+            case 1: content.innerHTML = renderWizardStep1(); break;
+            case 2: content.innerHTML = renderWizardStep2(); break;
+            case 3: content.innerHTML = renderWizardStep3(fieldTypes); break;
+            case 4: content.innerHTML = renderWizardStep4(); break;
+        }
+
+        // Update buttons
+        if (nextBtn) {
+            if (collectionWizardState.step === 4) {
+                nextBtn.textContent = 'Create Collection';
+            } else {
+                nextBtn.textContent = 'Next';
+            }
+        }
+
+        // Add back button if not step 1
+        const footer = document.querySelector('#create-collection-modal .modal-footer');
+        if (footer && collectionWizardState.step > 1) {
+            if (!footer.querySelector('#wizard-back-btn')) {
+                const backBtn = document.createElement('button');
+                backBtn.className = 'btn btn-outline';
+                backBtn.id = 'wizard-back-btn';
+                backBtn.textContent = 'Back';
+                backBtn.onclick = wizardBack;
+                footer.insertBefore(backBtn, footer.querySelector('#wizard-next-btn'));
+            }
+        } else if (footer) {
+            const backBtn = footer.querySelector('#wizard-back-btn');
+            if (backBtn) backBtn.remove();
+        }
+    }
+
+    window.wizardAddField = function (type) {
+        const baseName = type.toLowerCase();
+        let fieldName = baseName;
+        let counter = 1;
+        while (collectionWizardState.fields.some(f => f.name === fieldName)) {
+            fieldName = `${baseName}_${counter}`;
+            counter++;
+        }
+        collectionWizardState.fields.push({ name: fieldName, type });
+        updateWizardUI();
+        showToast(`Added "${fieldName}" field.`, 'success', 1500);
+    };
+
+    window.wizardRemoveField = function (index) {
+        collectionWizardState.fields.splice(index, 1);
+        updateWizardUI();
+    };
+
+    async function createCollectionFromWizard() {
+        const state = collectionWizardState;
+        const fieldsArray = state.fields.length > 0
+            ? state.fields.map(f => f.name)
+            : ['title', 'date', 'excerpt', 'content'];
+
+        showLoading();
+        try {
+            const result = await store.createCollection({
+                name: state.name,
+                title: state.title,
+                template: state.template,
+                entryTemplate: state.entryTemplate,
+                fields: fieldsArray.join(','),
+            });
+
+            closeCollectionWizard();
+
+            if (result?.success) {
+                showToast(`Collection "${state.name}" created successfully.`, 'success');
+                router.navigate('#/collections');
+            } else {
+                showToast(result?.message || 'Failed to create collection.', 'error');
+            }
+        } finally {
+            hideLoading();
+        }
+    }
+
+    window.closeCollectionWizard = function () {
+        document.getElementById('create-collection-modal')?.remove();
+    };
+
+    // ── Site Settings ────────────────────────────────────────
+
+    window.saveSiteSettings = function () {
+        alert('Site settings saved (demo — updates config.php in production).');
+    };
+
+    // ── Markdown Toolbar ─────────────────────────────────────
+
+    window.insertMarkdown = function (before, after) {
+        const textarea = document.getElementById('page-content');
+        if (!textarea) return;
+
+        const start = textarea.selectionStart;
+        const end   = textarea.selectionEnd;
+        const sel   = textarea.value.substring(start, end);
+
+        textarea.value =
+            textarea.value.substring(0, start) + before + sel + after + textarea.value.substring(end);
+
+        const preview = document.getElementById('markdown-preview');
+        if (preview) preview.innerHTML = marked.parse(textarea.value);
+
+        textarea.focus();
+        textarea.setSelectionRange(start + before.length, start + before.length + sel.length);
+    };
+
+    // ── Blueprint Form Generation ────────────────────────────
+
+    /**
+     * Generate form field HTML from a blueprint formSchema field definition.
+     * @param {string} name - Field name
+     * @param {object} schema - Field schema from blueprint formSchema
+     * @param {object} [entryData] - Current entry values (null for new entries)
+     * @returns {string} HTML for the form field
+     */
+    function generateFieldHtml(name, schema, entryData) {
+        const value = entryData ? (entryData[name] ?? schema.default ?? '') : (schema.default ?? '');
+        const required = schema.required ? 'required' : '';
+        const requiredMark = schema.required ? '<span class="required">*</span>' : '';
+        const placeholder = schema.placeholder ? `placeholder="${escapeHtml(schema.placeholder)}"` : '';
+        const helpText = schema.help ? `<div class="help-text">${escapeHtml(schema.help)}</div>` : '';
+        const readonly = schema.readonly ? 'readonly' : '';
+        const maxlength = schema.maxlength ? `maxlength="${schema.maxlength}"` : '';
+        const widthClass = schema.width === '100%' ? ' full-width' : '';
+
+        let inputHtml = '';
+
+        switch (schema.type) {
+            case 'text':
+                inputHtml = `<input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${maxlength}>`;
+                break;
+
+            case 'textarea':
+                inputHtml = `<textarea name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" rows="4" ${required} ${placeholder} ${readonly} ${maxlength}>${escapeHtml(value)}</textarea>`;
+                break;
+
+            case 'number':
+                const min = schema.min != null ? `min="${schema.min}"` : '';
+                const max = schema.max != null ? `max="${schema.max}"` : '';
+                inputHtml = `<input type="number" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${min} ${max}>`;
+                break;
+
+            case 'email':
+                inputHtml = `<input type="email" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly}>`;
+                break;
+
+            case 'url':
+                inputHtml = `<input type="url" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly}>`;
+                break;
+
+            case 'date':
+                inputHtml = `<input type="date" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${readonly}>`;
+                break;
+
+            case 'time':
+                inputHtml = `<input type="time" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${readonly}>`;
+                break;
+
+            case 'checkbox':
+                const checked = value ? 'checked' : '';
+                inputHtml = `
+                    <div class="checkbox-wrapper">
+                        <input type="checkbox" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" ${checked}>
+                        <label for="field-${escapeHtml(name)}">${escapeHtml(schema.label)}</label>
+                    </div>`;
+                break;
+
+            case 'select':
+                const selectOptions = (schema.options || []).map(opt =>
+                    `<option value="${escapeHtml(opt.value)}" ${value === opt.value ? 'selected' : ''}>${escapeHtml(opt.label)}</option>`
+                ).join('');
+                inputHtml = `<select name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" ${required} ${readonly}>${selectOptions}</select>`;
+                break;
+
+            case 'multiselect':
+                const multiValues = Array.isArray(value) ? value : [];
+                const multiOptions = (schema.options || []).map(opt =>
+                    `<option value="${escapeHtml(opt.value)}" ${multiValues.includes(opt.value) ? 'selected' : ''}>${escapeHtml(opt.label)}</option>`
+                ).join('');
+                inputHtml = `<select name="${escapeHtml(name)}[]" id="field-${escapeHtml(name)}" multiple ${readonly}>${multiOptions}</select>`;
+                break;
+
+            case 'tags':
+                const tagsValue = Array.isArray(value) ? value.join(', ') : (value || '');
+                inputHtml = `<input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" class="tags-input" value="${escapeHtml(tagsValue)}" ${placeholder || 'placeholder="tag1, tag2, tag3"'} ${readonly}>`;
+                break;
+
+            case 'file':
+            case 'image':
+                const acceptAttr = schema.accept ? `accept="${escapeHtml(schema.accept)}"` : '';
+                inputHtml = `
+                    <div class="file-input-wrapper">
+                        <input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" class="file-input" value="${escapeHtml(value)}" ${placeholder || 'placeholder="URL or filename"'} ${readonly} ${acceptAttr}>
+                        <button type="button" class="btn btn-sm btn-outline" onclick="browseFiles('${escapeHtml(name)}')">Browse</button>
+                    </div>`;
+                break;
+
+            case 'markdown':
+                inputHtml = `<textarea name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" class="markdown-editor" rows="8" ${required} ${placeholder || 'placeholder="Write content in Markdown..."'} ${readonly}>${escapeHtml(value)}</textarea>`;
+                break;
+
+            case 'structure':
+                const structureValue = Array.isArray(value) ? value : [];
+                const structureFields = schema.fields || [];
+                const structureId = `structure-${name}`;
+                const fieldsJson = escapeHtml(JSON.stringify(structureFields));
+                inputHtml = `
+                    <div class="structure-field" id="${structureId}" data-field-name="${escapeHtml(name)}">
+                        <div class="structure-blocks" id="${structureId}-blocks" data-structure-fields="${fieldsJson}">
+                            ${structureValue.map((block, i) => renderStructureBlock(name, structureFields, block, i)).join('')}
+                        </div>
+                        <button type="button" class="structure-add-btn" onclick="addStructureBlock('${escapeHtml(name)}', '${structureId}')">
+                            + Add Block
+                        </button>
+                    </div>`;
+                break;
+
+            default:
+                inputHtml = `<input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly}>`;
+        }
+
+        return `<div class="form-field${widthClass}">
+            <label for="field-${escapeHtml(name)}">${escapeHtml(schema.label)} ${requiredMark}</label>
+            ${inputHtml}
+            ${helpText}
+        </div>`;
+    }
+
+    /**
+     * Render a complete entry form from blueprint formSchema.
+     * @param {object} formSchema - The blueprint's formSchema object
+     * @param {object} [entryData] - Current entry data (null for new entries)
+     * @param {string} [collectionName] - Collection name for form submission
+     * @param {string} [entryId] - Entry ID for editing (empty for new)
+     * @returns {string} Complete form HTML
+     */
+    function renderEntryForm(formSchema, entryData, collectionName, entryId) {
+        if (!formSchema || Object.keys(formSchema).length === 0) {
+            return '<div class="text-center">No form fields defined for this collection.</div>';
+        }
+
+        const fields = Object.entries(formSchema);
+        let formFieldsHtml = '';
+
+        fields.forEach(([name, schema]) => {
+            formFieldsHtml += generateFieldHtml(name, schema, entryData);
+        });
+
+        return `
+            <div class="editor-container">
+                <div class="editor-header">
+                    <div>
+                        <button class="btn btn-outline" onclick="router.navigate('#/collections/${escapeHtml(collectionName)}')">← Back to ${escapeHtml(collectionName)}</button>
+                    </div>
+                    <div style="display:flex;gap:.5rem;">
+                        ${entryId ? `<a href="index.php#/collections/${escapeHtml(collectionName)}/${escapeHtml(entryId)}" target="_blank" class="btn btn-outline" title="Preview on frontend">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                            Preview
+                        </a>` : ''}
+                        <button class="btn btn-success" id="save-entry-btn">Save Entry</button>
+                    </div>
+                </div>
+                <form id="entry-form" class="form-grid">
+                    ${formFieldsHtml}
+                </form>
+            </div>`;
+    }
+
+    // ── Collection Routes ────────────────────────────────────
+
+    router.register('#/collections', async () => {
+        setActiveNav('collections');
+        pageTitle.textContent = 'Collections';
+        await store.loadCollections();
+
+        const collections = store.get('collections') || [];
+
+        let html = `
+            <div class="page-list-header">
+                <h3>All Collections (${collections.length})</h3>
+                <button class="btn btn-primary" onclick="showCreateCollectionModal()">+ New Collection</button>
+            </div>
+            <div class="collection-grid">`;
+
+        if (collections.length === 0) {
+            html += `
+                <div class="empty-state">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+                    <h3>No collections yet</h3>
+                    <p>Create a collection to organize your content entries like news, events, or portfolio items.</p>
+                </div>`;
+        } else {
+            collections.forEach(col => {
+                const name = col.name || col;
+                const blueprint = col.blueprint || {};
+                const fieldCount = blueprint.fieldCount || 0;
+                const fields = blueprint.fields || [];
+                const entryCount = col.entry_count ?? null;
+                const lastModified = col.last_modified ?? null;
+                const template = col.template ?? null;
+                const config = col.config || {};
+
+                let metaHtml = '';
+                if (entryCount !== null) {
+                    metaHtml += `
+                        <div class="meta-item">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                            <span class="badge">${entryCount}</span>
+                            <span>${entryCount === 1 ? 'entry' : 'entries'}</span>
+                        </div>`;
+                }
+                if (lastModified) {
+                    const date = new Date(lastModified * 1000);
+                    const dateStr = date.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+                    metaHtml += `
+                        <div class="meta-item">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                            <span>Updated ${dateStr}</span>
+                        </div>`;
+                }
+                if (template) {
+                    metaHtml += `
+                        <div class="meta-item">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                            <span class="template-badge">${escapeHtml(template)}</span>
+                        </div>`;
+                }
+                if (fieldCount > 0) {
+                    metaHtml += `
+                        <div class="meta-item">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+                            <span>${fieldCount} field${fieldCount !== 1 ? 's' : ''}</span>
+                        </div>`;
+                }
+
+                html += `
+                    <div class="collection-card">
+                        <h3><a href="#/collections/${escapeHtml(name)}" class="page-title-link">${escapeHtml(name)}</a></h3>
+                        <div class="meta">${metaHtml}</div>
+                        <div class="actions">
+                            <a href="#/collections/${escapeHtml(name)}" class="btn btn-sm btn-outline">Entries</a>
+                            <a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-sm btn-primary">New Entry</a>
+                            <button class="btn btn-sm btn-outline" onclick="showCollectionSettings('${escapeHtml(name)}')" title="Settings">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                            </button>
+                            <button class="btn btn-sm btn-outline btn-duplicate" onclick="duplicateCollection('${escapeHtml(name)}')" title="Duplicate">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                            </button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteCollection('${escapeHtml(name)}')" title="Delete">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                            </button>
+                        </div>
+                    </div>`;
+            });
+        }
+
+        html += '</div>';
+        contentArea.innerHTML = html;
+    });
+
+   router.register('#/collections/:name', async ({ name }) => {
+        setActiveNav('collections');
+        pageTitle.textContent = 'Collection: ' + name;
+        await store.loadCollection(name);
+
+        const collection = store.get('currentCollection') || {};
+        const entries = store.get('entries') || [];
+        const blueprint = store.get('collectionBlueprint') || {};
+
+        // reset bulk selection state
+        window._selectedEntries = [];
+
+        let html = `
+            <div class="page-list-header">
+                <div>
+                    <button class="btn btn-outline" onclick="router.navigate('#/collections')">← Collections</button>
+                    <h3 style="display:inline;margin-left:1rem;">${escapeHtml(collection.name || name)}</h3>
+                </div>
+                <div style="display:flex;gap:.5rem;align-items:center;">
+                    <a href="#/collections/${escapeHtml(name)}/blueprint" class="btn btn-outline">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+                        Blueprint
+                    </a>
+                    <a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-primary">+ New Entry</a>
+                    <select class="sort-select" id="entry-sort-select" onchange="sortEntries('${escapeHtml(name)}', this.value)">
+                        <option value="date-desc">Date (Newest)</option>
+                        <option value="date-asc">Date (Oldest)</option>
+                        <option value="title-asc">Title (A-Z)</option>
+                        <option value="title-desc">Title (Z-A)</option>
+                        <option value="status-asc">Status (A-Z)</option>
+                        <option value="status-desc">Status (Z-A)</option>
+                    </select>
+                </div>
+            </div>
+            <table class="entry-table">
+                <thead>
+                    <tr>
+                        <th style="width:36px;"><input type="checkbox" id="select-all-entries" onchange="toggleSelectAllEntries(this.checked)"></th>
+                        <th>Title</th>
+                        <th>Date</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="entries-tbody"`;
+
+        const renderEntriesTable = () => {
+            const entriesList = store.get('entries') || [];
+            if (entriesList.length === 0) {
+                return '<tr><td colspan="5" class="text-center">No entries yet. Create your first entry!</td></tr>';
+            }
+            let tableHtml = '';
+            entriesList.forEach(entry => {
+                const title = entry.title || entry.slug || 'Untitled';
+                const date = entry.date || '';
+                const status = entry.status || 'draft';
+                const entryId = entry.slug || entry.id || '';
+                tableHtml += `
+                    <tr>
+                        <td><input type="checkbox" class="entry-checkbox" data-entry-id="${escapeHtml(entryId)}" onchange="toggleEntrySelection('${escapeHtml(entryId)}', this.checked)"></td>
+                        <td>
+                            <a href="#/collections/${escapeHtml(name)}/entries/${escapeHtml(entryId)}" class="page-title-link">${escapeHtml(title)}</a>
+                        </td>
+                        <td>${escapeHtml(date)}</td>
+                        <td><span class="entry-status ${escapeHtml(status)}">${escapeHtml(status)}</span></td>
+                        <td>
+                            <div class="page-actions">
+                                <a href="#/collections/${escapeHtml(name)}/entries/${escapeHtml(entryId)}" class="btn btn-sm btn-outline">Edit</a>
+                                <button class="btn btn-sm btn-danger" onclick="deleteEntry('${escapeHtml(name)}','${escapeHtml(entryId)}')">Delete</button>
+                            </div>
+                        </td>
+                    </tr>`;
+            });
+            return tableHtml;
+        };
+
+        html += renderEntriesTable();
+        html += '</tbody></table>';
+
+        // bulk action bar placeholder
+        html += '<div class="bulk-entry-actions" id="bulk-entry-actions"></div>';
+
+        contentArea.innerHTML = html;
+        updateBulkActionBar();
+    });
+
+    router.register('#/collections/:name/entries/new', async ({ name }) => {
+        setActiveNav('collections');
+        pageTitle.textContent = `New Entry in ${name}`;
+        await store.loadCollection(name);
+
+        const formSchema = store.get('collectionFormSchema') || {};
+        contentArea.innerHTML = renderEntryForm(formSchema, null, name, '');
+        document.getElementById('save-entry-btn')?.addEventListener('click', () => saveEntry(name, ''));
+    });
+
+    router.register('#/collections/:name/entries/:entryId', async ({ name, entryId }) => {
+        setActiveNav('collections');
+        pageTitle.textContent = `Edit Entry: ${entryId}`;
+
+        // Load collection for formSchema
+        await store.loadCollection(name);
+        // Load entry data
+        await store.loadEntry(name, entryId);
+
+        const formSchema = store.get('collectionFormSchema') || {};
+        const entry = store.get('currentEntry') || {};
+
+        if (entry) {
+            contentArea.innerHTML = renderEntryForm(formSchema, entry, name, entryId);
+            document.getElementById('save-entry-btn')?.addEventListener('click', () => saveEntry(name, entryId));
+        } else {
+            contentArea.innerHTML = '<p class="text-center">Entry not found.</p>';
+        }
+    });
+
+    // ── Blueprint Editor Route ───────────────────────────────
+
+    router.register('#/collections/:name/blueprint', async ({ name }) => {
+        setActiveNav('collections');
+        pageTitle.textContent = `Blueprint: ${name}`;
+        await store.loadCollection(name);
+
+        const blueprint = store.get('collectionBlueprint') || {};
+        const fields = blueprint.fields || {};
+
+        // Convert fields object to ordered array for the editor
+        const fieldsArray = Object.entries(fields).map(([name, config]) => ({
+            name,
+            ...config
+        }));
+
+        renderBlueprintEditor(name, fieldsArray);
+    });
+
+    // ── Blueprint Editor Functions ───────────────────────────
+
+    /**
+     * Field type definitions for the editor.
+     */
+    const BLUEPRINT_FIELD_TYPES = [
+        { type: 'text', label: 'Text', desc: 'single-line text input', category: 'basic' },
+        { type: 'textarea', label: 'Textarea', desc: 'multi-line text input', category: 'basic' },
+        { type: 'number', label: 'Number', desc: 'numeric input', category: 'basic' },
+        { type: 'email', label: 'Email', desc: 'email address input', category: 'basic' },
+        { type: 'url', label: 'URL', desc: 'web address input', category: 'basic' },
+        { type: 'date', label: 'Date', desc: 'date picker', category: 'basic' },
+        { type: 'time', label: 'Time', desc: 'time picker', category: 'basic' },
+        { type: 'checkbox', label: 'Checkbox', desc: 'yes/no toggle', category: 'choice' },
+        { type: 'select', label: 'Select', desc: 'dropdown with options', category: 'choice' },
+        { type: 'multiselect', label: 'Multi-Select', desc: 'multiple choices', category: 'choice' },
+        { type: 'tags', label: 'Tags', desc: 'comma-separated tags', category: 'choice' },
+        { type: 'file', label: 'File', desc: 'file upload field', category: 'media' },
+        { type: 'image', label: 'Image', desc: 'image upload field', category: 'media' },
+        { type: 'markdown', label: 'Markdown', desc: 'markdown editor', category: 'advanced' },
+        { type: 'structure', label: 'Structure', desc: 'repeatable blocks', category: 'advanced' },
+    ];
+
+    /**
+     * Blueprint editor state — stored on window for access across functions.
+     */
+    let blueprintState = {
+        collectionName: '',
+        fields: [],
+        activeFieldIndex: -1,
+        dragIndex: -1,
+    };
+
+    /**
+     * Render the blueprint editor ui.
+     */
+    function renderBlueprintEditor(collectionName, fields) {
+        blueprintState = {
+            collectionName,
+            fields,
+            activeFieldIndex: fields.length > 0 ? 0 : -1,
+            dragIndex: -1,
+        };
+
+        const html = `
+            <div class="page-list-header">
+                <div>
+                    <button class="btn btn-outline" onclick="router.navigate('#/collections/${escapeHtml(collectionName)}')">← Back to ${escapeHtml(collectionName)}</button>
+                    <h3 style="display:inline;margin-left:1rem;">Blueprint Editor</h3>
+                </div>
+                <div style="display:flex;gap:.5rem;">
+                    <button class="btn btn-outline" id="load-preset-btn">Load Preset</button>
+                    <button class="btn btn-outline" id="preview-blueprint-btn">Preview Form</button>
+                    <button class="btn btn-success" id="save-blueprint-btn">Save Blueprint</button>
+                </div>
+            </div>
+            <div class="blueprint-editor">
+                <div class="blueprint-editor-sidebar">
+                    <h4>Fields (${fields.length})</h4>
+                    <div class="blueprint-field-list" id="blueprint-field-list">
+                        ${renderFieldList()}
+                    </div>
+                    <button class="add-field-btn" id="add-field-btn">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        Add Field
+                    </button>
+                </div>
+                <div class="blueprint-editor-main" id="blueprint-editor-main">
+                    ${fields.length > 0 ? renderFieldConfigPanel(fields[0], 0) : renderBlueprintEmptyState()}
+                </div>
+            </div>`;
+
+        contentArea.innerHTML = html;
+
+        // Attach event listeners
+        document.getElementById('add-field-btn')?.addEventListener('click', showFieldTypeSelector);
+        document.getElementById('save-blueprint-btn')?.addEventListener('click', () => saveBlueprint(collectionName));
+        document.getElementById('preview-blueprint-btn')?.addEventListener('click', () => previewBlueprintForm(collectionName));
+        document.getElementById('load-preset-btn')?.addEventListener('click', openPresetModal);
+
+        // Attach drag and drop to field cards
+        initDragAndDrop();
+    }
+
+    /**
+     * Render the list of field cards in the sidebar.
+     */
+    function renderFieldList() {
+        if (blueprintState.fields.length === 0) {
+            return '<p style="font-size:0.82rem;color:var(--color-text-light);padding:0.5rem;">No fields yet. Click "Add Field" to start.</p>';
+        }
+
+        return blueprintState.fields.map((field, index) => `
+            <div class="blueprint-field-card ${index === blueprintState.activeFieldIndex ? 'active' : ''}"
+                 data-index="${index}"
+                 draggable="true"
+                 onclick="selectField(${index})">
+                <svg class="drag-handle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/>
+                    <circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/>
+                    <circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>
+                </svg>
+                <span class="field-label-text">${escapeHtml(field.label || field.name)}</span>
+                <span class="field-type-badge">${escapeHtml(field.type)}</span>
+                <button class="remove-field-btn" onclick="event.stopPropagation(); removeField(${index})" title="Remove field">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                    </svg>
+                </button>
+            </div>
+        `).join('');
+    }
+
+    /**
+     * Render the field configuration panel for editing a field.
+     */
+    function renderFieldConfigPanel(field, index) {
+        const typeInfo = BLUEPRINT_FIELD_TYPES.find(t => t.type === field.type) || { type: field.type, label: field.type };
+
+        // Build type-specific options html
+        let typeSpecificHtml = '';
+
+        if (['select', 'multiselect'].includes(field.type)) {
+            const options = field.options || [];
+            typeSpecificHtml = `
+                <div class="config-section">
+                    <h4>Options</h4>
+                    <div class="options-editor" id="options-editor">
+                        ${options.map((opt, i) => `
+                            <div class="option-row">
+                                <input type="text" class="option-value" value="${escapeHtml(opt.value || '')}" placeholder="value" data-index="${i}">
+                                <input type="text" class="option-label" value="${escapeHtml(opt.label || '')}" placeholder="label" data-index="${i}">
+                                <button class="remove-option-btn" onclick="removeOption(${index}, ${i})">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                                </button>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <button class="add-option-btn" onclick="addOption(${index})">+ Add Option</button>
+                </div>`;
+        }
+
+        if (['number'].includes(field.type)) {
+            typeSpecificHtml += `
+                <div class="config-section">
+                    <h4>Constraints</h4>
+                    <div class="config-row">
+                        <div class="config-field">
+                            <label>Min Value</label>
+                            <input type="number" id="config-min" value="${field.min ?? ''}" placeholder="no minimum">
+                        </div>
+                        <div class="config-field">
+                            <label>Max Value</label>
+                            <input type="number" id="config-max" value="${field.max ?? ''}" placeholder="no maximum">
+                        </div>
+                    </div>
+                </div>`;
+        }
+
+        if (['text', 'textarea', 'email', 'url', 'tags'].includes(field.type)) {
+            typeSpecificHtml += `
+                <div class="config-section">
+                    <h4>Constraints</h4>
+                    <div class="config-field">
+                        <label>Max Length</label>
+                        <input type="number" id="config-maxlength" value="${field.maxlength ?? ''}" placeholder="no limit" min="0">
+                    </div>
+                    <div class="config-field">
+                        <label>Pattern (Regex)</label>
+                        <input type="text" id="config-pattern" value="${escapeHtml(field.pattern || '')}" placeholder="e.g. ^[A-Z]">
+                    </div>
+                </div>`;
+        }
+
+        return `
+            <div class="field-config-panel">
+                <h3>Edit: ${escapeHtml(field.label || field.name)}</h3>
+
+                <div class="config-section">
+                    <h4>Basic</h4>
+                    <div class="config-row">
+                        <div class="config-field">
+                            <label>Field Name</label>
+                            <input type="text" id="config-name" value="${escapeHtml(field.name)}" placeholder="field-name">
+                        </div>
+                        <div class="config-field">
+                            <label>Label</label>
+                            <input type="text" id="config-label" value="${escapeHtml(field.label || '')}" placeholder="display label">
+                        </div>
+                    </div>
+                    <div class="config-row">
+                        <div class="config-field">
+                            <label>Type</label>
+                            <select id="config-type">
+                                ${BLUEPRINT_FIELD_TYPES.map(t =>
+                                    `<option value="${t.type}" ${field.type === t.type ? 'selected' : ''}>${t.label}</option>`
+                                ).join('')}
+                            </select>
+                        </div>
+                        <div class="config-field">
+                            <label>Default Value</label>
+                            <input type="text" id="config-default" value="${escapeHtml(String(field.default ?? ''))}" placeholder="default value">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="config-section">
+                    <h4>Appearance</h4>
+                    <div class="config-row">
+                        <div class="config-field">
+                            <label>Placeholder</label>
+                            <input type="text" id="config-placeholder" value="${escapeHtml(field.placeholder || '')}" placeholder="hint text">
+                        </div>
+                        <div class="config-field">
+                            <label>Width</label>
+                            <select id="config-width">
+                                <option value="100%" ${(field.width || '100%') === '100%' ? 'selected' : ''}>Full (100%)</option>
+                                <option value="50%" ${(field.width || '100%') === '50%' ? 'selected' : ''}>Half (50%)</option>
+                                <option value="33%" ${(field.width || '100%') === '33%' ? 'selected' : ''}>Third (33%)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="config-field">
+                        <label>Help Text</label>
+                        <textarea id="config-help" rows="2" placeholder="helper text shown below the field">${escapeHtml(field.help || '')}</textarea>
+                    </div>
+                </div>
+
+                <div class="config-section">
+                    <h4>Behavior</h4>
+                    <div class="config-checkbox">
+                        <input type="checkbox" id="config-required" ${field.required ? 'checked' : ''}>
+                        <label for="config-required">Required field</label>
+                    </div>
+                    <div class="config-checkbox">
+                        <input type="checkbox" id="config-readonly" ${(field.readonly || false) ? 'checked' : ''}>
+                        <label for="config-readonly">Read-only</label>
+                    </div>
+                    <div class="config-checkbox">
+                        <input type="checkbox" id="config-hidden" ${(field.hidden || false) ? 'checked' : ''}>
+                        <label for="config-hidden">Hidden from form</label>
+                    </div>
+                </div>
+
+                ${typeSpecificHtml}
+
+                <div style="display:flex;gap:0.5rem;justify-content:flex-end;margin-top:1.5rem;">
+                    <button class="btn btn-primary" onclick="updateField(${index})">Update Field</button>
+                </div>
+            </div>`;
+    }
+
+    /**
+     * Render empty state when no fields exist.
+     */
+    function renderBlueprintEmptyState() {
+        return `
+            <div class="blueprint-empty-state">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <path d="M4 6h16M4 10h16M4 14h16M4 18h16"/>
+                </svg>
+                <h3>No fields defined</h3>
+                <p>Click "Add Field" to start building your blueprint.</p>
+            </div>`;
+    }
+
+    /**
+     * Select a field to edit in the config panel.
+     */
+    window.selectField = function(index) {
+        blueprintState.activeFieldIndex = index;
+        const field = blueprintState.fields[index];
+        if (!field) return;
+
+        // Update active state in sidebar
+        document.querySelectorAll('.blueprint-field-card').forEach((card, i) => {
+            card.classList.toggle('active', i === index);
+        });
+
+        // Render config panel
+        document.getElementById('blueprint-editor-main').innerHTML = renderFieldConfigPanel(field, index);
+    };
+
+    /**
+     * Show the field type selector modal.
+     */
+    function showFieldTypeSelector() {
+        const categories = {
+            basic: 'basic input fields',
+            choice: 'selection fields',
+            media: 'file and image',
+            advanced: 'advanced fields',
+        };
+
+        let gridHtml = '';
+        for (const [cat, catLabel] of Object.entries(categories)) {
+            const types = BLUEPRINT_FIELD_TYPES.filter(t => t.category === cat);
+            if (types.length === 0) continue;
+            gridHtml += `
+                <div class="field-type-category">
+                    <div class="field-type-category-label">${catLabel}</div>
+                    <div class="field-type-grid">
+                        ${types.map(t => `
+                            <div class="field-type-option" onclick="addField('${t.type}')">
+                                <div class="type-name">${t.label}</div>
+                                <div class="type-desc">${t.desc}</div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>`;
+        }
+
+        contentArea.insertAdjacentHTML('beforeend', `
+            <div class="modal-overlay" id="field-type-modal">
+                <div class="modal" style="max-width:600px;">
+                    <div class="modal-header">
+                        <h3>Add Field</h3>
+                        <button class="modal-close" onclick="closeModal()">&times;</button>
+                    </div>
+                    <div class="modal-body">
+                        ${gridHtml}
+                    </div>
+                </div>
+            </div>`);
+    }
+
+    /**
+     * Add a new field to the blueprint.
+     */
+    window.addField = function(type) {
+        closeModal();
+
+        // Generate unique field name
+        const baseName = type.toLowerCase();
+        let fieldName = baseName;
+        let counter = 1;
+        while (blueprintState.fields.some(f => f.name === fieldName)) {
+            fieldName = `${baseName}_${counter}`;
+            counter++;
+        }
+
+        const newField = {
+            name: fieldName,
+            type: type,
+            label: fieldName.replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+            required: false,
+            default: type === 'checkbox' ? false : (type === 'tags' || type === 'multiselect' ? [] : ''),
+            placeholder: '',
+            help: '',
+            width: '100%',
+            readonly: false,
+            hidden: false,
+            options: [],
+            min: null,
+            max: null,
+            maxlength: null,
+            pattern: '',
+        };
+
+        blueprintState.fields.push(newField);
+        blueprintState.activeFieldIndex = blueprintState.fields.length - 1;
+
+        // Re-render
+        document.getElementById('blueprint-field-list').innerHTML = renderFieldList();
+        document.getElementById('blueprint-editor-main').innerHTML = renderFieldConfigPanel(newField, blueprintState.activeFieldIndex);
+        initDragAndDrop();
+
+        // Update field count in sidebar
+        const sidebarH4 = document.querySelector('.blueprint-editor-sidebar h4');
+        if (sidebarH4) sidebarH4.textContent = `Fields (${blueprintState.fields.length})`;
+    };
+
+    /**
+     * Update a field after editing in the config panel.
+     */
+    window.updateField = function(index) {
+        const field = blueprintState.fields[index];
+        if (!field) return;
+
+        // Read values from config panel
+        const nameEl = document.getElementById('config-name');
+        const labelEl = document.getElementById('config-label');
+        const typeEl = document.getElementById('config-type');
+        const defaultEl = document.getElementById('config-default');
+        const placeholderEl = document.getElementById('config-placeholder');
+        const widthEl = document.getElementById('config-width');
+        const helpEl = document.getElementById('config-help');
+        const requiredEl = document.getElementById('config-required');
+        const readonlyEl = document.getElementById('config-readonly');
+        const hiddenEl = document.getElementById('config-hidden');
+
+        const newName = nameEl?.value.trim() || field.name;
+        const newLabel = labelEl?.value.trim() || newName;
+        const newType = typeEl?.value || field.type;
+
+        // Validate field name
+        if (!newName || !/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(newName)) {
+            showToast('Field name must be alphanumeric with underscores (e.g. my_field).', 'error');
+            return;
+        }
+
+        // Check for duplicate names
+        const duplicate = blueprintState.fields.some((f, i) => i !== index && f.name === newName);
+        if (duplicate) {
+            showToast(`Field name "${newName}" is already in use.`, 'error');
+            return;
+        }
+
+        // Update field
+        field.name = newName;
+        field.label = newLabel;
+        field.type = newType;
+        field.placeholder = placeholderEl?.value || '';
+        field.width = widthEl?.value || '100%';
+        field.help = helpEl?.value || '';
+        field.required = requiredEl?.checked || false;
+        field.readonly = readonlyEl?.checked || false;
+        field.hidden = hiddenEl?.checked || false;
+
+        // Handle default value based on type
+        const defaultVal = defaultEl?.value || '';
+        if (newType === 'number') {
+            field.default = defaultVal ? Number(defaultVal) : 0;
+        } else if (newType === 'checkbox') {
+            field.default = requiredEl?.checked || false;
+        } else if (newType === 'tags' || newType === 'multiselect') {
+            field.default = [];
+        } else {
+            field.default = defaultVal;
+        }
+
+        // Read type-specific values
+        const minEl = document.getElementById('config-min');
+        const maxEl = document.getElementById('config-max');
+        const maxlengthEl = document.getElementById('config-maxlength');
+        const patternEl = document.getElementById('config-pattern');
+
+        if (minEl) field.min = minEl.value ? Number(minEl.value) : null;
+        if (maxEl) field.max = maxEl.value ? Number(maxEl.value) : null;
+        if (maxlengthEl) field.maxlength = maxlengthEl.value ? Number(maxlengthEl.value) : null;
+        if (patternEl) field.pattern = patternEl.value || '';
+
+        // Read options for select/multiselect
+        if (['select', 'multiselect'].includes(newType)) {
+            const optionValues = document.querySelectorAll('.option-value');
+            const optionLabels = document.querySelectorAll('.option-label');
+            field.options = [];
+            optionValues.forEach((optVal, i) => {
+                const val = optVal.value.trim();
+                const lbl = optionLabels[i]?.value.trim() || val;
+                if (val) field.options.push({ value: val, label: lbl });
+            });
+        }
+
+        // Re-render sidebar and config panel
+        document.getElementById('blueprint-field-list').innerHTML = renderFieldList();
+        document.getElementById('blueprint-editor-main').innerHTML = renderFieldConfigPanel(field, index);
+        initDragAndDrop();
+
+        showToast('Field updated.', 'success', 2000);
+    };
+
+    /**
+     * Remove a field from the blueprint.
+     */
+    window.removeField = function(index) {
+        const field = blueprintState.fields[index];
+        if (!field) return;
+
+        if (!confirm(`Remove field "${field.label || field.name}"?`)) return;
+
+        blueprintState.fields.splice(index, 1);
+
+        // Adjust active index
+        if (blueprintState.activeFieldIndex >= blueprintState.fields.length) {
+            blueprintState.activeFieldIndex = blueprintState.fields.length - 1;
+        }
+
+        // Re-render
+        document.getElementById('blueprint-field-list').innerHTML = renderFieldList();
+
+        if (blueprintState.fields.length > 0) {
+            document.getElementById('blueprint-editor-main').innerHTML = renderFieldConfigPanel(
+                blueprintState.fields[blueprintState.activeFieldIndex],
+                blueprintState.activeFieldIndex
+            );
+        } else {
+            document.getElementById('blueprint-editor-main').innerHTML = renderBlueprintEmptyState();
+        }
+
+        initDragAndDrop();
+
+        // Update field count
+        const sidebarH4 = document.querySelector('.blueprint-editor-sidebar h4');
+        if (sidebarH4) sidebarH4.textContent = `Fields (${blueprintState.fields.length})`;
+
+        showToast(`Field "${field.label || field.name}" removed.`, 'success', 2000);
+    };
+
+    /**
+     * Add an option to a select/multiselect field.
+     */
+    window.addOption = function(fieldIndex) {
+        const field = blueprintState.fields[fieldIndex];
+        if (!field || !['select', 'multiselect'].includes(field.type)) return;
+
+        if (!Array.isArray(field.options)) field.options = [];
+        field.options.push({ value: '', label: '' });
+
+        // Re-render config panel
+        document.getElementById('blueprint-editor-main').innerHTML = renderFieldConfigPanel(field, fieldIndex);
+    };
+
+    /**
+     * Remove an option from a select/multiselect field.
+     */
+    window.removeOption = function(fieldIndex, optionIndex) {
+        const field = blueprintState.fields[fieldIndex];
+        if (!field || !Array.isArray(field.options)) return;
+
+        field.options.splice(optionIndex, 1);
+
+        // Re-render config panel
+        document.getElementById('blueprint-editor-main').innerHTML = renderFieldConfigPanel(field, fieldIndex);
+    };
+
+    /**
+     * Initialize drag and drop for field reordering.
+     */
+    function initDragAndDrop() {
+        const cards = document.querySelectorAll('.blueprint-field-card');
+        cards.forEach(card => {
+            card.addEventListener('dragstart', handleDragStart);
+            card.addEventListener('dragover', handleDragOver);
+            card.addEventListener('dragenter', handleDragEnter);
+            card.addEventListener('dragleave', handleDragLeave);
+            card.addEventListener('drop', handleDrop);
+            card.addEventListener('dragend', handleDragEnd);
+        });
+    }
+
+    function handleDragStart(e) {
+        blueprintState.dragIndex = parseInt(this.dataset.index);
+        this.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', this.dataset.index);
+    }
+
+    function handleDragOver(e) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+    }
+
+    function handleDragEnter(e) {
+        e.preventDefault();
+        this.classList.add('dragging');
+    }
+
+    function handleDragLeave() {
+        this.classList.remove('dragging');
+    }
+
+    function handleDrop(e) {
+        e.preventDefault();
+        this.classList.remove('dragging');
+
+        const targetIndex = parseInt(this.dataset.index);
+        const dragIndex = blueprintState.dragIndex;
+
+        if (dragIndex === -1 || dragIndex === targetIndex) return;
+
+        // Reorder fields
+        const [movedField] = blueprintState.fields.splice(dragIndex, 1);
+        blueprintState.fields.splice(targetIndex, 0, movedField);
+
+        // Adjust active index
+        if (blueprintState.activeFieldIndex === dragIndex) {
+            blueprintState.activeFieldIndex = targetIndex;
+        }
+
+        // Re-render
+        document.getElementById('blueprint-field-list').innerHTML = renderFieldList();
+        if (blueprintState.fields.length > 0) {
+            document.getElementById('blueprint-editor-main').innerHTML = renderFieldConfigPanel(
+                blueprintState.fields[blueprintState.activeFieldIndex],
+                blueprintState.activeFieldIndex
+            );
+        }
+
+        initDragAndDrop();
+    }
+
+    function handleDragEnd() {
+        this.classList.remove('dragging');
+        document.querySelectorAll('.blueprint-field-card').forEach(c => c.classList.remove('dragging'));
+        blueprintState.dragIndex = -1;
+    }
+
+    /**
+     * Save the blueprint to the server.
+     */
+    async function saveBlueprint(collectionName) {
+        // Build blueprint payload from fields array
+        const fields = {};
+        for (const field of blueprintState.fields) {
+            const fieldData = {
+                type: field.type,
+                label: field.label,
+                required: field.required || null,
+                default: field.default,
+                placeholder: field.placeholder || null,
+                help: field.help || null,
+                width: field.width !== '100%' ? field.width : null,
+                readonly: field.readonly || null,
+                hidden: field.hidden || null,
+                pattern: field.pattern || null,
+                min: field.min,
+                max: field.max,
+                maxlength: field.maxlength,
+            };
+
+            // Add options for select/multiselect
+            if (['select', 'multiselect'].includes(field.type) && field.options && field.options.length > 0) {
+                // Convert options to simple key-value for yaml
+                const optionsObj = {};
+                for (const opt of field.options) {
+                    optionsObj[opt.value] = opt.label;
+                }
+                fieldData.options = optionsObj;
+            }
+
+            // Remove null values for cleaner output
+            fieldData = Object.fromEntries(Object.entries(fieldData).filter(([_, v]) => v !== null));
+
+            fields[field.name] = fieldData;
+        }
+
+        const blueprintPayload = { fields };
+
+        showLoading();
+        try {
+            const result = await store.updateCollectionBlueprint(collectionName, blueprintPayload);
+
+            if (result?.success) {
+                showToast('Blueprint saved successfully.', 'success');
+                // Reload collection to get fresh data
+                await store.loadCollection(collectionName);
+            } else {
+                showToast(result?.message || 'Failed to save blueprint.', 'error');
+            }
+        } finally {
+            hideLoading();
+        }
+    }
+
+    /**
+     * Preview the entry form based on current blueprint.
+     */
+    function previewBlueprintForm(collectionName) {
+        // Build a temporary formSchema from the editor fields
+        const formSchema = {};
+        for (const field of blueprintState.fields) {
+            formSchema[field.name] = {
+                type: field.type,
+                label: field.label,
+                name: field.name,
+                required: field.required || false,
+                placeholder: field.placeholder || '',
+                help: field.help || '',
+                width: field.width || '100%',
+                readonly: false,
+                default: field.default,
+                options: field.options || [],
+            };
+        }
+
+        // Render preview in a modal
+        const formHtml = renderEntryForm(formSchema, null, collectionName, '');
+
+        contentArea.insertAdjacentHTML('beforeend', `
+            <div class="modal-overlay" id="blueprint-preview-modal">
+                <div class="modal" style="max-width:700px;">
+                    <div class="modal-header">
+                        <h3>Form Preview</h3>
+                        <button class="modal-close" onclick="closeModal()">&times;</button>
+                    </div>
+                    <div class="modal-body" style="max-height:70vh;overflow-y:auto;">
+                        ${formHtml}
+                    </div>
+                </div>
+            </div>`);
+    }
+
+    // ── Entry Actions ────────────────────────────────────────
+
+    window.saveEntry = async function (collectionName, entryId) {
+        const form = document.getElementById('entry-form');
+        if (!form) return;
+
+        const formData = new FormData(form);
+        const data = {};
+
+        // Process form data - handle multi-select and other special fields
+        for (const [key, value] of formData.entries()) {
+            if (key.endsWith('[]')) {
+                const baseKey = key.slice(0, -2);
+                if (!Array.isArray(data[baseKey])) {
+                    data[baseKey] = [];
+                }
+                data[baseKey].push(value);
+            } else if (Object.prototype.hasOwnProperty.call(data, key)) {
+                // Handle duplicate keys (shouldn't happen with FormData but be safe)
+                if (!Array.isArray(data[key])) {
+                    data[key] = [data[key]];
+                }
+                data[key].push(value);
+            } else {
+                data[key] = value;
+            }
+        }
+
+        showLoading();
+        try {
+            let result;
+            if (entryId) {
+                result = await store.updateEntry(collectionName, entryId, data);
+            } else {
+                result = await store.createEntry(collectionName, data);
+            }
+
+            if (result?.success) {
+                showToast(entryId ? 'Entry updated successfully.' : 'Entry created successfully.', 'success');
+                router.navigate('#/collections/' + collectionName);
+            } else {
+                // Display validation errors
+                const message = result?.message || 'Operation failed.';
+                if (result?.errors) {
+                    const errorDetails = Object.entries(result.errors)
+                        .map(([field, msgs]) => `${field}: ${Array.isArray(msgs) ? msgs.join('; ') : msgs}`)
+                        .join('\n');
+                    showToast(message + '\n' + errorDetails, 'error', 8000);
+                } else {
+                    showToast(message, 'error');
+                }
+            }
+        } finally {
+            hideLoading();
+        }
+    };
+
+    window.deleteEntry = async function (collectionName, entryId) {
+        if (!confirm(`Delete entry "${entryId}"? This cannot be undone.`)) return;
+
+        showLoading();
+        try {
+            const result = await store.deleteEntry(collectionName, entryId);
+            if (result?.success) {
+                showToast(`Entry "${entryId}" deleted.`, 'success');
+                router.navigate('#/collections/' + collectionName);
+            } else {
+                showToast(result?.message || 'Failed to delete entry.', 'error');
+            }
+        } finally {
+            hideLoading();
+        }
+    };
+
+    window.browseFiles = function (fieldName) {
+        // Store the target field so file selection can populate it
+        window._fileInputTarget = fieldName;
+        openFilePickerModal();
+    };
+
+    /**
+     * Open a modal file picker for selecting files to populate form fields.
+     */
+    async function openFilePickerModal() {
+        await store.loadFiles();
+        const files = store.get('files') || [];
+
+        let gridHtml = '';
+        files.forEach(file => {
+            const ext = (file.extension || '').toLowerCase();
+            const fileType = getFileTypeCategory(ext);
+            const thumbUrl = file.thumbnail_url || null;
+            const hasThumb = file.has_thumbnail || false;
+            const fileUrl = `/uploads/${escapeHtml(file.filename)}`;
+
+            let thumbnailHtml = '';
+            if (thumbUrl && hasThumb) {
+                thumbnailHtml = `<img src="${escapeHtml(thumbUrl)}" alt="${escapeHtml(file.filename)}" loading="lazy">`;
+            } else if (fileType === 'image') {
+                thumbnailHtml = `<img src="${fileUrl}" alt="${escapeHtml(file.filename)}" loading="lazy">`;
+            } else {
+                thumbnailHtml = `<div class="file-icon">${getFileIcon(ext)}</div>`;
+            }
+
+            gridHtml += `
+                <div class="file-item" onclick="selectFileForField('${escapeHtml(fileUrl)}', '${escapeHtml(file.filename)}')">
+                    <div class="file-thumbnail">${thumbnailHtml}</div>
+                    <div class="file-info">
+                        <div class="file-name" title="${escapeHtml(file.filename)}">${escapeHtml(file.filename)}</div>
+                        <div class="file-meta">
+                            <span class="file-type-badge ${escapeHtml(fileType)}">${escapeHtml(fileType)}</span>
+                            <span>${escapeHtml(file.sizeHuman || '')}</span>
+                        </div>
+                    </div>
+                </div>`;
+        });
+
+        contentArea.insertAdjacentHTML('beforeend', `
+            <div class="modal-overlay" id="file-picker-modal">
+                <div class="modal file-picker-modal">
+                    <div class="modal-header">
+                        <h3>Select File</h3>
+                        <button class="modal-close" onclick="closeFilePicker()">&times;</button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="file-picker-search">
+                            <input type="text" id="file-picker-search-input" placeholder="Search files..." oninput="filterFilePicker(this.value)">
+                        </div>
+                        <div class="file-picker-grid" id="file-picker-grid">
+                            ${gridHtml || '<p style="padding:1rem;color:var(--color-text-light);">No files available.</p>'}
+                        </div>
+                    </div>
+                </div>
+            </div>`);
+    }
+
+    window.closeFilePicker = function () {
+        document.getElementById('file-picker-modal')?.remove();
+    };
+
+    window.selectFileForField = function (url, filename) {
+        const fieldName = window._fileInputTarget;
+        if (!fieldName) {
+            closeFilePicker();
+            return;
+        }
+        const input = document.getElementById(`field-${fieldName}`);
+        if (input) {
+            input.value = url;
+        }
+        closeFilePicker();
+        showToast(`Selected "${filename}"`, 'success', 2000);
+    };
+
+    window.filterFilePicker = function (query) {
+        const q = query.toLowerCase().trim();
+        const items = document.querySelectorAll('#file-picker-grid .file-item');
+        items.forEach(item => {
+            const name = item.dataset.filename || item.querySelector('.file-name')?.textContent || '';
+            item.style.display = name.toLowerCase().includes(q) ? '' : 'none';
+        });
+    };
+
+    // ── Structure Field Helpers ──────────────────────────────
+
+    function renderStructureBlock(fieldName, structureFields, blockData, index) {
+        let fieldsHtml = '';
+        structureFields.forEach(field => {
+            const val = blockData[field.name] || '';
+            let inputHtml = '';
+            switch (field.type) {
+                case 'textarea':
+                case 'markdown':
+                    inputHtml = `<textarea name="${escapeHtml(fieldName)}[${index}].${escapeHtml(field.name)}" rows="3" placeholder="${escapeHtml(field.label || field.name)}">${escapeHtml(val)}</textarea>`;
+                    break;
+                case 'number':
+                    inputHtml = `<input type="number" name="${escapeHtml(fieldName)}[${index}].${escapeHtml(field.name)}" value="${escapeHtml(val)}" placeholder="${escapeHtml(field.label || field.name)}">`;
+                    break;
+                case 'date':
+                    inputHtml = `<input type="date" name="${escapeHtml(fieldName)}[${index}].${escapeHtml(field.name)}" value="${escapeHtml(val)}">`;
+                    break;
+                case 'time':
+                    inputHtml = `<input type="time" name="${escapeHtml(fieldName)}[${index}].${escapeHtml(field.name)}" value="${escapeHtml(val)}">`;
+                    break;
+                case 'url':
+                    inputHtml = `<input type="url" name="${escapeHtml(fieldName)}[${index}].${escapeHtml(field.name)}" value="${escapeHtml(val)}" placeholder="${escapeHtml(field.label || field.name)}">`;
+                    break;
+                case 'email':
+                    inputHtml = `<input type="email" name="${escapeHtml(fieldName)}[${index}].${escapeHtml(field.name)}" value="${escapeHtml(val)}" placeholder="${escapeHtml(field.label || field.name)}">`;
+                    break;
+                default:
+                    inputHtml = `<input type="text" name="${escapeHtml(fieldName)}[${index}].${escapeHtml(field.name)}" value="${escapeHtml(val)}" placeholder="${escapeHtml(field.label || field.name)}">`;
+            }
+            fieldsHtml += `<div class="structure-field-item"><label>${escapeHtml(field.label || field.name)}</label>${inputHtml}</div>`;
+        });
+        return `<div class="structure-block" data-index="${index}">
+            <div class="structure-block-header">
+                <span>Block ${index + 1}</span>
+                <button type="button" class="structure-remove-btn" onclick="removeStructureBlock('${escapeHtml(fieldName)}', ${index})" title="remove block">×</button>
+            </div>
+            <div class="structure-block-content">
+                ${fieldsHtml}
+            </div>
+        </div>`;
+    }
+
+    window.addStructureBlock = function (fieldName, structureId) {
+        const container = document.getElementById(`${structureId}-blocks`);
+        if (!container) return;
+        const structureField = document.getElementById(structureId);
+        const fields = structureField?.dataset?.fieldsConfig || '[]';
+        // parse fields from the structure field element
+        const blocks = container.querySelectorAll('.structure-block');
+        const newIndex = blocks.length;
+        // get structure fields from the field definition stored in the container
+        const structureFields = JSON.parse(container.dataset.structureFields || '[]');
+        const blockHtml = renderStructureBlock(fieldName, structureFields, {}, newIndex);
+        container.insertAdjacentHTML('beforeend', blockHtml);
+        // scroll to new block
+        const newBlock = container.lastElementChild;
+        newBlock.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+
+    window.removeStructureBlock = function (fieldName, blockIndex) {
+        const container = document.querySelector(`[data-field-name="${escapeHtml(fieldName)}"] .structure-blocks`);
+        if (!container) return;
+        const block = container.querySelector(`.structure-block[data-index="${blockIndex}"]`);
+        if (block) {
+            block.remove();
+            // re-index remaining blocks
+            const blocks = container.querySelectorAll('.structure-block');
+            blocks.forEach((b, i) => {
+                b.dataset.index = i;
+                const headerSpan = b.querySelector('.structure-block-header span');
+                if (headerSpan) headerSpan.textContent = `Block ${i + 1}`;
+                const removeBtn = b.querySelector('.structure-remove-btn');
+                if (removeBtn) removeBtn.onclick = () => removeStructureBlock(fieldName, i);
+            });
+        }
+    };
+
+    // ── Utilities ────────────────────────────────────────────
+
+    function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = String(str ?? '');
+        return div.innerHTML;
+    }
+
+    function getFileIcon(ext) {
+        const map = {
+            jpg: '🖼', jpeg: '🖼', png: '🖼', gif: '🖼', svg: '🖼', webp: '🖼',
+            pdf: '📄', doc: '📝', docx: '📝', txt: '📝',
+            zip: '📦', rar: '📦', '7z': '📦', tar: '📦', gz: '📦',
+            mp4: '🎬', mov: '🎬', avi: '🎬', webm: '🎬',
+            mp3: '🎵', wav: '🎵', ogg: '🎵', flac: '🎵',
+        };
+        return map[(ext || '').toLowerCase()] || '📄';
+    }
+
+    function getFileTypeCategory(ext) {
+        const extLower = (ext || '').toLowerCase();
+        const categories = {
+            image: ['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp', 'bmp', 'ico', 'avif'],
+            document: ['pdf', 'doc', 'docx', 'txt', 'rtf', 'odt', 'xls', 'xlsx', 'csv', 'md', 'html', 'htm', 'xml', 'json', 'yml', 'yaml'],
+            video: ['mp4', 'mov', 'avi', 'webm', 'mkv', 'flv'],
+            audio: ['mp3', 'wav', 'ogg', 'flac', 'aac', 'wma'],
+            archive: ['zip', 'rar', '7z', 'tar', 'gz', 'bz2'],
+        };
+        for (const [category, extensions] of Object.entries(categories)) {
+            if (extensions.includes(extLower)) return category;
+        }
+        return 'other';
+    }
+
+    function setActiveNav(route) {
+        navLinks.forEach(l => {
+            l.classList.toggle('active', l.dataset.route === route);
+        });
+    }
+
+    /**
+     * Show a toast notification with icon, type, and auto-dismiss progress bar.
+     * @param {string} message - The message text
+     * @param {string} [type='info'] - Type: success, error, warning, info
+     * @param {number} [duration=4000] - Auto-dismiss duration in ms
+     */
+    function showToast(message, type, duration) {
+        type = type || 'info';
+        duration = duration || 4000;
+
+        // Ensure toast container exists
+        let container = document.querySelector('.toast-container');
+        if (!container) {
+            container = document.createElement('div');
+            container.className = 'toast-container';
+            document.body.appendChild(container);
+        }
+
+        const toast = document.createElement('div');
+        toast.className = `toast ${type}`;
+
+        const icons = {
+            success: '<path d="M20 6L9 17l-5-5"/>',
+            error: '<circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>',
+            warning: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+            info: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
+        };
+
+        const titles = {
+            success: 'Success',
+            error: 'Error',
+            warning: 'Warning',
+            info: 'Info',
+        };
+
+        toast.innerHTML = `
+            <svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${icons[type] || icons.info}</svg>
+            <div class="toast-content">
+                <div class="toast-title">${escapeHtml(titles[type] || titles.info)}</div>
+                <div class="toast-message">${escapeHtml(message)}</div>
+            </div>
+            <button class="toast-close" onclick="this.closest('.toast').remove()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+            <div class="toast-progress"></div>
+        `;
+
+        container.appendChild(toast);
+
+        // Auto-dismiss with animation
+        setTimeout(() => {
+            toast.classList.add('removing');
+            setTimeout(() => toast.remove(), 300);
+        }, duration);
+    }
+
+    /**
+     * Show a full-screen loading overlay.
+     */
+    function showLoading() {
+        let overlay = document.querySelector('.loading-overlay');
+        if (!overlay) {
+            overlay = document.createElement('div');
+            overlay.className = 'loading-overlay';
+            overlay.innerHTML = '<div class="spinner"></div>';
+            document.body.appendChild(overlay);
+        }
+    }
+
+    /**
+     * Hide the loading overlay.
+     */
+    function hideLoading() {
+        const overlay = document.querySelector('.loading-overlay');
+        if (overlay) overlay.remove();
+    }
+
+    /**
+     * Copy a URL to clipboard and show visual feedback.
+     * @param {string} url - The URL to copy
+     * @param {HTMLElement} btn - The button element for feedback
+     */
+    window.copyUrl = async function(url, btn) {
+        try {
+            await navigator.clipboard.writeText(url);
+            btn.classList.add('copied');
+            const originalHtml = btn.innerHTML;
+            btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>';
+            showToast('URL copied to clipboard.', 'success', 2000);
+            setTimeout(() => {
+                btn.classList.remove('copied');
+                btn.innerHTML = originalHtml;
+            }, 1500);
+        } catch (err) {
+            // Fallback for older browsers
+            const textarea = document.createElement('textarea');
+            textarea.value = url;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            btn.classList.add('copied');
+            showToast('URL copied to clipboard.', 'success', 2000);
+            setTimeout(() => btn.classList.remove('copied'), 1500);
+        }
+    };
+
+    // ── Collection Actions ─────────────────────────────────────
+
+    window.deleteCollection = async function (name) {
+        if (!confirm(`Delete collection "${name}" and all its entries? This cannot be undone.`)) return;
+
+        showLoading();
+        try {
+            const result = await store.deleteCollection(name);
+            if (result?.success) {
+                showToast(`Collection "${name}" deleted.`, 'success');
+                router.navigate('#/collections');
+            } else {
+                showToast(result?.message || 'Failed to delete collection.', 'error');
+            }
+        } finally {
+            hideLoading();
+        }
+    };
+
+    window.showCollectionSettings = async function (name) {
+        // Load collection data
+        await store.loadCollection(name);
+        const collection = store.get('currentCollection') || {};
+        const config = collection.config || {};
+
+        contentArea.insertAdjacentHTML('beforeend', `
+            <div class="modal-overlay" id="collection-settings-modal">
+                <div class="modal" style="max-width:500px;">
+                    <div class="modal-header">
+                        <h3>Collection Settings: ${escapeHtml(name)}</h3>
+                        <button class="modal-close" onclick="closeCollectionSettings()">&times;</button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="form-field">
+                            <label>Name</label>
+                            <input type="text" id="settings-col-name" value="${escapeHtml(name)}" disabled style="background:var(--color-bg);opacity:0.7;">
+                            <div class="help-text">Collection name cannot be changed.</div>
+                        </div>
+                        <div class="form-field">
+                            <label>Title</label>
+                            <input type="text" id="settings-col-title" value="${escapeHtml(config.name || name)}" placeholder="Collection title">
+                        </div>
+                        <div class="form-field">
+                            <label>Template</label>
+                            <input type="text" id="settings-col-template" value="${escapeHtml(config.template || '')}" placeholder="Frontend template name">
+                            <div class="help-text">Template used to render collection listing pages.</div>
+                        </div>
+                        <div class="form-field">
+                            <label>Entry Template</label>
+                            <input type="text" id="settings-col-entry-template" value="${escapeHtml(config.entryTemplate || '')}" placeholder="Individual entry template">
+                            <div class="help-text">Template used to render individual entry pages.</div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-outline" onclick="closeCollectionSettings()">Cancel</button>
+                        <button class="btn btn-primary" onclick="saveCollectionSettings('${escapeHtml(name)}')">Save Settings</button>
+                    </div>
+                </div>
+            </div>`);
+    };
+
+    window.closeCollectionSettings = function () {
+        document.getElementById('collection-settings-modal')?.remove();
+    };
+
+    window.saveCollectionSettings = async function (name) {
+        const titleEl = document.getElementById('settings-col-title');
+        const templateEl = document.getElementById('settings-col-template');
+        const entryTemplateEl = document.getElementById('settings-col-entry-template');
+
+        const data = {
+            title: titleEl ? titleEl.value.trim() : '',
+            template: templateEl ? templateEl.value.trim() : '',
+            entryTemplate: entryTemplateEl ? entryTemplateEl.value.trim() : '',
+        };
+
+        showLoading();
+        try {
+            const result = await store.updateCollection(name, data);
+            closeCollectionSettings();
+            if (result?.success) {
+                showToast('Collection settings saved.', 'success');
+                router.navigate('#/collections');
+            } else {
+                showToast(result?.message || 'Failed to save settings.', 'error');
+            }
+        } finally {
+            hideLoading();
+        }
+    };
+
+    // ── Image Lightbox ─────────────────────────────────────────
+
+    window.openImageLightbox = function (url, filename, size, type, date) {
+        contentArea.insertAdjacentHTML('beforeend', `
+            <div class="modal-overlay" id="image-lightbox" onclick="if(event.target===this)closeLightbox()">
+                <div class="lightbox">
+                    <button class="lightbox-close" onclick="closeLightbox()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                    <div class="lightbox-image-container">
+                        <img src="${escapeHtml(url)}" alt="${escapeHtml(filename)}" id="lightbox-image">
+                    </div>
+                    <div class="lightbox-metadata">
+                        <div class="lightbox-filename">${escapeHtml(filename)}</div>
+                        <div class="lightbox-details">
+                            ${size ? `<span>Size: ${escapeHtml(size)}</span>` : ''}
+                            ${type ? `<span>Type: ${escapeHtml(type)}</span>` : ''}
+                            ${date ? `<span>Date: ${escapeHtml(date)}</span>` : ''}
+                        </div>
+                        <div class="lightbox-actions">
+                            <button class="btn btn-sm btn-outline" onclick="copyUrl('${escapeHtml(url)}', this)">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                                Copy URL
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>`);
+    };
+
+    window.closeLightbox = function () {
+        document.getElementById('image-lightbox')?.remove();
+    };
+
+    // ── Collection Duplication ─────────────────────────────────
+
+    window.duplicateCollection = async function (name) {
+        const newName = prompt(`Enter a name for the duplicate of "${name}":`, `${name}-copy`);
+        if (!newName || newName.trim() === '') return;
+        const trimmed = newName.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-');
+        if (trimmed === name) {
+            showToast('New name must be different from original.', 'error');
+            return;
+        }
+        try {
+            const result = await store.duplicateCollection(name, trimmed);
+            if (result?.success) {
+                showToast(`Collection "${trimmed}" created.`, 'success');
+                // reload collections list
+                await store.loadCollections();
+                renderCollections();
+            } else {
+                showToast(result?.error || 'Failed to duplicate collection.', 'error');
+            }
+        } catch (err) {
+            showToast('Failed to duplicate collection.', 'error');
+        }
+    };
+
+    // ── Blueprint Presets ──────────────────────────────────────
+
+    const BLUEPRINT_PRESETS = {
+        'blog-post': {
+            title: 'Blog Post',
+            description: 'Standard blog article with metadata',
+            fields: [
+                { name: 'title', type: 'text', label: 'Title', required: true },
+                { name: 'date', type: 'date', label: 'Date', required: true },
+                { name: 'author', type: 'text', label: 'Author' },
+                { name: 'excerpt', type: 'textarea', label: 'Excerpt' },
+                { name: 'content', type: 'markdown', label: 'Content', required: true },
+                { name: 'tags', type: 'tags', label: 'Tags' },
+                { name: 'featured_image', type: 'image', label: 'Featured Image' },
+            ]
+        },
+        'portfolio-item': {
+            title: 'Portfolio Item',
+            description: 'Project showcase with client info',
+            fields: [
+                { name: 'title', type: 'text', label: 'Title', required: true },
+                { name: 'client', type: 'text', label: 'Client' },
+                { name: 'description', type: 'textarea', label: 'Description', required: true },
+                { name: 'images', type: 'image', label: 'Images' },
+                { name: 'technologies', type: 'tags', label: 'Technologies' },
+                { name: 'live_url', type: 'url', label: 'Live URL' },
+            ]
+        },
+        'team-member': {
+            title: 'Team Member',
+            description: 'Staff profile with contact details',
+            fields: [
+                { name: 'name', type: 'text', label: 'Name', required: true },
+                { name: 'role', type: 'text', label: 'Role' },
+                { name: 'bio', type: 'textarea', label: 'Bio' },
+                { name: 'photo', type: 'image', label: 'Photo' },
+                { name: 'email', type: 'email', label: 'Email' },
+                { name: 'social_links', type: 'url', label: 'Social Links' },
+            ]
+        },
+        'product': {
+            title: 'Product',
+            description: 'E-commerce product listing',
+            fields: [
+                { name: 'name', type: 'text', label: 'Name', required: true },
+                { name: 'price', type: 'number', label: 'Price' },
+                { name: 'description', type: 'textarea', label: 'Description', required: true },
+                { name: 'images', type: 'image', label: 'Images' },
+                { name: 'categories', type: 'tags', label: 'Categories' },
+                { name: 'sku', type: 'text', label: 'SKU' },
+            ]
+        },
+        'event': {
+            title: 'Event',
+            description: 'Event with date, time and location',
+            fields: [
+                { name: 'title', type: 'text', label: 'Title', required: true },
+                { name: 'date', type: 'date', label: 'Date', required: true },
+                { name: 'time', type: 'time', label: 'Time' },
+                { name: 'location', type: 'text', label: 'Location' },
+                { name: 'description', type: 'textarea', label: 'Description', required: true },
+                { name: 'image', type: 'image', label: 'Image' },
+                { name: 'ticket_url', type: 'url', label: 'Ticket URL' },
+            ]
+        },
+    };
+
+    function openPresetModal() {
+        const presets = Object.entries(BLUEPRINT_PRESETS);
+        let cardsHtml = presets.map(([key, preset]) => `
+            <div class="preset-card" onclick="loadPreset('${key}')">
+                <h4>${escapeHtml(preset.title)}</h4>
+                <p>${escapeHtml(preset.description)}</p>
+                <span class="preset-field-count">${preset.fields.length} fields</span>
+            </div>
+        `).join('');
+
+        document.body.insertAdjacentHTML('beforeend', `
+            <div class="modal-overlay preset-modal" id="preset-modal">
+                <div class="modal-content" style="max-width:600px;">
+                    <div class="modal-header">
+                        <h3>Load Blueprint Preset</h3>
+                        <button class="modal-close" onclick="closePresetModal()">×</button>
+                    </div>
+                    <div class="preset-grid">
+                        ${cardsHtml}
+                    </div>
+                </div>
+            </div>
+        `);
+    }
+
+    window.closePresetModal = function () {
+        document.getElementById('preset-modal')?.remove();
+    };
+
+    window.loadPreset = function (presetKey) {
+        const preset = BLUEPRINT_PRESETS[presetKey];
+        if (!preset) return;
+
+        // check for duplicate field names
+        const existingNames = blueprintState.fields.map(f => f.name);
+        const duplicates = preset.fields.filter(f => existingNames.includes(f.name));
+
+        if (duplicates.length > 0) {
+            const dupNames = duplicates.map(d => d.name).join('", "');
+            const proceed = confirm(
+                `The following fields already exist and will be skipped: "${dupNames}".\n\nContinue loading the preset?`
+            );
+            if (!proceed) return;
+        }
+
+        // merge fields, skipping duplicates
+        const newFields = preset.fields.filter(f => !existingNames.includes(f.name));
+        blueprintState.fields = [...blueprintState.fields, ...newFields];
+
+        // update UI
+        const fieldList = document.getElementById('blueprint-field-list');
+        if (fieldList) {
+            fieldList.innerHTML = renderFieldList();
+            // re-attach drag and drop
+            initDragAndDrop();
+        }
+
+        // switch to first new field
+        if (newFields.length > 0) {
+            const newIndex = blueprintState.fields.length - newFields.length;
+            blueprintState.activeFieldIndex = newIndex;
+            const main = document.getElementById('blueprint-editor-main');
+            if (main) {
+                main.innerHTML = renderFieldConfigPanel(blueprintState.fields[newIndex], newIndex);
+            }
+        }
+
+        // update field count in sidebar
+        const countEl = document.querySelector('.blueprint-editor-sidebar h4');
+        if (countEl) countEl.textContent = `Fields (${blueprintState.fields.length})`;
+
+        closePresetModal();
+        showToast(`Loaded "${preset.title}" preset (${newFields.length} new fields).`, 'success');
+    };
+
+    // ── Entry Sort ─────────────────────────────────────────────
+
+    window.sortEntries = function (collectionName, sortValue) {
+        const entries = store.get('entries') || [];
+        const [field, dir] = sortValue.split('-');
+        const reverse = dir === 'desc' ? -1 : 1;
+
+        const sorted = [...entries].sort((a, b) => {
+            let valA, valB;
+
+            switch (field) {
+                case 'date':
+                    valA = a.date || '';
+                    valB = b.date || '';
+                    break;
+                case 'title':
+                    valA = (a.title || a.slug || '').toLowerCase();
+                    valB = (b.title || b.slug || '').toLowerCase();
+                    break;
+                case 'status':
+                    valA = a.status || 'draft';
+                    valB = b.status || 'draft';
+                    break;
+                default:
+                    return 0;
+            }
+
+            if (valA < valB) return -1 * reverse;
+            if (valA > valB) return 1 * reverse;
+            return 0;
+        });
+
+        // Re-render table with sorted entries
+        const tbody = document.getElementById('entries-tbody');
+        if (tbody) {
+            let html = '';
+            if (sorted.length === 0) {
+                html = '<tr><td colspan="4" class="text-center">No entries yet. Create your first entry!</td></tr>';
+            } else {
+                sorted.forEach(entry => {
+                    const title = entry.title || entry.slug || 'Untitled';
+                    const date = entry.date || '';
+                    const status = entry.status || 'draft';
+                    const entryId = entry.slug || entry.id || '';
+                    html += `
+                        <tr>
+                            <td>
+                                <a href="#/collections/${escapeHtml(collectionName)}/entries/${escapeHtml(entryId)}" class="page-title-link">${escapeHtml(title)}</a>
+                            </td>
+                            <td>${escapeHtml(date)}</td>
+                            <td><span class="entry-status ${escapeHtml(status)}">${escapeHtml(status)}</span></td>
+                            <td>
+                                <div class="page-actions">
+                                    <a href="#/collections/${escapeHtml(collectionName)}/entries/${escapeHtml(entryId)}" class="btn btn-sm btn-outline">Edit</a>
+                                    <button class="btn btn-sm btn-danger" onclick="deleteEntry('${escapeHtml(collectionName)}','${escapeHtml(entryId)}')">Delete</button>
+                                </div>
+                            </td>
+                        </tr>`;
+                });
+            }
+            tbody.innerHTML = html;
+        }
+    };
+
+    // ── Init ─────────────────────────────────────────────────
+
+    function init() {
+        // Auth state is injected by panel/index.php before this script loads
+        const isLoggedIn = window.cms_is_logged_in === true;
+        const username   = window.cms_username || '';
+
+        if (isLoggedIn && username) {
+            showApp(username);
+            const hash = window.location.hash;
+            if (!hash || hash === '#' || hash === '#/') {
+                router.navigate('#/pages');
+            } else {
+                router.start();
+            }
+        } else {
+            showLogin();
+            router.start();
+        }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+
+})();

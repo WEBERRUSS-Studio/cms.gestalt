@@ -1,0 +1,50 @@
+name: Team
+template: team
+entryTemplate: team-member.php
+softDeletes: false
+revisions: false
+blueprint:
+  fields:
+    title:
+      type: text
+      label: Title
+      required: true
+    slug:
+      type: text
+      label: Slug
+    excerpt:
+      type: textarea
+      label: Excerpt
+      rows: 3
+    content:
+      type: markdown
+      label: Content
+    image:
+      type: image
+      label: Image
+      accept: image/*
+    tags:
+      type: tags
+      label: Tags
+    status:
+      type: select
+      label: Status
+      default: published
+      options:
+        published: Published
+        draft: Draft
+    role:
+      type: text
+      label: Role
+    department:
+      type: text
+      label: Department
+    email:
+      type: email
+      label: Email
+    phone:
+      type: text
+      label: Phone
+    socialLinks:
+      type: text
+      label: Social Links

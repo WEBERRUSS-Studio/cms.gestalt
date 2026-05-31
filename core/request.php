@@ -1,0 +1,333 @@
+<?php
+
+/**
+ * gestalt - HTTP request
+ * 
+ * Handles HTTP request parsing and input access.
+ */
+
+class request
+{
+    protected static ?self $instance = null;
+    
+    protected string $method;
+    protected string $uri;
+    protected string $pathInfo;
+    protected string $queryString = '';
+    protected array $params = [];
+    protected array $get;
+    protected array $post;
+    protected array $headers = [];
+    protected array $cookies = [];
+    protected array $files = [];
+    protected ?array $jsonBody = null;
+
+    protected function __construct()
+    {
+        $this->method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+        
+        // Handle method spoofing
+        if ($this->method === 'POST' && isset($_POST['_method'])) {
+            $this->method = strtoupper($_POST['_method']);
+        }
+        
+        $this->uri = $_SERVER['REQUEST_URI'] ?? '/';
+        
+        // Parse path info and query string
+        $parts = parse_url($this->uri);
+        $this->pathInfo = $parts['path'] ?? '/';
+        $this->queryString = $parts['query'] ?? '';
+        
+        // Strip the base path (subdirectory) from the URI
+        // When running in a subdirectory like /00_essay/, we need to detect and remove it
+        // Use PHP_SELF for reliable base path detection (mod_rewrite may strip prefix from SCRIPT_NAME)
+        if (isset($_SERVER['PHP_SELF'])) {
+            $phpSelf = $_SERVER['PHP_SELF'];
+            $basePath = dirname($phpSelf);
+            if ($basePath !== '.' && $basePath !== '/' && strlen($basePath) > 0) {
+                if (strpos($this->pathInfo, $basePath) === 0) {
+                    $this->pathInfo = substr($this->pathInfo, strlen($basePath)) ?: '/';
+                }
+            }
+        }
+        
+        // Fallback: try SCRIPT_NAME if PHP_SELF didn't work
+        if ($this->pathInfo !== ($_SERVER['REQUEST_URI'] ?? '/') && isset($_SERVER['SCRIPT_NAME'])) {
+            $scriptName = parse_url($_SERVER['SCRIPT_NAME'], PHP_URL_PATH);
+            if ($scriptName && $scriptName !== '/' && strpos($this->pathInfo, $scriptName) === 0) {
+                $basePath = dirname($scriptName);
+                if ($basePath !== '.' && strlen($basePath) > 0) {
+                    $this->pathInfo = substr($this->pathInfo, strlen($basePath)) ?: '/';
+                } else {
+                    $this->pathInfo = str_replace($scriptName, '', $this->pathInfo) ?: '/';
+                }
+            } elseif (isset($_SERVER['SCRIPT_FILENAME'])) {
+                $docRoot = $_SERVER['DOCUMENT_ROOT'] ?? '';
+                $scriptFile = str_replace('\\', '/', $_SERVER['SCRIPT_FILENAME']);
+                $docRoot = rtrim(str_replace('\\', '/', $docRoot), '/');
+                
+                if ($docRoot && strpos($scriptFile, $docRoot) === 0) {
+                    $relative = ltrim(substr($scriptFile, strlen($docRoot)), '/\\');
+                    $baseDir = dirname($relative);
+                    
+                    if ($baseDir && $baseDir !== '.') {
+                        $basePath = '/' . str_replace('\\', '/', $baseDir);
+                        if (strpos('/' . ltrim($this->pathInfo, '/'), ltrim($basePath, '/')) === 0 || strpos($this->pathInfo, $basePath) === 0) {
+                            $this->pathInfo = preg_replace('/^' . preg_quote($basePath, '/') . '?/', '', $this->pathInfo) ?: '/';
+                        }
+                    }
+                }
+            }
+        }
+        
+        $this->get = $_GET;
+        $this->post = $_POST;
+        $this->cookies = $_COOKIE;
+        $this->files = $_FILES;
+        
+        // Parse additional headers
+        if (function_exists('getallheaders')) {
+            $this->headers = getallheaders();
+        } else {
+            foreach ($_SERVER as $key => $value) {
+                if (strpos($key, 'HTTP_') === 0) {
+                    $key = str_replace(' ', '-', ucwords(strtolower(str_replace('_', ' ', substr($key, 5)))));
+                    $this->headers[$key] = $value;
+                }
+            }
+        }
+        
+        // Handle method spoofing for PUT, PATCH, DELETE
+        $putPath = preg_replace('/\?.*/', '', $this->uri);
+        if (in_array($this->method, ['PUT', 'PATCH', 'DELETE']) && strpos($putPath, '/api/') === 0) {
+            // Parse body for PUT/PATCH requests
+            $rawBody = file_get_contents('php://input');
+            
+            $contentType = $this->header('content-type', '');
+            
+            if (strpos($contentType, 'application/json') !== false) {
+                $this->jsonBody = json_decode($rawBody, true) ?? [];
+            } else {
+                parse_str($rawBody, $parsed);
+                $this->post = array_merge($this->post, $parsed);
+            }
+        }
+    }
+
+    /**
+     * Get the current request instance
+     */
+    public static function create(): self
+    {
+        if (self::$instance === null) {
+            self::$instance = new self();
+        }
+        
+        return self::$instance;
+    }
+
+    /**
+     * Get the request method
+     */
+    public function method(): string
+    {
+        return $this->method;
+    }
+
+    /**
+     * Check if the request method is of given type
+     */
+    public function isMethod(string $method): bool
+    {
+        return strtoupper($this->method) === strtoupper($method);
+    }
+
+    /**
+     * Get the request URI
+     */
+    public function uri(): string
+    {
+        return $this->uri;
+    }
+
+    /**
+     * Get the path info
+     */
+    public function path(): string
+    {
+        return $this->pathInfo;
+    }
+
+    /**
+     * Get the query string
+     */
+    public function queryString(): string
+    {
+        return $this->queryString;
+    }
+
+    /**
+     * Get all GET parameters
+     */
+    public function all(): array
+    {
+        return array_merge($this->get, $this->post);
+    }
+
+    /**
+     * Get an input parameter
+     */
+    public function get(string $key, mixed $default = null): mixed
+    {
+        // Check POST first, then GET
+        $value = $this->post[$key] ?? null;
+        if ($value !== null) {
+            return $value;
+        }
+        
+        return $this->get[$key] ?? $default;
+    }
+
+    /**
+     * Get an input parameter from POST only
+     */
+    public function post(string $key, mixed $default = null): mixed
+    {
+        return $this->post[$key] ?? $default;
+    }
+
+    /**
+     * Get an input parameter from GET only
+     */
+    public function query(string $key, mixed $default = null): mixed
+    {
+        return $this->get[$key] ?? $default;
+    }
+
+    /**
+     * Get JSON body input
+     */
+    public function json(?string $key = null, mixed $default = null): mixed
+    {
+        if ($key === null) {
+            return $this->jsonBody ?? [];
+        }
+        
+        $json = $this->jsonBody ?? [];
+        return arr::get($json, $key, $default);
+    }
+
+    /**
+     * Get a cookie value
+     */
+    public function cookie(string $key, mixed $default = null): mixed
+    {
+        return $this->cookies[$key] ?? $default;
+    }
+
+    /**
+     * Get all uploaded files
+     */
+    public function file(string $key): array
+    {
+        return $this->files[$key] ?? [];
+    }
+
+    /**
+     * Get a header value
+     */
+    public function header(string $key, mixed $default = null): mixed
+    {
+        $headers = array_change_key_case($this->headers, CASE_LOWER);
+        return $headers[str_replace('-', '_', $key)] ?? $default;
+    }
+
+    /**
+     * Check if the request is an AJAX request
+     */
+    public function ajax(): bool
+    {
+        return strtolower($this->header('x-requested-header', '')) === 'xmlhttprequest'
+            || strtolower($this->header('x-requested-with', '')) === 'xmlhttprequest';
+    }
+
+    /**
+     * Check if the request is a JSON request
+     */
+    public function wantsJson(): bool
+    {
+        $accept = strtolower($this->header('accept', ''));
+        
+        return strpos($accept, 'application/json') !== false 
+            || ($accept === '' && $this->ajax());
+    }
+
+    /**
+     * Get the full URL
+     */
+    public function url(): string
+    {
+        $scheme = $this->scheme();
+        $host = $this->header('host', 'localhost');
+        
+        return $scheme . '://' . $host . $this->uri;
+    }
+
+    /**
+     * Get the request scheme
+     */
+    public function scheme(): string
+    {
+        if ($this->header('x-forwarded-proto') === 'https') {
+            return 'https';
+        }
+        
+        return isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http';
+    }
+
+    /**
+     * Get the client IP address
+     */
+    public function ip(): ?string
+    {
+        return $_SERVER['REMOTE_ADDR'] ?? null;
+    }
+
+    /**
+     * Get a sanitized input parameter.
+     *
+     * @param string $key The input key.
+     * @param string $type The sanitization type: 'string', 'email', 'url', 'int', 'float', or 'html'.
+     * @return mixed The sanitized value, or null if not found.
+     */
+    public function sanitize(string $key, string $type = 'string'): mixed
+    {
+        $value = $this->get($key);
+        if ($value === null) {
+            return null;
+        }
+        return match (strtolower($type)) {
+            'email' => sanitizer::email($value),
+            'url' => sanitizer::url($value),
+            'int' => sanitizer::int($value),
+            'float' => sanitizer::float($value),
+            'html' => sanitizer::html($value),
+            default => sanitizer::string($value),
+        };
+    }
+
+    /**
+     * Get an array of sanitized values based on rules.
+     *
+     * @param array $rules Map of key => type (e.g. ['name' => 'string', 'email' => 'email', 'age' => 'int']).
+     * @return array The sanitized values.
+     */
+    public function validated(array $rules): array
+    {
+        $result = [];
+        foreach ($rules as $key => $type) {
+            $result[$key] = $this->sanitize($key, $type);
+        }
+        return $result;
+    }
+}

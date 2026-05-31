@@ -1,0 +1,275 @@
+/**
+ * api client - fetch wrapper for gestalt api calls
+ */
+
+class ApiClient {
+    constructor() {
+        // BASE_URL is injected by panel/index.php, e.g. '/00_essay'
+        this.base = (typeof window !== 'undefined' && window.BASE_URL) ? window.BASE_URL : '';
+    }
+
+    /** Prepend base URL to an absolute path. */
+    path(p) {
+        return this.base + p;
+    }
+
+    /**
+     * Make a GET request
+     */
+    async get(endpoint, params = {}) {
+        const url = new URL(endpoint, window.location.origin);
+        
+        Object.keys(params).forEach(key => {
+            url.searchParams.append(key, params[key]);
+        });
+
+        return this.request(url.pathname + url.search, { method: 'GET' });
+    }
+
+    /**
+     * Make a POST request with JSON data
+     */
+    async post(endpoint, data = {}) {
+        const formData = new FormData();
+        
+        Object.keys(data).forEach(key => {
+            formData.append(key, data[key]);
+        });
+
+        return this.request(endpoint, {
+            method: 'POST',
+            body: formData
+        });
+    }
+
+    /**
+     * Make a POST request with JSON body (for API)
+     */
+    async postJson(endpoint, data = {}) {
+        return this.request(endpoint, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(data)
+        });
+    }
+
+    /**
+     * Make a DELETE request
+     */
+    async delete(endpoint, data = {}) {
+        const formData = new FormData();
+        
+        Object.keys(data).forEach(key => {
+            formData.append('_' + key, data[key]);
+        });
+
+        return this.request(endpoint, {
+            method: 'POST',
+            body: formData
+        });
+    }
+
+    /**
+     * Upload a file
+     */
+    async upload(endpoint, file, extraData = {}) {
+        const formData = new FormData();
+        formData.append('file', file);
+        
+        Object.keys(extraData).forEach(key => {
+            formData.append(key, extraData[key]);
+        });
+
+        return this.request(endpoint, {
+            method: 'POST',
+            body: formData
+        });
+    }
+
+    /**
+     * Base request method
+     */
+    async request(url, options = {}) {
+        const method = options.method || 'GET';
+        const headers = options.headers || {};
+        
+        // Add CSRF token for state-changing requests
+        if (method !== 'GET') {
+            const token = this.getCsrfToken();
+            if (token) {
+                headers['X-CSRF-Token'] = token;
+            }
+        }
+
+        try {
+            const response = await fetch(url, {
+                ...options,
+                headers: {
+                    ...headers,
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+
+            // Read raw body first to detect empty responses
+            const rawBody = await response.text();
+
+            // Guard against empty response (backend crash, PHP fatal error, etc.)
+            if (!rawBody || rawBody.trim() === '') {
+                throw new Error(`Server returned an empty response (HTTP ${response.status}). The backend may have crashed.`);
+            }
+
+            // Parse JSON only when body is non-empty
+            let data;
+            try {
+                data = JSON.parse(rawBody);
+            } catch (parseError) {
+                // If JSON parse fails, the backend returned non-JSON (likely an error page)
+                throw new Error(`Server returned invalid JSON (HTTP ${response.status}): ${rawBody.substring(0, 200)}`);
+            }
+
+            if (!response.ok) {
+                throw new Error(data.message || 'Request failed');
+            }
+
+            // Handle unauthorized - redirect to login
+            if (response.status === 401 && !url.includes('/login')) {
+                window.location.hash = '#/login';
+                throw new Error('Unauthorized');
+            }
+
+            return data;
+        } catch (error) {
+            console.error('API Error:', error);
+            throw error;
+        }
+    }
+
+    /**
+     * Get CSRF token from meta tag or cookie
+     */
+    getCsrfToken() {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        return meta ? meta.content : null;
+    }
+
+    // ===================================
+    // Convenience Methods
+    // ===================================
+
+    async login(username, password) {
+        return this.post(this.path('/api/login'), { username, password });
+    }
+
+    async logout() {
+        return this.post(this.path('/api/logout'), {});
+    }
+
+    async getPages() {
+        return this.get(this.path('/api/pages/'));
+    }
+
+    async getPage(slug) {
+        return this.get(this.path('/api/pages/show.php'), { slug });
+    }
+
+    async createPage(data) {
+        return this.post(this.path('/api/pages/create.php'), data);
+    }
+
+    async updatePage(slug, data) {
+        data._slug = slug;
+        return this.post(this.path('/api/pages/update.php'), data);
+    }
+
+    async deletePage(slug) {
+        return this.delete(this.path('/api/pages/delete.php'), { slug });
+    }
+
+    async getFiles(subdir = '') {
+        return this.get(this.path('/api/files/'), { subdir });
+    }
+
+    async uploadFile(file, subdir = '') {
+        return this.upload(this.path('/api/files/upload.php'), file, { subdir });
+    }
+
+    async deleteFile(filename) {
+        return this.delete(this.path('/api/files/delete.php'), { filename });
+    }
+
+    async renameFile(oldName, newName) {
+        return this.post(this.path('/api/files/rename.php'), { oldName, newName });
+    }
+
+    async createFolder(name, subdir = '') {
+        return this.post(this.path('/api/files/folders.php'), { name, subdir });
+    }
+
+    async getSiteConfig() {
+        return this.get(this.path('/api/site.php'));
+    }
+
+    // ── Collections ──────────────────────────────────────────
+
+    async getCollections() {
+        return this.get(this.path('/api/collections/'));
+    }
+
+    async getCollection(name) {
+        return this.get(this.path('/api/collections/show.php'), { name });
+    }
+
+    async createCollection(data) {
+        return this.post(this.path('/api/collections/create.php'), data);
+    }
+
+    async updateCollection(name, data) {
+        data._name = name;
+        return this.post(this.path('/api/collections/update.php'), data);
+    }
+
+    async updateCollectionBlueprint(name, blueprint) {
+        return this.post(this.path('/api/collections/update.php'), {
+            _name: name,
+            blueprint: JSON.stringify(blueprint)
+        });
+    }
+
+    async deleteCollection(name) {
+        return this.delete(this.path('/api/collections/delete.php'), { name });
+    }
+
+    async duplicateCollection(name, newName) {
+        return this.post(this.path('/api/collections/duplicate.php'), { name, newName });
+    }
+
+    // ── Entries ──────────────────────────────────────────────
+
+    async getEntries(collectionName) {
+        return this.get(this.path('/api/entries/'), { collection: collectionName });
+    }
+
+    async getEntry(collectionName, entryId) {
+        return this.get(this.path('/api/entries/show.php'), { collection: collectionName, entryId });
+    }
+
+    async createEntry(data) {
+        return this.post(this.path('/api/entries/create.php'), data);
+    }
+
+    async updateEntry(collectionName, entryId, data) {
+        data.collection = collectionName;
+        data.entryId = entryId;
+        data._slug = entryId;
+        return this.post(this.path('/api/entries/update.php'), data);
+    }
+
+    async deleteEntry(collectionName, entryId) {
+        return this.delete(this.path('/api/entries/delete.php'), { collection: collectionName, entryId });
+    }
+}
+
+// Global API instance
+const api = new ApiClient();

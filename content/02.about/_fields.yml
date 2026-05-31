@@ -1,0 +1,15 @@
+fields:
+  title:
+    type: text
+    required: true
+  content:
+    type: textarea
+    buttons:
+      - bold
+      - italic
+      - links
+  template:
+    type: select
+    default: default
+    options:
+      default: Default Page

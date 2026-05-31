@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="<?= $site->option('site.language', 'en') ?>">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="<?= htmlspecialchars($site->option('site.description', ''), ENT_QUOTES) ?>">
+    <title><?= htmlspecialchars($page->title(), ENT_QUOTES) ?> - <?= htmlspecialchars($site->option('site.title', 'My Website'), ENT_QUOTES) ?></title>
+    <link rel="stylesheet" href="<?= url('style.css') ?>">
+</head>
+<body>
+    <?php echo snippet('header', [], true) ?>
+
+    <main class="container">
+        <article class="page-content">
+            <h1><?= htmlspecialchars($page->title(), ENT_QUOTES) ?></h1>
+
+            <?php if ($page->subtitle()): ?>
+                <p class="subtitle"><?= htmlspecialchars($page->subtitle(), ENT_QUOTES) ?></p>
+            <?php endif; ?>
+
+            <div class="content">
+                <?= str::markdown($page->content('content')) ?>
+            </div>
+        </article>
+    </main>
+
+    <?php echo snippet('footer', [], true) ?>
+</body>
+</html>

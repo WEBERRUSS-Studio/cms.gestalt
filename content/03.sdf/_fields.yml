@@ -1,0 +1,9 @@
+fields:
+  title:
+    type: text
+    required: true
+  content:
+    type: textarea
+  template:
+    type: select
+    default: team-member

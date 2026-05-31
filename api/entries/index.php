@@ -1,0 +1,82 @@
+<?php
+
+/**
+ * gestalt - API Entries List
+ *
+ * Returns entries for a given collection.
+ */
+
+// bootstrap gestalt core
+require_once __DIR__ . '/../bootstrap.php';
+
+header('content-Type: application/json');
+
+auth::require();
+
+$collectionName = $_GET['collection'] ?? $_POST['collection'] ?? '';
+$status = $_GET['status'] ?? null;
+$tag = $_GET['tag'] ?? null;
+$sort = $_GET['sort'] ?? 'date';
+$direction = $_GET['direction'] ?? 'desc';
+$limit = (int)($_GET['limit'] ?? 100);
+$page = (int)($_GET['page'] ?? 1);
+
+if ($collectionName === '') {
+    http_response_code(400);
+    echo json_encode([
+        'success' => false,
+        'message' => 'collection name is required.',
+        'errors' => ['collection' => 'A collection name is required.'],
+    ]);
+    exit;
+}
+
+try {
+    $collection = collection::findByName($collectionName);
+
+    if (!$collection) {
+        http_response_code(404);
+        echo json_encode([
+            'success' => false,
+            'message' => 'collection not found.',
+        ]);
+        exit;
+    }
+
+    $entries = $collection->entries();
+
+    // Filter by status
+    if ($status === 'published') {
+        $entries = $entries->published();
+    } elseif ($status === 'draft') {
+        $entries = $entries->drafts();
+    }
+
+    // Filter by tag
+    if ($tag) {
+        $entries = $entries->filterByTag($tag);
+    }
+
+    // Sort
+    $entries = $entries->sortBy($sort, $direction);
+
+    // Pagination
+    $total = count($entries);
+    $entries = $entries->paginate($limit, $page);
+
+    echo json_encode([
+        'success' => true,
+        'data' => [
+            'collection' => $collection->toArray(),
+            'entries' => $entries->toArrayData(),
+            'pagination' => $entries->paginationMeta($limit, $page),
+        ]
+    ]);
+} catch (\Exception $e) {
+    http_response_code(500);
+    echo json_encode([
+        'success' => false,
+        'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
+        'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
+    ]);
+}

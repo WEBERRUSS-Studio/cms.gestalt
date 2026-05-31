@@ -1,0 +1,57 @@
+name: Events
+template: events
+entryTemplate: event.php
+softDeletes: true
+revisions: true
+blueprint:
+  fields:
+    title:
+      type: text
+      label: Title
+      required: true
+    date:
+      type: date
+      label: Date
+      default: today
+    slug:
+      type: text
+      label: Slug
+    excerpt:
+      type: textarea
+      label: Excerpt
+      rows: 3
+    content:
+      type: markdown
+      label: Content
+    image:
+      type: image
+      label: Image
+      accept: image/*
+    tags:
+      type: tags
+      label: Tags
+    status:
+      type: select
+      label: Status
+      default: published
+      options:
+        published: Published
+        draft: Draft
+    location:
+      type: text
+      label: Location
+    organizer:
+      type: text
+      label: Organizer
+    price:
+      type: number
+      label: Price
+    startTime:
+      type: time
+      label: Start Time
+    endTime:
+      type: time
+      label: End Time
+    category:
+      type: select
+      label: Category

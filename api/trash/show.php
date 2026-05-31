@@ -1,0 +1,122 @@
+<?php
+
+/**
+ * gestalt - API Trash Show
+ *
+ * Returns information about a specific trashed entry.
+ */
+
+// bootstrap gestalt core
+require_once __DIR__ . '/../bootstrap.php';
+
+header('content-Type: application/json');
+
+auth::require();
+
+if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+    http_response_code(405);
+    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
+    exit;
+}
+
+$collectionName = trim($_GET['collection'] ?? '');
+$slug = trim($_GET['slug'] ?? $_GET['_slug'] ?? '');
+
+if ($collectionName === '') {
+    http_response_code(400);
+    echo json_encode([
+        'success' => false,
+        'message' => 'collection name is required.',
+        'errors' => ['collection' => 'A collection name is required.'],
+    ]);
+    exit;
+}
+
+if ($slug === '') {
+    http_response_code(400);
+    echo json_encode([
+        'success' => false,
+        'message' => 'entry slug is required.',
+        'errors' => ['slug' => 'An entry slug is required.'],
+    ]);
+    exit;
+}
+
+try {
+    $collection = collection::findByName($collectionName);
+    if (!$collection) {
+        http_response_code(404);
+        echo json_encode([
+            'success' => false,
+            'message' => 'collection not found.',
+        ]);
+        exit;
+    }
+
+    // Find the trashed entry by slug
+    $trashedEntries = trashedentry::getAllTrashed($collectionName);
+    $found = null;
+
+    foreach ($trashedEntries as $trashed) {
+        if ($trashed instanceof trashedentry && $trashed->slug() === $slug) {
+            $found = $trashed;
+            break;
+        } elseif ($trashed instanceof entry && $trashed->slug() === $slug) {
+            $record = trashedentry::find($collectionName, $trashed->filename());
+            $found = $record ?? new trashedentry($collectionName, $trashed->filename(), 'unknown', time());
+            break;
+        }
+    }
+
+    if ($found === null) {
+        http_response_code(404);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Trashed entry not found.',
+        ]);
+        exit;
+    }
+
+    $result = [
+        'success' => true,
+        'data' => $found->toArray(),
+    ];
+
+    // Try to load the actual entry content if it exists in trash
+    $trashDir = BASE_PATH . '/content/trash/' . $collectionName;
+    $entryFilePath = $trashDir . '/' . $found->filename();
+    if (file_exists($entryFilePath)) {
+        $rawContent = file_get_contents($entryFilePath);
+        // Parse the entry fields from raw content
+        $sections = preg_split('/^===\s+/m', $rawContent);
+        $fields = [];
+        foreach ($sections as $section) {
+            $section = ltrim($section, "\r\n");
+            if ($section === '') continue;
+            $newlinePos = strpos($section, "\n");
+            if ($newlinePos === false) {
+                $fieldName = trim($section);
+                $fieldValue = '';
+            } else {
+                $fieldName = trim(substr($section, 0, $newlinePos));
+                $fieldValue = trim(substr($section, $newlinePos + 1));
+            }
+            if ($fieldName !== '') {
+                $fields[strtolower($fieldName)] = $fieldValue;
+            }
+        }
+        $result['data']['content'] = $fields;
+        $result['data']['restorable'] = true;
+    } else {
+        $result['data']['restorable'] = false;
+    }
+
+    echo json_encode($result);
+} catch (\Exception $e) {
+    http_response_code(500);
+    echo json_encode([
+        'success' => false,
+        'message' => 'Failed to retrieve trashed entry.',
+        'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
+    ]);
+}

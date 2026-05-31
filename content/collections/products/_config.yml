@@ -1,0 +1,54 @@
+name: Products & Services
+template: products
+entryTemplate: product.php
+softDeletes: false
+revisions: true
+blueprint:
+  fields:
+    title:
+      type: text
+      label: Title
+      required: true
+    date:
+      type: date
+      label: Date
+      default: today
+    slug:
+      type: text
+      label: Slug
+    excerpt:
+      type: textarea
+      label: Excerpt
+      rows: 3
+    content:
+      type: markdown
+      label: Content
+    image:
+      type: image
+      label: Image
+      accept: image/*
+    tags:
+      type: tags
+      label: Tags
+    status:
+      type: select
+      label: Status
+      default: published
+      options:
+        published: Published
+        draft: Draft
+    price:
+      type: number
+      label: Price
+    currency:
+      type: text
+      label: Currency
+    category:
+      type: select
+      label: Category
+    features:
+      type: tags
+      label: Features
+    inStock:
+      type: text
+      label: In Stock

@@ -1,0 +1,160 @@
+<?php
+
+/**
+ * gestalt - API Files Upload
+ *
+ * Handles file uploads with MIME type validation and path security.
+ */
+
+// bootstrap gestalt core
+require_once __DIR__ . '/../bootstrap.php';
+
+header('content-Type: application/json');
+
+// Require authentication
+auth::require();
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
+    exit;
+}
+
+// Validate CSRF token
+csrf::require();
+
+if (!isset($_FILES['file']) || $_FILES['file']['error'] !== UPLOAD_ERR_OK) {
+    http_response_code(400);
+    echo json_encode([
+        'success' => false,
+        'message' => 'No file uploaded or upload error.',
+        'errors' => ['file' => $_FILES['file']['error'] ?? 'file upload failed.']
+    ]);
+    exit;
+}
+
+$file = $_FILES['file'];
+$config = (include SITE_DIR . '/config.php')['upload'] ?? [];
+$allowedExtensions = $config['allowedExtensions'] ?? ['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp', 'pdf'];
+$maxFileSize = $config['maxFileSize'] ?? 10485760; // 10MB
+
+// Validate file extension
+$extension = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+
+if (!in_array($extension, $allowedExtensions)) {
+    http_response_code(400);
+    echo json_encode([
+        'success' => false,
+        'message' => 'file type not allowed.',
+        'errors' => ['file' => 'Only ' . implode(', ', $allowedExtensions) . ' files are allowed.']
+    ]);
+    exit;
+}
+
+// Validate file size
+if ($file['size'] > $maxFileSize) {
+    http_response_code(400);
+    echo json_encode([
+        'success' => false,
+        'message' => 'file too large.',
+        'errors' => ['file' => 'Maximum file size is ' . formatFileSize($maxFileSize)]
+    ]);
+    exit;
+}
+
+// Validate MIME type using finfo to prevent file type spoofing
+$finfo = finfo_open(FILEINFO_MIME_TYPE);
+$mimeType = $finfo ? finfo_file($finfo, $file['tmp_name']) : null;
+finfo_close($finfo);
+
+if ($mimeType === null || $mimeType === '') {
+    http_response_code(400);
+    echo json_encode([
+        'success' => false,
+        'message' => 'Unable to determine file type.',
+        'errors' => ['file' => 'file type verification failed.']
+    ]);
+    exit;
+}
+
+// Define expected MIME types for each allowed extension
+$allowedMimeTypes = [
+    'jpg'  => ['image/jpeg'],
+    'jpeg' => ['image/jpeg'],
+    'png'  => ['image/png'],
+    'gif'  => ['image/gif'],
+    'svg'  => ['image/svg+xml', 'text/xml'],
+    'webp' => ['image/webp'],
+    'pdf'  => ['application/pdf'],
+];
+
+$expectedMimes = $allowedMimeTypes[$extension] ?? [];
+if (!empty($expectedMimes) && !in_array($mimeType, $expectedMimes, true)) {
+    http_response_code(400);
+    echo json_encode([
+        'success' => false,
+        'message' => 'file type mismatch. The file extension does not match its actual content.',
+        'errors' => ['file' => 'Uploaded file type does not match the file extension.']
+    ]);
+    exit;
+}
+
+try {
+    // Create upload subdirectory if specified - validate to prevent directory traversal
+    $subdir = basename($_GET['subdir'] ?? $_POST['subdir'] ?? '');
+    if ($subdir !== '' && !preg_match('/^[a-zA-Z0-9_-]+$/', $subdir)) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => 'Invalid directory name']);
+        exit;
+    }
+    $uploadDir = UPLOADS_DIR;
+    
+    if ($subdir) {
+        $uploadDir .= '/' . $subdir;
+        if (!is_dir($uploadDir)) {
+            mkdir($uploadDir, 0755, true);
+        }
+    }
+    
+    // Generate unique filename to prevent conflicts - sanitize original name
+    $originalName = sanitizer::filename(pathinfo($file['name'], PATHINFO_FILENAME));
+    $newFilename = $originalName . '_' . bin2hex(random_bytes(4)) . '.' . $extension;
+    
+    if (move_uploaded_file($file['tmp_name'], $uploadDir . '/' . $newFilename)) {
+        echo json_encode([
+            'success' => true,
+            'message' => 'file uploaded successfully.',
+            'data' => [
+                'filename' => $newFilename,
+                'originalName' => $file['name'],
+                'size' => $file['size'],
+                'mimeType' => $file['type'],
+                'url' => (defined('BASE_URL') ? BASE_URL : '') . '/uploads/' . ($subdir ? $subdir . '/' : '') . $newFilename
+            ]
+        ]);
+    } else {
+        http_response_code(500);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Failed to move uploaded file.'
+        ]);
+    }
+} catch (\Exception $e) {
+    http_response_code(500);
+    echo json_encode([
+        'success' => false,
+        'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
+        'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null
+    ]);
+}
+
+/**
+ * Format file size to human readable
+ */
+function formatFileSize(int $bytes): string
+{
+    if ($bytes < 1024) return $bytes . ' B';
+    if ($bytes < 1048576) return round($bytes / 1024, 1) . ' KB';
+    if ($bytes < 1073741824) return round($bytes / 1048576, 1) . ' MB';
+    return round($bytes / 1073741824, 1) . ' GB';
+}

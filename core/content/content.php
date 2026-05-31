@@ -1,0 +1,167 @@
+<?php
+
+/**
+ * gestalt - content Manager
+ *
+ * Handles content file parsing and management.
+ */
+
+class content
+{
+    protected string $directory;
+    protected array $fields = [];
+    protected bool $exists = false;
+
+    public function __construct(string $directory)
+    {
+        $this->directory = rtrim($directory, '/\\');
+        $this->load();
+    }
+
+    protected function load(): void
+    {
+        $contentFile = $this->directory . '/index.md';
+
+        if (file_exists($contentFile)) {
+            $this->exists = true;
+            $content = @file_get_contents($contentFile);
+            if ($content === false) {
+                throw new RuntimeException("Cannot read content file: {$contentFile}");
+            }
+            $this->parseContentFile($content);
+        }
+    }
+
+    /**
+     * Parse the '=== fieldname' delimited format:
+     *
+     *   === title
+     *   My Title
+     *
+     *   === content
+     *   Body text here
+     */
+    protected function parseContentFile(string $raw): void
+    {
+        // Split on lines that start with '=== ' (field marker)
+        $sections = preg_split('/^===\s+/m', $raw);
+
+        foreach ($sections as $section) {
+            // Skip leading empty content before first marker
+            $section = ltrim($section, "\r\n");
+            if ($section === '') {
+                continue;
+            }
+
+            // First line = field name, remainder = value
+            $newlinePos = strpos($section, "\n");
+            if ($newlinePos === false) {
+                $fieldName = trim($section);
+                $fieldValue = '';
+            } else {
+                $fieldName = trim(substr($section, 0, $newlinePos));
+                $fieldValue = trim(substr($section, $newlinePos + 1));
+            }
+
+            if ($fieldName !== '') {
+                $this->fields[strtolower($fieldName)] = $fieldValue;
+            }
+        }
+    }
+
+    public function get(string $name, mixed $default = null): mixed
+    {
+        return $this->fields[$name] ?? $default;
+    }
+
+    public function set(string $name, mixed $value): self
+    {
+        $this->fields[$name] = $value;
+        return $this;
+    }
+
+    public function has(string $name): bool
+    {
+        return array_key_exists($name, $this->fields);
+    }
+
+    public function toArray(): array
+    {
+        return $this->fields;
+    }
+
+    /**
+     * Set all fields from an array (used for cache restoration).
+     */
+    public function setData(array $data): self
+    {
+        $this->fields = $data;
+        $this->exists = true;
+        return $this;
+    }
+
+    public function field(string $name): ?field
+    {
+        if (!$this->has($name)) {
+            return null;
+        }
+
+        return new field($name, $this->fields[$name]);
+    }
+
+    /**
+     * Write content back to index.md in '=== fieldname' format.
+     */
+    public function save(): bool
+    {
+        $contentFile = $this->directory . '/index.md';
+
+        ksort($this->fields); // Ensure consistent ordering
+        
+        $output = '';
+        foreach ($this->fields as $key => $value) {
+            if (is_array($value)) {
+                $value = implode(', ', $value);
+            }
+            $output .= '=== ' . $key . "\n" . $value . "\n\n";
+        }
+
+        $dir = dirname($contentFile);
+        if (!is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+
+        return file_put_contents($contentFile, rtrim($output) . "\n") !== false;
+    }
+
+    public function delete(): bool
+    {
+        foreach (['index.md', '_fields.yml'] as $filename) {
+            $path = $this->directory . '/' . $filename;
+            if (file_exists($path)) {
+                unlink($path);
+            }
+        }
+
+        $this->exists = false;
+        $this->fields = [];
+
+        return true;
+    }
+
+    public function exists(): bool
+    {
+        return $this->exists;
+    }
+
+    public function directory(): string
+    {
+        return $this->directory;
+    }
+
+    public function markdown(string $field = 'content'): string
+    {
+        $value = $this->get($field, '');
+        return str::markdown(is_array($value) ? implode(', ', $value) : $value);
+    }
+}

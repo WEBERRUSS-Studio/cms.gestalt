@@ -1,0 +1,411 @@
+<?php
+
+/**
+ * gestalt - entry
+ *
+ * Represents a single content entry within a collection.
+ */
+
+class entry
+{
+    protected string $directory;
+    protected string $filename;
+    protected string $slug;
+    protected ?collection $collection = null;
+    protected array $fields = [];
+    protected bool $exists = false;
+
+    public function __construct(string $directory, string $filename, ?collection $collection = null)
+    {
+        $this->directory = rtrim($directory, '/\\');
+        $this->filename = basename($filename);
+        $this->collection = $collection;
+        $this->slug = $this->parseFilename($this->filename)['slug'];
+        $this->load();
+    }
+
+    protected function load(): void
+    {
+        $cacheKey = 'entry:' . ($this->collection ? $this->collection->slug() : 'unknown') . ':' . $this->filename;
+
+        if (cache_enabled()) {
+            $cached = cache()->get($cacheKey);
+            if (is_array($cached)) {
+                $this->fields = $cached['fields'];
+                $this->exists = true;
+                return;
+            }
+        }
+
+        $filePath = $this->getFilePath();
+
+        if (file_exists($filePath)) {
+            $this->exists = true;
+            $this->parseContentFile(file_get_contents($filePath));
+
+            if (cache_enabled()) {
+                cache()->set($cacheKey, ['fields' => $this->fields]);
+            }
+        }
+    }
+
+    public function getFilePath(): string
+    {
+        return $this->directory . '/' . $this->filename;
+    }
+
+    protected function parseContentFile(string $raw): void
+    {
+        $sections = preg_split('/^===\s+/m', $raw);
+
+        foreach ($sections as $section) {
+            $section = ltrim($section, "\r\n");
+            if ($section === '') {
+                continue;
+            }
+
+            $newlinePos = strpos($section, "\n");
+            if ($newlinePos === false) {
+                $fieldName = trim($section);
+                $fieldValue = '';
+            } else {
+                $fieldName = trim(substr($section, 0, $newlinePos));
+                $fieldValue = trim(substr($section, $newlinePos + 1));
+            }
+
+            if ($fieldName !== '') {
+                $this->fields[strtolower($fieldName)] = $fieldValue;
+            }
+        }
+    }
+
+    protected function parseFilename(string $filename): array
+    {
+        $name = pathinfo($filename, PATHINFO_FILENAME);
+        if (preg_match('/^(\d{4}-\d{2}-\d{2})\.(.+)$/', $name, $match)) {
+            return ['date' => $match[1], 'slug' => $match[2]];
+        }
+        return ['date' => '', 'slug' => $name];
+    }
+
+    public function get(string $name, mixed $default = null): mixed
+    {
+        return $this->fields[$name] ?? $default;
+    }
+
+    public function set(string $name, mixed $value): self
+    {
+        $this->fields[$name] = $value;
+        return $this;
+    }
+
+    public function has(string $name): bool
+    {
+        return array_key_exists($name, $this->fields);
+    }
+
+    public function __call(string $name, array $arguments): mixed
+    {
+        return $this->get($name, null);
+    }
+
+    public function slug(): string
+    {
+        return $this->slug;
+    }
+
+    public function date(?string $format = null): string|DateTime
+    {
+        $dateStr = $this->get('date', '');
+        if ($dateStr === '') {
+            $dateStr = $this->parseFilename($this->filename)['date'];
+        }
+        if ($dateStr === '') {
+            return '';
+        }
+
+        $dt = new DateTime($dateStr);
+        return $format ? $dt->format($format) : $dt;
+    }
+
+    public function directory(): string
+    {
+        return $this->directory;
+    }
+
+    public function filename(): string
+    {
+        return $this->filename;
+    }
+
+    public function id(): string
+    {
+        return pathinfo($this->filename, PATHINFO_FILENAME);
+    }
+
+    public function tags(): array
+    {
+        $tags = $this->get('tags', '');
+        if ($tags === '') {
+            return [];
+        }
+        return array_filter(array_map('trim', explode(',', $tags)));
+    }
+
+    public function isPublished(): bool
+    {
+        return strtolower($this->get('status', 'published')) === 'published';
+    }
+
+    public function status(): string
+    {
+        return $this->get('status', 'published');
+    }
+
+    public function collection(): ?collection
+    {
+        return $this->collection;
+    }
+
+    public function url(): string
+    {
+        $base = defined('BASE_URL') ? BASE_URL : '';
+        $collectionSlug = $this->collection ? $this->collection->slug() : '';
+        return $base . '/' . $collectionSlug . '/' . $this->slug;
+    }
+
+    public function exists(): bool
+    {
+        return $this->exists;
+    }
+
+    public function toArray(): array
+    {
+        return [
+            'id' => pathinfo($this->filename, PATHINFO_FILENAME),
+            'slug' => $this->slug,
+            'filename' => $this->filename,
+            'url' => $this->url(),
+            'date' => $this->get('date', $this->parseFilename($this->filename)['date']),
+            'status' => $this->status(),
+            'title' => $this->get('title', ''),
+            'excerpt' => $this->get('excerpt', ''),
+            'content' => $this->get('content', ''),
+            'image' => $this->get('image', ''),
+            'tags' => $this->tags(),
+            'fields' => $this->fields,
+        ];
+    }
+
+    public function recordRevision(string $by = 'admin', string $summary = ''): ?revision
+    {
+        if ($this->collection === null || !$this->collection->revisionsEnabled()) {
+            return null;
+        }
+
+        return revision::save($this->collection, $this, $by, $summary);
+    }
+
+    public function save(array $data = []): bool
+    {
+        if ($this->collection !== null && $this->collection->revisionsEnabled() && $this->exists) {
+            $this->recordRevision();
+        }
+
+        foreach ($data as $key => $value) {
+            $this->fields[$key] = $value;
+        }
+
+        if (!isset($this->fields['status'])) {
+            $this->fields['status'] = 'published';
+        }
+
+        $output = '';
+        foreach ($this->fields as $key => $value) {
+            $output .= '=== ' . $key . "\n" . (is_array($value) ? implode(', ', $value) : $value) . "\n\n";
+        }
+
+        $filePath = $this->getFilePath();
+        $dir = dirname($filePath);
+        if (!is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+
+        $result = file_put_contents($filePath, rtrim($output) . "\n") !== false;
+        if ($result) {
+            $this->exists = true;
+            if (cache_enabled()) {
+                $this->invalidateCache();
+            }
+        }
+
+        return $result;
+    }
+
+    public function saveAs(string $newFilename): bool
+    {
+        if ($this->exists) {
+            $oldPath = $this->getFilePath();
+            if (file_exists($oldPath)) {
+                unlink($oldPath);
+            }
+        }
+
+        $this->filename = basename($newFilename);
+        $this->slug = $this->parseFilename($this->filename)['slug'];
+
+        return $this->save();
+    }
+
+    public function isTrashed(): bool
+    {
+        if ($this->collection === null) {
+            return false;
+        }
+        return trashedentry::find($this->collection->slug(), $this->filename) !== null;
+    }
+
+    public function trash(string $by = 'admin'): bool
+    {
+        if ($this->collection === null) {
+            return false;
+        }
+        return trashedentry::trash($this->collection, $this, $by);
+    }
+
+    public function delete(bool $soft = false): bool
+    {
+        if ($soft && $this->collection !== null) {
+            return $this->trash();
+        }
+
+        $filePath = $this->getFilePath();
+        $result = false;
+        if (file_exists($filePath)) {
+            $result = unlink($filePath);
+            if ($result) {
+                $this->exists = false;
+            }
+        }
+
+        if ($result && cache_enabled()) {
+            $this->invalidateCache();
+        }
+
+        return $result;
+    }
+
+    protected function getCollectionName(): string
+    {
+        return $this->collection ? $this->collection->slug() : 'unknown';
+    }
+
+    protected function invalidateCache(): void
+    {
+        $collectionName = $this->getCollectionName();
+        cache()->forget('entry:' . $collectionName . ':' . $this->filename);
+        cache()->forget('collection:entries:' . $collectionName);
+        cache()->forget('collection:published:' . $collectionName);
+    }
+
+    public function validateFields(array $data): array
+    {
+        $errors = [];
+
+        foreach ($data as $fieldName => $value) {
+            if (in_array($fieldName, ['title', 'slug']) && ($value === '' || $value === null)) {
+                $errors[$fieldName] = "The {$fieldName} field is required.";
+                continue;
+            }
+
+            if ($fieldName === 'date' && $value !== '') {
+                if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', trim($value))) {
+                    $errors[$fieldName] = 'Date must be in YYYY-MM-DD format.';
+                }
+            }
+
+            if ($fieldName === 'status' && $value !== '') {
+                if (!in_array(strtolower(trim($value)), ['draft', 'published'], true)) {
+                    $errors[$fieldName] = 'Status must be either "draft" or "published".';
+                }
+            }
+
+            if ($fieldName === 'slug' && $value !== '' && $value !== null) {
+                if (!preg_match('/^[a-z0-9_-]+$/', preg_replace('/[^a-z0-9_-]/', '-', strtolower(trim($value))))) {
+                    $errors[$fieldName] = 'Slug contains invalid characters.';
+                }
+            }
+
+            if ($fieldName === 'image' && $value !== '' && $value !== null) {
+                if (filter_var(trim($value), FILTER_VALIDATE_URL) === false) {
+                    $errors[$fieldName] = 'Image must be a valid URL.';
+                }
+            }
+
+            if (in_array($fieldName, ['title', 'excerpt', 'tags']) && strlen((string)$value) > 255) {
+                $errors[$fieldName] = "The {$fieldName} field must not exceed 255 characters.";
+            }
+
+            if ($fieldName === 'excerpt' && strlen((string)$value) > 500) {
+                $errors[$fieldName] = 'Excerpt must not exceed 500 characters.';
+            }
+        }
+
+        return empty($errors) ? ['valid' => true] : ['valid' => false, 'errors' => $errors];
+    }
+
+    public static function sanitizeFields(array $data): array
+    {
+        $sanitized = [];
+
+        foreach ($data as $fieldName => $value) {
+            switch (strtolower($fieldName)) {
+                case 'title':
+                    $sanitized[$fieldName] = sanitizer::string((string)$value, 255);
+                    break;
+
+                case 'slug':
+                    $sanitized[$fieldName] = sanitizer::slug((string)$value);
+                    break;
+
+                case 'excerpt':
+                    $sanitized[$fieldName] = sanitizer::string((string)$value, 500);
+                    break;
+
+                case 'content':
+                    $sanitized[$fieldName] = sanitizer::html((string)$value);
+                    break;
+
+                case 'image':
+                    $sanitized[$fieldName] = sanitizer::safeUrl((string)$value) ?: '';
+                    break;
+
+                case 'tags':
+                    $sanitized[$fieldName] = sanitizer::string((string)$value, 255);
+                    break;
+
+                case 'date':
+                    $sanitized[$fieldName] = preg_match('/^\d{4}-\d{2}-\d{2}$/', trim((string)$value)) ? trim($value) : date('Y-m-d');
+                    break;
+
+                case 'status':
+                    $sanitized[$fieldName] = in_array(strtolower(trim((string)$value)), ['draft', 'published'], true)
+                        ? strtolower(trim($value))
+                        : 'published';
+                    break;
+
+                default:
+                    if (is_array($value)) {
+                        $sanitized[$fieldName] = array_map(function ($v) {
+                            return is_string($v) ? sanitizer::string($v, 255) : $v;
+                        }, $value);
+                    } else {
+                        $sanitized[$fieldName] = sanitizer::string((string)$value, 500);
+                    }
+                    break;
+            }
+        }
+
+        return $sanitized;
+    }
+}

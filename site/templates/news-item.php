@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="<?= $site->option('site.language', 'en') ?>">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="<?= htmlspecialchars($entry->get('excerpt', '') ?: $site->option('site.description', ''), ENT_QUOTES) ?>">
+    <title><?= htmlspecialchars($entry->get('title', ''), ENT_QUOTES) ?> - <?= htmlspecialchars($site->option('site.title', 'My Website'), ENT_QUOTES) ?></title>
+    <link rel="stylesheet" href="<?= url('style.css') ?>">
+</head>
+<body class="entry">
+    <?php echo snippet('header', [], true) ?>
+
+    <main class="container">
+        <nav class="breadcrumb">
+            <a href="<?= $collection->url() ?>"><?= htmlspecialchars($collection->name(), ENT_QUOTES) ?></a>
+            <span class="breadcrumb-separator">&rsaquo;</span>
+            <span class="breadcrumb-current"><?= htmlspecialchars($entry->get('title', ''), ENT_QUOTES) ?></span>
+        </nav>
+
+        <article class="entry-single">
+            <header class="entry-header">
+                <h1><?= htmlspecialchars($entry->get('title', ''), ENT_QUOTES) ?></h1>
+
+                <div class="entry-meta">
+                    <?php $entryDate = $entry->date('Y-m-d'); if ($entryDate): ?>
+                        <time class="entry-date" datetime="<?= htmlspecialchars($entryDate, ENT_QUOTES) ?>">
+                            <?= $entry->date('F j, Y') ?>
+                        </time>
+                    <?php endif; ?>
+                </div>
+            </header>
+
+            <?php $excerpt = $entry->get('excerpt', ''); if ($excerpt): ?>
+                <p class="entry-excerpt"><?= htmlspecialchars($excerpt, ENT_QUOTES) ?></p>
+            <?php endif; ?>
+
+            <div class="entry-content">
+                <?= str::markdown($entry->get('content', '')) ?>
+            </div>
+        </article>
+
+        <div class="entry-navigation">
+            <a href="<?= $collection->url() ?>" class="back-link">&larr; Back to <?= htmlspecialchars($collection->name(), ENT_QUOTES) ?></a>
+        </div>
+    </main>
+
+    <?php echo snippet('footer', [], true) ?>
+</body>
+</html>

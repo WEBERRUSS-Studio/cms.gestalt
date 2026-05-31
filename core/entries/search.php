@@ -1,0 +1,364 @@
+<?php
+
+/**
+ * gestalt - search
+ *
+ * Full-text search across collections with relevance scoring and filtering capabilities.
+ */
+class search
+{
+    /**
+     * @var array<int, collection>
+     */
+    protected array $collections = [];
+
+    /**
+     * The search term.
+     */
+    protected string $term = '';
+
+    /**
+     * field filter (e.g., title, content).
+     */
+    protected ?string $whereField = null;
+
+    /**
+     * field value to match for the whereField filter.
+     */
+    protected ?string $whereFieldValue = null;
+
+    /**
+     * @var string|null
+     */
+    protected ?string $dateRangeFrom = null;
+
+    /**
+     * @var string|null
+     */
+    protected ?string $dateRangeTo = null;
+
+    /**
+     * Maximum number of results to return.
+     */
+    protected int $limit = 50;
+
+    /**
+     * Number of results to skip (for pagination).
+     */
+    protected int $offset = 0;
+
+    /**
+     * Minimum relevance score threshold (0-100).
+     */
+    protected float $minScore = 10.0;
+
+    /**
+     * Create a new search instance.
+     *
+     * @param array<int, collection> $collections Collections to search across.
+     */
+    public function __construct(array $collections = [])
+    {
+        $this->collections = $collections;
+    }
+
+    /**
+     * Add a collection to search across.
+     *
+     * @param collection $collection The collection to add.
+     * @return self
+     */
+    public function addCollection(collection $collection): self
+    {
+        $this->collections[] = $collection;
+        return $this;
+    }
+
+    /**
+     * Set multiple collections at once.
+     *
+     * @param array<int, collection> $collections Collections to search across.
+     * @return self
+     */
+    public function setCollections(array $collections): self
+    {
+        $this->collections = $collections;
+        return $this;
+    }
+
+    /**
+     * Get the list of collections being searched.
+     *
+     * @return array<int, collection>
+     */
+    public function getCollections(): array
+    {
+        return $this->collections;
+    }
+
+    /**
+     * Set the search term and perform the search.
+     *
+     * @param string $term The search query term.
+     * @return self
+     */
+    public function query(string $term): self
+    {
+        $this->term = trim($term);
+        return $this;
+    }
+
+    /**
+     * Filter results by a specific field value.
+     *
+     * @param string $field The field name to filter on.
+     * @param string $value The field value to match exactly.
+     * @return self
+     */
+    public function whereField(string $field, string $value): self
+    {
+        $this->whereField = strtolower(trim($field));
+        $this->whereFieldValue = trim($value);
+        return $this;
+    }
+
+    /**
+     * Filter results by date range.
+     *
+     * @param string|null $from Start date in YYYY-MM-DD format.
+     * @param string|null $to End date in YYYY-MM-DD format.
+     * @return self
+     */
+    public function dateRange(?string $from = null, ?string $to = null): self
+    {
+        $this->dateRangeFrom = $from !== null ? trim($from) : null;
+        $this->dateRangeTo = $to !== null ? trim($to) : null;
+        return $this;
+    }
+
+    /**
+     * Set the maximum number of results to return.
+     *
+     * @param int $limit Maximum results.
+     * @return self
+     */
+    public function limit(int $limit): self
+    {
+        $this->limit = max(1, $limit);
+        return $this;
+    }
+
+    /**
+     * Set the pagination offset.
+     *
+     * @param int $offset Number of results to skip.
+     * @return self
+     */
+    public function offset(int $offset): self
+    {
+        $this->offset = max(0, $offset);
+        return $this;
+    }
+
+    /**
+     * Set minimum relevance score threshold (0-100).
+     *
+     * @param float $minScore Minimum score.
+     * @return self
+     */
+    public function minScore(float $minScore): self
+    {
+        $this->minScore = max(0, min(100, $minScore));
+        return $this;
+    }
+
+    /**
+     * Perform the search across all added collections.
+     *
+     * @return searchresults The search results with relevance scores.
+     */
+    public function results(): searchresults
+    {
+        if ($this->term === '') {
+            return new searchresults([], 0);
+        }
+
+        $allResults = [];
+        $totalHits = 0;
+
+        foreach ($this->collections as $collection) {
+            // Get published entries (and trashed if configured to include them)
+            $entries = $collection->entries()->toArray();
+
+            foreach ($entries as $entry) {
+                if (!$entry instanceof entry) {
+                    continue;
+                }
+
+                // Apply field filter
+                if ($this->whereField !== null) {
+                    $fieldValue = (string) $entry->get($this->whereField, '');
+                    if (strtolower($fieldValue) !== strtolower($this->whereFieldValue ?? '')) {
+                        continue;
+                    }
+                }
+
+                // Apply date range filter
+                if ($this->dateRangeFrom !== null || $this->dateRangeTo !== null) {
+                    $entryDate = '';
+                    if ($entry->get('date', '') !== '') {
+                        $entryDate = $entry->get('date', '');
+                    } elseif (preg_match('/^(\d{4}-\d{2}-\d{2})/', $entry->id(), $m)) {
+                        $entryDate = $m[1];
+                    }
+
+                    if ($entryDate !== '') {
+                        if ($this->dateRangeFrom !== null && $entryDate < $this->dateRangeFrom) {
+                            continue;
+                        }
+                        if ($this->dateRangeTo !== null && $entryDate > $this->dateRangeTo) {
+                            continue;
+                        }
+                    } else {
+                        continue; // Skip entries without dates when filtering by date range
+                    }
+                }
+
+                // Calculate relevance score
+                $score = $this->calculateRelevance($entry, $this->term);
+
+                if ($score >= $this->minScore) {
+                    $totalHits++;
+                    $allResults[] = [
+                        'entry' => $entry,
+                        'score' => $score,
+                        'collection' => $collection,
+                    ];
+                }
+            }
+        }
+
+        // Sort by relevance score descending
+        usort($allResults, function ($a, $b) {
+            return $b['score'] - $a['score'];
+        });
+
+        // Apply offset and limit
+        $allResults = array_slice($allResults, $this->offset, $this->limit);
+
+        return new searchresults($allResults, $totalHits);
+    }
+
+    /**
+     * Get the search term.
+     */
+    public function getTerm(): string
+    {
+        return $this->term;
+    }
+
+    /**
+     * Calculate relevance score (0-100) for an entry against a search term.
+     *
+     * @param entry $entry The entry to score.
+     * @param string $term The search term.
+     * @return float Relevance score between 0 and 100.
+     */
+    protected function calculateRelevance(entry $entry, string $term): float
+    {
+        if ($this->term === '' || !$entry instanceof entry) {
+            return 0.0;
+        }
+
+        $score = 0.0;
+        $searchTerm = strtolower($this->term);
+        $terms = preg_split('/\s+/', strtolower($this->term));
+        $terms = array_filter($terms, fn($t) => strlen($t) > 1);
+
+        // Get searchable fields
+        $title = (string) $entry->get('title', '');
+        $excerpt = (string) $entry->get('excerpt', '');
+        $content = (string) $entry->get('content', '');
+        $tags = implode(' ', array_map('strtolower', $entry->tags()));
+
+        // Title matches are most valuable (up to 40 points)
+        if (stripos($title, $this->term) !== false) {
+            $score += 40;
+        } elseif (count($terms) > 1) {
+            foreach ($terms as $t) {
+                if (stripos($title, $t) !== false) {
+                    $score += 15;
+                }
+            }
+        } else {
+            foreach ($terms as $t) {
+                if (stripos($title, $t) !== false) {
+                    $score += 25;
+                }
+            }
+        }
+
+        // Excerpt matches are next most valuable (up to 25 points)
+        if (stripos($excerpt, $this->term) !== false) {
+            $score += 25;
+        } elseif (count($terms) > 1) {
+            foreach ($terms as $t) {
+                if (stripos($excerpt, $t) !== false) {
+                    $score += 10;
+                }
+            }
+        } else {
+            foreach ($terms as $t) {
+                if (stripos($excerpt, $t) !== false) {
+                    $score += 15;
+                }
+            }
+        }
+
+        // content matches (up to 20 points)
+        if (count($terms) > 1) {
+            foreach ($terms as $t) {
+                if (stripos($content, $t) !== false) {
+                    $score += 8;
+                }
+            }
+        } else {
+            if (stripos($content, $this->term) !== false) {
+                $score += 20;
+            }
+        }
+
+        // Tag matches (up to 10 points)
+        if (stripos($tags, $searchTerm) !== false) {
+            $score += 10;
+        }
+
+        // Bonus for exact phrase match (up to 15 additional points)
+        if (stripos($content, $this->term) !== false || stripos($title, $this->term) !== false) {
+            $score += 15;
+        }
+
+        // Normalize to max 100
+        return min(100.0, $score);
+    }
+
+    /**
+     * Perform a simple search across collections.
+     *
+     * @param string $term The search query term.
+     * @param array<int, collection>|null $collections Collections to search, or null for all.
+     * @param int $limit Maximum number of results.
+     * @return searchresults The search results.
+     */
+    public static function simpleSearch(string $term, array $collections = [], int $limit = 20): searchresults
+    {
+        if (empty($collections)) {
+            $collections = collection::all();
+        }
+
+        $search = new self($collections);
+        $search->query($term)->limit($limit);
+
+        return $search->results();
+    }
+}

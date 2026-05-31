@@ -1,0 +1,19 @@
+fields:
+  title:
+    type: text
+    required: true
+  subtitle:
+    type: text
+  content:
+    type: textarea
+    buttons:
+      - bold
+      - italic
+      - links
+      - lists
+  template:
+    type: select
+    default: default
+    options:
+      default: Default Page
+      home: Homepage

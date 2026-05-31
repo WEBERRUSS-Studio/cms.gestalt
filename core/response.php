@@ -1,0 +1,131 @@
+<?php
+
+/**
+ * gestalt - HTTP response
+ * 
+ * Handles HTTP response generation.
+ */
+
+class response
+{
+    protected int $status = 200;
+    protected array $headers = [];
+    protected string|false $body = '';
+    protected bool $sent = false;
+
+    /**
+     * Create a new response instance
+     */
+    public function __construct(string $body = '', int $status = 200, array $headers = [])
+    {
+        $this->body = $body;
+        $this->status = $status;
+        $this->headers = $headers;
+    }
+
+    /**
+     * Create a JSON response
+     */
+    public static function json(mixed $data, int $status = 200): self
+    {
+        $response = new self();
+        $response->status = $status;
+        $response->headers['content-Type'] = 'application/json';
+        $flags = defined('DEBUG') && DEBUG ? JSON_PRETTY_PRINT : JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
+        $response->body = json_encode($data, $flags);
+        
+        return $response;
+    }
+
+    /**
+     * Create an HTML response
+     */
+    public static function html(string $html, int $status = 200): self
+    {
+        $response = new self();
+        $response->status = $status;
+        $response->headers['content-Type'] = 'text/html; charset=UTF-8';
+        $response->body = $html;
+        
+        return $response;
+    }
+
+    /**
+     * Create a redirect response
+     */
+    public static function redirect(string $url, int $status = 302): self
+    {
+        $response = new self();
+        $response->status = $status;
+        $response->headers['Location'] = $url;
+        $response->body = '';
+        
+        return $response;
+    }
+
+    /**
+     * Create an empty response with status code
+     */
+    public static function make(int $status = 200): self
+    {
+        return new self('', $status);
+    }
+
+    /**
+     * Send the response
+     */
+    public function send(): void
+    {
+        if ($this->sent) {
+            return;
+        }
+        
+        // Set status code
+        if (!headers_sent($file, $line)) {
+            http_response_code($this->status);
+            foreach ($this->headers as $header => $value) {
+                header("{$header}: {$value}");
+            }
+        }
+        
+        // Output body
+        if ($this->body !== false && $this->body !== '') {
+            echo $this->body;
+        }
+        
+        $this->sent = true;
+    }
+
+    /**
+     * Get the status code
+     */
+    public function status(): int
+    {
+        return $this->status;
+    }
+
+    /**
+     * Get the body content
+     */
+    public function body(): string
+    {
+        return (string)$this->body;
+    }
+
+    /**
+     * Add a header to the response
+     */
+    public function withHeader(string $name, string $value): self
+    {
+        $this->headers[$name] = $value;
+        return $this;
+    }
+
+    /**
+     * Check if the response has a header
+     */
+    public function hasHeader(string $name): bool
+    {
+        return isset($this->headers[$name]);
+    }
+}

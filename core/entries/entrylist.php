@@ -1,0 +1,379 @@
+<?php
+
+/**
+ * gestalt - entry List
+ *
+ * collection of entry objects with filtering, sorting, and pagination capabilities.
+ */
+
+class entrylist implements \IteratorAggregate, \Countable
+{
+    protected array $entries = [];
+    protected ?int $limit = null;
+    protected ?int $offset = null;
+
+    public function __construct(array $entries = [])
+    {
+        $this->entries = $entries;
+    }
+
+    /**
+     * Get an iterator for the entries.
+     */
+    public function getIterator(): \Traversable
+    {
+        return new ArrayIterator($this->entries);
+    }
+
+    /**
+     * Get the count of entries.
+     */
+    public function count(): int
+    {
+        return count($this->entries);
+    }
+
+    /**
+     * Check if the list is empty.
+     */
+    public function isEmpty(): bool
+    {
+        return empty($this->entries);
+    }
+
+    /**
+     * Get all entries as an array.
+     */
+    public function toArray(): array
+    {
+        return $this->entries;
+    }
+
+    /**
+     * Get all entries as an array of their data.
+     */
+    public function toArrayData(): array
+    {
+        $result = [];
+
+        foreach ($this->entries as $entry) {
+            $result[] = $entry instanceof entry ? $entry->toArray() : $entry;
+        }
+
+        return $result;
+    }
+
+    /**
+     * Filter entries by a callback.
+     */
+    public function filter(callable $callback): self
+    {
+        $filtered = array_filter($this->entries, $callback);
+        return new self(array_values($filtered));
+    }
+
+    /**
+     * Filter entries by tag.
+     */
+    public function filterByTag(string $tag): self
+    {
+        return $this->filter(function ($entry) use ($tag) {
+            if ($entry instanceof entry) {
+                $tags = $entry->tags();
+                return in_array(strtolower($tag), array_map('strtolower', $tags));
+            }
+            return false;
+        });
+    }
+
+    /**
+     * Filter entries by multiple tags (AND logic - must have all tags).
+     */
+    public function filterByTags(array $tags, bool $matchAll = true): self
+    {
+        return $this->filter(function ($entry) use ($tags, $matchAll) {
+            if ($entry instanceof entry) {
+                $entryTags = array_map('strtolower', $entry->tags());
+                $searchTags = array_map('strtolower', $tags);
+
+                $matches = 0;
+                foreach ($searchTags as $tag) {
+                    if (in_array($tag, $entryTags)) {
+                        $matches++;
+                    }
+                }
+
+                return $matchAll ? $matches === count($searchTags) : $matches > 0;
+            }
+            return false;
+        });
+    }
+
+    /**
+     * Filter entries by date range.
+     */
+    public function filterByDate(?string $from = null, ?string $to = null): self
+    {
+        return $this->filter(function ($entry) use ($from, $to) {
+            if (!$entry instanceof entry) {
+                return false;
+            }
+
+            $dateStr = $entry->get('date', $entry->id());
+            if (preg_match('/^(\d{4}-\d{2}-\d{2})/', $entry->id(), $m)) {
+                $dateStr = $m[1];
+            }
+
+            if ($from && $dateStr < $from) {
+                return false;
+            }
+            if ($to && $dateStr > $to) {
+                return false;
+            }
+            return true;
+        });
+    }
+
+    /**
+     * Filter entries by status.
+     */
+    public function filterByStatus(string $status): self
+    {
+        return $this->filter(function ($entry) use ($status) {
+            if ($entry instanceof entry) {
+                return strtolower($entry->status()) === strtolower($status);
+            }
+            return false;
+        });
+    }
+
+    /**
+     * Get only published entries.
+     */
+    public function published(): self
+    {
+        return $this->filterByStatus('published');
+    }
+
+    /**
+     * Get only draft entries.
+     */
+    public function drafts(): self
+    {
+        return $this->filterByStatus('draft');
+    }
+
+    /**
+     * Filter entries using a where clause (field => value).
+     */
+    public function where(string $field, mixed $value): self
+    {
+        return $this->filter(function ($entry) use ($field, $value) {
+            if ($entry instanceof entry) {
+                return $entry->get($field, null) === $value;
+            }
+            return false;
+        });
+    }
+
+    /**
+     * Sort entries by a field value.
+     */
+    public function sortBy(string $field, string $direction = 'asc'): self
+    {
+        $entries = $this->entries;
+        usort($entries, function ($a, $b) use ($field, $direction) {
+            $aVal = $a instanceof entry ? ($a->get($field, '') ?? '') : ($a[$field] ?? '');
+            $bVal = $b instanceof entry ? ($b->get($field, '') ?? '') : ($b[$field] ?? '');
+
+            // Special handling for date field
+            if ($field === 'date') {
+                if ($a instanceof entry) {
+                    $aVal = $a->get('date', '');
+                    if ($aVal === '' && preg_match('/^(\d{4}-\d{2}-\d{2})/', $a->id(), $m)) {
+                        $aVal = $m[1];
+                    }
+                }
+                if ($b instanceof entry) {
+                    $bVal = $b->get('date', '');
+                    if ($bVal === '' && preg_match('/^(\d{4}-\d{2}-\d{2})/', $b->id(), $m)) {
+                        $bVal = $m[1];
+                    }
+                }
+            }
+
+            $cmp = strcmp((string)$aVal, (string)$bVal);
+
+            return $direction === 'desc' ? -$cmp : $cmp;
+        });
+
+        return new self($entries);
+    }
+
+    /**
+     * Sort entries by date (descending by default - newest first).
+     */
+    public function sortByDate(string $direction = 'desc'): self
+    {
+        return $this->sortBy('date', $direction);
+    }
+
+    /**
+     * Get a subset of entries (pagination).
+     */
+    public function limit(int $limit, int $offset = 0): self
+    {
+        $items = array_slice($this->entries, $offset, $limit);
+        return new self(array_values($items));
+    }
+
+    /**
+     * Get paginated entries.
+     */
+    public function paginate(int $perPage = 10, int $page = 1): self
+    {
+        $offset = ($page - 1) * $perPage;
+        return $this->limit($perPage, $offset);
+    }
+
+    /**
+     * Get pagination metadata.
+     */
+    public function paginationMeta(int $perPage = 10, int $page = 1): array
+    {
+        $total = count($this->entries);
+        $totalPages = ceil($total / $perPage);
+
+        return [
+            'current_page' => $page,
+            'per_page' => $perPage,
+            'total' => $total,
+            'total_pages' => $totalPages,
+            'has_more' => $page < $totalPages,
+            'has_prev' => $page > 1,
+        ];
+    }
+
+    /**
+     * Get first entry.
+     */
+    public function first(): ?entry
+    {
+        return !empty($this->entries) ? $this->entries[0] : null;
+    }
+
+    /**
+     * Get last entry.
+     */
+    public function last(): ?entry
+    {
+        return !empty($this->entries) ? end($this->entries) : null;
+    }
+
+    /**
+     * Get latest entries (sorted by date descending).
+     */
+    public function latest(int $count = 5): self
+    {
+        return $this->sortByDate('desc')->limit($count);
+    }
+
+    /**
+     * Find an entry by slug.
+     */
+    public function findBySlug(string $slug): ?entry
+    {
+        foreach ($this->entries as $entry) {
+            if ($entry instanceof entry && $entry->slug() === $slug) {
+                return $entry;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Find an entry by ID (filename without extension).
+     */
+    public function findById(string $id): ?entry
+    {
+        foreach ($this->entries as $entry) {
+            if ($entry instanceof entry && $entry->id() === $id) {
+                return $entry;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Find an entry by filename.
+     */
+    public function findByFilename(string $filename): ?entry
+    {
+        foreach ($this->entries as $entry) {
+            if ($entry instanceof entry && $entry->toArray()['filename'] === basename($filename)) {
+                return $entry;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Get entry at index.
+     */
+    public function at(int $index): ?entry
+    {
+        return $this->entries[$index] ?? null;
+    }
+
+    /**
+     * Merge another entrylist into this one.
+     */
+    public function merge(self $other): self
+    {
+        return new self(array_merge($this->entries, $other->entries));
+    }
+
+    /**
+     * Get only trashed entries (entries that have a corresponding trashedentry record).
+     */
+    public function trashed(): self
+    {
+        return $this->filter(function ($entry) {
+            if (!$entry instanceof entry || $entry->collection() === null) {
+                return false;
+            }
+            return $entry->isTrashed();
+        });
+    }
+
+    /**
+     * Include both published and trashed entries.
+     * This is useful when soft deletes are enabled and you want to see all entries.
+     */
+    public function allWithTrash(): self
+    {
+        // If we already have entries, just ensure they're not filtered by status
+        return $this;
+    }
+
+    /**
+     * Get the collection name for this entry list (if all entries belong to the same collection).
+     */
+    public function collectionName(): ?string
+    {
+        if (empty($this->entries)) {
+            return null;
+        }
+
+        foreach ($this->entries as $entry) {
+            if ($entry instanceof entry && $entry->collection() !== null) {
+                return $entry->collection()->slug();
+            }
+        }
+
+        return null;
+    }
+}

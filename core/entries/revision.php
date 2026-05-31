@@ -1,0 +1,313 @@
+<?php
+
+/**
+ * gestalt - entry revision
+ *
+ * Stores historical revisions of entry content, allowing rollback and audit trails.
+ */
+class revision
+{
+    protected string $collectionName;
+    protected string $entrySlug;
+    protected int $version;
+    protected array $fields;
+    protected string $changedBy;
+    protected string $changeSummary;
+    protected int $createdAt;
+
+    /**
+     * Create a new revision instance.
+     *
+     * @param string $collectionName The collection slug.
+     * @param string $entrySlug The slug of the entry this revision belongs to.
+     * @param int $version The version number (1-based).
+     * @param array $fields The field values at this revision point.
+     * @param string $changedBy The username of the user who made the change.
+     * @param string $changeSummary A human-readable summary of changes.
+     * @param int|null $createdAt Unix timestamp when the revision was created.
+     */
+    public function __construct(
+        string $collectionName,
+        string $entrySlug,
+        int $version,
+        array $fields,
+        string $changedBy = 'admin',
+        string $changeSummary = '',
+        ?int $createdAt = null
+    ) {
+        $this->collectionName = $collectionName;
+        $this->entrySlug = $entrySlug;
+        $this->version = $version;
+        $this->fields = $fields;
+        $this->changedBy = $changedBy;
+        $this->changeSummary = $changeSummary;
+        $this->createdAt = $createdAt ?? time();
+    }
+
+    /**
+     * Get the collection name (slug).
+     */
+    public function collectionName(): string
+    {
+        return $this->collectionName;
+    }
+
+    /**
+     * Get the entry slug.
+     */
+    public function entrySlug(): string
+    {
+        return $this->entrySlug;
+    }
+
+    /**
+     * Get the version number.
+     */
+    public function version(): int
+    {
+        return $this->version;
+    }
+
+    /**
+     * Get the fields at this revision point.
+     */
+    public function fields(): array
+    {
+        return $this->fields;
+    }
+
+    /**
+     * Get the username of who made the change.
+     */
+    public function changedBy(): string
+    {
+        return $this->changedBy;
+    }
+
+    /**
+     * Get the change summary/description.
+     */
+    public function changeSummary(): string
+    {
+        return $this->changeSummary;
+    }
+
+    /**
+     * Get the unix timestamp when this revision was created.
+     */
+    public function createdAt(): int
+    {
+        return $this->createdAt;
+    }
+
+    /**
+     * Get the formatted creation date.
+     */
+    public function createdAtFormatted(string $format = 'Y-m-d H:i'): string
+    {
+        return date($format, $this->createdAt);
+    }
+
+    /**
+     * Get the revision directory path.
+     */
+    protected function getRevisionDir(): string
+    {
+        return BASE_PATH . '/content/revisions/' . $this->collectionName . '/' . $this->entrySlug;
+    }
+
+    /**
+     * Get the revision file path.
+     */
+    protected function getRevisionFilePath(): string
+    {
+        $dir = $this->getRevisionDir();
+        return $dir . '/v' . str_pad((string)$this->version, 5, '0', STR_PAD_LEFT) . '.json';
+    }
+
+    /**
+     * Save this revision to disk.
+     */
+    protected function saveToFile(): bool
+    {
+        $revisionDir = $this->getRevisionDir();
+
+        if (!is_dir($revisionDir)) {
+            mkdir($revisionDir, 0755, true);
+        }
+
+        $data = [
+            'collectionName' => $this->collectionName,
+            'entrySlug' => $this->entrySlug,
+            'version' => $this->version,
+            'fields' => $this->fields,
+            'changedBy' => $this->changedBy,
+            'changeSummary' => $this->changeSummary,
+            'createdAt' => $this->createdAt,
+        ];
+
+        $filePath = $this->getRevisionFilePath();
+        return file_put_contents($filePath, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)) !== false;
+    }
+
+    /**
+     * Load a revision from an array (used by static methods).
+     */
+    public static function fromArray(array $data): self
+    {
+        return new self(
+            $data['collectionName'] ?? '',
+            $data['entrySlug'] ?? '',
+            (int) ($data['version'] ?? 0),
+            $data['fields'] ?? [],
+            $data['changedBy'] ?? 'admin',
+            $data['changeSummary'] ?? '',
+            isset($data['createdAt']) ? (int)$data['createdAt'] : null
+        );
+    }
+
+    /**
+     * Convert this revision to an array representation.
+     */
+    public function toArray(): array
+    {
+        return [
+            'collectionName' => $this->collectionName,
+            'entrySlug' => $this->entrySlug,
+            'version' => $this->version,
+            'fields' => $this->fields,
+            'changedBy' => $this->changedBy,
+            'changeSummary' => $this->changeSummary,
+            'createdAt' => $this->createdAt,
+            'createdAtFormatted' => $this->createdAtFormatted(),
+        ];
+    }
+
+    /**
+     * Save the current state of an entry as a new revision.
+     *
+     * @param collection $collection The collection the entry belongs to.
+     * @param entry $entry The entry to save a revision for.
+     * @param string $by The username of the user making the change.
+     * @param string $summary A human-readable summary of what changed.
+     * @return revision The newly created revision instance.
+     */
+    public static function save(collection $collection, entry $entry, string $by = 'admin', string $summary = ''): self
+    {
+        // Get current version number
+        $version = static::count($collection, $entry->slug()) + 1;
+
+        $revision = new self(
+            $collection->slug(),
+            $entry->slug(),
+            $version,
+            $entry->toArray()['fields'] ?? [],
+            $by,
+            $summary
+        );
+
+        // Save to disk
+        $revision->saveToFile();
+
+        // Dispatch event
+        events::dispatch('entry.revisionCreated', [
+            'collection' => $collection->slug(),
+            'entry' => $entry->slug(),
+            'version' => $version,
+            'by' => $by,
+            'summary' => $summary,
+        ]);
+
+        return $revision;
+    }
+
+    /**
+     * Get all revisions for an entry, sorted by version descending.
+     *
+     * @param collection $collection The collection the entry belongs to.
+     * @param string $entrySlug The slug of the entry.
+     * @return array<int, self> Array of revision instances sorted by version descending.
+     */
+    public static function getHistory(collection $collection, string $entrySlug): array
+    {
+        $revisions = [];
+        $revisionDir = BASE_PATH . '/content/revisions/' . $collection->slug() . '/' . $entrySlug;
+
+        if (!is_dir($revisionDir)) {
+            return $revisions;
+        }
+
+        foreach (scandir($revisionDir) as $file) {
+            if (str_ends_with($file, '.json')) {
+                $filePath = $revisionDir . '/' . $file;
+                $data = json_decode(file_get_contents($filePath), true);
+                if ($data && isset($data['version'])) {
+                    $revisions[] = self::fromArray($data);
+                }
+            }
+        }
+
+        // Sort by version descending
+        usort($revisions, function (self $a, self $b) {
+            return $b->version() - $a->version();
+        });
+
+        return $revisions;
+    }
+
+    /**
+     * Get a specific revision version.
+     *
+     * @param collection $collection The collection the entry belongs to.
+     * @param string $entrySlug The slug of the entry.
+     * @param int $version The version number to retrieve.
+     * @return self|null The revision instance or null if not found.
+     */
+    public static function getVersion(collection $collection, string $entrySlug, int $version): ?self
+    {
+        $revisionDir = BASE_PATH . '/content/revisions/' . $collection->slug() . '/' . $entrySlug;
+
+        if (!is_dir($revisionDir)) {
+            return null;
+        }
+
+        $paddedVersion = str_pad((string)$version, 5, '0', STR_PAD_LEFT);
+        $filePath = $revisionDir . '/v' . $paddedVersion . '.json';
+
+        if (!file_exists($filePath)) {
+            return null;
+        }
+
+        $data = json_decode(file_get_contents($filePath), true);
+        if (!$data || !isset($data['version'])) {
+            return null;
+        }
+
+        return self::fromArray($data);
+    }
+
+    /**
+     * Count the number of revisions for an entry.
+     *
+     * @param collection $collection The collection the entry belongs to.
+     * @param string $entrySlug The slug of the entry.
+     * @return int The revision count.
+     */
+    public static function count(collection $collection, string $entrySlug): int
+    {
+        $revisionDir = BASE_PATH . '/content/revisions/' . $collection->slug() . '/' . $entrySlug;
+
+        if (!is_dir($revisionDir)) {
+            return 0;
+        }
+
+        $count = 0;
+        foreach (scandir($revisionDir) as $file) {
+            if (str_ends_with($file, '.json')) {
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+}

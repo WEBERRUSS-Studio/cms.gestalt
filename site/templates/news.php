@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="<?= $site->option('site.language', 'en') ?>">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="<?= htmlspecialchars($collection->name() . ' - ' . $site->option('site.description', ''), ENT_QUOTES) ?>">
+    <title><?= htmlspecialchars($collection->name(), ENT_QUOTES) ?> - <?= htmlspecialchars($site->option('site.title', 'My Website'), ENT_QUOTES) ?></title>
+    <link rel="stylesheet" href="<?= url('style.css') ?>">
+</head>
+<body class="collection">
+    <?php echo snippet('header', [], true) ?>
+
+    <main class="container">
+        <header class="collection-header">
+            <h1><?= htmlspecialchars($collection->name(), ENT_QUOTES) ?></h1>
+            <p>A total of <?= count($entries) ?> <?= count($entries) === 1 ? 'article' : 'articles' ?></p>
+        </header>
+
+        <?php if ($entries->isEmpty()): ?>
+            <div class="empty-state">
+                <p>No news articles available yet.</p>
+            </div>
+        <?php else: ?>
+            <div class="entry-list">
+                <?php foreach ($entries as $item): ?>
+                    <article class="entry-card">
+                        <div class="entry-content">
+                            <h2>
+                                <a href="<?= $item->url() ?>"><?= htmlspecialchars($item->title(), ENT_QUOTES) ?></a>
+                            </h2>
+
+                            <?php if ($item->get('date', '')): ?>
+                                <time class="entry-date" datetime="<?= htmlspecialchars($item->get('date'), ENT_QUOTES) ?>">
+                                    <?= date('F j, Y', strtotime($item->get('date'))) ?>
+                                </time>
+                            <?php endif; ?>
+
+                            <?php if ($item->get('excerpt', '')): ?>
+                                <p class="entry-excerpt"><?= htmlspecialchars($item->get('excerpt'), ENT_QUOTES) ?></p>
+                            <?php endif; ?>
+
+                            <a href="<?= $item->url() ?>" class="read-more">Read more &rarr;</a>
+                        </div>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+    </main>
+
+    <?php echo snippet('footer', [], true) ?>
+</body>
+</html>

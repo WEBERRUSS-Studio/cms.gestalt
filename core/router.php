@@ -1,0 +1,370 @@
+<?php
+
+/**
+ * gestalt - router
+ *
+ * Handles URL routing and request dispatching.
+ */
+
+class router
+{
+    protected request $request;
+
+    public function __construct(?request $request = null)
+    {
+        $this->request = $request ?? request::create();
+    }
+
+    public function dispatch(): response
+    {
+        $path = $this->request->path();
+
+        // Normalize: remove trailing slash (except root)
+        if (strlen($path) > 1) {
+            $path = rtrim($path, '/');
+        }
+
+        // API requests
+        if (strpos($path, '/api/') === 0 || $path === '/api') {
+            return $this->routeApi($path);
+        }
+
+        // Panel (Admin SPA)
+        if (strpos($path, '/panel') === 0) {
+            return $this->routePanel($path);
+        }
+
+        // Frontend pages
+        return $this->routeFrontend($path);
+    }
+
+    /**
+     * Route API requests.
+     * Tries the path directly, then appends .php or /index.php.
+     */
+    protected function routeApi(string $path): response
+    {
+        $candidates = [
+            BASE_PATH . $path,                              // /api/pages/show.php  → direct
+            BASE_PATH . $path . '.php',                     // /api/login           → /api/login.php
+            rtrim(BASE_PATH . $path, '/') . '/index.php',  // /api/pages/          → /api/pages/index.php
+        ];
+
+        foreach ($candidates as $apiFile) {
+            if (is_file($apiFile)) {
+                // Prevent directory traversal
+                $real = realpath($apiFile);
+                $base = realpath(BASE_PATH . '/api');
+
+                if ($real === false || $base === false || strpos($real, $base . DIRECTORY_SEPARATOR) !== 0) {
+                    return response::json(['success' => false, 'message' => 'Access denied.'], 403);
+                }
+
+                try {
+                    require_once $apiFile;
+                    return response::make(200);
+                } catch (\Exception $e) {
+                    return response::json([
+                        'success' => false,
+                        'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'Internal server error.',
+                        'error'   => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
+                    ], 500);
+                }
+            }
+        }
+
+        return response::json(['success' => false, 'message' => 'API endpoint not found.'], 404);
+    }
+
+    /**
+     * Route Panel requests — serve the PHP entry point or static assets.
+     */
+    protected function routePanel(string $path): response
+    {
+        $panelDir = BASE_PATH . '/panel';
+
+        // Serve panel static assets (css, js, images, …)
+        $assetPath = $panelDir . substr($path, strlen('/panel'));
+
+        if (is_file($assetPath)) {
+            $real    = realpath($assetPath);
+            $realDir = realpath($panelDir);
+
+            if ($real && $realDir && strpos($real, $realDir . DIRECTORY_SEPARATOR) === 0) {
+                $ext = strtolower(pathinfo($assetPath, PATHINFO_EXTENSION));
+                $types = [
+                    'js'   => 'application/javascript',
+                    'css'  => 'text/css',
+                    'png'  => 'image/png',
+                    'jpg'  => 'image/jpeg',
+                    'jpeg' => 'image/jpeg',
+                    'gif'  => 'image/gif',
+                    'svg'  => 'image/svg+xml',
+                    'ico'  => 'image/x-icon',
+                    'webp' => 'image/webp',
+                    'woff' => 'font/woff',
+                    'woff2'=> 'font/woff2',
+                    'ttf'  => 'font/ttf',
+                ];
+
+                if (isset($types[$ext])) {
+                    header('content-Type: ' . $types[$ext]);
+                    readfile($assetPath);
+                    return response::make(200);
+                }
+            }
+        }
+
+        // Serve panel entry point
+        $indexPhp = $panelDir . '/index.php';
+        if (file_exists($indexPhp)) {
+            ob_start();
+            require_once $indexPhp;
+            return response::html(ob_get_clean());
+        }
+
+        // Fallback to static HTML
+        $indexHtml = $panelDir . '/index.html';
+        if (file_exists($indexHtml)) {
+            return response::html(file_get_contents($indexHtml));
+        }
+
+        return response::html('<h1>Panel not found</h1>', 404);
+    }
+
+    /**
+     * Route frontend page requests.
+     */
+    protected function routeFrontend(string $path): response
+    {
+        $slug = ltrim($path, '/');
+
+        // Split path into segments for collection/entry routing
+        $segments = array_filter(explode('/', $slug));
+
+        // Try collection routing first (e.g. /events or /events/concert)
+        if (count($segments) >= 1) {
+            $collectionName = $segments[0];
+            $collection = collection::findByName($collectionName);
+
+            if ($collection && $collection->exists()) {
+                // Single segment: /events → collection listing
+                if (count($segments) === 1) {
+                    return $this->renderCollection($collection);
+                }
+
+                // Two segments: /events/concert → single entry
+                if (count($segments) === 2) {
+                    $entrySlug = $segments[1];
+                    return $this->renderEntry($collection, $entrySlug);
+                }
+            }
+        }
+
+        // Fall back to page routing
+        $contentCacheKey = 'content_directory';
+        $cachedPages = cache::instance()->get($contentCacheKey);
+        if ($cachedPages === null || !is_array($cachedPages)) {
+            // cache miss or corrupted/legacy data (e.g., JSON string instead of array) - rebuild
+            $pages = [];
+            $contentDir = BASE_PATH . '/content';
+            if (is_dir($contentDir)) {
+                foreach (scandir($contentDir) as $dirName) {
+                    if ($dirName[0] !== '.' && is_dir($contentDir . '/' . $dirName)) {
+                        $pages[] = $dirName;
+                    }
+                }
+            }
+            cache::instance()->set($contentCacheKey, $pages, 3600); // cache for 1 hour
+        } else {
+            $pages = $cachedPages;
+        }
+
+        $pageDir = null;
+        $pageSlug = $slug;
+
+        if ($slug === '') {
+            // Homepage: first directory in content/
+            foreach ($pages as $dirName) {
+                $dirPath = BASE_PATH . '/content/' . $dirName;
+                $parts = explode('.', $dirName, 2);
+                if (isset($parts[1]) && file_exists($dirPath . '/index.md')) {
+                    $pageDir  = $dirPath;
+                    $pageSlug = $parts[1];
+                    break;
+                }
+            }
+        } else {
+            // Match slug against 'NN.slug' directory names
+            foreach ($pages as $dirName) {
+                $dirPath = BASE_PATH . '/content/' . $dirName;
+                $parts = explode('.', $dirName, 2);
+                if (isset($parts[1]) && $parts[1] === $slug && file_exists($dirPath . '/index.md')) {
+                    $pageDir = $dirPath;
+                    break;
+                }
+            }
+        }
+
+        if ($pageDir) {
+            $rendered = $this->renderPage($pageDir, $pageSlug);
+            if ($rendered !== false) {
+                return response::html($rendered);
+            }
+        }
+
+        http_response_code(404);
+        return response::html($this->renderNotFound());
+    }
+
+    /**
+     * Render a collection listing page.
+     */
+    protected function renderCollection(collection $collection): response
+    {
+        $templateName = $collection->template();
+        $slug = $collection->slug();
+
+        $templates = [
+            BASE_PATH . '/site/templates/' . $templateName . '.php',
+            BASE_PATH . '/site/templates/' . $slug . '.php',
+            BASE_PATH . '/site/templates/collection.php',
+            BASE_PATH . '/site/templates/default.php',
+        ];
+
+        $templateFile = null;
+        foreach ($templates as $t) {
+            if (file_exists($t)) {
+                $templateFile = $t;
+                break;
+            }
+        }
+
+        if (!$templateFile) {
+            http_response_code(404);
+            return response::html($this->renderNotFound());
+        }
+
+        $entries = $collection->published()->sortByDate('desc');
+        $site = new site();
+
+        renderer::setScope(compact('collection', 'entries', 'site'));
+        extract(compact('collection', 'entries', 'site'));
+
+        ob_start();
+        require_once $templateFile;
+        return response::html(ob_get_clean());
+    }
+
+    /**
+     * Render a single entry page.
+     */
+    protected function renderEntry(collection $collection, string $entrySlug): response
+    {
+        $entry = $collection->find($entrySlug);
+
+        if (!$entry || !$entry->isPublished()) {
+            http_response_code(404);
+            return response::html($this->renderNotFound());
+        }
+
+        $templateName = $collection->entryTemplate();
+        // Remove .php extension if present for template lookup
+        $templateName = str_replace('.php', '', $templateName);
+        $collectionSlug = $collection->slug();
+
+        $templates = [
+            BASE_PATH . '/site/templates/' . $templateName . '.php',
+            BASE_PATH . '/site/templates/entry.php',
+            BASE_PATH . '/site/templates/default.php',
+        ];
+
+        $templateFile = null;
+        foreach ($templates as $t) {
+            if (file_exists($t)) {
+                $templateFile = $t;
+                break;
+            }
+        }
+
+        if (!$templateFile) {
+            http_response_code(404);
+            return response::html($this->renderNotFound());
+        }
+
+        $site = new site();
+
+        renderer::setScope(compact('collection', 'entry', 'site'));
+        extract(compact('collection', 'entry', 'site'));
+
+        ob_start();
+        require_once $templateFile;
+        return response::html(ob_get_clean());
+    }
+
+    protected function renderPage(string $pageDir, string $slug): string|false
+    {
+        if (!is_dir($pageDir)) {
+            return false;
+        }
+
+        $page = new page($pageDir, $slug);
+        $site = new site();
+
+        $templateName = $page->template();
+
+        $templates = [
+            BASE_PATH . '/site/templates/' . $slug . '.php',
+            BASE_PATH . '/site/templates/' . $templateName . '.php',
+            BASE_PATH . '/site/templates/default.php',
+        ];
+
+        $templateFile = null;
+        foreach ($templates as $t) {
+            if (file_exists($t)) {
+                $templateFile = $t;
+                break;
+            }
+        }
+
+        if (!$templateFile) {
+            return false;
+        }
+
+        renderer::setScope(compact('page', 'site'));
+
+        extract(compact('page', 'site'));
+
+        ob_start();
+        require_once $templateFile;
+        return ob_get_clean();
+    }
+
+    protected function renderNotFound(): string
+    {
+        $base = defined('BASE_URL') ? BASE_URL : '/';
+        return '<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>page Not Found</title>
+    <style>
+        body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+             display:flex;justify-content:center;align-items:center;
+             min-height:100vh;margin:0;background:#f5f5f5}
+        .c{text-align:center;padding:2rem}
+        h1{font-size:4rem;color:#333;margin:0}
+        p{color:#666;font-size:1.2rem}
+        a{color:#2563eb;text-decoration:none}
+    </style>
+</head>
+<body>
+    <div class="c">
+        <h1>404</h1>
+        <p>The page you are looking for does not exist.</p>
+        <p><a href="' . htmlspecialchars($base, ENT_QUOTES) . '">Return to homepage</a></p>
+    </div>
+</body>
+</html>';
+    }
+}
