@@ -4,7 +4,7 @@
 
 class Store {
     constructor() {
-        this. state = {
+        this.state = {
             user: null,
             role: (typeof window !== 'undefined' && window.cms_role) ? window.cms_role : 'user',
             pages: [],

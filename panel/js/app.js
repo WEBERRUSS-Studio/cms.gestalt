@@ -3630,7 +3630,7 @@
         { keys: ['Ctrl', 'S'], action: 'Save entry / blueprint', handler: handleSaveShortcut },
         { keys: ['Escape'], action: 'Close modal / lightbox', handler: handleEscapeShortcut },
         { keys: ['Ctrl', 'Z'], action: 'Go back in history', handler: handleBackShortcut },
-        { keys: ['?'], action: 'Show keyboard shortcuts', handler: openShortcutsModal },
+        { keys: ['?'], action: 'Show keyboard shortcuts', handler: window.openShortcutsModal },
     ];
 
     function handleSaveShortcut(e) {
@@ -3698,7 +3698,7 @@
         // ? for shortcuts (only when not in input)
         else if (e.key === '?' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
             e.preventDefault();
-            openShortcutsModal();
+            window.openShortcutsModal();
         }
     });
 

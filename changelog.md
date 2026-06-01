@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased] - 2026-05-31
 
+### Bug Fixes
+
+#### Fixed
+
+- **Blank panel screen** (`panel/js/store.js`) — Removed syntax-breaking space in `this.state` property assignment (`this. state` → `this.state`) that prevented the `Store` class from parsing, causing a cascade failure where `app.js` could not call `showApp()` or `showLogin()`, leaving both screens hidden ([`panel/js/store.js`](panel/js/store.js))
+
 ### Branding
 
 #### Changed
