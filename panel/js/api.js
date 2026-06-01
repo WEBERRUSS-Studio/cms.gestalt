@@ -207,6 +207,14 @@ class ApiClient {
         return this.post(this.path('/api/files/folders.php'), { name, subdir });
     }
 
+    async deleteFolder(path, recursive = false) {
+        return this.post(this.path('/api/files/folder-delete.php'), { path, recursive: recursive ? '1' : '0' });
+    }
+
+    async renameFolder(oldPath, newName) {
+        return this.post(this.path('/api/files/folder-rename.php'), { oldPath, newName });
+    }
+
     async getSiteConfig() {
         return this.get(this.path('/api/site.php'));
     }

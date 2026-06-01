@@ -270,6 +270,42 @@ class Store {
         }
     }
 
+    async deleteFolder(path, recursive = false) {
+        this.update({ loading: true, error: null });
+
+        try {
+            const res = await api.deleteFolder(path, recursive);
+            if (res.success) {
+                await this.loadFiles(path.includes('/') ? path.substring(0, path.lastIndexOf('/')) : '');
+                this.set('loading', false);
+                return res;
+            }
+            this.update({ error: res.message, loading: false });
+            return { success: false, message: res.message || 'Unknown error' };
+        } catch (err) {
+            this.update({ error: err.message, loading: false });
+            return { success: false, message: err.message };
+        }
+    }
+
+    async renameFolder(oldPath, newName) {
+        this.update({ loading: true, error: null });
+
+        try {
+            const res = await api.renameFolder(oldPath, newName);
+            if (res.success) {
+                await this.loadFiles(oldPath.includes('/') ? oldPath.substring(0, oldPath.lastIndexOf('/')) : '');
+                this.set('loading', false);
+                return res;
+            }
+            this.update({ error: res.message, loading: false });
+            return { success: false, message: res.message || 'Unknown error' };
+        } catch (err) {
+            this.update({ error: err.message, loading: false });
+            return { success: false, message: err.message };
+        }
+    }
+
     // ── Site Config ─────────────────────────────────────────
 
     async loadSiteConfig() {
