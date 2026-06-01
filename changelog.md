@@ -12,6 +12,7 @@ All notable changes to this project will be documented in this file.
 
 #### Changed
 
+- **Semantic color tokens** (`style.css`, `panel/css/admin.css`) — Replaced 50+ hardcoded hex colors with semantic CSS variables for status, roles, file types, and alerts; added `--color-bg-light` and `--color-bg-hover` grayscale utility tokens ([`style.css`](style.css), [`panel/css/admin.css`](panel/css/admin.css))
 - **Sidebar white theme** (`panel/css/admin.css`) — Changed `.sidebar` background from black (`--color-secondary`) to white (`--color-white`) with black text; added `border-right` black vertical separator; inverted all internal sidebar styling: header border, logo color, nav link color, hover/active states, and footer border from white-on-black to black-on-white ([`panel/css/admin.css`](panel/css/admin.css))
 
 ### Bug Fixes
@@ -364,3 +365,10 @@ All notable changes to this project will be documented in this file.
 ## Version Links
 
 [0.0.1]: https://github.com/.../compare/v0.0.1
+
+#### Added
+- **Minimalist Design System** (`style.css`, `panel/css/admin.css`) — Introduced a strict spacing scale (`--space-4px` to `--space-48px`) and limited typography tokens (`--font-size-sm`, `--font-size-base`, `--font-size-lg`) to create a unified, minimalist aesthetic across frontend and backend ([`style.css`](style.css), [`panel/css/admin.css`](panel/css/admin.css))
+
+#### Changed
+- **Frontend Styles** (`style.css`) — Refactored all layout, spacing, and typography to use the new design tokens for a more consistent and minimalist look ([`style.css`](style.css))
+- **Backend Styles** (`panel/css/admin.css`) — Refactored admin panel styles (forms, buttons, sidebar, modals, etc.) to align with the new minimalist design system and spacing scale ([`panel/css/admin.css`](panel/css/admin.css))
