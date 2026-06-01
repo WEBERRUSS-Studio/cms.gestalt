@@ -11,7 +11,7 @@ require_once __DIR__ . '/../bootstrap.php';
 
 header('content-Type: application/json');
 
-auth::require();
+auth::requirePermission('entry.view');
 
 $collectionName = $_GET['collection'] ?? $_POST['collection'] ?? '';
 $status = $_GET['status'] ?? null;
@@ -60,7 +60,7 @@ try {
     // Sort
     $entries = $entries->sortBy($sort, $direction);
 
-    // Pagination
+    // Get total BEFORE pagination for correct metadata
     $total = count($entries);
     $entries = $entries->paginate($limit, $page);
 
@@ -69,7 +69,7 @@ try {
         'data' => [
             'collection' => $collection->toArray(),
             'entries' => $entries->toArrayData(),
-            'pagination' => $entries->paginationMeta($limit, $page),
+            'pagination' => ['current_page' => $page, 'per_page' => $limit, 'total' => $total, 'total_pages' => ceil($total / $limit), 'has_more' => $page < ceil($total / $limit), 'has_prev' => $page > 1],
         ]
     ]);
 } catch (\Exception $e) {

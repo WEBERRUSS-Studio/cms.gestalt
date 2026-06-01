@@ -277,6 +277,52 @@ class ApiClient {
     async deleteEntry(collectionName, entryId) {
         return this.delete(this.path('/api/entries/delete.php'), { collection: collectionName, entryId });
     }
+
+    // ── Users ────────────────────────────────────────────────
+
+    async getUsers() {
+        return this.get(this.path('/api/users/'));
+    }
+
+    async createUser(data) {
+        return this.post(this.path('/api/users/create.php'), data);
+    }
+
+    async updateUser(username, data) {
+        data.username = username;
+        return this.post(this.path('/api/users/update.php'), data);
+    }
+
+    async deleteUser(username) {
+        return this.delete(this.path('/api/users/delete.php'), { username });
+    }
+
+    async getCurrentUser() {
+        return this.get(this.path('/api/users/me.php'));
+    }
+
+    // ── Blueprints ───────────────────────────────────────────
+
+    async getBlueprints() {
+        return this.get(this.path('/api/blueprints/'));
+    }
+
+    async getBlueprint(collection) {
+        return this.get(this.path('/api/blueprints/show.php'), { collection });
+    }
+
+    async updateBlueprint(collection, blueprint) {
+        return this.post(this.path('/api/blueprints/update.php'), {
+            collection,
+            blueprint: JSON.stringify(blueprint)
+        });
+    }
+
+    // ── Site Config ──────────────────────────────────────────
+
+    async updateSiteConfig(data) {
+        return this.post(this.path('/api/site.php'), data);
+    }
 }
 
 // Global API instance

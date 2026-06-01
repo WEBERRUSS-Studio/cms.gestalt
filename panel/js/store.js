@@ -4,8 +4,9 @@
 
 class Store {
     constructor() {
-        this.state = {
+        this. state = {
             user: null,
+            role: (typeof window !== 'undefined' && window.cms_role) ? window.cms_role : 'user',
             pages: [],
             currentPage: null,
             files: [],
@@ -19,11 +20,27 @@ class Store {
             entries: [],
             selectedEntries: [],
             currentEntry: null,
+            users: [],
             loading: false,
             error: null,
         };
 
         this.listeners = [];
+
+        this.permissions = {
+            admin: ['page.view', 'page.edit', 'page.create', 'page.delete', 'collection.view', 'collection.edit', 'collection.create', 'collection.delete', 'entry.view', 'entry.edit', 'entry.create', 'entry.delete', 'file.view', 'file.edit', 'file.create', 'file.delete', 'site.settings', 'user.manage', 'cache.clear'],
+            redakteur: ['page.view', 'page.edit', 'page.create', 'page.delete', 'collection.view', 'entry.view', 'entry.edit', 'entry.create', 'entry.delete', 'file.view', 'file.edit', 'file.create', 'file.delete'],
+            editor: ['page.view', 'page.edit', 'collection.view', 'entry.view', 'entry.edit', 'entry.create'],
+            user: ['page.view', 'collection.view', 'entry.view'],
+        };
+    }
+
+    /** Check if current user has a permission. */
+    can(permission) {
+        const role = this.state.role || 'user';
+        if (role === 'admin') return true;
+        const perms = this.permissions[role] || [];
+        return perms.includes(permission);
     }
 
     get(key) {
@@ -62,7 +79,8 @@ class Store {
             const response = await api.login(username, password);
 
             if (response.success) {
-                this.update({ user: response.data?.user || response.user, loading: false });
+                const userData = response.data?.user || response.user || {};
+                this.update({ user: userData, role: userData.role || 'user', loading: false });
                 return true;
             }
 
@@ -321,6 +339,23 @@ class Store {
         return null;
     }
 
+    async updateSiteConfig(data) {
+        this.update({ loading: true, error: null });
+        try {
+            const res = await api.updateSiteConfig(data);
+            if (res.success) {
+                await this.loadSiteConfig();
+                this.set('loading', false);
+                return res;
+            }
+            this.update({ error: res.message, loading: false });
+            return { success: false, message: res.message || 'Unknown error' };
+        } catch (err) {
+            this.update({ error: err.message, loading: false });
+            return { success: false, message: err.message };
+        }
+    }
+
     // ── Collections ─────────────────────────────────────────
 
     async loadCollections() {
@@ -540,6 +575,76 @@ class Store {
             return { success: false, message: err.message };
         }
     }
+
+   // ── Users ───────────────────────────────────────────────
+
+    async loadUsers() {
+        this.update({ loading: true, error: null });
+        try {
+            const res = await api.getUsers();
+            if (res.success) {
+                this.update({ users: res.data?.users || [], loading: false });
+                return res.data?.users || [];
+            }
+            this.update({ error: res.message, loading: false });
+        } catch (err) {
+            this.update({ error: err.message, loading: false });
+        }
+        return [];
+    }
+
+    async createUser(data) {
+        this.update({ loading: true, error: null });
+        try {
+            const res = await api.createUser(data);
+            if (res.success) {
+                await this.loadUsers();
+                this.set('loading', false);
+                return res;
+            }
+            this.update({ error: res.message, loading: false });
+            return { success: false, message: res.message || 'Unknown error' };
+        } catch (err) {
+            this.update({ error: err.message, loading: false });
+            return { success: false, message: err.message };
+        }
+    }
+
+    async updateUser(username, data) {
+        this.update({ loading: true, error: null });
+        try {
+            const res = await api.updateUser(username, data);
+            if (res.success) {
+                await this.loadUsers();
+                this.set('loading', false);
+                return res;
+            }
+            this.update({ error: res.message, loading: false });
+            return { success: false, message: res.message || 'Unknown error' };
+        } catch (err) {
+            this.update({ error: err.message, loading: false });
+            return { success: false, message: err.message };
+        }
+    }
+
+    async deleteUser(username) {
+        this.update({ loading: true, error: null });
+        try {
+            const res = await api.deleteUser(username);
+            if (res.success) {
+                await this.loadUsers();
+                this.set('loading', false);
+                return res;
+            }
+            this.update({ error: res.message, loading: false });
+            return { success: false, message: res.message || 'Unknown error' };
+        } catch (err) {
+            this.update({ error: err.message, loading: false });
+            return { success: false, message: err.message };
+        }
+    }
+
+    // ── Entries ─────────────────────────────────────────────
 
     async deleteEntry(collectionName, entryId) {
         this.update({ loading: true, error: null });

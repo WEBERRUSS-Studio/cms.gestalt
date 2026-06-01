@@ -12,7 +12,7 @@ require_once __DIR__ . '/../bootstrap.php';
 header('content-Type: application/json');
 
 // Require authentication
-auth::require();
+auth::requirePermission('page.delete');
 
 // Only allow POST/DELETE requests
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $_SERVER['REQUEST_METHOD'] !== 'DELETE') {

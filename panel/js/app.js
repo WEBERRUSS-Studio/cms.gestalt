@@ -79,7 +79,64 @@
 
     // ── Routes ───────────────────────────────────────────────
 
+    router.register('#/users', async () => {
+        if (!store.can('user.manage')) {
+            pageTitle.textContent = 'Access Denied';
+            contentArea.innerHTML = '<p class="text-center">You do not have permission to manage users.</p>';
+            return;
+        }
+        setActiveNav('users');
+        pageTitle.textContent = 'Users';
+        await store.loadUsers();
+
+        const users = store.get('users') || [];
+
+        let html = `
+            <div class="page-list-header">
+                <h3>All Users (${users.length})</h3>
+                <button class="btn btn-primary" onclick="showCreateUserModal()">+ New User</button>
+            </div>
+            <table class="page-table">
+                <thead>
+                    <tr>
+                        <th>Username</th>
+                        <th>Role</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>`;
+
+        if (users.length === 0) {
+            html += `<tr><td colspan="3" class="text-center">No users found. Create your first user!</td></tr>`;
+        } else {
+            users.forEach(user => {
+                const username = user.username || user;
+                const role = user.role || 'user';
+                const roleBadge = `<span class="role-badge role-${escapeHtml(role)}">${escapeHtml(role)}</span>`;
+                html += `
+                    <tr>
+                        <td>${escapeHtml(username)}</td>
+                        <td>${roleBadge}</td>
+                        <td>
+                            <div class="page-actions">
+                                <button class="btn btn-sm btn-outline" onclick="showEditUserModal('${escapeHtml(username)}', '${escapeHtml(role)}')">Edit</button>
+                                <button class="btn btn-sm btn-danger" onclick="deleteUserConfirm('${escapeHtml(username)}')">Delete</button>
+                            </div>
+                        </td>
+                    </tr>`;
+            });
+        }
+
+        html += `</tbody></table>`;
+        contentArea.innerHTML = html;
+    });
+
     router.register('#/pages', async () => {
+        if (!store.can('page.view')) {
+            pageTitle.textContent = 'Access Denied';
+            contentArea.innerHTML = '<p class="text-center">You do not have permission to view pages.</p>';
+            return;
+        }
         setActiveNav('pages');
         pageTitle.textContent = 'Pages';
         await store.loadPages();
@@ -89,7 +146,7 @@
         let html = `
             <div class="page-list-header">
                 <h3>All Pages (${pages.length})</h3>
-                <button class="btn btn-primary" onclick="showCreatePageModal()">+ New Page</button>
+                ${store.can('page.create') ? '<button class="btn btn-primary" onclick="showCreatePageModal()">+ New Page</button>' : ''}
             </div>
             <table class="page-table">
                 <thead>
@@ -114,9 +171,9 @@
                         <td>${escapeHtml(page.template || 'default')}</td>
                         <td>
                             <div class="page-actions">
-                                <a href="#/pages/${page.slug}" class="btn btn-sm btn-outline">Edit</a>
-                                <button class="btn btn-sm btn-danger"
-                                    onclick="deletePage('${escapeHtml(page.slug)}')">Delete</button>
+                                ${store.can('page.edit') ? `<a href="#/pages/${page.slug}" class="btn btn-sm btn-outline">Edit</a>` : ''}
+                                ${store.can('page.delete') ? `<button class="btn btn-sm btn-danger"
+                                    onclick="deletePage('${escapeHtml(page.slug)}')">Delete</button>` : ''}
                             </div>
                         </td>
                     </tr>`;
@@ -128,6 +185,11 @@
     });
 
     router.register('#/pages/create', async () => {
+        if (!store.can('page.create')) {
+            pageTitle.textContent = 'Access Denied';
+            contentArea.innerHTML = '<p class="text-center">You do not have permission to create pages.</p>';
+            return;
+        }
         pageTitle.textContent = 'Create New Page';
         await store.loadSiteConfig();
         renderPageEditor(null);
@@ -135,6 +197,11 @@
 
     // Dynamic route: #/pages/:slug  (must come after static /pages/create)
     router.register('#/pages/:slug', async ({ slug }) => {
+        if (!store.can('page.edit')) {
+            pageTitle.textContent = 'Access Denied';
+            contentArea.innerHTML = '<p class="text-center">You do not have permission to edit pages.</p>';
+            return;
+        }
         pageTitle.textContent = 'Editing: ' + slug;
         await store.loadPage(slug);
         const page = store.get('currentPage');
@@ -147,6 +214,11 @@
     });
 
     router.register('#/files', async () => {
+        if (!store.can('file.view')) {
+            pageTitle.textContent = 'Access Denied';
+            contentArea.innerHTML = '<p class="text-center">You do not have permission to view files.</p>';
+            return;
+        }
         setActiveNav('files');
         pageTitle.textContent = 'Files';
         await store.loadFiles();
@@ -185,15 +257,15 @@
                     <input type="text" id="file-search-input" placeholder="Search files...">
                 </div>
                 <div style="display:flex;gap:0.5rem;align-items:center;">
-                    ${files.length > 0 ? `<div class="select-all-wrapper">
+                    ${store.can('file.edit') && files.length > 0 ? `<div class="select-all-wrapper">
                         <input type="checkbox" id="select-all-files" onchange="toggleSelectAllFiles(this.checked)">
                         <label for="select-all-files">Select All</label>
                     </div>` : ''}
-                    <label class="btn btn-primary" style="cursor:pointer;">
+                    ${store.can('file.create') ? `<label class="btn btn-primary" style="cursor:pointer;">
                         Upload File
                         <input type="file" id="file-upload-input" style="display:none;"
                                onchange="handleFileUpload(event)" multiple>
-                    </label>
+                    </label>` : ''}
                 </div>
             </div>`;
 
@@ -251,14 +323,14 @@
                                 <span>${escapeHtml(folder.modifiedHuman || '')}</span>
                             </div>
                         </div>
-                        <div class="folder-actions">
+                        ${store.can('file.edit') ? `<div class="folder-actions">
                             <button class="btn btn-sm btn-outline btn-rename" onclick="event.stopPropagation(); startFolderRename('${escapeHtml(folderPath)}', '${escapeHtml(folder.name)}')" title="Rename folder">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
                             </button>
                             <button class="btn btn-sm btn-danger" onclick="event.stopPropagation(); deleteFolder('${escapeHtml(folderPath)}')" title="Delete folder">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
                             </button>
-                        </div>
+                        </div>` : ''}
                     </div>`;
             });
 
@@ -282,7 +354,7 @@
 
                 html += `
                     <div class="file-item" data-filename="${escapeHtml(file.filename).toLowerCase()}">
-                        <input type="checkbox" class="file-checkbox" data-filename="${escapeHtml(file.filename)}" onchange="toggleFileSelection('${escapeHtml(file.filename)}', this.checked)">
+                        ${store.can('file.edit') ? `<input type="checkbox" class="file-checkbox" data-filename="${escapeHtml(file.filename)}" onchange="toggleFileSelection('${escapeHtml(file.filename)}', this.checked)">` : ''}
                         ${fileType === 'image' ? `<div class="file-thumbnail" onclick="openImageLightbox('${escapeHtml(fileUrl)}', '${escapeHtml(file.filename)}', '${escapeHtml(file.sizeHuman || '')}', '${escapeHtml(file.type || '')}', '${escapeHtml(file.date || '')}')" style="cursor:pointer;">${thumbnailHtml}</div>` : `<div class="file-thumbnail">${thumbnailHtml}</div>`}
                         <div class="file-info">
                             <div class="file-name" title="${escapeHtml(file.filename)}">${escapeHtml(file.filename)}</div>
@@ -295,12 +367,12 @@
                             <button class="btn-copy" onclick="copyUrl('${escapeHtml(fileUrl)}', this)" title="Copy URL">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                             </button>
-                            <button class="btn-rename" onclick="startRename('${escapeHtml(file.filename)}', this)" title="Rename">
+                            ${store.can('file.edit') ? `<button class="btn-rename" onclick="startRename('${escapeHtml(file.filename)}', this)" title="Rename">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
-                            </button>
-                            <button class="btn-icon btn-danger" onclick="deleteFile('${escapeHtml(file.filename)}')" title="Delete">
+                            </button>` : ''}
+                            ${store.can('file.delete') ? `<button class="btn-icon btn-danger" onclick="deleteFile('${escapeHtml(file.filename)}')" title="Delete">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
-                            </button>
+                            </button>` : ''}
                         </div>
                     </div>`;
             });
@@ -327,6 +399,11 @@
     });
 
     router.register('#/site', async () => {
+        if (!store.can('site.settings')) {
+            pageTitle.textContent = 'Access Denied';
+            contentArea.innerHTML = '<p class="text-center">You do not have permission to access site settings.</p>';
+            return;
+        }
         setActiveNav('site');
         pageTitle.textContent = 'Site Settings';
         await store.loadSiteConfig();
@@ -941,11 +1018,14 @@
         const selected = window._selectedFiles || [];
         if (selected.length === 0) return;
 
+        let actionsHtml = `<span class="bulk-count">${selected.length} selected</span>`;
+        actionsHtml += `<button onclick="bulkCopyUrls()">Copy URLs</button>`;
+        if (store.can('file.delete')) {
+            actionsHtml += `<button class="bulk-danger" onclick="bulkDeleteFiles()">Delete Selected</button>`;
+        }
         contentArea.insertAdjacentHTML('beforeend', `
             <div class="bulk-action-bar">
-                <span class="bulk-count">${selected.length} selected</span>
-                <button onclick="bulkCopyUrls()">Copy URLs</button>
-                <button class="bulk-danger" onclick="bulkDeleteFiles()">Delete Selected</button>
+                ${actionsHtml}
             </div>`);
     }
 
@@ -1043,12 +1123,15 @@
         }
 
         existing.className = 'bulk-entry-actions active';
-        existing.innerHTML = `
-            <span class="bulk-count">${selected.length} selected</span>
-            <button onclick="bulkPublishEntries()">Publish Selected</button>
-            <button onclick="bulkUnpublishEntries()">Unpublish Selected</button>
-            <button class="bulk-danger" onclick="bulkDeleteEntries()">Delete Selected</button>
-        `;
+        let actionsHtml = `<span class="bulk-count">${selected.length} selected</span>`;
+        if (store.can('entry.edit')) {
+            actionsHtml += `<button onclick="bulkPublishEntries()">Publish Selected</button>
+            <button onclick="bulkUnpublishEntries()">Unpublish Selected</button>`;
+        }
+        if (store.can('entry.delete')) {
+            actionsHtml += `<button class="bulk-danger" onclick="bulkDeleteEntries()">Delete Selected</button>`;
+        }
+        existing.innerHTML = actionsHtml;
     }
 
     window.bulkPublishEntries = async function () {
@@ -1437,8 +1520,170 @@
 
     // ── Site Settings ────────────────────────────────────────
 
-    window.saveSiteSettings = function () {
-        alert('Site settings saved (demo — updates config.php in production).');
+    window.saveSiteSettings = async function () {
+        const title = document.getElementById('site-title').value.trim();
+        const description = document.getElementById('site-description').value.trim();
+        const language = document.getElementById('site-language').value;
+
+        showLoading();
+        try {
+            const result = await store.updateSiteConfig({ title, description, language });
+            if (result?.success) {
+                showToast('Site settings saved.', 'success');
+            } else {
+                showToast(result?.message || 'Failed to save settings.', 'error');
+            }
+        } finally {
+            hideLoading();
+        }
+    };
+
+    // ── User Actions ─────────────────────────────────────────
+
+    window.showCreateUserModal = function () {
+        contentArea.insertAdjacentHTML('beforeend', `
+            <div class="modal-overlay" id="create-user-modal">
+                <div class="modal">
+                    <div class="modal-header">
+                        <h3>Create New User</h3>
+                        <button class="modal-close" onclick="closeCreateUserModal()">&times;</button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="form-field">
+                            <label>Username <span class="required">*</span></label>
+                            <input type="text" id="new-user-username" placeholder="new-username" autofocus>
+                        </div>
+                        <div class="form-field">
+                            <label>Password <span class="required">*</span></label>
+                            <input type="password" id="new-user-password" placeholder="Set a password">
+                        </div>
+                        <div class="form-field">
+                            <label>Role</label>
+                            <select id="new-user-role">
+                                <option value="user">User</option>
+                                <option value="redakteur">Redakteur</option>
+                                <option value="admin">Admin</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-outline" onclick="closeCreateUserModal()">Cancel</button>
+                        <button class="btn btn-primary" onclick="createUser()">Create User</button>
+                    </div>
+                </div>
+            </div>`);
+    };
+
+    window.closeCreateUserModal = function () {
+        document.getElementById('create-user-modal')?.remove();
+    };
+
+    window.createUser = async function () {
+        const username = document.getElementById('new-user-username').value.trim();
+        const password = document.getElementById('new-user-password').value;
+        const role = document.getElementById('new-user-role').value;
+
+        if (!username) {
+            showToast('Username is required.', 'error');
+            return;
+        }
+        if (!password) {
+            showToast('Password is required.', 'error');
+            return;
+        }
+
+        showLoading();
+        try {
+            const result = await store.createUser({ username, password, role });
+            if (result?.success) {
+                showToast(`User "${username}" created successfully.`, 'success');
+                closeCreateUserModal();
+                router.navigate('#/users');
+            } else {
+                showToast(result?.message || 'Failed to create user.', 'error');
+            }
+        } finally {
+            hideLoading();
+        }
+    };
+
+    window.showEditUserModal = function (username, role) {
+        contentArea.insertAdjacentHTML('beforeend', `
+            <div class="modal-overlay" id="edit-user-modal">
+                <div class="modal">
+                    <div class="modal-header">
+                        <h3>Edit User</h3>
+                        <button class="modal-close" onclick="closeEditUserModal()">&times;</button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="form-field">
+                            <label>Username</label>
+                            <input type="text" id="edit-user-username" value="${escapeHtml(username)}" readonly>
+                        </div>
+                        <div class="form-field">
+                            <label>New Password (leave empty to keep current)</label>
+                            <input type="password" id="edit-user-password" placeholder="New password">
+                        </div>
+                        <div class="form-field">
+                            <label>Role</label>
+                            <select id="edit-user-role">
+                                <option value="user" ${role === 'user' ? 'selected' : ''}>User</option>
+                                <option value="redakteur" ${role === 'redakteur' ? 'selected' : ''}>Redakteur</option>
+                                <option value="admin" ${role === 'admin' ? 'selected' : ''}>Admin</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-outline" onclick="closeEditUserModal()">Cancel</button>
+                        <button class="btn btn-primary" onclick="updateUser('${escapeHtml(username)}')">Save Changes</button>
+                    </div>
+                </div>
+            </div>`);
+    };
+
+    window.closeEditUserModal = function () {
+        document.getElementById('edit-user-modal')?.remove();
+    };
+
+    window.updateUser = async function (username) {
+        const newPassword = document.getElementById('edit-user-password').value;
+        const newRole = document.getElementById('edit-user-role').value;
+
+        const data = { role: newRole };
+        if (newPassword) {
+            data.password = newPassword;
+        }
+
+        showLoading();
+        try {
+            const result = await store.updateUser(username, data);
+            if (result?.success) {
+                showToast(`User "${username}" updated successfully.`, 'success');
+                closeEditUserModal();
+                router.navigate('#/users');
+            } else {
+                showToast(result?.message || 'Failed to update user.', 'error');
+            }
+        } finally {
+            hideLoading();
+        }
+    };
+
+    window.deleteUserConfirm = async function (username) {
+        if (!confirm(`Delete user "${username}"? This cannot be undone.`)) return;
+
+        showLoading();
+        try {
+            const result = await store.deleteUser(username);
+            if (result?.success) {
+                showToast(`User "${username}" deleted.`, 'success');
+                router.navigate('#/users');
+            } else {
+                showToast(result?.message || 'Failed to delete user.', 'error');
+            }
+        } finally {
+            hideLoading();
+        }
     };
 
     // ── Markdown Toolbar ─────────────────────────────────────
@@ -1657,6 +1902,11 @@
     // ── Collection Routes ────────────────────────────────────
 
     router.register('#/collections', async () => {
+        if (!store.can('collection.view')) {
+            pageTitle.textContent = 'Access Denied';
+            contentArea.innerHTML = '<p class="text-center">You do not have permission to view collections.</p>';
+            return;
+        }
         setActiveNav('collections');
         pageTitle.textContent = 'Collections';
         await store.loadCollections();
@@ -1666,7 +1916,7 @@
         let html = `
             <div class="page-list-header">
                 <h3>All Collections (${collections.length})</h3>
-                <button class="btn btn-primary" onclick="showCreateCollectionModal()">+ New Collection</button>
+                ${store.can('collection.create') ? '<button class="btn btn-primary" onclick="showCreateCollectionModal()">+ New Collection</button>' : ''}
             </div>
             <div class="collection-grid">`;
 
@@ -1727,16 +1977,17 @@
                         <div class="meta">${metaHtml}</div>
                         <div class="actions">
                             <a href="#/collections/${escapeHtml(name)}" class="btn btn-sm btn-outline">Entries</a>
-                            <a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-sm btn-primary">New Entry</a>
+                            ${store.can('entry.create') ? `<a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-sm btn-primary">New Entry</a>` : ''}
+                            ${store.can('collection.edit') ? `
                             <button class="btn btn-sm btn-outline" onclick="showCollectionSettings('${escapeHtml(name)}')" title="Settings">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                             </button>
                             <button class="btn btn-sm btn-outline btn-duplicate" onclick="duplicateCollection('${escapeHtml(name)}')" title="Duplicate">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                            </button>
-                            <button class="btn btn-sm btn-danger" onclick="deleteCollection('${escapeHtml(name)}')" title="Delete">
+                            </button>` : ''}
+                            ${store.can('collection.delete') ? `<button class="btn btn-sm btn-danger" onclick="deleteCollection('${escapeHtml(name)}')" title="Delete">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
-                            </button>
+                            </button>` : ''}
                         </div>
                     </div>`;
             });
@@ -1747,6 +1998,11 @@
     });
 
    router.register('#/collections/:name', async ({ name }) => {
+        if (!store.can('collection.view')) {
+            pageTitle.textContent = 'Access Denied';
+            contentArea.innerHTML = '<p class="text-center">You do not have permission to view collections.</p>';
+            return;
+        }
         setActiveNav('collections');
         pageTitle.textContent = 'Collection: ' + name;
         await store.loadCollection(name);
@@ -1765,11 +2021,11 @@
                     <h3 style="display:inline;margin-left:1rem;">${escapeHtml(collection.name || name)}</h3>
                 </div>
                 <div style="display:flex;gap:.5rem;align-items:center;">
-                    <a href="#/collections/${escapeHtml(name)}/blueprint" class="btn btn-outline">
+                    ${store.can('collection.edit') ? `<a href="#/collections/${escapeHtml(name)}/blueprint" class="btn btn-outline">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
                         Blueprint
-                    </a>
-                    <a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-primary">+ New Entry</a>
+                    </a>` : ''}
+                    ${store.can('entry.create') ? `<a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-primary">+ New Entry</a>` : ''}
                     <select class="sort-select" id="entry-sort-select" onchange="sortEntries('${escapeHtml(name)}', this.value)">
                         <option value="date-desc">Date (Newest)</option>
                         <option value="date-asc">Date (Oldest)</option>
@@ -1813,8 +2069,8 @@
                         <td><span class="entry-status ${escapeHtml(status)}">${escapeHtml(status)}</span></td>
                         <td>
                             <div class="page-actions">
-                                <a href="#/collections/${escapeHtml(name)}/entries/${escapeHtml(entryId)}" class="btn btn-sm btn-outline">Edit</a>
-                                <button class="btn btn-sm btn-danger" onclick="deleteEntry('${escapeHtml(name)}','${escapeHtml(entryId)}')">Delete</button>
+                                ${store.can('entry.edit') ? `<a href="#/collections/${escapeHtml(name)}/entries/${escapeHtml(entryId)}" class="btn btn-sm btn-outline">Edit</a>` : ''}
+                                ${store.can('entry.delete') ? `<button class="btn btn-sm btn-danger" onclick="deleteEntry('${escapeHtml(name)}','${escapeHtml(entryId)}')">Delete</button>` : ''}
                             </div>
                         </td>
                     </tr>`;
@@ -1833,6 +2089,11 @@
     });
 
     router.register('#/collections/:name/entries/new', async ({ name }) => {
+        if (!store.can('entry.create')) {
+            pageTitle.textContent = 'Access Denied';
+            contentArea.innerHTML = '<p class="text-center">You do not have permission to create entries.</p>';
+            return;
+        }
         setActiveNav('collections');
         pageTitle.textContent = `New Entry in ${name}`;
         await store.loadCollection(name);
@@ -1843,6 +2104,11 @@
     });
 
     router.register('#/collections/:name/entries/:entryId', async ({ name, entryId }) => {
+        if (!store.can('entry.edit')) {
+            pageTitle.textContent = 'Access Denied';
+            contentArea.innerHTML = '<p class="text-center">You do not have permission to edit entries.</p>';
+            return;
+        }
         setActiveNav('collections');
         pageTitle.textContent = `Edit Entry: ${entryId}`;
 
@@ -1865,6 +2131,11 @@
     // ── Blueprint Editor Route ───────────────────────────────
 
     router.register('#/collections/:name/blueprint', async ({ name }) => {
+        if (!store.can('collection.edit')) {
+            pageTitle.textContent = 'Access Denied';
+            contentArea.innerHTML = '<p class="text-center">You do not have permission to edit blueprints.</p>';
+            return;
+        }
         setActiveNav('collections');
         pageTitle.textContent = `Blueprint: ${name}`;
         await store.loadCollection(name);
@@ -3342,8 +3613,8 @@
                             <td><span class="entry-status ${escapeHtml(status)}">${escapeHtml(status)}</span></td>
                             <td>
                                 <div class="page-actions">
-                                    <a href="#/collections/${escapeHtml(collectionName)}/entries/${escapeHtml(entryId)}" class="btn btn-sm btn-outline">Edit</a>
-                                    <button class="btn btn-sm btn-danger" onclick="deleteEntry('${escapeHtml(collectionName)}','${escapeHtml(entryId)}')">Delete</button>
+                                    ${store.can('entry.edit') ? `<a href="#/collections/${escapeHtml(collectionName)}/entries/${escapeHtml(entryId)}" class="btn btn-sm btn-outline">Edit</a>` : ''}
+                                    ${store.can('entry.delete') ? `<button class="btn btn-sm btn-danger" onclick="deleteEntry('${escapeHtml(collectionName)}','${escapeHtml(entryId)}')">Delete</button>` : ''}
                                 </div>
                             </td>
                         </tr>`;

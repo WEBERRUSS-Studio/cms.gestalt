@@ -16,11 +16,50 @@ auth::require();
 
 try {
     $config = (include SITE_DIR . '/config.php');
-    
+
+    // Handle POST - update site settings (Admin only)
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        auth::requirePermission('site.settings');
+        csrf::require();
+
+        $title = sanitizer::string($_POST['title'] ?? '', 255);
+        $description = sanitizer::string($_POST['description'] ?? '', 500);
+        $language = sanitizer::string($_POST['language'] ?? 'en', 10);
+
+        $config['site']['title'] = $title;
+        $config['site']['description'] = $description;
+        $config['site']['language'] = $language;
+
+        // Write config back as valid PHP
+        $phpContent = "<?php\n\nreturn " . var_export($config, true) . ";\n";
+
+        if (file_put_contents(SITE_DIR . '/config.php', $phpContent) === false) {
+            http_response_code(500);
+            echo json_encode(['success' => false, 'message' => 'Failed to save site configuration.']);
+            exit;
+        }
+
+        echo json_encode([
+            'success' => true,
+            'message' => 'Site settings saved successfully.',
+            'data' => [
+                'site' => [
+                    'title' => $config['site']['title'],
+                    'description' => $config['site']['description'],
+                    'language' => $config['site']['language']
+                ]
+            ]
+        ]);
+        exit;
+    }
+
+    // GET - return site config
+    auth::requirePermission('page.view');
+
     // Get available templates from site/templates/ directory
     $templates = [];
     $templateDir = SITE_DIR . '/templates/';
-    
+
     if (is_dir($templateDir)) {
         $iterator = new DirectoryIterator($templateDir);
         foreach ($iterator as $file) {
@@ -32,7 +71,7 @@ try {
             }
         }
     }
-    
+
     echo json_encode([
         'success' => true,
         'data' => [

@@ -12,7 +12,7 @@ require_once __DIR__ . '/../bootstrap.php';
 header('content-Type: application/json');
 
 // Require authentication
-auth::require();
+auth::requirePermission('file.view');
 
 $uploadDir = UPLOADS_DIR . '/';
 $subdir = trim($_GET['subdir'] ?? '', '/');

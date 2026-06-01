@@ -215,17 +215,108 @@ class auth
      */
     public static function requireAdmin(): void
     {
+        self::requirePermission('admin');
+    }
+
+    /**
+     * Get the current user's role
+     */
+    public static function role(): string
+    {
         $user = self::user();
-        
-        if (!$user || ($user['role'] ?? 'admin') !== 'admin') {
+        return $user['role'] ?? 'admin';
+    }
+
+    /**
+     * Check if current user has a specific role
+     */
+    public static function hasRole(string $role): bool
+    {
+        return self::role() === $role;
+    }
+
+    /**
+     * Check if current user has any of the given roles
+     */
+    public static function hasAnyRole(array $roles): bool
+    {
+        return in_array(self::role(), $roles, true);
+    }
+
+    /**
+     * Get permission definitions for all roles
+     */
+    public static function getPermissions(string $role): array
+    {
+        $permissions = [
+            'admin' => [
+                'page.view', 'page.edit', 'page.create', 'page.delete',
+                'collection.view', 'collection.edit', 'collection.create', 'collection.delete',
+                'entry.view', 'entry.edit', 'entry.create', 'entry.delete',
+                'file.view', 'file.edit', 'file.create', 'file.delete',
+                'site.settings', 'user.manage', 'cache.clear', 'admin'
+            ],
+            'redakteur' => [
+                'page.view', 'page.edit', 'page.create', 'page.delete',
+                'collection.view',
+                'entry.view', 'entry.edit', 'entry.create', 'entry.delete',
+                'file.view', 'file.edit', 'file.create', 'file.delete'
+            ],
+            'editor' => [
+                'page.view', 'page.edit',
+                'collection.view',
+                'entry.view', 'entry.edit', 'entry.create'
+            ],
+            'user' => [
+                'page.view',
+                'collection.view',
+                'entry.view'
+            ]
+        ];
+
+        return $permissions[$role] ?? [];
+    }
+
+    /**
+     * Check if current user has a specific permission
+     */
+    public static function hasPermission(string $permission): bool
+    {
+        $role = self::role();
+        $permissions = self::getPermissions($role);
+        return in_array($permission, $permissions, true) || $role === 'admin';
+    }
+
+    /**
+     * Require a specific role, exit with 403 if not met
+     */
+    public static function requireRole(string $role): void
+    {
+        self::require();
+        if (self::role() !== $role) {
             http_response_code(403);
             header('content-Type: application/json');
-            
             echo json_encode([
                 'success' => false,
-                'message' => 'Admin privileges required.'
+                'message' => 'Insufficient privileges.'
             ]);
-            
+            exit;
+        }
+    }
+
+    /**
+     * Require a specific permission, exit with 403 if not met
+     */
+    public static function requirePermission(string $permission): void
+    {
+        self::require();
+        if (!self::hasPermission($permission)) {
+            http_response_code(403);
+            header('content-Type: application/json');
+            echo json_encode([
+                'success' => false,
+                'message' => 'Insufficient privileges.'
+            ]);
             exit;
         }
     }

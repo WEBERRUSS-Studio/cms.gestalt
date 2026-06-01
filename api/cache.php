@@ -11,7 +11,7 @@ require_once __DIR__ . '/bootstrap.php';
 
 header('content-Type: application/json');
 
-auth::require();
+auth::requirePermission('cache.clear');
 
 if ($_SERVER['REQUEST_METHOD'] === 'DELETE' || ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST['_action'] === 'flush')) {
     csrf::require();

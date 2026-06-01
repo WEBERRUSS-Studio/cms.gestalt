@@ -12,7 +12,7 @@ require_once __DIR__ . '/../bootstrap.php';
 header('content-Type: application/json');
 
 // Require authentication
-auth::require();
+auth::requirePermission('file.create');
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
