@@ -11,20 +11,20 @@
 
 :root {
     /* Spacing Tokens */
-    --space-4px: var(--space-4px);
-    --space-8px: var(--space-8px);
-    --space-12px: var(--space-12px);
-    --space-16px: var(--space-16px);
-    --space-20px: var(--space-20px);
-    --space-24px: var(--space-24px);
-    --space-32px: var(--space-32px);
-    --space-40px: var(--space-40px);
-    --space-48px: var(--space-48px);
+    --space-4px: 4px;
+    --space-8px: 8px;
+    --space-12px: 12px;
+    --space-16px: 16px;
+    --space-20px: 20px;
+    --space-24px: 24px;
+    --space-32px: 32px;
+    --space-40px: 40px;
+    --space-48px: 48px;
 
     /* Typography Tokens */
-    --font-size-sm: var(--font-size-sm);
-    --font-size-base: var(--font-size-base);
-    --font-size-lg: var(--font-size-lg);
+    --font-size-sm: 0.875rem;
+    --font-size-base: 1rem;
+    --font-size-lg: 1.5rem;
 
     /* Black & White Palette */
     --color-primary: #000000;
