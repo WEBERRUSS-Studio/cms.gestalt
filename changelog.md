@@ -19,6 +19,8 @@ All notable changes to this project will be documented in this file.
 #### Fixed
 
 - **Blank panel screen** (`panel/js/store.js`) — Removed syntax-breaking space in `this.state` property assignment (`this. state` → `this.state`) that prevented the `Store` class from parsing, causing a cascade failure where `app.js` could not call `showApp()` or `showLogin()`, leaving both screens hidden ([`panel/js/store.js`](panel/js/store.js))
+- **404 page parse error** (`core/router.php`) — Fixed PHP parse error in `renderNotFound()`: single quotes around `'Martian Mono'` in the inline CSS `font-family` terminated the outer single-quoted HTML string, causing `unexpected identifier "Martian"` on line 355; changed CSS quotes to double quotes (`"Martian Mono"`) ([`core/router.php`](core/router.php))
+- **Cache write warning cascading to 500** (`core/cache/cache.php`) — Added `@` error suppression to `file_put_contents()` in `set()`: the call was wrapped in try-catch (handles exceptions) but PHP warnings still leaked through and were caught by the custom error handler in `api/bootstrap.php`, which converted them to 500 JSON responses; the `set()` method already returns `false` on failure, so suppressing the warning prevents the cascade while preserving the fallback behavior ([`core/cache/cache.php`](core/cache/cache.php))
 
 ### Branding
 

@@ -170,7 +170,7 @@ class cache
                 return false;
             }
 
-            return file_put_contents($cacheFile, $serialized, LOCK_EX) !== false;
+            return @file_put_contents($cacheFile, $serialized, LOCK_EX) !== false;
         } catch (\Throwable $e) {
             return false;
         }
