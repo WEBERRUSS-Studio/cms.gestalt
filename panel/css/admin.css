@@ -26,7 +26,8 @@
     --color-muted: #999999;
     --sidebar-width: 260px;
     --topbar-height: 64px;
-    --font-family: 'system-ui', sans;
+    --font-family: 'Martian Mono', monospace;
+    --font-mono: 'Martian Mono', monospace;
 }
 
 body {
@@ -100,7 +101,7 @@ body {
     border: 1px solid var(--color-border);
     border-radius: 8px;
     font-size: 1rem;
-    font-family: system-ui, -apple-system, sans-serif;
+    font-family: var(--font-family);
     transition: border-color 0.2s;
 }
 
@@ -127,7 +128,7 @@ body {
     cursor: pointer;
     text-decoration: none;
     transition: all 0.2s;
-    font-family: system-ui, -apple-system, sans-serif;
+    font-family: var(--font-family);
 }
 
 .btn-primary {
@@ -216,8 +217,8 @@ body {
 /* Sidebar - part of flex layout, not fixed */
 .sidebar {
     width: var(--sidebar-width);
-    background: var(--color-secondary);
-    color: white;
+    background: var(--color-white);
+    color: var(--color-text);
     position: sticky;
     top: 0;
     height: 100vh;
@@ -225,15 +226,16 @@ body {
     flex-direction: column;
     flex-shrink: 0;
     z-index: 1;
+    border-right: 1px solid var(--color-border);
 }
 
 .sidebar-header {
     padding: 1.5rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.1);
 }
 
 .sidebar-header .logo {
-    color: var(--color-white);
+    color: var(--color-text);
     font-size: 1.5rem;
     font-weight: bold;
     text-decoration: none;
@@ -251,21 +253,21 @@ body {
 .sidebar-nav li a {
     display: block;
     padding: 0.75rem 1.5rem;
-    color: rgba(255, 255, 255, 0.7);
+    color: rgba(0, 0, 0, 0.6);
     text-decoration: none;
     transition: all 0.2s;
 }
 
 .sidebar-nav li a:hover,
 .sidebar-nav li a.active {
-    background: rgba(255, 255, 255, 0.1);
-    color: white;
-    border-left: 3px solid var(--color-white);
+    background: rgba(0, 0, 0, 0.05);
+    color: var(--color-text);
+    border-left: 3px solid var(--color-primary);
 }
 
 .sidebar-footer {
     padding: 1rem 1.5rem;
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    border-top: 1px solid rgba(0, 0, 0, 0.1);
     display: flex;
     align-items: center;
     gap: 0.75rem;
@@ -405,7 +407,7 @@ body {
     border: 1px solid var(--color-border);
     border-radius: 8px;
     font-size: 0.95rem;
-    font-family: system-ui, -apple-system, sans-serif;
+    font-family: var(--font-family);
 }
 
 .editor-toolbar {
@@ -424,7 +426,7 @@ body {
     cursor: pointer;
     font-size: 0.85rem;
     transition: all 0.2s;
-    font-family: system-ui, -apple-system, sans-serif;
+    font-family: var(--font-family);
 }
 
 .toolbar-btn:hover {
@@ -447,7 +449,7 @@ body {
     padding: 1.25rem;
     border: none;
     resize: none;
-    font-family: 'SF Mono', Monaco, Consolas, monospace;
+    font-family: var(--font-family);
     font-size: 0.9rem;
     line-height: 1.7;
     outline: none;
@@ -692,7 +694,7 @@ body {
     border: 1px solid var(--color-border);
     border-radius: 8px;
     font-size: 0.95rem;
-    font-family: system-ui, -apple-system, sans-serif;
+    font-family: var(--font-family);
     transition: border-color 0.2s;
 }
 
@@ -735,7 +737,7 @@ body {
 
 /* Tags input */
 .tags-input {
-    font-family: system-ui, -apple-system, sans-serif;
+    font-family: var(--font-family);
 }
 
 .tags-input::placeholder {
@@ -761,7 +763,7 @@ body {
 /* Markdown editor */
 .markdown-editor {
     min-height: 200px;
-    font-family: 'SF Mono', Monaco, Consolas, monospace;
+    font-family: var(--font-family);
     font-size: 0.9rem;
     line-height: 1.7;
     resize: vertical;

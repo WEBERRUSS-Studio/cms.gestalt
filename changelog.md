@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased] - 2026-05-31
 
+### UI/UX Improvements
+
+#### Added
+
+- **Martian Mono font** (`panel/index.php`, `panel/css/admin.css`, `style.css`, `site/templates/*.php`, `core/router.php`) — Added Google Fonts import for Martian Mono (weight 300); updated `--font-family` and added `--font-mono` CSS variable to `'Martian Mono', monospace`; replaced 8 hardcoded `font-family` declarations across forms, buttons, editor textarea, toolbar, tags input, and markdown editor to use `var(--font-family)`; updated CSP in `core/security/headers.php` to allow `fonts.googleapis.com` and `fonts.gstatic.com`; applied same font to frontend via `style.css` `--font-family` variable, all 9 site templates, and the 404 page in `core/router.php` ([`panel/index.php`](panel/index.php), [`panel/css/admin.css`](panel/css/admin.css), [`core/security/headers.php`](core/security/headers.php), [`style.css`](style.css), [`site/templates/`](site/templates/), [`core/router.php`](core/router.php))
+
+#### Changed
+
+- **Sidebar white theme** (`panel/css/admin.css`) — Changed `.sidebar` background from black (`--color-secondary`) to white (`--color-white`) with black text; added `border-right` black vertical separator; inverted all internal sidebar styling: header border, logo color, nav link color, hover/active states, and footer border from white-on-black to black-on-white ([`panel/css/admin.css`](panel/css/admin.css))
+
 ### Bug Fixes
 
 #### Fixed

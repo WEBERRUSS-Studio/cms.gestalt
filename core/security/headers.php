@@ -25,7 +25,7 @@ class headers
         header('X-Frame-Options: SAMEORIGIN');
 
         // content-Security-Policy — configurable via HEADERS_CSP_POLICY constant
-        $csp = defined('HEADERS_CSP_POLICY') ? HEADERS_CSP_POLICY : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'self'";
+        $csp = defined('HEADERS_CSP_POLICY') ? HEADERS_CSP_POLICY : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' fonts.googleapis.com; img-src 'self' data:; font-src 'self' fonts.gstatic.com; connect-src 'self'; frame-ancestors 'self'";
         header('content-Security-Policy: ' . $csp);
 
         // Strict-Transport-Security — configurable via HEADERS_HSTS_MAX_AGE constant
