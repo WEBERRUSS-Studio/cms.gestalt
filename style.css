@@ -72,10 +72,13 @@ body {
 }
 
 .logo {
-    font-size: var(--font-size-lg);
-    font-weight: bold;
-    color: var(--color-primary);
+    display: inline-block;
     text-decoration: none;
+}
+
+.logo img {
+    height: 24px;
+    width: auto;
 }
 
 .nav-menu {

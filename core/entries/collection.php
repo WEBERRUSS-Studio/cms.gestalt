@@ -33,6 +33,18 @@ class collection
         if (file_exists($configFile)) {
             $this->config = $this->parseYaml(file_get_contents($configFile));
         }
+
+        // Load standalone blueprint from _fields.yml (written by the blueprint editor).
+        // This takes precedence over any inline blueprint in _config.yml so that
+        // editor changes are always reflected.
+        $fieldsFile = $this->directory . '/_fields.yml';
+        if (file_exists($fieldsFile)) {
+            $fieldsConfig = $this->parseYaml(file_get_contents($fieldsFile));
+            if (isset($fieldsConfig['fields']) && is_array($fieldsConfig['fields'])) {
+                $this->config['blueprint']['fields'] = $fieldsConfig['fields'];
+            }
+        }
+
         $siteCollections = $this->getSiteCollections();
         if (isset($siteCollections[$this->name])) {
             $this->config = array_merge($this->config, $siteCollections[$this->name]);

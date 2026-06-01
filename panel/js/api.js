@@ -278,6 +278,56 @@ class ApiClient {
         return this.delete(this.path('/api/entries/delete.php'), { collection: collectionName, entryId });
     }
 
+    async duplicateEntry(collectionName, entryId, newTitle) {
+        return this.post(this.path('/api/entries/duplicate.php'), {
+            collection: collectionName,
+            entryId,
+            newTitle
+        });
+    }
+
+    // ── Trash ────────────────────────────────────────────────
+
+    async getTrash(collectionName) {
+        return this.get(this.path('/api/trash/index.php'), { collection: collectionName || '' });
+    }
+
+    async restoreTrash(collectionName, slug) {
+        return this.post(this.path('/api/trash/restore.php'), { collection: collectionName, slug });
+    }
+
+    async deleteTrash(collectionName, slug) {
+        return this.delete(this.path('/api/trash/delete.php'), { collection: collectionName, slug });
+    }
+
+    async emptyTrash(collectionName) {
+        return this.delete(this.path('/api/trash/index.php'), { collection: collectionName || '' });
+    }
+
+    // ── Revisions ────────────────────────────────────────────
+
+    async getRevisions(collectionName, entryId) {
+        return this.get(this.path('/api/revisions/index.php'), { collection: collectionName, slug: entryId });
+    }
+
+    async getRevision(collectionName, entryId, revisionId) {
+        return this.get(this.path('/api/revisions/show.php'), { collection: collectionName, slug: entryId, version: revisionId });
+    }
+
+    async restoreRevision(collectionName, entryId, revisionId) {
+        return this.post(this.path('/api/revisions/restore.php'), {
+            collection: collectionName,
+            slug: entryId,
+            version: revisionId
+        });
+    }
+
+    // ── Activity ──────────────────────────────────────────────
+
+    async getActivityLog() {
+        return this.get(this.path('/api/activity/'));
+    }
+
     // ── Users ────────────────────────────────────────────────
 
     async getUsers() {

@@ -77,7 +77,178 @@
         if (loginError) loginError.style.display = 'none';
     }
 
+    // ── Dashboard ─────────────────────────────────────────────
+
+    function renderDashboard(data) {
+        const activities = data?.activities || [];
+        const pagination = data?.pagination || {};
+
+        // Count stats
+        const revisions = activities.filter(a => a.type === 'revision').length;
+        const trashed = activities.filter(a => a.type === 'trash').length;
+        const pages = activities.filter(a => a.type === 'page').length;
+
+        let html = `
+            <div class="dashboard">
+                <div class="dashboard-stats">
+                    <div class="stat-card">
+                        <div class="stat-icon" style="color: var(--color-primary);">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="24" height="24"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/></svg>
+                        </div>
+                        <div class="stat-value">${revisions}</div>
+                        <div class="stat-label">Revisions</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" style="color: var(--color-warning);">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="24" height="24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                        </div>
+                        <div class="stat-value">${trashed}</div>
+                        <div class="stat-label">In Trash</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" style="color: var(--color-success);">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="24" height="24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                        </div>
+                        <div class="stat-value">${pages}</div>
+                        <div class="stat-label">Pages Updated</div>
+                    </div>
+                </div>
+
+                <div class="dashboard-activity">
+                    <h3>Recent Activity</h3>`;
+
+        if (activities.length === 0) {
+            html += `
+                    <div class="empty-state">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="48" height="48"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                        <h3>No activity yet</h3>
+                        <p>Activity will appear here as you make changes.</p>
+                    </div>`;
+        } else {
+            html += '<div class="activity-list">';
+            activities.forEach(a => {
+                const icon = getActivityIcon(a.type);
+                html += `
+                    <div class="activity-item">
+                        <div class="activity-icon ${a.type}">${icon}</div>
+                        <div class="activity-content">
+                            <div class="activity-title">${escapeHtml(a.title)}</div>
+                            <div class="activity-meta">
+                                <span>${escapeHtml(a.description)}</span>
+                                ${a.collection ? `<span class="activity-collection">${escapeHtml(a.collection)}</span>` : ''}
+                            </div>
+                        </div>
+                        <div class="activity-time">
+                            <span>${escapeHtml(a.timestampFormatted)}</span>
+                            <span class="activity-user">${escapeHtml(a.user)}</span>
+                        </div>
+                    </div>`;
+            });
+            html += '</div>';
+        }
+
+        html += `
+                </div>
+            </div>`;
+
+        pageTitle.textContent = 'Dashboard';
+        contentArea.innerHTML = html;
+    }
+
+    function getActivityIcon(type) {
+        switch (type) {
+            case 'revision':
+                return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="18" height="18"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/></svg>';
+            case 'trash':
+                return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="18" height="18"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>';
+            case 'page':
+                return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="18" height="18"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>';
+            default:
+                return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="18" height="18"><circle cx="12" cy="12" r="10"/></svg>';
+        }
+    }
+
     // ── Routes ───────────────────────────────────────────────
+
+    router.register('#/dashboard', async () => {
+        showLoading();
+        try {
+            const res = await api.getActivityLog();
+            if (res.success) {
+                renderDashboard(res.data);
+            }
+        } catch (err) {
+            console.error('Dashboard error:', err);
+        } finally {
+            hideLoading();
+        }
+    });
+
+    // ── Blueprints Overview Route ──────────────────────────────
+
+    router.register('#/blueprints', async () => {
+        if (!store.can('collection.edit')) {
+            pageTitle.textContent = 'Access Denied';
+            contentArea.innerHTML = '<p class="text-center">You do not have permission to manage blueprints.</p>';
+            return;
+        }
+
+        setActiveNav('blueprints');
+        pageTitle.textContent = 'Blueprints';
+        await store.loadCollections();
+
+        const collections = store.get('collections') || [];
+
+        let html = `
+            <div class="page-list-header">
+                <h3>All Blueprints (${collections.length})</h3>
+            </div>
+            <div class="collection-grid">`;
+
+        if (collections.length === 0) {
+            html += `
+                <div class="empty-state">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+                    <h3>No blueprints found</h3>
+                    <p>Create a collection first to get a blueprint editor.</p>
+                </div>`;
+        } else {
+            collections.forEach(col => {
+                const name = col.name || col;
+                const blueprint = col.blueprint || {};
+                const fieldCount = Object.keys(blueprint).length || 0;
+                const entryCount = col.entry_count ?? null;
+
+                let metaHtml = '';
+                if (entryCount !== null) {
+                    metaHtml += `
+                        <div class="meta-item">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                            <span class="badge">${entryCount}</span>
+                            <span>${entryCount === 1 ? 'entry' : 'entries'}</span>
+                        </div>`;
+                }
+                metaHtml += `
+                    <div class="meta-item">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+                        <span>${fieldCount} field${fieldCount !== 1 ? 's' : ''}</span>
+                    </div>`;
+
+                html += `
+                    <div class="collection-card">
+                        <h3><a href="#/collections/${escapeHtml(name)}/blueprint" class="page-title-link">${escapeHtml(name)}</a></h3>
+                        <div class="meta">${metaHtml}</div>
+                        <div class="actions">
+                            <a href="#/collections/${escapeHtml(name)}/blueprint" class="btn btn-sm btn-primary">Edit Blueprint</a>
+                            <a href="#/collections/${escapeHtml(name)}" class="btn btn-sm btn-outline">View Entries</a>
+                        </div>
+                    </div>`;
+            });
+        }
+
+        html += '</div>';
+        contentArea.innerHTML = html;
+    });
 
     router.register('#/users', async () => {
         if (!store.can('user.manage')) {
@@ -398,6 +569,135 @@
         initDragAndDrop();
     });
 
+    // ── Trash Route ──────────────────────────────────────────
+
+    router.register('#/trash', async () => {
+        if (!store.can('file.edit')) {
+            pageTitle.textContent = 'Access Denied';
+            contentArea.innerHTML = '<p class="text-center">You do not have permission to access the trash.</p>';
+            return;
+        }
+        setActiveNav('trash');
+        pageTitle.textContent = 'Trash';
+        store.set('loading', true);
+
+        try {
+            const trashItems = await store.loadTrash('');
+            let html = '';
+
+            if (trashItems.length === 0) {
+                html = `
+                    <div class="empty-state">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="48" height="48"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                        <h3>Trash is empty</h3>
+                        <p>Deleted items will appear here.</p>
+                    </div>`;
+            } else {
+                html = `
+                    <div class="trash-toolbar">
+                        <div class="trash-toolbar-left">
+                            <span class="trash-count">${trashItems.length} item(s)</span>
+                        </div>
+                        <div class="trash-toolbar-right">
+                            <button class="btn btn-sm btn-danger" onclick="emptyTrashAll()">Empty Trash</button>
+                        </div>
+                    </div>
+                    <div class="trash-list">`;
+
+                trashItems.forEach(item => {
+                    const title = item.title || item.slug || 'untitled';
+                    const collection = item.collectionName || 'unknown';
+                    const deletedAt = item.deletedAtFormatted || 'unknown date';
+                    const deletedBy = item.deletedBy || 'unknown';
+                    html += `
+                        <div class="trash-item" data-collection="${escapeHtml(collection)}" data-slug="${escapeHtml(item.slug || '')}">
+                            <div class="trash-item-icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                            </div>
+                            <div class="trash-item-info">
+                                <div class="trash-item-title">${escapeHtml(title)}</div>
+                                <div class="trash-item-meta">
+                                    <span class="trash-item-collection">${escapeHtml(collection)}</span>
+                                    <span>·</span>
+                                    <span>deleted ${escapeHtml(deletedAt)}</span>
+                                    <span>·</span>
+                                    <span>by ${escapeHtml(deletedBy)}</span>
+                                </div>
+                            </div>
+                            <div class="trash-item-actions">
+                                <button class="btn btn-sm btn-outline btn-restore" onclick="restoreTrashItem('${escapeHtml(collection)}', '${escapeHtml(item.slug || '')}')">Restore</button>
+                                <button class="btn btn-sm btn-danger btn-delete-permanent" onclick="deleteTrashItem('${escapeHtml(collection)}', '${escapeHtml(item.slug || '')}')">Delete</button>
+                            </div>
+                        </div>`;
+                });
+
+                html += '</div>';
+            }
+
+            contentArea.innerHTML = html;
+        } catch (err) {
+            contentArea.innerHTML = `<div class="alert alert-error">Failed to load trash: ${escapeHtml(err.message)}</div>`;
+        } finally {
+            store.set('loading', false);
+        }
+    });
+
+    window.restoreTrashItem = async function (collection, slug) {
+        if (!await showConfirm(`Restore "${slug}"?`)) return;
+        store.set('loading', true);
+        try {
+            const result = await store.restoreTrash(collection, slug);
+            if (result?.success) {
+                showToast('Entry restored successfully.', 'success');
+                router.navigate('#/trash');
+            } else {
+                showToast(result?.message || 'Failed to restore entry.', 'error');
+            }
+        } catch (err) {
+            showToast('Failed to restore entry.', 'error');
+        } finally {
+            store.set('loading', false);
+        }
+    };
+
+    window.deleteTrashItem = async function (collection, slug) {
+        if (!await showConfirm(`Permanently delete "${slug}"? This cannot be undone.`)) return;
+        store.set('loading', true);
+        try {
+            const result = await store.deleteTrash(collection, slug);
+            if (result?.success) {
+                showToast('Entry permanently deleted.', 'success');
+                router.navigate('#/trash');
+            } else {
+                showToast(result?.message || 'Failed to delete entry.', 'error');
+            }
+        } catch (err) {
+            showToast('Failed to delete entry.', 'error');
+        } finally {
+            store.set('loading', false);
+        }
+    };
+
+    window.emptyTrashAll = async function () {
+        if (!await showConfirm('Empty the entire trash? This cannot be undone.')) return;
+        store.set('loading', true);
+        try {
+            // reload trash to show current items, then delete each
+            const trashItems = await store.loadTrash('');
+            let deleted = 0;
+            for (const item of trashItems) {
+                const result = await store.deleteTrash(item.collectionName || '', item.slug || '');
+                if (result?.success) deleted++;
+            }
+            showToast(`Deleted ${deleted} item(s) permanently.`, 'success');
+            router.navigate('#/trash');
+        } catch (err) {
+            showToast('Failed to empty trash.', 'error');
+        } finally {
+            store.set('loading', false);
+        }
+    };
+
     router.register('#/site', async () => {
         if (!store.can('site.settings')) {
             pageTitle.textContent = 'Access Denied';
@@ -601,7 +901,7 @@
     };
 
     window.deletePage = async function (slug) {
-        if (!confirm(`Delete "${slug}"? This cannot be undone.`)) return;
+        if (!await showConfirm(`Delete "${slug}"? This cannot be undone.`)) return;
 
         const result = await store.deletePage(slug);
         if (result?.success) {
@@ -677,7 +977,7 @@
     };
 
     window.deleteFile = async function (filename) {
-        if (!confirm(`Delete "${filename}"? This cannot be undone.`)) return;
+        if (!await showConfirm(`Delete "${filename}"? This cannot be undone.`)) return;
 
         showLoading();
         try {
@@ -958,7 +1258,7 @@
 
     window.deleteFolder = async function(folderPath) {
         const folderName = folderPath.includes('/') ? folderPath.substring(folderPath.lastIndexOf('/') + 1) : folderPath;
-        if (!confirm(`Delete folder "${folderName}" and all its contents? This cannot be undone.`)) return;
+        if (!await showConfirm(`Delete folder "${folderName}" and all its contents? This cannot be undone.`)) return;
 
         showLoading();
         try {
@@ -1045,7 +1345,7 @@
         const selected = window._selectedFiles || [];
         if (selected.length === 0) return;
 
-        if (!confirm(`Delete ${selected.length} file(s)? This cannot be undone.`)) return;
+        if (!await showConfirm(`Delete ${selected.length} file(s)? This cannot be undone.`)) return;
 
         showLoading();
         let successCount = 0;
@@ -1199,7 +1499,7 @@
         const selected = window._selectedEntries || [];
         if (selected.length === 0) return;
 
-        if (!confirm(`Delete ${selected.length} entry(ies)? This cannot be undone.`)) return;
+        if (!await showConfirm(`Delete ${selected.length} entry(ies)? This cannot be undone.`)) return;
 
         showLoading();
         let successCount = 0;
@@ -1670,7 +1970,7 @@
     };
 
     window.deleteUserConfirm = async function (username) {
-        if (!confirm(`Delete user "${username}"? This cannot be undone.`)) return;
+        if (!await showConfirm(`Delete user "${username}"? This cannot be undone.`)) return;
 
         showLoading();
         try {
@@ -1890,6 +2190,10 @@
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                             Preview
                         </a>` : ''}
+                        ${entryId ? `<button class="btn btn-outline" onclick="openRevisionHistory('${escapeHtml(collectionName)}','${escapeHtml(entryId)}')" title="Revision History">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/></svg>
+                            History
+                        </button>` : ''}
                         <button class="btn btn-success" id="save-entry-btn">Save Entry</button>
                     </div>
                 </div>
@@ -2070,6 +2374,9 @@
                         <td>
                             <div class="page-actions">
                                 ${store.can('entry.edit') ? `<a href="#/collections/${escapeHtml(name)}/entries/${escapeHtml(entryId)}" class="btn btn-sm btn-outline">Edit</a>` : ''}
+                                ${store.can('entry.create') ? `<button class="btn btn-sm btn-outline btn-duplicate" onclick="duplicateEntry('${escapeHtml(name)}','${escapeHtml(entryId)}')" title="Duplicate">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                                </button>` : ''}
                                 ${store.can('entry.delete') ? `<button class="btn btn-sm btn-danger" onclick="deleteEntry('${escapeHtml(name)}','${escapeHtml(entryId)}')">Delete</button>` : ''}
                             </div>
                         </td>
@@ -2141,7 +2448,9 @@
         await store.loadCollection(name);
 
         const blueprint = store.get('collectionBlueprint') || {};
-        const fields = blueprint.fields || {};
+        // export() returns a flat field object { fieldName: { type, label, ... }, ... }
+        // not wrapped in a 'fields' key, so use blueprint directly
+        const fields = blueprint;
 
         // Convert fields object to ordered array for the editor
         const fieldsArray = Object.entries(fields).map(([name, config]) => ({
@@ -2331,37 +2640,7 @@
                 </div>`;
         }
 
-        if (['number'].includes(field.type)) {
-            typeSpecificHtml += `
-                <div class="config-section">
-                    <h4>Constraints</h4>
-                    <div class="config-row">
-                        <div class="config-field">
-                            <label>Min Value</label>
-                            <input type="number" id="config-min" value="${field.min ?? ''}" placeholder="no minimum">
-                        </div>
-                        <div class="config-field">
-                            <label>Max Value</label>
-                            <input type="number" id="config-max" value="${field.max ?? ''}" placeholder="no maximum">
-                        </div>
-                    </div>
-                </div>`;
-        }
-
-        if (['text', 'textarea', 'email', 'url', 'tags'].includes(field.type)) {
-            typeSpecificHtml += `
-                <div class="config-section">
-                    <h4>Constraints</h4>
-                    <div class="config-field">
-                        <label>Max Length</label>
-                        <input type="number" id="config-maxlength" value="${field.maxlength ?? ''}" placeholder="no limit" min="0">
-                    </div>
-                    <div class="config-field">
-                        <label>Pattern (Regex)</label>
-                        <input type="text" id="config-pattern" value="${escapeHtml(field.pattern || '')}" placeholder="e.g. ^[A-Z]">
-                    </div>
-                </div>`;
-        }
+        // validation fields are now in the general validation section above
 
         return `
             <div class="field-config-panel">
@@ -2430,6 +2709,38 @@
                     <div class="config-checkbox">
                         <input type="checkbox" id="config-hidden" ${(field.hidden || false) ? 'checked' : ''}>
                         <label for="config-hidden">Hidden from form</label>
+                    </div>
+                </div>
+
+                <div class="config-section">
+                    <h4>Validation</h4>
+                    <div class="config-row">
+                        <div class="config-field">
+                            <label>Min Length</label>
+                            <input type="number" id="config-minlength" min="0" value="${field.minLength || ''}" placeholder="none">
+                        </div>
+                        <div class="config-field">
+                            <label>Max Length</label>
+                            <input type="number" id="config-maxlength" min="0" value="${field.maxLength || ''}" placeholder="none">
+                        </div>
+                    </div>
+                    <div class="config-row">
+                        <div class="config-field">
+                            <label>Min Value</label>
+                            <input type="text" id="config-min" value="${field.min !== undefined ? field.min : ''}" placeholder="none">
+                        </div>
+                        <div class="config-field">
+                            <label>Max Value</label>
+                            <input type="text" id="config-max" value="${field.max !== undefined ? field.max : ''}" placeholder="none">
+                        </div>
+                    </div>
+                    <div class="config-field">
+                        <label>Pattern (Regex)</label>
+                        <input type="text" id="config-pattern" value="${escapeHtml(field.pattern || '')}" placeholder="e.g. ^[A-Z]{3}$">
+                    </div>
+                    <div class="config-field">
+                        <label>Pattern Error Message</label>
+                        <input type="text" id="config-pattern-error" value="${escapeHtml(field.patternError || '')}" placeholder="custom error message">
                     </div>
                 </div>
 
@@ -2620,16 +2931,20 @@
             field.default = defaultVal;
         }
 
-        // Read type-specific values
+        // Read validation values
+        const minlengthEl = document.getElementById('config-minlength');
+        const maxlengthEl = document.getElementById('config-maxlength');
         const minEl = document.getElementById('config-min');
         const maxEl = document.getElementById('config-max');
-        const maxlengthEl = document.getElementById('config-maxlength');
         const patternEl = document.getElementById('config-pattern');
+        const patternErrorEl = document.getElementById('config-pattern-error');
 
-        if (minEl) field.min = minEl.value ? Number(minEl.value) : null;
-        if (maxEl) field.max = maxEl.value ? Number(maxEl.value) : null;
-        if (maxlengthEl) field.maxlength = maxlengthEl.value ? Number(maxlengthEl.value) : null;
+        if (minlengthEl) field.minLength = minlengthEl.value ? Number(minlengthEl.value) : null;
+        if (maxlengthEl) field.maxLength = maxlengthEl.value ? Number(maxlengthEl.value) : null;
+        if (minEl) field.min = minEl.value ? (isNaN(Number(minEl.value)) ? minEl.value : Number(minEl.value)) : null;
+        if (maxEl) field.max = maxEl.value ? (isNaN(Number(maxEl.value)) ? maxEl.value : Number(maxEl.value)) : null;
         if (patternEl) field.pattern = patternEl.value || '';
+        if (patternErrorEl) field.patternError = patternErrorEl.value || '';
 
         // Read options for select/multiselect
         if (['select', 'multiselect'].includes(newType)) {
@@ -2654,11 +2969,11 @@
     /**
      * Remove a field from the blueprint.
      */
-    window.removeField = function(index) {
+    window.removeField = async function(index) {
         const field = blueprintState.fields[index];
         if (!field) return;
 
-        if (!confirm(`Remove field "${field.label || field.name}"?`)) return;
+        if (!await showConfirm(`Remove field "${field.label || field.name}"?`)) return;
 
         blueprintState.fields.splice(index, 1);
 
@@ -2940,7 +3255,7 @@
     };
 
     window.deleteEntry = async function (collectionName, entryId) {
-        if (!confirm(`Delete entry "${entryId}"? This cannot be undone.`)) return;
+        if (!await showConfirm(`Delete entry "${entryId}"? This cannot be undone.`)) return;
 
         showLoading();
         try {
@@ -2951,6 +3266,107 @@
             } else {
                 showToast(result?.message || 'Failed to delete entry.', 'error');
             }
+        } finally {
+            hideLoading();
+        }
+    };
+
+    window.duplicateEntry = async function (collectionName, entryId) {
+        const newTitle = prompt(`Enter a title for the duplicate of "${entryId}":`, `${entryId}-copy`);
+        if (!newTitle || newTitle.trim() === '') return;
+
+        showLoading();
+        try {
+            const result = await store.duplicateEntry(collectionName, entryId, newTitle.trim());
+            if (result?.success) {
+                showToast(`Entry duplicated as "${result.data?.title || newTitle}".`, 'success');
+                router.navigate('#/collections/' + collectionName);
+            } else {
+                showToast(result?.message || 'Failed to duplicate entry.', 'error');
+            }
+        } finally {
+            hideLoading();
+        }
+    };
+
+    // ── Revision History ──────────────────────────────────────
+
+    window.openRevisionHistory = async function (collectionName, entryId) {
+        showLoading();
+        try {
+            const revisions = await store.loadRevisions(collectionName, entryId);
+            let html = `
+                <div class="modal-overlay" id="revision-history-modal" onclick="if(event.target===this)closeRevisionHistory()">
+                    <div class="modal" style="max-width:650px;max-height:80vh;overflow-y:auto;">
+                        <div class="modal-header">
+                            <h3>Revision History</h3>
+                            <button class="modal-close" onclick="closeRevisionHistory()">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                            </button>
+                        </div>
+                        <div class="modal-body">`;
+
+            if (revisions.length === 0) {
+                html += `
+                    <div class="empty-state">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="48" height="48"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/></svg>
+                        <h3>No revisions yet</h3>
+                        <p>Revisions will be created when you save changes.</p>
+                    </div>`;
+            } else {
+                html += '<div class="revision-timeline">';
+                revisions.forEach(rev => {
+                    const date = rev.createdAtFormatted || 'unknown';
+                    const author = rev.changedBy || 'unknown';
+                    const summary = rev.changeSummary || 'no summary';
+                    const revId = rev.version || '';
+                    html += `
+                        <div class="revision-item">
+                            <div class="revision-header">
+                                <span class="revision-author">${escapeHtml(author)}</span>
+                                <span class="revision-date">v${revId} — ${escapeHtml(date)}</span>
+                            </div>
+                            <div class="revision-summary">${escapeHtml(summary)}</div>
+                            <div class="revision-actions">
+                                <button class="btn btn-sm btn-outline" onclick="restoreRevision('${escapeHtml(collectionName)}','${escapeHtml(entryId)}',${revId})">Restore</button>
+                            </div>
+                        </div>`;
+                });
+                html += '</div>';
+            }
+
+            html += `
+                        </div>
+                    </div>
+                </div>`;
+
+            contentArea.insertAdjacentHTML('beforeend', html);
+        } catch (err) {
+            showToast('Failed to load revision history.', 'error');
+        } finally {
+            hideLoading();
+        }
+    };
+
+    window.closeRevisionHistory = function () {
+        document.getElementById('revision-history-modal')?.remove();
+    };
+
+    window.restoreRevision = async function (collectionName, entryId, revisionId) {
+        if (!await showConfirm('Restore this revision? Current changes will be saved as a new revision.')) return;
+        showLoading();
+        try {
+            const result = await store.restoreRevision(collectionName, entryId, revisionId);
+            if (result?.success) {
+                showToast('Revision restored successfully.', 'success');
+                closeRevisionHistory();
+                // reload the entry editor
+                router.navigate('#/collections/' + collectionName + '/entries/' + entryId);
+            } else {
+                showToast(result?.message || 'Failed to restore revision.', 'error');
+            }
+        } catch (err) {
+            showToast('Failed to restore revision.', 'error');
         } finally {
             hideLoading();
         }
@@ -3273,7 +3689,7 @@
     // ── Collection Actions ─────────────────────────────────────
 
     window.deleteCollection = async function (name) {
-        if (!confirm(`Delete collection "${name}" and all its entries? This cannot be undone.`)) return;
+        if (!await showConfirm(`Delete collection "${name}" and all its entries? This cannot be undone.`)) return;
 
         showLoading();
         try {
@@ -3711,9 +4127,10 @@
 
         if (isLoggedIn && username) {
             showApp(username);
+            initGlobalSearch();
             const hash = window.location.hash;
             if (!hash || hash === '#' || hash === '#/') {
-                router.navigate('#/pages');
+                router.navigate('#/dashboard');
             } else {
                 router.start();
             }
@@ -3721,6 +4138,147 @@
             showLogin();
             router.start();
         }
+    }
+
+    // ── Confirmation Dialog ─────────────────────────────────────
+
+    /**
+     * Show a styled confirmation dialog (replaces native confirm()).
+     * Returns a Promise<boolean>.
+     */
+    window.showConfirm = function (message, title = 'Are you sure?') {
+        return new Promise((resolve) => {
+            const dialog = document.getElementById('confirm-dialog');
+            const titleEl = document.getElementById('confirm-title');
+            const msgEl = document.getElementById('confirm-message');
+            const okBtn = document.getElementById('confirm-ok');
+            const cancelBtn = document.getElementById('confirm-cancel');
+            if (!dialog) { resolve(false); return; }
+
+            titleEl.textContent = title;
+            msgEl.textContent = message;
+            dialog.style.display = 'flex';
+
+            const cleanup = () => {
+                dialog.style.display = 'none';
+                okBtn.removeEventListener('click', onOk);
+                cancelBtn.removeEventListener('click', onCancel);
+            };
+
+            const onOk = () => { cleanup(); resolve(true); };
+            const onCancel = () => { cleanup(); resolve(false); };
+
+            okBtn.addEventListener('click', onOk);
+            cancelBtn.addEventListener('click', onCancel);
+
+            // Close on overlay click
+            dialog.addEventListener('click', (e) => {
+                if (e.target === dialog) onCancel();
+            }, { once: true });
+        });
+    };
+
+    // ── Global Search ──────────────────────────────────────────
+
+    let searchTimeout = null;
+    let searchResultIndex = -1;
+
+    function initGlobalSearch() {
+        const searchInput = document.getElementById('global-search');
+        const searchResults = document.getElementById('search-results');
+        if (!searchInput || !searchResults) return;
+
+        // Ctrl+K shortcut to focus search
+        document.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+                e.preventDefault();
+                searchInput.focus();
+                searchInput.select();
+            }
+            if (e.key === 'Escape' && document.activeElement === searchInput) {
+                searchInput.blur();
+                searchResults.style.display = 'none';
+            }
+            // Navigate results with arrow keys
+            if (document.activeElement === searchInput) {
+                const items = searchResults.querySelectorAll('.search-result-item');
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    searchResultIndex = Math.min(searchResultIndex + 1, items.length - 1);
+                    items.forEach((item, i) => item.classList.toggle('active', i === searchResultIndex));
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    searchResultIndex = Math.max(searchResultIndex - 1, -1);
+                    items.forEach((item, i) => item.classList.toggle('active', i === searchResultIndex));
+                } else if (e.key === 'Enter' && searchResultIndex >= 0) {
+                    e.preventDefault();
+                    items[searchResultIndex]?.click();
+                }
+            }
+        });
+
+        searchInput.addEventListener('input', () => {
+            const query = searchInput.value.trim();
+            searchResultIndex = -1;
+
+            clearTimeout(searchTimeout);
+            if (query.length < 2) {
+                searchResults.style.display = 'none';
+                return;
+            }
+
+            // Debounce search
+            searchTimeout = setTimeout(async () => {
+                try {
+                    const res = await api.search(query);
+                    if (res.success && res.data?.results) {
+                        renderSearchResults(res.data.results, searchResults);
+                        searchResults.style.display = 'block';
+                    } else {
+                        searchResults.style.display = 'none';
+                    }
+                } catch (err) {
+                    searchResults.style.display = 'none';
+                }
+            }, 300);
+        });
+
+        searchInput.addEventListener('blur', () => {
+            // Delay hiding to allow click on results
+            setTimeout(() => {
+                searchResults.style.display = 'none';
+                searchResultIndex = -1;
+            }, 150);
+        });
+    }
+
+    function renderSearchResults(results, container) {
+        if (!results || results.length === 0) {
+            container.innerHTML = '<div class="search-empty">No results found.</div>';
+            return;
+        }
+
+        container.innerHTML = results.map(r => `
+            <div class="search-result-item" data-collection="${escapeHtml(r.collection)}" data-slug="${escapeHtml(r.slug)}">
+                <div class="search-result-title">${escapeHtml(r.title || r.slug)}</div>
+                <div class="search-result-meta">
+                    <span>${escapeHtml(r.collectionName || r.collection)}</span>
+                    ${r.date ? `<span>${escapeHtml(r.date)}</span>` : ''}
+                </div>
+            </div>
+        `).join('');
+
+        // Add click handlers
+        container.querySelectorAll('.search-result-item').forEach(item => {
+            item.addEventListener('click', () => {
+                const collection = item.dataset.collection;
+                const slug = item.dataset.slug;
+                // Navigate to the entry edit view
+                router.navigate(`#/collections/${collection}/entries/${slug}`);
+                document.getElementById('global-search').value = '';
+                container.style.display = 'none';
+            });
+        });
     }
 
     if (document.readyState === 'loading') {

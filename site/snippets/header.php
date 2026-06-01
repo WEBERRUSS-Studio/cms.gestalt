@@ -1,7 +1,7 @@
 <header class="site-header">
     <div class="container">
         <nav class="navigation">
-            <a href="<?= url('/') ?>" class="logo"><?= htmlspecialchars($site->option('site.title', 'gestalt'), ENT_QUOTES) ?></a>
+            <a href="<?= url('/') ?>" class="logo"><img src="<?= url('/assets/gestalt.svg') ?>" alt="gestalt" /></a>
 
             <?php if ($site->children()->count() > 0): ?>
                 <ul class="nav-menu">

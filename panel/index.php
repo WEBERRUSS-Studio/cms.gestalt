@@ -79,7 +79,9 @@ $userRole  = auth::check() ? (auth::user()['role'] ?? 'admin') : 'user';
     <div id="login-screen" class="screen" style="display: none;">
         <div class="login-container">
             <div class="login-box">
-                <h1>gestalt Panel</h1>
+                <div class="login-logo">
+                    <img src="<?= htmlspecialchars($panelBaseUrl . '/assets/gestalt.svg', ENT_QUOTES) ?>" alt="gestalt" />
+                </div>
                 <p class="subtitle">Sign in to manage your content</p>
 
                 <form id="login-form" action="<?= htmlspecialchars(url('api/login'), ENT_QUOTES) ?>" method="POST">
@@ -107,15 +109,18 @@ $userRole  = auth::check() ? (auth::user()['role'] ?? 'admin') : 'user';
         <!-- Sidebar -->
         <aside class="sidebar">
             <div class="sidebar-header">
-                <a href="<?= htmlspecialchars(url(''), ENT_QUOTES) ?>" class="logo">gestalt</a>
+                <a href="<?= htmlspecialchars(url(''), ENT_QUOTES) ?>" class="logo">
+                    <img src="<?= htmlspecialchars($panelBaseUrl . '/assets/gestalt.svg', ENT_QUOTES) ?>" alt="gestalt" />
+                </a>
             </div>
 
             <nav class="sidebar-nav">
                 <ul>
-                    <li><a href="#/pages" class="nav-link active" data-route="pages">Pages</a></li>
+                    <li><a href="#/dashboard" class="nav-link active" data-route="dashboard">Dashboard</a></li>
                     <li><a href="#/collections" class="nav-link" data-route="collections">Collections</a></li>
                     <?php if (in_array($userRole, ['admin', 'redakteur'])): ?>
                     <li><a href="#/files" class="nav-link" data-route="files">Files</a></li>
+                    <li><a href="#/trash" class="nav-link" data-route="trash">Trash</a></li>
                     <?php endif; ?>
                     <?php if ($userRole === 'admin'): ?>
                     <li><a href="#/blueprints" class="nav-link" data-route="blueprints">Blueprints</a></li>
@@ -137,6 +142,13 @@ $userRole  = auth::check() ? (auth::user()['role'] ?? 'admin') : 'user';
             <!-- Top Bar -->
             <header class="top-bar">
                 <h2 id="page-title">Pages</h2>
+                <div class="top-bar-search">
+                    <div class="search-input-wrapper">
+                        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        <input type="text" id="global-search" class="search-input" placeholder="Search entries... (Ctrl+K)" autocomplete="off">
+                        <div id="search-results" class="search-results" style="display:none;"></div>
+                    </div>
+                </div>
                 <div class="top-bar-actions">
                     <a href="<?= htmlspecialchars(url(''), ENT_QUOTES) ?>" target="_blank" class="btn btn-sm btn-outline">View site</a>
                 </div>
@@ -147,6 +159,21 @@ $userRole  = auth::check() ? (auth::user()['role'] ?? 'admin') : 'user';
                 <!-- Dynamic content loaded here -->
             </div>
         </main>
+    </div>
+
+    <!-- Confirmation Dialog -->
+    <div id="confirm-dialog" class="modal-overlay" style="display:none;">
+        <div class="modal confirm-modal">
+            <div class="confirm-icon" id="confirm-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="48" height="48"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </div>
+            <h3 id="confirm-title">Are you sure?</h3>
+            <p id="confirm-message" class="confirm-message"></p>
+            <div class="confirm-actions">
+                <button class="btn btn-outline" id="confirm-cancel">Cancel</button>
+                <button class="btn btn-danger" id="confirm-ok">Confirm</button>
+            </div>
+        </div>
     </div>
 
     <!-- Scripts -->

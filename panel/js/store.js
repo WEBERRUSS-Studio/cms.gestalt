@@ -663,6 +663,122 @@ class Store {
             return { success: false, message: err.message };
         }
     }
+
+    async duplicateEntry(collectionName, entryId, newTitle) {
+        this.update({ loading: true, error: null });
+
+        try {
+            const res = await api.duplicateEntry(collectionName, entryId, newTitle);
+            if (res.success) {
+                await this.loadEntries(collectionName);
+                this.set('loading', false);
+                return res;
+            }
+            this.update({ error: res.message, loading: false });
+            return { success: false, message: res.message || 'Unknown error' };
+        } catch (err) {
+            this.update({ error: err.message, loading: false });
+            return { success: false, message: err.message };
+        }
+    }
+
+    // ── Trash ───────────────────────────────────────────────
+
+    async loadTrash(collectionName) {
+        this.update({ loading: true, error: null });
+
+        try {
+            const res = await api.getTrash(collectionName);
+            if (res.success) {
+                this.update({
+                    trash: res.data?.entries || [],
+                    trashPagination: res.data?.pagination || null,
+                    loading: false
+                });
+                return res.data?.entries || [];
+            }
+            this.update({ error: res.message, loading: false });
+        } catch (err) {
+            this.update({ error: err.message, loading: false });
+        }
+        return [];
+    }
+
+    async restoreTrash(collectionName, slug) {
+        this.update({ loading: true, error: null });
+
+        try {
+            const res = await api.restoreTrash(collectionName, slug);
+            if (res.success) {
+                await this.loadTrash(collectionName);
+                this.set('loading', false);
+                return res;
+            }
+            this.update({ error: res.message, loading: false });
+            return { success: false, message: res.message || 'Unknown error' };
+        } catch (err) {
+            this.update({ error: err.message, loading: false });
+            return { success: false, message: err.message };
+        }
+    }
+
+    async deleteTrash(collectionName, slug) {
+        this.update({ loading: true, error: null });
+
+        try {
+            const res = await api.deleteTrash(collectionName, slug);
+            if (res.success) {
+                await this.loadTrash(collectionName);
+                this.set('loading', false);
+                return res;
+            }
+            this.update({ error: res.message, loading: false });
+            return { success: false, message: res.message || 'Unknown error' };
+        } catch (err) {
+            this.update({ error: err.message, loading: false });
+            return { success: false, message: err.message };
+        }
+    }
+
+    // ── Revisions ───────────────────────────────────────────
+
+    async loadRevisions(collectionName, entryId) {
+        this.update({ loading: true, error: null });
+
+        try {
+            const res = await api.getRevisions(collectionName, entryId);
+            if (res.success) {
+                this.update({
+                    revisions: res.data?.revisions || [],
+                    loading: false
+                });
+                return res.data?.revisions || [];
+            }
+            this.update({ error: res.message, loading: false });
+        } catch (err) {
+            this.update({ error: err.message, loading: false });
+        }
+        return [];
+    }
+
+    async restoreRevision(collectionName, entryId, revisionId) {
+        this.update({ loading: true, error: null });
+
+        try {
+            const res = await api.restoreRevision(collectionName, entryId, revisionId);
+            if (res.success) {
+                await this.loadEntry(collectionName, entryId);
+                await this.loadRevisions(collectionName, entryId);
+                this.set('loading', false);
+                return res;
+            }
+            this.update({ error: res.message, loading: false });
+            return { success: false, message: res.message || 'Unknown error' };
+        } catch (err) {
+            this.update({ error: err.message, loading: false });
+            return { success: false, message: err.message };
+        }
+    }
 }
 
 const store = new Store();
