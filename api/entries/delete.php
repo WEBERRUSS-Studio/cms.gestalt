@@ -11,7 +11,7 @@ require_once __DIR__ . '/../bootstrap.php';
 
 header('content-Type: application/json');
 
-auth::require();
+auth::requirePermission('entry.delete');
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $_SERVER['REQUEST_METHOD'] !== 'DELETE') {
     http_response_code(405);

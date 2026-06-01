@@ -176,9 +176,9 @@ class entrylist implements \IteratorAggregate, \Countable
         });
     }
 
-    /**
-     * Sort entries by a field value.
-     */
+/**
+      * Sort entries by a field value.
+      */
     public function sortBy(string $field, string $direction = 'asc'): self
     {
         $entries = $this->entries;
@@ -211,11 +211,41 @@ class entrylist implements \IteratorAggregate, \Countable
     }
 
     /**
-     * Sort entries by date (descending by default - newest first).
-     */
+      * Sort entries by date (descending by default - newest first).
+      * For entries without a date, uses file creation time or empty string.
+      */
     public function sortByDate(string $direction = 'desc'): self
     {
-        return $this->sortBy('date', $direction);
+        $entries = $this->entries;
+        usort($entries, function ($a, $b) use ($direction) {
+            $aDate = '';
+            $bDate = '';
+
+            if ($a instanceof entry) {
+                // Try date field first
+                $aDate = $a->get('date', '');
+                // Fall back to ID parsing (for dated filenames)
+                if ($aDate === '' && preg_match('/^(\d{4}-\d{2}-\d{2})/', $a->id(), $m)) {
+                    $aDate = $m[1];
+                }
+            } elseif (is_array($a)) {
+                $aDate = $a['date'] ?? '';
+            }
+
+            if ($b instanceof entry) {
+                $bDate = $b->get('date', '');
+                if ($bDate === '' && preg_match('/^(\d{4}-\d{2}-\d{2})/', $b->id(), $m)) {
+                    $bDate = $m[1];
+                }
+            } elseif (is_array($b)) {
+                $bDate = $b['date'] ?? '';
+            }
+
+            $cmp = strcmp($aDate, $bDate);
+            return $direction === 'desc' ? -$cmp : $cmp;
+        });
+
+        return new self($entries);
     }
 
     /**

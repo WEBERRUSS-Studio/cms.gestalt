@@ -1,0 +1,102 @@
+<?php
+
+/**
+ * gestalt - API Users Create
+ *
+ * Creates a new user.
+ */
+
+require_once __DIR__ . '/../bootstrap.php';
+
+header('content-Type: application/json');
+
+auth::requirePermission('user.manage');
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
+    exit;
+}
+
+csrf::require();
+
+$username = sanitizer::string(trim($_POST['username'] ?? ''), 64);
+$password = trim($_POST['password'] ?? '');
+$role     = in_array(trim($_POST['role'] ?? 'user'), ['admin', 'redakteur', 'editor', 'user'], true)
+    ? trim($_POST['role'] ?? 'user')
+    : 'user';
+$email    = sanitizer::string(trim($_POST['email'] ?? ''), 255);
+
+if ($username === '') {
+    http_response_code(400);
+    echo json_encode([
+        'success' => false,
+        'message' => 'Username is required.',
+        'errors'  => ['username' => 'Username is required.'],
+    ]);
+    exit;
+}
+
+if ($password === '' || strlen($password) < 4) {
+    http_response_code(400);
+    echo json_encode([
+        'success' => false,
+        'message' => 'Password must be at least 4 characters.',
+        'errors'  => ['password' => 'Password too short.'],
+    ]);
+    exit;
+}
+
+try {
+    $config = (include SITE_DIR . '/config.php');
+    $users  = $config['users'] ?? [];
+
+    // Check unique username
+    foreach ($users as $existing) {
+        if (($existing['username'] ?? '') === $username) {
+            http_response_code(409);
+            echo json_encode([
+                'success' => false,
+                'message' => 'A user with this username already exists.',
+                'errors'  => ['username' => 'Username already taken.'],
+            ]);
+            exit;
+        }
+    }
+
+    $users[] = [
+        'username' => $username,
+        'password' => auth::hash($password),
+        'email'    => $email,
+        'role'     => $role,
+        'enabled'  => true,
+    ];
+
+    $config['users'] = $users;
+
+    $phpContent = "<?php\n\nreturn " . var_export($config, true) . ";\n";
+
+    if (file_put_contents(SITE_DIR . '/config.php', $phpContent) === false) {
+        http_response_code(500);
+        echo json_encode(['success' => false, 'message' => 'Failed to save configuration.']);
+        exit;
+    }
+
+    echo json_encode([
+        'success' => true,
+        'message' => 'User created successfully.',
+        'data'    => [
+            'username' => $username,
+            'email'    => $email,
+            'role'     => $role,
+            'enabled'  => true,
+        ],
+    ]);
+} catch (\Exception $e) {
+    http_response_code(500);
+    echo json_encode([
+        'success' => false,
+        'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
+        'error'   => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
+    ]);
+}

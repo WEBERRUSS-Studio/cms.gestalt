@@ -194,7 +194,8 @@ class collection
             foreach ($dirIterator as $file) {
                 if ($file->isDot() || $file->isDir()) continue;
                 $filename = $file->getFilename();
-                if (preg_match('/^\d{4}-\d{2}-\d{2}\..+\.md$/', $filename)) {
+                // Support both dated entries (YYYY-MM-DD.slug.md) and simple entries (slug.md)
+                if (preg_match('/^\d{4}-\d{2}-\d{2}\..+\.md$/', $filename) || preg_match('/^[a-z0-9_-]+\.md$/', $filename)) {
                     $entries[] = new entry($this->directory, $filename, $this);
                 }
             }

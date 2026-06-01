@@ -60,6 +60,7 @@ require_once BASE_PATH . '/core/helpers.php';
 
 $csrfToken = csrf::token();
 $username  = auth::check() ? (auth::user()['username'] ?? '') : '';
+$userRole  = auth::check() ? (auth::user()['role'] ?? 'admin') : 'user';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -110,13 +111,20 @@ $username  = auth::check() ? (auth::user()['username'] ?? '') : '';
                 <ul>
                     <li><a href="#/pages" class="nav-link active" data-route="pages">Pages</a></li>
                     <li><a href="#/collections" class="nav-link" data-route="collections">Collections</a></li>
+                    <?php if (in_array($userRole, ['admin', 'redakteur'])): ?>
                     <li><a href="#/files" class="nav-link" data-route="files">Files</a></li>
-                    <li><a href="#/site" class="nav-link" data-route="site">site Settings</a></li>
+                    <?php endif; ?>
+                    <?php if ($userRole === 'admin'): ?>
+                    <li><a href="#/blueprints" class="nav-link" data-route="blueprints">Blueprints</a></li>
+                    <li><a href="#/site" class="nav-link" data-route="site">Site Settings</a></li>
+                    <li><a href="#/users" class="nav-link" data-route="users">Users</a></li>
+                    <?php endif; ?>
                 </ul>
             </nav>
 
             <div class="sidebar-footer">
                 <span class="username"><?= htmlspecialchars($username, ENT_QUOTES) ?></span>
+                <span class="role-badge role-<?= htmlspecialchars($userRole, ENT_QUOTES) ?>"><?= htmlspecialchars(ucfirst($userRole), ENT_QUOTES) ?></span>
                 <button id="logout-btn" class="btn btn-sm btn-outline">Logout</button>
             </div>
         </aside>
@@ -144,6 +152,7 @@ $username  = auth::check() ? (auth::user()['username'] ?? '') : '';
         window.BASE_URL        = <?= json_encode($projectBaseUrl) ?>;
         window.cms_is_logged_in = <?= auth::check() ? 'true' : 'false' ?>;
         window.cms_username    = <?= json_encode($username) ?>;
+        window.cms_role        = <?= json_encode($userRole) ?>;
     </script>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <?php foreach (['api', 'store', 'router', 'app'] as $js): ?>

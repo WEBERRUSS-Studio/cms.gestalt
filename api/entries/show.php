@@ -11,7 +11,7 @@ require_once __DIR__ . '/../bootstrap.php';
 
 header('content-Type: application/json');
 
-auth::require();
+auth::requirePermission('entry.view');
 
 $collectionName = $_GET['collection'] ?? $_POST['collection'] ?? '';
 $slug = $_GET['slug'] ?? $_POST['slug'] ?? '';

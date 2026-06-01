@@ -12,7 +12,7 @@ require_once __DIR__ . '/../bootstrap.php';
 header('content-Type: application/json');
 
 // Require authentication
-auth::require();
+auth::requirePermission('collection.view');
 
 $name = $_GET['name'] ?? $_POST['name'] ?? '';
 
@@ -39,13 +39,14 @@ try {
     }
 
     $entries = $collection->entries();
+    $total = count($entries);
 
     echo json_encode([
         'success' => true,
         'data' => [
             'collection' => $collection->toArray(),
             'entries' => $entries->toArrayData(),
-            'pagination' => $entries->paginationMeta(100),
+            'pagination' => ['current_page' => 1, 'per_page' => 100, 'total' => $total, 'total_pages' => ceil($total / 100), 'has_more' => false, 'has_prev' => false],
             'blueprint' => $collection->blueprint()->export(),
             'formSchema' => $collection->blueprint()->formSchema(),
         ]
