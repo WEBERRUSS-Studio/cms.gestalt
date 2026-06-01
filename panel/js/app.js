@@ -238,17 +238,26 @@
 
             // render folders first
             folders.forEach(folder => {
+                const folderPath = currentSubdir === '/' ? folder.name : currentSubdir + '/' + folder.name;
                 html += `
-                    <div class="folder-item" data-folder-name="${escapeHtml(folder.name).toLowerCase()}" onclick="navigateToFolder('${escapeHtml(folder.name)}')">
-                        <div class="folder-icon">
+                    <div class="folder-item" data-folder-name="${escapeHtml(folder.name).toLowerCase()}">
+                        <div class="folder-icon" onclick="navigateToFolder('${escapeHtml(folder.name)}')" style="cursor:pointer;">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
                         </div>
-                        <div class="file-info">
+                        <div class="file-info" onclick="navigateToFolder('${escapeHtml(folder.name)}')" style="cursor:pointer;">
                             <div class="file-name">${escapeHtml(folder.name)}</div>
                             <div class="file-meta">
                                 <span class="folder-badge">folder</span>
                                 <span>${escapeHtml(folder.modifiedHuman || '')}</span>
                             </div>
+                        </div>
+                        <div class="folder-actions">
+                            <button class="btn btn-sm btn-outline btn-rename" onclick="event.stopPropagation(); startFolderRename('${escapeHtml(folderPath)}', '${escapeHtml(folder.name)}')" title="Rename folder">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
+                            </button>
+                            <button class="btn btn-sm btn-danger" onclick="event.stopPropagation(); deleteFolder('${escapeHtml(folderPath)}')" title="Delete folder">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                            </button>
                         </div>
                     </div>`;
             });
@@ -806,6 +815,91 @@
         router.navigate('#/files');
     };
 
+    // ── Folder Operations ──────────────────────────────────────
+
+    window.startFolderRename = function(folderPath, currentName) {
+        const folderName = folderPath.includes('/') ? folderPath.substring(folderPath.lastIndexOf('/') + 1) : folderPath;
+        const parentDir = folderPath.includes('/') ? folderPath.substring(0, folderPath.lastIndexOf('/')) : '';
+
+        const folderEl = document.querySelector(`.folder-item[data-folder-name="${folderName.toLowerCase()}"]`);
+        if (!folderEl) return;
+
+        const nameEl = folderEl.querySelector('.file-name');
+        if (!nameEl) return;
+
+        nameEl.innerHTML = `<input type="text" class="rename-input" id="folder-rename-input" value="${escapeHtml(currentName)}" onkeydown="handleFolderRenameKey(event, '${escapeHtml(folderPath)}')">`;
+        const input = folderEl.querySelector('#folder-rename-input');
+        if (input) {
+            input.focus();
+            input.select();
+        }
+
+        const actionsEl = folderEl.querySelector('.folder-actions');
+        if (actionsEl) {
+            actionsEl.innerHTML = `
+                <button class="btn btn-sm btn-primary" onclick="confirmFolderRename('${escapeHtml(folderPath)}')">Save</button>
+                <button class="btn btn-sm btn-outline" onclick="router.navigate('#/files${parentDir ? '?subdir=' + encodeURIComponent(parentDir) : ''}')">Cancel</button>
+            `;
+        }
+    };
+
+    window.handleFolderRenameKey = function(e, folderPath) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            confirmFolderRename(folderPath);
+        } else if (e.key === 'Escape') {
+            router.navigate('#/files');
+        }
+    };
+
+    window.confirmFolderRename = async function(folderPath) {
+        const input = document.getElementById('folder-rename-input');
+        if (!input) return;
+
+        const newName = input.value.trim();
+        if (!newName) {
+            showToast('Folder name cannot be empty.', 'error');
+            return;
+        }
+
+        showLoading();
+        try {
+            const result = await store.renameFolder(folderPath, newName);
+            if (result?.success) {
+                showToast(`Folder renamed to "${newName}".`, 'success');
+                const parentDir = folderPath.includes('/') ? folderPath.substring(0, folderPath.lastIndexOf('/')) : '';
+                router.navigate('#/files' + (parentDir ? `?subdir=${encodeURIComponent(parentDir)}` : ''));
+            } else {
+                showToast(result?.message || 'Failed to rename folder.', 'error');
+            }
+        } catch (err) {
+            showToast('Failed to rename folder.', 'error');
+        } finally {
+            hideLoading();
+        }
+    };
+
+    window.deleteFolder = async function(folderPath) {
+        const folderName = folderPath.includes('/') ? folderPath.substring(folderPath.lastIndexOf('/') + 1) : folderPath;
+        if (!confirm(`Delete folder "${folderName}" and all its contents? This cannot be undone.`)) return;
+
+        showLoading();
+        try {
+            const result = await store.deleteFolder(folderPath, true);
+            if (result?.success) {
+                showToast(`Folder "${folderName}" deleted.`, 'success');
+                const parentDir = folderPath.includes('/') ? folderPath.substring(0, folderPath.lastIndexOf('/')) : '';
+                router.navigate('#/files' + (parentDir ? `?subdir=${encodeURIComponent(parentDir)}` : ''));
+            } else {
+                showToast(result?.message || 'Failed to delete folder.', 'error');
+            }
+        } catch (err) {
+            showToast('Failed to delete folder.', 'error');
+        } finally {
+            hideLoading();
+        }
+    };
+
     // ── Bulk File Operations ───────────────────────────────────
 
     window.toggleFileSelection = function (filename, checked) {
@@ -893,6 +987,17 @@
         hideLoading();
         showToast(`${successCount} file(s) deleted.${failCount > 0 ? ` ${failCount} failed.` : ''}`, successCount > 0 ? 'success' : 'error');
         router.navigate('#/files');
+    };
+
+    window.clearBulkSelection = function() {
+        window._selectedFiles = [];
+        document.querySelector('.bulk-action-bar')?.remove();
+        document.querySelectorAll('.file-checkbox.checked').forEach(cb => {
+            cb.classList.remove('checked');
+            cb.querySelector('input')?.forEach?.(i => i.checked = false);
+        });
+        const selectAll = document.getElementById('select-all-checkbox');
+        if (selectAll) selectAll.checked = false;
     };
 
     // ── Bulk Entry Operations ─────────────────────────────────
@@ -1378,6 +1483,9 @@
         let inputHtml = '';
 
         switch (schema.type) {
+            case 'section':
+                return '';
+
             case 'text':
                 inputHtml = `<input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${maxlength}>`;
                 break;
@@ -1493,10 +1601,38 @@
 
         const fields = Object.entries(formSchema);
         let formFieldsHtml = '';
+        let currentSection = null;
+        let sectionFieldsHtml = '';
+
+        const closeSection = () => {
+            if (currentSection) {
+                formFieldsHtml += `
+                <div class="form-section">
+                    <div class="form-section-header">
+                        <h3>${escapeHtml(currentSection.label || currentSection.name)}</h3>
+                        ${currentSection.help ? `<p class="form-section-description">${escapeHtml(currentSection.help)}</p>` : ''}
+                    </div>
+                    <div class="form-section-fields form-grid">
+                        ${sectionFieldsHtml}
+                    </div>
+                </div>`;
+                sectionFieldsHtml = '';
+                currentSection = null;
+            }
+        };
 
         fields.forEach(([name, schema]) => {
-            formFieldsHtml += generateFieldHtml(name, schema, entryData);
+            if (schema.type === 'section') {
+                closeSection();
+                currentSection = schema;
+            } else if (currentSection) {
+                sectionFieldsHtml += generateFieldHtml(name, schema, entryData);
+            } else {
+                formFieldsHtml += generateFieldHtml(name, schema, entryData);
+            }
         });
+
+        closeSection();
 
         return `
             <div class="editor-container">
@@ -1766,6 +1902,7 @@
         { type: 'image', label: 'Image', desc: 'image upload field', category: 'media' },
         { type: 'markdown', label: 'Markdown', desc: 'markdown editor', category: 'advanced' },
         { type: 'structure', label: 'Structure', desc: 'repeatable blocks', category: 'advanced' },
+        { type: 'section', label: 'Section', desc: 'field grouping header', category: 'advanced' },
     ];
 
     /**
@@ -1837,8 +1974,15 @@
             return '<p style="font-size:0.82rem;color:var(--color-text-light);padding:0.5rem;">No fields yet. Click "Add Field" to start.</p>';
         }
 
-        return blueprintState.fields.map((field, index) => `
-            <div class="blueprint-field-card ${index === blueprintState.activeFieldIndex ? 'active' : ''}"
+        let currentSection = null;
+        return blueprintState.fields.map((field, index) => {
+            const isSection = field.type === 'section';
+            if (isSection) {
+                currentSection = index;
+            }
+            const isInSection = !isSection && currentSection !== null;
+            return `
+            <div class="blueprint-field-card ${index === blueprintState.activeFieldIndex ? 'active' : ''} ${isSection ? 'is-section' : ''} ${isInSection ? 'in-section' : ''}"
                  data-index="${index}"
                  draggable="true"
                  onclick="selectField(${index})">
@@ -1847,6 +1991,7 @@
                     <circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/>
                     <circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>
                 </svg>
+                ${isSection ? `<svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/></svg>` : ''}
                 <span class="field-label-text">${escapeHtml(field.label || field.name)}</span>
                 <span class="field-type-badge">${escapeHtml(field.type)}</span>
                 <button class="remove-field-btn" onclick="event.stopPropagation(); removeField(${index})" title="Remove field">
@@ -1854,8 +1999,8 @@
                         <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
                     </svg>
                 </button>
-            </div>
-        `).join('');
+            </div>`;
+        }).join('');
     }
 
     /**
@@ -1863,6 +2008,34 @@
      */
     function renderFieldConfigPanel(field, index) {
         const typeInfo = BLUEPRINT_FIELD_TYPES.find(t => t.type === field.type) || { type: field.type, label: field.type };
+
+        // Section fields have a simplified config panel
+        if (field.type === 'section') {
+            return `
+            <div class="field-config-panel">
+                <h3>Edit Section: ${escapeHtml(field.label || field.name)}</h3>
+                <div class="config-section">
+                    <h4>Section Settings</h4>
+                    <div class="config-row">
+                        <div class="config-field">
+                            <label>Section Name</label>
+                            <input type="text" id="config-name" value="${escapeHtml(field.name)}" placeholder="section-name">
+                        </div>
+                        <div class="config-field">
+                            <label>Section Label</label>
+                            <input type="text" id="config-label" value="${escapeHtml(field.label || '')}" placeholder="section header text">
+                        </div>
+                    </div>
+                    <div class="config-field">
+                        <label>Description</label>
+                        <textarea id="config-help" rows="2" placeholder="optional section description">${escapeHtml(field.help || '')}</textarea>
+                    </div>
+                </div>
+                <div style="display:flex;gap:0.5rem;justify-content:flex-end;margin-top:1.5rem;">
+                    <button class="btn btn-primary" onclick="updateField(${index})">Update Section</button>
+                </div>
+            </div>`;
+        }
 
         // Build type-specific options html
         let typeSpecificHtml = '';
@@ -2965,9 +3138,7 @@
             const result = await store.duplicateCollection(name, trimmed);
             if (result?.success) {
                 showToast(`Collection "${trimmed}" created.`, 'success');
-                // reload collections list
-                await store.loadCollections();
-                renderCollections();
+                router.navigate('#/collections');
             } else {
                 showToast(result?.error || 'Failed to duplicate collection.', 'error');
             }
@@ -3181,6 +3352,84 @@
             tbody.innerHTML = html;
         }
     };
+
+    // ── Keyboard Shortcuts ───────────────────────────────────
+
+    const KEYBOARD_SHORTCUTS = [
+        { keys: ['Ctrl', 'S'], action: 'Save entry / blueprint', handler: handleSaveShortcut },
+        { keys: ['Escape'], action: 'Close modal / lightbox', handler: handleEscapeShortcut },
+        { keys: ['Ctrl', 'Z'], action: 'Go back in history', handler: handleBackShortcut },
+        { keys: ['?'], action: 'Show keyboard shortcuts', handler: openShortcutsModal },
+    ];
+
+    function handleSaveShortcut(e) {
+        const saveBtn = document.getElementById('save-entry-btn') || document.getElementById('save-blueprint-btn');
+        if (saveBtn) {
+            e.preventDefault();
+            saveBtn.click();
+        }
+    }
+
+    function handleEscapeShortcut(e) {
+        const modals = document.querySelectorAll('.modal-overlay, .lightbox');
+        if (modals.length > 0) {
+            e.preventDefault();
+            modals[modals.length - 1].remove();
+        }
+        const bulkBar = document.querySelector('.bulk-action-bar');
+        if (bulkBar && bulkBar.classList.contains('active')) {
+            e.preventDefault();
+            clearBulkSelection();
+        }
+    }
+
+    function handleBackShortcut(e) {
+        if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA' || document.activeElement.tagName === 'SELECT') return;
+        e.preventDefault();
+        window.history.back();
+    }
+
+    window.openShortcutsModal = function() {
+        const gridHtml = KEYBOARD_SHORTCUTS.map(s => `
+            <div class="shortcut-item">
+                <span>${s.action}</span>
+                <span class="shortcut-key">${s.keys.map(k => `<span class="kbd">${escapeHtml(k)}</span>`).join(' ')}</span>
+            </div>
+        `).join('');
+
+        contentArea.insertAdjacentHTML('beforeend', `
+            <div class="modal-overlay" id="shortcuts-modal">
+                <div class="modal" style="max-width:500px;">
+                    <div class="modal-header">
+                        <h3>Keyboard Shortcuts</h3>
+                        <button class="modal-close" onclick="closeModal()">&times;</button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="shortcuts-grid">${gridHtml}</div>
+                    </div>
+                </div>
+            </div>`);
+    };
+
+    document.addEventListener('keydown', (e) => {
+        // Ctrl+S
+        if (e.ctrlKey && e.key === 's') {
+            handleSaveShortcut(e);
+        }
+        // Escape
+        else if (e.key === 'Escape') {
+            handleEscapeShortcut(e);
+        }
+        // Ctrl+Z (only when not in input)
+        else if (e.ctrlKey && e.key === 'z' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+            handleBackShortcut(e);
+        }
+        // ? for shortcuts (only when not in input)
+        else if (e.key === '?' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+            e.preventDefault();
+            openShortcutsModal();
+        }
+    });
 
     // ── Init ─────────────────────────────────────────────────
 
