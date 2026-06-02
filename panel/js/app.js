@@ -4653,6 +4653,278 @@
         }
     });
 
+    // =====================
+    // Plugin Action Functions (global)
+    // =====================
+    window.activatePlugin = async function(slug) {
+        try {
+            showLoading();
+            await api.post(api.path('api/plugins/activate'), { slug });
+            showToast(`Plugin "${slug}" activated`, 'success');
+            location.hash = '#/plugins';
+        } catch (err) {
+            showToast(err.message || 'Failed to activate plugin', 'error');
+        } finally {
+            hideLoading();
+        }
+    };
+
+    window.deactivatePlugin = async function(slug) {
+        try {
+            showLoading();
+            await api.post(api.path('api/plugins/deactivate'), { slug });
+            showToast(`Plugin "${slug}" deactivated`, 'success');
+            location.hash = '#/plugins';
+        } catch (err) {
+            showToast(err.message || 'Failed to deactivate plugin', 'error');
+        } finally {
+            hideLoading();
+        }
+    };
+
+    window.deletePlugin = async function(slug, name) {
+        if (!confirm(`Are you sure you want to delete "${name}"? This will remove all plugin files.`)) return;
+        try {
+            showLoading();
+            await api.post(api.path('api/plugins/delete'), { slug });
+            showToast(`Plugin "${name}" deleted`, 'success');
+            location.hash = '#/plugins';
+        } catch (err) {
+            showToast(err.message || 'Failed to delete plugin', 'error');
+        } finally {
+            hideLoading();
+        }
+    };
+
+    // =====================
+    // Update Action Functions (global)
+    // =====================
+    window.checkForUpdates = async function() {
+        const statusEl = document.getElementById('update-status');
+        if (!statusEl) return;
+        statusEl.innerHTML = '<div class="alert alert-info">Checking for updates...</div>';
+        try {
+            const res = await api.post(api.path('api/update/check'));
+            const data = await res.json();
+            if (data.available) {
+                statusEl.innerHTML = `
+                    <div class="alert alert-success">
+                        <strong>Update available!</strong> Version ${escapeHtml(data.latest_version)} is available.
+                        <br><small>Current: ${escapeHtml(data.current_version)}</small>
+                        <br><br>
+                        <button class="btn btn-primary" onclick="downloadUpdate('${escapeHtml(data.latest_version)}')">Download Update</button>
+                    </div>
+                `;
+            } else {
+                statusEl.innerHTML = '<div class="alert alert-success"><strong>Up to date!</strong> You are running the latest version.</div>';
+            }
+        } catch (err) {
+            statusEl.innerHTML = `<div class="alert alert-error">Failed to check for updates: ${escapeHtml(err.message)}</div>`;
+        }
+    };
+
+    window.downloadUpdate = async function(version) {
+        const statusEl = document.getElementById('update-status');
+        if (!statusEl) return;
+        statusEl.innerHTML = '<div class="alert alert-info">Downloading update...</div>';
+        try {
+            await api.post(api.path('api/update/download'), { version });
+            statusEl.innerHTML = `
+                <div class="alert alert-info">
+                    Update downloaded. Ready to apply.
+                    <br><br>
+                    <button class="btn btn-primary" onclick="applyUpdate('${escapeHtml(version)}')">Apply Update</button>
+                </div>
+            `;
+        } catch (err) {
+            statusEl.innerHTML = `<div class="alert alert-error">Failed to download update: ${escapeHtml(err.message)}</div>`;
+        }
+    };
+
+    window.applyUpdate = async function(version) {
+        if (!confirm(`Apply update v${version}? A backup will be created automatically.`)) return;
+        const statusEl = document.getElementById('update-status');
+        if (!statusEl) return;
+        statusEl.innerHTML = '<div class="alert alert-info">Applying update...</div>';
+        try {
+            await api.post(api.path('api/update/apply'), { version });
+            statusEl.innerHTML = `
+                <div class="alert alert-success">
+                    <strong>Update applied successfully!</strong> Version ${escapeHtml(version)} is now installed.
+                    <br><br>
+                    <button class="btn btn-primary" onclick="location.hash='#/updates'">Refresh Page</button>
+                </div>
+            `;
+        } catch (err) {
+            statusEl.innerHTML = `<div class="alert alert-error">Failed to apply update: ${escapeHtml(err.message)}</div>`;
+        }
+    };
+
+    // =====================
+    // Plugins Page
+    // =====================
+    router.register('#/plugins', async () => {
+        setActiveNav('plugins');
+        pageTitle.textContent = 'Plugins';
+        setBreadcrumbs([{ label: 'Plugins' }]);
+        showLoading();
+
+        try {
+            const res = await api.get(api.path('api/plugins'));
+            const data = await res.json();
+
+            const plugins = data.plugins || [];
+            const cmsVersion = data.cms_version || cms_version();
+
+            let html = `
+                <div class="page-list-header">
+                    <h3>Plugins (${plugins.length})</h3>
+                    <span class="text-muted">CMS version ${cmsVersion}</span>
+                </div>
+            `;
+
+            if (plugins.length === 0) {
+                html += `
+                    <div class="empty-state">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="48" height="48"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+                        <h4>No plugins installed</h4>
+                        <p>Place plugins in the <code>plugins/</code> directory to see them here.</p>
+                    </div>
+                `;
+            } else {
+                plugins.forEach(p => {
+                    const isActive = p.active;
+                    const isCompatible = p.compatible !== false;
+                    html += `
+                        <div class="plugin-card ${isActive ? 'plugin-active' : ''}">
+                            <div class="plugin-header">
+                                <div class="plugin-info">
+                                    <h4 class="plugin-name">${escapeHtml(p.name)}</h4>
+                                    <span class="plugin-version">v${escapeHtml(p.version || '1.0.0')}</span>
+                                    ${isActive ? '<span class="badge badge-success">Active</span>' : '<span class="badge badge-muted">Inactive</span>'}
+                                    ${!isCompatible ? '<span class="badge badge-warning">Incompatible</span>' : ''}
+                                </div>
+                                <div class="plugin-actions">
+                                    ${isActive ? `
+                                        <button class="btn btn-sm btn-outline" onclick="deactivatePlugin('${escapeHtml(p.slug)}')">Deactivate</button>
+                                    ` : `
+                                        <button class="btn btn-sm btn-primary" onclick="activatePlugin('${escapeHtml(p.slug)}')" ${!isCompatible ? 'disabled' : ''}>Activate</button>
+                                    `}
+                                    <button class="btn btn-sm btn-danger" onclick="deletePlugin('${escapeHtml(p.slug)}', '${escapeHtml(p.name)}')">Delete</button>
+                                </div>
+                            </div>
+                            ${p.description ? `<p class="plugin-description">${escapeHtml(p.description)}</p>` : ''}
+                            ${p.author ? `<div class="plugin-meta">By ${escapeHtml(p.author)}${p.min_cms_version ? ' • Requires CMS v' + escapeHtml(p.min_cms_version) : ''}</div>` : ''}
+                        </div>
+                    `;
+                });
+            }
+
+            contentArea.innerHTML = html;
+        } catch (err) {
+            contentArea.innerHTML = `<div class="alert alert-error">Failed to load plugins: ${escapeHtml(err.message)}</div>`;
+        } finally {
+            hideLoading();
+        }
+    });
+
+    // =====================
+    // Updates Page
+    // =====================
+    router.register('#/updates', async () => {
+        setActiveNav('updates');
+        pageTitle.textContent = 'Updates';
+        setBreadcrumbs([{ label: 'Updates' }]);
+        showLoading();
+
+        try {
+            const [infoRes, logRes] = await Promise.all([
+                api.get(api.path('api/update/info')),
+                api.get(api.path('api/update/log'))
+            ]);
+            const info = await infoRes.json();
+            const log = await logRes.json();
+
+            const updateLog = log.log || [];
+            const backups = log.backups || [];
+
+            let html = `
+                <div class="update-section">
+                    <div class="update-header">
+                        <div>
+                            <h3>CMS Version</h3>
+                            <p class="text-muted">Current installation information</p>
+                        </div>
+                    </div>
+                    <div class="version-info">
+                        <div class="version-item">
+                            <span class="version-label">CMS Version</span>
+                            <span class="version-value">${escapeHtml(info.version || 'unknown')}</span>
+                        </div>
+                        <div class="version-item">
+                            <span class="version-label">PHP Version</span>
+                            <span class="version-value">${escapeHtml(info.php_version || 'unknown')}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="update-section">
+                    <div class="update-header">
+                        <div>
+                            <h3>Check for Updates</h3>
+                            <p class="text-muted">Look for new CMS versions</p>
+                        </div>
+                        <button class="btn btn-primary" onclick="checkForUpdates()">Check for Updates</button>
+                    </div>
+                    <div id="update-status"></div>
+                </div>
+            `;
+
+            if (updateLog.length > 0) {
+                html += `
+                    <div class="update-section">
+                        <h3>Update History</h3>
+                        <div class="update-log">
+                `;
+                updateLog.slice().reverse().forEach(entry => {
+                    const statusClass = entry.status === 'success' ? 'badge-success' : 'badge-danger';
+                    html += `
+                        <div class="log-entry">
+                            <span class="log-date">${escapeHtml(entry.date || '')}</span>
+                            <span class="log-version">v${escapeHtml(entry.version || '?')}</span>
+                            <span class="badge ${statusClass}">${escapeHtml(entry.status || 'unknown')}</span>
+                            ${entry.message ? `<span class="log-message">${escapeHtml(entry.message)}</span>` : ''}
+                        </div>
+                    `;
+                });
+                html += `</div></div>`;
+            }
+
+            if (backups.length > 0) {
+                html += `
+                    <div class="update-section">
+                        <h3>Backups</h3>
+                        <div class="backup-list">
+                `;
+                backups.forEach(backup => {
+                    html += `
+                        <div class="backup-item">
+                            <span class="backup-name">${escapeHtml(backup.name || '')}</span>
+                            <span class="backup-date">${escapeHtml(backup.date || '')}</span>
+                        </div>
+                    `;
+                });
+                html += `</div></div>`;
+            }
+
+            contentArea.innerHTML = html;
+        } catch (err) {
+            contentArea.innerHTML = `<div class="alert alert-error">Failed to load update info: ${escapeHtml(err.message)}</div>`;
+        } finally {
+            hideLoading();
+        }
+    });
+
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', init);
     } else {

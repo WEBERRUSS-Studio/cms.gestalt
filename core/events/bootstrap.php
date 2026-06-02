@@ -54,3 +54,42 @@ events::on('auth.login', function($user) {
 events::on('auth.logout', function() {
     log::info('User logged out');
 });
+
+// -------------------------------------------------------------------
+// Plugin lifecycle events
+// -------------------------------------------------------------------
+
+events::on('plugin.activated', function($plugin) {
+    log::info('Plugin activated', ['slug' => $plugin->slug(), 'version' => $plugin->version()]);
+});
+
+events::on('plugin.deactivated', function($plugin) {
+    log::info('Plugin deactivated', ['slug' => $plugin->slug()]);
+});
+
+events::on('plugin.uninstalled', function($plugin) {
+    log::info('Plugin uninstalled', ['slug' => $plugin->slug()]);
+});
+
+events::on('cms.plugins_loaded', function() {
+    log::debug('All activated plugins loaded');
+});
+
+// -------------------------------------------------------------------
+// Update events
+// -------------------------------------------------------------------
+
+events::on('update.checked', function($data) {
+    log::info('Update check completed', [
+        'update_available' => $data['update_available'] ?? false,
+        'latest_version' => $data['latest_version'] ?? null,
+    ]);
+});
+
+events::on('update.applied', function($version) {
+    log::info('CMS update applied', ['version' => $version]);
+});
+
+events::on('update.failed', function($error) {
+    log::error('CMS update failed', ['error' => $error]);
+});

@@ -85,7 +85,7 @@ class autoloader
         }
 
         // Fallback 2: search in core subdirectories (Pages, content, Fields, Files, Security, Template, Utils, Entries, cache, log, events)
-        $coreSubdirs = ['pages', 'content', 'fields', 'files', 'security', 'template', 'utils', 'entries', 'cache', 'log', 'events'];
+        $coreSubdirs = ['pages', 'content', 'fields', 'files', 'security', 'template', 'utils', 'entries', 'cache', 'log', 'events', 'plugins', 'update'];
         foreach ($coreSubdirs as $subdir) {
             $subdirFile = __DIR__ . '/' . $subdir . '/' . $class . '.php';
             if (file_exists($subdirFile)) {

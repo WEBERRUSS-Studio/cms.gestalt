@@ -1,0 +1,28 @@
+<?php
+
+/**
+ * gestalt - Version Constants
+ *
+ * Central version definition for the CMS.
+ * Used by the update system and for compatibility checks.
+ */
+
+if (!defined('CMS_VERSION')) {
+    define('CMS_VERSION', '1.1.0');
+}
+
+if (!defined('CMS_VERSION_CODE')) {
+    // Version code format: MAJOR * 10000 + MINOR * 100 + PATCH
+    // e.g. 1.1.0 = 1*10000 + 1*100 + 0 = 10100
+    define('CMS_VERSION_CODE', 10100);
+}
+
+if (!defined('CMS_RELEASE_DATE')) {
+    define('CMS_RELEASE_DATE', '2024-06-01');
+}
+
+if (!defined('CMS_UPDATE_MANIFEST_URL')) {
+    // Remote manifest URL for update checks.
+    // Set to null to disable automatic update checks.
+    define('CMS_UPDATE_MANIFEST_URL', null);
+}

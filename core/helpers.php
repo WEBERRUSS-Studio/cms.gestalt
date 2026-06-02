@@ -149,3 +149,61 @@ if (!function_exists('cache_enabled')) {
         return $enabled;
     }
 }
+
+if (!function_exists('plugin')) {
+    /**
+     * Get a plugin instance by slug or the plugin manager.
+     *
+     * @param string|null $slug Plugin slug. If null, returns the plugin manager.
+     * @return plugin|plugin_manager|null
+     */
+    function plugin(?string $slug = null): plugin|plugin_manager|null
+    {
+        $manager = plugin_manager::instance();
+        if ($slug === null) {
+            return $manager;
+        }
+        return $manager->get($slug);
+    }
+}
+
+if (!function_exists('cms_version')) {
+    /**
+     * Get the current CMS version string.
+     *
+     * @param string|null $key 'version', 'code', or 'date'. Null returns version string.
+     * @return string|int|null
+     */
+    function cms_version(?string $key = null): string|int|null
+    {
+        return match($key) {
+            'code' => defined('CMS_VERSION_CODE') ? CMS_VERSION_CODE : null,
+            'date' => defined('CMS_RELEASE_DATE') ? CMS_RELEASE_DATE : null,
+            default => defined('CMS_VERSION') ? CMS_VERSION : null,
+        };
+    }
+}
+
+if (!function_exists('plugin_manager')) {
+    /**
+     * Get the plugin manager singleton.
+     *
+     * @return plugin_manager
+     */
+    function plugin_manager(): plugin_manager
+    {
+        return plugin_manager::instance();
+    }
+}
+
+if (!function_exists('updater')) {
+    /**
+     * Get the updater singleton.
+     *
+     * @return updater
+     */
+    function updater(): updater
+    {
+        return updater::instance();
+    }
+}

@@ -127,6 +127,8 @@ $userRole  = auth::check() ? (auth::user()['role'] ?? 'admin') : 'user';
                     <?php if ($userRole === 'admin'): ?>
                     <li><a href="#/blueprints" class="nav-link" data-route="blueprints">Blueprints</a></li>
                     <li><a href="#/site" class="nav-link" data-route="site">Site Settings</a></li>
+                    <li><a href="#/plugins" class="nav-link" data-route="plugins">Plugins</a></li>
+                    <li><a href="#/updates" class="nav-link" data-route="updates">Updates</a></li>
                     <li><a href="#/users" class="nav-link" data-route="users">Users</a></li>
                     <?php endif; ?>
                 </ul>

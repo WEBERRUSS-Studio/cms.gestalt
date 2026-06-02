@@ -44,11 +44,19 @@ require_once BASE_PATH . '/core/autoloader.php';
 // Load global helper functions
 require_once BASE_PATH . '/core/helpers.php';
 
+// Load version constants
+require_once BASE_PATH . '/core/version.php';
+
 // Load application container
 require_once BASE_PATH . '/core/application.php';
 
 // load events bootstrap (registers default gestalt event listeners)
 require_once BASE_PATH . '/core/events/bootstrap.php';
+
+// Initialize plugin system (must be after events bootstrap)
+require_once BASE_PATH . '/core/plugins/plugin_manager.php';
+plugin_manager::instance()->discover();
+plugin_manager::instance()->loadActivated();
 
 // Set security headers
 require_once BASE_PATH . '/core/security/headers.php';
