@@ -324,8 +324,8 @@ class ApiClient {
 
     // ── Activity ──────────────────────────────────────────────
 
-    async getActivityLog() {
-        return this.get(this.path('/api/activity/'));
+    async getActivityLog(page = 1, limit = 20) {
+        return this.get(this.path(`/api/activity/?page=${page}&limit=${limit}`));
     }
 
     // ── Users ────────────────────────────────────────────────

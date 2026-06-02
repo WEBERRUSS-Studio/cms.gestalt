@@ -79,43 +79,53 @@
 
     // ── Dashboard ─────────────────────────────────────────────
 
-    function renderDashboard(data) {
+    function renderDashboard(data, page) {
         const activities = data?.activities || [];
         const pagination = data?.pagination || {};
+        const stats = data?.stats || {};
+        page = page || 1;
 
-        // Count stats
-        const revisions = activities.filter(a => a.type === 'revision').length;
-        const trashed = activities.filter(a => a.type === 'trash').length;
-        const pages = activities.filter(a => a.type === 'page').length;
+        const totalPages = pagination.total_pages || 1;
+        const currentPage = pagination.current_page || 1;
 
         let html = `
             <div class="dashboard">
                 <div class="dashboard-stats">
-                    <div class="stat-card">
+                    <a href="#/pages" class="stat-card stat-card-link">
                         <div class="stat-icon" style="color: var(--color-primary);">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="24" height="24"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/></svg>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="24" height="24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                         </div>
-                        <div class="stat-value">${revisions}</div>
-                        <div class="stat-label">Revisions</div>
-                    </div>
-                    <div class="stat-card">
+                        <div class="stat-value">${stats.pages ?? '—'}</div>
+                        <div class="stat-label">Pages</div>
+                    </a>
+                    <a href="#/collections" class="stat-card stat-card-link">
+                        <div class="stat-icon" style="color: var(--color-info, #0ea5e9);">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="24" height="24"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+                        </div>
+                        <div class="stat-value">${stats.entries ?? '—'}</div>
+                        <div class="stat-label">Entries</div>
+                    </a>
+                    <a href="#/files" class="stat-card stat-card-link">
+                        <div class="stat-icon" style="color: var(--color-success);">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="24" height="24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="m8 21 4-4 4 4"/></svg>
+                        </div>
+                        <div class="stat-value">${stats.files ?? '—'}</div>
+                        <div class="stat-label">Files</div>
+                    </a>
+                    <a href="#/trash" class="stat-card stat-card-link">
                         <div class="stat-icon" style="color: var(--color-warning);">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="24" height="24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
                         </div>
-                        <div class="stat-value">${trashed}</div>
+                        <div class="stat-value">${stats.trash ?? '—'}</div>
                         <div class="stat-label">In Trash</div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-icon" style="color: var(--color-success);">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="24" height="24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                        </div>
-                        <div class="stat-value">${pages}</div>
-                        <div class="stat-label">Pages Updated</div>
-                    </div>
+                    </a>
                 </div>
 
                 <div class="dashboard-activity">
-                    <h3>Recent Activity</h3>`;
+                    <div class="dashboard-activity-header">
+                        <h3>Recent Activity</h3>
+                        ${totalPages > 1 ? `<span class="activity-page-info">Page ${currentPage} / ${totalPages}</span>` : ''}
+                    </div>`;
 
         if (activities.length === 0) {
             html += `
@@ -130,7 +140,7 @@
                 const icon = getActivityIcon(a.type);
                 html += `
                     <div class="activity-item">
-                        <div class="activity-icon ${a.type}">${icon}</div>
+                        <div class="activity-icon ${escapeHtml(a.type)}">${icon}</div>
                         <div class="activity-content">
                             <div class="activity-title">${escapeHtml(a.title)}</div>
                             <div class="activity-meta">
@@ -145,6 +155,22 @@
                     </div>`;
             });
             html += '</div>';
+
+            if (totalPages > 1) {
+                html += `<div class="dashboard-pagination">`;
+                if (currentPage > 1) {
+                    html += `<button class="btn btn-sm btn-outline" onclick="loadDashboardPage(${currentPage - 1})">← Previous</button>`;
+                }
+                html += `<span class="pagination-pages">`;
+                for (let p = 1; p <= totalPages; p++) {
+                    html += `<button class="btn btn-sm ${p === currentPage ? 'btn-primary' : 'btn-outline'}" onclick="loadDashboardPage(${p})">${p}</button>`;
+                }
+                html += `</span>`;
+                if (currentPage < totalPages) {
+                    html += `<button class="btn btn-sm btn-outline" onclick="loadDashboardPage(${currentPage + 1})">Next →</button>`;
+                }
+                html += `</div>`;
+            }
         }
 
         html += `
@@ -154,6 +180,18 @@
         pageTitle.textContent = 'Dashboard';
         contentArea.innerHTML = html;
     }
+
+    window.loadDashboardPage = async function (page) {
+        showLoading();
+        try {
+            const res = await api.getActivityLog(page);
+            if (res.success) renderDashboard(res.data, page);
+        } catch (err) {
+            console.error('Dashboard error:', err);
+        } finally {
+            hideLoading();
+        }
+    };
 
     function getActivityIcon(type) {
         switch (type) {
@@ -171,6 +209,8 @@
     // ── Routes ───────────────────────────────────────────────
 
     router.register('#/dashboard', async () => {
+        setBreadcrumbs([]);
+        setActiveNav('dashboard');
         showLoading();
         try {
             const res = await api.getActivityLog();
@@ -195,6 +235,7 @@
 
         setActiveNav('blueprints');
         pageTitle.textContent = 'Blueprints';
+        setBreadcrumbs([{ label: 'Blueprints' }]);
         await store.loadCollections();
 
         const collections = store.get('collections') || [];
@@ -258,6 +299,7 @@
         }
         setActiveNav('users');
         pageTitle.textContent = 'Users';
+        setBreadcrumbs([{ label: 'Users' }]);
         await store.loadUsers();
 
         const users = store.get('users') || [];
@@ -267,6 +309,7 @@
                 <h3>All Users (${users.length})</h3>
                 <button class="btn btn-primary" onclick="showCreateUserModal()">+ New User</button>
             </div>
+            <div class="table-scroll-wrapper">
             <table class="page-table">
                 <thead>
                     <tr>
@@ -298,7 +341,7 @@
             });
         }
 
-        html += `</tbody></table>`;
+        html += `</tbody></table></div>`;
         contentArea.innerHTML = html;
     });
 
@@ -310,6 +353,7 @@
         }
         setActiveNav('pages');
         pageTitle.textContent = 'Pages';
+        setBreadcrumbs([{ label: 'Pages' }]);
         await store.loadPages();
 
         const pages = store.get('pages') || [];
@@ -319,6 +363,7 @@
                 <h3>All Pages (${pages.length})</h3>
                 ${store.can('page.create') ? '<button class="btn btn-primary" onclick="showCreatePageModal()">+ New Page</button>' : ''}
             </div>
+            <div class="table-scroll-wrapper">
             <table class="page-table">
                 <thead>
                     <tr>
@@ -351,7 +396,7 @@
             });
         }
 
-        html += `</tbody></table>`;
+        html += `</tbody></table></div>`;
         contentArea.innerHTML = html;
     });
 
@@ -362,6 +407,7 @@
             return;
         }
         pageTitle.textContent = 'Create New Page';
+        setBreadcrumbs([{ label: 'Pages', href: '#/pages' }, { label: 'New Page' }]);
         await store.loadSiteConfig();
         renderPageEditor(null);
     });
@@ -374,6 +420,7 @@
             return;
         }
         pageTitle.textContent = 'Editing: ' + slug;
+        setBreadcrumbs([{ label: 'Pages', href: '#/pages' }, { label: slug }]);
         await store.loadPage(slug);
         const page = store.get('currentPage');
 
@@ -392,6 +439,7 @@
         }
         setActiveNav('files');
         pageTitle.textContent = 'Files';
+        setBreadcrumbs([{ label: 'Files' }]);
         await store.loadFiles();
 
         const files = store.get('files') || [];
@@ -579,6 +627,7 @@
         }
         setActiveNav('trash');
         pageTitle.textContent = 'Trash';
+        setBreadcrumbs([{ label: 'Trash' }]);
         store.set('loading', true);
 
         try {
@@ -706,6 +755,7 @@
         }
         setActiveNav('site');
         pageTitle.textContent = 'Site Settings';
+        setBreadcrumbs([{ label: 'Site Settings' }]);
         await store.loadSiteConfig();
 
         const config = store.get('siteConfig') || {};
@@ -739,42 +789,225 @@
 
     // ── Page Editor ──────────────────────────────────────────
 
+    // ── Block Editor ─────────────────────────────────────────────
+
+    const BLOCK_TYPES = [
+        { type: 'text',    label: 'Text',    icon: '¶' },
+        { type: 'heading', label: 'Heading', icon: 'H' },
+        { type: 'image',   label: 'Image',   icon: '⊞' },
+        { type: 'quote',   label: 'Quote',   icon: '"' },
+    ];
+
+    let _pageBlocks = [];
+    let _pageBlockExpandedId = null;
+
+    function genBlockId() {
+        return 'b' + Math.random().toString(36).slice(2, 9);
+    }
+
+    function makeBlock(type) {
+        const base = { id: genBlockId(), type };
+        if (type === 'text')    return { ...base, content: '' };
+        if (type === 'heading') return { ...base, level: 2, text: '' };
+        if (type === 'image')   return { ...base, src: '', alt: '', caption: '' };
+        if (type === 'quote')   return { ...base, text: '', cite: '' };
+        return { ...base, content: '' };
+    }
+
+    function blocksToMarkdown(blocks) {
+        return blocks.map(b => {
+            if (b.type === 'text')    return b.content || '';
+            if (b.type === 'heading') return '#'.repeat(b.level || 2) + ' ' + (b.text || '');
+            if (b.type === 'image') {
+                const md = b.src ? `![${b.alt || ''}](${b.src})` : '';
+                return b.caption ? md + '\n*' + b.caption + '*' : md;
+            }
+            if (b.type === 'quote') {
+                const lines = (b.text || '').split('\n').map(l => '> ' + l).join('\n');
+                return b.cite ? lines + '\n>\n> — ' + b.cite : lines;
+            }
+            return b.content || '';
+        }).filter(Boolean).join('\n\n');
+    }
+
+    function blockPreview(block) {
+        if (block.type === 'text')    return (block.content || '').slice(0, 100).replace(/[#*_`>\-]/g, '').trim() || '(empty)';
+        if (block.type === 'heading') return (block.text || '(empty heading)').slice(0, 100);
+        if (block.type === 'image')   return block.src ? block.src.split('/').pop() : '(no image)';
+        if (block.type === 'quote')   return '“' + (block.text || '').slice(0, 80) + '”';
+        return '';
+    }
+
+    function collectBlockData(id) {
+        if (!id) return;
+        const block = _pageBlocks.find(b => b.id === id);
+        if (!block) return;
+        if (block.type === 'text') {
+            const ta = document.getElementById(`block-content-${id}`);
+            if (ta) block.content = ta.value;
+        } else if (block.type === 'heading') {
+            const lvl = document.getElementById(`block-level-${id}`);
+            const txt = document.getElementById(`block-text-${id}`);
+            if (lvl) block.level = parseInt(lvl.value, 10);
+            if (txt) block.text = txt.value;
+        } else if (block.type === 'image') {
+            const src = document.getElementById(`block-src-${id}`);
+            const alt = document.getElementById(`block-alt-${id}`);
+            const cap = document.getElementById(`block-caption-${id}`);
+            if (src) block.src = src.value;
+            if (alt) block.alt = alt.value;
+            if (cap) block.caption = cap.value;
+        } else if (block.type === 'quote') {
+            const txt = document.getElementById(`block-text-${id}`);
+            const cite = document.getElementById(`block-cite-${id}`);
+            if (txt) block.text = txt.value;
+            if (cite) block.cite = cite.value;
+        }
+    }
+
+    function renderBlockEditForm(block) {
+        if (block.type === 'text') {
+            return `
+                <div class="editor-toolbar">
+                    <button class="toolbar-btn" onclick="insertMarkdownBlock('${block.id}','**','**')" title="Bold"><strong>B</strong></button>
+                    <button class="toolbar-btn" onclick="insertMarkdownBlock('${block.id}','*','*')" title="Italic"><em>I</em></button>
+                    <button class="toolbar-btn" onclick="insertMarkdownBlock('${block.id}','## ','')" title="H2">H2</button>
+                    <button class="toolbar-btn" onclick="insertMarkdownBlock('${block.id}','### ','')" title="H3">H3</button>
+                    <button class="toolbar-btn" onclick="insertMarkdownBlock('${block.id}','- ','')" title="List">—</button>
+                    <button class="toolbar-btn" onclick="insertMarkdownBlock('${block.id}','[','](url)')" title="Link">↗</button>
+                </div>
+                <textarea id="block-content-${block.id}" class="block-textarea" rows="8" placeholder="Markdown content…">${escapeHtml(block.content || '')}</textarea>`;
+        }
+        if (block.type === 'heading') {
+            return `
+                <div class="block-edit-row">
+                    <div class="block-edit-field" style="flex:0 0 90px">
+                        <label>Level</label>
+                        <select id="block-level-${block.id}">
+                            <option value="2" ${(block.level||2)===2?'selected':''}>H2</option>
+                            <option value="3" ${(block.level||2)===3?'selected':''}>H3</option>
+                            <option value="4" ${(block.level||2)===4?'selected':''}>H4</option>
+                        </select>
+                    </div>
+                    <div class="block-edit-field" style="flex:1">
+                        <label>Text</label>
+                        <input type="text" id="block-text-${block.id}" value="${escapeHtml(block.text||'')}" placeholder="Section heading…">
+                    </div>
+                </div>`;
+        }
+        if (block.type === 'image') {
+            const previewHtml = block.src
+                ? `<div class="block-image-preview"><img src="${escapeHtml(block.src)}" alt=""></div>`
+                : '';
+            return `
+                <div class="block-edit-field">
+                    <label>Image</label>
+                    <div class="block-src-row">
+                        <input type="text" id="block-src-${block.id}" value="${escapeHtml(block.src||'')}" placeholder="/media/image.jpg">
+                        <button class="btn btn-sm btn-outline" onclick="openBlockImagePicker('${block.id}')">Browse…</button>
+                    </div>
+                    ${previewHtml}
+                </div>
+                <div class="block-edit-row">
+                    <div class="block-edit-field">
+                        <label>Alt Text</label>
+                        <input type="text" id="block-alt-${block.id}" value="${escapeHtml(block.alt||'')}" placeholder="Describe image">
+                    </div>
+                    <div class="block-edit-field">
+                        <label>Caption</label>
+                        <input type="text" id="block-caption-${block.id}" value="${escapeHtml(block.caption||'')}" placeholder="Optional">
+                    </div>
+                </div>`;
+        }
+        if (block.type === 'quote') {
+            return `
+                <div class="block-edit-field">
+                    <label>Quote</label>
+                    <textarea id="block-text-${block.id}" class="block-textarea" rows="3" placeholder="The quote text…">${escapeHtml(block.text||'')}</textarea>
+                </div>
+                <div class="block-edit-field">
+                    <label>Attribution</label>
+                    <input type="text" id="block-cite-${block.id}" value="${escapeHtml(block.cite||'')}" placeholder="Who said it">
+                </div>`;
+        }
+        return '';
+    }
+
+    function renderBlockCard(block, index) {
+        const isExpanded = block.id === _pageBlockExpandedId;
+        const typeInfo = BLOCK_TYPES.find(t => t.type === block.type) || { label: block.type, icon: '□' };
+        const preview = blockPreview(block);
+        const canUp = index > 0;
+        const canDown = index < _pageBlocks.length - 1;
+
+        return `
+            <div class="block-card ${isExpanded ? 'expanded' : ''}" id="block-card-${block.id}">
+                <div class="block-card-header" onclick="toggleBlock('${block.id}')">
+                    <span class="block-type-badge block-type-${block.type}">${escapeHtml(typeInfo.icon)} ${escapeHtml(typeInfo.label)}</span>
+                    ${!isExpanded ? `<span class="block-card-preview">${escapeHtml(preview)}</span>` : '<span></span>'}
+                    <div class="block-card-actions" onclick="event.stopPropagation()">
+                        <button class="block-action-btn" onclick="moveBlock('${block.id}',-1)" ${canUp ? '' : 'disabled'} title="Move up">↑</button>
+                        <button class="block-action-btn" onclick="moveBlock('${block.id}',1)" ${canDown ? '' : 'disabled'} title="Move down">↓</button>
+                        <button class="block-action-btn block-delete" onclick="removeBlock('${block.id}')" title="Delete">✕</button>
+                    </div>
+                </div>
+                ${isExpanded ? `<div class="block-card-body">${renderBlockEditForm(block)}</div>` : ''}
+            </div>`;
+    }
+
+    function renderBlockList() {
+        const container = document.getElementById('block-list');
+        if (!container) return;
+        if (_pageBlocks.length === 0) {
+            container.innerHTML = `
+                <div class="block-empty-state">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="40" height="40"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+                    <p>No blocks yet — add your first block below.</p>
+                </div>`;
+            return;
+        }
+        container.innerHTML = _pageBlocks.map((b, i) => renderBlockCard(b, i)).join('');
+    }
+
     function renderPageEditor(page) {
-        const templates = (store.get('siteConfig')?.templates || {});
+        // Initialise block state
+        const rawBlocks = page?.content?.blocks;
+        if (rawBlocks) {
+            try { _pageBlocks = JSON.parse(rawBlocks); } catch (e) { _pageBlocks = []; }
+        } else {
+            _pageBlocks = [];
+        }
+        // Migrate legacy plain-content page to a single text block
+        if (_pageBlocks.length === 0) {
+            const legacy = page?.content?.content || '';
+            if (legacy.trim()) _pageBlocks = [{ id: genBlockId(), type: 'text', content: legacy }];
+        }
+        _pageBlockExpandedId = null;
+
+        const templates = store.get('siteConfig')?.templates || {};
         const templateOptions = Object.entries(templates).map(([k, v]) =>
             `<option value="${escapeHtml(k)}" ${page?.template === k ? 'selected' : ''}>${escapeHtml(v)}</option>`
         ).join('');
 
-        const slug    = page?.slug || '';
-        const title   = page?.content?.title || page?.title || '';
-        const tmpl    = page?.template || 'default';
-        const body    = page?.content?.content || '';
+        const slug  = page?.slug || '';
+        const title = page?.content?.title || page?.title || '';
+        const tmpl  = page?.template || 'default';
 
         contentArea.innerHTML = `
-            <div class="editor-container">
+            <div class="editor-container block-page-editor">
                 <div class="editor-header">
-                    <div>
-                        <button class="btn btn-outline" onclick="router.navigate('#/pages')">← Back</button>
-                    </div>
-                    <div style="display:flex;gap:.5rem;">
-                        <button class="btn btn-outline" id="toggle-preview-btn">Toggle Preview</button>
-                        <button class="btn btn-success"  id="save-page-btn">Save Page</button>
-                    </div>
+                    <button class="btn btn-outline" onclick="router.navigate('#/pages')">← Back</button>
+                    <button class="btn btn-success" id="save-page-btn">Save Page</button>
                 </div>
 
                 <div class="editor-fields">
                     <div class="editor-field">
                         <label>Slug</label>
-                        <input type="text" id="page-slug"
-                            value="${escapeHtml(slug)}"
-                            ${page ? 'readonly' : ''}
-                            placeholder="my-page">
+                        <input type="text" id="page-slug" value="${escapeHtml(slug)}" ${page ? 'readonly' : ''} placeholder="my-page">
                     </div>
                     <div class="editor-field">
                         <label>Title</label>
-                        <input type="text" id="field-title"
-                            value="${escapeHtml(title)}"
-                            placeholder="Page Title">
+                        <input type="text" id="field-title" value="${escapeHtml(title)}" placeholder="Page Title">
                     </div>
                     <div class="editor-field">
                         <label>Template</label>
@@ -785,45 +1018,83 @@
                     </div>
                 </div>
 
-                <div class="editor-toolbar">
-                    <button class="toolbar-btn" onclick="insertMarkdown('**','**')" title="Bold"><strong>B</strong></button>
-                    <button class="toolbar-btn" onclick="insertMarkdown('*','*')"   title="Italic"><em>I</em></button>
-                    <button class="toolbar-btn" onclick="insertMarkdown('# ','')"  title="H1">H1</button>
-                    <button class="toolbar-btn" onclick="insertMarkdown('## ','')" title="H2">H2</button>
-                    <button class="toolbar-btn" onclick="insertMarkdown('### ','')"title="H3">H3</button>
-                    <button class="toolbar-btn" onclick="insertMarkdown('- ','')"  title="List">List</button>
-                    <button class="toolbar-btn" onclick="insertMarkdown('[','](url)')" title="Link">Link</button>
-                    <button class="toolbar-btn" onclick="insertMarkdown('![alt](',')') " title="Image">Img</button>
-                    <button class="toolbar-btn" onclick="insertMarkdown('\`\`\`\n','\n\`\`\`')" title="Code">Code</button>
-                </div>
-
-                <div class="editor-body">
-                    <textarea id="page-content" class="editor-textarea"
-                        placeholder="Write your content here in Markdown…">${escapeHtml(body)}</textarea>
-                    <div class="editor-preview" id="markdown-preview">
-                        <p>Start typing to see preview…</p>
+                <div class="block-editor-area">
+                    <div class="block-list" id="block-list"></div>
+                    <div class="block-add-bar">
+                        <button class="btn btn-outline btn-block-add" onclick="showBlockTypePicker(this)">+ Add Block</button>
                     </div>
                 </div>
             </div>`;
 
-        const textarea = document.getElementById('page-content');
-        const preview  = document.getElementById('markdown-preview');
-
-        if (textarea && preview) {
-            textarea.addEventListener('input', () => {
-                preview.innerHTML = marked.parse(textarea.value);
-            });
-            if (textarea.value) {
-                preview.innerHTML = marked.parse(textarea.value);
-            }
-        }
-
-        document.getElementById('toggle-preview-btn')?.addEventListener('click', () => {
-            document.querySelector('.editor-body')?.classList.toggle('preview-hidden');
-        });
-
-        document.getElementById('save-page-btn')?.addEventListener('click', savePage);
+        document.getElementById('save-page-btn').addEventListener('click', savePage);
+        renderBlockList();
     }
+
+    // ── Block Editor Actions ─────────────────────────────────────
+
+    window.toggleBlock = function(id) {
+        collectBlockData(_pageBlockExpandedId);
+        _pageBlockExpandedId = (_pageBlockExpandedId === id) ? null : id;
+        renderBlockList();
+    };
+
+    window.moveBlock = function(id, dir) {
+        collectBlockData(_pageBlockExpandedId);
+        const idx = _pageBlocks.findIndex(b => b.id === id);
+        if (idx < 0) return;
+        const next = idx + dir;
+        if (next < 0 || next >= _pageBlocks.length) return;
+        [_pageBlocks[idx], _pageBlocks[next]] = [_pageBlocks[next], _pageBlocks[idx]];
+        renderBlockList();
+    };
+
+    window.removeBlock = async function(id) {
+        if (!await showConfirm('Remove this block?')) return;
+        _pageBlocks = _pageBlocks.filter(b => b.id !== id);
+        if (_pageBlockExpandedId === id) _pageBlockExpandedId = null;
+        renderBlockList();
+    };
+
+    window.showBlockTypePicker = function(btn) {
+        const existing = document.getElementById('block-type-picker');
+        if (existing) { existing.remove(); return; }
+        const picker = document.createElement('div');
+        picker.id = 'block-type-picker';
+        picker.className = 'block-type-picker';
+        picker.innerHTML = BLOCK_TYPES.map(t => `
+            <button class="block-type-option" onclick="addBlock('${t.type}')">
+                <span class="block-type-option-icon">${t.icon}</span>
+                <span>${escapeHtml(t.label)}</span>
+            </button>`).join('');
+        btn.insertAdjacentElement('afterend', picker);
+        const close = (e) => { if (!picker.contains(e.target) && e.target !== btn) { picker.remove(); document.removeEventListener('click', close); } };
+        setTimeout(() => document.addEventListener('click', close), 0);
+    };
+
+    window.addBlock = function(type) {
+        collectBlockData(_pageBlockExpandedId);
+        const newBlock = makeBlock(type);
+        _pageBlocks.push(newBlock);
+        _pageBlockExpandedId = newBlock.id;
+        document.getElementById('block-type-picker')?.remove();
+        renderBlockList();
+        document.getElementById(`block-card-${newBlock.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    };
+
+    window.insertMarkdownBlock = function(blockId, before, after) {
+        const ta = document.getElementById(`block-content-${blockId}`);
+        if (!ta) return;
+        const s = ta.selectionStart, e = ta.selectionEnd;
+        const sel = ta.value.substring(s, e);
+        ta.value = ta.value.substring(0, s) + before + sel + after + ta.value.substring(e);
+        ta.setSelectionRange(s + before.length, s + before.length + sel.length);
+        ta.focus();
+    };
+
+    window.openBlockImagePicker = async function(blockId) {
+        window._blockImageTarget = blockId;
+        await openFilePickerModal();
+    };
 
     // ── Page Actions ─────────────────────────────────────────
 
@@ -884,19 +1155,23 @@
     };
 
     window.savePage = async function () {
-        const slug     = document.getElementById('page-slug').value.trim();
-        const title    = document.getElementById('field-title').value.trim();
-        const template = document.getElementById('page-template').value;
-        const content  = document.getElementById('page-content').value;
+        collectBlockData(_pageBlockExpandedId);
 
-        if (!slug) { alert('Slug is required.'); return; }
+        const slug     = document.getElementById('page-slug')?.value.trim();
+        const title    = document.getElementById('field-title')?.value.trim();
+        const template = document.getElementById('page-template')?.value;
 
-        const result = await store.updatePage(slug, { title, template, content });
+        if (!slug) { showToast('Slug is required.', 'error'); return; }
+
+        const content = blocksToMarkdown(_pageBlocks);
+        const blocks  = JSON.stringify(_pageBlocks);
+
+        const result = await store.updatePage(slug, { title, template, content, blocks });
 
         if (result?.success) {
-            showToast('Page saved successfully.');
+            showToast('Page saved successfully.', 'success');
         } else {
-            alert(result?.message || 'Failed to save page.');
+            showToast(result?.message || 'Failed to save page.', 'error');
         }
     };
 
@@ -2213,6 +2488,7 @@
         }
         setActiveNav('collections');
         pageTitle.textContent = 'Collections';
+        setBreadcrumbs([{ label: 'Collections' }]);
         await store.loadCollections();
 
         const collections = store.get('collections') || [];
@@ -2309,6 +2585,7 @@
         }
         setActiveNav('collections');
         pageTitle.textContent = 'Collection: ' + name;
+        setBreadcrumbs([{ label: 'Collections', href: '#/collections' }, { label: name }]);
         await store.loadCollection(name);
 
         const collection = store.get('currentCollection') || {};
@@ -2340,6 +2617,7 @@
                     </select>
                 </div>
             </div>
+            <div class="table-scroll-wrapper">
             <table class="entry-table">
                 <thead>
                     <tr>
@@ -2386,7 +2664,7 @@
         };
 
         html += renderEntriesTable();
-        html += '</tbody></table>';
+        html += '</tbody></table></div>';
 
         // bulk action bar placeholder
         html += '<div class="bulk-entry-actions" id="bulk-entry-actions"></div>';
@@ -2403,6 +2681,11 @@
         }
         setActiveNav('collections');
         pageTitle.textContent = `New Entry in ${name}`;
+        setBreadcrumbs([
+            { label: 'Collections', href: '#/collections' },
+            { label: name, href: `#/collections/${name}` },
+            { label: 'New Entry' }
+        ]);
         await store.loadCollection(name);
 
         const formSchema = store.get('collectionFormSchema') || {};
@@ -2418,6 +2701,11 @@
         }
         setActiveNav('collections');
         pageTitle.textContent = `Edit Entry: ${entryId}`;
+        setBreadcrumbs([
+            { label: 'Collections', href: '#/collections' },
+            { label: name, href: `#/collections/${name}` },
+            { label: entryId }
+        ]);
 
         // Load collection for formSchema
         await store.loadCollection(name);
@@ -2445,6 +2733,11 @@
         }
         setActiveNav('collections');
         pageTitle.textContent = `Blueprint: ${name}`;
+        setBreadcrumbs([
+            { label: 'Collections', href: '#/collections' },
+            { label: name, href: `#/collections/${name}` },
+            { label: 'Blueprint' }
+        ]);
         await store.loadCollection(name);
 
         const blueprint = store.get('collectionBlueprint') || {};
@@ -3439,6 +3732,30 @@
     };
 
     window.selectFileForField = function (url, filename) {
+        // Block image picker takes priority
+        if (window._blockImageTarget) {
+            const blockId = window._blockImageTarget;
+            window._blockImageTarget = null;
+            const srcInput = document.getElementById(`block-src-${blockId}`);
+            if (srcInput) {
+                srcInput.value = url;
+                // Refresh preview inside the open block
+                const body = document.getElementById(`block-card-${blockId}`)?.querySelector('.block-card-body');
+                if (body) {
+                    let preview = body.querySelector('.block-image-preview');
+                    if (!preview) {
+                        preview = document.createElement('div');
+                        preview.className = 'block-image-preview';
+                        srcInput.closest('.block-edit-field')?.after(preview);
+                    }
+                    preview.innerHTML = `<img src="${escapeHtml(url)}" alt="">`;
+                }
+            }
+            closeFilePicker();
+            showToast(`Selected "${filename}"`, 'success', 2000);
+            return;
+        }
+
         const fieldName = window._fileInputTarget;
         if (!fieldName) {
             closeFilePicker();
@@ -3577,6 +3894,22 @@
         navLinks.forEach(l => {
             l.classList.toggle('active', l.dataset.route === route);
         });
+    }
+
+    function setBreadcrumbs(crumbs) {
+        const el = document.getElementById('breadcrumbs');
+        if (!el) return;
+        if (!crumbs || crumbs.length === 0) {
+            el.innerHTML = '';
+            el.hidden = true;
+            return;
+        }
+        el.hidden = false;
+        el.innerHTML = crumbs.map((c, i) => {
+            const isLast = i === crumbs.length - 1;
+            if (isLast) return `<span class="current">${escapeHtml(c.label)}</span>`;
+            return `<a href="${escapeHtml(c.href)}">${escapeHtml(c.label)}</a><span class="separator" aria-hidden="true">/</span>`;
+        }).join('');
     }
 
     /**
@@ -4280,6 +4613,45 @@
             });
         });
     }
+
+    // ── Mobile Sidebar Toggle ────────────────────────────────
+
+    window.toggleSidebar = function () {
+        const sidebar = document.querySelector('.sidebar');
+        const overlay = document.getElementById('sidebar-overlay');
+        if (!sidebar) return;
+
+        const isOpen = sidebar.classList.toggle('open');
+        if (overlay) {
+            overlay.style.display = isOpen ? 'block' : 'none';
+        }
+        // Trap focus / prevent body scroll when open on mobile
+        document.body.style.overflow = isOpen ? 'hidden' : '';
+    };
+
+    function closeSidebar() {
+        const sidebar = document.querySelector('.sidebar');
+        const overlay = document.getElementById('sidebar-overlay');
+        if (sidebar && sidebar.classList.contains('open')) {
+            sidebar.classList.remove('open');
+            if (overlay) overlay.style.display = 'none';
+            document.body.style.overflow = '';
+        }
+    }
+
+    // Close sidebar on route change (mobile/tablet)
+    window.addEventListener('hashchange', () => {
+        // Small delay so the route handler runs first
+        setTimeout(closeSidebar, 50);
+    });
+
+    // Close sidebar when overlay is clicked
+    document.addEventListener('DOMContentLoaded', () => {
+        const overlay = document.getElementById('sidebar-overlay');
+        if (overlay) {
+            overlay.addEventListener('click', closeSidebar);
+        }
+    });
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', init);

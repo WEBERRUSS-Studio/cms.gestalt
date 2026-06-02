@@ -29,6 +29,7 @@ $slug = trim($_POST['_slug'] ?? '');
 $title = sanitizer::string($_POST['title'] ?? '', 255);
 $content = sanitizer::html($_POST['content'] ?? '');
 $template = sanitizer::string($_POST['template'] ?? 'default', 50);
+$blocks = sanitizer::json($_POST['blocks'] ?? '');
 
 if (empty($slug)) {
     http_response_code(400);
@@ -51,11 +52,11 @@ try {
     }
     
     // Update content
-    $success = $page->save([
-        'title' => $title,
-        'content' => $content,
-        'template' => $template
-    ]);
+    $data = ['title' => $title, 'content' => $content, 'template' => $template];
+    if ($blocks !== '') {
+        $data['blocks'] = $blocks;
+    }
+    $success = $page->save($data);
     if (!$success) {
         http_response_code(500);
         echo json_encode(['success' => false, 'message' => 'Failed to save page to disk. Check file permissions.']);

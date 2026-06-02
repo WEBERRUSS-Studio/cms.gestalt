@@ -106,10 +106,11 @@ $userRole  = auth::check() ? (auth::user()['role'] ?? 'admin') : 'user';
 
     <!-- Main App -->
     <div id="app" class="screen" style="display: none;">
+        <a href="#content-area" class="skip-link">Skip to main content</a>
         <!-- Sidebar -->
         <aside class="sidebar">
             <div class="sidebar-header">
-                <a href="<?= htmlspecialchars(url(''), ENT_QUOTES) ?>" class="logo">
+                <a href="#/dashboard" class="logo">
                     <img src="<?= htmlspecialchars($panelBaseUrl . '/assets/gestalt.svg', ENT_QUOTES) ?>" alt="gestalt" />
                 </a>
             </div>
@@ -117,6 +118,7 @@ $userRole  = auth::check() ? (auth::user()['role'] ?? 'admin') : 'user';
             <nav class="sidebar-nav">
                 <ul>
                     <li><a href="#/dashboard" class="nav-link active" data-route="dashboard">Dashboard</a></li>
+                    <li><a href="#/pages" class="nav-link" data-route="pages">Pages</a></li>
                     <li><a href="#/collections" class="nav-link" data-route="collections">Collections</a></li>
                     <?php if (in_array($userRole, ['admin', 'redakteur'])): ?>
                     <li><a href="#/files" class="nav-link" data-route="files">Files</a></li>
@@ -137,10 +139,16 @@ $userRole  = auth::check() ? (auth::user()['role'] ?? 'admin') : 'user';
             </div>
         </aside>
 
+        <!-- Sidebar Overlay (mobile) -->
+        <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
         <!-- Main content -->
         <main class="main-content">
             <!-- Top Bar -->
             <header class="top-bar">
+                <button class="hamburger-btn" id="hamburger-btn" aria-label="Toggle navigation" onclick="window.toggleSidebar()">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="24" height="24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+                </button>
                 <h2 id="page-title">Pages</h2>
                 <div class="top-bar-search">
                     <div class="search-input-wrapper">
@@ -153,6 +161,9 @@ $userRole  = auth::check() ? (auth::user()['role'] ?? 'admin') : 'user';
                     <a href="<?= htmlspecialchars(url(''), ENT_QUOTES) ?>" target="_blank" class="btn btn-sm btn-outline">View site</a>
                 </div>
             </header>
+
+            <!-- Breadcrumbs -->
+            <nav class="breadcrumbs" id="breadcrumbs" aria-label="Breadcrumb" hidden></nav>
 
             <!-- content Area -->
             <div id="content-area" class="content-area">
