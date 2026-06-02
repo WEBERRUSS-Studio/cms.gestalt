@@ -236,7 +236,7 @@ class updater
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_TIMEOUT => 10,
                 CURLOPT_FOLLOWLOCATION => true,
-                CURLOPT_USERAGENT => 'GestaltCMS/' . $this->currentVersion(),
+                CURLOPT_USERAGENT => 'gestalt/' . $this->currentVersion(),
                 CURLOPT_SSL_VERIFYPEER => true,
             ]);
 
@@ -253,7 +253,7 @@ class updater
             $context = stream_context_create([
                 'http' => [
                     'timeout' => 10,
-                    'user_agent' => 'GestaltCMS/' . $this->currentVersion(),
+                    'user_agent' => 'gestalt/' . $this->currentVersion(),
                 ],
             ]);
 
@@ -308,7 +308,7 @@ class updater
                 CURLOPT_FILE => $fp,
                 CURLOPT_TIMEOUT => 120,
                 CURLOPT_FOLLOWLOCATION => true,
-                CURLOPT_USERAGENT => 'GestaltCMS/' . $this->currentVersion(),
+                CURLOPT_USERAGENT => 'gestalt/' . $this->currentVersion(),
                 CURLOPT_SSL_VERIFYPEER => true,
             ]);
 
