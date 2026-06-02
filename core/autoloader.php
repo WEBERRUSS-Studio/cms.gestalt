@@ -8,12 +8,12 @@ declare(strict_types=1);
  * psr-4 compatible autoloader for the gestalt core classes.
  */
 
-namespace Gestalt;
+namespace gestalt;
 
 class Autoloader
 {
     private static array $prefixes = [
-        'Gestalt\\' => __DIR__ . '/',
+        'gestalt\\' => __DIR__ . '/',
     ];
 
     /**

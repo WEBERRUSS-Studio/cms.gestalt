@@ -2,6 +2,38 @@
 
 declare(strict_types=1);
 
+use gestalt\Arr;
+use gestalt\Auth;
+use gestalt\Cache;
+use gestalt\Collection;
+use gestalt\Content;
+use gestalt\Csrf;
+use gestalt\Entry;
+use gestalt\EntryList;
+use gestalt\Events;
+use gestalt\Field;
+use gestalt\File;
+use gestalt\Headers;
+use gestalt\Html;
+use gestalt\Log;
+use gestalt\Page;
+use gestalt\PageList;
+use gestalt\PathValidator;
+use gestalt\Plugin;
+use gestalt\PluginManager;
+use gestalt\RateLimiter;
+use gestalt\Request;
+use gestalt\Response;
+use gestalt\Revision;
+use gestalt\Router;
+use gestalt\Sanitizer;
+use gestalt\Search;
+use gestalt\SearchResults;
+use gestalt\Site;
+use gestalt\TrashedEntry;
+use gestalt\Updater;
+use gestalt\Validator;
+
 /**
  * gestalt - API Bootstrap
  *
@@ -75,6 +107,24 @@ set_error_handler(function (int $errno, string $errstr, string $errfile, int $er
 
     return true; // Prevent default error handler
 });
+
+// Since API files are loaded directly by Apache (not through the Router),
+// they run in the global namespace. Create global class aliases so
+// API endpoints can reference gestalt classes without namespace prefix.
+$gestaltApiAliases = [
+   'Arr', 'Auth', 'Cache', 'Collection', 'Content', 'Csrf',
+   'Entry', 'EntryList', 'Events', 'Field', 'File', 'Headers',
+   'Html', 'Log', 'Page', 'PageList', 'PathValidator', 'Plugin',
+   'PluginManager', 'RateLimiter', 'Request', 'Response', 'Revision',
+   'Router', 'Sanitizer', 'Search', 'SearchResults', 'Site',
+   'Str', 'TrashedEntry', 'Updater', 'Validator',
+];
+foreach ($gestaltApiAliases as $alias) {
+   if (!class_exists($alias, false)) {
+       class_alias('gestalt\\' . $alias, $alias);
+   }
+}
+unset($gestaltApiAliases, $alias);
 
 // Shutdown handler: catch fatal errors (E_ERROR, E_PARSE, E_CORE_ERROR, etc.)
 register_shutdown_function(function () {

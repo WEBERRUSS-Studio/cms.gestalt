@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace gestalt;
+
 /**
  * gestalt - Update Manager
  *
@@ -371,7 +373,7 @@ class Updater
 
         // Extract update
         $baseDir = defined('BASE_PATH') ? BASE_PATH : __DIR__ . DIRECTORY_SEPARATOR . '..';
-        $zip = new ZipArchive();
+        $zip = new \ZipArchive();
 
         if ($zip->open($zipPath) !== true) {
             return ['success' => false, 'message' => 'Failed to open update package.'];

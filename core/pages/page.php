@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace gestalt;
+
 /**
  * gestalt - page
  *
@@ -12,12 +14,12 @@ class Page
 {
     protected string $directory;
     protected string $slug;
-    protected ?page $parent = null;
-    protected ?content $content = null;
+    protected ?Page $parent = null;
+    protected ?Content $content = null;
     protected array $children = [];
     protected ?array $blueprint = null;
 
-    public function __construct(string $directory, string $slug, ?page $parent = null)
+    public function __construct(string $directory, string $slug, ?Page $parent = null)
     {
         $this->directory = rtrim($directory, '/\\');
         $this->slug = $slug;
@@ -198,7 +200,7 @@ class Page
             return $children;
         }
 
-        $dirIterator = new DirectoryIterator($this->directory);
+        $dirIterator = new \DirectoryIterator($this->directory);
 
         foreach ($dirIterator as $file) {
             // Skip dots and hidden/system directories (prefixed with _)

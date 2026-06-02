@@ -9,6 +9,8 @@ declare(strict_types=1);
  * POST /api/plugins/{slug}/deactivate
  */
 
+use gestalt\PluginManager;
+
 require_once __DIR__ . '/../bootstrap.php';
 
 header('content-Type: Application/json');

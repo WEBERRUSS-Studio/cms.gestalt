@@ -1,3 +1,4 @@
+<?php use gestalt\Str; ?>
 <!DOCTYPE html>
 <html lang="<?= $site->option('site.language', 'en') ?>">
 <head>

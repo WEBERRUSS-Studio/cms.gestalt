@@ -206,6 +206,91 @@
         }
     }
 
+    // ── Collection Card Helper ───────────────────────────────
+
+    function renderCollectionCard(col, options) {
+        options = options || {};
+        const name = col.name || col;
+        const blueprint = col.blueprint || {};
+        const entryCount = col.entry_count ?? null;
+        const mode = options.mode || 'collection';
+
+        let metaHtml = '';
+        if (entryCount !== null) {
+            metaHtml += `
+                        <div class="meta-item">
+                            ${icon('file-text', 16)}
+                            <span class="badge">${entryCount}</span>
+                            <span>${entryCount === 1 ? 'entry' : 'entries'}</span>
+                        </div>`;
+        }
+
+        if (mode === 'blueprint') {
+            const fieldCount = Object.keys(blueprint).length || 0;
+            metaHtml += `
+                        <div class="meta-item">
+                            ${icon('table-2', 16)}
+                            <span>${fieldCount} field${fieldCount !== 1 ? 's' : ''}</span>
+                        </div>`;
+            return `
+                    <div class="collection-card">
+                        <h3><a href="#/collections/${escapeHtml(name)}/blueprint" class="page-title-link">${escapeHtml(name)}</a></h3>
+                        <div class="meta">${metaHtml}</div>
+                        <div class="actions">
+                            <a href="#/collections/${escapeHtml(name)}/blueprint" class="btn btn-sm btn-primary">Edit Blueprint</a>
+                            <a href="#/collections/${escapeHtml(name)}" class="btn btn-sm btn-outline">View Entries</a>
+                        </div>
+                    </div>`;
+        }
+
+        const fieldCount = blueprint.fieldCount || 0;
+        const lastModified = col.last_modified ?? null;
+        const template = col.template ?? null;
+
+        if (lastModified) {
+            const dateStr = new Date(lastModified * 1000).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+            metaHtml += `
+                        <div class="meta-item">
+                            ${icon('clock', 16)}
+                            <span>Updated ${dateStr}</span>
+                        </div>`;
+        }
+        if (template) {
+            metaHtml += `
+                        <div class="meta-item">
+                            ${icon('code-2', 16)}
+                            <span class="template-badge">${escapeHtml(template)}</span>
+                        </div>`;
+        }
+        if (fieldCount > 0) {
+            metaHtml += `
+                        <div class="meta-item">
+                            ${icon('table-2', 16)}
+                            <span>${fieldCount} field${fieldCount !== 1 ? 's' : ''}</span>
+                        </div>`;
+        }
+
+        return `
+                    <div class="collection-card">
+                        <h3><a href="#/collections/${escapeHtml(name)}" class="page-title-link">${escapeHtml(name)}</a></h3>
+                        <div class="meta">${metaHtml}</div>
+                        <div class="actions">
+                            <a href="#/collections/${escapeHtml(name)}" class="btn btn-sm btn-outline">Entries</a>
+                            ${store.can('entry.create') ? `<a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-sm btn-primary">New Entry</a>` : ''}
+                            ${store.can('collection.edit') ? `
+                            <button class="btn btn-sm btn-outline" onclick="showCollectionSettings('${escapeHtml(name)}')" title="Settings">
+                                ${icon('settings', 14)}
+                            </button>
+                            <button class="btn btn-sm btn-outline btn-duplicate" onclick="duplicateCollection('${escapeHtml(name)}')" title="Duplicate">
+                                ${icon('copy', 14)}
+                            </button>` : ''}
+                            ${store.can('collection.delete') ? `<button class="btn btn-sm btn-danger" onclick="deleteCollection('${escapeHtml(name)}')" title="Delete">
+                                ${icon('trash-2', 14)}
+                            </button>` : ''}
+                        </div>
+                    </div>`;
+    }
+
     // ── Routes ───────────────────────────────────────────────
 
     router.register('#/dashboard', async () => {
@@ -235,7 +320,7 @@
 
         setActiveNav('blueprints');
         pageTitle.textContent = 'Blueprints';
-        setBreadcrumbs([{ label: 'Blueprints' }]);
+        setBreadcrumbs([]);
         await store.loadCollections();
 
         const collections = store.get('collections') || [];
@@ -255,35 +340,7 @@
                 </div>`;
         } else {
             collections.forEach(col => {
-                const name = col.name || col;
-                const blueprint = col.blueprint || {};
-                const fieldCount = Object.keys(blueprint).length || 0;
-                const entryCount = col.entry_count ?? null;
-
-                let metaHtml = '';
-                if (entryCount !== null) {
-                    metaHtml += `
-                        <div class="meta-item">
-                            ${icon('file-text', 16)}
-                            <span class="badge">${entryCount}</span>
-                            <span>${entryCount === 1 ? 'entry' : 'entries'}</span>
-                        </div>`;
-                }
-                metaHtml += `
-                    <div class="meta-item">
-                        ${icon('table-2', 16)}
-                        <span>${fieldCount} field${fieldCount !== 1 ? 's' : ''}</span>
-                    </div>`;
-
-                html += `
-                    <div class="collection-card">
-                        <h3><a href="#/collections/${escapeHtml(name)}/blueprint" class="page-title-link">${escapeHtml(name)}</a></h3>
-                        <div class="meta">${metaHtml}</div>
-                        <div class="actions">
-                            <a href="#/collections/${escapeHtml(name)}/blueprint" class="btn btn-sm btn-primary">Edit Blueprint</a>
-                            <a href="#/collections/${escapeHtml(name)}" class="btn btn-sm btn-outline">View Entries</a>
-                        </div>
-                    </div>`;
+                html += renderCollectionCard(col, { mode: 'blueprint' });
             });
         }
 
@@ -299,7 +356,7 @@
         }
         setActiveNav('users');
         pageTitle.textContent = 'Users';
-        setBreadcrumbs([{ label: 'Users' }]);
+        setBreadcrumbs([]);
         await store.loadUsers();
 
         const users = store.get('users') || [];
@@ -353,7 +410,7 @@
         }
         setActiveNav('pages');
         pageTitle.textContent = 'Pages';
-        setBreadcrumbs([{ label: 'Pages' }]);
+        setBreadcrumbs([]);
         await store.loadPages();
 
         const pages = store.get('pages') || [];
@@ -406,7 +463,7 @@
             contentArea.innerHTML = '<p class="text-center">You do not have permission to create pages.</p>';
             return;
         }
-        pageTitle.textContent = 'Create New Page';
+        pageTitle.textContent = 'Pages';
         setBreadcrumbs([{ label: 'Pages', href: '#/pages' }, { label: 'New Page' }]);
         await store.loadSiteConfig();
         renderPageEditor(null);
@@ -419,7 +476,7 @@
             contentArea.innerHTML = '<p class="text-center">You do not have permission to edit pages.</p>';
             return;
         }
-        pageTitle.textContent = 'Editing: ' + slug;
+        pageTitle.textContent = 'Pages';
         setBreadcrumbs([{ label: 'Pages', href: '#/pages' }, { label: slug }]);
         await store.loadPage(slug);
         const page = store.get('currentPage');
@@ -439,7 +496,7 @@
         }
         setActiveNav('files');
         pageTitle.textContent = 'Files';
-        setBreadcrumbs([{ label: 'Files' }]);
+        setBreadcrumbs([]);
         await store.loadFiles();
 
         const files = store.get('files') || [];
@@ -619,7 +676,7 @@
         }
         setActiveNav('trash');
         pageTitle.textContent = 'Trash';
-        setBreadcrumbs([{ label: 'Trash' }]);
+        setBreadcrumbs([]);
         store.set('loading', true);
 
         try {
@@ -747,7 +804,7 @@
         }
         setActiveNav('site');
         pageTitle.textContent = 'Site Settings';
-        setBreadcrumbs([{ label: 'Site Settings' }]);
+        setBreadcrumbs([]);
         await store.loadSiteConfig();
 
         const config = store.get('siteConfig') || {};
@@ -2480,7 +2537,7 @@
         }
         setActiveNav('collections');
         pageTitle.textContent = 'Collections';
-        setBreadcrumbs([{ label: 'Collections' }]);
+        setBreadcrumbs([]);
         await store.loadCollections();
 
         const collections = store.get('collections') || [];
@@ -2501,67 +2558,7 @@
                 </div>`;
         } else {
             collections.forEach(col => {
-                const name = col.name || col;
-                const blueprint = col.blueprint || {};
-                const fieldCount = blueprint.fieldCount || 0;
-                const fields = blueprint.fields || [];
-                const entryCount = col.entry_count ?? null;
-                const lastModified = col.last_modified ?? null;
-                const template = col.template ?? null;
-                const config = col.config || {};
-
-                let metaHtml = '';
-                if (entryCount !== null) {
-                    metaHtml += `
-                        <div class="meta-item">
-                            ${icon('file-text', 16)}
-                            <span class="badge">${entryCount}</span>
-                            <span>${entryCount === 1 ? 'entry' : 'entries'}</span>
-                        </div>`;
-                }
-                if (lastModified) {
-                    const date = new Date(lastModified * 1000);
-                    const dateStr = date.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
-                    metaHtml += `
-                        <div class="meta-item">
-                            ${icon('clock', 16)}
-                            <span>Updated ${dateStr}</span>
-                        </div>`;
-                }
-                if (template) {
-                    metaHtml += `
-                        <div class="meta-item">
-                            ${icon('code-2', 16)}
-                            <span class="template-badge">${escapeHtml(template)}</span>
-                        </div>`;
-                }
-                if (fieldCount > 0) {
-                    metaHtml += `
-                        <div class="meta-item">
-                            ${icon('table-2', 16)}
-                            <span>${fieldCount} field${fieldCount !== 1 ? 's' : ''}</span>
-                        </div>`;
-                }
-
-                html += `
-                    <div class="collection-card">
-                        <h3><a href="#/collections/${escapeHtml(name)}" class="page-title-link">${escapeHtml(name)}</a></h3>
-                        <div class="meta">${metaHtml}</div>
-                        <div class="actions">
-                            <a href="#/collections/${escapeHtml(name)}" class="btn btn-sm btn-outline">Entries</a>
-                            ${store.can('entry.create') ? `<a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-sm btn-primary">New Entry</a>` : ''}
-                            ${store.can('collection.edit') ? `
-                            <button class="btn btn-sm btn-outline" onclick="showCollectionSettings('${escapeHtml(name)}')" title="Settings">
-                                ${icon('settings', 14)}
-                            </button>
-                            <button class="btn btn-sm btn-outline btn-duplicate" onclick="duplicateCollection('${escapeHtml(name)}')" title="Duplicate">
-                                ${icon('copy', 14)}
-                            </button>` : ''}
-                            ${store.can('collection.delete') ? `<button class="btn btn-sm btn-danger" onclick="deleteCollection('${escapeHtml(name)}')" title="Delete">
-                                ${icon('trash-2', 14)}
-                            </button>` : ''}
-                        </div>
-                    </div>`;
+                html += renderCollectionCard(col, { mode: 'collection' });
             });
         }
 
@@ -2576,7 +2573,7 @@
             return;
         }
         setActiveNav('collections');
-        pageTitle.textContent = 'Collection: ' + name;
+        pageTitle.textContent = 'Collections';
         setBreadcrumbs([{ label: 'Collections', href: '#/collections' }, { label: name }]);
         await store.loadCollection(name);
 
@@ -2672,7 +2669,7 @@
             return;
         }
         setActiveNav('collections');
-        pageTitle.textContent = `New Entry in ${name}`;
+        pageTitle.textContent = 'Collections';
         setBreadcrumbs([
             { label: 'Collections', href: '#/collections' },
             { label: name, href: `#/collections/${name}` },
@@ -2692,7 +2689,7 @@
             return;
         }
         setActiveNav('collections');
-        pageTitle.textContent = `Edit Entry: ${entryId}`;
+        pageTitle.textContent = 'Collections';
         setBreadcrumbs([
             { label: 'Collections', href: '#/collections' },
             { label: name, href: `#/collections/${name}` },
@@ -2724,7 +2721,7 @@
             return;
         }
         setActiveNav('collections');
-        pageTitle.textContent = `Blueprint: ${name}`;
+        pageTitle.textContent = 'Blueprints';
         setBreadcrumbs([
             { label: 'Collections', href: '#/collections' },
             { label: name, href: `#/collections/${name}` },
@@ -3876,7 +3873,13 @@
 
     function setActiveNav(route) {
         navLinks.forEach(l => {
-            l.classList.toggle('active', l.dataset.route === route);
+            const isActive = l.dataset.route === route;
+            l.classList.toggle('active', isActive);
+            if (isActive) {
+                l.setAttribute('aria-current', 'page');
+            } else {
+                l.removeAttribute('aria-current');
+            }
         });
     }
 
@@ -3943,6 +3946,8 @@
             <div class="toast-progress"></div>
         `;
 
+        toast.setAttribute('role', (type === 'error' || type === 'warning') ? 'alert' : 'status');
+        toast.setAttribute('aria-live', (type === 'error' || type === 'warning') ? 'assertive' : 'polite');
         container.appendChild(toast);
 
         // Auto-dismiss with animation
@@ -3960,7 +3965,10 @@
         if (!overlay) {
             overlay = document.createElement('div');
             overlay.className = 'loading-overlay';
-            overlay.innerHTML = '<div class="spinner"></div>';
+            overlay.setAttribute('role', 'status');
+            overlay.setAttribute('aria-label', 'Loading');
+            overlay.innerHTML = '<div class="spinner" aria-hidden="true"></div>'
+                + '<span class="sr-only">Loading…</span>';
             document.body.appendChild(overlay);
         }
     }
@@ -4472,14 +4480,18 @@
             const cancelBtn = document.getElementById('confirm-cancel');
             if (!dialog) { resolve(false); return; }
 
+            const triggerEl = document.activeElement;
+
             titleEl.textContent = title;
             msgEl.textContent = message;
             dialog.style.display = 'flex';
+            cancelBtn.focus();
 
             const cleanup = () => {
                 dialog.style.display = 'none';
                 okBtn.removeEventListener('click', onOk);
                 cancelBtn.removeEventListener('click', onCancel);
+                triggerEl?.focus();
             };
 
             const onOk = () => { cleanup(); resolve(true); };
@@ -4750,7 +4762,7 @@
     router.register('#/plugins', async () => {
         setActiveNav('plugins');
         pageTitle.textContent = 'Plugins';
-        setBreadcrumbs([{ label: 'Plugins' }]);
+        setBreadcrumbs([]);
         showLoading();
 
         try {
@@ -4818,7 +4830,7 @@
     router.register('#/updates', async () => {
         setActiveNav('updates');
         pageTitle.textContent = 'Updates';
-        setBreadcrumbs([{ label: 'Updates' }]);
+        setBreadcrumbs([]);
         showLoading();
 
         try {

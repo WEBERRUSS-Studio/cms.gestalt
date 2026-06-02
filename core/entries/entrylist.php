@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Gestalt;
+namespace gestalt;
 
 /**
  * gestalt - entry List
@@ -26,7 +26,7 @@ class EntryList implements \IteratorAggregate, \Countable
      */
     public function getIterator(): \Traversable
     {
-        return new ArrayIterator($this->entries);
+        return new \ArrayIterator($this->entries);
     }
 
     /**

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use Gestalt\Headers;
-use Gestalt\PluginManager;
-use Gestalt\Request;
-use Gestalt\Router;
+use gestalt\Headers;
+use gestalt\PluginManager;
+use gestalt\Request;
+use gestalt\Router;
 
 /**
  * gestalt - Main entry Point

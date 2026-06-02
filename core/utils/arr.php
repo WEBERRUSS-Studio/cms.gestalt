@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+namespace gestalt;
+
 /**
  * gestalt - Array Helper Class
- * 
+ *
  * Utility methods for array manipulation.
  */
 

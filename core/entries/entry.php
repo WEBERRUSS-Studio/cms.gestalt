@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Gestalt;
+namespace gestalt;
 
 /**
  * gestalt - entry
@@ -128,7 +128,7 @@ class Entry
             return '';
         }
 
-        $dt = new DateTime($dateStr);
+        $dt = new \DateTime($dateStr);
         return $format ? $dt->format($format) : $dt;
     }
 

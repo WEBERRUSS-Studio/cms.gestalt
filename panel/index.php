@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use gestalt\Auth;
+use gestalt\Csrf;
+
 /**
  * gestalt - Admin Panel
  *
@@ -65,7 +68,7 @@ $username  = Auth::check() ? (Auth::user()['username'] ?? '') : '';
 $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -120,19 +123,19 @@ $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
             <nav class="sidebar-nav">
                 <ul>
                     <li class="nav-group-label">Content</li>
-                    <li><a href="#/pages" class="nav-link" data-route="pages"><i data-lucide="file-text" width="16" height="16"></i><span>Pages</span></a></li>
-                    <li><a href="#/collections" class="nav-link" data-route="collections"><i data-lucide="layers" width="16" height="16"></i><span>Collections</span></a></li>
+                    <li><a href="#/pages" class="nav-link" data-route="pages"><i data-lucide="file-text" width="16" height="16" aria-hidden="true"></i><span>Pages</span></a></li>
+                    <li><a href="#/collections" class="nav-link" data-route="collections"><i data-lucide="layers" width="16" height="16" aria-hidden="true"></i><span>Collections</span></a></li>
                     <?php if (in_array($userRole, ['admin', 'redakteur'])): ?>
-                    <li><a href="#/files" class="nav-link" data-route="files"><i data-lucide="folder-open" width="16" height="16"></i><span>Files</span></a></li>
-                    <li><a href="#/trash" class="nav-link" data-route="trash"><i data-lucide="trash-2" width="16" height="16"></i><span>Trash</span></a></li>
+                    <li><a href="#/files" class="nav-link" data-route="files"><i data-lucide="folder-open" width="16" height="16" aria-hidden="true"></i><span>Files</span></a></li>
+                    <li><a href="#/trash" class="nav-link" data-route="trash"><i data-lucide="trash-2" width="16" height="16" aria-hidden="true"></i><span>Trash</span></a></li>
                     <?php endif; ?>
                     <?php if ($userRole === 'admin'): ?>
                     <li class="nav-group-label">Admin</li>
-                    <li><a href="#/blueprints" class="nav-link" data-route="blueprints"><i data-lucide="clipboard-edit" width="16" height="16"></i><span>Blueprints</span></a></li>
-                    <li><a href="#/site" class="nav-link" data-route="site"><i data-lucide="cog" width="16" height="16"></i><span>Site Settings</span></a></li>
-                    <li><a href="#/plugins" class="nav-link" data-route="plugins"><i data-lucide="puzzle" width="16" height="16"></i><span>Plugins</span></a></li>
-                    <li><a href="#/updates" class="nav-link" data-route="updates"><i data-lucide="refresh-cw" width="16" height="16"></i><span>Updates</span></a></li>
-                    <li><a href="#/users" class="nav-link" data-route="users"><i data-lucide="users" width="16" height="16"></i><span>Users</span></a></li>
+                    <li><a href="#/blueprints" class="nav-link" data-route="blueprints"><i data-lucide="clipboard-edit" width="16" height="16" aria-hidden="true"></i><span>Blueprints</span></a></li>
+                    <li><a href="#/site" class="nav-link" data-route="site"><i data-lucide="cog" width="16" height="16" aria-hidden="true"></i><span>Site Settings</span></a></li>
+                    <li><a href="#/plugins" class="nav-link" data-route="plugins"><i data-lucide="puzzle" width="16" height="16" aria-hidden="true"></i><span>Plugins</span></a></li>
+                    <li><a href="#/updates" class="nav-link" data-route="updates"><i data-lucide="refresh-cw" width="16" height="16" aria-hidden="true"></i><span>Updates</span></a></li>
+                    <li><a href="#/users" class="nav-link" data-route="users"><i data-lucide="users" width="16" height="16" aria-hidden="true"></i><span>Users</span></a></li>
                     <?php endif; ?>
                 </ul>
             </nav>
@@ -158,7 +161,7 @@ $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
                 <div class="top-bar-search">
                     <div class="search-input-wrapper">
                         <i data-lucide="search" class="search-icon" width="16" height="16"></i>
-                        <input type="text" id="global-search" class="search-input" placeholder="search entries... (ctrl+k)" autocomplete="off">
+                        <input type="text" id="global-search" class="search-input" placeholder="search entries... (ctrl+k)" autocomplete="off" aria-label="Search entries">
                         <div id="search-results" class="search-results" style="display:none;"></div>
                     </div>
                 </div>
@@ -179,7 +182,7 @@ $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
 
     <!-- Confirmation Dialog -->
     <div id="confirm-dialog" class="modal-overlay" style="display:none;">
-        <div class="modal confirm-modal">
+        <div class="modal confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
             <div class="confirm-icon" id="confirm-icon">
                 <i data-lucide="triangle-alert" width="48" height="48"></i>
             </div>

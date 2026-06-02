@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use gestalt\Page;
+use gestalt\Site;
+
 /**
  * gestalt - API Pages Create
  *

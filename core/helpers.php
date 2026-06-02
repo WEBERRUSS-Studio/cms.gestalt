@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-use Gestalt\Application;
-use Gestalt\Cache;
-use Gestalt\Events;
-use Gestalt\Html;
-use Gestalt\Log;
-use Gestalt\Plugin;
-use Gestalt\PluginManager;
-use Gestalt\Renderer;
-use Gestalt\Updater;
+use gestalt\Application;
+use gestalt\Cache;
+use gestalt\Events;
+use gestalt\Html;
+use gestalt\Log;
+use gestalt\Plugin;
+use gestalt\PluginManager;
+use gestalt\Renderer;
+use gestalt\Updater;
 
 /**
  * gestalt - Helper Functions

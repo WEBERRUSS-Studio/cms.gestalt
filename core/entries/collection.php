@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Gestalt;
+namespace gestalt;
 
 /**
  * gestalt - collection
@@ -206,7 +206,7 @@ class Collection
         return $this->loadCachedEntries('entries', function () {
             $entries = [];
             if (!is_dir($this->directory)) return $entries;
-            $dirIterator = new DirectoryIterator($this->directory);
+            $dirIterator = new \DirectoryIterator($this->directory);
             foreach ($dirIterator as $file) {
                 if ($file->isDot() || $file->isDir()) continue;
                 $filename = $file->getFilename();
@@ -381,7 +381,7 @@ class Collection
         $collections = [];
         $collectionsDir = BASE_PATH . '/content/collections';
         if (is_dir($collectionsDir)) {
-            $dirIterator = new DirectoryIterator($collectionsDir);
+            $dirIterator = new \DirectoryIterator($collectionsDir);
             foreach ($dirIterator as $file) {
                 if ($file->isDot() || !$file->isDir()) continue;
                 $collections[] = new self($file->getFilename());

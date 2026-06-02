@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Gestalt;
+namespace gestalt;
 
 /**
  * gestalt - file Object
@@ -312,12 +312,12 @@ class File
         $searchPattern = preg_quote($base, '/') . '.*';
         
         if (is_dir($mediaDir)) {
-            $iterator = new RegexIterator(
-                new RecursiveIteratorIterator(
-                    new RecursiveDirectoryIterator($mediaDir, RecursiveDirectoryIterator::SKIP_DOTS)
+            $iterator = new \RegexIterator(
+                new \RecursiveIteratorIterator(
+                    new \RecursiveDirectoryIterator($mediaDir, \RecursiveDirectoryIterator::SKIP_DOTS)
                 ),
                 '/^' . preg_quote(basename($dir), '/') . '\/' . $searchPattern . '/',
-                RegexIterator::MATCH
+                \RegexIterator::MATCH
             );
             
             foreach ($iterator as $file) {

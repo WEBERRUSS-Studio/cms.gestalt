@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use Gestalt\Events;
-use Gestalt\Log;
+use gestalt\Events;
+use gestalt\Log;
 
 /**
  * gestalt - Event Bootstrap

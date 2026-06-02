@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+namespace gestalt;
+
 /**
  * gestalt - page List
- * 
+ *
  * collection of page objects with filtering and sorting capabilities.
  */
 
@@ -24,7 +26,7 @@ class PageList implements \IteratorAggregate, \Countable
      */
     public function getIterator(): \Traversable
     {
-        return new ArrayIterator($this->pages);
+        return new \ArrayIterator($this->pages);
     }
 
     /**

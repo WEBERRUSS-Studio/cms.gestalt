@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace gestalt;
+
 /**
  * gestalt - search Results
  *
@@ -36,7 +38,7 @@ class SearchResults implements \IteratorAggregate, \Countable
      */
     public function getIterator(): \Traversable
     {
-        return new ArrayIterator($this->results);
+        return new \ArrayIterator($this->results);
     }
 
     /**

@@ -1,3 +1,4 @@
+<?php use gestalt\Auth; ?>
 <header class="site-header">
     <div class="container">
         <nav class="navigation">
