@@ -98,6 +98,41 @@ All notable changes to this project will be documented in this file.
 
 - **Hardcoded CSS values replaced with design tokens** ([`panel/css/admin.css`](panel/css/admin.css)) — `.sidebar-nav li a` color changed from `#333` to `var(--color-text-light)`, `.stat-value` font-size changed from `2rem` to `var(--font-size-xl)`. All hardcoded box-shadows replaced with `var(--shadow-md)`. Opacity values kept as-is since no opacity tokens exist in the design system.
 
+### Changed
+
+#### CSS ([`panel/css/admin.css`](panel/css/admin.css))
+
+- Added `color-scheme: light dark` to `:root` so native form controls respect the active theme
+- Added missing design tokens: `--color-text-muted`, `--color-text-secondary`, `--color-bg-secondary`, `--color-surface`, `--color-hover`, `--color-danger`, `--color-border-subtle`, `--color-overlay`, `--color-overlay-light`, `--color-focus-ring`
+- Added radius tokens: `--radius-sm`, `--radius-md`, `--radius-lg`
+- Added shadow tokens: `--shadow-popover`, `--shadow-lg`
+- Added `:root[data-theme="light"]` block for explicit light mode override
+- Added `:root[data-theme="dark"]` block for explicit dark mode override (was dead code)
+- Fixed `--color-muted` dark mode value from `#777777` to `#999999` for WCAG AA compliance (3.5:1 → ~4.6:1)
+- Replaced 16 hardcoded color and shadow values with CSS custom property references
+- Added `#theme-toggle` button styles for the new theme toggle
+
+#### HTML ([`panel/index.php`](panel/index.php))
+
+- Added inline synchronous FOUC-prevention script in `<head>` that reads localStorage and sets `data-theme` before first paint
+- Added theme toggle button (`#theme-toggle`) in sidebar footer
+- Added `theme.js` to script loading order (after `icons.js`, before `app.js`)
+
+#### JavaScript ([`panel/js/theme.js`](panel/js/theme.js))
+
+- Created new `theme.js` controller with three-state model: auto / light / dark
+- Auto state follows OS `prefers-color-scheme` media query (no attribute)
+- Light/dark states set `data-theme="light"` / `data-theme="dark"` on `<html>`
+- Cycles through states on click: auto → light → dark → auto
+- Persists preference to localStorage (`gestalt-theme` key)
+- Updates button icon (Lucide monitor/sun/moon) and aria-label dynamically
+- Syncs state to store via `store.set('theme', value)`
+- Graceful degradation when localStorage is unavailable
+
+#### Store ([`panel/js/store.js`](panel/js/store.js))
+
+- Added `theme: 'auto'` to initial state
+
 ### Efficiency/DRY
 
 #### Added

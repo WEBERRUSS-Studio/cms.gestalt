@@ -82,6 +82,8 @@ $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@300&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= htmlspecialchars($panelBaseUrl . '/css/admin.css', ENT_QUOTES | ENT_HTML5) ?>">
+    <!-- FOUC prevention: sync data-theme from localStorage before paint -->
+    <script>(function(){var t=localStorage.getItem('gestalt-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);})();</script>
 </head>
 <body>
     <!-- Login Screen -->
@@ -147,6 +149,7 @@ $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
             <div class="sidebar-footer">
                 <span class="username"><?= htmlspecialchars($username, ENT_QUOTES | ENT_HTML5) ?></span>
                 <span class="role-badge role-<?= htmlspecialchars($userRole, ENT_QUOTES | ENT_HTML5) ?>"><?= htmlspecialchars(ucfirst($userRole), ENT_QUOTES | ENT_HTML5) ?></span>
+                <button id="theme-toggle" class="btn-icon" aria-label="Theme: auto. Click to cycle."></button>
                 <button id="logout-btn" class="btn btn-sm btn-outline">Logout</button>
             </div>
         </aside>
@@ -209,7 +212,7 @@ $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
     </script>
     <script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-    <?php foreach (['api', 'store', 'router', 'icons', 'app'] as $js): ?>
+    <?php foreach (['api', 'store', 'router', 'icons', 'theme', 'app'] as $js): ?>
     <script src="<?= htmlspecialchars($panelBaseUrl . '/js/' . $js . '.js', ENT_QUOTES | ENT_HTML5) ?>"></script>
     <?php endforeach; ?>
 </body>

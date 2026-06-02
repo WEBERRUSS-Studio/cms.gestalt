@@ -15,11 +15,12 @@
     function renderNode(node) {
         var tag = node[0];
         var attrs = node[1] || {};
-        var children = node[2] || [];
+        var children = Array.isArray(node[2]) ? node[2] : [];
         var attrStr = Object.keys(attrs).map(function (k) {
             return k + '="' + String(attrs[k]).replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '"';
         }).join(' ');
-        var childStr = children.map(renderNode).join('');
+        // Guard against non-array children (defensive programming for recursive calls)
+        var childStr = Array.isArray(children) ? children.map(renderNode).join('') : '';
         return '<' + tag + (attrStr ? ' ' + attrStr : '') + '>' + childStr + '</' + tag + '>';
     }
 
@@ -37,7 +38,7 @@
         if (!iconDef) return '';
         var tag = iconDef[0];
         var baseAttrs = iconDef[1] || {};
-        var children = iconDef[2] || [];
+        var children = Array.isArray(iconDef[2]) ? iconDef[2] : [];
         var attrs = {};
         var k;
         for (k in baseAttrs) {
