@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use gestalt\Headers;
+use gestalt\Locale;
 use gestalt\PluginManager;
 use gestalt\Request;
 use gestalt\Router;

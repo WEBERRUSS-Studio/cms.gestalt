@@ -47,11 +47,13 @@ if (!defined('BASE_PATH')) {
 }
 
 // Use PHP_SELF for reliable URL path detection
+// Strip '/api' to get the project root (same as panel strips '/panel')
 $scriptDir = dirname($_SERVER['PHP_SELF'] ?? '/api/bootstrap.php');
+$projectBase = str_replace('/api', '', $scriptDir);
 if (!defined('BASE_URL')) {
-    define('BASE_URL', ($scriptDir === '/' || $scriptDir === '\\') ? '' : rtrim($scriptDir, '/\\'));
+    define('BASE_URL', ($projectBase === '/' || $projectBase === '\\') ? '' : rtrim($projectBase, '/\\'));
 }
-unset($scriptDir);
+unset($scriptDir, $projectBase);
 
 // Define required directories
 if (!defined('CONTENT_DIR')) {
@@ -82,15 +84,15 @@ if (!defined('SITE_SNIPPETS_DIR')) {
     define('SITE_SNIPPETS_DIR', SITE_DIR . '/snippets');
 }
 
+// Load autoloader and helpers BEFORE any class method calls
+require_once BASE_PATH . '/core/autoloader.php';
+require_once BASE_PATH . '/core/helpers.php';
+
 // Start session with secure cookie settings
 Auth::startSession();
 
 // Set security headers
 Headers::security();
-
-// Load autoloader and helpers
-require_once BASE_PATH . '/core/autoloader.php';
-require_once BASE_PATH . '/core/helpers.php';
 
 // Global error handler for API endpoints: catch PHP errors and convert to JSON
 // This prevents empty responses when display_errors is off and a fatal error occurs.

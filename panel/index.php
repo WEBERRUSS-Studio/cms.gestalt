@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use gestalt\Auth;
 use gestalt\Csrf;
+use gestalt\Locale;
 
 /**
  * gestalt - Admin Panel
@@ -54,16 +55,18 @@ if (!defined('MEDIA_DIR')) {
     define('MEDIA_DIR', BASE_PATH . '/media');
 }
 
-// Start session with secure cookie settings
-Auth::startSession();
-
+// Load autoloader and helpers BEFORE any class method calls
 require_once BASE_PATH . '/core/autoloader.php';
 require_once BASE_PATH . '/core/helpers.php';
+
+// Start session with secure cookie settings (requires gestalt\Auth)
+Auth::startSession();
 
 // Initialize locale system for panel access
 $panelLocaleConfig = is_file(SITE_DIR . '/config.php') ? (include SITE_DIR . '/config.php') : [];
 Locale::init($panelLocaleConfig['locale'] ?? []);
 
+// Generate CSRF token (requires gestalt\Csrf)
 $csrfToken = Csrf::token();
 $username  = Auth::check() ? (Auth::user()['username'] ?? '') : '';
 $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
