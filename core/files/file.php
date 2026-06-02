@@ -304,15 +304,18 @@ class File
         $origWidth = $imageSize[0];
         $origHeight = $imageSize[1];
 
-        // if image is smaller than thumbnail size, use original
+        // if image is smaller than thumbnail size, still create thumbnail
+        // this ensures hasThumbnail() returns true and frontend can display preview
         if ($origWidth <= $width && $origHeight <= $height) {
-            return false;
+            // Use original dimensions for thumbnail
+            $newWidth = $origWidth;
+            $newHeight = $origHeight;
+        } else {
+            // calculate aspect-ratio-preserving dimensions
+            $ratio = min($width / $origWidth, $height / $origHeight);
+            $newWidth = (int) ceil($origWidth * $ratio);
+            $newHeight = (int) ceil($origHeight * $ratio);
         }
-
-        // calculate aspect-ratio-preserving dimensions
-        $ratio = min($width / $origWidth, $height / $origHeight);
-        $newWidth = (int) ceil($origWidth * $ratio);
-        $newHeight = (int) ceil($origHeight * $ratio);
 
         // create source image resource based on type
         $source = null;

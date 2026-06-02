@@ -29,6 +29,9 @@ RewriteRule ^\.cache/ - [F,L]
 # Protect logs directory from direct access
 RewriteRule ^\.logs/ - [F,L]
 
+# Protect backups directory from direct access
+RewriteRule ^\.backups/ - [F,L]
+
 # Set cache control for media directory
 <IfModule mod_expires.c>
     ExpiresActive On

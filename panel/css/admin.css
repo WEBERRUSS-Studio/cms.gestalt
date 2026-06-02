@@ -1437,16 +1437,49 @@ body {
 }
 
 /* Validation errors */
-.field-error {
-    color: var(--color-error);
+/* Field error message styling */
+.field-error-message {
+    color: var(--color-danger);
     font-size: var(--font-size-sm);
     margin-top: var(--space-4px);
+    display: flex;
+    align-items: center;
+    gap: var(--space-4px);
 }
 
-.form-field.has-error input,
-.form-field.has-error textarea,
-.form-field.has-error select {
-    border-color: var(--color-error);
+.field-error-message::before {
+    content: '!';
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background-color: var(--color-danger);
+    color: var(--color-white);
+    font-size: 10px;
+    font-weight: bold;
+    flex-shrink: 0;
+}
+
+/* Form field error state */
+.form-field.field-error .form-label,
+.form-field.field-error label {
+    color: var(--color-danger);
+}
+
+.form-field.field-error input,
+.form-field.field-error textarea,
+.form-field.field-error select {
+    border-color: var(--color-danger);
+    border-width: 2px;
+}
+
+.form-field.field-error input:focus,
+.form-field.field-error textarea:focus,
+.form-field.field-error select:focus {
+    border-color: var(--color-danger);
+    box-shadow: 0 0 0 3px rgba(192, 57, 43, 0.1);
 }
 
 /* Collection card grid */

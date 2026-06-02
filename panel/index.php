@@ -191,7 +191,7 @@ $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
     <div id="confirm-dialog" class="modal-overlay" style="display:none;">
         <div class="modal confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
             <div class="confirm-icon" id="confirm-icon">
-                <i data-lucide="triangle-alert" width="48" height="48"></i>
+                <i data-lucide="alert-triangle" width="48" height="48"></i>
             </div>
             <h3 id="confirm-title">Are you sure?</h3>
             <p id="confirm-message" class="confirm-message"></p>

@@ -294,7 +294,7 @@ class Plugin
             'description' => $this->description(),
             'author' => $this->author(),
             'website' => $this->website(),
-            'activated' => $this->activated,
+            'active' => $this->activated,
             'compatible' => $this->isCompatible(),
             'minimum_cms_version' => $this->minimumCmsVersion(),
             'admin_menu' => $this->adminMenu(),

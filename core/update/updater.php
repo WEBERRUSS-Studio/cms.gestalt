@@ -365,6 +365,13 @@ class Updater
             return ['success' => false, 'message' => 'ZIP extension is required to apply updates.'];
         }
 
+        // Validate base directory
+        $baseDir = defined('BASE_PATH') ? BASE_PATH : __DIR__ . DIRECTORY_SEPARATOR . '..';
+        $realBaseDir = realpath($baseDir);
+        if ($realBaseDir === false || !is_dir($realBaseDir)) {
+            return ['success' => false, 'message' => 'Invalid base directory.'];
+        }
+
         // Create backup
         $backupPath = $this->createBackup();
         if ($backupPath === false) {
@@ -372,7 +379,6 @@ class Updater
         }
 
         // Extract update
-        $baseDir = defined('BASE_PATH') ? BASE_PATH : __DIR__ . DIRECTORY_SEPARATOR . '..';
         $zip = new \ZipArchive();
 
         if ($zip->open($zipPath) !== true) {
@@ -383,17 +389,30 @@ class Updater
         for ($i = 0; $i < $zip->numFiles; $i++) {
             $filename = $zip->getNameIndex($i);
 
-            // Security: prevent path traversal
-            if (strpos($filename, '..') !== false) {
+            if ($filename === false) {
+                continue;
+            }
+
+            // Security: prevent path traversal and null bytes
+            if (strpos($filename, '..') !== false || strpos($filename, "\0") !== false) {
                 $zip->close();
+                $this->restoreBackup($backupPath);
                 return ['success' => false, 'message' => 'Invalid update package (path traversal detected).'];
             }
 
-            $targetPath = $baseDir . DIRECTORY_SEPARATOR . $filename;
+            // Ensure the file path is within base directory
+            $targetPath = $realBaseDir . DIRECTORY_SEPARATOR . $filename;
+            $realTargetPath = realpath(dirname($targetPath));
+            if ($realTargetPath === false || strpos($realTargetPath, $realBaseDir) !== 0) {
+                $zip->close();
+                $this->restoreBackup($backupPath);
+                return ['success' => false, 'message' => 'Invalid update package (file outside base directory).'];
+            }
 
-            // Ensure target is within base directory
-            if (!is_dir(dirname($targetPath))) {
-                @mkdir(dirname($targetPath), 0755, true);
+            // Ensure target directory exists
+            $targetDir = dirname($targetPath);
+            if (!is_dir($targetDir)) {
+                @mkdir($targetDir, 0755, true);
             }
 
             $content = $zip->getFromIndex($i);
@@ -449,27 +468,40 @@ class Updater
 
         $baseDir = defined('BASE_PATH') ? BASE_PATH : __DIR__ . DIRECTORY_SEPARATOR . '..';
 
-        // Backup core files
+        // Validate base directory
+        if (!is_dir($baseDir)) {
+            return false;
+        }
+
+        // Backup core files (exclude .backups directory)
         $dirsToBackup = ['core', 'api', 'panel', 'site'];
         foreach ($dirsToBackup as $dir) {
             $sourceDir = $baseDir . DIRECTORY_SEPARATOR . $dir;
             $targetDir = $backupPath . DIRECTORY_SEPARATOR . $dir;
 
             if (is_dir($sourceDir)) {
-                $this->copyDirectory($sourceDir, $targetDir);
+                $this->copyDirectory($sourceDir, $targetDir, [$this->backupDir]);
             }
         }
 
         // Backup config
         $configFile = $baseDir . DIRECTORY_SEPARATOR . 'site' . DIRECTORY_SEPARATOR . 'config.php';
         if (is_file($configFile)) {
-            copy($configFile, $backupPath . DIRECTORY_SEPARATOR . 'site' . DIRECTORY_SEPARATOR . 'config.php');
+            $targetConfigDir = $backupPath . DIRECTORY_SEPARATOR . 'site';
+            if (!is_dir($targetConfigDir)) {
+                @mkdir($targetConfigDir, 0755, true);
+            }
+            copy($configFile, $targetConfigDir . DIRECTORY_SEPARATOR . 'config.php');
         }
 
         // Backup version file
         $versionFile = $baseDir . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'version.php';
         if (is_file($versionFile)) {
-            copy($versionFile, $backupPath . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'version.php');
+            $targetCoreDir = $backupPath . DIRECTORY_SEPARATOR . 'core';
+            if (!is_dir($targetCoreDir)) {
+                @mkdir($targetCoreDir, 0755, true);
+            }
+            copy($versionFile, $targetCoreDir . DIRECTORY_SEPARATOR . 'version.php');
         }
 
         return is_dir($backupPath) ? $backupPath : false;
@@ -596,9 +628,19 @@ class Updater
      *
      * @param string $source Source directory.
      * @param string $dest Destination directory.
+     * @param array $excludeDirs Directories to exclude (absolute paths).
      */
-    private function copyDirectory(string $source, string $dest): void
+    private function copyDirectory(string $source, string $dest, array $excludeDirs = []): void
     {
+        // Check if source is in excluded directories
+        $realSource = realpath($source);
+        foreach ($excludeDirs as $excludeDir) {
+            $realExclude = realpath($excludeDir);
+            if ($realSource !== false && $realExclude !== false && strpos($realSource, $realExclude) === 0) {
+                return; // Skip excluded directory
+            }
+        }
+
         if (!is_dir($dest)) {
             @mkdir($dest, 0755, true);
         }
@@ -615,7 +657,7 @@ class Updater
             $dstPath = $dest . DIRECTORY_SEPARATOR . $entry;
 
             if (is_dir($srcPath)) {
-                $this->copyDirectory($srcPath, $dstPath);
+                $this->copyDirectory($srcPath, $dstPath, $excludeDirs);
             } else {
                 copy($srcPath, $dstPath);
             }

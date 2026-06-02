@@ -89,6 +89,7 @@ class PluginManager
         }
 
         $settings = $this->getSettings();
+        $seenSlugs = [];
 
         foreach (scandir($this->pluginsDir) as $entry) {
             if ($entry[0] === '.' || $entry[0] === '/') {
@@ -115,6 +116,14 @@ class PluginManager
             }
 
             $slug = $manifest['slug'];
+
+            // Check for duplicate slugs
+            if (isset($seenSlugs[$slug])) {
+                Log::warning("Duplicate plugin slug detected: '$slug' in {$pluginPath} (already seen in {$seenSlugs[$slug]})");
+                continue;
+            }
+            $seenSlugs[$slug] = $pluginPath;
+
             $activated = !empty($settings[$slug]['activated']);
 
             $plugin = new Plugin($slug, $pluginPath, $manifest, $activated);

@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 /**
- * gestalt - API Plugin Uninstall
+ * gestalt - API Plugin Delete
  *
- * Uninstalls a plugin (removes settings, does not delete files).
- * DELETE /api/plugins/{slug}
+ * Deletes a plugin (removes settings AND plugin files).
+ * POST /api/plugins/delete
  */
 
 use gestalt\PluginManager;
@@ -18,8 +18,8 @@ header('Content-Type: application/json');
 Auth::requirePermission('admin');
 
 $request = Request::create();
-// Only allow DELETE requests
-if ($request->method() !== 'DELETE') {
+// Accept POST requests (frontend sends POST)
+if ($request->method() !== 'POST') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
     exit;
@@ -28,17 +28,14 @@ if ($request->method() !== 'DELETE') {
 Csrf::require();
 
 try {
-    // Extract slug from the request path
-    $path = $request->path();
-    $segments = array_filter(explode('/', ltrim($path, '/')));
-    // Expected: api/plugins/{slug}
-    if (count($segments) < 3) {
+    // Get slug from POST body (frontend sends it as form data)
+    $slug = $request->post('slug');
+
+    if (empty($slug)) {
         http_response_code(400);
         echo json_encode(['success' => false, 'message' => 'Plugin slug is required.']);
         exit;
     }
-
-    $slug = $segments[2];
 
     // Validate slug
     if (!preg_match('/^[a-zA-Z0-9_-]+$/', $slug)) {
@@ -48,15 +45,46 @@ try {
     }
 
     $manager = PluginManager::instance();
-    $result = $manager->uninstall($slug);
+    $plugin = $manager->get($slug);
 
-    if ($result['success']) {
-        http_response_code(200);
-    } else {
-        http_response_code(400);
+    if (!$plugin) {
+        http_response_code(404);
+        echo json_encode(['success' => false, 'message' => 'Plugin not found.']);
+        exit;
     }
 
-    echo json_encode($result);
+    // Deactivate first if active
+    if ($plugin->isActivated()) {
+        $manager->deactivate($slug);
+    }
+
+    // Get the plugin path and validate it's within the plugins directory
+    $pluginPath = $plugin->path();
+    $pluginsDir = dirname($pluginPath);
+
+    // Security check: ensure the plugin path is within the plugins directory
+    $realPluginPath = realpath($pluginPath);
+    $realPluginsDir = realpath($pluginsDir);
+
+    if ($realPluginPath === false || $realPluginsDir === false || strpos($realPluginPath, $realPluginsDir) !== 0) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => 'Invalid plugin path.']);
+        exit;
+    }
+
+    // Remove plugin settings
+    $manager->uninstall($slug);
+
+    // Delete plugin files recursively
+    $result = deleteDirectory($pluginPath);
+
+    if ($result) {
+        http_response_code(200);
+        echo json_encode(['success' => true, 'message' => 'Plugin deleted successfully.']);
+    } else {
+        http_response_code(500);
+        echo json_encode(['success' => false, 'message' => 'Failed to delete plugin files.']);
+    }
 } catch (\Exception $e) {
     http_response_code(500);
     echo json_encode([
@@ -64,4 +92,26 @@ try {
         'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
         'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
     ]);
+}
+
+/**
+ * Recursively delete a directory and all its contents.
+ */
+function deleteDirectory(string $dir): bool
+{
+    if (!is_dir($dir)) {
+        return false;
+    }
+
+    $files = array_diff(scandir($dir), ['.', '..']);
+    foreach ($files as $file) {
+        $path = $dir . DIRECTORY_SEPARATOR . $file;
+        if (is_dir($path)) {
+            deleteDirectory($path);
+        } else {
+            unlink($path);
+        }
+    }
+
+    return rmdir($dir);
 }

@@ -4,6 +4,40 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Update Functionality
+
+#### Fixed
+
+- **Response property mismatch in update check** ([`panel/js/app.js`](panel/js/app.js)) — Fixed `checkForUpdates()` to check `data.update_available` instead of `data.available` to match the API response structure from [`api/update/check.php`](api/update/check.php).
+- **Request format mismatch for update endpoints** ([`panel/js/app.js`](panel/js/app.js)) — Updated `downloadUpdate()` and `applyUpdate()` to use `api.postJson()` instead of `api.post()` to send JSON requests, matching the backend expectation of reading from `php://input` in [`api/update/download.php`](api/update/download.php) and [`api/update/apply.php`](api/update/apply.php).
+- **Backup directory security** ([`.htaccess`](.htaccess), [`.backups/.htaccess`](.backups/.htaccess)) — Added web access protection for the `.backups/` directory via `.htaccess` rules to prevent direct access to backup files.
+- **Backup exclusion of backups directory** ([`core/update/updater.php`](core/update/updater.php)) — Updated `createBackup()` and `copyDirectory()` to exclude the `.backups/` directory from backups, preventing infinite recursion.
+- **Path traversal validation in update extraction** ([`core/update/updater.php`](core/update/updater.php)) — Enhanced `applyUpdate()` with proper path validation using `realpath()` to ensure extracted files stay within the base directory, and added null byte protection.
+- **Backup directory validation** ([`core/update/updater.php`](core/update/updater.php)) — Added validation to ensure `BASE_PATH` is a valid directory before attempting backup operations.
+
+### Panel - New Entry Interface (Iteration 2)
+
+#### Added
+
+- **Client-side validation before form submission** ([`panel/js/app.js`](panel/js/app.js)) — Added `validateForm()` function that validates form fields based on the collection schema before API submission. Supports required field checks, email/URL format validation, number min/max constraints, and select/multiselect validation.
+- **Field-level error display** ([`panel/js/app.js`](panel/js/app.js)) — Added `showFieldError()` and `clearFieldError()` functions to display and clear validation errors inline. Errors are linked to fields via `aria-describedby` and include `aria-invalid="true"` attributes for accessibility.
+- **ARIA live region for toast notifications** ([`panel/js/app.js`](panel/js/app.js)) — Added global ARIA live region (`#toast-live-region`) that screen readers can announce when toast messages appear. Updated `showToast()` to update this region.
+- **CSS styles for error states** ([`panel/css/admin.css`](panel/css/admin.css)) — Added styles for `.field-error-message` with icon, `.form-field.field-error` label color change, and error border styling on input fields. Uses `--color-danger` CSS variable for consistency.
+
+#### Changed
+
+- **Entry form generation** ([`panel/js/app.js`](panel/js/app.js)) — Updated `generateFieldHtml()` to include `aria-invalid="false"` attribute by default on all form fields for accessibility.
+- **Save entry flow** ([`panel/js/app.js`](panel/js/app.js)) — Updated `saveEntry()` to run client-side validation before API submission. Validation errors are displayed inline and prevent form submission. Focus is moved to the first field with an error.
+
+### Plugins
+
+#### Fixed
+
+- **Plugin property name mismatch** ([`core/plugins/plugin.php`](core/plugins/plugin.php)) — Fixed `toArray()` to return `'active'` key instead of `'activated'` to match frontend expectation in [`panel/js/app.js`](panel/js/app.js), fixing the issue where all plugins appeared as inactive in the UI.
+- **Plugin slug extraction in API endpoints** ([`api/plugins/activate.php`](api/plugins/activate.php), [`api/plugins/deactivate.php`](api/plugins/deactivate.php)) — Fixed endpoints to extract plugin slug from POST body instead of URL path, matching the actual frontend implementation that sends slug as form data.
+- **Plugin delete endpoint** ([`api/plugins/delete.php`](api/plugins/delete.php)) — Rewrote endpoint to accept POST requests (matching frontend) and added actual plugin file deletion with proper security validation (path traversal protection). Updated confirmation message in frontend to accurately reflect that files will be deleted.
+- **Duplicate plugin slug detection** ([`core/plugins/plugin-manager.php`](core/plugins/plugin-manager.php)) — Added detection for duplicate plugin slugs during discovery to prevent conflicts when multiple plugin directories claim the same slug.
+
 ### Internationalization
 
 #### Added
@@ -202,6 +236,10 @@ All notable changes to this project will be documented in this file.
 - **Delete return propagation** ([`core/entries/trashedentry.php`](core/entries/trashedentry.php), [`core/pages/page.php`](core/pages/page.php), [`core/entries/collection.php`](core/entries/collection.php)) — `permanentlyDelete()`, `delete()`, and `rmdirRecursive()` now track and return actual success status instead of hardcoded `true`
 - **Revision save check** ([`core/entries/entry.php`](core/entries/entry.php), [`core/entries/revision.php`](core/entries/revision.php)) — `save()` now checks the return value of `recordRevision()` and `saveToFile()`, throwing `RuntimeException` on failure
 - **Atomic write in pages** ([`api/pages/create.php`](api/pages/create.php)) — Replaced `file_put_contents()` with `atomicFilePutContents()` for `_fields.yml` blueprint creation
+
+### Fixed
+
+- **Panel** (`panel/js/icons.js`) — fixed "TypeError: children.map is not a function" error when rendering icons on #/files and #/collections routes; added proper Array.isArray() guards to ensure children is always treated as an array before calling .map()
 
 ## [1.1.0] - 2026-05-31
 

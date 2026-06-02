@@ -28,17 +28,18 @@ if ($request->method() !== 'POST') {
 Csrf::require();
 
 try {
-    // Extract slug from the request path
-    $path = $request->path();
-    $segments = array_filter(explode('/', ltrim($path, '/')));
-    // Expected: api/plugins/{slug}/activate
-    if (count($segments) < 4) {
+    // Get slug from POST body (frontend sends it as form data)
+    $slug = $request->post('slug');
+
+    // DEBUG: Log what we received
+    // error_log("ACTIVATE DEBUG - Path: " . $request->path());
+    // error_log("ACTIVATE DEBUG - POST data: " . json_encode($_POST));
+
+    if (empty($slug)) {
         http_response_code(400);
         echo json_encode(['success' => false, 'message' => 'Plugin slug is required.']);
         exit;
     }
-
-    $slug = $segments[2];
 
     // Validate slug
     if (!preg_match('/^[a-zA-Z0-9_-]+$/', $slug)) {
