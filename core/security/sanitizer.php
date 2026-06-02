@@ -2,13 +2,15 @@
 
 declare(strict_types=1);
 
+namespace Gestalt;
+
 /**
  * gestalt - sanitizer
  *
  * Input sanitization utilities.
  */
 
-class sanitizer
+class Sanitizer
 {
     public static function string(string $input, int $maxLength = 255): string
     {
@@ -17,7 +19,7 @@ class sanitizer
 
     public static function slug(string $input): string
     {
-        return str::slug($input);
+        return Str::slug($input);
     }
 
     public static function html(string $input, array $allowedTags = []): string

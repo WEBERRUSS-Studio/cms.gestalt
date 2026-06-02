@@ -8,7 +8,7 @@ declare(strict_types=1);
  * Represents a single page in the site hierarchy.
  */
 
-class page
+class Page
 {
     protected string $directory;
     protected string $slug;
@@ -30,7 +30,7 @@ class page
     /**
      * Load content from cache or from disk.
      */
-    protected function loadContent(): content
+    protected function loadContent(): Content
     {
         $cacheKey = 'page_content:' . md5($this->directory);
 
@@ -40,14 +40,14 @@ class page
             if ($cached !== null && is_array($cached) && isset($cached['data'], $cached['mtime'])) {
                 $fileMtime = filemtime($this->directory . '/index.md');
                 if ($cached['mtime'] == $fileMtime) {
-                    $content = new content($this->directory);
+                    $content = new Content($this->directory);
                     $content->setData($cached['data']);
                     return $content;
                 }
             }
         }
 
-        $content = new content($this->directory);
+        $content = new Content($this->directory);
 
         if (cache_enabled() && is_file($this->directory . '/index.md')) {
             cache()->set($cacheKey, [
@@ -119,7 +119,7 @@ class page
     /**
      * Get the content object, or a specific field value when $field is given.
      */
-    public function content(?string $field = null): content|string
+    public function content(?string $field = null): Content|string
     {
         if ($field !== null) {
             $value = $this->content ? $this->content->get($field, '') : '';
@@ -181,13 +181,13 @@ class page
         return $this->content ? $this->content->get('template', 'default') : 'default';
     }
 
-    public function children(): pagelist
+    public function children(): PageList
     {
         if (empty($this->children)) {
             $this->children = $this->scanChildren();
         }
 
-        return new pagelist($this->children);
+        return new PageList($this->children);
     }
 
     protected function scanChildren(): array
@@ -208,7 +208,7 @@ class page
 
             if (file_exists($file->getPathname() . '/index.md')) {
                 $childSlug = $this->extractSlug($file->getFilename());
-                $children[] = new page($file->getPathname(), $childSlug, $this);
+                $children[] = new Page($file->getPathname(), $childSlug, $this);
             }
         }
 
@@ -233,13 +233,13 @@ class page
         return $dirname;
     }
 
-    public function siblings(): pagelist
+    public function siblings(): PageList
     {
         if ($this->parent) {
             return $this->parent->children();
         }
 
-        return (new site())->children();
+        return (new Site())->children();
     }
 
     public function next(): ?page
@@ -273,7 +273,7 @@ class page
         return count($this->children()) > 0;
     }
 
-    public function descendants(): pagelist
+    public function descendants(): PageList
     {
         $all = [];
 
@@ -284,7 +284,7 @@ class page
             }
         }
 
-        return new pagelist($all);
+        return new PageList($all);
     }
 
     public function find(string $segment): ?page
@@ -308,7 +308,7 @@ class page
 
         if ($result && cache_enabled()) {
             cache()->forget('page:content:' . $this->slug);
-            site::clearCache();
+            Site::clearCache();
         }
 
         return $result;
@@ -326,7 +326,7 @@ class page
 
         if (cache_enabled()) {
             cache()->forget('page:content:' . $this->slug);
-            site::clearCache();
+            Site::clearCache();
         }
 
         return true;

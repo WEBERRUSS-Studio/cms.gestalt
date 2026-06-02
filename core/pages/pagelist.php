@@ -8,7 +8,7 @@ declare(strict_types=1);
  * collection of page objects with filtering and sorting capabilities.
  */
 
-class pagelist implements \IteratorAggregate, \Countable
+class PageList implements \IteratorAggregate, \Countable
 {
     protected array $pages = [];
     protected ?int $limit = null;

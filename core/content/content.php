@@ -2,13 +2,15 @@
 
 declare(strict_types=1);
 
+namespace Gestalt;
+
 /**
  * gestalt - content Manager
  *
  * Handles content file parsing and management.
  */
 
-class content
+class Content
 {
     protected string $directory;
     protected array $fields = [];
@@ -108,7 +110,7 @@ class content
             return null;
         }
 
-        return new field($name, $this->fields[$name]);
+        return new Field($name, $this->fields[$name]);
     }
 
     /**
@@ -164,6 +166,6 @@ class content
     public function markdown(string $field = 'content'): string
     {
         $value = $this->get($field, '');
-        return str::markdown(is_array($value) ? implode(', ', $value) : $value);
+        return Str::markdown(is_array($value) ? implode(', ', $value) : $value);
     }
 }

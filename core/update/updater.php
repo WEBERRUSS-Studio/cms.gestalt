@@ -8,7 +8,7 @@ declare(strict_types=1);
  * Handles CMS version checking, update downloading, and applying.
  * Provides safe update operations with backup and rollback support.
  */
-class updater
+class Updater
 {
     /**
      * Singleton instance.
@@ -129,7 +129,7 @@ class updater
 
         // Dispatch event
         $result = $this->parseManifest($manifest);
-        events::dispatch('update.checked', $result);
+        Events::dispatch('update.checked', $result);
 
         return $result;
     }
@@ -248,7 +248,7 @@ class updater
             curl_close($ch);
 
             if ($error || $httpCode !== 200) {
-                log::warning('Failed to fetch update manifest', ['url' => $url, 'error' => $error]);
+                Log::warning('Failed to fetch update manifest', ['url' => $url, 'error' => $error]);
                 return null;
             }
         } else {
@@ -418,7 +418,7 @@ class updater
         @unlink($zipPath);
 
         // Dispatch event
-        events::dispatch('update.applied', $version);
+        Events::dispatch('update.applied', $version);
 
         return [
             'success' => true,

@@ -8,7 +8,7 @@ declare(strict_types=1);
  * Utility methods for HTML generation and escaping.
  */
 
-class html
+class Html
 {
     /**
      * Escape output for safe HTML display

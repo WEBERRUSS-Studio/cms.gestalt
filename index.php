@@ -2,9 +2,14 @@
 
 declare(strict_types=1);
 
+use Gestalt\Headers;
+use Gestalt\PluginManager;
+use Gestalt\Request;
+use Gestalt\Router;
+
 /**
  * gestalt - Main entry Point
- * 
+ *
  * bootstraps gestalt and dispatches the request.
  */
 
@@ -57,12 +62,12 @@ require_once BASE_PATH . '/core/events/bootstrap.php';
 
 // Initialize plugin system (must be after events bootstrap)
 require_once BASE_PATH . '/core/plugins/plugin_manager.php';
-plugin_manager::instance()->discover();
-plugin_manager::instance()->loadActivated();
+PluginManager::instance()->discover();
+PluginManager::instance()->loadActivated();
 
 // Set security headers
 require_once BASE_PATH . '/core/security/headers.php';
-headers::security();
+Headers::security();
 
 // Configure error reporting based on site/config.php debug flag
 if (!defined('DEBUG')) {
@@ -82,8 +87,8 @@ if (DEBUG) {
 
 try {
     // Create request and router instances
-    $request = request::create();
-    $router = new router($request);
+    $request = Request::create();
+    $router = new Router($request);
     
     // Dispatch the request
     $response = $router->dispatch();
@@ -92,7 +97,7 @@ try {
 } catch (\Exception $e) {
     // Error handling
     http_response_code(500);
-    header('content-Type: application/json');
+    header('Content-Type: application/json');
     
     $debug = defined('DEBUG') && DEBUG;
     

@@ -11,22 +11,23 @@ declare(strict_types=1);
 // bootstrap cms core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
 // require authentication
-auth::requirePermission('collection.create');
+Auth::requirePermission('collection.create');
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+$request = Request::create();
+if ($request->method() !== 'POST') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
     exit;
 }
 
 // validate csrf token
-csrf::require();
+Csrf::require();
 
-$name = $_POST['name'] ?? '';
-$newName = $_POST['newName'] ?? '';
+$name = Sanitizer::slug($request->post('name', ''));
+$newName = Sanitizer::slug($request->post('newName', ''));
 
 if (empty($name) || empty($newName)) {
     http_response_code(400);
@@ -40,12 +41,12 @@ if (empty($name) || empty($newName)) {
 
 try {
     // validate collection names
-    $nameCheck = pathvalidator::validateFilename($name);
+    $nameCheck = PathValidator::validateFilename($name);
     if (!$nameCheck['valid']) {
         throw new Exception('invalid source collection name.');
     }
 
-    $newNameCheck = pathvalidator::validateFilename($newName);
+    $newNameCheck = PathValidator::validateFilename($newName);
     if (!$newNameCheck['valid']) {
         throw new Exception('invalid target collection name.');
     }

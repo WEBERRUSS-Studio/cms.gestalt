@@ -64,7 +64,7 @@ set_error_handler(function (int $errno, string $errstr, string $errfile, int $er
 
     // Only send JSON response if headers haven't been sent yet
     if (!headers_sent()) {
-        header('content-Type: application/json', true, 500);
+        header('content-Type: Application/json', true, 500);
         echo json_encode([
             'success' => false,
             'message' => 'A server error occurred.',
@@ -85,7 +85,7 @@ register_shutdown_function(function () {
         error_log("[FATAL] {$error['message']} in {$error['file']} on line {$error['line']}");
 
         if (!headers_sent()) {
-            header('content-Type: application/json', true, 500);
+            header('content-Type: Application/json', true, 500);
             echo json_encode([
                 'success' => false,
                 'message' => 'A fatal server error occurred.',

@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+namespace Gestalt;
+
 /**
  * gestalt - entry revision
  *
  * Stores historical revisions of entry content, allowing rollback and audit trails.
  */
-class revision
+class Revision
 {
     protected string $collectionName;
     protected string $entrySlug;
@@ -18,7 +20,7 @@ class revision
     protected int $createdAt;
 
     /**
-     * Create a new revision instance.
+     * Create a new Revision instance.
      *
      * @param string $collectionName The collection slug.
      * @param string $entrySlug The slug of the entry this revision belongs to.
@@ -186,7 +188,7 @@ class revision
     }
 
     /**
-     * Save the current state of an entry as a new revision.
+     * Save the current state of an entry as a new Revision.
      *
      * @param collection $collection The collection the entry belongs to.
      * @param entry $entry The entry to save a revision for.
@@ -212,7 +214,7 @@ class revision
         $revision->saveToFile();
 
         // Dispatch event
-        events::dispatch('entry.revisionCreated', [
+        Events::dispatch('entry.revisionCreated', [
             'collection' => $collection->slug(),
             'entry' => $entry->slug(),
             'version' => $version,

@@ -11,28 +11,28 @@ declare(strict_types=1);
 // bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
-auth::requirePermission('entry.edit');
+Auth::requirePermission('entry.edit');
 
-$request = request::create();
+$request = Request::create();
 if ($request->method() !== 'POST' && $request->method() !== 'PUT') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'method not allowed.']);
     exit;
 }
 
-csrf::require();
+Csrf::require();
 
-$collectionName = sanitizer::slug($request->post('collection', ''));
-$entryId = sanitizer::slug($request->post('entryId', $request->post('_slug', '')));
-$title = $request->post('title', null) !== null ? sanitizer::string($request->post('title'), 255) : null;
+$collectionName = Sanitizer::slug($request->post('collection', ''));
+$entryId = Sanitizer::slug($request->post('entryId', $request->post('_slug', '')));
+$title = $request->post('title', null) !== null ? Sanitizer::string($request->post('title'), 255) : null;
 $date = $request->post('date', null);
-$slug = $request->post('slug', null) !== null ? sanitizer::slug($request->post('slug')) : null;
-$excerpt = $request->post('excerpt', null) !== null ? sanitizer::string($request->post('excerpt'), 500) : null;
-$content = $request->post('content', null) !== null ? sanitizer::html($request->post('content')) : null;
-$image = $request->post('image', null) !== null ? sanitizer::string($request->post('image'), 255) : null;
-$tags = $request->post('tags', null) !== null ? sanitizer::string($request->post('tags'), 255) : null;
+$slug = $request->post('slug', null) !== null ? Sanitizer::slug($request->post('slug')) : null;
+$excerpt = $request->post('excerpt', null) !== null ? Sanitizer::string($request->post('excerpt'), 500) : null;
+$content = $request->post('content', null) !== null ? Sanitizer::html($request->post('content')) : null;
+$image = $request->post('image', null) !== null ? Sanitizer::string($request->post('image'), 255) : null;
+$tags = $request->post('tags', null) !== null ? Sanitizer::string($request->post('tags'), 255) : null;
 $status = $request->post('status', null) !== null ? $request->post('status') : null;
 
 if ($collectionName === '') {
@@ -66,7 +66,7 @@ if ($date !== null) $validationData['date'] = $date;
 if ($status !== null) $validationData['status'] = $status;
 
 if (!empty($validationData)) {
-    $fieldValidator = new validator($validationData, $validationRules);
+    $fieldValidator = new Validator($validationData, $validationRules);
     if ($fieldValidator->fails()) {
         http_response_code(400);
         echo json_encode($fieldValidator->toJsonResponse());
@@ -80,7 +80,7 @@ if ($status !== null) {
 }
 
 try {
-    $collection = collection::findByName($collectionName);
+    $collection = Collection::findByName($collectionName);
 
     if (!$collection) {
         http_response_code(404);
@@ -168,7 +168,7 @@ try {
     }
 
     // Dispatch event
-    events::dispatch('entry.updated', $entry);
+    Events::dispatch('entry.updated', $entry);
 
     echo json_encode([
         'success' => true,

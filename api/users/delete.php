@@ -10,20 +10,20 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
-auth::requirePermission('user.manage');
+Auth::requirePermission('user.manage');
 
-$request = request::create();
+$request = Request::create();
 if ($request->method() !== 'POST' && $request->method() !== 'DELETE') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'method not allowed.']);
     exit;
 }
 
-csrf::require();
+Csrf::require();
 
-$username = sanitizer::string($request->post('username', ''), 64);
+$username = Sanitizer::string($request->post('username', ''), 64);
 
 if ($username === '') {
     http_response_code(400);
@@ -36,7 +36,7 @@ if ($username === '') {
 }
 
 // Prevent deleting yourself
-$currentUsername = auth::username();
+$currentUsername = Auth::username();
 if ($username === $currentUsername) {
     http_response_code(400);
     echo json_encode(['success' => false, 'message' => 'You cannot delete your own account.']);

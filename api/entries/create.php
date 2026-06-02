@@ -5,27 +5,27 @@ declare(strict_types=1);
 /**
  * gestalt - API Entries Create
  *
- * Creates a new entry in a collection with input validation.
+ * Creates a new Entry in a collection with input validation.
  */
 
 // bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
-auth::requirePermission('entry.create');
+Auth::requirePermission('entry.create');
 
-$request = request::create();
+$request = Request::create();
 if ($request->method() !== 'POST') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'method not allowed.']);
     exit;
 }
 
-csrf::require();
+Csrf::require();
 
 // Validate input using validator class
-$validator = new validator([
+$validator = new Validator([
     'collection' => $request->post('collection', ''),
     'title'      => $request->post('title', ''),
     'date'       => $request->post('date', date('Y-m-d')),
@@ -53,14 +53,14 @@ if ($validator->fails()) {
     exit;
 }
 
-$collectionName = sanitizer::slug($request->post('collection', ''));
-$title = sanitizer::string($request->post('title', ''), 255);
+$collectionName = Sanitizer::slug($request->post('collection', ''));
+$title = Sanitizer::string($request->post('title', ''), 255);
 $date = $request->post('date', date('Y-m-d'));
-$slug = sanitizer::slug($request->post('slug', ''));
-$excerpt = sanitizer::string($request->post('excerpt', ''), 500);
-$content = sanitizer::html($request->post('content', ''));
-$image = sanitizer::string($request->post('image', ''), 255);
-$tags = sanitizer::string($request->post('tags', ''), 255);
+$slug = Sanitizer::slug($request->post('slug', ''));
+$excerpt = Sanitizer::string($request->post('excerpt', ''), 500);
+$content = Sanitizer::html($request->post('content', ''));
+$image = Sanitizer::string($request->post('image', ''), 255);
+$tags = Sanitizer::string($request->post('tags', ''), 255);
 $status = in_array($request->post('status', 'published'), ['draft', 'published'], true) ? $request->post('status', 'published') : 'published';
 
 if ($collectionName === '') {
@@ -74,7 +74,7 @@ if ($collectionName === '') {
 }
 
 try {
-    $collection = collection::findByName($collectionName);
+    $collection = Collection::findByName($collectionName);
 
     if (!$collection) {
         http_response_code(404);
@@ -144,7 +144,7 @@ try {
     }
 
     // Dispatch event
-    events::dispatch('entry.created', $entry);
+    Events::dispatch('entry.created', $entry);
 
     echo json_encode([
         'success' => true,

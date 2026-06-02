@@ -2,13 +2,15 @@
 
 declare(strict_types=1);
 
+namespace Gestalt;
+
 /**
  * gestalt - HTTP response
- * 
+ *
  * Handles HTTP response generation.
  */
 
-class response
+class Response
 {
     protected int $status = 200;
     protected array $headers = [];
@@ -16,7 +18,7 @@ class response
     protected bool $sent = false;
 
     /**
-     * Create a new response instance
+     * Create a new Response instance
      */
     public function __construct(string $body = '', int $status = 200, array $headers = [])
     {

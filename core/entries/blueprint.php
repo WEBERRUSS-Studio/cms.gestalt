@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace Gestalt;
+
 /**
  * gestalt - blueprint
  *
@@ -9,7 +11,7 @@ declare(strict_types=1);
  * validates entry data, and generates form schemas for the admin panel.
  */
 
-class blueprint
+class Blueprint
 {
     /**
      * Supported field types and their default configurations.

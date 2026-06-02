@@ -2,13 +2,15 @@
 
 declare(strict_types=1);
 
+namespace Gestalt;
+
 /**
  * gestalt - entry List
  *
  * collection of entry objects with filtering, sorting, and pagination capabilities.
  */
 
-class entrylist implements \IteratorAggregate, \Countable
+class EntryList implements \IteratorAggregate, \Countable
 {
     protected array $entries = [];
     protected ?int $limit = null;

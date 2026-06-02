@@ -2,13 +2,15 @@
 
 declare(strict_types=1);
 
+namespace Gestalt;
+
 /**
  * gestalt - Security headers
  *
  * Provides security-related HTTP headers to protect against common web attacks.
  */
 
-class headers
+class Headers
 {
     /**
      * Set security headers on the current response.

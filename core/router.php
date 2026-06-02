@@ -2,22 +2,24 @@
 
 declare(strict_types=1);
 
+namespace Gestalt;
+
 /**
  * gestalt - router
  *
  * Handles URL routing and request dispatching.
  */
 
-class router
+class Router
 {
     protected request $request;
 
     public function __construct(?request $request = null)
     {
-        $this->request = $request ?? request::create();
+        $this->request = $request ?? Request::create();
     }
 
-    public function dispatch(): response
+    public function dispatch(): Response
     {
         $path = $this->request->path();
 
@@ -44,7 +46,7 @@ class router
      * Route API requests.
      * Tries the path directly, then appends .php or /index.php.
      */
-    protected function routeApi(string $path): response
+    protected function routeApi(string $path): Response
     {
         $candidates = [
             BASE_PATH . $path,                              // /api/pages/show.php  → direct
@@ -59,14 +61,14 @@ class router
                 $base = realpath(BASE_PATH . '/api');
 
                 if ($real === false || $base === false || strpos($real, $base . DIRECTORY_SEPARATOR) !== 0) {
-                    return response::json(['success' => false, 'message' => 'Access denied.'], 403);
+                    return Response::json(['success' => false, 'message' => 'Access denied.'], 403);
                 }
 
                 try {
                     require_once $apiFile;
-                    return response::make(200);
+                    return Response::make(200);
                 } catch (\Exception $e) {
-                    return response::json([
+                    return Response::json([
                         'success' => false,
                         'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'Internal server error.',
                         'error'   => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
@@ -75,13 +77,13 @@ class router
             }
         }
 
-        return response::json(['success' => false, 'message' => 'API endpoint not found.'], 404);
+        return Response::json(['success' => false, 'message' => 'API endpoint not found.'], 404);
     }
 
     /**
      * Route Panel requests — serve the PHP entry point or static assets.
      */
-    protected function routePanel(string $path): response
+    protected function routePanel(string $path): Response
     {
         $panelDir = BASE_PATH . '/panel';
 
@@ -112,7 +114,7 @@ class router
                 if (isset($types[$ext])) {
                     header('content-Type: ' . $types[$ext]);
                     readfile($assetPath);
-                    return response::make(200);
+                    return Response::make(200);
                 }
             }
         }
@@ -122,22 +124,22 @@ class router
         if (file_exists($indexPhp)) {
             ob_start();
             require_once $indexPhp;
-            return response::html(ob_get_clean());
+            return Response::html(ob_get_clean());
         }
 
         // Fallback to static HTML
         $indexHtml = $panelDir . '/index.html';
         if (file_exists($indexHtml)) {
-            return response::html(file_get_contents($indexHtml));
+            return Response::html(file_get_contents($indexHtml));
         }
 
-        return response::html('<h1>Panel not found</h1>', 404);
+        return Response::html('<h1>Panel not found</h1>', 404);
     }
 
     /**
      * Route frontend page requests.
      */
-    protected function routeFrontend(string $path): response
+    protected function routeFrontend(string $path): Response
     {
         $slug = ltrim($path, '/');
 
@@ -147,7 +149,7 @@ class router
         // Try collection routing first (e.g. /events or /events/concert)
         if (count($segments) >= 1) {
             $collectionName = $segments[0];
-            $collection = collection::findByName($collectionName);
+            $collection = Collection::findByName($collectionName);
 
             if ($collection && $collection->exists()) {
                 // Single segment: /events → collection listing
@@ -165,7 +167,7 @@ class router
 
         // Fall back to page routing
         $contentCacheKey = 'content_directory';
-        $cachedPages = cache::instance()->get($contentCacheKey);
+        $cachedPages = Cache::instance()->get($contentCacheKey);
         if ($cachedPages === null || !is_array($cachedPages)) {
             // cache miss or corrupted/legacy data (e.g., JSON string instead of array) - rebuild
             $pages = [];
@@ -177,7 +179,7 @@ class router
                     }
                 }
             }
-            cache::instance()->set($contentCacheKey, $pages, 3600); // cache for 1 hour
+            Cache::instance()->set($contentCacheKey, $pages, 3600); // cache for 1 hour
         } else {
             $pages = $cachedPages;
         }
@@ -211,18 +213,18 @@ class router
         if ($pageDir) {
             $rendered = $this->renderPage($pageDir, $pageSlug);
             if ($rendered !== false) {
-                return response::html($rendered);
+                return Response::html($rendered);
             }
         }
 
         http_response_code(404);
-        return response::html($this->renderNotFound());
+        return Response::html($this->renderNotFound());
     }
 
     /**
      * Render a collection listing page.
      */
-    protected function renderCollection(collection $collection): response
+    protected function renderCollection(collection $collection): Response
     {
         $templateName = $collection->template();
         $slug = $collection->slug();
@@ -244,30 +246,30 @@ class router
 
         if (!$templateFile) {
             http_response_code(404);
-            return response::html($this->renderNotFound());
+            return Response::html($this->renderNotFound());
         }
 
         $entries = $collection->published()->sortByDate('desc');
-        $site = new site();
+        $site = new Site();
 
-        renderer::setScope(compact('collection', 'entries', 'site'));
+        Renderer::setScope(compact('collection', 'entries', 'site'));
         extract(compact('collection', 'entries', 'site'));
 
         ob_start();
         require_once $templateFile;
-        return response::html(ob_get_clean());
+        return Response::html(ob_get_clean());
     }
 
     /**
      * Render a single entry page.
      */
-    protected function renderEntry(collection $collection, string $entrySlug): response
+    protected function renderEntry(collection $collection, string $entrySlug): Response
     {
         $entry = $collection->find($entrySlug);
 
         if (!$entry || !$entry->isPublished()) {
             http_response_code(404);
-            return response::html($this->renderNotFound());
+            return Response::html($this->renderNotFound());
         }
 
         $templateName = $collection->entryTemplate();
@@ -291,17 +293,17 @@ class router
 
         if (!$templateFile) {
             http_response_code(404);
-            return response::html($this->renderNotFound());
+            return Response::html($this->renderNotFound());
         }
 
-        $site = new site();
+        $site = new Site();
 
-        renderer::setScope(compact('collection', 'entry', 'site'));
+        Renderer::setScope(compact('collection', 'entry', 'site'));
         extract(compact('collection', 'entry', 'site'));
 
         ob_start();
         require_once $templateFile;
-        return response::html(ob_get_clean());
+        return Response::html(ob_get_clean());
     }
 
     protected function renderPage(string $pageDir, string $slug): string|false
@@ -310,8 +312,8 @@ class router
             return false;
         }
 
-        $page = new page($pageDir, $slug);
-        $site = new site();
+        $page = new Page($pageDir, $slug);
+        $site = new Site();
 
         $templateName = $page->template();
 
@@ -333,7 +335,7 @@ class router
             return false;
         }
 
-        renderer::setScope(compact('page', 'site'));
+        Renderer::setScope(compact('page', 'site'));
 
         extract(compact('page', 'site'));
 

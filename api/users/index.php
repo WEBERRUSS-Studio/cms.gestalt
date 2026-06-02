@@ -10,9 +10,9 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
-auth::requirePermission('user.manage');
+Auth::requirePermission('user.manage');
 
 try {
     $config = (include SITE_DIR . '/config.php');

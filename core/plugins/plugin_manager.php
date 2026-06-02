@@ -8,7 +8,7 @@ declare(strict_types=1);
  * Singleton manager for discovering, loading, activating, and controlling plugins.
  * Maintains activation state in a JSON settings file.
  */
-class plugin_manager
+class PluginManager
 {
     /**
      * Singleton instance.
@@ -115,7 +115,7 @@ class plugin_manager
             $slug = $manifest['slug'];
             $activated = !empty($settings[$slug]['activated']);
 
-            $plugin = new plugin($slug, $pluginPath, $manifest, $activated);
+            $plugin = new Plugin($slug, $pluginPath, $manifest, $activated);
             $this->plugins[$slug] = $plugin;
         }
 
@@ -223,7 +223,7 @@ class plugin_manager
         $this->saveSettings($settings);
 
         // Dispatch event
-        events::dispatch('plugin.activated', $plugin);
+        Events::dispatch('plugin.activated', $plugin);
 
         return ['success' => true, 'message' => 'Plugin activated successfully.'];
     }
@@ -254,7 +254,7 @@ class plugin_manager
                 $hook();
             } catch (\Exception $e) {
                 // Log but don't fail deactivation
-                log::warning('Deactivation hook failed for ' . $slug, ['error' => $e->getMessage()]);
+                Log::warning('Deactivation hook failed for ' . $slug, ['error' => $e->getMessage()]);
             }
         }
 
@@ -267,7 +267,7 @@ class plugin_manager
         $this->saveSettings($settings);
 
         // Dispatch event
-        events::dispatch('plugin.deactivated', $plugin);
+        Events::dispatch('plugin.deactivated', $plugin);
 
         return ['success' => true, 'message' => 'Plugin deactivated successfully.'];
     }
@@ -299,7 +299,7 @@ class plugin_manager
             try {
                 $hook();
             } catch (\Exception $e) {
-                log::warning('Uninstall hook failed for ' . $slug, ['error' => $e->getMessage()]);
+                Log::warning('Uninstall hook failed for ' . $slug, ['error' => $e->getMessage()]);
             }
         }
 
@@ -312,7 +312,7 @@ class plugin_manager
         unset($this->plugins[$slug]);
 
         // Dispatch event
-        events::dispatch('plugin.uninstalled', $plugin);
+        Events::dispatch('plugin.uninstalled', $plugin);
 
         return ['success' => true, 'message' => 'Plugin uninstalled successfully.'];
     }
@@ -331,7 +331,7 @@ class plugin_manager
 
         foreach ($activated as $plugin) {
             if (!$plugin->isCompatible()) {
-                log::warning('Plugin ' . $plugin->slug() . ' is not compatible with CMS version ' . CMS_VERSION);
+                Log::warning('Plugin ' . $plugin->slug() . ' is not compatible with CMS version ' . CMS_VERSION);
                 continue;
             }
 
@@ -340,7 +340,7 @@ class plugin_manager
                 try {
                     require_once $bootstrapFile;
                 } catch (\Exception $e) {
-                    log::error('Failed to load plugin ' . $plugin->slug(), ['error' => $e->getMessage()]);
+                    Log::error('Failed to load plugin ' . $plugin->slug(), ['error' => $e->getMessage()]);
                 }
             }
         }
@@ -348,7 +348,7 @@ class plugin_manager
         $this->loaded = true;
 
         // Dispatch CMS events for plugins
-        events::dispatch('cms.plugins_loaded');
+        Events::dispatch('cms.plugins_loaded');
     }
 
     /**

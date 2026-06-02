@@ -11,11 +11,11 @@ declare(strict_types=1);
 // bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
-auth::requirePermission('entry.view');
+Auth::requirePermission('entry.view');
 
-$request = request::create();
+$request = Request::create();
 if ($request->method() !== 'GET') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'method not allowed.']);

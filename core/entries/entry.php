@@ -2,13 +2,15 @@
 
 declare(strict_types=1);
 
+namespace Gestalt;
+
 /**
  * gestalt - entry
  *
  * Represents a single content entry within a collection.
  */
 
-class entry
+class Entry
 {
     protected string $directory;
     protected string $filename;
@@ -205,7 +207,7 @@ class entry
             return null;
         }
 
-        return revision::save($this->collection, $this, $by, $summary);
+        return Revision::save($this->collection, $this, $by, $summary);
     }
 
     public function save(array $data = []): bool
@@ -264,7 +266,7 @@ class entry
         if ($this->collection === null) {
             return false;
         }
-        return trashedentry::find($this->collection->slug(), $this->filename) !== null;
+        return TrashedEntry::find($this->collection->slug(), $this->filename) !== null;
     }
 
     public function trash(string $by = 'admin'): bool
@@ -272,7 +274,7 @@ class entry
         if ($this->collection === null) {
             return false;
         }
-        return trashedentry::trash($this->collection, $this, $by);
+        return TrashedEntry::trash($this->collection, $this, $by);
     }
 
     public function delete(bool $soft = false): bool
@@ -363,27 +365,27 @@ class entry
         foreach ($data as $fieldName => $value) {
             switch (strtolower($fieldName)) {
                 case 'title':
-                    $sanitized[$fieldName] = sanitizer::string((string)$value, 255);
+                    $sanitized[$fieldName] = Sanitizer::string((string)$value, 255);
                     break;
 
                 case 'slug':
-                    $sanitized[$fieldName] = sanitizer::slug((string)$value);
+                    $sanitized[$fieldName] = Sanitizer::slug((string)$value);
                     break;
 
                 case 'excerpt':
-                    $sanitized[$fieldName] = sanitizer::string((string)$value, 500);
+                    $sanitized[$fieldName] = Sanitizer::string((string)$value, 500);
                     break;
 
                 case 'content':
-                    $sanitized[$fieldName] = sanitizer::html((string)$value);
+                    $sanitized[$fieldName] = Sanitizer::html((string)$value);
                     break;
 
                 case 'image':
-                    $sanitized[$fieldName] = sanitizer::safeUrl((string)$value) ?: '';
+                    $sanitized[$fieldName] = Sanitizer::safeUrl((string)$value) ?: '';
                     break;
 
                 case 'tags':
-                    $sanitized[$fieldName] = sanitizer::string((string)$value, 255);
+                    $sanitized[$fieldName] = Sanitizer::string((string)$value, 255);
                     break;
 
                 case 'date':
@@ -399,10 +401,10 @@ class entry
                 default:
                     if (is_array($value)) {
                         $sanitized[$fieldName] = array_map(function ($v) {
-                            return is_string($v) ? sanitizer::string($v, 255) : $v;
+                            return is_string($v) ? Sanitizer::string($v, 255) : $v;
                         }, $value);
                     } else {
-                        $sanitized[$fieldName] = sanitizer::string((string)$value, 500);
+                        $sanitized[$fieldName] = Sanitizer::string((string)$value, 500);
                     }
                     break;
             }

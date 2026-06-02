@@ -11,13 +11,13 @@ declare(strict_types=1);
 // bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
 // Require authentication
-auth::requirePermission('collection.view');
+Auth::requirePermission('collection.view');
 
-$request = request::create();
-$name = sanitizer::slug($request->get('name', $request->post('name', '')));
+$request = Request::create();
+$name = Sanitizer::slug($request->get('name', $request->post('name', '')));
 
 if ($name === '') {
     http_response_code(400);
@@ -30,7 +30,7 @@ if ($name === '') {
 }
 
 try {
-    $collection = collection::findByName($name);
+    $collection = Collection::findByName($name);
 
     if (!$collection) {
         http_response_code(404);

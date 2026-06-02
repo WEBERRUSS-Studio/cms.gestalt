@@ -11,13 +11,13 @@ declare(strict_types=1);
 // bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
 // Require authentication
-auth::requirePermission('page.view');
+Auth::requirePermission('page.view');
 
 try {
-    $site = new site();
+    $site = new Site();
     $pages = $site->pages();
     
     echo json_encode([

@@ -93,28 +93,28 @@
                 <div class="dashboard-stats">
                     <a href="#/pages" class="stat-card stat-card-link">
                         <div class="stat-icon" style="color: var(--color-primary);">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="24" height="24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                            ${icon('file-text', 24)}
                         </div>
                         <div class="stat-value">${stats.pages ?? '—'}</div>
                         <div class="stat-label">Pages</div>
                     </a>
                     <a href="#/collections" class="stat-card stat-card-link">
                         <div class="stat-icon" style="color: var(--color-info, #0ea5e9);">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="24" height="24"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+                            ${icon('align-justify', 24)}
                         </div>
                         <div class="stat-value">${stats.entries ?? '—'}</div>
                         <div class="stat-label">Entries</div>
                     </a>
                     <a href="#/files" class="stat-card stat-card-link">
                         <div class="stat-icon" style="color: var(--color-success);">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="24" height="24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="m8 21 4-4 4 4"/></svg>
+                            ${icon('monitor', 24)}
                         </div>
                         <div class="stat-value">${stats.files ?? '—'}</div>
                         <div class="stat-label">Files</div>
                     </a>
                     <a href="#/trash" class="stat-card stat-card-link">
                         <div class="stat-icon" style="color: var(--color-warning);">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="24" height="24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                            ${icon('trash-2', 24)}
                         </div>
                         <div class="stat-value">${stats.trash ?? '—'}</div>
                         <div class="stat-label">In Trash</div>
@@ -130,7 +130,7 @@
         if (activities.length === 0) {
             html += `
                     <div class="empty-state">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="48" height="48"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                        ${icon('clock', 48)}
                         <h3>No activity yet</h3>
                         <p>Activity will appear here as you make changes.</p>
                     </div>`;
@@ -196,13 +196,13 @@
     function getActivityIcon(type) {
         switch (type) {
             case 'revision':
-                return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="18" height="18"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/></svg>';
+                return icon('rotate-ccw', 18);
             case 'trash':
-                return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="18" height="18"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>';
+                return icon('trash-2', 18);
             case 'page':
-                return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="18" height="18"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>';
+                return icon('file-text', 18);
             default:
-                return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="18" height="18"><circle cx="12" cy="12" r="10"/></svg>';
+                return icon('circle', 18);
         }
     }
 
@@ -249,7 +249,7 @@
         if (collections.length === 0) {
             html += `
                 <div class="empty-state">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+                    ${icon('align-justify', 48)}
                     <h3>No blueprints found</h3>
                     <p>Create a collection first to get a blueprint editor.</p>
                 </div>`;
@@ -264,14 +264,14 @@
                 if (entryCount !== null) {
                     metaHtml += `
                         <div class="meta-item">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                            ${icon('file-text', 16)}
                             <span class="badge">${entryCount}</span>
                             <span>${entryCount === 1 ? 'entry' : 'entries'}</span>
                         </div>`;
                 }
                 metaHtml += `
                     <div class="meta-item">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+                        ${icon('table-2', 16)}
                         <span>${fieldCount} field${fieldCount !== 1 ? 's' : ''}</span>
                     </div>`;
 
@@ -472,7 +472,7 @@
             <div class="file-browser-header">
                 <h3>Uploads (${files.length})</h3>
                 <div class="file-search">
-                    <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+                    ${icon('search', 18, { class: 'search-icon' })}
                     <input type="text" id="file-search-input" placeholder="Search files...">
                 </div>
                 <div style="display:flex;gap:0.5rem;align-items:center;">
@@ -495,21 +495,13 @@
         if (files.length === 0 && folders.length === 0) {
             html += `
                 <div class="drop-zone" id="file-drop-zone" onclick="document.getElementById('file-upload-input').click()">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                        <polyline points="17 8 12 3 7 8"/>
-                        <line x1="12" y1="3" x2="12" y2="15"/>
-                    </svg>
+                    ${icon('upload', 40)}
                     <p>Drop files here or click to upload</p>
                 </div>`;
         } else {
             html += `
                 <div class="drop-zone drop-zone--compact" id="file-drop-zone" onclick="document.getElementById('file-upload-input').click()">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                        <polyline points="17 8 12 3 7 8"/>
-                        <line x1="12" y1="3" x2="12" y2="15"/>
-                    </svg>
+                    ${icon('upload', 32)}
                     <p>Drop files here to upload</p>
                 </div>`;
         }
@@ -520,7 +512,7 @@
         if (files.length === 0 && folders.length === 0) {
             html += `
                 <div class="empty-state">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M15.182 15.182a4.182 4.182 0 0 1-5.926 0L4.5 10.5h15l-5.682 5.682z"/><path d="m17.182 10.5-2.5-2.5a4.5 4.5 0 0 0-6.364 0l-2.5 2.5"/></svg>
+                    ${icon('images', 48)}
                     <h3>No files yet</h3>
                     <p>Upload images, documents, and other files to your media library.</p>
                 </div>`;
@@ -533,7 +525,7 @@
                 html += `
                     <div class="folder-item" data-folder-name="${escapeHtml(folder.name).toLowerCase()}">
                         <div class="folder-icon" onclick="navigateToFolder('${escapeHtml(folder.name)}')" style="cursor:pointer;">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                            ${icon('folder', 18)}
                         </div>
                         <div class="file-info" onclick="navigateToFolder('${escapeHtml(folder.name)}')" style="cursor:pointer;">
                             <div class="file-name">${escapeHtml(folder.name)}</div>
@@ -544,10 +536,10 @@
                         </div>
                         ${store.can('file.edit') ? `<div class="folder-actions">
                             <button class="btn btn-sm btn-outline btn-rename" onclick="event.stopPropagation(); startFolderRename('${escapeHtml(folderPath)}', '${escapeHtml(folder.name)}')" title="Rename folder">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
+                                ${icon('pencil', 14)}
                             </button>
                             <button class="btn btn-sm btn-danger" onclick="event.stopPropagation(); deleteFolder('${escapeHtml(folderPath)}')" title="Delete folder">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                                ${icon('trash-2', 14)}
                             </button>
                         </div>` : ''}
                     </div>`;
@@ -584,13 +576,13 @@
                         </div>
                         <div class="file-actions">
                             <button class="btn-copy" onclick="copyUrl('${escapeHtml(fileUrl)}', this)" title="Copy URL">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                                ${icon('copy', 14)}
                             </button>
                             ${store.can('file.edit') ? `<button class="btn-rename" onclick="startRename('${escapeHtml(file.filename)}', this)" title="Rename">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
+                                ${icon('pencil', 14)}
                             </button>` : ''}
                             ${store.can('file.delete') ? `<button class="btn-icon btn-danger" onclick="deleteFile('${escapeHtml(file.filename)}')" title="Delete">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                                ${icon('trash-2', 14)}
                             </button>` : ''}
                         </div>
                     </div>`;
@@ -637,7 +629,7 @@
             if (trashItems.length === 0) {
                 html = `
                     <div class="empty-state">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="48" height="48"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                        ${icon('trash-2', 48)}
                         <h3>Trash is empty</h3>
                         <p>Deleted items will appear here.</p>
                     </div>`;
@@ -661,7 +653,7 @@
                     html += `
                         <div class="trash-item" data-collection="${escapeHtml(collection)}" data-slug="${escapeHtml(item.slug || '')}">
                             <div class="trash-item-icon">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                                ${icon('file-text', 18)}
                             </div>
                             <div class="trash-item-info">
                                 <div class="trash-item-title">${escapeHtml(title)}</div>
@@ -961,7 +953,7 @@
         if (_pageBlocks.length === 0) {
             container.innerHTML = `
                 <div class="block-empty-state">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="40" height="40"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+                    ${icon('layout-grid', 40)}
                     <p>No blocks yet — add your first block below.</p>
                 </div>`;
             return;
@@ -1220,7 +1212,7 @@
                         if (fill) fill.style.width = '100%';
                         if (status) {
                             status.classList.add('success');
-                            status.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>';
+                            status.innerHTML = icon('check', 18);
                         }
                     }
                     showToast(`"${file.name}" uploaded successfully.`, 'success', 1500);
@@ -1229,7 +1221,7 @@
                         const status = document.getElementById(`${progressId}-status`);
                         if (status) {
                             status.classList.add('error');
-                            status.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+                            status.innerHTML = icon('x', 18);
                         }
                     }
                     showToast(`"${file.name}": ${result?.message || 'Upload failed.'}`, 'error');
@@ -1239,7 +1231,7 @@
                     const status = document.getElementById(`${progressId}-status`);
                     if (status) {
                         status.classList.add('error');
-                        status.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+                        status.innerHTML = icon('x', 18);
                     }
                 }
                 showToast(`"${file.name}": ${err.message || 'Upload failed.'}`, 'error');
@@ -1418,10 +1410,10 @@
         const actionsDiv = fileItem.querySelector('.file-actions');
         actionsDiv.insertAdjacentHTML('beforeend', `
             <button class="btn-copy" onclick="confirmRename('${escapeHtml(currentName)}', '${escapeHtml(currentName)}')" title="Save">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+                ${icon('check', 18)}
             </button>
             <button class="btn-icon btn-danger" onclick="cancelRename('${escapeHtml(currentName)}')" title="Cancel">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                ${icon('x', 18)}
             </button>`);
 
         // handle enter key
@@ -1896,7 +1888,7 @@
                         <span class="field-type-badge">${escapeHtml(f.type)}</span>
                         <span>${escapeHtml(f.name)}</span>
                         <button class="btn-icon btn-danger btn-sm" onclick="wizardRemoveField(${i})" title="Remove">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                            ${icon('x', 14)}
                         </button>
                     </div>`;
             });
@@ -2462,11 +2454,11 @@
                     </div>
                     <div style="display:flex;gap:.5rem;">
                         ${entryId ? `<a href="index.php#/collections/${escapeHtml(collectionName)}/${escapeHtml(entryId)}" target="_blank" class="btn btn-outline" title="Preview on frontend">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                            ${icon('external-link', 14)}
                             Preview
                         </a>` : ''}
                         ${entryId ? `<button class="btn btn-outline" onclick="openRevisionHistory('${escapeHtml(collectionName)}','${escapeHtml(entryId)}')" title="Revision History">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/></svg>
+                            ${icon('rotate-ccw', 14)}
                             History
                         </button>` : ''}
                         <button class="btn btn-success" id="save-entry-btn">Save Entry</button>
@@ -2503,7 +2495,7 @@
         if (collections.length === 0) {
             html += `
                 <div class="empty-state">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+                    ${icon('align-justify', 48)}
                     <h3>No collections yet</h3>
                     <p>Create a collection to organize your content entries like news, events, or portfolio items.</p>
                 </div>`;
@@ -2522,7 +2514,7 @@
                 if (entryCount !== null) {
                     metaHtml += `
                         <div class="meta-item">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                            ${icon('file-text', 16)}
                             <span class="badge">${entryCount}</span>
                             <span>${entryCount === 1 ? 'entry' : 'entries'}</span>
                         </div>`;
@@ -2532,21 +2524,21 @@
                     const dateStr = date.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
                     metaHtml += `
                         <div class="meta-item">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                            ${icon('clock', 16)}
                             <span>Updated ${dateStr}</span>
                         </div>`;
                 }
                 if (template) {
                     metaHtml += `
                         <div class="meta-item">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                            ${icon('code-2', 16)}
                             <span class="template-badge">${escapeHtml(template)}</span>
                         </div>`;
                 }
                 if (fieldCount > 0) {
                     metaHtml += `
                         <div class="meta-item">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+                            ${icon('table-2', 16)}
                             <span>${fieldCount} field${fieldCount !== 1 ? 's' : ''}</span>
                         </div>`;
                 }
@@ -2560,13 +2552,13 @@
                             ${store.can('entry.create') ? `<a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-sm btn-primary">New Entry</a>` : ''}
                             ${store.can('collection.edit') ? `
                             <button class="btn btn-sm btn-outline" onclick="showCollectionSettings('${escapeHtml(name)}')" title="Settings">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                                ${icon('settings', 14)}
                             </button>
                             <button class="btn btn-sm btn-outline btn-duplicate" onclick="duplicateCollection('${escapeHtml(name)}')" title="Duplicate">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                                ${icon('copy', 14)}
                             </button>` : ''}
                             ${store.can('collection.delete') ? `<button class="btn btn-sm btn-danger" onclick="deleteCollection('${escapeHtml(name)}')" title="Delete">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                                ${icon('trash-2', 14)}
                             </button>` : ''}
                         </div>
                     </div>`;
@@ -2603,7 +2595,7 @@
                 </div>
                 <div style="display:flex;gap:.5rem;align-items:center;">
                     ${store.can('collection.edit') ? `<a href="#/collections/${escapeHtml(name)}/blueprint" class="btn btn-outline">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+                        ${icon('align-justify', 14)}
                         Blueprint
                     </a>` : ''}
                     ${store.can('entry.create') ? `<a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-primary">+ New Entry</a>` : ''}
@@ -2653,7 +2645,7 @@
                             <div class="page-actions">
                                 ${store.can('entry.edit') ? `<a href="#/collections/${escapeHtml(name)}/entries/${escapeHtml(entryId)}" class="btn btn-sm btn-outline">Edit</a>` : ''}
                                 ${store.can('entry.create') ? `<button class="btn btn-sm btn-outline btn-duplicate" onclick="duplicateEntry('${escapeHtml(name)}','${escapeHtml(entryId)}')" title="Duplicate">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                                    ${icon('copy', 14)}
                                 </button>` : ''}
                                 ${store.can('entry.delete') ? `<button class="btn btn-sm btn-danger" onclick="deleteEntry('${escapeHtml(name)}','${escapeHtml(entryId)}')">Delete</button>` : ''}
                             </div>
@@ -2818,7 +2810,7 @@
                         ${renderFieldList()}
                     </div>
                     <button class="add-field-btn" id="add-field-btn">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        ${icon('plus', 16)}
                         Add Field
                     </button>
                 </div>
@@ -2859,18 +2851,12 @@
                  data-index="${index}"
                  draggable="true"
                  onclick="selectField(${index})">
-                <svg class="drag-handle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/>
-                    <circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/>
-                    <circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>
-                </svg>
-                ${isSection ? `<svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/></svg>` : ''}
+                ${icon('grip-vertical', 18, { class: 'drag-handle' })}
+                ${isSection ? icon('panel-top', 14, { class: 'section-icon' }) : ''}
                 <span class="field-label-text">${escapeHtml(field.label || field.name)}</span>
                 <span class="field-type-badge">${escapeHtml(field.type)}</span>
                 <button class="remove-field-btn" onclick="event.stopPropagation(); removeField(${index})" title="Remove field">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-                    </svg>
+                    ${icon('x', 18)}
                 </button>
             </div>`;
         }).join('');
@@ -2924,7 +2910,7 @@
                                 <input type="text" class="option-value" value="${escapeHtml(opt.value || '')}" placeholder="value" data-index="${i}">
                                 <input type="text" class="option-label" value="${escapeHtml(opt.label || '')}" placeholder="label" data-index="${i}">
                                 <button class="remove-option-btn" onclick="removeOption(${index}, ${i})">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                                    ${icon('x', 14)}
                                 </button>
                             </div>
                         `).join('')}
@@ -3051,9 +3037,7 @@
     function renderBlueprintEmptyState() {
         return `
             <div class="blueprint-empty-state">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                    <path d="M4 6h16M4 10h16M4 14h16M4 18h16"/>
-                </svg>
+                ${icon('align-justify', 48)}
                 <h3>No fields defined</h3>
                 <p>Click "Add Field" to start building your blueprint.</p>
             </div>`;
@@ -3594,7 +3578,7 @@
                         <div class="modal-header">
                             <h3>Revision History</h3>
                             <button class="modal-close" onclick="closeRevisionHistory()">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                                ${icon('x', 18)}
                             </button>
                         </div>
                         <div class="modal-body">`;
@@ -3602,7 +3586,7 @@
             if (revisions.length === 0) {
                 html += `
                     <div class="empty-state">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="48" height="48"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/></svg>
+                        ${icon('rotate-ccw', 48)}
                         <h3>No revisions yet</h3>
                         <p>Revisions will be created when you save changes.</p>
                     </div>`;
@@ -3933,11 +3917,11 @@
         const toast = document.createElement('div');
         toast.className = `toast ${type}`;
 
-        const icons = {
-            success: '<path d="M20 6L9 17l-5-5"/>',
-            error: '<circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>',
-            warning: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
-            info: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
+        const toastIconName = {
+            success: 'circle-check',
+            error: 'circle-x',
+            warning: 'triangle-alert',
+            info: 'info',
         };
 
         const titles = {
@@ -3948,13 +3932,13 @@
         };
 
         toast.innerHTML = `
-            <svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${icons[type] || icons.info}</svg>
+            ${icon(toastIconName[type] || 'info', 20, { class: 'toast-icon' })}
             <div class="toast-content">
                 <div class="toast-title">${escapeHtml(titles[type] || titles.info)}</div>
                 <div class="toast-message">${escapeHtml(message)}</div>
             </div>
             <button class="toast-close" onclick="this.closest('.toast').remove()">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                ${icon('x', 18)}
             </button>
             <div class="toast-progress"></div>
         `;
@@ -3999,7 +3983,7 @@
             await navigator.clipboard.writeText(url);
             btn.classList.add('copied');
             const originalHtml = btn.innerHTML;
-            btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>';
+            btn.innerHTML = icon('check', 18);
             showToast('URL copied to clipboard.', 'success', 2000);
             setTimeout(() => {
                 btn.classList.remove('copied');
@@ -4117,7 +4101,7 @@
             <div class="modal-overlay" id="image-lightbox" onclick="if(event.target===this)closeLightbox()">
                 <div class="lightbox">
                     <button class="lightbox-close" onclick="closeLightbox()">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                        ${icon('x', 18)}
                     </button>
                     <div class="lightbox-image-container">
                         <img src="${escapeHtml(url)}" alt="${escapeHtml(filename)}" id="lightbox-image">
@@ -4131,7 +4115,7 @@
                         </div>
                         <div class="lightbox-actions">
                             <button class="btn btn-sm btn-outline" onclick="copyUrl('${escapeHtml(url)}', this)">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                                ${icon('copy', 14)}
                                 Copy URL
                             </button>
                         </div>
@@ -4786,7 +4770,7 @@
             if (plugins.length === 0) {
                 html += `
                     <div class="empty-state">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="48" height="48"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+                        ${icon('layers', 48)}
                         <h4>No plugins installed</h4>
                         <p>Place plugins in the <code>plugins/</code> directory to see them here.</p>
                     </div>

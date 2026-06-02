@@ -11,22 +11,22 @@ declare(strict_types=1);
 // bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
-auth::requirePermission('entry.create');
+Auth::requirePermission('entry.create');
 
-$request = request::create();
+$request = Request::create();
 if ($request->method() !== 'POST') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'method not allowed.']);
     exit;
 }
 
-csrf::require();
+Csrf::require();
 
-$collectionName = sanitizer::slug($request->post('collection', ''));
-$entryId = sanitizer::slug($request->post('entryId', ''));
-$newTitle = sanitizer::string($request->post('newTitle', ''), 255);
+$collectionName = Sanitizer::slug($request->post('collection', ''));
+$entryId = Sanitizer::slug($request->post('entryId', ''));
+$newTitle = Sanitizer::string($request->post('newTitle', ''), 255);
 
 if ($collectionName === '') {
     http_response_code(400);
@@ -49,7 +49,7 @@ if ($entryId === '') {
 }
 
 try {
-    $collection = collection::findByName($collectionName);
+    $collection = Collection::findByName($collectionName);
 
     if (!$collection) {
         http_response_code(404);
@@ -99,7 +99,7 @@ try {
         $suffix++;
     }
 
-    // build new entry data
+    // build new Entry data
     $newData = [
         'title' => $newTitle,
         'slug' => $newSlug,
@@ -113,7 +113,7 @@ try {
         }
     }
 
-    // create new entry
+    // create new Entry
     $newEntry = $collection->create($newData);
 
     if (!$newEntry) {
@@ -123,7 +123,7 @@ try {
     }
 
     // dispatch event
-    events::dispatch('entry.duplicated', [
+    Events::dispatch('entry.duplicated', [
         'source' => $sourceEntry->slug(),
         'target' => $newEntry->slug(),
         'collection' => $collectionName,

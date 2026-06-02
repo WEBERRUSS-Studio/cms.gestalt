@@ -2,13 +2,15 @@
 
 declare(strict_types=1);
 
+namespace Gestalt;
+
 /**
  * gestalt - CSRF Protection
- * 
+ *
  * Provides CSRF token generation and validation.
  */
 
-class csrf
+class Csrf
 {
     /**
      * Flag to rotate token after successful validation.
@@ -126,7 +128,7 @@ class csrf
     {
         if (!self::validateRequest()) {
             http_response_code(403);
-            header('content-Type: application/json');
+            header('content-Type: Application/json');
             
             echo json_encode([
                 'success' => false,
@@ -142,5 +144,5 @@ class csrf
 // Global helper function
 function csrf_token(): string
 {
-    return csrf::token();
+    return Csrf::token();
 }

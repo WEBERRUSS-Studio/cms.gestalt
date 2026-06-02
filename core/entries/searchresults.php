@@ -7,10 +7,10 @@ declare(strict_types=1);
  *
  * Container for search results implementing IteratorAggregate and Countable interfaces.
  */
-class searchresults implements \IteratorAggregate, \Countable
+class SearchResults implements \IteratorAggregate, \Countable
 {
     /**
-     * @var array<int, array{entry: entry, score: float, collection: collection}>
+     * @var array<int, array{entry: Entry, score: float, collection: Collection}>
      */
     protected array $results = [];
 
@@ -20,9 +20,9 @@ class searchresults implements \IteratorAggregate, \Countable
     protected int $totalHits = 0;
 
     /**
-     * Create a new searchresults instance.
+     * Create a new SearchResults instance.
      *
-     * @param array<int, array{entry: entry, score: float, collection: collection}> $results
+     * @param array<int, array{entry: Entry, score: float, collection: Collection}> $results
      * @param int $totalHits Total number of hits found before pagination.
      */
     public function __construct(array $results = [], int $totalHits = 0)
@@ -58,7 +58,7 @@ class searchresults implements \IteratorAggregate, \Countable
     /**
      * Get all results as an array.
      *
-     * @return array<int, array{entry: entry, score: float, collection: collection}>
+     * @return array<int, array{entry: Entry, score: float, collection: Collection}>
      */
     public function toArray(): array
     {

@@ -11,24 +11,24 @@ declare(strict_types=1);
 // bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
-auth::require();
+Auth::require();
 
-$request = request::create();
+$request = Request::create();
 if ($request->method() !== 'GET') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'method not allowed.']);
     exit;
 }
 
-$collectionName = sanitizer::slug($request->get('collection', ''));
+$collectionName = Sanitizer::slug($request->get('collection', ''));
 $page = max(1, (int) $request->get('page', 1));
 $limit = min(100, max(1, (int) $request->get('limit', 20)));
 
 try {
     if ($collectionName !== '') {
-        $collection = collection::findByName($collectionName);
+        $collection = Collection::findByName($collectionName);
         if (!$collection) {
             http_response_code(404);
             echo json_encode([
@@ -40,7 +40,7 @@ try {
 
         $trashed = $collection->trashed()->toArray();
     } else {
-        $trashed = trashedentry::getAllTrashed();
+        $trashed = TrashedEntry::getAllTrashed();
     }
 
     // Apply pagination
@@ -53,7 +53,7 @@ try {
         if ($entry instanceof trashedentry) {
             $items[] = $entry->toArray();
         } elseif ($entry instanceof entry) {
-            $trashedRecord = trashedentry::find($entry->collection()->slug(), $entry->filename());
+            $trashedRecord = TrashedEntry::find($entry->collection()->slug(), $entry->filename());
             $items[] = [
                 'collectionName' => $entry->collection()->slug(),
                 'filename' => $entry->filename(),

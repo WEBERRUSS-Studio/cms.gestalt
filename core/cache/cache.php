@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace Gestalt;
+
 /**
  * gestalt - cache
  * file-based caching system.
@@ -11,7 +13,7 @@ declare(strict_types=1);
  * cache files are stored in a hidden `.cache` directory and use
  * MD5-hashed keys for consistent filenames.
  */
-class cache
+class Cache
 {
     /**
      * Singleton instance.
@@ -105,7 +107,7 @@ class cache
         $decoded = @unserialize($content);
         if (is_array($decoded) && isset($decoded['expires'], $decoded['value'])) {
             // log deprecation warning for legacy format
-            error_log('[cache] Deprecation warning: cache file uses PHP serialize format, please clear cache to migrate to JSON');
+            error_log('[cache] Deprecation warning: Cache file uses PHP serialize format, please clear cache to migrate to JSON');
             return ['expires' => $decoded['expires'], 'value' => $decoded['value']];
         }
 

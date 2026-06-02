@@ -5,30 +5,31 @@ declare(strict_types=1);
 /**
  * gestalt - API Collections Create
  *
- * Creates a new collection with input validation.
+ * Creates a new Collection with input validation.
  */
 
 // bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
-auth::requirePermission('collection.create');
+Auth::requirePermission('collection.create');
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+$request = Request::create();
+if ($request->method() !== 'POST') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
     exit;
 }
 
-csrf::require();
+Csrf::require();
 
-// Validate input using validator class
-$validator = new validator([
-    'name'          => $_POST['name'] ?? '',
-    'title'         => $_POST['title'] ?? '',
-    'template'      => $_POST['template'] ?? '',
-    'entryTemplate' => $_POST['entryTemplate'] ?? '',
+// validate input using validator class
+$validator = new Validator([
+    'name'          => $request->post('name', ''),
+    'title'         => $request->post('title', ''),
+    'template'      => $request->post('template', ''),
+    'entryTemplate' => $request->post('entryTemplate', ''),
 ], [
     'name'          => ['required', 'maxLength:128'],
     'title'         => ['maxLength:255'],
@@ -42,11 +43,11 @@ if ($validator->fails()) {
     exit;
 }
 
-$name     = sanitizer::slug($_POST['name'] ?? '');
-$title    = sanitizer::string($_POST['title'] ?? '', 255);
-$template = sanitizer::string($_POST['template'] ?? '', 50);
-$entryTemplate = sanitizer::string($_POST['entryTemplate'] ?? '', 50);
-$fields   = $_POST['fields'] ?? ['title', 'date', 'excerpt', 'content'];
+$name     = Sanitizer::slug($request->post('name', ''));
+$title    = Sanitizer::string($request->post('title', ''), 255);
+$template = Sanitizer::string($request->post('template', ''), 50);
+$entryTemplate = Sanitizer::string($request->post('entryTemplate', ''), 50);
+$fields   = $request->post('fields', ['title', 'date', 'excerpt', 'content']);
 
 if ($name === '') {
     http_response_code(400);
@@ -69,7 +70,7 @@ if ($name === '') {
 }
 
 try {
-    $collection = new collection($name);
+    $collection = new Collection($name);
 
     if ($collection->exists()) {
         http_response_code(409);

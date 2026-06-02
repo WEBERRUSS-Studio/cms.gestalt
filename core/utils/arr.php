@@ -8,7 +8,7 @@ declare(strict_types=1);
  * Utility methods for array manipulation.
  */
 
-class arr
+class Arr
 {
     /**
      * Get a value from an array using dot notation

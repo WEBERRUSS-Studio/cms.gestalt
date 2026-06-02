@@ -2,13 +2,15 @@
 
 declare(strict_types=1);
 
+namespace Gestalt;
+
 /**
  * gestalt - validator
  *
  * Input validation utilities.
  */
 
-class validator
+class Validator
 {
     protected array $data = [];
     protected array $rules = [];

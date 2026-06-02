@@ -11,12 +11,13 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
-auth::requirePermission('admin');
+Auth::requirePermission('admin');
 
-// Only allow POST requests
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+$request = Request::create();
+// only allow POST requests
+if ($request->method() !== 'POST') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
     exit;
@@ -40,7 +41,7 @@ try {
         exit;
     }
 
-    $updater = updater::instance();
+    $updater = Updater::instance();
     $result = $updater->downloadUpdate($version);
 
     if ($result['success']) {

@@ -11,28 +11,24 @@ declare(strict_types=1);
 // bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
-// Require authentication
-auth::requirePermission('file.edit');
+// require authentication
+Auth::requirePermission('file.edit');
 
-// Only allow POST requests
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+$request = Request::create();
+// only allow POST requests
+if ($request->method() !== 'POST') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'method not allowed.']);
     exit;
 }
 
-// Validate CSRF token
-$token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
-if (!csrf::validate($token)) {
-    http_response_code(403);
-    echo json_encode(['success' => false, 'message' => 'invalid csrf token.']);
-    exit;
-}
+// validate csrf token
+Csrf::require();
 
-$oldPath = trim($_POST['oldPath'] ?? '');
-$newName = trim($_POST['newName'] ?? '');
+$oldPath = trim($request->post('oldPath', ''), '/');
+$newName = trim($request->post('newName', ''), '/');
 
 // Validate paths
 if ($oldPath === '') {

@@ -2,14 +2,16 @@
 
 declare(strict_types=1);
 
+namespace Gestalt;
+
 /**
  * gestalt - application Container
- * 
+ *
  * Central bootstrap and dependency container.
  * Provides singleton access to application-wide services,
  * configuration, and utility methods.
  */
-class application
+class Application
 {
     /**
      * Singleton instance.
@@ -123,7 +125,7 @@ class application
     public function config(string $key = '', mixed $default = null): mixed
     {
         if ($key === '') return $this->config;
-        return arr::get($this->config, $key, $default);
+        return Arr::get($this->config, $key, $default);
     }
 
     /**

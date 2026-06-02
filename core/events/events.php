@@ -2,13 +2,15 @@
 
 declare(strict_types=1);
 
+namespace Gestalt;
+
 /**
  * gestalt - Event Dispatcher
- * 
+ *
  * Simple pub/sub event system for hooks.
  * Allows registering listeners and dispatching events with data.
  */
-class events
+class Events
 {
     /**
      * Maximum number of history entries to retain.

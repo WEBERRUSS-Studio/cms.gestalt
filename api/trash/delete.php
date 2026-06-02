@@ -11,20 +11,21 @@ declare(strict_types=1);
 // bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
-auth::require();
+Auth::require();
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+$request = Request::create();
+if ($request->method() !== 'POST') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
     exit;
 }
 
-csrf::require();
+Csrf::require();
 
-$collectionName = trim($_POST['collection'] ?? '');
-$slug = trim($_POST['slug'] ?? $_POST['_slug'] ?? '');
+$collectionName = Sanitizer::slug($request->post('collection', ''));
+$slug = Sanitizer::slug($request->post('slug', $request->post('_slug', '')));
 
 if ($collectionName === '') {
     http_response_code(400);
@@ -47,7 +48,7 @@ if ($slug === '') {
 }
 
 try {
-    $collection = collection::findByName($collectionName);
+    $collection = Collection::findByName($collectionName);
     if (!$collection) {
         http_response_code(404);
         echo json_encode([
@@ -58,7 +59,7 @@ try {
     }
 
     // Find the trashed entry
-    $trashedEntries = trashedentry::getAllTrashed($collectionName);
+    $trashedEntries = TrashedEntry::getAllTrashed($collectionName);
     $found = null;
 
     foreach ($trashedEntries as $trashed) {
@@ -82,7 +83,7 @@ try {
 
     if ($result) {
         // Clear cache for this collection
-        collection::clearCache($collectionName);
+        Collection::clearCache($collectionName);
 
         echo json_encode([
             'success' => true,

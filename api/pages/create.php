@@ -5,27 +5,27 @@ declare(strict_types=1);
 /**
  * gestalt - API Pages Create
  *
- * Creates a new page with input validation.
+ * Creates a new Page with input validation.
  */
 
 // bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
-auth::requirePermission('page.create');
+Auth::requirePermission('page.create');
 
-$request = request::create();
+$request = Request::create();
 if ($request->method() !== 'POST') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'method not allowed.']);
     exit;
 }
 
-csrf::require();
+Csrf::require();
 
 // Validate and sanitize input using validator class
-$validator = new validator([
+$validator = new Validator([
     'slug'     => $request->post('slug', ''),
     'title'    => $request->post('title', ''),
     'content'  => $request->post('content', ''),
@@ -44,10 +44,10 @@ if ($validator->fails()) {
 }
 
 // Sanitize inputs
-$slug     = sanitizer::slug($request->post('slug', ''));
-$title    = sanitizer::string($request->post('title', ''), 255);
-$content  = sanitizer::html($request->post('content', ''));
-$template = sanitizer::string($request->post('template', 'default'), 50);
+$slug     = Sanitizer::slug($request->post('slug', ''));
+$title    = Sanitizer::string($request->post('title', ''), 255);
+$content  = Sanitizer::html($request->post('content', ''));
+$template = Sanitizer::string($request->post('template', 'default'), 50);
 
 if ($slug === '') {
     http_response_code(400);
@@ -70,7 +70,7 @@ if ($slug === '') {
 }
 
 try {
-    $site          = new site();
+    $site          = new Site();
     $existingPages = $site->children();
 
     // Determine next sort prefix
@@ -95,8 +95,8 @@ try {
 
     mkdir($contentDir, 0755, true);
 
-    // Use page::save() to write the correct '=== fieldname' format
-    $newPage = new page($contentDir, $slug);
+    // Use Page::save() to write the correct '=== fieldname' format
+    $newPage = new Page($contentDir, $slug);
     $success = $newPage->save([
         'title'    => $title ?: $slug,
         'template' => $template,
@@ -116,7 +116,7 @@ try {
     file_put_contents($contentDir . '/_fields.yml', $fieldsYaml);
 
     // Dispatch event
-    events::dispatch('page.created', $newPage);
+    Events::dispatch('page.created', $newPage);
 
     echo json_encode([
         'success' => true,

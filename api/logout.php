@@ -11,19 +11,19 @@ declare(strict_types=1);
 // bootstrap gestalt core
 require_once __DIR__ . '/bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
 // Validate CSRF token before allowing logout
-if (!csrf::validateRequest()) {
+if (!Csrf::validateRequest()) {
     http_response_code(403);
     echo json_encode(['success' => false, 'message' => 'Invalid security token']);
     exit;
 }
 
 // Dispatch logout event before destroying session
-events::dispatch('auth.logout');
+Events::dispatch('auth.logout');
 
-auth::logout();
+Auth::logout();
 
 echo json_encode([
     'success' => true,

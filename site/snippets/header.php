@@ -14,7 +14,7 @@
             <?php endif; ?>
 
             <a href="<?= url('panel/') ?>" class="btn btn-admin">
-                <?= auth::check() ? 'Admin Panel' : 'Login' ?>
+                <?= Auth::check() ? 'Admin Panel' : 'Login' ?>
             </a>
         </nav>
     </div>

@@ -11,12 +11,12 @@ declare(strict_types=1);
 // bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
 // Require authentication
-auth::requirePermission('file.view');
+Auth::requirePermission('file.view');
 
-$request = request::create();
+$request = Request::create();
 $uploadDir = UPLOADS_DIR . '/';
 $subdir = trim($request->get('subdir', ''), '/');
 // validate subdir: allow alphanumeric, hyphens, underscores, and slashes for nested paths

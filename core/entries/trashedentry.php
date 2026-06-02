@@ -8,7 +8,7 @@ declare(strict_types=1);
  * Represents a soft-deleted entry. Stores metadata about trashed entries
  * while the original file is physically moved to the trash directory.
  */
-class trashedentry
+class TrashedEntry
 {
     protected string $collectionName;
     protected string $filename;
@@ -16,7 +16,7 @@ class trashedentry
     protected int $deletedAt;
 
     /**
-     * Create a new trashedentry instance.
+     * Create a new TrashedEntry instance.
      *
      * @param string $collectionName The collection slug this entry belongs to.
      * @param string $filename The original filename of the trashed entry.
@@ -257,7 +257,7 @@ class trashedentry
             $trashedEntry->saveMetadata();
 
             // Dispatch event
-            events::dispatch('entry.trashed', [
+            Events::dispatch('entry.trashed', [
                 'collection' => $collection->slug(),
                 'entry' => $entry->slug(),
                 'filename' => $entry->filename(),

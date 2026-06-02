@@ -11,19 +11,20 @@ declare(strict_types=1);
 // bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
-auth::requirePermission('collection.delete');
+Auth::requirePermission('collection.delete');
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $_SERVER['REQUEST_METHOD'] !== 'DELETE') {
+$request = Request::create();
+if ($request->method() !== 'POST' && $request->method() !== 'DELETE') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
     exit;
 }
 
-csrf::require();
+Csrf::require();
 
-$name = trim($_POST['name'] ?? '');
+$name = Sanitizer::slug($request->post('name', ''));
 
 if ($name === '') {
     http_response_code(400);
@@ -36,7 +37,7 @@ if ($name === '') {
 }
 
 try {
-    $collection = collection::findByName($name);
+    $collection = Collection::findByName($name);
 
     if (!$collection) {
         http_response_code(404);

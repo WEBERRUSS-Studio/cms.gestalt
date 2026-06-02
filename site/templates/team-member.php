@@ -60,7 +60,7 @@
             </header>
 
             <div class="entry-content">
-                <?= str::markdown($entry->get('content')) ?>
+                <?= Str::markdown($entry->get('content')) ?>
             </div>
 
             <?php if ($entry->tags()): ?>

@@ -2,13 +2,15 @@
 
 declare(strict_types=1);
 
+namespace Gestalt;
+
 /**
  * gestalt - HTTP request
- * 
+ *
  * Handles HTTP request parsing and input access.
  */
 
-class request
+class Request
 {
     protected static ?self $instance = null;
     
@@ -216,7 +218,7 @@ class request
         }
         
         $json = $this->jsonBody ?? [];
-        return arr::get($json, $key, $default);
+        return Arr::get($json, $key, $default);
     }
 
     /**
@@ -309,12 +311,12 @@ class request
             return null;
         }
         return match (strtolower($type)) {
-            'email' => sanitizer::email($value),
-            'url' => sanitizer::url($value),
-            'int' => sanitizer::int($value),
-            'float' => sanitizer::float($value),
-            'html' => sanitizer::html($value),
-            default => sanitizer::string($value),
+            'email' => Sanitizer::email($value),
+            'url' => Sanitizer::url($value),
+            'int' => Sanitizer::int($value),
+            'float' => Sanitizer::float($value),
+            'html' => Sanitizer::html($value),
+            default => Sanitizer::string($value),
         };
     }
 

@@ -2,13 +2,15 @@
 
 declare(strict_types=1);
 
+namespace Gestalt;
+
 /**
  * gestalt - content field
- * 
+ *
  * Represents a single field in a content object.
  */
 
-class field
+class Field
 {
     protected string $name;
     protected mixed $value;
@@ -114,7 +116,7 @@ class field
     public function html(): string
     {
         if ($this->name === 'content' && is_string($this->value)) {
-            return str::markdown($this->value);
+            return Str::markdown($this->value);
         }
 
         return (string)$this;

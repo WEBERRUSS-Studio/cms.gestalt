@@ -10,20 +10,20 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
-auth::requirePermission('collection.edit');
+Auth::requirePermission('collection.edit');
 
-$request = request::create();
+$request = Request::create();
 if ($request->method() !== 'POST') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'method not allowed.']);
     exit;
 }
 
-csrf::require();
+Csrf::require();
 
-$name = sanitizer::slug($request->post('collection', ''));
+$name = Sanitizer::slug($request->post('collection', ''));
 $blueprintJson = $request->post('blueprint', null);
 
 if ($name === '') {
@@ -58,7 +58,7 @@ if (json_last_error() !== JSON_ERROR_NONE || !is_array($decoded)) {
 }
 
 try {
-    $collection = collection::findByName($name);
+    $collection = Collection::findByName($name);
 
     if (!$collection) {
         http_response_code(404);
@@ -129,7 +129,7 @@ try {
     cache()->forget('collection:published:' . $name);
 
     // Reload collection to get updated blueprint
-    $collection = new collection($name);
+    $collection = new Collection($name);
     $bp = $collection->blueprint();
 
     echo json_encode([

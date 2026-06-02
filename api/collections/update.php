@@ -11,24 +11,25 @@ declare(strict_types=1);
 // bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
-auth::requirePermission('collection.edit');
+Auth::requirePermission('collection.edit');
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $_SERVER['REQUEST_METHOD'] !== 'PUT') {
+$request = Request::create();
+if ($request->method() !== 'POST' && $request->method() !== 'PUT') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
     exit;
 }
 
-csrf::require();
+Csrf::require();
 
-$name     = trim($_POST['name'] ?? '');
-$title    = trim($_POST['title'] ?? '');
-$template = trim($_POST['template'] ?? '');
-$entryTemplate = trim($_POST['entryTemplate'] ?? '');
-$fields   = $_POST['fields'] ?? null;
-$blueprintJson = $_POST['blueprint'] ?? null;
+$name     = Sanitizer::slug($request->post('name', ''));
+$title    = Sanitizer::string($request->post('title', ''), 255);
+$template = Sanitizer::string($request->post('template', ''), 255);
+$entryTemplate = Sanitizer::string($request->post('entryTemplate', ''), 255);
+$fields   = $request->post('fields', null);
+$blueprintJson = $request->post('blueprint', null);
 
 if ($name === '') {
     http_response_code(400);
@@ -41,7 +42,7 @@ if ($name === '') {
 }
 
 try {
-    $collection = collection::findByName($name);
+    $collection = Collection::findByName($name);
 
     if (!$collection) {
         http_response_code(404);
@@ -176,7 +177,7 @@ try {
     }
 
     // Reload collection to get updated config
-    $collection = new collection($name);
+    $collection = new Collection($name);
 
     // Invalidate cache
     cache()->forget('collection:entries:' . $name);

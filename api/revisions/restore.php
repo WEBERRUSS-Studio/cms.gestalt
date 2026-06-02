@@ -11,21 +11,21 @@ declare(strict_types=1);
 // bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
-auth::requirePermission('entry.edit');
+Auth::requirePermission('entry.edit');
 
-$request = request::create();
+$request = Request::create();
 if ($request->method() !== 'POST') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'method not allowed.']);
     exit;
 }
 
-csrf::require();
+Csrf::require();
 
-$collectionName = sanitizer::slug($request->post('collection', ''));
-$slug = sanitizer::slug($request->post('slug', ''));
+$collectionName = Sanitizer::slug($request->post('collection', ''));
+$slug = Sanitizer::slug($request->post('slug', ''));
 $version = (int) $request->post('version', 0);
 
 if ($collectionName === '') {
@@ -59,7 +59,7 @@ if ($version <= 0) {
 }
 
 try {
-    $collection = collection::findByName($collectionName);
+    $collection = Collection::findByName($collectionName);
     if (!$collection) {
         http_response_code(404);
         echo json_encode([
@@ -70,7 +70,7 @@ try {
     }
 
     // Get the specific revision
-    $revision = revision::getVersion($collection, $slug, $version);
+    $revision = Revision::getVersion($collection, $slug, $version);
 
     if ($revision === null) {
         http_response_code(404);
@@ -116,20 +116,20 @@ try {
     // Update the entry file with revision content
     $entry->update($revisionFields);
 
-    // Create a new revision for the restore action
-    revision::save(
+    // Create a new Revision for the restore action
+    Revision::save(
         $collection,
         $entry,
-        auth::getCurrentUser() ?? 'admin',
+        Auth::getCurrentUser() ?? 'admin',
         "restored from version {$version}"
     );
 
     // Dispatch event
-    events::dispatch('entry.revisionRestored', [
+    Events::dispatch('entry.revisionRestored', [
         'collection' => $collection->slug(),
         'entry' => $slug,
         'fromVersion' => $version,
-        'by' => auth::getCurrentUser() ?? 'admin',
+        'by' => Auth::getCurrentUser() ?? 'admin',
     ]);
 
     echo json_encode([
@@ -137,7 +137,7 @@ try {
         'message' => "entry restored to version {$version}.",
         'data' => [
             'version' => $version,
-            'newVersion' => revision::count($collection, $slug),
+            'newVersion' => Revision::count($collection, $slug),
         ],
     ]);
 } catch (\Exception $e) {

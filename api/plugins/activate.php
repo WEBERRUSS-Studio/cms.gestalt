@@ -11,19 +11,20 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
-auth::requirePermission('admin');
+Auth::requirePermission('admin');
 
-// Only allow POST requests
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+$request = Request::create();
+// only allow POST requests
+if ($request->method() !== 'POST') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
     exit;
 }
 
 try {
-    // Extract slug from the request path
+    // extract slug from the request path
     $path = $request->path();
     $segments = array_filter(explode('/', ltrim($path, '/')));
     // Expected: api/plugins/{slug}/activate
@@ -42,7 +43,7 @@ try {
         exit;
     }
 
-    $manager = plugin_manager::instance();
+    $manager = PluginManager::instance();
     $result = $manager->activate($slug);
 
     if ($result['success']) {

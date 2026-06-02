@@ -5,19 +5,19 @@ declare(strict_types=1);
 /**
  * gestalt - API Collections List
  *
- * Returns a list of all collections with metadata: entry count, last modified, template info.
+ * Returns a list of all collections with metadata: Entry count, last modified, template info.
  */
 
 // bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
 // Require authentication
-auth::requirePermission('collection.view');
+Auth::requirePermission('collection.view');
 
 try {
-    $collections = collection::all();
+    $collections = Collection::all();
     $data = [];
 
     foreach ($collections as $collection) {

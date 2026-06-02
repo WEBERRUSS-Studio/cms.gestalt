@@ -2,13 +2,15 @@
 
 declare(strict_types=1);
 
+namespace Gestalt;
+
 /**
  * gestalt - Template renderer
- * 
+ *
  * PHP-based template rendering with snippet support.
  */
 
-class renderer
+class Renderer
 {
     protected string $templateDir;
     protected string $snippetDir;
@@ -54,7 +56,7 @@ class renderer
         // Set default data
         $defaultData = [
             'page' => $page,
-            'site' => new site(),
+            'site' => new Site(),
             'content' => $page->content()->toArray()
         ];
 
@@ -161,12 +163,12 @@ class renderer
 }
 
 // Global helper function
-function render(): renderer
+function render(): Renderer
 {
     static $renderer;
     
     if ($renderer === null) {
-        $renderer = new renderer();
+        $renderer = new Renderer();
     }
     
     return $renderer;

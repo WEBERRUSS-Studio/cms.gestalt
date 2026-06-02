@@ -11,12 +11,12 @@ declare(strict_types=1);
 // bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
 // Require authentication
-auth::requirePermission('page.delete');
+Auth::requirePermission('page.delete');
 
-$request = request::create();
+$request = Request::create();
 // Only allow POST/DELETE requests
 if ($request->method() !== 'POST' && $request->method() !== 'DELETE') {
     http_response_code(405);
@@ -25,10 +25,10 @@ if ($request->method() !== 'POST' && $request->method() !== 'DELETE') {
 }
 
 // Validate CSRF token
-csrf::require();
+Csrf::require();
 
 // Get slug
-$slug = sanitizer::slug($request->post('_slug', ''));
+$slug = Sanitizer::slug($request->post('_slug', ''));
 
 if (empty($slug)) {
     http_response_code(400);
@@ -37,7 +37,7 @@ if (empty($slug)) {
 }
 
 try {
-    $site = new site();
+    $site = new Site();
     $page = $site->find($slug);
     
     if (!$page) {
@@ -50,7 +50,7 @@ try {
     $page->delete();
 
     // Dispatch event
-    events::dispatch('page.deleted', $slug);
+    Events::dispatch('page.deleted', $slug);
 
     echo json_encode([
         'success' => true,

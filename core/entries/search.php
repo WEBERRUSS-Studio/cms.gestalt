@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+namespace Gestalt;
+
 /**
  * gestalt - search
  *
  * Full-text search across collections with relevance scoring and filtering capabilities.
  */
-class search
+class Search
 {
     /**
      * @var array<int, collection>
@@ -55,7 +57,7 @@ class search
     protected float $minScore = 10.0;
 
     /**
-     * Create a new search instance.
+     * Create a new Search instance.
      *
      * @param array<int, collection> $collections Collections to search across.
      */
@@ -179,10 +181,10 @@ class search
      *
      * @return searchresults The search results with relevance scores.
      */
-    public function results(): searchresults
+    public function results(): SearchResults
     {
         if ($this->term === '') {
-            return new searchresults([], 0);
+            return new SearchResults([], 0);
         }
 
         $allResults = [];
@@ -248,7 +250,7 @@ class search
         // Apply offset and limit
         $allResults = array_slice($allResults, $this->offset, $this->limit);
 
-        return new searchresults($allResults, $totalHits);
+        return new SearchResults($allResults, $totalHits);
     }
 
     /**
@@ -352,10 +354,10 @@ class search
      * @param int $limit Maximum number of results.
      * @return searchresults The search results.
      */
-    public static function simpleSearch(string $term, array $collections = [], int $limit = 20): searchresults
+    public static function simpleSearch(string $term, array $collections = [], int $limit = 20): SearchResults
     {
         if (empty($collections)) {
-            $collections = collection::all();
+            $collections = Collection::all();
         }
 
         $search = new self($collections);

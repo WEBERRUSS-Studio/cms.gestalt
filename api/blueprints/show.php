@@ -10,12 +10,12 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
-auth::requirePermission('collection.view');
+Auth::requirePermission('collection.view');
 
-$request = request::create();
-$name = sanitizer::slug($request->get('collection', $request->post('collection', '')));
+$request = Request::create();
+$name = Sanitizer::slug($request->get('collection', $request->post('collection', '')));
 
 if ($name === '') {
     http_response_code(400);
@@ -28,7 +28,7 @@ if ($name === '') {
 }
 
 try {
-    $collection = collection::findByName($name);
+    $collection = Collection::findByName($name);
 
     if (!$collection) {
         http_response_code(404);

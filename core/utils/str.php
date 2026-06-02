@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-class str
+namespace Gestalt;
+
+class Str
 {
     public static function slug(string $string): string
     {

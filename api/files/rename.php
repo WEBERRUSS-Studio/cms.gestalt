@@ -11,22 +11,23 @@ declare(strict_types=1);
 // bootstrap cms core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
 // require authentication
-auth::requirePermission('file.edit');
+Auth::requirePermission('file.edit');
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+$request = Request::create();
+if ($request->method() !== 'POST') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
     exit;
 }
 
 // validate csrf token
-csrf::require();
+Csrf::require();
 
-$oldName = $_POST['oldName'] ?? '';
-$newName = $_POST['newName'] ?? '';
+$oldName = Sanitizer::string($request->post('oldName', ''), 255);
+$newName = Sanitizer::string($request->post('newName', ''), 255);
 
 if (empty($oldName) || empty($newName)) {
     http_response_code(400);
@@ -40,27 +41,27 @@ if (empty($oldName) || empty($newName)) {
 
 try {
     // validate old filename
-    $oldCheck = pathvalidator::validateFilename($oldName);
+    $oldCheck = PathValidator::validateFilename($oldName);
     if (!$oldCheck['valid']) {
         throw new Exception($oldCheck['message']);
     }
     $safeOldName = $oldCheck['sanitizedFilename'];
 
     // validate new filename
-    $newCheck = pathvalidator::validateFilename($newName);
+    $newCheck = PathValidator::validateFilename($newName);
     if (!$newCheck['valid']) {
         throw new Exception($newCheck['message']);
     }
     $safeNewName = $newCheck['sanitizedFilename'];
 
     // build safe paths
-    $oldPathCheck = pathvalidator::safeFilePath(UPLOADS_DIR, $safeOldName);
+    $oldPathCheck = PathValidator::safeFilePath(UPLOADS_DIR, $safeOldName);
     if (!$oldPathCheck['valid']) {
         throw new Exception($oldPathCheck['message']);
     }
     $oldPath = $oldPathCheck['path'];
 
-    $newPathCheck = pathvalidator::safeFilePath(UPLOADS_DIR, $safeNewName);
+    $newPathCheck = PathValidator::safeFilePath(UPLOADS_DIR, $safeNewName);
     if (!$newPathCheck['valid']) {
         throw new Exception($newPathCheck['message']);
     }

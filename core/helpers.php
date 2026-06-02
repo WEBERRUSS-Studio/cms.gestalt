@@ -2,6 +2,16 @@
 
 declare(strict_types=1);
 
+use Gestalt\Application;
+use Gestalt\Cache;
+use Gestalt\Events;
+use Gestalt\Html;
+use Gestalt\Log;
+use Gestalt\Plugin;
+use Gestalt\PluginManager;
+use Gestalt\Renderer;
+use Gestalt\Updater;
+
 /**
  * gestalt - Helper Functions
  *
@@ -14,10 +24,10 @@ if (!function_exists('snippet')) {
         static $renderer;
 
         if (!$renderer) {
-            $renderer = new renderer();
+            $renderer = new Renderer();
         }
 
-        $scope = renderer::getScope();
+        $scope = Renderer::getScope();
         foreach ($data as $k => $v) {
             $scope[$k] = $v;
         }
@@ -45,9 +55,9 @@ if (!function_exists('app')) {
      *
      * @return application
      */
-    function app(): application
+    function app(): Application
     {
-        return application::instance();
+        return Application::instance();
     }
 }
 
@@ -80,7 +90,7 @@ if (!function_exists('log')) {
         if (!in_array($level, $allowedLevels, true)) {
             $level = 'error'; // Default to error for unknown levels
         }
-        log::$level($message, $context);
+        Log::$level($message, $context);
     }
 }
 
@@ -94,7 +104,7 @@ if (!function_exists('event')) {
      */
     function event(string $name, mixed $data = null): mixed
     {
-        return events::dispatch($name, $data);
+        return Events::dispatch($name, $data);
     }
 }
 
@@ -107,7 +117,7 @@ if (!function_exists('e')) {
      */
     function e(?string $value): string
     {
-        return html::e($value);
+        return Html::e($value);
     }
 }
 
@@ -130,9 +140,9 @@ if (!function_exists('asset')) {
  * @return cache
  */
 if (!function_exists('cache')) {
-    function cache(): cache
+    function cache(): Cache
     {
-        return cache::instance();
+        return Cache::instance();
     }
 }
 
@@ -159,9 +169,9 @@ if (!function_exists('plugin')) {
      * @param string|null $slug Plugin slug. If null, returns the plugin manager.
      * @return plugin|plugin_manager|null
      */
-    function plugin(?string $slug = null): plugin|plugin_manager|null
+    function plugin(?string $slug = null): Plugin|plugin_manager|null
     {
-        $manager = plugin_manager::instance();
+        $manager = PluginManager::instance();
         if ($slug === null) {
             return $manager;
         }
@@ -192,9 +202,9 @@ if (!function_exists('plugin_manager')) {
      *
      * @return plugin_manager
      */
-    function plugin_manager(): plugin_manager
+    function plugin_manager(): PluginManager
     {
-        return plugin_manager::instance();
+        return PluginManager::instance();
     }
 }
 
@@ -204,8 +214,8 @@ if (!function_exists('updater')) {
      *
      * @return updater
      */
-    function updater(): updater
+    function updater(): Updater
     {
-        return updater::instance();
+        return Updater::instance();
     }
 }

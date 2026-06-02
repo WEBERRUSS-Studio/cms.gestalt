@@ -13,14 +13,14 @@ declare(strict_types=1);
 require_once __DIR__ . '/../bootstrap.php';
 
 // Require authentication
-auth::require();
+Auth::require();
 
-$request = request::create();
+$request = Request::create();
 $filename = $request->get('filename', '');
 
 if (empty($filename)) {
     http_response_code(400);
-    header('content-Type: application/json');
+    header('content-Type: Application/json');
     echo json_encode([
         'success' => false,
         'message' => 'filename parameter is required.'
@@ -30,26 +30,26 @@ if (empty($filename)) {
 
 try {
     // validate filename with pathvalidator
-    $fileCheck = pathvalidator::validateFilename($filename);
+    $fileCheck = PathValidator::validateFilename($filename);
     if (!$fileCheck['valid']) {
         throw new Exception($fileCheck['message']);
     }
     $safeFilename = $fileCheck['sanitizedFilename'];
 
     // validate file path
-    $pathCheck = pathvalidator::safeFilePath(UPLOADS_DIR, $safeFilename);
+    $pathCheck = PathValidator::safeFilePath(UPLOADS_DIR, $safeFilename);
     if (!$pathCheck['valid']) {
         throw new Exception($pathCheck['message']);
     }
     $filePath = $pathCheck['path'];
 
     // create file object
-    $file = new file(UPLOADS_DIR, $safeFilename);
+    $file = new File(UPLOADS_DIR, $safeFilename);
 
     // check if file exists and is an image
     if (!$file->exists()) {
         http_response_code(404);
-        header('content-Type: application/json');
+        header('content-Type: Application/json');
         echo json_encode([
             'success' => false,
             'message' => 'file not found.'
@@ -59,7 +59,7 @@ try {
 
     if (!$file->isImage()) {
         http_response_code(400);
-        header('content-Type: application/json');
+        header('content-Type: Application/json');
         echo json_encode([
             'success' => false,
             'message' => 'file is not an image.'
@@ -93,7 +93,7 @@ try {
     }
 } catch (\Exception $e) {
     http_response_code(500);
-    header('content-Type: application/json');
+    header('content-Type: Application/json');
     echo json_encode([
         'success' => false,
         'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'an internal error occurred.',

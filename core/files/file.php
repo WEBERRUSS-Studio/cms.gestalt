@@ -2,13 +2,15 @@
 
 declare(strict_types=1);
 
+namespace Gestalt;
+
 /**
  * gestalt - file Object
- * 
+ *
  * Represents an uploaded file with metadata, including thumbnail generation for images.
  */
 
-class file
+class File
 {
     protected string $directory;
     protected string $filename;

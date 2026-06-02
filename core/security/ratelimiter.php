@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace Gestalt;
+
 /**
  * gestalt - Rate Limiter
  *
@@ -10,7 +12,7 @@ declare(strict_types=1);
  * and processes.
  */
 
-class ratelimiter
+class RateLimiter
 {
     /**
      * Directory where rate limit files are stored.

@@ -8,7 +8,7 @@ declare(strict_types=1);
  * Represents the entire site structure.
  */
 
-class site extends page
+class Site extends Page
 {
     public function __construct()
     {
@@ -18,13 +18,13 @@ class site extends page
         $this->loadBlueprint();
     }
 
-    public function children(): pagelist
+    public function children(): PageList
     {
         if (empty($this->children)) {
             $this->children = $this->loadChildren();
         }
 
-        return new pagelist($this->children);
+        return new PageList($this->children);
     }
 
     /**
@@ -49,12 +49,12 @@ class site extends page
         return $children;
     }
 
-    public function pages(): pagelist
+    public function pages(): PageList
     {
         if (cache_enabled()) {
             $cached = cache()->get('site:pages');
             if (is_array($cached)) {
-                return new pagelist($this->reconstructPages($cached, null));
+                return new PageList($this->reconstructPages($cached, null));
             }
         }
 
@@ -72,7 +72,7 @@ class site extends page
             cache()->set('site:pages', $data);
         }
 
-        return new pagelist($all);
+        return new PageList($all);
     }
 
     /**
@@ -99,7 +99,7 @@ class site extends page
         // First pass: create all pages with null parents
         $pages = [];
         foreach ($data as $item) {
-            $page = new page($item['directory'], $item['slug'], null);
+            $page = new Page($item['directory'], $item['slug'], null);
             $pages[$item['slug']] = $page;
         }
 
@@ -203,7 +203,7 @@ class site extends page
     public function option(string $key, mixed $default = null): mixed
     {
         $config = $this->config();
-        return arr::get($config, $key, $default);
+        return Arr::get($config, $key, $default);
     }
 
     /**

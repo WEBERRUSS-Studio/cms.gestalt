@@ -23,7 +23,7 @@
         </header>
 
         <article class="content">
-            <?= str::markdown($page->content('content')) ?>
+            <?= Str::markdown($page->content('content')) ?>
         </article>
 
         <?php if ($site->children()->count() > 0): ?>
@@ -35,7 +35,7 @@
                             <a href="<?= $child->url() ?>" class="page-card">
                                 <h3><?= htmlspecialchars($child->title(), ENT_QUOTES) ?></h3>
                                 <?php if ($child->subtitle()): ?>
-                                    <p><?= htmlspecialchars(str::truncate($child->subtitle(), 100), ENT_QUOTES) ?></p>
+                                    <p><?= htmlspecialchars(Str::truncate($child->subtitle(), 100), ENT_QUOTES) ?></p>
                                 <?php endif; ?>
                             </a>
                         <?php endif; ?>

@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use Gestalt\Events;
+use Gestalt\Log;
+
 /**
  * gestalt - Event Bootstrap
  * 
@@ -12,19 +15,19 @@ declare(strict_types=1);
 // page events
 // -------------------------------------------------------------------
 
-events::on('page.created', function($page) {
-    log::info('page created', ['slug' => $page->slug() ?? $page]);
+Events::on('page.created', function($page) {
+    Log::info('page created', ['slug' => $page->slug() ?? $page]);
     cache()->forget('site:children');
     cache()->forget('site:pages');
 });
 
-events::on('page.updated', function($page) {
-    log::info('page updated', ['slug' => $page->slug() ?? $page]);
+Events::on('page.updated', function($page) {
+    Log::info('page updated', ['slug' => $page->slug() ?? $page]);
     cache()->forget('page:content:' . ($page->slug() ?? ''));
 });
 
-events::on('page.deleted', function($slug) {
-    log::info('page deleted', ['slug' => $slug]);
+Events::on('page.deleted', function($slug) {
+    Log::info('page deleted', ['slug' => $slug]);
     cache()->forget('site:children');
     cache()->forget('site:pages');
 });
@@ -33,65 +36,65 @@ events::on('page.deleted', function($slug) {
 // entry events
 // -------------------------------------------------------------------
 
-events::on('entry.created', function($entry) {
-    log::info('entry created', ['entry' => $entry]);
+Events::on('entry.created', function($entry) {
+    Log::info('entry created', ['entry' => $entry]);
 });
 
-events::on('entry.updated', function($entry) {
-    log::info('entry updated', ['entry' => $entry]);
+Events::on('entry.updated', function($entry) {
+    Log::info('entry updated', ['entry' => $entry]);
 });
 
-events::on('entry.deleted', function($entry) {
-    log::info('entry deleted', ['entry' => $entry]);
+Events::on('entry.deleted', function($entry) {
+    Log::info('entry deleted', ['entry' => $entry]);
 });
 
 // -------------------------------------------------------------------
 // Authentication events
 // -------------------------------------------------------------------
 
-events::on('auth.login', function($user) {
-    log::info('User logged in', ['username' => $user['username'] ?? 'unknown']);
+Events::on('auth.login', function($user) {
+    Log::info('User logged in', ['username' => $user['username'] ?? 'unknown']);
 });
 
-events::on('auth.logout', function() {
-    log::info('User logged out');
+Events::on('auth.logout', function() {
+    Log::info('User logged out');
 });
 
 // -------------------------------------------------------------------
 // Plugin lifecycle events
 // -------------------------------------------------------------------
 
-events::on('plugin.activated', function($plugin) {
-    log::info('Plugin activated', ['slug' => $plugin->slug(), 'version' => $plugin->version()]);
+Events::on('plugin.activated', function($plugin) {
+    Log::info('Plugin activated', ['slug' => $plugin->slug(), 'version' => $plugin->version()]);
 });
 
-events::on('plugin.deactivated', function($plugin) {
-    log::info('Plugin deactivated', ['slug' => $plugin->slug()]);
+Events::on('plugin.deactivated', function($plugin) {
+    Log::info('Plugin deactivated', ['slug' => $plugin->slug()]);
 });
 
-events::on('plugin.uninstalled', function($plugin) {
-    log::info('Plugin uninstalled', ['slug' => $plugin->slug()]);
+Events::on('plugin.uninstalled', function($plugin) {
+    Log::info('Plugin uninstalled', ['slug' => $plugin->slug()]);
 });
 
-events::on('cms.plugins_loaded', function() {
-    log::debug('All activated plugins loaded');
+Events::on('cms.plugins_loaded', function() {
+    Log::debug('All activated plugins loaded');
 });
 
 // -------------------------------------------------------------------
 // Update events
 // -------------------------------------------------------------------
 
-events::on('update.checked', function($data) {
-    log::info('Update check completed', [
+Events::on('update.checked', function($data) {
+    Log::info('Update check completed', [
         'update_available' => $data['update_available'] ?? false,
         'latest_version' => $data['latest_version'] ?? null,
     ]);
 });
 
-events::on('update.applied', function($version) {
-    log::info('CMS update applied', ['version' => $version]);
+Events::on('update.applied', function($version) {
+    Log::info('CMS update applied', ['version' => $version]);
 });
 
-events::on('update.failed', function($error) {
-    log::error('CMS update failed', ['error' => $error]);
+Events::on('update.failed', function($error) {
+    Log::error('CMS update failed', ['error' => $error]);
 });

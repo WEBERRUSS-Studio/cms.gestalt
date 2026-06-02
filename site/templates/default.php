@@ -22,7 +22,7 @@
             <?php endif; ?>
 
             <div class="content">
-                <?= str::markdown($page->content('content')) ?>
+                <?= Str::markdown($page->content('content')) ?>
             </div>
         </article>
     </main>

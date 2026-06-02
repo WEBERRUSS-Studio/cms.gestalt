@@ -7,7 +7,7 @@ declare(strict_types=1);
  *
  * Represents a single plugin with metadata, state, and capabilities.
  */
-class plugin
+class Plugin
 {
     /**
      * Required manifest fields.
@@ -41,7 +41,7 @@ class plugin
     protected ?string $error = null;
 
     /**
-     * Create a new plugin instance.
+     * Create a new Plugin instance.
      *
      * @param string $slug Plugin slug (unique identifier).
      * @param string $path Absolute filesystem path to the plugin directory.

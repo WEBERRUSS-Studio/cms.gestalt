@@ -11,9 +11,9 @@ declare(strict_types=1);
 // bootstrap gestalt core
 require_once __DIR__ . '/bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
-$request = request::create();
+$request = Request::create();
 if ($request->method() !== 'GET') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'method not allowed.']);
@@ -34,7 +34,7 @@ if ($term === '') {
 
 $page = max(1, (int) $request->get('page', 1));
 $limit = min(100, max(1, (int) $request->get('limit', 20)));
-$collectionName = sanitizer::slug($request->get('collection', ''));
+$collectionName = Sanitizer::slug($request->get('collection', ''));
 $field = $request->get('field', '');
 $dateFrom = $request->get('from', '');
 $dateTo = $request->get('to', '');
@@ -42,7 +42,7 @@ $dateTo = $request->get('to', '');
 try {
     // Get collections to search
     if ($collectionName !== '') {
-        $collection = collection::findByName($collectionName);
+        $collection = Collection::findByName($collectionName);
         if (!$collection) {
             http_response_code(404);
             echo json_encode([
@@ -53,11 +53,11 @@ try {
         }
         $collections = [$collection];
     } else {
-        $collections = collection::all();
+        $collections = Collection::all();
     }
 
     // Create search instance and perform query
-    $search = new search($collections);
+    $search = new Search($collections);
     $search->query($term)->limit($limit * 3); // Fetch extra for filtering
 
     // Apply field filter if specified

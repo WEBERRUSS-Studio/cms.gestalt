@@ -11,21 +11,22 @@ declare(strict_types=1);
 // bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
-// Require authentication
-auth::requirePermission('file.delete');
+// require authentication
+Auth::requirePermission('file.delete');
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $_SERVER['REQUEST_METHOD'] !== 'DELETE') {
+$request = Request::create();
+if ($request->method() !== 'POST' && $request->method() !== 'DELETE') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
     exit;
 }
 
-// Validate CSRF token
-csrf::require();
+// validate csrf token
+Csrf::require();
 
-$filename = $_POST['_filename'] ?? '';
+$filename = Sanitizer::string($request->post('_filename', ''), 255);
 
 if (empty($filename)) {
     http_response_code(400);
@@ -39,14 +40,14 @@ if (empty($filename)) {
 
 try {
     // Use pathvalidator for filename validation
-    $fileCheck = pathvalidator::validateFilename($filename);
+    $fileCheck = PathValidator::validateFilename($filename);
     if (!$fileCheck['valid']) {
         throw new Exception($fileCheck['message']);
     }
     $safeFilename = $fileCheck['sanitizedFilename'];
 
     // Use pathvalidator for full path validation
-    $pathCheck = pathvalidator::safeFilePath(UPLOADS_DIR, $safeFilename);
+    $pathCheck = PathValidator::safeFilePath(UPLOADS_DIR, $safeFilename);
     if (!$pathCheck['valid']) {
         throw new Exception($pathCheck['message']);
     }

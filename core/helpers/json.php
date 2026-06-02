@@ -2,18 +2,20 @@
 
 declare(strict_types=1);
 
+namespace Gestalt;
+
 /**
  * gestalt - JSON response Helper
  *
  * Utilities for generating JSON API responses.
  */
 
-class jsonresponse
+class JsonResponse
 {
     private static function send($data, int $status = 200): void
     {
         http_response_code($status);
-        header('content-Type: application/json');
+        header('content-Type: Application/json');
         echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
@@ -65,7 +67,7 @@ class jsonresponse
     public static function tooManyRequests(string $message = 'Too many requests.', ?int $retryAfter = null): void
     {
         http_response_code(429);
-        header('content-Type: application/json');
+        header('content-Type: Application/json');
         header('Retry-After: ' . ($retryAfter ?? 60));
         $response = ['success' => false, 'message' => $message];
         if ($retryAfter !== null) $response['retryAfter'] = $retryAfter;

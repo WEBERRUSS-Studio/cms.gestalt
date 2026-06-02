@@ -11,12 +11,12 @@ declare(strict_types=1);
 // bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
 // Require authentication
-auth::requirePermission('page.edit');
+Auth::requirePermission('page.edit');
 
-$request = request::create();
+$request = Request::create();
 // Only allow POST/PUT requests
 if ($request->method() !== 'POST' && $request->method() !== 'PUT') {
     http_response_code(405);
@@ -25,14 +25,14 @@ if ($request->method() !== 'POST' && $request->method() !== 'PUT') {
 }
 
 // Validate CSRF token
-csrf::require();
+Csrf::require();
 
 // Get input data - sanitized
-$slug = sanitizer::slug($request->post('_slug', ''));
-$title = sanitizer::string($request->post('title', ''), 255);
-$content = sanitizer::html($request->post('content', ''));
-$template = sanitizer::string($request->post('template', 'default'), 50);
-$blocks = sanitizer::json($request->post('blocks', ''));
+$slug = Sanitizer::slug($request->post('_slug', ''));
+$title = Sanitizer::string($request->post('title', ''), 255);
+$content = Sanitizer::html($request->post('content', ''));
+$template = Sanitizer::string($request->post('template', 'default'), 50);
+$blocks = Sanitizer::json($request->post('blocks', ''));
 
 if (empty($slug)) {
     http_response_code(400);
@@ -45,7 +45,7 @@ if (empty($slug)) {
 }
 
 try {
-    $site = new site();
+    $site = new Site();
     $page = $site->find($slug);
     
     if (!$page) {
@@ -67,7 +67,7 @@ try {
     }
 
     // Dispatch event
-    events::dispatch('page.updated', $page);
+    Events::dispatch('page.updated', $page);
 
     echo json_encode([
         'success' => true,

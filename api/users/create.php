@@ -10,25 +10,25 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
-auth::requirePermission('user.manage');
+Auth::requirePermission('user.manage');
 
-$request = request::create();
+$request = Request::create();
 if ($request->method() !== 'POST') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'method not allowed.']);
     exit;
 }
 
-csrf::require();
+Csrf::require();
 
-$username = sanitizer::string($request->post('username', ''), 64);
+$username = Sanitizer::string($request->post('username', ''), 64);
 $password = $request->post('password', '');
 $role     = in_array($request->post('role', 'user'), ['admin', 'redakteur', 'editor', 'user'], true)
     ? $request->post('role', 'user')
     : 'user';
-$email    = sanitizer::string($request->post('email', ''), 255);
+$email    = Sanitizer::string($request->post('email', ''), 255);
 
 if ($username === '') {
     http_response_code(400);
@@ -69,7 +69,7 @@ try {
 
     $users[] = [
         'username' => $username,
-        'password' => auth::hash($password),
+        'password' => Auth::hash($password),
         'email'    => $email,
         'role'     => $role,
         'enabled'  => true,

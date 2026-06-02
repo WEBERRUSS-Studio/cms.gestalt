@@ -11,21 +11,21 @@ declare(strict_types=1);
 // bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
-auth::requirePermission('entry.delete');
+Auth::requirePermission('entry.delete');
 
-$request = request::create();
+$request = Request::create();
 if ($request->method() !== 'POST' && $request->method() !== 'DELETE') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'method not allowed.']);
     exit;
 }
 
-csrf::require();
+Csrf::require();
 
-$collectionName = sanitizer::slug($request->post('collection', ''));
-$entryId = sanitizer::slug($request->post('entryId', $request->post('_slug', '')));
+$collectionName = Sanitizer::slug($request->post('collection', ''));
+$entryId = Sanitizer::slug($request->post('entryId', $request->post('_slug', '')));
 
 if ($collectionName === '') {
     http_response_code(400);
@@ -48,7 +48,7 @@ if ($entryId === '') {
 }
 
 try {
-    $collection = collection::findByName($collectionName);
+    $collection = Collection::findByName($collectionName);
 
     if (!$collection) {
         http_response_code(404);
@@ -79,7 +79,7 @@ try {
     $entry->delete();
 
     // Dispatch event
-    events::dispatch('entry.deleted', $entry);
+    Events::dispatch('entry.deleted', $entry);
 
     echo json_encode([
         'success' => true,

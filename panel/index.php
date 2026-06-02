@@ -60,9 +60,9 @@ if (session_status() === PHP_SESSION_NONE) {
 require_once BASE_PATH . '/core/autoloader.php';
 require_once BASE_PATH . '/core/helpers.php';
 
-$csrfToken = csrf::token();
-$username  = auth::check() ? (auth::user()['username'] ?? '') : '';
-$userRole  = auth::check() ? (auth::user()['role'] ?? 'admin') : 'user';
+$csrfToken = Csrf::token();
+$username  = Auth::check() ? (Auth::user()['username'] ?? '') : '';
+$userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -84,7 +84,7 @@ $userRole  = auth::check() ? (auth::user()['role'] ?? 'admin') : 'user';
                 <div class="login-logo">
                     <img src="<?= htmlspecialchars($panelBaseUrl . '/assets/gestalt.svg', ENT_QUOTES) ?>" alt="gestalt" />
                 </div>
-                <p class="subtitle">Sign in to manage your content</p>
+                    <p class="subtitle">Sign in to manage your content</p>
 
                 <form id="login-form" action="<?= htmlspecialchars(url('api/login'), ENT_QUOTES) ?>" method="POST">
                     <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES) ?>">
@@ -119,19 +119,20 @@ $userRole  = auth::check() ? (auth::user()['role'] ?? 'admin') : 'user';
 
             <nav class="sidebar-nav">
                 <ul>
-                    <li><a href="#/dashboard" class="nav-link active" data-route="dashboard">Dashboard</a></li>
-                    <li><a href="#/pages" class="nav-link" data-route="pages">Pages</a></li>
-                    <li><a href="#/collections" class="nav-link" data-route="collections">Collections</a></li>
+                    <li class="nav-group-label">Content</li>
+                    <li><a href="#/pages" class="nav-link" data-route="pages"><i data-lucide="file-text" width="16" height="16"></i><span>Pages</span></a></li>
+                    <li><a href="#/collections" class="nav-link" data-route="collections"><i data-lucide="layers" width="16" height="16"></i><span>Collections</span></a></li>
                     <?php if (in_array($userRole, ['admin', 'redakteur'])): ?>
-                    <li><a href="#/files" class="nav-link" data-route="files">Files</a></li>
-                    <li><a href="#/trash" class="nav-link" data-route="trash">Trash</a></li>
+                    <li><a href="#/files" class="nav-link" data-route="files"><i data-lucide="folder-open" width="16" height="16"></i><span>Files</span></a></li>
+                    <li><a href="#/trash" class="nav-link" data-route="trash"><i data-lucide="trash-2" width="16" height="16"></i><span>Trash</span></a></li>
                     <?php endif; ?>
                     <?php if ($userRole === 'admin'): ?>
-                    <li><a href="#/blueprints" class="nav-link" data-route="blueprints">Blueprints</a></li>
-                    <li><a href="#/site" class="nav-link" data-route="site">Site Settings</a></li>
-                    <li><a href="#/plugins" class="nav-link" data-route="plugins">Plugins</a></li>
-                    <li><a href="#/updates" class="nav-link" data-route="updates">Updates</a></li>
-                    <li><a href="#/users" class="nav-link" data-route="users">Users</a></li>
+                    <li class="nav-group-label">Admin</li>
+                    <li><a href="#/blueprints" class="nav-link" data-route="blueprints"><i data-lucide="clipboard-edit" width="16" height="16"></i><span>Blueprints</span></a></li>
+                    <li><a href="#/site" class="nav-link" data-route="site"><i data-lucide="cog" width="16" height="16"></i><span>Site Settings</span></a></li>
+                    <li><a href="#/plugins" class="nav-link" data-route="plugins"><i data-lucide="puzzle" width="16" height="16"></i><span>Plugins</span></a></li>
+                    <li><a href="#/updates" class="nav-link" data-route="updates"><i data-lucide="refresh-cw" width="16" height="16"></i><span>Updates</span></a></li>
+                    <li><a href="#/users" class="nav-link" data-route="users"><i data-lucide="users" width="16" height="16"></i><span>Users</span></a></li>
                     <?php endif; ?>
                 </ul>
             </nav>
@@ -151,18 +152,18 @@ $userRole  = auth::check() ? (auth::user()['role'] ?? 'admin') : 'user';
             <!-- Top Bar -->
             <header class="top-bar">
                 <button class="hamburger-btn" id="hamburger-btn" aria-label="Toggle navigation" onclick="window.toggleSidebar()">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="24" height="24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+                    <i data-lucide="menu" width="24" height="24"></i>
                 </button>
                 <h2 id="page-title">Pages</h2>
                 <div class="top-bar-search">
                     <div class="search-input-wrapper">
-                        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                        <input type="text" id="global-search" class="search-input" placeholder="Search entries... (Ctrl+K)" autocomplete="off">
+                        <i data-lucide="search" class="search-icon" width="16" height="16"></i>
+                        <input type="text" id="global-search" class="search-input" placeholder="search entries... (ctrl+k)" autocomplete="off">
                         <div id="search-results" class="search-results" style="display:none;"></div>
                     </div>
                 </div>
                 <div class="top-bar-actions">
-                    <a href="<?= htmlspecialchars(url(''), ENT_QUOTES) ?>" target="_blank" class="btn btn-sm btn-outline">View site</a>
+                    <a href="<?= htmlspecialchars(url(''), ENT_QUOTES) ?>" target="_blank" class="btn btn-sm btn-outline">View Site</a>
                 </div>
             </header>
 
@@ -180,7 +181,7 @@ $userRole  = auth::check() ? (auth::user()['role'] ?? 'admin') : 'user';
     <div id="confirm-dialog" class="modal-overlay" style="display:none;">
         <div class="modal confirm-modal">
             <div class="confirm-icon" id="confirm-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="48" height="48"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                <i data-lucide="triangle-alert" width="48" height="48"></i>
             </div>
             <h3 id="confirm-title">Are you sure?</h3>
             <p id="confirm-message" class="confirm-message"></p>
@@ -195,12 +196,13 @@ $userRole  = auth::check() ? (auth::user()['role'] ?? 'admin') : 'user';
     <script>
         // Expose server-side state to JS before any script loads.
         window.BASE_URL        = <?= json_encode($projectBaseUrl) ?>;
-        window.cms_is_logged_in = <?= auth::check() ? 'true' : 'false' ?>;
+        window.cms_is_logged_in = <?= Auth::check() ? 'true' : 'false' ?>;
         window.cms_username    = <?= json_encode($username) ?>;
         window.cms_role        = <?= json_encode($userRole) ?>;
     </script>
+    <script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-    <?php foreach (['api', 'store', 'router', 'app'] as $js): ?>
+    <?php foreach (['api', 'store', 'router', 'icons', 'app'] as $js): ?>
     <script src="<?= htmlspecialchars($panelBaseUrl . '/js/' . $js . '.js', ENT_QUOTES) ?>"></script>
     <?php endforeach; ?>
 </body>

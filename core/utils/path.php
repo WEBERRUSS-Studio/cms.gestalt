@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace Gestalt;
+
 /**
  * gestalt - Path validator
  *
@@ -9,7 +11,7 @@ declare(strict_types=1);
  * used by file operations throughout gestalt to ensure all paths are safe.
  */
 
-class pathvalidator
+class PathValidator
 {
     /**
      * Allowed base directories for path resolution.
@@ -97,7 +99,7 @@ class pathvalidator
         $resolvedPath = realpath($fullPath);
 
         if ($resolvedPath === false) {
-            // Path doesn't exist - check if it's a new file being created
+            // Path doesn't exist - check if it's a new File being created
             // In that case, validate the parent directory
             $parentDir = dirname($fullPath);
             $parentResolved = realpath($parentDir);

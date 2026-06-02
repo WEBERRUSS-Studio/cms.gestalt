@@ -12,10 +12,10 @@ declare(strict_types=1);
 // bootstrap gestalt core
 require_once __DIR__ . '/bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
 // Only allow POST requests
-$request = request::create();
+$request = Request::create();
 if ($request->method() !== 'POST') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'method not allowed.']);
@@ -23,14 +23,14 @@ if ($request->method() !== 'POST') {
 }
 
 // Validate CSRF token
-csrf::require();
+Csrf::require();
 
 // Get input - sanitized
-$username = sanitizer::string($request->post('username', ''), 128);
+$username = Sanitizer::string($request->post('username', ''), 128);
 $password = $request->post('password', '');
 
 // Validate input using validator class
-$validator = new validator([
+$validator = new Validator([
     'username' => $username,
     'password' => $password,
 ], [
@@ -46,30 +46,30 @@ if ($validator->fails()) {
 
 // Rate limiting - prevent brute force attacks
 $rateKey = 'login:' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
-if (!ratelimiter::attempt($rateKey, 5, 300)) {
+if (!RateLimiter::attempt($rateKey, 5, 300)) {
     http_response_code(429);
     echo json_encode([
         'success' => false,
         'message' => 'Too many login attempts. Please try again later.',
-        'retryAfter' => ratelimiter::resetTime($rateKey)
+        'retryAfter' => RateLimiter::resetTime($rateKey)
     ]);
     exit;
 }
 
 // Attempt authentication
 try {
-    $success = auth::attempt($username, $password);
+    $success = Auth::attempt($username, $password);
     
     if ($success) {
         // Dispatch login event
-        events::dispatch('auth.login', auth::user());
+        Events::dispatch('auth.login', Auth::user());
 
         echo json_encode([
             'success' => true,
             'message' => 'Login successful.',
             'user' => [
-                'username' => auth::username(),
-                'role' => auth::user()['role'] ?? 'admin'
+                'username' => Auth::username(),
+                'role' => Auth::user()['role'] ?? 'admin'
             ]
         ]);
     } else {

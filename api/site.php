@@ -11,23 +11,23 @@ declare(strict_types=1);
 // bootstrap gestalt core
 require_once __DIR__ . '/bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
 // Require authentication
-auth::require();
+Auth::require();
 
 try {
     $config = (include SITE_DIR . '/config.php');
 
     // Handle POST - update site settings (Admin only)
-    $request = request::create();
+    $request = Request::create();
     if ($request->method() === 'POST') {
-        auth::requirePermission('site.settings');
-        csrf::require();
+        Auth::requirePermission('site.settings');
+        Csrf::require();
 
-        $title = sanitizer::string($request->post('title', ''), 255);
-        $description = sanitizer::string($request->post('description', ''), 500);
-        $language = sanitizer::string($request->post('language', 'en'), 10);
+        $title = Sanitizer::string($request->post('title', ''), 255);
+        $description = Sanitizer::string($request->post('description', ''), 500);
+        $language = Sanitizer::string($request->post('language', 'en'), 10);
 
         $config['site']['title'] = $title;
         $config['site']['description'] = $description;
@@ -57,7 +57,7 @@ try {
     }
 
     // GET - return site config
-    auth::requirePermission('page.view');
+    Auth::requirePermission('page.view');
 
     // Get available templates from site/templates/ directory
     $templates = [];

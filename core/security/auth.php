@@ -2,13 +2,15 @@
 
 declare(strict_types=1);
 
+namespace Gestalt;
+
 /**
  * gestalt - Authentication
- * 
+ *
  * Session-based authentication system.
  */
 
-class auth
+class Auth
 {
     protected static ?array $user = null;
     
@@ -72,12 +74,12 @@ class auth
                     
                     return true;
                 } else {
-                    log::warning('Wrong password for user: ' . $username);
+                    Log::warning('Wrong password for user: ' . $username);
                 }
             }
         }
         
-        log::warning('Failed login attempt for username: ' . $username);
+        Log::warning('Failed login attempt for username: ' . $username);
         return false;
     }
 
@@ -200,7 +202,7 @@ class auth
     {
         if (!self::check()) {
             http_response_code(401);
-            header('content-Type: application/json');
+            header('content-Type: Application/json');
             
             echo json_encode([
                 'success' => false,
@@ -297,7 +299,7 @@ class auth
         self::require();
         if (self::role() !== $role) {
             http_response_code(403);
-            header('content-Type: application/json');
+            header('content-Type: Application/json');
             echo json_encode([
                 'success' => false,
                 'message' => 'Insufficient privileges.'
@@ -314,7 +316,7 @@ class auth
         self::require();
         if (!self::hasPermission($permission)) {
             http_response_code(403);
-            header('content-Type: application/json');
+            header('content-Type: Application/json');
             echo json_encode([
                 'success' => false,
                 'message' => 'Insufficient privileges.'
@@ -341,22 +343,22 @@ class auth
 }
 
 // Global helper function
-function auth(): auth
+function auth(): Auth
 {
     return new class {
         public static function check(): bool
         {
-            return auth::check();
+            return Auth::check();
         }
         
         public static function user(): ?array
         {
-            return auth::user();
+            return Auth::user();
         }
         
         public static function logout(): void
         {
-            auth::logout();
+            Auth::logout();
         }
     };
 }

@@ -2,13 +2,15 @@
 
 declare(strict_types=1);
 
+namespace Gestalt;
+
 /**
  * gestalt - Logger
- * 
+ *
  * file-based logging system with severity levels.
  * Logs are organized by month in the .logs directory.
  */
-class log
+class Log
 {
     /**
      * log severity levels.
@@ -106,7 +108,7 @@ class log
     /**
      * Write a log entry at the specified severity level.
      *
-     * @param int|string $level One of log::DEBUG, log::INFO, log::WARNING, log::ERROR, log::CRITICAL, or their string names.
+     * @param int|string $level One of Log::DEBUG, Log::INFO, Log::WARNING, Log::ERROR, Log::CRITICAL, or their string names.
      * @param string $message The log message.
      * @param array<string, mixed> $context Optional contextual data.
      */

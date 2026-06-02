@@ -11,19 +11,20 @@ declare(strict_types=1);
 // bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
-// Require authentication
-auth::requirePermission('file.create');
+// require authentication
+Auth::requirePermission('file.create');
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+$request = Request::create();
+if ($request->method() !== 'POST') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
     exit;
 }
 
 // Validate CSRF token
-csrf::require();
+Csrf::require();
 
 if (!isset($_FILES['file']) || $_FILES['file']['error'] !== UPLOAD_ERR_OK) {
     http_response_code(400);
@@ -103,7 +104,7 @@ if (!empty($expectedMimes) && !in_array($mimeType, $expectedMimes, true)) {
 
 try {
     // Create upload subdirectory if specified - validate to prevent directory traversal
-    $request = request::create();
+    $request = Request::create();
     $subdir = basename($request->get('subdir', $request->post('subdir', '')));
     if ($subdir !== '' && !preg_match('/^[a-zA-Z0-9_-]+$/', $subdir)) {
         http_response_code(400);
@@ -120,7 +121,7 @@ try {
     }
     
     // Generate unique filename to prevent conflicts - sanitize original name
-    $originalName = sanitizer::filename(pathinfo($file['name'], PATHINFO_FILENAME));
+    $originalName = Sanitizer::filename(pathinfo($file['name'], PATHINFO_FILENAME));
     $newFilename = $originalName . '_' . bin2hex(random_bytes(4)) . '.' . $extension;
     
     if (move_uploaded_file($file['tmp_name'], $uploadDir . '/' . $newFilename)) {

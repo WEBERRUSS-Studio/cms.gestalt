@@ -11,28 +11,24 @@ declare(strict_types=1);
 // bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
-// Require authentication
-auth::requirePermission('file.delete');
+// require authentication
+Auth::requirePermission('file.delete');
 
-// Only allow POST requests
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+$request = Request::create();
+// only allow POST requests
+if ($request->method() !== 'POST') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'method not allowed.']);
     exit;
 }
 
-// Validate CSRF token
-$token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
-if (!csrf::validate($token)) {
-    http_response_code(403);
-    echo json_encode(['success' => false, 'message' => 'invalid csrf token.']);
-    exit;
-}
+// validate csrf token
+Csrf::require();
 
-$folderPath = trim($_POST['path'] ?? '');
-$recursive = isset($_POST['recursive']) && $_POST['recursive'] === '1';
+$folderPath = trim($request->post('path', ''), '/');
+$recursive = $request->post('recursive', '0') === '1';
 
 // Validate folder path
 if ($folderPath === '') {

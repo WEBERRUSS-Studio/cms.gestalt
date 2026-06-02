@@ -11,19 +11,19 @@ declare(strict_types=1);
 // bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
-auth::require();
+Auth::require();
 
-$request = request::create();
+$request = Request::create();
 if ($request->method() !== 'GET') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'method not allowed.']);
     exit;
 }
 
-$collectionName = sanitizer::slug($request->get('collection', ''));
-$slug = sanitizer::slug($request->get('slug', $request->get('_slug', '')));
+$collectionName = Sanitizer::slug($request->get('collection', ''));
+$slug = Sanitizer::slug($request->get('slug', $request->get('_slug', '')));
 
 if ($collectionName === '') {
     http_response_code(400);
@@ -46,7 +46,7 @@ if ($slug === '') {
 }
 
 try {
-    $collection = collection::findByName($collectionName);
+    $collection = Collection::findByName($collectionName);
     if (!$collection) {
         http_response_code(404);
         echo json_encode([
@@ -70,7 +70,7 @@ try {
     }
 
     // Get revision history
-    $revisions = revision::getHistory($collection, $slug);
+    $revisions = Revision::getHistory($collection, $slug);
     $revisionData = [];
 
     foreach ($revisions as $revision) {

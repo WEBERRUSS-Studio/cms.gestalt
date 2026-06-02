@@ -10,12 +10,12 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
-auth::require();
+Auth::require();
 
 try {
-    $user = auth::user();
+    $user = Auth::user();
 
     echo json_encode([
         'success' => true,

@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 /**
  * gestalt - autoloader
- * 
+ *
  * psr-4 compatible autoloader for the gestalt core classes.
  */
 
-class autoloader
+namespace Gestalt;
+
+class Autoloader
 {
     private static array $prefixes = [
-        'Core\\' => __DIR__ . '/',
+        'Gestalt\\' => __DIR__ . '/',
     ];
 
     /**
@@ -86,20 +88,21 @@ class autoloader
             }
         }
 
-        // Fallback 2: search in core subdirectories (Pages, content, Fields, Files, Security, Template, Utils, Entries, cache, log, events)
-        $coreSubdirs = ['pages', 'content', 'fields', 'files', 'security', 'template', 'utils', 'entries', 'cache', 'log', 'events', 'plugins', 'update'];
-        foreach ($coreSubdirs as $subdir) {
-            $subdirFile = __DIR__ . '/' . $subdir . '/' . $class . '.php';
-            if (file_exists($subdirFile)) {
-                require_once $subdirFile;
-                return true;
-            }
+        // Fallback 2: Search in core subdirectories (Pages, content, Fields, Files, Security, Template, Utils, Entries, cache, log, events)
+        // Strip namespace prefix so we search with just the base class name
+        $simpleClass = ($pos = strrpos($class, '\\')) !== false ? substr($class, $pos + 1) : $class;
+        // StudlyCaps → kebab-case (e.g. PluginManager → plugin-manager) and snake_case
+        $kebabClass = strtolower(preg_replace('/(?<!^)[A-Z]/', '-$0', $simpleClass));
+        $snakeClass = str_replace('-', '_', $kebabClass);
 
-            // Try lowercase filename for case-insensitive filesystems
-            $subdirFileLower = __DIR__ . '/' . $subdir . '/' . strtolower($class) . '.php';
-            if (file_exists($subdirFileLower)) {
-                require_once $subdirFileLower;
-                return true;
+        $coreSubdirs = ['pages', 'content', 'fields', 'files', 'security', 'template', 'utils', 'entries', 'cache', 'log', 'events', 'plugins', 'update', 'helpers'];
+        foreach ($coreSubdirs as $subdir) {
+            foreach ([$simpleClass, strtolower($simpleClass), $kebabClass, $snakeClass] as $candidate) {
+                $subdirFile = __DIR__ . '/' . $subdir . '/' . $candidate . '.php';
+                if (file_exists($subdirFile)) {
+                    require_once $subdirFile;
+                    return true;
+                }
             }
         }
 
@@ -117,4 +120,4 @@ class autoloader
 }
 
 // Register the autoloader immediately
-autoloader::register();
+Autoloader::register();

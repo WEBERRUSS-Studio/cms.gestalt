@@ -2,13 +2,15 @@
 
 declare(strict_types=1);
 
+namespace Gestalt;
+
 /**
  * gestalt - collection
  *
  * Manages content collections and their configuration.
  */
 
-class collection
+class Collection
 {
     protected string $name;
     protected string $directory;
@@ -53,7 +55,7 @@ class collection
         }
         $this->config['name'] = $this->config['name'] ?? ucfirst($this->name);
         $this->config['template'] = $this->config['template'] ?? $this->name;
-        $this->config['entryTemplate'] = $this->config['entryTemplate'] ?? str::singular($this->name) . '.php';
+        $this->config['entryTemplate'] = $this->config['entryTemplate'] ?? Str::singular($this->name) . '.php';
         $this->config['fields'] = $this->config['fields'] ?? ['title', 'date', 'excerpt', 'content'];
     }
 
@@ -167,7 +169,7 @@ class collection
     public function slug(): string { return $this->name; }
     public function name(): string { return $this->config['name'] ?? ucfirst($this->name); }
     public function template(): string { return $this->config['template'] ?? $this->name; }
-    public function entryTemplate(): string { return $this->config['entryTemplate'] ?? str::singular($this->name) . '.php'; }
+    public function entryTemplate(): string { return $this->config['entryTemplate'] ?? Str::singular($this->name) . '.php'; }
     public function directory(): string { return $this->directory; }
 
     /**
@@ -187,19 +189,19 @@ class collection
      * Get the blueprint instance for this collection.
      * Returns field schema definitions for form generation and validation.
      */
-    public function blueprint(): blueprint
+    public function blueprint(): Blueprint
     {
         if (isset($this->config['blueprint']) && is_array($this->config['blueprint'])) {
-            return new blueprint($this->config['blueprint']);
+            return new Blueprint($this->config['blueprint']);
         }
 
         $fields = $this->config['fields'] ?? ['title', 'date', 'excerpt', 'content'];
-        return blueprint::fromSimpleFields($fields);
+        return Blueprint::fromSimpleFields($fields);
     }
 
     public function get(string $key, mixed $default = null): mixed { return $this->config[$key] ?? $default; }
 
-    public function entries(): entrylist
+    public function entries(): EntryList
     {
         return $this->loadCachedEntries('entries', function () {
             $entries = [];
@@ -210,7 +212,7 @@ class collection
                 $filename = $file->getFilename();
                 // Support both dated entries (YYYY-MM-DD.slug.md) and simple entries (slug.md)
                 if (preg_match('/^\d{4}-\d{2}-\d{2}\..+\.md$/', $filename) || preg_match('/^[a-z0-9_-]+\.md$/', $filename)) {
-                    $entries[] = new entry($this->directory, $filename, $this);
+                    $entries[] = new Entry($this->directory, $filename, $this);
                 }
             }
             usort($entries, fn(entry $a, entry $b) => strcmp($a->id(), $b->id()));
@@ -218,7 +220,7 @@ class collection
         });
     }
 
-    public function published(): entrylist
+    public function published(): EntryList
     {
         return $this->loadCachedEntries('published', function () {
             return $this->entries()->published();
@@ -227,19 +229,19 @@ class collection
 
     protected function ck(string $type): string { return "collection:{$type}:{$this->name}"; }
 
-    protected function loadCachedEntries(string $type, callable $loader): entrylist
+    protected function loadCachedEntries(string $type, callable $loader): EntryList
     {
         $cacheKey = $this->ck($type);
         if (cache_enabled()) {
             $cached = cache()->get($cacheKey);
-            if (is_array($cached)) return new entrylist($this->reconstructEntries($cached));
+            if (is_array($cached)) return new EntryList($this->reconstructEntries($cached));
         }
         $entries = $loader();
         if (cache_enabled()) {
             $data = is_array($entries) ? $this->serializeEntries($entries) : $this->serializeEntries($entries->toArray());
             cache()->set($cacheKey, $data);
         }
-        return is_array($entries) ? new entrylist($entries) : $entries;
+        return is_array($entries) ? new EntryList($entries) : $entries;
     }
 
     protected function serializeEntries(array $entries): array
@@ -259,7 +261,7 @@ class collection
     {
         $entries = [];
         foreach ($data as $item) {
-            $entries[] = new entry($item['directory'], $item['filename'], $this);
+            $entries[] = new Entry($item['directory'], $item['filename'], $this);
         }
         return $entries;
     }
@@ -272,15 +274,15 @@ class collection
         }
     }
 
-    public function latest(int $count = 5): entrylist { return $this->entries()->latest($count); }
+    public function latest(int $count = 5): EntryList { return $this->entries()->latest($count); }
 
     public function find(string $slug): ?entry { return $this->entries()->findBySlug($slug); }
 
     public function findByFilename(string $filename): ?entry { return $this->entries()->findByFilename($filename); }
 
-    public function create(array $data = []): entry
+    public function create(array $data = []): Entry
     {
-        $data = entry::sanitizeFields($data);
+        $data = Entry::sanitizeFields($data);
         if (empty($data['title'])) throw new \Exception('Title is required for entries.');
         $date = $data['date'] ?? date('Y-m-d');
         $slug = preg_replace('/[^a-z0-9_-]/', '-', strtolower($data['slug'] ?? $data['title']));
@@ -292,13 +294,13 @@ class collection
             while (file_exists($this->directory . "/{$date}.{$slug}-{$counter}.md")) $counter++;
             $filename = "{$date}.{$slug}-{$counter}.md";
         }
-        $pathCheck = pathvalidator::validateDirectory($this->directory);
+        $pathCheck = PathValidator::validateDirectory($this->directory);
         if (!$pathCheck['valid']) throw new \Exception('Invalid collection directory: ' . $pathCheck['message']);
         $safeDir = $pathCheck['sanitizedPath'] ?? $this->directory;
         if (!is_dir($safeDir)) mkdir($safeDir, 0755, true);
-        $fileCheck = pathvalidator::validateFilename($filename);
+        $fileCheck = PathValidator::validateFilename($filename);
         if (!$fileCheck['valid']) throw new \Exception('Invalid entry filename: ' . $fileCheck['message']);
-        $entry = new entry($safeDir, $fileCheck['sanitizedFilename'], $this);
+        $entry = new Entry($safeDir, $fileCheck['sanitizedFilename'], $this);
         $entry->save($data);
         return $entry;
     }
@@ -307,7 +309,7 @@ class collection
 
     public function createDirectory(): bool
     {
-        $pathCheck = pathvalidator::validateDirectory($this->directory);
+        $pathCheck = PathValidator::validateDirectory($this->directory);
         if (!$pathCheck['valid']) throw new \Exception('Invalid collection directory: ' . $pathCheck['message']);
         $safeDir = $pathCheck['sanitizedPath'] ?? $this->directory;
         if (!is_dir($safeDir)) mkdir($safeDir, 0755, true);
@@ -402,22 +404,22 @@ class collection
 
     public function softDeletesEnabled(): bool { return (bool) ($this->config['softDeletes'] ?? false); }
 
-    public function trashed(): entrylist
+    public function trashed(): EntryList
     {
-        if (!$this->softDeletesEnabled()) return new entrylist([]);
+        if (!$this->softDeletesEnabled()) return new EntryList([]);
         $trashedEntries = [];
         $trashDir = BASE_PATH . '/content/trash/' . $this->name;
-        if (!is_dir($trashDir)) return new entrylist([]);
+        if (!is_dir($trashDir)) return new EntryList([]);
         foreach (scandir($trashDir) as $metadataFile) {
             if (!str_ends_with($metadataFile, '.trash.json')) continue;
             $data = json_decode(file_get_contents($trashDir . '/' . $metadataFile), true);
             if ($data && isset($data['filename'])) {
-                $entry = new entry($trashDir, basename($data['filename']), $this);
+                $entry = new Entry($trashDir, basename($data['filename']), $this);
                 if ($entry->exists()) $trashedEntries[] = $entry;
             }
         }
         usort($trashedEntries, fn(entry $a, entry $b) => strcmp($a->id(), $b->id()));
-        return new entrylist($trashedEntries);
+        return new EntryList($trashedEntries);
     }
 
     public function forceDelete(string $slug): bool
@@ -449,7 +451,7 @@ class collection
         if (file_exists($trashFilePath . '.trash.json')) unlink($trashFilePath . '.trash.json');
         $collectionFilePath = $collectionDir . '/' . $foundFilename;
         if (file_exists($collectionFilePath)) unlink($collectionFilePath);
-        events::dispatch('entry.forceDeleted', ['collection' => $this->name, 'slug' => $slug, 'filename' => $foundFilename]);
+        Events::dispatch('entry.forceDeleted', ['collection' => $this->name, 'slug' => $slug, 'filename' => $foundFilename]);
         return true;
     }
 

@@ -11,12 +11,12 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
-auth::requirePermission('admin');
+Auth::requirePermission('admin');
 
 try {
-    $manager = plugin_manager::instance();
+    $manager = PluginManager::instance();
     $plugins = $manager->getAll();
 
     $data = [];

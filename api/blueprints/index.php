@@ -10,12 +10,12 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
-auth::requirePermission('collection.edit');
+Auth::requirePermission('collection.edit');
 
 try {
-    $collections = collection::all();
+    $collections = Collection::all();
     $blueprints = [];
 
     foreach ($collections as $collection) {

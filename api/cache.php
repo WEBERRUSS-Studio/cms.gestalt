@@ -11,13 +11,13 @@ declare(strict_types=1);
 // bootstrap gestalt core
 require_once __DIR__ . '/bootstrap.php';
 
-header('content-Type: application/json');
+header('content-Type: Application/json');
 
-auth::requirePermission('cache.clear');
+Auth::requirePermission('cache.clear');
 
-$request = request::create();
+$request = Request::create();
 if ($request->method() === 'DELETE' || ($request->method() === 'POST' && $request->post('_action', '') === 'flush')) {
-    csrf::require();
+    Csrf::require();
     cache()->flush();
     echo json_encode(['success' => true, 'message' => 'cache cleared.']);
 } else {
