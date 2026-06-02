@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * gestalt - API Entries Duplicate
  *
@@ -13,17 +15,18 @@ header('content-Type: application/json');
 
 auth::requirePermission('entry.create');
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+$request = request::create();
+if ($request->method() !== 'POST') {
     http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
+    echo json_encode(['success' => false, 'message' => 'method not allowed.']);
     exit;
 }
 
 csrf::require();
 
-$collectionName = sanitizer::slug($_POST['collection'] ?? '');
-$entryId = sanitizer::slug($_POST['entryId'] ?? '');
-$newTitle = sanitizer::string($_POST['newTitle'] ?? '', 255);
+$collectionName = sanitizer::slug($request->post('collection', ''));
+$entryId = sanitizer::slug($request->post('entryId', ''));
+$newTitle = sanitizer::string($request->post('newTitle', ''), 255);
 
 if ($collectionName === '') {
     http_response_code(400);

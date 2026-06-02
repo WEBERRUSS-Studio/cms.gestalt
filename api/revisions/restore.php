@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * gestalt - API Revisions Restore
  *
@@ -13,17 +15,18 @@ header('content-Type: application/json');
 
 auth::requirePermission('entry.edit');
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+$request = request::create();
+if ($request->method() !== 'POST') {
     http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
+    echo json_encode(['success' => false, 'message' => 'method not allowed.']);
     exit;
 }
 
 csrf::require();
 
-$collectionName = sanitizer::slug($_POST['collection'] ?? '');
-$slug = sanitizer::slug($_POST['slug'] ?? '');
-$version = (int) ($_POST['version'] ?? 0);
+$collectionName = sanitizer::slug($request->post('collection', ''));
+$slug = sanitizer::slug($request->post('slug', ''));
+$version = (int) $request->post('version', 0);
 
 if ($collectionName === '') {
     http_response_code(400);

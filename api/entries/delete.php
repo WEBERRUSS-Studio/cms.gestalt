@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * gestalt - API Entries Delete
  *
@@ -13,16 +15,17 @@ header('content-Type: application/json');
 
 auth::requirePermission('entry.delete');
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $_SERVER['REQUEST_METHOD'] !== 'DELETE') {
+$request = request::create();
+if ($request->method() !== 'POST' && $request->method() !== 'DELETE') {
     http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
+    echo json_encode(['success' => false, 'message' => 'method not allowed.']);
     exit;
 }
 
 csrf::require();
 
-$collectionName = trim($_POST['collection'] ?? '');
-$entryId = trim($_POST['entryId'] ?? $_POST['_slug'] ?? '');
+$collectionName = sanitizer::slug($request->post('collection', ''));
+$entryId = sanitizer::slug($request->post('entryId', $request->post('_slug', '')));
 
 if ($collectionName === '') {
     http_response_code(400);

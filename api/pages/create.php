@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * gestalt - API Pages Create
  *
@@ -13,9 +15,10 @@ header('content-Type: application/json');
 
 auth::requirePermission('page.create');
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+$request = request::create();
+if ($request->method() !== 'POST') {
     http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
+    echo json_encode(['success' => false, 'message' => 'method not allowed.']);
     exit;
 }
 
@@ -23,10 +26,10 @@ csrf::require();
 
 // Validate and sanitize input using validator class
 $validator = new validator([
-    'slug'     => $_POST['slug'] ?? '',
-    'title'    => $_POST['title'] ?? '',
-    'content'  => $_POST['content'] ?? '',
-    'template' => $_POST['template'] ?? 'default',
+    'slug'     => $request->post('slug', ''),
+    'title'    => $request->post('title', ''),
+    'content'  => $request->post('content', ''),
+    'template' => $request->post('template', 'default'),
 ], [
     'slug'     => ['required', 'maxLength:255'],
     'title'    => ['maxLength:255'],
@@ -41,10 +44,10 @@ if ($validator->fails()) {
 }
 
 // Sanitize inputs
-$slug     = sanitizer::slug($_POST['slug'] ?? '');
-$title    = sanitizer::string($_POST['title'] ?? '', 255);
-$content  = sanitizer::html($_POST['content'] ?? '');
-$template = sanitizer::string($_POST['template'] ?? 'default', 50);
+$slug     = sanitizer::slug($request->post('slug', ''));
+$title    = sanitizer::string($request->post('title', ''), 255);
+$content  = sanitizer::html($request->post('content', ''));
+$template = sanitizer::string($request->post('template', 'default'), 50);
 
 if ($slug === '') {
     http_response_code(400);

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * gestalt - API Blueprints Update
  *
@@ -12,16 +14,17 @@ header('content-Type: application/json');
 
 auth::requirePermission('collection.edit');
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+$request = request::create();
+if ($request->method() !== 'POST') {
     http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
+    echo json_encode(['success' => false, 'message' => 'method not allowed.']);
     exit;
 }
 
 csrf::require();
 
-$name = trim($_POST['collection'] ?? '');
-$blueprintJson = $_POST['blueprint'] ?? null;
+$name = sanitizer::slug($request->post('collection', ''));
+$blueprintJson = $request->post('blueprint', null);
 
 if ($name === '') {
     http_response_code(400);

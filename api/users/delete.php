@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * gestalt - API Users Delete
  *
@@ -12,15 +14,16 @@ header('content-Type: application/json');
 
 auth::requirePermission('user.manage');
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $_SERVER['REQUEST_METHOD'] !== 'DELETE') {
+$request = request::create();
+if ($request->method() !== 'POST' && $request->method() !== 'DELETE') {
     http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
+    echo json_encode(['success' => false, 'message' => 'method not allowed.']);
     exit;
 }
 
 csrf::require();
 
-$username = trim($_POST['username'] ?? '');
+$username = sanitizer::string($request->post('username', ''), 64);
 
 if ($username === '') {
     http_response_code(400);

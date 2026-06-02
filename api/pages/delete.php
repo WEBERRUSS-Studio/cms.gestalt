@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * gestalt - API Pages Delete
  *
@@ -14,10 +16,11 @@ header('content-Type: application/json');
 // Require authentication
 auth::requirePermission('page.delete');
 
+$request = request::create();
 // Only allow POST/DELETE requests
-if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $_SERVER['REQUEST_METHOD'] !== 'DELETE') {
+if ($request->method() !== 'POST' && $request->method() !== 'DELETE') {
     http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
+    echo json_encode(['success' => false, 'message' => 'method not allowed.']);
     exit;
 }
 
@@ -25,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $_SERVER['REQUEST_METHOD'] !== 'DEL
 csrf::require();
 
 // Get slug
-$slug = $_POST['_slug'] ?? '';
+$slug = sanitizer::slug($request->post('_slug', ''));
 
 if (empty($slug)) {
     http_response_code(400);

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 class str
 {
     public static function slug(string $string): string

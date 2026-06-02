@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * gestalt - API cache
  *
@@ -13,11 +15,12 @@ header('content-Type: application/json');
 
 auth::requirePermission('cache.clear');
 
-if ($_SERVER['REQUEST_METHOD'] === 'DELETE' || ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST['_action'] === 'flush')) {
+$request = request::create();
+if ($request->method() === 'DELETE' || ($request->method() === 'POST' && $request->post('_action', '') === 'flush')) {
     csrf::require();
     cache()->flush();
     echo json_encode(['success' => true, 'message' => 'cache cleared.']);
 } else {
     http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
+    echo json_encode(['success' => false, 'message' => 'method not allowed.']);
 }

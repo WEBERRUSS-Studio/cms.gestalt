@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * gestalt - API Pages Update
  *
@@ -14,10 +16,11 @@ header('content-Type: application/json');
 // Require authentication
 auth::requirePermission('page.edit');
 
+$request = request::create();
 // Only allow POST/PUT requests
-if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $_SERVER['REQUEST_METHOD'] !== 'PUT') {
+if ($request->method() !== 'POST' && $request->method() !== 'PUT') {
     http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
+    echo json_encode(['success' => false, 'message' => 'method not allowed.']);
     exit;
 }
 
@@ -25,11 +28,11 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $_SERVER['REQUEST_METHOD'] !== 'PUT
 csrf::require();
 
 // Get input data - sanitized
-$slug = trim($_POST['_slug'] ?? '');
-$title = sanitizer::string($_POST['title'] ?? '', 255);
-$content = sanitizer::html($_POST['content'] ?? '');
-$template = sanitizer::string($_POST['template'] ?? 'default', 50);
-$blocks = sanitizer::json($_POST['blocks'] ?? '');
+$slug = sanitizer::slug($request->post('_slug', ''));
+$title = sanitizer::string($request->post('title', ''), 255);
+$content = sanitizer::html($request->post('content', ''));
+$template = sanitizer::string($request->post('template', 'default'), 50);
+$blocks = sanitizer::json($request->post('blocks', ''));
 
 if (empty($slug)) {
     http_response_code(400);

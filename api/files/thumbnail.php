@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * gestalt - API Files Thumbnail
  *
@@ -13,7 +15,8 @@ require_once __DIR__ . '/../bootstrap.php';
 // Require authentication
 auth::require();
 
-$filename = $_GET['filename'] ?? '';
+$request = request::create();
+$filename = $request->get('filename', '');
 
 if (empty($filename)) {
     http_response_code(400);

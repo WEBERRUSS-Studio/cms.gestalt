@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * gestalt - API Revisions Show
  *
@@ -13,15 +15,16 @@ header('content-Type: application/json');
 
 auth::require();
 
-if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+$request = request::create();
+if ($request->method() !== 'GET') {
     http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
+    echo json_encode(['success' => false, 'message' => 'method not allowed.']);
     exit;
 }
 
-$collectionName = trim($_GET['collection'] ?? '');
-$slug = trim($_GET['slug'] ?? $_GET['_slug'] ?? '');
-$version = (int) ($_GET['version'] ?? 0);
+$collectionName = sanitizer::slug($request->get('collection', ''));
+$slug = sanitizer::slug($request->get('slug', $request->get('_slug', '')));
+$version = (int) $request->get('version', 0);
 
 if ($collectionName === '') {
     http_response_code(400);

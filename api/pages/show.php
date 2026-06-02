@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * gestalt - API Pages Show
  *
@@ -14,7 +16,8 @@ header('content-Type: application/json');
 // Require authentication
 auth::requirePermission('page.view');
 
-$slug = $_GET['slug'] ?? '';
+$request = request::create();
+$slug = sanitizer::slug($request->get('slug', ''));
 
 if (empty($slug)) {
     http_response_code(400);

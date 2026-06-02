@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * gestalt - API site Config
  *
@@ -18,13 +20,14 @@ try {
     $config = (include SITE_DIR . '/config.php');
 
     // Handle POST - update site settings (Admin only)
-    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $request = request::create();
+    if ($request->method() === 'POST') {
         auth::requirePermission('site.settings');
         csrf::require();
 
-        $title = sanitizer::string($_POST['title'] ?? '', 255);
-        $description = sanitizer::string($_POST['description'] ?? '', 500);
-        $language = sanitizer::string($_POST['language'] ?? 'en', 10);
+        $title = sanitizer::string($request->post('title', ''), 255);
+        $description = sanitizer::string($request->post('description', ''), 500);
+        $language = sanitizer::string($request->post('language', 'en'), 10);
 
         $config['site']['title'] = $title;
         $config['site']['description'] = $description;

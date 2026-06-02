@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * gestalt - API Files List
  *
@@ -14,8 +16,9 @@ header('content-Type: application/json');
 // Require authentication
 auth::requirePermission('file.view');
 
+$request = request::create();
 $uploadDir = UPLOADS_DIR . '/';
-$subdir = trim($_GET['subdir'] ?? '', '/');
+$subdir = trim($request->get('subdir', ''), '/');
 // validate subdir: allow alphanumeric, hyphens, underscores, and slashes for nested paths
 if ($subdir !== '' && !preg_match('/^[a-zA-Z0-9_-]+(\/[a-zA-Z0-9_-]+)*$/', $subdir)) {
     http_response_code(400);
@@ -43,7 +46,7 @@ if ($subdir) {
 }
 
 // Search filter (optional)
-$search = trim($_GET['search'] ?? '');
+$search = $request->get('search', '');
 
 // Supported image extensions for thumbnail detection
 $imageExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'];

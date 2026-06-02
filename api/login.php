@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * gestalt - API Login
  *
@@ -13,18 +15,19 @@ require_once __DIR__ . '/bootstrap.php';
 header('content-Type: application/json');
 
 // Only allow POST requests
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+$request = request::create();
+if ($request->method() !== 'POST') {
     http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
+    echo json_encode(['success' => false, 'message' => 'method not allowed.']);
     exit;
 }
 
 // Validate CSRF token
 csrf::require();
 
-// Get input
-$username = $_POST['username'] ?? '';
-$password = $_POST['password'] ?? '';
+// Get input - sanitized
+$username = sanitizer::string($request->post('username', ''), 128);
+$password = $request->post('password', '');
 
 // Validate input using validator class
 $validator = new validator([

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * gestalt - API Entries Update
  *
@@ -13,24 +15,25 @@ header('content-Type: application/json');
 
 auth::requirePermission('entry.edit');
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $_SERVER['REQUEST_METHOD'] !== 'PUT') {
+$request = request::create();
+if ($request->method() !== 'POST' && $request->method() !== 'PUT') {
     http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
+    echo json_encode(['success' => false, 'message' => 'method not allowed.']);
     exit;
 }
 
 csrf::require();
 
-$collectionName = sanitizer::slug($_POST['collection'] ?? '');
-$entryId = trim($_POST['entryId'] ?? $_POST['_slug'] ?? '');
-$title = $_POST['title'] !== null ? sanitizer::string($_POST['title'], 255) : null;
-$date = $_POST['date'] ?? null;
-$slug = $_POST['slug'] !== null ? sanitizer::slug($_POST['slug']) : null;
-$excerpt = $_POST['excerpt'] !== null ? sanitizer::string($_POST['excerpt'], 500) : null;
-$content = $_POST['content'] !== null ? sanitizer::html($_POST['content']) : null;
-$image = $_POST['image'] !== null ? sanitizer::string($_POST['image'], 255) : null;
-$tags = $_POST['tags'] !== null ? sanitizer::string($_POST['tags'], 255) : null;
-$status = $_POST['status'] !== null ? trim($_POST['status']) : null;
+$collectionName = sanitizer::slug($request->post('collection', ''));
+$entryId = sanitizer::slug($request->post('entryId', $request->post('_slug', '')));
+$title = $request->post('title', null) !== null ? sanitizer::string($request->post('title'), 255) : null;
+$date = $request->post('date', null);
+$slug = $request->post('slug', null) !== null ? sanitizer::slug($request->post('slug')) : null;
+$excerpt = $request->post('excerpt', null) !== null ? sanitizer::string($request->post('excerpt'), 500) : null;
+$content = $request->post('content', null) !== null ? sanitizer::html($request->post('content')) : null;
+$image = $request->post('image', null) !== null ? sanitizer::string($request->post('image'), 255) : null;
+$tags = $request->post('tags', null) !== null ? sanitizer::string($request->post('tags'), 255) : null;
+$status = $request->post('status', null) !== null ? $request->post('status') : null;
 
 if ($collectionName === '') {
     http_response_code(400);

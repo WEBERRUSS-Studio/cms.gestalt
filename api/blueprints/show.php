@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * gestalt - API Blueprints Show
  *
@@ -12,7 +14,8 @@ header('content-Type: application/json');
 
 auth::requirePermission('collection.view');
 
-$name = $_GET['collection'] ?? $_POST['collection'] ?? '';
+$request = request::create();
+$name = sanitizer::slug($request->get('collection', $request->post('collection', '')));
 
 if ($name === '') {
     http_response_code(400);

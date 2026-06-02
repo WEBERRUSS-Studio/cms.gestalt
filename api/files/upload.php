@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * gestalt - API Files Upload
  *
@@ -101,7 +103,8 @@ if (!empty($expectedMimes) && !in_array($mimeType, $expectedMimes, true)) {
 
 try {
     // Create upload subdirectory if specified - validate to prevent directory traversal
-    $subdir = basename($_GET['subdir'] ?? $_POST['subdir'] ?? '');
+    $request = request::create();
+    $subdir = basename($request->get('subdir', $request->post('subdir', '')));
     if ($subdir !== '' && !preg_match('/^[a-zA-Z0-9_-]+$/', $subdir)) {
         http_response_code(400);
         echo json_encode(['success' => false, 'message' => 'Invalid directory name']);

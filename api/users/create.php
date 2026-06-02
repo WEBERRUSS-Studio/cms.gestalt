@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * gestalt - API Users Create
  *
@@ -12,20 +14,21 @@ header('content-Type: application/json');
 
 auth::requirePermission('user.manage');
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+$request = request::create();
+if ($request->method() !== 'POST') {
     http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
+    echo json_encode(['success' => false, 'message' => 'method not allowed.']);
     exit;
 }
 
 csrf::require();
 
-$username = sanitizer::string(trim($_POST['username'] ?? ''), 64);
-$password = trim($_POST['password'] ?? '');
-$role     = in_array(trim($_POST['role'] ?? 'user'), ['admin', 'redakteur', 'editor', 'user'], true)
-    ? trim($_POST['role'] ?? 'user')
+$username = sanitizer::string($request->post('username', ''), 64);
+$password = $request->post('password', '');
+$role     = in_array($request->post('role', 'user'), ['admin', 'redakteur', 'editor', 'user'], true)
+    ? $request->post('role', 'user')
     : 'user';
-$email    = sanitizer::string(trim($_POST['email'] ?? ''), 255);
+$email    = sanitizer::string($request->post('email', ''), 255);
 
 if ($username === '') {
     http_response_code(400);

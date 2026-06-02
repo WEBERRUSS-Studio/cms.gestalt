@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * gestalt - API Entries Create
  *
@@ -13,9 +15,10 @@ header('content-Type: application/json');
 
 auth::requirePermission('entry.create');
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+$request = request::create();
+if ($request->method() !== 'POST') {
     http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
+    echo json_encode(['success' => false, 'message' => 'method not allowed.']);
     exit;
 }
 
@@ -23,15 +26,15 @@ csrf::require();
 
 // Validate input using validator class
 $validator = new validator([
-    'collection' => $_POST['collection'] ?? '',
-    'title'      => $_POST['title'] ?? '',
-    'date'       => trim($_POST['date'] ?? date('Y-m-d')),
-    'slug'       => $_POST['slug'] ?? '',
-    'excerpt'    => $_POST['excerpt'] ?? '',
-    'content'    => $_POST['content'] ?? '',
-    'image'      => $_POST['image'] ?? '',
-    'tags'       => $_POST['tags'] ?? '',
-    'status'     => trim($_POST['status'] ?? 'published'),
+    'collection' => $request->post('collection', ''),
+    'title'      => $request->post('title', ''),
+    'date'       => $request->post('date', date('Y-m-d')),
+    'slug'       => $request->post('slug', ''),
+    'excerpt'    => $request->post('excerpt', ''),
+    'content'    => $request->post('content', ''),
+    'image'      => $request->post('image', ''),
+    'tags'       => $request->post('tags', ''),
+    'status'     => $request->post('status', 'published'),
 ], [
     'collection' => ['required', 'maxLength:128'],
     'title'      => ['required', 'minLength:1', 'maxLength:255'],
@@ -50,15 +53,15 @@ if ($validator->fails()) {
     exit;
 }
 
-$collectionName = sanitizer::slug($_POST['collection'] ?? '');
-$title = sanitizer::string($_POST['title'] ?? '', 255);
-$date = trim($_POST['date'] ?? date('Y-m-d'));
-$slug = sanitizer::slug($_POST['slug'] ?? '');
-$excerpt = sanitizer::string($_POST['excerpt'] ?? '', 500);
-$content = sanitizer::html($_POST['content'] ?? '');
-$image = sanitizer::string($_POST['image'] ?? '', 255);
-$tags = sanitizer::string($_POST['tags'] ?? '', 255);
-$status = in_array(trim($_POST['status'] ?? 'published'), ['draft', 'published'], true) ? trim($_POST['status'] ?? 'published') : 'published';
+$collectionName = sanitizer::slug($request->post('collection', ''));
+$title = sanitizer::string($request->post('title', ''), 255);
+$date = $request->post('date', date('Y-m-d'));
+$slug = sanitizer::slug($request->post('slug', ''));
+$excerpt = sanitizer::string($request->post('excerpt', ''), 500);
+$content = sanitizer::html($request->post('content', ''));
+$image = sanitizer::string($request->post('image', ''), 255);
+$tags = sanitizer::string($request->post('tags', ''), 255);
+$status = in_array($request->post('status', 'published'), ['draft', 'published'], true) ? $request->post('status', 'published') : 'published';
 
 if ($collectionName === '') {
     http_response_code(400);
