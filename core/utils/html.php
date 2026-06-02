@@ -44,7 +44,12 @@ class Html
     }
 
     /**
-     * Create a link tag
+     * Create a link tag.
+     *
+     * @param string $url The href attribute value.
+     * @param string $text Link text content.
+     * @param array $attributes Additional HTML attributes.
+     * @return string HTML anchor tag.
      */
     public static function link(string $url, string $text = '', array $attributes = []): string
     {
@@ -53,7 +58,12 @@ class Html
     }
 
     /**
-     * Create an image tag
+     * Create an image tag.
+     *
+     * @param string $src The src attribute value.
+     * @param string|null $alt Alt text (null to omit).
+     * @param array $attributes Additional HTML attributes.
+     * @return string HTML img tag.
      */
     public static function image(string $src, ?string $alt = '', array $attributes = []): string
     {
@@ -65,7 +75,11 @@ class Html
     }
 
     /**
-     * Create a stylesheet link tag
+     * Create a stylesheet link tag.
+     *
+     * @param string $href Stylesheet URL.
+     * @param array $attributes Additional HTML attributes.
+     * @return string HTML link tag.
      */
     public static function style(string $href, array $attributes = []): string
     {
@@ -75,7 +89,11 @@ class Html
     }
 
     /**
-     * Create a script tag
+     * Create a script tag.
+     *
+     * @param string|null $src Script source URL (null for inline).
+     * @param array $attributes Additional HTML attributes.
+     * @return string HTML script tag.
      */
     public static function script(?string $src = null, array $attributes = []): string
     {
@@ -86,7 +104,12 @@ class Html
     }
 
     /**
-     * Create a form element with CSRF protection
+     * Create a form element with CSRF protection.
+     *
+     * @param string $action Form action URL.
+     * @param string $method HTTP method (GET, POST, PUT, DELETE, PATCH).
+     * @param array $attributes Additional HTML attributes.
+     * @return string Opening form HTML tag.
      */
     public static function openForm(string $action, string $method = 'POST', array $attributes = []): string
     {
@@ -114,7 +137,9 @@ class Html
     }
 
     /**
-     * Close a form element
+     * Close a form element.
+     *
+     * @return string Closing form HTML tag.
      */
     public static function closeForm(): string
     {
@@ -122,7 +147,13 @@ class Html
     }
 
     /**
-     * Create an input element
+     * Create an input element.
+     *
+     * @param string $type Input type (text, email, hidden, etc.).
+     * @param string $name Input name attribute.
+     * @param mixed $value Input value.
+     * @param array $attributes Additional HTML attributes.
+     * @return string HTML input tag.
      */
     public static function input(string $type, string $name, mixed $value = null, array $attributes = []): string
     {
@@ -135,7 +166,12 @@ class Html
     }
 
     /**
-     * Create a textarea element
+     * Create a textarea element.
+     *
+     * @param string $name Textarea name attribute.
+     * @param string $content Default text content.
+     * @param array $attributes Additional HTML attributes.
+     * @return string HTML textarea tag.
      */
     public static function textarea(string $name, string $content = '', array $attributes = []): string
     {
@@ -144,7 +180,13 @@ class Html
     }
 
     /**
-     * Create a select element
+     * Create a select element.
+     *
+     * @param string $name Select name attribute.
+     * @param array $options Associative array of value => label.
+     * @param mixed $selected Currently selected value.
+     * @param array $attributes Additional HTML attributes.
+     * @return string HTML select tag with option children.
      */
     public static function select(string $name, array $options, mixed $selected = null, array $attributes = []): string
     {
@@ -165,7 +207,11 @@ class Html
     }
 
     /**
-     * Create a button element
+     * Create a button element.
+     *
+     * @param string $text Button text content.
+     * @param array $attributes Additional HTML attributes.
+     * @return string HTML button tag.
      */
     public static function button(string $text = '', array $attributes = []): string
     {

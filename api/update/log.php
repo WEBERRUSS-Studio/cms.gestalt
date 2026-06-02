@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: Application/json');
+header('Content-Type: application/json');
 
 Auth::requirePermission('admin');
 

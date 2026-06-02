@@ -8,10 +8,10 @@ declare(strict_types=1);
  * Returns information about a specific trashed entry.
  */
 
-// bootstrap gestalt core
+// Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: Application/json');
+header('Content-Type: application/json');
 
 Auth::require();
 
@@ -61,7 +61,7 @@ try {
     $found = null;
 
     foreach ($trashedEntries as $trashed) {
-        if ($trashed instanceof trashedentry && $trashed->slug() === $slug) {
+        if ($trashed instanceof TrashedEntry && $trashed->slug() === $slug) {
             $found = $trashed;
             break;
         } elseif ($trashed instanceof entry && $trashed->slug() === $slug) {

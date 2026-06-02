@@ -40,6 +40,12 @@ class Blueprint
     protected array $fields = [];
 
     /**
+     * Fields to include in full-text search.
+     * If empty, all text-based fields are searchable.
+     */
+    protected array $searchFields = [];
+
+    /**
      * Constructor.
      *
      * @param array $config blueprint configuration array
@@ -63,6 +69,11 @@ class Blueprint
     public function parse(array $config): self
     {
         $this->fields = [];
+
+        // Parse searchFields configuration if present
+        if (isset($config['searchFields']) && is_array($config['searchFields'])) {
+            $this->searchFields = $config['searchFields'];
+        }
 
         // Extract fields from config - support both 'fields' key and direct array
         $rawFields = $config['fields'] ?? $config;
@@ -395,8 +406,14 @@ class Blueprint
             'number' => $this->validateNumber($label, $value, $field, $errors),
             'select' => $this->validateSelect($label, $value, $field, $errors),
             'multiselect' => $this->validateMultiSelect($label, $value, $field, $errors),
-            default   => null,
+            'date'  => $this->validateDateType($label, $value, $errors),
+            'image' => $this->validateImageType($label, $value, $errors),
+            'markdown' => null, /* No max length for markdown */
+            default   => $this->validateDefaultType($label, $name, $value, $errors),
         };
+
+        // Name-based validation overrides for special field names
+        $this->applyNameBasedValidation($name, $value, $errors);
 
         // Pattern validation
         if ($field['pattern'] && is_string($value)) {
@@ -413,6 +430,83 @@ class Blueprint
         }
 
         return $errors;
+    }
+
+    /**
+     * Validate a date field value.
+     */
+    protected function validateDateType(string $label, mixed $value, array &$errors): void
+    {
+        if (is_string($value) && $value !== '') {
+            $value = trim($value);
+            // Accept YYYY-MM-DD or ISO 8601 date formats
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?)?$/', $value)) {
+                $errors[] = "{$label} must be a valid date in YYYY-MM-DD format.";
+            } elseif (@strtotime($value) === false) {
+                $errors[] = "{$label} is not a valid calendar date.";
+            }
+        }
+    }
+
+    /**
+     * Validate an image field value (must be a valid filename or URL).
+     */
+    protected function validateImageType(string $label, mixed $value, array &$errors): void
+    {
+        if (!is_string($value) || $value === '') {
+            return;
+        }
+
+        $isUrl = filter_var($value, FILTER_VALIDATE_URL) !== false;
+        $isFilename = preg_match('/^[a-zA-Z0-9_\-\/.]+\.(jpg|jpeg|png|gif|svg|webp|avif)$/i', $value);
+
+        if (!$isUrl && !$isFilename) {
+            $errors[] = "{$label} must be a valid image URL or filename.";
+        }
+    }
+
+    /**
+     * Validate default field types (text, textarea, etc.): must be a string within max length.
+     */
+    protected function validateDefaultType(string $label, string $name, mixed $value, array &$errors): void
+    {
+        if ($value === null || $value === '') {
+            return;
+        }
+
+        if (!is_string($value) && !is_numeric($value)) {
+            $errors[] = "{$label} must be a string.";
+        }
+    }
+
+    /**
+     * Apply name-based validation for well-known field names (title, slug, etc.).
+     * This provides backward compatibility for fields typed as 'text' but
+     * with content-specific semantics.
+     */
+    protected function applyNameBasedValidation(string $name, mixed $value, array &$errors): void
+    {
+        if (!is_string($value) || $value === '') {
+            return;
+        }
+
+        $lowerName = strtolower($name);
+
+        if ($lowerName === 'title' && mb_strlen($value) > 255) {
+            $errors[] = 'Title must not exceed 255 characters.';
+        }
+
+        if ($lowerName === 'slug') {
+            if (!preg_match('/^[a-z0-9-]+$/', $value)) {
+                $errors[] = 'Slug must contain only lowercase letters, numbers, and hyphens.';
+            } elseif (mb_strlen($value) > 200) {
+                $errors[] = 'Slug must not exceed 200 characters.';
+            }
+        }
+
+        if ($lowerName === 'excerpt' && mb_strlen($value) > 500) {
+            $errors[] = 'Excerpt must not exceed 500 characters.';
+        }
     }
 
     /**
@@ -486,6 +580,103 @@ class Blueprint
                 break;
             }
         }
+    }
+
+    /**
+     * Validate entry data against all blueprint field definitions.
+     * This is the public entry point for blueprint-driven validation.
+     *
+     * @param array $data Entry data to validate
+     * @return array Result with 'valid' (bool) and 'errors' (array of messages)
+     */
+    public function validateEntryData(array $data): array
+    {
+        return $this->validate($data);
+    }
+
+    /**
+     * Sanitize entry data according to blueprint field type rules.
+     *
+     * @param array $data Raw entry data to sanitize
+     * @return array Sanitized entry data
+     */
+    public function sanitizeEntryData(array $data): array
+    {
+        $sanitized = [];
+
+        foreach ($data as $fieldName => $value) {
+            $field = $this->field($fieldName);
+            if ($field !== null) {
+                $sanitized[$fieldName] = $this->sanitizeField($fieldName, $value, $field);
+            } else {
+                // Fall back to generic sanitization for unknown fields
+                if (is_string($value)) {
+                    $sanitized[$fieldName] = Sanitizer::string($value, 500);
+                } elseif (is_array($value)) {
+                    $sanitized[$fieldName] = array_map(function ($v) {
+                        return is_string($v) ? Sanitizer::string($v, 255) : $v;
+                    }, $value);
+                } else {
+                    $sanitized[$fieldName] = $value;
+                }
+            }
+        }
+
+        return $sanitized;
+    }
+
+    /**
+     * Sanitize a single field value based on its blueprint type.
+     *
+     * @param string $name Field name
+     * @param mixed $value Raw value
+     * @param array $field Field definition
+     * @return mixed Sanitized value
+     */
+    protected function sanitizeField(string $name, mixed $value, array $field): mixed
+    {
+        if ($value === null || $value === '') {
+            return $value;
+        }
+
+        if (!is_string($value)) {
+            return $value;
+        }
+
+        return match ($field['type']) {
+            'markdown', 'html', 'content' => Sanitizer::html($value),
+            'slug' => strtolower(preg_replace('/[^a-z0-9-]/', '-', preg_replace('/\s+/', '-', strtolower(trim($value))))),
+            'email' => filter_var(trim($value), FILTER_SANITIZE_EMAIL),
+            'url' => filter_var(trim($value), FILTER_SANITIZE_URL),
+            'image' => Sanitizer::safeUrl($value) ?: '',
+            'number', 'text' => $value,
+            'date' => $value,
+            default => Sanitizer::string($value, 65535),
+        };
+    }
+
+    /**
+     * Get the list of field names to include in full-text search.
+     * Returns configured searchFields, or falls back to all text-based fields.
+     *
+     * @return array List of field name strings
+     */
+    public function searchFields(): array
+    {
+        if (!empty($this->searchFields)) {
+            return $this->searchFields;
+        }
+
+        // Default to all text-based field types
+        $textualTypes = ['text', 'textarea', 'markdown', 'title', 'content', 'excerpt'];
+        $fields = [];
+        foreach ($this->fields as $name => $field) {
+            if (in_array($field['type'], $textualTypes, true)) {
+                $fields[] = $name;
+            }
+        }
+
+        return $fields;
     }
 
     /**

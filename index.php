@@ -29,14 +29,29 @@ if (!defined('UPLOADS_DIR')) {
 if (!defined('MEDIA_DIR')) {
     define('MEDIA_DIR', BASE_PATH . '/media');
 }
+if (!defined('CONTENT_COLLECTIONS_DIR')) {
+    define('CONTENT_COLLECTIONS_DIR', CONTENT_DIR . '/collections');
+}
+if (!defined('CONTENT_TRASH_DIR')) {
+    define('CONTENT_TRASH_DIR', CONTENT_DIR . '/trash');
+}
+if (!defined('CONTENT_REVISIONS_DIR')) {
+    define('CONTENT_REVISIONS_DIR', CONTENT_DIR . '/revisions');
+}
+if (!defined('SITE_TEMPLATES_DIR')) {
+    define('SITE_TEMPLATES_DIR', SITE_DIR . '/templates');
+}
+if (!defined('SITE_SNIPPETS_DIR')) {
+    define('SITE_SNIPPETS_DIR', SITE_DIR . '/snippets');
+}
 
 // Detect the URL base directory (e.g. '/cms-latest' when running in a subdirectory)
 // Use PHP_SELF which always contains the full URL path (e.g. '/cms-latest/index.php')
-$_scriptDir = dirname($_SERVER['PHP_SELF'] ?? '/index.php');
+$scriptDir = dirname($_SERVER['PHP_SELF'] ?? '/index.php');
 if (!defined('BASE_URL')) {
-    define('BASE_URL', ($_scriptDir === '/' || $_scriptDir === '\\') ? '' : rtrim($_scriptDir, '/\\'));
+    define('BASE_URL', ($scriptDir === '/' || $scriptDir === '\\') ? '' : rtrim($scriptDir, '/\\'));
 }
-unset($_scriptDir);
+unset($scriptDir);
 
 // Start session if not started
 if (session_status() === PHP_SESSION_NONE) {
@@ -51,17 +66,21 @@ require_once BASE_PATH . '/core/autoloader.php';
 // Load global helper functions
 require_once BASE_PATH . '/core/helpers.php';
 
+// Initialize the locale system with site configuration
+$localeConfig = is_file(SITE_DIR . '/config.php') ? (include SITE_DIR . '/config.php') : [];
+Locale::init($localeConfig['locale'] ?? []);
+
 // Load version constants
 require_once BASE_PATH . '/core/version.php';
 
 // Load application container
 require_once BASE_PATH . '/core/application.php';
 
-// load events bootstrap (registers default gestalt event listeners)
+// Load events bootstrap (registers default gestalt event listeners)
 require_once BASE_PATH . '/core/events/bootstrap.php';
 
 // Initialize plugin system (must be after events bootstrap)
-require_once BASE_PATH . '/core/plugins/plugin_manager.php';
+require_once BASE_PATH . '/core/plugins/plugin-manager.php';
 PluginManager::instance()->discover();
 PluginManager::instance()->loadActivated();
 
@@ -71,9 +90,9 @@ Headers::security();
 
 // Configure error reporting based on site/config.php debug flag
 if (!defined('DEBUG')) {
-    $_cfg = file_exists(BASE_PATH . '/site/config.php') ? (include BASE_PATH . '/site/config.php') : [];
-    define('DEBUG', is_array($_cfg) && !empty($_cfg['site']['debug']));
-    unset($_cfg);
+    $cfg = file_exists(BASE_PATH . '/site/config.php') ? (include BASE_PATH . '/site/config.php') : [];
+    define('DEBUG', is_array($cfg) && !empty($cfg['site']['debug']));
+    unset($cfg);
 }
 if (DEBUG) {
     ini_set('display_errors', '1');

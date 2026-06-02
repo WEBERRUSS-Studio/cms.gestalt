@@ -45,6 +45,11 @@ class Router {
             if (match) {
                 try {
                     await route.handler(match.groups || {});
+                    // Move focus to content area for keyboard/screen-reader users
+                    const contentArea = document.getElementById('content-area');
+                    if (contentArea && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
+                        contentArea.focus();
+                    }
                 } catch (err) {
                     console.error('Route error [' + route.pattern + ']:', err);
                 }

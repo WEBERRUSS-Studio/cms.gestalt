@@ -19,8 +19,8 @@ class Renderer
 
     public function __construct()
     {
-        $this->templateDir = __DIR__ . '/../../site/templates';
-        $this->snippetDir = __DIR__ . '/../../site/snippets';
+        $this->templateDir = defined('SITE_TEMPLATES_DIR') ? SITE_TEMPLATES_DIR : __DIR__ . '/../../site/templates';
+        $this->snippetDir = defined('SITE_SNIPPETS_DIR') ? SITE_SNIPPETS_DIR : __DIR__ . '/../../site/snippets';
     }
 
     /**

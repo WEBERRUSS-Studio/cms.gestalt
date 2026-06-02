@@ -9,16 +9,15 @@ declare(strict_types=1);
  * Includes CSRF protection, rate limiting, and input validation.
  */
 
-// bootstrap gestalt core
+// Bootstrap gestalt core
 require_once __DIR__ . '/bootstrap.php';
 
-header('content-Type: Application/json');
+header('Content-Type: application/json');
 
 // Only allow POST requests
 $request = Request::create();
 if ($request->method() !== 'POST') {
-    http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'method not allowed.']);
+    JsonResponse::methodNotAllowed();
     exit;
 }
 
@@ -57,36 +56,27 @@ if (!RateLimiter::attempt($rateKey, 5, 300)) {
 }
 
 // Attempt authentication
-try {
-    $success = Auth::attempt($username, $password);
-    
-    if ($success) {
-        // Dispatch login event
-        Events::dispatch('auth.login', Auth::user());
+$isAuthenticated = Auth::attempt($username, $password);
 
-        echo json_encode([
-            'success' => true,
-            'message' => 'Login successful.',
-            'user' => [
-                'username' => Auth::username(),
-                'role' => Auth::user()['role'] ?? 'admin'
-            ]
-        ]);
-    } else {
-        http_response_code(401);
-        echo json_encode([
-            'success' => false,
-            'message' => 'Invalid credentials.',
-            'errors' => [
-                '_csrf_token' => 'The username or password were incorrect.'
-            ]
-        ]);
-    }
-} catch (\Exception $e) {
-    http_response_code(500);
+if ($isAuthenticated) {
+    // Dispatch login event
+    Events::dispatch('auth.login', Auth::user());
+
+    echo json_encode([
+        'success' => true,
+        'message' => 'Login successful.',
+        'user' => [
+            'username' => Auth::username(),
+            'role' => Auth::user()['role'] ?? 'admin'
+        ]
+    ]);
+} else {
+    http_response_code(401);
     echo json_encode([
         'success' => false,
-        'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
-        'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null
+        'message' => 'Invalid credentials.',
+        'errors' => [
+            '_csrf_token' => 'The username or password were incorrect.'
+        ]
     ]);
 }

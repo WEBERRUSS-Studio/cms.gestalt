@@ -8,17 +8,16 @@ declare(strict_types=1);
  * Deletes an entry from a collection.
  */
 
-// bootstrap gestalt core
+// Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: Application/json');
+header('Content-Type: application/json');
 
 Auth::requirePermission('entry.delete');
 
 $request = Request::create();
 if ($request->method() !== 'POST' && $request->method() !== 'DELETE') {
-    http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'method not allowed.']);
+    JsonResponse::methodNotAllowed();
     exit;
 }
 
@@ -47,49 +46,47 @@ if ($entryId === '') {
     exit;
 }
 
-try {
-    $collection = Collection::findByName($collectionName);
+// Rate limit: 30 attempts per 60 seconds (destructive operations are more sensitive)
+if (!RateLimiter::attempt('entry-delete', 30, 60)) {
+    http_response_code(429);
+    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
+    exit;
+}
 
-    if (!$collection) {
-        http_response_code(404);
-        echo json_encode([
-            'success' => false,
-            'message' => 'collection not found.',
-        ]);
-        exit;
-    }
+$collection = Collection::findByName($collectionName);
 
-    // Find entry by ID (filename without extension) or slug
-    $entry = $collection->entries()->findById($entryId);
-
-    // Try finding by slug if not found by ID
-    if (!$entry) {
-        $entry = $collection->find($entryId);
-    }
-
-    if (!$entry) {
-        http_response_code(404);
-        echo json_encode([
-            'success' => false,
-            'message' => 'entry not found.',
-        ]);
-        exit;
-    }
-
-    $entry->delete();
-
-    // Dispatch event
-    Events::dispatch('entry.deleted', $entry);
-
-    echo json_encode([
-        'success' => true,
-        'message' => 'entry deleted successfully.',
-    ]);
-} catch (\Exception $e) {
-    http_response_code(500);
+if (!$collection) {
+    http_response_code(404);
     echo json_encode([
         'success' => false,
-        'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
-        'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
+        'message' => 'Collection not found.',
     ]);
+    exit;
 }
+
+// Find entry by ID (filename without extension) or slug
+$entry = $collection->entries()->findById($entryId);
+
+// Try finding by slug if not found by ID
+if (!$entry) {
+    $entry = $collection->find($entryId);
+}
+
+if (!$entry) {
+    http_response_code(404);
+    echo json_encode([
+        'success' => false,
+        'message' => 'entry not found.',
+    ]);
+    exit;
+}
+
+$entry->delete();
+
+// Dispatch event
+Events::dispatch('entry.deleted', $entry);
+
+echo json_encode([
+    'success' => true,
+    'message' => 'entry deleted successfully.',
+]);

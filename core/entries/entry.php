@@ -15,11 +15,11 @@ class Entry
     protected string $directory;
     protected string $filename;
     protected string $slug;
-    protected ?collection $collection = null;
+    protected ?Collection $collection = null;
     protected array $fields = [];
     protected bool $exists = false;
 
-    public function __construct(string $directory, string $filename, ?collection $collection = null)
+    public function __construct(string $directory, string $filename, ?Collection $collection = null)
     {
         $this->directory = rtrim($directory, '/\\');
         $this->filename = basename($filename);
@@ -30,14 +30,19 @@ class Entry
 
     protected function load(): void
     {
-        $cacheKey = 'entry:' . ($this->collection ? $this->collection->slug() : 'unknown') . ':' . $this->filename;
+        $locale = $GLOBALS['locale'] ?? config('site.language', 'en');
+        $cacheKey = 'entry:' . ($this->collection ? $this->collection->slug() : 'unknown') . ':' . $this->filename . ':' . $locale;
 
         if (cache_enabled()) {
             $cached = cache()->get($cacheKey);
-            if (is_array($cached)) {
-                $this->fields = $cached['fields'];
-                $this->exists = true;
-                return;
+            if (is_array($cached) && isset($cached['fields'], $cached['mtime'])) {
+                $filePath = $this->getFilePath();
+                $fileMtime = is_file($filePath) ? filemtime($filePath) : 0;
+                if ($cached['mtime'] == $fileMtime) {
+                    $this->fields = $cached['fields'];
+                    $this->exists = true;
+                    return;
+                }
             }
         }
 
@@ -45,10 +50,17 @@ class Entry
 
         if (file_exists($filePath)) {
             $this->exists = true;
-            $this->parseContentFile(file_get_contents($filePath));
+            $raw = @file_get_contents($filePath);
+            if ($raw === false) {
+                throw new \RuntimeException('Cannot read entry file: ' . $filePath);
+            }
+            $this->parseContentFile($raw);
 
             if (cache_enabled()) {
-                cache()->set($cacheKey, ['fields' => $this->fields]);
+                cache()->set($cacheKey, [
+                    'fields' => $this->fields,
+                    'mtime' => filemtime($filePath),
+                ]);
             }
         }
     }
@@ -92,17 +104,37 @@ class Entry
         return ['date' => '', 'slug' => $name];
     }
 
+    /**
+     * Get a field value by name.
+     *
+     * @param string $name Field name.
+     * @param mixed $default Default value if field is not set.
+     * @return mixed The field value or default.
+     */
     public function get(string $name, mixed $default = null): mixed
     {
         return $this->fields[$name] ?? $default;
     }
 
+    /**
+     * Set a field value.
+     *
+     * @param string $name Field name.
+     * @param mixed $value The value to set.
+     * @return self For method chaining.
+     */
     public function set(string $name, mixed $value): self
     {
         $this->fields[$name] = $value;
         return $this;
     }
 
+    /**
+     * Check if a field exists.
+     *
+     * @param string $name Field name.
+     * @return bool True if the field exists.
+     */
     public function has(string $name): bool
     {
         return array_key_exists($name, $this->fields);
@@ -118,6 +150,12 @@ class Entry
         return $this->slug;
     }
 
+    /**
+     * Get the entry date.
+     *
+     * @param string|null $format Optional date format string (PHP date format).
+     * @return string|DateTime Formatted date string or DateTime object.
+     */
     public function date(?string $format = null): string|DateTime
     {
         $dateStr = $this->get('date', '');
@@ -132,11 +170,21 @@ class Entry
         return $format ? $dt->format($format) : $dt;
     }
 
+    /**
+     * Get the entry directory path.
+     *
+     * @return string Directory path.
+     */
     public function directory(): string
     {
         return $this->directory;
     }
 
+    /**
+     * Get the entry filename.
+     *
+     * @return string Filename.
+     */
     public function filename(): string
     {
         return $this->filename;
@@ -166,7 +214,7 @@ class Entry
         return $this->get('status', 'published');
     }
 
-    public function collection(): ?collection
+    public function collection(): ?Collection
     {
         return $this->collection;
     }
@@ -185,23 +233,37 @@ class Entry
 
     public function toArray(): array
     {
-        return [
+        $data = [
             'id' => pathinfo($this->filename, PATHINFO_FILENAME),
             'slug' => $this->slug,
             'filename' => $this->filename,
             'url' => $this->url(),
-            'date' => $this->get('date', $this->parseFilename($this->filename)['date']),
-            'status' => $this->status(),
-            'title' => $this->get('title', ''),
-            'excerpt' => $this->get('excerpt', ''),
-            'content' => $this->get('content', ''),
-            'image' => $this->get('image', ''),
-            'tags' => $this->tags(),
-            'fields' => $this->fields,
         ];
+
+        // Maintain backward compatibility: expose well-known fields at top level
+        $data['date'] = $this->get('date', $this->parseFilename($this->filename)['date']);
+        $data['status'] = $this->status();
+        $data['title'] = $this->get('title', '');
+        $data['excerpt'] = $this->get('excerpt', '');
+        $data['content'] = $this->get('content', '');
+        $data['image'] = $this->get('image', '');
+        $data['tags'] = $this->tags();
+
+        // Expose all fields dynamically from blueprint
+        if ($this->collection !== null) {
+            $blueprint = $this->collection->blueprint();
+            $data['fields'] = [];
+            foreach ($blueprint->fields() as $fieldName => $fieldConfig) {
+                $data['fields'][$fieldName] = $this->get($fieldName);
+            }
+        } else {
+            $data['fields'] = $this->fields;
+        }
+
+        return $data;
     }
 
-    public function recordRevision(string $by = 'admin', string $summary = ''): ?revision
+    public function recordRevision(string $by = 'admin', string $summary = ''): ?Revision
     {
         if ($this->collection === null || !$this->collection->revisionsEnabled()) {
             return null;
@@ -210,10 +272,22 @@ class Entry
         return Revision::save($this->collection, $this, $by, $summary);
     }
 
-    public function save(array $data = []): bool
+    public function save(array $data = []): bool|array
     {
+        // Validate data if provided
+        if (!empty($data)) {
+            $validation = $this->validateFields($data);
+            if (!$validation['valid']) {
+                return $validation;
+            }
+        }
+
         if ($this->collection !== null && $this->collection->revisionsEnabled() && $this->exists) {
-            $this->recordRevision();
+            $revision = $this->recordRevision();
+            if ($revision === null) {
+                // Revision save failed - log but continue
+                error_log('[gestalt] Failed to record revision for entry: ' . $this->filename);
+            }
         }
 
         foreach ($data as $key => $value) {
@@ -232,10 +306,13 @@ class Entry
         $filePath = $this->getFilePath();
         $dir = dirname($filePath);
         if (!is_dir($dir)) {
-            mkdir($dir, 0755, true);
+            if (!mkdir($dir, 0755, true)) {
+                return false;
+            }
         }
 
-        $result = file_put_contents($filePath, rtrim($output) . "\n") !== false;
+        $bytes = atomicFilePutContents($filePath, rtrim($output) . "\n", LOCK_EX);
+        $result = $bytes !== false;
         if ($result) {
             $this->exists = true;
             if (cache_enabled()) {
@@ -283,6 +360,11 @@ class Entry
             return $this->trash();
         }
 
+        // Record a revision before destructive deletion (if revisions enabled)
+        if ($this->collection !== null && $this->collection->revisionsEnabled() && $this->exists) {
+            $this->recordRevision();
+        }
+
         $filePath = $this->getFilePath();
         $result = false;
         if (file_exists($filePath)) {
@@ -307,13 +389,20 @@ class Entry
     protected function invalidateCache(): void
     {
         $collectionName = $this->getCollectionName();
-        cache()->forget('entry:' . $collectionName . ':' . $this->filename);
-        cache()->forget('collection:entries:' . $collectionName);
-        cache()->forget('collection:published:' . $collectionName);
+        $locale = $GLOBALS['locale'] ?? config('site.language', 'en');
+        cache()->forget('entry:' . $collectionName . ':' . $this->filename . ':' . $locale);
+        cache()->forget('collection:entries:' . $collectionName . ':' . $locale);
+        cache()->forget('collection:published:' . $collectionName . ':' . $locale);
     }
 
     public function validateFields(array $data): array
     {
+        if ($this->collection !== null) {
+            $blueprint = $this->collection->blueprint();
+            return $blueprint->validateEntryData($data);
+        }
+
+        // Fallback for entries without a collection (standalone mode)
         $errors = [];
 
         foreach ($data as $fieldName => $value) {
@@ -358,8 +447,14 @@ class Entry
         return empty($errors) ? ['valid' => true] : ['valid' => false, 'errors' => $errors];
     }
 
-    public static function sanitizeFields(array $data): array
+    public static function sanitizeFields(array $data, ?Blueprint $blueprint = null): array
     {
+        // If a blueprint is provided (e.g. from Collection::create), use it
+        if ($blueprint !== null) {
+            return $blueprint->sanitizeEntryData($data);
+        }
+
+        // Fallback for entries without a blueprint (standalone mode)
         $sanitized = [];
 
         foreach ($data as $fieldName => $value) {

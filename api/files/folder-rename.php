@@ -8,23 +8,23 @@ declare(strict_types=1);
  * Rename a folder in the uploads directory.
  */
 
-// bootstrap gestalt core
+// Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: Application/json');
+header('Content-Type: application/json');
 
-// require authentication
+// Require authentication
 Auth::requirePermission('file.edit');
 
 $request = Request::create();
-// only allow POST requests
+// Only allow POST requests
 if ($request->method() !== 'POST') {
     http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'method not allowed.']);
+    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
     exit;
 }
 
-// validate csrf token
+// Validate CSRF token
 Csrf::require();
 
 $oldPath = trim($request->post('oldPath', ''), '/');
@@ -33,25 +33,25 @@ $newName = trim($request->post('newName', ''), '/');
 // Validate paths
 if ($oldPath === '') {
     http_response_code(400);
-    echo json_encode(['success' => false, 'message' => 'folder path is required.']);
+    echo json_encode(['success' => false, 'message' => 'Folder path is required.']);
     exit;
 }
 
 if ($newName === '') {
     http_response_code(400);
-    echo json_encode(['success' => false, 'message' => 'new name is required.']);
+    echo json_encode(['success' => false, 'message' => 'New name is required.']);
     exit;
 }
 
 if (!preg_match('/^[a-zA-Z0-9_-]+(\/[a-zA-Z0-9_-]+)*$/', $oldPath)) {
     http_response_code(400);
-    echo json_encode(['success' => false, 'message' => 'invalid folder path.']);
+    echo json_encode(['success' => false, 'message' => 'Invalid folder path.']);
     exit;
 }
 
 if (!preg_match('/^[a-zA-Z0-9_-]+$/', $newName)) {
     http_response_code(400);
-    echo json_encode(['success' => false, 'message' => 'invalid folder name. use only letters, numbers, hyphens, and underscores.']);
+    echo json_encode(['success' => false, 'message' => 'Invalid folder name. Use only letters, numbers, hyphens, and underscores.']);
     exit;
 }
 

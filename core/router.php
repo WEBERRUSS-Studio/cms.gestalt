@@ -28,6 +28,14 @@ class Router
             $path = rtrim($path, '/');
         }
 
+        // Detect and set locale from URL, session, browser, or default
+        $locale = Locale::detect();
+        Locale::set($locale);
+        Translator::load($locale);
+
+        // Strip locale prefix from URI for routing
+        $path = Locale::stripFromUrl($path);
+
         // API requests
         if (strpos($path, '/api/') === 0 || $path === '/api') {
             return $this->routeApi($path);
@@ -112,7 +120,7 @@ class Router
                 ];
 
                 if (isset($types[$ext])) {
-                    header('content-Type: ' . $types[$ext]);
+                    header('Content-Type: ' . $types[$ext]);
                     readfile($assetPath);
                     return Response::make(200);
                 }
@@ -166,12 +174,13 @@ class Router
         }
 
         // Fall back to page routing
-        $contentCacheKey = 'content_directory';
+        $locale = $GLOBALS['locale'] ?? config('site.language', 'en');
+        $contentCacheKey = 'content_directory:' . $locale;
         $cachedPages = Cache::instance()->get($contentCacheKey);
         if ($cachedPages === null || !is_array($cachedPages)) {
             // cache miss or corrupted/legacy data (e.g., JSON string instead of array) - rebuild
             $pages = [];
-            $contentDir = BASE_PATH . '/content';
+            $contentDir = CONTENT_DIR;
             if (is_dir($contentDir)) {
                 foreach (scandir($contentDir) as $dirName) {
                     if ($dirName[0] !== '.' && is_dir($contentDir . '/' . $dirName)) {
@@ -190,7 +199,7 @@ class Router
         if ($slug === '') {
             // Homepage: first directory in content/
             foreach ($pages as $dirName) {
-                $dirPath = BASE_PATH . '/content/' . $dirName;
+                $dirPath = CONTENT_DIR . '/' . $dirName;
                 $parts = explode('.', $dirName, 2);
                 if (isset($parts[1]) && file_exists($dirPath . '/index.md')) {
                     $pageDir  = $dirPath;
@@ -201,7 +210,7 @@ class Router
         } else {
             // Match slug against 'NN.slug' directory names
             foreach ($pages as $dirName) {
-                $dirPath = BASE_PATH . '/content/' . $dirName;
+                $dirPath = CONTENT_DIR . '/' . $dirName;
                 $parts = explode('.', $dirName, 2);
                 if (isset($parts[1]) && $parts[1] === $slug && file_exists($dirPath . '/index.md')) {
                     $pageDir = $dirPath;
@@ -214,6 +223,24 @@ class Router
             $rendered = $this->renderPage($pageDir, $pageSlug);
             if ($rendered !== false) {
                 return Response::html($rendered);
+            }
+        }
+
+        // If a non-default locale was requested, try falling back to the default locale
+        $locale = Locale::current();
+        $fallback = Locale::fallback();
+        if ($locale !== $fallback) {
+            $savedLocale = $locale;
+            Locale::set($fallback);
+            Translator::load($fallback);
+            // Re-run frontend routing with fallback locale
+            $response = $this->routeFrontend($path);
+            // Restore original locale
+            Locale::set($savedLocale);
+            Translator::load($savedLocale);
+            // If the fallback found something, return it
+            if ($response->getStatusCode() !== 404) {
+                return $response;
             }
         }
 
@@ -230,10 +257,10 @@ class Router
         $slug = $collection->slug();
 
         $templates = [
-            BASE_PATH . '/site/templates/' . $templateName . '.php',
-            BASE_PATH . '/site/templates/' . $slug . '.php',
-            BASE_PATH . '/site/templates/collection.php',
-            BASE_PATH . '/site/templates/default.php',
+            SITE_TEMPLATES_DIR . '/' . $templateName . '.php',
+            SITE_TEMPLATES_DIR . '/' . $slug . '.php',
+            SITE_TEMPLATES_DIR . '/collection.php',
+            SITE_TEMPLATES_DIR . '/default.php',
         ];
 
         $templateFile = null;
@@ -251,9 +278,10 @@ class Router
 
         $entries = $collection->published()->sortByDate('desc');
         $site = new Site();
+        $locale = Locale::current();
 
-        Renderer::setScope(compact('collection', 'entries', 'site'));
-        extract(compact('collection', 'entries', 'site'));
+        Renderer::setScope(compact('collection', 'entries', 'site', 'locale'));
+        extract(compact('collection', 'entries', 'site', 'locale'));
 
         ob_start();
         require_once $templateFile;
@@ -268,8 +296,26 @@ class Router
         $entry = $collection->find($entrySlug);
 
         if (!$entry || !$entry->isPublished()) {
-            http_response_code(404);
-            return Response::html($this->renderNotFound());
+            // Fallback: if entry not found in requested locale, try the default locale
+            $locale = Locale::current();
+            $fallback = Locale::fallback();
+            if ($locale !== $fallback) {
+                // Save current locale, try fallback
+                $savedLocale = $locale;
+                Locale::set($fallback);
+                Translator::load($fallback);
+                $entry = $collection->find($entrySlug);
+                // Restore original locale if fallback didn't find it either
+                if (!$entry || !$entry->isPublished()) {
+                    Locale::set($savedLocale);
+                    Translator::load($savedLocale);
+                }
+            }
+
+            if (!$entry || !$entry->isPublished()) {
+                http_response_code(404);
+                return Response::html($this->renderNotFound());
+            }
         }
 
         $templateName = $collection->entryTemplate();
@@ -278,9 +324,9 @@ class Router
         $collectionSlug = $collection->slug();
 
         $templates = [
-            BASE_PATH . '/site/templates/' . $templateName . '.php',
-            BASE_PATH . '/site/templates/entry.php',
-            BASE_PATH . '/site/templates/default.php',
+            SITE_TEMPLATES_DIR . '/' . $templateName . '.php',
+            SITE_TEMPLATES_DIR . '/entry.php',
+            SITE_TEMPLATES_DIR . '/default.php',
         ];
 
         $templateFile = null;
@@ -297,9 +343,10 @@ class Router
         }
 
         $site = new Site();
+        $locale = Locale::current();
 
-        Renderer::setScope(compact('collection', 'entry', 'site'));
-        extract(compact('collection', 'entry', 'site'));
+        Renderer::setScope(compact('collection', 'entry', 'site', 'locale'));
+        extract(compact('collection', 'entry', 'site', 'locale'));
 
         ob_start();
         require_once $templateFile;
@@ -318,9 +365,9 @@ class Router
         $templateName = $page->template();
 
         $templates = [
-            BASE_PATH . '/site/templates/' . $slug . '.php',
-            BASE_PATH . '/site/templates/' . $templateName . '.php',
-            BASE_PATH . '/site/templates/default.php',
+            SITE_TEMPLATES_DIR . '/' . $slug . '.php',
+            SITE_TEMPLATES_DIR . '/' . $templateName . '.php',
+            SITE_TEMPLATES_DIR . '/default.php',
         ];
 
         $templateFile = null;
@@ -335,9 +382,10 @@ class Router
             return false;
         }
 
-        Renderer::setScope(compact('page', 'site'));
+        $locale = Locale::current();
+        Renderer::setScope(compact('page', 'site', 'locale'));
 
-        extract(compact('page', 'site'));
+        extract(compact('page', 'site', 'locale'));
 
         ob_start();
         require_once $templateFile;
@@ -347,11 +395,12 @@ class Router
     protected function renderNotFound(): string
     {
         $base = defined('BASE_URL') ? BASE_URL : '/';
+        $lang = Locale::current();
         return '<!DOCTYPE html>
-<html lang="en">
+<html lang="' . $lang . '">
 <head>
     <meta charset="UTF-8">
-    <title>page Not Found</title>
+    <title>' . __('page-title') . '</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@300&display=swap" rel="stylesheet">
@@ -368,8 +417,8 @@ class Router
 <body>
     <div class="c">
         <h1>404</h1>
-        <p>The page you are looking for does not exist.</p>
-        <p><a href="' . htmlspecialchars($base, ENT_QUOTES) . '">Return to homepage</a></p>
+        <p>' . __('page-not-found') . '</p>
+        <p><a href="' . htmlspecialchars($base, ENT_QUOTES) . '">' . __('return-home') . '</a></p>
     </div>
 </body>
 </html>';

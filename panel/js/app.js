@@ -15,6 +15,50 @@
     const pageTitle   = document.getElementById('page-title');
     const navLinks    = document.querySelectorAll('.nav-link');
 
+    // ── Dirty State Tracking ─────────────────────────────────
+
+    let _isDirty = false;
+    let _formDataSnapshot = null;
+
+    function captureFormSnapshot() {
+        const formEl = document.querySelector('.editor-fields, .entry-form');
+        if (!formEl) { _formDataSnapshot = null; return; }
+        const inputs = formEl.querySelectorAll('input, textarea, select');
+        const data = {};
+        inputs.forEach(inp => { data[inp.id || inp.name] = inp.value; });
+        _formDataSnapshot = JSON.stringify(data);
+        _isDirty = false;
+    }
+
+    function checkDirty() {
+        const formEl = document.querySelector('.editor-fields, .entry-form');
+        if (!formEl || _formDataSnapshot === null) { _isDirty = false; return; }
+        const inputs = formEl.querySelectorAll('input, textarea, select');
+        const data = {};
+        inputs.forEach(inp => { data[inp.id || inp.name] = inp.value; });
+        _isDirty = JSON.stringify(data) !== _formDataSnapshot;
+    }
+
+    function markClean() {
+        captureFormSnapshot();
+        _isDirty = false;
+    }
+
+    // Warn before navigating away with unsaved changes
+    window.addEventListener('beforeunload', (e) => {
+        if (_isDirty) {
+            e.preventDefault();
+            e.returnValue = '';
+        }
+    });
+
+    // Listen for form changes
+    document.addEventListener('input', (e) => {
+        if (e.target.closest('.editor-fields, .entry-form')) {
+            checkDirty();
+        }
+    });
+
     // ── Login ────────────────────────────────────────────────
 
     if (loginForm) {
@@ -512,7 +556,7 @@
             breadcrumbHtml = '<span class="breadcrumb-item">Uploads</span>';
         } else {
             const parts = currentSubdir.split('/');
-            breadcrumbHtml = `<span class="breadcrumb-item" onclick="navigateToFolder('')">Uploads</span>`;
+            breadcrumbHtml = `<a href="#" class="breadcrumb-item" onclick="event.preventDefault(); navigateToFolder('')">Uploads</a>`;
             let pathSoFar = '';
             for (let i = 0; i < parts.length; i++) {
                 pathSoFar += (pathSoFar ? '/' : '') + parts[i];
@@ -520,7 +564,7 @@
                 if (isLast) {
                     breadcrumbHtml += `<span class="breadcrumb-sep">›</span><span class="breadcrumb-item breadcrumb-current">${escapeHtml(parts[i])}</span>`;
                 } else {
-                    breadcrumbHtml += `<span class="breadcrumb-sep">›</span><span class="breadcrumb-item" onclick="navigateToFolder('${escapeHtml(pathSoFar)}')">${escapeHtml(parts[i])}</span>`;
+                    breadcrumbHtml += `<span class="breadcrumb-sep">›</span><a href="#" class="breadcrumb-item" onclick="event.preventDefault(); navigateToFolder('${escapeHtml(pathSoFar)}')">${escapeHtml(parts[i])}</a>`;
                 }
             }
         }
@@ -632,13 +676,13 @@
                             </div>
                         </div>
                         <div class="file-actions">
-                            <button class="btn-copy" onclick="copyUrl('${escapeHtml(fileUrl)}', this)" title="Copy URL">
+                            <button class="btn-copy btn-icon-min" onclick="copyUrl('${escapeHtml(fileUrl)}', this)" title="Copy URL">
                                 ${icon('copy', 14)}
                             </button>
-                            ${store.can('file.edit') ? `<button class="btn-rename" onclick="startRename('${escapeHtml(file.filename)}', this)" title="Rename">
+                            ${store.can('file.edit') ? `<button class="btn-rename btn-icon-min" onclick="startRename('${escapeHtml(file.filename)}', this)" title="Rename">
                                 ${icon('pencil', 14)}
                             </button>` : ''}
-                            ${store.can('file.delete') ? `<button class="btn-icon btn-danger" onclick="deleteFile('${escapeHtml(file.filename)}')" title="Delete">
+                            ${store.can('file.delete') ? `<button class="btn-icon btn-icon-min btn-danger" onclick="deleteFile('${escapeHtml(file.filename)}')" title="Delete">
                                 ${icon('trash-2', 14)}
                             </button>` : ''}
                         </div>
@@ -815,15 +859,15 @@
                 <div class="editor-header"><h3>General Settings</h3></div>
                 <div class="editor-fields">
                     <div class="editor-field">
-                        <label>Site Title</label>
+                        <label for="site-title">Site Title</label>
                         <input type="text" id="site-title" value="${escapeHtml(site.title || '')}">
                     </div>
                     <div class="editor-field">
-                        <label>Description</label>
+                        <label for="site-description">Description</label>
                         <textarea id="site-description" rows="3">${escapeHtml(site.description || '')}</textarea>
                     </div>
                     <div class="editor-field">
-                        <label>Language</label>
+                        <label for="site-language">Language</label>
                         <select id="site-language">
                             <option value="en" ${site.language === 'en' ? 'selected' : ''}>English</option>
                             <option value="de" ${site.language === 'de' ? 'selected' : ''}>German</option>
@@ -997,7 +1041,7 @@
                     <div class="block-card-actions" onclick="event.stopPropagation()">
                         <button class="block-action-btn" onclick="moveBlock('${block.id}',-1)" ${canUp ? '' : 'disabled'} title="Move up">↑</button>
                         <button class="block-action-btn" onclick="moveBlock('${block.id}',1)" ${canDown ? '' : 'disabled'} title="Move down">↓</button>
-                        <button class="block-action-btn block-delete" onclick="removeBlock('${block.id}')" title="Delete">✕</button>
+                        <button class="block-action-btn block-action-btn-icon block-delete" onclick="removeBlock('${block.id}')" title="Delete">✕</button>
                     </div>
                 </div>
                 ${isExpanded ? `<div class="block-card-body">${renderBlockEditForm(block)}</div>` : ''}
@@ -1051,15 +1095,15 @@
 
                 <div class="editor-fields">
                     <div class="editor-field">
-                        <label>Slug</label>
+                        <label for="page-slug">Slug</label>
                         <input type="text" id="page-slug" value="${escapeHtml(slug)}" ${page ? 'readonly' : ''} placeholder="my-page">
                     </div>
                     <div class="editor-field">
-                        <label>Title</label>
+                        <label for="field-title">Title</label>
                         <input type="text" id="field-title" value="${escapeHtml(title)}" placeholder="Page Title">
                     </div>
                     <div class="editor-field">
-                        <label>Template</label>
+                        <label for="page-template">Template</label>
                         <select id="page-template">
                             <option value="default" ${tmpl === 'default' ? 'selected' : ''}>Default</option>
                             ${templateOptions}
@@ -1147,6 +1191,8 @@
 
     // ── Page Actions ─────────────────────────────────────────
 
+    let _previouslyAutoGeneratedSlug = '';
+
     window.showCreatePageModal = function () {
         contentArea.insertAdjacentHTML('beforeend', `
             <div class="modal-overlay" id="create-page-modal">
@@ -1157,11 +1203,11 @@
                     </div>
                     <div class="modal-body">
                         <div class="editor-field">
-                            <label>Slug (required)</label>
+                            <label for="new-page-slug">Slug (required)</label>
                             <input type="text" id="new-page-slug" placeholder="my-new-page">
                         </div>
                         <div class="editor-field">
-                            <label>Title</label>
+                            <label for="new-page-title">Title</label>
                             <input type="text" id="new-page-title" placeholder="My New Page">
                         </div>
                     </div>
@@ -1171,6 +1217,20 @@
                     </div>
                 </div>
             </div>`);
+
+        // Auto-generate slug from title
+        const titleInput = document.getElementById('new-page-title');
+        const slugInput = document.getElementById('new-page-slug');
+        if (titleInput && slugInput) {
+            titleInput.addEventListener('input', function () {
+                const currentSlug = slugInput.value.trim();
+                const autoSlug = this.value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+                if (!currentSlug || currentSlug === _previouslyAutoGeneratedSlug) {
+                    slugInput.value = autoSlug;
+                    _previouslyAutoGeneratedSlug = autoSlug;
+                }
+            });
+        }
     };
 
     window.closeModal = function () {
@@ -1181,7 +1241,7 @@
         const slug  = document.getElementById('new-page-slug').value.trim();
         const title = document.getElementById('new-page-title').value.trim();
 
-        if (!slug) { alert('Slug is required.'); return; }
+        if (!slug) { showToast('Slug is required.', 'error'); return; }
 
         // Load templates from site config to set a default template
         await store.loadSiteConfig();
@@ -1199,7 +1259,7 @@
         if (result?.success) {
             router.navigate('#/pages/' + slug);
         } else {
-            alert(result?.message || 'Failed to create page.');
+            showToast(result?.message || 'Failed to create page.', 'error');
         }
     };
 
@@ -1219,6 +1279,7 @@
 
         if (result?.success) {
             showToast('Page saved successfully.', 'success');
+            markClean();
         } else {
             showToast(result?.message || 'Failed to save page.', 'error');
         }
@@ -1231,7 +1292,7 @@
         if (result?.success) {
             router.navigate('#/pages');
         } else {
-            alert(result?.message || 'Failed to delete page.');
+            showToast(result?.message || 'Failed to delete page.', 'error');
         }
     };
 
@@ -1909,14 +1970,14 @@
         return `
             <h4>Step 1: Basic Info</h4>
             <div class="form-field">
-                <label>Name (slug) <span class="required">*</span></label>
-                <input type="text" id="wizard-col-name" value="${escapeHtml(collectionWizardState.name)}" placeholder="my-collection" oninput="collectionWizardState.name = this.value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-')">
-                <div class="help-text">Unique identifier using lowercase letters, numbers, hyphens and underscores.</div>
+                <label for="wizard-col-name">Name (slug) <span class="required">*</span></label>
+                <input type="text" id="wizard-col-name" value="${escapeHtml(collectionWizardState.name)}" placeholder="my-collection" aria-describedby="wizard-col-name-help" oninput="collectionWizardState.name = this.value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-')">
+                <div class="help-text" id="wizard-col-name-help">Unique identifier using lowercase letters, numbers, hyphens and underscores.</div>
             </div>
             <div class="form-field">
-                <label>Title</label>
-                <input type="text" id="wizard-col-title" value="${escapeHtml(collectionWizardState.title)}" placeholder="My Collection">
-                <div class="help-text">Display name for the collection.</div>
+                <label for="wizard-col-title">Title</label>
+                <input type="text" id="wizard-col-title" value="${escapeHtml(collectionWizardState.title)}" placeholder="My Collection" aria-describedby="wizard-col-title-help">
+                <div class="help-text" id="wizard-col-title-help">Display name for the collection.</div>
             </div>`;
     }
 
@@ -2344,7 +2405,10 @@
         const required = schema.required ? 'required' : '';
         const requiredMark = schema.required ? '<span class="required">*</span>' : '';
         const placeholder = schema.placeholder ? `placeholder="${escapeHtml(schema.placeholder)}"` : '';
-        const helpText = schema.help ? `<div class="help-text">${escapeHtml(schema.help)}</div>` : '';
+        const fieldId = 'field-' + escapeHtml(name);
+        const helpId = fieldId + '-help';
+        const helpText = schema.help ? `<div class="help-text" id="${helpId}">${escapeHtml(schema.help)}</div>` : '';
+        const ariaDescribedby = schema.help ? ` aria-describedby="${helpId}"` : '';
         const readonly = schema.readonly ? 'readonly' : '';
         const maxlength = schema.maxlength ? `maxlength="${schema.maxlength}"` : '';
         const widthClass = schema.width === '100%' ? ' full-width' : '';
@@ -2448,9 +2512,15 @@
                 inputHtml = `<input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly}>`;
         }
 
+        // Inject aria-describedby into input HTML
+        let enhancedInput = inputHtml;
+        if (schema.help && ariaDescribedby) {
+            // Insert aria-describedby before the closing '>' of the first tag
+            enhancedInput = enhancedInput.replace(/^<([a-zA-Z0-9_-]+)/, '$1' + ariaDescribedby);
+        }
         return `<div class="form-field${widthClass}">
             <label for="field-${escapeHtml(name)}">${escapeHtml(schema.label)} ${requiredMark}</label>
-            ${inputHtml}
+            ${enhancedInput}
             ${helpText}
         </div>`;
     }
@@ -3960,15 +4030,25 @@
     /**
      * Show a full-screen loading overlay.
      */
-    function showLoading() {
+    let _loadingAbort = null;
+
+    function showLoading(withCancel) {
         let overlay = document.querySelector('.loading-overlay');
         if (!overlay) {
             overlay = document.createElement('div');
             overlay.className = 'loading-overlay';
             overlay.setAttribute('role', 'status');
             overlay.setAttribute('aria-label', 'Loading');
+
+            let cancelButton = '';
+            if (withCancel) {
+                cancelButton = '<button class="loading-cancel-btn" onclick="cancelLoading()">Cancel</button>';
+                _loadingAbort = false;
+            }
+
             overlay.innerHTML = '<div class="spinner" aria-hidden="true"></div>'
-                + '<span class="sr-only">Loading…</span>';
+                + '<span class="sr-only">Loading…</span>'
+                + cancelButton;
             document.body.appendChild(overlay);
         }
     }
@@ -3979,7 +4059,13 @@
     function hideLoading() {
         const overlay = document.querySelector('.loading-overlay');
         if (overlay) overlay.remove();
+        _loadingAbort = null;
     }
+
+    window.cancelLoading = function () {
+        _loadingAbort = true;
+        hideLoading();
+    };
 
     /**
      * Copy a URL to clipboard and show visual feedback.
@@ -4255,7 +4341,7 @@
         document.getElementById('preset-modal')?.remove();
     };
 
-    window.loadPreset = function (presetKey) {
+    window.loadPreset = async function (presetKey) {
         const preset = BLUEPRINT_PRESETS[presetKey];
         if (!preset) return;
 
@@ -4265,7 +4351,7 @@
 
         if (duplicates.length > 0) {
             const dupNames = duplicates.map(d => d.name).join('", "');
-            const proceed = confirm(
+            const proceed = await showConfirm(
                 `The following fields already exist and will be skipped: "${dupNames}".\n\nContinue loading the preset?`
             );
             if (!proceed) return;
@@ -4679,7 +4765,7 @@
     };
 
     window.deletePlugin = async function(slug, name) {
-        if (!confirm(`Are you sure you want to delete "${name}"? This will remove all plugin files.`)) return;
+        if (!await showConfirm(`Are you sure you want to delete "${name}"? This will remove all plugin files.`)) return;
         try {
             showLoading();
             await api.post(api.path('api/plugins/delete'), { slug });
@@ -4738,7 +4824,7 @@
     };
 
     window.applyUpdate = async function(version) {
-        if (!confirm(`Apply update v${version}? A backup will be created automatically.`)) return;
+        if (!await showConfirm(`Apply update v${version}? A backup will be created automatically.`)) return;
         const statusEl = document.getElementById('update-status');
         if (!statusEl) return;
         statusEl.innerHTML = '<div class="alert alert-info">Applying update...</div>';

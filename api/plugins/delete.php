@@ -13,20 +13,22 @@ use gestalt\PluginManager;
 
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: Application/json');
+header('Content-Type: application/json');
 
 Auth::requirePermission('admin');
 
 $request = Request::create();
-// only allow DELETE requests
+// Only allow DELETE requests
 if ($request->method() !== 'DELETE') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
     exit;
 }
 
+Csrf::require();
+
 try {
-    // extract slug from the request path
+    // Extract slug from the request path
     $path = $request->path();
     $segments = array_filter(explode('/', ltrim($path, '/')));
     // Expected: api/plugins/{slug}

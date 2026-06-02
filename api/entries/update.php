@@ -8,17 +8,16 @@ declare(strict_types=1);
  * Updates an existing entry in a collection with input validation.
  */
 
-// bootstrap gestalt core
+// Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: Application/json');
+header('Content-Type: application/json');
 
 Auth::requirePermission('entry.edit');
 
 $request = Request::create();
 if ($request->method() !== 'POST' && $request->method() !== 'PUT') {
-    http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'method not allowed.']);
+    JsonResponse::methodNotAllowed();
     exit;
 }
 
@@ -79,107 +78,120 @@ if ($status !== null) {
     $status = in_array($status, ['draft', 'published'], true) ? $status : 'published';
 }
 
-try {
-    $collection = Collection::findByName($collectionName);
+// Rate limit: 60 attempts per 60 seconds
+if (!RateLimiter::attempt('entry-update', 60, 60)) {
+    http_response_code(429);
+    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
+    exit;
+}
 
-    if (!$collection) {
-        http_response_code(404);
-        echo json_encode([
-            'success' => false,
-            'message' => 'collection not found.',
-        ]);
-        exit;
-    }
+$collection = Collection::findByName($collectionName);
 
-    // Find entry by ID (filename without extension) or slug
-    $entry = $collection->entries()->findById($entryId);
+if (!$collection) {
+    http_response_code(404);
+    echo json_encode([
+        'success' => false,
+        'message' => 'Collection not found.',
+    ]);
+    exit;
+}
 
-    // Try finding by slug if not found by ID
-    if (!$entry) {
-        $entry = $collection->find($entryId);
-    }
+// Find entry by ID (filename without extension) or slug
+$entry = $collection->entries()->findById($entryId);
 
-    if (!$entry) {
-        http_response_code(404);
-        echo json_encode([
-            'success' => false,
-            'message' => 'entry not found.',
-        ]);
-        exit;
-    }
+// Try finding by slug if not found by ID
+if (!$entry) {
+    $entry = $collection->find($entryId);
+}
 
-    // Build update data - only update provided fields
-    $data = [];
-    if ($title !== null) $data['title'] = trim($title);
-    if ($date !== null) $data['date'] = trim($date);
-    if ($excerpt !== null) $data['excerpt'] = trim($excerpt);
-    if ($content !== null) $data['content'] = trim($content);
-    if ($image !== null) $data['image'] = trim($image);
-    if ($tags !== null) $data['tags'] = trim($tags);
-    if ($status !== null) $data['status'] = trim($status);
+if (!$entry) {
+    http_response_code(404);
+    echo json_encode([
+        'success' => false,
+        'message' => 'entry not found.',
+    ]);
+    exit;
+}
 
-    // Add any additional custom fields from POST (blueprint-defined fields)
-    $knownFields = ['collection', 'entryId', '_slug', 'title', 'date', 'slug', 'excerpt', 'content', 'image', 'tags', 'status', '_csrf_token', 'blueprint'];
-    foreach ($_POST as $key => $value) {
-        if (!in_array($key, $knownFields) && !str_starts_with($key, '_')) {
-            $data[$key] = is_array($value) ? $value : trim($value);
-        }
-    }
+// Build update data - only update provided fields
+$data = [];
+if ($title !== null) $data['title'] = trim($title);
+if ($date !== null) $data['date'] = trim($date);
+if ($excerpt !== null) $data['excerpt'] = trim($excerpt);
+if ($content !== null) $data['content'] = trim($content);
+if ($image !== null) $data['image'] = trim($image);
+if ($tags !== null) $data['tags'] = trim($tags);
+if ($status !== null) $data['status'] = trim($status);
 
-    // Validate against collection blueprint
-    if (!empty($data)) {
-        $blueprint = $collection->blueprint();
-        if ($blueprint) {
-            $validationResult = $blueprint->validate($data);
-            if (!$validationResult['valid']) {
-                http_response_code(400);
-                echo json_encode([
-                    'success' => false,
-                    'message' => 'Validation failed.',
-                    'errors' => $validationResult['errors'],
-                ]);
-                exit;
+// Add any additional custom fields from POST (blueprint-defined fields)
+$knownFields = ['collection', 'entryId', '_slug', 'title', 'date', 'slug', 'excerpt', 'content', 'image', 'tags', 'status', '_csrf_token', 'blueprint'];
+foreach ($_POST as $key => $value) {
+    if (!in_array($key, $knownFields) && !str_starts_with($key, '_')) {
+        if (is_array($value)) {
+            $data[$key] = $value;
+        } else {
+            $value = trim($value);
+            if (preg_match('/\b(html|content|body|markdown|richtext)\b/i', $key)) {
+                $data[$key] = Sanitizer::html($value);
+            } else {
+                $data[$key] = Sanitizer::string($value, 65535);
             }
         }
     }
+}
 
-    // Handle slug change (rename file)
-    if ($slug !== null && trim($slug) !== '') {
-        $newSlug = preg_replace('/[^a-z0-9_-]/', '-', strtolower(trim($slug)));
-        $newSlug = trim($newSlug, '-');
-        $dateStr = $data['date'] ?? $entry->get('date', date('Y-m-d'));
-        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateStr)) {
-            $dateStr = date('Y-m-d');
-        }
-        $newFilename = "{$dateStr}.{$newSlug}.md";
-        $success = $entry->saveAs($newFilename);
-        if (!$success) {
-            http_response_code(500);
-            echo json_encode(['success' => false, 'message' => 'Failed to save entry to disk. Check file permissions.']);
-            exit;
-        }
-    } else {
-        $success = $entry->save($data);
-        if (!$success) {
-            http_response_code(500);
-            echo json_encode(['success' => false, 'message' => 'Failed to save entry to disk. Check file permissions.']);
+// Validate against collection blueprint
+if (!empty($data)) {
+    $blueprint = $collection->blueprint();
+    if ($blueprint) {
+        $validationResult = $blueprint->validate($data);
+        if (!$validationResult['valid']) {
+            http_response_code(400);
+            echo json_encode([
+                'success' => false,
+                'message' => 'Validation failed.',
+                'errors' => $validationResult['errors'],
+            ]);
             exit;
         }
     }
-
-    // Dispatch event
-    Events::dispatch('entry.updated', $entry);
-
-    echo json_encode([
-        'success' => true,
-        'message' => 'entry updated successfully.',
-        'data' => $entry->toArray(),
-    ]);
-} catch (\Exception $e) {
-    http_response_code(500);
-    echo json_encode([
-        'success' => false,
-        'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
-        'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
-    ]);
 }
+
+// Handle slug change (rename file)
+if ($slug !== null && trim($slug) !== '') {
+    $newSlug = preg_replace('/[^a-z0-9_-]/', '-', strtolower(trim($slug)));
+    $newSlug = trim($newSlug, '-');
+    $dateStr = $data['date'] ?? $entry->get('date', date('Y-m-d'));
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateStr)) {
+        $dateStr = date('Y-m-d');
+    }
+    $newFilename = "{$dateStr}.{$newSlug}.md";
+    $success = $entry->saveAs($newFilename);
+    if (!$success) {
+        http_response_code(500);
+        echo json_encode(['success' => false, 'message' => 'Failed to save entry to disk. Check file permissions.']);
+        exit;
+    }
+} else {
+    $result = $entry->save($data);
+    if (is_array($result)) {
+        // Validation errors returned
+        http_response_code(422);
+        echo json_encode(['success' => false, 'message' => 'Validation failed.', 'errors' => $result['errors'] ?? []]);
+        exit;
+    }
+    if (!$result) {
+        http_response_code(500);
+        echo json_encode(['success' => false, 'message' => 'Failed to save entry to disk. Check file permissions.']);
+        exit;
+    }
+}
+
+// Dispatch event
+Events::dispatch('entry.updated', $entry);
+
+echo json_encode([
+    'success' => true,
+    'message' => 'entry updated successfully.',
+    'data' => $entry->toArray(),
+]);

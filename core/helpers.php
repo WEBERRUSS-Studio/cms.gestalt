@@ -6,16 +6,18 @@ use gestalt\Application;
 use gestalt\Cache;
 use gestalt\Events;
 use gestalt\Html;
+use gestalt\Locale;
 use gestalt\Log;
 use gestalt\Plugin;
 use gestalt\PluginManager;
 use gestalt\Renderer;
+use gestalt\Translator;
 use gestalt\Updater;
 
 /**
  * gestalt - Helper Functions
  *
- * global helper functions for gestalt.
+ * Global helper functions for gestalt.
  */
 
 if (!function_exists('snippet')) {
@@ -53,7 +55,7 @@ if (!function_exists('app')) {
     /**
      * Get the application container instance.
      *
-     * @return application
+     * @return Application
      */
     function app(): Application
     {
@@ -137,7 +139,7 @@ if (!function_exists('asset')) {
 /**
  * Global helper: get the cache singleton instance.
  *
- * @return cache
+ * @return Cache
  */
 if (!function_exists('cache')) {
     function cache(): Cache
@@ -167,9 +169,9 @@ if (!function_exists('plugin')) {
      * Get a plugin instance by slug or the plugin manager.
      *
      * @param string|null $slug Plugin slug. If null, returns the plugin manager.
-     * @return plugin|plugin_manager|null
+     * @return Plugin|PluginManager|null
      */
-    function plugin(?string $slug = null): Plugin|plugin_manager|null
+    function plugin(?string $slug = null): Plugin|PluginManager|null
     {
         $manager = PluginManager::instance();
         if ($slug === null) {
@@ -189,9 +191,9 @@ if (!function_exists('cms_version')) {
     function cms_version(?string $key = null): string|int|null
     {
         return match($key) {
-            'code' => defined('CMS_VERSION_CODE') ? CMS_VERSION_CODE : null,
+            'code' => defined('GESTALT_VERSION_CODE') ? GESTALT_VERSION_CODE : null,
             'date' => defined('CMS_RELEASE_DATE') ? CMS_RELEASE_DATE : null,
-            default => defined('CMS_VERSION') ? CMS_VERSION : null,
+            default => defined('GESTALT_VERSION') ? GESTALT_VERSION : null,
         };
     }
 }
@@ -200,7 +202,7 @@ if (!function_exists('plugin_manager')) {
     /**
      * Get the plugin manager singleton.
      *
-     * @return plugin_manager
+     * @return PluginManager
      */
     function plugin_manager(): PluginManager
     {
@@ -208,11 +210,158 @@ if (!function_exists('plugin_manager')) {
     }
 }
 
+if (!function_exists('__')) {
+    /**
+     * Translate a string using the Translator.
+     *
+     * @param string $key The translation key.
+     * @param array $params Optional placeholder substitution parameters.
+     * @param string|null $locale Optional locale override.
+     * @return string The translated string.
+     */
+    function __(string $key, array $params = [], ?string $locale = null): string
+    {
+        return Translator::translate($key, $params, $locale);
+    }
+}
+
+if (!function_exists('_e')) {
+    /**
+     * Echo a translated string.
+     *
+     * @param string $key The translation key.
+     * @param array $params Optional placeholder substitution parameters.
+     * @param string|null $locale Optional locale override.
+     */
+    function _e(string $key, array $params = [], ?string $locale = null): void
+    {
+        echo Translator::translate($key, $params, $locale);
+    }
+}
+
+if (!function_exists('_n')) {
+    /**
+     * Translate with plural support (singular/plural + count).
+     *
+     * @param string $singular Translation key for singular form.
+     * @param string $plural Translation key for plural form.
+     * @param int $count The count determining plurality.
+     * @param array $params Optional placeholder substitution parameters.
+     * @return string The translated string.
+     */
+    function _n(string $singular, string $plural, int $count, array $params = []): string
+    {
+        return Translator::plural($singular, $plural, $count, $params);
+    }
+}
+
+if (!function_exists('formatDate')) {
+    /**
+     * Format a date string in a locale-aware manner.
+     *
+     * Uses IntlDateFormatter when the intl extension is available,
+     * falls back to strftime with locale setting.
+     *
+     * @param string $date The date string to format.
+     * @param string $format Format style: 'long' (default) or 'medium'.
+     * @return string The formatted date string.
+     */
+    function formatDate(string $date, string $format = 'long'): string
+    {
+        $timestamp = strtotime($date);
+        if ($timestamp === false) {
+            return $date;
+        }
+
+        $locale = Locale::current();
+
+        if (extension_loaded('intl')) {
+            $formatter = new \IntlDateFormatter(
+                $locale,
+                $format === 'long' ? \IntlDateFormatter::LONG : \IntlDateFormatter::MEDIUM,
+                \IntlDateFormatter::NONE
+            );
+            $result = $formatter->format($timestamp);
+            return $result !== false ? $result : $date;
+        }
+
+        // Fallback when intl is not available
+        setlocale(LC_TIME, $locale);
+        $fmt = $format === 'long' ? '%B %e, %Y' : '%b %e, %Y';
+        $result = strftime($fmt, $timestamp);
+        return $result !== false ? $result : $date;
+    }
+}
+
+if (!function_exists('atomicFilePutContents')) {
+    /**
+     * Atomically write data to a file using a temp file and rename.
+     *
+     * Writes to a temporary file in the same directory, then atomically
+     * renames it to the target filename to prevent partial writes.
+     * Supports LOCK_EX via flock() on the temp file before writing.
+     *
+     * @param string $filename The target file path.
+     * @param string $data The data to write.
+     * @param int $flags Optional flags (LOCK_EX supported).
+     * @return int|false Number of bytes written, or false on failure.
+     */
+    function atomicFilePutContents(string $filename, string $data, int $flags = 0): int|false
+    {
+        $dir = dirname($filename);
+        if (!is_dir($dir)) {
+            if (!mkdir($dir, 0755, true)) {
+                return false;
+            }
+        }
+
+        // Create temp file in the same directory for atomic rename
+        $tmpFile = tempnam($dir, '.atomic_');
+        if ($tmpFile === false) {
+            return false;
+        }
+
+        $handle = @fopen($tmpFile, 'w');
+        if ($handle === false) {
+            @unlink($tmpFile);
+            return false;
+        }
+
+        // Apply LOCK_EX if requested
+        if ($flags & LOCK_EX) {
+            flock($handle, LOCK_EX);
+        }
+
+        $bytes = @fwrite($handle, $data);
+        if ($bytes === false) {
+            fclose($handle);
+            @unlink($tmpFile);
+            return false;
+        }
+
+        fflush($handle);
+
+        if ($flags & LOCK_EX) {
+            flock($handle, LOCK_UN);
+        }
+
+        fclose($handle);
+
+        // Atomic rename to target
+        if (!@rename($tmpFile, $filename)) {
+            @unlink($tmpFile);
+            return false;
+        }
+
+        return $bytes;
+    }
+}
+
 if (!function_exists('updater')) {
     /**
      * Get the updater singleton.
      *
-     * @return updater
+     * @return Updater
      */
     function updater(): Updater
     {

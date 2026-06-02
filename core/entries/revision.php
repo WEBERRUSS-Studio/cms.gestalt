@@ -117,7 +117,7 @@ class Revision
      */
     protected function getRevisionDir(): string
     {
-        return BASE_PATH . '/content/revisions/' . $this->collectionName . '/' . $this->entrySlug;
+        return CONTENT_REVISIONS_DIR . '/' . $this->collectionName . '/' . $this->entrySlug;
     }
 
     /**
@@ -130,6 +130,43 @@ class Revision
     }
 
     /**
+     * Prune old revisions beyond the configured maxVersions limit.
+     * Deletes the oldest revision files until the count is within the limit.
+     */
+    protected function pruneOldRevisions(): void
+    {
+        $maxVersions = app()->config('revisions.maxVersions', 50);
+        if ($maxVersions <= 0) {
+            return;
+        }
+
+        $revisionDir = $this->getRevisionDir();
+        if (!is_dir($revisionDir)) {
+            return;
+        }
+
+        $files = [];
+        foreach (scandir($revisionDir) as $file) {
+            if (str_ends_with($file, '.json')) {
+                $files[] = $file;
+            }
+        }
+
+        if (count($files) <= $maxVersions) {
+            return;
+        }
+
+        // Sort by version number ascending so we delete oldest first
+        sort($files);
+        $toDelete = count($files) - $maxVersions;
+
+        for ($i = 0; $i < $toDelete; $i++) {
+            $path = $revisionDir . '/' . $files[$i];
+            @unlink($path);
+        }
+    }
+
+    /**
      * Save this revision to disk.
      */
     protected function saveToFile(): bool
@@ -137,7 +174,9 @@ class Revision
         $revisionDir = $this->getRevisionDir();
 
         if (!is_dir($revisionDir)) {
-            mkdir($revisionDir, 0755, true);
+            if (!mkdir($revisionDir, 0755, true)) {
+                return false;
+            }
         }
 
         $data = [
@@ -151,7 +190,7 @@ class Revision
         ];
 
         $filePath = $this->getRevisionFilePath();
-        return file_put_contents($filePath, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)) !== false;
+        return atomicFilePutContents($filePath, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), LOCK_EX) !== false;
     }
 
     /**
@@ -194,7 +233,7 @@ class Revision
      * @param entry $entry The entry to save a revision for.
      * @param string $by The username of the user making the change.
      * @param string $summary A human-readable summary of what changed.
-     * @return revision The newly created revision instance.
+     * @return Revision The newly created revision instance.
      */
     public static function save(collection $collection, entry $entry, string $by = 'admin', string $summary = ''): self
     {
@@ -211,7 +250,13 @@ class Revision
         );
 
         // Save to disk
-        $revision->saveToFile();
+        $saved = $revision->saveToFile();
+        if (!$saved) {
+            throw new \RuntimeException('Failed to save revision file for: ' . $entry->slug());
+        }
+
+        // Prune oldest revisions if count exceeds maxVersions
+        $revision->pruneOldRevisions();
 
         // Dispatch event
         Events::dispatch('entry.revisionCreated', [
@@ -235,7 +280,7 @@ class Revision
     public static function getHistory(collection $collection, string $entrySlug): array
     {
         $revisions = [];
-        $revisionDir = BASE_PATH . '/content/revisions/' . $collection->slug() . '/' . $entrySlug;
+        $revisionDir = CONTENT_REVISIONS_DIR . '/' . $collection->slug() . '/' . $entrySlug;
 
         if (!is_dir($revisionDir)) {
             return $revisions;
@@ -244,8 +289,15 @@ class Revision
         foreach (scandir($revisionDir) as $file) {
             if (str_ends_with($file, '.json')) {
                 $filePath = $revisionDir . '/' . $file;
-                $data = json_decode(file_get_contents($filePath), true);
-                if ($data && isset($data['version'])) {
+                $raw = @file_get_contents($filePath);
+                if ($raw === false) {
+                    throw new \RuntimeException('Cannot read revision file: ' . $filePath);
+                }
+                $data = json_decode($raw, true);
+                if ($data === null) {
+                    throw new \RuntimeException('Invalid revision data in file: ' . $filePath);
+                }
+                if (isset($data['version'])) {
                     $revisions[] = self::fromArray($data);
                 }
             }
@@ -269,7 +321,7 @@ class Revision
      */
     public static function getVersion(collection $collection, string $entrySlug, int $version): ?self
     {
-        $revisionDir = BASE_PATH . '/content/revisions/' . $collection->slug() . '/' . $entrySlug;
+        $revisionDir = CONTENT_REVISIONS_DIR . '/' . $collection->slug() . '/' . $entrySlug;
 
         if (!is_dir($revisionDir)) {
             return null;
@@ -282,8 +334,12 @@ class Revision
             return null;
         }
 
-        $data = json_decode(file_get_contents($filePath), true);
-        if (!$data || !isset($data['version'])) {
+        $raw = @file_get_contents($filePath);
+        if ($raw === false) {
+            throw new \RuntimeException('Cannot read revision file: ' . $filePath);
+        }
+        $data = json_decode($raw, true);
+        if ($data === null || !isset($data['version'])) {
             return null;
         }
 
@@ -299,7 +355,7 @@ class Revision
      */
     public static function count(collection $collection, string $entrySlug): int
     {
-        $revisionDir = BASE_PATH . '/content/revisions/' . $collection->slug() . '/' . $entrySlug;
+        $revisionDir = CONTENT_REVISIONS_DIR . '/' . $collection->slug() . '/' . $entrySlug;
 
         if (!is_dir($revisionDir)) {
             return 0;

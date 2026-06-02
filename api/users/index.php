@@ -10,36 +10,27 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: Application/json');
+header('Content-Type: application/json');
 
 Auth::requirePermission('user.manage');
 
-try {
-    $config = (include SITE_DIR . '/config.php');
-    $users = $config['users'] ?? [];
+$config = (include SITE_DIR . '/config.php');
+$users = $config['users'] ?? [];
 
-    $safeUsers = [];
-    foreach ($users as $user) {
-        $safeUsers[] = [
-            'username' => $user['username'] ?? '',
-            'email'    => $user['email'] ?? '',
-            'role'     => $user['role'] ?? 'user',
-            'enabled'  => $user['enabled'] ?? true,
-        ];
-    }
-
-    echo json_encode([
-        'success' => true,
-        'data'    => [
-            'users' => $safeUsers,
-            'count' => count($safeUsers),
-        ]
-    ]);
-} catch (\Exception $e) {
-    http_response_code(500);
-    echo json_encode([
-        'success' => false,
-        'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
-        'error'   => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
-    ]);
+$safeUsers = [];
+foreach ($users as $user) {
+    $safeUsers[] = [
+        'username' => $user['username'] ?? '',
+        'email'    => $user['email'] ?? '',
+        'role'     => $user['role'] ?? 'user',
+        'enabled'  => $user['enabled'] ?? true,
+    ];
 }
+
+echo json_encode([
+    'success' => true,
+    'data'    => [
+        'users' => $safeUsers,
+        'count' => count($safeUsers),
+    ]
+]);

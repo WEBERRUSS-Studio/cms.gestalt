@@ -8,23 +8,22 @@ declare(strict_types=1);
  * Creates a new Collection with input validation.
  */
 
-// bootstrap gestalt core
+// Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: Application/json');
+header('Content-Type: application/json');
 
 Auth::requirePermission('collection.create');
 
 $request = Request::create();
 if ($request->method() !== 'POST') {
-    http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
+    JsonResponse::methodNotAllowed();
     exit;
 }
 
 Csrf::require();
 
-// validate input using validator class
+// Validate input using validator class
 $validator = new Validator([
     'name'          => $request->post('name', ''),
     'title'         => $request->post('title', ''),
@@ -69,53 +68,45 @@ if ($name === '') {
     exit;
 }
 
-try {
-    $collection = new Collection($name);
+$collection = new Collection($name);
 
-    if ($collection->exists()) {
-        http_response_code(409);
-        echo json_encode([
-            'success' => false,
-            'message' => 'A collection with this name already exists.',
-        ]);
-        exit;
-    }
-
-    // Ensure fields is an array
-    if (is_string($fields)) {
-        $fields = array_filter(array_map('trim', explode(',', $fields)));
-    }
-
-    // Create the collection
-    $collection->config = [
-        'name' => $title ?: ucfirst($name),
-        'template' => $template ?: $name,
-        'entryTemplate' => $entryTemplate ?: '',
-        'fields' => $fields,
-    ];
-
-    $success = $collection->createDirectory();
-    if (!$success) {
-        http_response_code(500);
-        echo json_encode(['success' => false, 'message' => 'Failed to create collection directory. Check file permissions.']);
-        exit;
-    }
-
-    // Invalidate cache
-    cache()->forget('collection:entries:' . $name);
-    cache()->forget('collection:published:' . $name);
-    cache()->forget('collections:list');
-
-    echo json_encode([
-        'success' => true,
-        'message' => 'collection created successfully.',
-        'data' => $collection->toArray(),
-    ]);
-} catch (\Exception $e) {
-    http_response_code(500);
+if ($collection->exists()) {
+    http_response_code(409);
     echo json_encode([
         'success' => false,
-        'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
-        'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
+        'message' => 'A collection with this name already exists.',
     ]);
+    exit;
 }
+
+// Ensure fields is an array
+if (is_string($fields)) {
+    $fields = array_filter(array_map('trim', explode(',', $fields)));
+}
+
+// Create the collection
+$collection->config = [
+    'name' => $title ?: ucfirst($name),
+    'template' => $template ?: $name,
+    'entryTemplate' => $entryTemplate ?: '',
+    'fields' => $fields,
+];
+
+$success = $collection->createDirectory();
+if (!$success) {
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Failed to create collection directory. Check file permissions.']);
+    exit;
+}
+
+// Invalidate cache
+cache()->forget('collection:entries:' . $name);
+cache()->forget('collection:published:' . $name);
+cache()->forget('collections:list');
+
+http_response_code(201);
+echo json_encode([
+    'success' => true,
+    'message' => 'Collection created successfully.',
+    'data' => $collection->toArray(),
+]);

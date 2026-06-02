@@ -1,2 +1,33 @@
 .cache/
 .logs/
+
+# User data
+content/
+uploads/
+
+# Site configuration (contains credentials)
+site/config.php
+
+# Environment overrides
+.env
+*.local.php
+
+# Logs
+*.log
+
+# Cache
+core/cache/rate_limits/
+
+# Composer
+/vendor/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor/IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~

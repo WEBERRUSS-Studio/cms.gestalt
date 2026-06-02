@@ -35,6 +35,67 @@ class TrashedEntry
         $this->filename = $filename;
         $this->deletedBy = $deletedBy;
         $this->deletedAt = $deletedAt ?? time();
+
+        // Prune expired trash entries on construction
+        self::pruneExpiredTrash();
+    }
+
+    /**
+     * Prune trashed entries that have exceeded the configured retention period.
+     * Deletes both the trash metadata and the associated content file.
+     */
+    public static function pruneExpiredTrash(): void
+    {
+        $retentionDays = app()->config('trash.retentionDays', 30);
+        if ($retentionDays <= 0) {
+            return;
+        }
+
+        $cutoff = time() - ($retentionDays * 86400);
+        $trashBase = CONTENT_TRASH_DIR;
+
+        if (!is_dir($trashBase)) {
+            return;
+        }
+
+        foreach (scandir($trashBase) as $collection) {
+            if (in_array($collection, ['.', '..'], true)) {
+                continue;
+            }
+
+            $collectionTrashDir = $trashBase . '/' . $collection;
+            if (!is_dir($collectionTrashDir)) {
+                continue;
+            }
+
+            foreach (scandir($collectionTrashDir) as $metadataFile) {
+                if (!str_ends_with($metadataFile, '.trash.json')) {
+                    continue;
+                }
+
+                $metadataPath = $collectionTrashDir . '/' . $metadataFile;
+                $content = @file_get_contents($metadataPath);
+                if ($content === false) {
+                    continue;
+                }
+
+                $data = json_decode($content, true);
+                if (!is_array($data) || !isset($data['deletedAt'])) {
+                    continue;
+                }
+
+                if ((int)$data['deletedAt'] < $cutoff) {
+                    // Delete the associated content file if it exists in trash
+                    $basename = basename($metadataFile, '.trash.json');
+                    $mdFile = $collectionTrashDir . '/' . $basename;
+                    if (file_exists($mdFile)) {
+                        @unlink($mdFile);
+                    }
+                    // Delete the metadata file
+                    @unlink($metadataPath);
+                }
+            }
+        }
     }
 
     /**
@@ -94,7 +155,7 @@ class TrashedEntry
      */
     protected function getTrashFilePath(): string
     {
-        $trashDir = BASE_PATH . '/content/trash/' . $this->collectionName;
+        $trashDir = CONTENT_TRASH_DIR . '/' . $this->collectionName;
         return $trashDir . '/' . $this->getMetadataFilename();
     }
 
@@ -111,10 +172,12 @@ class TrashedEntry
      */
     protected function saveMetadata(): bool
     {
-        $trashDir = BASE_PATH . '/content/trash/' . $this->collectionName;
+        $trashDir = CONTENT_TRASH_DIR . '/' . $this->collectionName;
 
         if (!is_dir($trashDir)) {
-            mkdir($trashDir, 0755, true);
+            if (!mkdir($trashDir, 0755, true)) {
+                return false;
+            }
         }
 
         $data = [
@@ -125,7 +188,7 @@ class TrashedEntry
         ];
 
         $filePath = $this->getTrashFilePath();
-        return file_put_contents($filePath, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)) !== false;
+        return atomicFilePutContents($filePath, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), LOCK_EX) !== false;
     }
 
     /**
@@ -163,11 +226,11 @@ class TrashedEntry
      */
     public function restore(): bool
     {
-        $trashDir = BASE_PATH . '/content/trash/' . $this->collectionName;
+        $trashDir = CONTENT_TRASH_DIR . '/' . $this->collectionName;
         $trashFilePath = $trashDir . '/' . basename($this->filename) . '.trash.json';
 
         // Find the actual trashed file - it may be in the collection directory or trash directory
-        $collectionDir = BASE_PATH . '/content/collections/' . $this->collectionName;
+        $collectionDir = CONTENT_COLLECTIONS_DIR . '/' . $this->collectionName;
         $originalFilePath = $collectionDir . '/' . $this->filename;
 
         // Check if the original file exists in the collection directory (it should after being moved there)
@@ -203,28 +266,35 @@ class TrashedEntry
      */
     public function permanentlyDelete(): bool
     {
-        $trashDir = BASE_PATH . '/content/trash/' . $this->collectionName;
+        $trashDir = CONTENT_TRASH_DIR . '/' . $this->collectionName;
         $trashFilePath = $this->getTrashFilePath();
+        $allDeleted = true;
 
         // Delete the actual entry file if it exists in trash directory
         $trashedMdPath = $trashDir . '/' . $this->filename;
         if (file_exists($trashedMdPath)) {
-            unlink($trashedMdPath);
+            if (!unlink($trashedMdPath)) {
+                $allDeleted = false;
+            }
         }
 
         // Also check collection directory (in case file was restored there)
-        $collectionDir = BASE_PATH . '/content/collections/' . $this->collectionName;
+        $collectionDir = CONTENT_COLLECTIONS_DIR . '/' . $this->collectionName;
         $collectionFilePath = $collectionDir . '/' . $this->filename;
         if (file_exists($collectionFilePath)) {
-            unlink($collectionFilePath);
+            if (!unlink($collectionFilePath)) {
+                $allDeleted = false;
+            }
         }
 
         // Delete trash metadata
         if (file_exists($trashFilePath)) {
-            unlink($trashFilePath);
+            if (!unlink($trashFilePath)) {
+                $allDeleted = false;
+            }
         }
 
-        return true;
+        return $allDeleted;
     }
 
     /**
@@ -237,7 +307,7 @@ class TrashedEntry
      */
     public static function trash(collection $collection, entry $entry, string $by = 'admin'): bool
     {
-        $trashDir = BASE_PATH . '/content/trash/' . $collection->slug();
+        $trashDir = CONTENT_TRASH_DIR . '/' . $collection->slug();
         $collectionDir = $entry->directory();
         $filePath = $entry->getFilePath();
 
@@ -278,7 +348,7 @@ class TrashedEntry
      */
     public static function getAllTrashed(?string $collectionName = null): array
     {
-        $trashBase = BASE_PATH . '/content/trash';
+        $trashBase = CONTENT_TRASH_DIR;
         $trashedEntries = [];
 
         if (!is_dir($trashBase)) {
@@ -304,10 +374,24 @@ class TrashedEntry
             foreach (scandir($collectionTrashDir) as $metadataFile) {
                 if (str_ends_with($metadataFile, '.trash.json')) {
                     $metadataPath = $collectionTrashDir . '/' . $metadataFile;
-                    $data = json_decode(file_get_contents($metadataPath), true);
-                    if ($data && isset($data['filename'])) {
-                        $trashedEntries[] = self::fromArray($data);
+                    $raw = @file_get_contents($metadataPath);
+                    if ($raw === false) {
+                        continue;
                     }
+                    $data = json_decode($raw, true);
+                    if (!$data || !isset($data['filename'])) {
+                        continue;
+                    }
+
+                    // Verify both metadata and content file integrity
+                    $basename = basename($metadataFile, '.trash.json');
+                    $contentFile = $collectionTrashDir . '/' . $basename;
+                    if (!file_exists($contentFile)) {
+                        // Content file missing - skip this orphaned metadata
+                        continue;
+                    }
+
+                    $trashedEntries[] = self::fromArray($data);
                 }
             }
         }
@@ -329,14 +413,18 @@ class TrashedEntry
      */
     public static function find(string $collectionName, string $filename): ?self
     {
-        $trashBase = BASE_PATH . '/content/trash';
+        $trashBase = CONTENT_TRASH_DIR;
         $metadataPath = $trashBase . '/' . $collectionName . '/' . basename($filename) . '.trash.json';
 
         if (!file_exists($metadataPath)) {
             return null;
         }
 
-        $data = json_decode(file_get_contents($metadataPath), true);
+        $raw = @file_get_contents($metadataPath);
+        if ($raw === false) {
+            throw new \RuntimeException('Cannot read trash metadata file: ' . $metadataPath);
+        }
+        $data = json_decode($raw, true);
         if (!$data || !isset($data['filename'])) {
             return null;
         }

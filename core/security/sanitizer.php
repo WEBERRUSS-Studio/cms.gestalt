@@ -12,9 +12,18 @@ namespace gestalt;
 
 class Sanitizer
 {
-    public static function string(string $input, int $maxLength = 255): string
+    /**
+     * Sanitize a string: trim, strip HTML tags, and truncate.
+     *
+     * Note: This method performs basic sanitization only.
+     * For safe HTML output, always pair this with context-appropriate
+     * output encoding (e.g. htmlspecialchars() / Html::e()).
+     *
+     * @return string Trimmed, tag-free, truncated string.
+     */
+    public static function string(string $input, int $maxLength = 65535): string
     {
-        return mb_substr(trim($input), 0, $maxLength);
+        return mb_substr(strip_tags(trim($input)), 0, $maxLength);
     }
 
     public static function slug(string $input): string
@@ -29,8 +38,25 @@ class Sanitizer
         }
 
         if (in_array('a', $allowedTags)) {
+            // Strip all tags first to prevent encoded bypasses (e.g. jav&#x61;script)
+            $input = strip_tags($input, '<a>');
             $input = preg_replace_callback('/<a\s+(?:[^>]*?\s+)?href=["\']([^"\']*)["\']([^>]*)>/i', function($m) {
-                return preg_match('/^(javascript|data|vbscript)/i', trim($m[1])) ? '' : '<a href="' . $m[1] . '"';
+                $href = trim($m[1]);
+                // Normalize whitespace in href to prevent tab/newline injection
+                $href = preg_replace('/\s+/', '', $href);
+                // Use filter_var for robust URL validation
+                if (filter_var($href, FILTER_VALIDATE_URL) !== false) {
+                    return '<a href="' . $href . '"' . $m[2] . '>';
+                }
+                // Allow relative paths and fragments
+                if (preg_match('#^/[^"\'>\s]*$#', $href) || preg_match('#^#[^"\'>\s]*$#', $href)) {
+                    return '<a href="' . $href . '"' . $m[2] . '>';
+                }
+                // Allow mailto and tel links
+                if (preg_match('#^(mailto|tel):[^"\'>\s]+$#i', $href)) {
+                    return '<a href="' . $href . '"' . $m[2] . '>';
+                }
+                return '';
             }, $input);
         }
 

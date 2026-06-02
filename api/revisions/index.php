@@ -8,10 +8,10 @@ declare(strict_types=1);
  * Returns all revisions for a specific entry in a collection.
  */
 
-// bootstrap gestalt core
+// Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: Application/json');
+header('Content-Type: application/json');
 
 Auth::require();
 

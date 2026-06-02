@@ -11,17 +11,19 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: Application/json');
+header('Content-Type: application/json');
 
 Auth::requirePermission('admin');
 
 $request = Request::create();
-// only allow POST requests
+// Only allow POST requests
 if ($request->method() !== 'POST') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
     exit;
 }
+
+Csrf::require();
 
 try {
     // Parse JSON body

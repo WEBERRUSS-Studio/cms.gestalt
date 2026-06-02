@@ -47,11 +47,11 @@ if (!defined('BASE_PATH')) {
 }
 
 // Use PHP_SELF for reliable URL path detection
-$_scriptDir = dirname($_SERVER['PHP_SELF'] ?? '/api/bootstrap.php');
+$scriptDir = dirname($_SERVER['PHP_SELF'] ?? '/api/bootstrap.php');
 if (!defined('BASE_URL')) {
-    define('BASE_URL', ($_scriptDir === '/' || $_scriptDir === '\\') ? '' : rtrim($_scriptDir, '/\\'));
+    define('BASE_URL', ($scriptDir === '/' || $scriptDir === '\\') ? '' : rtrim($scriptDir, '/\\'));
 }
-unset($_scriptDir);
+unset($scriptDir);
 
 // Define required directories
 if (!defined('CONTENT_DIR')) {
@@ -66,13 +66,27 @@ if (!defined('UPLOADS_DIR')) {
 if (!defined('MEDIA_DIR')) {
     define('MEDIA_DIR', BASE_PATH . '/media');
 }
-
-// Start session if not already started
-if (session_status() === PHP_SESSION_NONE) {
-    ini_set('session.cookie_httponly', '1');
-    ini_set('session.use_only_cookies', '1');
-    session_start();
+if (!defined('CONTENT_COLLECTIONS_DIR')) {
+    define('CONTENT_COLLECTIONS_DIR', CONTENT_DIR . '/collections');
 }
+if (!defined('CONTENT_TRASH_DIR')) {
+    define('CONTENT_TRASH_DIR', CONTENT_DIR . '/trash');
+}
+if (!defined('CONTENT_REVISIONS_DIR')) {
+    define('CONTENT_REVISIONS_DIR', CONTENT_DIR . '/revisions');
+}
+if (!defined('SITE_TEMPLATES_DIR')) {
+    define('SITE_TEMPLATES_DIR', SITE_DIR . '/templates');
+}
+if (!defined('SITE_SNIPPETS_DIR')) {
+    define('SITE_SNIPPETS_DIR', SITE_DIR . '/snippets');
+}
+
+// Start session with secure cookie settings
+Auth::startSession();
+
+// Set security headers
+Headers::security();
 
 // Load autoloader and helpers
 require_once BASE_PATH . '/core/autoloader.php';
@@ -91,12 +105,12 @@ set_error_handler(function (int $errno, string $errstr, string $errfile, int $er
         default => 'Error',
     };
 
-    // log the error to server logs
+    // Log the error to server logs
     error_log("[$levelName] $errstr in $errfile on line $errline");
 
     // Only send JSON response if headers haven't been sent yet
     if (!headers_sent()) {
-        header('content-Type: Application/json', true, 500);
+        header('Content-Type: application/json', true, 500);
         echo json_encode([
             'success' => false,
             'message' => 'A server error occurred.',
@@ -113,11 +127,11 @@ set_error_handler(function (int $errno, string $errstr, string $errfile, int $er
 // API endpoints can reference gestalt classes without namespace prefix.
 $gestaltApiAliases = [
    'Arr', 'Auth', 'Cache', 'Collection', 'Content', 'Csrf',
-   'Entry', 'EntryList', 'Events', 'Field', 'File', 'Headers',
-   'Html', 'Log', 'Page', 'PageList', 'PathValidator', 'Plugin',
-   'PluginManager', 'RateLimiter', 'Request', 'Response', 'Revision',
-   'Router', 'Sanitizer', 'Search', 'SearchResults', 'Site',
-   'Str', 'TrashedEntry', 'Updater', 'Validator',
+   'Entry', 'EntryList', 'Events', 'Field', 'File', 'FileUtil',
+   'Headers', 'Html', 'Log', 'Page', 'PageList', 'PathValidator',
+   'Plugin', 'PluginManager', 'RateLimiter', 'Request', 'Response',
+   'Revision', 'Router', 'Sanitizer', 'Search', 'SearchResults',
+   'Site', 'Str', 'TrashedEntry', 'Updater', 'Validator',
 ];
 foreach ($gestaltApiAliases as $alias) {
    if (!class_exists($alias, false)) {
@@ -135,12 +149,30 @@ register_shutdown_function(function () {
         error_log("[FATAL] {$error['message']} in {$error['file']} on line {$error['line']}");
 
         if (!headers_sent()) {
-            header('content-Type: Application/json', true, 500);
+            header('Content-Type: application/json', true, 500);
             echo json_encode([
                 'success' => false,
                 'message' => 'A fatal server error occurred.',
                 'error' => defined('DEBUG') && DEBUG ? "{$error['message']} in {$error['file']} on line {$error['line']}" : null,
             ]);
         }
+    }
+});
+
+// Global exception handler for API endpoints: catch uncaught exceptions
+// and return a consistent JSON error response, so individual endpoint
+// files no longer need try-catch blocks around every operation.
+set_exception_handler(function (\Throwable $e) {
+    $debug = defined('DEBUG') && DEBUG;
+
+    if (!headers_sent()) {
+        header('Content-Type: application/json', true, 500);
+        echo json_encode([
+            'success' => false,
+            'message' => $debug ? $e->getMessage() : 'An internal error occurred.',
+            'error' => $debug ? $e->getMessage() : null,
+        ]);
+    } else {
+        error_log("[UNCAUGHT EXCEPTION] {$e->getMessage()} in {$e->getFile()} on line {$e->getLine()}");
     }
 });

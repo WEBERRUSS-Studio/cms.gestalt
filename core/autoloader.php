@@ -95,7 +95,7 @@ class Autoloader
         $kebabClass = strtolower(preg_replace('/(?<!^)[A-Z]/', '-$0', $simpleClass));
         $snakeClass = str_replace('-', '_', $kebabClass);
 
-        $coreSubdirs = ['pages', 'content', 'fields', 'files', 'security', 'template', 'utils', 'entries', 'cache', 'log', 'events', 'plugins', 'update', 'helpers'];
+        $coreSubdirs = ['pages', 'content', 'fields', 'files', 'security', 'template', 'utils', 'entries', 'cache', 'log', 'events', 'plugins', 'update', 'helpers', 'i18n'];
         foreach ($coreSubdirs as $subdir) {
             foreach ([$simpleClass, strtolower($simpleClass), $kebabClass, $snakeClass] as $candidate) {
                 $subdirFile = __DIR__ . '/' . $subdir . '/' . $candidate . '.php';

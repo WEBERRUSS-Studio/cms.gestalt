@@ -61,7 +61,7 @@ class PageList implements \IteratorAggregate, \Countable
         $result = [];
         
         foreach ($this->pages as $page) {
-            $result[] = $page instanceof page ? $page->toArray() : $page;
+            $result[] = $page instanceof Page ? $page->toArray() : $page;
         }
         
         return $result;
@@ -82,8 +82,8 @@ class PageList implements \IteratorAggregate, \Countable
     public function sortBy(string $field, string $direction = 'asc'): self
     {
         usort($this->pages, function ($a, $b) use ($field, $direction) {
-            $aVal = $a instanceof page ? ($a->$field() ?? '') : ($a[$field] ?? '');
-            $bVal = $b instanceof page ? ($b->$field() ?? '') : ($b[$field] ?? '');
+            $aVal = $a instanceof Page ? ($a->$field() ?? '') : ($a[$field] ?? '');
+            $bVal = $b instanceof Page ? ($b->$field() ?? '') : ($b[$field] ?? '');
             
             $cmp = strcmp((string)$aVal, (string)$bVal);
             
@@ -105,7 +105,7 @@ class PageList implements \IteratorAggregate, \Countable
     /**
      * Get first page
      */
-    public function first(): ?page
+    public function first(): ?Page
     {
         return !empty($this->pages) ? $this->pages[0] : null;
     }
@@ -113,7 +113,7 @@ class PageList implements \IteratorAggregate, \Countable
     /**
      * Get last page
      */
-    public function last(): ?page
+    public function last(): ?Page
     {
         return !empty($this->pages) ? end($this->pages) : null;
     }
@@ -121,10 +121,10 @@ class PageList implements \IteratorAggregate, \Countable
     /**
      * Find a page by slug
      */
-    public function findBySlug(string $slug): ?page
+    public function findBySlug(string $slug): ?Page
     {
         foreach ($this->pages as $page) {
-            if ($page instanceof page && $page->slug() === $slug) {
+            if ($page instanceof Page && $page->slug() === $slug) {
                 return $page;
             }
         }
@@ -135,10 +135,10 @@ class PageList implements \IteratorAggregate, \Countable
     /**
      * Find a page by URL segment
      */
-    public function findByUrlSegment(string $segment): ?page
+    public function findByUrlSegment(string $segment): ?Page
     {
         foreach ($this->pages as $page) {
-            if ($page instanceof page && $page->slug() === $segment) {
+            if ($page instanceof Page && $page->slug() === $segment) {
                 return $page;
             }
         }

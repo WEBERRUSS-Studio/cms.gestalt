@@ -9,14 +9,14 @@ declare(strict_types=1);
  * Used by the update system and for compatibility checks.
  */
 
-if (!defined('CMS_VERSION')) {
-    define('CMS_VERSION', '1.1.0');
+if (!defined('GESTALT_VERSION')) {
+    define('GESTALT_VERSION', '1.1.0');
 }
 
-if (!defined('CMS_VERSION_CODE')) {
+if (!defined('GESTALT_VERSION_CODE')) {
     // Version code format: MAJOR * 10000 + MINOR * 100 + PATCH
     // e.g. 1.1.0 = 1*10000 + 1*100 + 0 = 10100
-    define('CMS_VERSION_CODE', 10100);
+    define('GESTALT_VERSION_CODE', 10100);
 }
 
 if (!defined('CMS_RELEASE_DATE')) {

@@ -76,7 +76,7 @@ class PluginManager
      * Discover all plugins in the plugins directory.
      * Scans subdirectories for valid plugin.json manifests.
      *
-     * @return array<string, plugin>
+     * @return array<string, Plugin>
      */
     public function discover(): array
     {
@@ -127,7 +127,7 @@ class PluginManager
     /**
      * Get all discovered plugins.
      *
-     * @return array<string, plugin>
+     * @return array<string, Plugin>
      */
     public function getAll(): array
     {
@@ -141,9 +141,9 @@ class PluginManager
      * Get a single plugin by slug.
      *
      * @param string $slug Plugin slug.
-     * @return plugin|null
+     * @return Plugin|null
      */
-    public function get(string $slug): ?plugin
+    public function get(string $slug): ?Plugin
     {
         $plugins = $this->getAll();
         return $plugins[$slug] ?? null;
@@ -152,7 +152,7 @@ class PluginManager
     /**
      * Get only activated plugins.
      *
-     * @return array<string, plugin>
+     * @return array<string, Plugin>
      */
     public function getActivated(): array
     {
@@ -162,7 +162,7 @@ class PluginManager
     /**
      * Get only inactive plugins.
      *
-     * @return array<string, plugin>
+     * @return array<string, Plugin>
      */
     public function getInactive(): array
     {
@@ -333,7 +333,7 @@ class PluginManager
 
         foreach ($activated as $plugin) {
             if (!$plugin->isCompatible()) {
-                Log::warning('Plugin ' . $plugin->slug() . ' is not compatible with CMS version ' . CMS_VERSION);
+                Log::warning('Plugin ' . $plugin->slug() . ' is not compatible with gestalt version ' . GESTALT_VERSION);
                 continue;
             }
 

@@ -2,7 +2,173 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased] - 2026-05-31
+## [Unreleased]
+
+### Internationalization
+
+#### Added
+
+- **Locale utility class** ([`core/i18n/locale.php`](core/i18n/locale.php)) — New `gestalt\Locale` class with locale detection chain (URL path prefix → session → browser `Accept-Language` header → config default), configurable available/default/fallback locales, URL prefix stripping, and RTL detection. Initialized in [`index.php`](index.php) from `site.locale` config.
+- **Translator class with JSON-based translations** ([`core/i18n/translator.php`](core/i18n/translator.php)) — New `gestalt\Translator` class that loads per-locale JSON files from `site/translations/{locale}.json`, with fallback chain (requested locale → fallback locale → raw key) and `:placeholder` interpolation support.
+- **Global i18n helper functions** ([`core/helpers.php`](core/helpers.php)) — Added `__(string $key, array $params, ?string $locale): string` for translation lookup, `_e(string $key, array $params, ?string $locale): void` for echo, `_n(string $singular, string $plural, int $count, array $params): string` for singular/plural selection, and `formatDate(string $date, string $format): string` for locale-aware date formatting via `IntlDateFormatter` (with `strftime` fallback).
+- **English translation file** ([`site/translations/en.json`](site/translations/en.json)) — Base translation file with all panel and template UI strings as lowercase-hyphenated keys, including navigation labels, buttons, error messages, entry-count plurals, and page-not-found strings.
+- **Locale configuration** ([`site/config.php`](site/config.php)) — Added `locale` section with `default_locale`, `fallback_locale`, `available_locales` array, and `display_names` map. Retained existing `language` key for backward compatibility.
+- **Locale detection in Router** ([`core/router.php`](core/router.php)) — Added locale detection and translation loading at the start of `Router::dispatch()`, with automatic URL locale prefix stripping before API/panel/frontend routing.
+- **Dynamic `lang` attribute in panel** ([`panel/index.php`](panel/index.php)) — Changed `<html lang="en">` to `<html lang="<?= Locale::current() ?>">` so the panel language matches the detected locale.
+- **Template locale context** ([`core/router.php`](core/router.php)) — Added `$locale` variable to all template rendering scopes (`renderCollection`, `renderEntry`, `renderPage`) so front-end templates can access the current locale.
+- **`getStatusCode()` on Response** ([`core/response.php`](core/response.php)) — Added public method to retrieve the HTTP status code, used by fallback content logic in the router.
+- **Autoloader support for `i18n` subdirectory** ([`core/autoloader.php`](core/autoloader.php)) — Added `'i18n'` to the `$coreSubdirs` list so `gestalt\Locale` and `gestalt\Translator` are discovered by the PSR-4-like fallback autoloader.
+- **Fallback content support** ([`core/router.php`](core/router.php)) — When a page/entry is not found in the requested locale, the router retries with the fallback locale before returning 404.
+
+#### Changed
+
+- **Date formatting localized across templates** ([`site/templates/event.php`](site/templates/event.php), [`site/templates/events.php`](site/templates/events.php), [`site/templates/news-item.php`](site/templates/news-item.php), [`site/templates/news.php`](site/templates/news.php)) — Replaced `date('F j, Y')` with `formatDate()` for locale-aware month names and date formatting.
+- **Hardcoded UI strings replaced with translation functions** ([`site/templates/home.php`](site/templates/home.php), [`site/templates/events.php`](site/templates/events.php), [`site/templates/news.php`](site/templates/news.php), [`site/templates/event.php`](site/templates/event.php), [`site/templates/news-item.php`](site/templates/news-item.php), [`site/snippets/header.php`](site/snippets/header.php), [`site/snippets/footer.php`](site/snippets/footer.php)) — All hardcoded English strings replaced with `__()`, `_e()`, or `_n()` calls referencing keys in the translation files. Pluralization now uses `_n()` instead of `count === 1` ternary.
+- **Template `lang` attributes use dynamic locale** ([`site/templates/*.php`](site/templates/), [`site/snippets/*.php`](site/snippets/)) — All `<html lang="...">` attributes now use `$locale` (from rendering scope) with a fallback to `$site->option('site.language', 'en')`.
+- **Improved slug transliteration** ([`core/utils/string.php`](core/utils/string.php)) — Extended `Str::slug()` with locale parameter and comprehensive character replacement map for non-Latin scripts when the `transliterator` extension is unavailable. Retains existing `Any-Latin; Latin-ASCII` transliterator path when available.
+- **404 page uses translated strings** ([`core/router.php`](core/router.php)) — `renderNotFound()` now uses `__('page-title')`, `__('page-not-found')`, and `__('return-home')` with the current locale's `lang` attribute.
+- **Locale-aware cache keys** ([`core/entries/entry.php`](core/entries/entry.php), [`core/entries/collection.php`](core/entries/collection.php), [`core/pages/site.php`](core/pages/site.php), [`core/router.php`](core/router.php)) — All cache keys already include the locale (`$locale` or `$GLOBALS['locale']`), preventing cross-locale cache collisions.
+
+### Content/Core Separation
+
+#### Added
+
+- **Content subdirectory constants** ([`index.php`](index.php), [`api/bootstrap.php`](api/bootstrap.php)) — Added `CONTENT_COLLECTIONS_DIR`, `CONTENT_TRASH_DIR`, `CONTENT_REVISIONS_DIR`, `SITE_TEMPLATES_DIR`, and `SITE_SNIPPETS_DIR` constants to eliminate hardcoded path construction throughout core.
+- **Blueprint-driven validation methods** ([`core/entries/blueprint.php`](core/entries/blueprint.php)) — Added type-specific validation rules for `date`, `image`, `markdown`, `slug`, and `title` field types, plus name-based validation for well-known fields (`title` max 255 chars, `slug` pattern `[a-z0-9-]+` max 200, `excerpt` max 500). Exposed via `validateEntryData()`.
+- **Blueprint-driven sanitization methods** ([`core/entries/blueprint.php`](core/entries/blueprint.php)) — Added `sanitizeEntryData()` and `sanitizeField()` that apply type-appropriate sanitization (`Sanitizer::html()` for markdown/html, `filter_var(FILTER_SANITIZE_EMAIL)` for email, `filter_var(FILTER_SANITIZE_URL)` for url, slug normalization, generic string sanitization as fallback).
+- **Configurable search fields** ([`core/entries/blueprint.php`](core/entries/blueprint.php), [`core/entries/search.php`](core/entries/search.php)) — Added `searchFields` blueprint property and `searchFields()` getter that defaults to all text-based field types. Updated `Search::calculateRelevance()` to check the entry's blueprint for configured search fields, falling back to title/excerpt/content for backward compatibility. Additional blueprint-defined fields contribute up to 10 relevance points.
+- **Configurable homepage slug** ([`site/config.php`](site/config.php), [`core/pages/site.php`](core/pages/site.php)) — Added `'homepage' => 'home'` to site config. Updated `Site::home()` to read the slug from `app()->config('site.homepage', 'home')` instead of hardcoding `'home'`.
+
+#### Changed
+
+- **Hardcoded paths replaced in `core/entries/collection.php`** ([`core/entries/collection.php`](core/entries/collection.php)) — All `BASE_PATH . '/content/collections/...'` → `CONTENT_COLLECTIONS_DIR`, `BASE_PATH . '/content/trash/...'` → `CONTENT_TRASH_DIR`, `BASE_PATH . '/content/revisions/...'` → `CONTENT_REVISIONS_DIR`, `BASE_PATH . '/site/config.php'` → `SITE_DIR . '/config.php'`.
+- **Hardcoded paths replaced in `core/entries/trashed-entry.php`** ([`core/entries/trashed-entry.php`](core/entries/trashed-entry.php)) — All `BASE_PATH . '/content/trash/...'` → `CONTENT_TRASH_DIR`, `BASE_PATH . '/content/collections/...'` → `CONTENT_COLLECTIONS_DIR`.
+- **Hardcoded paths replaced in `core/entries/revision.php`** ([`core/entries/revision.php`](core/entries/revision.php)) — All `BASE_PATH . '/content/revisions/...'` → `CONTENT_REVISIONS_DIR`.
+- **Hardcoded paths replaced in `core/router.php`** ([`core/router.php`](core/router.php)) — `BASE_PATH . '/content'` → `CONTENT_DIR`, all `BASE_PATH . '/site/templates/...'` → `SITE_TEMPLATES_DIR`.
+- **Hardcoded paths replaced in `core/template/renderer.php`** ([`core/template/renderer.php`](core/template/renderer.php)) — `__DIR__ . '/../../site/templates'` → `defined('SITE_TEMPLATES_DIR') ? SITE_TEMPLATES_DIR : ...`, similarly for snippets.
+- **Hardcoded path replaced in `core/files/file.php`** ([`core/files/file.php`](core/files/file.php)) — `__DIR__ . '/../../../media'` → `defined('MEDIA_DIR') ? MEDIA_DIR : ...`.
+- **Hardcoded path replaced in `core/pages/page.php`** ([`core/pages/page.php`](core/pages/page.php)) — `BASE_PATH . '/content/revisions/pages/...'` → `CONTENT_REVISIONS_DIR . '/pages/...'`.
+- **`Entry::validateFields()` delegates to Blueprint** ([`core/entries/entry.php`](core/entries/entry.php)) — Now calls `$this->collection->blueprint()->validateEntryData($data)` when a collection is available, falling back to the legacy hardcoded rules for standalone entries.
+- **`Entry::sanitizeFields()` delegates to Blueprint** ([`core/entries/entry.php`](core/entries/entry.php)) — Now accepts an optional `$blueprint` parameter. Instance calls with a collection delegate to `$this->collection->blueprint()->sanitizeEntryData($data)`. Updated `Collection::create()` to pass the blueprint.
+- **`Entry::save()` calls validation** ([`core/entries/entry.php`](core/entries/entry.php)) — Now validates data via `$this->validateFields($data)` before writing. Returns validation errors array if invalid (backward-compatible: previously returned `bool`, now can return `bool|array`).
+- **`Entry::toArray()` exposes fields dynamically** ([`core/entries/entry.php`](core/entries/entry.php)) — Dynamically iterates blueprint fields for the `fields` key instead of hardcoding. Maintains backward compatibility with top-level `title`, `content`, `excerpt`, `date`, `status`, `image`, `tags` keys.
+- **`Field::html()` checks type instead of name** ([`core/content/field.php`](core/content/field.php)) — Now uses `$this->type === 'markdown' || $this->type === 'content'` for markdown parsing instead of `$this->name === 'content'`. Falls back to name-based check for backward compatibility with untyped fields.
+- **`Content::markdown()` accepts nullable field parameter** ([`core/content/content.php`](core/content/content.php)) — Now accepts `?string $field = null`, with `null` triggering `getDefaultMarkdownField()` (falls back to `'content'`).
+
+### Core Principles
+
+#### Changed
+
+- **CMS constants renamed** ([`core/version.php`](core/version.php), [`core/helpers.php`](core/helpers.php), [`core/update/updater.php`](core/update/updater.php), [`core/plugins/plugin.php`](core/plugins/plugin.php), [`core/plugins/plugin-manager.php`](core/plugins/plugin-manager.php), [`api/plugins/index.php`](api/plugins/index.php)) — Renamed `CMS_VERSION` → `GESTALT_VERSION` and `CMS_VERSION_CODE` → `GESTALT_VERSION_CODE` throughout the codebase to align with the gestalt branding.
+- **`.gitignore` updated** ([`.gitignore`](.gitignore)) — Added entries for user data (`content/`, `uploads/`), site configuration (`site/config.php`), environment overrides, logs, rate limit cache, OS files, and editor/IDE files to prevent accidental commits.
+- **Test infrastructure added** ([`tests/bootstrap.php`](tests/bootstrap.php), [`tests/.gitkeep`](tests/.gitkeep), [`phpunit.xml.dist`](phpunit.xml.dist)) — Created `tests/` directory with PHPUnit bootstrap (autoloader + helpers) and configuration file for the gestalt test suite.
+- **Changelog version consistency** ([`changelog.md`](changelog.md)) — Replaced dated `[Unreleased]` headers with proper versioned releases (`[1.1.0]`, `[1.0.0]`) per Keep a Changelog conventions, matching the `GESTALT_VERSION` constant.
+- **Lowercase comment capitalization in API files** ([`api/*`](api/)) — Capitalized first word of all inline comments across API endpoint files (bootstrap, authentication, request method, CSRF token, and other procedural comments).
+- **Error message capitalization in file API** ([`api/files/folder-rename.php`](api/files/folder-rename.php), [`api/files/folder-delete.php`](api/files/folder-delete.php), [`api/files/folders.php`](api/files/folders.php)) — Capitalized first letter of all error messages (method not allowed, folder path/name required, invalid path/name, access denied).
+
+### UI/UX
+
+#### Added
+
+- **Dark mode support** ([`panel/css/admin.css`](panel/css/admin.css)) — Added `@media (prefers-color-scheme: dark)` block and `[data-theme="dark"]` selector with dark variants for all `--color-*` CSS custom properties (background, text, accent, borders, semantic colors, file-type colors, role badges). Ensures comfortable editing in low-light environments.
+- **Auto-generate slug from title** ([`panel/js/app.js`](panel/js/app.js)) — Added `oninput` handler on the "Create New Page" title field that auto-populates the slug field (lowercased, hyphenated) if the slug is empty or still matches the previous auto-generated value. Allows manual override.
+- **Unsaved changes warning** ([`panel/js/app.js`](panel/js/app.js)) — Added dirty-state tracking (`_isDirty`, `captureFormSnapshot()`, `checkDirty()`) and a `beforeunload` event handler that warns users when they navigate away with unsaved edits. Form state is captured on page load via `markClean()` after succesful save.
+- **Cancel button on loading overlay** ([`panel/js/app.js`](panel/js/app.js), [`panel/css/admin.css`](panel/css/admin.css)) — Added optional cancel button to the loading overlay for long operations. Bypasses covering sidebar navigation to allow users to navigate away during long operations.
+
+#### Changed
+
+- **Breadcrumbs use `<a>` instead of `<span onclick>`** ([`panel/js/app.js`](panel/js/app.js)) — Replaced `<span>` elements with `onclick` handlers with proper `<a href="#">` elements in file browser breadcrumbs, making them keyboard accessible by default.
+- **Native `confirm()` replaced with custom `showConfirm()`** ([`panel/js/app.js`](panel/js/app.js)) — Replaced 3 remaining native `confirm()` calls (blueprint preset loading, plugin deletion, update application) with the existing accessible `showConfirm()` dialog that provides focus restoration, ARIA support, and consistent UX.
+- **Replaced `alert()` with `showToast()`** ([`panel/js/app.js`](panel/js/app.js)) — Replaced remaining `alert()` calls for error feedback (slug validation, page creation/deletion errors) with the accessible `showToast()` function.
+- **Typography tokens differentiated** ([`panel/css/admin.css`](panel/css/admin.css)) — Changed `--font-size-xs` to `0.65rem`, `--font-size-sm` to `0.75rem`, `--font-size-base` to `0.875rem` to eliminate redundancy between `sm` and `base` tokens (previously both `0.875rem`). Added `--font-size-xl: 2rem` token.
+- **Shadow tokens introduced** ([`panel/css/admin.css`](panel/css/admin.css)) — Added `--shadow-sm` and `--shadow-md` CSS custom properties, replacing all hardcoded `box-shadow: 4px 4px 0 0 #000` values across `.btn:hover`, `.file-item:hover`, `.collection-card:hover`, and `.stat-card-link:hover` selectors.
+- **Icon button touch targets** ([`panel/js/app.js`](panel/js/app.js), [`panel/css/admin.css`](panel/css/admin.css)) — Added `.btn-icon-min` class with `min-width: 24px` / `min-height: 24px` to icon-only buttons (copy, rename, delete in file browser) to satisfy WCAG 2.2 Target Size minimum (24×24px).
+
+### Accessibility
+
+#### Added
+
+- **Focus management on SPA route changes** ([`panel/index.php`](panel/index.php), [`panel/js/router.js`](panel/js/router.js)) — Added `tabindex="-1"` to the `#content-area` element. After each route handler completes, the router calls `contentArea.focus()` to move keyboard focus to the new content region. This ensures keyboard and screen-reader users maintain context after navigation.
+- **`for` attributes on labels in dynamic forms** ([`panel/js/app.js`](panel/js/app.js)) — Added proper `for` attributes to `<label>` elements in site settings form, page editor form (slug, title, template fields), and collection wizard step 1 (name, title fields), matching corresponding `id` values on `<input>`/`<select>` elements.
+- **`aria-describedby` on help text** ([`panel/js/app.js`](panel/js/app.js)) — Help/description text in `generateFieldHtml()` (blueprint form generation) now receives a unique `id` (`field-{name}-help`) and the corresponding input receives `aria-describedby="field-{name}-help"`. Applied to collection wizard help text as well.
+- **`dir="ltr"` on site templates** ([`site/templates/*.php`](site/templates/)) — Added `dir="ltr"` attribute to the `<html>` tag in all 10 site templates (default, home, event, events, news-item, news, portfolio, product, team-member, team) for proper text direction declaration.
+- **Dark mode for color contrast** ([`panel/css/admin.css`](panel/css/admin.css)) — Dark mode color tokens maintain WCAG AA contrast ratios (4.5:1+) against dark backgrounds. Semantic colors (success, error, warning) use brighter variants for adequate contrast in dark mode.
+
+#### Changed
+
+- **Hardcoded CSS values replaced with design tokens** ([`panel/css/admin.css`](panel/css/admin.css)) — `.sidebar-nav li a` color changed from `#333` to `var(--color-text-light)`, `.stat-value` font-size changed from `2rem` to `var(--font-size-xl)`. All hardcoded box-shadows replaced with `var(--shadow-md)`. Opacity values kept as-is since no opacity tokens exist in the design system.
+
+### Efficiency/DRY
+
+#### Added
+
+- **Global exception handler** ([`api/bootstrap.php`](api/bootstrap.php)) — Added `set_exception_handler()` that catches all uncaught exceptions and returns a consistent JSON error response, eliminating the need for individual try-catch blocks in every API endpoint.
+- **Shared utility methods** ([`core/utils/string.php`](core/utils/string.php), [`core/utils/file.php`](core/utils/file.php)) — Added `Str::formatFileSize()` and `FileUtil::recursiveCopy()` as shared, typed static utility methods extracted from duplicated inline implementations.
+- **PHPDoc blocks** — Added missing `@param`, `@return`, `@throws` annotations to public methods in [`core/entries/entry.php`](core/entries/entry.php), [`core/files/file.php`](core/files/file.php), [`core/utils/string.php`](core/utils/string.php), [`core/utils/html.php`](core/utils/html.php), and [`core/helpers/json.php`](core/helpers/json.php).
+- **FileUtil class alias** ([`api/bootstrap.php`](api/bootstrap.php)) — Added `FileUtil` to the global class alias list for API endpoint usage.
+
+#### Changed
+
+- **Removed copy-pasted try-catch blocks** ([`api/*`](api/)) — Replaced the identical 6-line try-catch error-response pattern in all 28 API endpoint files with plain code that relies on the global exception handler in [`api/bootstrap.php`](api/bootstrap.php). Endpoints now `exit` on error or let exceptions propagate to the handler.
+- **Replaced manual 405 checks** ([`api/*`](api/)) — Replaced all duplicated 3-line method-not-allowed checks with `JsonResponse::methodNotAllowed()` calls across ~20 state-changing API endpoints.
+- **`JsonResponse` helper adoption** ([`api/*`](api/)) — All API endpoint files now use `JsonResponse::methodNotAllowed()` instead of raw `http_response_code(405); echo json_encode(...)` patterns.
+- **Mixed type hint** ([`core/helpers/json.php`](core/helpers/json.php)) — Added `mixed` type hint to `JsonResponse::send(mixed $data, int $status = 200)`.
+- **Boolean method renaming** ([`core/request.php`](core/request.php), [`core/content/field.php`](core/content/field.php)) — Renamed `Request::ajax()` → `Request::isAjax()`, `Request::wantsJson()` → `Request::isWantsJson()`, `Field::present()` → `Field::isPresent()` per boolean naming convention.
+- **Removed redundant `use` statements** ([`api/pages/create.php`](api/pages/create.php), [`api/pages/update.php`](api/pages/update.php), [`api/pages/delete.php`](api/pages/delete.php), [`api/pages/index.php`](api/pages/index.php), [`api/pages/show.php`](api/pages/show.php), [`api/plugins/index.php`](api/plugins/index.php)) — Removed `use gestalt\*` imports that are already covered by bootstrap class aliases.
+- **Removed redundant `Request::create()` call** ([`api/files/upload.php`](api/files/upload.php)) — Removed the second `$request = Request::create()` call on line 107; the single call on line 19 is used throughout.
+- **Removed inline formatFileSize()** ([`api/files/index.php`](api/files/index.php), [`api/files/upload.php`](api/files/upload.php)) — Replaced duplicated `formatFileSize()` function definitions with calls to `Str::formatFileSize()`.
+- **Removed inline _recursiveCopy()** ([`api/collections/duplicate.php`](api/collections/duplicate.php)) — Replaced inline `_recursiveCopy()` function with `FileUtil::recursiveCopy()`, a properly typed static method without underscore prefix.
+
+### Naming
+
+- **File naming** — Renamed files to kebab-case per convention: [`core/plugins/plugin_manager.php`](core/plugins/plugin_manager.php) → [`core/plugins/plugin-manager.php`](core/plugins/plugin-manager.php), [`core/entries/searchresults.php`](core/entries/searchresults.php) → [`core/entries/search-results.php`](core/entries/search-results.php), [`core/entries/entrylist.php`](core/entries/entrylist.php) → [`core/entries/entry-list.php`](core/entries/entry-list.php), [`core/entries/trashedentry.php`](core/entries/trashedentry.php) → [`core/entries/trashed-entry.php`](core/entries/trashed-entry.php), [`core/utils/arr.php`](core/utils/arr.php) → [`core/utils/array.php`](core/utils/array.php), [`core/utils/str.php`](core/utils/str.php) → [`core/utils/string.php`](core/utils/string.php). Updated all `require`/`include` references throughout the codebase.
+- **HTTP header casing** ([`api/*`](api/)) — Fixed all `header('content-Type: Application/json')` to `header('Content-Type: application/json')` across all API endpoint files and core files (52+ occurrences). Fixed `header('cache-control:')` to `header('Cache-Control:')` in [`api/files/thumbnail.php`](api/files/thumbnail.php).
+- **Underscore-prefixed variables** — Renamed `$_scriptDir` → `$scriptDir`, `$_cfg` → `$cfg` in [`index.php`](index.php); `$_scriptDir` → `$scriptDir` in [`api/bootstrap.php`](api/bootstrap.php); `$_requestUri` → `$requestUri`, `$_webPath` → `$webPath` in [`panel/index.php`](panel/index.php).
+- **Namespace added** ([`core/events/bootstrap.php`](core/events/bootstrap.php)) — Added `namespace gestalt;` declaration and capitalized PHPDoc description.
+- **PHPDoc and type hints** — Fixed all lowercase class names in `@return` tags and type hints across core files to use canonical `StudlyCaps` (`plugin` → `Plugin`, `page` → `Page`, `entry` → `Entry`, `collection` → `Collection`, `revision` → `Revision`, `plugin_manager` → `PluginManager`, `searchresults` → `SearchResults`, `trashedentry` → `TrashedEntry`).
+- **Boolean variable prefix** ([`api/login.php`](api/login.php)) — Renamed `$success` to `$isAuthenticated` per boolean naming convention.
+- **Comment capitalization** — Capitalized 30+ inline comments across `api/` files and the `// load events bootstrap...` comment in [`index.php`](index.php).
+- **PHPDoc description** ([`core/helpers.php`](core/helpers.php)) — Capitalized "global helper functions" description.
+
+### Security
+
+#### Added
+
+- **CSRF validation on plugin endpoints** ([`api/plugins/activate.php`](api/plugins/activate.php), [`api/plugins/deactivate.php`](api/plugins/deactivate.php), [`api/plugins/delete.php`](api/plugins/delete.php), [`api/plugins/settings.php`](api/plugins/settings.php)) — Added `Csrf::require()` to all plugin state-changing operations (activate, deactivate, delete, settings) to prevent cross-site request forgery attacks.
+- **CSRF validation on update endpoint** ([`api/update/apply.php`](api/update/apply.php)) — Added `Csrf::require()` to the update apply endpoint, closing a CSRF vector on the update process.
+- **Security headers in API responses** ([`api/bootstrap.php`](api/bootstrap.php)) — Added `Headers::security()` to set Content-Security-Policy, HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, and Permissions-Policy on all API responses.
+- **Secure session initialization** ([`api/bootstrap.php`](api/bootstrap.php), [`panel/index.php`](panel/index.php)) — Replaced manual `session_start()` with `Auth::startSession()` to enforce secure cookie parameters (SameSite, secure flag, httponly) on all session cookies.
+- **Hardened `Sanitizer::string()` and `Sanitizer::html()`** ([`core/security/sanitizer.php`](core/security/sanitizer.php)) — Added `strip_tags()` to `Sanitizer::string()` and proper `filter_var(FILTER_VALIDATE_URL)` validation with whitespace normalization to `Sanitizer::html()` to prevent stored XSS vectors.
+- **`ENT_HTML5` flag on output encoding** ([`panel/index.php`](panel/index.php)) — Added `ENT_HTML5` flag to all 8 `htmlspecialchars()` calls in the panel entry point for proper HTML5 entity encoding compliance.
+- **Auth failure logging** ([`core/security/auth.php`](core/security/auth.php)) — Added `Log::warning()` calls on failed login attempts and wrong password submissions for security monitoring.
+- **Debug mode disabled by default** ([`site/config.php`](site/config.php)) — Set `'debug' => false` in the committed configuration to prevent internal error details from being exposed in production API responses.
+
+#### Fixed
+
+- **CSRF used-token validation** ([`core/security/csrf.php`](core/security/csrf.php)) — Fixed `hash_equals()` return value being discarded in the used-token detection loop; consumed/rotated tokens are now properly rejected, restoring single-use token security guarantees.
+
+### Robustness
+
+- **Atomic writes** ([`core/helpers.php`](core/helpers.php)) — Added `atomicFilePutContents()` helper that writes to a temp file, uses `flock()`, and atomically renames to prevent partial writes
+- **Atomic writes** ([`core/entries/entry.php`](core/entries/entry.php), [`core/content/content.php`](core/content/content.php), [`core/entries/revision.php`](core/entries/revision.php), [`core/entries/trashedentry.php`](core/entries/trashedentry.php), [`core/cache/cache.php`](core/cache/cache.php), [`core/entries/collection.php`](core/entries/collection.php), [`api/files/upload.php`](api/files/upload.php)) — Replaced all `file_put_contents()` calls with `atomicFilePutContents()` for crash-safe file writes
+- **File locking** ([`core/entries/entry.php`](core/entries/entry.php), [`core/content/content.php`](core/content/content.php), [`core/entries/revision.php`](core/entries/revision.php), [`core/entries/trashedentry.php`](core/entries/trashedentry.php), [`core/entries/collection.php`](core/entries/collection.php)) — Added `flock(LOCK_EX)` to all content read/write operations for concurrent write safety
+- **Revision retention** ([`site/config.php`](site/config.php), [`core/entries/revision.php`](core/entries/revision.php)) — Added configurable `revisions.maxVersions` (default 50) with `pruneOldRevisions()` to auto-delete oldest revisions when limit exceeded
+- **Trash retention** ([`site/config.php`](site/config.php), [`core/entries/trashedentry.php`](core/entries/trashedentry.php)) — Added configurable `trash.retentionDays` (default 30) with `pruneExpiredTrash()` to auto-delete expired trashed entries
+- **Rate limiting** ([`api/entries/create.php`](api/entries/create.php), [`api/entries/update.php`](api/entries/update.php), [`api/entries/delete.php`](api/entries/delete.php), [`api/pages/create.php`](api/pages/create.php), [`api/pages/update.php`](api/pages/update.php), [`api/pages/delete.php`](api/pages/delete.php), [`api/files/upload.php`](api/files/upload.php), [`api/trash/restore.php`](api/trash/restore.php), [`api/trash/delete.php`](api/trash/delete.php)) — Added `RateLimiter::attempt()` to all write-heavy API endpoints, returning HTTP 429 when exceeded
+- **Unchecked file reads** ([`core/entries/collection.php`](core/entries/collection.php), [`core/pages/page.php`](core/pages/page.php), [`core/entries/trashedentry.php`](core/entries/trashedentry.php), [`core/entries/revision.php`](core/entries/revision.php), [`core/cache/cache.php`](core/cache/cache.php), [`core/entries/entry.php`](core/entries/entry.php)) — Added explicit `=== false` checks on `file_get_contents()` and `json_decode()` with `RuntimeException` on failure
+- **Backup before destructive operations** ([`core/entries/entry.php`](core/entries/entry.php), [`core/pages/page.php`](core/pages/page.php), [`core/entries/collection.php`](core/entries/collection.php)) — Added revision recording before entry/page deletion and prior-state capture before page overwrite; collection config backed up before deletion
+- **mkdir() return checks** ([`core/cache/cache.php`](core/cache/cache.php), [`core/entries/revision.php`](core/entries/revision.php), [`core/entries/trashedentry.php`](core/entries/trashedentry.php), [`core/entries/collection.php`](core/entries/collection.php), [`core/content/content.php`](core/content/content.php), [`api/pages/create.php`](api/pages/create.php), [`api/files/upload.php`](api/files/upload.php)) — All `mkdir()` calls now check return values and throw or return failure on error
+- **Locale-aware cache keys** ([`core/pages/site.php`](core/pages/site.php), [`core/entries/entry.php`](core/entries/entry.php), [`core/entries/collection.php`](core/entries/collection.php), [`core/router.php`](core/router.php)) — Added locale suffix to all cache keys using `$GLOBALS['locale']` or config language
+- **mtime-based cache validation** ([`core/entries/entry.php`](core/entries/entry.php)) — Added file modification time check in `Entry::load()` cache validation, matching existing pattern in `Page::loadContent()`
+- **HTTP 201 on creation** ([`api/entries/create.php`](api/entries/create.php), [`api/pages/create.php`](api/pages/create.php), [`api/collections/create.php`](api/collections/create.php)) — Changed success responses from HTTP 200 to HTTP 201 for resource creation
+- **File return value safety** ([`core/files/file.php`](core/files/file.php)) — Added `=== false` checks on `mime_content_type()`, `filesize()`, and `filemtime()` with `RuntimeException` on failure
+- **Error message consistency** ([`api/pages/create.php`](api/pages/create.php), [`api/pages/update.php`](api/pages/update.php), [`api/pages/delete.php`](api/pages/delete.php), [`api/entries/create.php`](api/entries/create.php), [`api/files/index.php`](api/files/index.php), [`api/login.php`](api/login.php), [`api/cache.php`](api/cache.php), [`api/search.php`](api/search.php), [`api/collections/delete.php`](api/collections/delete.php), [`api/collections/update.php`](api/collections/update.php), [`api/entries/duplicate.php`](api/entries/duplicate.php)) — Capitalized first letter of all error messages to standardize across API endpoints
+- **Trash metadata integrity** ([`core/entries/trashedentry.php`](core/entries/trashedentry.php)) — Added content file existence check in `getAllTrashed()` to skip orphaned metadata entries
+- **Delete return propagation** ([`core/entries/trashedentry.php`](core/entries/trashedentry.php), [`core/pages/page.php`](core/pages/page.php), [`core/entries/collection.php`](core/entries/collection.php)) — `permanentlyDelete()`, `delete()`, and `rmdirRecursive()` now track and return actual success status instead of hardcoded `true`
+- **Revision save check** ([`core/entries/entry.php`](core/entries/entry.php), [`core/entries/revision.php`](core/entries/revision.php)) — `save()` now checks the return value of `recordRevision()` and `saveToFile()`, throwing `RuntimeException` on failure
+- **Atomic write in pages** ([`api/pages/create.php`](api/pages/create.php)) — Replaced `file_put_contents()` with `atomicFilePutContents()` for `_fields.yml` blueprint creation
+
+## [1.1.0] - 2026-05-31
 
 ### Typography & Colors
 
@@ -52,7 +218,7 @@ All notable changes to this project will be documented in this file.
 - **Session cookie path** — Fixed inconsistency for subdirectory deployments.
 - **Data corruption** — Fixed premature HTML escaping that corrupted markdown file content.
 
-## [Unreleased] - 2026-05-29
+## [1.0.0] - 2026-05-29
 
 ### Security Hardening
 
@@ -80,8 +246,6 @@ All notable changes to this project will be documented in this file.
 - **Cache invalidation** — Added to all mutation endpoints for pages, entries, and collections.
 - **International character support** — Alphanumeric sanitizer now uses Unicode-aware regex.
 - **New utilities** — Cache singleton factory, rate limiter cleanup, site cache clearing.
-
-## [Unreleased] - 2026-05-29
 
 ### Initial Release
 

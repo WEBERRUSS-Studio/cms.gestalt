@@ -2,13 +2,15 @@
 
 declare(strict_types=1);
 
+namespace gestalt;
+
 use gestalt\Events;
 use gestalt\Log;
 
 /**
  * gestalt - Event Bootstrap
- * 
- * registers default gestalt event listeners for logging and cache invalidation.
+ *
+ * Registers default gestalt event listeners for logging and cache invalidation.
  */
 
 // -------------------------------------------------------------------

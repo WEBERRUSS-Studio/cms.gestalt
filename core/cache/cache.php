@@ -60,7 +60,9 @@ class Cache
     protected function ensureCacheDir(): void
     {
         if (!is_dir($this->cacheDir)) {
-            mkdir($this->cacheDir, 0700, true);
+            if (!mkdir($this->cacheDir, 0700, true)) {
+                throw new \RuntimeException('Failed to create cache directory: ' . $this->cacheDir);
+            }
         }
     }
 
@@ -174,7 +176,7 @@ class Cache
                 return false;
             }
 
-            return @file_put_contents($cacheFile, $serialized, LOCK_EX) !== false;
+            return atomicFilePutContents($cacheFile, $serialized) !== false;
         } catch (\Throwable $e) {
             return false;
         }
@@ -206,7 +208,7 @@ class Cache
 
         $content = @file_get_contents($cacheFile);
         if ($content === false) {
-            return false;
+            throw new \RuntimeException('Cannot read cache file: ' . $cacheFile);
         }
 
         // Try JSON format first

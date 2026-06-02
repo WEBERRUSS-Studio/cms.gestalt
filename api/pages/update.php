@@ -2,18 +2,16 @@
 
 declare(strict_types=1);
 
-use gestalt\Site;
-
 /**
  * gestalt - API Pages Update
  *
  * Updates an existing page with input validation.
  */
 
-// bootstrap gestalt core
+// Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: Application/json');
+header('Content-Type: application/json');
 
 // Require authentication
 Auth::requirePermission('page.edit');
@@ -21,8 +19,7 @@ Auth::requirePermission('page.edit');
 $request = Request::create();
 // Only allow POST/PUT requests
 if ($request->method() !== 'POST' && $request->method() !== 'PUT') {
-    http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'method not allowed.']);
+    JsonResponse::methodNotAllowed();
     exit;
 }
 
@@ -46,41 +43,39 @@ if (empty($slug)) {
     exit;
 }
 
-try {
-    $site = new Site();
-    $page = $site->find($slug);
-    
-    if (!$page) {
-        http_response_code(404);
-        echo json_encode(['success' => false, 'message' => 'page not found.']);
-        exit;
-    }
-    
-    // Update content
-    $data = ['title' => $title, 'content' => $content, 'template' => $template];
-    if ($blocks !== '') {
-        $data['blocks'] = $blocks;
-    }
-    $success = $page->save($data);
-    if (!$success) {
-        http_response_code(500);
-        echo json_encode(['success' => false, 'message' => 'Failed to save page to disk. Check file permissions.']);
-        exit;
-    }
-
-    // Dispatch event
-    Events::dispatch('page.updated', $page);
-
-    echo json_encode([
-        'success' => true,
-        'message' => 'page updated successfully.',
-        'data' => $page->toArray()
-    ]);
-} catch (\Exception $e) {
-    http_response_code(500);
-    echo json_encode([
-        'success' => false,
-        'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
-        'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null
-    ]);
+// Rate limit: 60 attempts per 60 seconds
+if (!RateLimiter::attempt('page-update', 60, 60)) {
+    http_response_code(429);
+    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
+    exit;
 }
+
+$site = new Site();
+$page = $site->find($slug);
+
+if (!$page) {
+    http_response_code(404);
+    echo json_encode(['success' => false, 'message' => 'page not found.']);
+    exit;
+}
+
+// Update content
+$data = ['title' => $title, 'content' => $content, 'template' => $template];
+if ($blocks !== '') {
+    $data['blocks'] = $blocks;
+}
+$success = $page->save($data);
+if (!$success) {
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Failed to save page to disk. Check file permissions.']);
+    exit;
+}
+
+// Dispatch event
+Events::dispatch('page.updated', $page);
+
+echo json_encode([
+    'success' => true,
+    'message' => 'page updated successfully.',
+    'data' => $page->toArray()
+]);

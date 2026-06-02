@@ -74,12 +74,12 @@ class Auth
                     
                     return true;
                 } else {
-                    Log::warning('Wrong password for user: ' . $username);
+                    Log::warning('Wrong password for user: ' . substr($username, 0, 1) . '***');
                 }
             }
         }
         
-        Log::warning('Failed login attempt for username: ' . $username);
+        Log::warning('Failed login attempt for username: ' . substr($username, 0, 1) . '***');
         return false;
     }
 
@@ -202,7 +202,7 @@ class Auth
     {
         if (!self::check()) {
             http_response_code(401);
-            header('content-Type: Application/json');
+            header('Content-Type: application/json');
             
             echo json_encode([
                 'success' => false,
@@ -299,7 +299,7 @@ class Auth
         self::require();
         if (self::role() !== $role) {
             http_response_code(403);
-            header('content-Type: Application/json');
+            header('Content-Type: application/json');
             echo json_encode([
                 'success' => false,
                 'message' => 'Insufficient privileges.'
@@ -316,7 +316,7 @@ class Auth
         self::require();
         if (!self::hasPermission($permission)) {
             http_response_code(403);
-            header('content-Type: Application/json');
+            header('Content-Type: application/json');
             echo json_encode([
                 'success' => false,
                 'message' => 'Insufficient privileges.'

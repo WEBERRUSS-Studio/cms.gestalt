@@ -20,7 +20,7 @@ class Collection
     public function __construct(string $name)
     {
         $this->name = $name;
-        $this->directory = BASE_PATH . '/content/collections/' . $name;
+        $this->directory = CONTENT_COLLECTIONS_DIR . '/' . $name;
         $this->loadConfig();
     }
 
@@ -35,7 +35,11 @@ class Collection
     {
         $configFile = $this->directory . '/_config.yml';
         if (file_exists($configFile)) {
-            $this->config = $this->parseYaml(file_get_contents($configFile));
+            $raw = @file_get_contents($configFile);
+            if ($raw === false) {
+                throw new \RuntimeException('Cannot read collection config file: ' . $configFile);
+            }
+            $this->config = $this->parseYaml($raw);
         }
 
         // Load standalone blueprint from _fields.yml (written by the blueprint editor).
@@ -43,7 +47,11 @@ class Collection
         // editor changes are always reflected.
         $fieldsFile = $this->directory . '/_fields.yml';
         if (file_exists($fieldsFile)) {
-            $fieldsConfig = $this->parseYaml(file_get_contents($fieldsFile));
+            $raw = @file_get_contents($fieldsFile);
+            if ($raw === false) {
+                throw new \RuntimeException('Cannot read fields file: ' . $fieldsFile);
+            }
+            $fieldsConfig = $this->parseYaml($raw);
             if (isset($fieldsConfig['fields']) && is_array($fieldsConfig['fields'])) {
                 $this->config['blueprint']['fields'] = $fieldsConfig['fields'];
             }
@@ -62,7 +70,7 @@ class Collection
     protected function getSiteCollections(): array
     {
         if ($this->siteConfig === null) {
-            $configFile = BASE_PATH . '/site/config.php';
+            $configFile = SITE_DIR . '/config.php';
             $this->siteConfig = file_exists($configFile) ? include $configFile : [];
         }
         return $this->siteConfig['collections'] ?? [];
@@ -166,10 +174,39 @@ class Collection
         return $value;
     }
 
+    /**
+     * Get the collection slug.
+     *
+     * @return string Collection name/slug.
+     */
     public function slug(): string { return $this->name; }
+
+    /**
+     * Get the human-readable collection name.
+     *
+     * @return string Display name.
+     */
     public function name(): string { return $this->config['name'] ?? ucfirst($this->name); }
+
+    /**
+     * Get the collection template.
+     *
+     * @return string Template name.
+     */
     public function template(): string { return $this->config['template'] ?? $this->name; }
+
+    /**
+     * Get the entry template for this collection.
+     *
+     * @return string Entry template filename.
+     */
     public function entryTemplate(): string { return $this->config['entryTemplate'] ?? Str::singular($this->name) . '.php'; }
+
+    /**
+     * Get the collection directory path.
+     *
+     * @return string Absolute directory path.
+     */
     public function directory(): string { return $this->directory; }
 
     /**
@@ -227,7 +264,10 @@ class Collection
         });
     }
 
-    protected function ck(string $type): string { return "collection:{$type}:{$this->name}"; }
+    protected function ck(string $type): string {
+        $locale = $GLOBALS['locale'] ?? config('site.language', 'en');
+        return "collection:{$type}:{$this->name}:{$locale}";
+    }
 
     protected function loadCachedEntries(string $type, callable $loader): EntryList
     {
@@ -269,20 +309,21 @@ class Collection
     public static function clearCache(string $name): void
     {
         if (cache_enabled()) {
-            cache()->forget("collection:entries:{$name}");
-            cache()->forget("collection:published:{$name}");
+            $locale = $GLOBALS['locale'] ?? config('site.language', 'en');
+            cache()->forget("collection:entries:{$name}:{$locale}");
+            cache()->forget("collection:published:{$name}:{$locale}");
         }
     }
 
     public function latest(int $count = 5): EntryList { return $this->entries()->latest($count); }
 
-    public function find(string $slug): ?entry { return $this->entries()->findBySlug($slug); }
+    public function find(string $slug): ?Entry { return $this->entries()->findBySlug($slug); }
 
-    public function findByFilename(string $filename): ?entry { return $this->entries()->findByFilename($filename); }
+    public function findByFilename(string $filename): ?Entry { return $this->entries()->findByFilename($filename); }
 
     public function create(array $data = []): Entry
     {
-        $data = Entry::sanitizeFields($data);
+        $data = Entry::sanitizeFields($data, $this->blueprint());
         if (empty($data['title'])) throw new \Exception('Title is required for entries.');
         $date = $data['date'] ?? date('Y-m-d');
         $slug = preg_replace('/[^a-z0-9_-]/', '-', strtolower($data['slug'] ?? $data['title']));
@@ -297,7 +338,11 @@ class Collection
         $pathCheck = PathValidator::validateDirectory($this->directory);
         if (!$pathCheck['valid']) throw new \Exception('Invalid collection directory: ' . $pathCheck['message']);
         $safeDir = $pathCheck['sanitizedPath'] ?? $this->directory;
-        if (!is_dir($safeDir)) mkdir($safeDir, 0755, true);
+        if (!is_dir($safeDir)) {
+            if (!mkdir($safeDir, 0755, true)) {
+                throw new \RuntimeException('Failed to create collection directory: ' . $safeDir);
+            }
+        }
         $fileCheck = PathValidator::validateFilename($filename);
         if (!$fileCheck['valid']) throw new \Exception('Invalid entry filename: ' . $fileCheck['message']);
         $entry = new Entry($safeDir, $fileCheck['sanitizedFilename'], $this);
@@ -312,7 +357,11 @@ class Collection
         $pathCheck = PathValidator::validateDirectory($this->directory);
         if (!$pathCheck['valid']) throw new \Exception('Invalid collection directory: ' . $pathCheck['message']);
         $safeDir = $pathCheck['sanitizedPath'] ?? $this->directory;
-        if (!is_dir($safeDir)) mkdir($safeDir, 0755, true);
+        if (!is_dir($safeDir)) {
+            if (!mkdir($safeDir, 0755, true)) {
+                return false;
+            }
+        }
         $configFile = $safeDir . '/_config.yml';
         if (!file_exists($configFile)) {
             $fields = $this->config['fields'] ?? ['title', 'date', 'excerpt', 'content'];
@@ -325,30 +374,58 @@ class Collection
                 $yaml .= "    {$field}:\n";
                 $yaml .= "      type: text\n";
             }
-            file_put_contents($configFile, $yaml);
+            atomicFilePutContents($configFile, $yaml, LOCK_EX);
         }
         return true;
     }
 
     public function delete(): bool
     {
-        if (is_dir($this->directory)) $this->rmdirRecursive($this->directory);
+        // Backup collection config before deletion
+        $configFile = $this->directory . '/_config.yml';
+        if (file_exists($configFile)) {
+            $backupDir = CONTENT_REVISIONS_DIR . '/collections';
+            if (!is_dir($backupDir)) {
+                @mkdir($backupDir, 0755, true);
+            }
+            $backupFile = $backupDir . '/' . $this->name . '-' . date('YmdHis') . '.yml';
+            @copy($configFile, $backupFile);
+        }
+
+        $success = true;
+        if (is_dir($this->directory)) {
+            if (!$this->rmdirRecursive($this->directory)) {
+                $success = false;
+            }
+        }
         if (cache_enabled()) {
             self::clearCache($this->name);
             cache()->forget('collections:list');
         }
-        return true;
+        return $success;
     }
 
-    protected function rmdirRecursive(string $dir): void
+    protected function rmdirRecursive(string $dir): bool
     {
-        if (!is_dir($dir)) return;
+        if (!is_dir($dir)) return true;
+        $success = true;
         $files = array_diff(scandir($dir), ['.', '..']);
         foreach ($files as $file) {
             $path = $dir . '/' . $file;
-            is_dir($path) ? $this->rmdirRecursive($path) : unlink($path);
+            if (is_dir($path)) {
+                if (!$this->rmdirRecursive($path)) {
+                    $success = false;
+                }
+            } else {
+                if (!@unlink($path)) {
+                    $success = false;
+                }
+            }
         }
-        rmdir($dir);
+        if (!@rmdir($dir)) {
+            $success = false;
+        }
+        return $success;
     }
 
     public function url(): string
@@ -379,7 +456,7 @@ class Collection
     public static function all(): array
     {
         $collections = [];
-        $collectionsDir = BASE_PATH . '/content/collections';
+        $collectionsDir = CONTENT_COLLECTIONS_DIR;
         if (is_dir($collectionsDir)) {
             $dirIterator = new \DirectoryIterator($collectionsDir);
             foreach ($dirIterator as $file) {
@@ -387,7 +464,7 @@ class Collection
                 $collections[] = new self($file->getFilename());
             }
         }
-        $configFile = BASE_PATH . '/site/config.php';
+        $configFile = SITE_DIR . '/config.php';
         if (file_exists($configFile)) {
             $siteConfig = include $configFile;
             $configCollections = $siteConfig['collections'] ?? [];
@@ -408,7 +485,7 @@ class Collection
     {
         if (!$this->softDeletesEnabled()) return new EntryList([]);
         $trashedEntries = [];
-        $trashDir = BASE_PATH . '/content/trash/' . $this->name;
+        $trashDir = CONTENT_TRASH_DIR . '/' . $this->name;
         if (!is_dir($trashDir)) return new EntryList([]);
         foreach (scandir($trashDir) as $metadataFile) {
             if (!str_ends_with($metadataFile, '.trash.json')) continue;
@@ -424,7 +501,7 @@ class Collection
 
     public function forceDelete(string $slug): bool
     {
-        $trashDir = BASE_PATH . '/content/trash/' . $this->name;
+        $trashDir = CONTENT_TRASH_DIR . '/' . $this->name;
         $collectionDir = $this->directory;
         $foundFilename = null;
         foreach (scandir($trashDir) as $metadataFile) {

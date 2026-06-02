@@ -1,6 +1,6 @@
-<?php use gestalt\Str; ?>
+<?php use gestalt\Str; $locale = $locale ?? $site->option('site.language', 'en'); ?>
 <!DOCTYPE html>
-<html lang="<?= $site->option('site.language', 'en') ?>">
+<html lang="<?= $locale ?>" dir="ltr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">

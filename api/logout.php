@@ -8,10 +8,10 @@ declare(strict_types=1);
  * Destroys the user session.
  */
 
-// bootstrap gestalt core
+// Bootstrap gestalt core
 require_once __DIR__ . '/bootstrap.php';
 
-header('content-Type: Application/json');
+header('Content-Type: application/json');
 
 // Validate CSRF token before allowing logout
 if (!Csrf::validateRequest()) {

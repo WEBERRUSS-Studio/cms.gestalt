@@ -61,7 +61,7 @@ class EntryList implements \IteratorAggregate, \Countable
         $result = [];
 
         foreach ($this->entries as $entry) {
-            $result[] = $entry instanceof entry ? $entry->toArray() : $entry;
+            $result[] = $entry instanceof Entry ? $entry->toArray() : $entry;
         }
 
         return $result;
@@ -82,7 +82,7 @@ class EntryList implements \IteratorAggregate, \Countable
     public function filterByTag(string $tag): self
     {
         return $this->filter(function ($entry) use ($tag) {
-            if ($entry instanceof entry) {
+            if ($entry instanceof Entry) {
                 $tags = $entry->tags();
                 return in_array(strtolower($tag), array_map('strtolower', $tags));
             }
@@ -96,7 +96,7 @@ class EntryList implements \IteratorAggregate, \Countable
     public function filterByTags(array $tags, bool $matchAll = true): self
     {
         return $this->filter(function ($entry) use ($tags, $matchAll) {
-            if ($entry instanceof entry) {
+            if ($entry instanceof Entry) {
                 $entryTags = array_map('strtolower', $entry->tags());
                 $searchTags = array_map('strtolower', $tags);
 
@@ -119,7 +119,7 @@ class EntryList implements \IteratorAggregate, \Countable
     public function filterByDate(?string $from = null, ?string $to = null): self
     {
         return $this->filter(function ($entry) use ($from, $to) {
-            if (!$entry instanceof entry) {
+            if (!$entry instanceof Entry) {
                 return false;
             }
 
@@ -144,7 +144,7 @@ class EntryList implements \IteratorAggregate, \Countable
     public function filterByStatus(string $status): self
     {
         return $this->filter(function ($entry) use ($status) {
-            if ($entry instanceof entry) {
+            if ($entry instanceof Entry) {
                 return strtolower($entry->status()) === strtolower($status);
             }
             return false;
@@ -173,7 +173,7 @@ class EntryList implements \IteratorAggregate, \Countable
     public function where(string $field, mixed $value): self
     {
         return $this->filter(function ($entry) use ($field, $value) {
-            if ($entry instanceof entry) {
+            if ($entry instanceof Entry) {
                 return $entry->get($field, null) === $value;
             }
             return false;
@@ -187,18 +187,18 @@ class EntryList implements \IteratorAggregate, \Countable
     {
         $entries = $this->entries;
         usort($entries, function ($a, $b) use ($field, $direction) {
-            $aVal = $a instanceof entry ? ($a->get($field, '') ?? '') : ($a[$field] ?? '');
-            $bVal = $b instanceof entry ? ($b->get($field, '') ?? '') : ($b[$field] ?? '');
+            $aVal = $a instanceof Entry ? ($a->get($field, '') ?? '') : ($a[$field] ?? '');
+            $bVal = $b instanceof Entry ? ($b->get($field, '') ?? '') : ($b[$field] ?? '');
 
             // Special handling for date field
             if ($field === 'date') {
-                if ($a instanceof entry) {
+                if ($a instanceof Entry) {
                     $aVal = $a->get('date', '');
                     if ($aVal === '' && preg_match('/^(\d{4}-\d{2}-\d{2})/', $a->id(), $m)) {
                         $aVal = $m[1];
                     }
                 }
-                if ($b instanceof entry) {
+                if ($b instanceof Entry) {
                     $bVal = $b->get('date', '');
                     if ($bVal === '' && preg_match('/^(\d{4}-\d{2}-\d{2})/', $b->id(), $m)) {
                         $bVal = $m[1];
@@ -225,7 +225,7 @@ class EntryList implements \IteratorAggregate, \Countable
             $aDate = '';
             $bDate = '';
 
-            if ($a instanceof entry) {
+            if ($a instanceof Entry) {
                 // Try date field first
                 $aDate = $a->get('date', '');
                 // Fall back to ID parsing (for dated filenames)
@@ -236,7 +236,7 @@ class EntryList implements \IteratorAggregate, \Countable
                 $aDate = $a['date'] ?? '';
             }
 
-            if ($b instanceof entry) {
+            if ($b instanceof Entry) {
                 $bDate = $b->get('date', '');
                 if ($bDate === '' && preg_match('/^(\d{4}-\d{2}-\d{2})/', $b->id(), $m)) {
                     $bDate = $m[1];
@@ -291,7 +291,7 @@ class EntryList implements \IteratorAggregate, \Countable
     /**
      * Get first entry.
      */
-    public function first(): ?entry
+    public function first(): ?Entry
     {
         return !empty($this->entries) ? $this->entries[0] : null;
     }
@@ -299,7 +299,7 @@ class EntryList implements \IteratorAggregate, \Countable
     /**
      * Get last entry.
      */
-    public function last(): ?entry
+    public function last(): ?Entry
     {
         return !empty($this->entries) ? end($this->entries) : null;
     }
@@ -315,10 +315,10 @@ class EntryList implements \IteratorAggregate, \Countable
     /**
      * Find an entry by slug.
      */
-    public function findBySlug(string $slug): ?entry
+    public function findBySlug(string $slug): ?Entry
     {
         foreach ($this->entries as $entry) {
-            if ($entry instanceof entry && $entry->slug() === $slug) {
+            if ($entry instanceof Entry && $entry->slug() === $slug) {
                 return $entry;
             }
         }
@@ -329,10 +329,10 @@ class EntryList implements \IteratorAggregate, \Countable
     /**
      * Find an entry by ID (filename without extension).
      */
-    public function findById(string $id): ?entry
+    public function findById(string $id): ?Entry
     {
         foreach ($this->entries as $entry) {
-            if ($entry instanceof entry && $entry->id() === $id) {
+            if ($entry instanceof Entry && $entry->id() === $id) {
                 return $entry;
             }
         }
@@ -343,10 +343,10 @@ class EntryList implements \IteratorAggregate, \Countable
     /**
      * Find an entry by filename.
      */
-    public function findByFilename(string $filename): ?entry
+    public function findByFilename(string $filename): ?Entry
     {
         foreach ($this->entries as $entry) {
-            if ($entry instanceof entry && $entry->toArray()['filename'] === basename($filename)) {
+            if ($entry instanceof Entry && $entry->toArray()['filename'] === basename($filename)) {
                 return $entry;
             }
         }
@@ -357,7 +357,7 @@ class EntryList implements \IteratorAggregate, \Countable
     /**
      * Get entry at index.
      */
-    public function at(int $index): ?entry
+    public function at(int $index): ?Entry
     {
         return $this->entries[$index] ?? null;
     }
@@ -371,12 +371,12 @@ class EntryList implements \IteratorAggregate, \Countable
     }
 
     /**
-     * Get only trashed entries (entries that have a corresponding trashedentry record).
+     * Get only trashed entries (entries that have a corresponding TrashedEntry record).
      */
     public function trashed(): self
     {
         return $this->filter(function ($entry) {
-            if (!$entry instanceof entry || $entry->collection() === null) {
+            if (!$entry instanceof Entry || $entry->collection() === null) {
                 return false;
             }
             return $entry->isTrashed();
@@ -403,7 +403,7 @@ class EntryList implements \IteratorAggregate, \Countable
         }
 
         foreach ($this->entries as $entry) {
-            if ($entry instanceof entry && $entry->collection() !== null) {
+            if ($entry instanceof Entry && $entry->collection() !== null) {
                 return $entry->collection()->slug();
             }
         }

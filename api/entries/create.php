@@ -8,17 +8,16 @@ declare(strict_types=1);
  * Creates a new Entry in a collection with input validation.
  */
 
-// bootstrap gestalt core
+// Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: Application/json');
+header('Content-Type: application/json');
 
 Auth::requirePermission('entry.create');
 
 $request = Request::create();
 if ($request->method() !== 'POST') {
-    http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'method not allowed.']);
+    JsonResponse::methodNotAllowed();
     exit;
 }
 
@@ -73,89 +72,97 @@ if ($collectionName === '') {
     exit;
 }
 
-try {
-    $collection = Collection::findByName($collectionName);
+// Rate limit: 60 attempts per 60 seconds
+if (!RateLimiter::attempt('entry-create', 60, 60)) {
+    http_response_code(429);
+    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
+    exit;
+}
 
-    if (!$collection) {
-        http_response_code(404);
-        echo json_encode([
-            'success' => false,
-            'message' => 'collection not found.',
-        ]);
-        exit;
+$collection = Collection::findByName($collectionName);
+
+if (!$collection) {
+    http_response_code(404);
+    echo json_encode([
+        'success' => false,
+        'message' => 'Collection not found.',
+    ]);
+    exit;
+}
+
+// Ensure collection directory exists
+if (!$collection->exists()) {
+    $collection->createDirectory();
+}
+
+// Validate date format
+if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+    http_response_code(400);
+    echo json_encode([
+        'success' => false,
+        'message' => 'Invalid date format. Use YYYY-MM-DD.',
+        'errors' => ['date' => 'Date must be in YYYY-MM-DD format.'],
+    ]);
+    exit;
+}
+
+// Build entry data
+$data = [
+    'title' => $title,
+    'date' => $date,
+    'slug' => $slug ?: $title,
+    'excerpt' => $excerpt,
+    'content' => $content,
+    'image' => $image,
+    'tags' => $tags,
+    'status' => $status === 'draft' ? 'draft' : 'published',
+];
+
+// Add any additional custom fields from POST (blueprint-defined fields)
+$knownFields = ['collection', 'title', 'date', 'slug', 'excerpt', 'content', 'image', 'tags', 'status', '_csrf_token', 'blueprint'];
+foreach ($_POST as $key => $value) {
+    if (!in_array($key, $knownFields) && !str_starts_with($key, '_')) {
+        if (is_array($value)) {
+            $data[$key] = $value;
+        } else {
+            $value = trim($value);
+            if (preg_match('/\b(html|content|body|markdown|richtext)\b/i', $key)) {
+                $data[$key] = Sanitizer::html($value);
+            } else {
+                $data[$key] = Sanitizer::string($value, 65535);
+            }
+        }
     }
+}
 
-    // Ensure collection directory exists
-    if (!$collection->exists()) {
-        $collection->createDirectory();
-    }
-
-    // Validate date format
-    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+// Validate against collection blueprint
+$blueprint = $collection->blueprint();
+if ($blueprint) {
+    $validationResult = $blueprint->validate($data);
+    if (!$validationResult['valid']) {
         http_response_code(400);
         echo json_encode([
             'success' => false,
-            'message' => 'Invalid date format. Use YYYY-MM-DD.',
-            'errors' => ['date' => 'Date must be in YYYY-MM-DD format.'],
+            'message' => 'Validation failed.',
+            'errors' => $validationResult['errors'],
         ]);
         exit;
     }
-
-    // Build entry data
-    $data = [
-        'title' => $title,
-        'date' => $date,
-        'slug' => $slug ?: $title,
-        'excerpt' => $excerpt,
-        'content' => $content,
-        'image' => $image,
-        'tags' => $tags,
-        'status' => $status === 'draft' ? 'draft' : 'published',
-    ];
-
-    // Add any additional custom fields from POST (blueprint-defined fields)
-    $knownFields = ['collection', 'title', 'date', 'slug', 'excerpt', 'content', 'image', 'tags', 'status', '_csrf_token', 'blueprint'];
-    foreach ($_POST as $key => $value) {
-        if (!in_array($key, $knownFields) && !str_starts_with($key, '_')) {
-            $data[$key] = is_array($value) ? $value : trim($value);
-        }
-    }
-
-    // Validate against collection blueprint
-    $blueprint = $collection->blueprint();
-    if ($blueprint) {
-        $validationResult = $blueprint->validate($data);
-        if (!$validationResult['valid']) {
-            http_response_code(400);
-            echo json_encode([
-                'success' => false,
-                'message' => 'Validation failed.',
-                'errors' => $validationResult['errors'],
-            ]);
-            exit;
-        }
-    }
-
-    $entry = $collection->create($data);
-    if (!$entry) {
-        http_response_code(500);
-        echo json_encode(['success' => false, 'message' => 'Failed to create entry. Check file permissions.']);
-        exit;
-    }
-
-    // Dispatch event
-    Events::dispatch('entry.created', $entry);
-
-    echo json_encode([
-        'success' => true,
-        'message' => 'entry created successfully.',
-        'data' => $entry->toArray(),
-    ]);
-} catch (\Exception $e) {
-    http_response_code(500);
-    echo json_encode([
-        'success' => false,
-        'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
-        'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
-    ]);
 }
+
+$entry = $collection->create($data);
+if (!$entry) {
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Failed to create entry. Check file permissions.']);
+    exit;
+}
+
+// Dispatch event
+Events::dispatch('entry.created', $entry);
+
+http_response_code(201);
+echo json_encode([
+    'success' => true,
+    'message' => 'Entry created successfully.',
+    'data' => $entry->toArray(),
+]);

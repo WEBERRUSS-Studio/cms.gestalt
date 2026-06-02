@@ -1,6 +1,6 @@
-<?php use gestalt\Str; ?>
+<?php use gestalt\Str; $locale = $locale ?? $site->option('site.language', 'en'); ?>
 <!DOCTYPE html>
-<html lang="<?= $site->option('site.language', 'en') ?>">
+<html lang="<?= $locale ?>" dir="ltr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -29,7 +29,7 @@
 
         <?php if ($site->children()->count() > 0): ?>
             <section class="related-pages">
-                <h2>Other Pages</h2>
+                <h2><?= __('other-pages') ?></h2>
                 <div class="page-grid">
                     <?php foreach ($site->children() as $child): ?>
                         <?php if ($child->slug() !== $page->slug()): ?>

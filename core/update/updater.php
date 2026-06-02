@@ -75,7 +75,7 @@ class Updater
      */
     public function currentVersion(): string
     {
-        return defined('CMS_VERSION') ? CMS_VERSION : 'unknown';
+        return defined('GESTALT_VERSION') ? GESTALT_VERSION : 'unknown';
     }
 
     /**
@@ -83,7 +83,7 @@ class Updater
      */
     public function currentVersionCode(): int
     {
-        return defined('CMS_VERSION_CODE') ? CMS_VERSION_CODE : 0;
+        return defined('GESTALT_VERSION_CODE') ? GESTALT_VERSION_CODE : 0;
     }
 
     /**

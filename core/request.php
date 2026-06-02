@@ -249,7 +249,7 @@ class Request
     /**
      * Check if the request is an AJAX request
      */
-    public function ajax(): bool
+    public function isAjax(): bool
     {
         return strtolower($this->header('x-requested-header', '')) === 'xmlhttprequest'
             || strtolower($this->header('x-requested-with', '')) === 'xmlhttprequest';
@@ -258,12 +258,12 @@ class Request
     /**
      * Check if the request is a JSON request
      */
-    public function wantsJson(): bool
+    public function isWantsJson(): bool
     {
         $accept = strtolower($this->header('accept', ''));
         
-        return strpos($accept, 'application/json') !== false 
-            || ($accept === '' && $this->ajax());
+        return strpos($accept, 'application/json') !== false
+            || ($accept === '' && $this->isAjax());
     }
 
     /**

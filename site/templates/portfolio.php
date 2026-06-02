@@ -1,5 +1,6 @@
+<?php $locale = $locale ?? $site->option('site.language', 'en'); ?>
 <!DOCTYPE html>
-<html lang="<?= $site->option('site.language', 'en') ?>">
+<html lang="<?= $locale ?>" dir="ltr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -16,12 +17,12 @@
     <main class="container">
         <header class="collection-header">
             <h1><?= htmlspecialchars($collection->name(), ENT_QUOTES) ?></h1>
-            <p>A total of <?= count($entries) ?> <?= count($entries) === 1 ? 'project' : 'projects' ?></p>
+            <p><?= _n('entry-count-singular', 'entry-count-plural', count($entries), ['count' => count($entries)]) ?></p>
         </header>
 
         <?php if ($entries->isEmpty()): ?>
             <div class="empty-state">
-                <p>No portfolio items available yet.</p>
+                <p><?= __('no-entries') ?></p>
             </div>
         <?php else: ?>
             <div class="entry-list">

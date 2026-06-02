@@ -69,7 +69,7 @@ class Field
     /**
      * Check if the field has a value
      */
-    public function present(): bool
+    public function isPresent(): bool
     {
         if ($this->value === null) {
             return false;
@@ -91,7 +91,7 @@ class Field
      */
     public function isEmpty(): bool
     {
-        return !$this->present();
+        return !$this->isPresent();
     }
 
     /**
@@ -115,7 +115,13 @@ class Field
      */
     public function html(): string
     {
-        if ($this->name === 'content' && is_string($this->value)) {
+        // Use field type to decide markdown parsing, not hardcoded field name
+        if (is_string($this->value) && ($this->type === 'markdown' || $this->type === 'content')) {
+            return Str::markdown($this->value);
+        }
+
+        // Backward compatibility: if type is not set, fall back to name-based check
+        if ($this->name === 'content' && is_string($this->value) && ($this->type === 'text' || $this->type === null || $this->type === '')) {
             return Str::markdown($this->value);
         }
 

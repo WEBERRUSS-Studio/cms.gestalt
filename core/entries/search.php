@@ -69,7 +69,7 @@ class Search
     /**
      * Add a collection to search across.
      *
-     * @param collection $collection The collection to add.
+     * @param Collection $collection The collection to add.
      * @return self
      */
     public function addCollection(collection $collection): self
@@ -179,7 +179,7 @@ class Search
     /**
      * Perform the search across all added collections.
      *
-     * @return searchresults The search results with relevance scores.
+     * @return SearchResults The search results with relevance scores.
      */
     public function results(): SearchResults
     {
@@ -195,7 +195,7 @@ class Search
             $entries = $collection->entries()->toArray();
 
             foreach ($entries as $entry) {
-                if (!$entry instanceof entry) {
+                if (!$entry instanceof Entry) {
                     continue;
                 }
 
@@ -264,13 +264,13 @@ class Search
     /**
      * Calculate relevance score (0-100) for an entry against a search term.
      *
-     * @param entry $entry The entry to score.
+     * @param Entry $entry The entry to score.
      * @param string $term The search term.
      * @return float Relevance score between 0 and 100.
      */
-    protected function calculateRelevance(entry $entry, string $term): float
+    protected function calculateRelevance(Entry $entry, string $term): float
     {
-        if ($this->term === '' || !$entry instanceof entry) {
+        if ($this->term === '' || !$entry instanceof Entry) {
             return 0.0;
         }
 
@@ -279,11 +279,41 @@ class Search
         $terms = preg_split('/\s+/', strtolower($this->term));
         $terms = array_filter($terms, fn($t) => strlen($t) > 1);
 
-        // Get searchable fields
-        $title = (string) $entry->get('title', '');
-        $excerpt = (string) $entry->get('excerpt', '');
-        $content = (string) $entry->get('content', '');
+        // Determine search fields from blueprint or fall back to defaults
+        $collection = $entry->collection();
+        $searchFields = null;
+        if ($collection !== null) {
+            $blueprint = $collection->blueprint();
+            $blueprintSearchFields = $blueprint->searchFields();
+            if (!empty($blueprintSearchFields)) {
+                $searchFields = $blueprintSearchFields;
+            }
+        }
+
+        if ($searchFields === null) {
+            // Fallback to default fields for backward compatibility
+            $searchFields = ['title', 'excerpt', 'content'];
+        }
+
+        // Dynamically get field values based on configured search fields
+        $fieldValues = [];
+        foreach ($searchFields as $fieldName) {
+            $fieldValues[$fieldName] = (string) $entry->get($fieldName, '');
+        }
+
+        $title = $fieldValues['title'] ?? '';
+        $excerpt = $fieldValues['excerpt'] ?? '';
+        $content = $fieldValues['content'] ?? '';
+
+        // Also get tags separately (always searched if present)
         $tags = implode(' ', array_map('strtolower', $entry->tags()));
+
+        // Search additional blueprint-defined fields (beyond title/excerpt/content)
+        $additionalFields = array_diff($searchFields, ['title', 'excerpt', 'content']);
+        $additionalContent = '';
+        foreach ($additionalFields as $fieldName) {
+            $additionalContent .= ' ' . ($fieldValues[$fieldName] ?? '');
+        }
 
         // Title matches are most valuable (up to 40 points)
         if (stripos($title, $this->term) !== false) {
@@ -319,7 +349,7 @@ class Search
             }
         }
 
-        // content matches (up to 20 points)
+        // Content matches (up to 20 points)
         if (count($terms) > 1) {
             foreach ($terms as $t) {
                 if (stripos($content, $t) !== false) {
@@ -329,6 +359,19 @@ class Search
         } else {
             if (stripos($content, $this->term) !== false) {
                 $score += 20;
+            }
+        }
+
+        // Additional blueprint-defined field matches (up to 10 points)
+        if (!empty($additionalContent)) {
+            if (stripos($additionalContent, $this->term) !== false) {
+                $score += 10;
+            } elseif (count($terms) > 1) {
+                foreach ($terms as $t) {
+                    if (stripos($additionalContent, $t) !== false) {
+                        $score += 5;
+                    }
+                }
             }
         }
 
@@ -352,7 +395,7 @@ class Search
      * @param string $term The search query term.
      * @param array<int, collection>|null $collections Collections to search, or null for all.
      * @param int $limit Maximum number of results.
-     * @return searchresults The search results.
+     * @return SearchResults The search results.
      */
     public static function simpleSearch(string $term, array $collections = [], int $limit = 20): SearchResults
     {

@@ -8,10 +8,10 @@ declare(strict_types=1);
  * Restores an entry to a specific revision version.
  */
 
-// bootstrap gestalt core
+// Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: Application/json');
+header('Content-Type: application/json');
 
 Auth::requirePermission('entry.edit');
 

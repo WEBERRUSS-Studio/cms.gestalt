@@ -1,6 +1,6 @@
-<?php use gestalt\Str; ?>
+<?php use gestalt\Str; $locale = $locale ?? $site->option('site.language', 'en'); ?>
 <!DOCTYPE html>
-<html lang="<?= $site->option('site.language', 'en') ?>">
+<html lang="<?= $locale ?>" dir="ltr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -26,9 +26,9 @@
                 <h1><?= htmlspecialchars($entry->get('title', ''), ENT_QUOTES) ?></h1>
 
                 <div class="entry-meta">
-                    <?php $entryDate = $entry->date('Y-m-d'); if ($entryDate): ?>
+                    <?php $entryDate = $entry->get('date', ''); if ($entryDate): ?>
                         <time class="entry-date" datetime="<?= htmlspecialchars($entryDate, ENT_QUOTES) ?>">
-                            <?= $entry->date('F j, Y') ?>
+                            <?= formatDate($entryDate) ?>
                         </time>
                     <?php endif; ?>
                 </div>
@@ -44,7 +44,7 @@
         </article>
 
         <div class="entry-navigation">
-            <a href="<?= $collection->url() ?>" class="back-link">&larr; Back to <?= htmlspecialchars($collection->name(), ENT_QUOTES) ?></a>
+            <a href="<?= $collection->url() ?>" class="back-link">&larr; <?= __('back-to-collection', ['name' => $collection->name()]) ?></a>
         </div>
     </main>
 

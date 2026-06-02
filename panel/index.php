@@ -21,16 +21,16 @@ if (!defined('BASE_PATH')) {
 // Strip query string, then take dirname to get the directory.
 // IMPORTANT: dirname('/cms-latest/panel/') returns '/cms-latest' (wrong!),
 // so we append a dummy filename when the URI ends with '/' first.
-$_requestUri = explode('?', $_SERVER['REQUEST_URI'] ?? '/panel/')[0];
-if (substr($_requestUri, -1) === '/') {
-    $_requestUri .= 'index.php';
+$requestUri = explode('?', $_SERVER['REQUEST_URI'] ?? '/panel/')[0];
+if (substr($requestUri, -1) === '/') {
+    $requestUri .= 'index.php';
 }
-$_webPath = dirname($_requestUri);
+$webPath = dirname($requestUri);
 // Use $panelBaseUrl instead of BASE_URL constant because the main index.php
 // may have already defined BASE_URL to the project root (e.g. '/cms-latest')
 // and PHP constants cannot be redefined. The panel needs its own directory
 // (e.g. '/cms-latest/panel') so that asset paths resolve correctly.
-$panelBaseUrl = ($_webPath === '/') ? '' : $_webPath;
+$panelBaseUrl = ($webPath === '/') ? '' : $webPath;
 // $projectBaseUrl is the project root (strip '/panel' from panel URL).
 // Used for API calls and links to the frontend site.
 $projectBaseUrl = str_replace('/panel', '', $panelBaseUrl);
@@ -40,7 +40,7 @@ $projectBaseUrl = str_replace('/panel', '', $panelBaseUrl);
 if (!defined('BASE_URL')) {
     define('BASE_URL', $projectBaseUrl);
 }
-unset($_requestUri, $_webPath);
+unset($requestUri, $webPath);
 if (!defined('CONTENT_DIR')) {
     define('CONTENT_DIR', BASE_PATH . '/content');
 }
@@ -54,30 +54,31 @@ if (!defined('MEDIA_DIR')) {
     define('MEDIA_DIR', BASE_PATH . '/media');
 }
 
-if (session_status() === PHP_SESSION_NONE) {
-    ini_set('session.cookie_httponly', '1');
-    ini_set('session.use_only_cookies', '1');
-    session_start();
-}
+// Start session with secure cookie settings
+Auth::startSession();
 
 require_once BASE_PATH . '/core/autoloader.php';
 require_once BASE_PATH . '/core/helpers.php';
+
+// Initialize locale system for panel access
+$panelLocaleConfig = is_file(SITE_DIR . '/config.php') ? (include SITE_DIR . '/config.php') : [];
+Locale::init($panelLocaleConfig['locale'] ?? []);
 
 $csrfToken = Csrf::token();
 $username  = Auth::check() ? (Auth::user()['username'] ?? '') : '';
 $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
 ?>
 <!DOCTYPE html>
-<html lang="en" dir="ltr">
+<html lang="<?= Locale::current() ?>" dir="ltr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="csrf-token" content="<?= htmlspecialchars($csrfToken, ENT_QUOTES) ?>">
+    <meta name="csrf-token" content="<?= htmlspecialchars($csrfToken, ENT_QUOTES | ENT_HTML5) ?>">
     <title>Admin Panel - gestalt</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@300&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?= htmlspecialchars($panelBaseUrl . '/css/admin.css', ENT_QUOTES) ?>">
+    <link rel="stylesheet" href="<?= htmlspecialchars($panelBaseUrl . '/css/admin.css', ENT_QUOTES | ENT_HTML5) ?>">
 </head>
 <body>
     <!-- Login Screen -->
@@ -85,12 +86,12 @@ $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
         <div class="login-container">
             <div class="login-box">
                 <div class="login-logo">
-                    <img src="<?= htmlspecialchars($panelBaseUrl . '/assets/gestalt.svg', ENT_QUOTES) ?>" alt="gestalt" />
+                    <img src="<?= htmlspecialchars($panelBaseUrl . '/assets/gestalt.svg', ENT_QUOTES | ENT_HTML5) ?>" alt="gestalt" />
                 </div>
                     <p class="subtitle">Sign in to manage your content</p>
 
-                <form id="login-form" action="<?= htmlspecialchars(url('api/login'), ENT_QUOTES) ?>" method="POST">
-                    <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES) ?>">
+                <form id="login-form" action="<?= htmlspecialchars(url('api/login'), ENT_QUOTES | ENT_HTML5) ?>" method="POST">
+                    <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES | ENT_HTML5) ?>">
                     <div class="form-group">
                         <label for="username">Username</label>
                         <input type="text" id="username" name="username" required autofocus>
@@ -116,7 +117,7 @@ $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
         <aside class="sidebar">
             <div class="sidebar-header">
                 <a href="#/dashboard" class="logo">
-                    <img src="<?= htmlspecialchars($panelBaseUrl . '/assets/gestalt.svg', ENT_QUOTES) ?>" alt="gestalt" />
+                    <img src="<?= htmlspecialchars($panelBaseUrl . '/assets/gestalt.svg', ENT_QUOTES | ENT_HTML5) ?>" alt="gestalt" />
                 </a>
             </div>
 
@@ -141,8 +142,8 @@ $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
             </nav>
 
             <div class="sidebar-footer">
-                <span class="username"><?= htmlspecialchars($username, ENT_QUOTES) ?></span>
-                <span class="role-badge role-<?= htmlspecialchars($userRole, ENT_QUOTES) ?>"><?= htmlspecialchars(ucfirst($userRole), ENT_QUOTES) ?></span>
+                <span class="username"><?= htmlspecialchars($username, ENT_QUOTES | ENT_HTML5) ?></span>
+                <span class="role-badge role-<?= htmlspecialchars($userRole, ENT_QUOTES | ENT_HTML5) ?>"><?= htmlspecialchars(ucfirst($userRole), ENT_QUOTES | ENT_HTML5) ?></span>
                 <button id="logout-btn" class="btn btn-sm btn-outline">Logout</button>
             </div>
         </aside>
@@ -166,7 +167,7 @@ $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
                     </div>
                 </div>
                 <div class="top-bar-actions">
-                    <a href="<?= htmlspecialchars(url(''), ENT_QUOTES) ?>" target="_blank" class="btn btn-sm btn-outline">View Site</a>
+                    <a href="<?= htmlspecialchars(url(''), ENT_QUOTES | ENT_HTML5) ?>" target="_blank" class="btn btn-sm btn-outline">View Site</a>
                 </div>
             </header>
 
@@ -174,7 +175,7 @@ $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
             <nav class="breadcrumbs" id="breadcrumbs" aria-label="Breadcrumb" hidden></nav>
 
             <!-- content Area -->
-            <div id="content-area" class="content-area">
+            <div id="content-area" class="content-area" tabindex="-1">
                 <!-- Dynamic content loaded here -->
             </div>
         </main>
@@ -206,7 +207,7 @@ $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
     <script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <?php foreach (['api', 'store', 'router', 'icons', 'app'] as $js): ?>
-    <script src="<?= htmlspecialchars($panelBaseUrl . '/js/' . $js . '.js', ENT_QUOTES) ?>"></script>
+    <script src="<?= htmlspecialchars($panelBaseUrl . '/js/' . $js . '.js', ENT_QUOTES | ENT_HTML5) ?>"></script>
     <?php endforeach; ?>
 </body>
 </html>

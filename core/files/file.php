@@ -32,6 +32,11 @@ class File
     /**
      * Get the full file path
      */
+    /**
+     * Get the full file path.
+     *
+     * @return string Absolute file path.
+     */
     public function path(): string
     {
         return $this->directory . '/' . $this->filename;
@@ -39,6 +44,11 @@ class File
 
     /**
      * Get the file URL (relative)
+     */
+    /**
+     * Get the file URL (relative).
+     *
+     * @return string URL path.
      */
     public function url(): string
     {
@@ -49,6 +59,11 @@ class File
     /**
      * Get the filename
      */
+    /**
+     * Get the filename.
+     *
+     * @return string Filename.
+     */
     public function filename(): string
     {
         return $this->filename;
@@ -56,6 +71,11 @@ class File
 
     /**
      * Get the file extension
+     */
+    /**
+     * Get the file extension.
+     *
+     * @return string Lowercase file extension.
      */
     public function extension(): string
     {
@@ -65,6 +85,11 @@ class File
     /**
      * Get the file name without extension
      */
+    /**
+     * Get the file name without extension.
+     *
+     * @return string Base name.
+     */
     public function basename(): string
     {
         return pathinfo($this->filename, PATHINFO_FILENAME);
@@ -73,13 +98,32 @@ class File
     /**
      * Get the file size in bytes
      */
+    /**
+     * Get the file size in bytes.
+     *
+     * @return int File size in bytes.
+     * @throws \RuntimeException If the file cannot be read.
+     */
     public function size(): int
     {
-        return is_file($this->path()) ? (int)filesize($this->path()) : 0;
+        $path = $this->path();
+        if (!is_file($path)) {
+            return 0;
+        }
+        $result = @filesize($path);
+        if ($result === false) {
+            throw new \RuntimeException('Failed to get file size: ' . $path);
+        }
+        return (int)$result;
     }
 
     /**
      * Get a human-readable file size
+     */
+    /**
+     * Get a human-readable file size.
+     *
+     * @return string Human-readable size (e.g. "1.5 MB").
      */
     public function sizeHuman(): string
     {
@@ -103,9 +147,23 @@ class File
     /**
      * Get the MIME type
      */
+    /**
+     * Get the MIME type.
+     *
+     * @return string MIME type string.
+     * @throws \RuntimeException If the file is not found or MIME type cannot be determined.
+     */
     public function mimeType(): string
     {
-        return mime_content_type($this->path());
+        $path = $this->path();
+        if (!is_file($path)) {
+            throw new \RuntimeException('Cannot get MIME type: file not found: ' . $path);
+        }
+        $result = @mime_content_type($path);
+        if ($result === false) {
+            throw new \RuntimeException('Failed to get MIME type for: ' . $path);
+        }
+        return $result;
     }
 
     /**
@@ -121,7 +179,15 @@ class File
      */
     public function modified(): int
     {
-        return filemtime($this->path());
+        $path = $this->path();
+        if (!is_file($path)) {
+            throw new \RuntimeException('Cannot get modification time: file not found: ' . $path);
+        }
+        $result = @filemtime($path);
+        if ($result === false) {
+            throw new \RuntimeException('Failed to get modification time for: ' . $path);
+        }
+        return $result;
     }
 
     /**
@@ -294,6 +360,17 @@ class File
     }
 
     /**
+     * Write data to the file (atomic write).
+     *
+     * @param string $data The data to write.
+     * @return int|false Number of bytes written or false on failure.
+     */
+    public function write(string $data): int|false
+    {
+        return atomicFilePutContents($this->path(), $data, LOCK_EX);
+    }
+
+    /**
      * Delete variant/thumbnail files
      */
     protected function deleteVariants(): void
@@ -308,7 +385,7 @@ class File
         $dir = $this->directory;
         
         // remove any cached media files
-        $mediaDir = __DIR__ . '/../../../media';
+        $mediaDir = defined('MEDIA_DIR') ? MEDIA_DIR : __DIR__ . '/../../../media';
         $searchPattern = preg_quote($base, '/') . '.*';
         
         if (is_dir($mediaDir)) {

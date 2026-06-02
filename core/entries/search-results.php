@@ -104,8 +104,8 @@ class SearchResults implements \IteratorAggregate, \Countable
 
             $flat[] = [
                 'score' => $result['score'] ?? 0,
-                'entry' => $entry instanceof entry ? $entry->toArray() : [],
-                'collection' => $collection instanceof collection ? $collection->slug() : '',
+                'entry' => $entry instanceof Entry ? $entry->toArray() : [],
+                'collection' => $collection instanceof Collection ? $collection->slug() : '',
             ];
         }
 
@@ -157,7 +157,7 @@ class SearchResults implements \IteratorAggregate, \Countable
     {
         $grouped = [];
         foreach ($this->results as $result) {
-            $collection = $result['collection'] instanceof collection
+            $collection = $result['collection'] instanceof Collection
                 ? $result['collection']->slug()
                 : 'unknown';
 

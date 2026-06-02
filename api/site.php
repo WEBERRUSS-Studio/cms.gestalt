@@ -3,15 +3,15 @@
 declare(strict_types=1);
 
 /**
- * gestalt - API site Config
+ * gestalt - API Site Config
  *
  * Returns site configuration for the admin panel.
  */
 
-// bootstrap gestalt core
+// Bootstrap gestalt core
 require_once __DIR__ . '/bootstrap.php';
 
-header('content-Type: Application/json');
+header('Content-Type: application/json');
 
 // Require authentication
 Auth::require();

@@ -8,10 +8,10 @@ declare(strict_types=1);
  * Returns a single collection with its entries.
  */
 
-// bootstrap gestalt core
+// Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: Application/json');
+header('Content-Type: application/json');
 
 // Require authentication
 Auth::requirePermission('collection.view');
@@ -29,36 +29,27 @@ if ($name === '') {
     exit;
 }
 
-try {
-    $collection = Collection::findByName($name);
+$collection = Collection::findByName($name);
 
-    if (!$collection) {
-        http_response_code(404);
-        echo json_encode([
-            'success' => false,
-            'message' => 'collection not found.',
-        ]);
-        exit;
-    }
-
-    $entries = $collection->entries();
-    $total = count($entries);
-
-    echo json_encode([
-        'success' => true,
-        'data' => [
-            'collection' => $collection->toArray(),
-            'entries' => $entries->toArrayData(),
-            'pagination' => ['current_page' => 1, 'per_page' => 100, 'total' => $total, 'total_pages' => ceil($total / 100), 'has_more' => false, 'has_prev' => false],
-            'blueprint' => $collection->blueprint()->export(),
-            'formSchema' => $collection->blueprint()->formSchema(),
-        ]
-    ]);
-} catch (\Exception $e) {
-    http_response_code(500);
+if (!$collection) {
+    http_response_code(404);
     echo json_encode([
         'success' => false,
-        'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
-        'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null
+        'message' => 'collection not found.',
     ]);
+    exit;
 }
+
+$entries = $collection->entries();
+$total = count($entries);
+
+echo json_encode([
+    'success' => true,
+    'data' => [
+        'collection' => $collection->toArray(),
+        'entries' => $entries->toArrayData(),
+        'pagination' => ['current_page' => 1, 'per_page' => 100, 'total' => $total, 'total_pages' => ceil($total / 100), 'has_more' => false, 'has_prev' => false],
+        'blueprint' => $collection->blueprint()->export(),
+        'formSchema' => $collection->blueprint()->formSchema(),
+    ]
+]);

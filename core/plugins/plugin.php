@@ -211,11 +211,11 @@ class Plugin
      */
     public function isCompatible(): bool
     {
-        if (defined('CMS_VERSION_CODE')) {
+        if (defined('GESTALT_VERSION_CODE')) {
             $minVersion = $this->minimumCmsVersion();
             $parts = array_map('intval', explode('.', $minVersion));
             $minCode = ($parts[0] ?? 0) * 10000 + ($parts[1] ?? 0) * 100 + ($parts[2] ?? 0);
-            return CMS_VERSION_CODE >= $minCode;
+            return GESTALT_VERSION_CODE >= $minCode;
         }
         return true;
     }

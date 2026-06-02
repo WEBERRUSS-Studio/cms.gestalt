@@ -8,18 +8,17 @@ declare(strict_types=1);
  * Handles file uploads with MIME type validation and path security.
  */
 
-// bootstrap gestalt core
+// Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: Application/json');
+header('Content-Type: application/json');
 
-// require authentication
+// Require authentication
 Auth::requirePermission('file.create');
 
 $request = Request::create();
 if ($request->method() !== 'POST') {
-    http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
+    JsonResponse::methodNotAllowed();
     exit;
 }
 
@@ -60,7 +59,7 @@ if ($file['size'] > $maxFileSize) {
     echo json_encode([
         'success' => false,
         'message' => 'file too large.',
-        'errors' => ['file' => 'Maximum file size is ' . formatFileSize($maxFileSize)]
+        'errors' => ['file' => 'Maximum file size is ' . Str::formatFileSize($maxFileSize)]
     ]);
     exit;
 }
@@ -102,63 +101,53 @@ if (!empty($expectedMimes) && !in_array($mimeType, $expectedMimes, true)) {
     exit;
 }
 
-try {
-    // Create upload subdirectory if specified - validate to prevent directory traversal
-    $request = Request::create();
-    $subdir = basename($request->get('subdir', $request->post('subdir', '')));
-    if ($subdir !== '' && !preg_match('/^[a-zA-Z0-9_-]+$/', $subdir)) {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'message' => 'Invalid directory name']);
-        exit;
-    }
-    $uploadDir = UPLOADS_DIR;
-    
-    if ($subdir) {
-        $uploadDir .= '/' . $subdir;
-        if (!is_dir($uploadDir)) {
-            mkdir($uploadDir, 0755, true);
+// Rate limit: 20 uploads per 60 seconds
+if (!RateLimiter::attempt('file-upload', 20, 60)) {
+    http_response_code(429);
+    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
+    exit;
+}
+
+// Create upload subdirectory if specified - validate to prevent directory traversal
+$subdir = basename($request->get('subdir', $request->post('subdir', '')));
+if ($subdir !== '' && !preg_match('/^[a-zA-Z0-9_-]+$/', $subdir)) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'message' => 'Invalid directory name']);
+    exit;
+}
+$uploadDir = UPLOADS_DIR;
+
+if ($subdir) {
+    $uploadDir .= '/' . $subdir;
+    if (!is_dir($uploadDir)) {
+        if (!mkdir($uploadDir, 0755, true)) {
+            http_response_code(500);
+            echo json_encode(['success' => false, 'message' => 'Failed to create upload directory.']);
+            exit;
         }
     }
-    
-    // Generate unique filename to prevent conflicts - sanitize original name
-    $originalName = Sanitizer::filename(pathinfo($file['name'], PATHINFO_FILENAME));
-    $newFilename = $originalName . '_' . bin2hex(random_bytes(4)) . '.' . $extension;
-    
-    if (move_uploaded_file($file['tmp_name'], $uploadDir . '/' . $newFilename)) {
-        echo json_encode([
-            'success' => true,
-            'message' => 'file uploaded successfully.',
-            'data' => [
-                'filename' => $newFilename,
-                'originalName' => $file['name'],
-                'size' => $file['size'],
-                'mimeType' => $file['type'],
-                'url' => (defined('BASE_URL') ? BASE_URL : '') . '/uploads/' . ($subdir ? $subdir . '/' : '') . $newFilename
-            ]
-        ]);
-    } else {
-        http_response_code(500);
-        echo json_encode([
-            'success' => false,
-            'message' => 'Failed to move uploaded file.'
-        ]);
-    }
-} catch (\Exception $e) {
+}
+
+// Generate unique filename to prevent conflicts - sanitize original name
+$originalName = Sanitizer::filename(pathinfo($file['name'], PATHINFO_FILENAME));
+$newFilename = $originalName . '_' . bin2hex(random_bytes(4)) . '.' . $extension;
+
+if (move_uploaded_file($file['tmp_name'], $uploadDir . '/' . $newFilename)) {
+    echo json_encode([
+        'success' => true,
+        'message' => 'file uploaded successfully.',
+        'data' => [
+            'filename' => $newFilename,
+            'originalName' => $file['name'],
+            'size' => $file['size'],
+            'mimeType' => $file['type'],
+            'url' => (defined('BASE_URL') ? BASE_URL : '') . '/uploads/' . ($subdir ? $subdir . '/' : '') . $newFilename
+        ]
+    ]);
+} else {
     http_response_code(500);
     echo json_encode([
         'success' => false,
-        'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
-        'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null
+        'message' => 'Failed to move uploaded file.'
     ]);
-}
-
-/**
- * Format file size to human readable
- */
-function formatFileSize(int $bytes): string
-{
-    if ($bytes < 1024) return $bytes . ' B';
-    if ($bytes < 1048576) return round($bytes / 1024, 1) . ' KB';
-    if ($bytes < 1073741824) return round($bytes / 1048576, 1) . ' MB';
-    return round($bytes / 1073741824, 1) . ' GB';
 }

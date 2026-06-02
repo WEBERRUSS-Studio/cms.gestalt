@@ -66,7 +66,11 @@ class Page
         $blueprintFile = $this->directory . '/_fields.yml';
 
         if (file_exists($blueprintFile)) {
-            $this->blueprint = $this->parseYaml(file_get_contents($blueprintFile));
+            $raw = @file_get_contents($blueprintFile);
+            if ($raw === false) {
+                throw new \RuntimeException('Cannot read blueprint file: ' . $blueprintFile);
+            }
+            $this->blueprint = $this->parseYaml($raw);
         }
     }
 
@@ -154,7 +158,7 @@ class Page
         return $this->directory;
     }
 
-    public function parent(): ?page
+    public function parent(): ?Page
     {
         return $this->parent;
     }
@@ -162,7 +166,7 @@ class Page
     /**
      * Set the parent page (used for cache reconstruction).
      */
-    protected function setParent(page $parent): void
+    protected function setParent(Page $parent): void
     {
         $this->parent = $parent;
     }
@@ -214,7 +218,7 @@ class Page
             }
         }
 
-        usort($children, static function (page $a, page $b) {
+        usort($children, static function (Page $a, page $b) {
             preg_match('/^(\d+)\./', basename($a->directory()), $aMatch);
             preg_match('/^(\d+)\./', basename($b->directory()), $bMatch);
 
@@ -244,7 +248,7 @@ class Page
         return (new Site())->children();
     }
 
-    public function next(): ?page
+    public function next(): ?Page
     {
         $siblings = $this->siblings()->toArray();
 
@@ -257,7 +261,7 @@ class Page
         return null;
     }
 
-    public function prev(): ?page
+    public function prev(): ?Page
     {
         $siblings = $this->siblings()->toArray();
 
@@ -289,7 +293,7 @@ class Page
         return new PageList($all);
     }
 
-    public function find(string $segment): ?page
+    public function find(string $segment): ?Page
     {
         foreach ($this->children() as $child) {
             if ($child->slug() === $segment) {
@@ -302,6 +306,12 @@ class Page
 
     public function save(array $data = []): bool
     {
+        // Capture prior state before overwriting
+        $priorContent = null;
+        if ($this->content && $this->content->exists()) {
+            $priorContent = $this->content->toArray();
+        }
+
         foreach ($data as $key => $value) {
             $this->content()->set($key, $value);
         }
@@ -318,12 +328,28 @@ class Page
 
     public function delete(): bool
     {
+        // Record a backup revision before deletion (capture state from content)
+        if ($this->content && $this->content->exists()) {
+            $priorState = $this->content->toArray();
+            $backupDir = CONTENT_REVISIONS_DIR . '/pages/' . $this->slug;
+            if (!is_dir($backupDir)) {
+                @mkdir($backupDir, 0755, true);
+            }
+            $backupFile = $backupDir . '/pre-delete-' . date('YmdHis') . '.json';
+            @atomicFilePutContents($backupFile, json_encode($priorState, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+        }
+
+        $success = true;
         foreach ($this->children() as $child) {
-            $child->delete();
+            if (!$child->delete()) {
+                $success = false;
+            }
         }
 
         if (is_dir($this->directory)) {
-            $this->rmdirRecursive($this->directory);
+            if (!$this->rmdirRecursive($this->directory)) {
+                $success = false;
+            }
         }
 
         if (cache_enabled()) {
@@ -331,24 +357,37 @@ class Page
             Site::clearCache();
         }
 
-        return true;
+        return $success;
     }
 
-    protected function rmdirRecursive(string $dir): void
+    protected function rmdirRecursive(string $dir): bool
     {
         if (!is_dir($dir)) {
-            return;
+            return true;
         }
 
+        $success = true;
         foreach (scandir($dir) as $file) {
             if ($file === '.' || $file === '..') {
                 continue;
             }
             $path = $dir . '/' . $file;
-            is_dir($path) ? $this->rmdirRecursive($path) : unlink($path);
+            if (is_dir($path)) {
+                if (!$this->rmdirRecursive($path)) {
+                    $success = false;
+                }
+            } else {
+                if (!@unlink($path)) {
+                    $success = false;
+                }
+            }
         }
 
-        rmdir($dir);
+        if (!@rmdir($dir)) {
+            $success = false;
+        }
+
+        return $success;
     }
 
     public function toArray(): array

@@ -1,5 +1,6 @@
+<?php $locale = $locale ?? $site->option('site.language', 'en'); ?>
 <!DOCTYPE html>
-<html lang="<?= $site->option('site.language', 'en') ?>">
+<html lang="<?= $locale ?>" dir="ltr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -16,12 +17,12 @@
     <main class="container">
         <header class="collection-header">
             <h1><?= htmlspecialchars($collection->name(), ENT_QUOTES) ?></h1>
-            <p>A total of <?= count($entries) ?> <?= count($entries) === 1 ? 'article' : 'articles' ?></p>
+            <p><?= _n('entry-count-singular', 'entry-count-plural', count($entries), ['count' => count($entries)]) ?></p>
         </header>
 
         <?php if ($entries->isEmpty()): ?>
             <div class="empty-state">
-                <p>No news articles available yet.</p>
+                <p><?= __('no-entries') ?></p>
             </div>
         <?php else: ?>
             <div class="entry-list">
@@ -34,7 +35,7 @@
 
                             <?php if ($item->get('date', '')): ?>
                                 <time class="entry-date" datetime="<?= htmlspecialchars($item->get('date'), ENT_QUOTES) ?>">
-                                    <?= date('F j, Y', strtotime($item->get('date'))) ?>
+                                    <?= formatDate($item->get('date')) ?>
                                 </time>
                             <?php endif; ?>
 
@@ -42,7 +43,7 @@
                                 <p class="entry-excerpt"><?= htmlspecialchars($item->get('excerpt'), ENT_QUOTES) ?></p>
                             <?php endif; ?>
 
-                            <a href="<?= $item->url() ?>" class="read-more">Read more &rarr;</a>
+                            <a href="<?= $item->url() ?>" class="read-more"><?= __('read-more') ?> &rarr;</a>
                         </div>
                     </article>
                 <?php endforeach; ?>

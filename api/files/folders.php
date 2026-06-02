@@ -8,23 +8,23 @@ declare(strict_types=1);
  * Create a new folder in the uploads directory.
  */
 
-// bootstrap gestalt core
+// Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: Application/json');
+header('Content-Type: application/json');
 
-// require authentication
+// Require authentication
 Auth::requirePermission('file.create');
 
 $request = Request::create();
-// only allow POST requests
+// Only allow POST requests
 if ($request->method() !== 'POST') {
     http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'method not allowed.']);
+    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
     exit;
 }
 
-// validate csrf token
+// Validate CSRF token
 Csrf::require();
 
 $name = Sanitizer::string($request->post('name', ''), 255);
@@ -33,20 +33,20 @@ $subdir = trim($request->post('subdir', ''), '/');
 // Validate folder name
 if ($name === '') {
     http_response_code(400);
-    echo json_encode(['success' => false, 'message' => 'folder name is required.']);
+    echo json_encode(['success' => false, 'message' => 'Folder name is required.']);
     exit;
 }
 
 if (!preg_match('/^[a-zA-Z0-9_-]+$/', $name)) {
     http_response_code(400);
-    echo json_encode(['success' => false, 'message' => 'invalid folder name. use only letters, numbers, hyphens, and underscores.']);
+    echo json_encode(['success' => false, 'message' => 'Invalid folder name. Use only letters, numbers, hyphens, and underscores.']);
     exit;
 }
 
 // Validate subdir path
 if ($subdir !== '' && !preg_match('/^[a-zA-Z0-9_-]+(\/[a-zA-Z0-9_-]+)*$/', $subdir)) {
     http_response_code(400);
-    echo json_encode(['success' => false, 'message' => 'invalid parent directory.']);
+    echo json_encode(['success' => false, 'message' => 'Invalid parent directory.']);
     exit;
 }
 

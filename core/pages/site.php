@@ -34,8 +34,10 @@ class Site extends Page
      */
     protected function loadChildren(): array
     {
+        $locale = $GLOBALS['locale'] ?? config('site.language', 'en');
+
         if (cache_enabled()) {
-            $cached = cache()->get('site:children');
+            $cached = cache()->get('site:children:' . $locale);
             if (is_array($cached)) {
                 return $this->reconstructPages($cached, null);
             }
@@ -45,7 +47,7 @@ class Site extends Page
 
         if (cache_enabled()) {
             $data = $this->serializePages($children);
-            cache()->set('site:children', $data);
+            cache()->set('site:children:' . $locale, $data);
         }
 
         return $children;
@@ -53,8 +55,10 @@ class Site extends Page
 
     public function pages(): PageList
     {
+        $locale = $GLOBALS['locale'] ?? config('site.language', 'en');
+
         if (cache_enabled()) {
-            $cached = cache()->get('site:pages');
+            $cached = cache()->get('site:pages:' . $locale);
             if (is_array($cached)) {
                 return new PageList($this->reconstructPages($cached, null));
             }
@@ -70,8 +74,9 @@ class Site extends Page
         }
 
         if (cache_enabled()) {
+            $locale = $GLOBALS['locale'] ?? config('site.language', 'en');
             $data = $this->serializePages($all);
-            cache()->set('site:pages', $data);
+            cache()->set('site:pages:' . $locale, $data);
         }
 
         return new PageList($all);
@@ -96,7 +101,7 @@ class Site extends Page
      * Reconstruct page objects from serialized cache data.
      * Builds parent relationships based on directory structure.
      */
-    protected function reconstructPages(array $data, ?page $parent = null): array
+    protected function reconstructPages(array $data, ?Page $parent = null): array
     {
         // First pass: create all pages with null parents
         $pages = [];
@@ -138,7 +143,7 @@ class Site extends Page
     /**
      * Find a page by URL path, e.g. 'about' or 'blog/post-slug'.
      */
-    public function find(string $url): ?page
+    public function find(string $url): ?Page
     {
         $url = trim($url, '/');
 
@@ -170,7 +175,7 @@ class Site extends Page
     /**
      * Find a direct child page by its slug.
      */
-    public function findBySlug(string $slug): ?page
+    public function findBySlug(string $slug): ?Page
     {
         foreach ($this->children() as $child) {
             if ($child->slug() === $slug) {
@@ -181,9 +186,10 @@ class Site extends Page
         return null;
     }
 
-    public function home(): ?page
+    public function home(): ?Page
     {
-        return $this->findBySlug('home') ?? $this->children()->first();
+        $homepageSlug = app()->config('site.homepage', 'home');
+        return $this->findBySlug($homepageSlug) ?? $this->children()->first();
     }
 
     public function config(): array

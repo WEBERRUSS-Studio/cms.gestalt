@@ -8,10 +8,10 @@ declare(strict_types=1);
  * Returns a single entry from a collection.
  */
 
-// bootstrap gestalt core
+// Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: Application/json');
+header('Content-Type: application/json');
 
 Auth::requirePermission('entry.view');
 
@@ -32,41 +32,32 @@ if ($collectionName === '' || $slug === '') {
     exit;
 }
 
-try {
-    $collection = Collection::findByName($collectionName);
+$collection = Collection::findByName($collectionName);
 
-    if (!$collection) {
-        http_response_code(404);
-        echo json_encode([
-            'success' => false,
-            'message' => 'collection not found.',
-        ]);
-        exit;
-    }
-
-    $entry = $collection->find($slug);
-
-    if (!$entry) {
-        http_response_code(404);
-        echo json_encode([
-            'success' => false,
-            'message' => 'entry not found.',
-        ]);
-        exit;
-    }
-
-    echo json_encode([
-        'success' => true,
-        'data' => [
-            'collection' => $collection->toArray(),
-            'entry' => $entry->toArray(),
-        ]
-    ]);
-} catch (\Exception $e) {
-    http_response_code(500);
+if (!$collection) {
+    http_response_code(404);
     echo json_encode([
         'success' => false,
-        'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
-        'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
+        'message' => 'collection not found.',
     ]);
+    exit;
 }
+
+$entry = $collection->find($slug);
+
+if (!$entry) {
+    http_response_code(404);
+    echo json_encode([
+        'success' => false,
+        'message' => 'entry not found.',
+    ]);
+    exit;
+}
+
+echo json_encode([
+    'success' => true,
+    'data' => [
+        'collection' => $collection->toArray(),
+        'entry' => $entry->toArray(),
+    ]
+]);

@@ -8,17 +8,16 @@ declare(strict_types=1);
  * Completely removes a trashed entry from disk.
  */
 
-// bootstrap gestalt core
+// Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: Application/json');
+header('Content-Type: application/json');
 
 Auth::require();
 
 $request = Request::create();
 if ($request->method() !== 'POST') {
-    http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
+    JsonResponse::methodNotAllowed();
     exit;
 }
 
@@ -47,64 +46,62 @@ if ($slug === '') {
     exit;
 }
 
-try {
-    $collection = Collection::findByName($collectionName);
-    if (!$collection) {
-        http_response_code(404);
-        echo json_encode([
-            'success' => false,
-            'message' => 'collection not found.',
-        ]);
-        exit;
+// Rate limit: 30 permanent deletes per 60 seconds
+if (!RateLimiter::attempt('trash-delete', 30, 60)) {
+    http_response_code(429);
+    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
+    exit;
+}
+
+$collection = Collection::findByName($collectionName);
+if (!$collection) {
+    http_response_code(404);
+    echo json_encode([
+        'success' => false,
+        'message' => 'collection not found.',
+    ]);
+    exit;
+}
+
+// Find the trashed entry
+$trashedEntries = TrashedEntry::getAllTrashed($collectionName);
+$found = null;
+
+foreach ($trashedEntries as $trashed) {
+    if ($trashed instanceof TrashedEntry && $trashed->slug() === $slug) {
+        $found = $trashed;
+        break;
     }
+}
 
-    // Find the trashed entry
-    $trashedEntries = TrashedEntry::getAllTrashed($collectionName);
-    $found = null;
+if ($found === null) {
+    http_response_code(404);
+    echo json_encode([
+        'success' => false,
+        'message' => 'Trashed entry not found.',
+    ]);
+    exit;
+}
 
-    foreach ($trashedEntries as $trashed) {
-        if ($trashed instanceof trashedentry && $trashed->slug() === $slug) {
-            $found = $trashed;
-            break;
-        }
-    }
+// Permanently delete the entry
+$result = $found->permanentlyDelete();
 
-    if ($found === null) {
-        http_response_code(404);
-        echo json_encode([
-            'success' => false,
-            'message' => 'Trashed entry not found.',
-        ]);
-        exit;
-    }
+if ($result) {
+    // Clear cache for this collection
+    Collection::clearCache($collectionName);
 
-    // Permanently delete the entry
-    $result = $found->permanentlyDelete();
-
-    if ($result) {
-        // Clear cache for this collection
-        Collection::clearCache($collectionName);
-
-        echo json_encode([
-            'success' => true,
-            'message' => 'entry permanently deleted.',
-            'data' => [
-                'slug' => $slug,
-                'collection' => $collectionName,
-            ],
-        ]);
-    } else {
-        http_response_code(500);
-        echo json_encode([
-            'success' => false,
-            'message' => 'Failed to permanently delete entry.',
-        ]);
-    }
-} catch (\Exception $e) {
+    echo json_encode([
+        'success' => true,
+        'message' => 'entry permanently deleted.',
+        'data' => [
+            'slug' => $slug,
+            'collection' => $collectionName,
+        ],
+    ]);
+} else {
     http_response_code(500);
     echo json_encode([
         'success' => false,
         'message' => 'Failed to permanently delete entry.',
-        'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
     ]);
 }

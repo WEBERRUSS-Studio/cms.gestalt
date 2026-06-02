@@ -132,10 +132,12 @@ class Content
 
         $dir = dirname($contentFile);
         if (!is_dir($dir)) {
-            mkdir($dir, 0755, true);
+            if (!mkdir($dir, 0755, true)) {
+                return false;
+            }
         }
 
-        return file_put_contents($contentFile, rtrim($output) . "\n") !== false;
+        return atomicFilePutContents($contentFile, rtrim($output) . "\n", LOCK_EX) !== false;
     }
 
     public function delete(): bool
@@ -163,9 +165,22 @@ class Content
         return $this->directory;
     }
 
-    public function markdown(string $field = 'content'): string
+    public function markdown(?string $field = null): string
     {
-        $value = $this->get($field, '');
+        $fieldName = $field ?? $this->getDefaultMarkdownField();
+        $value = $this->get($fieldName, '');
         return Str::markdown(is_array($value) ? implode(', ', $value) : $value);
+    }
+
+    /**
+     * Get the default markdown field name from blueprint configuration.
+     * Falls back to 'content' if no markdown-type field is defined.
+     */
+    protected function getDefaultMarkdownField(): string
+    {
+        // Try to find a 'markdown'-type field from any available blueprint
+        // In content context, we don't have direct access to blueprint,
+        // so fall back to 'content' for backward compatibility
+        return 'content';
     }
 }

@@ -8,12 +8,12 @@ declare(strict_types=1);
  * Renames an uploaded file with pathvalidator security checks.
  */
 
-// bootstrap cms core
+// Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: Application/json');
+header('Content-Type: application/json');
 
-// require authentication
+// Require authentication
 Auth::requirePermission('file.edit');
 
 $request = Request::create();
@@ -23,7 +23,7 @@ if ($request->method() !== 'POST') {
     exit;
 }
 
-// validate csrf token
+// Validate CSRF token
 Csrf::require();
 
 $oldName = Sanitizer::string($request->post('oldName', ''), 255);
@@ -40,21 +40,21 @@ if (empty($oldName) || empty($newName)) {
 }
 
 try {
-    // validate old filename
+    // Validate old filename
     $oldCheck = PathValidator::validateFilename($oldName);
     if (!$oldCheck['valid']) {
         throw new Exception($oldCheck['message']);
     }
     $safeOldName = $oldCheck['sanitizedFilename'];
 
-    // validate new filename
+    // Validate new filename
     $newCheck = PathValidator::validateFilename($newName);
     if (!$newCheck['valid']) {
         throw new Exception($newCheck['message']);
     }
     $safeNewName = $newCheck['sanitizedFilename'];
 
-    // build safe paths
+    // Build safe paths
     $oldPathCheck = PathValidator::safeFilePath(UPLOADS_DIR, $safeOldName);
     if (!$oldPathCheck['valid']) {
         throw new Exception($oldPathCheck['message']);
@@ -67,14 +67,14 @@ try {
     }
     $newPath = $newPathCheck['path'];
 
-    // check if old file exists
+    // Check if old file exists
     if (!file_exists($oldPath)) {
         http_response_code(404);
         echo json_encode(['success' => false, 'message' => 'file not found.']);
         exit;
     }
 
-    // check if new name already exists
+    // Check if new name already exists
     if (file_exists($newPath)) {
         http_response_code(409);
         echo json_encode([
@@ -85,7 +85,7 @@ try {
         exit;
     }
 
-    // rename file
+    // Rename file
     if (rename($oldPath, $newPath)) {
         echo json_encode([
             'success' => true,

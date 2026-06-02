@@ -8,10 +8,10 @@ declare(strict_types=1);
  * Returns entries for a given collection.
  */
 
-// bootstrap gestalt core
+// Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('content-Type: Application/json');
+header('Content-Type: application/json');
 
 Auth::requirePermission('entry.view');
 
@@ -34,52 +34,43 @@ if ($collectionName === '') {
     exit;
 }
 
-try {
-    $collection = Collection::findByName($collectionName);
+$collection = Collection::findByName($collectionName);
 
-    if (!$collection) {
-        http_response_code(404);
-        echo json_encode([
-            'success' => false,
-            'message' => 'collection not found.',
-        ]);
-        exit;
-    }
-
-    $entries = $collection->entries();
-
-    // Filter by status
-    if ($status === 'published') {
-        $entries = $entries->published();
-    } elseif ($status === 'draft') {
-        $entries = $entries->drafts();
-    }
-
-    // Filter by tag
-    if ($tag) {
-        $entries = $entries->filterByTag($tag);
-    }
-
-    // Sort
-    $entries = $entries->sortBy($sort, $direction);
-
-    // Get total BEFORE pagination for correct metadata
-    $total = count($entries);
-    $entries = $entries->paginate($limit, $page);
-
-    echo json_encode([
-        'success' => true,
-        'data' => [
-            'collection' => $collection->toArray(),
-            'entries' => $entries->toArrayData(),
-            'pagination' => ['current_page' => $page, 'per_page' => $limit, 'total' => $total, 'total_pages' => ceil($total / $limit), 'has_more' => $page < ceil($total / $limit), 'has_prev' => $page > 1],
-        ]
-    ]);
-} catch (\Exception $e) {
-    http_response_code(500);
+if (!$collection) {
+    http_response_code(404);
     echo json_encode([
         'success' => false,
-        'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
-        'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
+        'message' => 'collection not found.',
     ]);
+    exit;
 }
+
+$entries = $collection->entries();
+
+// Filter by status
+if ($status === 'published') {
+    $entries = $entries->published();
+} elseif ($status === 'draft') {
+    $entries = $entries->drafts();
+}
+
+// Filter by tag
+if ($tag) {
+    $entries = $entries->filterByTag($tag);
+}
+
+// Sort
+$entries = $entries->sortBy($sort, $direction);
+
+// Get total BEFORE pagination for correct metadata
+$total = count($entries);
+$entries = $entries->paginate($limit, $page);
+
+echo json_encode([
+    'success' => true,
+    'data' => [
+        'collection' => $collection->toArray(),
+        'entries' => $entries->toArrayData(),
+        'pagination' => ['current_page' => $page, 'per_page' => $limit, 'total' => $total, 'total_pages' => ceil($total / $limit), 'has_more' => $page < ceil($total / $limit), 'has_prev' => $page > 1],
+    ]
+]);

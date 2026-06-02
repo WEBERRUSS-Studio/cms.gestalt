@@ -85,10 +85,11 @@ class Csrf
 
         // Check that the token hasn't been used before
         $usedTokens = $_SESSION['csrf_used_tokens'] ?? [];
-        foreach ($usedTokens as &$hash) {
-            hash_equals($hash, $token); // timing-safe comparison against used tokens
+        foreach ($usedTokens as $usedToken) {
+            if (hash_equals($usedToken, $token)) {
+                return false;
+            }
         }
-        unset($hash);
 
         // Rotate token after successful validation if enabled
         if (self::$rotateAfterValidate) {
@@ -128,7 +129,7 @@ class Csrf
     {
         if (!self::validateRequest()) {
             http_response_code(403);
-            header('content-Type: Application/json');
+            header('Content-Type: application/json');
             
             echo json_encode([
                 'success' => false,

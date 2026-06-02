@@ -13,6 +13,16 @@ namespace gestalt;
 class Response
 {
     protected int $status = 200;
+
+    /**
+     * Get the HTTP status code.
+     *
+     * @return int The status code.
+     */
+    public function getStatusCode(): int
+    {
+        return $this->status;
+    }
     protected array $headers = [];
     protected string|false $body = '';
     protected bool $sent = false;
