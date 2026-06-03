@@ -488,7 +488,7 @@
                 <h3>All Pages (${pages.length})</h3>
                 <div style="display:flex;gap:.5rem;">
                     ${store.can('page.create') ? '<button class="btn btn-primary" onclick="showCreatePageModal()">+ New Page</button>' : ''}
-                    ${store.can('page.view') ? `<a href="#/pages/translations" class="btn btn-outline">Translations</a>` : ''}
+                    ${showTranslations && store.can('page.view') ? `<a href="#/pages/translations" class="btn btn-outline">Translations</a>` : ''}
                 </div>
             </div>
             <div class="table-scroll-wrapper">
@@ -1003,7 +1003,7 @@
                     <h4>Quick Add Languages</h4>
                     <div class="locale-quick-add-grid">
                         ${availableToAdd.map(q => `
-                            <button class="btn btn-sm btn-outline" onclick="quickAddLocale('${escapeHtml(q.code)}', '${escapeHtml(q.name)}')">
+                            <button class="btn btn-sm btn-outline locale-quick-add-btn" onclick="quickAddLocale('${escapeHtml(q.code)}', '${escapeHtml(q.name)}')">
                                 + ${escapeHtml(q.name)}
                             </button>
                         `).join('')}
@@ -1028,6 +1028,9 @@
                         <div class="locale-custom-add-form">
                             <input type="text" id="custom-locale-code" placeholder="Code (e.g., sv, pt-BR)" class="form-input" maxlength="10">
                             <input type="text" id="custom-locale-name" placeholder="Display name (e.g., Svenska)" class="form-input" maxlength="50">
+                            <label class="locale-set-default-label">
+                                <input type="checkbox" id="custom-locale-set-default"> Set as default language
+                            </label>
                             <button class="btn btn-primary" onclick="addCustomLocale()">Add</button>
                         </div>
                     </div>
@@ -2740,8 +2743,10 @@
     window.addCustomLocale = async function() {
         const codeInput = document.getElementById('custom-locale-code');
         const nameInput = document.getElementById('custom-locale-name');
+        const defaultCheckbox = document.getElementById('custom-locale-set-default');
         const code = codeInput?.value?.trim() || '';
         const name = nameInput?.value?.trim() || '';
+        const setDefault = defaultCheckbox?.checked || false;
 
         if (!code || !name) {
             showToast('Please enter both a code and a display name.', 'error');
@@ -2756,13 +2761,19 @@
                     action: 'add',
                     locale: code,
                     name: name,
+                    set_default: setDefault ? '1' : '0',
                     _csrf: api.getCsrfToken()
                 })
             });
             if (result?.success) {
+                // Clear form inputs on success
+                codeInput.value = '';
+                nameInput.value = '';
+                defaultCheckbox.checked = false;
                 await store.loadLocales();
                 renderLanguagesSettingsTab();
-                showToast(`Language "${name}" added.`, 'success');
+                const suffix = setDefault ? ' and set as default' : '';
+                showToast(`Language "${name}" added${suffix}.`, 'success');
             } else {
                 showToast(result?.message || 'Failed to add language.', 'error');
             }
@@ -3364,7 +3375,7 @@
                         ${icon('align-justify', 14)}
                         Blueprint
                     </a>` : ''}
-                    ${store.can('collection.view') ? `<a href="#/collections/${escapeHtml(name)}/translations" class="btn btn-outline">Translations</a>` : ''}
+                    ${locales.length > 1 && store.can('collection.view') ? `<a href="#/collections/${escapeHtml(name)}/translations" class="btn btn-outline">Translations</a>` : ''}
                     ${store.can('entry.create') ? `<a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-primary">+ New Entry</a>` : ''}
                     <select class="sort-select" id="entry-sort-select" onchange="sortEntries('${escapeHtml(name)}', this.value)">
                         <option value="date-desc">Date (Newest)</option>
@@ -5268,7 +5279,7 @@
     function escapeHtml(str) {
         const div = document.createElement('div');
         div.textContent = String(str ?? '');
-        return div.innerHTML;
+        return div.innerHTML.replace(/"/g, '&quot;');
     }
 
     function getFileIcon(ext) {

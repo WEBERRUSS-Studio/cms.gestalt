@@ -58,16 +58,35 @@ try {
         }
 
         if ($result['success']) {
-            // Write config back as valid PHP
+            // Write config back as valid PHP using atomic write (temp file + rename)
             $phpContent = "<?php\n\nreturn " . var_export($config, true) . ";\n";
+            $configPath = SITE_DIR . '/config.php';
+            $tempPath = $configPath . '.tmp.' . uniqid();
 
-            if (file_put_contents(SITE_DIR . '/config.php', $phpContent) === false) {
+            if (file_put_contents($tempPath, $phpContent) === false) {
                 http_response_code(500);
                 echo json_encode([
                     'success' => false,
                     'message' => 'Failed to save locale configuration.'
                 ]);
                 exit;
+            }
+
+            if (!rename($tempPath, $configPath)) {
+                @unlink($tempPath);
+                http_response_code(500);
+                echo json_encode([
+                    'success' => false,
+                    'message' => 'Failed to save locale configuration.'
+                ]);
+                exit;
+            }
+
+            // Invalidate cache after config write to prevent stale data
+            try {
+                Cache::instance()->flush();
+            } catch (\Throwable $e) {
+                // Cache flush failure is non-fatal
             }
 
             // Reload locale configuration
@@ -120,6 +139,7 @@ function handleAddLocale(array $config, Request $request): array
 {
     $locale = Sanitizer::string($request->post('locale', ''));
     $name = Sanitizer::string($request->post('name', ''));
+    $setDefault = (bool) $request->post('set_default', false);
 
     // Validate locale code
     if (!Validator::matches($locale, '/^[a-z]{2}(-[a-zA-Z]{2,4})?$/')) {
@@ -149,12 +169,19 @@ function handleAddLocale(array $config, Request $request): array
         $config['locale']['display_names'][$locale] = $name;
     }
 
+    // Optionally set as default locale
+    if ($setDefault) {
+        $config['locale']['default_locale'] = $locale;
+        $config['locale']['fallback_locale'] = $locale;
+    }
+
     return [
         'success' => true,
         'message' => 'Locale added successfully.',
         'data' => [
             'locale' => $locale,
-            'name' => $name
+            'name' => $name,
+            'set_default' => $setDefault
         ]
     ];
 }

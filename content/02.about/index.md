@@ -1,5 +1,5 @@
 === title
-Über gestalt
+über gestalt
 
 === template
 default
@@ -7,25 +7,44 @@ default
 === content
 ## Was ist gestalt?
 
-gestalt ist eine Plattform für Grafikdesign und visuelle Kultur. Wir verstehen Design als Haltung: als eine Weise, die Welt zu lesen, zu ordnen und neu zu formulieren.
+gestalt ist ein dateibasiertes Content Management System — entwickelt für Designerinnen, Designer, Agenturen und kreative Studios, die ihre Inhalte klar strukturieren und einfach pflegen wollen.
 
-Hier finden sich Portfolios, die zeigen, wie gute Gestaltung entsteht. Events, die die Designcommunity zusammenbringen. Texte, die kritisch und neugierig auf Bilder, Schriften und Systeme blicken.
+Statt einer Datenbank arbeitet gestalt mit Markdown-Dateien und YAML-Feldern im Dateisystem. Das macht es leicht einzurichten, einfach zu versionieren und transparent in seiner Funktionsweise.
 
-## Für wen?
+## Warum kein Datenbankserver?
 
-Für Gestalterinnen und Gestalter, die ihre Arbeit ernst nehmen. Für Studierende, die verstehen wollen, wie Designgeschichte und Designpraxis zusammenhängen. Für alle, die glauben, dass Form immer auch Inhalt ist.
+Datenbanken sind mächtig — aber oft unnötig. Für redaktionelle Websites, Portfolios, Agenturen und Studios reicht ein gut strukturiertes Dateisystem vollständig aus. Kein Datenbankserver bedeutet:
 
-## Haltung
+- **Weniger Setup-Aufwand** — kein MySQL, kein Postgres einrichten
+- **Einfaches Backup** — Inhalte sind schlicht Dateien
+- **Git-freundlich** — der gesamte Content lässt sich versionieren
+- **Portabel** — Migration ist ein Datei-Copy
 
-Wir interessieren uns für:
+## Das Panel
 
-- **Typografie** als kulturelles Gedächtnis und ästhetisches Argument
-- **Editorial Design** als Ort, wo Text und Bild Spannung erzeugen
-- **Identität** — wie Marken, Institutionen und Ideen visuell Form annehmen
-- **Kritik** — Rezensionen, Essays, Gespräche über Gestaltung und ihre Kontexte
+Das Admin-Panel ist das Herzstück von gestalt. Es bietet eine saubere, durchdachte Oberfläche für:
 
-## Mitmachen
+- Seiten anlegen, bearbeiten, löschen
+- Collections mit beliebigen Feldern definieren
+- Bilder und Dateien hochladen und verwalten
+- Benutzerrollen und Zugriffsrechte konfigurieren
+- Mehrsprachige Inhalte pflegen
+- Revisionen einsehen und wiederherstellen
 
-gestalt lebt von Beiträgen aus der Community. Wenn du ein Projekt einreichen, ein Event ankündigen oder einen Text beisteuern möchtest — melde dich.
+## Architektur
 
+gestalt besteht aus drei Schichten:
+
+- **Core** — PHP-Klassen für Routing, Inhalte, Authentifizierung, API
+- **API** — RESTful JSON-Endpunkte für alle CMS-Operationen
+- **Panel** — Vue.js-Frontend für die redaktionelle Arbeit
+- **Site** — PHP-Templates und Snippets für das Frontend
+
+Das Frontend ist vollständig frei gestaltbar. Diese Demo-Website nutzt eigene Templates und ein eigenes Stylesheet — gebaut mit dem, was gestalt bereitstellt.
+
+## Für Entwicklerinnen und Entwickler
+
+gestalt ist Open Source. Wer das CMS für eigene Projekte nutzen, erweitern oder verbessern möchte, ist willkommen.
+
+Fragen, Fehler und Vorschläge gerne an:
 [hello@gestalt.design](mailto:hello@gestalt.design)

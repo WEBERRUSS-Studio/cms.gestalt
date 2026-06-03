@@ -10,17 +10,17 @@ function isActiveNav(string $path, string $currentUri, string $basePath): bool {
 }
 
 $navItems = [
+    '/about'     => 'Features',
     '/portfolio' => 'Portfolio',
     '/events'    => 'Events',
     '/news'      => 'News',
-    '/team'      => 'Team',
 ];
 ?>
 <header class="site-header">
     <div class="container">
         <nav class="navigation">
             <a href="<?= url('/') ?>" class="logo">
-                <img src="<?= url('/assets/gestalt.svg') ?>" alt="gestalt" />
+                <img src="<?= url('/assets/gestalt.svg') ?>" alt="gestalt — cms for substance" />
             </a>
 
             <ul class="nav-menu">
@@ -32,9 +32,8 @@ $navItems = [
             </ul>
 
             <div class="nav-actions">
-                <a href="<?= url('/about') ?>" class="btn btn-sm btn-outline">Über gestalt</a>
                 <a href="<?= url('panel/') ?>" class="btn btn-sm btn-primary">
-                    <?= Auth::check() ? 'Admin' : 'Login' ?>
+                    <?= Auth::check() ? 'Panel' : 'Panel öffnen' ?>
                 </a>
             </div>
         </nav>
