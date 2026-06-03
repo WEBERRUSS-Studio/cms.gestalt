@@ -78,9 +78,6 @@ $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="<?= htmlspecialchars($csrfToken, ENT_QUOTES | ENT_HTML5) ?>">
     <title>Admin Panel - gestalt</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@300&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= htmlspecialchars($panelBaseUrl . '/css/admin.css', ENT_QUOTES | ENT_HTML5) ?>">
     <!-- FOUC prevention: sync data-theme from localStorage before paint -->
     <script>(function(){var t=localStorage.getItem('gestalt-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);})();</script>
@@ -210,7 +207,7 @@ $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
         window.cms_username    = <?= json_encode($username) ?>;
         window.cms_role        = <?= json_encode($userRole) ?>;
     </script>
-    <script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"></script>
+    <script src="<?= htmlspecialchars($panelBaseUrl . '/assets/lucide.min.js', ENT_QUOTES | ENT_HTML5) ?>"></script>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <?php foreach (['api', 'store', 'router', 'icons', 'theme', 'app'] as $js): ?>
     <script src="<?= htmlspecialchars($panelBaseUrl . '/js/' . $js . '.js', ENT_QUOTES | ENT_HTML5) ?>"></script>
