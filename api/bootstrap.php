@@ -46,14 +46,15 @@ if (!defined('BASE_PATH')) {
     define('BASE_PATH', dirname(__DIR__));
 }
 
-// Use PHP_SELF for reliable URL path detection
-// Strip '/api' to get the project root (same as panel strips '/panel')
-$scriptDir = dirname($_SERVER['PHP_SELF'] ?? '/api/bootstrap.php');
-$projectBase = str_replace('/api', '', $scriptDir);
+// Use PHP_SELF to detect the project root URL path.
+// Find the position of '/api/' in the script path and take everything before it.
 if (!defined('BASE_URL')) {
-    define('BASE_URL', ($projectBase === '/' || $projectBase === '\\') ? '' : rtrim($projectBase, '/\\'));
+    $phpSelf = $_SERVER['PHP_SELF'] ?? '/api/index.php';
+    $apiPos = strpos($phpSelf, '/api/');
+    $projectBase = ($apiPos !== false && $apiPos > 0) ? substr($phpSelf, 0, $apiPos) : '';
+    define('BASE_URL', rtrim($projectBase, '/\\'));
+    unset($phpSelf, $apiPos, $projectBase);
 }
-unset($scriptDir, $projectBase);
 
 // Define required directories
 if (!defined('CONTENT_DIR')) {

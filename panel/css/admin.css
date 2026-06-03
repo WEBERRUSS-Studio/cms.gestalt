@@ -6,7 +6,7 @@
 @font-face {
     font-family: 'Martian Mono';
     font-style: normal;
-    font-weight: 300;
+    font-weight: 400;
     font-stretch: 100%;
     font-display: swap;
     src: url('../fonts/MartianMono-Light-latin-ext.woff2') format('woff2');
@@ -15,7 +15,7 @@
 @font-face {
     font-family: 'Martian Mono';
     font-style: normal;
-    font-weight: 300;
+    font-weight: 400;
     font-stretch: 100%;
     font-display: swap;
     src: url('../fonts/MartianMono-Light-latin.woff2') format('woff2');
@@ -365,7 +365,7 @@ body {
 .form-group input:focus-visible,
 .form-group textarea:focus-visible,
 .form-group select:focus-visible {
-    outline: 2px solid var(--color-primary);
+    outline: 1px solid var(--color-primary);
     outline-offset: 1px;
 }
 
@@ -581,27 +581,29 @@ body {
     font-size: var(--font-size-sm);
 }
 
-/* Theme toggle button in sidebar footer */
+/* Theme toggle button in top bar */
 #theme-toggle {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
+    width: 32px;
+    height: 32px;
     padding: 0;
     border: 1px solid var(--color-border);
-    border-radius: var(--space-4px);
+    border-radius: var(--space-8px);
     background: transparent;
     color: var(--color-text-light);
     cursor: pointer;
-    transition: all 0.15s;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
     flex-shrink: 0;
 }
 
 #theme-toggle:hover {
-    background: var(--color-bg-hover);
-    color: var(--color-text);
-    border-color: var(--color-border-dark);
+    transform: translateY(-4px);
+    box-shadow: -4px 4px 0px 0px rgb(0, 0, 0);
+    background: transparent;
+    color: var(--color-primary);
+    border-color: var(--color-primary);
 }
 
 #theme-toggle:focus-visible {
@@ -1382,13 +1384,12 @@ body {
 /* Blueprint editor */
 .blueprint-editor {
     background: var(--color-white);
-    border: 1px solid var(--color-border);
     border-radius: var(--space-8px);
     overflow: hidden;
 }
 
 .blueprint-field-list {
-    padding: var(--space-16px);
+    padding: 0;
 }
 
 .blueprint-field-item {
@@ -1487,7 +1488,7 @@ body {
 /* Collection card grid */
 .collection-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(220px, 360px));
     gap: var(--space-16px);
 }
 
@@ -1675,7 +1676,7 @@ body {
 
 .file-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
     gap: var(--space-16px);
 }
 
@@ -1686,6 +1687,7 @@ body {
     overflow: hidden;
     transition: transform 0.2s, box-shadow 0.2s;
     position: relative;
+    padding: 0;
 }
 
 .file-item:hover {
@@ -1718,6 +1720,9 @@ body {
 
 .file-item .file-info {
     padding: var(--space-12px);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6px);
 }
 
 .file-item .file-name {
@@ -1730,12 +1735,12 @@ body {
 }
 
 .file-item .file-meta {
-    font-size: var(--font-size-sm);
+    font-size: var(--font-size-xs);
     color: var(--color-text-light);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-4px);
+    gap: var(--space-8px);
 }
 
 .file-item .file-type-badge {
@@ -2093,7 +2098,7 @@ body {
 
 .blueprint-editor {
     display: flex;
-    gap: var(--space-24px);
+    gap: var(--space-20px);
     min-height: 500px;
 }
 
@@ -3014,11 +3019,38 @@ body {
     align-items: center;
     justify-content: center;
     gap: var(--space-8px);
+    /* Override base .drop-zone border with a subtler dashed style */
+    border: var(--space-2px) dashed var(--color-border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--color-bg-secondary);
+    transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.15s ease;
+}
+
+.drop-zone--compact:hover {
+    border-color: var(--color-muted);
+    background: var(--color-hover);
+    cursor: pointer;
+}
+
+/* Drag-over / active state for compact variant */
+.drop-zone--compact.drop-zone--active {
+    border-color: var(--color-primary);
+    background: var(--color-bg-hover);
+    outline: none;
 }
 
 .drop-zone--compact svg {
-    width: 18px;
-    height: 18px;
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    color: var(--color-muted);
+    opacity: 0.7;
+    transition: color 0.2s ease, opacity 0.2s ease;
+}
+
+.drop-zone--compact:hover svg {
+    color: var(--color-primary);
+    opacity: 1;
 }
 
 .drop-zone svg {
@@ -3035,7 +3067,14 @@ body {
 
 .drop-zone--compact p {
     margin: 0;
-    font-size: var(--font-size-sm);
+    font-size: var(--font-size-xs);
+    color: var(--color-text-muted);
+    line-height: 1.4;
+    transition: color 0.2s ease;
+}
+
+.drop-zone--compact:hover p {
+    color: var(--color-text);
 }
 
 /* Upload progress */
@@ -4225,10 +4264,16 @@ body {
         display: none; /* Hide search on mobile to save space */
     }
 
-    .top-bar-actions .btn {
+    .top-bar-actions .btn,
+    .top-bar-actions #theme-toggle {
         min-height: 44px;
         padding: 0 var(--space-12px);
         font-size: var(--font-size-sm);
+    }
+
+    .top-bar-actions #theme-toggle {
+        width: 44px;
+        height: 44px;
     }
 
     /* ── Content Area ── */

@@ -133,6 +133,11 @@ $originalName = Sanitizer::filename(pathinfo($file['name'], PATHINFO_FILENAME));
 $newFilename = $originalName . '_' . bin2hex(random_bytes(4)) . '.' . $extension;
 
 if (move_uploaded_file($file['tmp_name'], $uploadDir . '/' . $newFilename)) {
+    $fileObj = new File($uploadDir, $newFilename);
+    if ($fileObj->isImage()) {
+        $fileObj->generateThumbnail();
+    }
+
     echo json_encode([
         'success' => true,
         'message' => 'file uploaded successfully.',

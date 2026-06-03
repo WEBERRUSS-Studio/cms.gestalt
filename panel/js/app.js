@@ -674,14 +674,13 @@
                 const fileType = getFileTypeCategory(ext);
                 const thumbUrl = file.thumbnailUrl || null;
                 const hasThumb = file.hasThumbnail || false;
-                const baseUrl = window.location.origin + window.location.pathname;
-                const fileUrl = `/uploads/${currentSubdir === '/' ? '' : currentSubdir + '/'}${escapeHtml(file.filename)}`;
+                const fileUrl = file.url;
 
                 let thumbnailHtml = '';
                 if (thumbUrl && hasThumb) {
                     thumbnailHtml = `<img src="${escapeHtml(thumbUrl)}" alt="${escapeHtml(file.filename)}" loading="lazy">`;
                 } else if (fileType === 'image') {
-                    thumbnailHtml = `<img src="${fileUrl}" alt="${escapeHtml(file.filename)}" loading="lazy">`;
+                    thumbnailHtml = `<img src="${escapeHtml(fileUrl)}" alt="${escapeHtml(file.filename)}" loading="lazy">`;
                 } else {
                     thumbnailHtml = `<div class="file-icon">${getFileIcon(ext)}</div>`;
                 }
@@ -4148,13 +4147,13 @@
             const fileType = getFileTypeCategory(ext);
             const thumbUrl = file.thumbnailUrl || null;
             const hasThumb = file.hasThumbnail || false;
-            const fileUrl = `/uploads/${escapeHtml(file.filename)}`;
+            const fileUrl = file.url;
 
             let thumbnailHtml = '';
             if (thumbUrl && hasThumb) {
                 thumbnailHtml = `<img src="${escapeHtml(thumbUrl)}" alt="${escapeHtml(file.filename)}" loading="lazy">`;
             } else if (fileType === 'image') {
-                thumbnailHtml = `<img src="${fileUrl}" alt="${escapeHtml(file.filename)}" loading="lazy">`;
+                thumbnailHtml = `<img src="${escapeHtml(fileUrl)}" alt="${escapeHtml(file.filename)}" loading="lazy">`;
             } else {
                 thumbnailHtml = `<div class="file-icon">${getFileIcon(ext)}</div>`;
             }
