@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Documentation
+
+#### Changed
+
+- **Readme** ([`readme.md`](readme.md)) — Comprehensive correction to align documentation with the actual codebase: corrected filename casing to lowercase/kebab-case, removed `core/content/` subtree, updated collection config from JSON to YAML (`_config.yml`, `_fields.yml`), corrected blueprint field types (added `time`, `checkbox`, `tags`, `blocks`; removed `title`, `slug`, `toggle`), fixed cache directory from `core/cache/` to `/.cache/`, added `site/translations/de.json`, documented `JsonResponse` class, added missing API endpoints (`translate.php`, `locales/`), removed non-existent `folder-create.php`, corrected `formatDate()` signature with `$format` parameter, added missing helpers (`plugin_manager()`, `atomicFilePutContents()`), documented additional sanitizer methods, corrected autoloader description, removed non-existent `media/` directory from installation steps, corrected event listener list, and clarified `Validator` vs `Blueprint::validateEntryData()` separation
+
 ### Panel
 
 #### Changed

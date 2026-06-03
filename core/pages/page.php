@@ -135,6 +135,65 @@ class Page
         return in_array($locale, $this->getAvailableLocales());
     }
 
+    /**
+     * Clone this page to a target locale, creating a new page instance.
+     *
+     * Creates a new page file with the target locale suffix and copies
+     * all content fields from the source page.
+     *
+     * @param string $locale Target locale code.
+     * @return self The new page instance (not saved yet).
+     * @throws \RuntimeException If translation already exists.
+     */
+    public function cloneToLocale(string $locale): self
+    {
+        if ($this->hasTranslation($locale)) {
+            throw new \RuntimeException("Translation already exists for locale: {$locale}");
+        }
+
+        // Build new directory with locale suffix
+        $baseDir = rtrim($this->directory, '/');
+        $baseSlug = basename($baseDir);
+
+        // Check if current directory already has locale suffix
+        if (preg_match('/^(.+)\.([a-z]{2}(?:-[a-z]{2})?)$/', $baseSlug, $match)) {
+            $newBaseSlug = $match[1];
+        } else {
+            $newBaseSlug = $baseSlug;
+        }
+
+        $newDir = dirname($baseDir) . '/' . $newBaseSlug . '.' . $locale;
+
+        // Create the new directory
+        if (!is_dir($newDir)) {
+            if (!mkdir($newDir, 0755, true)) {
+                throw new \RuntimeException("Failed to create directory: {$newDir}");
+            }
+        }
+
+        // Copy content files (frontmatter.md, fields.yml, etc.)
+        $sourceDir = rtrim($this->directory, '/');
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($sourceDir, \RecursiveDirectoryIterator::SKIP_DOTS)
+        );
+
+        foreach ($iterator as $file) {
+            $relativePath = $file->getPathname();
+            $newFilePath = $newDir . '/' . basename($relativePath);
+
+            if ($file->isDir()) {
+                mkdir($newFilePath, 0755, true);
+            } else {
+                if (!copy($relativePath, $newFilePath)) {
+                    throw new \RuntimeException("Failed to copy file: {$relativePath}");
+                }
+            }
+        }
+
+        // Return new page instance
+        return new self($newDir, $locale);
+    }
+
     protected function loadBlueprint(): void
     {
         $blueprintFile = $this->directory . '/_fields.yml';

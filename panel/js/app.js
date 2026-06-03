@@ -477,14 +477,19 @@
         setActiveNav('pages');
         pageTitle.textContent = 'Pages';
         setBreadcrumbs([]);
-        await store.loadPages();
+        await Promise.all([store.loadPages(), store.loadLocales()]);
 
         const pages = store.get('pages') || [];
+        const locales = store.get('availableLocales') || [];
+        const showTranslations = locales.length > 1;
 
         let html = `
             <div class="page-list-header">
                 <h3>All Pages (${pages.length})</h3>
-                ${store.can('page.create') ? '<button class="btn btn-primary" onclick="showCreatePageModal()">+ New Page</button>' : ''}
+                <div style="display:flex;gap:.5rem;">
+                    ${store.can('page.create') ? '<button class="btn btn-primary" onclick="showCreatePageModal()">+ New Page</button>' : ''}
+                    ${store.can('page.view') ? `<a href="#/pages/translations" class="btn btn-outline">Translations</a>` : ''}
+                </div>
             </div>
             <div class="table-scroll-wrapper">
             <table class="page-table">
@@ -492,22 +497,26 @@
                     <tr>
                         <th>Title</th>
                         <th>Template</th>
+                        ${showTranslations ? '<th>Translations</th>' : ''}
                         <th>Actions</th>
                     </tr>
                 </thead>
                 <tbody>`;
 
         if (pages.length === 0) {
-            html += `<tr><td colspan="3" class="text-center">No pages found. Create your first page!</td></tr>`;
+            const colspan = 3 + (showTranslations ? 1 : 0);
+            html += `<tr><td colspan="${colspan}" class="text-center">No pages found. Create your first page!</td></tr>`;
         } else {
             pages.forEach(page => {
                 const title = page.content?.title || page.title || page.slug;
+                const translations = page.translations || {};
                 html += `
                     <tr>
                         <td>
                             <a href="#/pages/${page.slug}" class="page-title-link">${escapeHtml(title)}</a>
                         </td>
                         <td>${escapeHtml(page.template || 'default')}</td>
+                        ${showTranslations ? `<td>${renderPageTranslationsBadges(page, locales)}</td>` : ''}
                         <td>
                             <div class="page-actions">
                                 ${store.can('page.edit') ? `<a href="#/pages/${page.slug}" class="btn btn-sm btn-outline">Edit</a>` : ''}
@@ -522,6 +531,23 @@
         html += `</tbody></table></div>`;
         contentArea.innerHTML = html;
     });
+
+    function renderPageTranslationsBadges(page, locales) {
+        const translations = page.translations || {};
+        return '<div class="translation-badges">' +
+            locales.map(locale => {
+                const trans = translations[locale.code] || {};
+                const exists = trans.exists === true;
+                const title = `${locale.name} (${locale.code})`;
+                return `<span class="translation-badge ${exists ? 'translated' : 'missing'}" title="${escapeHtml(title)}" onclick="switchPageLocale('${escapeHtml(page.slug)}','${locale.code}')">${exists ? '●' : '○'}</span>`;
+            }).join('') +
+        '</div>';
+    }
+
+    window.switchPageLocale = function(slug, targetLocale) {
+        store.setLocale(targetLocale);
+        router.navigate('#/pages');
+    };
 
     router.register('#/pages/create', async () => {
         if (!store.can('page.create')) {
@@ -1383,6 +1409,7 @@
                     <button class="btn btn-outline" onclick="router.navigate('#/pages')">← Back</button>
                     <button class="btn btn-success" id="save-page-btn">Save Page</button>
                 </div>
+                ${page ? renderPageLocaleTabs(page) : ''}
 
                 <div class="editor-fields">
                     <div class="editor-field">
@@ -1413,6 +1440,63 @@
         document.getElementById('save-page-btn').addEventListener('click', savePage);
         renderBlockList();
     }
+
+    /**
+     * Render locale tabs for page editor.
+     */
+    function renderPageLocaleTabs(page) {
+        const locales = store.get('availableLocales') || [];
+        if (locales.length <= 1) return '';
+
+        const translations = page.translations || {};
+        const currentLocale = page.locale || store.get('currentLocale') || 'en';
+
+        let tabsHtml = '<div class="locale-tabs">';
+        tabsHtml += '<span class="locale-tabs-label">Languages:</span>';
+        tabsHtml += '<div class="locale-tabs-list">';
+
+        locales.forEach(locale => {
+            const trans = translations[locale.code] || {};
+            const exists = trans.exists === true;
+            const isActive = locale.code === currentLocale;
+            const statusClass = exists ? 'translated' : 'missing';
+            const indicator = exists ? '●' : '○';
+
+            tabsHtml += `<button class="locale-tab ${statusClass} ${isActive ? 'active' : ''}"
+                onclick="switchPageToLocale('${escapeHtml(page.slug)}','${locale.code}')"
+                title="${escapeHtml(locale.name)} (${locale.code}) - ${exists ? 'Translated' : 'Not translated'}">
+                <span class="locale-tab-indicator">${indicator}</span>
+                <span class="locale-tab-name">${escapeHtml(locale.name)}</span>
+            </button>`;
+        });
+
+        tabsHtml += '</div></div>';
+        return tabsHtml;
+    }
+
+    /**
+     * Switch page to a different locale.
+     */
+    window.switchPageToLocale = async function(slug, targetLocale) {
+        showLoading();
+        try {
+            await store.setLocale(targetLocale);
+            await store.loadPages();
+            const pages = store.get('pages') || [];
+            const page = pages.find(p => p.slug === slug);
+            
+            if (page) {
+                renderPageEditor(page);
+                showToast(`Switched to ${targetLocale}`, 'info', 2000);
+            } else {
+                showToast(`Page not available in ${targetLocale}`, 'warning');
+            }
+        } catch (err) {
+            showToast(`Error switching locale: ${err.message}`, 'error');
+        } finally {
+            hideLoading();
+        }
+    };
 
     // ── Block Editor Actions ─────────────────────────────────────
 
@@ -3074,11 +3158,87 @@
                         <button class="btn btn-success" id="save-entry-btn">Save Entry</button>
                     </div>
                 </div>
+                ${entryId ? renderEntryLocaleTabs(entryData, collectionName, entryId) : ''}
                 <form id="entry-form" class="form-grid">
                     ${formFieldsHtml}
                 </form>
             </div>`;
     }
+
+    /**
+     * Render locale tabs for entry editor.
+     * Shows available locales with translation status indicators.
+     */
+    function renderEntryLocaleTabs(entryData, collectionName, entryId) {
+        const locales = store.get('availableLocales') || [];
+        if (locales.length <= 1) return '';
+
+        const translations = (entryData && entryData.translations) || {};
+        const currentLocale = (entryData && entryData.locale) || store.get('currentLocale') || 'en';
+
+        let tabsHtml = '<div class="locale-tabs">';
+        tabsHtml += '<span class="locale-tabs-label">Languages:</span>';
+        tabsHtml += '<div class="locale-tabs-list">';
+
+        locales.forEach(locale => {
+            const trans = translations[locale.code] || {};
+            const exists = trans.exists === true;
+            const isActive = locale.code === currentLocale;
+            const statusClass = exists ? 'translated' : 'missing';
+            const indicator = exists ? '●' : '○';
+
+            tabsHtml += `<button class="locale-tab ${statusClass} ${isActive ? 'active' : ''}"
+                onclick="switchEntryLocale('${escapeHtml(collectionName)}','${escapeHtml(entryId)}','${locale.code}')"
+                title="${escapeHtml(locale.name)} (${locale.code}) - ${exists ? 'Translated' : 'Not translated'}">
+                <span class="locale-tab-indicator">${indicator}</span>
+                <span class="locale-tab-name">${escapeHtml(locale.name)}</span>
+            </button>`;
+        });
+
+        tabsHtml += '</div></div>';
+        return tabsHtml;
+    }
+
+    /**
+     * Switch entry locale - reloads the entry in the selected locale.
+     */
+    window.switchEntryLocale = async function(collectionName, entryId, targetLocale) {
+        showLoading();
+        try {
+            await store.setLocale(targetLocale);
+            await store.loadEntry(collectionName, entryId);
+            const formSchema = store.get('collectionFormSchema') || {};
+            const entry = store.get('currentEntry') || {};
+            
+            if (entry) {
+                contentArea.innerHTML = renderEntryForm(formSchema, entry, collectionName, entryId);
+                initAllEntryBlockFields();
+
+                // Re-attach slug auto-generation
+                _slugManuallyEdited = false;
+                const titleField = document.getElementById('field-title');
+                const slugField = document.getElementById('field-slug');
+
+                if (titleField && slugField) {
+                    slugField.addEventListener('focus', () => { _slugManuallyEdited = true; });
+                    slugField.addEventListener('input', () => { _slugManuallyEdited = true; });
+                    titleField.addEventListener('input', () => {
+                        if (!_slugManuallyEdited) {
+                            slugField.value = generateSlug(titleField.value);
+                        }
+                    });
+                }
+
+                document.getElementById('save-entry-btn')?.addEventListener('click', () => saveEntry(collectionName, entryId));
+                captureFormSnapshot();
+                showToast(`Switched to ${targetLocale}`, 'info', 2000);
+            }
+        } catch (err) {
+            showToast(`Error switching locale: ${err.message}`, 'error');
+        } finally {
+            hideLoading();
+        }
+    };
 
     // ── Collection Routes ────────────────────────────────────
 
@@ -3137,6 +3297,62 @@
         // reset bulk selection state
         window._selectedEntries = [];
 
+        const locales = store.get('availableLocales') || [];
+
+        const renderTranslationsColumnHeader = () => {
+            if (locales.length <= 1) return '';
+            return '<th>Translations</th>';
+        };
+
+        const renderTranslationsBadges = (entry) => {
+            if (locales.length <= 1) return '';
+            const translations = entry.translations || {};
+
+            return '<div class="translation-badges">' +
+                locales.map(locale => {
+                    const trans = translations[locale.code] || {};
+                    const exists = trans.exists === true;
+                    const title = `${locale.name} (${locale.code})`;
+                    return `<span class="translation-badge ${exists ? 'translated' : 'missing'}" title="${escapeHtml(title)}" onclick="switchEntryLocale('${escapeHtml(name)}','${escapeHtml(entry.slug || entry.id || '')}','${locale.code}')">${exists ? '●' : '○'}</span>`;
+                }).join('') +
+            '</div>';
+        };
+
+        const renderEntriesTable = () => {
+            const entriesList = store.get('entries') || [];
+            const colspan = 5 + (locales.length > 1 ? 1 : 0);
+            if (entriesList.length === 0) {
+                return `<tr><td colspan="${colspan}" class="text-center">No entries yet. Create your first entry!</td></tr>`;
+            }
+            let tableHtml = '';
+            entriesList.forEach(entry => {
+                const title = entry.title || entry.slug || 'Untitled';
+                const date = entry.date || '';
+                const status = entry.status || 'draft';
+                const entryId = entry.slug || entry.id || '';
+                tableHtml += `
+                    <tr>
+                        <td><input type="checkbox" class="entry-checkbox" data-entry-id="${escapeHtml(entryId)}" onchange="toggleEntrySelection('${escapeHtml(entryId)}', this.checked)"></td>
+                        <td>
+                            <a href="#/collections/${escapeHtml(name)}/entries/${escapeHtml(entryId)}" class="page-title-link">${escapeHtml(title)}</a>
+                        </td>
+                        <td>${escapeHtml(date)}</td>
+                        <td><span class="entry-status ${escapeHtml(status)}">${escapeHtml(status)}</span></td>
+                        ${locales.length > 1 ? `<td>${renderTranslationsBadges(entry)}</td>` : ''}
+                        <td>
+                            <div class="page-actions">
+                                ${store.can('entry.edit') ? `<a href="#/collections/${escapeHtml(name)}/entries/${escapeHtml(entryId)}" class="btn btn-sm btn-outline">Edit</a>` : ''}
+                                ${store.can('entry.create') ? `<button class="btn btn-sm btn-outline btn-duplicate" onclick="duplicateEntry('${escapeHtml(name)}','${escapeHtml(entryId)}')" title="Duplicate">
+                                    ${icon('copy', 14)}
+                                </button>` : ''}
+                                ${store.can('entry.delete') ? `<button class="btn btn-sm btn-danger" onclick="deleteEntry('${escapeHtml(name)}','${escapeHtml(entryId)}')">Delete</button>` : ''}
+                            </div>
+                        </td>
+                    </tr>`;
+            });
+            return tableHtml;
+        };
+
         let html = `
             <div class="page-list-header">
                 <div>
@@ -3148,6 +3364,7 @@
                         ${icon('align-justify', 14)}
                         Blueprint
                     </a>` : ''}
+                    ${store.can('collection.view') ? `<a href="#/collections/${escapeHtml(name)}/translations" class="btn btn-outline">Translations</a>` : ''}
                     ${store.can('entry.create') ? `<a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-primary">+ New Entry</a>` : ''}
                     <select class="sort-select" id="entry-sort-select" onchange="sortEntries('${escapeHtml(name)}', this.value)">
                         <option value="date-desc">Date (Newest)</option>
@@ -3167,46 +3384,15 @@
                         <th>Title</th>
                         <th>Date</th>
                         <th>Status</th>
+                        ${renderTranslationsColumnHeader()}
                         <th>Actions</th>
                     </tr>
                 </thead>
-                <tbody id="entries-tbody"`;
-
-        const renderEntriesTable = () => {
-            const entriesList = store.get('entries') || [];
-            if (entriesList.length === 0) {
-                return '<tr><td colspan="5" class="text-center">No entries yet. Create your first entry!</td></tr>';
-            }
-            let tableHtml = '';
-            entriesList.forEach(entry => {
-                const title = entry.title || entry.slug || 'Untitled';
-                const date = entry.date || '';
-                const status = entry.status || 'draft';
-                const entryId = entry.slug || entry.id || '';
-                tableHtml += `
-                    <tr>
-                        <td><input type="checkbox" class="entry-checkbox" data-entry-id="${escapeHtml(entryId)}" onchange="toggleEntrySelection('${escapeHtml(entryId)}', this.checked)"></td>
-                        <td>
-                            <a href="#/collections/${escapeHtml(name)}/entries/${escapeHtml(entryId)}" class="page-title-link">${escapeHtml(title)}</a>
-                        </td>
-                        <td>${escapeHtml(date)}</td>
-                        <td><span class="entry-status ${escapeHtml(status)}">${escapeHtml(status)}</span></td>
-                        <td>
-                            <div class="page-actions">
-                                ${store.can('entry.edit') ? `<a href="#/collections/${escapeHtml(name)}/entries/${escapeHtml(entryId)}" class="btn btn-sm btn-outline">Edit</a>` : ''}
-                                ${store.can('entry.create') ? `<button class="btn btn-sm btn-outline btn-duplicate" onclick="duplicateEntry('${escapeHtml(name)}','${escapeHtml(entryId)}')" title="Duplicate">
-                                    ${icon('copy', 14)}
-                                </button>` : ''}
-                                ${store.can('entry.delete') ? `<button class="btn btn-sm btn-danger" onclick="deleteEntry('${escapeHtml(name)}','${escapeHtml(entryId)}')">Delete</button>` : ''}
-                            </div>
-                        </td>
-                    </tr>`;
-            });
-            return tableHtml;
-        };
-
-        html += renderEntriesTable();
-        html += '</tbody></table></div>';
+                <tbody id="entries-tbody">
+                    ${renderEntriesTable()}
+                </tbody>
+            </table>
+            </div>`;
 
         // bulk action bar placeholder
         html += '<div class="bulk-entry-actions" id="bulk-entry-actions"></div>';
@@ -3347,6 +3533,322 @@
 
         renderBlueprintEditor(name, fieldsArray);
     });
+
+    // ── Translation Overview Route: Collection Entries ─────────
+
+    router.register('#/collections/:name/translations', async ({ name }) => {
+        if (!store.can('collection.view')) {
+            pageTitle.textContent = 'Access Denied';
+            contentArea.innerHTML = '<p class="text-center">You do not have permission to view collections.</p>';
+            return;
+        }
+        setActiveNav('collections');
+        pageTitle.textContent = 'Collections';
+        setBreadcrumbs([
+            { label: 'Collections', href: '#/collections' },
+            { label: name, href: `#/collections/${name}` },
+            { label: 'Translations' }
+        ]);
+        await Promise.all([store.loadCollection(name), store.loadLocales()]);
+
+        const collection = store.get('currentCollection') || {};
+        const overview = await store.loadTranslationOverview('entries', name);
+        renderCollectionTranslationOverview(name, collection, overview || {});
+    });
+
+    // ── Translation Overview Route: Pages ─────────────────────
+
+    router.register('#/pages/translations', async () => {
+        if (!store.can('page.view')) {
+            pageTitle.textContent = 'Access Denied';
+            contentArea.innerHTML = '<p class="text-center">You do not have permission to view pages.</p>';
+            return;
+        }
+        setActiveNav('pages');
+        pageTitle.textContent = 'Pages';
+        setBreadcrumbs([
+            { label: 'Pages', href: '#/pages' },
+            { label: 'Translations' }
+        ]);
+        await Promise.all([store.loadPages(), store.loadLocales()]);
+
+        const overview = await store.loadTranslationOverview('pages');
+        renderPageTranslationOverview(overview || {});
+    });
+
+    // ── Collection Translation Overview Renderer ──────────────
+
+    function renderCollectionTranslationOverview(collectionName, collection, overview) {
+        const locales = overview.locales || {};
+        const localeCodes = Object.keys(locales);
+        const items = overview.items || [];
+        const coverage = overview.coverage || {};
+
+        const html = `
+            <div class="page-list-header">
+                <div>
+                    <button class="btn btn-outline" onclick="router.navigate('#/collections/${escapeHtml(collectionName)}')">← Back to ${escapeHtml(collection.name || collectionName)}</button>
+                    <h3 style="display:inline;margin-left:1rem;">Translation Overview — ${escapeHtml(collection.name || collectionName)}</h3>
+                </div>
+                <div style="display:flex;gap:.5rem;align-items:center;">
+                    ${renderBulkCreateDropdown(localeCodes, 'entry')}
+                </div>
+            </div>
+
+            <!-- Coverage Summary -->
+            <div class="translation-coverage-summary">
+                <h4>Coverage by Language</h4>
+                <div class="coverage-bars">
+                    ${localeCodes.map(code => {
+                        const loc = locales[code];
+                        const pct = coverage[code] || 0;
+                        return `
+                            <div class="coverage-bar-item">
+                                <div class="coverage-bar-label">
+                                    <span class="coverage-bar-name">${escapeHtml(loc.name || code)}</span>
+                                    <span class="coverage-bar-count">${loc.count || 0} / ${items.length}</span>
+                                </div>
+                                <div class="coverage-bar-track">
+                                    <div class="coverage-bar-fill" style="width:${pct}%" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"></div>
+                                </div>
+                                <div class="coverage-bar-pct">${pct}%</div>
+                            </div>`;
+                    }).join('')}
+                </div>
+            </div>
+
+            <!-- Translation Matrix -->
+            <div class="table-scroll-wrapper">
+                <table class="translation-matrix-table">
+                    <thead>
+                        <tr>
+                            <th style="width:40%">Entry</th>
+                            ${localeCodes.map(code => `<th>${escapeHtml(locales[code]?.name || code)}</th>`).join('')}
+                            <th style="width:120px">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${items.length === 0 ? '<tr><td colspan="' + (localeCodes.length + 2) + '" class="text-center">No entries yet.</td></tr>' :
+                          items.map(item => {
+                              const translations = item.translations || {};
+                              return `
+                                <tr>
+                                    <td class="translation-item-title">
+                                        <a href="#/collections/${escapeHtml(collectionName)}/entries/${escapeHtml(item.slug)}">${escapeHtml(item.title || item.slug || 'Untitled')}</a>
+                                    </td>
+                                    ${localeCodes.map(code => {
+                                        const exists = translations[code] === true;
+                                        const loc = locales[code];
+                                        return `<td class="translation-cell">
+                                            <span class="translation-status-badge ${exists ? 'exists' : 'missing'}" title="${exists ? (loc.name || code) + ' translation exists' : 'Missing ' + (loc.name || code)}">
+                                                ${exists ? '✓' : '—'}
+                                            </span>
+                                        </td>`;
+                                    }).join('')}
+                                    <td class="translation-actions">
+                                        ${renderQuickCreateButtons(collectionName, item, localeCodes, translations)}
+                                    </td>
+                                </tr>`;
+                          }).join('')}
+                    </tbody>
+                </table>
+            </div>`;
+
+        contentArea.innerHTML = html;
+    }
+
+    // ── Page Translation Overview Renderer ────────────────────
+
+    function renderPageTranslationOverview(overview) {
+        const locales = overview.locales || {};
+        const localeCodes = Object.keys(locales);
+        const items = overview.items || [];
+        const coverage = overview.coverage || {};
+
+        const html = `
+            <div class="page-list-header">
+                <div>
+                    <button class="btn btn-outline" onclick="router.navigate('#/pages')">← Back to Pages</button>
+                    <h3 style="display:inline;margin-left:1rem;">Translation Overview — Pages</h3>
+                </div>
+                <div style="display:flex;gap:.5rem;align-items:center;">
+                    ${renderBulkCreateDropdown(localeCodes, 'page')}
+                </div>
+            </div>
+
+            <!-- Coverage Summary -->
+            <div class="translation-coverage-summary">
+                <h4>Coverage by Language</h4>
+                <div class="coverage-bars">
+                    ${localeCodes.map(code => {
+                        const loc = locales[code];
+                        const pct = coverage[code] || 0;
+                        return `
+                            <div class="coverage-bar-item">
+                                <div class="coverage-bar-label">
+                                    <span class="coverage-bar-name">${escapeHtml(loc.name || code)}</span>
+                                    <span class="coverage-bar-count">${loc.count || 0} / ${items.length}</span>
+                                </div>
+                                <div class="coverage-bar-track">
+                                    <div class="coverage-bar-fill" style="width:${pct}%" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"></div>
+                                </div>
+                                <div class="coverage-bar-pct">${pct}%</div>
+                            </div>`;
+                    }).join('')}
+                </div>
+            </div>
+
+            <!-- Translation Matrix -->
+            <div class="table-scroll-wrapper">
+                <table class="translation-matrix-table">
+                    <thead>
+                        <tr>
+                            <th style="width:40%">Page</th>
+                            ${localeCodes.map(code => `<th>${escapeHtml(locales[code]?.name || code)}</th>`).join('')}
+                            <th style="width:120px">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${items.length === 0 ? '<tr><td colspan="' + (localeCodes.length + 2) + '" class="text-center">No pages found.</td></tr>' :
+                          items.map(page => {
+                              const translations = page.translations || {};
+                              return `
+                                <tr>
+                                    <td class="translation-item-title">
+                                        <a href="#/pages/${escapeHtml(page.slug)}">${escapeHtml(page.title || page.slug || 'Untitled')}</a>
+                                    </td>
+                                    ${localeCodes.map(code => {
+                                        const exists = translations[code] === true;
+                                        const loc = locales[code];
+                                        return `<td class="translation-cell">
+                                            <span class="translation-status-badge ${exists ? 'exists' : 'missing'}" title="${exists ? (loc.name || code) + ' translation exists' : 'Missing ' + (loc.name || code)}">
+                                                ${exists ? '✓' : '—'}
+                                            </span>
+                                        </td>`;
+                                    }).join('')}
+                                    <td class="translation-actions">
+                                        ${renderQuickCreateButtons(null, page, localeCodes, translations, 'page')}
+                                    </td>
+                                </tr>`;
+                          }).join('')}
+                    </tbody>
+                </table>
+            </div>`;
+
+        contentArea.innerHTML = html;
+    }
+
+    // ── Bulk Create Dropdown ──────────────────────────────────
+
+    function renderBulkCreateDropdown(localeCodes, type) {
+        if (localeCodes.length === 0) return '';
+        const options = localeCodes.map(code => {
+            const loc = store.get('availableLocales', []).find(l => l.code === code);
+            return `<option value="${code}">${escapeHtml(loc?.name || code)}</option>`;
+        }).join('');
+
+        return `<select class="sort-select" id="bulk-translate-locale">${options}</select>
+                <button class="btn btn-primary" id="bulk-translate-btn" onclick="bulkCreateTranslations('${type}')">Create Missing Translations</button>`;
+    }
+
+    // ── Quick Create Buttons ──────────────────────────────────
+
+    function renderQuickCreateButtons(collectionName, item, localeCodes, translations, pageType) {
+        let html = '<div class="quick-create-dropdown">';
+        html += `<button class="btn btn-sm btn-outline" onclick="toggleQuickCreate(this)" aria-label="Create translation">+</button>`;
+        html += '<div class="quick-create-menu">';
+
+        for (const code of localeCodes) {
+            const exists = translations[code] === true;
+            const loc = store.get('availableLocales', []).find(l => l.code === code);
+            if (!exists) {
+                const action = pageType === 'page'
+                    ? `createPageTranslation('${item.slug}','${code}')`
+                    : `createEntryTranslation('${collectionName}','${item.slug}','${code}')`;
+                html += `<button type="button" onclick="${action}">+ ${escapeHtml(loc?.name || code)}</button>`;
+            }
+        }
+
+        html += '</div></div>';
+        return html;
+    }
+
+    // ── Quick Create Toggle ───────────────────────────────────
+
+    window.toggleQuickCreate = function(btn) {
+        const menu = btn.nextElementSibling;
+        if (menu) {
+            menu.classList.toggle('open');
+        }
+    };
+
+    // ── Bulk Create Action ────────────────────────────────────
+
+    window.bulkCreateTranslations = async function(type) {
+        const localeSelect = document.getElementById('bulk-translate-locale');
+        if (!localeSelect) return;
+        const targetLocale = localeSelect.value;
+        if (!targetLocale) return;
+
+        const overview = store.get('translationOverview') || {};
+        const items = overview.items || [];
+
+        if (items.length === 0) {
+            showToast('No items to translate.', 'info');
+            return;
+        }
+
+        if (!confirm(`Create ${targetLocale} translations for all missing items?`)) return;
+
+        const collectionName = type === 'entry' ? (new URL(window.location).pathname.split('/')[2]) : null;
+
+        let result;
+        if (type === 'entry') {
+            const itemSlugs = items.filter(i => !i.translations?.[targetLocale]).map(i => ({ slug: i.slug, title: i.title }));
+            result = await store.bulkCreateEntryTranslations(collectionName, itemSlugs, targetLocale);
+        } else {
+            const itemSlugs = items.filter(i => !i.translations?.[targetLocale]).map(i => ({ slug: i.slug, title: i.title }));
+            result = await store.bulkCreatePageTranslations(itemSlugs, targetLocale);
+        }
+
+        if (result?.success) {
+            showToast(`Created ${targetLocale} translations successfully.`, 'success');
+            // Refresh the overview
+            if (type === 'entry') {
+                await store.loadTranslationOverview('entries', collectionName);
+            } else {
+                await store.loadTranslationOverview('pages');
+            }
+        } else {
+            showToast(result?.message || 'Failed to create translations.', 'error');
+        }
+    };
+
+    // ── Single Entry Translation Creation ─────────────────────
+
+    window.createEntryTranslation = async function(collectionName, entrySlug, targetLocale) {
+        const result = await store.translateEntry(collectionName, entrySlug, targetLocale);
+        if (result?.success) {
+            showToast(`Created ${targetLocale} translation.`, 'success');
+            // Refresh the overview
+            await store.loadTranslationOverview('entries', collectionName);
+        } else {
+            showToast(result?.message || 'Failed to create translation.', 'error');
+        }
+    };
+
+    // ── Single Page Translation Creation ──────────────────────
+
+    window.createPageTranslation = async function(pageSlug, targetLocale) {
+        const result = await store.translateEntry('pages', pageSlug, targetLocale);
+        if (result?.success) {
+            showToast(`Created ${targetLocale} translation.`, 'success');
+            // Refresh the overview
+            await store.loadTranslationOverview('pages');
+        } else {
+            showToast(result?.message || 'Failed to create translation.', 'error');
+        }
+    };
 
     // ── Blueprint Editor Functions ───────────────────────────
 
