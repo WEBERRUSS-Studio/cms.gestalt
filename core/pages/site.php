@@ -53,9 +53,11 @@ class Site extends Page
         return $children;
     }
 
-    public function pages(): PageList
+    public function pages(?string $locale = null): PageList
     {
-        $locale = $GLOBALS['locale'] ?? config('site.language', 'en');
+        if ($locale === null) {
+            $locale = $GLOBALS['locale'] ?? config('site.language', 'en');
+        }
 
         if (cache_enabled()) {
             $cached = cache()->get('site:pages:' . $locale);
@@ -66,7 +68,7 @@ class Site extends Page
 
         $all = [];
 
-        foreach ($this->children() as $child) {
+        foreach ($this->children($locale) as $child) {
             $all[] = $child;
             foreach ($child->descendants() as $desc) {
                 $all[] = $desc;
@@ -74,7 +76,6 @@ class Site extends Page
         }
 
         if (cache_enabled()) {
-            $locale = $GLOBALS['locale'] ?? config('site.language', 'en');
             $data = $this->serializePages($all);
             cache()->set('site:pages:' . $locale, $data);
         }

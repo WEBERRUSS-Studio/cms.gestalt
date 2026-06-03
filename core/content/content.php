@@ -13,18 +13,35 @@ namespace gestalt;
 class Content
 {
     protected string $directory;
+    protected ?string $locale = null;
     protected array $fields = [];
     protected bool $exists = false;
 
-    public function __construct(string $directory)
+    public function __construct(string $directory, ?string $locale = null)
     {
         $this->directory = rtrim($directory, '/\\');
+        $this->locale = $locale;
         $this->load();
+    }
+
+    /**
+     * Get the locale for this content.
+     *
+     * @param string|null $locale Optional locale to set.
+     * @return string|self The locale string or self for chaining.
+     */
+    public function locale(?string $locale = null): string|self
+    {
+        if ($locale === null) {
+            return $this->locale ?? config('locale.default_locale', 'en');
+        }
+        $this->locale = $locale;
+        return $this;
     }
 
     protected function load(): void
     {
-        $contentFile = $this->directory . '/index.md';
+        $contentFile = $this->getContentFilePath();
 
         if (file_exists($contentFile)) {
             $this->exists = true;
@@ -34,6 +51,64 @@ class Content
             }
             $this->parseContentFile($content);
         }
+    }
+
+    /**
+     * Get the content file path, locale-aware.
+     *
+     * Returns directory/index.{locale}.md if locale is set, otherwise directory/index.md.
+     *
+     * @return string The full path to the content file.
+     */
+    protected function getContentFilePath(): string
+    {
+        if ($this->locale !== null && $this->locale !== config('locale.default_locale', 'en')) {
+            return $this->directory . '/index.' . $this->locale . '.md';
+        }
+        return $this->directory . '/index.md';
+    }
+
+    /**
+     * Get available locales for this content.
+     *
+     * Scans the directory for index.{locale}.md variants.
+     *
+     * @return array Available locale codes.
+     */
+    public function getAvailableLocales(): array
+    {
+        $locales = [];
+        if (!is_dir($this->directory)) {
+            return $locales;
+        }
+
+        foreach (scandir($this->directory) as $file) {
+            if ($file === '.' || $file === '..') {
+                continue;
+            }
+
+            // Match index.{locale}.md
+            if (preg_match('/^index\.([a-z]{2}(?:-[a-z]{2})?)\.md$/', $file, $match)) {
+                $locales[] = $match[1];
+            }
+            // Match default index.md
+            elseif ($file === 'index.md') {
+                $locales[] = config('locale.default_locale', 'en');
+            }
+        }
+
+        return array_values(array_unique($locales));
+    }
+
+    /**
+     * Check if a translation exists for the given locale.
+     *
+     * @param string $locale Locale code to check.
+     * @return bool True if translation exists.
+     */
+    public function hasTranslation(string $locale): bool
+    {
+        return in_array($locale, $this->getAvailableLocales());
     }
 
     /**
@@ -114,11 +189,11 @@ class Content
     }
 
     /**
-     * Write content back to index.md in '=== fieldname' format.
+     * Write content back to index.md (or index.{locale}.md) in '=== fieldname' format.
      */
     public function save(): bool
     {
-        $contentFile = $this->directory . '/index.md';
+        $contentFile = $this->getContentFilePath();
 
         ksort($this->fields); // Ensure consistent ordering
         

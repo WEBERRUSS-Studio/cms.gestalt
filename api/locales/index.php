@@ -1,0 +1,361 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * gestalt - API Locales
+ *
+ * Returns available locales and current locale configuration.
+ * Supports POST to add, remove, set default/fallback, or update all locales.
+ */
+
+// Bootstrap gestalt core
+require_once __DIR__ . '/../bootstrap.php';
+
+header('Content-Type: application/json');
+
+// Require authentication
+Auth::requirePermission('page.view');
+
+try {
+    $config = (include SITE_DIR . '/config.php');
+
+    // Handle POST - update locale configuration (Admin only)
+    $request = Request::create();
+    if ($request->method() === 'POST') {
+        Auth::requirePermission('site.settings');
+        Csrf::require();
+
+        $action = Sanitizer::string($request->post('action', ''));
+
+        switch ($action) {
+            case 'add':
+                $result = handleAddLocale($config, $request);
+                break;
+
+            case 'remove':
+                $result = handleRemoveLocale($config, $request);
+                break;
+
+            case 'set-default':
+                $result = handleSetDefaultLocale($config, $request);
+                break;
+
+            case 'set-fallback':
+                $result = handleSetFallbackLocale($config, $request);
+                break;
+
+            case 'update-all':
+                $result = handleUpdateAllLocales($config, $request);
+                break;
+
+            default:
+                http_response_code(400);
+                $result = [
+                    'success' => false,
+                    'message' => 'Invalid action. Must be: add, remove, set-default, set-fallback, update-all.'
+                ];
+        }
+
+        if ($result['success']) {
+            // Write config back as valid PHP
+            $phpContent = "<?php\n\nreturn " . var_export($config, true) . ";\n";
+
+            if (file_put_contents(SITE_DIR . '/config.php', $phpContent) === false) {
+                http_response_code(500);
+                echo json_encode([
+                    'success' => false,
+                    'message' => 'Failed to save locale configuration.'
+                ]);
+                exit;
+            }
+
+            // Reload locale configuration
+            Locale::init($config['locale'] ?? []);
+        }
+
+        http_response_code($result['status'] ?? 200);
+        echo json_encode($result);
+        exit;
+    }
+
+    // GET - return locale configuration
+    $availableLocales = $config['locale']['available_locales'] ?? ['en'];
+    $defaultLocale = $config['locale']['default_locale'] ?? 'en';
+    $fallbackLocale = $config['locale']['fallback_locale'] ?? 'en';
+    $displayNames = $config['locale']['display_names'] ?? [];
+
+    $locales = [];
+    foreach ($availableLocales as $locale) {
+        $locales[] = [
+            'code' => $locale,
+            'name' => $displayNames[$locale] ?? $locale,
+            'is_default' => $locale === $defaultLocale,
+            'is_fallback' => $locale === $fallbackLocale,
+        ];
+    }
+
+    echo json_encode([
+        'success' => true,
+        'data' => [
+            'locales' => $locales,
+            'default_locale' => $defaultLocale,
+            'fallback_locale' => $fallbackLocale,
+        ]
+    ]);
+
+} catch (\Exception $e) {
+    http_response_code(500);
+    echo json_encode([
+        'success' => false,
+        'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
+        'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null
+    ]);
+}
+
+/**
+ * Handle adding a new locale.
+ */
+function handleAddLocale(array $config, Request $request): array
+{
+    $locale = Sanitizer::string($request->post('locale', ''));
+    $name = Sanitizer::string($request->post('name', ''));
+
+    // Validate locale code
+    if (!Validator::matches($locale, '/^[a-z]{2}(-[a-zA-Z]{2,4})?$/')) {
+        return [
+            'success' => false,
+            'message' => 'Invalid locale code. Must be a valid language code (e.g., en, de, fr-CA).',
+            'status' => 400
+        ];
+    }
+
+    // Check if locale already exists
+    $availableLocales = $config['locale']['available_locales'] ?? ['en'];
+    if (in_array($locale, $availableLocales, true)) {
+        return [
+            'success' => false,
+            'message' => 'Locale already exists.',
+            'status' => 400
+        ];
+    }
+
+    // Add locale
+    $availableLocales[] = $locale;
+    $config['locale']['available_locales'] = $availableLocales;
+
+    // Set display name if provided
+    if ($name) {
+        $config['locale']['display_names'][$locale] = $name;
+    }
+
+    return [
+        'success' => true,
+        'message' => 'Locale added successfully.',
+        'data' => [
+            'locale' => $locale,
+            'name' => $name
+        ]
+    ];
+}
+
+/**
+ * Handle removing a locale.
+ */
+function handleRemoveLocale(array $config, Request $request): array
+{
+    $locale = Sanitizer::string($request->post('locale', ''));
+
+    $availableLocales = $config['locale']['available_locales'] ?? ['en'];
+    $defaultLocale = $config['locale']['default_locale'] ?? 'en';
+    $fallbackLocale = $config['locale']['fallback_locale'] ?? 'en';
+
+    // Prevent removing the default locale
+    if ($locale === $defaultLocale) {
+        return [
+            'success' => false,
+            'message' => 'Cannot remove the default locale.',
+            'status' => 400
+        ];
+    }
+
+    // Prevent removing the last locale
+    if (count($availableLocales) <= 1) {
+        return [
+            'success' => false,
+            'message' => 'Cannot remove the last locale.',
+            'status' => 400
+        ];
+    }
+
+    // Check if locale exists
+    if (!in_array($locale, $availableLocales, true)) {
+        return [
+            'success' => false,
+            'message' => 'Locale not found.',
+            'status' => 404
+        ];
+    }
+
+    // Remove locale
+    $key = array_search($locale, $availableLocales, true);
+    unset($availableLocales[$key]);
+    $availableLocales = array_values($availableLocales);
+    $config['locale']['available_locales'] = $availableLocales;
+
+    // Remove display name if exists
+    unset($config['locale']['display_names'][$locale]);
+
+    // If fallback was removed, set to default
+    if ($locale === $fallbackLocale) {
+        $config['locale']['fallback_locale'] = $defaultLocale;
+    }
+
+    return [
+        'success' => true,
+        'message' => 'Locale removed successfully.',
+        'data' => [
+            'locale' => $locale
+        ]
+    ];
+}
+
+/**
+ * Handle setting the default locale.
+ */
+function handleSetDefaultLocale(array $config, Request $request): array
+{
+    $locale = Sanitizer::string($request->post('locale', ''));
+
+    $availableLocales = $config['locale']['available_locales'] ?? ['en'];
+
+    // Check if locale exists
+    if (!in_array($locale, $availableLocales, true)) {
+        return [
+            'success' => false,
+            'message' => 'Locale not found. Add it first.',
+            'status' => 400
+        ];
+    }
+
+    $config['locale']['default_locale'] = $locale;
+
+    return [
+        'success' => true,
+        'message' => 'Default locale updated.',
+        'data' => [
+            'default_locale' => $locale
+        ]
+    ];
+}
+
+/**
+ * Handle setting the fallback locale.
+ */
+function handleSetFallbackLocale(array $config, Request $request): array
+{
+    $locale = Sanitizer::string($request->post('locale', ''));
+
+    $availableLocales = $config['locale']['available_locales'] ?? ['en'];
+
+    // Check if locale exists
+    if (!in_array($locale, $availableLocales, true)) {
+        return [
+            'success' => false,
+            'message' => 'Locale not found. Add it first.',
+            'status' => 400
+        ];
+    }
+
+    $config['locale']['fallback_locale'] = $locale;
+
+    return [
+        'success' => true,
+        'message' => 'Fallback locale updated.',
+        'data' => [
+            'fallback_locale' => $locale
+        ]
+    ];
+}
+
+/**
+ * Handle updating all locales at once.
+ */
+function handleUpdateAllLocales(array $config, Request $request): array
+{
+    $localesRaw = $request->post('locales', '[]');
+    $locales = json_decode($localesRaw, true);
+    $defaultLocale = Sanitizer::string($request->post('default_locale', 'en'));
+    $fallbackLocale = Sanitizer::string($request->post('fallback_locale', 'en'));
+
+    // Validate locales array
+    if (!is_array($locales) || empty($locales)) {
+        return [
+            'success' => false,
+            'message' => 'At least one locale is required.',
+            'status' => 400
+        ];
+    }
+
+    // Validate each locale entry
+    $localeCodes = [];
+    $displayNames = [];
+
+    foreach ($locales as $entry) {
+        if (!isset($entry['code']) || !isset($entry['name'])) {
+            return [
+                'success' => false,
+                'message' => 'Each locale must have a code and name.',
+                'status' => 400
+            ];
+        }
+
+        $code = Sanitizer::string($entry['code']);
+        $name = Sanitizer::string($entry['name']);
+
+        // Validate locale code format
+        if (!Validator::matches($code, '/^[a-z]{2}(-[a-zA-Z]{2,4})?$/')) {
+            return [
+                'success' => false,
+                'message' => "Invalid locale code: {$code}. Must be a valid language code (e.g., en, de, fr-CA).",
+                'status' => 400
+            ];
+        }
+
+        $localeCodes[] = $code;
+        $displayNames[$code] = $name;
+    }
+
+    // Validate default and fallback are in the list
+    if (!in_array($defaultLocale, $localeCodes, true)) {
+        return [
+            'success' => false,
+            'message' => 'Default locale must be one of the configured locales.',
+            'status' => 400
+        ];
+    }
+
+    if (!in_array($fallbackLocale, $localeCodes, true)) {
+        return [
+            'success' => false,
+            'message' => 'Fallback locale must be one of the configured locales.',
+            'status' => 400
+        ];
+    }
+
+    // Update config
+    $config['locale']['available_locales'] = $localeCodes;
+    $config['locale']['display_names'] = $displayNames;
+    $config['locale']['default_locale'] = $defaultLocale;
+    $config['locale']['fallback_locale'] = $fallbackLocale;
+
+    return [
+        'success' => true,
+        'message' => 'Locale configuration updated.',
+        'data' => [
+            'locales' => $localeCodes,
+            'default_locale' => $defaultLocale,
+            'fallback_locale' => $fallbackLocale
+        ]
+    ];
+}

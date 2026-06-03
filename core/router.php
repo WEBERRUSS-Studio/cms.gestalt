@@ -276,9 +276,9 @@ class Router
             return Response::html($this->renderNotFound());
         }
 
-        $entries = $collection->published()->sortByDate('desc');
-        $site = new Site();
         $locale = Locale::current();
+        $entries = $collection->getEntries($locale)->published()->sortByDate('desc');
+        $site = new Site();
 
         Renderer::setScope(compact('collection', 'entries', 'site', 'locale'));
         extract(compact('collection', 'entries', 'site', 'locale'));
@@ -293,23 +293,14 @@ class Router
      */
     protected function renderEntry(collection $collection, string $entrySlug): Response
     {
-        $entry = $collection->find($entrySlug);
+        $locale = Locale::current();
+        $entry = $collection->getEntries($locale)->findBySlug($entrySlug);
 
         if (!$entry || !$entry->isPublished()) {
-            // Fallback: if entry not found in requested locale, try the default locale
-            $locale = Locale::current();
+            // Fallback: if entry not found in requested locale, try the fallback locale
             $fallback = Locale::fallback();
             if ($locale !== $fallback) {
-                // Save current locale, try fallback
-                $savedLocale = $locale;
-                Locale::set($fallback);
-                Translator::load($fallback);
-                $entry = $collection->find($entrySlug);
-                // Restore original locale if fallback didn't find it either
-                if (!$entry || !$entry->isPublished()) {
-                    Locale::set($savedLocale);
-                    Translator::load($savedLocale);
-                }
+                $entry = $collection->getEntries($fallback)->findBySlug($entrySlug);
             }
 
             if (!$entry || !$entry->isPublished()) {
@@ -321,7 +312,6 @@ class Router
         $templateName = $collection->entryTemplate();
         // Remove .php extension if present for template lookup
         $templateName = str_replace('.php', '', $templateName);
-        $collectionSlug = $collection->slug();
 
         $templates = [
             SITE_TEMPLATES_DIR . '/' . $templateName . '.php',
@@ -343,7 +333,6 @@ class Router
         }
 
         $site = new Site();
-        $locale = Locale::current();
 
         Renderer::setScope(compact('collection', 'entry', 'site', 'locale'));
         extract(compact('collection', 'entry', 'site', 'locale'));
@@ -359,7 +348,8 @@ class Router
             return false;
         }
 
-        $page = new Page($pageDir, $slug);
+        $locale = Locale::current();
+        $page = new Page($pageDir, $slug, null, $locale);
         $site = new Site();
 
         $templateName = $page->template();
@@ -382,7 +372,6 @@ class Router
             return false;
         }
 
-        $locale = Locale::current();
         Renderer::setScope(compact('page', 'site', 'locale'));
 
         extract(compact('page', 'site', 'locale'));

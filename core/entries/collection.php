@@ -328,12 +328,24 @@ class Collection
         $date = $data['date'] ?? date('Y-m-d');
         $slug = preg_replace('/[^a-z0-9_-]/', '-', strtolower($data['slug'] ?? $data['title']));
         $slug = trim($slug, '-');
-        $filename = "{$date}.{$slug}.md";
+
+        // Handle locale-aware filename
+        $locale = $data['locale'] ?? null;
+        $defaultLocale = config('locale.default_locale', 'en');
+        $availableLocales = config('locale.available_locales', ['en']);
+        $localeSuffix = '';
+
+        // Add locale suffix only if locale is provided, valid, and not the default
+        if ($locale !== null && in_array($locale, $availableLocales) && $locale !== $defaultLocale) {
+            $localeSuffix = ".{$locale}";
+        }
+
+        $filename = "{$date}.{$slug}{$localeSuffix}.md";
         $filePath = $this->directory . '/' . $filename;
         if (file_exists($filePath)) {
             $counter = 1;
-            while (file_exists($this->directory . "/{$date}.{$slug}-{$counter}.md")) $counter++;
-            $filename = "{$date}.{$slug}-{$counter}.md";
+            while (file_exists($this->directory . "/{$date}.{$slug}-{$counter}{$localeSuffix}.md")) $counter++;
+            $filename = "{$date}.{$slug}-{$counter}{$localeSuffix}.md";
         }
         $pathCheck = PathValidator::validateDirectory($this->directory);
         if (!$pathCheck['valid']) throw new \Exception('Invalid collection directory: ' . $pathCheck['message']);
@@ -345,7 +357,7 @@ class Collection
         }
         $fileCheck = PathValidator::validateFilename($filename);
         if (!$fileCheck['valid']) throw new \Exception('Invalid entry filename: ' . $fileCheck['message']);
-        $entry = new Entry($safeDir, $fileCheck['sanitizedFilename'], $this);
+        $entry = new Entry($safeDir, $fileCheck['sanitizedFilename'], $this, $locale);
         $entry->save($data);
         return $entry;
     }
@@ -540,5 +552,135 @@ class Collection
             if ($collection->slug() === $name) return $collection;
         }
         return null;
+    }
+
+    /**
+     * Get entries filtered by locale.
+     *
+     * Groups entries by base slug and returns one entry per group for the given locale.
+     * If no locale is specified, returns entries for the current/default locale.
+     *
+     * @param string|null $locale Optional locale code to filter by.
+     * @return EntryList Filtered entries.
+     */
+    public function getEntries(?string $locale = null): EntryList
+    {
+        if ($locale === null) {
+            $locale = config('locale.default_locale', 'en');
+        }
+
+        $allEntries = $this->entries()->toArray();
+        $grouped = [];
+
+        // Group entries by base slug (without locale suffix)
+        foreach ($allEntries as $entry) {
+            $parsed = pathinfo($entry->filename(), PATHINFO_FILENAME);
+            // Extract base slug: "2024-07-05.slug.de" -> "2024-07-05.slug"
+            $baseSlug = $parsed;
+            if (preg_match('/^(.+)\.([a-z]{2}(?:-[a-z]{2})?)$/', $parsed, $match)) {
+                $availableLocales = config('locale.available_locales', ['en']);
+                if (in_array($match[2], $availableLocales)) {
+                    $baseSlug = $match[1];
+                }
+            }
+
+            if (!isset($grouped[$baseSlug])) {
+                $grouped[$baseSlug] = [];
+            }
+            $grouped[$baseSlug][] = $entry;
+        }
+
+        // For each group, find the entry for the requested locale
+        $result = [];
+        foreach ($grouped as $baseSlug => $entries) {
+            $found = false;
+            foreach ($entries as $entry) {
+                $entryLocale = $entry->locale();
+                if ($entryLocale === $locale) {
+                    $result[] = $entry;
+                    $found = true;
+                    break;
+                }
+            }
+
+            // Fallback: if no entry for requested locale, use the first available
+            if (!$found) {
+                $result[] = $entries[0];
+            }
+        }
+
+        usort($result, fn(entry $a, entry $b) => strcmp($a->id(), $b->id()));
+        return new EntryList($result);
+    }
+
+    /**
+     * Get a translation map for a specific entry slug.
+     *
+     * Returns an array of locale codes and whether a translation exists.
+     *
+     * @param string $slug The base slug of the entry.
+     * @return array Translation map with locale codes as keys.
+     */
+    public function getEntryTranslationMap(string $slug): array
+    {
+        $allLocales = config('locale.available_locales', ['en']);
+        $allEntries = $this->entries()->toArray();
+
+        // Find all variants of this entry
+        $locales = [];
+        foreach ($allEntries as $entry) {
+            $fileName = pathinfo($entry->filename(), PATHINFO_FILENAME);
+            // Check if this entry matches the slug
+            if (preg_match('/^(?:\d{4}-\d{2}-\d{2}\.)?' . preg_quote($slug, '/') . '(?:\.([a-z]{2}(?:-[a-z]{2})?))?$/', $fileName, $match)) {
+                $locale = !empty($match[1]) ? $match[1] : config('locale.default_locale', 'en');
+                $locales[$locale] = true;
+            }
+        }
+
+        // Build result
+        $result = [];
+        foreach ($allLocales as $locale) {
+            $displayName = config("locale.display_names.{$locale}", $locale);
+            $result[$locale] = [
+                'exists' => isset($locales[$locale]),
+                'display_name' => $displayName,
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Get translation coverage statistics for this collection.
+     *
+     * Returns the number of entries translated per locale.
+     *
+     * @return array Coverage stats with locale codes as keys.
+     */
+    public function getTranslationCoverage(): array
+    {
+        $allLocales = config('locale.available_locales', ['en']);
+        $allEntries = $this->entries()->toArray();
+
+        // Count entries per locale
+        $counts = array_fill_keys($allLocales, 0);
+        foreach ($allEntries as $entry) {
+            $locale = $entry->locale();
+            if (isset($counts[$locale])) {
+                $counts[$locale]++;
+            }
+        }
+
+        // Build result with display names
+        $result = [];
+        foreach ($allLocales as $locale) {
+            $displayName = config("locale.display_names.{$locale}", $locale);
+            $result[$locale] = [
+                'count' => $counts[$locale],
+                'display_name' => $displayName,
+            ];
+        }
+
+        return $result;
     }
 }

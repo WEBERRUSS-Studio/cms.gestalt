@@ -22,6 +22,12 @@ class Store {
             selectedEntries: [],
             currentEntry: null,
             users: [],
+            // Locale state
+            currentLocale: null,
+            availableLocales: [],
+            defaultLocale: 'en',
+            fallbackLocale: 'en',
+            translationStatus: null,
             loading: false,
             error: null,
         };
@@ -105,7 +111,7 @@ class Store {
         this.update({ loading: true, error: null });
 
         try {
-            const res = await api.getPages();
+            const res = await api.getPages(this.state.currentLocale);
             if (res.success) {
                 this.update({ pages: res.data?.pages || [], loading: false });
             } else {
@@ -120,7 +126,7 @@ class Store {
         this.update({ loading: true, error: null });
 
         try {
-            const res = await api.getPage(slug);
+            const res = await api.getPage(slug, this.state.currentLocale);
             if (res.success) {
                 this.update({ currentPage: res.data, loading: false });
                 return res.data;
@@ -143,6 +149,7 @@ class Store {
                 title: data.title || data.slug || '',
                 content: data.content || '',
                 template: data.template || 'default',
+                locale: this.state.currentLocale || undefined,
             };
 
             const res = await api.createPage(payload);
@@ -163,7 +170,8 @@ class Store {
         this.update({ loading: true, error: null });
 
         try {
-            const res = await api.updatePage(slug, data);
+            const payload = { ...data, locale: this.state.currentLocale || undefined };
+            const res = await api.updatePage(slug, payload);
             if (res.success) {
                 await this.loadPages();
                 this.set('loading', false);
@@ -497,7 +505,7 @@ class Store {
         this.update({ loading: true, error: null });
 
         try {
-            const res = await api.getEntries(collectionName);
+            const res = await api.getEntries(collectionName, this.state.currentLocale);
             if (res.success) {
                 this.update({
                     entries: res.data?.entries || [],
@@ -516,7 +524,7 @@ class Store {
         this.update({ loading: true, error: null });
 
         try {
-            const res = await api.getEntry(collectionName, entryId);
+            const res = await api.getEntry(collectionName, entryId, this.state.currentLocale);
             if (res.success) {
                 this.update({
                     currentEntry: res.data?.entry || null,
@@ -536,7 +544,7 @@ class Store {
         this.update({ loading: true, error: null });
 
         try {
-            const payload = { collection: collectionName, ...data };
+            const payload = { collection: collectionName, ...data, locale: this.state.currentLocale || undefined };
             const res = await api.createEntry(payload);
             if (res.success) {
                 await this.loadCollection(collectionName);
@@ -559,7 +567,8 @@ class Store {
         this.update({ loading: true, error: null });
 
         try {
-            const res = await api.updateEntry(collectionName, entryId, data);
+            const payload = { ...data, locale: this.state.currentLocale || undefined };
+            const res = await api.updateEntry(collectionName, entryId, payload);
             if (res.success) {
                 await this.loadCollection(collectionName);
                 this.set('loading', false);
@@ -770,6 +779,89 @@ class Store {
             if (res.success) {
                 await this.loadEntry(collectionName, entryId);
                 await this.loadRevisions(collectionName, entryId);
+                this.set('loading', false);
+                return res;
+            }
+            this.update({ error: res.message, loading: false });
+            return { success: false, message: res.message || 'Unknown error' };
+        } catch (err) {
+            this.update({ error: err.message, loading: false });
+            return { success: false, message: err.message };
+        }
+    }
+
+    // ── Locales ──────────────────────────────────────────────
+
+    async loadLocales() {
+        try {
+            const res = await api.getLocales();
+            if (res.success) {
+                const data = res.data || {};
+                this.update({
+                    availableLocales: data.locales || [],
+                    defaultLocale: data.default_locale || 'en',
+                    fallbackLocale: data.fallback_locale || 'en',
+                });
+                // Restore locale from localStorage or default to configured default
+                const savedLocale = localStorage.getItem('gestalt.locale');
+                if (savedLocale && (data.locales || []).some(l => l.code === savedLocale)) {
+                    this.set('currentLocale', savedLocale);
+                } else {
+                    this.set('currentLocale', data.default_locale || 'en');
+                }
+                return data;
+            }
+        } catch (err) {
+            console.error('Failed to load locales:', err);
+        }
+        return null;
+    }
+
+    setLocale(locale) {
+        if (!this.state.availableLocales.some(l => l.code === locale)) {
+            return false;
+        }
+        this.set('currentLocale', locale);
+        localStorage.setItem('gestalt.locale', locale);
+        return true;
+    }
+
+    async loadTranslationStatus(collectionName) {
+        try {
+            const res = await api.getTranslationStatus(collectionName, this.state.currentLocale);
+            if (res.success) {
+                this.set('translationStatus', res.data);
+                return res.data;
+            }
+        } catch (err) {
+            console.error('Failed to load translation status:', err);
+        }
+        return null;
+    }
+
+    async translateEntry(collectionName, entryId, targetLocale) {
+        this.update({ loading: true, error: null });
+        try {
+            const res = await api.translateEntry(collectionName, entryId, targetLocale);
+            if (res.success) {
+                await this.loadCollection(collectionName);
+                this.set('loading', false);
+                return res;
+            }
+            this.update({ error: res.message, loading: false });
+            return { success: false, message: res.message || 'Unknown error' };
+        } catch (err) {
+            this.update({ error: err.message, loading: false });
+            return { success: false, message: err.message };
+        }
+    }
+
+    async updateLocaleConfig(config) {
+        this.update({ loading: true, error: null });
+        try {
+            const res = await api.updateLocaleConfig(config);
+            if (res.success) {
+                await this.loadLocales();
                 this.set('loading', false);
                 return res;
             }

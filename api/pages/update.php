@@ -28,10 +28,28 @@ Csrf::require();
 
 // Get input data - sanitized
 $slug = Sanitizer::slug($request->post('_slug', ''));
+$locale = $request->post('locale', null);
 $title = Sanitizer::string($request->post('title', ''), 255);
 $content = Sanitizer::html($request->post('content', ''));
 $template = Sanitizer::string($request->post('template', 'default'), 50);
 $blocks = Sanitizer::json($request->post('blocks', ''));
+
+// Validate locale if provided
+if ($locale !== null && $locale !== '') {
+    $locale = Sanitizer::string($locale, 10);
+    $availableLocales = config('locale.available_locales', ['en']);
+    if (!in_array($locale, $availableLocales)) {
+        http_response_code(400);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Invalid locale.',
+            'errors' => ['locale' => 'The requested locale is not available.'],
+        ]);
+        exit;
+    }
+} else {
+    $locale = null;
+}
 
 if (empty($slug)) {
     http_response_code(400);
@@ -57,6 +75,15 @@ if (!$page) {
     http_response_code(404);
     echo json_encode(['success' => false, 'message' => 'page not found.']);
     exit;
+}
+
+// If locale is provided and different from default, load/create locale-specific version
+if ($locale !== null && $locale !== config('locale.default_locale', 'en')) {
+    if ($page->hasTranslation($locale)) {
+        // Reload page with locale
+        $page = new Page($page->directory(), $slug, $page->parent(), $locale);
+    }
+    // If translation doesn't exist, we'll create it by saving with the locale
 }
 
 // Update content

@@ -17,12 +17,28 @@ Auth::requirePermission('entry.view');
 
 $request = Request::create();
 $collectionName = Sanitizer::slug($request->get('collection', $request->post('collection', '')));
+$locale = $request->get('locale', null);
 $status = $request->get('status', null);
 $tag = $request->get('tag', null);
 $sort = $request->get('sort', 'date');
 $direction = $request->get('direction', 'desc');
 $limit = (int) $request->get('limit', 100);
 $page = (int) $request->get('page', 1);
+
+// Validate locale if provided
+if ($locale !== null) {
+    $locale = Sanitizer::string($locale, 10);
+    $availableLocales = config('locale.available_locales', ['en']);
+    if (!in_array($locale, $availableLocales)) {
+        http_response_code(400);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Invalid locale.',
+            'errors' => ['locale' => 'The requested locale is not available.'],
+        ]);
+        exit;
+    }
+}
 
 if ($collectionName === '') {
     http_response_code(400);
@@ -45,7 +61,12 @@ if (!$collection) {
     exit;
 }
 
-$entries = $collection->entries();
+// Use locale-aware entries if locale is provided
+if ($locale !== null) {
+    $entries = $collection->getEntries($locale);
+} else {
+    $entries = $collection->entries();
+}
 
 // Filter by status
 if ($status === 'published') {

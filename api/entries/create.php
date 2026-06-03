@@ -24,6 +24,7 @@ if ($request->method() !== 'POST') {
 Csrf::require();
 
 // Validate input using validator class
+$locale = $request->post('locale', null);
 $validator = new Validator([
     'collection' => $request->post('collection', ''),
     'title'      => $request->post('title', ''),
@@ -45,6 +46,23 @@ $validator = new Validator([
     'tags'       => ['maxLength:255'],
     'status'     => ['in:draft,published'],
 ]);
+
+// Validate locale if provided
+if ($locale !== null && $locale !== '') {
+    $locale = Sanitizer::string($locale, 10);
+    $availableLocales = config('locale.available_locales', ['en']);
+    if (!in_array($locale, $availableLocales)) {
+        http_response_code(400);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Invalid locale.',
+            'errors' => ['locale' => 'The requested locale is not available.'],
+        ]);
+        exit;
+    }
+} else {
+    $locale = null;
+}
 
 if ($validator->fails()) {
     http_response_code(400);
@@ -117,6 +135,11 @@ $data = [
     'tags' => $tags,
     'status' => $status === 'draft' ? 'draft' : 'published',
 ];
+
+// Add locale if provided
+if ($locale !== null) {
+    $data['locale'] = $locale;
+}
 
 // Add any additional custom fields from POST (blueprint-defined fields)
 $knownFields = ['collection', 'title', 'date', 'slug', 'excerpt', 'content', 'image', 'tags', 'status', '_csrf_token', 'blueprint'];

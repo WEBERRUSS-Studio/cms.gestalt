@@ -61,6 +61,13 @@ class Router {
     start() {
         this.handleRoute();
     }
+
+    /** Re-run the current route handler (used after locale switch). */
+    refresh() {
+        // Reset currentPath so handleRoute() will re-fire
+        this.currentPath = null;
+        return this.handleRoute();
+    }
 }
 
 const router = new Router();

@@ -14,19 +14,36 @@ class Page
 {
     protected string $directory;
     protected string $slug;
+    protected ?string $locale = null;
     protected ?Page $parent = null;
     protected ?Content $content = null;
     protected array $children = [];
     protected ?array $blueprint = null;
 
-    public function __construct(string $directory, string $slug, ?Page $parent = null)
+    public function __construct(string $directory, string $slug, ?Page $parent = null, ?string $locale = null)
     {
         $this->directory = rtrim($directory, '/\\');
         $this->slug = $slug;
         $this->parent = $parent;
+        $this->locale = $locale;
 
         $this->content = $this->loadContent();
         $this->loadBlueprint();
+    }
+
+    /**
+     * Get the locale for this page.
+     *
+     * @param string|null $locale Optional locale to set.
+     * @return string|self The locale string or self for chaining.
+     */
+    public function locale(?string $locale = null): string|self
+    {
+        if ($locale === null) {
+            return $this->locale ?? config('locale.default_locale', 'en');
+        }
+        $this->locale = $locale;
+        return $this;
     }
 
     /**
@@ -34,31 +51,88 @@ class Page
      */
     protected function loadContent(): Content
     {
-        $cacheKey = 'page_content:' . md5($this->directory);
+        $locale = $this->locale ?? config('locale.default_locale', 'en');
+        $contentFile = $this->getContentFilePath();
+        $cacheKey = 'page_content:' . md5($this->directory) . ':' . $locale;
 
         // Check mtime-based cache first
-        if (cache_enabled() && is_file($this->directory . '/index.md')) {
+        if (cache_enabled() && is_file($contentFile)) {
             $cached = cache()->get($cacheKey);
             if ($cached !== null && is_array($cached) && isset($cached['data'], $cached['mtime'])) {
-                $fileMtime = filemtime($this->directory . '/index.md');
+                $fileMtime = filemtime($contentFile);
                 if ($cached['mtime'] == $fileMtime) {
-                    $content = new Content($this->directory);
+                    $content = new Content($this->directory, $locale);
                     $content->setData($cached['data']);
                     return $content;
                 }
             }
         }
 
-        $content = new Content($this->directory);
+        $content = new Content($this->directory, $locale);
 
-        if (cache_enabled() && is_file($this->directory . '/index.md')) {
+        if (cache_enabled() && is_file($contentFile)) {
             cache()->set($cacheKey, [
                 'data' => $content->toArray(),
-                'mtime' => filemtime($this->directory . '/index.md'),
+                'mtime' => filemtime($contentFile),
             ], 3600);
         }
 
         return $content;
+    }
+
+    /**
+     * Get the content file path, locale-aware.
+     *
+     * @return string The full path to the content file.
+     */
+    protected function getContentFilePath(): string
+    {
+        $locale = $this->locale ?? config('locale.default_locale', 'en');
+        if ($locale !== config('locale.default_locale', 'en')) {
+            return $this->directory . '/index.' . $locale . '.md';
+        }
+        return $this->directory . '/index.md';
+    }
+
+    /**
+     * Get available locales for this page.
+     *
+     * @return array Available locale codes.
+     */
+    public function getAvailableLocales(): array
+    {
+        $locales = [];
+        if (!is_dir($this->directory)) {
+            return $locales;
+        }
+
+        foreach (scandir($this->directory) as $file) {
+            if ($file === '.' || $file === '..') {
+                continue;
+            }
+
+            // Match index.{locale}.md
+            if (preg_match('/^index\.([a-z]{2}(?:-[a-z]{2})?)\.md$/', $file, $match)) {
+                $locales[] = $match[1];
+            }
+            // Match default index.md
+            elseif ($file === 'index.md') {
+                $locales[] = config('locale.default_locale', 'en');
+            }
+        }
+
+        return array_values(array_unique($locales));
+    }
+
+    /**
+     * Check if a translation exists for the given locale.
+     *
+     * @param string $locale Locale code to check.
+     * @return bool True if translation exists.
+     */
+    public function hasTranslation(string $locale): bool
+    {
+        return in_array($locale, $this->getAvailableLocales());
     }
 
     protected function loadBlueprint(): void
@@ -392,12 +466,26 @@ class Page
 
     public function toArray(): array
     {
+        $currentLocale = $this->locale();
+        $availableLocales = $this->getAvailableLocales();
+        $allLocales = config('locale.available_locales', ['en']);
+
         return [
-            'slug'        => $this->slug(),
-            'url'         => $this->url(),
-            'template'    => $this->template(),
-            'content'     => $this->content ? $this->content->toArray() : [],
-            'hasChildren' => $this->hasChildren(),
+            'slug'            => $this->slug(),
+            'locale'          => $currentLocale,
+            'url'             => $this->url(),
+            'template'        => $this->template(),
+            'content'         => $this->content ? $this->content->toArray() : [],
+            'hasChildren'     => $this->hasChildren(),
+            'available_locales' => $availableLocales,
+            'translations'    => array_reduce($allLocales, function ($carry, $locale) use ($availableLocales) {
+                $displayName = config("locale.display_names.{$locale}", $locale);
+                $carry[$locale] = [
+                    'exists' => in_array($locale, $availableLocales),
+                    'display_name' => $displayName,
+                ];
+                return $carry;
+            }, []),
         ];
     }
 
