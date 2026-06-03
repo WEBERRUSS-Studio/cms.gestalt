@@ -337,7 +337,7 @@ class Entry
         return $result;
     }
 
-    public function saveAs(string $newFilename): bool
+    public function saveAs(string $newFilename, array $data = []): bool
     {
         if ($this->exists) {
             $oldPath = $this->getFilePath();
@@ -349,7 +349,7 @@ class Entry
         $this->filename = basename($newFilename);
         $this->slug = $this->parseFilename($this->filename)['slug'];
 
-        return $this->save();
+        return $this->save($data);
     }
 
     public function isTrashed(): bool
