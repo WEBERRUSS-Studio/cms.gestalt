@@ -334,21 +334,25 @@
 
         return `
                     <div class="collection-card">
-                        <h3><a href="#/collections/${escapeHtml(name)}" class="page-title-link">${escapeHtml(name)}</a></h3>
+                        <div class="card-header">
+                            <h3><a href="#/collections/${escapeHtml(name)}" class="page-title-link">${escapeHtml(name)}</a></h3>
+                            <div class="card-mgmt-actions">
+                                ${store.can('collection.edit') ? `
+                                <button class="btn btn-outline btn-icon-action" onclick="showCollectionSettings('${escapeHtml(name)}')" title="Settings">
+                                    ${icon('settings', 14)}
+                                </button>
+                                <button class="btn btn-outline btn-icon-action" onclick="duplicateCollection('${escapeHtml(name)}')" title="Duplicate">
+                                    ${icon('copy', 14)}
+                                </button>` : ''}
+                                ${store.can('collection.delete') ? `<button class="btn btn-danger btn-icon-action" onclick="deleteCollection('${escapeHtml(name)}')" title="Delete">
+                                    ${icon('trash-2', 14)}
+                                </button>` : ''}
+                            </div>
+                        </div>
                         <div class="meta">${metaHtml}</div>
                         <div class="actions">
                             <a href="#/collections/${escapeHtml(name)}" class="btn btn-sm btn-outline">Entries</a>
                             ${store.can('entry.create') ? `<a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-sm btn-primary">New Entry</a>` : ''}
-                            ${store.can('collection.edit') ? `
-                            <button class="btn btn-sm btn-outline" onclick="showCollectionSettings('${escapeHtml(name)}')" title="Settings">
-                                ${icon('settings', 14)}
-                            </button>
-                            <button class="btn btn-sm btn-outline btn-duplicate" onclick="duplicateCollection('${escapeHtml(name)}')" title="Duplicate">
-                                ${icon('copy', 14)}
-                            </button>` : ''}
-                            ${store.can('collection.delete') ? `<button class="btn btn-sm btn-danger" onclick="deleteCollection('${escapeHtml(name)}')" title="Delete">
-                                ${icon('trash-2', 14)}
-                            </button>` : ''}
                         </div>
                     </div>`;
     }
