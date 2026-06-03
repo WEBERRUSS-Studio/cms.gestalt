@@ -71,7 +71,7 @@ try {
             }
 
             // Reload locale configuration
-            Locale::init($config['locale'] ?? []);
+            \gestalt\Locale::init($config['locale'] ?? []);
         }
 
         http_response_code($result['status'] ?? 200);

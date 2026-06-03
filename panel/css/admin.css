@@ -279,6 +279,10 @@ body {
     letter-spacing: -0.02em;
 }
 
+p {
+    line-height: 1.6;
+}
+
 /* Screen Management */
 .screen { display: none; }
 .screen.active { display: block; }
@@ -1192,6 +1196,7 @@ body {
    Utility Classes
    =================================== */
 .text-center { text-align: center; }
+.text-muted { color: var(--color-text-muted); }
 .mt-1 { margin-top: var(--space-8px); }
 .mt-2 { margin-top: var(--space-16px); }
 .mb-1 { margin-bottom: var(--space-8px); }
@@ -5371,6 +5376,7 @@ h3 {
 
 .locale-settings {
     max-width: 700px;
+    padding: var(--space-20px);
 }
 
 .locale-settings > p {

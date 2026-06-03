@@ -2637,7 +2637,7 @@
     window.quickAddLocale = async function(code, name) {
         showLoading();
         try {
-            const result = await api.request('/api/locales/', {
+            const result = await api.request(api.path('/api/locales/'), {
                 method: 'POST',
                 body: new URLSearchParams({
                     action: 'add',
@@ -2665,7 +2665,7 @@
 
         showLoading();
         try {
-            const result = await api.request('/api/locales/', {
+            const result = await api.request(api.path('/api/locales/'), {
                 method: 'POST',
                 body: new URLSearchParams({
                     action: 'remove',
@@ -2690,7 +2690,7 @@
     window.setDefaultLocale = async function(code) {
         showLoading();
         try {
-            const result = await api.request('/api/locales/', {
+            const result = await api.request(api.path('/api/locales/'), {
                 method: 'POST',
                 body: new URLSearchParams({
                     action: 'set-default',
@@ -2715,7 +2715,7 @@
     window.setFallbackLocale = async function(code) {
         showLoading();
         try {
-            const result = await api.request('/api/locales/', {
+            const result = await api.request(api.path('/api/locales/'), {
                 method: 'POST',
                 body: new URLSearchParams({
                     action: 'set-fallback',
@@ -2750,7 +2750,7 @@
 
         showLoading();
         try {
-            const result = await api.request('/api/locales/', {
+            const result = await api.request(api.path('/api/locales/'), {
                 method: 'POST',
                 body: new URLSearchParams({
                     action: 'add',
