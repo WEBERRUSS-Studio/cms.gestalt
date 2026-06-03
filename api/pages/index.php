@@ -16,8 +16,26 @@ header('Content-Type: application/json');
 // Require authentication
 Auth::requirePermission('page.view');
 
+$request = Request::create();
+$locale = $request->get('locale', null);
+
+// Validate locale if provided
+if ($locale !== null) {
+    $locale = Sanitizer::string($locale, 10);
+    $availableLocales = config('locale.available_locales', ['en']);
+    if (!in_array($locale, $availableLocales)) {
+        http_response_code(400);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Invalid locale.',
+            'errors' => ['locale' => 'The requested locale is not available.'],
+        ]);
+        exit;
+    }
+}
+
 $site = new Site();
-$pages = $site->pages();
+$pages = $site->pages($locale);
 
 echo json_encode([
     'success' => true,

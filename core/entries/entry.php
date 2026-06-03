@@ -15,16 +15,23 @@ class Entry
     protected string $directory;
     protected string $filename;
     protected string $slug;
+    protected ?string $locale = null;
     protected ?Collection $collection = null;
     protected array $fields = [];
     protected bool $exists = false;
 
-    public function __construct(string $directory, string $filename, ?Collection $collection = null)
+    public function __construct(string $directory, string $filename, ?Collection $collection = null, ?string $locale = null)
     {
         $this->directory = rtrim($directory, '/\\');
         $this->filename = basename($filename);
         $this->collection = $collection;
-        $this->slug = $this->parseFilename($this->filename)['slug'];
+        $this->locale = $locale;
+        $parsed = $this->parseFilename($this->filename);
+        $this->slug = $parsed['slug'];
+        // If locale not explicitly provided, try to detect from filename
+        if ($this->locale === null && !empty($parsed['locale'])) {
+            $this->locale = $parsed['locale'];
+        }
         $this->load();
     }
 
@@ -70,6 +77,115 @@ class Entry
         return $this->directory . '/' . $this->filename;
     }
 
+    /**
+     * Get the locale for this entry.
+     *
+     * @param string|null $locale Optional locale to set.
+     * @return string|self The locale string or self for chaining.
+     */
+    public function locale(?string $locale = null): string|self
+    {
+        if ($locale === null) {
+            return $this->locale ?? config('locale.default_locale', 'en');
+        }
+        $this->locale = $locale;
+        return $this;
+    }
+
+    /**
+     * Get available locales for this entry.
+     *
+     * Scans the directory for variant files like slug.en.md, slug.de.md.
+     *
+     * @return array Available locale codes.
+     */
+    public function getAvailableLocales(): array
+    {
+        $baseName = pathinfo($this->filename, PATHINFO_FILENAME);
+        $parsed = $this->parseFilename($this->filename);
+        $slug = $parsed['slug'];
+        $date = $parsed['date'];
+
+        // The base pattern without locale: either "date.slug" or just "slug"
+        $basePattern = $date !== '' ? "{$date}.{$slug}" : $slug;
+
+        $locales = [];
+        if (!is_dir($this->directory)) {
+            return $locales;
+        }
+
+        foreach (scandir($this->directory) as $file) {
+            if ($file === '.' || $file === '..') {
+                continue;
+            }
+            if (pathinfo($file, PATHINFO_EXTENSION) !== 'md') {
+                continue;
+            }
+
+            $fileName = pathinfo($file, PATHINFO_FILENAME);
+
+            // Match dated entries: 2024-07-05.slug.{locale}
+            if ($date !== '' && preg_match('/^' . preg_quote($date, '/') . '\.' . preg_quote($slug, '/') . '\.([a-z]{2}(?:-[a-z]{2})?)$/', $fileName, $match)) {
+                $locales[] = $match[1];
+            }
+            // Match non-dated entries: slug.{locale}
+            elseif ($date === '' && preg_match('/^' . preg_quote($slug, '/') . '\.([a-z]{2}(?:-[a-z]{2})?)$/', $fileName, $match)) {
+                $locales[] = $match[1];
+            }
+            // Match default file without locale suffix
+            elseif ($fileName === $basePattern) {
+                $locales[] = config('locale.default_locale', 'en');
+            }
+        }
+
+        return array_values(array_unique($locales));
+    }
+
+    /**
+     * Check if a translation exists for the given locale.
+     *
+     * @param string $locale Locale code to check.
+     * @return bool True if translation exists.
+     */
+    public function hasTranslation(string $locale): bool
+    {
+        return in_array($locale, $this->getAvailableLocales());
+    }
+
+    /**
+     * Clone this entry to a new locale.
+     *
+     * Creates a new file with the locale suffix and copies all fields.
+     *
+     * @param string $locale Target locale code.
+     * @return self New entry instance for the target locale.
+     */
+    public function cloneToLocale(string $locale): self
+    {
+        if ($this->hasTranslation($locale)) {
+            throw new \RuntimeException("Translation already exists for locale: {$locale}");
+        }
+
+        $parsed = $this->parseFilename($this->filename);
+        $date = $parsed['date'];
+        $slug = $parsed['slug'];
+
+        // Build new filename with locale suffix
+        $newFilename = $date !== ''
+            ? "{$date}.{$slug}.{$locale}.md"
+            : "{$slug}.{$locale}.md";
+
+        // Create new entry with same fields
+        $newEntry = new static($this->directory, $newFilename, $this->collection, $locale);
+
+        // Copy fields from current entry
+        foreach ($this->fields as $key => $value) {
+            $newEntry->fields[$key] = $value;
+        }
+
+        return $newEntry;
+    }
+
     protected function parseContentFile(string $raw): void
     {
         $sections = preg_split('/^===\s+/m', $raw);
@@ -99,9 +215,28 @@ class Entry
     {
         $name = pathinfo($filename, PATHINFO_FILENAME);
         if (preg_match('/^(\d{4}-\d{2}-\d{2})\.(.+)$/', $name, $match)) {
-            return ['date' => $match[1], 'slug' => $match[2]];
+            $slug = $match[2];
+            $locale = null;
+            // Check for locale suffix: slug.de or slug.en
+            if (preg_match('/^(.+)\.([a-z]{2})(?:-[a-z]{2})?$/', $slug, $localeMatch)) {
+                $availableLocales = config('locale.available_locales', ['en']);
+                if (in_array($localeMatch[2], $availableLocales)) {
+                    $slug = $localeMatch[1];
+                    $locale = $localeMatch[2];
+                }
+            }
+            return ['date' => $match[1], 'slug' => $slug, 'locale' => $locale];
         }
-        return ['date' => '', 'slug' => $name];
+        // For non-dated filenames, check for locale suffix
+        $locale = null;
+        if (preg_match('/^(.+)\.([a-z]{2})(?:-[a-z]{2})?$/', $name, $localeMatch)) {
+            $availableLocales = config('locale.available_locales', ['en']);
+            if (in_array($localeMatch[2], $availableLocales)) {
+                $name = $localeMatch[1];
+                $locale = $localeMatch[2];
+            }
+        }
+        return ['date' => '', 'slug' => $name, 'locale' => $locale];
     }
 
     /**
@@ -242,10 +377,12 @@ class Entry
 
     public function toArray(): array
     {
+        $currentLocale = $this->locale();
         $data = [
             'id' => pathinfo($this->filename, PATHINFO_FILENAME),
             'slug' => $this->slug,
             'filename' => $this->filename,
+            'locale' => $currentLocale,
             'url' => $this->url(),
         ];
 
@@ -273,6 +410,19 @@ class Entry
         } else {
             $data['fields'] = $this->fields;
         }
+
+        // Add translation information
+        $availableLocales = $this->getAvailableLocales();
+        $allLocales = config('locale.available_locales', ['en']);
+        $data['translations'] = [];
+        foreach ($allLocales as $locale) {
+            $displayName = config("locale.display_names.{$locale}", $locale);
+            $data['translations'][$locale] = [
+                'exists' => in_array($locale, $availableLocales),
+                'display_name' => $displayName,
+            ];
+        }
+        $data['available_locales'] = $availableLocales;
 
         return $data;
     }

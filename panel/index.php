@@ -169,6 +169,15 @@ $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
                     </div>
                 </div>
                 <div class="top-bar-actions">
+                    <!-- Locale Switcher -->
+                    <div id="locale-switcher" class="locale-switcher" style="display:none;" title="Switch content locale">
+                        <button type="button" class="locale-switcher-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Content language">
+                            <i data-lucide="globe" width="16" height="16" aria-hidden="true"></i>
+                            <span class="locale-switcher-code">EN</span>
+                        </button>
+                        <div class="locale-switcher-dropdown" role="listbox" aria-label="Available languages" style="display:none;">
+                        </div>
+                    </div>
                     <button id="theme-toggle" class="theme-toggle-switch" aria-label="Switch to dark mode" aria-checked="false">
                         <span class="theme-toggle-track">
                             <span class="theme-toggle-thumb"></span>

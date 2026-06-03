@@ -59,5 +59,20 @@
     "read-more": "Read more",
     "page-not-found": "The page you are looking for does not exist.",
     "return-home": "Return to homepage",
-    "page-title": "Page Not Found"
+    "page-title": "Page Not Found",
+    "locale-switcher": "Language",
+    "translation-missing": "Not translated",
+    "translation-outdated": "Outdated",
+    "translation-current": "Current",
+    "create-translation": "Create translation",
+    "translation-coverage": "Translation coverage",
+    "manage-locales": "Manage languages",
+    "add-locale": "Add language",
+    "remove-locale": "Remove language",
+    "default-locale": "Default language",
+    "fallback-locale": "Fallback language",
+    "translations": "Translations",
+    "translate-to": "Translate to :locale",
+    "no-translations-needed": "All items are translated",
+    "nav-translations": "Translations"
 }

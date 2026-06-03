@@ -18,6 +18,7 @@ Auth::requirePermission('page.view');
 
 $request = Request::create();
 $slug = Sanitizer::slug($request->get('slug', ''));
+$locale = $request->get('locale', null);
 
 if (empty($slug)) {
     http_response_code(400);
@@ -25,8 +26,32 @@ if (empty($slug)) {
     exit;
 }
 
+// Validate locale if provided
+if ($locale !== null) {
+    $locale = Sanitizer::string($locale, 10);
+    $availableLocales = config('locale.available_locales', ['en']);
+    if (!in_array($locale, $availableLocales)) {
+        http_response_code(400);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Invalid locale.',
+            'errors' => ['locale' => 'The requested locale is not available.'],
+        ]);
+        exit;
+    }
+}
+
 $site = new Site();
 $page = $site->find($slug);
+
+// If locale is provided and page exists, try to load locale-specific version
+if ($page && $locale !== null && $locale !== config('locale.default_locale', 'en')) {
+    // Check if a translation exists for this locale
+    if ($page->hasTranslation($locale)) {
+        // Reload page with locale
+        $page = new Page($page->directory(), $slug, $page->parent(), $locale);
+    }
+}
 
 if (!$page) {
     http_response_code(404);

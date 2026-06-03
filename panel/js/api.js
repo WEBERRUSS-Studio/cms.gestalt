@@ -166,12 +166,16 @@ class ApiClient {
         return this.post(this.path('/api/logout'), {});
     }
 
-    async getPages() {
-        return this.get(this.path('/api/pages/'));
+    async getPages(locale) {
+        const params = {};
+        if (locale) params.locale = locale;
+        return this.get(this.path('/api/pages/'), params);
     }
 
-    async getPage(slug) {
-        return this.get(this.path('/api/pages/show.php'), { slug });
+    async getPage(slug, locale) {
+        const params = { slug };
+        if (locale) params.locale = locale;
+        return this.get(this.path('/api/pages/show.php'), params);
     }
 
     async createPage(data) {
@@ -255,12 +259,16 @@ class ApiClient {
 
     // ── Entries ──────────────────────────────────────────────
 
-    async getEntries(collectionName) {
-        return this.get(this.path('/api/entries/'), { collection: collectionName });
+    async getEntries(collectionName, locale) {
+        const params = { collection: collectionName };
+        if (locale) params.locale = locale;
+        return this.get(this.path('/api/entries/'), params);
     }
 
-    async getEntry(collectionName, entryId) {
-        return this.get(this.path('/api/entries/show.php'), { collection: collectionName, entryId });
+    async getEntry(collectionName, entryId, locale) {
+        const params = { collection: collectionName, entryId };
+        if (locale) params.locale = locale;
+        return this.get(this.path('/api/entries/show.php'), params);
     }
 
     async createEntry(data) {
@@ -372,6 +380,33 @@ class ApiClient {
 
     async updateSiteConfig(data) {
         return this.post(this.path('/api/site.php'), data);
+    }
+
+    // ── Locales ──────────────────────────────────────────────
+
+    async getLocales() {
+        return this.get(this.path('/api/locales/'));
+    }
+
+    async getTranslationStatus(collectionName, locale) {
+        return this.get(this.path('/api/locales/translations.php'), { collection: collectionName, locale });
+    }
+
+    async translateEntry(collectionName, entryId, targetLocale) {
+        return this.post(this.path('/api/entries/translate.php'), {
+            collection: collectionName,
+            entryId,
+            targetLocale
+        });
+    }
+
+    async updateLocaleConfig(config) {
+        return this.post(this.path('/api/locales/'), {
+            action: 'update-all',
+            locales: JSON.stringify(config.locales),
+            default_locale: config.default_locale,
+            fallback_locale: config.fallback_locale,
+        });
     }
 }
 

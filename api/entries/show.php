@@ -17,11 +17,27 @@ Auth::requirePermission('entry.view');
 
 $request = Request::create();
 $collectionName = Sanitizer::slug($request->get('collection', $request->post('collection', '')));
+$locale = $request->get('locale', null);
 
 // Accept entryId (full filename without extension, e.g. "2024-01-15.my-entry")
 // or slug (just the slug part, e.g. "my-entry") for backward compatibility
 $entryId = $request->get('entryId', $request->post('entryId', ''));
 $slug    = $request->get('slug',    $request->post('slug',    ''));
+
+// Validate locale if provided
+if ($locale !== null) {
+    $locale = Sanitizer::string($locale, 10);
+    $availableLocales = config('locale.available_locales', ['en']);
+    if (!in_array($locale, $availableLocales)) {
+        http_response_code(400);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Invalid locale.',
+            'errors' => ['locale' => 'The requested locale is not available.'],
+        ]);
+        exit;
+    }
+}
 
 if ($collectionName === '' || ($entryId === '' && $slug === '')) {
     http_response_code(400);
@@ -46,16 +62,31 @@ if (!$collection) {
 
 // Try findById first (matches full filename without extension)
 $entry = null;
-if ($entryId !== '') {
-    $entry = $collection->entries()->findById($entryId);
-    // Fallback: try as slug in case entryId contains only slug part
-    if (!$entry) {
-        $entry = $collection->find(Sanitizer::slug($entryId));
+// Use locale-aware entries if locale is provided
+if ($locale !== null) {
+    $entries = $collection->getEntries($locale);
+    if ($entryId !== '') {
+        $entry = $entries->findById($entryId);
+        // Fallback: try as slug in case entryId contains only slug part
+        if (!$entry) {
+            $entry = $entries->findBySlug(Sanitizer::slug($entryId));
+        }
     }
-}
-// Fallback to slug-based lookup for backward compatibility
-if (!$entry && $slug !== '') {
-    $entry = $collection->find(Sanitizer::slug($slug));
+    if (!$entry && $slug !== '') {
+        $entry = $entries->findBySlug(Sanitizer::slug($slug));
+    }
+} else {
+    if ($entryId !== '') {
+        $entry = $collection->entries()->findById($entryId);
+        // Fallback: try as slug in case entryId contains only slug part
+        if (!$entry) {
+            $entry = $collection->find(Sanitizer::slug($entryId));
+        }
+    }
+    // Fallback to slug-based lookup for backward compatibility
+    if (!$entry && $slug !== '') {
+        $entry = $collection->find(Sanitizer::slug($slug));
+    }
 }
 
 if (!$entry) {

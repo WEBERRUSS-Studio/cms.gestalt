@@ -637,6 +637,94 @@ body {
     background: var(--color-bg-hover);
 }
 
+/* Locale Switcher */
+.locale-switcher {
+    position: relative;
+    display: inline-block;
+}
+
+.locale-switcher-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    background: transparent;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-text);
+    font-size: var(--font-size-sm);
+    cursor: pointer;
+    transition: border-color 0.15s ease;
+    min-height: 32px;
+}
+
+.locale-switcher-btn:hover {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+}
+
+.locale-switcher-btn:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+.locale-switcher-code {
+    text-transform: uppercase;
+    font-weight: 600;
+    font-family: var(--font-mono);
+    font-size: var(--font-size-xs);
+}
+
+.locale-switcher-dropdown {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    background: var(--color-white);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-md);
+    min-width: 160px;
+    z-index: 100;
+    overflow: hidden;
+}
+
+.locale-switcher-dropdown button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 12px;
+    background: transparent;
+    border: none;
+    text-align: left;
+    cursor: pointer;
+    font-size: var(--font-size-sm);
+    color: var(--color-text);
+    transition: background-color 0.15s ease;
+}
+
+.locale-switcher-dropdown button:hover {
+    background: var(--color-bg-hover);
+}
+
+.locale-switcher-dropdown button[aria-selected="true"] {
+    background: var(--color-primary-bg);
+    color: var(--color-primary);
+    font-weight: 600;
+}
+
+.locale-switcher-dropdown button .locale-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-muted);
+    flex-shrink: 0;
+}
+
+.locale-switcher-dropdown button[aria-selected="true"] .locale-dot {
+    background: var(--color-primary);
+}
+
 /* Main Content - flex: 1 fills remaining space after sidebar */
 .main-content {
     flex: 1;

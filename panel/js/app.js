@@ -870,12 +870,28 @@
         setActiveNav('site');
         pageTitle.textContent = 'Site Settings';
         setBreadcrumbs([]);
-        await store.loadSiteConfig();
+        await Promise.all([
+            store.loadSiteConfig(),
+            store.loadLocales()
+        ]);
 
-        const config = store.get('siteConfig') || {};
-        const site   = config.site || {};
-
+        // Render tab bar
         contentArea.innerHTML = `
+            <div class="settings-tabs">
+                <button class="settings-tab active" data-tab="general" onclick="switchSettingsTab('general')">General</button>
+                <button class="settings-tab" data-tab="languages" onclick="switchSettingsTab('languages')">Languages</button>
+            </div>
+            <div id="settings-tab-content"></div>`;
+
+        // Load default tab
+        renderGeneralSettingsTab();
+    });
+
+    function renderGeneralSettingsTab() {
+        const config = store.get('siteConfig') || {};
+        const site = config.site || {};
+
+        document.getElementById('settings-tab-content').innerHTML = `
             <div class="editor-container">
                 <div class="editor-header"><h3>General Settings</h3></div>
                 <div class="editor-fields">
@@ -899,7 +915,112 @@
                     <button class="btn btn-primary" onclick="saveSiteSettings()">Save Settings</button>
                 </div>
             </div>`;
-    });
+    }
+
+    function renderLanguagesSettingsTab() {
+        const locales = store.get('availableLocales') || [];
+        const defaultLocale = store.get('defaultLocale') || 'en';
+        const fallbackLocale = store.get('fallbackLocale') || 'en';
+
+        // Quick-add language options
+        const quickAddOptions = [
+            { code: 'de', name: 'Deutsch' },
+            { code: 'en', name: 'English' },
+            { code: 'fr', name: 'Français' },
+            { code: 'es', name: 'Español' },
+            { code: 'it', name: 'Italiano' },
+            { code: 'nl', name: 'Nederlands' },
+            { code: 'pt', name: 'Português' },
+            { code: 'ru', name: 'Русский' },
+            { code: 'zh', name: '中文' },
+            { code: 'ja', name: '日本語' },
+            { code: 'ar', name: 'العربية' },
+            { code: 'tr', name: 'Türkçe' },
+        ];
+
+        // Filter out already-added languages
+        const addedCodes = locales.map(l => l.code);
+        const availableToAdd = quickAddOptions.filter(q => !addedCodes.includes(q.code));
+
+        let localesListHtml = '';
+        if (locales.length === 0) {
+            localesListHtml = '<p class="text-muted">No languages configured yet.</p>';
+        } else {
+            localesListHtml = locales.map(locale => {
+                const isDefault = locale.code === defaultLocale;
+                const isFallback = locale.code === fallbackLocale;
+                const canRemove = !isDefault && locales.length > 1;
+                let badges = '';
+                if (isDefault) badges += '<span class="locale-badge default">Default</span>';
+                if (isFallback && !isDefault) badges += '<span class="locale-badge fallback">Fallback</span>';
+
+                return `
+                    <div class="locale-item">
+                        <div class="locale-info">
+                            <span class="locale-code">${escapeHtml(locale.code)}</span>
+                            <span class="locale-name">${escapeHtml(locale.name)}</span>
+                            ${badges}
+                        </div>
+                        <div class="locale-actions">
+                            ${!isDefault ? `<button class="btn btn-sm btn-secondary" onclick="setDefaultLocale('${escapeHtml(locale.code)}')" title="Set as default">Set Default</button>` : ''}
+                            ${!isFallback ? `<button class="btn btn-sm btn-secondary" onclick="setFallbackLocale('${escapeHtml(locale.code)}')" title="Set as fallback">Set Fallback</button>` : ''}
+                            ${canRemove ? `<button class="btn btn-sm btn-danger" onclick="removeLocale('${escapeHtml(locale.code)}')" title="Remove language">Remove</button>` : ''}
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        let quickAddHtml = '';
+        if (availableToAdd.length > 0) {
+            quickAddHtml = `
+                <div class="locale-quick-add">
+                    <h4>Quick Add Languages</h4>
+                    <div class="locale-quick-add-grid">
+                        ${availableToAdd.map(q => `
+                            <button class="btn btn-sm btn-outline" onclick="quickAddLocale('${escapeHtml(q.code)}', '${escapeHtml(q.name)}')">
+                                + ${escapeHtml(q.name)}
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>`;
+        }
+
+        document.getElementById('settings-tab-content').innerHTML = `
+            <div class="editor-container">
+                <div class="editor-header"><h3>Languages</h3></div>
+                <div class="locale-settings">
+                    <p class="text-muted">Configure the languages available on your site. The default language is used for URLs without a locale prefix. The fallback language is used when content is not available in the requested language.</p>
+
+                    <div class="locale-list">
+                        ${localesListHtml}
+                    </div>
+
+                    ${quickAddHtml}
+
+                    <div class="locale-custom-add">
+                        <h4>Add Custom Language</h4>
+                        <div class="locale-custom-add-form">
+                            <input type="text" id="custom-locale-code" placeholder="Code (e.g., sv, pt-BR)" class="form-input" maxlength="10">
+                            <input type="text" id="custom-locale-name" placeholder="Display name (e.g., Svenska)" class="form-input" maxlength="50">
+                            <button class="btn btn-primary" onclick="addCustomLocale()">Add</button>
+                        </div>
+                    </div>
+                </div>
+            </div>`;
+    }
+
+    window.switchSettingsTab = function(tabName) {
+        // Update tab buttons
+        document.querySelectorAll('.settings-tab').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.tab === tabName);
+        });
+
+        if (tabName === 'general') {
+            renderGeneralSettingsTab();
+        } else if (tabName === 'languages') {
+            renderLanguagesSettingsTab();
+        }
+    }
 
     // ── Page Editor ──────────────────────────────────────────
 
@@ -2422,6 +2543,147 @@
             } else {
                 showToast(result?.message || 'Failed to save settings.', 'error');
             }
+        } finally {
+            hideLoading();
+        }
+    };
+
+    // ── Locale Actions ────────────────────────────────────────
+
+    window.quickAddLocale = async function(code, name) {
+        showLoading();
+        try {
+            const result = await api.request('/api/locales/', {
+                method: 'POST',
+                body: new URLSearchParams({
+                    action: 'add',
+                    locale: code,
+                    name: name,
+                    _csrf: api.getCsrfToken()
+                })
+            });
+            if (result?.success) {
+                await store.loadLocales();
+                renderLanguagesSettingsTab();
+                showToast(`Language "${name}" added.`, 'success');
+            } else {
+                showToast(result?.message || 'Failed to add language.', 'error');
+            }
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            hideLoading();
+        }
+    };
+
+    window.removeLocale = async function(code) {
+        if (!await showConfirm(`Remove language "${code}"? This cannot be undone.`)) return;
+
+        showLoading();
+        try {
+            const result = await api.request('/api/locales/', {
+                method: 'POST',
+                body: new URLSearchParams({
+                    action: 'remove',
+                    locale: code,
+                    _csrf: api.getCsrfToken()
+                })
+            });
+            if (result?.success) {
+                await store.loadLocales();
+                renderLanguagesSettingsTab();
+                showToast('Language removed.', 'success');
+            } else {
+                showToast(result?.message || 'Failed to remove language.', 'error');
+            }
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            hideLoading();
+        }
+    };
+
+    window.setDefaultLocale = async function(code) {
+        showLoading();
+        try {
+            const result = await api.request('/api/locales/', {
+                method: 'POST',
+                body: new URLSearchParams({
+                    action: 'set-default',
+                    locale: code,
+                    _csrf: api.getCsrfToken()
+                })
+            });
+            if (result?.success) {
+                await store.loadLocales();
+                renderLanguagesSettingsTab();
+                showToast(`Default language set to "${code}".`, 'success');
+            } else {
+                showToast(result?.message || 'Failed to set default language.', 'error');
+            }
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            hideLoading();
+        }
+    };
+
+    window.setFallbackLocale = async function(code) {
+        showLoading();
+        try {
+            const result = await api.request('/api/locales/', {
+                method: 'POST',
+                body: new URLSearchParams({
+                    action: 'set-fallback',
+                    locale: code,
+                    _csrf: api.getCsrfToken()
+                })
+            });
+            if (result?.success) {
+                await store.loadLocales();
+                renderLanguagesSettingsTab();
+                showToast(`Fallback language set to "${code}".`, 'success');
+            } else {
+                showToast(result?.message || 'Failed to set fallback language.', 'error');
+            }
+        } catch (err) {
+            showToast(err.message, 'error');
+        } finally {
+            hideLoading();
+        }
+    };
+
+    window.addCustomLocale = async function() {
+        const codeInput = document.getElementById('custom-locale-code');
+        const nameInput = document.getElementById('custom-locale-name');
+        const code = codeInput?.value?.trim() || '';
+        const name = nameInput?.value?.trim() || '';
+
+        if (!code || !name) {
+            showToast('Please enter both a code and a display name.', 'error');
+            return;
+        }
+
+        showLoading();
+        try {
+            const result = await api.request('/api/locales/', {
+                method: 'POST',
+                body: new URLSearchParams({
+                    action: 'add',
+                    locale: code,
+                    name: name,
+                    _csrf: api.getCsrfToken()
+                })
+            });
+            if (result?.success) {
+                await store.loadLocales();
+                renderLanguagesSettingsTab();
+                showToast(`Language "${name}" added.`, 'success');
+            } else {
+                showToast(result?.message || 'Failed to add language.', 'error');
+            }
+        } catch (err) {
+            showToast(err.message, 'error');
         } finally {
             hideLoading();
         }
@@ -5160,6 +5422,92 @@
         }
     });
 
+    // ── Locale Switcher ────────────────────────────────────────
+
+    async function initLocaleSwitcher() {
+        const switcher = document.getElementById('locale-switcher');
+        if (!switcher) return;
+
+        // Load locale configuration
+        const data = await store.loadLocales();
+        if (!data || !data.locales || data.locales.length <= 1) {
+            // Hide switcher if only one locale or no config
+            switcher.style.display = 'none';
+            return;
+        }
+
+        switcher.style.display = 'inline-block';
+        renderLocaleDropdown();
+
+        // Button click handler
+        const btn = switcher.querySelector('.locale-switcher-btn');
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const dropdown = switcher.querySelector('.locale-switcher-dropdown');
+            const isOpen = dropdown.style.display !== 'none';
+            dropdown.style.display = isOpen ? 'none' : 'block';
+            btn.setAttribute('aria-expanded', String(!isOpen));
+        });
+
+        // Close dropdown on outside click
+        document.addEventListener('click', (e) => {
+            if (!switcher.contains(e.target)) {
+                const dropdown = switcher.querySelector('.locale-switcher-dropdown');
+                if (dropdown) dropdown.style.display = 'none';
+                btn.setAttribute('aria-expanded', 'false');
+            }
+        });
+    }
+
+    function renderLocaleDropdown() {
+        const switcher = document.getElementById('locale-switcher');
+        if (!switcher) return;
+
+        const locales = store.get('availableLocales');
+        const currentLocale = store.get('currentLocale');
+        const dropdown = switcher.querySelector('.locale-switcher-dropdown');
+        const codeEl = switcher.querySelector('.locale-switcher-code');
+
+        // Update button code
+        if (codeEl) {
+            codeEl.textContent = currentLocale ? currentLocale.toUpperCase() : 'EN';
+        }
+
+        // Build dropdown
+        dropdown.innerHTML = '';
+        locales.forEach(locale => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.setAttribute('role', 'option');
+            btn.setAttribute('aria-selected', locale.code === currentLocale ? 'true' : 'false');
+
+            const dot = document.createElement('span');
+            dot.className = 'locale-dot';
+
+            const label = document.createElement('span');
+            label.textContent = locale.name || locale.code.toUpperCase();
+
+            btn.appendChild(dot);
+            btn.appendChild(label);
+
+            btn.addEventListener('click', () => {
+                store.setLocale(locale.code);
+                codeEl.textContent = locale.code.toUpperCase();
+                dropdown.style.display = 'none';
+                switcher.querySelector('.locale-switcher-btn').setAttribute('aria-expanded', 'false');
+                // Reload current view to reflect new locale
+                router.refresh();
+            });
+
+            dropdown.appendChild(btn);
+        });
+    }
+
+    // Subscribe to locale changes to re-render the dropdown
+    store.subscribe(() => {
+        renderLocaleDropdown();
+    });
+
     // ── Init ─────────────────────────────────────────────────
 
     function init() {
@@ -5170,6 +5518,7 @@
         if (isLoggedIn && username) {
             showApp(username);
             initGlobalSearch();
+            initLocaleSwitcher();
             const hash = window.location.hash;
             if (!hash || hash === '#' || hash === '#/') {
                 router.navigate('#/dashboard');

@@ -25,6 +25,7 @@ Csrf::require();
 
 $collectionName = Sanitizer::slug($request->post('collection', ''));
 $entryId = Sanitizer::slug($request->post('entryId', $request->post('_slug', '')));
+$locale = $request->post('locale', null);
 $title = $request->post('title', null) !== null ? Sanitizer::string($request->post('title'), 255) : null;
 $date = $request->post('date', null);
 $slug = $request->post('slug', null) !== null ? Sanitizer::slug($request->post('slug')) : null;
@@ -33,6 +34,23 @@ $content = $request->post('content', null) !== null ? Sanitizer::html($request->
 $image = $request->post('image', null) !== null ? Sanitizer::string($request->post('image'), 255) : null;
 $tags = $request->post('tags', null) !== null ? Sanitizer::string($request->post('tags'), 255) : null;
 $status = $request->post('status', null) !== null ? $request->post('status') : null;
+
+// Validate locale if provided
+if ($locale !== null && $locale !== '') {
+    $locale = Sanitizer::string($locale, 10);
+    $availableLocales = config('locale.available_locales', ['en']);
+    if (!in_array($locale, $availableLocales)) {
+        http_response_code(400);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Invalid locale.',
+            'errors' => ['locale' => 'The requested locale is not available.'],
+        ]);
+        exit;
+    }
+} else {
+    $locale = null;
+}
 
 if ($collectionName === '') {
     http_response_code(400);
@@ -97,11 +115,18 @@ if (!$collection) {
 }
 
 // Find entry by ID (filename without extension) or slug
-$entry = $collection->entries()->findById($entryId);
-
-// Try finding by slug if not found by ID
-if (!$entry) {
-    $entry = $collection->find($entryId);
+// Use locale-aware lookup if locale is provided
+if ($locale !== null) {
+    $entries = $collection->getEntries($locale);
+    $entry = $entries->findById($entryId);
+    if (!$entry) {
+        $entry = $entries->findBySlug($entryId);
+    }
+} else {
+    $entry = $collection->entries()->findById($entryId);
+    if (!$entry) {
+        $entry = $collection->find($entryId);
+    }
 }
 
 if (!$entry) {
