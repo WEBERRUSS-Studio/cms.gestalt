@@ -166,7 +166,7 @@ if ($slug !== null && trim($slug) !== '') {
         $dateStr = date('Y-m-d');
     }
     $newFilename = "{$dateStr}.{$newSlug}.md";
-    $success = $entry->saveAs($newFilename);
+    $success = $entry->saveAs($newFilename, $data);
     if (!$success) {
         http_response_code(500);
         echo json_encode(['success' => false, 'message' => 'Failed to save entry to disk. Check file permissions.']);
