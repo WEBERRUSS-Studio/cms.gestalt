@@ -519,10 +519,10 @@ class Store {
             const res = await api.getEntry(collectionName, entryId);
             if (res.success) {
                 this.update({
-                    currentEntry: res.data || null,
+                    currentEntry: res.data?.entry || null,
                     loading: false
                 });
-                return res.data;
+                return res.data?.entry || null;
             }
             this.update({ error: res.message, loading: false });
             return null;

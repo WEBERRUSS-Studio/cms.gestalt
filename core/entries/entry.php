@@ -90,7 +90,7 @@ class Entry
             }
 
             if ($fieldName !== '') {
-                $this->fields[strtolower($fieldName)] = $fieldValue;
+                $this->fields[$fieldName] = $fieldValue;
             }
         }
     }
@@ -113,7 +113,7 @@ class Entry
      */
     public function get(string $name, mixed $default = null): mixed
     {
-        return $this->fields[$name] ?? $default;
+        return $this->fields[$name] ?? $this->fields[strtolower($name)] ?? $default;
     }
 
     /**

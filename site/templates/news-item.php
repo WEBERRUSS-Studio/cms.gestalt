@@ -1,53 +1,60 @@
-<?php use gestalt\Str; $locale = $locale ?? $site->option('site.language', 'en'); ?>
-<!DOCTYPE html>
-<html lang="<?= $locale ?>" dir="ltr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="<?= htmlspecialchars($entry->get('excerpt', '') ?: $site->option('site.description', ''), ENT_QUOTES) ?>">
-    <title><?= htmlspecialchars($entry->get('title', ''), ENT_QUOTES) ?> - <?= htmlspecialchars($site->option('site.title', 'My Website'), ENT_QUOTES) ?></title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@300&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?= url('style.css') ?>">
-</head>
-<body class="entry">
-    <?php echo snippet('header', [], true) ?>
+<?php use gestalt\Str; ?>
+<?php echo snippet('head', [], true) ?>
+<?php echo snippet('header', [], true) ?>
 
-    <main class="container">
-        <nav class="breadcrumb">
-            <a href="<?= $collection->url() ?>"><?= htmlspecialchars($collection->name(), ENT_QUOTES) ?></a>
-            <span class="breadcrumb-separator">&rsaquo;</span>
-            <span class="breadcrumb-current"><?= htmlspecialchars($entry->get('title', ''), ENT_QUOTES) ?></span>
-        </nav>
+<main class="container">
+    <nav class="breadcrumb">
+        <a href="<?= $collection->url() ?>">News & Kritik</a>
+        <span class="breadcrumb-sep">/</span>
+        <span><?= htmlspecialchars($entry->get('title', ''), ENT_QUOTES) ?></span>
+    </nav>
 
-        <article class="entry-single">
-            <header class="entry-header">
-                <h1><?= htmlspecialchars($entry->get('title', ''), ENT_QUOTES) ?></h1>
-
-                <div class="entry-meta">
-                    <?php $entryDate = $entry->get('date', ''); if ($entryDate): ?>
-                        <time class="entry-date" datetime="<?= htmlspecialchars($entryDate, ENT_QUOTES) ?>">
-                            <?= formatDate($entryDate) ?>
-                        </time>
-                    <?php endif; ?>
-                </div>
-            </header>
-
-            <?php $excerpt = $entry->get('excerpt', ''); if ($excerpt): ?>
-                <p class="entry-excerpt"><?= htmlspecialchars($excerpt, ENT_QUOTES) ?></p>
-            <?php endif; ?>
-
-            <div class="entry-content">
-                <?= Str::markdown($entry->get('content', '')) ?>
+    <article style="max-width: 720px;">
+        <header class="entry-header">
+            <div class="entry-meta">
+                <?php if ($entry->get('date', '')): ?>
+                    <time datetime="<?= htmlspecialchars($entry->get('date'), ENT_QUOTES) ?>">
+                        <?= formatDate($entry->get('date')) ?>
+                    </time>
+                <?php endif; ?>
+                <?php if ($entry->get('author', '')): ?>
+                    <span>— <?= htmlspecialchars($entry->get('author'), ENT_QUOTES) ?></span>
+                <?php endif; ?>
+                <?php if ($entry->get('readTime', '')): ?>
+                    <span><?= htmlspecialchars($entry->get('readTime'), ENT_QUOTES) ?> Min. Lesezeit</span>
+                <?php endif; ?>
+                <?php if ($entry->get('category', '')): ?>
+                    <span class="tag tag-type"><?= htmlspecialchars($entry->get('category'), ENT_QUOTES) ?></span>
+                <?php endif; ?>
             </div>
-        </article>
+            <h1><?= htmlspecialchars($entry->get('title', ''), ENT_QUOTES) ?></h1>
+            <?php if ($entry->get('excerpt', '')): ?>
+                <p class="subtitle"><?= htmlspecialchars($entry->get('excerpt', ''), ENT_QUOTES) ?></p>
+            <?php endif; ?>
+        </header>
 
-        <div class="entry-navigation">
-            <a href="<?= $collection->url() ?>" class="back-link">&larr; <?= __('back-to-collection', ['name' => $collection->name()]) ?></a>
+        <div class="content">
+            <?php if ($entry->get('blocks', '')): ?>
+                <?= snippet('blocks', ['blocks' => $entry->get('blocks')], true) ?>
+            <?php else: ?>
+                <?= Str::markdown($entry->get('content', '')) ?>
+            <?php endif; ?>
         </div>
-    </main>
 
-    <?php echo snippet('footer', [], true) ?>
+        <?php if ($entry->tags()): ?>
+            <div class="tags-list" style="margin-top: var(--space-32px); padding-top: var(--space-16px); border-top: 1px solid var(--color-border-subtle);">
+                <?php foreach ($entry->tags() as $tag): ?>
+                    <span class="tag"><?= htmlspecialchars($tag, ENT_QUOTES) ?></span>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+    </article>
+
+    <div style="margin-top: var(--space-32px);">
+        <a href="<?= $collection->url() ?>" class="btn btn-outline">&larr; Alle Beiträge</a>
+    </div>
+</main>
+
+<?php echo snippet('footer', [], true) ?>
 </body>
 </html>

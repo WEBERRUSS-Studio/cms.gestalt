@@ -169,7 +169,11 @@ $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
                     </div>
                 </div>
                 <div class="top-bar-actions">
-                    <button id="theme-toggle" class="btn-icon" aria-label="Theme: auto. Click to cycle."></button>
+                    <button id="theme-toggle" class="theme-toggle-switch" aria-label="Switch to dark mode" aria-checked="false">
+                        <span class="theme-toggle-track">
+                            <span class="theme-toggle-thumb"></span>
+                        </span>
+                    </button>
                     <a href="<?= htmlspecialchars(url(''), ENT_QUOTES | ENT_HTML5) ?>" target="_blank" class="btn btn-sm btn-outline">View Site</a>
                 </div>
             </header>

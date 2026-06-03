@@ -7,44 +7,41 @@ blueprint:
   fields:
     title:
       type: text
-      label: Title
+      label: Name
       required: true
     slug:
       type: text
       label: Slug
-    excerpt:
-      type: textarea
-      label: Excerpt
-      rows: 3
-    content:
-      type: markdown
-      label: Content
-    image:
-      type: image
-      label: Image
-      accept: image/*
-    tags:
-      type: tags
-      label: Tags
     status:
       type: select
       label: Status
       default: published
       options:
-        published: Published
-        draft: Draft
+        published: Veröffentlicht
+        draft: Entwurf
     role:
       type: text
-      label: Role
+      label: Rolle / Berufsbezeichnung
     department:
       type: text
-      label: Department
+      label: Bereich
     email:
       type: email
-      label: Email
-    phone:
-      type: text
-      label: Phone
-    socialLinks:
-      type: text
-      label: Social Links
+      label: E-Mail
+    tags:
+      type: tags
+      label: Skills / Tags
+    excerpt:
+      type: textarea
+      label: Kurzbeschreibung
+      rows: 3
+    image:
+      type: image
+      label: Porträtfoto
+      accept: image/*
+    blocks:
+      type: blocks
+      label: Biografie
+    content:
+      type: markdown
+      label: Biografie (Markdown)

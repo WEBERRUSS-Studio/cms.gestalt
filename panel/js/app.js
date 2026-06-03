@@ -618,13 +618,13 @@
         if (files.length === 0 && folders.length === 0) {
             html += `
                 <div class="drop-zone" id="file-drop-zone" onclick="document.getElementById('file-upload-input').click()">
-                    ${icon('upload', 40)}
+                    ${icon('upload', 24)}
                     <p>Drop files here or click to upload</p>
                 </div>`;
         } else {
             html += `
                 <div class="drop-zone drop-zone--compact" id="file-drop-zone" onclick="document.getElementById('file-upload-input').click()">
-                    ${icon('upload', 32)}
+                    ${icon('upload', 20)}
                     <p>Drop files here to upload</p>
                 </div>`;
         }
@@ -914,6 +914,155 @@
 
     let _pageBlocks = [];
     let _pageBlockExpandedId = null;
+
+    // Per-field block state for entry editor
+    const _entryBlocks = {};
+
+    function syncEntryBlockInput(fieldName) {
+        const el = document.getElementById('entry-blocks-json-' + fieldName);
+        if (el) el.value = JSON.stringify(_entryBlocks[fieldName]?.blocks || []);
+    }
+
+    function collectEntryBlockData(fieldName, id) {
+        if (!id) return;
+        const state = _entryBlocks[fieldName];
+        if (!state) return;
+        const block = state.blocks.find(b => b.id === id);
+        if (!block) return;
+        if (block.type === 'text') {
+            const ta = document.getElementById('block-content-' + id);
+            if (ta) block.content = ta.value;
+        } else if (block.type === 'heading') {
+            const lvl = document.getElementById('block-level-' + id);
+            const txt = document.getElementById('block-text-' + id);
+            if (lvl) block.level = parseInt(lvl.value, 10);
+            if (txt) block.text = txt.value;
+        } else if (block.type === 'image') {
+            const src = document.getElementById('block-src-' + id);
+            const alt = document.getElementById('block-alt-' + id);
+            const cap = document.getElementById('block-caption-' + id);
+            if (src) block.src = src.value;
+            if (alt) block.alt = alt.value;
+            if (cap) block.caption = cap.value;
+        } else if (block.type === 'quote') {
+            const txt = document.getElementById('block-text-' + id);
+            const cite = document.getElementById('block-cite-' + id);
+            if (txt) block.text = txt.value;
+            if (cite) block.cite = cite.value;
+        }
+        syncEntryBlockInput(fieldName);
+    }
+
+    function renderEntryBlockList(fieldName) {
+        const state = _entryBlocks[fieldName];
+        if (!state) return;
+        const container = document.getElementById('entry-block-list-' + fieldName);
+        if (!container) return;
+        if (state.blocks.length === 0) {
+            container.innerHTML = '<p style="color:var(--color-text-light);font-size:var(--font-size-sm);padding:var(--space-16px) 0">Noch keine Blöcke — klicke "+ Block hinzufügen".</p>';
+            return;
+        }
+        container.innerHTML = state.blocks.map((b, i) => {
+            const typeInfo = BLOCK_TYPES.find(t => t.type === b.type) || { label: b.type, icon: '□' };
+            const isExpanded = b.id === state.expandedId;
+            const preview = blockPreview(b);
+            return `
+                <div class="block-card ${isExpanded ? 'expanded' : ''}" id="eblock-${escapeHtml(fieldName)}-${b.id}">
+                    <div class="block-card-header" onclick="toggleEntryBlock('${escapeHtml(fieldName)}','${b.id}')">
+                        <span class="block-type-badge block-type-${b.type}">${escapeHtml(typeInfo.icon)} ${escapeHtml(typeInfo.label)}</span>
+                        <span class="block-preview">${escapeHtml(preview)}</span>
+                        <div class="block-card-actions" onclick="event.stopPropagation()">
+                            ${i > 0 ? `<button type="button" class="block-action-btn" onclick="moveEntryBlock('${escapeHtml(fieldName)}','${b.id}',-1)" title="Nach oben">↑</button>` : ''}
+                            ${i < state.blocks.length - 1 ? `<button type="button" class="block-action-btn" onclick="moveEntryBlock('${escapeHtml(fieldName)}','${b.id}',1)" title="Nach unten">↓</button>` : ''}
+                            <button type="button" class="block-action-btn danger" onclick="removeEntryBlock('${escapeHtml(fieldName)}','${b.id}')" title="Entfernen">×</button>
+                        </div>
+                    </div>
+                    ${isExpanded ? `<div class="block-card-body">${renderBlockEditForm(b)}</div>` : ''}
+                </div>`;
+        }).join('');
+    }
+
+    window.initEntryBlockField = function(fieldName, rawJson) {
+        let blocks = [];
+        try { if (rawJson) blocks = JSON.parse(rawJson); } catch(e) { blocks = []; }
+        _entryBlocks[fieldName] = { blocks, expandedId: null };
+        renderEntryBlockList(fieldName);
+        syncEntryBlockInput(fieldName);
+    };
+
+    window.toggleEntryBlock = function(fieldName, id) {
+        const state = _entryBlocks[fieldName];
+        if (!state) return;
+        collectEntryBlockData(fieldName, state.expandedId);
+        state.expandedId = (state.expandedId === id) ? null : id;
+        renderEntryBlockList(fieldName);
+        syncEntryBlockInput(fieldName);
+    };
+
+    window.moveEntryBlock = function(fieldName, id, dir) {
+        const state = _entryBlocks[fieldName];
+        if (!state) return;
+        collectEntryBlockData(fieldName, state.expandedId);
+        const idx = state.blocks.findIndex(b => b.id === id);
+        const next = idx + dir;
+        if (next < 0 || next >= state.blocks.length) return;
+        [state.blocks[idx], state.blocks[next]] = [state.blocks[next], state.blocks[idx]];
+        renderEntryBlockList(fieldName);
+        syncEntryBlockInput(fieldName);
+    };
+
+    window.removeEntryBlock = async function(fieldName, id) {
+        if (!await showConfirm('Block entfernen?')) return;
+        const state = _entryBlocks[fieldName];
+        if (!state) return;
+        state.blocks = state.blocks.filter(b => b.id !== id);
+        if (state.expandedId === id) state.expandedId = null;
+        renderEntryBlockList(fieldName);
+        syncEntryBlockInput(fieldName);
+    };
+
+    window.showEntryBlockPicker = function(fieldName, btn) {
+        const pickerId = 'entry-block-picker-' + fieldName;
+        const existing = document.getElementById(pickerId);
+        if (existing) { existing.remove(); return; }
+        const picker = document.createElement('div');
+        picker.id = pickerId;
+        picker.className = 'block-type-picker';
+        picker.innerHTML = BLOCK_TYPES.map(t => `
+            <button type="button" class="block-type-option" onclick="addEntryBlock('${escapeHtml(fieldName)}','${t.type}')">
+                <span class="block-type-option-icon">${t.icon}</span>
+                <span>${escapeHtml(t.label)}</span>
+            </button>`).join('');
+        btn.insertAdjacentElement('afterend', picker);
+        const close = (e) => {
+            if (!picker.contains(e.target) && e.target !== btn) {
+                picker.remove();
+                document.removeEventListener('click', close);
+            }
+        };
+        setTimeout(() => document.addEventListener('click', close), 0);
+    };
+
+    window.addEntryBlock = function(fieldName, type) {
+        document.getElementById('entry-block-picker-' + fieldName)?.remove();
+        const state = _entryBlocks[fieldName];
+        if (!state) return;
+        collectEntryBlockData(fieldName, state.expandedId);
+        const block = makeBlock(type);
+        state.blocks.push(block);
+        state.expandedId = block.id;
+        renderEntryBlockList(fieldName);
+        syncEntryBlockInput(fieldName);
+    };
+
+    function initAllEntryBlockFields() {
+        document.querySelectorAll('.entry-block-editor[data-field]').forEach(el => {
+            const fieldName = el.dataset.field;
+            const input = document.getElementById('entry-blocks-json-' + fieldName);
+            const rawJson = input ? input.value : '[]';
+            initEntryBlockField(fieldName, rawJson);
+        });
+    }
 
     function genBlockId() {
         return 'b' + Math.random().toString(36).slice(2, 9);
@@ -2456,7 +2605,10 @@
      * @returns {string} HTML for the form field
      */
     function generateFieldHtml(name, schema, entryData) {
-        const value = entryData ? (entryData[name] ?? schema.default ?? '') : (schema.default ?? '');
+        // Custom fields live in entryData.fields; well-known fields (title, date…) are at top level
+        const value = entryData
+            ? (entryData.fields?.[name] !== undefined ? entryData.fields[name] : (entryData[name] ?? schema.default ?? ''))
+            : (schema.default ?? '');
         const required = schema.required ? 'required' : '';
         const requiredMark = schema.required ? '<span class="required">*</span>' : '';
         const placeholder = schema.placeholder ? `placeholder="${escapeHtml(schema.placeholder)}"` : '';
@@ -2547,6 +2699,19 @@
             case 'markdown':
                 inputHtml = `<textarea name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" class="markdown-editor" rows="8" ${required} ${placeholder || 'placeholder="Write content in Markdown..."'} ${readonly} ${ariaInvalid}>${escapeHtml(value)}</textarea>`;
                 break;
+
+            case 'blocks': {
+                const blocksRaw = typeof value === 'string' ? value : (value ? JSON.stringify(value) : '[]');
+                inputHtml = `
+                    <div class="entry-block-editor block-editor-area" data-field="${escapeHtml(name)}">
+                        <input type="hidden" name="${escapeHtml(name)}" id="entry-blocks-json-${escapeHtml(name)}" value="${escapeHtml(blocksRaw)}">
+                        <div class="block-list" id="entry-block-list-${escapeHtml(name)}"></div>
+                        <div class="block-add-bar">
+                            <button type="button" class="btn btn-outline btn-block-add" onclick="showEntryBlockPicker('${escapeHtml(name)}',this)">+ Block hinzufügen</button>
+                        </div>
+                    </div>`;
+                break;
+            }
 
             case 'structure':
                 const structureValue = Array.isArray(value) ? value : [];
@@ -2805,12 +2970,13 @@
 
         const formSchema = store.get('collectionFormSchema') || {};
         contentArea.innerHTML = renderEntryForm(formSchema, null, name, '');
-        
+        initAllEntryBlockFields();
+
         // Slug auto-generation from title field
         _slugManuallyEdited = false;
         const titleField = document.getElementById('field-title');
         const slugField = document.getElementById('field-slug');
-        
+
         if (titleField && slugField) {
             // Track manual edits to slug field
             slugField.addEventListener('focus', () => {
@@ -2819,7 +2985,7 @@
             slugField.addEventListener('input', () => {
                 _slugManuallyEdited = true;
             });
-            
+
             // Auto-generate slug from title
             titleField.addEventListener('input', () => {
                 if (!_slugManuallyEdited) {
@@ -2828,7 +2994,7 @@
                 }
             });
         }
-        
+
         document.getElementById('save-entry-btn')?.addEventListener('click', () => saveEntry(name, ''));
         captureFormSnapshot();
     });
@@ -2857,12 +3023,13 @@
 
         if (entry) {
             contentArea.innerHTML = renderEntryForm(formSchema, entry, name, entryId);
-            
+            initAllEntryBlockFields();
+
             // Slug auto-generation from title field
             _slugManuallyEdited = false;
             const titleField = document.getElementById('field-title');
             const slugField = document.getElementById('field-slug');
-            
+
             if (titleField && slugField) {
                 // Track manual edits to slug field
                 slugField.addEventListener('focus', () => {
@@ -2871,7 +3038,7 @@
                 slugField.addEventListener('input', () => {
                     _slugManuallyEdited = true;
                 });
-                
+
                 // Auto-generate slug from title
                 titleField.addEventListener('input', () => {
                     if (!_slugManuallyEdited) {
@@ -2880,7 +3047,7 @@
                     }
                 });
             }
-            
+
             document.getElementById('save-entry-btn')?.addEventListener('click', () => saveEntry(name, entryId));
             captureFormSnapshot();
         } else {
@@ -3922,6 +4089,11 @@
         // Debounce: prevent double-submission
         if (_saveInProgress) return;
 
+        // Collect all expanded entry block data before reading FormData
+        Object.keys(_entryBlocks).forEach(fn => {
+            collectEntryBlockData(fn, _entryBlocks[fn]?.expandedId);
+        });
+
         const form = document.getElementById('entry-form');
         if (!form) return;
 
@@ -3975,6 +4147,14 @@
                 data[key].push(value);
             } else {
                 data[key] = value;
+            }
+        }
+
+        // For blocks fields: also auto-generate content markdown
+        for (const [fn, state] of Object.entries(_entryBlocks)) {
+            data[fn] = JSON.stringify(state.blocks);
+            if (fn === 'blocks' && state.blocks.length > 0) {
+                data.content = blocksToMarkdown(state.blocks);
             }
         }
 

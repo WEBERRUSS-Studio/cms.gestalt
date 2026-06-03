@@ -32,6 +32,7 @@ class Blueprint
         'image'      => ['default' => '', 'input' => 'file'],
         'structure'  => ['default' => [], 'input' => 'structure'],
         'markdown'   => ['default' => '', 'input' => 'textarea'],
+        'blocks'     => ['default' => '[]', 'input' => 'blocks'],
     ];
 
     /**
@@ -721,6 +722,7 @@ class Blueprint
                 'markdown' => $schema[$name]['editor'] = 'markdown',
                 'image' => $schema[$name]['accept'] = 'image/*',
                 'file' => $schema[$name]['accept'] = '*/*',
+                'blocks' => $schema[$name]['type'] = 'blocks',
                 default   => null,
             };
 

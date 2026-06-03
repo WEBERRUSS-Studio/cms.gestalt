@@ -7,51 +7,51 @@ blueprint:
   fields:
     title:
       type: text
-      label: Title
+      label: Titel
       required: true
-    date:
-      type: date
-      label: Date
-      default: today
     slug:
       type: text
       label: Slug
-    excerpt:
-      type: textarea
-      label: Excerpt
-      rows: 3
-    content:
-      type: markdown
-      label: Content
-    image:
-      type: image
-      label: Image
-      accept: image/*
-    tags:
-      type: tags
-      label: Tags
+    date:
+      type: date
+      label: Datum
+      default: today
     status:
       type: select
       label: Status
       default: published
       options:
-        published: Published
-        draft: Draft
+        published: Veröffentlicht
+        draft: Entwurf
+    excerpt:
+      type: textarea
+      label: Kurzbeschreibung
+      rows: 3
     location:
       type: text
-      label: Location
+      label: Ort
     organizer:
       type: text
-      label: Organizer
+      label: Veranstalter
     price:
       type: number
-      label: Price
+      label: Eintrittspreis (€)
     startTime:
       type: time
-      label: Start Time
+      label: Beginn
     endTime:
       type: time
-      label: End Time
-    category:
-      type: select
-      label: Category
+      label: Ende
+    tags:
+      type: tags
+      label: Tags
+    image:
+      type: image
+      label: Titelbild
+      accept: image/*
+    blocks:
+      type: blocks
+      label: Inhalt
+    content:
+      type: markdown
+      label: Inhalt (Markdown)
