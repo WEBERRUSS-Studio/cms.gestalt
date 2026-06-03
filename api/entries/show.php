@@ -17,16 +17,20 @@ Auth::requirePermission('entry.view');
 
 $request = Request::create();
 $collectionName = Sanitizer::slug($request->get('collection', $request->post('collection', '')));
-$slug = Sanitizer::slug($request->get('slug', $request->post('slug', '')));
 
-if ($collectionName === '' || $slug === '') {
+// Accept entryId (full filename without extension, e.g. "2024-01-15.my-entry")
+// or slug (just the slug part, e.g. "my-entry") for backward compatibility
+$entryId = $request->get('entryId', $request->post('entryId', ''));
+$slug    = $request->get('slug',    $request->post('slug',    ''));
+
+if ($collectionName === '' || ($entryId === '' && $slug === '')) {
     http_response_code(400);
     echo json_encode([
         'success' => false,
-        'message' => 'collection name and entry slug are required.',
+        'message' => 'collection name and entry ID are required.',
         'errors' => [
             'collection' => 'A collection name is required.',
-            'slug' => 'An entry slug is required.',
+            'entryId'    => 'An entry ID is required.',
         ],
     ]);
     exit;
@@ -36,21 +40,27 @@ $collection = Collection::findByName($collectionName);
 
 if (!$collection) {
     http_response_code(404);
-    echo json_encode([
-        'success' => false,
-        'message' => 'collection not found.',
-    ]);
+    echo json_encode(['success' => false, 'message' => 'collection not found.']);
     exit;
 }
 
-$entry = $collection->find($slug);
+// Try findById first (matches full filename without extension)
+$entry = null;
+if ($entryId !== '') {
+    $entry = $collection->entries()->findById($entryId);
+    // Fallback: try as slug in case entryId contains only slug part
+    if (!$entry) {
+        $entry = $collection->find(Sanitizer::slug($entryId));
+    }
+}
+// Fallback to slug-based lookup for backward compatibility
+if (!$entry && $slug !== '') {
+    $entry = $collection->find(Sanitizer::slug($slug));
+}
 
 if (!$entry) {
     http_response_code(404);
-    echo json_encode([
-        'success' => false,
-        'message' => 'entry not found.',
-    ]);
+    echo json_encode(['success' => false, 'message' => 'entry not found.']);
     exit;
 }
 

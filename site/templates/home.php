@@ -1,51 +1,59 @@
-<?php use gestalt\Str; $locale = $locale ?? $site->option('site.language', 'en'); ?>
-<!DOCTYPE html>
-<html lang="<?= $locale ?>" dir="ltr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="<?= htmlspecialchars($site->option('site.description', ''), ENT_QUOTES) ?>">
-    <title><?= htmlspecialchars($page->title(), ENT_QUOTES) ?> - <?= htmlspecialchars($site->option('site.title', 'My Website'), ENT_QUOTES) ?></title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@300&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?= url('style.css') ?>">
-</head>
-<body class="home">
-    <?php echo snippet('header', [], true) ?>
+<?php use gestalt\Str; ?>
+<?php echo snippet('head', [], true) ?>
+<?php echo snippet('header', [], true) ?>
 
-    <main class="container">
+<main>
+    <div class="container">
         <header class="hero">
+            <p class="hero-label">gestalt — Plattform für Grafikdesign & visuelle Kultur</p>
             <h1><?= htmlspecialchars($page->title(), ENT_QUOTES) ?></h1>
-
             <?php if ($page->subtitle()): ?>
                 <p class="subtitle"><?= htmlspecialchars($page->subtitle(), ENT_QUOTES) ?></p>
             <?php endif; ?>
+            <div class="hero-actions">
+                <a href="<?= url('/portfolio') ?>" class="btn btn-primary">Portfolio ansehen</a>
+                <a href="<?= url('/about') ?>" class="btn btn-outline">Über gestalt</a>
+            </div>
         </header>
 
-        <article class="content">
-            <?= Str::markdown($page->content('content')) ?>
-        </article>
+        <section class="collections-overview" style="margin-bottom: var(--space-48px);">
+            <div class="section-header">
+                <h2>Bereiche</h2>
+            </div>
+            <div class="card-grid">
+                <a href="<?= url('/portfolio') ?>" class="overview-card">
+                    <p class="overview-card-label">Sammlung</p>
+                    <h3>Portfolio</h3>
+                    <p>Projekte aus Grafikdesign, Typografie, Editorial und visueller Kommunikation.</p>
+                </a>
+                <a href="<?= url('/events') ?>" class="overview-card">
+                    <p class="overview-card-label">Veranstaltungen</p>
+                    <h3>Events</h3>
+                    <p>Workshops, Ausstellungen, Vorträge und Vernissagen für die Designcommunity.</p>
+                </a>
+                <a href="<?= url('/news') ?>" class="overview-card">
+                    <p class="overview-card-label">Redaktion</p>
+                    <h3>News & Kritik</h3>
+                    <p>Interviews, Rezensionen, Werkschauen und Berichte aus der visuellen Kultur.</p>
+                </a>
+                <a href="<?= url('/team') ?>" class="overview-card">
+                    <p class="overview-card-label">Menschen</p>
+                    <h3>Team</h3>
+                    <p>Gestalterinnen und Gestalter, die hinter gestalt stehen.</p>
+                </a>
+            </div>
+        </section>
 
-        <?php if ($site->children()->count() > 0): ?>
-            <section class="related-pages">
-                <h2><?= __('other-pages') ?></h2>
-                <div class="page-grid">
-                    <?php foreach ($site->children() as $child): ?>
-                        <?php if ($child->slug() !== $page->slug()): ?>
-                            <a href="<?= $child->url() ?>" class="page-card">
-                                <h3><?= htmlspecialchars($child->title(), ENT_QUOTES) ?></h3>
-                                <?php if ($child->subtitle()): ?>
-                                    <p><?= htmlspecialchars(Str::truncate($child->subtitle(), 100), ENT_QUOTES) ?></p>
-                                <?php endif; ?>
-                            </a>
-                        <?php endif; ?>
-                    <?php endforeach; ?>
-                </div>
-            </section>
+        <?php if ($page->content('content')): ?>
+        <section style="margin-bottom: var(--space-48px);">
+            <article class="content">
+                <?= Str::markdown($page->content('content')) ?>
+            </article>
+        </section>
         <?php endif; ?>
-    </main>
+    </div>
+</main>
 
-    <?php echo snippet('footer', [], true) ?>
+<?php echo snippet('footer', [], true) ?>
 </body>
 </html>

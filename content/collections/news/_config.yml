@@ -1,4 +1,4 @@
-name: News & Blog
+name: News
 template: news
 entryTemplate: news-item.php
 softDeletes: true
@@ -7,42 +7,52 @@ blueprint:
   fields:
     title:
       type: text
-      label: Title
+      label: Titel
       required: true
-    date:
-      type: date
-      label: Date
-      default: today
     slug:
       type: text
       label: Slug
-    excerpt:
-      type: textarea
-      label: Excerpt
-      rows: 3
-    content:
-      type: markdown
-      label: Content
-    image:
-      type: image
-      label: Image
-      accept: image/*
-    tags:
-      type: tags
-      label: Tags
+    date:
+      type: date
+      label: Datum
+      default: today
     status:
       type: select
       label: Status
       default: published
       options:
-        published: Published
-        draft: Draft
+        published: Veröffentlicht
+        draft: Entwurf
     author:
       type: text
-      label: Author
+      label: Autor/in
     category:
       type: select
-      label: Category
+      label: Kategorie
+      options:
+        Interview: Interview
+        Rezension: Rezension
+        Werkschau: Werkschau
+        Announcement: Ankündigung
+        Essay: Essay
+        Bericht: Bericht
     readTime:
       type: number
-      label: Read Time
+      label: Lesezeit (Min.)
+    excerpt:
+      type: textarea
+      label: Kurzbeschreibung
+      rows: 3
+    tags:
+      type: tags
+      label: Tags
+    image:
+      type: image
+      label: Titelbild
+      accept: image/*
+    blocks:
+      type: blocks
+      label: Inhalt
+    content:
+      type: markdown
+      label: Inhalt (Markdown)

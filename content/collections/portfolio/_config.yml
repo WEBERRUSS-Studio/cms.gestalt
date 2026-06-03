@@ -7,45 +7,45 @@ blueprint:
   fields:
     title:
       type: text
-      label: Title
+      label: Titel
       required: true
-    date:
-      type: date
-      label: Date
-      default: today
     slug:
       type: text
       label: Slug
-    excerpt:
-      type: textarea
-      label: Excerpt
-      rows: 3
-    content:
-      type: markdown
-      label: Content
-    image:
-      type: image
-      label: Image
-      accept: image/*
-    tags:
-      type: tags
-      label: Tags
+    date:
+      type: date
+      label: Datum
+      default: today
     status:
       type: select
       label: Status
       default: published
       options:
-        published: Published
-        draft: Draft
+        published: Veröffentlicht
+        draft: Entwurf
     client:
       type: text
-      label: Client
+      label: Auftraggeber
     projectType:
       type: text
-      label: Project Type
+      label: Projektart
     year:
       type: number
-      label: Year
-    liveUrl:
-      type: url
-      label: Live URL
+      label: Jahr
+    excerpt:
+      type: textarea
+      label: Kurzbeschreibung
+      rows: 3
+    tags:
+      type: tags
+      label: Tags
+    image:
+      type: image
+      label: Titelbild
+      accept: image/*
+    blocks:
+      type: blocks
+      label: Inhalt
+    content:
+      type: markdown
+      label: Inhalt (Markdown)

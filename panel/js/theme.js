@@ -1,5 +1,5 @@
 /**
- * theme.js — Three-state theme toggle (auto / light / dark).
+ * theme.js — Binary theme toggle (light / dark).
  * Loads after store.js and icons.js, before app.js.
  * Manages the data-theme attribute on <html>, localStorage persistence,
  * and store sync.
@@ -8,55 +8,57 @@
     'use strict';
 
     var STORAGE_KEY = 'gestalt-theme';
-    var STATES = ['auto', 'light', 'dark'];
-    var ICONS = { auto: 'monitor', light: 'sun', dark: 'moon' };
-    var LABELS = { auto: 'Follow system theme', light: 'Light mode', dark: 'Dark mode' };
+    var THEME_DARK = 'dark';
+    var THEME_LIGHT = 'light';
 
     /**
      * Read the stored theme preference from localStorage.
-     * Falls back to 'auto' if missing or if localStorage is unavailable.
+     * Falls back to system preference if missing or invalid.
      */
     function getPreferred() {
         try {
-            return localStorage.getItem(STORAGE_KEY) || 'auto';
-        } catch (_) {
-            return 'auto';
+            var stored = localStorage.getItem(STORAGE_KEY);
+            if (stored === THEME_LIGHT || stored === THEME_DARK) {
+                return stored;
+            }
+        } catch (_) {}
+        
+        // Fallback: use system preference
+        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            return THEME_DARK;
         }
+        return THEME_LIGHT;
     }
 
     /**
-     * Apply a theme state: set/remove data-theme on <html>,
-     * sync to store, and update the toggle button's icon and label.
+     * Apply a theme: set data-theme on <html>,
+     * sync to store, and update the toggle button state.
      */
     function setTheme(theme) {
         var html = document.documentElement;
-        if (theme === 'auto') {
-            html.removeAttribute('data-theme');
-        } else {
-            html.setAttribute('data-theme', theme);
-        }
+        html.setAttribute('data-theme', theme);
 
         // Sync to store
         if (window.store) {
             store.set('theme', theme);
         }
 
-        // Update button
+        // Update button aria-checked
         var btn = document.getElementById('theme-toggle');
         if (btn) {
-            btn.innerHTML = window.icon(ICONS[theme], 16);
-            btn.setAttribute('aria-label', 'Theme: ' + LABELS[theme] + '. Click to cycle.');
+            var isDark = theme === THEME_DARK;
+            btn.setAttribute('aria-checked', isDark.toString());
+            btn.setAttribute('aria-label', 'Switch to ' + (isDark ? 'light' : 'dark') + ' mode');
         }
     }
 
     /**
-     * Cycle to the next theme state: auto → light → dark → auto.
+     * Toggle between light and dark.
      * Persists to localStorage and applies the change.
      */
-    function cycle() {
+    function toggle() {
         var current = getPreferred();
-        var idx = STATES.indexOf(current);
-        var next = STATES[(idx + 1) % STATES.length];
+        var next = current === THEME_DARK ? THEME_LIGHT : THEME_DARK;
         try {
             localStorage.setItem(STORAGE_KEY, next);
         } catch (_) {}
@@ -71,7 +73,19 @@
         setTheme(getPreferred());
 
         // Attach click handler
-        btn.addEventListener('click', cycle);
+        btn.addEventListener('click', toggle);
+        
+        // Listen for system theme changes (if user hasn't set preference)
+        if (window.matchMedia) {
+            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function(e) {
+                // Only update if no stored preference
+                try {
+                    if (!localStorage.getItem(STORAGE_KEY)) {
+                        setTheme(e.matches ? THEME_DARK : THEME_LIGHT);
+                    }
+                } catch (_) {}
+            });
+        }
     }
 
     if (document.readyState === 'loading') {
