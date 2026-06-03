@@ -198,10 +198,19 @@ class Entry
     public function tags(): array
     {
         $tags = $this->get('tags', '');
-        if ($tags === '') {
+        if ($tags === '' || $tags === null) {
             return [];
         }
-        return array_filter(array_map('trim', explode(',', $tags)));
+        // Handle JSON array format: ["tag1","tag2"]
+        $trimmed = trim((string)$tags);
+        if (str_starts_with($trimmed, '[')) {
+            $decoded = json_decode($trimmed, true);
+            if (is_array($decoded)) {
+                return array_values(array_filter(array_map('trim', $decoded)));
+            }
+        }
+        // Handle comma-separated format: tag1, tag2
+        return array_values(array_filter(array_map('trim', explode(',', $trimmed))));
     }
 
     public function isPublished(): bool
@@ -254,7 +263,12 @@ class Entry
             $blueprint = $this->collection->blueprint();
             $data['fields'] = [];
             foreach ($blueprint->fields() as $fieldName => $fieldConfig) {
-                $data['fields'][$fieldName] = $this->get($fieldName);
+                // Return parsed array for tags fields so the admin input renders correctly
+                if ($fieldConfig['type'] === 'tags') {
+                    $data['fields'][$fieldName] = $this->tags();
+                } else {
+                    $data['fields'][$fieldName] = $this->get($fieldName);
+                }
             }
         } else {
             $data['fields'] = $this->fields;
