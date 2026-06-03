@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Panel
+
+#### Changed
+
+- **Button hover lift effect** ([`panel/css/admin.css`](panel/css/admin.css)) — Changed `.btn` hover to use `translateY(-4px)` combined with `box-shadow` y-offset increased from `4px` to `8px`. Since `box-shadow` is relative to the element's position and both are transformed together, the shadow stays pixel-perfect at its original location while the button lifts 4px upward. The shadow also becomes fully opaque (`rgba(0,0,0,1)`) for a more prominent "lifted" feel.
+
 ### Update Functionality
 
 #### Fixed
@@ -14,6 +20,7 @@ All notable changes to this project will be documented in this file.
 - **Backup exclusion of backups directory** ([`core/update/updater.php`](core/update/updater.php)) — Updated `createBackup()` and `copyDirectory()` to exclude the `.backups/` directory from backups, preventing infinite recursion.
 - **Path traversal validation in update extraction** ([`core/update/updater.php`](core/update/updater.php)) — Enhanced `applyUpdate()` with proper path validation using `realpath()` to ensure extracted files stay within the base directory, and added null byte protection.
 - **Backup directory validation** ([`core/update/updater.php`](core/update/updater.php)) — Added validation to ensure `BASE_PATH` is a valid directory before attempting backup operations.
+- **Table row hover feedback** ([`panel/css/admin.css`](panel/css/admin.css)) — Fixed `.page-table tr:hover` and `.entry-table tr:hover` to use the `--color-hover` design token with a smooth `transition` instead of the inert `--color-bg` (which matched the default background), making hover states visually distinguishable.
 
 ### Panel - New Entry Interface (Iteration 2)
 
