@@ -146,7 +146,6 @@ $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
             <div class="sidebar-footer">
                 <span class="username"><?= htmlspecialchars($username, ENT_QUOTES | ENT_HTML5) ?></span>
                 <span class="role-badge role-<?= htmlspecialchars($userRole, ENT_QUOTES | ENT_HTML5) ?>"><?= htmlspecialchars(ucfirst($userRole), ENT_QUOTES | ENT_HTML5) ?></span>
-                <button id="theme-toggle" class="btn-icon" aria-label="Theme: auto. Click to cycle."></button>
                 <button id="logout-btn" class="btn btn-sm btn-outline">Logout</button>
             </div>
         </aside>
@@ -170,6 +169,7 @@ $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
                     </div>
                 </div>
                 <div class="top-bar-actions">
+                    <button id="theme-toggle" class="btn-icon" aria-label="Theme: auto. Click to cycle."></button>
                     <a href="<?= htmlspecialchars(url(''), ENT_QUOTES | ENT_HTML5) ?>" target="_blank" class="btn btn-sm btn-outline">View Site</a>
                 </div>
             </header>
