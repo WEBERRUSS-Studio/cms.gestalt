@@ -35,14 +35,27 @@
         if (size === undefined || size === null) size = 18;
         var key = toPascalCase(name);
         var iconDef = window.lucide && window.lucide[key];
-        if (!iconDef) return '';
-        var tag = iconDef[0];
-        var baseAttrs = iconDef[1] || {};
-        var children = Array.isArray(iconDef[2]) ? iconDef[2] : [];
-        var attrs = {};
-        var k;
-        for (k in baseAttrs) {
-            if (Object.prototype.hasOwnProperty.call(baseAttrs, k)) attrs[k] = baseAttrs[k];
+        if (!iconDef || !Array.isArray(iconDef)) return '';
+        var children, attrs, k;
+        if (typeof iconDef[0] === 'string') {
+            // Lucide 0.x format: ["svg", attrs, children]
+            attrs = {};
+            for (k in iconDef[1] || {}) {
+                if (Object.prototype.hasOwnProperty.call(iconDef[1], k)) attrs[k] = iconDef[1][k];
+            }
+            children = Array.isArray(iconDef[2]) ? iconDef[2] : [];
+        } else {
+            // Lucide 1.x format: [[child], [child], ...] — wrap in SVG manually
+            attrs = {
+                xmlns: 'http://www.w3.org/2000/svg',
+                viewBox: '0 0 24 24',
+                fill: 'none',
+                stroke: 'currentColor',
+                'stroke-width': '2',
+                'stroke-linecap': 'round',
+                'stroke-linejoin': 'round'
+            };
+            children = iconDef;
         }
         attrs.width = size;
         attrs.height = size;
@@ -51,7 +64,7 @@
                 if (Object.prototype.hasOwnProperty.call(extra, k)) attrs[k] = extra[k];
             }
         }
-        return renderNode([tag, attrs, children]);
+        return renderNode(['svg', attrs, children]);
     };
 
     // Replace any <i data-lucide="..."> elements already present in static HTML
