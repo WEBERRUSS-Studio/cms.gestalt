@@ -26,7 +26,6 @@ class Store {
             currentLocale: null,
             availableLocales: [],
             defaultLocale: 'en',
-            fallbackLocale: 'en',
             translationStatus: null,
             loading: false,
             error: null,
@@ -797,10 +796,11 @@ class Store {
             const res = await api.getLocales();
             if (res.success) {
                 const data = res.data || {};
+                // Derive default locale from first position in array
+                const locales = data.locales || [];
                 this.update({
-                    availableLocales: data.locales || [],
-                    defaultLocale: data.default_locale || 'en',
-                    fallbackLocale: data.fallback_locale || 'en',
+                    availableLocales: locales,
+                    defaultLocale: (locales.length > 0) ? locales[0].code : 'en',
                 });
                 // Restore locale from localStorage or default to configured default
                 const savedLocale = localStorage.getItem('gestalt.locale');

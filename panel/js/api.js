@@ -385,7 +385,9 @@ class ApiClient {
     // ── Locales ──────────────────────────────────────────────
 
     async getLocales() {
-        return this.get(this.path('/api/locales/'));
+        // Add cache-bust to ensure fresh data after POST operations
+        const cacheBust = new URLSearchParams({ _t: Date.now() });
+        return this.get(`${this.path('/api/locales/')}?${cacheBust}`);
     }
 
     async getTranslationStatus(collectionName, locale) {

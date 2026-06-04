@@ -45,6 +45,10 @@ try {
                 $result = handleSetFallbackLocale($config, $request);
                 break;
 
+            case 'reorder':
+                $result = handleReorderLocales($config, $request);
+                break;
+
             case 'update-all':
                 $result = handleUpdateAllLocales($config, $request);
                 break;
@@ -100,17 +104,17 @@ try {
 
     // GET - return locale configuration
     $availableLocales = $config['locale']['available_locales'] ?? ['en'];
-    $defaultLocale = $config['locale']['default_locale'] ?? 'en';
-    $fallbackLocale = $config['locale']['fallback_locale'] ?? 'en';
     $displayNames = $config['locale']['display_names'] ?? [];
 
+    // First locale in the array is the default
+    $defaultLocale = !empty($availableLocales) ? $availableLocales[0] : 'en';
+
     $locales = [];
-    foreach ($availableLocales as $locale) {
+    foreach ($availableLocales as $index => $locale) {
         $locales[] = [
             'code' => $locale,
             'name' => $displayNames[$locale] ?? $locale,
-            'is_default' => $locale === $defaultLocale,
-            'is_fallback' => $locale === $fallbackLocale,
+            'is_default' => $index === 0,
         ];
     }
 
@@ -119,7 +123,6 @@ try {
         'data' => [
             'locales' => $locales,
             'default_locale' => $defaultLocale,
-            'fallback_locale' => $fallbackLocale,
         ]
     ]);
 
@@ -194,14 +197,13 @@ function handleRemoveLocale(array $config, Request $request): array
     $locale = Sanitizer::string($request->post('locale', ''));
 
     $availableLocales = $config['locale']['available_locales'] ?? ['en'];
-    $defaultLocale = $config['locale']['default_locale'] ?? 'en';
-    $fallbackLocale = $config['locale']['fallback_locale'] ?? 'en';
 
-    // Prevent removing the default locale
+    // First locale is the default - cannot remove it
+    $defaultLocale = !empty($availableLocales) ? $availableLocales[0] : 'en';
     if ($locale === $defaultLocale) {
         return [
             'success' => false,
-            'message' => 'Cannot remove the default locale.',
+            'message' => 'Cannot remove the default locale (first in list).',
             'status' => 400
         ];
     }
@@ -233,17 +235,58 @@ function handleRemoveLocale(array $config, Request $request): array
     // Remove display name if exists
     unset($config['locale']['display_names'][$locale]);
 
-    // If fallback was removed, set to default
-    if ($locale === $fallbackLocale) {
-        $config['locale']['fallback_locale'] = $defaultLocale;
-    }
-
     return [
         'success' => true,
         'message' => 'Locale removed successfully.',
         'data' => [
             'locale' => $locale
         ]
+    ];
+}
+
+/**
+ * Handle reordering locales.
+ */
+function handleReorderLocales(array $config, Request $request): array
+{
+    $orderRaw = $request->post('order', '[]');
+    $order = json_decode($orderRaw, true);
+
+    if (!is_array($order) || empty($order)) {
+        return [
+            'success' => false,
+            'message' => 'Invalid order array.',
+            'status' => 400
+        ];
+    }
+
+    // Validate all codes exist in current config
+    $current = $config['locale']['available_locales'] ?? [];
+    if (count($order) !== count($current)) {
+        return [
+            'success' => false,
+            'message' => 'Order array must contain all locales.',
+            'status' => 400
+        ];
+    }
+
+    foreach ($order as $code) {
+        if (!in_array($code, $current, true)) {
+            return [
+                'success' => false,
+                'message' => "Unknown locale: {$code}",
+                'status' => 400
+            ];
+        }
+    }
+
+    // Apply new order - first becomes default
+    $config['locale']['available_locales'] = $order;
+
+    return [
+        'success' => true,
+        'message' => 'Locale order updated.',
+        'data' => ['order' => $order]
     ];
 }
 
