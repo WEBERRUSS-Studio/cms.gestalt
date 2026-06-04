@@ -1203,10 +1203,12 @@
         const k  = escapeHtml(editorKey);
         const id = escapeHtml(block.id);
         return `
-            <div class=”block-wrapper” data-block-id=”${id}” data-editor-key=”${k}” data-index=”${index}”>
-                <div class=”block-insert-slot” onclick=”showBlockPickerAt('${k}',${index})” title=”Block hier einfügen”>
-                    <div class=”block-insert-line”><span class=”block-insert-plus”>+</span></div>
-                </div>
+            <div class=”block-wrapper” data-block-id=”${id}” data-editor-key=”${k}”>
+                <button type=”button” class=”block-between-add” onclick=”showBlockPickerAt('${k}',${index})” title=”Block hier einfügen”>
+                    <span class=”block-between-line”></span>
+                    <span class=”block-between-plus”>+</span>
+                    <span class=”block-between-line”></span>
+                </button>
                 <div class=”block-card block-inline” draggable=”true” data-block-id=”${id}” data-editor-key=”${k}” id=”block-card-${id}”>
                     <div class=”block-card-gutter”>
                         <span class=”block-drag-handle” title=”Ziehen zum Sortieren”>⠿</span>
@@ -1233,17 +1235,19 @@
                     ${icon('layout-grid', 40)}
                     <p>Noch keine Blöcke — klicke zum Hinzufügen.</p>
                 </div>`;
+            _initDragDrop(editorKey);
+            _initBlockInputListeners(editorKey);
             return;
         }
         container.innerHTML = state.blocks.map((b, i) => _renderBlockCard(editorKey, state, b, i)).join('');
+        // Final “add block” button after the last block
         container.insertAdjacentHTML('beforeend', `
-            <div class=”block-insert-slot block-insert-slot--bottom” onclick=”showBlockPickerAt('${escapeHtml(editorKey)}',${state.blocks.length})” title=”Block am Ende einfügen”>
-                <div class=”block-insert-line”><span class=”block-insert-plus”>+</span></div>
-            </div>`);
+            <button type=”button” class=”block-add-bottom” onclick=”showBlockPickerAt('${escapeHtml(editorKey)}',${state.blocks.length})”>
+                ${icon('plus', 14)} Block hinzufügen
+            </button>`);
         _initDragDrop(editorKey);
         _initBlockInputListeners(editorKey);
         _schedulePreviewUpdate(editorKey);
-        // Auto-grow all textareas that were just rendered
         container.querySelectorAll('textarea').forEach(ta => {
             ta.style.height = 'auto';
             ta.style.height = ta.scrollHeight + 'px';
@@ -1412,21 +1416,18 @@
             ).join('');
             return `
                 <div class="block-inline-heading-wrap">
-                    <div class="block-inline-level-picker" id="lvlpick-${bid}" style="display:none"
-                         onmousedown="keepLevelPicker('${bid}')">
+                    <div class="block-inline-level-bar" id="lvlpick-${bid}">
                         ${[2,3,4].map(n =>
-                            `<button type="button" onclick="setHeadingLevel('${bid}',${n},this)"
-                                     class="${lvl===n?'active':''}"
-                                     onmousedown="event.preventDefault()">H${n}</button>`
+                            `<button type="button"
+                                     onclick="setHeadingLevel('${bid}',${n},this)"
+                                     class="${lvl===n?'active':''}">H${n}</button>`
                         ).join('')}
                     </div>
                     <select id="block-level-${bid}" class="sr-only">${lvlOptions}</select>
                     <input type="text" id="block-text-${bid}"
                            class="block-inline-heading level-${lvl}"
                            value="${escapeHtml(block.text||'')}"
-                           placeholder="Überschrift…"
-                           onfocus="showLevelPicker('${bid}')"
-                           onblur="hideLevelPickerDeferred('${bid}')">
+                           placeholder="Überschrift…">
                 </div>`;
         }
 
@@ -1765,7 +1766,13 @@
             <button type="button" class="danger" onclick="removeBlock('${escapeHtml(key)}','${escapeHtml(id)}')">
                 ${icon('trash-2', 14)} Entfernen
             </button>`;
-        btn.insertAdjacentElement('afterend', menu);
+        // Append to body and position fixed below the button
+        document.body.appendChild(menu);
+        const rect = btn.getBoundingClientRect();
+        menu.style.position = 'fixed';
+        menu.style.top  = (rect.bottom + 4) + 'px';
+        menu.style.right = (window.innerWidth - rect.right) + 'px';
+        menu.style.left  = 'auto';
         const close = (e) => {
             if (!menu.contains(e.target) && e.target !== btn) {
                 menu.remove();
@@ -1810,39 +1817,45 @@
         const state = _blockEditors[editorKey];
         if (!state) return;
         const container = document.getElementById(state.containerId);
-        if (!container) return;
+        // Guard: only attach once per container element lifetime
+        if (!container || container._dndAttached) return;
+        container._dndAttached = true;
 
-        let dragId = null;
-        let dropTarget = null;
+        // Use state object to share drag state across all handlers
+        state._dragId      = null;
+        state._dropTarget  = null;
 
         container.addEventListener('dragstart', e => {
+            // Block drag initiation from text inputs
+            if (e.target.closest('textarea, input, select')) {
+                e.preventDefault();
+                return;
+            }
             const card = e.target.closest('.block-card[draggable]');
             if (!card || card.dataset.editorKey !== editorKey) return;
-            dragId = card.dataset.blockId;
+            state._dragId = card.dataset.blockId;
             e.dataTransfer.effectAllowed = 'move';
-            e.dataTransfer.setData('text/plain', dragId);
-            setTimeout(() => card.closest('.block-wrapper')?.classList.add('block-dragging'), 0);
-        }, true);
+            e.dataTransfer.setData('text/plain', state._dragId);
+            card.classList.add('block-dragging');
+        });
 
         container.addEventListener('dragend', () => {
             container.querySelectorAll('.block-dragging').forEach(el => el.classList.remove('block-dragging'));
-            container.querySelectorAll('.drop-before,.drop-after').forEach(el => {
-                el.classList.remove('drop-before', 'drop-after');
-            });
-            dragId = null;
-            dropTarget = null;
-        }, true);
+            container.querySelectorAll('.drop-before,.drop-after').forEach(el => el.classList.remove('drop-before', 'drop-after'));
+            state._dragId     = null;
+            state._dropTarget = null;
+        });
 
         container.addEventListener('dragover', e => {
             e.preventDefault();
             e.dataTransfer.dropEffect = 'move';
             const wrapper = e.target.closest('.block-wrapper');
-            if (!wrapper || wrapper.dataset.blockId === dragId) return;
-            if (dropTarget && dropTarget !== wrapper) {
-                dropTarget.classList.remove('drop-before', 'drop-after');
+            if (!wrapper || wrapper.dataset.blockId === state._dragId) return;
+            if (state._dropTarget && state._dropTarget !== wrapper) {
+                state._dropTarget.classList.remove('drop-before', 'drop-after');
             }
-            dropTarget = wrapper;
-            const rect = wrapper.getBoundingClientRect();
+            state._dropTarget = wrapper;
+            const rect  = wrapper.getBoundingClientRect();
             const isTop = e.clientY < rect.top + rect.height / 2;
             wrapper.classList.toggle('drop-before', isTop);
             wrapper.classList.toggle('drop-after', !isTop);
@@ -1850,22 +1863,23 @@
 
         container.addEventListener('dragleave', e => {
             if (!container.contains(e.relatedTarget)) {
-                dropTarget?.classList.remove('drop-before', 'drop-after');
-                dropTarget = null;
+                state._dropTarget?.classList.remove('drop-before', 'drop-after');
+                state._dropTarget = null;
             }
         });
 
         container.addEventListener('drop', e => {
             e.preventDefault();
-            const fromId = e.dataTransfer.getData('text/plain');
+            const fromId = state._dragId || e.dataTransfer.getData('text/plain');
             const wrapper = e.target.closest('.block-wrapper');
-            if (!wrapper || !fromId || fromId === wrapper.dataset.blockId) return;
+            if (!wrapper || !fromId) return;
+            const toId = wrapper.dataset.blockId;
+            if (!toId || fromId === toId) return;
             const before = wrapper.classList.contains('drop-before');
             wrapper.classList.remove('drop-before', 'drop-after');
             _collectFromDom(state);
             const fromIdx = state.blocks.findIndex(b => b.id === fromId);
-            const toId = wrapper.dataset.blockId;
-            let toIdx  = state.blocks.findIndex(b => b.id === toId);
+            let   toIdx   = state.blocks.findIndex(b => b.id === toId);
             if (fromIdx < 0 || toIdx < 0) return;
             const [moved] = state.blocks.splice(fromIdx, 1);
             toIdx = state.blocks.findIndex(b => b.id === toId);
@@ -1999,28 +2013,14 @@
         if (sel) sel.value = level;
         const input = document.getElementById(`block-text-${blockId}`);
         if (input) input.className = input.className.replace(/level-\d/, `level-${level}`);
-        btn?.closest('.block-inline-level-picker')
+        btn?.closest('.block-inline-level-bar')
            ?.querySelectorAll('button')
            ?.forEach(b => b.classList.toggle('active', b === btn));
-    };
-
-    const _levelPickerTimers = {};
-
-    window.showLevelPicker = function(blockId) {
-        clearTimeout(_levelPickerTimers[blockId]);
-        const picker = document.getElementById(`lvlpick-${blockId}`);
-        if (picker) picker.style.display = '';
-    };
-
-    window.hideLevelPickerDeferred = function(blockId) {
-        _levelPickerTimers[blockId] = setTimeout(() => {
-            const picker = document.getElementById(`lvlpick-${blockId}`);
-            if (picker) picker.style.display = 'none';
-        }, 200);
-    };
-
-    window.keepLevelPicker = function(blockId) {
-        clearTimeout(_levelPickerTimers[blockId]);
+        input?.focus();
+        // Trigger preview + autosave
+        const editorKey = input?.closest('[data-editor-key]')?.dataset.editorKey || '__page__';
+        _schedulePreviewUpdate(editorKey);
+        _scheduleAutosave(editorKey);
     };
 
     window.setCalloutVariant = function(blockId, variant, btn) {

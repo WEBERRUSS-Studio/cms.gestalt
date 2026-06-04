@@ -4870,68 +4870,72 @@ body {
     to   { transform: scaleX(1); opacity: 1; }
 }
 
-/* ── Insert Slot (shown on hover) ── */
-.block-insert-slot {
-    height: 0;
-    overflow: visible;
-    position: relative;
-    z-index: 1;
+/* ── Between-block insert button ── */
+.block-between-add {
     display: flex;
     align-items: center;
-    justify-content: center;
-}
-
-.block-insert-line {
+    gap: 0.4rem;
     width: 100%;
-    height: 24px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    padding: 0.2rem 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
     opacity: 0;
     transition: opacity 0.15s;
-    cursor: pointer;
 }
 
-.block-wrapper:hover .block-insert-line,
-.block-insert-slot--bottom .block-insert-line {
+.block-wrapper:hover .block-between-add {
     opacity: 1;
 }
 
-.block-insert-plus {
+.block-between-line {
+    flex: 1;
+    height: 1px;
+    background: var(--color-primary);
+    opacity: 0.4;
+}
+
+.block-between-plus {
+    flex-shrink: 0;
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
     border-radius: 50%;
-    background: var(--color-bg);
-    border: 1.5px solid var(--color-border);
-    color: var(--color-text-light);
-    font-size: 1rem;
-    line-height: 1;
-    cursor: pointer;
-    transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
-}
-
-.block-insert-line:hover .block-insert-plus {
     background: var(--color-primary);
-    border-color: var(--color-primary);
     color: #fff;
-    transform: scale(1.1);
+    font-size: 0.9rem;
+    line-height: 1;
+    transition: transform 0.1s;
 }
 
-.block-insert-slot--bottom {
+.block-between-add:hover .block-between-plus {
+    transform: scale(1.15);
+}
+
+/* ── Bottom "Add Block" button ── */
+.block-add-bottom {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
     margin-top: 0.5rem;
-    height: 32px;
+    padding: 0.4rem 0.75rem;
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    cursor: pointer;
+    width: 100%;
+    justify-content: center;
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
 }
 
-.block-insert-slot--bottom .block-insert-line {
-    opacity: 0.5;
-}
-
-.block-insert-slot--bottom:hover .block-insert-line {
-    opacity: 1;
+.block-add-bottom:hover {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+    background: color-mix(in srgb, var(--color-primary) 4%, transparent);
 }
 
 /* ── Block Card ── */
@@ -5064,11 +5068,10 @@ body {
     color: var(--color-text);
 }
 
-/* Context menu */
+/* Context menu — positioned fixed via JS (body-level) */
 .block-context-menu {
-    position: absolute;
-    right: 0.5rem;
-    z-index: 200;
+    position: fixed;
+    z-index: 1000;
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
@@ -5399,33 +5402,35 @@ body {
     position: relative;
 }
 
-/* ── Inline Block Actions Overlay ── */
+/* ── Inline Block Card ── */
 .block-card.block-inline {
     position: relative;
+    overflow: visible;        /* allow dropdowns/pickers to overflow */
     border: 1px solid transparent;
-    transition: border-color 0.15s;
+    border-radius: var(--radius-md);
+    transition: border-color 0.12s;
 }
 
-.block-card.block-inline:hover,
-.block-card.block-inline:focus-within {
+.block-card.block-inline:hover {
     border-color: var(--color-border);
 }
 
 .block-card.block-inline:focus-within {
-    border-left: 2px solid var(--color-primary);
-    box-shadow: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 12%, transparent);
 }
 
+/* ── Floating Actions Overlay (type chip + kebab) ── */
 .block-inline-actions {
     position: absolute;
-    top: 0.35rem;
-    right: 0.35rem;
+    top: 0.3rem;
+    right: 0.3rem;
     display: flex;
     align-items: center;
     gap: 0.2rem;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.15s;
+    transition: opacity 0.12s;
     z-index: 10;
 }
 
@@ -5439,19 +5444,23 @@ body {
     display: inline-flex;
     align-items: center;
     gap: 0.2rem;
-    font-size: 0.68rem;
+    font-size: 0.65rem;
     font-weight: var(--font-weight);
     text-transform: uppercase;
-    letter-spacing: 0.04em;
-    padding: 0.15rem 0.4rem;
+    letter-spacing: 0.05em;
+    padding: 0.12rem 0.4rem;
     border-radius: 3px;
     white-space: nowrap;
-    background: var(--color-hover);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
     color: var(--color-text-muted);
 }
 
+/* Bug 3 fix: override flex from .block-card-body */
 .block-inline-body {
-    padding: 0.6rem 0.5rem 0.6rem 0;
+    padding: 0.65rem 0.5rem 0.65rem 0;
+    display: block;
+    gap: 0;
 }
 
 /* ── Accessibility: visually hidden ── */
@@ -5480,7 +5489,7 @@ body {
     line-height: 1.75;
     color: var(--color-text);
     padding: 0;
-    min-height: 2rem;
+    min-height: 4rem;          /* enough for at least ~2 lines */
     overflow: hidden;
 }
 
@@ -5491,38 +5500,39 @@ body {
 
 /* ── Heading Block ── */
 .block-inline-heading-wrap {
-    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
 }
 
-.block-inline-level-picker {
-    position: absolute;
-    top: -2rem;
-    left: 0;
+/* Inline level bar — always visible, no overflow issues */
+.block-inline-level-bar {
     display: flex;
     gap: 2px;
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    padding: 2px;
-    box-shadow: var(--shadow-popover);
-    z-index: 20;
+    align-items: center;
 }
 
-.block-inline-level-picker button {
-    padding: 0.2rem 0.5rem;
-    border: none;
+.block-inline-level-bar button {
+    padding: 0.1rem 0.45rem;
+    border: 1px solid var(--color-border);
     background: transparent;
     border-radius: 3px;
-    font-size: var(--font-size-sm);
-    font-weight: 500;
+    font-size: 0.72rem;
+    font-weight: 600;
     cursor: pointer;
     color: var(--color-text-muted);
-    transition: background 0.1s, color 0.1s;
+    transition: background 0.1s, color 0.1s, border-color 0.1s;
+    line-height: 1.4;
 }
 
-.block-inline-level-picker button:hover,
-.block-inline-level-picker button.active {
+.block-inline-level-bar button:hover {
+    border-color: var(--color-text-muted);
+    color: var(--color-text);
+}
+
+.block-inline-level-bar button.active {
     background: var(--color-text);
+    border-color: var(--color-text);
     color: var(--color-bg);
 }
 

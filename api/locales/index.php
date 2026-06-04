@@ -138,7 +138,7 @@ try {
 /**
  * Handle adding a new locale.
  */
-function handleAddLocale(array $config, Request $request): array
+function handleAddLocale(array &$config, Request $request): array
 {
     $locale = Sanitizer::string($request->post('locale', ''));
     $name = Sanitizer::string($request->post('name', ''));
@@ -192,7 +192,7 @@ function handleAddLocale(array $config, Request $request): array
 /**
  * Handle removing a locale.
  */
-function handleRemoveLocale(array $config, Request $request): array
+function handleRemoveLocale(array &$config, Request $request): array
 {
     $locale = Sanitizer::string($request->post('locale', ''));
 
@@ -247,7 +247,7 @@ function handleRemoveLocale(array $config, Request $request): array
 /**
  * Handle reordering locales.
  */
-function handleReorderLocales(array $config, Request $request): array
+function handleReorderLocales(array &$config, Request $request): array
 {
     $orderRaw = $request->post('order', '[]');
     $order = json_decode($orderRaw, true);
@@ -293,7 +293,7 @@ function handleReorderLocales(array $config, Request $request): array
 /**
  * Handle setting the default locale.
  */
-function handleSetDefaultLocale(array $config, Request $request): array
+function handleSetDefaultLocale(array &$config, Request $request): array
 {
     $locale = Sanitizer::string($request->post('locale', ''));
 
@@ -322,7 +322,7 @@ function handleSetDefaultLocale(array $config, Request $request): array
 /**
  * Handle setting the fallback locale.
  */
-function handleSetFallbackLocale(array $config, Request $request): array
+function handleSetFallbackLocale(array &$config, Request $request): array
 {
     $locale = Sanitizer::string($request->post('locale', ''));
 
@@ -351,7 +351,7 @@ function handleSetFallbackLocale(array $config, Request $request): array
 /**
  * Handle updating all locales at once.
  */
-function handleUpdateAllLocales(array $config, Request $request): array
+function handleUpdateAllLocales(array &$config, Request $request): array
 {
     $localesRaw = $request->post('locales', '[]');
     $locales = json_decode($localesRaw, true);
