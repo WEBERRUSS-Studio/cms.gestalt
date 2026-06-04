@@ -1203,24 +1203,24 @@
         const k  = escapeHtml(editorKey);
         const id = escapeHtml(block.id);
         return `
-            <div class=”block-wrapper” data-block-id=”${id}” data-editor-key=”${k}”>
-                <button type=”button” class=”block-between-add” onclick=”showBlockPickerAt('${k}',${index})” title=”Block hier einfügen”>
-                    <span class=”block-between-line”></span>
-                    <span class=”block-between-plus”>+</span>
-                    <span class=”block-between-line”></span>
+            <div class="block-wrapper" data-block-id="${id}" data-editor-key="${k}">
+                <button type="button" class="block-between-add" onclick="showBlockPickerAt('${k}',${index})" title="Block hier einfügen">
+                    <span class="block-between-line"></span>
+                    <span class="block-between-plus">+</span>
+                    <span class="block-between-line"></span>
                 </button>
-                <div class=”block-card block-inline” draggable=”true” data-block-id=”${id}” data-editor-key=”${k}” id=”block-card-${id}”>
-                    <div class=”block-card-gutter”>
-                        <span class=”block-drag-handle” title=”Ziehen zum Sortieren”>⠿</span>
+                <div class="block-card block-inline" draggable="true" data-block-id="${id}" data-editor-key="${k}" id="block-card-${id}">
+                    <div class="block-card-gutter">
+                        <span class="block-drag-handle" title="Ziehen zum Sortieren">⠿</span>
                     </div>
-                    <div class=”block-card-inner”>
-                        <div class=”block-card-body block-inline-body”>
+                    <div class="block-card-inner">
+                        <div class="block-card-body block-inline-body">
                             ${renderBlockEditForm(block, editorKey)}
                         </div>
                     </div>
-                    <div class=”block-inline-actions”>
-                        <span class=”block-type-chip block-type-${block.type}”>${icon(typeInfo.icon, 11)} ${escapeHtml(typeInfo.label)}</span>
-                        <button type=”button” class=”block-kebab-btn” onclick=”showBlockMenu('${k}','${id}',this)” title=”Block-Optionen”>⋯</button>
+                    <div class="block-inline-actions">
+                        <span class="block-type-chip block-type-${block.type}">${icon(typeInfo.icon, 11)} ${escapeHtml(typeInfo.label)}</span>
+                        <button type="button" class="block-kebab-btn" onclick="showBlockMenu('${k}','${id}',this)" title="Block-Optionen">⋯</button>
                     </div>
                 </div>
             </div>`;
@@ -1231,7 +1231,7 @@
         if (!container) return;
         if (state.blocks.length === 0) {
             container.innerHTML = `
-                <div class=”block-empty-state” onclick=”showBlockPickerAt('${escapeHtml(editorKey)}',0)” style=”cursor:pointer”>
+                <div class="block-empty-state" onclick="showBlockPickerAt('${escapeHtml(editorKey)}',0)" style="cursor:pointer">
                     ${icon('layout-grid', 40)}
                     <p>Noch keine Blöcke — klicke zum Hinzufügen.</p>
                 </div>`;
@@ -1240,9 +1240,9 @@
             return;
         }
         container.innerHTML = state.blocks.map((b, i) => _renderBlockCard(editorKey, state, b, i)).join('');
-        // Final “add block” button after the last block
+        // Final "add block" button after the last block
         container.insertAdjacentHTML('beforeend', `
-            <button type=”button” class=”block-add-bottom” onclick=”showBlockPickerAt('${escapeHtml(editorKey)}',${state.blocks.length})”>
+            <button type="button" class="block-add-bottom" onclick="showBlockPickerAt('${escapeHtml(editorKey)}',${state.blocks.length})">
                 ${icon('plus', 14)} Block hinzufügen
             </button>`);
         _initDragDrop(editorKey);
@@ -3661,7 +3661,7 @@
                     </div>
                 </div>
                 ${entryId ? renderEntryLocaleTabs(entryData, collectionName, entryId) : ''}
-                <form id="entry-form" class="form-grid">
+                <form id="entry-form" class="form-grid" method="post" action="javascript:void(0)" onsubmit="return false">
                     ${formFieldsHtml}
                 </form>
             </div>`;
