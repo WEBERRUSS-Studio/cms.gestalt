@@ -792,8 +792,10 @@ class Store {
     // ── Locales ──────────────────────────────────────────────
 
     async loadLocales() {
+        console.log('[LOCALE-DEBUG] store.loadLocales: calling API...');
         try {
             const res = await api.getLocales();
+            console.log('[LOCALE-DEBUG] store.loadLocales: API response:', JSON.stringify(res));
             if (res.success) {
                 const data = res.data || {};
                 // Derive default locale from first position in array

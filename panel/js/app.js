@@ -1636,6 +1636,7 @@
      */
     function renderPageLocaleTabs(page) {
         const locales = store.get('availableLocales') || [];
+        console.log('[LOCALE-DEBUG] renderPageLocaleTabs: page', page?.slug, 'locales:', JSON.stringify(locales), 'length:', locales.length);
         if (locales.length <= 1) return '';
 
         const translations = page.translations || {};
@@ -3673,6 +3674,7 @@
      */
     function renderEntryLocaleTabs(entryData, collectionName, entryId) {
         const locales = store.get('availableLocales') || [];
+        console.log('[LOCALE-DEBUG] renderEntryLocaleTabs: collection', collectionName, 'entryId:', entryId, 'locales:', JSON.stringify(locales), 'length:', locales.length);
         if (locales.length <= 1) return '';
 
         const translations = (entryData && entryData.translations) || {};
@@ -6431,10 +6433,14 @@
         const switcher = document.getElementById('locale-switcher');
         if (!switcher) return;
 
+        console.log('[LOCALE-DEBUG] initLocaleSwitcher: starting, availableLocales before load:', store.get('availableLocales'));
+
         // Load locale configuration
         const data = await store.loadLocales();
+        console.log('[LOCALE-DEBUG] initLocaleSwitcher: after loadLocales(), data:', JSON.stringify(data), 'availableLocales:', store.get('availableLocales'));
         if (!data || !data.locales || data.locales.length <= 1) {
             // Hide switcher if only one locale or no config
+            console.log('[LOCALE-DEBUG] initLocaleSwitcher: hiding switcher (locales.length <= 1 or no data)');
             switcher.style.display = 'none';
             return;
         }

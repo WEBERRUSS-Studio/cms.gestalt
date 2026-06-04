@@ -7,113 +7,91 @@
 
         <!-- Hero -->
         <header class="hero">
-            <p class="hero-label">gestalt — cms for substance</p>
             <h1><?= htmlspecialchars($page->title(), ENT_QUOTES) ?></h1>
             <?php if ($page->subtitle()): ?>
                 <p class="subtitle"><?= htmlspecialchars($page->subtitle(), ENT_QUOTES) ?></p>
             <?php endif; ?>
             <div class="hero-actions">
                 <a href="<?= url('panel/') ?>" class="btn btn-primary">Panel öffnen →</a>
-                <a href="<?= url('/portfolio') ?>" class="btn btn-outline">Demo ansehen</a>
             </div>
         </header>
 
         <!-- Features -->
-        <section class="features-section" style="margin-bottom: var(--space-48px);">
+        <section class="section-block">
             <div class="section-header">
-                <h2>Was gestalt kann</h2>
+                <h2>Funktionen</h2>
             </div>
-            <div class="features-grid">
-                <div class="feature-card">
-                    <p class="feature-icon">[ db ]</p>
-                    <h3>Kein Datenbankserver</h3>
-                    <p>Alle Inhalte liegen als Markdown-Dateien auf dem Server. Kein MySQL, kein PostgreSQL — einfaches Setup, leicht zu versionieren.</p>
+            <div class="features-table">
+                <div class="feature-row">
+                    <span class="feature-name">Dateibasiert</span>
+                    <span class="feature-desc">Kein Datenbankserver. Inhalte liegen als Markdown-Dateien auf dem Server — leicht zu versionieren, einfach zu deployen.</span>
                 </div>
-                <div class="feature-card">
-                    <p class="feature-icon">[ &lt;&gt; ]</p>
-                    <h3>Flexible Inhaltstypen</h3>
-                    <p>Pages und Collections lassen sich frei definieren — mit eigenen Feldern, Templates und Strukturen. Von Portfolio bis Eventkalender.</p>
+                <div class="feature-row">
+                    <span class="feature-name">Block-Editor</span>
+                    <span class="feature-desc">Text, Bild, Zitat, Code — als strukturierte Blöcke gespeichert. Erweiterbar und portabel.</span>
                 </div>
-                <div class="feature-card">
-                    <p class="feature-icon">[ ¶ ]</p>
-                    <h3>Block-Editor</h3>
-                    <p>Inhalte werden als strukturierte Blöcke gespeichert: Text, Bild, Zitat, Code. Erweiterbar, portabel, sauber.</p>
+                <div class="feature-row">
+                    <span class="feature-name">Inhaltstypen</span>
+                    <span class="feature-desc">Pages und Collections frei definierbar, mit eigenen Feldern, Templates und Strukturen.</span>
                 </div>
-                <div class="feature-card">
-                    <p class="feature-icon">[ i18n ]</p>
-                    <h3>Mehrsprachigkeit</h3>
-                    <p>Gestalt unterstützt mehrere Sprachen ohne Plugins. Inhalte, Panel und URLs lassen sich vollständig lokalisieren.</p>
+                <div class="feature-row">
+                    <span class="feature-name">Mehrsprachigkeit</span>
+                    <span class="feature-desc">Vollständige i18n: Inhalte, Panel-Texte und URLs — ohne externe Plugins.</span>
                 </div>
-                <div class="feature-card">
-                    <p class="feature-icon">[ img ]</p>
-                    <h3>Medienmanagement</h3>
-                    <p>Upload, Verwaltung und Einbettung von Bildern und Dateien direkt im Panel. Thumbnails und Vorschauen inklusive.</p>
+                <div class="feature-row">
+                    <span class="feature-name">Medien</span>
+                    <span class="feature-desc">Upload, Verwaltung und Einbettung direkt im Panel. Thumbnails und Vorschauen inklusive.</span>
                 </div>
-                <div class="feature-card">
-                    <p class="feature-icon">[ + ]</p>
-                    <h3>Plugin-System</h3>
-                    <p>Funktionen lassen sich per Plugin erweitern. Eigene Felder, API-Endpunkte und Panel-Bereiche sind möglich.</p>
+                <div class="feature-row">
+                    <span class="feature-name">Plugins</span>
+                    <span class="feature-desc">Eigene Felder, API-Routen und Panel-Bereiche. Klar definierte Erweiterungspunkte.</span>
                 </div>
             </div>
         </section>
 
-        <!-- Demo Notice -->
-        <section class="demo-notice" style="margin-bottom: var(--space-48px);">
-            <div class="demo-notice-inner">
-                <p class="demo-notice-label">Live-Demo</p>
-                <p class="demo-notice-text">Diese Website läuft auf gestalt. Portfolio, Events, News und Team sind echte Inhalte, die über das Admin-Panel verwaltet werden. Alles, was du siehst, wurde damit gebaut.</p>
-                <a href="<?= url('panel/') ?>" class="btn btn-sm btn-outline">Panel öffnen →</a>
-            </div>
-        </section>
-
-        <!-- Content Types -->
-        <section style="margin-bottom: var(--space-48px);">
+        <!-- Demo Index -->
+        <section class="section-block">
             <div class="section-header">
-                <h2>Inhaltstypen im Demo</h2>
+                <h2>Demo</h2>
+                <span class="section-note">Diese Website läuft auf gestalt.</span>
             </div>
-            <div class="card-grid">
-                <a href="<?= url('/portfolio') ?>" class="overview-card">
-                    <p class="overview-card-label">Collection</p>
-                    <h3>Portfolio</h3>
-                    <p>Projekte mit Bild, Tags, Beschreibung und Detailseite — typischer Anwendungsfall für eine kreative Agentur.</p>
+            <div class="demo-index">
+                <a href="<?= url('/portfolio') ?>" class="demo-index-item">
+                    <span class="demo-index-type">Collection</span>
+                    <span class="demo-index-title">Portfolio</span>
+                    <span class="demo-index-desc">Projekte mit Bild, Tags und Detailseite.</span>
                 </a>
-                <a href="<?= url('/events') ?>" class="overview-card">
-                    <p class="overview-card-label">Collection</p>
-                    <h3>Events</h3>
-                    <p>Termine mit Datum, Ort und Beschreibung. Zeigt, wie datumbasierte Inhalte in gestalt strukturiert werden.</p>
+                <a href="<?= url('/events') ?>" class="demo-index-item">
+                    <span class="demo-index-type">Collection</span>
+                    <span class="demo-index-title">Events</span>
+                    <span class="demo-index-desc">Datumbasierte Einträge mit Ort und Beschreibung.</span>
                 </a>
-                <a href="<?= url('/news') ?>" class="overview-card">
-                    <p class="overview-card-label">Collection</p>
-                    <h3>News & Texte</h3>
-                    <p>Redaktionelle Inhalte mit Block-Editor, Featured Image und Kategorisierung per Tags.</p>
+                <a href="<?= url('/news') ?>" class="demo-index-item">
+                    <span class="demo-index-type">Collection</span>
+                    <span class="demo-index-title">News</span>
+                    <span class="demo-index-desc">Redaktionelle Texte mit Block-Editor und Tags.</span>
                 </a>
-                <a href="<?= url('/team') ?>" class="overview-card">
-                    <p class="overview-card-label">Collection</p>
-                    <h3>Team</h3>
-                    <p>Personenprofile mit Rolle, Bild und Beschreibung — für Studios, Agenturen und kollektive Projekte.</p>
+                <a href="<?= url('/team') ?>" class="demo-index-item">
+                    <span class="demo-index-type">Collection</span>
+                    <span class="demo-index-title">Team</span>
+                    <span class="demo-index-desc">Personenprofile mit Rolle, Bild und Beschreibung.</span>
                 </a>
             </div>
         </section>
 
-        <!-- Philosophy -->
+        <!-- Page Content -->
         <?php if ($page->content('content')): ?>
-        <section style="margin-bottom: var(--space-48px);">
+        <section class="section-block">
             <article class="content">
                 <?= Str::markdown($page->content('content')) ?>
             </article>
         </section>
         <?php endif; ?>
 
-        <!-- CTA Banner -->
-        <section class="cta-banner" style="margin-bottom: var(--space-48px);">
-            <div class="cta-banner-inner">
-                <h2>Selbst ausprobieren</h2>
-                <p>Öffne das Admin-Panel und erlebe gestalt von innen. Inhalte anlegen, bearbeiten, strukturieren — in Echtzeit auf dieser Demo-Website.</p>
-                <div class="cta-banner-actions">
-                    <a href="<?= url('panel/') ?>" class="btn btn-primary">Zum Panel →</a>
-                    <a href="<?= url('/about') ?>" class="btn btn-outline">Mehr über gestalt</a>
-                </div>
-            </div>
+        <!-- CTA -->
+        <section class="home-cta">
+            <a href="<?= url('panel/') ?>" class="btn btn-primary">Panel öffnen →</a>
+            <p>Inhalte anlegen, bearbeiten, strukturieren — in Echtzeit auf dieser Demo-Website.</p>
         </section>
 
     </div>
