@@ -2,99 +2,154 @@
 <?php echo snippet('head', [], true) ?>
 <?php echo snippet('header', [], true) ?>
 
-<main>
-    <div class="container">
+<main id="main-content">
 
-        <!-- Hero -->
-        <header class="hero">
-            <h1><?= htmlspecialchars($page->title(), ENT_QUOTES) ?></h1>
-            <?php if ($page->subtitle()): ?>
-                <p class="subtitle"><?= htmlspecialchars($page->subtitle(), ENT_QUOTES) ?></p>
-            <?php endif; ?>
-            <div class="hero-actions">
-                <a href="<?= url('panel/') ?>" class="btn btn-primary">Panel öffnen →</a>
+    <!-- Hero -->
+    <section class="lp-hero">
+        <div class="container">
+            <span class="lp-eyebrow">gestalt — cms for substance</span>
+            <h1 class="lp-headline"><?= __('lp-hero-headline') ?></h1>
+            <p class="lp-sub"><?= __('lp-hero-sub') ?></p>
+            <div class="lp-hero-actions">
+                <a href="<?= url('panel/') ?>" class="btn btn-primary"><?= __('open-panel') ?> →</a>
+                <a href="<?= url('/portfolio') ?>" class="btn btn-outline"><?= __('explore-demo') ?> →</a>
             </div>
-        </header>
+        </div>
+    </section>
 
-        <!-- Features -->
-        <section class="section-block">
-            <div class="section-header">
-                <h2>Funktionen</h2>
+    <!-- What / For whom -->
+    <section class="lp-intro">
+        <div class="container">
+            <div class="lp-intro-grid">
+                <div class="lp-intro-col">
+                    <h2 class="lp-intro-label"><?= __('lp-what-label') ?></h2>
+                    <p><?= __('lp-what-text') ?></p>
+                </div>
+                <div class="lp-intro-col">
+                    <h2 class="lp-intro-label"><?= __('lp-for-label') ?></h2>
+                    <p><?= __('lp-for-text') ?></p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Pillars -->
+    <section class="lp-pillars">
+        <div class="container">
+            <div class="lp-section-header">
+                <span class="lp-section-label"><?= __('lp-pillars-label') ?></span>
+            </div>
+            <div class="lp-pillars-grid">
+                <div class="lp-pillar">
+                    <span class="lp-pillar-num">01</span>
+                    <h3 class="lp-pillar-name"><?= __('lp-pillar-files-name') ?></h3>
+                    <p class="lp-pillar-desc"><?= __('lp-pillar-files-desc') ?></p>
+                </div>
+                <div class="lp-pillar">
+                    <span class="lp-pillar-num">02</span>
+                    <h3 class="lp-pillar-name"><?= __('lp-pillar-open-name') ?></h3>
+                    <p class="lp-pillar-desc"><?= __('lp-pillar-open-desc') ?></p>
+                </div>
+                <div class="lp-pillar">
+                    <span class="lp-pillar-num">03</span>
+                    <h3 class="lp-pillar-name"><?= __('lp-pillar-focused-name') ?></h3>
+                    <p class="lp-pillar-desc"><?= __('lp-pillar-focused-desc') ?></p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features -->
+    <section class="lp-features">
+        <div class="container">
+            <div class="lp-section-header">
+                <span class="lp-section-label"><?= __('features-heading') ?></span>
             </div>
             <div class="features-table">
                 <div class="feature-row">
-                    <span class="feature-name">Dateibasiert</span>
-                    <span class="feature-desc">Kein Datenbankserver. Inhalte liegen als Markdown-Dateien auf dem Server — leicht zu versionieren, einfach zu deployen.</span>
+                    <span class="feature-name"><?= __('home-feature-files') ?></span>
+                    <span class="feature-desc"><?= __('home-feature-files-desc') ?></span>
                 </div>
                 <div class="feature-row">
-                    <span class="feature-name">Block-Editor</span>
-                    <span class="feature-desc">Text, Bild, Zitat, Code — als strukturierte Blöcke gespeichert. Erweiterbar und portabel.</span>
+                    <span class="feature-name"><?= __('home-feature-blocks') ?></span>
+                    <span class="feature-desc"><?= __('home-feature-blocks-desc') ?></span>
                 </div>
                 <div class="feature-row">
-                    <span class="feature-name">Inhaltstypen</span>
-                    <span class="feature-desc">Pages und Collections frei definierbar, mit eigenen Feldern, Templates und Strukturen.</span>
+                    <span class="feature-name"><?= __('home-feature-types') ?></span>
+                    <span class="feature-desc"><?= __('home-feature-types-desc') ?></span>
                 </div>
                 <div class="feature-row">
-                    <span class="feature-name">Mehrsprachigkeit</span>
-                    <span class="feature-desc">Vollständige i18n: Inhalte, Panel-Texte und URLs — ohne externe Plugins.</span>
+                    <span class="feature-name"><?= __('home-feature-i18n') ?></span>
+                    <span class="feature-desc"><?= __('home-feature-i18n-desc') ?></span>
                 </div>
                 <div class="feature-row">
-                    <span class="feature-name">Medien</span>
-                    <span class="feature-desc">Upload, Verwaltung und Einbettung direkt im Panel. Thumbnails und Vorschauen inklusive.</span>
+                    <span class="feature-name"><?= __('home-feature-media') ?></span>
+                    <span class="feature-desc"><?= __('home-feature-media-desc') ?></span>
                 </div>
                 <div class="feature-row">
-                    <span class="feature-name">Plugins</span>
-                    <span class="feature-desc">Eigene Felder, API-Routen und Panel-Bereiche. Klar definierte Erweiterungspunkte.</span>
+                    <span class="feature-name"><?= __('home-feature-plugins') ?></span>
+                    <span class="feature-desc"><?= __('home-feature-plugins-desc') ?></span>
                 </div>
             </div>
-        </section>
+        </div>
+    </section>
 
-        <!-- Demo Index -->
-        <section class="section-block">
-            <div class="section-header">
-                <h2>Demo</h2>
-                <span class="section-note">Diese Website läuft auf gestalt.</span>
+    <!-- Demo -->
+    <section class="lp-demo">
+        <div class="container">
+            <div class="lp-section-header">
+                <span class="lp-section-label"><?= __('demo-heading') ?></span>
+                <span class="lp-section-note"><?= __('lp-demo-intro') ?></span>
             </div>
             <div class="demo-index">
                 <a href="<?= url('/portfolio') ?>" class="demo-index-item">
                     <span class="demo-index-type">Collection</span>
-                    <span class="demo-index-title">Portfolio</span>
-                    <span class="demo-index-desc">Projekte mit Bild, Tags und Detailseite.</span>
+                    <span class="demo-index-title"><?= __('nav-portfolio') ?></span>
+                    <span class="demo-index-desc"><?= __('demo-portfolio-desc') ?></span>
                 </a>
                 <a href="<?= url('/events') ?>" class="demo-index-item">
                     <span class="demo-index-type">Collection</span>
-                    <span class="demo-index-title">Events</span>
-                    <span class="demo-index-desc">Datumbasierte Einträge mit Ort und Beschreibung.</span>
+                    <span class="demo-index-title"><?= __('nav-events') ?></span>
+                    <span class="demo-index-desc"><?= __('demo-events-desc') ?></span>
                 </a>
                 <a href="<?= url('/news') ?>" class="demo-index-item">
                     <span class="demo-index-type">Collection</span>
-                    <span class="demo-index-title">News</span>
-                    <span class="demo-index-desc">Redaktionelle Texte mit Block-Editor und Tags.</span>
+                    <span class="demo-index-title"><?= __('nav-news') ?></span>
+                    <span class="demo-index-desc"><?= __('demo-news-desc') ?></span>
                 </a>
                 <a href="<?= url('/team') ?>" class="demo-index-item">
                     <span class="demo-index-type">Collection</span>
                     <span class="demo-index-title">Team</span>
-                    <span class="demo-index-desc">Personenprofile mit Rolle, Bild und Beschreibung.</span>
+                    <span class="demo-index-desc"><?= __('demo-team-desc') ?></span>
                 </a>
             </div>
-        </section>
+        </div>
+    </section>
 
-        <!-- Page Content -->
-        <?php if ($page->content('content')): ?>
-        <section class="section-block">
+    <!-- CMS Page Content -->
+    <?php if ($page->content('content')): ?>
+    <section class="lp-content">
+        <div class="container">
             <article class="content">
                 <?= Str::markdown($page->content('content')) ?>
             </article>
-        </section>
-        <?php endif; ?>
+        </div>
+    </section>
+    <?php endif; ?>
 
-        <!-- CTA -->
-        <section class="home-cta">
-            <a href="<?= url('panel/') ?>" class="btn btn-primary">Panel öffnen →</a>
-            <p>Inhalte anlegen, bearbeiten, strukturieren — in Echtzeit auf dieser Demo-Website.</p>
-        </section>
+    <!-- CTA -->
+    <section class="lp-cta">
+        <div class="container">
+            <p class="lp-cta-eyebrow">gestalt</p>
+            <h2 class="lp-cta-headline"><?= __('lp-cta-headline') ?></h2>
+            <p class="lp-cta-sub"><?= __('lp-cta-sub') ?></p>
+            <div class="lp-cta-actions">
+                <a href="<?= url('panel/') ?>" class="btn btn-primary"><?= __('open-panel') ?> →</a>
+                <a href="<?= url('/portfolio') ?>" class="btn btn-outline"><?= __('explore-demo') ?> →</a>
+            </div>
+        </div>
+    </section>
 
-    </div>
 </main>
 
 <?php echo snippet('footer', [], true) ?>

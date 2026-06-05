@@ -89,6 +89,21 @@ if ($locale !== null) {
     }
 }
 
+// Fallback: if locale-filtered lookup failed, try unfiltered entries
+// This handles entries without locale suffixes (e.g. "2024-02-15.my-entry.md")
+if (!$entry && $locale !== null) {
+    if ($entryId !== '') {
+        $entry = $collection->entries()->findById($entryId);
+        // Fallback: try as slug in case entryId contains only slug part
+        if (!$entry) {
+            $entry = $collection->find(Sanitizer::slug($entryId));
+        }
+    }
+    if (!$entry && $slug !== '') {
+        $entry = $collection->find(Sanitizer::slug($slug));
+    }
+}
+
 if (!$entry) {
     http_response_code(404);
     echo json_encode(['success' => false, 'message' => 'entry not found.']);

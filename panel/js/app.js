@@ -1636,7 +1636,6 @@
      */
     function renderPageLocaleTabs(page) {
         const locales = store.get('availableLocales') || [];
-        console.log('[LOCALE-DEBUG] renderPageLocaleTabs: page', page?.slug, 'locales:', JSON.stringify(locales), 'length:', locales.length);
         if (locales.length <= 1) return '';
 
         const translations = page.translations || {};
@@ -3674,7 +3673,6 @@
      */
     function renderEntryLocaleTabs(entryData, collectionName, entryId) {
         const locales = store.get('availableLocales') || [];
-        console.log('[LOCALE-DEBUG] renderEntryLocaleTabs: collection', collectionName, 'entryId:', entryId, 'locales:', JSON.stringify(locales), 'length:', locales.length);
         if (locales.length <= 1) return '';
 
         const translations = (entryData && entryData.translations) || {};
@@ -3709,11 +3707,17 @@
     window.switchEntryLocale = async function(collectionName, entryId, targetLocale) {
         showLoading();
         try {
-            await store.setLocale(targetLocale);
+            const localeResult = await store.setLocale(targetLocale);
+
+            if (localeResult !== true) {
+                // Locale not in availableLocales — continue but the API may return different results
+            }
+
             await store.loadEntry(collectionName, entryId);
+
             const formSchema = store.get('collectionFormSchema') || {};
             const entry = store.get('currentEntry') || {};
-            
+
             if (entry) {
                 contentArea.innerHTML = renderEntryForm(formSchema, entry, collectionName, entryId);
                 initAllEntryBlockFields();
@@ -3736,6 +3740,8 @@
                 document.getElementById('save-entry-btn')?.addEventListener('click', () => saveEntry(collectionName, entryId));
                 captureFormSnapshot();
                 showToast(`Switched to ${targetLocale}`, 'info', 2000);
+            } else {
+                showToast('No translation exists for this locale.', 'warning', 3000);
             }
         } catch (err) {
             showToast(`Error switching locale: ${err.message}`, 'error');
@@ -3792,7 +3798,9 @@
         setActiveNav('collections');
         pageTitle.textContent = 'Collections';
         setBreadcrumbs([{ label: 'Collections', href: '#/collections' }, { label: name }]);
-        await store.loadCollection(name);
+
+        // Load collection data and available locales in parallel
+        await Promise.all([store.loadCollection(name), store.loadLocales()]);
 
         const collection = store.get('currentCollection') || {};
         const entries = store.get('entries') || [];
@@ -3965,10 +3973,12 @@
             { label: entryId }
         ]);
 
-        // Load collection for formSchema
-        await store.loadCollection(name);
-        // Load entry data
-        await store.loadEntry(name, entryId);
+        // Load locales first so currentLocale is set before loading the entry
+        await store.loadLocales();
+        await Promise.all([
+            store.loadCollection(name),
+            store.loadEntry(name, entryId)
+        ]);
 
         const formSchema = store.get('collectionFormSchema') || {};
         const entry = store.get('currentEntry') || {};
@@ -6433,14 +6443,10 @@
         const switcher = document.getElementById('locale-switcher');
         if (!switcher) return;
 
-        console.log('[LOCALE-DEBUG] initLocaleSwitcher: starting, availableLocales before load:', store.get('availableLocales'));
-
         // Load locale configuration
         const data = await store.loadLocales();
-        console.log('[LOCALE-DEBUG] initLocaleSwitcher: after loadLocales(), data:', JSON.stringify(data), 'availableLocales:', store.get('availableLocales'));
         if (!data || !data.locales || data.locales.length <= 1) {
             // Hide switcher if only one locale or no config
-            console.log('[LOCALE-DEBUG] initLocaleSwitcher: hiding switcher (locales.length <= 1 or no data)');
             switcher.style.display = 'none';
             return;
         }
@@ -6450,13 +6456,15 @@
 
         // Button click handler
         const btn = switcher.querySelector('.locale-switcher-btn');
-        btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const dropdown = switcher.querySelector('.locale-switcher-dropdown');
-            const isOpen = dropdown.style.display !== 'none';
-            dropdown.style.display = isOpen ? 'none' : 'block';
-            btn.setAttribute('aria-expanded', String(!isOpen));
-        });
+        if (btn) {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const dropdown = switcher.querySelector('.locale-switcher-dropdown');
+                const isOpen = dropdown.style.display !== 'none';
+                dropdown.style.display = isOpen ? 'none' : 'block';
+                btn.setAttribute('aria-expanded', String(!isOpen));
+            });
+        }
 
         // Close dropdown on outside click
         document.addEventListener('click', (e) => {
@@ -6513,8 +6521,14 @@
     }
 
     // Subscribe to locale changes to re-render the dropdown
+    let _localeSubscribing = false;
     store.subscribe(() => {
-        renderLocaleDropdown();
+        if (_localeSubscribing) return;
+        _localeSubscribing = true;
+        requestAnimationFrame(() => {
+            renderLocaleDropdown();
+            _localeSubscribing = false;
+        });
     });
 
     // ── Init ─────────────────────────────────────────────────

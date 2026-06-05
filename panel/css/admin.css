@@ -6,7 +6,7 @@
 @font-face {
     font-family: 'Martian Mono';
     font-style: normal;
-    font-weight: 400;
+    font-weight: 300;
     font-stretch: 100%;
     font-display: swap;
     src: url('../fonts/MartianMono-Light-latin-ext.woff2') format('woff2');
@@ -15,7 +15,7 @@
 @font-face {
     font-family: 'Martian Mono';
     font-style: normal;
-    font-weight: 400;
+    font-weight: 300;
     font-stretch: 100%;
     font-display: swap;
     src: url('../fonts/MartianMono-Light-latin.woff2') format('woff2');

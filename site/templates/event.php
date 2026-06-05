@@ -4,7 +4,7 @@
 
 <main class="container">
     <nav class="breadcrumb">
-        <a href="<?= $collection->url() ?>">Events</a>
+        <a href="<?= $collection->url() ?>"><?= htmlspecialchars($collection->name(), ENT_QUOTES) ?></a>
         <span class="breadcrumb-sep">/</span>
         <span><?= htmlspecialchars($entry->title(), ENT_QUOTES) ?></span>
     </nav>
@@ -21,7 +21,7 @@
                     <span>— <?= htmlspecialchars($entry->get('location'), ENT_QUOTES) ?></span>
                 <?php endif; ?>
                 <?php if ($entry->get('startTime', '') && $entry->get('endTime', '')): ?>
-                    <span><?= htmlspecialchars($entry->get('startTime'), ENT_QUOTES) ?>–<?= htmlspecialchars($entry->get('endTime'), ENT_QUOTES) ?> Uhr</span>
+                    <span><?= htmlspecialchars($entry->get('startTime'), ENT_QUOTES) ?>–<?= htmlspecialchars($entry->get('endTime'), ENT_QUOTES) ?></span>
                 <?php endif; ?>
                 <?php if ($entry->tags()): ?>
                     <?php foreach ($entry->tags() as $tag): ?>
@@ -50,21 +50,21 @@
         </div>
 
         <?php if ($entry->get('organizer', '') || $entry->get('price', '')): ?>
-            <div style="margin-top: var(--space-32px); padding-top: var(--space-24px); border-top: 1px solid var(--color-border-subtle);">
+            <div class="entry-info">
                 <div class="entry-meta">
                     <?php if ($entry->get('organizer', '')): ?>
-                        <span>Veranstalter: <strong><?= htmlspecialchars($entry->get('organizer'), ENT_QUOTES) ?></strong></span>
+                        <span><?= __('organizer') ?>: <strong><?= htmlspecialchars($entry->get('organizer'), ENT_QUOTES) ?></strong></span>
                     <?php endif; ?>
                     <?php if ($entry->get('price', '') !== ''): ?>
-                        <span>Eintritt: <strong><?= $entry->get('price') == 0 ? 'Kostenlos' : htmlspecialchars($entry->get('price') . ' €', ENT_QUOTES) ?></strong></span>
+                        <span><?= __('admission') ?>: <strong><?= $entry->get('price') == 0 ? __('free-admission') : htmlspecialchars($entry->get('price') . ' €', ENT_QUOTES) ?></strong></span>
                     <?php endif; ?>
                 </div>
             </div>
         <?php endif; ?>
     </article>
 
-    <div style="margin-top: var(--space-32px);">
-        <a href="<?= $collection->url() ?>" class="btn btn-outline">&larr; Alle Events</a>
+    <div class="entry-back">
+        <a href="<?= $collection->url() ?>" class="btn btn-outline">&larr; <?= __('back-to-events') ?></a>
     </div>
 </main>
 

@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### API
+
+#### Fixed
+
+- **Entries show endpoint locale fallback** ([`api/entries/show.php`](api/entries/show.php)) — Added fallback to unfiltered entries when a locale-specific variant is not found. This fixes 404 errors for entry files without locale suffixes (e.g. `2024-02-15.interview-schriftgestaltung.md`) when requesting a specific locale. The endpoint now falls back to the base entry file if no locale-matched variant exists in `Collection::getEntries($locale)`.
+
+### Panel
+
+#### Fixed
+
+- **Debug logs in locale switching** ([`panel/js/app.js`](panel/js/app.js)) — Removed all `[DEBUG switchEntryLocale]` console.log/console.warn/console.error statements from `switchEntryLocale()` function.
+
 ### Documentation
 
 #### Changed

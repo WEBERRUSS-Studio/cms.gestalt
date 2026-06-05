@@ -37,7 +37,9 @@ class Entry
 
     protected function load(): void
     {
-        $locale = $GLOBALS['locale'] ?? config('site.language', 'en');
+        // Use the entry's own locale (set from filename or constructor param),
+        // falling back to the global locale only when no entry-specific locale exists.
+        $locale = $this->locale ?? ($GLOBALS['locale'] ?? config('site.language', 'en'));
         $cacheKey = 'entry:' . ($this->collection ? $this->collection->slug() : 'unknown') . ':' . $this->filename . ':' . $locale;
 
         if (cache_enabled()) {

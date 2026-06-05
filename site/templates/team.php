@@ -1,18 +1,18 @@
 <?php echo snippet('head', [], true) ?>
 <?php echo snippet('header', [], true) ?>
 
-<main class="container">
+<main id="main-content" class="container">
     <header class="collection-header">
-        <h1>Team</h1>
-        <p>Gestalterinnen und Gestalter hinter gestalt</p>
+        <h1><?= htmlspecialchars($collection->name(), ENT_QUOTES) ?></h1>
+        <p><?= __('team-subtitle') ?></p>
     </header>
 
     <?php if ($entries->isEmpty()): ?>
         <div class="empty-state">
-            <p>Noch keine Teammitglieder eingetragen.</p>
+            <p><?= __('no-team-members') ?></p>
         </div>
     <?php else: ?>
-        <div class="card-grid card-grid-3" style="margin-bottom: var(--space-48px);">
+        <div class="card-grid card-grid-3">
             <?php foreach ($entries as $member): ?>
                 <a href="<?= $member->url() ?>" class="collection-card member-card">
                     <div class="card-image">

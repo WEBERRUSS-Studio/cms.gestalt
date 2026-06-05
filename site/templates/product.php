@@ -2,12 +2,12 @@
 <?php echo snippet('head', [], true) ?>
 <?php echo snippet('header', [], true) ?>
 
-<main class="container">
+<main id="main-content" class="container">
 
     <nav class="breadcrumb">
         <a href="<?= $collection->url() ?>"><?= htmlspecialchars($collection->name(), ENT_QUOTES) ?></a>
-        <span class="breadcrumb-separator">&rsaquo;</span>
-        <span class="breadcrumb-current"><?= htmlspecialchars($entry->title(), ENT_QUOTES) ?></span>
+        <span class="breadcrumb-sep">/</span>
+        <span><?= htmlspecialchars($entry->title(), ENT_QUOTES) ?></span>
     </nav>
 
     <article class="entry-single">
@@ -20,13 +20,13 @@
                 <?php endif; ?>
                 <?php if ($entry->get('price', '')): ?>
                     <span class="entry-price">
-                        ab <?= htmlspecialchars($entry->get('price'), ENT_QUOTES) ?>
+                        <?= __('price-from') ?> <?= htmlspecialchars($entry->get('price'), ENT_QUOTES) ?>
                         <?= htmlspecialchars($entry->get('currency', ''), ENT_QUOTES) ?>
                     </span>
                 <?php endif; ?>
                 <?php if ($entry->get('inStock', '') !== ''): ?>
                     <span class="entry-availability <?= $entry->get('inStock') === 'true' ? 'entry-availability--in' : 'entry-availability--out' ?>">
-                        <?= $entry->get('inStock') === 'true' ? 'Verfügbar' : 'Nicht verfügbar' ?>
+                        <?= $entry->get('inStock') === 'true' ? __('in-stock') : __('out-of-stock') ?>
                     </span>
                 <?php endif; ?>
             </div>
@@ -48,7 +48,7 @@
 
         <?php if ($entry->get('features', '')): ?>
             <section class="entry-features">
-                <h2>Features</h2>
+                <h2><?= __('product-features') ?></h2>
                 <ul>
                     <?php foreach (explode(',', $entry->get('features')) as $feature): ?>
                         <li><?= htmlspecialchars(trim($feature), ENT_QUOTES) ?></li>

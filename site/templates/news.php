@@ -1,21 +1,21 @@
 <?php echo snippet('head', [], true) ?>
 <?php echo snippet('header', [], true) ?>
 
-<main class="container">
+<main id="main-content" class="container">
     <header class="collection-header">
-        <h1>News & Kritik</h1>
-        <p>Interviews, Rezensionen, Werkschauen und Berichte aus der visuellen Kultur</p>
+        <h1><?= htmlspecialchars($collection->name(), ENT_QUOTES) ?></h1>
+        <p><?= __('news-subtitle') ?></p>
     </header>
 
     <?php if ($entries->isEmpty()): ?>
         <div class="empty-state">
-            <p>Noch keine Beiträge vorhanden.</p>
+            <p><?= __('no-entries') ?></p>
         </div>
     <?php else: ?>
-        <div class="card-grid" style="margin-bottom: var(--space-48px);">
+        <div class="card-grid">
             <?php foreach ($entries as $item): ?>
                 <a href="<?= $item->url() ?>" class="collection-card">
-                    <div class="card-body" style="padding: var(--space-24px);">
+                    <div class="card-body">
                         <div class="card-meta">
                             <?php if ($item->get('date', '')): ?>
                                 <time class="card-date" datetime="<?= htmlspecialchars($item->get('date'), ENT_QUOTES) ?>">
