@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+#### Core
+
+- **Page storage model** ([`core/pages/page.php`](core/pages/page.php)) — `cloneToLocale()` now writes per-locale files (`index.{locale}.md`) in the existing page directory instead of creating locale-suffixed directories (e.g., `01.about/index.en.md` instead of `01.about.en/index.md`). This aligns the Page model with the Entry model for consistent multilingual storage. `scanChildren()` now detects any `index*.md` content file via a new `hasContentFile()` helper, ensuring pages with only translated versions are still recognized during directory scanning.
+
 ### Added
 
 #### Internationalization (i18n)

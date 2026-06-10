@@ -11,9 +11,23 @@ declare(strict_types=1);
 require_once __DIR__ . '/../bootstrap.php';
 
 header('Content-Type: application/json');
-Auth::requirePermission('entry.create');
 
 $request = Request::create();
+if ($request->method() !== 'POST') {
+    JsonResponse::methodNotAllowed();
+    exit;
+}
+
+Auth::requirePermission('entry.create');
+Csrf::require();
+
+// Rate limit: 10 bulk operations per 60 seconds
+if (!RateLimiter::attempt('entry-bulk-translate', 10, 60)) {
+    http_response_code(429);
+    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
+    exit;
+}
+
 $collectionName = Sanitizer::slug($request->post('collection', $request->get('collection', '')));
 $targetLocale = Sanitizer::slug($request->post('targetLocale', $request->get('targetLocale', '')));
 $itemsJson = $request->post('items', $request->get('items', '[]'));

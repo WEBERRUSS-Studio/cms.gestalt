@@ -7,12 +7,22 @@
     <!-- Hero -->
     <section class="lp-hero">
         <div class="container">
-            <span class="lp-eyebrow">gestalt — cms for substance</span>
             <h1 class="lp-headline"><?= __('lp-hero-headline') ?></h1>
-            <p class="lp-sub"><?= __('lp-hero-sub') ?></p>
-            <div class="lp-hero-actions">
-                <a href="<?= url('panel/') ?>" class="btn btn-primary"><?= __('open-panel') ?> →</a>
-                <a href="<?= url('/portfolio') ?>" class="btn btn-outline"><?= __('explore-demo') ?> →</a>
+            <div class="lp-hero-lower">
+                <div class="lp-hero-lead">
+                    <p class="lp-sub"><?= __('lp-hero-sub') ?></p>
+                    <div class="lp-hero-actions">
+                        <a href="<?= url('panel/') ?>" class="btn btn-primary"><?= __('open-panel') ?> →</a>
+                        <a href="<?= url('/portfolio') ?>" class="btn btn-outline"><?= __('explore-demo') ?> →</a>
+                    </div>
+                </div>
+                <ul class="lp-hero-facts">
+                    <li>Flat-file, keine Datenbank</li>
+                    <li>Open source, MIT</li>
+                    <li>PHP vanilla, kein Framework</li>
+                    <li>Mehrsprachig im Core</li>
+                    <li>Erweiterbar durch Plugins</li>
+                </ul>
             </div>
         </div>
     </section>
