@@ -6,6 +6,19 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+#### Internationalization (i18n)
+
+- **Backend UI translations bridge** — Complete system for delivering server-side translation files (`site/translations/{locale}.json`) to the browser SPA, eliminating hardcoded English strings in the panel.
+- **UI Translations API endpoint** ([`api/locales/ui.php`](api/locales/ui.php)) — New GET `/api/locales/ui.php?locale=en` endpoint that delivers UI translations as JSON to the browser. Supports session-based locale detection and fallback chain (current locale → fallback → raw key).
+- **Translation Diff API endpoint** ([`api/locales/diff.php`](api/locales/diff.php)) — New GET `/api/locales/diff.php?source=en&target=de` endpoint for comparing translation files between locales. Returns coverage statistics and lists of missing/extra keys per locale. Requires `site.settings` permission.
+- **Client-side i18n class** ([`panel/js/i18n.js`](panel/js/i18n.js)) — New `I18n` class with `t(key, params)` function supporting fallback chain, placeholder interpolation (`:placeholder` syntax), and missing translation detection (console warnings + visual red outline marker via `.translation-missing` CSS class).
+- **Translation-aware store** ([`panel/js/store.js`](panel/js/store.js)) — `setLocale()` is now async, loading translations and refreshing all data on language switch. Added `loadTranslations(locale)` and `refreshAllData()` methods. State now includes `uiTranslations` object.
+- **API client translation methods** ([`panel/js/api.js`](panel/js/api.js)) — New `getUITranslations(locale)` and `getTranslationDiff(source, target)` methods for fetching translations and comparing locale coverage.
+- **Translation Dashboard** (`#/translations` route in [`panel/js/app.js`](panel/js/app.js)) — New dashboard page showing translation coverage per locale with progress bars, key counts (total/translated/missing), and expandable lists of missing keys. Accessible via Site Settings → Translations. Requires `site.settings` permission.
+- **Translation Dashboard CSS** ([`panel/css/admin.css`](panel/css/admin.css)) — Styles for `.translation-dashboard`, `.translation-stat-card`, `.progress-bar`, `.progress-fill`, `.missing-keys-details`, and related classes.
+- **Missing translation visual marker** ([`panel/css/admin.css`](panel/css/admin.css)) — `.translation-missing` CSS class with red outline and tooltip, automatically applied to elements with untranslated `data-i18n` attributes.
+- **Translation keys for dashboard UI** ([`site/translations/en.json`](site/translations/en.json), [`site/translations/de.json`](site/translations/de.json)) — New keys: `translation-dashboard-title`, `translation-coverage-title`, `total-keys`, `translated`, `missing-translations`, `locale-label`, `coverage-label`, `compare-locales`, `source-language`, `target-language`, `no-missing-keys`, `key-label`, `source-value-label`.
+
 #### Marketplace Integration
 
 - **Marketplace client class** ([`core/plugins/marketplace.php`](core/plugins/marketplace.php)) — New `Marketplace` class in the `gestalt\plugins` namespace for communicating with a central plugin repository. Provides four public methods:

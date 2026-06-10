@@ -4090,6 +4090,100 @@
         renderPageTranslationOverview(overview || {});
     });
 
+    router.register('#/translations', async () => {
+        if (!store.can('site.settings')) {
+            pageTitle.textContent = 'Access Denied';
+            contentArea.innerHTML = '<p class="text-center">You do not have permission to access the translation dashboard.</p>';
+            return;
+        }
+        setActiveNav('settings');
+        pageTitle.textContent = i18n.t('translation-dashboard-title');
+        setBreadcrumbs([
+            { label: 'Site Settings', href: '#/site' },
+            { label: i18n.t('translation-dashboard-title') }
+        ]);
+        showLoading();
+
+        try {
+            const locales = store.get('availableLocales') || [];
+            const localeCodes = locales.map(l => l.code);
+
+            if (localeCodes.length < 2) {
+                contentArea.innerHTML = `
+                    <div class="translation-dashboard">
+                        <p>${i18n.t('no-missing-keys')}</p>
+                        <p class="text-muted">${i18n.t('compare-locales')} — ${i18n.t('locale-label')}: ${locales.map(l => l.name).join(', ')}</p>
+                    </div>`;
+                hideLoading();
+                return;
+            }
+
+            const sourceLocale = localeCodes[0];
+            let html = `
+                <div class="translation-dashboard">
+                    <h2>${i18n.t('translation-coverage-title')}</h2>
+                    <div class="translation-stats">`;
+
+            // Fetch diff for each target locale against the source (default) locale
+            const diffs = await Promise.all(
+                localeCodes.slice(1).map(target => api.getTranslationDiff(sourceLocale, target))
+            );
+
+            for (let i = 0; i < diffs.length; i++) {
+                const diff = diffs[i];
+                const target = localeCodes.slice(1)[i];
+                const data = diff?.data || {};
+                const totalKeys = data.total_keys || 0;
+                const translatedKeys = data.translated_keys || 0;
+                const missingKeys = data.missing_keys || [];
+                const coveragePercent = data.coverage_percent || 0;
+                const localeName = locales.find(l => l.code === target)?.name || target;
+
+                html += `
+                        <div class="translation-stat-card">
+                            <div class="translation-stat-header">
+                                <h3>${escapeHtml(localeName)}</h3>
+                                <span class="coverage-percent">${coveragePercent}%</span>
+                            </div>
+                            <div class="progress-bar" role="progressbar" aria-valuenow="${coveragePercent}" aria-valuemin="0" aria-valuemax="100">
+                                <div class="progress-fill" style="width: ${coveragePercent}%"></div>
+                            </div>
+                            <div class="translation-stat-details">
+                                <span>${i18n.t('total-keys')}: ${totalKeys}</span>
+                                <span>${i18n.t('translated')}: ${translatedKeys}</span>
+                                <span>${i18n.t('missing-translations')}: ${missingKeys.length}</span>
+                            </div>`;
+
+                if (missingKeys.length > 0) {
+                    html += `<details class="missing-keys-details">
+                                <summary>Show missing (${missingKeys.length})</summary>
+                                <ul class="missing-keys-list">`;
+                    const maxShow = Math.min(missingKeys.length, 20);
+                    for (let j = 0; j < maxShow; j++) {
+                        html += `<li><code>${escapeHtml(missingKeys[j].key)}</code></li>`;
+                    }
+                    if (missingKeys.length > maxShow) {
+                        html += `<li class="more-keys">... and ${missingKeys.length - maxShow} more</li>`;
+                    }
+                    html += `</ul>
+                            </details>`;
+                }
+
+                html += `</div>`;
+            }
+
+            html += `
+                    </div>
+                </div>`;
+
+            contentArea.innerHTML = html;
+        } catch (err) {
+            contentArea.innerHTML = `<div class="alert alert-error">Failed to load translation dashboard: ${escapeHtml(err.message)}</div>`;
+        } finally {
+            hideLoading();
+        }
+    });
+
     // ── Collection Translation Overview Renderer ──────────────
 
     function renderCollectionTranslationOverview(collectionName, collection, overview) {
