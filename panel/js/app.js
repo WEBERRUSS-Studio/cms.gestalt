@@ -3698,9 +3698,11 @@
     window.switchEntryLocale = async function(collectionName, entryId, targetLocale) {
         showLoading();
         try {
-            await store.setLocale(targetLocale);
-            // store.setLocale calls router.refresh() which re-runs the route handler
-            // with the new locale — no manual re-render needed (avoids duplicate event listeners)
+            const ok = await store.setLocale(targetLocale);
+            if (ok === false) {
+                showToast(`Cannot switch to "${targetLocale}" — please reload the page.`, 'warning', 4000);
+            }
+            // router.refresh() called inside setLocale on success
         } catch (err) {
             showToast(`Error switching locale: ${err.message}`, 'error');
         } finally {
@@ -3817,7 +3819,7 @@
                 const title = entry.title || entry.slug || 'Untitled';
                 const date = entry.date || '';
                 const status = entry.status || 'draft';
-                const entryId = entry.slug || entry.id || '';
+                const entryId = entry.base_id || entry.slug || entry.id || '';
                 tableHtml += `
                     <tr>
                         <td><input type="checkbox" class="entry-checkbox" data-entry-id="${escapeHtml(entryId)}" onchange="toggleEntrySelection('${escapeHtml(entryId)}', this.checked)"></td>
@@ -3949,8 +3951,11 @@
             { label: entryId }
         ]);
 
-        // Load locales first so currentLocale is set before loading the entry
-        await store.loadLocales();
+        // Only reload locales when not yet populated — avoids resetting currentLocale
+        // after store.setLocale has already set the desired locale via router.refresh()
+        if (!store.get('availableLocales')?.length) {
+            await store.loadLocales();
+        }
         await Promise.all([
             store.loadCollection(name),
             store.loadEntry(name, entryId)
@@ -3986,7 +3991,9 @@
                 });
             }
 
-            document.getElementById('save-entry-btn')?.addEventListener('click', () => saveEntry(name, entryId));
+            // Use base_id (without locale suffix) for save — ensures correct file is updated
+            const saveId = store.get('currentEntry')?.base_id || entryId;
+            document.getElementById('save-entry-btn')?.addEventListener('click', () => saveEntry(name, saveId));
             captureFormSnapshot();
         } else {
             const currentLocale = store.get('currentLocale') || 'en';
@@ -6423,7 +6430,7 @@
                     const title = entry.title || entry.slug || 'Untitled';
                     const date = entry.date || '';
                     const status = entry.status || 'draft';
-                    const entryId = entry.slug || entry.id || '';
+                    const entryId = entry.base_id || entry.slug || entry.id || '';
                     html += `
                         <tr>
                             <td>

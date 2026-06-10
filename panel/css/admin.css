@@ -1538,8 +1538,8 @@ body {
 
 .entry-status {
     display: inline-block;
-    padding: var(--space-8px) var(--space-12px);
-    border-radius: var(--space-4px);
+    padding: var(--space-4px) var(--space-8px);
+    border-radius: var(--space-8px);
     font-size: var(--font-size-sm);
     font-weight: var(--font-weight);
     text-transform: uppercase;

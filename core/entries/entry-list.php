@@ -343,15 +343,18 @@ class EntryList implements \IteratorAggregate, \Countable
     /**
      * Find an entry by base ID, ignoring locale suffix.
      *
-     * When a locale-filtered EntryList is searched, entry IDs include the
-     * locale suffix (e.g. "2024-02-15.my-entry.en") but the caller passes
-     * the base ID without suffix ("2024-02-15.my-entry"). This method
-     * strips known locale suffixes before comparing.
+     * Normalizes both the search ID and each entry ID by stripping locale
+     * suffixes before comparing, so IDs like "2024-02-15.my-entry.en" and
+     * "2024-02-15.my-entry" both resolve to the same base entry.
      */
     public function findByBaseId(string $id): ?Entry
     {
         $availableLocales = config('locale.available_locales', ['en']);
         $localePattern = implode('|', array_map('preg_quote', $availableLocales));
+        $pattern = '/\.(' . $localePattern . ')$/';
+
+        // Normalize the search ID as well (caller may pass a locale-suffixed ID)
+        $normalizedSearchId = preg_replace($pattern, '', $id);
 
         foreach ($this->entries as $entry) {
             if (!$entry instanceof Entry) {
@@ -361,9 +364,8 @@ class EntryList implements \IteratorAggregate, \Countable
             if ($entryId === $id) {
                 return $entry;
             }
-            // Strip locale suffix and compare base
-            $baseId = preg_replace('/\.(' . $localePattern . ')$/', '', $entryId);
-            if ($baseId === $id) {
+            $normalizedEntryId = preg_replace($pattern, '', $entryId);
+            if ($normalizedEntryId === $normalizedSearchId) {
                 return $entry;
             }
         }
