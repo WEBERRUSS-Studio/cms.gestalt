@@ -24,7 +24,7 @@ if ($request->method() !== 'POST' && $request->method() !== 'PUT') {
 Csrf::require();
 
 $collectionName = Sanitizer::slug($request->post('collection', ''));
-$entryId = Sanitizer::slug($request->post('entryId', $request->post('_slug', '')));
+$entryId = Sanitizer::entryId($request->post('entryId', $request->post('_slug', '')));
 $locale = $request->post('locale', null);
 $title = $request->post('title', null) !== null ? Sanitizer::string($request->post('title'), 255) : null;
 $date = $request->post('date', null);

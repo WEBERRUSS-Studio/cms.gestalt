@@ -101,7 +101,7 @@ try {
                 'missing' => $missingKeys,
                 'extra' => $extraKeys,
             ],
-        ]);
+        ])->send();
     } else {
         // No target specified - return diff for all locales against source
         $allDiffs = [];
@@ -147,15 +147,15 @@ try {
                 'source_locale' => $sourceLocale,
                 'locales' => $allDiffs,
             ],
-        ]);
+        ])->send();
     }
 
 } catch (Exception $e) {
     // Log error internally, return generic message externally
     error_log('Translation Diff API Error: ' . $e->getMessage());
-    
+
     Response::json([
         'success' => false,
         'error' => 'Failed to compare translations.',
-    ], 500);
+    ], 500)->send();
 }

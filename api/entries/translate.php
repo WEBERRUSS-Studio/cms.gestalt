@@ -24,7 +24,7 @@ if ($request->method() !== 'POST') {
 Csrf::require();
 
 $collectionName = Sanitizer::slug($request->post('collection', ''));
-$entryId = Sanitizer::slug($request->post('entryId', $request->post('_slug', '')));
+$entryId = Sanitizer::entryId($request->post('entryId', $request->post('_slug', '')));
 $targetLocale = $request->post('targetLocale', $request->post('locale', null));
 
 if ($collectionName === '') {

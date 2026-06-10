@@ -31,6 +31,19 @@ class Sanitizer
         return Str::slug($input);
     }
 
+    /**
+     * Sanitize an entry ID (filename without extension).
+     *
+     * Allows lowercase letters, digits, hyphens, and dots so that
+     * dated entries like "2024-02-15.my-entry" are preserved correctly.
+     * Slug-sanitization must NOT be used here because it replaces dots
+     * with hyphens, breaking the date-prefix filename convention.
+     */
+    public static function entryId(string $input): string
+    {
+        return basename(preg_replace('/[^a-z0-9\-\.]/', '', strtolower(trim($input))));
+    }
+
     public static function html(string $input, array $allowedTags = []): string
     {
         if (empty($allowedTags)) {

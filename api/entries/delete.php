@@ -24,7 +24,7 @@ if ($request->method() !== 'POST' && $request->method() !== 'DELETE') {
 Csrf::require();
 
 $collectionName = Sanitizer::slug($request->post('collection', ''));
-$entryId = Sanitizer::slug($request->post('entryId', $request->post('_slug', '')));
+$entryId = Sanitizer::entryId($request->post('entryId', $request->post('_slug', '')));
 
 if ($collectionName === '') {
     http_response_code(400);

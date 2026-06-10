@@ -5,46 +5,51 @@
 default
 
 === content
-## Was ist gestalt?
+## Ein editoriales Werkzeug für Inhalte, Design und Typografie.
 
-gestalt ist ein dateibasiertes Content Management System — entwickelt für Designerinnen, Designer, Agenturen und kreative Studios, die ihre Inhalte klar strukturieren und einfach pflegen wollen.
+gestalt ist mehr als nur ein CMS. Es ist ein Statement für eine digitale Kultur, in der Ästhetik, Funktionalität und technische Klarheit Hand in Hand gehen. Entwickelt für Designerinnen, Designer, Agenturen und kreative Studios, die ihre Inhalte nicht nur verwalten, sondern kuratieren wollen.
 
-Statt einer Datenbank arbeitet gestalt mit Markdown-Dateien und YAML-Feldern im Dateisystem. Das macht es leicht einzurichten, einfach zu versionieren und transparent in seiner Funktionsweise.
+Wir glauben, dass ein Werkzeug die Haltung widerspiegeln sollte: klar, präzise und schön. Deshalb ist gestalt konsequent auf das Wesentliche reduziert, ohne dabei an Power zu verlieren.
 
-## Warum kein Datenbankserver?
+## Fokus: Editorial Content
 
-Datenbanken sind mächtig — aber oft unnötig. Für redaktionelle Websites, Portfolios, Agenturen und Studios reicht ein gut strukturiertes Dateisystem vollständig aus. Kein Datenbankserver bedeutet:
+Im Kern ist gestalt ein editoriales CMS. Es ist darauf optimiert, Projekte zu hosten, Portfolios zu präsentieren und Geschichten zu erzählen. 
 
-- **Weniger Setup-Aufwand** — kein MySQL, kein Postgres einrichten
-- **Einfaches Backup** — Inhalte sind schlicht Dateien
-- **Git-freundlich** — der gesamte Content lässt sich versionieren
-- **Portabel** — Migration ist ein Datei-Copy
+- **Inhalte im Zentrum** — Einfache Möglichkeiten, Projekte anzulegen, zu sichern und zu veröffentlichen.
+- **Skalierbarkeit** — Das System wächst mit Ihren Anforderungen, solange der Fokus auf redaktionellen Inhalten liegt.
+- **Keine unnötigen Relationen** — Wir verzichten auf komplexe Datenbank-Verknüpfungen zugunsten einer klaren, dateibasierten Struktur.
+- **Updatebar & Erweiterbar** — Dank einer modularen Architektur bleibt das System anpassungsfähig und zukunftssicher.
 
-## Das Panel
+## Warum Flat-File? Ästhetik durch Einfachheit.
 
-Das Admin-Panel ist das Herzstück von gestalt. Es bietet eine saubere, durchdachte Oberfläche für:
+Die Entscheidung gegen eine Datenbank ist nicht nur technisch, sondern auch ästhetisch. Ein sauberes Dateisystem ist ehrlich und transparent.
 
-- Seiten anlegen, bearbeiten, löschen
-- Collections mit beliebigen Feldern definieren
-- Bilder und Dateien hochladen und verwalten
-- Benutzerrollen und Zugriffsrechte konfigurieren
-- Mehrsprachige Inhalte pflegen
-- Revisionen einsehen und wiederherstellen
+- **Blitzschnelle Performance** — Keine Ladezeiten durch Datenbank-Overhead.
+- **Absolute Sicherheit** — Minimale Angriffsfläche, maximale Stabilität.
+- **Nahtlose Versionierung** — Ihr Content ist Git-freundlich und damit perfekt archivierbar.
+- **Einfachste Migration** — Ein Backup ist ein einfacher Datei-Copy.
 
-## Architektur
+## Das Backend: Funktional und schön
 
-gestalt besteht aus drei Schichten:
+Ein CMS wird oft nur am Frontend gemessen. Wir glauben, dass das Backend ebenso schön sein muss wie die Website, die es steuert. Das Admin-Panel von gestalt ist ein Beispiel für funktionales Design:
 
-- **Core** — PHP-Klassen für Routing, Inhalte, Authentifizierung, API
-- **API** — RESTful JSON-Endpunkte für alle CMS-Operationen
-- **Panel** — Vue.js-Frontend für die redaktionelle Arbeit
-- **Site** — PHP-Templates und Snippets für das Frontend
+- **Intuitive Bedienung** — Ein Interface, das den Workflow unterstützt, statt ihn zu behindern.
+- **Dynamische Collections** — Definieren Sie Ihre eigenen Datenstrukturen mit beliebigen Feldern.
+- **Multilingualität** — Pflegen Sie Inhalte in mehreren Sprachen, ohne dass das System komplex wird.
+- **Revisions-Historie** — Gehen Sie jederzeit zu einer früheren Version Ihrer Inhalte zurück.
 
-Das Frontend ist vollständig frei gestaltbar. Diese Demo-Website nutzt eigene Templates und ein eigenes Stylesheet — gebaut mit dem, was gestalt bereitstellt.
+## Architektur für Visionäre
 
-## Für Entwicklerinnen und Entwickler
+gestalt trennt strikt zwischen Logik und Präsentation, was Ihnen absolute gestalterische Freiheit gibt:
 
-gestalt ist Open Source. Wer das CMS für eigene Projekte nutzen, erweitern oder verbessern möchte, ist willkommen.
+- **Core** — Ein hochoptimierter PHP-Kern für Routing, Sicherheit und API.
+- **API** — Eine moderne RESTful JSON-Schnittstelle, die gestalt erweiterbar macht.
+- **Panel** — Ein reaktives Frontend für eine flüssige Redaktion.
+- **Site** — Ihre Templates. Keine Framework-Vorgaben, kein "Theme-Käfig". Sie bestimmen jedes Pixel und jede Zeile Typografie.
 
-Fragen, Fehler und Vorschläge gerne an:
+## Starten Sie Ihr Projekt mit gestalt
+
+gestalt ist Open Source und eine Einladung an alle, die das Web wieder schlanker, schöner und fokussierter gestalten wollen. Ob für ein exklusives Portfolio oder eine komplexe Agenturseite — gestalt liefert das Fundament.
+
+Lassen Sie uns gemeinsam Ihre Vision umsetzen:
 [hello@gestalt.design](mailto:hello@gestalt.design)

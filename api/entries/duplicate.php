@@ -24,7 +24,7 @@ if ($request->method() !== 'POST') {
 Csrf::require();
 
 $collectionName = Sanitizer::slug($request->post('collection', ''));
-$entryId = Sanitizer::slug($request->post('entryId', ''));
+$entryId = Sanitizer::entryId($request->post('entryId', ''));
 $newTitle = Sanitizer::string($request->post('newTitle', ''), 255);
 
 if ($collectionName === '') {

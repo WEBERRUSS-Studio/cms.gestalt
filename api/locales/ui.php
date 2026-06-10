@@ -89,7 +89,7 @@ try {
             'fallback_locale' => $fallbackLocale,
             'using_fallback_for' => array_keys($fallbackTranslations),
         ],
-    ]);
+    ])->send();
 
 } catch (Exception $e) {
     // Log error internally, return generic message externally
@@ -98,5 +98,5 @@ try {
     Response::json([
         'success' => false,
         'error' => 'Failed to load translations.',
-    ], 500);
+    ], 500)->send();
 }
