@@ -154,5 +154,19 @@
     "lp-demo-intro": "This website runs on gestalt. Every entry, image and page was created and managed through the panel below.",
 
     "lp-cta-headline": "Ready to build?",
-    "lp-cta-sub": "Open the panel and create your first entry. No setup required — this demo is live."
+    "lp-cta-sub": "Open the panel and create your first entry. No setup required — this demo is live.",
+
+    "translation-dashboard-title": "Translation Dashboard",
+    "translation-coverage-title": "Translation Coverage",
+    "total-keys": "Total Keys",
+    "translated": "Translated",
+    "missing-translations": "Missing Translations",
+    "locale-label": "Language",
+    "coverage-label": "Coverage",
+    "compare-locales": "Compare Languages",
+    "source-language": "Source Language",
+    "target-language": "Target Language",
+    "no-missing-keys": "All translations are complete.",
+    "key-label": "Key",
+    "source-value-label": "Source Value"
 }

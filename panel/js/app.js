@@ -6512,16 +6512,14 @@
                 e.preventDefault();
                 e.stopPropagation();
                 const newLocale = locale.code;
-                // Set locale in store first
-                store.setLocale(newLocale);
                 // Close dropdown immediately for visual feedback
                 dropdown.style.display = 'none';
                 switcher.querySelector('.locale-switcher-btn').setAttribute('aria-expanded', 'false');
-                // Wait for route refresh to complete, then update button text
+                // Set locale (async - loads translations and refreshes data)
                 try {
-                    await router.refresh();
+                    await store.setLocale(newLocale);
                 } catch (err) {
-                    // Route error is non-fatal for locale switching
+                    console.error('Failed to set locale:', err);
                 }
                 // Update button text after refresh to prevent race condition
                 const newCodeEl = document.querySelector('.locale-switcher-code');
@@ -6547,10 +6545,14 @@
 
     // ── Init ─────────────────────────────────────────────────
 
-    function init() {
+    async function init() {
         // Auth state is injected by panel/index.php before this script loads
         const isLoggedIn = window.cms_is_logged_in === true;
         const username   = window.cms_username || '';
+
+        // Load locales and translations first (required for both login and app)
+        await store.loadLocales();
+        await store.loadTranslations(store.get('currentLocale'));
 
         if (isLoggedIn && username) {
             showApp(username);

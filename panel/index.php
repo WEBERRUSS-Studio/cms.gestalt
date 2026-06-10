@@ -222,7 +222,7 @@ $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
     </script>
     <script src="<?= htmlspecialchars($panelBaseUrl . '/assets/lucide.min.js', ENT_QUOTES | ENT_HTML5) ?>"></script>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-    <?php foreach (['api', 'store', 'router', 'icons', 'theme', 'app'] as $js): ?>
+    <?php foreach (['api', 'i18n', 'store', 'router', 'icons', 'theme', 'app'] as $js): ?>
     <script src="<?= htmlspecialchars($panelBaseUrl . '/js/' . $js . '.js', ENT_QUOTES | ENT_HTML5) ?>"></script>
     <?php endforeach; ?>
 </body>

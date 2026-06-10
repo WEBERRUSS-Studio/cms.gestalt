@@ -394,6 +394,19 @@ class ApiClient {
         return this.get(`${this.path('/api/locales/')}?${cacheBust}`);
     }
 
+    async getUITranslations(locale) {
+        const params = {};
+        if (locale) params.locale = locale;
+        return this.get(this.path('/api/locales/ui.php'), params);
+    }
+
+    async getTranslationDiff(source, target) {
+        const params = {};
+        if (source) params.source = source;
+        if (target) params.target = target;
+        return this.get(this.path('/api/locales/diff.php'), params);
+    }
+
     async getTranslationStatus(collectionName, locale) {
         return this.get(this.path('/api/locales/translations.php'), { collection: collectionName, locale });
     }

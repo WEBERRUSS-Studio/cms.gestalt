@@ -154,5 +154,19 @@
     "lp-demo-intro": "Diese Website läuft auf gestalt. Jeder Eintrag, jedes Bild und jede Seite wurde im Panel erstellt und verwaltet.",
 
     "lp-cta-headline": "Bereit loszulegen?",
-    "lp-cta-sub": "Panel öffnen und ersten Eintrag erstellen. Kein Setup nötig — diese Demo ist live."
+    "lp-cta-sub": "Panel öffnen und ersten Eintrag erstellen. Kein Setup nötig — diese Demo ist live.",
+
+    "translation-dashboard-title": "Übersetzungs-Dashboard",
+    "translation-coverage-title": "Übersetzungsabdeckung",
+    "total-keys": "Gesamtzahl Keys",
+    "translated": "Übersetzt",
+    "missing-translations": "Fehlende Übersetzungen",
+    "locale-label": "Sprache",
+    "coverage-label": "Abdeckung",
+    "compare-locales": "Sprachen vergleichen",
+    "source-language": "Quellsprache",
+    "target-language": "Zielsprache",
+    "no-missing-keys": "Alle Übersetzungen sind vollständig.",
+    "key-label": "Key",
+    "source-value-label": "Originalwert"
 }

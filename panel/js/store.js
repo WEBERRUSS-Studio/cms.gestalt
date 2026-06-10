@@ -26,6 +26,7 @@ class Store {
             currentLocale: null,
             availableLocales: [],
             defaultLocale: 'en',
+            uiTranslations: {},
             translationStatus: null,
             loading: false,
             error: null,
@@ -817,13 +818,57 @@ class Store {
         return null;
     }
 
-    setLocale(locale) {
+    async setLocale(locale) {
         if (!this.state.availableLocales.some(l => l.code === locale)) {
             return false;
         }
         this.set('currentLocale', locale);
         localStorage.setItem('gestalt.locale', locale);
+
+        // Reload UI translations for the new locale
+        await this.loadTranslations(locale);
+
+        // Refresh current data with new locale
+        await this.refreshAllData();
+
         return true;
+    }
+
+    /**
+     * Load UI translations from the server and initialize i18n.
+     */
+    async loadTranslations(locale) {
+        const targetLocale = locale || this.state.currentLocale || this.state.defaultLocale;
+        try {
+            const res = await api.getUITranslations(targetLocale);
+            if (res.success && res.data) {
+                this.set('uiTranslations', res.data.translations || {});
+
+                // Initialize the global i18n instance if available
+                if (typeof window.i18n !== 'undefined') {
+                    window.i18n.init(res.data);
+                }
+
+                return res.data;
+            }
+        } catch (err) {
+            console.error('Failed to load UI translations:', err);
+        }
+        return null;
+    }
+
+    /**
+     * Refresh all current data after a locale change.
+     * Reloads the active view data with the new locale filter.
+     */
+    async refreshAllData() {
+        // Notify listeners so the UI can re-render with new translations
+        this.notify();
+
+        // If we have an active route handler, trigger a refresh via router
+        if (typeof window.router !== 'undefined' && typeof window.router.refresh === 'function') {
+            await window.router.refresh();
+        }
     }
 
     async loadTranslationStatus(collectionName) {
