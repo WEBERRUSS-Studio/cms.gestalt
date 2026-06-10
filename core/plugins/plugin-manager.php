@@ -66,7 +66,7 @@ class PluginManager
         $this->settingsFile = $this->pluginsDir . DIRECTORY_SEPARATOR . '.settings.json';
         
         $base = defined('BASE_PATH') ? BASE_PATH : __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '..';
-        $this->userStateFile = $base . DIRECTORY_SEPARATOR '.data' . DIRECTORY_SEPARATOR . 'plugin-user-state.json';
+        $this->userStateFile = $base . DIRECTORY_SEPARATOR . '.data' . DIRECTORY_SEPARATOR . 'plugin-user-state.json';
     }
 
     /**

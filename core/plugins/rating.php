@@ -28,7 +28,7 @@ class Rating
     public function __construct()
     {
         $base = defined('BASE_PATH') ? BASE_PATH : __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '..';
-        $this->ratingsFile = $base . DIRECTORY_SEPARATOR '.data' . DIRECTORY_SEPARATOR . 'plugin-ratings.json';
+        $this->ratingsFile = $base . DIRECTORY_SEPARATOR . '.data' . DIRECTORY_SEPARATOR . 'plugin-ratings.json';
     }
 
     /**
