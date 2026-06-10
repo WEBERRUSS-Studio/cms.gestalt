@@ -50,9 +50,15 @@ class File
      *
      * @return string URL path.
      */
-    public function url(): string
+   public function url(): string
     {
         $base = defined('BASE_URL') ? BASE_URL : '';
+        // Compute the relative path from UPLOADS_DIR to preserve nested directory structure.
+        if (defined('UPLOADS_DIR')) {
+            $uploadsBase = rtrim(UPLOADS_DIR, '/\\');
+            $relativeDir = str_replace($uploadsBase . '/', '', $this->directory);
+            return $base . '/uploads/' . $relativeDir . '/' . $this->filename;
+        }
         return $base . '/uploads/' . basename($this->directory) . '/' . $this->filename;
     }
 
@@ -252,12 +258,19 @@ class File
      * Get the URL for the thumbnail
      * returns null if the file is not an image
      */
-    public function thumbnailUrl(): ?string
+   public function thumbnailUrl(): ?string
     {
         if (!$this->isImage()) return null;
         $base = defined('BASE_URL') ? BASE_URL : '';
+        // Compute relative path same as url() to preserve nested directory structure.
+        if (defined('UPLOADS_DIR')) {
+            $uploadsBase = rtrim(UPLOADS_DIR, '/\\');
+            $relativeDir = str_replace($uploadsBase . '/', '', $this->directory);
+        } else {
+            $relativeDir = basename($this->directory);
+        }
         $baseName = pathinfo($this->filename, PATHINFO_FILENAME);
-        return $base . '/uploads/' . basename($this->directory) . '/' . $baseName . '_thumb.jpg';
+        return $base . '/uploads/' . $relativeDir . '/' . $baseName . '_thumb.jpg';
     }
 
     /**

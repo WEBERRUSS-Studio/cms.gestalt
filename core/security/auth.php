@@ -95,23 +95,26 @@ class Auth
     public static function check(): bool
     {
         self::startSession();
-        
-        if (self::$user !== null) {
-            return true;
-        }
-        
+
         if (!isset($_SESSION['auth_user'])) {
+            self::$user = null;
             return false;
         }
-        
-        // Check for session timeouts
+
+        // Always validate timeout, even if user was cached earlier in this request.
         if (!self::validateSessionTimeout()) {
+            self::$user = null;
             return false;
         }
-        
+
+        // Cache the validated user for subsequent calls within this request
+        if (self::$user === null) {
+            self::$user = $_SESSION['auth_user'];
+        }
+
         // Update last activity timestamp
         $_SESSION['auth_user']['last_activity'] = time();
-        
+
         return true;
     }
     

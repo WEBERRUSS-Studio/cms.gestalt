@@ -1566,9 +1566,10 @@
             `<option value="${escapeHtml(k)}" ${page?.template === k ? 'selected' : ''}>${escapeHtml(v)}</option>`
         ).join('');
 
-        const slug  = page?.slug || '';
-        const title = page?.content?.title || page?.title || '';
-        const tmpl  = page?.template || 'default';
+        const slug     = page?.slug || '';
+        const title    = page?.content?.title || page?.title || '';
+        const subtitle = page?.content?.subtitle || '';
+        const tmpl     = page?.template || 'default';
 
         contentArea.innerHTML = `
             <div class="editor-container block-page-editor">
@@ -1592,6 +1593,10 @@
                     <div class="editor-field">
                         <label for="field-title">Titel</label>
                         <input type="text" id="field-title" value="${escapeHtml(title)}" placeholder="Seitentitel">
+                    </div>
+                    <div class="editor-field">
+                        <label for="field-subtitle">Untertitel</label>
+                        <input type="text" id="field-subtitle" value="${escapeHtml(subtitle)}" placeholder="Untertitel">
                     </div>
                     <div class="editor-field">
                         <label for="page-template">Template</label>
@@ -2220,6 +2225,7 @@
 
         const slug     = document.getElementById('page-slug')?.value.trim();
         const title    = document.getElementById('field-title')?.value.trim();
+        const subtitle = document.getElementById('field-subtitle')?.value.trim() ?? '';
         const template = document.getElementById('page-template')?.value;
 
         if (!slug) { if (!silent) showToast('Slug is required.', 'error'); return; }
@@ -2227,7 +2233,7 @@
         const content = blocksToMarkdown(_pageState.blocks);
         const blocks  = JSON.stringify(_pageState.blocks);
 
-        const result = await store.updatePage(slug, { title, template, content, blocks });
+        const result = await store.updatePage(slug, { title, subtitle, template, content, blocks });
 
         if (result?.success) {
             if (!silent) showToast('Seite gespeichert.', 'success');

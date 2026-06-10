@@ -46,12 +46,16 @@ class Csrf
         $oldToken = $_SESSION[self::class . '_token'] ?? $_SESSION['_csrf_token'] ?? null;
         $newToken = self::token();
 
-        // Mark old tokens as used (store in a separate array)
+        // Mark old tokens as used (store in a separate array, bounded to prevent memory leak)
         if (!isset($_SESSION['csrf_used_tokens'])) {
             $_SESSION['csrf_used_tokens'] = [];
         }
         if ($oldToken) {
             $_SESSION['csrf_used_tokens'][] = $oldToken;
+            // Keep only the last 50 used tokens to prevent unbounded growth
+            if (count($_SESSION['csrf_used_tokens']) > 50) {
+                $_SESSION['csrf_used_tokens'] = array_slice($_SESSION['csrf_used_tokens'], -50);
+            }
         }
 
         return $newToken;

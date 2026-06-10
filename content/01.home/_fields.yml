@@ -4,16 +4,11 @@ fields:
     required: true
   subtitle:
     type: text
-  content:
-    type: textarea
-    buttons:
-      - bold
-      - italic
-      - links
-      - lists
+  blocks:
+    type: blocks
   template:
     type: select
-    default: default
+    default: home
     options:
       default: Default Page
       home: Homepage

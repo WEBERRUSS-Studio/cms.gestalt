@@ -130,11 +130,12 @@ class Renderer
 
         if ($return) {
             ob_start();
-            require_once $snippetFile;
+            // Use `require` not `require_once` so the same snippet can be rendered multiple times.
+            require $snippetFile;
             return ob_get_clean();
         }
 
-        require_once $snippetFile;
+        require $snippetFile;
         return true;
     }
 
