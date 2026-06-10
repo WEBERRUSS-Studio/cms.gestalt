@@ -236,7 +236,7 @@ class PluginManager
             ];
         }
 
-        // Load the plugin bootstrap file
+        // Load the plugin bootstrap file to make hook functions available
         $bootstrapFile = $plugin->path() . DIRECTORY_SEPARATOR . 'index.php';
         if (is_file($bootstrapFile)) {
             try {
@@ -246,21 +246,22 @@ class PluginManager
             }
         }
 
-        // Call activation hook if defined
+        // Call activation hook BEFORE marking as activated.
+        // If the hook fails, we do NOT persist activation state, so the plugin remains inactive on next request.
         $hook = $plugin->activationHook();
-        $bootstrapFile = $plugin->path() . DIRECTORY_SEPARATOR . 'index.php';
         if (is_file($bootstrapFile) && function_exists($hook)) {
             try {
                 $hook();
             } catch (\Exception $e) {
+                Log::error('Activation hook failed for ' . $slug, ['error' => $e->getMessage()]);
                 return ['success' => false, 'message' => 'Activation hook failed: ' . $e->getMessage()];
             }
         }
 
-        // Mark as activated
+        // Only mark as activated after the hook succeeded
         $plugin->setActivated(true);
 
-        // Save settings
+        // Save settings atomically
         $settings = $this->getSettings();
         $settings[$slug]['activated'] = true;
         $settings[$slug]['activated_at'] = date('c');

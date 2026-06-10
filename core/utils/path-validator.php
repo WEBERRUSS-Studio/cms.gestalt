@@ -21,22 +21,6 @@ class PathValidator
     protected static array $allowedRoots = [];
 
     /**
-     * Characters that indicate potential directory traversal attempts.
-     *
-     * @var string[]
-     */
-    protected static array $dangerousPatterns = [
-        '..'  => 'Directory traversal sequence',
-        "\0"  => 'Null byte injection',
-        '/./' => 'Current directory reference',
-        '/../' => 'Parent directory reference',
-        '\\\\.\\' => 'Windows backslash traversal',
-        '%2e' => 'URL-encoded dot',
-        '%2f' => 'URL-encoded slash',
-        '%5c' => 'URL-encoded backslash',
-    ];
-
-    /**
      * Initialize the pathvalidator with allowed root directories.
      *
      * @param string|string[] $roots One or more allowed base paths.
@@ -211,24 +195,37 @@ class PathValidator
      * @param string $path The path to check.
      * @return bool True if no dangerous patterns found.
      */
-    protected static function checkDangerousPatterns(string $path): bool
+   protected static function checkDangerousPatterns(string $path): bool
     {
         // Check for null bytes
         if (strpos($path, "\0") !== false) {
             return false;
         }
 
-        // Case-insensitive checks for URL-encoded patterns
-        $lowerPath = strtolower($path);
+        // Check directory traversal sequences — these are always dangerous anywhere in the path
+        if (strpos($path, '..') !== false) {
+            return false;
+        }
+        if (strpos($path, '/./') !== false || $path === './' || str_ends_with($path, '/.')) {
+            return false;
+        }
+        if (strpos($path, '/../') !== false || str_starts_with($path, '../')) {
+            return false;
+        }
+        if (stripos($path, '\\..\\') !== false) {
+            return false;
+        }
 
-        foreach (self::$dangerousPatterns as $pattern => $description) {
-            if ($pattern === "\0") {
-                continue; // Already checked
-            }
-
-            if (stripos($path, $pattern) !== false || strpos($lowerPath, strtolower($pattern)) !== false) {
-                return false;
-            }
+        // URL-encoded patterns: only match when they appear as standalone encoded sequences,
+        // not as substrings of legitimate filenames (e.g. "file-v2e-test" should NOT match "%2e").
+        if (preg_match('/(?:^|[^a-z0-9])%2e(?:[^a-z0-9]|$)/i', $path)) {
+            return false; // URL-encoded dot
+        }
+        if (preg_match('/(?:^|[^a-z0-9])%2f(?:[^a-z0-9]|$)/i', $path)) {
+            return false; // URL-encoded forward slash
+        }
+        if (preg_match('/(?:^|[^a-z0-9])%5c(?:[^a-z0-9]|$)/i', $path)) {
+            return false; // URL-encoded backslash
         }
 
         return true;
@@ -305,12 +302,17 @@ class PathValidator
      * @param string $filename The filename.
      * @return array{valid: bool, message?: string, path?: string}
      */
-    public static function safeFilePath(string $baseDir, string $filename): array
+   public static function safeFilePath(string $baseDir, string $filename): array
     {
         // Validate base directory
         $baseCheck = self::validateDirectory($baseDir);
         if (!$baseCheck['valid']) {
             return $baseCheck;
+        }
+
+        // Ensure we have a sanitized path — never fall back to raw user input
+        if (!isset($baseCheck['sanitizedPath'])) {
+            return ['valid' => false, 'message' => 'Base directory could not be resolved.'];
         }
 
         // Validate filename
@@ -319,7 +321,7 @@ class PathValidator
             return $fileCheck;
         }
 
-        $safeBase = $baseCheck['sanitizedPath'] ?? $baseDir;
+        $safeBase = $baseCheck['sanitizedPath'];
         $safeFile = $fileCheck['sanitizedFilename'];
 
         // Construct and verify final path

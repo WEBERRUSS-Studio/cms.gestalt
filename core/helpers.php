@@ -353,6 +353,10 @@ if (!function_exists('atomicFilePutContents')) {
             return false;
         }
 
+        // tempnam() creates files with 0600 — set group-readable permissions
+        // so that both the web process and the CLI user can read the file.
+        @chmod($filename, 0664);
+
         return $bytes;
     }
 }

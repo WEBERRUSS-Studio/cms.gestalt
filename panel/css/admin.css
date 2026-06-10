@@ -1538,8 +1538,8 @@ body {
 
 .entry-status {
     display: inline-block;
-    padding: var(--space-8px) var(--space-12px);
-    border-radius: var(--space-4px);
+    padding: var(--space-4px) var(--space-8px);
+    border-radius: var(--space-8px);
     font-size: var(--font-size-sm);
     font-weight: var(--font-weight);
     text-transform: uppercase;
@@ -6954,3 +6954,210 @@ h3 {
         display: none;
     }
 }
+
+/* ===================================
+   Translation Missing Indicator
+   =================================== */
+
+.translation-missing {
+    outline: 2px solid var(--color-danger, #ef4444) !important;
+    outline-offset: 2px;
+    position: relative;
+}
+
+.translation-missing::after {
+    content: attr(title);
+    position: absolute;
+    top: -100%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--color-danger, #ef4444);
+    color: white;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 10px;
+    white-space: nowrap;
+    z-index: 9999;
+    pointer-events: none;
+}
+
+/* Translation Dashboard */
+.translation-dashboard {
+    padding: var(--space-24px);
+}
+
+.translation-dashboard h3 {
+    margin-bottom: var(--space-16px);
+    font-size: 18px;
+}
+
+.translation-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: var(--space-16px);
+    margin-bottom: var(--space-24px);
+}
+
+.translation-stat-card {
+    background: var(--color-bg-secondary, #f9fafb);
+    border: 1px solid var(--color-border, #e5e7eb);
+    border-radius: var(--radius-default, 6px);
+    padding: var(--space-16px);
+}
+
+.translation-stat-card .stat-label {
+    font-size: 12px;
+    color: var(--color-text-muted, #6b7280);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.translation-stat-card .stat-value {
+    font-size: 24px;
+    font-weight: 600;
+    margin-top: var(--space-4px);
+}
+
+.translation-stat-card .stat-bar {
+    height: 4px;
+    background: var(--color-border, #e5e7eb);
+    border-radius: 2px;
+    margin-top: var(--space-8px);
+    overflow: hidden;
+}
+
+.translation-stat-card .stat-bar-fill {
+    height: 100%;
+    background: var(--color-primary, #3b82f6);
+    border-radius: 2px;
+    transition: width 0.3s ease;
+}
+
+.translation-missing-list {
+    margin-top: var(--space-16px);
+}
+
+.translation-missing-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--space-8px) var(--space-12px);
+    border-bottom: 1px solid var(--color-border, #e5e7eb);
+}
+
+.translation-missing-item:last-child {
+    border-bottom: none;
+}
+
+.translation-key {
+    font-family: 'Martian Mono', monospace;
+    font-size: 13px;
+    color: var(--color-text, #1f2937);
+}
+
+.translation-source-value {
+    font-size: 12px;
+    color: var(--color-text-muted, #6b7280);
+    max-width: 300px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Translation Dashboard — Additional Styles */
+
+.translation-dashboard h2 {
+    margin-bottom: var(--space-24px);
+    font-size: 20px;
+    font-weight: 600;
+}
+
+.translation-stat-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: var(--space-8px);
+}
+
+.translation-stat-header h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.coverage-percent {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--color-primary, #3b82f6);
+}
+
+.progress-bar {
+    height: 8px;
+    background: var(--color-border, #e5e7eb);
+    border-radius: 4px;
+    margin-top: var(--space-8px);
+    overflow: hidden;
+}
+
+.progress-fill {
+    height: 100%;
+    background: var(--color-primary, #3b82f6);
+    border-radius: 4px;
+    transition: width 0.3s ease;
+}
+
+.translation-stat-details {
+    display: flex;
+    gap: var(--space-12px);
+    margin-top: var(--space-8px);
+    font-size: 12px;
+    color: var(--color-text-muted, #6b7280);
+}
+
+.missing-keys-details {
+    margin-top: var(--space-12px);
+}
+
+.missing-keys-details summary {
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--color-primary, #3b82f6);
+    padding: var(--space-4px) 0;
+}
+
+.missing-keys-details summary:hover {
+    text-decoration: underline;
+}
+
+.missing-keys-list {
+    list-style: none;
+    padding: 0;
+    margin: var(--space-8px) 0 0 0;
+    max-height: 240px;
+    overflow-y: auto;
+}
+
+.missing-keys-list li {
+    padding: var(--space-4px) var(--space-8px);
+    font-size: 13px;
+    border-bottom: 1px solid var(--color-border, #e5e7eb);
+}
+
+.missing-keys-list li:last-child {
+    border-bottom: none;
+}
+
+.missing-keys-list code {
+    font-family: 'Martian Mono', monospace;
+    color: var(--color-text, #1f2937);
+    background: var(--color-bg-secondary, #f3f4f6);
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 12px;
+}
+
+.missing-keys-list .more-keys {
+    color: var(--color-text-muted, #6b7280);
+    font-style: italic;
+}
+

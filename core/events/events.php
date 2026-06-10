@@ -101,12 +101,15 @@ class Events
      */
     public static function once(string $event, callable $listener, int $priority = 10): void
     {
-        self::on($event, function($data) use ($event, $listener, $priority) {
+        // Create a self-referencing wrapper so it can remove itself after first call.
+        // The original $listener is not what was registered — the wrapper is.
+        $wrapper = null;
+        $wrapper = function($data) use ($event, $listener, &$wrapper) {
             $result = $listener($data);
-            // Remove the original listener after first call
-            self::removeListener($event, $listener);
+            self::removeListener($event, $wrapper);
             return $result;
-        }, $priority);
+        };
+        self::on($event, $wrapper, $priority);
     }
 
     /**

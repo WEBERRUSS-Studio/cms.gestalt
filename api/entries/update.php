@@ -24,7 +24,7 @@ if ($request->method() !== 'POST' && $request->method() !== 'PUT') {
 Csrf::require();
 
 $collectionName = Sanitizer::slug($request->post('collection', ''));
-$entryId = Sanitizer::slug($request->post('entryId', $request->post('_slug', '')));
+$entryId = Sanitizer::entryId($request->post('entryId', $request->post('_slug', '')));
 $locale = $request->post('locale', null);
 $title = $request->post('title', null) !== null ? Sanitizer::string($request->post('title'), 255) : null;
 $date = $request->post('date', null);
@@ -118,7 +118,9 @@ if (!$collection) {
 // Use locale-aware lookup if locale is provided
 if ($locale !== null) {
     $entries = $collection->getEntries($locale);
-    $entry = $entries->findById($entryId);
+    // findByBaseId matches both exact IDs and base IDs with locale suffix stripped
+    // e.g. entryId "2024-02-15.my-entry" matches "2024-02-15.my-entry.en"
+    $entry = $entries->findByBaseId($entryId);
     if (!$entry) {
         $entry = $entries->findBySlug($entryId);
     }
@@ -183,14 +185,26 @@ if (!empty($data)) {
 }
 
 // Handle slug change (rename file)
-if ($slug !== null && trim($slug) !== '') {
+// Only rename if the slug actually changed to avoid spurious renames
+$currentSlug = $entry->slug();
+if ($slug !== null && trim($slug) !== '' && trim($slug) !== $currentSlug) {
     $newSlug = preg_replace('/[^a-z0-9_-]/', '-', strtolower(trim($slug)));
     $newSlug = trim($newSlug, '-');
-    $dateStr = $data['date'] ?? $entry->get('date', date('Y-m-d'));
-    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateStr)) {
-        $dateStr = date('Y-m-d');
+    // Preserve locale suffix in filename (e.g. "2024-02-15.new-slug.en.md")
+    $entryLocale = $entry->locale();
+    $defaultLocale = config('locale.default_locale', 'en');
+    $localeSuffix = ($entryLocale && $entryLocale !== $defaultLocale) ? '.' . $entryLocale : '';
+    // Only prepend date if the entry already has a dated filename
+    $parsedFilename = pathinfo($entry->filename(), PATHINFO_FILENAME);
+    if (preg_match('/^(\d{4}-\d{2}-\d{2})\./', $parsedFilename, $dateMatch)) {
+        $dateStr = $data['date'] ?? $entry->get('date', $dateMatch[1]);
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateStr)) {
+            $dateStr = $dateMatch[1];
+        }
+        $newFilename = "{$dateStr}.{$newSlug}{$localeSuffix}.md";
+    } else {
+        $newFilename = "{$newSlug}{$localeSuffix}.md";
     }
-    $newFilename = "{$dateStr}.{$newSlug}.md";
     $success = $entry->saveAs($newFilename, $data);
     if (!$success) {
         http_response_code(500);

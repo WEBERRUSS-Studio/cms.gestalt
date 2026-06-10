@@ -1,0 +1,102 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * gestalt - API UI Translations
+ *
+ * Returns translation strings for the admin panel UI.
+ * Loads from site/translations/{locale}.json with fallback support.
+ */
+
+// Bootstrap gestalt core
+require_once __DIR__ . '/../bootstrap.php';
+
+header('Content-Type: application/json');
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
+
+// Require authentication
+Auth::requirePermission('page.view');
+
+try {
+    $request = Request::create();
+    
+    // Get requested locale from query parameter or session
+    $locale = $request->get('locale', null);
+    if ($locale === null) {
+        $locale = $_SESSION['locale'] ?? null;
+    }
+    
+    // Fallback to default locale if not provided or invalid
+    $config = (include SITE_DIR . '/config.php');
+    $availableLocales = $config['locale']['available_locales'] ?? ['en'];
+    $defaultLocale = $config['locale']['default_locale'] ?? 'en';
+    $fallbackLocale = $config['locale']['fallback_locale'] ?? $defaultLocale;
+    
+    if ($locale === null || !in_array($locale, $availableLocales)) {
+        $locale = $defaultLocale;
+    }
+
+    // Load translations for requested locale
+    $translations = [];
+    $translationFile = SITE_DIR . '/translations/' . $locale . '.json';
+    
+    if (file_exists($translationFile)) {
+        $content = file_get_contents($translationFile);
+        $decoded = json_decode($content, true);
+        if (is_array($decoded)) {
+            $translations = $decoded;
+        }
+    }
+
+    // Load fallback translations for missing keys
+    $fallbackTranslations = [];
+    if ($locale !== $fallbackLocale) {
+        $fallbackFile = SITE_DIR . '/translations/' . $fallbackLocale . '.json';
+        if (file_exists($fallbackFile)) {
+            $content = file_get_contents($fallbackFile);
+            $decoded = json_decode($content, true);
+            if (is_array($decoded)) {
+                foreach ($decoded as $key => $value) {
+                    if (!isset($translations[$key])) {
+                        $translations[$key] = $value;
+                        $fallbackTranslations[$key] = true;
+                    }
+                }
+            }
+        }
+    }
+
+    // Get display names for locales
+    $displayNames = $config['locale']['display_names'] ?? [];
+    $locales = [];
+    foreach ($availableLocales as $code) {
+        $locales[] = [
+            'code' => $code,
+            'name' => $displayNames[$code] ?? $code,
+            'is_default' => $code === $defaultLocale,
+        ];
+    }
+
+    Response::json([
+        'success' => true,
+        'data' => [
+            'locale' => $locale,
+            'translations' => $translations,
+            'locales' => $locales,
+            'default_locale' => $defaultLocale,
+            'fallback_locale' => $fallbackLocale,
+            'using_fallback_for' => array_keys($fallbackTranslations),
+        ],
+    ])->send();
+
+} catch (Exception $e) {
+    // Log error internally, return generic message externally
+    error_log('UI Translations API Error: ' . $e->getMessage());
+    
+    Response::json([
+        'success' => false,
+        'error' => 'Failed to load translations.',
+    ], 500)->send();
+}

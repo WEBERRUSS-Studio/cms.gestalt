@@ -23,7 +23,7 @@ if ($request->method() !== 'POST' && $request->method() !== 'DELETE') {
 
 Csrf::require();
 
-$name = Sanitizer::slug($request->post('name', ''));
+$name = Sanitizer::slug($request->post('_name', $request->post('name', '')));
 
 if ($name === '') {
     http_response_code(400);

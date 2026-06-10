@@ -1566,9 +1566,10 @@
             `<option value="${escapeHtml(k)}" ${page?.template === k ? 'selected' : ''}>${escapeHtml(v)}</option>`
         ).join('');
 
-        const slug  = page?.slug || '';
-        const title = page?.content?.title || page?.title || '';
-        const tmpl  = page?.template || 'default';
+        const slug     = page?.slug || '';
+        const title    = page?.content?.title || page?.title || '';
+        const subtitle = page?.content?.subtitle || '';
+        const tmpl     = page?.template || 'default';
 
         contentArea.innerHTML = `
             <div class="editor-container block-page-editor">
@@ -1592,6 +1593,10 @@
                     <div class="editor-field">
                         <label for="field-title">Titel</label>
                         <input type="text" id="field-title" value="${escapeHtml(title)}" placeholder="Seitentitel">
+                    </div>
+                    <div class="editor-field">
+                        <label for="field-subtitle">Untertitel</label>
+                        <input type="text" id="field-subtitle" value="${escapeHtml(subtitle)}" placeholder="Untertitel">
                     </div>
                     <div class="editor-field">
                         <label for="page-template">Template</label>
@@ -1639,7 +1644,7 @@
         if (locales.length <= 1) return '';
 
         const translations = page.translations || {};
-        const currentLocale = page.locale || store.get('currentLocale') || 'en';
+        const currentLocale = store.get('currentLocale') || page.locale || 'en';
 
         let tabsHtml = '<div class="locale-tabs">';
         tabsHtml += '<span class="locale-tabs-label">Languages:</span>';
@@ -1671,16 +1676,7 @@
         showLoading();
         try {
             await store.setLocale(targetLocale);
-            await store.loadPages();
-            const pages = store.get('pages') || [];
-            const page = pages.find(p => p.slug === slug);
-            
-            if (page) {
-                renderPageEditor(page);
-                showToast(`Switched to ${targetLocale}`, 'info', 2000);
-            } else {
-                showToast(`Page not available in ${targetLocale}`, 'warning');
-            }
+            // store.setLocale calls router.refresh() which re-runs the route handler
         } catch (err) {
             showToast(`Error switching locale: ${err.message}`, 'error');
         } finally {
@@ -2229,6 +2225,7 @@
 
         const slug     = document.getElementById('page-slug')?.value.trim();
         const title    = document.getElementById('field-title')?.value.trim();
+        const subtitle = document.getElementById('field-subtitle')?.value.trim() ?? '';
         const template = document.getElementById('page-template')?.value;
 
         if (!slug) { if (!silent) showToast('Slug is required.', 'error'); return; }
@@ -2236,7 +2233,7 @@
         const content = blocksToMarkdown(_pageState.blocks);
         const blocks  = JSON.stringify(_pageState.blocks);
 
-        const result = await store.updatePage(slug, { title, template, content, blocks });
+        const result = await store.updatePage(slug, { title, subtitle, template, content, blocks });
 
         if (result?.success) {
             if (!silent) showToast('Seite gespeichert.', 'success');
@@ -2810,7 +2807,7 @@
 
         hideLoading();
         showToast(`${successCount} entry(ies) published.${failCount > 0 ? ` ${failCount} failed.` : ''}`, successCount > 0 ? 'success' : 'error');
-        router.navigate(window.location.hash); // refresh
+        await router.refresh();
     };
 
     window.bulkUnpublishEntries = async function () {
@@ -2839,7 +2836,7 @@
 
         hideLoading();
         showToast(`${successCount} entry(ies) unpublished.${failCount > 0 ? ` ${failCount} failed.` : ''}`, successCount > 0 ? 'success' : 'error');
-        router.navigate(window.location.hash);
+        await router.refresh();
     };
 
     window.bulkDeleteEntries = async function () {
@@ -2870,7 +2867,7 @@
 
         hideLoading();
         showToast(`${successCount} entry(ies) deleted.${failCount > 0 ? ` ${failCount} failed.` : ''}`, successCount > 0 ? 'success' : 'error');
-        router.navigate(window.location.hash);
+        await router.refresh();
     };
 
     // ── Collection Create Wizard ──────────────────────────────
@@ -3676,7 +3673,7 @@
         if (locales.length <= 1) return '';
 
         const translations = (entryData && entryData.translations) || {};
-        const currentLocale = (entryData && entryData.locale) || store.get('currentLocale') || 'en';
+        const currentLocale = store.get('currentLocale') || (entryData && entryData.locale) || 'en';
 
         let tabsHtml = '<div class="locale-tabs">';
         tabsHtml += '<span class="locale-tabs-label">Languages:</span>';
@@ -3707,44 +3704,31 @@
     window.switchEntryLocale = async function(collectionName, entryId, targetLocale) {
         showLoading();
         try {
-            const localeResult = await store.setLocale(targetLocale);
-
-            if (localeResult !== true) {
-                // Locale not in availableLocales — continue but the API may return different results
+            const ok = await store.setLocale(targetLocale);
+            if (ok === false) {
+                showToast(`Cannot switch to "${targetLocale}" — please reload the page.`, 'warning', 4000);
             }
-
-            await store.loadEntry(collectionName, entryId);
-
-            const formSchema = store.get('collectionFormSchema') || {};
-            const entry = store.get('currentEntry') || {};
-
-            if (entry) {
-                contentArea.innerHTML = renderEntryForm(formSchema, entry, collectionName, entryId);
-                initAllEntryBlockFields();
-
-                // Re-attach slug auto-generation
-                _slugManuallyEdited = false;
-                const titleField = document.getElementById('field-title');
-                const slugField = document.getElementById('field-slug');
-
-                if (titleField && slugField) {
-                    slugField.addEventListener('focus', () => { _slugManuallyEdited = true; });
-                    slugField.addEventListener('input', () => { _slugManuallyEdited = true; });
-                    titleField.addEventListener('input', () => {
-                        if (!_slugManuallyEdited) {
-                            slugField.value = generateSlug(titleField.value);
-                        }
-                    });
-                }
-
-                document.getElementById('save-entry-btn')?.addEventListener('click', () => saveEntry(collectionName, entryId));
-                captureFormSnapshot();
-                showToast(`Switched to ${targetLocale}`, 'info', 2000);
-            } else {
-                showToast('No translation exists for this locale.', 'warning', 3000);
-            }
+            // router.refresh() called inside setLocale on success
         } catch (err) {
             showToast(`Error switching locale: ${err.message}`, 'error');
+        } finally {
+            hideLoading();
+        }
+    };
+
+    // Creates a translation directly from the entry editor "no translation" state
+    window.createEntryTranslationFromEditor = async function(collectionName, entryId, targetLocale) {
+        showLoading();
+        try {
+            const result = await store.translateEntry(collectionName, entryId, targetLocale);
+            if (result?.success) {
+                showToast(`Translation for ${targetLocale} created.`, 'success', 2000);
+                await router.refresh();
+            } else {
+                showToast(result?.message || 'Failed to create translation.', 'error');
+            }
+        } catch (err) {
+            showToast(`Error: ${err.message}`, 'error');
         } finally {
             hideLoading();
         }
@@ -3841,7 +3825,7 @@
                 const title = entry.title || entry.slug || 'Untitled';
                 const date = entry.date || '';
                 const status = entry.status || 'draft';
-                const entryId = entry.slug || entry.id || '';
+                const entryId = entry.base_id || entry.slug || entry.id || '';
                 tableHtml += `
                     <tr>
                         <td><input type="checkbox" class="entry-checkbox" data-entry-id="${escapeHtml(entryId)}" onchange="toggleEntrySelection('${escapeHtml(entryId)}', this.checked)"></td>
@@ -3973,15 +3957,18 @@
             { label: entryId }
         ]);
 
-        // Load locales first so currentLocale is set before loading the entry
-        await store.loadLocales();
+        // Only reload locales when not yet populated — avoids resetting currentLocale
+        // after store.setLocale has already set the desired locale via router.refresh()
+        if (!store.get('availableLocales')?.length) {
+            await store.loadLocales();
+        }
         await Promise.all([
             store.loadCollection(name),
             store.loadEntry(name, entryId)
         ]);
 
         const formSchema = store.get('collectionFormSchema') || {};
-        const entry = store.get('currentEntry') || {};
+        const entry = store.get('currentEntry');
 
         if (entry) {
             contentArea.innerHTML = renderEntryForm(formSchema, entry, name, entryId);
@@ -4010,10 +3997,17 @@
                 });
             }
 
-            document.getElementById('save-entry-btn')?.addEventListener('click', () => saveEntry(name, entryId));
+            // Use base_id (without locale suffix) for save — ensures correct file is updated
+            const saveId = store.get('currentEntry')?.base_id || entryId;
+            document.getElementById('save-entry-btn')?.addEventListener('click', () => saveEntry(name, saveId));
             captureFormSnapshot();
         } else {
-            contentArea.innerHTML = '<p class="text-center">Entry not found.</p>';
+            const currentLocale = store.get('currentLocale') || 'en';
+            contentArea.innerHTML = `
+                <div class="empty-state">
+                    <p>No translation exists for <strong>${escapeHtml(currentLocale)}</strong>.</p>
+                    ${store.can('entry.create') ? `<button class="btn btn-primary" onclick="createEntryTranslationFromEditor('${escapeHtml(name)}', '${escapeHtml(entryId)}', '${escapeHtml(currentLocale)}')">Create translation</button>` : ''}
+                </div>`;
         }
     });
 
@@ -4088,6 +4082,100 @@
 
         const overview = await store.loadTranslationOverview('pages');
         renderPageTranslationOverview(overview || {});
+    });
+
+    router.register('#/translations', async () => {
+        if (!store.can('site.settings')) {
+            pageTitle.textContent = 'Access Denied';
+            contentArea.innerHTML = '<p class="text-center">You do not have permission to access the translation dashboard.</p>';
+            return;
+        }
+        setActiveNav('settings');
+        pageTitle.textContent = i18n.t('translation-dashboard-title');
+        setBreadcrumbs([
+            { label: 'Site Settings', href: '#/site' },
+            { label: i18n.t('translation-dashboard-title') }
+        ]);
+        showLoading();
+
+        try {
+            const locales = store.get('availableLocales') || [];
+            const localeCodes = locales.map(l => l.code);
+
+            if (localeCodes.length < 2) {
+                contentArea.innerHTML = `
+                    <div class="translation-dashboard">
+                        <p>${i18n.t('no-missing-keys')}</p>
+                        <p class="text-muted">${i18n.t('compare-locales')} — ${i18n.t('locale-label')}: ${locales.map(l => l.name).join(', ')}</p>
+                    </div>`;
+                hideLoading();
+                return;
+            }
+
+            const sourceLocale = localeCodes[0];
+            let html = `
+                <div class="translation-dashboard">
+                    <h2>${i18n.t('translation-coverage-title')}</h2>
+                    <div class="translation-stats">`;
+
+            // Fetch diff for each target locale against the source (default) locale
+            const diffs = await Promise.all(
+                localeCodes.slice(1).map(target => api.getTranslationDiff(sourceLocale, target))
+            );
+
+            for (let i = 0; i < diffs.length; i++) {
+                const diff = diffs[i];
+                const target = localeCodes.slice(1)[i];
+                const data = diff?.data || {};
+                const totalKeys = data.total_keys || 0;
+                const translatedKeys = data.translated_keys || 0;
+                const missingKeys = data.missing_keys || [];
+                const coveragePercent = data.coverage_percent || 0;
+                const localeName = locales.find(l => l.code === target)?.name || target;
+
+                html += `
+                        <div class="translation-stat-card">
+                            <div class="translation-stat-header">
+                                <h3>${escapeHtml(localeName)}</h3>
+                                <span class="coverage-percent">${coveragePercent}%</span>
+                            </div>
+                            <div class="progress-bar" role="progressbar" aria-valuenow="${coveragePercent}" aria-valuemin="0" aria-valuemax="100">
+                                <div class="progress-fill" style="width: ${coveragePercent}%"></div>
+                            </div>
+                            <div class="translation-stat-details">
+                                <span>${i18n.t('total-keys')}: ${totalKeys}</span>
+                                <span>${i18n.t('translated')}: ${translatedKeys}</span>
+                                <span>${i18n.t('missing-translations')}: ${missingKeys.length}</span>
+                            </div>`;
+
+                if (missingKeys.length > 0) {
+                    html += `<details class="missing-keys-details">
+                                <summary>Show missing (${missingKeys.length})</summary>
+                                <ul class="missing-keys-list">`;
+                    const maxShow = Math.min(missingKeys.length, 20);
+                    for (let j = 0; j < maxShow; j++) {
+                        html += `<li><code>${escapeHtml(missingKeys[j].key)}</code></li>`;
+                    }
+                    if (missingKeys.length > maxShow) {
+                        html += `<li class="more-keys">... and ${missingKeys.length - maxShow} more</li>`;
+                    }
+                    html += `</ul>
+                            </details>`;
+                }
+
+                html += `</div>`;
+            }
+
+            html += `
+                    </div>
+                </div>`;
+
+            contentArea.innerHTML = html;
+        } catch (err) {
+            contentArea.innerHTML = `<div class="alert alert-error">Failed to load translation dashboard: ${escapeHtml(err.message)}</div>`;
+        } finally {
+            hideLoading();
+        }
     });
 
     // ── Collection Translation Overview Renderer ──────────────
@@ -4314,7 +4402,8 @@
 
         if (!confirm(`Create ${targetLocale} translations for all missing items?`)) return;
 
-        const collectionName = type === 'entry' ? (new URL(window.location).pathname.split('/')[2]) : null;
+        // Extract collection name from the hash route, not the server URL path
+        const collectionName = type === 'entry' ? window.location.hash.split('/')[2] || null : null;
 
         let result;
         if (type === 'entry') {
@@ -4327,11 +4416,13 @@
 
         if (result?.success) {
             showToast(`Created ${targetLocale} translations successfully.`, 'success');
-            // Refresh the overview
             if (type === 'entry') {
-                await store.loadTranslationOverview('entries', collectionName);
+                const overview = await store.loadTranslationOverview('entries', collectionName);
+                const collection = store.get('currentCollection') || {};
+                renderCollectionTranslationOverview(collectionName, collection, overview || {});
             } else {
-                await store.loadTranslationOverview('pages');
+                const overview = await store.loadTranslationOverview('pages');
+                renderPageTranslationOverview(overview || {});
             }
         } else {
             showToast(result?.message || 'Failed to create translations.', 'error');
@@ -4344,8 +4435,9 @@
         const result = await store.translateEntry(collectionName, entrySlug, targetLocale);
         if (result?.success) {
             showToast(`Created ${targetLocale} translation.`, 'success');
-            // Refresh the overview
-            await store.loadTranslationOverview('entries', collectionName);
+            const overview = await store.loadTranslationOverview('entries', collectionName);
+            const collection = store.get('currentCollection') || {};
+            renderCollectionTranslationOverview(collectionName, collection, overview || {});
         } else {
             showToast(result?.message || 'Failed to create translation.', 'error');
         }
@@ -4357,8 +4449,8 @@
         const result = await store.translateEntry('pages', pageSlug, targetLocale);
         if (result?.success) {
             showToast(`Created ${targetLocale} translation.`, 'success');
-            // Refresh the overview
-            await store.loadTranslationOverview('pages');
+            const overview = await store.loadTranslationOverview('pages');
+            renderPageTranslationOverview(overview || {});
         } else {
             showToast(result?.message || 'Failed to create translation.', 'error');
         }
@@ -5477,7 +5569,13 @@
             const result = await store.deleteEntry(collectionName, entryId);
             if (result?.success) {
                 showToast(`Entry "${entryId}" deleted.`, 'success');
-                router.navigate('#/collections/' + collectionName);
+                const targetHash = '#/collections/' + collectionName;
+                if (window.location.hash === targetHash) {
+                    // Already on the list — navigate won't fire hashchange, force refresh
+                    await router.refresh();
+                } else {
+                    router.navigate(targetHash);
+                }
             } else {
                 showToast(result?.message || 'Failed to delete entry.', 'error');
             }
@@ -6338,7 +6436,7 @@
                     const title = entry.title || entry.slug || 'Untitled';
                     const date = entry.date || '';
                     const status = entry.status || 'draft';
-                    const entryId = entry.slug || entry.id || '';
+                    const entryId = entry.base_id || entry.slug || entry.id || '';
                     html += `
                         <tr>
                             <td>
@@ -6507,13 +6605,24 @@
             btn.appendChild(dot);
             btn.appendChild(label);
 
-            btn.addEventListener('click', () => {
-                store.setLocale(locale.code);
-                codeEl.textContent = locale.code.toUpperCase();
+            btn.addEventListener('click', async (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const newLocale = locale.code;
+                // Close dropdown immediately for visual feedback
                 dropdown.style.display = 'none';
                 switcher.querySelector('.locale-switcher-btn').setAttribute('aria-expanded', 'false');
-                // Reload current view to reflect new locale
-                router.refresh();
+                // Set locale (async - loads translations and refreshes data)
+                try {
+                    await store.setLocale(newLocale);
+                } catch (err) {
+                    console.error('Failed to set locale:', err);
+                }
+                // Update button text after refresh to prevent race condition
+                const newCodeEl = document.querySelector('.locale-switcher-code');
+                if (newCodeEl) {
+                    newCodeEl.textContent = newLocale.toUpperCase();
+                }
             });
 
             dropdown.appendChild(btn);
@@ -6533,10 +6642,14 @@
 
     // ── Init ─────────────────────────────────────────────────
 
-    function init() {
+    async function init() {
         // Auth state is injected by panel/index.php before this script loads
         const isLoggedIn = window.cms_is_logged_in === true;
         const username   = window.cms_username || '';
+
+        // Load locales and translations first (required for both login and app)
+        await store.loadLocales();
+        await store.loadTranslations(store.get('currentLocale'));
 
         if (isLoggedIn && username) {
             showApp(username);
@@ -6545,9 +6658,8 @@
             const hash = window.location.hash;
             if (!hash || hash === '#' || hash === '#/') {
                 router.navigate('#/dashboard');
-            } else {
-                router.start();
             }
+            router.start();
         } else {
             showLogin();
             router.start();

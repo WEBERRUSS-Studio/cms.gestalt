@@ -282,13 +282,15 @@ function handleReorderLocales(array &$config, Request $request): array
         }
     }
 
-    // Apply new order - first becomes default
+    // Apply new order - first becomes default; keep default_locale in sync
     $config['locale']['available_locales'] = $order;
+    $config['locale']['default_locale'] = $order[0];
+    $config['locale']['fallback_locale'] = $order[0];
 
     return [
         'success' => true,
         'message' => 'Locale order updated.',
-        'data' => ['order' => $order]
+        'data' => ['order' => $order, 'default_locale' => $order[0]]
     ];
 }
 

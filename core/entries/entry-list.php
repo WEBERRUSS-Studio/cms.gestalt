@@ -341,6 +341,39 @@ class EntryList implements \IteratorAggregate, \Countable
     }
 
     /**
+     * Find an entry by base ID, ignoring locale suffix.
+     *
+     * Normalizes both the search ID and each entry ID by stripping locale
+     * suffixes before comparing, so IDs like "2024-02-15.my-entry.en" and
+     * "2024-02-15.my-entry" both resolve to the same base entry.
+     */
+    public function findByBaseId(string $id): ?Entry
+    {
+        $availableLocales = config('locale.available_locales', ['en']);
+        $localePattern = implode('|', array_map('preg_quote', $availableLocales));
+        $pattern = '/\.(' . $localePattern . ')$/';
+
+        // Normalize the search ID as well (caller may pass a locale-suffixed ID)
+        $normalizedSearchId = preg_replace($pattern, '', $id);
+
+        foreach ($this->entries as $entry) {
+            if (!$entry instanceof Entry) {
+                continue;
+            }
+            $entryId = $entry->id();
+            if ($entryId === $id) {
+                return $entry;
+            }
+            $normalizedEntryId = preg_replace($pattern, '', $entryId);
+            if ($normalizedEntryId === $normalizedSearchId) {
+                return $entry;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Find an entry by filename.
      */
     public function findByFilename(string $filename): ?Entry

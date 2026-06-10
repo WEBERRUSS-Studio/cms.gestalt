@@ -136,14 +136,14 @@ class Page
     }
 
     /**
-     * Clone this page to a target locale, creating a new page instance.
+     * Clone this page to a target locale, creating a per-locale content file.
      *
-     * Creates a new page file with the target locale suffix and copies
-     * all content fields from the source page.
+     * Writes index.{locale}.md in the existing page directory (same approach
+     * as the Entry model) instead of creating a new locale-suffixed directory.
      *
      * @param string $locale Target locale code.
-     * @return self The new page instance (not saved yet).
-     * @throws \RuntimeException If translation already exists.
+     * @return self The new page instance pointing to the translated content file.
+     * @throws \RuntimeException If translation already exists or source is missing.
      */
     public function cloneToLocale(string $locale): self
     {
@@ -151,47 +151,25 @@ class Page
             throw new \RuntimeException("Translation already exists for locale: {$locale}");
         }
 
-        // Build new directory with locale suffix
-        $baseDir = rtrim($this->directory, '/');
-        $baseSlug = basename($baseDir);
-
-        // Check if current directory already has locale suffix
-        if (preg_match('/^(.+)\.([a-z]{2}(?:-[a-z]{2})?)$/', $baseSlug, $match)) {
-            $newBaseSlug = $match[1];
-        } else {
-            $newBaseSlug = $baseSlug;
+        // Read content from the current (source) locale file
+        $sourceFile = $this->getContentFilePath();
+        if (!file_exists($sourceFile)) {
+            throw new \RuntimeException("Source content file not found: {$sourceFile}");
         }
 
-        $newDir = dirname($baseDir) . '/' . $newBaseSlug . '.' . $locale;
-
-        // Create the new directory
-        if (!is_dir($newDir)) {
-            if (!mkdir($newDir, 0755, true)) {
-                throw new \RuntimeException("Failed to create directory: {$newDir}");
-            }
+        $sourceContent = file_get_contents($sourceFile);
+        if ($sourceContent === false) {
+            throw new \RuntimeException("Failed to read source content file.");
         }
 
-        // Copy content files (frontmatter.md, fields.yml, etc.)
-        $sourceDir = rtrim($this->directory, '/');
-        $iterator = new \RecursiveIteratorIterator(
-            new \RecursiveDirectoryIterator($sourceDir, \RecursiveDirectoryIterator::SKIP_DOTS)
-        );
-
-        foreach ($iterator as $file) {
-            $relativePath = $file->getPathname();
-            $newFilePath = $newDir . '/' . basename($relativePath);
-
-            if ($file->isDir()) {
-                mkdir($newFilePath, 0755, true);
-            } else {
-                if (!copy($relativePath, $newFilePath)) {
-                    throw new \RuntimeException("Failed to copy file: {$relativePath}");
-                }
-            }
+        // Write new locale file in the SAME directory (no new directory created)
+        $targetFile = $this->directory . '/index.' . $locale . '.md';
+        if (atomicFilePutContents($targetFile, rtrim($sourceContent) . "\n", LOCK_EX) === false) {
+            throw new \RuntimeException("Failed to create translation file.");
         }
 
-        // Return new page instance
-        return new self($newDir, $locale);
+        // Return new page instance with same directory but target locale
+        return new static($this->directory, $this->slug, $this->parent, $locale);
     }
 
     protected function loadBlueprint(): void
@@ -345,7 +323,8 @@ class Page
                 continue;
             }
 
-            if (file_exists($file->getPathname() . '/index.md')) {
+            // Check for any content file: index.md or index.{locale}.md
+            if (self::hasContentFile($file->getPathname())) {
                 $childSlug = $this->extractSlug($file->getFilename());
                 $children[] = new Page($file->getPathname(), $childSlug, $this);
             }
@@ -359,6 +338,33 @@ class Page
         });
 
         return $children;
+    }
+
+    /**
+     * Check if a directory contains any page content file.
+     *
+     * Detects both the default locale file (index.md) and per-locale files
+     * (index.{locale}.md), so directories with only translated versions are
+     * still recognized as valid pages.
+     *
+     * @param string $directory Full path to the directory.
+     * @return bool True if a content file exists.
+     */
+    protected static function hasContentFile(string $directory): bool
+    {
+        // Check for default locale file first (fast path)
+        if (file_exists($directory . '/index.md')) {
+            return true;
+        }
+
+        // Check for any per-locale content file (index.{locale}.md)
+        foreach (scandir($directory) as $file) {
+            if (preg_match('/^index\.[a-z]{2}(?:-[a-z]{2})?\.md$/', $file)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

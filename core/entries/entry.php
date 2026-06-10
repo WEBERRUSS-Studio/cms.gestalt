@@ -380,8 +380,13 @@ class Entry
     public function toArray(): array
     {
         $currentLocale = $this->locale();
+        $rawId = pathinfo($this->filename, PATHINFO_FILENAME);
+        $allLocales = config('locale.available_locales', ['en']);
+        $localePattern = '/\.(' . implode('|', array_map('preg_quote', $allLocales)) . ')$/';
+
         $data = [
-            'id' => pathinfo($this->filename, PATHINFO_FILENAME),
+            'id' => $rawId,
+            'base_id' => preg_replace($localePattern, '', $rawId),
             'slug' => $this->slug,
             'filename' => $this->filename,
             'locale' => $currentLocale,
@@ -415,7 +420,6 @@ class Entry
 
         // Add translation information
         $availableLocales = $this->getAvailableLocales();
-        $allLocales = config('locale.available_locales', ['en']);
         $data['translations'] = [];
         foreach ($allLocales as $locale) {
             $displayName = config("locale.display_names.{$locale}", $locale);

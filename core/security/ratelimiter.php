@@ -82,24 +82,14 @@ class RateLimiter
      * @param array<int> $timestamps Array of timestamps.
      * @return bool True on success.
      */
-    protected static function saveRateLimitData(string $key, array $timestamps): bool
+  private static function writeTimestamps(&$resource, array $timestamps): void
     {
-        $file = self::getRateLimitFile($key);
-        $data = json_encode(['timestamps' => $timestamps], JSON_THROW_ON_ERROR);
-        $resource = @fopen($file, 'c');
-        if ($resource === false) {
-            return false;
-        }
-
-        if (flock($resource, LOCK_EX)) {
-            ftruncate($resource, 0);
-            fwrite($resource, $data);
-            fflush($resource);
-            flock($resource, LOCK_UN);
-        }
-
+        ftruncate($resource, 0);
+        fseek($resource, 0);
+        fwrite($resource, json_encode(['timestamps' => $timestamps], JSON_THROW_ON_ERROR));
+        fflush($resource);
+        flock($resource, LOCK_UN);
         fclose($resource);
-        return true;
     }
 
     /**
@@ -111,28 +101,55 @@ class RateLimiter
      * @param int $window Time window in seconds (default 300 = 5 minutes).
      * @return bool True if the attempt is allowed, false if rate limited.
      */
-    public static function attempt(string $key, int $maxAttempts = 5, int $window = 300): bool
+   public static function attempt(string $key, int $maxAttempts = 5, int $window = 300): bool
     {
         self::initRateLimitDir();
 
         $now = time();
         $key = 'rate:' . $key;
+        $file = self::getRateLimitFile($key);
 
-        // Load existing timestamps and clean up expired entries
-        $timestamps = self::loadRateLimitData($key);
+        // Acquire exclusive lock for the entire load-check-save cycle to prevent race conditions.
+        $resource = @fopen($file, 'c');
+        if ($resource === false) {
+            return true; // Cannot open file — allow and fail silently
+        }
+
+        if (!flock($resource, LOCK_EX)) {
+            fclose($resource);
+            return true; // Cannot lock — allow and fail silently
+        }
+
+        // Load existing timestamps (under lock)
+        $content = '';
+        fseek($resource, 0);
+        while (!feof($resource)) {
+            $chunk = fread($resource, 8192);
+            if ($chunk === false) break;
+            $content .= $chunk;
+        }
+
+        $timestamps = [];
+        if (trim($content) !== '') {
+            $data = json_decode($content, true);
+            if (is_array($data) && isset($data['timestamps']) && is_array($data['timestamps'])) {
+                $timestamps = $data['timestamps'];
+            }
+        }
+
+        // Clean up expired entries
         $cutoff = $now - $window;
-        $timestamps = array_values(array_filter($timestamps, fn($t) => $t > $cutoff));
+        $timestamps = array_values(array_filter($timestamps, fn($t) => (int)$t > $cutoff));
 
         // Check if limit exceeded
         if (count($timestamps) >= $maxAttempts) {
-            // Save cleaned timestamps
-            self::saveRateLimitData($key, $timestamps);
+            self::writeTimestamps($resource, $timestamps);
             return false;
         }
 
         // Add new timestamp and save
         $timestamps[] = $now;
-        self::saveRateLimitData($key, $timestamps);
+        self::writeTimestamps($resource, $timestamps);
 
         return true;
     }

@@ -66,7 +66,9 @@ $entry = null;
 if ($locale !== null) {
     $entries = $collection->getEntries($locale);
     if ($entryId !== '') {
-        $entry = $entries->findById($entryId);
+        // findByBaseId handles both exact IDs and base IDs with locale suffix stripped
+        // e.g. entryId "2024-02-15.my-entry" matches "2024-02-15.my-entry.en"
+        $entry = $entries->findByBaseId($entryId);
         // Fallback: try as slug in case entryId contains only slug part
         if (!$entry) {
             $entry = $entries->findBySlug(Sanitizer::slug($entryId));

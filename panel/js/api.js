@@ -286,8 +286,10 @@ class ApiClient {
         return this.post(this.path('/api/entries/update.php'), data);
     }
 
-    async deleteEntry(collectionName, entryId) {
-        return this.delete(this.path('/api/entries/delete.php'), { collection: collectionName, entryId });
+    async deleteEntry(collectionName, entryId, locale) {
+        const payload = { collection: collectionName, entryId };
+        if (locale) payload.locale = locale;
+        return this.delete(this.path('/api/entries/delete.php'), payload);
     }
 
     async duplicateEntry(collectionName, entryId, newTitle) {
@@ -394,6 +396,19 @@ class ApiClient {
         return this.get(`${this.path('/api/locales/')}?${cacheBust}`);
     }
 
+    async getUITranslations(locale) {
+        const params = {};
+        if (locale) params.locale = locale;
+        return this.get(this.path('/api/locales/ui.php'), params);
+    }
+
+    async getTranslationDiff(source, target) {
+        const params = {};
+        if (source) params.source = source;
+        if (target) params.target = target;
+        return this.get(this.path('/api/locales/diff.php'), params);
+    }
+
     async getTranslationStatus(collectionName, locale) {
         return this.get(this.path('/api/locales/translations.php'), { collection: collectionName, locale });
     }
@@ -446,5 +461,5 @@ class ApiClient {
     }
 }
 
-// Global API instance
-const api = new ApiClient();
+// Global API instance — explicitly on window for reliable cross-script visibility
+window.api = new ApiClient();

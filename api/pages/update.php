@@ -29,10 +29,11 @@ Csrf::require();
 // Get input data - sanitized
 $slug = Sanitizer::slug($request->post('_slug', ''));
 $locale = $request->post('locale', null);
-$title = Sanitizer::string($request->post('title', ''), 255);
-$content = Sanitizer::html($request->post('content', ''));
+$title    = Sanitizer::string($request->post('title', ''), 255);
+$subtitle = Sanitizer::string($request->post('subtitle', ''), 255);
+$content  = Sanitizer::html($request->post('content', ''));
 $template = Sanitizer::string($request->post('template', 'default'), 50);
-$blocks = Sanitizer::json($request->post('blocks', ''));
+$blocks   = Sanitizer::json($request->post('blocks', ''));
 
 // Validate locale if provided
 if ($locale !== null && $locale !== '') {
@@ -78,18 +79,26 @@ if (!$page) {
 }
 
 // If locale is provided and different from default, load/create locale-specific version
+$defaultLocaleFields = null;
 if ($locale !== null && $locale !== config('locale.default_locale', 'en')) {
     if ($page->hasTranslation($locale)) {
         // Reload page with locale
         $page = new Page($page->directory(), $slug, $page->parent(), $locale);
+    } else {
+        // Translation doesn't exist — capture default-locale fields as fallback before switching.
+        $defaultLocaleFields = $page->content ? $page->content->toArray() : [];
+        $page = new Page($page->directory(), $slug, $page->parent(), $locale);
     }
-    // If translation doesn't exist, we'll create it by saving with the locale
 }
 
-// Update content
-$data = ['title' => $title, 'content' => $content, 'template' => $template];
+// Update content — merge with default-locale fields when creating a new translation.
+$data = ['title' => $title, 'subtitle' => $subtitle, 'content' => $content, 'template' => $template];
 if ($blocks !== '') {
     $data['blocks'] = $blocks;
+}
+if ($defaultLocaleFields) {
+    // Preserve fields from the default locale that are not being overridden by POST data.
+    $data = array_merge($defaultLocaleFields, $data);
 }
 $success = $page->save($data);
 if (!$success) {

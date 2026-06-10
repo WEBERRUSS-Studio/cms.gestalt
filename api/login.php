@@ -105,8 +105,8 @@ if ($isAuthenticated) {
     echo json_encode([
         'success' => false,
         'message' => 'Invalid credentials.',
-        'errors' => [
-            '_csrf_token' => 'The username or password were incorrect.'
+       'errors' => [
+            'username' => 'The username or password were incorrect.'
         ]
     ]);
 }

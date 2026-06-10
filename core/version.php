@@ -10,7 +10,7 @@ declare(strict_types=1);
  */
 
 if (!defined('GESTALT_VERSION')) {
-    define('GESTALT_VERSION', '1.1.0');
+    define('GESTALT_VERSION', '0.0.2');
 }
 
 if (!defined('GESTALT_VERSION_CODE')) {
@@ -20,7 +20,7 @@ if (!defined('GESTALT_VERSION_CODE')) {
 }
 
 if (!defined('CMS_RELEASE_DATE')) {
-    define('CMS_RELEASE_DATE', '2024-06-01');
+    define('CMS_RELEASE_DATE', '2026-06-10');
 }
 
 if (!defined('CMS_UPDATE_MANIFEST_URL')) {
