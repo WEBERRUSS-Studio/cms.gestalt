@@ -1671,16 +1671,7 @@
         showLoading();
         try {
             await store.setLocale(targetLocale);
-            await store.loadPages();
-            const pages = store.get('pages') || [];
-            const page = pages.find(p => p.slug === slug);
-            
-            if (page) {
-                renderPageEditor(page);
-                showToast(`Switched to ${targetLocale}`, 'info', 2000);
-            } else {
-                showToast(`Page not available in ${targetLocale}`, 'warning');
-            }
+            // store.setLocale calls router.refresh() which re-runs the route handler
         } catch (err) {
             showToast(`Error switching locale: ${err.message}`, 'error');
         } finally {
@@ -3707,44 +3698,29 @@
     window.switchEntryLocale = async function(collectionName, entryId, targetLocale) {
         showLoading();
         try {
-            const localeResult = await store.setLocale(targetLocale);
-
-            if (localeResult !== true) {
-                // Locale not in availableLocales — continue but the API may return different results
-            }
-
-            await store.loadEntry(collectionName, entryId);
-
-            const formSchema = store.get('collectionFormSchema') || {};
-            const entry = store.get('currentEntry') || {};
-
-            if (entry) {
-                contentArea.innerHTML = renderEntryForm(formSchema, entry, collectionName, entryId);
-                initAllEntryBlockFields();
-
-                // Re-attach slug auto-generation
-                _slugManuallyEdited = false;
-                const titleField = document.getElementById('field-title');
-                const slugField = document.getElementById('field-slug');
-
-                if (titleField && slugField) {
-                    slugField.addEventListener('focus', () => { _slugManuallyEdited = true; });
-                    slugField.addEventListener('input', () => { _slugManuallyEdited = true; });
-                    titleField.addEventListener('input', () => {
-                        if (!_slugManuallyEdited) {
-                            slugField.value = generateSlug(titleField.value);
-                        }
-                    });
-                }
-
-                document.getElementById('save-entry-btn')?.addEventListener('click', () => saveEntry(collectionName, entryId));
-                captureFormSnapshot();
-                showToast(`Switched to ${targetLocale}`, 'info', 2000);
-            } else {
-                showToast('No translation exists for this locale.', 'warning', 3000);
-            }
+            await store.setLocale(targetLocale);
+            // store.setLocale calls router.refresh() which re-runs the route handler
+            // with the new locale — no manual re-render needed (avoids duplicate event listeners)
         } catch (err) {
             showToast(`Error switching locale: ${err.message}`, 'error');
+        } finally {
+            hideLoading();
+        }
+    };
+
+    // Creates a translation directly from the entry editor "no translation" state
+    window.createEntryTranslationFromEditor = async function(collectionName, entryId, targetLocale) {
+        showLoading();
+        try {
+            const result = await store.translateEntry(collectionName, entryId, targetLocale);
+            if (result?.success) {
+                showToast(`Translation for ${targetLocale} created.`, 'success', 2000);
+                await router.refresh();
+            } else {
+                showToast(result?.message || 'Failed to create translation.', 'error');
+            }
+        } catch (err) {
+            showToast(`Error: ${err.message}`, 'error');
         } finally {
             hideLoading();
         }
@@ -3981,7 +3957,7 @@
         ]);
 
         const formSchema = store.get('collectionFormSchema') || {};
-        const entry = store.get('currentEntry') || {};
+        const entry = store.get('currentEntry');
 
         if (entry) {
             contentArea.innerHTML = renderEntryForm(formSchema, entry, name, entryId);
@@ -4013,7 +3989,12 @@
             document.getElementById('save-entry-btn')?.addEventListener('click', () => saveEntry(name, entryId));
             captureFormSnapshot();
         } else {
-            contentArea.innerHTML = '<p class="text-center">Entry not found.</p>';
+            const currentLocale = store.get('currentLocale') || 'en';
+            contentArea.innerHTML = `
+                <div class="empty-state">
+                    <p>No translation exists for <strong>${escapeHtml(currentLocale)}</strong>.</p>
+                    ${store.can('entry.create') ? `<button class="btn btn-primary" onclick="createEntryTranslationFromEditor('${escapeHtml(name)}', '${escapeHtml(entryId)}', '${escapeHtml(currentLocale)}')">Create translation</button>` : ''}
+                </div>`;
         }
     });
 
@@ -4422,11 +4403,13 @@
 
         if (result?.success) {
             showToast(`Created ${targetLocale} translations successfully.`, 'success');
-            // Refresh the overview
             if (type === 'entry') {
-                await store.loadTranslationOverview('entries', collectionName);
+                const overview = await store.loadTranslationOverview('entries', collectionName);
+                const collection = store.get('currentCollection') || {};
+                renderCollectionTranslationOverview(collectionName, collection, overview || {});
             } else {
-                await store.loadTranslationOverview('pages');
+                const overview = await store.loadTranslationOverview('pages');
+                renderPageTranslationOverview(overview || {});
             }
         } else {
             showToast(result?.message || 'Failed to create translations.', 'error');
@@ -4439,8 +4422,9 @@
         const result = await store.translateEntry(collectionName, entrySlug, targetLocale);
         if (result?.success) {
             showToast(`Created ${targetLocale} translation.`, 'success');
-            // Refresh the overview
-            await store.loadTranslationOverview('entries', collectionName);
+            const overview = await store.loadTranslationOverview('entries', collectionName);
+            const collection = store.get('currentCollection') || {};
+            renderCollectionTranslationOverview(collectionName, collection, overview || {});
         } else {
             showToast(result?.message || 'Failed to create translation.', 'error');
         }
@@ -4452,8 +4436,8 @@
         const result = await store.translateEntry('pages', pageSlug, targetLocale);
         if (result?.success) {
             showToast(`Created ${targetLocale} translation.`, 'success');
-            // Refresh the overview
-            await store.loadTranslationOverview('pages');
+            const overview = await store.loadTranslationOverview('pages');
+            renderPageTranslationOverview(overview || {});
         } else {
             showToast(result?.message || 'Failed to create translation.', 'error');
         }
