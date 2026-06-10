@@ -4,7 +4,36 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Security
+
+#### Added
+
+- **User-owned data protection in updater** ([`core/update/updater.php`](core/update/updater.php)) — Added `isUserOwnedFile()` method that prevents update packages from overwriting user content. Protected directories (`content/`, `uploads/`) and files (`site/config.php`, `.env`) are now skipped during extraction with a warning logged. This enforces the "Never ship or overwrite user data" rule from the content/core separation policy.
+- **SHA-256 hash validation for update packages** ([`core/update/updater.php`](core/update/updater.php)) — Added `validateUpdatePackageHash()` method and integrated SHA-256 verification into `downloadUpdate()`. The remote manifest can now include a `sha256` field which is validated against the downloaded ZIP using constant-time `hash_equals()` comparison. Updates without a hash are allowed in permissive mode with a log warning.
+- **CSRF protection for update download endpoint** ([`api/update/download.php`](api/update/download.php)) — Added `Csrf::require()` to the POST `/api/update/download` endpoint, bringing it in line with all other state-changing operations.
+- **SSRF protection for update downloads** ([`core/update/updater.php`](core/update/updater.php)) — Added `validateDownloadUrl()` method that validates download URLs before fetching. Only HTTPS URLs are allowed; `file://`, `http://`, and URLs resolving to private/internal IP ranges (10.x, 172.16-31.x, 192.168.x, 127.x, 169.254.x, localhost) are blocked. The `isPrivateIp()` helper checks both IPv4 and IPv6 private ranges.
+- **PHP version check before update** ([`core/update/updater.php`](core/update/updater.php)) — Added `checkPhpVersionCompatibility()` method that reads the `php_min_version` field from the remote manifest and compares it against the current PHP version using `version_compare()`. Updates are rejected with a clear error message if the server's PHP version is too low.
+
+#### Changed
+
+- **Information disclosure — removed absolute path from plugin API response** ([`core/plugins/plugin.php`](core/plugins/plugin.php)) — Removed `'path' => $this->path` from `Plugin::toArray()` to prevent leaking absolute filesystem paths in API responses. The internal `path()` method remains available for core use.
+- **Atomic file writes in update extraction** ([`core/update/updater.php`](core/update/updater.php)) — Changed `applyUpdate()` to write extracted files to a temporary `.tmp.` file first, then atomically rename to the target path, preventing partial writes on crash.
+- **Atomic update application with staging** ([`core/update/updater.php`](core/update/updater.php)) — Rewrote `applyUpdate()` to use a three-phase atomic process: (1) extract ZIP to a staging directory, (2) atomically swap staged files into place using `rename()`, (3) clean up or roll back on failure. This prevents partial updates and ensures the live filesystem is never in an inconsistent state during an update. Added `cleanupStaging()` helper for recursive staging directory removal.
+- **Namespaced plugin hooks** ([`core/plugins/plugin.php`](core/plugins/plugin.php)) — Changed `activationHook()`, `deactivationHook()`, and `uninstallHook()` to return namespaced function names in the format `{slug}_{hook}` (e.g. `hello_world_activate`). This prevents collisions when multiple plugins define hooks with the same base name. Updated the hello-world example plugin ([`plugins/hello-world/index.php`](plugins/hello-world/index.php)) to use the new naming convention.
+- **Atomic settings storage** ([`core/plugins/plugin-manager.php`](core/plugins/plugin-manager.php)) — Changed `saveSettings()` to write to a temporary file first, then atomically rename it to the target `.settings.json` path. This prevents corruption if the process crashes during the write operation.
+
+#### Fixed
+
+- **Plugin delete without backup** ([`api/plugins/delete.php`](api/plugins/delete.php)) — Added pre-deletion backup of the plugin directory to `.backups/plugins/{slug}_{timestamp}/` before destructive removal. The backup is created via `copyDirectory()` and the response message confirms backup creation. If backup fails, deletion continues but a warning is logged.
+- **Cache key inconsistency between core and API** ([`api/update/check.php`](api/update/check.php)) — Removed the redundant `cache()->forget(Updater::class . '_manifest')` call from the update check endpoint. The Updater class uses `'update_manifest'` as its cache key, but the API was attempting to delete `Updater::class . '_manifest'`, which never matched. The `checkForUpdates()` method handles caching internally with proper TTL, so manual cache clearing was unnecessary.
+
 ### API
+
+#### Added
+
+- **Rollback endpoint** ([`api/update/rollback.php`](api/update/rollback.php)) — New POST endpoint to roll back to a previous version using the latest backup or a specific backup path. Supports CSRF validation, admin permission check, and path traversal protection for the `backup_path` parameter. If no `backup_path` is provided, uses the most recent backup automatically.
+
+#### Fixed
 
 #### Fixed
 
