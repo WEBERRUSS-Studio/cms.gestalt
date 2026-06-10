@@ -446,5 +446,5 @@ class ApiClient {
     }
 }
 
-// Global API instance
-const api = new ApiClient();
+// Global API instance — explicitly on window for reliable cross-script visibility
+window.api = new ApiClient();

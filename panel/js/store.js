@@ -933,4 +933,5 @@ class Store {
     }
 }
 
-const store = new Store();
+// Global instance — explicitly on window for reliable cross-script visibility
+window.store = new Store();

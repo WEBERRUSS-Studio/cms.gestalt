@@ -4314,7 +4314,8 @@
 
         if (!confirm(`Create ${targetLocale} translations for all missing items?`)) return;
 
-        const collectionName = type === 'entry' ? (new URL(window.location).pathname.split('/')[2]) : null;
+        // Extract collection name from the hash route, not the server URL path
+        const collectionName = type === 'entry' ? window.location.hash.split('/')[2] || null : null;
 
         let result;
         if (type === 'entry') {
@@ -6507,13 +6508,26 @@
             btn.appendChild(dot);
             btn.appendChild(label);
 
-            btn.addEventListener('click', () => {
-                store.setLocale(locale.code);
-                codeEl.textContent = locale.code.toUpperCase();
+            btn.addEventListener('click', async (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const newLocale = locale.code;
+                // Set locale in store first
+                store.setLocale(newLocale);
+                // Close dropdown immediately for visual feedback
                 dropdown.style.display = 'none';
                 switcher.querySelector('.locale-switcher-btn').setAttribute('aria-expanded', 'false');
-                // Reload current view to reflect new locale
-                router.refresh();
+                // Wait for route refresh to complete, then update button text
+                try {
+                    await router.refresh();
+                } catch (err) {
+                    // Route error is non-fatal for locale switching
+                }
+                // Update button text after refresh to prevent race condition
+                const newCodeEl = document.querySelector('.locale-switcher-code');
+                if (newCodeEl) {
+                    newCodeEl.textContent = newLocale.toUpperCase();
+                }
             });
 
             dropdown.appendChild(btn);

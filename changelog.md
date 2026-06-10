@@ -138,6 +138,9 @@ All notable changes to this project will be documented in this file.
 #### Fixed
 
 - **Debug logs in locale switching** ([`panel/js/app.js`](panel/js/app.js)) — Removed all `[DEBUG switchEntryLocale]` console.log/console.warn/console.error statements from `switchEntryLocale()` function.
+- **Collections locale switching** ([`api/collections/index.php`](api/collections/index.php), [`api/collections/show.php`](api/collections/show.php)) — Added `locale` parameter to collection API endpoints so the backend language switch works correctly in the panel. Entry counts and entry lists are now filtered by the selected locale, matching the behavior of the entries API (`api/entries/index.php`).
+- **Panel API Client** ([`panel/js/api.js`](panel/js/api.js)) — `getCollections()` and `getCollection()` now accept and forward an optional `locale` parameter to the server.
+- **Panel Store** ([`panel/js/store.js`](panel/js/store.js)) — `loadCollections()` and `loadCollection()` pass `currentLocale` from the store state to the API client, ensuring locale-aware data loads after a language switch.
 
 ### Documentation
 

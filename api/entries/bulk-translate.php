@@ -14,9 +14,9 @@ header('Content-Type: application/json');
 Auth::requirePermission('entry.create');
 
 $request = Request::create();
-$collectionName = Sanitizer::slug($request->get('collection', ''));
-$targetLocale = Sanitizer::slug($request->get('targetLocale', ''));
-$itemsJson = $request->get('items', '[]');
+$collectionName = Sanitizer::slug($request->post('collection', $request->get('collection', '')));
+$targetLocale = Sanitizer::slug($request->post('targetLocale', $request->get('targetLocale', '')));
+$itemsJson = $request->post('items', $request->get('items', '[]'));
 
 if (empty($collectionName) || empty($targetLocale)) {
     echo json_encode(['success' => false, 'message' => 'Missing collection or target locale.']);

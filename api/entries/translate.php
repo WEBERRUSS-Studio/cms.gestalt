@@ -25,7 +25,7 @@ Csrf::require();
 
 $collectionName = Sanitizer::slug($request->post('collection', ''));
 $entryId = Sanitizer::slug($request->post('entryId', $request->post('_slug', '')));
-$targetLocale = $request->post('locale', null);
+$targetLocale = $request->post('targetLocale', $request->post('locale', null));
 
 if ($collectionName === '') {
     http_response_code(400);
