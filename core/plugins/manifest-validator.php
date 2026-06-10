@@ -1,0 +1,370 @@
+<?php
+
+declare(strict_types=1);
+
+namespace gestalt;
+
+/**
+ * gestalt - Manifest Validator
+ *
+ * Validates plugin manifest (plugin.json) and update manifest files against
+ * a defined schema. Returns structured validation results with clear error
+ * messages indicating which field failed which rule.
+ */
+/**
+ * Exception thrown when a manifest fails validation.
+ */
+class ManifestValidationException extends \Exception
+{
+}
+
+class ManifestValidator
+{
+    /**
+     * Maximum length for the name field.
+     */
+    private const NAME_MAX_LENGTH = 50;
+
+    /**
+     * Maximum length for the slug field.
+     */
+    private const SLUG_MAX_LENGTH = 50;
+
+    /**
+     * Maximum length for the description field.
+     */
+    private const DESCRIPTION_MAX_LENGTH = 500;
+
+    /**
+     * Maximum length for the author field.
+     */
+    private const AUTHOR_MAX_LENGTH = 100;
+
+    /**
+     * Maximum length for the license field.
+     */
+    private const LICENSE_MAX_LENGTH = 50;
+
+    /**
+     * Regex pattern for valid kebab-case slugs.
+     */
+    private const SLUG_PATTERN = '/^[a-z0-9]+(-[a-z0-9]+)*$/';
+
+    /**
+     * Regex pattern for valid SemVer (major.minor.patch).
+     */
+    private const SEMVER_PATTERN = '/^([0-9]+)\.([0-9]+)\.([0-9]+)(-[a-zA-Z0-9]+(\.[a-zA-Z0-9]+)*)?(\+[a-zA-Z0-9]+(\.[a-zA-Z0-9]+)*)?$/';
+
+    /**
+     * Regex pattern for valid HTTPS URLs.
+     */
+    private const URL_PATTERN = '/^https:\/\/[a-zA-Z0-9._~:+#@!$&\'()*-,;=%]+(?:\.[a-zA-Z0-9._~:+#@!$&\'()*-,;=%]*)*(?:\/[a-zA-Z0-9._~:\/+#@!$&\'()*-,;=%]*)?$/';
+
+    /**
+     * Regex pattern for safe file paths (no directory traversal).
+     */
+    private const FILE_PATH_PATTERN = '/^\.[a-zA-Z0-9_./-]*$/';
+
+    /**
+     * Validate a plugin manifest (plugin.json).
+     *
+     * @param array<string, mixed> $manifest The parsed JSON data to validate.
+     * @return array{valid: bool, errors: array<int, string>} Validation result.
+     */
+    public static function validatePluginManifest(array $manifest): array
+    {
+        $errors = [];
+
+        // --- name (required) ---
+        if (!isset($manifest['name']) || !is_string($manifest['name']) || trim($manifest['name']) === '') {
+            $errors[] = 'Field "name" is required and must be a non-empty string.';
+        } else {
+            $name = trim($manifest['name']);
+            if (strlen($name) > self::NAME_MAX_LENGTH) {
+                $errors[] = 'Field "name" must not exceed ' . self::NAME_MAX_LENGTH . ' characters (got ' . strlen($name) . ').';
+            }
+        }
+
+        // --- slug (required, kebab-case) ---
+        if (!isset($manifest['slug']) || !is_string($manifest['slug']) || trim($manifest['slug']) === '') {
+            $errors[] = 'Field "slug" is required and must be a non-empty string.';
+        } else {
+            $slug = trim($manifest['slug']);
+            if (strlen($slug) > self::SLUG_MAX_LENGTH) {
+                $errors[] = 'Field "slug" must not exceed ' . self::SLUG_MAX_LENGTH . ' characters (got ' . strlen($slug) . ').';
+            }
+            if (!preg_match(self::SLUG_PATTERN, $slug)) {
+                $errors[] = 'Field "slug" must be valid kebab-case (lowercase letters, numbers, and hyphens, e.g. "my-plugin").';
+            }
+        }
+
+        // --- version (required, SemVer) ---
+        if (!isset($manifest['version']) || !is_string($manifest['version']) || trim($manifest['version']) === '') {
+            $errors[] = 'Field "version" is required and must be a valid semantic version string.';
+        } else {
+            $version = trim($manifest['version']);
+            if (!self::isValidSemVer($version)) {
+                $errors[] = 'Field "version" must be a valid SemVer string (e.g. "1.0.0"), got "' . $version . '".';
+            }
+        }
+
+        // --- description (optional, max length) ---
+        if (isset($manifest['description'])) {
+            if (!is_string($manifest['description'])) {
+                $errors[] = 'Field "description" must be a string.';
+            } elseif (strlen($manifest['description']) > self::DESCRIPTION_MAX_LENGTH) {
+                $errors[] = 'Field "description" must not exceed ' . self::DESCRIPTION_MAX_LENGTH . ' characters (got ' . strlen($manifest['description']) . ').';
+            }
+        }
+
+        // --- author (optional, max length) ---
+        if (isset($manifest['author'])) {
+            if (!is_string($manifest['author'])) {
+                $errors[] = 'Field "author" must be a string.';
+            } elseif (strlen($manifest['author']) > self::AUTHOR_MAX_LENGTH) {
+                $errors[] = 'Field "author" must not exceed ' . self::AUTHOR_MAX_LENGTH . ' characters (got ' . strlen($manifest['author']) . ').';
+            }
+        }
+
+        // --- website (optional, valid HTTPS URL) ---
+        if (isset($manifest['website'])) {
+            if (!is_string($manifest['website'])) {
+                $errors[] = 'Field "website" must be a string.';
+            } elseif (trim($manifest['website']) !== '' && !preg_match(self::URL_PATTERN, trim($manifest['website']))) {
+                $errors[] = 'Field "website" must be a valid HTTPS URL, got "' . $manifest['website'] . '".';
+            }
+        }
+
+        // --- gestalt_min_version (optional, SemVer) ---
+        if (isset($manifest['gestalt_min_version'])) {
+            if (!is_string($manifest['gestalt_min_version'])) {
+                $errors[] = 'Field "gestalt_min_version" must be a string.';
+            } elseif (!self::isValidSemVer(trim($manifest['gestalt_min_version']))) {
+                $errors[] = 'Field "gestalt_min_version" must be a valid SemVer string, got "' . $manifest['gestalt_min_version'] . '".';
+            }
+        }
+
+        // --- php_min_version (optional, SemVer) ---
+        if (isset($manifest['php_min_version'])) {
+            if (!is_string($manifest['php_min_version'])) {
+                $errors[] = 'Field "php_min_version" must be a string.';
+            } elseif (!self::isValidSemVer(trim($manifest['php_min_version']))) {
+                $errors[] = 'Field "php_min_version" must be a valid SemVer string, got "' . $manifest['php_min_version'] . '".';
+            }
+        }
+
+        // --- license (optional, max length) ---
+        if (isset($manifest['license'])) {
+            if (!is_string($manifest['license'])) {
+                $errors[] = 'Field "license" must be a string.';
+            } elseif (strlen($manifest['license']) > self::LICENSE_MAX_LENGTH) {
+                $errors[] = 'Field "license" must not exceed ' . self::LICENSE_MAX_LENGTH . ' characters (got ' . strlen($manifest['license']) . ').';
+            }
+        }
+
+        // --- main (optional, safe file path) ---
+        if (isset($manifest['main'])) {
+            if (!is_string($manifest['main'])) {
+                $errors[] = 'Field "main" must be a string.';
+            } elseif (trim($manifest['main']) !== '') {
+                $mainPath = trim($manifest['main']);
+                // Check for directory traversal attempts
+                if (strpos($mainPath, '..') !== false) {
+                    $errors[] = 'Field "main" must not contain directory traversal sequences ("..").';
+                } elseif (!preg_match(self::FILE_PATH_PATTERN, $mainPath)) {
+                    $errors[] = 'Field "main" contains invalid characters for a file path.';
+                }
+            }
+        }
+
+        // --- dependencies (optional, array of slug => constraint) ---
+        if (isset($manifest['dependencies'])) {
+            if (!is_array($manifest['dependencies'])) {
+                $errors[] = 'Field "dependencies" must be an object with plugin slugs as keys and version constraints as values.';
+            } else {
+                foreach ($manifest['dependencies'] as $depSlug => $constraint) {
+                    if (!is_string($depSlug) || !self::isValidSlug($depSlug)) {
+                        $errors[] = 'Field "dependencies" contains an invalid plugin slug key: "' . $depSlug . '".';
+                        break;
+                    }
+                    if (!is_string($constraint) || trim($constraint) === '') {
+                        $errors[] = 'Field "dependencies" has an empty or invalid constraint for slug "' . $depSlug . '".';
+                        break;
+                    }
+                    // Validate the constraint format (operator + version, or just version)
+                    $trimmedConstraint = trim($constraint);
+                    if ($trimmedConstraint !== '*' && !preg_match('/^(>=|<=|>|<|=|\^|~)?\s*\d+\.\d+(\.\d+)?/', $trimmedConstraint)) {
+                        $errors[] = 'Field "dependencies" has an invalid version constraint for slug "' . $depSlug . '": "' . $constraint . '".';
+                        break;
+                    }
+                }
+            }
+        }
+
+        // --- conflicts (optional, array of slug => constraint or '*') ---
+        if (isset($manifest['conflicts'])) {
+            if (!is_array($manifest['conflicts'])) {
+                $errors[] = 'Field "conflicts" must be an object with plugin slugs as keys and version constraints as values.';
+            } else {
+                foreach ($manifest['conflicts'] as $conflictSlug => $constraint) {
+                    if (!is_string($conflictSlug) || !self::isValidSlug($conflictSlug)) {
+                        $errors[] = 'Field "conflicts" contains an invalid plugin slug key: "' . $conflictSlug . '".';
+                        break;
+                    }
+                    if (!is_string($constraint) || trim($constraint) === '') {
+                        $errors[] = 'Field "conflicts" has an empty or invalid constraint for slug "' . $conflictSlug . '".';
+                        break;
+                    }
+                    // '*' is allowed to mean conflict with any version
+                    $trimmedConstraint = trim($constraint);
+                    if ($trimmedConstraint !== '*' && !preg_match('/^(>=|<=|>|<|=|\^|~)?\s*\d+\.\d+(\.\d+)?/', $trimmedConstraint)) {
+                        $errors[] = 'Field "conflicts" has an invalid version constraint for slug "' . $conflictSlug . '": "' . $constraint . '".';
+                        break;
+                    }
+                }
+            }
+        }
+
+        // --- multi_user (optional, boolean) ---
+        if (isset($manifest['multi_user'])) {
+            if (!is_bool($manifest['multi_user'])) {
+                $errors[] = 'Field "multi_user" must be a boolean value.';
+            }
+        }
+
+        // --- allowed_roles (optional, array of strings) ---
+        if (isset($manifest['allowed_roles'])) {
+            if (!is_array($manifest['allowed_roles'])) {
+                $errors[] = 'Field "allowed_roles" must be an array of role name strings.';
+            } elseif (count($manifest['allowed_roles']) > 0) {
+                foreach ($manifest['allowed_roles'] as $role) {
+                    if (!is_string($role) || trim($role) === '') {
+                        $errors[] = 'Field "allowed_roles" contains an empty or invalid role name.';
+                        break;
+                    }
+                }
+            }
+        }
+
+        return [
+            'valid' => empty($errors),
+            'errors' => $errors,
+        ];
+    }
+
+    /**
+     * Validate an update manifest (used by the updater before applying updates).
+     *
+     * @param array<string, mixed> $manifest The parsed JSON data to validate.
+     * @param string|null $currentVersion Optional current version to compare against.
+     * @return array{valid: bool, errors: array<int, string>} Validation result.
+     */
+    public static function validateUpdateManifest(array $manifest, ?string $currentVersion = null): array
+    {
+        $errors = [];
+
+        // --- version (required, SemVer) ---
+        if (!isset($manifest['version']) || !is_string($manifest['version']) || trim($manifest['version']) === '') {
+            $errors[] = 'Field "version" is required and must be a valid semantic version string.';
+        } else {
+            $version = trim($manifest['version']);
+            if (!self::isValidSemVer($version)) {
+                $errors[] = 'Field "version" must be a valid SemVer string (e.g. "1.0.0"), got "' . $version . '".';
+            } elseif ($currentVersion !== null) {
+                $newCode = self::semverToCode($version);
+                $currentCode = self::semverToCode($currentVersion);
+                if ($newCode <= $currentCode) {
+                    $errors[] = 'Field "version" (' . $version . ') must be higher than the current version (' . $currentVersion . ').';
+                }
+            }
+        }
+
+        // --- php_min_version (optional, SemVer) ---
+        if (isset($manifest['php_min_version'])) {
+            if (!is_string($manifest['php_min_version'])) {
+                $errors[] = 'Field "php_min_version" must be a string.';
+            } elseif (!self::isValidSemVer(trim($manifest['php_min_version']))) {
+                $errors[] = 'Field "php_min_version" must be a valid SemVer string, got "' . $manifest['php_min_version'] . '".';
+            }
+        }
+
+        // --- files (optional, array without empty entries) ---
+        if (isset($manifest['files'])) {
+            if (!is_array($manifest['files'])) {
+                $errors[] = 'Field "files" must be an array.';
+            } elseif (count($manifest['files']) === 0) {
+                $errors[] = 'Field "files" must not be empty.';
+            } else {
+                foreach ($manifest['files'] as $index => $file) {
+                    if (!is_string($file) || trim($file) === '') {
+                        $errors[] = 'Field "files" contains an empty or invalid entry at index ' . $index . '.';
+                        break;
+                    }
+                }
+            }
+        }
+
+        // --- sha256 (optional, 64 hex characters) ---
+        if (isset($manifest['sha256'])) {
+            if (!is_string($manifest['sha256'])) {
+                $errors[] = 'Field "sha256" must be a string.';
+            } elseif (strlen(trim($manifest['sha256'])) !== 64 || !preg_match('/^[0-9a-fA-F]+$/', trim($manifest['sha256']))) {
+                $errors[] = 'Field "sha256" must be a valid 64-character hexadecimal string.';
+            }
+        }
+
+        return [
+            'valid' => empty($errors),
+            'errors' => $errors,
+        ];
+    }
+
+    /**
+     * Check if a string is a valid semantic version.
+     *
+     * @param string $version The version string to validate.
+     * @return bool True if the version is valid SemVer.
+     */
+    public static function isValidSemVer(string $version): bool
+    {
+        return (bool) preg_match(self::SEMVER_PATTERN, trim($version));
+    }
+
+    /**
+     * Convert a SemVer string to a numeric code for comparison.
+     * Format: MAJOR * 10000 + MINOR * 100 + PATCH.
+     *
+     * @param string $version The version string (e.g. "1.2.3").
+     * @return int Numeric version code.
+     */
+    public static function semverToCode(string $version): int
+    {
+        $parts = array_map('intval', explode('.', trim($version)));
+        return ($parts[0] ?? 0) * 10000 + ($parts[1] ?? 0) * 100 + ($parts[2] ?? 0);
+    }
+
+    /**
+     * Validate a slug string against kebab-case rules.
+     *
+     * @param string $slug The slug to validate.
+     * @return bool True if the slug is valid kebab-case.
+     */
+    public static function isValidSlug(string $slug): bool
+    {
+        return (bool) preg_match(self::SLUG_PATTERN, trim($slug));
+    }
+
+    /**
+     * Validate a file path for safety (no directory traversal).
+     *
+     * @param string $path The file path to validate.
+     * @return bool True if the path is safe.
+     */
+    public static function isValidFilePath(string $path): bool
+    {
+        if (strpos($path, '..') !== false) {
+            return false;
+        }
+        return (bool) preg_match(self::FILE_PATH_PATTERN, $path);
+    }
+}

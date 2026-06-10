@@ -60,7 +60,13 @@ class Sanitizer
             }, $input);
         }
 
-        return strip_tags($input, '<' . implode('>,<', $allowedTags));
+        $output = strip_tags($input, '<' . implode('>,<', $allowedTags));
+
+        // strip_tags does not remove attributes from allowed tags — strip all event handler
+        // attributes (onerror, onclick, onload, …) to prevent XSS via e.g. <img onerror="…">
+        $output = preg_replace('/\s+on[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]*)/i', '', $output) ?? $output;
+
+        return $output;
     }
 
     public static function email(string $input): string|false

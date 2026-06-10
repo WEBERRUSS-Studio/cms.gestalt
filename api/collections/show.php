@@ -18,6 +18,22 @@ Auth::requirePermission('collection.view');
 
 $request = Request::create();
 $name = Sanitizer::slug($request->get('name', $request->post('name', '')));
+$locale = $request->get('locale', null);
+
+// Validate locale if provided
+if ($locale !== null) {
+    $locale = Sanitizer::string($locale, 10);
+    $availableLocales = config('locale.available_locales', ['en']);
+    if (!in_array($locale, $availableLocales)) {
+        http_response_code(400);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Invalid locale.',
+            'errors' => ['locale' => 'The requested locale is not available.'],
+        ]);
+        exit;
+    }
+}
 
 if ($name === '') {
     http_response_code(400);
@@ -40,7 +56,12 @@ if (!$collection) {
     exit;
 }
 
-$entries = $collection->entries();
+// Use locale-aware entries if locale is provided
+if ($locale !== null) {
+    $entries = $collection->getEntries($locale);
+} else {
+    $entries = $collection->entries();
+}
 $total = count($entries);
 
 echo json_encode([

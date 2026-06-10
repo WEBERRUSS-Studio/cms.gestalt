@@ -5,7 +5,7 @@ declare(strict_types=1);
 /**
  * gestalt - API Update Info
  *
- * Returns current CMS version information.
+ * Returns current CMS version information and update status.
  * GET /api/update/info
  */
 
@@ -18,6 +18,23 @@ Auth::requirePermission('admin');
 try {
     $updater = Updater::instance();
 
+    // Load site config for update notification settings
+    $updateNotifications = true;
+    $checkInterval = 21600; // Default: 6 hours
+    if (defined('SITE_DIR') && file_exists(SITE_DIR . '/config.php')) {
+        $siteConfig = include SITE_DIR . '/config.php';
+        if (is_array($siteConfig)) {
+            $updateNotifications = $siteConfig['update_notifications'] ?? true;
+            $checkInterval = (int) ($siteConfig['update_check_interval'] ?? 21600);
+        }
+    }
+
+    // Check for updates using the configured interval and caching
+    $updateStatus = null;
+    if ($updateNotifications) {
+        $updateStatus = $updater->checkForUpdatesCached($checkInterval);
+    }
+
     echo json_encode([
         'success' => true,
         'data' => [
@@ -26,6 +43,10 @@ try {
             'release_date' => defined('CMS_RELEASE_DATE') ? CMS_RELEASE_DATE : null,
             'php_version' => PHP_VERSION,
             'update_manifest_url' => defined('CMS_UPDATE_MANIFEST_URL') ? CMS_UPDATE_MANIFEST_URL : null,
+            // Update notification fields
+            'update_available' => $updateStatus['update_available'] ?? false,
+            'latest_version' => $updateStatus['latest_version'] ?? null,
+            'last_checked' => $updateStatus['last_checked'] ?? null,
         ]
     ]);
 } catch (\Exception $e) {

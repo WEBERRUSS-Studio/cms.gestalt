@@ -9,6 +9,10 @@ declare(strict_types=1);
  * POST /api/plugins/delete
  */
 
+// Rate limiting constants
+define('PLUGIN_DELETE_MAX_ATTEMPTS', 5);
+define('PLUGIN_DELETE_WINDOW', 900); // 15 minutes in seconds
+
 use gestalt\PluginManager;
 
 require_once __DIR__ . '/../bootstrap.php';
@@ -16,6 +20,18 @@ require_once __DIR__ . '/../bootstrap.php';
 header('Content-Type: application/json');
 
 Auth::requirePermission('admin');
+
+// Rate limiting
+$userId = session_id();
+$rateKey = 'plugin_delete_' . $userId;
+if (!RateLimiter::attempt($rateKey, PLUGIN_DELETE_MAX_ATTEMPTS, PLUGIN_DELETE_WINDOW)) {
+    http_response_code(429);
+    echo json_encode([
+        'success' => false,
+        'message' => 'Too many requests. Please wait before deleting plugins again.',
+    ]);
+    exit;
+}
 
 $request = Request::create();
 // Accept POST requests (frontend sends POST)
@@ -97,6 +113,9 @@ try {
     $result = deleteDirectory($pluginPath);
 
     if ($result) {
+        // Clean up old plugin backups after successful deletion
+        cleanupPluginBackups();
+
         http_response_code(200);
         $message = 'Plugin deleted successfully.';
         if (is_dir($backupPath)) {
@@ -183,4 +202,32 @@ function copyDirectory(string $source, string $dest): bool
     closedir($dir);
 
     return true;
+}
+
+/**
+ * Clean up old plugin backups using configured retention policy.
+ */
+function cleanupPluginBackups(): void
+{
+    $backupDir = defined('BASE_PATH')
+        ? BASE_PATH . DIRECTORY_SEPARATOR . '.backups' . DIRECTORY_SEPARATOR . 'plugins'
+        : __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '.backups' . DIRECTORY_SEPARATOR . 'plugins';
+
+    // Load retention config from site config
+    $maxCount = 10;
+    $maxAgeDays = 30;
+
+    if (defined('SITE_DIR') && file_exists(SITE_DIR . '/config.php')) {
+        $siteConfig = include SITE_DIR . '/config.php';
+        if (is_array($siteConfig) && isset($siteConfig['backup_retention'])) {
+            $maxCount = (int) ($siteConfig['backup_retention']['max_count'] ?? 10);
+            $maxAgeDays = (int) ($siteConfig['backup_retention']['max_age_days'] ?? 30);
+        }
+    }
+
+    $result = \gestalt\BackupCleanup::cleanupBackups($backupDir, $maxCount, $maxAgeDays);
+
+    if (!empty($result['errors'])) {
+        error_log('[Plugin Delete] Backup cleanup errors: ' . implode(', ', $result['errors']));
+    }
 }

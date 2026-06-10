@@ -41,6 +41,13 @@ class PluginManager
     private string $settingsFile;
 
     /**
+     * User state file path (per-user plugin activation).
+     *
+     * @var string
+     */
+    private string $userStateFile;
+
+    /**
      * Whether plugins have been loaded (bootstrapped).
      *
      * @var bool
@@ -57,6 +64,9 @@ class PluginManager
             : __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'plugins';
 
         $this->settingsFile = $this->pluginsDir . DIRECTORY_SEPARATOR . '.settings.json';
+        
+        $base = defined('BASE_PATH') ? BASE_PATH : __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '..';
+        $this->userStateFile = $base . DIRECTORY_SEPARATOR . '.data' . DIRECTORY_SEPARATOR . 'plugin-user-state.json';
     }
 
     /**
@@ -203,6 +213,29 @@ class PluginManager
             return ['success' => false, 'message' => 'Plugin is already activated.'];
         }
 
+        // Check dependencies before activating
+        $activePlugins = $this->getActivated();
+        $unmetDependencies = $plugin->checkDependencies($activePlugins);
+        if (!empty($unmetDependencies)) {
+            $messages = implode(' ', $unmetDependencies);
+            return [
+                'success' => false,
+                'message' => 'Unmet dependencies: ' . $messages,
+                'unmet_dependencies' => $unmetDependencies,
+            ];
+        }
+
+        // Check conflicts before activating
+        $conflicts = $plugin->checkConflicts($activePlugins);
+        if (!empty($conflicts)) {
+            $messages = implode(' ', $conflicts);
+            return [
+                'success' => false,
+                'message' => 'Plugin conflicts: ' . $messages,
+                'conflicts' => $conflicts,
+            ];
+        }
+
         // Load the plugin bootstrap file
         $bootstrapFile = $plugin->path() . DIRECTORY_SEPARATOR . 'index.php';
         if (is_file($bootstrapFile)) {
@@ -255,6 +288,27 @@ class PluginManager
 
         if (!$plugin->isActivated()) {
             return ['success' => false, 'message' => 'Plugin is not activated.'];
+        }
+
+        // Check if other active plugins depend on this one
+        $dependentPlugins = $this->getDependentPlugins($slug);
+        if (!empty($dependentPlugins)) {
+            // Automatically deactivate dependent plugins
+            $deactivated = [];
+            foreach ($dependentPlugins as $depSlug) {
+                $result = $this->deactivate($depSlug);
+                if ($result['success']) {
+                    $deactivated[] = $depSlug;
+                }
+            }
+
+            if (!empty($deactivated)) {
+                // Continue with deactivation but include info about cascading deactivation
+                Log::warning('Cascading deactivation', [
+                    'plugin' => $slug,
+                    'deactivated' => $deactivated,
+                ]);
+            }
         }
 
         // Call deactivation hook if defined
@@ -469,11 +523,189 @@ class PluginManager
     }
 
     /**
+     * Get list of active plugins that depend on the given plugin slug.
+     *
+     * @param string $slug The plugin slug to check dependencies for.
+     * @return array<int, string> List of slugs of active plugins depending on $slug.
+     */
+    protected function getDependentPlugins(string $slug): array
+    {
+        $dependents = [];
+        $activePlugins = $this->getActivated();
+
+        foreach ($activePlugins as $activePlugin) {
+            if ($activePlugin->slug() === $slug) {
+                continue;
+            }
+
+            $dependencies = $activePlugin->getDependencies();
+            if (isset($dependencies[$slug])) {
+                $dependents[] = $activePlugin->slug();
+            }
+        }
+
+        return $dependents;
+    }
+
+    /**
      * Reset the loaded state (for testing).
      */
-    public function reset(): void
+    /**
+     * Check if a plugin is active for a specific user.
+     *
+     * If the plugin does not support multi-user mode, falls back to global activation state.
+     *
+     * @param string $slug Plugin slug.
+     * @param int|null $userId User ID (falls back to session user or global state).
+     * @return bool True if the plugin is active for the given user.
+     */
+    public function isPluginActiveForUser(string $slug, ?int $userId = null): bool
     {
-        $this->loaded = false;
-        $this->plugins = [];
+        $plugin = $this->get($slug);
+
+        if (!$plugin) {
+            return false;
+        }
+
+        // If plugin doesn't support multi-user, use global activation state
+        if (!$plugin->isMultiUser()) {
+            return $plugin->isActivated();
+        }
+
+        // Check user-specific state
+        $userState = $this->loadUserState();
+
+        if (!isset($userState[$slug])) {
+            // No per-user config yet, fall back to global activation
+            return $plugin->isActivated();
+        }
+
+        $pluginState = $userState[$slug];
+
+        // If a specific user ID is provided, check their state
+        if ($userId !== null) {
+            $userKey = (string) $userId;
+            if (array_key_exists($userKey, $pluginState)) {
+                return (bool) $pluginState[$userKey];
+            }
+        }
+
+        // Fall back to the default state for this plugin
+        return (bool) ($pluginState['default'] ?? $plugin->isActivated());
+    }
+
+    /**
+     * Set the activation state for a plugin and a specific user.
+     *
+     * @param string $slug Plugin slug.
+     * @param int $userId User ID.
+     * @param bool $active Whether the plugin should be active for this user.
+     * @return array{success: bool, message: string}
+     */
+    public function setPluginUserState(string $slug, int $userId, bool $active): array
+    {
+        $plugin = $this->get($slug);
+
+        if (!$plugin) {
+            return ['success' => false, 'message' => 'Plugin not found.'];
+        }
+
+        if (!$plugin->isMultiUser()) {
+            return ['success' => false, 'message' => 'This plugin does not support per-user activation.'];
+        }
+
+        $userState = $this->loadUserState();
+
+        if (!isset($userState[$slug])) {
+            $userState[$slug] = ['default' => $plugin->isActivated()];
+        }
+
+        $userKey = (string) $userId;
+        $userState[$slug][$userKey] = $active;
+
+        if ($this->saveUserState($userState)) {
+            return ['success' => true, 'message' => 'Plugin user state updated successfully.'];
+        }
+
+        return ['success' => false, 'message' => 'Failed to save plugin user state.'];
+    }
+
+    /**
+     * Get the per-user activation state for a plugin.
+     *
+     * @param string $slug Plugin slug.
+     * @return array<string, mixed>|null User state data or null if not configured.
+     */
+    public function getPluginUserState(string $slug): ?array
+    {
+        $plugin = $this->get($slug);
+
+        if (!$plugin) {
+            return null;
+        }
+
+        $userState = $this->loadUserState();
+
+        return $userState[$slug] ?? null;
+    }
+
+    /**
+     * Load user state from the storage file.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    protected function loadUserState(): array
+    {
+        if (!is_file($this->userStateFile)) {
+            return [];
+        }
+
+        $content = file_get_contents($this->userStateFile);
+        if ($content === false) {
+            return [];
+        }
+
+        $data = json_decode($content, true);
+
+        if (!is_array($data)) {
+            return [];
+        }
+
+        return $data;
+    }
+
+    /**
+     * Save user state to the storage file.
+     *
+     * @param array<string, mixed> $state User state data to persist.
+     * @return bool True on success, false on failure.
+     */
+    protected function saveUserState(array $state): bool
+    {
+        // Ensure .data directory exists
+        $dir = dirname($this->userStateFile);
+        if (!is_dir($dir)) {
+            if (@mkdir($dir, 0755, true) === false) {
+                return false;
+            }
+        }
+
+        $tempFile = $this->userStateFile . '.tmp';
+        $json = json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+
+        if ($json === false) {
+            return false;
+        }
+
+        if (file_put_contents($tempFile, $json) === false) {
+            return false;
+        }
+
+        if (@rename($tempFile, $this->userStateFile) === false) {
+            @unlink($tempFile);
+            return false;
+        }
+
+        return true;
     }
 }

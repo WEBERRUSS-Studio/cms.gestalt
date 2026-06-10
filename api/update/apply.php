@@ -9,11 +9,27 @@ declare(strict_types=1);
  * POST /api/update/apply
  */
 
+// Rate limiting constants
+define('UPDATE_APPLY_MAX_ATTEMPTS', 3);
+define('UPDATE_APPLY_WINDOW', 900); // 15 minutes in seconds
+
 require_once __DIR__ . '/../bootstrap.php';
 
 header('Content-Type: application/json');
 
 Auth::requirePermission('admin');
+
+// Rate limiting
+$userId = session_id();
+$rateKey = 'update_apply_' . $userId;
+if (!RateLimiter::attempt($rateKey, UPDATE_APPLY_MAX_ATTEMPTS, UPDATE_APPLY_WINDOW)) {
+    http_response_code(429);
+    echo json_encode([
+        'success' => false,
+        'message' => 'Too many requests. Please wait before applying updates again.',
+    ]);
+    exit;
+}
 
 $request = Request::create();
 // Only allow POST requests
@@ -47,6 +63,15 @@ try {
     $result = $updater->applyUpdate($version);
 
     if ($result['success']) {
+        // Clean up old update backups after successful update
+        $cleanupResult = cleanupUpdateBackups();
+        if (!empty($cleanupResult['errors'])) {
+            $result['warnings'] = array_merge(
+                $result['warnings'] ?? [],
+                ['Backup cleanup encountered some errors. Check logs for details.']
+            );
+        }
+
         http_response_code(200);
     } else {
         http_response_code(400);
@@ -60,4 +85,30 @@ try {
         'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
         'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
     ]);
+}
+
+/**
+ * Clean up old update backups using configured retention policy.
+ *
+ * @return array{deleted: array<int, string>, kept: array<int, string>, errors: array<int, string>}
+ */
+function cleanupUpdateBackups(): array
+{
+    $backupDir = defined('BASE_PATH')
+        ? BASE_PATH . DIRECTORY_SEPARATOR . '.backups' . DIRECTORY_SEPARATOR . 'updates'
+        : __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '.backups' . DIRECTORY_SEPARATOR . 'updates';
+
+    // Load retention config from site config
+    $maxCount = 10;
+    $maxAgeDays = 30;
+
+    if (defined('SITE_DIR') && file_exists(SITE_DIR . '/config.php')) {
+        $siteConfig = include SITE_DIR . '/config.php';
+        if (is_array($siteConfig) && isset($siteConfig['backup_retention'])) {
+            $maxCount = (int) ($siteConfig['backup_retention']['max_count'] ?? 10);
+            $maxAgeDays = (int) ($siteConfig['backup_retention']['max_age_days'] ?? 30);
+        }
+    }
+
+    return \gestalt\BackupCleanup::cleanupBackups($backupDir, $maxCount, $maxAgeDays);
 }

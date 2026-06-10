@@ -43,6 +43,34 @@ class Plugin
     protected ?string $error = null;
 
     /**
+     * Plugin dependencies (slug => version constraint).
+     *
+     * @var array<string, string>
+     */
+    protected array $dependencies;
+
+    /**
+     * Plugin conflicts (slug => version constraint or '*' for all versions).
+     *
+     * @var array<string, string>
+     */
+    protected array $conflicts;
+
+    /**
+     * Whether the plugin supports per-user activation (A/B testing).
+     *
+     * @var bool
+     */
+    protected bool $multiUser;
+
+    /**
+     * Roles allowed to use this plugin when multi_user is enabled.
+     *
+     * @var array<int, string>
+     */
+    protected array $allowedRoles;
+
+    /**
      * Create a new Plugin instance.
      *
      * @param string $slug Plugin slug (unique identifier).
@@ -56,6 +84,10 @@ class Plugin
         $this->path = rtrim($path, DIRECTORY_SEPARATOR);
         $this->manifest = array_replace(self::DEFAULT_MANIFEST, $manifest);
         $this->activated = $activated;
+        $this->dependencies = $manifest['dependencies'] ?? [];
+        $this->conflicts = $manifest['conflicts'] ?? [];
+        $this->multiUser = $manifest['multi_user'] ?? false;
+        $this->allowedRoles = $manifest['allowed_roles'] ?? [];
     }
 
     /**
@@ -74,20 +106,53 @@ class Plugin
             return null;
         }
 
-        $manifest = json_decode(file_get_contents($manifestFile), true);
+        $content = file_get_contents($manifestFile);
+        if ($content === false) {
+            return null;
+        }
+
+        $manifest = json_decode($content, true);
 
         if (!is_array($manifest)) {
             return null;
         }
 
-        // Validate required fields
-        foreach (self::REQUIRED_FIELDS as $field) {
-            if (empty($manifest[$field])) {
-                return null;
-            }
+        // Validate manifest schema using ManifestValidator
+        $validation = ManifestValidator::validatePluginManifest($manifest);
+        if (!$validation['valid']) {
+            $errors = implode(', ', $validation['errors']);
+            Log::warning('Plugin manifest validation failed', [
+                'path' => $path,
+                'errors' => $validation['errors'],
+            ]);
+            return null;
         }
 
         return new self($manifest['slug'], $path, $manifest, $activated);
+    }
+
+    /**
+     * Validate a plugin manifest and throw an exception if invalid.
+     *
+     * @param array<string, mixed> $manifest The parsed JSON data to validate.
+     * @return void
+     * @throws ManifestValidationException When validation fails.
+     */
+    /**
+     * Validate a plugin manifest and throw an exception if invalid.
+     *
+     * @param array<string, mixed> $manifest The parsed JSON data to validate.
+     * @return void
+     * @throws ManifestValidationException When validation fails.
+     */
+    public static function validateManifestStrict(array $manifest): void
+    {
+        $validation = ManifestValidator::validatePluginManifest($manifest);
+        if (!$validation['valid']) {
+            throw new ManifestValidationException(
+                'Plugin manifest validation failed: ' . implode(', ', $validation['errors']),
+            );
+        }
     }
 
     /**
@@ -293,6 +358,172 @@ class Plugin
     }
 
     /**
+     * Get plugin dependencies.
+     *
+     * @return array<string, string> Associative array of slug => version constraint.
+     */
+    public function getDependencies(): array
+    {
+        return $this->dependencies;
+    }
+
+    /**
+     * Get plugin conflicts.
+     *
+     * @return array<string, string> Associative array of slug => version constraint or '*'.
+     */
+    public function getConflicts(): array
+    {
+        return $this->conflicts;
+    }
+
+    /**
+     * Check plugin dependencies against currently active plugins.
+     * Returns an array of unmet dependency descriptions (empty = all met).
+     *
+     * @param array<string, Plugin> $activePlugins Active plugins indexed by slug.
+     * @return array<int, string> List of unmet dependency descriptions.
+     */
+    public function checkDependencies(array $activePlugins): array
+    {
+        $unmet = [];
+
+        foreach ($this->dependencies as $requiredSlug => $constraint) {
+            if (!isset($activePlugins[$requiredSlug])) {
+                $unmet[] = "Plugin requires '{$requiredSlug}' {$constraint}, but it is not activated.";
+                continue;
+            }
+
+            $installedVersion = $activePlugins[$requiredSlug]->version();
+            if (!$this->satisfiesVersionConstraint($installedVersion, $constraint)) {
+                $unmet[] = "Plugin requires '{$requiredSlug}' {$constraint}, but version {$installedVersion} is activated.";
+            }
+        }
+
+        return $unmet;
+    }
+
+    /**
+     * Check plugin conflicts against currently active plugins.
+     * Returns an array of conflict descriptions (empty = no conflicts).
+     *
+     * @param array<string, Plugin> $activePlugins Active plugins indexed by slug.
+     * @return array<int, string> List of conflict descriptions.
+     */
+    public function checkConflicts(array $activePlugins): array
+    {
+        $found = [];
+
+        foreach ($this->conflicts as $conflictSlug => $constraint) {
+            if (!isset($activePlugins[$conflictSlug])) {
+                continue;
+            }
+
+            // '*' means conflict with any version
+            if ($constraint === '*') {
+                $found[] = "Plugin conflicts with '{$conflictSlug}' (any version), which is activated.";
+                continue;
+            }
+
+            $installedVersion = $activePlugins[$conflictSlug]->version();
+            if ($this->satisfiesVersionConstraint($installedVersion, $constraint)) {
+                $found[] = "Plugin conflicts with '{$conflictSlug}' {$constraint} (version {$installedVersion} is activated).";
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * Check if an installed version satisfies a version constraint.
+     *
+     * Supports operators: >=, <=, >, <, =, ^ (compatible), ~ (patch-level compatible).
+     * If no operator is given, '=' is assumed.
+     *
+     * @param string $installed The installed version string (e.g. "1.2.3").
+     * @param string $constraint The constraint string (e.g. ">=1.0.0", "^2.0", "~1.2.0").
+     * @return bool True if the installed version satisfies the constraint.
+     */
+    protected function satisfiesVersionConstraint(string $installed, string $constraint): bool
+    {
+        $constraint = trim($constraint);
+
+        // Parse operator and version from constraint
+        $operator = '=';
+        $version = $constraint;
+
+        if (preg_match('/^(>=|<=|>|<|=|\^|~)(.+)$/', $constraint, $matches)) {
+            $operator = $matches[1];
+            $version = trim($matches[2]);
+        }
+
+        // Convert versions to numeric codes for comparison
+        $installedCode = ManifestValidator::semverToCode($installed);
+        $versionCode = ManifestValidator::semverToCode($version);
+
+        // Parse installed version parts for ^ and ~ operators
+        $installedParts = array_map('intval', explode('.', $installed));
+        $versionParts = array_map('intval', explode('.', $version));
+
+        switch ($operator) {
+            case '>=':
+                return $installedCode >= $versionCode;
+            case '<=':
+                return $installedCode <= $versionCode;
+            case '>':
+                return $installedCode > $versionCode;
+            case '<':
+                return $installedCode < $versionCode;
+            case '=':
+                return $installedCode === $versionCode;
+            case '^':
+                // Compatible with major version (same major, >= constraint version)
+                // ^1.2.3 => >=1.2.3 <2.0.0
+                // ^0.2.3 => >=0.2.3 <0.3.0
+                $major = $versionParts[0] ?? 0;
+                if ($major === 0) {
+                    // For 0.x, pin minor as well
+                    return $installedCode >= $versionCode
+                        && ($installedParts[0] ?? 0) === 0
+                        && ($installedParts[1] ?? 0) === ($versionParts[1] ?? 0);
+                }
+                return $installedCode >= $versionCode
+                    && ($installedParts[0] ?? 0) === $major;
+            case '~':
+                // Patch-level compatible (same major.minor, >= constraint version)
+                // ~1.2.3 => >=1.2.3 <1.3.0
+                return $installedCode >= $versionCode
+                    && ($installedParts[0] ?? 0) === ($versionParts[0] ?? 0)
+                    && ($installedParts[1] ?? 0) === ($versionParts[1] ?? 0);
+            default:
+                return false;
+        }
+    }
+
+    /**
+     * Get exportable data for API responses.
+     *
+     * @return array<string, mixed>
+     */
+    /**
+     * Check if the plugin supports per-user activation.
+     */
+    public function isMultiUser(): bool
+    {
+        return $this->multiUser;
+    }
+
+    /**
+     * Get the allowed roles for this plugin.
+     *
+     * @return array<int, string>
+     */
+    public function getAllowedRoles(): array
+    {
+        return $this->allowedRoles;
+    }
+
+    /**
      * Get exportable data for API responses.
      *
      * @return array<string, mixed>
@@ -309,9 +540,13 @@ class Plugin
             'active' => $this->activated,
             'compatible' => $this->isCompatible(),
             'minimum_cms_version' => $this->minimumCmsVersion(),
+            'dependencies' => $this->dependencies,
+            'conflicts' => $this->conflicts,
             'admin_menu' => $this->adminMenu(),
             'capabilities' => $this->capabilities(),
             'url' => $this->url(),
+            'multi_user' => $this->multiUser,
+            'allowed_roles' => $this->allowedRoles,
         ];
     }
 }

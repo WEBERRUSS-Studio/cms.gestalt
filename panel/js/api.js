@@ -225,12 +225,16 @@ class ApiClient {
 
     // ── Collections ──────────────────────────────────────────
 
-    async getCollections() {
-        return this.get(this.path('/api/collections/'));
+    async getCollections(locale) {
+        const params = {};
+        if (locale) params.locale = locale;
+        return this.get(this.path('/api/collections/'), params);
     }
 
-    async getCollection(name) {
-        return this.get(this.path('/api/collections/show.php'), { name });
+    async getCollection(name, locale) {
+        const params = { name };
+        if (locale) params.locale = locale;
+        return this.get(this.path('/api/collections/show.php'), params);
     }
 
     async createCollection(data) {

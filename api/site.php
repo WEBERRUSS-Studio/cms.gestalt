@@ -75,6 +75,23 @@ try {
         }
     }
 
+    // Check for updates (cached with long TTL)
+    $updateAvailable = false;
+    $latestVersion = null;
+    $checkInterval = (int) ($config['update_check_interval'] ?? 21600);
+    $enableNotifications = $config['update_notifications'] ?? true;
+
+    if ($enableNotifications && $checkInterval > 0) {
+        try {
+            $updater = Updater::instance();
+            $updateStatus = $updater->checkForUpdatesCached($checkInterval);
+            $updateAvailable = $updateStatus['update_available'] ?? false;
+            $latestVersion = $updateStatus['latest_version'] ?? null;
+        } catch (\Throwable $e) {
+            // Silently fail — update check should not block site config loading
+        }
+    }
+
     echo json_encode([
         'success' => true,
         'data' => [
@@ -87,7 +104,9 @@ try {
             'upload' => [
                 'maxSize' => $config['upload']['maxSize'] ?? '10M',
                 'allowedExtensions' => $config['upload']['allowedExtensions'] ?? []
-            ]
+            ],
+            'update_available' => $updateAvailable,
+            'latest_version' => $latestVersion,
         ]
     ]);
 } catch (\Exception $e) {

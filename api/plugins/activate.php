@@ -9,6 +9,10 @@ declare(strict_types=1);
  * POST /api/plugins/{slug}/activate
  */
 
+// Rate limiting constants
+define('PLUGIN_ACTIVATE_MAX_ATTEMPTS', 10);
+define('PLUGIN_ACTIVATE_WINDOW', 900); // 15 minutes in seconds
+
 use gestalt\PluginManager;
 
 require_once __DIR__ . '/../bootstrap.php';
@@ -16,6 +20,18 @@ require_once __DIR__ . '/../bootstrap.php';
 header('Content-Type: application/json');
 
 Auth::requirePermission('admin');
+
+// Rate limiting
+$userId = session_id();
+$rateKey = 'plugin_activate_' . $userId;
+if (!RateLimiter::attempt($rateKey, PLUGIN_ACTIVATE_MAX_ATTEMPTS, PLUGIN_ACTIVATE_WINDOW)) {
+    http_response_code(429);
+    echo json_encode([
+        'success' => false,
+        'message' => 'Too many requests. Please wait before activating plugins again.',
+    ]);
+    exit;
+}
 
 $request = Request::create();
 // Only allow POST requests
@@ -53,6 +69,12 @@ try {
 
     if ($result['success']) {
         http_response_code(200);
+    } elseif (isset($result['unmet_dependencies'])) {
+        // Dependency validation failure
+        http_response_code(422);
+    } elseif (isset($result['conflicts'])) {
+        // Conflict detection failure
+        http_response_code(422);
     } else {
         http_response_code(400);
     }

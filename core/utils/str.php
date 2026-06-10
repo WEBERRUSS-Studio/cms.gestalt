@@ -118,7 +118,7 @@ class Str
         $text = preg_replace('/\*(.+?)\*/', '<em>$1</em>', $text);
         $text = preg_replace('/_(.+?)_/', '<em>$1</em>', $text);
         $text = preg_replace('/~~(.+?)~~/', '<del>$1</del>', $text);
-        $text = preg_replace('/`(.+?)`/', '<code>$1</code>', $text);
+        $text = preg_replace_callback('/`(.+?)`/', fn($m) => '<code>' . htmlspecialchars($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8') . '</code>', $text);
         $text = preg_replace_callback('/\[(.+?)\]\((.+?)\)/', function($m) {
             $href = trim($m[2]);
             if (stripos($href, 'javascript:') === 0 || stripos($href, 'data:text/html') === 0) {

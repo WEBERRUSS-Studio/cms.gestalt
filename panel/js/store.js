@@ -370,7 +370,7 @@ class Store {
         this.update({ loading: true, error: null });
 
         try {
-            const res = await api.getCollections();
+            const res = await api.getCollections(this.state.currentLocale);
             if (res.success) {
                 this.update({
                     collections: res.data?.collections || [],
@@ -389,7 +389,7 @@ class Store {
         this.update({ loading: true, error: null });
 
         try {
-            const res = await api.getCollection(name);
+            const res = await api.getCollection(name, this.state.currentLocale);
             if (res.success) {
                 const data = res.data || {};
                 this.update({
