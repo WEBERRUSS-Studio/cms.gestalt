@@ -20,7 +20,7 @@ if (!defined('GESTALT_VERSION_CODE')) {
 }
 
 if (!defined('CMS_RELEASE_DATE')) {
-    define('CMS_RELEASE_DATE', '2026-XX-XX');
+    define('CMS_RELEASE_DATE', '2026-06-10');
 }
 
 if (!defined('CMS_UPDATE_MANIFEST_URL')) {

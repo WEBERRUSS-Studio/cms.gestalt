@@ -89,7 +89,7 @@ class Cache
     }
 
     /**
-     * Decode a value from cache storage, handling both JSON and legacy PHP serialize formats.
+     * Decode a value from cache storage.
      *
      * @param string $content The file contents to decode.
      * @return array{expires: int, value: mixed}|null Decoded data or null on failure.
@@ -103,14 +103,6 @@ class Cache
                 return null;
             }
             return ['expires' => $data['expires'], 'value' => $data['value']];
-        }
-
-        // Legacy PHP serialize format — attempt backward-compatible decode
-        $decoded = @unserialize($content);
-        if (is_array($decoded) && isset($decoded['expires'], $decoded['value'])) {
-            // log deprecation warning for legacy format
-            error_log('[cache] Deprecation warning: Cache file uses PHP serialize format, please clear cache to migrate to JSON');
-            return ['expires' => $decoded['expires'], 'value' => $decoded['value']];
         }
 
         return null;
@@ -224,17 +216,7 @@ class Cache
             return true;
         }
 
-        // Legacy PHP serialize format
-        $decoded = @unserialize($content);
-        if ($decoded === false || !isset($decoded['expires'])) {
-            return false;
-        }
-        if ($decoded['expires'] < time()) {
-            @unlink($cacheFile);
-            return false;
-        }
-
-        return true;
+        return false;
     }
 
     /**

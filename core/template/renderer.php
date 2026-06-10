@@ -110,6 +110,7 @@ class Renderer
      */
     public function snippet(string $name, array $data = [], bool $return = true): string|false
     {
+        $name = basename($name);
         $snippetFile = $this->snippetDir . '/' . $name . '.php';
 
         if (!file_exists($snippetFile)) {

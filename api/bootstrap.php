@@ -46,11 +46,6 @@ if (!defined('BASE_PATH')) {
     define('BASE_PATH', dirname(__DIR__));
 }
 
-// Enable debug mode for API endpoints (show detailed errors)
-if (!defined('DEBUG')) {
-    define('DEBUG', true);
-}
-
 // Use PHP_SELF to detect the project root URL path.
 // Find the position of '/api/' in the script path and take everything before it.
 if (!defined('BASE_URL')) {
@@ -93,6 +88,11 @@ if (!defined('SITE_SNIPPETS_DIR')) {
 // Load autoloader and helpers BEFORE any class method calls
 require_once BASE_PATH . '/core/autoloader.php';
 require_once BASE_PATH . '/core/helpers.php';
+
+// Debug mode: read from site config so production stays silent by default
+if (!defined('DEBUG')) {
+    define('DEBUG', (bool) config('site.debug', false));
+}
 
 // Start session with secure cookie settings
 Auth::startSession();
