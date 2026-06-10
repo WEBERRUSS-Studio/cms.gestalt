@@ -2,56 +2,154 @@
 <?php echo snippet('head', [], true) ?>
 <?php echo snippet('header', [], true) ?>
 
-<main>
-    <div class="container">
-        <header class="hero">
-            <p class="hero-label">gestalt — Plattform für Grafikdesign & visuelle Kultur</p>
-            <h1><?= htmlspecialchars($page->title(), ENT_QUOTES) ?></h1>
-            <?php if ($page->subtitle()): ?>
-                <p class="subtitle"><?= htmlspecialchars($page->subtitle(), ENT_QUOTES) ?></p>
-            <?php endif; ?>
-            <div class="hero-actions">
-                <a href="<?= url('/portfolio') ?>" class="btn btn-primary">Portfolio ansehen</a>
-                <a href="<?= url('/about') ?>" class="btn btn-outline">Über gestalt</a>
-            </div>
-        </header>
+<main id="main-content">
 
-        <section class="collections-overview" style="margin-bottom: var(--space-48px);">
-            <div class="section-header">
-                <h2>Bereiche</h2>
+    <!-- Hero -->
+    <section class="lp-hero">
+        <div class="container">
+            <span class="lp-eyebrow">gestalt — cms for substance</span>
+            <h1 class="lp-headline"><?= __('lp-hero-headline') ?></h1>
+            <p class="lp-sub"><?= __('lp-hero-sub') ?></p>
+            <div class="lp-hero-actions">
+                <a href="<?= url('panel/') ?>" class="btn btn-primary"><?= __('open-panel') ?> →</a>
+                <a href="<?= url('/portfolio') ?>" class="btn btn-outline"><?= __('explore-demo') ?> →</a>
             </div>
-            <div class="card-grid">
-                <a href="<?= url('/portfolio') ?>" class="overview-card">
-                    <p class="overview-card-label">Sammlung</p>
-                    <h3>Portfolio</h3>
-                    <p>Projekte aus Grafikdesign, Typografie, Editorial und visueller Kommunikation.</p>
-                </a>
-                <a href="<?= url('/events') ?>" class="overview-card">
-                    <p class="overview-card-label">Veranstaltungen</p>
-                    <h3>Events</h3>
-                    <p>Workshops, Ausstellungen, Vorträge und Vernissagen für die Designcommunity.</p>
-                </a>
-                <a href="<?= url('/news') ?>" class="overview-card">
-                    <p class="overview-card-label">Redaktion</p>
-                    <h3>News & Kritik</h3>
-                    <p>Interviews, Rezensionen, Werkschauen und Berichte aus der visuellen Kultur.</p>
-                </a>
-                <a href="<?= url('/team') ?>" class="overview-card">
-                    <p class="overview-card-label">Menschen</p>
-                    <h3>Team</h3>
-                    <p>Gestalterinnen und Gestalter, die hinter gestalt stehen.</p>
-                </a>
-            </div>
-        </section>
+        </div>
+    </section>
 
-        <?php if ($page->content('content')): ?>
-        <section style="margin-bottom: var(--space-48px);">
+    <!-- What / For whom -->
+    <section class="lp-intro">
+        <div class="container">
+            <div class="lp-intro-grid">
+                <div class="lp-intro-col">
+                    <h2 class="lp-intro-label"><?= __('lp-what-label') ?></h2>
+                    <p><?= __('lp-what-text') ?></p>
+                </div>
+                <div class="lp-intro-col">
+                    <h2 class="lp-intro-label"><?= __('lp-for-label') ?></h2>
+                    <p><?= __('lp-for-text') ?></p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Pillars -->
+    <section class="lp-pillars">
+        <div class="container">
+            <div class="lp-section-header">
+                <span class="lp-section-label"><?= __('lp-pillars-label') ?></span>
+            </div>
+            <div class="lp-pillars-grid">
+                <div class="lp-pillar">
+                    <span class="lp-pillar-num">01</span>
+                    <h3 class="lp-pillar-name"><?= __('lp-pillar-files-name') ?></h3>
+                    <p class="lp-pillar-desc"><?= __('lp-pillar-files-desc') ?></p>
+                </div>
+                <div class="lp-pillar">
+                    <span class="lp-pillar-num">02</span>
+                    <h3 class="lp-pillar-name"><?= __('lp-pillar-open-name') ?></h3>
+                    <p class="lp-pillar-desc"><?= __('lp-pillar-open-desc') ?></p>
+                </div>
+                <div class="lp-pillar">
+                    <span class="lp-pillar-num">03</span>
+                    <h3 class="lp-pillar-name"><?= __('lp-pillar-focused-name') ?></h3>
+                    <p class="lp-pillar-desc"><?= __('lp-pillar-focused-desc') ?></p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features -->
+    <section class="lp-features">
+        <div class="container">
+            <div class="lp-section-header">
+                <span class="lp-section-label"><?= __('features-heading') ?></span>
+            </div>
+            <div class="features-table">
+                <div class="feature-row">
+                    <span class="feature-name"><?= __('home-feature-files') ?></span>
+                    <span class="feature-desc"><?= __('home-feature-files-desc') ?></span>
+                </div>
+                <div class="feature-row">
+                    <span class="feature-name"><?= __('home-feature-blocks') ?></span>
+                    <span class="feature-desc"><?= __('home-feature-blocks-desc') ?></span>
+                </div>
+                <div class="feature-row">
+                    <span class="feature-name"><?= __('home-feature-types') ?></span>
+                    <span class="feature-desc"><?= __('home-feature-types-desc') ?></span>
+                </div>
+                <div class="feature-row">
+                    <span class="feature-name"><?= __('home-feature-i18n') ?></span>
+                    <span class="feature-desc"><?= __('home-feature-i18n-desc') ?></span>
+                </div>
+                <div class="feature-row">
+                    <span class="feature-name"><?= __('home-feature-media') ?></span>
+                    <span class="feature-desc"><?= __('home-feature-media-desc') ?></span>
+                </div>
+                <div class="feature-row">
+                    <span class="feature-name"><?= __('home-feature-plugins') ?></span>
+                    <span class="feature-desc"><?= __('home-feature-plugins-desc') ?></span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Demo -->
+    <section class="lp-demo">
+        <div class="container">
+            <div class="lp-section-header">
+                <span class="lp-section-label"><?= __('demo-heading') ?></span>
+                <span class="lp-section-note"><?= __('lp-demo-intro') ?></span>
+            </div>
+            <div class="demo-index">
+                <a href="<?= url('/portfolio') ?>" class="demo-index-item">
+                    <span class="demo-index-type">Collection</span>
+                    <span class="demo-index-title"><?= __('nav-portfolio') ?></span>
+                    <span class="demo-index-desc"><?= __('demo-portfolio-desc') ?></span>
+                </a>
+                <a href="<?= url('/events') ?>" class="demo-index-item">
+                    <span class="demo-index-type">Collection</span>
+                    <span class="demo-index-title"><?= __('nav-events') ?></span>
+                    <span class="demo-index-desc"><?= __('demo-events-desc') ?></span>
+                </a>
+                <a href="<?= url('/news') ?>" class="demo-index-item">
+                    <span class="demo-index-type">Collection</span>
+                    <span class="demo-index-title"><?= __('nav-news') ?></span>
+                    <span class="demo-index-desc"><?= __('demo-news-desc') ?></span>
+                </a>
+                <a href="<?= url('/team') ?>" class="demo-index-item">
+                    <span class="demo-index-type">Collection</span>
+                    <span class="demo-index-title">Team</span>
+                    <span class="demo-index-desc"><?= __('demo-team-desc') ?></span>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- CMS Page Content -->
+    <?php if ($page->content('content')): ?>
+    <section class="lp-content">
+        <div class="container">
             <article class="content">
                 <?= Str::markdown($page->content('content')) ?>
             </article>
-        </section>
-        <?php endif; ?>
-    </div>
+        </div>
+    </section>
+    <?php endif; ?>
+
+    <!-- CTA -->
+    <section class="lp-cta">
+        <div class="container">
+            <p class="lp-cta-eyebrow">gestalt</p>
+            <h2 class="lp-cta-headline"><?= __('lp-cta-headline') ?></h2>
+            <p class="lp-cta-sub"><?= __('lp-cta-sub') ?></p>
+            <div class="lp-cta-actions">
+                <a href="<?= url('panel/') ?>" class="btn btn-primary"><?= __('open-panel') ?> →</a>
+                <a href="<?= url('/portfolio') ?>" class="btn btn-outline"><?= __('explore-demo') ?> →</a>
+            </div>
+        </div>
+    </section>
+
 </main>
 
 <?php echo snippet('footer', [], true) ?>

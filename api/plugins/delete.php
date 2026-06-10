@@ -72,6 +72,24 @@ try {
         exit;
     }
 
+    // Create backup before destructive deletion
+    $backupDir = defined('BASE_PATH')
+        ? BASE_PATH . DIRECTORY_SEPARATOR . '.backups' . DIRECTORY_SEPARATOR . 'plugins'
+        : __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '.backups' . DIRECTORY_SEPARATOR . 'plugins';
+
+    if (!is_dir($backupDir)) {
+        @mkdir($backupDir, 0755, true);
+    }
+
+    $timestamp = date('Y-m-d_H-i-s');
+    $backupPath = $backupDir . DIRECTORY_SEPARATOR . $slug . '_' . $timestamp;
+
+    // Copy plugin directory to backup location before deletion
+    if (!copyDirectory($pluginPath, $backupPath)) {
+        Log::warning('Failed to create backup before deleting plugin', ['slug' => $slug]);
+        // Continue with deletion even if backup fails, but log the warning
+    }
+
     // Remove plugin settings
     $manager->uninstall($slug);
 
@@ -80,7 +98,11 @@ try {
 
     if ($result) {
         http_response_code(200);
-        echo json_encode(['success' => true, 'message' => 'Plugin deleted successfully.']);
+        $message = 'Plugin deleted successfully.';
+        if (is_dir($backupPath)) {
+            $message .= ' Backup created at ' . basename($backupPath) . '.';
+        }
+        echo json_encode(['success' => true, 'message' => $message]);
     } else {
         http_response_code(500);
         echo json_encode(['success' => false, 'message' => 'Failed to delete plugin files.']);
@@ -114,4 +136,51 @@ function deleteDirectory(string $dir): bool
     }
 
     return rmdir($dir);
+}
+
+/**
+ * Recursively copy a directory and all its contents.
+ *
+ * @param string $source Source directory path.
+ * @param string $dest Destination directory path.
+ * @return bool True if the copy was successful.
+ */
+function copyDirectory(string $source, string $dest): bool
+{
+    if (!is_dir($source)) {
+        return false;
+    }
+
+    if (!mkdir($dest, 0755, true)) {
+        return false;
+    }
+
+    $dir = opendir($source);
+    if ($dir === false) {
+        return false;
+    }
+
+    while (false !== ($entry = readdir($dir))) {
+        if ($entry === '.' || $entry === '..') {
+            continue;
+        }
+
+        $srcPath = $source . DIRECTORY_SEPARATOR . $entry;
+        $dstPath = $dest . DIRECTORY_SEPARATOR . $entry;
+
+        if (is_dir($srcPath)) {
+            if (!copyDirectory($srcPath, $dstPath)) {
+                closedir($dir);
+                return false;
+            }
+        } else {
+            if (!copy($srcPath, $dstPath)) {
+                closedir($dir);
+                return false;
+            }
+        }
+    }
+    closedir($dir);
+
+    return true;
 }

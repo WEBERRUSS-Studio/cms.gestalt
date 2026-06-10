@@ -13,6 +13,8 @@ declare(strict_types=1);
 require_once __DIR__ . '/../bootstrap.php';
 
 header('Content-Type: application/json');
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
 
 // Require authentication
 Auth::requirePermission('page.view');
@@ -45,6 +47,10 @@ try {
                 $result = handleSetFallbackLocale($config, $request);
                 break;
 
+            case 'reorder':
+                $result = handleReorderLocales($config, $request);
+                break;
+
             case 'update-all':
                 $result = handleUpdateAllLocales($config, $request);
                 break;
@@ -58,10 +64,12 @@ try {
         }
 
         if ($result['success']) {
-            // Write config back as valid PHP
+            // Write config back as valid PHP using atomic write (temp file + rename)
             $phpContent = "<?php\n\nreturn " . var_export($config, true) . ";\n";
+            $configPath = SITE_DIR . '/config.php';
+            $tempPath = $configPath . '.tmp.' . uniqid();
 
-            if (file_put_contents(SITE_DIR . '/config.php', $phpContent) === false) {
+            if (file_put_contents($tempPath, $phpContent) === false) {
                 http_response_code(500);
                 echo json_encode([
                     'success' => false,
@@ -70,8 +78,25 @@ try {
                 exit;
             }
 
+            if (!rename($tempPath, $configPath)) {
+                @unlink($tempPath);
+                http_response_code(500);
+                echo json_encode([
+                    'success' => false,
+                    'message' => 'Failed to save locale configuration.'
+                ]);
+                exit;
+            }
+
+            // Invalidate cache after config write to prevent stale data
+            try {
+                Cache::instance()->flush();
+            } catch (\Throwable $e) {
+                // Cache flush failure is non-fatal
+            }
+
             // Reload locale configuration
-            Locale::init($config['locale'] ?? []);
+            \gestalt\Locale::init($config['locale'] ?? []);
         }
 
         http_response_code($result['status'] ?? 200);
@@ -81,17 +106,17 @@ try {
 
     // GET - return locale configuration
     $availableLocales = $config['locale']['available_locales'] ?? ['en'];
-    $defaultLocale = $config['locale']['default_locale'] ?? 'en';
-    $fallbackLocale = $config['locale']['fallback_locale'] ?? 'en';
     $displayNames = $config['locale']['display_names'] ?? [];
 
+    // First locale in the array is the default
+    $defaultLocale = !empty($availableLocales) ? $availableLocales[0] : 'en';
+
     $locales = [];
-    foreach ($availableLocales as $locale) {
+    foreach ($availableLocales as $index => $locale) {
         $locales[] = [
             'code' => $locale,
             'name' => $displayNames[$locale] ?? $locale,
-            'is_default' => $locale === $defaultLocale,
-            'is_fallback' => $locale === $fallbackLocale,
+            'is_default' => $index === 0,
         ];
     }
 
@@ -100,7 +125,6 @@ try {
         'data' => [
             'locales' => $locales,
             'default_locale' => $defaultLocale,
-            'fallback_locale' => $fallbackLocale,
         ]
     ]);
 
@@ -116,10 +140,11 @@ try {
 /**
  * Handle adding a new locale.
  */
-function handleAddLocale(array $config, Request $request): array
+function handleAddLocale(array &$config, Request $request): array
 {
     $locale = Sanitizer::string($request->post('locale', ''));
     $name = Sanitizer::string($request->post('name', ''));
+    $setDefault = (bool) $request->post('set_default', false);
 
     // Validate locale code
     if (!Validator::matches($locale, '/^[a-z]{2}(-[a-zA-Z]{2,4})?$/')) {
@@ -149,12 +174,19 @@ function handleAddLocale(array $config, Request $request): array
         $config['locale']['display_names'][$locale] = $name;
     }
 
+    // Optionally set as default locale
+    if ($setDefault) {
+        $config['locale']['default_locale'] = $locale;
+        $config['locale']['fallback_locale'] = $locale;
+    }
+
     return [
         'success' => true,
         'message' => 'Locale added successfully.',
         'data' => [
             'locale' => $locale,
-            'name' => $name
+            'name' => $name,
+            'set_default' => $setDefault
         ]
     ];
 }
@@ -162,19 +194,18 @@ function handleAddLocale(array $config, Request $request): array
 /**
  * Handle removing a locale.
  */
-function handleRemoveLocale(array $config, Request $request): array
+function handleRemoveLocale(array &$config, Request $request): array
 {
     $locale = Sanitizer::string($request->post('locale', ''));
 
     $availableLocales = $config['locale']['available_locales'] ?? ['en'];
-    $defaultLocale = $config['locale']['default_locale'] ?? 'en';
-    $fallbackLocale = $config['locale']['fallback_locale'] ?? 'en';
 
-    // Prevent removing the default locale
+    // First locale is the default - cannot remove it
+    $defaultLocale = !empty($availableLocales) ? $availableLocales[0] : 'en';
     if ($locale === $defaultLocale) {
         return [
             'success' => false,
-            'message' => 'Cannot remove the default locale.',
+            'message' => 'Cannot remove the default locale (first in list).',
             'status' => 400
         ];
     }
@@ -206,11 +237,6 @@ function handleRemoveLocale(array $config, Request $request): array
     // Remove display name if exists
     unset($config['locale']['display_names'][$locale]);
 
-    // If fallback was removed, set to default
-    if ($locale === $fallbackLocale) {
-        $config['locale']['fallback_locale'] = $defaultLocale;
-    }
-
     return [
         'success' => true,
         'message' => 'Locale removed successfully.',
@@ -221,9 +247,55 @@ function handleRemoveLocale(array $config, Request $request): array
 }
 
 /**
+ * Handle reordering locales.
+ */
+function handleReorderLocales(array &$config, Request $request): array
+{
+    $orderRaw = $request->post('order', '[]');
+    $order = json_decode($orderRaw, true);
+
+    if (!is_array($order) || empty($order)) {
+        return [
+            'success' => false,
+            'message' => 'Invalid order array.',
+            'status' => 400
+        ];
+    }
+
+    // Validate all codes exist in current config
+    $current = $config['locale']['available_locales'] ?? [];
+    if (count($order) !== count($current)) {
+        return [
+            'success' => false,
+            'message' => 'Order array must contain all locales.',
+            'status' => 400
+        ];
+    }
+
+    foreach ($order as $code) {
+        if (!in_array($code, $current, true)) {
+            return [
+                'success' => false,
+                'message' => "Unknown locale: {$code}",
+                'status' => 400
+            ];
+        }
+    }
+
+    // Apply new order - first becomes default
+    $config['locale']['available_locales'] = $order;
+
+    return [
+        'success' => true,
+        'message' => 'Locale order updated.',
+        'data' => ['order' => $order]
+    ];
+}
+
+/**
  * Handle setting the default locale.
  */
-function handleSetDefaultLocale(array $config, Request $request): array
+function handleSetDefaultLocale(array &$config, Request $request): array
 {
     $locale = Sanitizer::string($request->post('locale', ''));
 
@@ -252,7 +324,7 @@ function handleSetDefaultLocale(array $config, Request $request): array
 /**
  * Handle setting the fallback locale.
  */
-function handleSetFallbackLocale(array $config, Request $request): array
+function handleSetFallbackLocale(array &$config, Request $request): array
 {
     $locale = Sanitizer::string($request->post('locale', ''));
 
@@ -281,7 +353,7 @@ function handleSetFallbackLocale(array $config, Request $request): array
 /**
  * Handle updating all locales at once.
  */
-function handleUpdateAllLocales(array $config, Request $request): array
+function handleUpdateAllLocales(array &$config, Request $request): array
 {
     $localesRaw = $request->post('locales', '[]');
     $locales = json_decode($localesRaw, true);

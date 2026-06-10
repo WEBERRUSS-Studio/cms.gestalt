@@ -46,6 +46,11 @@ if (!defined('BASE_PATH')) {
     define('BASE_PATH', dirname(__DIR__));
 }
 
+// Enable debug mode for API endpoints (show detailed errors)
+if (!defined('DEBUG')) {
+    define('DEBUG', true);
+}
+
 // Use PHP_SELF to detect the project root URL path.
 // Find the position of '/api/' in the script path and take everything before it.
 if (!defined('BASE_URL')) {
@@ -138,7 +143,11 @@ $gestaltApiAliases = [
 ];
 foreach ($gestaltApiAliases as $alias) {
    if (!class_exists($alias, false)) {
-       class_alias('gestalt\\' . $alias, $alias);
+       // Trigger autoloading to load the class first, then create alias
+       class_exists('gestalt\\' . $alias, true);
+       if (class_exists('gestalt\\' . $alias)) {
+           class_alias('gestalt\\' . $alias, $alias);
+       }
    }
 }
 unset($gestaltApiAliases, $alias);

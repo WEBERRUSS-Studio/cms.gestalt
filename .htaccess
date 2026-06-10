@@ -9,6 +9,7 @@ RewriteEngine On
 
 # Route API requests without .php extension to their .php files
 RewriteRule ^api/([^./]+)$ api/$1.php [L,QSA]
+RewriteRule ^api/([^./]+)/$ api/$1/index.php [L,QSA]
 
 # Redirect to index.php for frontend routes
 RewriteCond %{REQUEST_FILENAME} !-f

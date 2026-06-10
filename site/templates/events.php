@@ -1,18 +1,18 @@
 <?php echo snippet('head', [], true) ?>
 <?php echo snippet('header', [], true) ?>
 
-<main class="container">
+<main id="main-content" class="container">
     <header class="collection-header">
-        <h1>Events</h1>
-        <p>Workshops, Ausstellungen, Vorträge und Vernissagen für die Designcommunity</p>
+        <h1><?= htmlspecialchars($collection->name(), ENT_QUOTES) ?></h1>
+        <p><?= __('events-subtitle') ?></p>
     </header>
 
     <?php if ($entries->isEmpty()): ?>
         <div class="empty-state">
-            <p>Keine Veranstaltungen geplant.</p>
+            <p><?= __('no-events') ?></p>
         </div>
     <?php else: ?>
-        <div class="card-grid" style="margin-bottom: var(--space-48px);">
+        <div class="card-grid">
             <?php foreach ($entries as $item): ?>
                 <a href="<?= $item->url() ?>" class="collection-card">
                     <div class="card-image">
@@ -20,7 +20,7 @@
                             <img src="<?= url($item->get('image')) ?>" alt="<?= htmlspecialchars($item->title(), ENT_QUOTES) ?>">
                         <?php else: ?>
                             <div class="card-image-placeholder">
-                                <?= $item->get('date', '') ? date('d.m.Y', strtotime($item->get('date'))) : 'Event' ?>
+                                <?= $item->get('date', '') ? formatDate($item->get('date'), 'medium') : 'Event' ?>
                             </div>
                         <?php endif; ?>
                     </div>

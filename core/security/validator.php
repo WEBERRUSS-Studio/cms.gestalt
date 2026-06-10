@@ -29,6 +29,18 @@ class Validator
         return new self($data, $rules, $messages);
     }
 
+    /**
+     * Check if a value matches a regex pattern.
+     *
+     * @param string $value The value to check.
+     * @param string $pattern The regex pattern (with delimiters).
+     * @return bool True if the value matches the pattern.
+     */
+    public static function matches(string $value, string $pattern): bool
+    {
+        return @preg_match($pattern, $value) === 1;
+    }
+
     public function setData(array $data): self
     {
         $this->data = $data;

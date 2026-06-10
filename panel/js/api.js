@@ -385,7 +385,9 @@ class ApiClient {
     // ── Locales ──────────────────────────────────────────────
 
     async getLocales() {
-        return this.get(this.path('/api/locales/'));
+        // Add cache-bust to ensure fresh data after POST operations
+        const cacheBust = new URLSearchParams({ _t: Date.now() });
+        return this.get(`${this.path('/api/locales/')}?${cacheBust}`);
     }
 
     async getTranslationStatus(collectionName, locale) {
@@ -396,6 +398,36 @@ class ApiClient {
         return this.post(this.path('/api/entries/translate.php'), {
             collection: collectionName,
             entryId,
+            targetLocale
+        });
+    }
+
+    async translatePage(pageSlug, targetLocale) {
+        return this.post(this.path('/api/pages/translate.php'), {
+            pageSlug,
+            targetLocale
+        });
+    }
+
+    async getTranslationOverview(type, collection) {
+        const params = new URLSearchParams({ type });
+        if (collection) {
+            params.set('collection', collection);
+        }
+        return this.get(this.path('/api/locales/translations.php') + '?' + params.toString());
+    }
+
+    async bulkCreateTranslations(collectionName, items, targetLocale) {
+        return this.post(this.path('/api/entries/bulk-translate.php'), {
+            collection: collectionName,
+            items: JSON.stringify(items),
+            targetLocale
+        });
+    }
+
+    async bulkCreatePageTranslations(items, targetLocale) {
+        return this.post(this.path('/api/pages/bulk-translate.php'), {
+            items: JSON.stringify(items),
             targetLocale
         });
     }

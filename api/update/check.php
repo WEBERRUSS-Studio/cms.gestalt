@@ -27,9 +27,6 @@ try {
     $updater = Updater::instance();
     $result = $updater->checkForUpdates();
 
-    // Clear cache to force fresh check
-    cache()->forget(Updater::class . '_manifest');
-
     echo json_encode([
         'success' => $result['success'],
         'data' => [

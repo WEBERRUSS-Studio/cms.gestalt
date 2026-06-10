@@ -146,6 +146,7 @@ class Updater
      *     latest_version: string|null,
      *     update_available: bool,
      *     download_url: string|null,
+     *     sha256: string|null,
      *     release_notes: array<int, string>|null,
      *     changelog_url: string|null,
      *     last_checked: string|null,
@@ -184,6 +185,7 @@ class Updater
             'latest_version' => $remoteVersion,
             'update_available' => $updateAvailable,
             'download_url' => $manifest['download_url'] ?? null,
+            'sha256' => $manifest['sha256'] ?? null,
             'release_notes' => $manifest['release_notes'] ?? [],
             'changelog_url' => $manifest['changelog_url'] ?? null,
             'last_checked' => $manifest['checked_at'] ?? date('c'),
@@ -279,21 +281,33 @@ class Updater
      */
     public function downloadUpdate(string $version): array
     {
-        $latest = $this->latestVersion();
+        // Get full check result to access sha256 hash from manifest
+        $checkResult = $this->checkForUpdates();
 
-        if (!$latest) {
+        if (!($checkResult['update_available'] ?? false)) {
             return ['success' => false, 'message' => 'No update available to download.'];
         }
 
-        if ($latest['version'] !== $version) {
+        if (($checkResult['latest_version'] ?? null) !== $version) {
             return ['success' => false, 'message' => 'Requested version is not available.'];
         }
 
-        $downloadUrl = $latest['download_url'];
+        $downloadUrl = $checkResult['download_url'];
 
         if (empty($downloadUrl)) {
             return ['success' => false, 'message' => 'No download URL available.'];
         }
+
+        // Validate download URL to prevent SSRF attacks
+        $urlValidation = $this->validateDownloadUrl($downloadUrl);
+        if (!$urlValidation['valid']) {
+            return ['success' => false, 'message' => $urlValidation['message']];
+        }
+
+        // Build manifest for hash validation (include sha256 from check result)
+        $manifestForValidation = [
+            'sha256' => $checkResult['sha256'] ?? null,
+        ];
 
         // Create temp directory for downloads
         $tempDir = defined('BASE_PATH') ? BASE_PATH . DIRECTORY_SEPARATOR . '.updates' : sys_get_temp_dir();
@@ -337,15 +351,28 @@ class Updater
             return ['success' => false, 'message' => 'Download failed - file not saved.'];
         }
 
+        // Validate SHA-256 hash of downloaded package
+        $hashResult = $this->validateUpdatePackageHash($zipPath, $manifestForValidation);
+        if (!$hashResult['valid']) {
+            @unlink($zipPath);
+            return ['success' => false, 'message' => $hashResult['message']];
+        }
+
         return [
             'success' => true,
-            'message' => 'Update package downloaded successfully.',
+            'message' => 'Update package downloaded and verified successfully.',
             'path' => $zipPath,
         ];
     }
 
     /**
-     * Apply a downloaded update.
+     * Apply a downloaded update using atomic staging.
+     *
+     * The process works in three phases:
+     * 1. Extract the ZIP into a staging directory (non-destructive)
+     * 2. Atomically swap staged files into place using rename()
+     * 3. On failure at any point, clean up staging and roll back from backup
+     *
      * Creates a backup before applying.
      *
      * @param string $version Version to apply.
@@ -372,20 +399,41 @@ class Updater
             return ['success' => false, 'message' => 'Invalid base directory.'];
         }
 
-        // Create backup
+        // Check PHP version compatibility before proceeding
+        $phpCheck = $this->checkPhpVersionCompatibility();
+        if (!$phpCheck['compatible']) {
+            return [
+                'success' => false,
+                'message' => $phpCheck['message'],
+            ];
+        }
+
+        // Create backup before any changes
         $backupPath = $this->createBackup();
         if ($backupPath === false) {
             return ['success' => false, 'message' => 'Failed to create backup. Aborting update.'];
         }
 
-        // Extract update
+        // Phase 1: Extract to staging directory (non-destructive)
+        $stagingDir = $tempDir . DIRECTORY_SEPARATOR . 'staging-' . $version . '-' . uniqid();
+        if (!is_dir($stagingDir)) {
+            @mkdir($stagingDir, 0755, true);
+        }
+
+        if (!is_dir($stagingDir)) {
+            return ['success' => false, 'message' => 'Failed to create staging directory. Aborting update.'];
+        }
+
         $zip = new \ZipArchive();
 
         if ($zip->open($zipPath) !== true) {
+            $this->cleanupStaging($stagingDir);
             return ['success' => false, 'message' => 'Failed to open update package.'];
         }
 
-        $extracted = 0;
+        $stagedFiles = [];
+        $skipped = [];
+
         for ($i = 0; $i < $zip->numFiles; $i++) {
             $filename = $zip->getNameIndex($i);
 
@@ -396,8 +444,23 @@ class Updater
             // Security: prevent path traversal and null bytes
             if (strpos($filename, '..') !== false || strpos($filename, "\0") !== false) {
                 $zip->close();
+                $this->cleanupStaging($stagingDir);
                 $this->restoreBackup($backupPath);
                 return ['success' => false, 'message' => 'Invalid update package (path traversal detected).'];
+            }
+
+            // Security: reject absolute paths
+            if (strpos($filename, '/') === 0 || strpos($filename, '\\') === 0) {
+                $zip->close();
+                $this->cleanupStaging($stagingDir);
+                $this->restoreBackup($backupPath);
+                return ['success' => false, 'message' => 'Invalid update package (absolute path detected).'];
+            }
+
+            // Security: protect user-owned data from being overwritten
+            if ($this->isUserOwnedFile($filename)) {
+                $skipped[] = $filename;
+                continue;
             }
 
             // Ensure the file path is within base directory
@@ -405,35 +468,95 @@ class Updater
             $realTargetPath = realpath(dirname($targetPath));
             if ($realTargetPath === false || strpos($realTargetPath, $realBaseDir) !== 0) {
                 $zip->close();
+                $this->cleanupStaging($stagingDir);
                 $this->restoreBackup($backupPath);
                 return ['success' => false, 'message' => 'Invalid update package (file outside base directory).'];
             }
 
-            // Ensure target directory exists
-            $targetDir = dirname($targetPath);
-            if (!is_dir($targetDir)) {
-                @mkdir($targetDir, 0755, true);
+            // Write to staging directory instead of live filesystem
+            $stagedPath = $stagingDir . DIRECTORY_SEPARATOR . $filename;
+            $stagedDir = dirname($stagedPath);
+            if (!is_dir($stagedDir)) {
+                @mkdir($stagedDir, 0755, true);
             }
 
             $content = $zip->getFromIndex($i);
             if ($content !== false) {
-                file_put_contents($targetPath, $content);
-                $extracted++;
+                if (file_put_contents($stagedPath, $content) !== false) {
+                    $stagedFiles[] = [
+                        'staged' => $stagedPath,
+                        'target' => $targetPath,
+                    ];
+                }
             }
+        }
+
+        // Log warnings for skipped user-owned files
+        if (!empty($skipped)) {
+            Log::warning(
+                'Update package contained user-owned files that were skipped',
+                ['skipped' => $skipped]
+            );
         }
         $zip->close();
 
-        if ($extracted === 0) {
-            // Rollback on failure
-            $this->restoreBackup($backupPath);
-            return ['success' => false, 'message' => 'No files were extracted. Update rolled back.'];
+        if (count($stagedFiles) === 0) {
+            // No files to apply — clean up and roll back
+            $this->cleanupStaging($stagingDir);
+            return ['success' => false, 'message' => 'No files were extracted. Update aborted.'];
         }
+
+        // Phase 2: Atomic swap — move staged files into place using rename()
+        $applied = 0;
+        $failed = false;
+
+        foreach ($stagedFiles as $fileInfo) {
+            // Ensure target directory exists
+            $targetDir = dirname($fileInfo['target']);
+            if (!is_dir($targetDir)) {
+                @mkdir($targetDir, 0755, true);
+            }
+
+            // Atomic rename from staging to target
+            if (@rename($fileInfo['staged'], $fileInfo['target'])) {
+                $applied++;
+            } else {
+                // Fallback: copy then unlink if rename crosses filesystems
+                $targetDir = dirname($fileInfo['target']);
+                if (!is_dir($targetDir)) {
+                    @mkdir($targetDir, 0755, true);
+                }
+
+                if (@copy($fileInfo['staged'], $fileInfo['target'])) {
+                    @unlink($fileInfo['staged']);
+                    $applied++;
+                } else {
+                    $failed = true;
+                    break;
+                }
+            }
+        }
+
+        // Phase 3: Cleanup and error handling
+        if ($failed || $applied === 0) {
+            // Swap failed — clean up staging and roll back from backup
+            Log::error(
+                'Update swap failed, rolling back',
+                ['version' => $version, 'applied' => $applied, 'total' => count($stagedFiles)]
+            );
+            $this->cleanupStaging($stagingDir);
+            $this->restoreBackup($backupPath);
+            return ['success' => false, 'message' => 'Update swap failed. Changes rolled back.'];
+        }
+
+        // Success — clean up staging directory
+        $this->cleanupStaging($stagingDir);
 
         // Clear cache
         cache()->flush();
 
         // Log the update
-        $this->logUpdate($version, 'success', $extracted);
+        $this->logUpdate($version, 'success', $applied);
 
         // Clean up downloaded package
         @unlink($zipPath);
@@ -443,9 +566,67 @@ class Updater
 
         return [
             'success' => true,
-            'message' => "Update applied successfully ($extracted files updated).",
+            'message' => "Update applied successfully ($applied files updated).",
             'backup' => $backupPath,
         ];
+    }
+
+    /**
+     * Clean up a staging directory recursively.
+     *
+     * @param string $stagingDir Path to the staging directory.
+     */
+    private function cleanupStaging(string $stagingDir): void
+    {
+        if (!is_dir($stagingDir)) {
+            return;
+        }
+
+        $files = array_diff(scandir($stagingDir), ['.', '..']);
+        foreach ($files as $file) {
+            $path = $stagingDir . DIRECTORY_SEPARATOR . $file;
+            if (is_dir($path)) {
+                $this->cleanupStaging($path);
+            } else {
+                @unlink($path);
+            }
+        }
+        @rmdir($stagingDir);
+    }
+
+    /**
+     * Check if the current PHP version meets the minimum requirement for an update.
+     *
+     * Reads the php_min_version field from the cached remote manifest.
+     *
+     * @return array{compatible: bool, message: string}
+     */
+    private function checkPhpVersionCompatibility(): array
+    {
+        $cached = cache()->get(self::CACHE_KEY);
+
+        if (!is_array($cached)) {
+            // No manifest cached — cannot verify, allow in permissive mode
+            return ['compatible' => true, 'message' => 'No PHP version requirement found.'];
+        }
+
+        $requiredVersion = $cached['php_min_version'] ?? null;
+
+        if (empty($requiredVersion)) {
+            // No PHP version requirement specified — compatible
+            return ['compatible' => true, 'message' => 'No PHP version requirement specified.'];
+        }
+
+        $currentVersion = PHP_VERSION;
+
+        if (version_compare($currentVersion, $requiredVersion, '<')) {
+            return [
+                'compatible' => false,
+                'message' => "This update requires PHP {$requiredVersion} or higher. Your server is running PHP {$currentVersion}.",
+            ];
+        }
+
+        return ['compatible' => true, 'message' => 'PHP version compatible.'];
     }
 
     /**
@@ -680,5 +861,207 @@ class Updater
         rsort($backups);
 
         return $backups;
+    }
+
+    /**
+     * Check if a file path in the update ZIP belongs to user-owned data.
+     *
+     * User-owned files must never be overwritten by an update package, as they
+     * contain content, uploads, and live configuration that would cause data loss.
+     *
+     * @param string $filename Normalized filename from the ZIP archive.
+     * @return bool True if the file is user-owned and should be skipped.
+     */
+    private function isUserOwnedFile(string $filename): bool
+    {
+        // Normalize to forward slashes for consistent checking
+        $normalized = str_replace('\\', '/', $filename);
+
+        // Protected directories - user content that must never be overwritten
+        $protectedPrefixes = [
+            'content/',
+            'uploads/',
+        ];
+
+        foreach ($protectedPrefixes as $prefix) {
+            if (strpos($normalized, $prefix) === 0) {
+                return true;
+            }
+        }
+
+        // Protected files - live configuration that must never be overwritten
+        $protectedFiles = [
+            'site/config.php',
+            '.env',
+        ];
+
+        foreach ($protectedFiles as $protectedFile) {
+            if ($normalized === $protectedFile) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Validate the SHA-256 hash of a downloaded update package.
+     *
+     * The remote manifest should contain a 'sha256' field with the expected hash.
+     * Returns true if the hash matches or if no hash is provided (permissive mode).
+     *
+     * @param string $zipPath Path to the downloaded ZIP file.
+     * @param array<string, mixed> $manifest The remote manifest data.
+     * @return array{valid: bool, message: string}
+     */
+    public function validateUpdatePackageHash(string $zipPath, array $manifest): array
+    {
+        if (!is_file($zipPath)) {
+            return ['valid' => false, 'message' => 'ZIP file not found.'];
+        }
+
+        $expectedHash = $manifest['sha256'] ?? null;
+
+        // If no hash is provided in the manifest, allow the update (permissive mode)
+        if (empty($expectedHash)) {
+            return ['valid' => true, 'message' => 'No SHA-256 hash provided in manifest. Update allowed in permissive mode.'];
+        }
+
+        // Calculate the actual hash of the downloaded file
+        $actualHash = hash_file('sha256', $zipPath);
+
+        if ($actualHash === false) {
+            return ['valid' => false, 'message' => 'Failed to calculate SHA-256 hash of downloaded package.'];
+        }
+
+        // Constant-time comparison to prevent timing attacks
+        if (!hash_equals($expectedHash, $actualHash)) {
+            Log::warning(
+                'SHA-256 hash mismatch for update package',
+                [
+                    'expected' => $expectedHash,
+                    'actual' => $actualHash,
+                ]
+            );
+            return ['valid' => false, 'message' => 'Update package integrity check failed (SHA-256 hash mismatch).'];
+        }
+
+        return ['valid' => true, 'message' => 'Package integrity verified.'];
+    }
+
+    /**
+     * Validate a download URL to prevent SSRF attacks.
+     *
+     * Only allows HTTPS URLs to external hosts. Blocks file://, http://,
+     * and URLs pointing to internal or private IP addresses.
+     *
+     * @param string $url The URL to validate.
+     * @return array{valid: bool, message: string}
+     */
+    public function validateDownloadUrl(string $url): array
+    {
+        // Parse the URL
+        $parsed = parse_url($url);
+
+        if ($parsed === false) {
+            return ['valid' => false, 'message' => 'Invalid download URL format.'];
+        }
+
+        // Only allow HTTPS protocol
+        $scheme = strtolower($parsed['scheme'] ?? '');
+        if ($scheme !== 'https') {
+            Log::warning(
+                'Blocked download URL with non-HTTPS scheme',
+                ['url' => $url, 'scheme' => $scheme]
+            );
+            return ['valid' => false, 'message' => 'Download URLs must use HTTPS protocol.'];
+        }
+
+        // Ensure a host is present
+        if (empty($parsed['host'])) {
+            return ['valid' => false, 'message' => 'Invalid download URL (no host specified).'];
+        }
+
+        $host = strtolower($parsed['host']);
+
+        // Block localhost and common internal hostnames
+        $blockedHosts = ['localhost', 'localhost.localdomain', '0.0.0.0'];
+        if (in_array($host, $blockedHosts, true)) {
+            return ['valid' => false, 'message' => 'Download from local addresses is not allowed.'];
+        }
+
+        // Resolve the host IP and check for private/internal ranges
+        $ip = @gethostbyname($host);
+        if ($ip === false || $ip === $host) {
+            // DNS resolution failed — allow (could be a valid external host with temporary DNS issues)
+            return ['valid' => true, 'message' => 'URL validated.'];
+        }
+
+        // Block private IP ranges
+        if ($this->isPrivateIp($ip)) {
+            Log::warning(
+                'Blocked download URL resolving to private IP',
+                ['host' => $host, 'ip' => $ip]
+            );
+            return ['valid' => false, 'message' => 'Download from internal addresses is not allowed.'];
+        }
+
+        return ['valid' => true, 'message' => 'URL validated.'];
+    }
+
+    /**
+     * Check if an IP address is in a private or internal range.
+     *
+     * @param string $ip IPv4 or IPv6 address.
+     * @return bool True if the IP is private/internal.
+     */
+    protected function isPrivateIp(string $ip): bool
+    {
+        // IPv4 private ranges
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            // 10.0.0.0/8
+            if (strpos($ip, '10.') === 0) {
+                return true;
+            }
+            // 172.16.0.0/12
+            if (preg_match('/^172\.(1[6-9]|2\d|3[01])\./', $ip) === 1) {
+                return true;
+            }
+            // 192.168.0.0/16
+            if (strpos($ip, '192.168.') === 0) {
+                return true;
+            }
+            // 127.0.0.0/8 (loopback)
+            if (strpos($ip, '127.') === 0) {
+                return true;
+            }
+            // 169.254.0.0/16 (link-local)
+            if (strpos($ip, '169.254.') === 0) {
+                return true;
+            }
+            // 0.0.0.0/8
+            if (strpos($ip, '0.') === 0) {
+                return true;
+            }
+        }
+
+        // IPv6 checks
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+            $lowerIp = strtolower($ip);
+            // ::1 (loopback)
+            if ($lowerIp === '::1') {
+                return true;
+            }
+            // fc00::/7 (unique local)
+            if (preg_match('/^f[cdef]/', $lowerIp) === 1) {
+                return true;
+            }
+            // fe80::/10 (link-local)
+            if (preg_match('/^fe[89ab]/', $lowerIp) === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

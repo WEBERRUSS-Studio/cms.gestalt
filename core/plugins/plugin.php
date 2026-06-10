@@ -242,26 +242,38 @@ class Plugin
 
     /**
      * Get the activation hook function name.
+     *
+     * Returns a namespaced hook name to prevent collisions between plugins.
+     * Format: {slug}_{hook} (e.g. "hello_world_activate").
      */
     public function activationHook(): string
     {
-        return $this->manifest['activation_hook'] ?? 'activate';
+        $hook = $this->manifest['activation_hook'] ?? 'activate';
+        return "{$this->slug}_{$hook}";
     }
 
     /**
      * Get the deactivation hook function name.
+     *
+     * Returns a namespaced hook name to prevent collisions between plugins.
+     * Format: {slug}_{hook} (e.g. "hello_world_deactivate").
      */
     public function deactivationHook(): string
     {
-        return $this->manifest['deactivation_hook'] ?? 'deactivate';
+        $hook = $this->manifest['deactivation_hook'] ?? 'deactivate';
+        return "{$this->slug}_{$hook}";
     }
 
     /**
      * Get the uninstall hook function name.
+     *
+     * Returns a namespaced hook name to prevent collisions between plugins.
+     * Format: {slug}_{hook} (e.g. "hello_world_uninstall").
      */
     public function uninstallHook(): string
     {
-        return $this->manifest['uninstall_hook'] ?? 'uninstall';
+        $hook = $this->manifest['uninstall_hook'] ?? 'uninstall';
+        return "{$this->slug}_{$hook}";
     }
 
     /**
@@ -299,7 +311,6 @@ class Plugin
             'minimum_cms_version' => $this->minimumCmsVersion(),
             'admin_menu' => $this->adminMenu(),
             'capabilities' => $this->capabilities(),
-            'path' => $this->path,
             'url' => $this->url(),
         ];
     }

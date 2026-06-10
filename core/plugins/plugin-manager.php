@@ -423,7 +423,10 @@ class PluginManager
     }
 
     /**
-     * Save activation settings to JSON file.
+     * Save activation settings to JSON file using atomic write.
+     *
+     * Writes to a temporary file first, then atomically renames it
+     * to the target path. This prevents corruption on crash during write.
      *
      * @param array<string, array<string, mixed>> $settings
      */
@@ -434,11 +437,27 @@ class PluginManager
             @mkdir($this->pluginsDir, 0755, true);
         }
 
-        file_put_contents(
-            $this->settingsFile,
-            json_encode($settings, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES),
-            LOCK_EX
-        );
+        $content = json_encode($settings, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+
+        if ($content === false) {
+            Log::error('Failed to encode plugin settings as JSON.');
+            return;
+        }
+
+        // Atomic write: temp file + rename
+        $tempFile = $this->settingsFile . '.tmp.' . uniqid();
+
+        if (file_put_contents($tempFile, $content) === false) {
+            Log::error('Failed to write plugin settings to temporary file.');
+            return;
+        }
+
+        // Atomic rename (same filesystem guaranteed)
+        if (!rename($tempFile, $this->settingsFile)) {
+            @unlink($tempFile);
+            Log::error('Failed to atomically move plugin settings file.');
+            return;
+        }
     }
 
     /**

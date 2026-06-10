@@ -26,7 +26,6 @@ class Store {
             currentLocale: null,
             availableLocales: [],
             defaultLocale: 'en',
-            fallbackLocale: 'en',
             translationStatus: null,
             loading: false,
             error: null,
@@ -797,10 +796,11 @@ class Store {
             const res = await api.getLocales();
             if (res.success) {
                 const data = res.data || {};
+                // Derive default locale from first position in array
+                const locales = data.locales || [];
                 this.update({
-                    availableLocales: data.locales || [],
-                    defaultLocale: data.default_locale || 'en',
-                    fallbackLocale: data.fallback_locale || 'en',
+                    availableLocales: locales,
+                    defaultLocale: (locales.length > 0) ? locales[0].code : 'en',
                 });
                 // Restore locale from localStorage or default to configured default
                 const savedLocale = localStorage.getItem('gestalt.locale');
@@ -842,6 +842,18 @@ class Store {
     async translateEntry(collectionName, entryId, targetLocale) {
         this.update({ loading: true, error: null });
         try {
+            // Handle pages separately
+            if (collectionName === 'pages') {
+                const res = await api.translatePage(entryId, targetLocale);
+                if (res.success) {
+                    await this.loadPages();
+                    this.set('loading', false);
+                    return res;
+                }
+                this.update({ error: res.message, loading: false });
+                return { success: false, message: res.message || 'Unknown error' };
+            }
+
             const res = await api.translateEntry(collectionName, entryId, targetLocale);
             if (res.success) {
                 await this.loadCollection(collectionName);
@@ -862,6 +874,53 @@ class Store {
             const res = await api.updateLocaleConfig(config);
             if (res.success) {
                 await this.loadLocales();
+                this.set('loading', false);
+                return res;
+            }
+            this.update({ error: res.message, loading: false });
+            return { success: false, message: res.message || 'Unknown error' };
+        } catch (err) {
+            this.update({ error: err.message, loading: false });
+            return { success: false, message: err.message };
+        }
+    }
+
+    async loadTranslationOverview(type, collection) {
+        try {
+            const res = await api.getTranslationOverview(type, collection);
+            if (res.success) {
+                this.set('translationOverview', res.data);
+                return res.data;
+            }
+        } catch (err) {
+            console.error('Failed to load translation overview:', err);
+        }
+        return null;
+    }
+
+    async bulkCreateEntryTranslations(collectionName, items, targetLocale) {
+        this.update({ loading: true, error: null });
+        try {
+            const res = await api.bulkCreateTranslations(collectionName, items, targetLocale);
+            if (res.success) {
+                await this.loadCollection(collectionName);
+                this.set('loading', false);
+                return res;
+            }
+            this.update({ error: res.message, loading: false });
+            return { success: false, message: res.message || 'Unknown error' };
+        } catch (err) {
+            this.update({ error: err.message, loading: false });
+            return { success: false, message: err.message };
+        }
+    }
+
+    async bulkCreatePageTranslations(items, targetLocale) {
+        this.update({ loading: true, error: null });
+        try {
+            const res = await api.bulkCreatePageTranslations(items, targetLocale);
+            if (res.success) {
+                await this.loadPages();
                 this.set('loading', false);
                 return res;
             }
