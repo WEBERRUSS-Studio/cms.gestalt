@@ -9,11 +9,27 @@ declare(strict_types=1);
  * POST /api/update/check
  */
 
+// Rate limiting constants
+define('UPDATE_CHECK_MAX_ATTEMPTS', 10);
+define('UPDATE_CHECK_WINDOW', 900); // 15 minutes in seconds
+
 require_once __DIR__ . '/../bootstrap.php';
 
 header('Content-Type: application/json');
 
 Auth::requirePermission('admin');
+
+// Rate limiting
+$userId = session_id();
+$rateKey = 'update_check_' . $userId;
+if (!RateLimiter::attempt($rateKey, UPDATE_CHECK_MAX_ATTEMPTS, UPDATE_CHECK_WINDOW)) {
+    http_response_code(429);
+    echo json_encode([
+        'success' => false,
+        'message' => 'Too many requests. Please wait before checking for updates again.',
+    ]);
+    exit;
+}
 
 $request = Request::create();
 // Only allow POST requests

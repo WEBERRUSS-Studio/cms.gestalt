@@ -9,11 +9,28 @@ declare(strict_types=1);
  * POST /api/update/download
  */
 
+// Rate limiting constants
+define('UPDATE_DOWNLOAD_MAX_ATTEMPTS', 5);
+define('UPDATE_DOWNLOAD_WINDOW', 900); // 15 minutes in seconds
+
 require_once __DIR__ . '/../bootstrap.php';
 
 header('Content-Type: application/json');
 
 Auth::requirePermission('admin');
+
+// Rate limiting
+$userId = session_id();
+$rateKey = 'update_download_' . $userId;
+if (!RateLimiter::attempt($rateKey, UPDATE_DOWNLOAD_MAX_ATTEMPTS, UPDATE_DOWNLOAD_WINDOW)) {
+    http_response_code(429);
+    echo json_encode([
+        'success' => false,
+        'message' => 'Too many requests. Please wait before downloading updates again.',
+    ]);
+    exit;
+}
+
 Csrf::require();
 
 $request = Request::create();

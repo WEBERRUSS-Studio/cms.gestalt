@@ -4,9 +4,103 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+#### Marketplace Integration
+
+- **Marketplace client class** ([`core/plugins/marketplace.php`](core/plugins/marketplace.php)) — New `Marketplace` class in the `gestalt\plugins` namespace for communicating with a central plugin repository. Provides four public methods:
+  - `search(string $query, int $page, int $perPage): array` — Browse or search available plugins on the marketplace. Returns paginated results with plugin metadata (name, description, version, author, downloads).
+  - `getPluginInfo(string $slug): array` — Fetch detailed information for a specific plugin, including local installation status (`installed`, `installed_version`, `needs_update`).
+  - `install(string $slug, string $version): array` — Download and install a plugin from the marketplace. The process: fetches plugin info, validates download URL (HTTPS only, SSRF protection), downloads ZIP to temp location, verifies SHA-256 hash, extracts with path-traversal protection, validates manifest via `ManifestValidator`, moves files to `plugins/<slug>/`, and invalidates caches.
+  - `checkForPluginUpdates(array $installedPlugins): array` — Check if installed plugins have updates available on the marketplace. Results are cached for 15 minutes to avoid repeated API calls.
+- **Marketplace search endpoint** ([`api/plugins/marketplace.php`](api/plugins/marketplace.php)) — New GET `/api/plugins/marketplace?q=&page=1&per_page=20` endpoint for browsing/searching the plugin marketplace. Requires admin permission, rate-limited to 30 requests per 15 minutes. Returns paginated list of available plugins with metadata.
+- **Marketplace plugin details endpoint** ([`api/plugins/marketplace-show.php`](api/plugins/marketplace-show.php)) — New GET `/api/plugins/marketplace-show?slug=plugin-slug` endpoint for viewing detailed information about a specific marketplace plugin, including local installation status and update availability. Requires admin permission, rate-limited to 30 requests per 15 minutes.
+- **Marketplace install endpoint** ([`api/plugins/install.php`](api/plugins/install.php)) — New POST `/api/plugins/install` endpoint for installing plugins from the marketplace. Accepts JSON body `{"slug": "plugin-slug", "version": "latest"}`. Requires admin permission, CSRF validation, and rate-limited to 5 requests per 15 minutes. Returns HTTP 201 on success with installed plugin details.
+- **Marketplace configuration options** ([`site/config.php`](site/config.php)) — New configuration settings:
+  - `$config['marketplace_url'] = '';` — Base URL of the marketplace API (e.g., `'https://plugins.gestalt-cms.org/api'`). Empty by default, meaning no marketplace is configured.
+  - `$config['marketplace_enabled'] = false;` — Enable or disable marketplace operations (default: disabled). Set to `true` and configure a valid URL to enable.
+
+#### Security
+
+- **SSRF protection for marketplace downloads** ([`core/plugins/marketplace.php`](core/plugins/marketplace.php)) — Download URLs from the marketplace are validated before fetching. Only HTTPS URLs are allowed; URLs resolving to private/internal IP ranges (10.x, 172.16-31.x, 192.168.x, 127.x, 169.254.x, localhost) are blocked using `isPrivateIp()` with both IPv4 and IPv6 support.
+- **SHA-256 hash verification for marketplace plugins** ([`core/plugins/marketplace.php`](core/plugins/marketplace.php)) — Downloaded plugin ZIPs are verified against the SHA-256 hash provided in the marketplace manifest using constant-time `hash_equals()` comparison. Packages with mismatched hashes are rejected and deleted.
+- **Path traversal protection for plugin extraction** ([`core/plugins/marketplace.php`](core/plugins/marketplace.php)) — Every entry in a downloaded ZIP is validated before extraction: `..` sequences, null bytes, absolute paths, and paths resolving outside the staging directory are all blocked. Extracted files are restricted to the `plugins/` directory only.
+- **Download size limit for marketplace plugins** ([`core/plugins/marketplace.php`](core/plugins/marketplace.php)) — Plugin downloads are limited to 10 MB (`MAX_DOWNLOAD_SIZE`). Larger packages are rejected after download and deleted from the temp directory.
+
+#### Core
+
+- **Marketplace alias in API bootstrap** ([`api/bootstrap.php`](api/bootstrap.php)) — Added `Marketplace` class alias (from `gestalt\plugins\Marketplace`) to the API bootstrap so marketplace endpoints can reference the class without a namespace prefix, consistent with other API-available classes.
+
+#### Core
+
+- **Update notification system** ([`core/update/updater.php`](core/update/updater.php)) — New `checkForUpdatesCached(int $ttl)` method that checks for updates with a configurable, long-term cache TTL (default 6 hours). Uses a separate cache key (`update_notification_check`) to avoid polluting the short-lived manifest cache used by the update check endpoint. Returns a simplified response with `current_version`, `latest_version`, `update_available`, and `last_checked`.
+- **Backup cleanup utility** ([`core/utils/backup-cleanup.php`](core/utils/backup-cleanup.php)) — New `BackupCleanup` class with `cleanupBackups(string $directory, int $maxCount, int $maxAgeDays)` static method. Automatically removes old backups based on configurable retention policies (maximum count and maximum age in days). Backups are sorted by modification time (oldest first), the newest backup is always preserved, and only directories matching the expected format (`{name}_{YYYY-MM-DD_HH-MM-SS}`) are considered for deletion.
+- **Plugin dependency system** ([`core/plugins/plugin.php`](core/plugins/plugin.php)) — New `dependencies` and `conflicts` properties on the `Plugin` class, populated from `plugin.json`. Added `getDependencies(): array`, `getConflicts(): array`, `checkDependencies(array $activePlugins): array`, and `checkConflicts(array $activePlugins): array` methods. Dependencies and conflicts are included in `toArray()` for API responses. Version constraint checking supports operators: `>=`, `<=`, `>`, `<`, `=`, `^` (compatible, same major), `~` (patch-level compatible).
+- **Plugin dependency validation on activation/deactivation** ([`core/plugins/plugin-manager.php`](core/plugins/plugin-manager.php)) — `activate()` now checks dependencies and conflicts before activating a plugin. Unmet dependencies or conflicts return an error with HTTP 422, including detailed messages listing the missing or conflicting plugins. `deactivate()` performs cascading deactivation: if other active plugins depend on the plugin being deactivated, they are automatically deactivated first with a log warning.
+- **Manifest validation for dependencies and conflicts** ([`core/plugins/manifest-validator.php`](core/plugins/manifest-validator.php)) — `validatePluginManifest()` now validates the optional `dependencies` and `conflicts` fields in `plugin.json`. Both must be objects mapping valid kebab-case slugs to version constraint strings (or `'*'` for conflicts meaning any version). Invalid slug keys or malformed constraints produce clear validation errors.
+
+#### API
+
+- **Update status in info endpoint** ([`api/update/info.php`](api/update/info.php)) — The GET `/api/update/info` response now includes `update_available` (bool), `latest_version` (string|null), and `last_checked` (string|null) fields. Uses the new `checkForUpdatesCached()` method with the configured check interval from site config.
+- **Update status in login response** ([`api/login.php`](api/login.php)) — The POST `/api/login` response now includes `update_available` (bool) and `latest_version` (string|null) fields after successful authentication. Uses cached update checks to avoid blocking the login flow. Update check failures are silently ignored.
+- **Update status in site config endpoint** ([`api/site.php`](api/site.php)) — The GET `/api/site` response now includes `update_available` (bool) and `latest_version` (string|null) fields, allowing the panel to display update notifications on load.
+- **Automatic backup cleanup after updates** ([`api/update/apply.php`](api/update/apply.php)) — After a successful CMS update, old backups in `.backups/updates/` are automatically cleaned up using the configured retention policy. Cleanup errors are logged and returned as warnings without blocking the update response.
+- **Automatic backup cleanup after plugin deletion** ([`api/plugins/delete.php`](api/plugins/delete.php)) — After successfully deleting a plugin, old backups in `.backups/plugins/` are automatically cleaned up using the configured retention policy. Cleanup errors are silently logged.
+- **Plugin activate endpoint returns HTTP 422 for dependency failures** ([`api/plugins/activate.php`](api/plugins/activate.php)) — When `activate()` fails due to unmet dependencies or conflicts, the endpoint now returns HTTP 422 (Unprocessable Entity) instead of HTTP 400, with detailed error arrays (`unmet_dependencies`, `conflicts`) in the response body.
+- **Plugin show endpoint includes dependency status** ([`api/plugins/show.php`](api/plugins/show.php)) — The GET `/api/plugins/{slug}` response now includes `dependencies_met` (bool), `unmet_dependencies` (array of strings), and `conflicts_found` (array of strings) fields, calculated against currently active plugins.
+
+#### Plugin Rating System
+
+- **Plugin rating class** ([`core/plugins/rating.php`](core/plugins/rating.php)) — New `Rating` class in the `gestalt\plugins` namespace for managing local plugin ratings. Administrators can rate installed plugins with 1-5 stars and optionally add a text comment (up to 500 characters). Ratings are stored locally in `.data/plugin-ratings.json`. Provides four public methods:
+  - `setRating(string $slug, int $rating, string $comment): bool` — Set or update a rating for a plugin. Validates rating range (1-5), truncates comments to 500 characters, uses atomic writes (temp file + rename).
+  - `getRating(string $slug): ?array` — Get the rating data for a specific plugin. Returns `null` if no rating exists.
+  - `removeRating(string $slug): bool` — Remove a rating for a plugin. Returns `false` if no rating existed.
+  - `getAllRatings(): array` — Get all stored ratings as an associative array of slug => rating data.
+
+- **Plugin rating API endpoint** ([`api/plugins/rating.php`](api/plugins/rating.php)) — New multi-method endpoint for managing plugin ratings:
+  - GET `/api/plugins/rating?slug=plugin-slug` — Return the rating for a specific plugin (HTTP 404 if not rated).
+  - POST `/api/plugins/rating` with `{"slug": "...", "rating": 4, "comment": "..."}` — Set or update a rating. Requires CSRF validation. Validates slug format and rating range (1-5).
+  - DELETE `/api/plugins/rating?slug=plugin-slug` — Remove a rating. Requires CSRF validation.
+  - Rate-limited to 20 requests per 15 minutes, requires admin permission.
+
+- **User rating in plugin list endpoint** ([`api/plugins/index.php`](api/plugins/index.php)) — The GET `/api/plugins` response now includes `user_rating` for each plugin (rating, comment, updated_at or null), populated from the local ratings store.
+
+- **User rating in plugin show endpoint** ([`api/plugins/show.php`](api/plugins/show.php)) — The GET `/api/plugins/{slug}` response now includes `user_rating` (object with rating, comment, updated_at or null) for the requested plugin.
+
+#### Plugin A/B Testing (Per-User Activation)
+
+- **Multi-user support in Plugin class** ([`core/plugins/plugin.php`](core/plugins/plugin.php)) — New `$multiUser` (bool) and `$allowedRoles` (array) properties populated from `plugin.json`. Added `isMultiUser(): bool` and `getAllowedRoles(): array` accessor methods. Both fields are included in `toArray()` for API responses (`multi_user`, `allowed_roles`).
+
+- **Per-user activation state in PluginManager** ([`core/plugins/plugin-manager.php`](core/plugins/plugin-manager.php)) — New `$userStateFile` property pointing to `.data/plugin-user-state.json`. Added three public methods:
+  - `isPluginActiveForUser(string $slug, ?int $userId): bool` — Check if a plugin is active for a specific user. Falls back to global activation state if the plugin doesn't support multi-user mode or no per-user config exists.
+  - `setPluginUserState(string $slug, int $userId, bool $active): array` — Set the activation state for a plugin and a specific user. Returns an error if the plugin doesn't support multi-user mode.
+  - `getPluginUserState(string $slug): ?array` — Get all per-user activation data for a plugin.
+
+- **Per-user activation API endpoint** ([`api/plugins/user-state.php`](api/plugins/user-state.php)) — New multi-method endpoint for managing per-user plugin activation:
+  - GET `/api/plugins/user-state?slug=plugin-slug&user_id=1` — Return the user state for a plugin, including `multi_user`, `allowed_roles`, `active_for_user`, and full `user_state` data.
+  - POST `/api/plugins/user-state` with `{"slug": "...", "user_id": 1, "active": true}` — Set per-user activation state. Requires CSRF validation. Validates that the plugin supports multi-user mode.
+  - Rate-limited to 20 requests per 15 minutes, requires admin permission.
+
+- **Manifest validation for multi_user and allowed_roles** ([`core/plugins/manifest-validator.php`](core/plugins/manifest-validator.php)) — `validatePluginManifest()` now validates the optional `multi_user` field (must be boolean) and `allowed_roles` field (must be an array of non-empty strings). Invalid values produce clear validation errors.
+
+#### Configuration
+
+- **Update notification settings** ([`site/config.php`](site/config.php)) — New configuration options:
+  - `$config['update_notifications'] = true;` — Enable or disable update notifications (default: enabled)
+  - `$config['update_check_interval'] = 21600;` — Check interval in seconds (default: 6 hours)
+- **Backup retention settings** ([`site/config.php`](site/config.php)) — New configuration options:
+  - `$config['backup_retention']['max_count'] = 10;` — Maximum number of backups to retain per type (default: 10)
+  - `$config['backup_retention']['max_age_days'] = 30;` — Maximum age in days before a backup is eligible for deletion (default: 30)
+
 ### Security
 
 #### Added
+
+- **Rate limiting for plugin API endpoints** ([`api/plugins/index.php`](api/plugins/index.php), [`api/plugins/show.php`](api/plugins/show.php), [`api/plugins/activate.php`](api/plugins/activate.php), [`api/plugins/deactivate.php`](api/plugins/deactivate.php), [`api/plugins/delete.php`](api/plugins/delete.php), [`api/plugins/settings.php`](api/plugins/settings.php)) — Added rate limiting to all plugin management endpoints using the existing `RateLimiter` class. GET endpoints allow 30 requests per 15 minutes, state-changing POST endpoints allow 10 requests per 15 minutes, and destructive delete operations are limited to 5 requests per 15 minutes. Returns HTTP 429 with a descriptive message when the limit is exceeded. Rate limit constants are defined at the top of each file for easy configuration.
+- **Rate limiting for update API endpoints** ([`api/update/check.php`](api/update/check.php), [`api/update/download.php`](api/update/download.php), [`api/update/apply.php`](api/update/apply.php), [`api/update/rollback.php`](api/update/rollback.php)) — Added rate limiting to all CMS update endpoints. Update check allows 10 requests per 15 minutes, download allows 5 requests per 15 minutes, and critical operations (apply, rollback) are limited to 3 requests per 15 minutes. Returns HTTP 429 when the limit is exceeded.
+- **Plugin manifest schema validation** ([`core/plugins/manifest-validator.php`](core/plugins/manifest-validator.php)) — New `ManifestValidator` class that validates plugin manifests (`plugin.json`) against a defined schema. Validates required fields (`name`, `slug`, `version`), field types, length constraints, kebab-case slug format, SemVer version strings, HTTPS URL validation for `website`, and file path safety (no directory traversal) for `main`. Also provides update manifest validation with version comparison and SHA-256 hash format verification. Includes `ManifestValidationException` for strict validation workflows.
+- **Manifest validation integrated in plugin loading** ([`core/plugins/plugin.php`](core/plugins/plugin.php)) — `Plugin::fromDirectory()` now validates the manifest schema using `ManifestValidator::validatePluginManifest()` before creating a plugin instance. Invalid manifests return null and log a warning with detailed error messages. Added `validateManifestStrict()` static method for contexts requiring exception-based validation.
+- **Update manifest validation before download** ([`core/update/updater.php`](core/update/updater.php)) — `downloadUpdate()` now validates the remote update manifest using `ManifestValidator::validateUpdateManifest()` before downloading any files. Validates version format (SemVer), ensures the new version is higher than the current version, and verifies SHA-256 hash format if present. Downloads are rejected with a clear error message if validation fails.
 
 - **User-owned data protection in updater** ([`core/update/updater.php`](core/update/updater.php)) — Added `isUserOwnedFile()` method that prevents update packages from overwriting user content. Protected directories (`content/`, `uploads/`) and files (`site/config.php`, `.env`) are now skipped during extraction with a warning logged. This enforces the "Never ship or overwrite user data" rule from the content/core separation policy.
 - **SHA-256 hash validation for update packages** ([`core/update/updater.php`](core/update/updater.php)) — Added `validateUpdatePackageHash()` method and integrated SHA-256 verification into `downloadUpdate()`. The remote manifest can now include a `sha256` field which is validated against the downloaded ZIP using constant-time `hash_equals()` comparison. Updates without a hash are allowed in permissive mode with a log warning.

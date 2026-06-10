@@ -62,13 +62,43 @@ if ($isAuthenticated) {
     // Dispatch login event
     Events::dispatch('auth.login', Auth::user());
 
+    // Check for updates (cached with long TTL to avoid blocking login)
+    $updateAvailable = false;
+    $latestVersion = null;
+    $checkInterval = 21600; // Default: 6 hours
+
+    // Load config for update notification settings
+    if (defined('SITE_DIR') && file_exists(SITE_DIR . '/config.php')) {
+        $siteConfig = include SITE_DIR . '/config.php';
+        if (is_array($siteConfig)) {
+            if (!($siteConfig['update_notifications'] ?? true)) {
+                $checkInterval = 0;
+            } else {
+                $checkInterval = (int) ($siteConfig['update_check_interval'] ?? 21600);
+            }
+        }
+    }
+
+    if ($checkInterval > 0) {
+        try {
+            $updater = Updater::instance();
+            $updateStatus = $updater->checkForUpdatesCached($checkInterval);
+            $updateAvailable = $updateStatus['update_available'] ?? false;
+            $latestVersion = $updateStatus['latest_version'] ?? null;
+        } catch (\Throwable $e) {
+            // Silently fail — update check should not block login
+        }
+    }
+
     echo json_encode([
         'success' => true,
         'message' => 'Login successful.',
         'user' => [
             'username' => Auth::username(),
             'role' => Auth::user()['role'] ?? 'admin'
-        ]
+        ],
+        'update_available' => $updateAvailable,
+        'latest_version' => $latestVersion,
     ]);
 } else {
     http_response_code(401);

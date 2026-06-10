@@ -196,6 +196,59 @@ class Updater
     }
 
     /**
+     * Check for updates with a longer cache TTL for notification purposes.
+     *
+     * Uses a separate cache key to avoid polluting the short-lived manifest cache.
+     * This is ideal for login/panel-open checks where checking every 6 hours is sufficient.
+     *
+     * @param int $ttl Cache time-to-live in seconds (default: 6 hours).
+     * @return array{
+     *     success: bool,
+     *     current_version: string,
+     *     latest_version: string|null,
+     *     update_available: bool,
+     *     last_checked: string|null
+     * }
+     */
+    public function checkForUpdatesCached(int $ttl = 21600): array
+    {
+        $notificationCacheKey = 'update_notification_check';
+
+        // Try cached notification result first
+        $cached = cache()->get($notificationCacheKey);
+        if (is_array($cached) && isset($cached['checked_at'])) {
+            $cacheAge = time() - strtotime($cached['checked_at']);
+            if ($cacheAge < $ttl) {
+                return [
+                    'success' => true,
+                    'current_version' => $this->currentVersion(),
+                    'latest_version' => $cached['latest_version'] ?? null,
+                    'update_available' => $cached['update_available'] ?? false,
+                    'last_checked' => $cached['checked_at'],
+                ];
+            }
+        }
+
+        // No valid cache — run a full check and store the result
+        $result = $this->checkForUpdates();
+
+        $cacheData = [
+            'latest_version' => $result['latest_version'] ?? null,
+            'update_available' => $result['update_available'] ?? false,
+            'checked_at' => date('c'),
+        ];
+        cache()->set($notificationCacheKey, $cacheData, $ttl);
+
+        return [
+            'success' => true,
+            'current_version' => $this->currentVersion(),
+            'latest_version' => $result['latest_version'] ?? null,
+            'update_available' => $result['update_available'] ?? false,
+            'last_checked' => $cacheData['checked_at'],
+        ];
+    }
+
+    /**
      * Check if an update is available.
      */
     public function hasUpdateAvailable(): bool
@@ -290,6 +343,15 @@ class Updater
 
         if (($checkResult['latest_version'] ?? null) !== $version) {
             return ['success' => false, 'message' => 'Requested version is not available.'];
+        }
+
+        // Validate the remote update manifest before downloading
+        $manifestValidation = $this->validateUpdateManifest($checkResult);
+        if (!$manifestValidation['valid']) {
+            return [
+                'success' => false,
+                'message' => 'Update manifest validation failed: ' . implode(', ', $manifestValidation['errors']),
+            ];
         }
 
         $downloadUrl = $checkResult['download_url'];
@@ -1063,5 +1125,26 @@ class Updater
         }
 
         return false;
+    }
+
+    /**
+     * Validate an update manifest from the check result.
+     *
+     * @param array $checkResult The result from checkForUpdates().
+     * @return array{valid: bool, errors: array<int, string>} Validation result.
+     */
+    private function validateUpdateManifest(array $checkResult): array
+    {
+        // Build a manifest array from the check result for validation
+        $manifest = [
+            'version' => $checkResult['latest_version'] ?? null,
+            'php_min_version' => $checkResult['php_min_version'] ?? null,
+            'sha256' => $checkResult['sha256'] ?? null,
+        ];
+
+        return ManifestValidator::validateUpdateManifest(
+            $manifest,
+            $this->currentVersion()
+        );
     }
 }

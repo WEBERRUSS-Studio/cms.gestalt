@@ -150,6 +150,14 @@ foreach ($gestaltApiAliases as $alias) {
        }
    }
 }
+
+// Marketplace lives in gestalt\plugins namespace — alias manually
+if (!class_exists('Marketplace', false)) {
+    class_exists('gestalt\\plugins\\Marketplace', true);
+    if (class_exists('gestalt\\plugins\\Marketplace')) {
+        class_alias('gestalt\\plugins\\Marketplace', 'Marketplace');
+    }
+}
 unset($gestaltApiAliases, $alias);
 
 // Shutdown handler: catch fatal errors (E_ERROR, E_PARSE, E_CORE_ERROR, etc.)

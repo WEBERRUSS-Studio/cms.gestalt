@@ -9,13 +9,30 @@ declare(strict_types=1);
  * GET /api/plugins/{slug}
  */
 
+// Rate limiting constants
+define('PLUGIN_SHOW_MAX_ATTEMPTS', 30);
+define('PLUGIN_SHOW_WINDOW', 900); // 15 minutes in seconds
+
 use gestalt\PluginManager;
+use gestalt\plugins\Rating;
 
 require_once __DIR__ . '/../bootstrap.php';
 
 header('Content-Type: application/json');
 
 Auth::requirePermission('admin');
+
+// Rate limiting
+$userId = session_id();
+$rateKey = 'plugin_show_' . $userId;
+if (!RateLimiter::attempt($rateKey, PLUGIN_SHOW_MAX_ATTEMPTS, PLUGIN_SHOW_WINDOW)) {
+    http_response_code(429);
+    echo json_encode([
+        'success' => false,
+        'message' => 'Too many requests. Please wait before checking plugin details again.',
+    ]);
+    exit;
+}
 
 try {
     // Extract slug from the request path
@@ -55,9 +72,23 @@ try {
         exit;
     }
 
+    // Calculate dependency and conflict status against currently active plugins
+    $activePlugins = $manager->getActivated();
+    $unmetDependencies = $plugin->checkDependencies($activePlugins);
+    $conflictsFound = $plugin->checkConflicts($activePlugins);
+
+    $data = $plugin->toArray();
+    $data['dependencies_met'] = empty($unmetDependencies);
+    $data['unmet_dependencies'] = $unmetDependencies;
+    $data['conflicts_found'] = $conflictsFound;
+
+    // Add user rating
+    $rater = new Rating();
+    $data['user_rating'] = $rater->getRating($slug);
+
     echo json_encode([
         'success' => true,
-        'data' => $plugin->toArray(),
+        'data' => $data,
     ]);
 } catch (\Exception $e) {
     http_response_code(500);

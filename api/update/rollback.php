@@ -9,11 +9,27 @@ declare(strict_types=1);
  * POST /api/update/rollback
  */
 
+// Rate limiting constants
+define('UPDATE_ROLLBACK_MAX_ATTEMPTS', 3);
+define('UPDATE_ROLLBACK_WINDOW', 900); // 15 minutes in seconds
+
 require_once __DIR__ . '/../bootstrap.php';
 
 header('Content-Type: application/json');
 
 Auth::requirePermission('admin');
+
+// Rate limiting
+$userId = session_id();
+$rateKey = 'update_rollback_' . $userId;
+if (!RateLimiter::attempt($rateKey, UPDATE_ROLLBACK_MAX_ATTEMPTS, UPDATE_ROLLBACK_WINDOW)) {
+    http_response_code(429);
+    echo json_encode([
+        'success' => false,
+        'message' => 'Too many requests. Please wait before rolling back updates again.',
+    ]);
+    exit;
+}
 
 $request = Request::create();
 

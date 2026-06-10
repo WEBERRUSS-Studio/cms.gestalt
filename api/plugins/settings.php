@@ -9,6 +9,10 @@ declare(strict_types=1);
  * POST /api/plugins/{slug}/settings
  */
 
+// Rate limiting constants
+define('PLUGIN_SETTINGS_MAX_ATTEMPTS', 10);
+define('PLUGIN_SETTINGS_WINDOW', 900); // 15 minutes in seconds
+
 use gestalt\PluginManager;
 
 require_once __DIR__ . '/../bootstrap.php';
@@ -16,6 +20,18 @@ require_once __DIR__ . '/../bootstrap.php';
 header('Content-Type: application/json');
 
 Auth::requirePermission('admin');
+
+// Rate limiting
+$userId = session_id();
+$rateKey = 'plugin_settings_' . $userId;
+if (!RateLimiter::attempt($rateKey, PLUGIN_SETTINGS_MAX_ATTEMPTS, PLUGIN_SETTINGS_WINDOW)) {
+    http_response_code(429);
+    echo json_encode([
+        'success' => false,
+        'message' => 'Too many requests. Please wait before updating plugin settings again.',
+    ]);
+    exit;
+}
 
 $request = Request::create();
 // Only allow POST requests
