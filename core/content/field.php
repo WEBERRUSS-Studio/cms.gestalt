@@ -133,7 +133,7 @@ class Field
      */
     public function snippet(string $name, array $data = [], bool $return = true): string|false
     {
-        $snippetPath = __DIR__ . '/../../site/snippets/' . $name . '.php';
+        $snippetPath = __DIR__ . '/../../site/snippets/' . basename($name) . '.php';
         
         if (!file_exists($snippetPath)) {
             return false;

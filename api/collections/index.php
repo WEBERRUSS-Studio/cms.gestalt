@@ -16,6 +16,24 @@ header('Content-Type: application/json');
 // Require authentication
 Auth::requirePermission('collection.view');
 
+$request = Request::create();
+$locale = $request->get('locale', null);
+
+// Validate locale if provided
+if ($locale !== null) {
+    $locale = Sanitizer::string($locale, 10);
+    $availableLocales = config('locale.available_locales', ['en']);
+    if (!in_array($locale, $availableLocales)) {
+        http_response_code(400);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Invalid locale.',
+            'errors' => ['locale' => 'The requested locale is not available.'],
+        ]);
+        exit;
+    }
+}
+
 $collections = Collection::all();
 $data = [];
 
@@ -30,9 +48,13 @@ foreach ($collections as $collection) {
         ];
     }
 
-    // Add entry count
+    // Add entry count (locale-aware if locale is provided)
     try {
-        $entries = $collection->entries();
+        if ($locale !== null) {
+            $entries = $collection->getEntries($locale);
+        } else {
+            $entries = $collection->entries();
+        }
         $collectionData['entryCount'] = $entries->count();
     } catch (\Exception $e) {
         $collectionData['entryCount'] = 0;
