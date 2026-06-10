@@ -660,7 +660,7 @@ class Store {
         this.update({ loading: true, error: null });
 
         try {
-            const res = await api.deleteEntry(collectionName, entryId);
+            const res = await api.deleteEntry(collectionName, entryId, this.state.currentLocale);
             if (res.success) {
                 await this.loadCollection(collectionName);
                 this.set('loading', false);

@@ -23,8 +23,10 @@ if ($request->method() !== 'POST' && $request->method() !== 'DELETE') {
 
 Csrf::require();
 
-$collectionName = Sanitizer::slug($request->post('collection', ''));
-$entryId = Sanitizer::entryId($request->post('entryId', $request->post('_slug', '')));
+// api.delete() prefixes all field names with '_'
+$collectionName = Sanitizer::slug($request->post('_collection', $request->post('collection', '')));
+$entryId = Sanitizer::entryId($request->post('_entryId', $request->post('_slug', $request->post('entryId', ''))));
+$locale = $request->post('_locale', $request->post('locale', null)) ?: null;
 
 if ($collectionName === '') {
     http_response_code(400);
@@ -65,11 +67,18 @@ if (!$collection) {
 }
 
 // Find entry by ID (filename without extension) or slug
-$entry = $collection->entries()->findById($entryId);
-
-// Try finding by slug if not found by ID
-if (!$entry) {
-    $entry = $collection->find($entryId);
+// Use locale-aware lookup so the correct locale file is deleted
+if ($locale !== null) {
+    $entries = $collection->getEntries($locale);
+    $entry = $entries->findByBaseId($entryId);
+    if (!$entry) {
+        $entry = $entries->findBySlug($entryId);
+    }
+} else {
+    $entry = $collection->entries()->findById($entryId);
+    if (!$entry) {
+        $entry = $collection->find($entryId);
+    }
 }
 
 if (!$entry) {

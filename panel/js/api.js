@@ -286,8 +286,10 @@ class ApiClient {
         return this.post(this.path('/api/entries/update.php'), data);
     }
 
-    async deleteEntry(collectionName, entryId) {
-        return this.delete(this.path('/api/entries/delete.php'), { collection: collectionName, entryId });
+    async deleteEntry(collectionName, entryId, locale) {
+        const payload = { collection: collectionName, entryId };
+        if (locale) payload.locale = locale;
+        return this.delete(this.path('/api/entries/delete.php'), payload);
     }
 
     async duplicateEntry(collectionName, entryId, newTitle) {

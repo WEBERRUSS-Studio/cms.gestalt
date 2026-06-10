@@ -1639,7 +1639,7 @@
         if (locales.length <= 1) return '';
 
         const translations = page.translations || {};
-        const currentLocale = page.locale || store.get('currentLocale') || 'en';
+        const currentLocale = store.get('currentLocale') || page.locale || 'en';
 
         let tabsHtml = '<div class="locale-tabs">';
         tabsHtml += '<span class="locale-tabs-label">Languages:</span>';
@@ -2801,7 +2801,7 @@
 
         hideLoading();
         showToast(`${successCount} entry(ies) published.${failCount > 0 ? ` ${failCount} failed.` : ''}`, successCount > 0 ? 'success' : 'error');
-        router.navigate(window.location.hash); // refresh
+        await router.refresh();
     };
 
     window.bulkUnpublishEntries = async function () {
@@ -2830,7 +2830,7 @@
 
         hideLoading();
         showToast(`${successCount} entry(ies) unpublished.${failCount > 0 ? ` ${failCount} failed.` : ''}`, successCount > 0 ? 'success' : 'error');
-        router.navigate(window.location.hash);
+        await router.refresh();
     };
 
     window.bulkDeleteEntries = async function () {
@@ -2861,7 +2861,7 @@
 
         hideLoading();
         showToast(`${successCount} entry(ies) deleted.${failCount > 0 ? ` ${failCount} failed.` : ''}`, successCount > 0 ? 'success' : 'error');
-        router.navigate(window.location.hash);
+        await router.refresh();
     };
 
     // ── Collection Create Wizard ──────────────────────────────
@@ -3667,7 +3667,7 @@
         if (locales.length <= 1) return '';
 
         const translations = (entryData && entryData.translations) || {};
-        const currentLocale = (entryData && entryData.locale) || store.get('currentLocale') || 'en';
+        const currentLocale = store.get('currentLocale') || (entryData && entryData.locale) || 'en';
 
         let tabsHtml = '<div class="locale-tabs">';
         tabsHtml += '<span class="locale-tabs-label">Languages:</span>';
@@ -5556,7 +5556,13 @@
             const result = await store.deleteEntry(collectionName, entryId);
             if (result?.success) {
                 showToast(`Entry "${entryId}" deleted.`, 'success');
-                router.navigate('#/collections/' + collectionName);
+                const targetHash = '#/collections/' + collectionName;
+                if (window.location.hash === targetHash) {
+                    // Already on the list — navigate won't fire hashchange, force refresh
+                    await router.refresh();
+                } else {
+                    router.navigate(targetHash);
+                }
             } else {
                 showToast(result?.message || 'Failed to delete entry.', 'error');
             }
@@ -6639,9 +6645,8 @@
             const hash = window.location.hash;
             if (!hash || hash === '#' || hash === '#/') {
                 router.navigate('#/dashboard');
-            } else {
-                router.start();
             }
+            router.start();
         } else {
             showLogin();
             router.start();
