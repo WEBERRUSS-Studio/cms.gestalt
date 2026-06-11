@@ -66,6 +66,9 @@ Auth::startSession();
 $panelLocaleConfig = is_file(SITE_DIR . '/config.php') ? (include SITE_DIR . '/config.php') : [];
 Locale::init($panelLocaleConfig['locale'] ?? []);
 
+// Get available locales for conditional rendering
+$availableLocales = Locale::available();
+
 // Generate CSRF token (requires gestalt\Csrf)
 $csrfToken = Csrf::token();
 $username  = Auth::check() ? (Auth::user()['username'] ?? '') : '';
@@ -128,6 +131,9 @@ $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
                     <li class="nav-group-label">Content</li>
                     <li><a href="#/pages" class="nav-link" data-route="pages"><i data-lucide="file-text" width="16" height="16" aria-hidden="true"></i><span>Pages</span></a></li>
                     <li><a href="#/collections" class="nav-link" data-route="collections"><i data-lucide="layers" width="16" height="16" aria-hidden="true"></i><span>Collections</span></a></li>
+                    <?php if (!empty($availableLocales) && count($availableLocales) > 1): ?>
+                    <li><a href="#/translations" class="nav-link" data-route="translations"><i data-lucide="languages" width="16" height="16" aria-hidden="true"></i><span>Translations</span></a></li>
+                    <?php endif; ?>
                     <?php if (in_array($userRole, ['admin', 'redakteur'])): ?>
                     <li><a href="#/files" class="nav-link" data-route="files"><i data-lucide="folder-open" width="16" height="16" aria-hidden="true"></i><span>Files</span></a></li>
                     <li><a href="#/trash" class="nav-link" data-route="trash"><i data-lucide="trash-2" width="16" height="16" aria-hidden="true"></i><span>Trash</span></a></li>

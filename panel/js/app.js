@@ -274,7 +274,7 @@
         options = options || {};
         const name = col.name || col;
         const blueprint = col.blueprint || {};
-        const entryCount = col.entry_count ?? null;
+        const entryCount = col.entryCount ?? null;
         const mode = options.mode || 'collection';
 
         let metaHtml = '';
@@ -306,7 +306,7 @@
         }
 
         const fieldCount = blueprint.fieldCount || 0;
-        const lastModified = col.last_modified ?? null;
+        const lastModified = col.lastModified ?? null;
         const template = col.template ?? null;
 
         if (lastModified) {
