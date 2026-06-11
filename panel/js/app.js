@@ -1549,91 +1549,122 @@
     }
 
     function renderPageEditor(page) {
-        // Initialise page block state
-        _blockEditors['__page__'] = _makeBlockState('block-list');
-        const rawBlocks = page?.content?.blocks;
-        if (rawBlocks) {
-            try { _blockEditors['__page__'].blocks = JSON.parse(rawBlocks); } catch (e) {}
-        }
-        // Migrate legacy plain-content page to a single text block
-        if (_blockEditors['__page__'].blocks.length === 0) {
-            const legacy = page?.content?.content || '';
-            if (legacy.trim()) _blockEditors['__page__'].blocks = [{ id: genBlockId(), type: 'text', content: legacy }];
-        }
+        const formSchema = page?.formSchema ?? {};
+        const hasBlueprint = Object.keys(formSchema).length > 0;
 
-        const templates = store.get('siteConfig')?.templates || {};
-        const templateOptions = Object.entries(templates).map(([k, v]) =>
-            `<option value="${escapeHtml(k)}" ${page?.template === k ? 'selected' : ''}>${escapeHtml(v)}</option>`
-        ).join('');
+        if (hasBlueprint) {
+            // Blueprint-driven editor — same field layout as entries, but with page-specific header and save handler.
+            const fieldsHtml = generateFieldsHtml(formSchema, page?.content ?? {});
 
-        const slug     = page?.slug || '';
-        const title    = page?.content?.title || page?.title || '';
-        const subtitle = page?.content?.subtitle || '';
-        const tmpl     = page?.template || 'default';
-
-        contentArea.innerHTML = `
-            <div class="editor-container block-page-editor">
-                <div class="editor-header">
-                    <button class="btn btn-outline" onclick="router.navigate('#/pages')">← Zurück</button>
-                    <div class="editor-header-actions">
-                        <span class="autosave-status autosave-idle" id="autosave-status"></span>
-                        <button type="button" class="btn btn-outline btn-preview-toggle" id="preview-toggle-btn-__page__" onclick="toggleBlockPreview('__page__')">
-                            ${icon('eye', 15)} Vorschau
-                        </button>
-                        <button class="btn btn-success" id="save-page-btn">Seite speichern</button>
-                    </div>
-                </div>
-                ${page ? renderPageLocaleTabs(page) : ''}
-
-                <div class="editor-fields">
-                    <div class="editor-field">
-                        <label for="page-slug">Slug</label>
-                        <input type="text" id="page-slug" value="${escapeHtml(slug)}" ${page ? 'readonly' : ''} placeholder="my-page">
-                    </div>
-                    <div class="editor-field">
-                        <label for="field-title">Titel</label>
-                        <input type="text" id="field-title" value="${escapeHtml(title)}" placeholder="Seitentitel">
-                    </div>
-                    <div class="editor-field">
-                        <label for="field-subtitle">Untertitel</label>
-                        <input type="text" id="field-subtitle" value="${escapeHtml(subtitle)}" placeholder="Untertitel">
-                    </div>
-                    <div class="editor-field">
-                        <label for="page-template">Template</label>
-                        <select id="page-template">
-                            <option value="default" ${tmpl === 'default' ? 'selected' : ''}>Default</option>
-                            ${templateOptions}
-                        </select>
-                    </div>
-                </div>
-
-                <div class="block-editor-with-preview" id="editor-area-__page__">
-                    <div class="block-editor-pane">
-                        <div class="block-list" id="block-list"></div>
-                    </div>
-                    <div class="block-preview-pane" id="block-preview-pane-__page__" style="display:none">
-                        <div class="block-preview-toolbar">
-                            <span class="block-preview-label">${icon('eye', 14)} Vorschau</span>
-                            <div class="preview-width-toggles">
-                                <button type="button" class="preview-width-btn active" data-width="desktop" onclick="setPreviewWidth('__page__','desktop',this)" title="Desktop">
-                                    ${icon('monitor', 14)}
-                                </button>
-                                <button type="button" class="preview-width-btn" data-width="mobile" onclick="setPreviewWidth('__page__','mobile',this)" title="Mobil">
-                                    ${icon('smartphone', 14)}
-                                </button>
-                            </div>
-                        </div>
-                        <div class="block-preview-scroll">
-                            <div class="block-preview-content" id="block-preview-content-__page__">
-                                <p class="preview-empty-state">Tippe etwas, um die Vorschau zu sehen.</p>
-                            </div>
+            contentArea.innerHTML = `
+                <div class="editor-container">
+                    <div class="editor-header">
+                        <button class="btn btn-outline" onclick="router.navigate('#/pages')">← Zurück</button>
+                        <div class="editor-header-actions">
+                            <span class="autosave-status" id="autosave-status"></span>
+                            <button class="btn btn-success" id="save-page-btn">Seite speichern</button>
                         </div>
                     </div>
-                </div>
-            </div>`;
+                    ${page ? renderPageLocaleTabs(page) : ''}
 
-        document.getElementById('save-page-btn').addEventListener('click', () => savePage());
-        _renderBlockList('__page__', _blockEditors['__page__']);
+                    <form id="entry-form" class="form-grid" onsubmit="return false">
+                        <div class="editor-field">
+                            <label for="page-slug">Slug</label>
+                            <input type="text" id="page-slug" value="${escapeHtml(page?.slug || '')}" readonly>
+                        </div>
+                        ${fieldsHtml}
+                    </form>
+                </div>`;
+
+            document.getElementById('save-page-btn')
+                .addEventListener('click', () => savePage());
+        } else {
+            // Existing hardcoded block editor — unchanged
+            _blockEditors['__page__'] = _makeBlockState('block-list');
+            const rawBlocks = page?.content?.blocks;
+            if (rawBlocks) {
+                try { _blockEditors['__page__'].blocks = JSON.parse(rawBlocks); } catch (e) {}
+            }
+            // Migrate legacy plain-content page to a single text block
+            if (_blockEditors['__page__'].blocks.length === 0) {
+                const legacy = page?.content?.content || '';
+                if (legacy.trim()) _blockEditors['__page__'].blocks = [{ id: genBlockId(), type: 'text', content: legacy }];
+            }
+
+            const templates = store.get('siteConfig')?.templates || {};
+            const templateOptions = Object.entries(templates).map(([k, v]) =>
+                `<option value="${escapeHtml(k)}" ${page?.template === k ? 'selected' : ''}>${escapeHtml(v)}</option>`
+            ).join('');
+
+            const slug     = page?.slug || '';
+            const title    = page?.content?.title || page?.title || '';
+            const subtitle = page?.content?.subtitle || '';
+            const tmpl     = page?.template || 'default';
+
+            contentArea.innerHTML = `
+                <div class="editor-container block-page-editor">
+                    <div class="editor-header">
+                        <button class="btn btn-outline" onclick="router.navigate('#/pages')">← Zurück</button>
+                        <div class="editor-header-actions">
+                            <span class="autosave-status autosave-idle" id="autosave-status"></span>
+                            <button type="button" class="btn btn-outline btn-preview-toggle" id="preview-toggle-btn-__page__" onclick="toggleBlockPreview('__page__')">
+                                ${icon('eye', 15)} Vorschau
+                            </button>
+                            <button class="btn btn-success" id="save-page-btn">Seite speichern</button>
+                        </div>
+                    </div>
+                    ${page ? renderPageLocaleTabs(page) : ''}
+
+                    <div class="editor-fields">
+                        <div class="editor-field">
+                            <label for="page-slug">Slug</label>
+                            <input type="text" id="page-slug" value="${escapeHtml(slug)}" ${page ? 'readonly' : ''} placeholder="my-page">
+                        </div>
+                        <div class="editor-field">
+                            <label for="field-title">Titel</label>
+                            <input type="text" id="field-title" value="${escapeHtml(title)}" placeholder="Seitentitel">
+                        </div>
+                        <div class="editor-field">
+                            <label for="field-subtitle">Untertitel</label>
+                            <input type="text" id="field-subtitle" value="${escapeHtml(subtitle)}" placeholder="Untertitel">
+                        </div>
+                        <div class="editor-field">
+                            <label for="page-template">Template</label>
+                            <select id="page-template">
+                                <option value="default" ${tmpl === 'default' ? 'selected' : ''}>Default</option>
+                                ${templateOptions}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="block-editor-with-preview" id="editor-area-__page__">
+                        <div class="block-editor-pane">
+                            <div class="block-list" id="block-list"></div>
+                        </div>
+                        <div class="block-preview-pane" id="block-preview-pane-__page__" style="display:none">
+                            <div class="block-preview-toolbar">
+                                <span class="block-preview-label">${icon('eye', 14)} Vorschau</span>
+                                <div class="preview-width-toggles">
+                                    <button type="button" class="preview-width-btn active" data-width="desktop" onclick="setPreviewWidth('__page__','desktop',this)" title="Desktop">
+                                        ${icon('monitor', 14)}
+                                    </button>
+                                    <button type="button" class="preview-width-btn" data-width="mobile" onclick="setPreviewWidth('__page__','mobile',this)" title="Mobil">
+                                        ${icon('smartphone', 14)}
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="block-preview-scroll">
+                                <div class="block-preview-content" id="block-preview-content-__page__">
+                                    <p class="preview-empty-state">Tippe etwas, um die Vorschau zu sehen.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+
+            document.getElementById('save-page-btn').addEventListener('click', () => savePage());
+            _renderBlockList('__page__', _blockEditors['__page__']);
+        }
     }
 
     /**
@@ -2220,27 +2251,56 @@
 
     window.savePage = async function (options = {}) {
         const silent   = options.silent === true;
-        const _pageState = _blockEditors['__page__'];
-        _collectFromDom(_pageState);
+        const currentPage = store.get('currentPage');
+        const formSchema = currentPage?.formSchema ?? {};
 
-        const slug     = document.getElementById('page-slug')?.value.trim();
-        const title    = document.getElementById('field-title')?.value.trim();
-        const subtitle = document.getElementById('field-subtitle')?.value.trim() ?? '';
-        const template = document.getElementById('page-template')?.value;
+        if (Object.keys(formSchema).length > 0) {
+            // Blueprint-driven save: collect from form via FormData
+            const form = document.getElementById('entry-form');
+            const fd = new FormData(form);
+            const payload = Object.fromEntries(fd.entries());
 
-        if (!slug) { if (!silent) showToast('Slug is required.', 'error'); return; }
+            // Handle multiselect arrays manually (FormData flattens them)
+            for (const [name, schema] of Object.entries(formSchema)) {
+                if (schema.type === 'multiselect' || schema.type === 'tags') {
+                    payload[name] = fd.getAll(name);
+                }
+            }
 
-        const content = blocksToMarkdown(_pageState.blocks);
-        const blocks  = JSON.stringify(_pageState.blocks);
+            const slug = document.getElementById('page-slug')?.value.trim();
+            const result = await store.updatePage(slug, payload);
 
-        const result = await store.updatePage(slug, { title, subtitle, template, content, blocks });
-
-        if (result?.success) {
-            if (!silent) showToast('Seite gespeichert.', 'success');
-            markClean();
+            if (result?.success) {
+                if (!silent) showToast('Seite gespeichert.', 'success');
+                markClean();
+            } else {
+                if (!silent) showToast(result?.message || 'Fehler beim Speichern.', 'error');
+                else throw new Error(result?.message || 'save failed');
+            }
         } else {
-            if (!silent) showToast(result?.message || 'Fehler beim Speichern.', 'error');
-            else throw new Error(result?.message || 'save failed');
+            // Existing block editor save — unchanged
+            const _pageState = _blockEditors['__page__'];
+            _collectFromDom(_pageState);
+
+            const slug     = document.getElementById('page-slug')?.value.trim();
+            const title    = document.getElementById('field-title')?.value.trim();
+            const subtitle = document.getElementById('field-subtitle')?.value.trim() ?? '';
+            const template = document.getElementById('page-template')?.value;
+
+            if (!slug) { if (!silent) showToast('Slug is required.', 'error'); return; }
+
+            const content = blocksToMarkdown(_pageState.blocks);
+            const blocks  = JSON.stringify(_pageState.blocks);
+
+            const result = await store.updatePage(slug, { title, subtitle, template, content, blocks });
+
+            if (result?.success) {
+                if (!silent) showToast('Seite gespeichert.', 'success');
+                markClean();
+            } else {
+                if (!silent) showToast(result?.message || 'Fehler beim Speichern.', 'error');
+                else throw new Error(result?.message || 'save failed');
+            }
         }
     };
 
@@ -3592,16 +3652,14 @@
     }
 
     /**
-     * Render a complete entry form from blueprint formSchema.
-     * @param {object} formSchema - The blueprint's formSchema object
-     * @param {object} [entryData] - Current entry data (null for new entries)
-     * @param {string} [collectionName] - Collection name for form submission
-     * @param {string} [entryId] - Entry ID for editing (empty for new)
-     * @returns {string} Complete form HTML
+     * Generate grouped field HTML from a formSchema (with section dividers).
+     * Returns only the fields HTML — no container, header, or form tag.
+     * Works for both Entry data shape (data.fields[name]) and Page data shape (data[name]).
+     * The generateFieldHtml() function checks entryData.fields?.[name] first, then falls back to entryData[name], so pages with a flat data object work correctly via the fallback path.
      */
-    function renderEntryForm(formSchema, entryData, collectionName, entryId) {
+    function generateFieldsHtml(formSchema, data) {
         if (!formSchema || Object.keys(formSchema).length === 0) {
-            return '<div class="text-center">No form fields defined for this collection.</div>';
+            return '';
         }
 
         const fields = Object.entries(formSchema);
@@ -3631,13 +3689,31 @@
                 closeSection();
                 currentSection = schema;
             } else if (currentSection) {
-                sectionFieldsHtml += generateFieldHtml(name, schema, entryData);
+                sectionFieldsHtml += generateFieldHtml(name, schema, data);
             } else {
-                formFieldsHtml += generateFieldHtml(name, schema, entryData);
+                formFieldsHtml += generateFieldHtml(name, schema, data);
             }
         });
 
         closeSection();
+
+        return formFieldsHtml;
+    }
+
+    /**
+     * Render a complete entry form from blueprint formSchema.
+     * @param {object} formSchema - The blueprint's formSchema object
+     * @param {object} [entryData] - Current entry data (null for new entries)
+     * @param {string} [collectionName] - Collection name for form submission
+     * @param {string} [entryId] - Entry ID for editing (empty for new)
+     * @returns {string} Complete form HTML
+     */
+    function renderEntryForm(formSchema, entryData, collectionName, entryId) {
+        if (!formSchema || Object.keys(formSchema).length === 0) {
+            return '<div class="text-center">No form fields defined for this collection.</div>';
+        }
+
+        const fieldsHtml = generateFieldsHtml(formSchema, entryData);
 
         return `
             <div class="editor-container">
@@ -3659,7 +3735,7 @@
                 </div>
                 ${entryId ? renderEntryLocaleTabs(entryData, collectionName, entryId) : ''}
                 <form id="entry-form" class="form-grid" method="post" action="javascript:void(0)" onsubmit="return false">
-                    ${formFieldsHtml}
+                    ${fieldsHtml}
                 </form>
             </div>`;
     }

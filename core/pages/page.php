@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace gestalt;
 
+use gestalt\utils\YamlParser;
+
 /**
  * gestalt - page
  *
@@ -181,56 +183,34 @@ class Page
             if ($raw === false) {
                 throw new \RuntimeException('Cannot read blueprint file: ' . $blueprintFile);
             }
-            $this->blueprint = $this->parseYaml($raw);
+            $this->blueprint = YamlParser::parse($raw);
         }
     }
 
-    protected function parseYaml(string $yaml): array
+    /**
+     * Returns the Blueprint for this page.
+     * Reads from _fields.yml if present, otherwise returns an empty blueprint.
+     */
+    public function blueprint(): Blueprint
     {
-        $lines = explode("\n", $yaml);
-        $result = [];
-        $currentField = null;
-        $currentSubKey = null;
-
-        foreach ($lines as $line) {
-            if (preg_match('/^\s*#/', $line)) {
-                continue;
-            }
-
-            preg_match('/^(\s*)/', $line, $indentMatch);
-            $indent = strlen($indentMatch[1]);
-
-            if ($indent === 0 && preg_match('/^([a-z_]+):\s*(.*)$/i', trim($line), $matches)) {
-                $currentField = strtolower($matches[1]);
-                $value = trim($matches[2], "\"'");
-                $result[$currentField] = $value !== '' ? ['type' => $value] : [];
-                $currentSubKey = null;
-                continue;
-            }
-
-            if ($currentField && preg_match('/^(\w+):\s*(.*)$/', trim($line), $matches)) {
-                $key = strtolower($matches[1]);
-                $value = trim($matches[2], "\"'");
-
-                if ($value === '') {
-                    $result[$currentField][$key] = [];
-                    $currentSubKey = $key;
-                } elseif (strpos($value, ',') !== false && $value[0] === '[') {
-                    $result[$currentField][$key] = array_map('trim', explode(',', trim($value, '[]')));
-                    $currentSubKey = null;
-                } else {
-                    $result[$currentField][$key] = $value;
-                    $currentSubKey = null;
-                }
-            } elseif ($currentSubKey !== null && preg_match('/^\-\s+(.+)$/', trim($line), $matches)) {
-                if (!is_array($result[$currentField][$currentSubKey] ?? null)) {
-                    $result[$currentField][$currentSubKey] = [];
-                }
-                $result[$currentField][$currentSubKey][] = trim($matches[1], "\"'");
-            }
+        if ($this->blueprint === null) {
+            return new Blueprint();
         }
+        $fields = $this->blueprint['fields'] ?? [];
+        $bp = new Blueprint();
+        if (!empty($fields)) {
+            $bp->parse(['fields' => $fields]);
+        }
+        return $bp;
+    }
 
-        return ['fields' => $result];
+    /**
+     * Returns the form schema derived from the page blueprint.
+     * Used by the panel to render structured editing forms.
+     */
+    public function formSchema(): array
+    {
+        return $this->blueprint()->formSchema();
     }
 
     /**
@@ -551,6 +531,7 @@ class Page
                 ];
                 return $carry;
             }, []),
+            'formSchema'      => $this->formSchema(),
         ];
     }
 

@@ -33,6 +33,7 @@ class Blueprint
         'structure'  => ['default' => [], 'input' => 'structure'],
         'markdown'   => ['default' => '', 'input' => 'textarea'],
         'blocks'     => ['default' => '[]', 'input' => 'blocks'],
+        'section'    => ['default' => null, 'input' => 'section'],
     ];
 
     /**
