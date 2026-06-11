@@ -38,8 +38,8 @@ class Entry
     protected function load(): void
     {
         // Use the entry's own locale (set from filename or constructor param),
-        // falling back to the global locale only when no entry-specific locale exists.
-        $locale = $this->locale ?? ($GLOBALS['locale'] ?? config('site.language', 'en'));
+        // falling back to the current locale only when no entry-specific locale exists.
+        $locale = $this->locale ?? (Locale::current() ?? config('site.language', 'en'));
         $cacheKey = 'entry:' . ($this->collection ? $this->collection->slug() : 'unknown') . ':' . $this->filename . ':' . $locale;
 
         if (cache_enabled()) {
@@ -559,7 +559,7 @@ class Entry
     protected function invalidateCache(): void
     {
         $collectionName = $this->getCollectionName();
-        $locale = $GLOBALS['locale'] ?? config('site.language', 'en');
+        $locale = $this->locale() ?? config('locale.default_locale', 'en');
         cache()->forget('entry:' . $collectionName . ':' . $this->filename . ':' . $locale);
         cache()->forget('collection:entries:' . $collectionName . ':' . $locale);
         cache()->forget('collection:published:' . $collectionName . ':' . $locale);
