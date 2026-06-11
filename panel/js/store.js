@@ -526,11 +526,30 @@ class Store {
         try {
             const res = await api.getEntry(collectionName, entryId, this.state.currentLocale);
             if (res.success) {
+                const entry = res.data?.entry || null;
+                
+                // Also load the default locale entry for comparison (if different from current)
+                const defaultLocale = this.state.defaultLocale || 'de';
+                const currentLocale = this.state.currentLocale;
+                let defaultEntry = null;
+                
+                if (currentLocale !== defaultLocale) {
+                    try {
+                        const defaultRes = await api.getEntry(collectionName, entryId, defaultLocale);
+                        if (defaultRes.success) {
+                            defaultEntry = defaultRes.data?.entry || null;
+                        }
+                    } catch (e) {
+                        // Default entry might not exist, that's ok
+                    }
+                }
+                
                 this.update({
-                    currentEntry: res.data?.entry || null,
+                    currentEntry: entry,
+                    defaultEntry: defaultEntry,
                     loading: false
                 });
-                return res.data?.entry || null;
+                return entry;
             }
             this.update({ error: res.message, loading: false });
             return null;
