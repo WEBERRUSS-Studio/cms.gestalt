@@ -4,6 +4,41 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Blueprint-driven Page Sections
+
+#### Added (Core)
+
+- **YamlParser** ([`core/utils/yaml-parser.php`](core/utils/yaml-parser.php)) — Neue Utility-Klasse für rekursives YAML-Parsing mit statischen Methoden `parse()`, `parseBlock()` und `parseScalar()`. Geteilt zwischen Collection und Page, ersetzt die vorherige, duplizierte Parsing-Logik.
+- **Page::blueprint()** ([`core/pages/page.php`](core/pages/page.php)) — Lädt Blueprint aus `_fields.yml` im Page-Verzeichnis und gibt ein `Blueprint`-Objekt zurück. Ermöglicht strukturierte Sektionen pro Seite, die über YAML definiert werden. Gibt leeres Blueprint zurück, wenn keine `_fields.yml` existiert.
+- **Page::formSchema()** ([`core/pages/page.php`](core/pages/page.php)) — Liefert ein Formularschema für das Panel, basierend auf dem Page-Blueprint. Wird vom Panel verwendet, um Sektions-basierte Formulare zu rendern.
+- **Blueprint FIELD_TYPES** ([`core/entries/blueprint.php`](core/entries/blueprint.php)) — `'section' => ['default' => null, 'input' => 'section']` als neuer Gruppierungs-Typ hinzugefügt. Ermöglicht das Gruppieren von Feldern in visuellen Sektionen im Panel.
+
+#### Added (API)
+
+- **api/pages/update.php** ([`api/pages/update.php`](api/pages/update.php)) — Blueprint-gesteuerte Feldsammlung mit Validierung und Sanitisierung via `Blueprint::validate()` und `Blueprint::sanitizeEntryData()`. Pages mit `_fields.yml` werden über das Blueprint validiert; Pages ohne Blueprint verwenden den bisherigen, generischen Flow. HTTP 400 bei Validierungsfehlern.
+
+#### Added (Panel)
+
+- **generateFieldsHtml()** ([`panel/js/app.js`](panel/js/app.js)) — Wiederverwendbare Funktion für Sektions-gruppierung von Formularfeldern. Wird sowohl vom Entry-Form als auch vom Page-Editor genutzt, um konsistente Rendering-Logik zu gewährleisten.
+- **renderPageEditor()** ([`panel/js/app.js`](panel/js/app.js)) — Blueprint-Pfad für Pages mit `_fields.yml`: rendert strukturierte Formularfelder basierend auf dem Blueprint. Fallback zum Block-Editor für Pages ohne Blueprint.
+
+#### Added (Tests)
+
+- **YamlParserTest** ([`tests/core/utils/yaml-parser-test.php`](tests/core/utils/yaml-parser-test.php)) — 15 Test-Fälle für `YamlParser::parse()` mit leeren YAML, Key-Value-Paaren, verschachtelten Blöcken, Skalaren (Strings, Zahlen, Booleans, null) und Sonderzeichen.
+- **PageBlueprintTest** ([`tests/core/pages/page-blueprint-test.php`](tests/core/pages/page-blueprint-test.php)) — 10 Test-Fälle für `Page::blueprint()` und `Page::formSchema()`, einschließlich Blueprint-Laden aus `_fields.yml`, leerem Blueprint bei fehlender Datei, Section-Feldtyp-Erkennung und FormSchema-Struktur.
+- **BlueprintTest** ([`tests/core/entries/blueprint-test.php`](tests/core/entries/blueprint-test.php)) — 10 Test-Fälle für `Blueprint::validate()` (Return-Typ, Validierungsfehler) und `Blueprint::sanitizeEntryData()` (Tag-Stripping bei markdown-Feldern).
+- **CollectionYamlParserTest** ([`tests/core/entries/collection-yaml-parser-test.php`](tests/core/entries/collection-yaml-parser-test.php)) — 10 Regressionstests für `Collection::parseYaml()`, die das identische Verhalten zum alten Code verifizieren (Delegation an YamlParser).
+
+#### Changed (Core)
+
+- **Collection::parseYaml()** ([`core/entries/collection.php`](core/entries/collection.php)) — Delegiert an `YamlParser::parse()` statt eigener Parsing-Logik. DRY-Refactoring, keine Verhaltensänderung. Methoden `parseYamlBlock()` und `parseScalar()` entfernt.
+- **Page::parseYaml()** ([`core/pages/page.php`](core/pages/page.php)) — Delegiert an `YamlParser::parse()` statt eigener Parsing-Logik. DRY-Refactoring, keine Verhaltensänderung.
+
+#### Changed (Content)
+
+- **Homepage** ([`content/01.home/index.md`](content/01.home/index.md)) — Migriert von `$content`/`$blocks` auf blueprint-gesteuerte Felder. Definiert 6 Sektionen (Hero, Was, Für wen, Haltung, Funktionen, CTA) in [`_fields.yml`](content/01.home/_fields.yml).
+- **Homepage Template** ([`site/templates/home.php`](site/templates/home.php)) — Sektion-basiertes Template mit bedingtem Rendering basierend auf blueprint-gesteuerten Feldern.
+
 ### Changed
 
 #### Core
