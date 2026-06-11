@@ -2,8 +2,8 @@
  * App - Main application controller for the admin panel SPA.
  */
 
-(function () {
-    'use strict';
+(() => {
+    
 
     // DOM references
     const loginScreen = document.getElementById('login-screen');
@@ -243,7 +243,7 @@
         contentArea.innerHTML = html;
     }
 
-    window.loadDashboardPage = async function (page) {
+    window.loadDashboardPage = async (page) => {
         showLoading();
         try {
             const res = await api.getActivityLog(page);
@@ -544,7 +544,7 @@
         '</div>';
     }
 
-    window.switchPageLocale = function(slug, targetLocale) {
+    window.switchPageLocale = (slug, targetLocale) => {
         store.setLocale(targetLocale);
         router.navigate('#/pages');
     };
@@ -831,7 +831,7 @@
         }
     });
 
-    window.restoreTrashItem = async function (collection, slug) {
+    window.restoreTrashItem = async (collection, slug) => {
         if (!await showConfirm(`Restore "${slug}"?`)) return;
         store.set('loading', true);
         try {
@@ -849,7 +849,7 @@
         }
     };
 
-    window.deleteTrashItem = async function (collection, slug) {
+    window.deleteTrashItem = async (collection, slug) => {
         if (!await showConfirm(`Permanently delete "${slug}"? This cannot be undone.`)) return;
         store.set('loading', true);
         try {
@@ -867,7 +867,7 @@
         }
     };
 
-    window.emptyTrashAll = async function () {
+    window.emptyTrashAll = async () => {
         if (!await showConfirm('Empty the entire trash? This cannot be undone.')) return;
         store.set('loading', true);
         try {
@@ -1111,7 +1111,7 @@
         }, { offset: Number.NEGATIVE_INFINITY }).element;
     }
 
-    window.switchSettingsTab = function(tabName) {
+    window.switchSettingsTab = (tabName) => {
         // Update tab buttons
         document.querySelectorAll('.settings-tab').forEach(btn => {
             btn.classList.toggle('active', btn.dataset.tab === tabName);
@@ -1268,7 +1268,7 @@
         container.addEventListener('change', handler);
     }
 
-    window.initEntryBlockField = function(fieldName, rawJson) {
+    window.initEntryBlockField = (fieldName, rawJson) => {
         let blocks = [];
         try { if (rawJson) blocks = JSON.parse(rawJson); } catch(e) { blocks = []; }
         _blockEditors[fieldName] = _makeBlockState(
@@ -1382,7 +1382,7 @@
     }
 
     function blockPreview(block) {
-        if (block.type === 'text')    return (block.content || '').slice(0, 100).replace(/[#*_`>\-]/g, '').trim() || '(leer)';
+        if (block.type === 'text')    return (block.content || '').slice(0, 100).replace(/[#*_`>-]/g, '').trim() || '(leer)';
         if (block.type === 'heading') return (block.text || '(leer)').slice(0, 100);
         if (block.type === 'image')   return block.src ? block.src.split('/').pop() : '(kein Bild)';
         if (block.type === 'quote')   return '”' + (block.text || '').slice(0, 80) + '”';
@@ -1703,7 +1703,7 @@
     /**
      * Switch page to a different locale.
      */
-    window.switchPageToLocale = async function(slug, targetLocale) {
+    window.switchPageToLocale = async (slug, targetLocale) => {
         showLoading();
         try {
             await store.setLocale(targetLocale);
@@ -1717,7 +1717,7 @@
 
     // ── Block Editor Actions (unified) ─────────────────────────────────
 
-    window.removeBlock = async function(key, id) {
+    window.removeBlock = async (key, id) => {
         if (!await showConfirm('Block entfernen?')) return;
         const state = _blockEditors[key];
         if (!state) return;
@@ -1727,7 +1727,7 @@
         _syncBlocks(state);
     };
 
-    window.showBlockPickerAt = function(key, insertIndex) {
+    window.showBlockPickerAt = (key, insertIndex) => {
         window._blockPickerTarget = { key, insertIndex };
         document.getElementById('block-picker-modal')?.remove();
         const modal = document.createElement('div');
@@ -1754,12 +1754,12 @@
         modal.addEventListener('keydown', e => { if (e.key === 'Escape') closeBlockPicker(); });
     };
 
-    window.closeBlockPicker = function() {
+    window.closeBlockPicker = () => {
         document.getElementById('block-picker-modal')?.remove();
         window._blockPickerTarget = null;
     };
 
-    window.addBlockAt = function(key, type, insertIndex) {
+    window.addBlockAt = (key, type, insertIndex) => {
         closeBlockPicker();
         const state = _blockEditors[key];
         if (!state) return;
@@ -1775,13 +1775,13 @@
         }, 40);
     };
 
-    window.addBlock = function(key, type) {
+    window.addBlock = (key, type) => {
         const state = _blockEditors[key];
         if (!state) return;
         addBlockAt(key, type, state.blocks.length);
     };
 
-    window.showBlockMenu = function(key, id, btn) {
+    window.showBlockMenu = (key, id, btn) => {
         document.querySelectorAll('.block-context-menu').forEach(m => m.remove());
         const menu = document.createElement('div');
         menu.className = 'block-context-menu';
@@ -1809,7 +1809,7 @@
         setTimeout(() => document.addEventListener('click', close), 0);
     };
 
-    window.duplicateBlock = function(key, id) {
+    window.duplicateBlock = (key, id) => {
         document.querySelectorAll('.block-context-menu').forEach(m => m.remove());
         const state = _blockEditors[key];
         if (!state) return;
@@ -1823,7 +1823,7 @@
         _syncBlocks(state);
     };
 
-    window.insertMarkdownBlock = function(blockId, before, after) {
+    window.insertMarkdownBlock = (blockId, before, after) => {
         const ta = document.getElementById(`block-content-${blockId}`);
         if (!ta) return;
         const s = ta.selectionStart, e = ta.selectionEnd;
@@ -1833,7 +1833,7 @@
         ta.focus();
     };
 
-    window.openBlockImagePicker = async function(blockId) {
+    window.openBlockImagePicker = async (blockId) => {
         window._blockImageTarget = blockId;
         await openFilePickerModal();
     };
@@ -1973,7 +1973,7 @@
 
     // ── Slash Command ─────────────────────────────────────────────────────────
 
-    window.handleSlashCommand = function(editorKey, blockId, event) {
+    window.handleSlashCommand = (editorKey, blockId, event) => {
         const ta = event.target;
         const pos = ta.selectionStart;
         const val = ta.value;
@@ -2030,12 +2030,12 @@
 
     // ── Inline Block Helpers ──────────────────────────────────────────────────
 
-    window.autoGrow = function(ta) {
+    window.autoGrow = (ta) => {
         ta.style.height = 'auto';
         ta.style.height = ta.scrollHeight + 'px';
     };
 
-    window.setHeadingLevel = function(blockId, level, btn) {
+    window.setHeadingLevel = (blockId, level, btn) => {
         const sel = document.getElementById(`block-level-${blockId}`);
         if (sel) sel.value = level;
         const input = document.getElementById(`block-text-${blockId}`);
@@ -2050,7 +2050,7 @@
         _scheduleAutosave(editorKey);
     };
 
-    window.setCalloutVariant = function(blockId, variant, btn) {
+    window.setCalloutVariant = (blockId, variant, btn) => {
         const container = document.getElementById(`block-callout-${blockId}`);
         if (!container) return;
         container.dataset.variant = variant;
@@ -2087,7 +2087,7 @@
         _previewTimers[editorKey] = setTimeout(() => _updatePreview(editorKey), 200);
     }
 
-    window.toggleBlockPreview = function(editorKey) {
+    window.toggleBlockPreview = (editorKey) => {
         const pane = document.getElementById(`block-preview-pane-${editorKey}`);
         const area = document.getElementById(`editor-area-${editorKey}`);
         const btn  = document.getElementById(`preview-toggle-btn-${editorKey}`);
@@ -2099,7 +2099,7 @@
         if (willShow) _updatePreview(editorKey);
     };
 
-    window.setPreviewWidth = function(editorKey, width, btn) {
+    window.setPreviewWidth = (editorKey, width, btn) => {
         const content = document.getElementById(`block-preview-content-${editorKey}`);
         if (content) content.style.maxWidth = width === 'mobile' ? '375px' : '';
         btn?.closest('.preview-width-toggles')
@@ -2179,7 +2179,7 @@
             .replace(/^-+|-+$/g, ''); // trim hyphens from start/end
     }
 
-    window.showCreatePageModal = function () {
+    window.showCreatePageModal = () => {
         contentArea.insertAdjacentHTML('beforeend', `
             <div class="modal-overlay" id="create-page-modal">
                 <div class="modal">
@@ -2219,11 +2219,11 @@
         }
     };
 
-    window.closeModal = function () {
+    window.closeModal = () => {
         document.getElementById('create-page-modal')?.remove();
     };
 
-    window.createPage = async function () {
+    window.createPage = async () => {
         const slug  = document.getElementById('new-page-slug').value.trim();
         const title = document.getElementById('new-page-title').value.trim();
 
@@ -2249,7 +2249,7 @@
         }
     };
 
-    window.savePage = async function (options = {}) {
+    window.savePage = async (options = {}) => {
         const silent   = options.silent === true;
         const currentPage = store.get('currentPage');
         const formSchema = currentPage?.formSchema ?? {};
@@ -2304,7 +2304,7 @@
         }
     };
 
-    window.deletePage = async function (slug) {
+    window.deletePage = async (slug) => {
         if (!await showConfirm(`Delete "${slug}"? This cannot be undone.`)) return;
 
         const result = await store.deletePage(slug);
@@ -2317,7 +2317,7 @@
 
     // ── File Actions ─────────────────────────────────────────
 
-    window.handleFileUpload = async function (event) {
+    window.handleFileUpload = async (event) => {
         const fileList = event.target.files;
         if (!fileList || fileList.length === 0) return;
 
@@ -2380,7 +2380,7 @@
         router.navigate('#/files');
     };
 
-    window.deleteFile = async function (filename) {
+    window.deleteFile = async (filename) => {
         if (!await showConfirm(`Delete "${filename}"? This cannot be undone.`)) return;
 
         showLoading();
@@ -2399,11 +2399,11 @@
 
     // ── Folder Navigation ─────────────────────────────────────
 
-    window.navigateToFolder = function (subdir) {
+    window.navigateToFolder = (subdir) => {
         router.navigate('#/files', { subdir: subdir });
     };
 
-    window.showCreateFolderModal = function () {
+    window.showCreateFolderModal = () => {
         const currentSubdir = store.get('currentSubdir') || '/';
         contentArea.insertAdjacentHTML('beforeend', `
             <div class="modal-overlay" id="create-folder-modal">
@@ -2432,11 +2432,11 @@
         if (input) input.focus();
     };
 
-    window.closeCreateFolderModal = function () {
+    window.closeCreateFolderModal = () => {
         document.getElementById('create-folder-modal')?.remove();
     };
 
-    window.createFolder = async function () {
+    window.createFolder = async () => {
         const nameInput = document.getElementById('new-folder-name');
         if (!nameInput) return;
         const name = nameInput.value.trim();
@@ -2531,7 +2531,7 @@
 
     // ── File Rename ────────────────────────────────────────────
 
-    window.startRename = function (filename, btn) {
+    window.startRename = (filename, btn) => {
         const fileItem = btn.closest('.file-item');
         const nameEl = fileItem.querySelector('.file-name');
         const currentName = filename;
@@ -2563,7 +2563,7 @@
         });
     };
 
-    window.confirmRename = async function (originalName, placeholder) {
+    window.confirmRename = async (originalName, placeholder) => {
         const input = document.getElementById(`rename-input-${escapeHtml(originalName)}`);
         if (!input) return;
 
@@ -2592,13 +2592,13 @@
         }
     };
 
-    window.cancelRename = function (filename) {
+    window.cancelRename = (filename) => {
         router.navigate('#/files');
     };
 
     // ── Folder Operations ──────────────────────────────────────
 
-    window.startFolderRename = function(folderPath, currentName) {
+    window.startFolderRename = (folderPath, currentName) => {
         const folderName = folderPath.includes('/') ? folderPath.substring(folderPath.lastIndexOf('/') + 1) : folderPath;
         const parentDir = folderPath.includes('/') ? folderPath.substring(0, folderPath.lastIndexOf('/')) : '';
 
@@ -2624,7 +2624,7 @@
         }
     };
 
-    window.handleFolderRenameKey = function(e, folderPath) {
+    window.handleFolderRenameKey = (e, folderPath) => {
         if (e.key === 'Enter') {
             e.preventDefault();
             confirmFolderRename(folderPath);
@@ -2633,7 +2633,7 @@
         }
     };
 
-    window.confirmFolderRename = async function(folderPath) {
+    window.confirmFolderRename = async (folderPath) => {
         const input = document.getElementById('folder-rename-input');
         if (!input) return;
 
@@ -2660,7 +2660,7 @@
         }
     };
 
-    window.deleteFolder = async function(folderPath) {
+    window.deleteFolder = async (folderPath) => {
         const folderName = folderPath.includes('/') ? folderPath.substring(folderPath.lastIndexOf('/') + 1) : folderPath;
         if (!await showConfirm(`Delete folder "${folderName}" and all its contents? This cannot be undone.`)) return;
 
@@ -2683,7 +2683,7 @@
 
     // ── Bulk File Operations ───────────────────────────────────
 
-    window.toggleFileSelection = function (filename, checked) {
+    window.toggleFileSelection = (filename, checked) => {
         if (!window._selectedFiles) window._selectedFiles = [];
 
         if (checked) {
@@ -2697,7 +2697,7 @@
         updateBulkActionBar();
     };
 
-    window.toggleSelectAllFiles = function (checked) {
+    window.toggleSelectAllFiles = (checked) => {
         const checkboxes = document.querySelectorAll('.file-checkbox');
         checkboxes.forEach(cb => {
             cb.checked = checked;
@@ -2733,7 +2733,7 @@
             </div>`);
     }
 
-    window.bulkCopyUrls = function () {
+    window.bulkCopyUrls = () => {
         const selected = window._selectedFiles || [];
         const baseUrl = window.location.origin + window.location.pathname;
         const urls = selected.map(f => baseUrl + 'uploads/' + f).join('\n');
@@ -2745,7 +2745,7 @@
         });
     };
 
-    window.bulkDeleteFiles = async function () {
+    window.bulkDeleteFiles = async () => {
         const selected = window._selectedFiles || [];
         if (selected.length === 0) return;
 
@@ -2773,7 +2773,7 @@
         router.navigate('#/files');
     };
 
-    window.clearBulkSelection = function() {
+    window.clearBulkSelection = () => {
         window._selectedFiles = [];
         document.querySelector('.bulk-action-bar')?.remove();
         document.querySelectorAll('.file-checkbox.checked').forEach(cb => {
@@ -2786,7 +2786,7 @@
 
     // ── Bulk Entry Operations ─────────────────────────────────
 
-    window.toggleEntrySelection = function (entryId, checked) {
+    window.toggleEntrySelection = (entryId, checked) => {
         if (!window._selectedEntries) window._selectedEntries = [];
 
         if (checked) {
@@ -2800,7 +2800,7 @@
         updateBulkActionBar();
     };
 
-    window.toggleSelectAllEntries = function (checked) {
+    window.toggleSelectAllEntries = (checked) => {
         const checkboxes = document.querySelectorAll('.entry-checkbox');
         checkboxes.forEach(cb => {
             cb.checked = checked;
@@ -2838,7 +2838,7 @@
         existing.innerHTML = actionsHtml;
     }
 
-    window.bulkPublishEntries = async function () {
+    window.bulkPublishEntries = async () => {
         const selected = window._selectedEntries || [];
         if (selected.length === 0) return;
 
@@ -2870,7 +2870,7 @@
         await router.refresh();
     };
 
-    window.bulkUnpublishEntries = async function () {
+    window.bulkUnpublishEntries = async () => {
         const selected = window._selectedEntries || [];
         if (selected.length === 0) return;
 
@@ -2899,7 +2899,7 @@
         await router.refresh();
     };
 
-    window.bulkDeleteEntries = async function () {
+    window.bulkDeleteEntries = async () => {
         const selected = window._selectedEntries || [];
         if (selected.length === 0) return;
 
@@ -2942,7 +2942,7 @@
         fields: [],
     };
 
-    window.showCreateCollectionModal = function () {
+    window.showCreateCollectionModal = () => {
         collectionWizardState = { step: 1, name: '', title: '', template: '', entryTemplate: '', fields: [] };
 
         const fieldTypes = [
@@ -3032,7 +3032,7 @@
             fieldsHtml += '</div>';
         }
 
-        let typesGridHtml = fieldTypes.map(t => `
+        const typesGridHtml = fieldTypes.map(t => `
             <div class="field-type-option" onclick="wizardAddField('${t.type}')">
                 <div class="type-name">${t.label}</div>
                 <div class="type-desc">${t.desc}</div>
@@ -3074,7 +3074,7 @@
             </div>`;
     }
 
-    window.wizardNext = function () {
+    window.wizardNext = () => {
         const state = collectionWizardState;
 
         if (state.step === 1) {
@@ -3104,7 +3104,7 @@
         updateWizardUI();
     };
 
-    window.wizardBack = function () {
+    window.wizardBack = () => {
         if (collectionWizardState.step > 1) {
             collectionWizardState.step--;
             updateWizardUI();
@@ -3171,7 +3171,7 @@
         }
     }
 
-    window.wizardAddField = function (type) {
+    window.wizardAddField = (type) => {
         const baseName = type.toLowerCase();
         let fieldName = baseName;
         let counter = 1;
@@ -3184,7 +3184,7 @@
         showToast(`Added "${fieldName}" field.`, 'success', 1500);
     };
 
-    window.wizardRemoveField = function (index) {
+    window.wizardRemoveField = (index) => {
         collectionWizardState.fields.splice(index, 1);
         updateWizardUI();
     };
@@ -3218,13 +3218,13 @@
         }
     }
 
-    window.closeCollectionWizard = function () {
+    window.closeCollectionWizard = () => {
         document.getElementById('create-collection-modal')?.remove();
     };
 
     // ── Site Settings ────────────────────────────────────────
 
-    window.saveSiteSettings = async function () {
+    window.saveSiteSettings = async () => {
         const title = document.getElementById('site-title').value.trim();
         const description = document.getElementById('site-description').value.trim();
 
@@ -3243,7 +3243,7 @@
 
     // ── Locale Actions ────────────────────────────────────────
 
-    window.quickAddLocale = async function(code, name) {
+    window.quickAddLocale = async (code, name) => {
         showLoading();
         try {
             const formData = new FormData();
@@ -3269,7 +3269,7 @@
         }
     };
 
-    window.removeLocale = async function(code) {
+    window.removeLocale = async (code) => {
         if (!await showConfirm(`Remove language "${code}"? This cannot be undone.`)) return;
 
         showLoading();
@@ -3296,7 +3296,7 @@
         }
     };
 
-    window.addCustomLocale = async function() {
+    window.addCustomLocale = async () => {
         const codeInput = document.getElementById('custom-locale-code');
         const nameInput = document.getElementById('custom-locale-name');
         const code = codeInput?.value?.trim() || '';
@@ -3337,7 +3337,7 @@
 
     // ── User Actions ─────────────────────────────────────────
 
-    window.showCreateUserModal = function () {
+    window.showCreateUserModal = () => {
         contentArea.insertAdjacentHTML('beforeend', `
             <div class="modal-overlay" id="create-user-modal">
                 <div class="modal">
@@ -3371,11 +3371,11 @@
             </div>`);
     };
 
-    window.closeCreateUserModal = function () {
+    window.closeCreateUserModal = () => {
         document.getElementById('create-user-modal')?.remove();
     };
 
-    window.createUser = async function () {
+    window.createUser = async () => {
         const username = document.getElementById('new-user-username').value.trim();
         const password = document.getElementById('new-user-password').value;
         const role = document.getElementById('new-user-role').value;
@@ -3404,7 +3404,7 @@
         }
     };
 
-    window.showEditUserModal = function (username, role) {
+    window.showEditUserModal = (username, role) => {
         contentArea.insertAdjacentHTML('beforeend', `
             <div class="modal-overlay" id="edit-user-modal">
                 <div class="modal">
@@ -3438,11 +3438,11 @@
             </div>`);
     };
 
-    window.closeEditUserModal = function () {
+    window.closeEditUserModal = () => {
         document.getElementById('edit-user-modal')?.remove();
     };
 
-    window.updateUser = async function (username) {
+    window.updateUser = async (username) => {
         const newPassword = document.getElementById('edit-user-password').value;
         const newRole = document.getElementById('edit-user-role').value;
 
@@ -3466,7 +3466,7 @@
         }
     };
 
-    window.deleteUserConfirm = async function (username) {
+    window.deleteUserConfirm = async (username) => {
         if (!await showConfirm(`Delete user "${username}"? This cannot be undone.`)) return;
 
         showLoading();
@@ -3485,7 +3485,7 @@
 
     // ── Markdown Toolbar ─────────────────────────────────────
 
-    window.insertMarkdown = function (before, after) {
+    window.insertMarkdown = (before, after) => {
         const textarea = document.getElementById('page-content');
         if (!textarea) return;
 
@@ -3543,11 +3543,12 @@
                 inputHtml = `<textarea name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" rows="4" ${required} ${placeholder} ${readonly} ${maxlength} ${ariaInvalid}>${escapeHtml(value)}</textarea>`;
                 break;
 
-            case 'number':
+            case 'number': {
                 const min = schema.min != null ? `min="${schema.min}"` : '';
                 const max = schema.max != null ? `max="${schema.max}"` : '';
                 inputHtml = `<input type="number" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${min} ${max} ${ariaInvalid}>`;
                 break;
+            }
 
             case 'email':
                 inputHtml = `<input type="email" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${ariaInvalid}>`;
@@ -3565,7 +3566,7 @@
                 inputHtml = `<input type="time" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${readonly} ${ariaInvalid}>`;
                 break;
 
-            case 'checkbox':
+            case 'checkbox': {
                 const checked = value ? 'checked' : '';
                 inputHtml = `
                     <div class="checkbox-wrapper">
@@ -3573,29 +3574,33 @@
                         <label for="field-${escapeHtml(name)}">${escapeHtml(schema.label)}</label>
                     </div>`;
                 break;
+            }
 
-            case 'select':
+            case 'select': {
                 const selectOptions = (schema.options || []).map(opt =>
                     `<option value="${escapeHtml(opt.value)}" ${value === opt.value ? 'selected' : ''}>${escapeHtml(opt.label)}</option>`
                 ).join('');
                 inputHtml = `<select name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" ${required} ${readonly} ${ariaInvalid}>${selectOptions}</select>`;
                 break;
+            }
 
-            case 'multiselect':
+            case 'multiselect': {
                 const multiValues = Array.isArray(value) ? value : [];
                 const multiOptions = (schema.options || []).map(opt =>
                     `<option value="${escapeHtml(opt.value)}" ${multiValues.includes(opt.value) ? 'selected' : ''}>${escapeHtml(opt.label)}</option>`
                 ).join('');
                 inputHtml = `<select name="${escapeHtml(name)}[]" id="field-${escapeHtml(name)}" multiple ${readonly} ${ariaInvalid}>${multiOptions}</select>`;
                 break;
+            }
 
-            case 'tags':
+            case 'tags': {
                 const tagsValue = Array.isArray(value) ? value.join(', ') : (value || '');
                 inputHtml = `<input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" class="tags-input" value="${escapeHtml(tagsValue)}" ${placeholder || 'placeholder="tag1, tag2, tag3"'} ${readonly} ${ariaInvalid}>`;
                 break;
+            }
 
             case 'file':
-            case 'image':
+            case 'image': {
                 const acceptAttr = schema.accept ? `accept="${escapeHtml(schema.accept)}"` : '';
                 inputHtml = `
                     <div class="file-input-wrapper">
@@ -3603,6 +3608,7 @@
                         <button type="button" class="btn btn-sm btn-outline" onclick="browseFiles('${escapeHtml(name)}')">Browse</button>
                     </div>`;
                 break;
+            }
 
             case 'markdown':
                 inputHtml = `<textarea name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" class="markdown-editor" rows="8" ${required} ${placeholder || 'placeholder="Write content in Markdown..."'} ${readonly} ${ariaInvalid}>${escapeHtml(value)}</textarea>`;
@@ -3618,7 +3624,7 @@
                 break;
             }
 
-            case 'structure':
+            case 'structure': {
                 const structureValue = Array.isArray(value) ? value : [];
                 const structureFields = schema.fields || [];
                 const structureId = `structure-${name}`;
@@ -3633,6 +3639,7 @@
                         </button>
                     </div>`;
                 break;
+            }
 
             default:
                 inputHtml = `<input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${ariaInvalid}>`;
@@ -3757,7 +3764,7 @@
 
         const formFields = Object.keys(formSchema);
         let filled = 0;
-        let total = formFields.length;
+        const total = formFields.length;
         const missingFields = [];
 
         for (const fieldName of formFields) {
@@ -3828,7 +3835,7 @@
     /**
      * Switch entry locale - reloads the entry in the selected locale.
      */
-    window.switchEntryLocale = async function(collectionName, entryId, targetLocale) {
+    window.switchEntryLocale = async (collectionName, entryId, targetLocale) => {
         showLoading();
         try {
             const ok = await store.setLocale(targetLocale);
@@ -3844,7 +3851,7 @@
     };
 
     // Creates a translation directly from the entry editor "no translation" state
-    window.createEntryTranslationFromEditor = async function(collectionName, entryId, targetLocale) {
+    window.createEntryTranslationFromEditor = async (collectionName, entryId, targetLocale) => {
         showLoading();
         try {
             // First, check if translation already exists
@@ -3882,7 +3889,7 @@
      * Copy fields from the default locale entry to the current entry.
      * Used when creating a new translation.
      */
-    window.copyFromDefaultLocale = async function() {
+    window.copyFromDefaultLocale = async () => {
         const collectionName = store.get('currentCollectionName');
         const entryData = store.get('currentEntry');
         if (!collectionName || !entryData) {
@@ -3956,41 +3963,6 @@
     };
 
     /**
-     * Render a missing fields indicator below the locale tabs.
-     * Shows which fields are missing in the current translation.
-     */
-    function renderMissingFieldsIndicator(entryData, formSchema) {
-        const currentLocale = store.get('currentLocale');
-        const defaultLocale = store.get('defaultLocale') || 'de';
-        
-        // Only show for non-default locales
-        if (currentLocale === defaultLocale) return '';
-        
-        const progress = calculateTranslationProgress(entryData, formSchema);
-        if (progress.missingFields.length === 0) return '';
-        
-        const defaultLocaleName = (store.get('availableLocales') || []).find(l => l.code === defaultLocale)?.name || defaultLocale;
-        
-        let html = '<div class="missing-fields-indicator">';
-        html += '<div class="missing-fields-header">';
-        html += '<span class="missing-fields-icon">⚠</span>';
-        html += '<span class="missing-fields-text">' + progress.missingFields.length + ' field' + (progress.missingFields.length > 1 ? 's' : '') + ' missing from ' + defaultLocaleName + ':</span>';
-        html += '<button class="btn btn-xs btn-outline" onclick="copyFromDefaultLocale()" title="Copy all fields from default locale">Copy all</button>';
-        html += '</div>';
-        html += '<div class="missing-fields-list">';
-        
-        for (const fieldName of progress.missingFields) {
-            const fieldLabel = formSchema[fieldName]?.label || fieldName;
-            html += `<span class="missing-field-tag">${escapeHtml(fieldLabel)}</span>`;
-        }
-        
-        html += '</div></div>';
-        return html;
-    }
-
-    // ── Collection Routes ────────────────────────────────────
-
-    router.register('#/collections', async () => {    /**
      * Render a missing fields indicator below the locale tabs.
      * Shows which fields are missing in the current translation.
      */
@@ -4629,7 +4601,7 @@
                                             ${exists
                                                 ? `<span class="translation-status-badge exists" title="${escapeHtml(loc.name || code)} translation exists — Click to edit">
                                                        <span class="translation-checkmark">✓</span>
-                                                       <button class="btn btn-xs btn-link" onclick="event.stopPropagation();editExistingTranslation('pages','${escapeHtml(item.slug)}','${code}')" title="Edit ${escapeHtml(loc.name || code)} translation">Edit</button>
+                                                       <button class="btn btn-xs btn-link" onclick="event.stopPropagation();editExistingTranslation('pages','${escapeHtml(page.slug)}','${code}')" title="Edit ${escapeHtml(loc.name || code)} translation">Edit</button>
                                                    </span>`
                                                 : `<span class="translation-status-badge missing" title="Missing ${escapeHtml(loc.name || code)} translation">
                                                        <span class="translation-dash">—</span>
@@ -4686,7 +4658,7 @@
 
     // ── Quick Create Toggle ───────────────────────────────────
 
-    window.toggleQuickCreate = function(btn) {
+    window.toggleQuickCreate = (btn) => {
         const menu = btn.nextElementSibling;
         if (menu) {
             menu.classList.toggle('open');
@@ -4695,7 +4667,7 @@
 
     // ── Bulk Create Action ────────────────────────────────────
 
-    window.bulkCreateTranslations = async function(type) {
+    window.bulkCreateTranslations = async (type) => {
         const localeSelect = document.getElementById('bulk-translate-locale');
         if (!localeSelect) return;
         const targetLocale = localeSelect.value;
@@ -4740,7 +4712,7 @@
 
     // ── Single Entry Translation Creation ─────────────────────
 
-    window.createEntryTranslation = async function(collectionName, entrySlug, targetLocale) {
+    window.createEntryTranslation = async (collectionName, entrySlug, targetLocale) => {
         const result = await store.translateEntry(collectionName, entrySlug, targetLocale);
         if (result?.success) {
             showToast(`Created ${targetLocale} translation.`, 'success');
@@ -4759,7 +4731,7 @@
 
     // ── Single Page Translation Creation ──────────────────────
 
-    window.createPageTranslation = async function(pageSlug, targetLocale) {
+    window.createPageTranslation = async (pageSlug, targetLocale) => {
         const result = await store.translateEntry('pages', pageSlug, targetLocale);
         if (result?.success) {
             showToast(`Created ${targetLocale} translation.`, 'success');
@@ -4777,7 +4749,7 @@
 
     // ── Edit Existing Translation ─────────────────────────────
 
-    window.editExistingTranslation = async function(collectionName, entrySlug, targetLocale) {
+    window.editExistingTranslation = async (collectionName, entrySlug, targetLocale) => {
         // Navigate to the entry in the target locale
         router.navigate('#/collections/' + collectionName + '/entries/' + entrySlug);
         await store.setLocale(targetLocale);
@@ -5083,7 +5055,7 @@
     /**
      * Select a field to edit in the config panel.
      */
-    window.selectField = function(index) {
+    window.selectField = (index) => {
         blueprintState.activeFieldIndex = index;
         const field = blueprintState.fields[index];
         if (!field) return;
@@ -5143,7 +5115,7 @@
     /**
      * Add a new field to the blueprint.
      */
-    window.addField = function(type) {
+    window.addField = (type) => {
         closeModal();
 
         // Generate unique field name
@@ -5189,7 +5161,7 @@
     /**
      * Update a field after editing in the config panel.
      */
-    window.updateField = function(index) {
+    window.updateField = (index) => {
         const field = blueprintState.fields[index];
         if (!field) return;
 
@@ -5283,7 +5255,7 @@
     /**
      * Remove a field from the blueprint.
      */
-    window.removeField = async function(index) {
+    window.removeField = async (index) => {
         const field = blueprintState.fields[index];
         if (!field) return;
 
@@ -5320,7 +5292,7 @@
     /**
      * Add an option to a select/multiselect field.
      */
-    window.addOption = function(fieldIndex) {
+    window.addOption = (fieldIndex) => {
         const field = blueprintState.fields[fieldIndex];
         if (!field || !['select', 'multiselect'].includes(field.type)) return;
 
@@ -5334,7 +5306,7 @@
     /**
      * Remove an option from a select/multiselect field.
      */
-    window.removeOption = function(fieldIndex, optionIndex) {
+    window.removeOption = (fieldIndex, optionIndex) => {
         const field = blueprintState.fields[fieldIndex];
         if (!field || !Array.isArray(field.options)) return;
 
@@ -5562,7 +5534,7 @@
                     }
                     break;
 
-                case 'number':
+                case 'number': {
                     const numValue = parseFloat(value);
                     if (isNaN(numValue)) {
                         errors[fieldName] = `${fieldLabel} must be a valid number.`;
@@ -5575,6 +5547,7 @@
                         }
                     }
                     break;
+                }
 
                 case 'select':
                     if (fieldSchema.required && !value) {
@@ -5782,7 +5755,7 @@
         });
     }
 
-    window.saveEntry = async function (collectionName, entryId) {
+    window.saveEntry = async (collectionName, entryId) => {
         // Debounce: prevent double-submission
         if (_saveInProgress) return;
 
@@ -5836,7 +5809,7 @@
                     data[baseKey] = [];
                 }
                 data[baseKey].push(value);
-            } else if (Object.prototype.hasOwnProperty.call(data, key)) {
+            } else if (Object.hasOwn(data, key)) {
                 // Handle duplicate keys (shouldn't happen with FormData but be safe)
                 if (!Array.isArray(data[key])) {
                     data[key] = [data[key]];
@@ -5888,7 +5861,7 @@
         }
     };
 
-    window.deleteEntry = async function (collectionName, entryId) {
+    window.deleteEntry = async (collectionName, entryId) => {
         if (!await showConfirm(`Delete entry "${entryId}"? This cannot be undone.`)) return;
 
         showLoading();
@@ -5911,7 +5884,7 @@
         }
     };
 
-    window.duplicateEntry = async function (collectionName, entryId) {
+    window.duplicateEntry = async (collectionName, entryId) => {
         const newTitle = prompt(`Enter a title for the duplicate of "${entryId}":`, `${entryId}-copy`);
         if (!newTitle || newTitle.trim() === '') return;
 
@@ -5931,7 +5904,7 @@
 
     // ── Revision History ──────────────────────────────────────
 
-    window.openRevisionHistory = async function (collectionName, entryId) {
+    window.openRevisionHistory = async (collectionName, entryId) => {
         showLoading();
         try {
             const revisions = await store.loadRevisions(collectionName, entryId);
@@ -5988,11 +5961,11 @@
         }
     };
 
-    window.closeRevisionHistory = function () {
+    window.closeRevisionHistory = () => {
         document.getElementById('revision-history-modal')?.remove();
     };
 
-    window.restoreRevision = async function (collectionName, entryId, revisionId) {
+    window.restoreRevision = async (collectionName, entryId, revisionId) => {
         if (!await showConfirm('Restore this revision? Current changes will be saved as a new revision.')) return;
         showLoading();
         try {
@@ -6012,7 +5985,7 @@
         }
     };
 
-    window.browseFiles = function (fieldName) {
+    window.browseFiles = (fieldName) => {
         // Store the target field so file selection can populate it
         window._fileInputTarget = fieldName;
         openFilePickerModal();
@@ -6074,11 +6047,11 @@
             </div>`);
     }
 
-    window.closeFilePicker = function () {
+    window.closeFilePicker = () => {
         document.getElementById('file-picker-modal')?.remove();
     };
 
-    window.selectFileForField = function (url, filename) {
+    window.selectFileForField = (url, filename) => {
         // Block image picker takes priority
         if (window._blockImageTarget) {
             const blockId = window._blockImageTarget;
@@ -6114,7 +6087,7 @@
         showToast(`Selected "${filename}"`, 'success', 2000);
     };
 
-    window.filterFilePicker = function (query) {
+    window.filterFilePicker = (query) => {
         const q = query.toLowerCase().trim();
         const items = document.querySelectorAll('#file-picker-grid .file-item');
         items.forEach(item => {
@@ -6166,7 +6139,7 @@
         </div>`;
     }
 
-    window.addStructureBlock = function (fieldName, structureId) {
+    window.addStructureBlock = (fieldName, structureId) => {
         const container = document.getElementById(`${structureId}-blocks`);
         if (!container) return;
         const structureField = document.getElementById(structureId);
@@ -6183,7 +6156,7 @@
         newBlock.scrollIntoView({ behavior: 'smooth', block: 'center' });
     };
 
-    window.removeStructureBlock = function (fieldName, blockIndex) {
+    window.removeStructureBlock = (fieldName, blockIndex) => {
         const container = document.querySelector(`[data-field-name="${escapeHtml(fieldName)}"] .structure-blocks`);
         if (!container) return;
         const block = container.querySelector(`.structure-block[data-index="${blockIndex}"]`);
@@ -6395,7 +6368,7 @@
         _loadingAbort = null;
     }
 
-    window.cancelLoading = function () {
+    window.cancelLoading = () => {
         _loadingAbort = true;
         hideLoading();
     };
@@ -6405,7 +6378,7 @@
      * @param {string} url - The URL to copy
      * @param {HTMLElement} btn - The button element for feedback
      */
-    window.copyUrl = async function(url, btn) {
+    window.copyUrl = async (url, btn) => {
         try {
             await navigator.clipboard.writeText(url);
             btn.classList.add('copied');
@@ -6432,7 +6405,7 @@
 
     // ── Collection Actions ─────────────────────────────────────
 
-    window.deleteCollection = async function (name) {
+    window.deleteCollection = async (name) => {
         if (!await showConfirm(`Delete collection "${name}" and all its entries? This cannot be undone.`)) return;
 
         showLoading();
@@ -6449,7 +6422,7 @@
         }
     };
 
-    window.showCollectionSettings = async function (name) {
+    window.showCollectionSettings = async (name) => {
         // Load collection data
         await store.loadCollection(name);
         const collection = store.get('currentCollection') || {};
@@ -6491,11 +6464,11 @@
             </div>`);
     };
 
-    window.closeCollectionSettings = function () {
+    window.closeCollectionSettings = () => {
         document.getElementById('collection-settings-modal')?.remove();
     };
 
-    window.saveCollectionSettings = async function (name) {
+    window.saveCollectionSettings = async (name) => {
         const titleEl = document.getElementById('settings-col-title');
         const templateEl = document.getElementById('settings-col-template');
         const entryTemplateEl = document.getElementById('settings-col-entry-template');
@@ -6523,7 +6496,7 @@
 
     // ── Image Lightbox ─────────────────────────────────────────
 
-    window.openImageLightbox = function (url, filename, size, type, date) {
+    window.openImageLightbox = (url, filename, size, type, date) => {
         contentArea.insertAdjacentHTML('beforeend', `
             <div class="modal-overlay" id="image-lightbox" onclick="if(event.target===this)closeLightbox()">
                 <div class="lightbox">
@@ -6551,13 +6524,13 @@
             </div>`);
     };
 
-    window.closeLightbox = function () {
+    window.closeLightbox = () => {
         document.getElementById('image-lightbox')?.remove();
     };
 
     // ── Collection Duplication ─────────────────────────────────
 
-    window.duplicateCollection = async function (name) {
+    window.duplicateCollection = async (name) => {
         const newName = prompt(`Enter a name for the duplicate of "${name}":`, `${name}-copy`);
         if (!newName || newName.trim() === '') return;
         const trimmed = newName.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-');
@@ -6647,7 +6620,7 @@
 
     function openPresetModal() {
         const presets = Object.entries(BLUEPRINT_PRESETS);
-        let cardsHtml = presets.map(([key, preset]) => `
+        const cardsHtml = presets.map(([key, preset]) => `
             <div class="preset-card" onclick="loadPreset('${key}')">
                 <h4>${escapeHtml(preset.title)}</h4>
                 <p>${escapeHtml(preset.description)}</p>
@@ -6670,11 +6643,11 @@
         `);
     }
 
-    window.closePresetModal = function () {
+    window.closePresetModal = () => {
         document.getElementById('preset-modal')?.remove();
     };
 
-    window.loadPreset = async function (presetKey) {
+    window.loadPreset = async (presetKey) => {
         const preset = BLUEPRINT_PRESETS[presetKey];
         if (!preset) return;
 
@@ -6722,7 +6695,7 @@
 
     // ── Entry Sort ─────────────────────────────────────────────
 
-    window.sortEntries = function (collectionName, sortValue) {
+    window.sortEntries = (collectionName, sortValue) => {
         const entries = store.get('entries') || [];
         const [field, dir] = sortValue.split('-');
         const reverse = dir === 'desc' ? -1 : 1;
@@ -6820,7 +6793,7 @@
         window.history.back();
     }
 
-    window.openShortcutsModal = function() {
+    window.openShortcutsModal = () => {
         const gridHtml = KEYBOARD_SHORTCUTS.map(s => `
             <div class="shortcut-item">
                 <span>${s.action}</span>
@@ -6999,8 +6972,7 @@
      * Show a styled confirmation dialog (replaces native confirm()).
      * Returns a Promise<boolean>.
      */
-    window.showConfirm = function (message, title = 'Are you sure?') {
-        return new Promise((resolve) => {
+    window.showConfirm = (message, title = 'Are you sure?') => new Promise((resolve) => {
             const dialog = document.getElementById('confirm-dialog');
             const titleEl = document.getElementById('confirm-title');
             const msgEl = document.getElementById('confirm-message');
@@ -7033,7 +7005,6 @@
                 if (e.target === dialog) onCancel();
             }, { once: true });
         });
-    };
 
     // ── Global Search ──────────────────────────────────────────
 
@@ -7140,7 +7111,7 @@
 
     // ── Mobile Sidebar Toggle ────────────────────────────────
 
-    window.toggleSidebar = function () {
+    window.toggleSidebar = () => {
         const sidebar = document.querySelector('.sidebar');
         const overlay = document.getElementById('sidebar-overlay');
         if (!sidebar) return;
@@ -7180,7 +7151,7 @@
     // =====================
     // Plugin Action Functions (global)
     // =====================
-    window.activatePlugin = async function(slug) {
+    window.activatePlugin = async (slug) => {
         try {
             showLoading();
             await api.post(api.path('api/plugins/activate'), { slug });
@@ -7193,7 +7164,7 @@
         }
     };
 
-    window.deactivatePlugin = async function(slug) {
+    window.deactivatePlugin = async (slug) => {
         try {
             showLoading();
             await api.post(api.path('api/plugins/deactivate'), { slug });
@@ -7206,7 +7177,7 @@
         }
     };
 
-    window.deletePlugin = async function(slug, name) {
+    window.deletePlugin = async (slug, name) => {
         if (!await showConfirm(`Are you sure you want to delete "${name}"? This will remove all plugin files.`)) return;
         try {
             showLoading();
@@ -7223,7 +7194,7 @@
     // =====================
     // Update Action Functions (global)
     // =====================
-    window.checkForUpdates = async function() {
+    window.checkForUpdates = async () => {
         const statusEl = document.getElementById('update-status');
         if (!statusEl) return;
         statusEl.innerHTML = '<div class="alert alert-info">Checking for updates...</div>';
@@ -7247,7 +7218,7 @@
         }
     };
 
-    window.downloadUpdate = async function(version) {
+    window.downloadUpdate = async (version) => {
         const statusEl = document.getElementById('update-status');
         if (!statusEl) return;
         statusEl.innerHTML = '<div class="alert alert-info">Downloading update...</div>';
@@ -7267,7 +7238,7 @@
         }
     };
 
-    window.applyUpdate = async function(version) {
+    window.applyUpdate = async (version) => {
         if (!await showConfirm(`Apply update v${version}? A backup will be created automatically.`)) return;
         const statusEl = document.getElementById('update-status');
         if (!statusEl) return;
