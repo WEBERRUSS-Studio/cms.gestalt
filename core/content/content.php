@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace gestalt;
 
+use gestalt\utils\YamlParser;
+
 /**
  * gestalt - content Manager
  *
@@ -112,8 +114,20 @@ class Content
     }
 
     /**
-     * Parse the '=== fieldname' delimited format:
+     * Parse content from a file, supporting both YAML frontmatter and
+     * the '=== fieldname' delimited format. YAML frontmatter (between
+     * leading --- delimiters) is parsed first; === sections override
+     * any duplicate keys.
      *
+     * YAML frontmatter:
+     *   ---
+     *   title: My Title
+     *   template: default
+     *   ---
+     *   === content
+     *   Body text here
+     *
+     * === delimited format:
      *   === title
      *   My Title
      *
@@ -122,8 +136,27 @@ class Content
      */
     protected function parseContentFile(string $raw): void
     {
-        // Split on lines that start with '=== ' (field marker)
-        $sections = preg_split('/^===\s+/m', $raw);
+        // 1. Try to extract and parse YAML frontmatter
+        $bodyAfterFrontmatter = $raw;
+        if (preg_match('/^---\s*\n(.*?)^---\s*$/ms', $raw, $fmMatch)) {
+            $frontmatterYaml = $fmMatch[1];
+            $bodyAfterFrontmatter = ltrim(substr($raw, strlen($fmMatch[0])), "\r\n");
+
+            try {
+                $fmData = \gestalt\utils\YamlParser::parse($frontmatterYaml);
+                if (is_array($fmData)) {
+                    foreach ($fmData as $key => $value) {
+                        $this->fields[strtolower((string)$key)] = $value;
+                    }
+                }
+            } catch (\Throwable $e) {
+                // If YAML parsing fails, fall through to === parsing with the full raw content
+                $bodyAfterFrontmatter = $raw;
+            }
+        }
+
+        // 2. Parse '=== fieldname' sections from remaining body
+        $sections = preg_split('/^===\s+/m', $bodyAfterFrontmatter);
 
         foreach ($sections as $section) {
             // Skip leading empty content before first marker

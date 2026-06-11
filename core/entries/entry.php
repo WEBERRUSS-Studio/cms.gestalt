@@ -38,8 +38,8 @@ class Entry
     protected function load(): void
     {
         // Use the entry's own locale (set from filename or constructor param),
-        // falling back to the global locale only when no entry-specific locale exists.
-        $locale = $this->locale ?? ($GLOBALS['locale'] ?? config('site.language', 'en'));
+        // falling back to the current locale only when no entry-specific locale exists.
+        $locale = $this->locale ?? (Locale::current() ?? config('site.language', 'en'));
         $cacheKey = 'entry:' . ($this->collection ? $this->collection->slug() : 'unknown') . ':' . $this->filename . ':' . $locale;
 
         if (cache_enabled()) {
@@ -108,9 +108,7 @@ class Entry
         $slug = $parsed['slug'];
         $date = $parsed['date'];
 
-        // The base pattern without locale: either "date.slug" or just "slug"
-        $basePattern = $date !== '' ? "{$date}.{$slug}" : $slug;
-
+        // The base pattern without locale: support both "date.slug" and "date-slug" formats
         $locales = [];
         if (!is_dir($this->directory)) {
             return $locales;
@@ -126,16 +124,16 @@ class Entry
 
             $fileName = pathinfo($file, PATHINFO_FILENAME);
 
-            // Match dated entries: 2024-07-05.slug.{locale}
-            if ($date !== '' && preg_match('/^' . preg_quote($date, '/') . '\.' . preg_quote($slug, '/') . '\.([a-z]{2}(?:-[a-z]{2})?)$/', $fileName, $match)) {
+            // Match dated entries: 2024-07-05.slug.{locale} or 2024-07-05-slug.{locale}
+            if ($date !== '' && preg_match('/^' . preg_quote($date, '/') . '[.\-]' . preg_quote($slug, '/') . '\.([a-z]{2}(?:-[a-z]{2})?)$/', $fileName, $match)) {
                 $locales[] = $match[1];
             }
             // Match non-dated entries: slug.{locale}
             elseif ($date === '' && preg_match('/^' . preg_quote($slug, '/') . '\.([a-z]{2}(?:-[a-z]{2})?)$/', $fileName, $match)) {
                 $locales[] = $match[1];
             }
-            // Match default file without locale suffix
-            elseif ($fileName === $basePattern) {
+            // Match default file without locale suffix (both date.slug and date-slug)
+            elseif ($date !== '' && (preg_match('/^' . preg_quote($date, '/') . '[.\-]' . preg_quote($slug, '/') . '$/', $fileName))) {
                 $locales[] = config('locale.default_locale', 'en');
             }
         }
@@ -216,7 +214,9 @@ class Entry
     protected function parseFilename(string $filename): array
     {
         $name = pathinfo($filename, PATHINFO_FILENAME);
-        if (preg_match('/^(\d{4}-\d{2}-\d{2})\.(.+)$/', $name, $match)) {
+
+        // Support both YYYY-MM-DD.slug and YYYY-MM-DD-slug formats
+        if (preg_match('/^(\d{4}-\d{2}-\d{2})[.\-](.+)$/', $name, $match)) {
             $slug = $match[2];
             $locale = null;
             // Check for locale suffix: slug.de or slug.en
@@ -559,7 +559,7 @@ class Entry
     protected function invalidateCache(): void
     {
         $collectionName = $this->getCollectionName();
-        $locale = $GLOBALS['locale'] ?? config('site.language', 'en');
+        $locale = $this->locale() ?? config('locale.default_locale', 'en');
         cache()->forget('entry:' . $collectionName . ':' . $this->filename . ':' . $locale);
         cache()->forget('collection:entries:' . $collectionName . ':' . $locale);
         cache()->forget('collection:published:' . $collectionName . ':' . $locale);

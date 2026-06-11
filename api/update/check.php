@@ -18,6 +18,7 @@ require_once __DIR__ . '/../bootstrap.php';
 header('Content-Type: application/json');
 
 Auth::requirePermission('admin');
+Csrf::require();
 
 // Rate limiting
 $userId = session_id();

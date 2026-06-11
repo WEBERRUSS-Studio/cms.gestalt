@@ -274,7 +274,7 @@
         options = options || {};
         const name = col.name || col;
         const blueprint = col.blueprint || {};
-        const entryCount = col.entry_count ?? null;
+        const entryCount = col.entryCount ?? null;
         const mode = options.mode || 'collection';
 
         let metaHtml = '';
@@ -306,7 +306,7 @@
         }
 
         const fieldCount = blueprint.fieldCount || 0;
-        const lastModified = col.last_modified ?? null;
+        const lastModified = col.lastModified ?? null;
         const template = col.template ?? null;
 
         if (lastModified) {
@@ -3730,10 +3730,12 @@
                             ${icon('rotate-ccw', 14)}
                             History
                         </button>` : ''}
+                        <button class="btn btn-outline" id="copy-default-btn" onclick="copyFromDefaultLocale()" title="Copy fields from default locale" style="display:none">Copy from Default</button>
                         <button class="btn btn-success" id="save-entry-btn">Save Entry</button>
                     </div>
                 </div>
                 ${entryId ? renderEntryLocaleTabs(entryData, collectionName, entryId) : ''}
+                ${entryId && entryData ? renderMissingFieldsIndicator(entryData, collectionFormSchema || store.get('collectionFormSchema') || {}) : ''}
                 <form id="entry-form" class="form-grid" method="post" action="javascript:void(0)" onsubmit="return false">
                     ${fieldsHtml}
                 </form>
@@ -3744,12 +3746,45 @@
      * Render locale tabs for entry editor.
      * Shows available locales with translation status indicators.
      */
+    /**
+     * Calculate translation completion percentage for an entry.
+     * Compares filled fields against the default locale entry.
+     */
+    function calculateTranslationProgress(entryData, formSchema) {
+        if (!entryData || !formSchema || Object.keys(formSchema).length === 0) {
+            return { percent: 0, filled: 0, total: 0 };
+        }
+
+        const formFields = Object.keys(formSchema);
+        let filled = 0;
+        let total = formFields.length;
+        const missingFields = [];
+
+        for (const fieldName of formFields) {
+            const value = entryData.fields?.[fieldName] ?? entryData[fieldName];
+            if (value !== undefined && value !== null && value !== '' && value !== false) {
+                filled++;
+            } else {
+                missingFields.push(fieldName);
+            }
+        }
+
+        return {
+            percent: total > 0 ? Math.round((filled / total) * 100) : 0,
+            filled: filled,
+            total: total,
+            missingFields: missingFields
+        };
+    }
+
     function renderEntryLocaleTabs(entryData, collectionName, entryId) {
         const locales = store.get('availableLocales') || [];
         if (locales.length <= 1) return '';
 
         const translations = (entryData && entryData.translations) || {};
         const currentLocale = store.get('currentLocale') || (entryData && entryData.locale) || 'en';
+        const formSchema = store.get('collectionFormSchema') || {};
+        const progress = calculateTranslationProgress(entryData, formSchema);
 
         let tabsHtml = '<div class="locale-tabs">';
         tabsHtml += '<span class="locale-tabs-label">Languages:</span>';
@@ -3767,10 +3802,26 @@
                 title="${escapeHtml(locale.name)} (${locale.code}) - ${exists ? 'Translated' : 'Not translated'}">
                 <span class="locale-tab-indicator">${indicator}</span>
                 <span class="locale-tab-name">${escapeHtml(locale.name)}</span>
+                ${isActive && exists ? `<span class="locale-tab-progress" title="${progress.percent}% complete">(${progress.percent}%)</span>` : ''}
             </button>`;
         });
 
         tabsHtml += '</div></div>';
+        
+        // Add progress bar for current locale
+        if (currentLocale && progress.percent > 0 && progress.percent < 100) {
+            tabsHtml += `<div class="translation-progress-bar">
+                <div class="translation-progress-label">Translation progress: ${progress.filled}/${progress.total} fields (${progress.percent}%)</div>
+                <div class="translation-progress-track">
+                    <div class="translation-progress-fill" style="width:${progress.percent}%"></div>
+                </div>
+            </div>`;
+        } else if (currentLocale && progress.percent === 100) {
+            tabsHtml += `<div class="translation-progress-bar translation-progress-complete">
+                <div class="translation-progress-label">✓ Translation complete (${progress.filled}/${progress.total} fields)</div>
+            </div>`;
+        }
+
         return tabsHtml;
     }
 
@@ -3796,10 +3847,27 @@
     window.createEntryTranslationFromEditor = async function(collectionName, entryId, targetLocale) {
         showLoading();
         try {
+            // First, check if translation already exists
+            const currentEntry = store.get('currentEntry');
+            if (currentEntry?.translations?.[targetLocale]?.exists) {
+                showToast('Translation already exists — opening for editing.', 'info');
+                router.navigate('#/collections/' + collectionName + '/entries/' + entryId);
+                await store.setLocale(targetLocale);
+                return;
+            }
+
+            // Create the translation
             const result = await store.translateEntry(collectionName, entryId, targetLocale);
             if (result?.success) {
                 showToast(`Translation for ${targetLocale} created.`, 'success', 2000);
-                await router.refresh();
+                // Navigate to the new translation to edit it
+                router.navigate('#/collections/' + collectionName + '/entries/' + entryId);
+                await store.setLocale(targetLocale);
+            } else if (result?.message?.includes?.('already exists')) {
+                // Translation already exists - open it for editing
+                showToast('Translation exists — opening for editing.', 'info');
+                router.navigate('#/collections/' + collectionName + '/entries/' + entryId);
+                await store.setLocale(targetLocale);
             } else {
                 showToast(result?.message || 'Failed to create translation.', 'error');
             }
@@ -3809,6 +3877,151 @@
             hideLoading();
         }
     };
+
+    /**
+     * Copy fields from the default locale entry to the current entry.
+     * Used when creating a new translation.
+     */
+    window.copyFromDefaultLocale = async function() {
+        const collectionName = store.get('currentCollectionName');
+        const entryData = store.get('currentEntry');
+        if (!collectionName || !entryData) {
+            showToast('No collection or entry loaded.', 'warning');
+            return;
+        }
+
+        const currentLocale = store.get('currentLocale');
+        const defaultLocale = store.get('defaultLocale') || 'de';
+        
+        if (currentLocale === defaultLocale) {
+            showToast('Already editing the default locale.', 'info');
+            return;
+        }
+
+        if (!confirm('Copy all fields from the default locale (' + defaultLocale + ') to this translation? This will overwrite any existing values.')) {
+            return;
+        }
+
+        showLoading();
+        try {
+            // Get the default locale entry from the store (already loaded by loadEntry)
+            let defaultEntry = store.get('defaultEntry');
+            
+            // If not in store, load it now
+            if (!defaultEntry) {
+                const baseId = entryData.base_id || entryData.id;
+                await store.loadEntry(collectionName, baseId);
+                defaultEntry = store.get('defaultEntry');
+            }
+            
+            if (!defaultEntry) {
+                showToast('Could not load default locale entry.', 'error');
+                return;
+            }
+
+            // Get the form schema
+            const formSchema = store.get('collectionFormSchema') || {};
+            const formFields = Object.keys(formSchema);
+            
+            // Copy fields from default locale to current form
+            let copiedCount = 0;
+            for (const fieldName of formFields) {
+                const defaultValue = defaultEntry.fields?.[fieldName] ?? defaultEntry[fieldName];
+                if (defaultValue !== undefined && defaultValue !== null && defaultValue !== '') {
+                    const fieldEl = document.getElementById('field-' + fieldName);
+                    if (fieldEl) {
+                        if (fieldEl.type === 'checkbox') {
+                            fieldEl.checked = defaultValue === true || defaultValue === '1' || defaultValue === 'true';
+                        } else {
+                            fieldEl.value = defaultValue;
+                        }
+                        copiedCount++;
+                    }
+                }
+            }
+
+            // Trigger input events to update form state
+            document.querySelectorAll('#entry-form input, #entry-form textarea, #entry-form select').forEach(el => {
+                el.dispatchEvent(new Event('input', { bubbles: true }));
+                el.dispatchEvent(new Event('change', { bubbles: true }));
+            });
+
+            showToast('Copied ' + copiedCount + ' fields from ' + defaultLocale + '.', 'success', 3000);
+            captureFormSnapshot();
+        } catch (err) {
+            showToast('Error copying fields: ' + err.message, 'error');
+        } finally {
+            hideLoading();
+        }
+    };
+
+    /**
+     * Render a missing fields indicator below the locale tabs.
+     * Shows which fields are missing in the current translation.
+     */
+    function renderMissingFieldsIndicator(entryData, formSchema) {
+        const currentLocale = store.get('currentLocale');
+        const defaultLocale = store.get('defaultLocale') || 'de';
+        
+        // Only show for non-default locales
+        if (currentLocale === defaultLocale) return '';
+        
+        const progress = calculateTranslationProgress(entryData, formSchema);
+        if (progress.missingFields.length === 0) return '';
+        
+        const defaultLocaleName = (store.get('availableLocales') || []).find(l => l.code === defaultLocale)?.name || defaultLocale;
+        
+        let html = '<div class="missing-fields-indicator">';
+        html += '<div class="missing-fields-header">';
+        html += '<span class="missing-fields-icon">⚠</span>';
+        html += '<span class="missing-fields-text">' + progress.missingFields.length + ' field' + (progress.missingFields.length > 1 ? 's' : '') + ' missing from ' + defaultLocaleName + ':</span>';
+        html += '<button class="btn btn-xs btn-outline" onclick="copyFromDefaultLocale()" title="Copy all fields from default locale">Copy all</button>';
+        html += '</div>';
+        html += '<div class="missing-fields-list">';
+        
+        for (const fieldName of progress.missingFields) {
+            const fieldLabel = formSchema[fieldName]?.label || fieldName;
+            html += `<span class="missing-field-tag">${escapeHtml(fieldLabel)}</span>`;
+        }
+        
+        html += '</div></div>';
+        return html;
+    }
+
+    // ── Collection Routes ────────────────────────────────────
+
+    router.register('#/collections', async () => {    /**
+     * Render a missing fields indicator below the locale tabs.
+     * Shows which fields are missing in the current translation.
+     */
+    function renderMissingFieldsIndicator(entryData, formSchema) {
+        const currentLocale = store.get('currentLocale');
+        const defaultLocale = store.get('defaultLocale') || 'de';
+        
+        // Only show for non-default locales
+        if (currentLocale === defaultLocale) return '';
+        
+        const progress = calculateTranslationProgress(entryData, formSchema);
+        if (progress.missingFields.length === 0) return '';
+        
+        const defaultLocaleName = (store.get('availableLocales') || []).find(l => l.code === defaultLocale)?.name || defaultLocale;
+        
+        let html = '<div class="missing-fields-indicator">';
+        html += '<div class="missing-fields-header">';
+        html += '<span class="missing-fields-icon">⚠</span>';
+        html += '<span class="missing-fields-text">' + progress.missingFields.length + ' field' + (progress.missingFields.length > 1 ? 's' : '') + ' missing from ' + defaultLocaleName + ':</span>';
+        html += '<button class="btn btn-xs btn-outline" onclick="copyFromDefaultLocale()" title="Copy all fields from default locale">Copy all</button>';
+        html += '</div>';
+        html += '<div class="missing-fields-list">';
+        
+        for (const fieldName of progress.missingFields) {
+            const fieldLabel = formSchema[fieldName]?.label || fieldName;
+            html += `<span class="missing-field-tag">${escapeHtml(fieldLabel)}</span>`;
+        }
+        
+        html += '</div></div>';
+        return html;
+    }
 
     // ── Collection Routes ────────────────────────────────────
 
@@ -4077,6 +4290,14 @@
             const saveId = store.get('currentEntry')?.base_id || entryId;
             document.getElementById('save-entry-btn')?.addEventListener('click', () => saveEntry(name, saveId));
             captureFormSnapshot();
+
+            // Show "Copy from Default" button when editing a non-default locale translation
+            const currentLocale = store.get('currentLocale');
+            const defaultLocale = store.get('defaultLocale') || 'de';
+            const copyBtn = document.getElementById('copy-default-btn');
+            if (copyBtn && currentLocale && currentLocale !== defaultLocale) {
+                copyBtn.style.display = 'inline-block';
+            }
         } else {
             const currentLocale = store.get('currentLocale') || 'en';
             contentArea.innerHTML = `
@@ -4318,9 +4539,15 @@
                                         const exists = translations[code] === true;
                                         const loc = locales[code];
                                         return `<td class="translation-cell">
-                                            <span class="translation-status-badge ${exists ? 'exists' : 'missing'}" title="${exists ? (loc.name || code) + ' translation exists' : 'Missing ' + (loc.name || code)}">
-                                                ${exists ? '✓' : '—'}
-                                            </span>
+                                            ${exists
+                                                ? `<span class="translation-status-badge exists" title="${escapeHtml(loc.name || code)} translation exists — Click to edit">
+                                                       <span class="translation-checkmark">✓</span>
+                                                       <button class="btn btn-xs btn-link" onclick="event.stopPropagation();editExistingTranslation('${escapeHtml(collectionName)}','${escapeHtml(item.slug)}','${code}')" title="Edit ${escapeHtml(loc.name || code)} translation">Edit</button>
+                                                   </span>`
+                                                : `<span class="translation-status-badge missing" title="Missing ${escapeHtml(loc.name || code)} translation">
+                                                       <span class="translation-dash">—</span>
+                                                   </span>`
+                                            }
                                         </td>`;
                                     }).join('')}
                                     <td class="translation-actions">
@@ -4399,9 +4626,15 @@
                                         const exists = translations[code] === true;
                                         const loc = locales[code];
                                         return `<td class="translation-cell">
-                                            <span class="translation-status-badge ${exists ? 'exists' : 'missing'}" title="${exists ? (loc.name || code) + ' translation exists' : 'Missing ' + (loc.name || code)}">
-                                                ${exists ? '✓' : '—'}
-                                            </span>
+                                            ${exists
+                                                ? `<span class="translation-status-badge exists" title="${escapeHtml(loc.name || code)} translation exists — Click to edit">
+                                                       <span class="translation-checkmark">✓</span>
+                                                       <button class="btn btn-xs btn-link" onclick="event.stopPropagation();editExistingTranslation('pages','${escapeHtml(item.slug)}','${code}')" title="Edit ${escapeHtml(loc.name || code)} translation">Edit</button>
+                                                   </span>`
+                                                : `<span class="translation-status-badge missing" title="Missing ${escapeHtml(loc.name || code)} translation">
+                                                       <span class="translation-dash">—</span>
+                                                   </span>`
+                                            }
                                         </td>`;
                                     }).join('')}
                                     <td class="translation-actions">
@@ -4514,6 +4747,11 @@
             const overview = await store.loadTranslationOverview('entries', collectionName);
             const collection = store.get('currentCollection') || {};
             renderCollectionTranslationOverview(collectionName, collection, overview || {});
+        } else if (result?.message?.includes?.('already exists')) {
+            // Translation already exists - open it for editing
+            showToast('Translation exists — opening for editing.', 'info');
+            router.navigate('#/collections/' + collectionName + '/entries/' + entrySlug);
+            await store.setLocale(targetLocale);
         } else {
             showToast(result?.message || 'Failed to create translation.', 'error');
         }
@@ -4527,9 +4765,22 @@
             showToast(`Created ${targetLocale} translation.`, 'success');
             const overview = await store.loadTranslationOverview('pages');
             renderPageTranslationOverview(overview || {});
+        } else if (result?.message?.includes?.('already exists')) {
+            // Translation already exists - open it for editing
+            showToast('Translation exists — opening for editing.', 'info');
+            router.navigate('#/pages/' + pageSlug);
+            await store.setLocale(targetLocale);
         } else {
             showToast(result?.message || 'Failed to create translation.', 'error');
         }
+    };
+
+    // ── Edit Existing Translation ─────────────────────────────
+
+    window.editExistingTranslation = async function(collectionName, entrySlug, targetLocale) {
+        // Navigate to the entry in the target locale
+        router.navigate('#/collections/' + collectionName + '/entries/' + entrySlug);
+        await store.setLocale(targetLocale);
     };
 
     // ── Blueprint Editor Functions ───────────────────────────

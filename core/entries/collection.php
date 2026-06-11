@@ -178,7 +178,7 @@ class Collection
     }
 
     protected function ck(string $type): string {
-        $locale = $GLOBALS['locale'] ?? config('site.language', 'en');
+        $locale = Locale::current();
         return "collection:{$type}:{$this->name}:{$locale}";
     }
 
@@ -489,6 +489,7 @@ class Collection
         foreach ($allEntries as $entry) {
             $parsed = pathinfo($entry->filename(), PATHINFO_FILENAME);
             // Extract base slug: "2024-07-05.slug.de" -> "2024-07-05.slug"
+            // Also handles "2024-07-05-slug.de" -> "2024-07-05-slug"
             $baseSlug = $parsed;
             if (preg_match('/^(.+)\.([a-z]{2}(?:-[a-z]{2})?)$/', $parsed, $match)) {
                 $availableLocales = config('locale.available_locales', ['en']);
@@ -543,8 +544,8 @@ class Collection
         $locales = [];
         foreach ($allEntries as $entry) {
             $fileName = pathinfo($entry->filename(), PATHINFO_FILENAME);
-            // Check if this entry matches the slug
-            if (preg_match('/^(?:\d{4}-\d{2}-\d{2}\.)?' . preg_quote($slug, '/') . '(?:\.([a-z]{2}(?:-[a-z]{2})?))?$/', $fileName, $match)) {
+            // Check if this entry matches the slug (supports both . and - separators)
+            if (preg_match('/^(?:\d{4}-\d{2}-\d{2}[.\-])?' . preg_quote($slug, '/') . '(?:\.([a-z]{2}(?:-[a-z]{2})?))?$/', $fileName, $match)) {
                 $locale = !empty($match[1]) ? $match[1] : config('locale.default_locale', 'en');
                 $locales[$locale] = true;
             }

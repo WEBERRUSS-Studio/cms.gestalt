@@ -24,6 +24,7 @@ core/cache/rate_limits/
 # OS files
 .DS_Store
 Thumbs.db
+desktop.ini
 
 # Editor/IDE
 .vscode/
@@ -31,3 +32,39 @@ Thumbs.db
 *.swp
 *.swo
 *~
+.project
+.settings/
+
+# Composer
+composer.lock
+
+# Node.js
+/node_modules/
+
+# Lokale Konfiguration
+config/.env
+config/local.php
+config/local.yaml
+
+# Cache & Logs
+/cache/
+/logs/
+/tmp/
+*.tmp
+
+# CMS-spezifisch
+content/.cache/
+content/.thumbs/
+content/.logs/
+
+# Backups
+*.bak
+*.backup
+*.sql.gz
+
+# Build-Artefakte
+dist/
+build/
+
+# Docker (optional)
+docker-compose.override.yml
