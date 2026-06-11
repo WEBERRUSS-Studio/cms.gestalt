@@ -101,10 +101,19 @@ class Request
             }
         }
         
+        // Parse body for POST requests with JSON content type
+        if ($this->method === 'POST') {
+            $contentType = $this->header('content-type', '');
+            if (strpos($contentType, 'application/json') !== false) {
+                $rawBody = file_get_contents('php://input');
+                $this->jsonBody = json_decode($rawBody, true) ?? [];
+            }
+        }
+        
         // Handle method spoofing for PUT, PATCH, DELETE
         $putPath = preg_replace('/\?.*/', '', $this->uri);
         if (in_array($this->method, ['PUT', 'PATCH', 'DELETE']) && strpos($putPath, '/api/') === 0) {
-            // Parse body for PUT/PATCH requests
+            // Parse body for PUT/PATCH/DELETE requests
             $rawBody = file_get_contents('php://input');
             
             $contentType = $this->header('content-type', '');
@@ -193,11 +202,18 @@ class Request
     }
 
     /**
-     * Get an input parameter from POST only
+     * Get an input parameter from POST, falling back to JSON body.
+     * This supports both form-encoded and JSON POST requests.
      */
     public function post(string $key, mixed $default = null): mixed
     {
-        return $this->post[$key] ?? $default;
+        if (array_key_exists($key, $this->post)) {
+            return $this->post[$key];
+        }
+        if (isset($this->jsonBody[$key])) {
+            return $this->jsonBody[$key];
+        }
+        return $default;
     }
 
     /**
@@ -243,7 +259,12 @@ class Request
     public function header(string $key, mixed $default = null): mixed
     {
         $headers = array_change_key_case($this->headers, CASE_LOWER);
-        return $headers[str_replace('-', '_', $key)] ?? $default;
+        // Also replace hyphens with underscores in keys (e.g. 'content-type' -> 'content_type')
+        $normalized = [];
+        foreach ($headers as $k => $v) {
+            $normalized[str_replace('-', '_', $k)] = $v;
+        }
+        return $normalized[str_replace('-', '_', $key)] ?? $default;
     }
 
     /**

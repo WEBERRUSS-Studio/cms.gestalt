@@ -32,7 +32,7 @@ class Auth
             
             session_set_cookie_params([
                 'lifetime' => 0,
-                'path' => $basePath,
+                'path' => '/',
                 'secure' => $isSecure,
                 'httponly' => true,
                 'samesite' => $sameSite
@@ -188,8 +188,7 @@ class Auth
         
         // Destroy the session cookie
           if (isset($_COOKIE[session_name()])) {
-            $basePath = defined('BASE_URL') && BASE_URL !== '/' ? BASE_URL : '/';
-            setcookie(session_name(), '', time() - 3600, $basePath);
+            setcookie(session_name(), '', time() - 3600, '/');
         }
         
         // Destroy the session
