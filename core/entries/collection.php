@@ -178,7 +178,7 @@ class Collection
     }
 
     protected function ck(string $type): string {
-        $locale = $GLOBALS['locale'] ?? config('site.language', 'en');
+        $locale = Locale::current();
         return "collection:{$type}:{$this->name}:{$locale}";
     }
 
