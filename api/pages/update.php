@@ -26,14 +26,11 @@ if ($request->method() !== 'POST' && $request->method() !== 'PUT') {
 // Validate CSRF token
 Csrf::require();
 
-// Get input data - sanitized
+// Get input data - sanitized (structural fields only; blueprint fields collected after page load)
 $slug = Sanitizer::slug($request->post('_slug', ''));
 $locale = $request->post('locale', null);
 $title    = Sanitizer::string($request->post('title', ''), 255);
-$subtitle = Sanitizer::string($request->post('subtitle', ''), 255);
-$content  = Sanitizer::html($request->post('content', ''));
 $template = Sanitizer::string($request->post('template', 'default'), 50);
-$blocks   = Sanitizer::json($request->post('blocks', ''));
 
 // Validate locale if provided
 if ($locale !== null && $locale !== '') {
@@ -91,11 +88,50 @@ if ($locale !== null && $locale !== config('locale.default_locale', 'en')) {
     }
 }
 
-// Update content — merge with default-locale fields when creating a new translation.
-$data = ['title' => $title, 'subtitle' => $subtitle, 'content' => $content, 'template' => $template];
-if ($blocks !== '') {
-    $data['blocks'] = $blocks;
+// Always-present structural fields
+$data = [
+    'title'    => $title,
+    'template' => $template,
+];
+
+$bp = $page->blueprint();
+
+if ($bp->count() > 0) {
+    // Blueprint-driven: collect all blueprint-defined fields from POST
+    $rawData = ['title' => $data['title'], 'template' => $data['template']];
+    foreach ($bp->fieldNames() as $name) {
+        if (in_array($name, ['title', 'template'], true)) continue;
+
+        // Handle multiselect arrays (name[] in POST)
+        $val = $request->post($name);
+        if (is_null($val)) {
+            $val = $request->post("{$name}[]");
+        }
+        $rawData[$name] = $val;
+    }
+
+    // Validate against blueprint
+    $validation = $bp->validate($rawData);
+    if (!$validation['valid']) {
+        http_response_code(400);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Validation failed.',
+            'errors'  => $validation['errors'],
+        ]);
+        exit;
+    }
+
+    // Sanitize via Blueprint (handles all field types correctly)
+    $data = array_merge($data, $bp->sanitizeEntryData($rawData));
+} else {
+    // No blueprint: hardcoded fallback (subtitle + content + blocks)
+    $data['subtitle'] = Sanitizer::string($request->post('subtitle', ''), 255);
+    $data['content']  = Sanitizer::html($request->post('content', ''));
+    $blocks = Sanitizer::json($request->post('blocks', ''));
+    if ($blocks !== '') $data['blocks'] = $blocks;
 }
+
 if ($defaultLocaleFields) {
     // Preserve fields from the default locale that are not being overridden by POST data.
     $data = array_merge($defaultLocaleFields, $data);

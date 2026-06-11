@@ -2,13 +2,60 @@ fields:
   title:
     type: text
     required: true
-  subtitle:
-    type: text
-  blocks:
-    type: blocks
   template:
     type: select
     default: home
     options:
       default: Default Page
       home: Homepage
+
+  _hero:
+    type: section
+    label: Hero
+  hero_headline:
+    type: text
+    label: Überschrift
+  hero_lead:
+    type: textarea
+    label: Lead-Text
+  hero_images:
+    type: structure
+    fields:
+      src:     { type: image, label: Bild }
+      alt:     { type: text, label: Alt-Text }
+      caption: { type: text, label: Beschriftung }
+
+  _was:
+    type: section
+    label: Was ist gestalt
+  was_text:
+    type: markdown
+
+  _fuir_wen:
+    type: section
+    label: Für wen
+  fuir_wen_text:
+    type: markdown
+
+  _haltung:
+    type: section
+    label: Haltung
+  haltung_items:
+    type: structure
+    fields:
+      headline: { type: text, label: Überschrift }
+      text:     { type: markdown, label: Text }
+
+  _funktionen:
+    type: section
+    label: Funktionen
+  funktionen_text:
+    type: markdown
+
+  _cta:
+    type: section
+    label: Call to Action
+  cta_headline:
+    type: text
+  cta_sub:
+    type: textarea

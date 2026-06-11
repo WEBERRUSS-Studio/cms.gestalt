@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace gestalt;
 
+use gestalt\utils\YamlParser;
+
 /**
  * gestalt - collection
  *
@@ -76,102 +78,13 @@ class Collection
         return $this->siteConfig['collections'] ?? [];
     }
 
+    /**
+     * Parse a YAML string into an associative or indexed array.
+     * Delegates to YamlParser for reusable, DRY parsing logic.
+     */
     protected function parseYaml(string $yaml): array
     {
-        $lines = [];
-        foreach (explode("\n", $yaml) as $rawLine) {
-            $trimmed = trim($rawLine);
-            if ($trimmed === '' || str_starts_with($trimmed, '#')) continue;
-
-            preg_match('/^(\s*)/', $rawLine, $match);
-            $indent = strlen($match[1]);
-            $level = $indent > 0 ? intdiv($indent, 2) : 0;
-
-            if (str_starts_with($trimmed, '- ')) {
-                $value = trim(substr($trimmed, 2));
-                $lines[] = ['type' => 'list', 'level' => $level, 'value' => $this->parseScalar($value)];
-            } elseif (str_contains($trimmed, ':')) {
-                $colonPos = strpos($trimmed, ':');
-                $key = trim(substr($trimmed, 0, $colonPos));
-                $rest = trim(substr($trimmed, $colonPos + 1));
-                if ($rest === '') {
-                    $lines[] = ['type' => 'key', 'level' => $level, 'key' => $key];
-                } else {
-                    $lines[] = ['type' => 'keyvalue', 'level' => $level, 'key' => $key, 'value' => $this->parseScalar($rest)];
-                }
-            }
-        }
-
-        $pos = [0];
-        return $this->parseYamlBlock($lines, $pos, 0);
-    }
-
-    /**
-     * Recursively parse a block of YAML lines at a given indentation level.
-     * Handles both mappings (key-value) and sequences (lists).
-     */
-    protected function parseYamlBlock(array $lines, array &$pos, int $level): array
-    {
-        $result = [];
-
-        if ($pos[0] >= count($lines)) {
-            return $result;
-        }
-
-        // Determine if this block is a list or a mapping by peeking at the first line
-        $isList = $lines[$pos[0]]['type'] === 'list' && $lines[$pos[0]]['level'] === $level;
-
-        while ($pos[0] < count($lines)) {
-            $line = $lines[$pos[0]];
-
-            if ($line['level'] < $level) {
-                break;
-            }
-            if ($line['level'] > $level) {
-                break;
-            }
-
-            if ($isList && $line['type'] === 'list') {
-                $result[] = $line['value'];
-                $pos[0]++;
-            } elseif (!$isList && $line['type'] === 'keyvalue') {
-                $result[$line['key']] = $line['value'];
-                $pos[0]++;
-            } elseif (!$isList && $line['type'] === 'key') {
-                $pos[0]++;
-                $result[$line['key']] = $this->parseYamlBlock($lines, $pos, $level + 1);
-            } else {
-                break;
-            }
-        }
-
-        return $result;
-    }
-
-    /**
-     * Parse a scalar YAML value into its PHP equivalent.
-     * Handles booleans, numbers, quoted strings, and null.
-     */
-    protected function parseScalar(string $value): mixed
-    {
-        // Remove surrounding quotes
-        if ((str_starts_with($value, '"') && str_ends_with($value, '"')) ||
-            (str_starts_with($value, '\'') && str_ends_with($value, '\''))) {
-            return substr($value, 1, -1);
-        }
-
-        $lower = strtolower($value);
-        if ($lower === 'true') return true;
-        if ($lower === 'false') return false;
-        if ($lower === 'null' || $value === '~') return null;
-
-        if (is_numeric($value)) {
-            return filter_var($value, FILTER_VALIDATE_INT) !== false
-                ? (int) $value
-                : (float) $value;
-        }
-
-        return $value;
+        return YamlParser::parse($yaml);
     }
 
     /**
