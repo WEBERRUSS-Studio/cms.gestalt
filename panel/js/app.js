@@ -1775,6 +1775,10 @@
                         <button class="btn btn-outline" onclick="router.navigate('#/pages')">← Zurück</button>
                         <div class="editor-header-actions">
                             <span class="autosave-status" id="autosave-status"></span>
+                            ${page ? `<button class="btn btn-outline" onclick="openPageRevisionHistory('${escapeHtml(page.slug)}')" title="Revision History">
+                                ${icon("rotate-ccw", 14)}
+                                History
+                            </button>` : ""}
                             <button class="btn btn-success" id="save-page-btn">Seite speichern</button>
                         </div>
                     </div>
@@ -1832,6 +1836,10 @@
                             <button type="button" class="btn btn-outline btn-preview-toggle" id="preview-toggle-btn-__page__" onclick="toggleBlockPreview('__page__')">
                                 ${icon("eye", 15)} Vorschau
                             </button>
+                            ${page ? `<button class="btn btn-outline" onclick="openPageRevisionHistory('${escapeHtml(page.slug)}')" title="Revision History">
+                                ${icon("rotate-ccw", 14)}
+                                History
+                            </button>` : ""}
                             <button class="btn btn-success" id="save-page-btn">Seite speichern</button>
                         </div>
                     </div>
@@ -1946,7 +1954,9 @@
 		showLoading();
 		try {
 			await store.setLocale(targetLocale);
-			router.navigate("#/collections/" + collectionName + "/entries/" + entryId);
+			router.navigate(
+				"#/collections/" + collectionName + "/entries/" + entryId,
+			);
 		} catch (err) {
 			showToast(`Error switching locale: ${err.message}`, "error");
 		} finally {
@@ -6530,6 +6540,97 @@
 
 	window.closeRevisionHistory = () => {
 		document.getElementById("revision-history-modal")?.remove();
+	};
+
+	/**
+	 * Open revision history for a page.
+	 */
+	window.openPageRevisionHistory = async (pageSlug) => {
+		showLoading();
+		try {
+			const res = await api.getRevisionsWithType("", pageSlug, "page");
+			const data = res?.data || {};
+			const revisions = data.revisions || [];
+
+			let html = `
+				<div class="modal-overlay" id="revision-history-modal" onclick="if(event.target===this)closeRevisionHistory()">
+					<div class="modal" style="max-width:650px;max-height:80vh;overflow-y:auto;">
+						<div class="modal-header">
+							<h3>Revision History — ${escapeHtml(pageSlug)}</h3>
+							<button class="modal-close" onclick="closeRevisionHistory()">
+								${icon("x", 18)}
+							</button>
+						</div>
+						<div class="modal-body">`;
+
+			if (revisions.length === 0) {
+				html += `
+					<div class="empty-state">
+						${icon("rotate-ccw", 48)}
+						<h3>No revisions yet</h3>
+						<p>Revisions will be created when you save changes.</p>
+					</div>`;
+			} else {
+				html += '<div class="revision-timeline">';
+				revisions.forEach((rev) => {
+					const date = rev.createdAtFormatted || "unknown";
+					const author = rev.changedBy || "unknown";
+					const summary = rev.changeSummary || "no summary";
+					const revId = rev.version || "";
+					html += `
+						<div class="revision-item">
+							<div class="revision-header">
+								<span class="revision-author">${escapeHtml(author)}</span>
+								<span class="revision-date">v${revId} — ${escapeHtml(date)}</span>
+							</div>
+							<div class="revision-summary">${escapeHtml(summary)}</div>
+							<div class="revision-actions">
+								<button class="btn btn-sm btn-outline" onclick="restorePageRevision('${escapeHtml(pageSlug)}',${revId})">Restore</button>
+							</div>
+						</div>`;
+				});
+				html += "</div>";
+			}
+
+			html += `
+						</div>
+					</div>
+				</div>`;
+
+			contentArea.insertAdjacentHTML("beforeend", html);
+		} catch (err) {
+			showToast("Failed to load page revision history.", "error");
+		} finally {
+			hideLoading();
+		}
+	};
+
+	/**
+	 * Restore a page revision.
+	 */
+	window.restorePageRevision = async (pageSlug, revisionId) => {
+		if (
+			!(await showConfirm(
+				"Restore this revision? Current changes will be saved as a new revision.",
+			))
+		)
+			return;
+		showLoading();
+		try {
+			const res = await api.restorePageRevision(pageSlug, revisionId);
+			if (res?.success) {
+				showToast("Page revision restored successfully.", "success");
+				closeRevisionHistory();
+				// Refresh the page by navigating back to its route
+				router.navigate("#/pages/" + pageSlug);
+			} else {
+				showToast(res?.message || "Failed to restore revision.", "error");
+			}
+		} catch (err) {
+			showToast("Failed to restore revision.", "error");
+		} finally {
+			hideLoading();
+		}
 	};
 
 	window.restoreRevision = async (collectionName, entryId, revisionId) => {

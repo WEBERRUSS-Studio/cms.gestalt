@@ -206,7 +206,8 @@ class Entry
             }
 
             if ($fieldName !== '') {
-                $this->fields[$fieldName] = $fieldValue;
+                // Normalize field names to lowercase for consistency with Content class
+                $this->fields[strtolower($fieldName)] = $fieldValue;
             }
         }
     }
@@ -535,20 +536,57 @@ class Entry
             $this->recordRevision();
         }
 
-        $filePath = $this->getFilePath();
-        $result = false;
-        if (file_exists($filePath)) {
-            $result = unlink($filePath);
-            if ($result) {
-                $this->exists = false;
+        // Find and delete ALL locale variants of this entry
+        return $this->deleteAllVariants();
+    }
+
+    /**
+     * Delete all locale variants of this entry from disk.
+     *
+     * Finds files matching the base slug (e.g., "2024-03-15.my-entry.md",
+     * "2024-03-15.my-entry.en.md", "2024-03-15.my-entry.de.md") and removes
+     * them all to prevent orphaned translation files.
+     */
+    protected function deleteAllVariants(): bool
+    {
+        $parsed = $this->parseFilename($this->filename);
+        $date = $parsed['date'];
+        $slug = $parsed['slug'];
+
+        // Build regex to match all locale variants of this entry
+        if ($date !== '') {
+            // Dated entries: YYYY-MM-DD.slug.md or YYYY-MM-DD-slug.md (with optional .locale)
+            $pattern = '/^' . preg_quote($date, '/') . '[.\-]' . preg_quote($slug, '/') . '(?:\.([a-z]{2}(?:-[a-z]{2})?)?)?\.md$/';
+        } else {
+            // Non-dated entries: slug.md (with optional .locale)
+            $pattern = '/^' . preg_quote($slug, '/') . '(?:\.([a-z]{2}(?:-[a-z]{2})?)?)?\.md$/';
+        }
+
+        if (!is_dir($this->directory)) {
+            return true;
+        }
+
+        $deleted = false;
+        foreach (scandir($this->directory) as $file) {
+            if ($file === '.' || $file === '..') {
+                continue;
+            }
+            if (preg_match($pattern, $file)) {
+                $filePath = $this->directory . '/' . $file;
+                if (@unlink($filePath)) {
+                    $deleted = true;
+                }
             }
         }
 
-        if ($result && cache_enabled()) {
-            $this->invalidateCache();
+        if ($deleted) {
+            $this->exists = false;
+            if (cache_enabled()) {
+                $this->invalidateCache();
+            }
         }
 
-        return $result;
+        return $deleted;
     }
 
     protected function getCollectionName(): string

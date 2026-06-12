@@ -369,6 +369,27 @@ class ApiClient {
 		});
 	}
 
+	async getRevisionsWithType(collectionName, slug, type) {
+		const params = { slug, type };
+		if (collectionName) params.collection = collectionName;
+		return this.get(this.path("/api/revisions/index.php"), params);
+	}
+
+	async getPageRevisions(pageSlug) {
+		return this.get(this.path("/api/revisions/index.php"), {
+			slug: pageSlug,
+			type: "page",
+		});
+	}
+
+	async restorePageRevision(pageSlug, version) {
+		return this.post(this.path("/api/revisions/restore.php"), {
+			slug: pageSlug,
+			version,
+			type: "page",
+		});
+	}
+
 	async getRevision(collectionName, entryId, revisionId) {
 		return this.get(this.path("/api/revisions/show.php"), {
 			collection: collectionName,

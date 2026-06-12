@@ -5,7 +5,8 @@ declare(strict_types=1);
 /**
  * gestalt - API Revisions Show
  *
- * Returns the details of a specific revision version for an entry.
+ * Returns the details of a specific revision version for an entry or page.
+ * Use type=page for page revisions.
  */
 
 // Bootstrap gestalt core
@@ -25,6 +26,53 @@ if ($request->method() !== 'GET') {
 $collectionName = Sanitizer::slug($request->get('collection', ''));
 $slug = Sanitizer::slug($request->get('slug', $request->get('_slug', '')));
 $version = (int) $request->get('version', 0);
+$type = $request->get('type', 'entry');
+
+if ($type === 'page') {
+    // ── Page Revision ────
+    if ($slug === '') {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => 'page slug is required.']);
+        exit;
+    }
+
+    if ($version <= 0) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => 'Version number is required.']);
+        exit;
+    }
+
+    try {
+        $revision = Revision::getPageVersion($slug, $version);
+        if ($revision === null) {
+            http_response_code(404);
+            echo json_encode(['success' => false, 'message' => "Revision version {$version} not found."]);
+            exit;
+        }
+
+        echo json_encode([
+            'success' => true,
+            'data' => [
+                'version' => $revision->version(),
+                'changedBy' => $revision->changedBy(),
+                'changeSummary' => $revision->changeSummary(),
+                'createdAt' => $revision->createdAt(),
+                'createdAtFormatted' => $revision->createdAtFormatted('Y-m-d H:i:s'),
+                'fields' => $revision->fields(),
+            ],
+        ]);
+    } catch (\Exception $e) {
+        http_response_code(500);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Failed to retrieve page revision.',
+            'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
+        ]);
+    }
+    exit;
+}
+
+// ── Entry Revision (existing) ────
 
 if ($collectionName === '') {
     http_response_code(400);

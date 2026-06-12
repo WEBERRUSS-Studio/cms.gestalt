@@ -173,8 +173,12 @@ class Collection
                     continue;
                 }
 
-                // Support both dated entries (YYYY-MM-DD.slug.md) and simple entries (slug.md)
-                if (preg_match('/^\d{4}-\d{2}-\d{2}\..+\.md$/', $filename) || preg_match('/^[a-z0-9_-]+\.md$/', $filename)) {
+                // Support dated entries with dot or hyphen separator,
+                // and simple slug-based entries (all lowercase alphanumeric + hyphens/underscores)
+                if (
+                    preg_match('/^\d{4}-\d{2}-\d{2}[.\-].+\.md$/', $filename) ||
+                    preg_match('/^[a-z0-9_-]+\.md$/', $filename)
+                ) {
                     $entries[] = new Entry($this->directory, $filename, $this);
                 }
             }
