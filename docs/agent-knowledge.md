@@ -118,6 +118,7 @@ git push origin main-development
 ## 📚 References
 
 - **CSRF Audit:** `/workspace/audits/current/csrf-error-handling-audit.md`
+- **Troubleshooting:** `docs/troubleshooting.md`
 - **Pi Models:** `/root/.pi/agent/models.json`
 - **Full Docs:** `AGENTS.md`
 

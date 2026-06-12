@@ -4,14 +4,8 @@ Options -Indexes
 # Set default charset
 AddDefaultCharset UTF-8
 
-# Enable rewrite engine
+# Frontend SPA fallback: route non-existent files to index.php
 RewriteEngine On
-
-# Route API requests without .php extension to their .php files
-RewriteRule ^api/([^./]+)$ api/$1.php [L,QSA]
-RewriteRule ^api/([^./]+)/$ api/$1/index.php [L,QSA]
-
-# Redirect to index.php for frontend routes
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^(.*)$ index.php [QSA,L]
@@ -21,31 +15,26 @@ RewriteRule ^(.*)$ index.php [QSA,L]
     Require all denied
 </FilesMatch>
 
-# Protect content directory from direct access
+# Protect content, cache, logs, backups from direct access
 RewriteRule ^content/ - [F,L]
-
-# Protect cache directory from direct access
 RewriteRule ^\.cache/ - [F,L]
-
-# Protect logs directory from direct access
 RewriteRule ^\.logs/ - [F,L]
-
-# Protect backups directory from direct access
 RewriteRule ^\.backups/ - [F,L]
 
-# Set cache control for media directory
+# Cache control for static assets
 <IfModule mod_expires.c>
     ExpiresActive On
     ExpiresByType image/jpeg "access plus 1 year"
     ExpiresByType image/png "access plus 1 year"
     ExpiresByType image/gif "access plus 1 year"
-    ExpiresByType image/svg+xml "access plus 1 year"
     ExpiresByType image/webp "access plus 1 year"
+    ExpiresByType image/svg+xml "access plus 1 year"
     ExpiresByType text/css "access plus 1 month"
     ExpiresByType application/javascript "access plus 1 month"
 </IfModule>
 
 # Gzip compression
 <IfModule mod_deflate.c>
-    AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css application/javascript application/json
+    AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css
+                                application/javascript application/json
 </IfModule>

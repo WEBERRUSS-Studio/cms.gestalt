@@ -6,15 +6,60 @@
 
 | Component | Technology |
 |-----------|------------|
-| **PHP** | 8.2+ (Apache) |
+| **PHP** | 8.2+ (Apache or nginx + PHP-FPM) |
 | **Storage** | Markdown + YAML (no database) |
 | **Frontend** | Pure PHP (no Twig/framework) |
 | **Admin Panel** | Vanilla JS SPA (no build step) |
 | **API** | REST endpoints with session auth |
 
+## Server Configuration
+
+gestalt requires **zero web server configuration**. Upload the folder and it works.
+
+### How it works
+
+All API endpoints are direct `.php` files — the web server serves them natively:
+
+```
+/api/login.php           → api/login.php
+/api/pages/              → api/pages/index.php
+/api/collections/        → api/collections/index.php
+/api/entries/bulk-translate → api/entries/bulk-translate.php
+```
+
+No URL rewriting. No router. No server-specific config.
+
+### Apache
+
+The `.htaccess` file handles frontend SPA routing (non-existent pages → `index.php`).
+Ensure `AllowOverride All` is set in your Apache config.
+
+### nginx
+
+The `.htaccess` file is **ignored by nginx**. If you get 404s on frontend SPA routes,
+add a PHP handler. See `nginx.conf` for a minimal example.
+
+### cPanel / Plesk / Shared Hosting
+
+Works out of the box. Upload via FTP/cPanel file manager.
+
+### Requirements
+
+| Requirement | Details |
+|-------------|---------|
+| **PHP** | 8.2+ with `session`, `json`, `mbstring` |
+| **Web Server** | Any PHP-capable server (Apache, nginx, IIS, etc.) |
+| **mod_rewrite** | Only for frontend SPA (not for API) |
+| **URL rewriting** | Only for frontend SPA (not for API) |
+
+### Subdirectory Installation
+
+gestalt works in subdirectories (e.g. `example.com/gestalt/`). The PHP layer
+detects the base path automatically — no configuration needed.
+
 ## Development Environment
 
-The Apache server runs **outside** the container:
+The web server runs **outside** the container:
 
 | URL | Description |
 |-----|-------------|
