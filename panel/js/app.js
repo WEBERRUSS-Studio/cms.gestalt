@@ -1939,6 +1939,21 @@
 		}
 	};
 
+	/**
+	 * Switch entry to a different locale.
+	 */
+	window.switchEntryLocale = async (collectionName, entryId, targetLocale) => {
+		showLoading();
+		try {
+			await store.setLocale(targetLocale);
+			router.navigate("#/collections/" + collectionName + "/entries/" + entryId);
+		} catch (err) {
+			showToast(`Error switching locale: ${err.message}`, "error");
+		} finally {
+			hideLoading();
+		}
+	};
+
 	// ── Block Editor Actions (unified) ─────────────────────────────────
 
 	window.removeBlock = async (key, id) => {
