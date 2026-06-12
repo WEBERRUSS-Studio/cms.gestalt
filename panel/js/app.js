@@ -4267,9 +4267,10 @@
 
 		html += "</div>";
 		contentArea.innerHTML = html;
+		hideLoading();
 	});
 
-	router.register("#/collections/:name", async ({ name }) => {
+	router.register("#/collections/:name", async ({ name}) => {
 		if (!store.can("collection.view")) {
 			pageTitle.textContent = "Access Denied";
 			contentArea.innerHTML =
