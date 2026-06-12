@@ -18,31 +18,31 @@ The Apache server runs **outside** the container:
 
 | URL | Description |
 |-----|-------------|
-| `http://LAN-HOST:8080/gestalt-dev/` | Frontend |
-| `http://LAN-HOST:8080/gestalt-dev/panel/` | Admin Panel |
-| `http://LAN-HOST:8080/gestalt-dev/api/` | REST API |
+| `${DEV_URL}` | Frontend |
+| `${DEV_URL}/panel/` | Admin Panel |
+| `${DEV_URL}/api/` | REST API |
 
-**Login**: admin / admin123
+**Login**: See `.env` (`CMS_ADMIN_PASSWORD`)
 
 ## Browser Automation
 
-A headless Chrome (Puppeteer) is available at `http://chrome-host:3000`:
+A headless Chrome (Puppeteer) is available at `${CHROME_API_URL}`:
 
 ```bash
 # Screenshot
-curl -s -X POST http://chrome-host:3000/screenshot \
+curl -s -X POST ${CHROME_API_URL}/screenshot \
   -H 'Content-Type: application/json' \
-  -d '{"url":"http://LAN-HOST:8080/gestalt-dev/"}' -o /tmp/shot.png
+  -d '{"url":"${DEV_URL}/"}' -o /tmp/shot.png
 
 # Rendered HTML (after JS execution)
-curl -s -X POST http://chrome-host:3000/content \
+curl -s -X POST ${CHROME_API_URL}/content \
   -H 'Content-Type: application/json' \
-  -d '{"url":"http://LAN-HOST:8080/gestalt-dev/"}'
+  -d '{"url":"${DEV_URL}/"}'
 
 # Execute JS code (Puppeteer)
-curl -s -X POST http://chrome-host:3000/function \
+curl -s -X POST ${CHROME_API_URL}/function \
   -H 'Content-Type: application/json' \
-  -d '{"code":"module.exports = async ({ page }) => { await page.goto(\"http://LAN-HOST:8080/gestalt-dev/\"); return { type: \"json\", data: await page.title() }; };"}'
+  -d '{"code":"module.exports = async ({ page }) => { await page.goto(\"${DEV_URL}/\"); return { type: \"json\", data: await page.title() }; };"}'
 ```
 
 ## Quick Start
@@ -96,7 +96,7 @@ git push origin main-development
 ```
 
 - **Branch**: `main-development`
-- **Remote**: `origin` → `http://LAN-HOST:3022/daniel/gestalt.git`
+- **Remote**: `origin` → use git credential helper or `.env` (`GIT_REMOTE_TOKEN`)
 - **Conventional Commits**: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`
 
 ## Security

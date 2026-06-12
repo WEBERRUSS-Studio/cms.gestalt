@@ -96,7 +96,7 @@ See AGENTS.md for the full directory structure.
 ## 🔧 Git Workflow
 
 **Branch:** `main-development`  
-**Remote:** `origin` → `http://LAN-HOST:3022/daniel/gestalt.git`
+**Remote:** `origin` → use git credential helper or `.env` (`GIT_REMOTE_TOKEN`)
 
 ```bash
 git add -A && git commit -m "<conventional-commit>"
