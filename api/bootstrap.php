@@ -32,6 +32,7 @@ use gestalt\SearchResults;
 use gestalt\Site;
 use gestalt\TrashedEntry;
 use gestalt\Updater;
+use gestalt\Locale;
 use gestalt\Validator;
 
 /**
@@ -134,11 +135,11 @@ set_error_handler(function (int $errno, string $errstr, string $errfile, int $er
 // they run in the global namespace. Create global class aliases so
 // API endpoints can reference gestalt classes without namespace prefix.
 $gestaltApiAliases = [
-   'Arr', 'Auth', 'Cache', 'Collection', 'Content', 'Csrf',
+   'Arr', 'Auth', 'BackupCleanup', 'Cache', 'Collection', 'Content', 'Csrf',
    'Entry', 'EntryList', 'Events', 'Field', 'File', 'FileUtil',
-   'Headers', 'Html', 'Log', 'Page', 'PageList', 'PathValidator',
-   'Plugin', 'PluginManager', 'RateLimiter', 'Request', 'Response',
-   'Revision', 'Router', 'Sanitizer', 'Search', 'SearchResults',
+   'Headers', 'Html', 'JsonResponse', 'Locale', 'Log', 'Page', 'PageList',
+   'PathValidator', 'Plugin', 'PluginManager', 'RateLimiter', 'Request',
+   'Response', 'Revision', 'Router', 'Sanitizer', 'Search', 'SearchResults',
    'Site', 'Str', 'TrashedEntry', 'Updater', 'Validator',
 ];
 foreach ($gestaltApiAliases as $alias) {
