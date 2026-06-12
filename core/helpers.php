@@ -315,8 +315,9 @@ if (!function_exists('atomicFilePutContents')) {
             }
         }
 
-        // Create temp file in the same directory for atomic rename
-        $tmpFile = tempnam($dir, '.atomic_');
+        // Create temp file in the same directory for atomic rename.
+        // @ Suppresses PHP 8.1+ warning about tempnam() outside system tmp.
+        $tmpFile = @tempnam($dir, '.atomic_');
         if ($tmpFile === false) {
             return false;
         }

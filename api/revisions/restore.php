@@ -5,7 +5,8 @@ declare(strict_types=1);
 /**
  * gestalt - API Revisions Restore
  *
- * Restores an entry to a specific revision version.
+ * Restores an entry or page to a specific revision version.
+ * Use type=page for page revisions.
  */
 
 // Bootstrap gestalt core
@@ -27,6 +28,73 @@ Csrf::require();
 $collectionName = Sanitizer::slug($request->post('collection', ''));
 $slug = Sanitizer::slug($request->post('slug', ''));
 $version = (int) $request->post('version', 0);
+$type = $request->post('type', 'entry');
+
+if ($type === 'page') {
+    // ── Page Revision Restore ────
+    if ($slug === '') {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => 'page slug is required.']);
+        exit;
+    }
+
+    if ($version <= 0) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => 'version number is required.']);
+        exit;
+    }
+
+    try {
+        // Get the revision
+        $revision = Revision::getPageVersion($slug, $version);
+        if ($revision === null) {
+            http_response_code(404);
+            echo json_encode(['success' => false, 'message' => "Revision version {$version} not found."]);
+            exit;
+        }
+
+        // Find the page
+        $site = new Site();
+        $page = $site->find($slug);
+        if (!$page) {
+            http_response_code(404);
+            echo json_encode(['success' => false, 'message' => 'page not found.']);
+            exit;
+        }
+
+        // Save the revision fields back to the page
+        $revisionFields = $revision->fields();
+        $success = $page->save($revisionFields);
+        if (!$success) {
+            http_response_code(500);
+            echo json_encode(['success' => false, 'message' => 'Failed to restore page revision.']);
+            exit;
+        }
+
+        // Record a new revision for the restore action
+        Revision::saveForPage(
+            $slug,
+            $revisionFields,
+            Auth::getCurrentUser() ?? 'admin',
+            "restored from version {$version}"
+        );
+
+        echo json_encode([
+            'success' => true,
+            'message' => "page restored to version {$version}.",
+        ]);
+    } catch (\Exception $e) {
+        http_response_code(500);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Failed to restore page revision.',
+            'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
+        ]);
+    }
+    exit;
+}
+
+// ── Entry Revision Restore (existing) ────
 
 if ($collectionName === '') {
     http_response_code(400);

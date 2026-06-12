@@ -61,6 +61,11 @@ if (!$collection) {
     exit;
 }
 
+// Set locale globally so caching keys align with the requested locale
+if ($locale !== null) {
+    Locale::set($locale);
+}
+
 // Use locale-aware entries if locale is provided
 if ($locale !== null) {
     $entries = $collection->getEntries($locale);

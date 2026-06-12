@@ -370,4 +370,148 @@ class Revision
 
         return $count;
     }
+
+    // ── Page Revision Methods ─────────────────────────────────
+
+    /**
+     * Save the current state of a page as a new Revision.
+     *
+     * Works independently from the Collection/Entry model — takes
+     * simple string parameters for page slug and field data.
+     *
+     * @param string $pageSlug The slug of the page.
+     * @param array $fields The field values at this revision point.
+     * @param string $by The username of the user making the change.
+     * @param string $summary A human-readable summary of what changed.
+     * @return self The newly created revision instance.
+     */
+    public static function saveForPage(string $pageSlug, array $fields, string $by = 'admin', string $summary = ''): self
+    {
+        $version = static::countForPage($pageSlug) + 1;
+
+        $revision = new self(
+            'pages',
+            $pageSlug,
+            $version,
+            $fields,
+            $by,
+            $summary
+        );
+
+        // Override the revision dir to use pages-specific path
+        $saved = $revision->saveToFile();
+        if (!$saved) {
+            throw new \RuntimeException('Failed to save revision file for page: ' . $pageSlug);
+        }
+
+        // Prune oldest revisions if count exceeds maxVersions
+        $revision->pruneOldRevisions();
+
+        // Dispatch event
+        Events::dispatch('page.revisionCreated', [
+            'page' => $pageSlug,
+            'version' => $version,
+            'by' => $by,
+            'summary' => $summary,
+        ]);
+
+        return $revision;
+    }
+
+    /**
+     * Get all revisions for a page, sorted by version descending.
+     *
+     * @param string $pageSlug The slug of the page.
+     * @return array<int, self> Array of revision instances.
+     */
+    public static function getPageHistory(string $pageSlug): array
+    {
+        $revisions = [];
+        $revisionDir = CONTENT_REVISIONS_DIR . '/pages/' . $pageSlug;
+
+        if (!is_dir($revisionDir)) {
+            return $revisions;
+        }
+
+        foreach (scandir($revisionDir) as $file) {
+            if (str_ends_with($file, '.json')) {
+                $filePath = $revisionDir . '/' . $file;
+                $raw = @file_get_contents($filePath);
+                if ($raw === false) {
+                    throw new \RuntimeException('Cannot read page revision file: ' . $filePath);
+                }
+                $data = json_decode($raw, true);
+                if ($data === null) {
+                    throw new \RuntimeException('Invalid page revision data in file: ' . $filePath);
+                }
+                if (isset($data['version'])) {
+                    $revisions[] = self::fromArray($data);
+                }
+            }
+        }
+
+        usort($revisions, function (self $a, self $b) {
+            return $b->version() - $a->version();
+        });
+
+        return $revisions;
+    }
+
+    /**
+     * Get a specific revision version for a page.
+     *
+     * @param string $pageSlug The slug of the page.
+     * @param int $version The version number to retrieve.
+     * @return self|null The revision instance or null if not found.
+     */
+    public static function getPageVersion(string $pageSlug, int $version): ?self
+    {
+        $revisionDir = CONTENT_REVISIONS_DIR . '/pages/' . $pageSlug;
+
+        if (!is_dir($revisionDir)) {
+            return null;
+        }
+
+        $paddedVersion = str_pad((string)$version, 5, '0', STR_PAD_LEFT);
+        $filePath = $revisionDir . '/v' . $paddedVersion . '.json';
+
+        if (!file_exists($filePath)) {
+            return null;
+        }
+
+        $raw = @file_get_contents($filePath);
+        if ($raw === false) {
+            throw new \RuntimeException('Cannot read page revision file: ' . $filePath);
+        }
+        $data = json_decode($raw, true);
+        if ($data === null || !isset($data['version'])) {
+            return null;
+        }
+
+        return self::fromArray($data);
+    }
+
+    /**
+     * Count the number of revisions for a page.
+     *
+     * @param string $pageSlug The slug of the page.
+     * @return int The revision count.
+     */
+    public static function countForPage(string $pageSlug): int
+    {
+        $revisionDir = CONTENT_REVISIONS_DIR . '/pages/' . $pageSlug;
+
+        if (!is_dir($revisionDir)) {
+            return 0;
+        }
+
+        $count = 0;
+        foreach (scandir($revisionDir) as $file) {
+            if (str_ends_with($file, '.json')) {
+                $count++;
+            }
+        }
+
+        return $count;
+    }
 }

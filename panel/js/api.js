@@ -3,462 +3,537 @@
  */
 
 class ApiClient {
-    constructor() {
-        // BASE_URL is injected by panel/index.php, e.g. '/00_essay'
-        this.base = (typeof window !== 'undefined' && window.BASE_URL) ? window.BASE_URL : '';
-    }
-
-    /** Prepend base URL to an absolute path. */
-    path(p) {
-        return this.base + p;
-    }
-
-    /**
-     * Make a GET request
-     */
-    async get(endpoint, params = {}) {
-        const url = new URL(endpoint, window.location.origin);
-        
-        Object.keys(params).forEach(key => {
-            url.searchParams.append(key, params[key]);
-        });
-
-        return this.request(url.pathname + url.search, { method: 'GET' });
-    }
-
-    /**
-     * Make a POST request with JSON data
-     */
-    async post(endpoint, data = {}) {
-        const formData = new FormData();
-        
-        Object.keys(data).forEach(key => {
-            formData.append(key, data[key]);
-        });
-
-        return this.request(endpoint, {
-            method: 'POST',
-            body: formData
-        });
-    }
-
-    /**
-     * Make a POST request with JSON body (for API)
-     */
-    async postJson(endpoint, data = {}) {
-        return this.request(endpoint, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(data)
-        });
-    }
-
-    /**
-     * Make a DELETE request
-     */
-    async delete(endpoint, data = {}) {
-        const formData = new FormData();
-        
-        Object.keys(data).forEach(key => {
-            formData.append('_' + key, data[key]);
-        });
-
-        return this.request(endpoint, {
-            method: 'POST',
-            body: formData
-        });
-    }
-
-    /**
-     * Upload a file
-     */
-    async upload(endpoint, file, extraData = {}) {
-        const formData = new FormData();
-        formData.append('file', file);
-        
-        Object.keys(extraData).forEach(key => {
-            formData.append(key, extraData[key]);
-        });
-
-        return this.request(endpoint, {
-            method: 'POST',
-            body: formData
-        });
-    }
-
-    /**
-     * Base request method
-     */
-    async request(url, options = {}) {
-        const method = options.method || 'GET';
-        const headers = options.headers || {};
-        
-        // Add CSRF token for state-changing requests
-        if (method !== 'GET') {
-            const token = this.getCsrfToken();
-            if (token) {
-                headers['X-CSRF-Token'] = token;
-            }
-        }
-
-        try {
-            const response = await fetch(url, {
-                ...options,
-                headers: {
-                    ...headers,
-                    'X-Requested-With': 'XMLHttpRequest'
-                }
-            });
-
-            // Read raw body first to detect empty responses
-            const rawBody = await response.text();
-
-            // Guard against empty response (backend crash, PHP fatal error, etc.)
-            if (!rawBody || rawBody.trim() === '') {
-                throw new Error(`Server returned an empty response (HTTP ${response.status}). The backend may have crashed.`);
-            }
-
-            // Parse JSON only when body is non-empty
-            let data;
-            try {
-                data = JSON.parse(rawBody);
-            } catch (parseError) {
-                // If JSON parse fails, the backend returned non-JSON (likely an error page)
-                throw new Error(`Server returned invalid JSON (HTTP ${response.status}): ${rawBody.substring(0, 200)}`);
-            }
-
-            if (!response.ok) {
-                throw new Error(data.message || 'Request failed');
-            }
-
-            // Handle unauthorized - redirect to login
-            if (response.status === 401 && !url.includes('/login')) {
-                window.location.hash = '#/login';
-                throw new Error('Unauthorized');
-            }
-
-            return data;
-        } catch (error) {
-            console.error('API Error:', error);
-            throw error;
-        }
-    }
-
-    /**
-     * Get CSRF token from meta tag or cookie
-     */
-    getCsrfToken() {
-        const meta = document.querySelector('meta[name="csrf-token"]');
-        return meta ? meta.content : null;
-    }
-
-    // ===================================
-    // Convenience Methods
-    // ===================================
-
-    async login(username, password) {
-        return this.post(this.path('/api/login'), { username, password });
-    }
-
-    async logout() {
-        return this.post(this.path('/api/logout'), {});
-    }
-
-    async getPages(locale) {
-        const params = {};
-        if (locale) params.locale = locale;
-        return this.get(this.path('/api/pages/'), params);
-    }
-
-    async getPage(slug, locale) {
-        const params = { slug };
-        if (locale) params.locale = locale;
-        return this.get(this.path('/api/pages/show.php'), params);
-    }
-
-    async createPage(data) {
-        return this.post(this.path('/api/pages/create.php'), data);
-    }
-
-    async updatePage(slug, data) {
-        data._slug = slug;
-        return this.post(this.path('/api/pages/update.php'), data);
-    }
-
-    async deletePage(slug) {
-        return this.delete(this.path('/api/pages/delete.php'), { slug });
-    }
-
-    async getFiles(subdir = '') {
-        return this.get(this.path('/api/files/'), { subdir });
-    }
-
-    async uploadFile(file, subdir = '') {
-        return this.upload(this.path('/api/files/upload.php'), file, { subdir });
-    }
-
-    async deleteFile(filename) {
-        return this.delete(this.path('/api/files/delete.php'), { filename });
-    }
-
-    async renameFile(oldName, newName) {
-        return this.post(this.path('/api/files/rename.php'), { oldName, newName });
-    }
-
-    async createFolder(name, subdir = '') {
-        return this.post(this.path('/api/files/folders.php'), { name, subdir });
-    }
-
-    async deleteFolder(path, recursive = false) {
-        return this.post(this.path('/api/files/folder-delete.php'), { path, recursive: recursive ? '1' : '0' });
-    }
-
-    async renameFolder(oldPath, newName) {
-        return this.post(this.path('/api/files/folder-rename.php'), { oldPath, newName });
-    }
-
-    async getSiteConfig() {
-        return this.get(this.path('/api/site.php'));
-    }
-
-    // ── Collections ──────────────────────────────────────────
-
-    async getCollections(locale) {
-        const params = {};
-        if (locale) params.locale = locale;
-        return this.get(this.path('/api/collections/'), params);
-    }
-
-    async getCollection(name, locale) {
-        const params = { name };
-        if (locale) params.locale = locale;
-        return this.get(this.path('/api/collections/show.php'), params);
-    }
-
-    async createCollection(data) {
-        return this.post(this.path('/api/collections/create.php'), data);
-    }
-
-    async updateCollection(name, data) {
-        data._name = name;
-        return this.post(this.path('/api/collections/update.php'), data);
-    }
-
-    async updateCollectionBlueprint(name, blueprint) {
-        return this.post(this.path('/api/collections/update.php'), {
-            _name: name,
-            blueprint: JSON.stringify(blueprint)
-        });
-    }
-
-    async deleteCollection(name) {
-        return this.delete(this.path('/api/collections/delete.php'), { name });
-    }
-
-    async duplicateCollection(name, newName) {
-        return this.post(this.path('/api/collections/duplicate.php'), { name, newName });
-    }
-
-    // ── Entries ──────────────────────────────────────────────
-
-    async getEntries(collectionName, locale) {
-        const params = { collection: collectionName };
-        if (locale) params.locale = locale;
-        return this.get(this.path('/api/entries/'), params);
-    }
-
-    async getEntry(collectionName, entryId, locale) {
-        const params = { collection: collectionName, entryId };
-        if (locale) params.locale = locale;
-        return this.get(this.path('/api/entries/show.php'), params);
-    }
-
-    async createEntry(data) {
-        return this.post(this.path('/api/entries/create.php'), data);
-    }
-
-    async updateEntry(collectionName, entryId, data) {
-        data.collection = collectionName;
-        data.entryId = entryId;
-        data._slug = entryId;
-        return this.post(this.path('/api/entries/update.php'), data);
-    }
-
-    async deleteEntry(collectionName, entryId, locale) {
-        const payload = { collection: collectionName, entryId };
-        if (locale) payload.locale = locale;
-        return this.delete(this.path('/api/entries/delete.php'), payload);
-    }
-
-    async duplicateEntry(collectionName, entryId, newTitle) {
-        return this.post(this.path('/api/entries/duplicate.php'), {
-            collection: collectionName,
-            entryId,
-            newTitle
-        });
-    }
-
-    // ── Trash ────────────────────────────────────────────────
-
-    async getTrash(collectionName) {
-        return this.get(this.path('/api/trash/index.php'), { collection: collectionName || '' });
-    }
-
-    async restoreTrash(collectionName, slug) {
-        return this.post(this.path('/api/trash/restore.php'), { collection: collectionName, slug });
-    }
-
-    async deleteTrash(collectionName, slug) {
-        return this.delete(this.path('/api/trash/delete.php'), { collection: collectionName, slug });
-    }
-
-    async emptyTrash(collectionName) {
-        return this.delete(this.path('/api/trash/index.php'), { collection: collectionName || '' });
-    }
-
-    // ── Revisions ────────────────────────────────────────────
-
-    async getRevisions(collectionName, entryId) {
-        return this.get(this.path('/api/revisions/index.php'), { collection: collectionName, slug: entryId });
-    }
-
-    async getRevision(collectionName, entryId, revisionId) {
-        return this.get(this.path('/api/revisions/show.php'), { collection: collectionName, slug: entryId, version: revisionId });
-    }
-
-    async restoreRevision(collectionName, entryId, revisionId) {
-        return this.post(this.path('/api/revisions/restore.php'), {
-            collection: collectionName,
-            slug: entryId,
-            version: revisionId
-        });
-    }
-
-    // ── Activity ──────────────────────────────────────────────
-
-    async getActivityLog(page = 1, limit = 20) {
-        return this.get(this.path(`/api/activity/?page=${page}&limit=${limit}`));
-    }
-
-    // ── Users ────────────────────────────────────────────────
-
-    async getUsers() {
-        return this.get(this.path('/api/users/'));
-    }
-
-    async createUser(data) {
-        return this.post(this.path('/api/users/create.php'), data);
-    }
-
-    async updateUser(username, data) {
-        data.username = username;
-        return this.post(this.path('/api/users/update.php'), data);
-    }
-
-    async deleteUser(username) {
-        return this.delete(this.path('/api/users/delete.php'), { username });
-    }
-
-    async getCurrentUser() {
-        return this.get(this.path('/api/users/me.php'));
-    }
-
-    // ── Blueprints ───────────────────────────────────────────
-
-    async getBlueprints() {
-        return this.get(this.path('/api/blueprints/'));
-    }
-
-    async getBlueprint(collection) {
-        return this.get(this.path('/api/blueprints/show.php'), { collection });
-    }
-
-    async updateBlueprint(collection, blueprint) {
-        return this.post(this.path('/api/blueprints/update.php'), {
-            collection,
-            blueprint: JSON.stringify(blueprint)
-        });
-    }
-
-    // ── Site Config ──────────────────────────────────────────
-
-    async updateSiteConfig(data) {
-        return this.post(this.path('/api/site.php'), data);
-    }
-
-    // ── Locales ──────────────────────────────────────────────
-
-    async getLocales() {
-        // Add cache-bust to ensure fresh data after POST operations
-        const cacheBust = new URLSearchParams({ _t: Date.now() });
-        return this.get(`${this.path('/api/locales/')}?${cacheBust}`);
-    }
-
-    async getUITranslations(locale) {
-        const params = {};
-        if (locale) params.locale = locale;
-        return this.get(this.path('/api/locales/ui.php'), params);
-    }
-
-    async getTranslationDiff(source, target) {
-        const params = {};
-        if (source) params.source = source;
-        if (target) params.target = target;
-        return this.get(this.path('/api/locales/diff.php'), params);
-    }
-
-    async getTranslationStatus(collectionName, locale) {
-        return this.get(this.path('/api/locales/translations.php'), { collection: collectionName, locale });
-    }
-
-    async translateEntry(collectionName, entryId, targetLocale) {
-        return this.post(this.path('/api/entries/translate.php'), {
-            collection: collectionName,
-            entryId,
-            targetLocale
-        });
-    }
-
-    async translatePage(pageSlug, targetLocale) {
-        return this.post(this.path('/api/pages/translate.php'), {
-            pageSlug,
-            targetLocale
-        });
-    }
-
-    async getTranslationOverview(type, collection) {
-        const params = new URLSearchParams({ type });
-        if (collection) {
-            params.set('collection', collection);
-        }
-        return this.get(this.path('/api/locales/translations.php') + '?' + params.toString());
-    }
-
-    async bulkCreateTranslations(collectionName, items, targetLocale) {
-        return this.post(this.path('/api/entries/bulk-translate.php'), {
-            collection: collectionName,
-            items: JSON.stringify(items),
-            targetLocale
-        });
-    }
-
-    async bulkCreatePageTranslations(items, targetLocale) {
-        return this.post(this.path('/api/pages/bulk-translate.php'), {
-            items: JSON.stringify(items),
-            targetLocale
-        });
-    }
-
-    async updateLocaleConfig(config) {
-        return this.post(this.path('/api/locales/'), {
-            action: 'update-all',
-            locales: JSON.stringify(config.locales),
-            default_locale: config.default_locale,
-            fallback_locale: config.fallback_locale,
-        });
-    }
+	constructor() {
+		// BASE_URL is injected by panel/index.php, e.g. '/gestalt-dev'
+		// Fallback: derive from current pathname when window.BASE_URL is empty
+		// (happens when the panel is served under a subdirectory and PHP
+		// calculates the base path differently from the browser's URL).
+		if (typeof window !== "undefined" && window.BASE_URL) {
+			this.base = window.BASE_URL;
+		} else {
+			try {
+				const path = window.location.pathname;
+				// e.g. '/gestalt-dev/panel/js/app.js' → '/gestalt-dev'
+				const panelMatch = path.match(/^(\/[^/]*\/panel)/);
+				if (panelMatch) {
+					this.base = panelMatch[1].replace(/\/panel$/, "");
+				} else {
+					// e.g. '/panel/js/app.js' → '' (root installation)
+					this.base = "";
+				}
+			} catch {
+				this.base = "";
+			}
+		}
+	}
+
+	/** Prepend base URL to an absolute path. */
+	path(p) {
+		return this.base + p;
+	}
+
+	/**
+	 * Make a GET request
+	 */
+	async get(endpoint, params = {}) {
+		const url = new URL(endpoint, window.location.origin);
+
+		Object.keys(params).forEach((key) => {
+			url.searchParams.append(key, params[key]);
+		});
+
+		return this.request(url.pathname + url.search, { method: "GET" });
+	}
+
+	/**
+	 * Make a POST request with JSON data
+	 */
+	async post(endpoint, data = {}) {
+		const formData = new FormData();
+
+		Object.keys(data).forEach((key) => {
+			formData.append(key, data[key]);
+		});
+
+		return this.request(endpoint, {
+			method: "POST",
+			body: formData,
+		});
+	}
+
+	/**
+	 * Make a POST request with JSON body (for API)
+	 */
+	async postJson(endpoint, data = {}) {
+		return this.request(endpoint, {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+			},
+			body: JSON.stringify(data),
+		});
+	}
+
+	/**
+	 * Make a DELETE request
+	 */
+	async delete(endpoint, data = {}) {
+		const formData = new FormData();
+
+		Object.keys(data).forEach((key) => {
+			formData.append("_" + key, data[key]);
+		});
+
+		return this.request(endpoint, {
+			method: "POST",
+			body: formData,
+		});
+	}
+
+	/**
+	 * Upload a file
+	 */
+	async upload(endpoint, file, extraData = {}) {
+		const formData = new FormData();
+		formData.append("file", file);
+
+		Object.keys(extraData).forEach((key) => {
+			formData.append(key, extraData[key]);
+		});
+
+		return this.request(endpoint, {
+			method: "POST",
+			body: formData,
+		});
+	}
+
+	/**
+	 * Base request method
+	 */
+	async request(url, options = {}) {
+		const method = options.method || "GET";
+		const headers = options.headers || {};
+
+		// Add CSRF token for state-changing requests
+		if (method !== "GET") {
+			const token = this.getCsrfToken();
+			if (token) {
+				headers["X-CSRF-Token"] = token;
+			}
+		}
+
+		try {
+			const response = await fetch(url, {
+				...options,
+				headers: {
+					...headers,
+					"X-Requested-With": "XMLHttpRequest",
+				},
+			});
+
+			// Read raw body first to detect empty responses
+			const rawBody = await response.text();
+
+			// Guard against empty response (backend crash, PHP fatal error, etc.)
+			if (!rawBody || rawBody.trim() === "") {
+				throw new Error(
+					`Server returned an empty response (HTTP ${response.status}). The backend may have crashed.`,
+				);
+			}
+
+			// Parse JSON only when body is non-empty
+			let data;
+			try {
+				data = JSON.parse(rawBody);
+			} catch (parseError) {
+				// If JSON parse fails, the backend returned non-JSON (likely an error page)
+				throw new Error(
+					`Server returned invalid JSON (HTTP ${response.status}): ${rawBody.substring(0, 200)}`,
+				);
+			}
+
+			if (!response.ok) {
+				throw new Error(data.message || "Request failed");
+			}
+
+			// Handle unauthorized - redirect to login
+			if (response.status === 401 && !url.includes("/login")) {
+				window.location.hash = "#/login";
+				throw new Error("Unauthorized");
+			}
+
+			return data;
+		} catch (error) {
+			console.error("API Error:", error);
+			throw error;
+		}
+	}
+
+	/**
+	 * Get CSRF token from meta tag or cookie
+	 */
+	getCsrfToken() {
+		const meta = document.querySelector('meta[name="csrf-token"]');
+		return meta ? meta.content : null;
+	}
+
+	// ===================================
+	// Convenience Methods
+	// ===================================
+
+	async login(username, password) {
+		return this.post(this.path("/api/login.php"), { username, password });
+	}
+
+	async logout() {
+		return this.post(this.path("/api/logout.php"), {});
+	}
+
+	async getPages(locale) {
+		const params = {};
+		if (locale) params.locale = locale;
+		return this.get(this.path("/api/pages/index.php"), params);
+	}
+
+	async getPage(slug, locale) {
+		const params = { slug };
+		if (locale) params.locale = locale;
+		return this.get(this.path("/api/pages/show.php"), params);
+	}
+
+	async createPage(data) {
+		return this.post(this.path("/api/pages/create.php"), data);
+	}
+
+	async updatePage(slug, data) {
+		data._slug = slug;
+		return this.post(this.path("/api/pages/update.php"), data);
+	}
+
+	async deletePage(slug) {
+		return this.delete(this.path("/api/pages/delete.php"), { slug });
+	}
+
+	async getFiles(subdir = "") {
+		return this.get(this.path("/api/files/index.php"), { subdir });
+	}
+
+	async uploadFile(file, subdir = "") {
+		return this.upload(this.path("/api/files/upload.php"), file, { subdir });
+	}
+
+	async deleteFile(filename) {
+		return this.delete(this.path("/api/files/delete.php"), { filename });
+	}
+
+	async renameFile(oldName, newName) {
+		return this.post(this.path("/api/files/rename.php"), { oldName, newName });
+	}
+
+	async createFolder(name, subdir = "") {
+		return this.post(this.path("/api/files/folders.php"), { name, subdir });
+	}
+
+	async deleteFolder(path, recursive = false) {
+		return this.post(this.path("/api/files/folder-delete.php"), {
+			path,
+			recursive: recursive ? "1" : "0",
+		});
+	}
+
+	async renameFolder(oldPath, newName) {
+		return this.post(this.path("/api/files/folder-rename.php"), {
+			oldPath,
+			newName,
+		});
+	}
+
+	async getSiteConfig() {
+		return this.get(this.path("/api/site.php"));
+	}
+
+	// ── Collections ──────────────────────────────────────────
+
+	async getCollections(locale) {
+		const params = {};
+		if (locale) params.locale = locale;
+		return this.get(this.path("/api/collections/index.php"), params);
+	}
+
+	async getCollection(name, locale) {
+		const params = { name };
+		if (locale) params.locale = locale;
+		return this.get(this.path("/api/collections/show.php"), params);
+	}
+
+	async createCollection(data) {
+		return this.post(this.path("/api/collections/create.php"), data);
+	}
+
+	async updateCollection(name, data) {
+		data._name = name;
+		return this.post(this.path("/api/collections/update.php"), data);
+	}
+
+	async updateCollectionBlueprint(name, blueprint) {
+		return this.post(this.path("/api/collections/update.php"), {
+			_name: name,
+			blueprint: JSON.stringify(blueprint),
+		});
+	}
+
+	async deleteCollection(name) {
+		return this.delete(this.path("/api/collections/delete.php"), { name });
+	}
+
+	async duplicateCollection(name, newName) {
+		return this.post(this.path("/api/collections/duplicate.php"), {
+			name,
+			newName,
+		});
+	}
+
+	// ── Entries ──────────────────────────────────────────────
+
+	async getEntries(collectionName, locale) {
+		const params = { collection: collectionName };
+		if (locale) params.locale = locale;
+		return this.get(this.path("/api/entries/index.php"), params);
+	}
+
+	async getEntry(collectionName, entryId, locale) {
+		const params = { collection: collectionName, entryId };
+		if (locale) params.locale = locale;
+		return this.get(this.path("/api/entries/show.php"), params);
+	}
+
+	async createEntry(data) {
+		return this.post(this.path("/api/entries/create.php"), data);
+	}
+
+	async updateEntry(collectionName, entryId, data) {
+		data.collection = collectionName;
+		data.entryId = entryId;
+		data._slug = entryId;
+		return this.post(this.path("/api/entries/update.php"), data);
+	}
+
+	async deleteEntry(collectionName, entryId, locale) {
+		const payload = { collection: collectionName, entryId };
+		if (locale) payload.locale = locale;
+		return this.delete(this.path("/api/entries/delete.php"), payload);
+	}
+
+	async duplicateEntry(collectionName, entryId, newTitle) {
+		return this.post(this.path("/api/entries/duplicate.php"), {
+			collection: collectionName,
+			entryId,
+			newTitle,
+		});
+	}
+
+	// ── Trash ────────────────────────────────────────────────
+
+	async getTrash(collectionName) {
+		return this.get(this.path("/api/trash/index.php"), {
+			collection: collectionName || "",
+		});
+	}
+
+	async restoreTrash(collectionName, slug) {
+		return this.post(this.path("/api/trash/restore.php"), {
+			collection: collectionName,
+			slug,
+		});
+	}
+
+	async deleteTrash(collectionName, slug) {
+		return this.delete(this.path("/api/trash/delete.php"), {
+			collection: collectionName,
+			slug,
+		});
+	}
+
+	async emptyTrash(collectionName) {
+		return this.delete(this.path("/api/trash/index.php"), {
+			collection: collectionName || "",
+		});
+	}
+
+	// ── Revisions ────────────────────────────────────────────
+
+	async getRevisions(collectionName, entryId) {
+		return this.get(this.path("/api/revisions/index.php"), {
+			collection: collectionName,
+			slug: entryId,
+		});
+	}
+
+	async getRevisionsWithType(collectionName, slug, type) {
+		const params = { slug, type };
+		if (collectionName) params.collection = collectionName;
+		return this.get(this.path("/api/revisions/index.php"), params);
+	}
+
+	async getPageRevisions(pageSlug) {
+		return this.get(this.path("/api/revisions/index.php"), {
+			slug: pageSlug,
+			type: "page",
+		});
+	}
+
+	async restorePageRevision(pageSlug, version) {
+		return this.post(this.path("/api/revisions/restore.php"), {
+			slug: pageSlug,
+			version,
+			type: "page",
+		});
+	}
+
+	async getRevision(collectionName, entryId, revisionId) {
+		return this.get(this.path("/api/revisions/show.php"), {
+			collection: collectionName,
+			slug: entryId,
+			version: revisionId,
+		});
+	}
+
+	async restoreRevision(collectionName, entryId, revisionId) {
+		return this.post(this.path("/api/revisions/restore.php"), {
+			collection: collectionName,
+			slug: entryId,
+			version: revisionId,
+		});
+	}
+
+	// ── Activity ──────────────────────────────────────────────
+
+	async getActivityLog(page = 1, limit = 20) {
+		return this.get(this.path(`/api/activity/?page=${page}&limit=${limit}`));
+	}
+
+	// ── Users ────────────────────────────────────────────────
+
+	async getUsers() {
+		return this.get(this.path("/api/users/index.php"));
+	}
+
+	async createUser(data) {
+		return this.post(this.path("/api/users/create.php"), data);
+	}
+
+	async updateUser(username, data) {
+		data.username = username;
+		return this.post(this.path("/api/users/update.php"), data);
+	}
+
+	async deleteUser(username) {
+		return this.delete(this.path("/api/users/delete.php"), { username });
+	}
+
+	async getCurrentUser() {
+		return this.get(this.path("/api/users/me.php"));
+	}
+
+	// ── Blueprints ───────────────────────────────────────────
+
+	async getBlueprints() {
+		return this.get(this.path("/api/blueprints/index.php"));
+	}
+
+	async getBlueprint(collection) {
+		return this.get(this.path("/api/blueprints/show.php"), { collection });
+	}
+
+	async updateBlueprint(collection, blueprint) {
+		return this.post(this.path("/api/blueprints/update.php"), {
+			collection,
+			blueprint: JSON.stringify(blueprint),
+		});
+	}
+
+	// ── Site Config ──────────────────────────────────────────
+
+	async updateSiteConfig(data) {
+		return this.post(this.path("/api/site.php"), data);
+	}
+
+	// ── Locales ──────────────────────────────────────────────
+
+	async getLocales() {
+		// Add cache-bust to ensure fresh data after POST operations
+		const cacheBust = new URLSearchParams({ _t: Date.now() });
+		return this.get(`${this.path("/api/locales/index.php")}?${cacheBust}`);
+	}
+
+	async getUITranslations(locale) {
+		const params = {};
+		if (locale) params.locale = locale;
+		return this.get(this.path("/api/locales/ui.php"), params);
+	}
+
+	async getTranslationDiff(source, target) {
+		const params = {};
+		if (source) params.source = source;
+		if (target) params.target = target;
+		return this.get(this.path("/api/locales/diff.php"), params);
+	}
+
+	async getTranslationStatus(collectionName, locale) {
+		return this.get(this.path("/api/locales/translations.php"), {
+			collection: collectionName,
+			locale,
+		});
+	}
+
+	async translateEntry(collectionName, entryId, targetLocale) {
+		return this.post(this.path("/api/entries/translate.php"), {
+			collection: collectionName,
+			entryId,
+			targetLocale,
+		});
+	}
+
+	async translatePage(pageSlug, targetLocale) {
+		return this.post(this.path("/api/pages/translate.php"), {
+			pageSlug,
+			targetLocale,
+		});
+	}
+
+	async getTranslationOverview(type, collection) {
+		const params = new URLSearchParams({ type });
+		if (collection) {
+			params.set("collection", collection);
+		}
+		return this.get(
+			this.path("/api/locales/translations.php") + "?" + params.toString(),
+		);
+	}
+
+	async bulkCreateTranslations(collectionName, items, targetLocale) {
+		return this.post(this.path("/api/entries/bulk-translate.php"), {
+			collection: collectionName,
+			items: JSON.stringify(items),
+			targetLocale,
+		});
+	}
+
+	async bulkCreatePageTranslations(items, targetLocale) {
+		return this.post(this.path("/api/pages/bulk-translate.php"), {
+			items: JSON.stringify(items),
+			targetLocale,
+		});
+	}
+
+	async updateLocaleConfig(config) {
+		return this.post(this.path("/api/locales/index.php"), {
+			action: "update-all",
+			locales: JSON.stringify(config.locales),
+			default_locale: config.default_locale,
+			fallback_locale: config.fallback_locale,
+		});
+	}
 }
 
 // Global API instance — explicitly on window for reliable cross-script visibility

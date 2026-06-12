@@ -425,10 +425,9 @@ class Page
 
     public function save(array $data = []): bool
     {
-        // Capture prior state before overwriting
-        $priorContent = null;
+        // Record revision before overwriting (only for existing pages)
         if ($this->content && $this->content->exists()) {
-            $priorContent = $this->content->toArray();
+            $this->recordRevision();
         }
 
         foreach ($data as $key => $value) {
@@ -443,6 +442,31 @@ class Page
         }
 
         return $result;
+    }
+
+    /**
+     * Record a revision of this page's current state.
+     *
+     * Captures all current field values before a change so they
+     * can be rolled back later if needed.
+     *
+     * @param string $by Username who made the change.
+     * @param string $summary Human-readable summary.
+     * @return Revision|null The revision instance or null if failed.
+     */
+    public function recordRevision(string $by = 'admin', string $summary = ''): ?Revision
+    {
+        if (!$this->content || !$this->content->exists()) {
+            return null;
+        }
+
+        try {
+            $fields = $this->content->toArray();
+            return Revision::saveForPage($this->slug, $fields, $by, $summary);
+        } catch (\Exception $e) {
+            error_log('[gestalt] Failed to record page revision: ' . $e->getMessage());
+            return null;
+        }
     }
 
     public function delete(): bool
