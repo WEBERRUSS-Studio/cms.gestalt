@@ -33,7 +33,7 @@
             </div>
             <?php if ($entry->get('liveUrl', '')): ?>
                 <div class="entry-header-cta">
-                    <a href="<?= htmlspecialchars($entry->get('liveUrl'), ENT_QUOTES) ?>" class="btn btn-primary" target="_blank" rel="noopener"><?= __('view-project') ?> →</a>
+                    <a href="<?= htmlspecialchars($entry->get('liveUrl'), ENT_QUOTES) ?>" target="_blank" rel="noopener"><?= __('view-project') ?> →</a>
                 </div>
             <?php endif; ?>
         </header>
@@ -54,7 +54,7 @@
     </article>
 
     <div class="entry-back">
-        <a href="<?= $collection->url() ?>" class="btn btn-outline">&larr; <?= htmlspecialchars($collection->name(), ENT_QUOTES) ?></a>
+        <a href="<?= $collection->url() ?>">← <?= htmlspecialchars($collection->name(), ENT_QUOTES) ?></a>
     </div>
 </main>
 

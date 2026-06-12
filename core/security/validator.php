@@ -132,7 +132,10 @@ class Validator
         if (method_exists($this, $method)) {
             $result = $this->$method($field, $value, $params);
             if ($result !== true) {
-                $this->errors[$field][] = $this->getMessage($field, $name);
+                // Use the returned error message if the validation method
+                // provided one (already contains proper placeholders), 
+                // otherwise fall back to generating the message.
+                $this->errors[$field][] = is_string($result) ? $result : $this->getMessage($field, $name);
             }
         }
     }

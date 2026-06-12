@@ -30,9 +30,6 @@ class File
     }
 
     /**
-     * Get the full file path
-     */
-    /**
      * Get the full file path.
      *
      * @return string Absolute file path.
@@ -42,9 +39,6 @@ class File
         return $this->directory . '/' . $this->filename;
     }
 
-    /**
-     * Get the file URL (relative)
-     */
     /**
      * Get the file URL (relative).
      *
@@ -63,9 +57,6 @@ class File
     }
 
     /**
-     * Get the filename
-     */
-    /**
      * Get the filename.
      *
      * @return string Filename.
@@ -75,9 +66,6 @@ class File
         return $this->filename;
     }
 
-    /**
-     * Get the file extension
-     */
     /**
      * Get the file extension.
      *
@@ -89,9 +77,6 @@ class File
     }
 
     /**
-     * Get the file name without extension
-     */
-    /**
      * Get the file name without extension.
      *
      * @return string Base name.
@@ -102,9 +87,6 @@ class File
     }
 
     /**
-     * Get the file size in bytes
-     */
-    /**
      * Get the file size in bytes.
      *
      * @return int File size in bytes.
@@ -114,7 +96,7 @@ class File
     {
         $path = $this->path();
         if (!is_file($path)) {
-            return 0;
+            throw new \RuntimeException('File not found: ' . $path);
         }
         $result = @filesize($path);
         if ($result === false) {
@@ -123,9 +105,6 @@ class File
         return (int)$result;
     }
 
-    /**
-     * Get a human-readable file size
-     */
     /**
      * Get a human-readable file size.
      *
@@ -151,9 +130,6 @@ class File
     }
 
     /**
-     * Get the MIME type
-     */
-    /**
      * Get the MIME type.
      *
      * @return string MIME type string.
@@ -172,17 +148,13 @@ class File
         return $result;
     }
 
-    /**
-     * Check if file exists
-     */
+
     public function exists(): bool
     {
         return file_exists($this->path());
     }
 
-    /**
-     * Get file modification time
-     */
+
     public function modified(): int
     {
         $path = $this->path();
@@ -196,17 +168,13 @@ class File
         return $result;
     }
 
-    /**
-     * Get a human-readable modification date
-     */
+
     public function modifiedHuman(string $format = 'Y-m-d H:i'): string
     {
         return date($format, $this->modified());
     }
 
-    /**
-     * Delete the file
-     */
+
     public function delete(): bool
     {
         try {
@@ -220,18 +188,13 @@ class File
         }
     }
 
-    /**
-     * Check if the file is an image
-     */
+
     public function isImage(): bool
     {
         return in_array($this->extension(), self::IMAGE_EXTENSIONS, true);
     }
 
-    /**
-     * Get the file type category for UI icons
-     * returns 'image', 'video', 'audio', 'document', 'archive', or 'other'
-     */
+
     public function type(): string
     {
         $ext = $this->extension();
@@ -243,9 +206,7 @@ class File
         return 'other';
     }
 
-    /**
-     * Get the path where the thumbnail would be stored
-     */
+
     public function thumbnailPath(): string
     {
         $base = pathinfo($this->filename, PATHINFO_FILENAME);
@@ -254,10 +215,7 @@ class File
         return $this->directory . '/' . $base . '_thumb.jpg';
     }
 
-    /**
-     * Get the URL for the thumbnail
-     * returns null if the file is not an image
-     */
+
    public function thumbnailUrl(): ?string
     {
         if (!$this->isImage()) return null;
@@ -273,22 +231,13 @@ class File
         return $base . '/uploads/' . $relativeDir . '/' . $baseName . '_thumb.jpg';
     }
 
-    /**
-     * Check if a thumbnail exists for this file
-     */
+
     public function hasThumbnail(): bool
     {
         return $this->isImage() && file_exists($this->thumbnailPath());
     }
 
-    /**
-     * Generate a thumbnail for image files
-     * creates a cached jpg thumbnail at thumbnail dimensions
-     *
-     * @param int $width thumbnail width (default 150)
-     * @param int $height thumbnail height (default 150)
-     * @return bool true if thumbnail was generated or already exists
-     */
+
     public function generateThumbnail(int $width = 0, int $height = 0): bool
     {
         if (!$this->isImage() || !file_exists($this->path())) {
@@ -375,20 +324,13 @@ class File
         return (bool) $result;
     }
 
-    /**
-     * Write data to the file (atomic write).
-     *
-     * @param string $data The data to write.
-     * @return int|false Number of bytes written or false on failure.
-     */
+
     public function write(string $data): int|false
     {
         return atomicFilePutContents($this->path(), $data, LOCK_EX);
     }
 
-    /**
-     * Delete variant/thumbnail files
-     */
+
     protected function deleteVariants(): void
     {
         // delete the cached thumbnail
@@ -398,32 +340,30 @@ class File
         }
 
         $base = pathinfo($this->filename, PATHINFO_FILENAME);
+        $ext = preg_quote($this->extension(), '/');
         $dir = $this->directory;
-        
-        // remove any cached media files
+
+        // remove any cached media files — only match actual variant patterns:
+        //   photo_thumb.jpg, photo_variant1.jpg, etc.
         $mediaDir = defined('MEDIA_DIR') ? MEDIA_DIR : __DIR__ . '/../../../media';
-        $searchPattern = preg_quote($base, '/') . '.*';
-        
         if (is_dir($mediaDir)) {
             $iterator = new \RegexIterator(
                 new \RecursiveIteratorIterator(
                     new \RecursiveDirectoryIterator($mediaDir, \RecursiveDirectoryIterator::SKIP_DOTS)
                 ),
-                '/^' . preg_quote(basename($dir), '/') . '\/' . $searchPattern . '/',
+                '/^' . preg_quote(basename($dir), '/') . '\/' . preg_quote($base, '/') . '(?:_thumb|_variant\d+)\.' . $ext . '/',
                 \RegexIterator::MATCH
             );
-            
+
             foreach ($iterator as $file) {
                 if ($file->isFile()) {
-                    unlink($file->getPathname());
+                    @unlink($file->getPathname());
                 }
             }
         }
     }
 
-    /**
-     * Get file info as array (for API responses)
-     */
+
     public function toArray(): array
     {
         $data = [
@@ -449,9 +389,7 @@ class File
         return $data;
     }
 
-    /**
-     * Create a file instance from path
-     */
+
     public static function fromPath(string $path): self
     {
         $directory = dirname($path);

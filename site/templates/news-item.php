@@ -3,18 +3,19 @@
 <?php echo snippet('header', [], true) ?>
 
 <main class="container">
-    <nav class="breadcrumb">
-        <a href="<?= $collection->url() ?>"><?= htmlspecialchars($collection->name(), ENT_QUOTES) ?></a>
-        <span class="breadcrumb-sep">/</span>
-        <span><?= htmlspecialchars($entry->get('title', ''), ENT_QUOTES) ?></span>
-    </nav>
 
     <article class="entry-single--narrow">
         <header class="entry-header">
-            <h1><?= htmlspecialchars($entry->get('title', ''), ENT_QUOTES) ?></h1>
-            <?php if ($entry->get('excerpt', '')): ?>
-                <p class="subtitle"><?= htmlspecialchars($entry->get('excerpt', ''), ENT_QUOTES) ?></p>
+            <?php if ($entry->get('category', '')): ?>
+                <p class="entry-category-label"><?= htmlspecialchars($entry->get('category'), ENT_QUOTES) ?></p>
             <?php endif; ?>
+
+            <h1><?= htmlspecialchars($entry->get('title', ''), ENT_QUOTES) ?></h1>
+
+            <?php if ($entry->get('excerpt', '')): ?>
+                <p class="entry-excerpt"><?= htmlspecialchars($entry->get('excerpt', ''), ENT_QUOTES) ?></p>
+            <?php endif; ?>
+
             <div class="entry-meta">
                 <?php if ($entry->get('date', '')): ?>
                     <time datetime="<?= htmlspecialchars($entry->get('date'), ENT_QUOTES) ?>">
@@ -26,9 +27,6 @@
                 <?php endif; ?>
                 <?php if ($entry->get('readTime', '')): ?>
                     <span><?= __('read-time', ['n' => htmlspecialchars($entry->get('readTime'), ENT_QUOTES)]) ?></span>
-                <?php endif; ?>
-                <?php if ($entry->get('category', '')): ?>
-                    <span class="tag tag-type"><?= htmlspecialchars($entry->get('category'), ENT_QUOTES) ?></span>
                 <?php endif; ?>
             </div>
         </header>
@@ -52,9 +50,9 @@
         <?php endif; ?>
     </article>
 
-    <div class="entry-back">
-        <a href="<?= $collection->url() ?>" class="btn btn-outline">&larr; <?= __('back-to-news') ?></a>
-    </div>
+    <nav class="entry-back">
+        <a href="<?= $collection->url() ?>">← <?= __('back-to-news') ?></a>
+    </nav>
 </main>
 
 <?php echo snippet('footer', [], true) ?>

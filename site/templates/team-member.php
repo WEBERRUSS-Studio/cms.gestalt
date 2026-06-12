@@ -34,12 +34,12 @@
 
             <div class="member-actions">
                 <?php if ($entry->get('email', '')): ?>
-                    <a href="mailto:<?= htmlspecialchars($entry->get('email'), ENT_QUOTES) ?>" class="btn btn-primary">
+                    <a href="mailto:<?= htmlspecialchars($entry->get('email'), ENT_QUOTES) ?>">
                         <?= __('send-email') ?>
                     </a>
                 <?php endif; ?>
                 <?php if ($entry->get('phone', '')): ?>
-                    <a href="tel:<?= htmlspecialchars($entry->get('phone'), ENT_QUOTES) ?>" class="btn btn-outline">
+                    <a href="tel:<?= htmlspecialchars($entry->get('phone'), ENT_QUOTES) ?>">
                         <?= htmlspecialchars($entry->get('phone'), ENT_QUOTES) ?>
                     </a>
                 <?php endif; ?>
@@ -67,7 +67,7 @@
     </article>
 
     <div class="entry-back">
-        <a href="<?= $collection->url() ?>" class="btn btn-outline">&larr; <?= __('back-to-team') ?></a>
+        <a href="<?= $collection->url() ?>">← <?= __('back-to-team') ?></a>
     </div>
 </main>
 

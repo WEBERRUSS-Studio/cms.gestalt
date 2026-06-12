@@ -185,17 +185,17 @@ class ManifestValidator
                 foreach ($manifest['dependencies'] as $depSlug => $constraint) {
                     if (!is_string($depSlug) || !self::isValidSlug($depSlug)) {
                         $errors[] = 'Field "dependencies" contains an invalid plugin slug key: "' . $depSlug . '".';
-                        break;
+                        continue;
                     }
                     if (!is_string($constraint) || trim($constraint) === '') {
                         $errors[] = 'Field "dependencies" has an empty or invalid constraint for slug "' . $depSlug . '".';
-                        break;
+                        continue;
                     }
                     // Validate the constraint format (operator + version, or just version)
                     $trimmedConstraint = trim($constraint);
                     if ($trimmedConstraint !== '*' && !preg_match('/^(>=|<=|>|<|=|\^|~)?\s*\d+\.\d+(\.\d+)?/', $trimmedConstraint)) {
                         $errors[] = 'Field "dependencies" has an invalid version constraint for slug "' . $depSlug . '": "' . $constraint . '".';
-                        break;
+                        continue;
                     }
                 }
             }
@@ -209,17 +209,17 @@ class ManifestValidator
                 foreach ($manifest['conflicts'] as $conflictSlug => $constraint) {
                     if (!is_string($conflictSlug) || !self::isValidSlug($conflictSlug)) {
                         $errors[] = 'Field "conflicts" contains an invalid plugin slug key: "' . $conflictSlug . '".';
-                        break;
+                        continue;
                     }
                     if (!is_string($constraint) || trim($constraint) === '') {
                         $errors[] = 'Field "conflicts" has an empty or invalid constraint for slug "' . $conflictSlug . '".';
-                        break;
+                        continue;
                     }
                     // '*' is allowed to mean conflict with any version
                     $trimmedConstraint = trim($constraint);
                     if ($trimmedConstraint !== '*' && !preg_match('/^(>=|<=|>|<|=|\^|~)?\s*\d+\.\d+(\.\d+)?/', $trimmedConstraint)) {
                         $errors[] = 'Field "conflicts" has an invalid version constraint for slug "' . $conflictSlug . '": "' . $constraint . '".';
-                        break;
+                        continue;
                     }
                 }
             }
@@ -240,7 +240,7 @@ class ManifestValidator
                 foreach ($manifest['allowed_roles'] as $role) {
                     if (!is_string($role) || trim($role) === '') {
                         $errors[] = 'Field "allowed_roles" contains an empty or invalid role name.';
-                        break;
+                        continue;
                     }
                 }
             }
@@ -298,7 +298,7 @@ class ManifestValidator
                 foreach ($manifest['files'] as $index => $file) {
                     if (!is_string($file) || trim($file) === '') {
                         $errors[] = 'Field "files" contains an empty or invalid entry at index ' . $index . '.';
-                        break;
+                        continue;
                     }
                 }
             }

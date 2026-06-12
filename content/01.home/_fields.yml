@@ -12,50 +12,51 @@ fields:
   _hero:
     type: section
     label: Hero
+  hero_subtitle:
+    type: text
+    label: Subtitle (z. B. gestalt.page)
   hero_headline:
     type: text
-    label: Überschrift
-  hero_lead:
-    type: textarea
-    label: Lead-Text
-  hero_images:
-    type: structure
-    fields:
-      src:     { type: image, label: Bild }
-      alt:     { type: text, label: Alt-Text }
-      caption: { type: text, label: Beschriftung }
+    label: Headline (englisch, z. B. „Depth requires space.“)
 
-  _was:
+  _observation:
     type: section
-    label: Was ist gestalt
-  was_text:
-    type: markdown
-
-  _fuir_wen:
-    type: section
-    label: Für wen
-  fuir_wen_text:
-    type: markdown
-
-  _haltung:
-    type: section
-    label: Haltung
-  haltung_items:
-    type: structure
-    fields:
-      headline: { type: text, label: Überschrift }
-      text:     { type: markdown, label: Text }
-
-  _funktionen:
-    type: section
-    label: Funktionen
-  funktionen_text:
-    type: markdown
-
-  _cta:
-    type: section
-    label: Call to Action
-  cta_headline:
+    label: Die Beobachtung
+  observation_headline:
     type: text
-  cta_sub:
+    label: Überschrift (englisch)
+  observation_text:
+    type: markdown
+    label: Text (deutsch)
+
+  _principles:
+    type: section
+    label: Die Prinzipien
+  principles_label:
+    type: text
+    label: Label (z. B. „The Logic“)
+  principles_items:
+    type: structure
+    fields:
+      name:    { type: text, label: Name (englisch) }
+      text:    { type: markdown, label: Text (deutsch) }
+
+  _manifestation:
+    type: section
+    label: Die Manifestation
+  manifestation_headline:
+    type: text
+    label: Überschrift (englisch)
+  manifestation_text:
+    type: markdown
+    label: Text (deutsch)
+
+  _closing:
+    type: section
+    label: Der Abschluss
+  closing_headline:
+    type: text
+    label: Überschrift (englisch)
+  closing_text:
     type: textarea
+    label: Text (deutsch)
