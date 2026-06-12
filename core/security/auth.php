@@ -186,10 +186,17 @@ class Auth
         // Clear all session data
         $_SESSION = [];
         
-        // Destroy the session cookie — match all params from startSession()
+        // Destroy the session cookie — use options array form (PHP 7.3+) to support SameSite
         if (isset($_COOKIE[session_name()])) {
-            $sameSite = defined('SESSION_SAMESITE') ? SESSION_SAMESITE : 'Lax';
-            setcookie(session_name(), '', time() - 3600, '/', '', $_SERVER['HTTPS'] === 'on', true, $sameSite, 'Lax');
+            $isSecure = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'
+                || isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https';
+            setcookie(session_name(), '', [
+                'expires' => time() - 3600,
+                'path' => '/',
+                'secure' => $isSecure,
+                'httponly' => true,
+                'samesite' => defined('SESSION_SAMESITE') ? SESSION_SAMESITE : 'Lax',
+            ]);
         }
         
         // Destroy the session

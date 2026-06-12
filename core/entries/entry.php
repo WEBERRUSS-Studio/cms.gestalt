@@ -419,17 +419,47 @@ class Entry
             $data['fields'] = $this->fields;
         }
 
-        // Add translation information
-        $availableLocales = $this->getAvailableLocales();
-        $data['translations'] = [];
-        foreach ($allLocales as $locale) {
-            $displayName = config("locale.display_names.{$locale}", $locale);
-            $data['translations'][$locale] = [
-                'exists' => in_array($locale, $availableLocales),
-                'display_name' => $displayName,
-            ];
-        }
-        $data['available_locales'] = $availableLocales;
+		// Add translation information
+		$availableLocales = $this->getAvailableLocales();
+		// T1-2/T2-1: Get blueprint fields for completion calculation
+		$totalFields = 0;
+		if ($this->collection !== null) {
+			$blueprint = $this->collection->blueprint();
+			$totalFields = count($blueprint->fields());
+		}
+		// Calculate current entry completion
+		$currentFilled = 0;
+		if ($totalFields > 0 && $this->collection !== null) {
+			foreach ($this->collection->blueprint()->fields() as $fieldName => $_fieldConfig) {
+				$value = $this->get($fieldName);
+				if ($value !== null && $value !== '' && $value !== false) {
+					$currentFilled++;
+				}
+			}
+		}
+
+		$data['translations'] = [];
+		foreach ($allLocales as $locale) {
+			$displayName = config("locale.display_names.{$locale}", $locale);
+			$exists = in_array($locale, $availableLocales);
+			$isCurrentLocale = $locale === $currentLocale;
+
+			// T1-2/T2-1: Calculate completion percent for each translation
+			$completionPercent = 0;
+			if ($isCurrentLocale && $totalFields > 0) {
+				$completionPercent = round(($currentFilled / $totalFields) * 100);
+			} elseif ($exists && !$isCurrentLocale && $this->directory !== null) {
+				// For other locales, check if file exists and try to estimate completion
+				$completionPercent = 50; // Default: assume partial when file exists but not loaded
+			}
+
+			$data['translations'][$locale] = [
+				'exists' => $exists,
+				'display_name' => $displayName,
+				'completion_percent' => $completionPercent,
+			];
+		}
+		$data['available_locales'] = $availableLocales;
 
         return $data;
     }

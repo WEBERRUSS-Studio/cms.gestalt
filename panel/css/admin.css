@@ -6907,6 +6907,29 @@ h3 {
 	color: white !important;
 }
 
+/* ── Locale Back Link (T0-5) ─────────────────────────────── */
+
+.locale-back-link {
+	margin-top: var(--space-8px);
+}
+
+.locale-back-link button {
+	background: none;
+	border: none;
+	color: var(--color-primary, #000000);
+	font-size: var(--font-size-xs, 12px);
+	cursor: pointer;
+	padding: var(--space-4px) 0;
+	text-decoration: underline;
+	opacity: 0.7;
+	transition: opacity 0.15s ease;
+}
+
+.locale-back-link button:hover {
+	opacity: 1;
+	text-decoration-thickness: 2px;
+}
+
 /* ── Translation Badges in List Views ────────────────────── */
 
 .translation-badges {
@@ -7098,6 +7121,12 @@ h3 {
 	width: 24px;
 	height: 24px;
 	border-radius: 50%;
+}
+
+/* T2-1: In-progress translation status badge */
+.translation-status-badge.in-progress {
+	color: var(--color-warning, #b45309);
+	background: rgba(180, 83, 9, 0.1);
 }
 
 .translation-checkmark {
@@ -7553,6 +7582,61 @@ h3 {
 	padding: var(--space-4px) var(--space-8px);
 }
 
+/* ── Translation Reference Panel (T2-2) ─────────────────── */
+
+.translation-reference-panel {
+	margin-bottom: var(--space-16px);
+	border: 1px solid var(--color-border, #e5e7eb);
+	border-radius: var(--radius-md, 8px);
+	overflow: hidden;
+	background: var(--color-bg-secondary, #f9fafb);
+}
+
+.translation-reference-header {
+	display: flex;
+	align-items: center;
+	gap: var(--space-8px);
+	padding: var(--space-12px) var(--space-16px);
+	background: var(--color-bg-tertiary, #f3f4f6);
+	border-bottom: 1px solid var(--color-border, #e5e7eb);
+	cursor: pointer;
+	user-select: none;
+	transition: background 0.15s ease;
+}
+
+.translation-reference-header:hover {
+	background: var(--color-bg-quaternary, #e5e7eb);
+}
+
+.translation-reference-header h4 {
+	margin: 0;
+	font-size: var(--font-size-sm, 14px);
+	font-weight: var(--font-weight-semibold, 600);
+	color: var(--color-text, #111827);
+	flex: 1;
+}
+
+.translation-reference-list {
+	padding: var(--space-8px) 0;
+}
+
+.translation-reference-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: var(--space-8px) var(--space-16px);
+	transition: background 0.15s ease;
+}
+
+.translation-reference-row:hover {
+	background: rgba(0, 0, 0, 0.02);
+}
+
+.translation-reference-name {
+	font-size: var(--font-size-sm, 14px);
+	color: var(--color-text, #374151);
+}
+
 /* ── Field Row (Source + Editable) ──────────────────────── */
 
 /* Each field row wraps source and editable */
@@ -7620,7 +7704,7 @@ h3 {
 	border-radius: var(--radius-sm, 4px);
 	cursor: pointer;
 	transition: all 0.15s ease;
-	opacity: 0.5;
+	opacity: 0.85;
 }
 
 .btn-copy-source:hover {
@@ -7691,7 +7775,17 @@ h3 {
 	height: 100%;
 	background: var(--color-success, #1b7a3d);
 	border-radius: 3px;
-	transition: width 0.3s ease;
+	transition:
+		width 0.3s ease,
+		background-color 0.3s ease;
+}
+
+.translation-progress-fill.level-danger {
+	background: var(--color-danger, #dc2626);
+}
+
+.translation-progress-fill.level-warning {
+	background: var(--color-warning, #f59e0b);
 }
 
 .translation-progress-bar .translation-progress-label {
@@ -7709,12 +7803,13 @@ h3 {
 		padding: var(--space-8px);
 	}
 
+	/* T4-2: Keep source above editable on mobile */
 	.field-source {
-		order: 2;
+		order: 1;
 	}
 
 	.field-editable {
-		order: 1;
+		order: 2;
 	}
 
 	.translation-source-header .btn {
@@ -7741,6 +7836,31 @@ h3 {
 		height: 20px;
 		font-size: 10px;
 	}
+
+	/* T4-2: Accordion-style field rows on very small screens */
+	.field-row {
+		grid-template-columns: 1fr;
+		gap: var(--space-8px);
+	}
+
+	.field-source {
+		background: var(--color-bg-secondary, #f9fafb);
+		padding: var(--space-6px) var(--space-8px);
+		border-radius: var(--radius-sm, 4px);
+		border-left: 3px solid var(--color-primary, #000000);
+	}
+
+	.field-editable {
+		padding: var(--space-8px) 0;
+	}
+
+	/* Sticky source panel header on mobile */
+	.translation-source-header {
+		position: sticky;
+		top: 0;
+		z-index: 10;
+		box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+	}
 }
 
 /* ── In-Progress Locale Tab ─────────────────────────────── */
@@ -7762,4 +7882,36 @@ h3 {
 
 .translation-badge.in-progress:hover {
 	background: rgba(180, 83, 9, 0.2);
+}
+
+/* ── T4-3: Collection Translation Coverage Badge ─────────── */
+
+.translation-coverage-badge {
+	display: flex;
+	align-items: center;
+	gap: var(--space-6px);
+	padding: var(--space-6px) var(--space-10px);
+	margin-top: var(--space-8px);
+	border-radius: var(--radius-sm, 4px);
+	font-size: var(--font-size-xs, 12px);
+	background: rgba(34, 197, 94, 0.1);
+	color: var(--color-success, #16a34a);
+}
+
+.translation-coverage-badge.level-danger {
+	background: rgba(239, 68, 68, 0.1);
+	color: var(--color-danger, #dc2626);
+}
+
+.translation-coverage-badge.level-warning {
+	background: rgba(180, 83, 9, 0.1);
+	color: var(--color-warning, #b45309);
+}
+
+.translation-coverage-icon {
+	font-size: 14px;
+}
+
+.translation-coverage-text {
+	font-weight: var(--font-weight-semibold, 600);
 }

@@ -527,6 +527,13 @@ class ApiClient {
 		});
 	}
 
+	// T4-3: Get translation coverage for all collections
+	async getCollectionCoverage() {
+		return this.get(
+			this.path("/api/locales/translations.php") + "?type=collections",
+		);
+	}
+
 	async bulkCreatePageTranslations(items, targetLocale) {
 		return this.post(this.path("/api/pages/bulk-translate.php"), {
 			items: JSON.stringify(items),

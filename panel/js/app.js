@@ -294,6 +294,7 @@
 		const blueprint = col.blueprint || {};
 		const entryCount = col.entryCount ?? null;
 		const mode = options.mode || "collection";
+		const coverage = options.coverage || null;
 
 		let metaHtml = "";
 		if (entryCount !== null) {
@@ -378,7 +379,12 @@
 																}
                             </div>
                         </div>
-                        <div class="meta">${metaHtml}</div>
+                    		<div class="meta">${metaHtml}</div>
+                    		${coverage ? `
+                            <div class="translation-coverage-badge ${coverage.coverage_percent === 100 ? 'level-complete' : coverage.coverage_percent >= 30 ? 'level-warning' : 'level-danger'}">
+                                <span class="translation-coverage-icon">🌐</span>
+                                <span class="translation-coverage-text">${coverage.coverage_percent}% translated</span>
+                            </div>` : ""}
                         <div class="actions">
                             <a href="#/collections/${escapeHtml(name)}" class="btn btn-sm btn-outline">Entries</a>
                             ${store.can("entry.create") ? `<a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-sm btn-primary">New Entry</a>` : ""}
@@ -4183,8 +4189,12 @@
 				"$1" + ariaDescribedby,
 			);
 		}
+		// T2-4: Resolve locale-specific label
+		const currentLocale = store.get("currentLocale") || "en";
+		const localeLabelKey = "label_" + currentLocale;
+		const resolvedLabel = schema[localeLabelKey] ?? schema.label ?? name;
 		return `<div class="form-field${widthClass}">
-            <label for="field-${escapeHtml(name)}">${escapeHtml(schema.label)} ${requiredMark}</label>
+            <label for="field-${escapeHtml(name)}">${escapeHtml(resolvedLabel)} ${requiredMark}</label>
             ${enhancedInput}
             ${helpText}
         </div>`;
@@ -4240,6 +4250,7 @@
 	}
 
 	// Expose globally for component scripts (entryEditor.js)
+	window.generateFieldHtml = generateFieldHtml;
 	window.generateFieldsHtml = generateFieldsHtml;
 
 	// ── Collection Routes ────────────────────────────────────
@@ -4273,6 +4284,19 @@
 
 		const collections = store.get("collections") || [];
 
+		// T4-3: Load collection translation coverage data
+		const collectionCoverageMap = {};
+		try {
+			const coverageRes = await api.getCollectionCoverage();
+			if (coverageRes?.success && coverageRes.data?.items) {
+				for (const item of coverageRes.data.items) {
+					collectionCoverageMap[item.name] = item;
+				}
+			}
+		} catch (err) {
+			// Non-critical — badge will just not show
+		}
+
 		let html = `
             <div class="page-list-header">
                 <h3>All Collections (${collections.length})</h3>
@@ -4289,7 +4313,8 @@
                 </div>`;
 		} else {
 			collections.forEach((col) => {
-				html += renderCollectionCard(col, { mode: "collection" });
+				const coverage = collectionCoverageMap[col.name] || null;
+				html += renderCollectionCard(col, { mode: "collection", coverage });
 			});
 		}
 
@@ -4339,8 +4364,23 @@
 					.map((locale) => {
 						const trans = translations[locale.code] || {};
 						const exists = trans.exists === true;
-						const title = `${locale.name} (${locale.code})`;
-						return `<span class="translation-badge ${exists ? "translated" : "missing"}" title="${escapeHtml(title)}" onclick="switchEntryLocale('${escapeHtml(name)}','${escapeHtml(entry.slug || entry.id || "")}','${locale.code}')">${exists ? "●" : "○"}</span>`;
+						// T2-1: Three-state badge with completion percentage
+						const pct = trans.completion_percent ?? 0;
+						let indicator, badgeClass, statusText;
+						if (exists && pct === 100) {
+							indicator = "●";
+							badgeClass = "translated";
+							statusText = `${locale.name} (${locale.code}) — Translated`;
+						} else if (exists && pct > 0) {
+							indicator = "◆";
+							badgeClass = "in-progress";
+							statusText = `${locale.name} (${locale.code}) — ${pct}% complete`;
+						} else {
+							indicator = "○";
+							badgeClass = "missing";
+							statusText = `${locale.name} (${locale.code}) — Not translated`;
+						}
+						return `<span class="translation-badge ${badgeClass}" title="${escapeHtml(statusText)}" onclick="switchEntryLocale('${escapeHtml(name)}','${escapeHtml(entry.slug || entry.id || "")}','${locale.code}')">${indicator}</span>`;
 					})
 					.join("") +
 				"</div>"
@@ -4857,20 +4897,35 @@
                                     </td>
                                     ${localeCodes
 																			.map((code) => {
+																				// T1-2: Handle both old boolean and new object format
+																				const trans = translations[code];
 																				const exists =
-																					translations[code] === true;
+																					trans === true ||
+																					(trans && trans.exists === true);
+																				const pct =
+																					typeof trans === "object"
+																						? (trans.completion_percent ?? 0)
+																						: 100;
 																				const loc = locales[code];
+																				// T2-1: Show in-progress indicator for partial translations
+																				let badgeClass, inner;
+																				if (exists && pct === 100) {
+																					badgeClass =
+																						"translation-status-badge exists";
+																					inner = `<span class="translation-checkmark">✓</span>
+                                                       <button class="btn btn-xs btn-link" onclick="event.stopPropagation();editExistingTranslation('${escapeHtml(collectionName)}','${escapeHtml(item.slug)}','${code}')" title="Edit ${escapeHtml(loc.name || code)} translation">Edit</button>`;
+																				} else if (exists && pct > 0) {
+																					badgeClass =
+																						"translation-status-badge in-progress";
+																					inner = `<span class="translation-checkmark">◆</span> ${pct}%
+                                                       <button class="btn btn-xs btn-link" onclick="event.stopPropagation();editExistingTranslation('${escapeHtml(collectionName)}','${escapeHtml(item.slug)}','${code}')" title="Edit ${escapeHtml(loc.name || code)} translation">Edit</button>`;
+																				} else {
+																					badgeClass =
+																						"translation-status-badge missing";
+																					inner = `<span class="translation-dash">—</span>`;
+																				}
 																				return `<td class="translation-cell">
-                                            ${
-																							exists
-																								? `<span class="translation-status-badge exists" title="${escapeHtml(loc.name || code)} translation exists — Click to edit">
-                                                       <span class="translation-checkmark">✓</span>
-                                                       <button class="btn btn-xs btn-link" onclick="event.stopPropagation();editExistingTranslation('${escapeHtml(collectionName)}','${escapeHtml(item.slug)}','${code}')" title="Edit ${escapeHtml(loc.name || code)} translation">Edit</button>
-                                                   </span>`
-																								: `<span class="translation-status-badge missing" title="Missing ${escapeHtml(loc.name || code)} translation">
-                                                       <span class="translation-dash">—</span>
-                                                   </span>`
-																						}
+                                            <span class="${badgeClass}" title="${escapeHtml(loc.name || code)} — ${exists ? (pct === 100 ? "Translated" : pct + "% complete") : "Not translated"}">${inner}</span>
                                         </td>`;
 																			})
 																			.join("")}
@@ -6442,12 +6497,24 @@
 
 			if (result?.success) {
 				markClean();
-				showToast(
-					entryId
-						? "Entry updated successfully."
-						: "Entry created successfully.",
-					"success",
-				);
+				const currentLocale = store.get("currentLocale") || "en";
+				const defaultLocale = store.get("defaultLocale") || "en";
+				const availableLocales = store.get("availableLocales") || [];
+				if (entryId && currentLocale !== defaultLocale) {
+					// Translation save — show locale-specific toast
+					const localeObj = availableLocales.find(
+						(l) => l.code === currentLocale,
+					);
+					const localeName = localeObj?.name || currentLocale;
+					showToast(`Translation for ${localeName} saved.`, "success");
+				} else {
+					showToast(
+						entryId
+							? "Entry updated successfully."
+							: "Entry created successfully.",
+						"success",
+					);
+				}
 				router.navigate("#/collections/" + collectionName);
 			} else {
 				// Display validation errors

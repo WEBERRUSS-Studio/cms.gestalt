@@ -23,6 +23,13 @@ if ($request->method() !== 'POST' && $request->method() !== 'DELETE') {
 
 Csrf::require();
 
+// Rate limit: 10 attempts per 15 minutes (strict — user deletion is sensitive)
+if (!RateLimiter::attempt('user-delete', 10, 900)) {
+    http_response_code(429);
+    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
+    exit;
+}
+
 $username = Sanitizer::string($request->post('username', ''), 64);
 
 if ($username === '') {

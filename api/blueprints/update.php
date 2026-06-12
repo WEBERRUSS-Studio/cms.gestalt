@@ -23,6 +23,13 @@ if ($request->method() !== 'POST') {
 
 Csrf::require();
 
+// Rate limit: 30 attempts per 60 seconds
+if (!RateLimiter::attempt('blueprint-update', 30, 60)) {
+    http_response_code(429);
+    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
+    exit;
+}
+
 $name = Sanitizer::slug($request->post('collection', ''));
 $blueprintJson = $request->post('blueprint', null);
 

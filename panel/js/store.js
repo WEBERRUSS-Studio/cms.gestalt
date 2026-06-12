@@ -37,6 +37,9 @@ class Store {
 
 		this.listeners = [];
 
+		// PB-1: Entry cache for translation data (collection → Map of entryId/locale → data)
+		this._entryCache = {};
+
 		this.permissions = {
 			admin: [
 				"page.view",
@@ -587,6 +590,32 @@ class Store {
 
 		const currentLocale = this.state.currentLocale;
 		const defaultLocale = this.state.defaultLocale || "en";
+
+		// PB-1: Check cache first
+		const cacheKey = entryId + "/" + currentLocale;
+		if (this._entryCache[collectionName]?.has(cacheKey)) {
+			const cached = this._entryCache[collectionName].get(cacheKey);
+			// Move to end for LRU
+			this._entryCache[collectionName].delete(cacheKey);
+			this._entryCache[collectionName].set(cacheKey, cached);
+
+			const defaultCacheKey = entryId + "/" + defaultLocale;
+			let defaultEntry = null;
+			if (
+				currentLocale !== defaultLocale &&
+				this._entryCache[collectionName]?.has(defaultCacheKey)
+			) {
+				defaultEntry = this._entryCache[collectionName].get(defaultCacheKey);
+			}
+
+			this.update({
+				currentEntry: cached,
+				defaultEntry: defaultEntry,
+				loading: false,
+			});
+			return cached;
+		}
+
 		let res = null;
 
 		// Try current locale first
@@ -637,6 +666,29 @@ class Store {
 				} catch (e) {
 					// Default entry might not exist, that's ok
 				}
+			}
+
+			// PB-1: Store in cache with LRU eviction
+			const MAX_CACHE = 10;
+			if (!this._entryCache[collectionName]) {
+				this._entryCache[collectionName] = new Map();
+			}
+			const cacheMap = this._entryCache[collectionName];
+
+			// Evict oldest entries if over limit
+			while (cacheMap.size >= MAX_CACHE) {
+				const firstKey = cacheMap.keys().next().value;
+				cacheMap.delete(firstKey);
+			}
+
+			cacheMap.set(entryId + "/" + currentLocale, entry);
+			if (defaultEntry && currentLocale !== defaultLocale) {
+				// Re-check and evict for default entry too
+				while (cacheMap.size >= MAX_CACHE) {
+					const firstKey = cacheMap.keys().next().value;
+					cacheMap.delete(firstKey);
+				}
+				cacheMap.set(entryId + "/" + defaultLocale, defaultEntry);
 			}
 
 			this.update({
@@ -692,6 +744,13 @@ class Store {
 			};
 			const res = await api.updateEntry(collectionName, entryId, payload);
 			if (res.success) {
+				// PB-1: Invalidate cache on save
+				const currentLocale = this.state.currentLocale;
+				if (this._entryCache[collectionName]) {
+					this._entryCache[collectionName].delete(
+						entryId + "/" + currentLocale,
+					);
+				}
 				await this.loadCollection(collectionName);
 				this.set("loading", false);
 				return res;
