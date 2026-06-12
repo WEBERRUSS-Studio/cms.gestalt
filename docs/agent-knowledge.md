@@ -7,23 +7,12 @@
 
 ## 🎯 Aktuelle Priorität
 
-### Week 1 (Sofort):
-1. api/pages/create.php - CSRF + Error Handling
-2. api/pages/delete.php - CSRF + Error Handling
-3. api/pages/index.php - CSRF + Error Handling
-4. api/files/delete.php - CSRF + Error Handling
-5. api/files/upload.php - CSRF + Error Handling
-6. api/cache.php - CSRF + Error Handling
+> ⚠️ **Hinweis**: CSRF-Audit wurde durchgeführt. Prüfe `audits/current/csrf-error-handling-audit.md` für den aktuellen Status.
 
-### Week 2:
-7. api/collections/*.php - CSRF + Error Handling
-8. api/plugins/*.php - CSRF + Error Handling
-9. core/update/updater.php - Cache Invalidation
-
-### Week 3:
-10. Rate Limiting Standardisierung
-11. Input Validation Hinzufügen
-12. Logging Best Practices
+### CSRF + Error Handling
+- Siehe Audit-Datei für Details
+- Alle POST/PUT/DELETE Endpoints benötigen `Csrf::require()`
+- Kritische Operationen in try-catch Blöcken
 
 ---
 
@@ -43,7 +32,20 @@ Siehe `/workspace/audits/current/csrf-error-handling-audit.md` für Details.
 
 ---
 
-## 🤖 LlamaCPP Models
+## 🤖 LLM Models (LlamaCPP)
+
+**Provider**: llamacpp  
+**Base URL**: http://llamacpp.service/v1  
+**Konfiguration**: /root/.pi/agent/models.json
+
+### Geladen (1):
+- `qwen3.6-35b-code` - 17.3 GB, 128k Kontext, 35.5B Parameter
+
+### Entladen (21):
+- **Gemma 4:** 12b, 26b, 31b, e4b (+ think Varianten)
+- **GLM 4.7 Flash:** Standard, Code, Think
+- **GPT-OSS:** 20b, 120b (+ think Varianten)
+- **Qwen 3.6:** 27b, 35b (+ code, think, crack Varianten)
 
 **Provider:** llamacpp  
 **Base URL:** http://llamacpp.service/v1  
@@ -60,7 +62,20 @@ Siehe `/workspace/audits/current/csrf-error-handling-audit.md` für Details.
 
 ---
 
-## 🌐 Translation UI Verbesserungen
+## 🌐 Translation UI
+
+### Implementiert:
+- ✅ 409 Error Handling: Bei existierender Translation zum Edit wechseln
+- ✅ "Edit" Button in Translation-Matrix
+- ✅ "Copy from Default" Button
+- ✅ Übersetzungsfortschritt-Anzeige
+- ✅ Missing Fields Indicator
+- ✅ Default Entry im Store speichern
+
+### Dateien:
+- `panel/js/app.js` - Translation UI Logic
+- `panel/css/admin.css` - Translation UI CSS
+- `panel/js/store.js` - Default Entry Loading
 
 ### Implementiert:
 - ✅ 409 Error Handling: Bei existierender Translation zum Edit wechseln
@@ -78,6 +93,8 @@ Siehe `/workspace/audits/current/csrf-error-handling-audit.md` für Details.
 ---
 
 ## 📁 Projektstruktur
+
+Siehe AGENTS.md für vollständige Verzeichnisstruktur.
 
 ```
 /workspace/
@@ -105,23 +122,11 @@ Siehe `/workspace/audits/current/csrf-error-handling-audit.md` für Details.
 ## 🔧 Git Workflow
 
 **Branch:** `main-development`  
-**Commands:**
+**Remote:** `origin` → `http://LAN-HOST:3022/daniel/gestalt.git`
+
 ```bash
-git add -A
-git commit -m "feat: <message>"
+git add -A && git commit -m "<conventional-commit>"
 git push origin main-development
-```
-
----
-
-## 📝 Commit Message Convention
-
-```
-feat: <description>
-fix: <description>
-refactor: <description>
-test: <description>
-docs: <description>
 ```
 
 ---
@@ -129,7 +134,7 @@ docs: <description>
 ## ⚠️ Wichtige Erinnerungen
 
 1. **CSRF Protection:** Alle POST/PUT/DELETE Endpoints müssen `Csrf::require()` haben
-2. **Error Handling:** Alle kritischen Operationen müssen in try-catch Blöcke
+2. **Error Handling:** Alle kritischen Operationen in try-catch Blöcke
 3. **Rate Limiting:** API Endpoints sollten Rate Limiting haben
 4. **Input Validation:** Alle POST Endpoints sollten Validation haben
 5. **Cache Invalidation:** Nach Updates muss Cache geleert werden
@@ -138,12 +143,11 @@ docs: <description>
 
 ## 📚 Referenzen
 
-- **Vollständiges Audit:** `/workspace/audits/current/csrf-error-handling-audit.md`
-- **Translation UI Plan:** `/workspace/plans/multilingual-ui-integration.md`
-- **Codebase Rules:** `/workspace/.roo/rules/`
+- **CSRF Audit:** `/workspace/audits/current/csrf-error-handling-audit.md`
 - **Pi Models:** `/root/.pi/agent/models.json`
+- **Full Docs:** `AGENTS.md`
 
 ---
 
-**Letzte Aktualisierung:** 2026-06-11  
-**Status:** Audit abgeschlossen, bereit zur Fehlerbehebung
+**Letzte Aktualisierung:** 2026-06-12  
+**Status:** Bereinigt — Docker-Dateien entfernt, Referenzen aktualisiert

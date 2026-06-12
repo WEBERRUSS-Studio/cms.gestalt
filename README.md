@@ -1,140 +1,113 @@
-# Flat-File CMS - Entwicklungsumgebung
+# gestalt CMS — Flat-File Content Management System
 
-## 🚀 Schnellstart
+**gestalt** ist ein PHP-basiertes Flat-File CMS ohne Datenbank. Alle Inhalte leben als Markdown-Dateien.
 
-### 1. Docker starten
-```bash
-docker compose up -d
-```
+## Stack
 
-### 2. Im Browser öffnen
-- **Web:** http://localhost:8080
-- **phpMyAdmin:** http://localhost:8081
-- **MailHog UI:** http://localhost:8025
+| Komponente | Technologie |
+|------------|-------------|
+| **PHP** | 8.2+ (Apache) |
+| **Speicher** | Markdown + YAML (keine Datenbank) |
+| **Frontend** | Reines PHP (kein Twig/Framework) |
+| **Admin Panel** | Vanilla JS SPA (kein Build-Step) |
+| **API** | REST-Endpoints mit Session-Auth |
 
-### 3. Container Shell
-```bash
-docker compose exec web bash
-```
+## Entwicklungsumgebung
 
-### 4. Composer Dependencies
-```bash
-docker compose exec web composer install
-```
+Der Apache-Server läuft **ausserhalb** des Containers:
 
-### 5. Stoppen
-```bash
-docker compose down
-```
+| URL | Beschreibung |
+|-----|-------------|
+| `http://LAN-HOST:8080/gestalt-dev/` | Frontend |
+| `http://LAN-HOST:8080/gestalt-dev/panel/` | Admin Panel |
+| `http://LAN-HOST:8080/gestalt-dev/api/` | REST API |
 
-### 6. Stoppen + Daten löschen
-```bash
-docker compose down -v
-```
+**Login**: admin / admin123
 
----
+## Browser Automation
 
-## 📁 Verzeichnisstruktur
-
-```
-project/
-├── public/              # Web-root (Apache DocumentRoot)
-│   ├── index.php        # Frontend Entry Point
-│   └── .htaccess        # URL-Rewriting & Security
-├── content/             # Flat-File Inhalte (Markdown)
-│   ├── pages/           # Seiten
-│   ├── blog/            # Blog-Einträge
-│   └── media/           # Medien
-├── templates/           # Twig Templates
-│   ├── partials/        # Parts (header, footer, etc.)
-│   └── blocks/          # Content-Blöcke
-├── assets/              # Statische Dateien
-│   ├── css/
-│   ├── js/
-│   └── images/
-├── src/                 # PHP Source-Code
-├── config/              # Konfiguration
-├── scripts/             # Hilfs-Skripte
-│   └── deploy.sh        # Deploy zu Remote-Server
-├── docker/
-│   └── db/init/         # Datenbank-Initialisierung
-├── docker-compose.yml   # Docker Konfiguration
-├── Dockerfile           # Web-Server Image
-├── .env                 # Umgebungsvariablen
-└── .gitignore
-```
-
----
-
-## 🔧 Docker Services
-
-| Service | Port | Beschreibung |
-|---------|------|-------------|
-| **web** | 8080 | PHP 8.3 + Apache (mit Xdebug) |
-| **db** | 3306 | MySQL 8.0 |
-| **phpmyadmin** | 8081 | Datenbankverwaltung |
-| **mailhog** | 1025 / 8025 | E-Mail Testing |
-
----
-
-## 📦 Deploy zum Server
+Ein Headless Chrome (Puppeteer) steht unter `http://chrome-host:3000` zur Verfügung:
 
 ```bash
-# Nach Dev-Server
-REMOTE_HOST=dev.example.com REMOTE_USER=www ./scripts/deploy.sh dev
+# Screenshot
+curl -s -X POST http://chrome-host:3000/screenshot \
+  -H 'Content-Type: application/json' \
+  -d '{"url":"http://LAN-HOST:8080/gestalt-dev/"}' -o /tmp/shot.png
 
-# Nach Staging
-REMOTE_HOST=staging.example.com REMOTE_USER=www ./scripts/deploy.sh staging
+# Gerendertes HTML (nach JS-Ausführung)
+curl -s -X POST http://chrome-host:3000/content \
+  -H 'Content-Type: application/json' \
+  -d '{"url":"http://LAN-HOST:8080/gestalt-dev/"}'
 
-# Nach Production
-REMOTE_HOST=example.com REMOTE_USER=www ./scripts/deploy.sh production
+# JS-Code ausführen (Puppeteer)
+curl -s -X POST http://chrome-host:3000/function \
+  -H 'Content-Type: application/json' \
+  -d '{"code":"module.exports = async ({ page }) => { await page.goto(\"http://LAN-HOST:8080/gestalt-dev/\"); return { type: \"json\", data: await page.title() }; };"}'
 ```
 
----
+## Schnellstart
 
-## 🐛 Debugging
+### PHPUnit Tests
 
-### Xdebug mit VS Code
-1. Installiere die **PHP Debug** Extension
-2. Erstelle `.vscode/launch.json`:
-```json
-{
-    "version": "0.2.0",
-    "configurations": [
-        {
-            "name": "Listen for Xdebug",
-            "type": "php",
-            "request": "launch",
-            "port": 9003,
-            "pathMappings": {
-                "/var/www/html": "${workspaceFolder}"
-            }
-        }
-    ]
-}
-```
-
-### Log-Dateien
 ```bash
-docker compose logs -f web
-docker compose logs -f db
+# Alle Tests
+php vendor/bin/phpunit
+
+# Einzeltest
+php vendor/bin/phpunit --filter=testGetSimple
+
+# Einzelne Datei
+php vendor/bin/phpunit tests/core/utils/ArrTest.php
 ```
 
----
+### PHP-Klassen testen (inline)
 
-## 🔑 Standard-Zugangsdaten
+```bash
+cd /workspace && php -r '
+define("BASE_PATH", "/workspace");
+require_once "tests/bootstrap.php";
+echo json_encode(Collection::all(), JSON_PRETTY_PRINT);
+'
+```
 
-| Service | User | Password |
-|---------|------|----------|
-| MySQL Root | root | rootpass |
-| MySQL Database | mysite | secret |
-| phpMyAdmin | root | rootpass |
+## Projektstruktur
 
----
+```
+/workspace/
+├── api/                    # REST API Endpoints
+├── core/                   # PHP Core (gestalt\ namespace)
+├── content/                # Flat-File Content (Markdown)
+├── panel/                  # Admin Panel SPA
+├── site/                   # Templates, Snippets, Translations
+├── tests/                  # PHPUnit Tests
+├── uploads/                # User-Uploads
+├── media/                  # Medien-Assets
+├── .cache/                 # Runtime Cache
+├── .logs/                  # Log-Dateien
+├── composer.json           # Dependencies
+└── phpunit.xml             # PHPUnit Konfiguration
+```
 
-## 📝 Konfiguration anpassen
+## Git Workflow
 
-Bearbeite die `.env`-Datei für:
-- Ports
-- Datenbank-Zugangsdaten
-- Projekt-Name
+```bash
+git add -A && git commit -m "feat: <description>"
+git push origin main-development
+```
+
+- **Branch**: `main-development`
+- **Remote**: `origin` → `http://LAN-HOST:3022/daniel/gestalt.git`
+- **Conventional Commits**: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`
+
+## Sicherheit
+
+- **CSRF**: Token-basiert (`Csrf::validate()`)
+- **Auth**: Session-basiert mit Timeout-Checks
+- **Rate Limiting**: API-Ratenbegrenzung
+- **Path Validation**: Verhindert Directory Traversal
+- **Sanitizer**: Input/Output Sanitization
+- **Security Headers**: `Headers::security()`
+
+## Credits
+
+Entwickelt mit 💖 für gestaltpark
