@@ -32,11 +32,14 @@ class Html
                     $attrString .= ' ' . $key;
                 }
             } else {
-                $attrString .= ' ' . $key . '="' . self::e((string)$value) . '"';
+                $attrString .= ' ' . $key . '="' . htmlspecialchars((string)$value, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '"';
             }
         }
 
         if ($selfClosing) {
+            if ($attrString === '') {
+                return "<{$tag} />";
+            }
             return "<{$tag}{$attrString}>";
         }
 
@@ -53,7 +56,7 @@ class Html
      */
     public static function link(string $url, string $text = '', array $attributes = []): string
     {
-        $attributes['href'] = self::e($url);
+        $attributes['href'] = $url;
         return self::tag('a', $text, $attributes);
     }
 
@@ -67,9 +70,9 @@ class Html
      */
     public static function image(string $src, ?string $alt = '', array $attributes = []): string
     {
-        $attributes['src'] = self::e($src);
-        if ($alt !== null) {
-            $attributes['alt'] = self::e($alt);
+        $attributes['src'] = $src;
+        if ($alt !== null && $alt !== '') {
+            $attributes['alt'] = $alt;
         }
         return self::tag('img', '', $attributes, true);
     }
@@ -84,7 +87,7 @@ class Html
     public static function style(string $href, array $attributes = []): string
     {
         $attributes['rel'] = 'stylesheet';
-        $attributes['href'] = self::e($href);
+        $attributes['href'] = $href;
         return self::tag('link', '', $attributes, true);
     }
 
@@ -97,10 +100,23 @@ class Html
      */
     public static function script(?string $src = null, array $attributes = []): string
     {
-        if ($src !== null) {
-            $attributes['src'] = self::e($src);
+        if ($src === null) {
+            return self::tag('script', '', $attributes);
         }
-        return self::tag('script', $src ?? '', $attributes);
+
+        // Determine if $src is a URL/file path or inline content
+        // Inline content typically contains semicolons, quotes, or parentheses
+        // that wouldn't appear in a simple file path
+        $looksLikeInline = preg_match('/[();"\'{}\[\]]/', $src);
+
+        if (!$looksLikeInline) {
+            // Treat as URL/file path - use as src attribute
+            $attributes['src'] = $src;
+            return self::tag('script', '', $attributes);
+        }
+
+        // Treat as inline content - no escaping needed
+        return self::tag('script', $src, $attributes);
     }
 
     /**
@@ -114,7 +130,7 @@ class Html
     public static function openForm(string $action, string $method = 'POST', array $attributes = []): string
     {
         $attributes['method'] = 'POST';
-        $attributes['action'] = self::e($action);
+        $attributes['action'] = $action;
 
         // Add method spoofing for PUT, PATCH, DELETE
         $method = strtoupper($method);
@@ -129,7 +145,7 @@ class Html
                     $attrString .= ' ' . $key;
                 }
             } else {
-                $attrString .= ' ' . $key . '="' . self::e((string)$value) . '"';
+                $attrString .= ' ' . $key . '="' . htmlspecialchars((string)$value, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '"';
             }
         }
 
@@ -160,7 +176,7 @@ class Html
         $attributes['type'] = $type;
         $attributes['name'] = $name;
         if ($value !== null) {
-            $attributes['value'] = self::e($value);
+            $attributes['value'] = (string)$value;
         }
         return self::tag('input', '', $attributes, true);
     }
@@ -176,7 +192,7 @@ class Html
     public static function textarea(string $name, string $content = '', array $attributes = []): string
     {
         $attributes['name'] = $name;
-        return self::tag('textarea', self::e($content), $attributes);
+        return self::tag('textarea', htmlspecialchars($content, ENT_QUOTES | ENT_HTML5, 'UTF-8'), $attributes);
     }
 
     /**
@@ -191,16 +207,16 @@ class Html
     public static function select(string $name, array $options, mixed $selected = null, array $attributes = []): string
     {
         $attributes['name'] = $name;
-        
+
         $html = '';
         foreach ($options as $optionValue => $optionLabel) {
             $label = is_array($optionLabel) ? ($optionLabel['label'] ?? '') : $optionLabel;
             $value = is_array($optionLabel) ? ($optionLabel['value'] ?? $label) : $optionValue;
-            $optAttrs = ['value' => self::e($value)];
+            $optAttrs = ['value' => (string)$value];
             if ($selected !== null && (string)$selected === (string)$value) {
                 $optAttrs['selected'] = 'selected';
             }
-            $html .= self::tag('option', self::e($label), $optAttrs);
+            $html .= self::tag('option', (string)$label, $optAttrs);
         }
 
         return self::tag('select', $html, $attributes);
@@ -224,17 +240,18 @@ class Html
     public static function ul(array $items, int $depth = 0): string
     {
         $html = "\n" . str_repeat('  ', $depth) . '<ul>' . "\n";
-        
+
         foreach ($items as $item) {
             if (isset($item['children'])) {
                 $html .= str_repeat('  ', $depth) . '  <li>';
-                $html .= self::e($item['label']);
+                $html .= htmlspecialchars($item['label'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8');
                 $html .= self::ul($item['children'], $depth + 1);
                 $html .= str_repeat('  ', $depth) . '  </li>' . "\n";
             } else {
                 $url = isset($item['url']) ? $item['url'] : '#';
                 $active = isset($item['active']) && $item['active'] ? ' class="active"' : '';
-                $html .= str_repeat('  ', $depth) . '  <li' . $active . '>' . self::link($url, self::e($item['label'])) . "</li>\n";
+                $label = htmlspecialchars($item['label'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $html .= str_repeat('  ', $depth) . '  <li' . $active . '>' . self::link($url, $label) . "</li>\n";
             }
         }
 

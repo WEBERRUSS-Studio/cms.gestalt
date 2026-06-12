@@ -81,7 +81,7 @@ $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="<?= htmlspecialchars($csrfToken, ENT_QUOTES | ENT_HTML5) ?>">
     <title>Admin Panel - gestalt</title>
-    <link rel="stylesheet" href="<?= htmlspecialchars($panelBaseUrl . '/css/admin.css', ENT_QUOTES | ENT_HTML5) ?>">
+    <link rel="stylesheet" href="<?= htmlspecialchars($panelBaseUrl . '/css/admin.css?v=' . filemtime(__DIR__ . '/css/admin.css'), ENT_QUOTES | ENT_HTML5) ?>">
     <!-- FOUC prevention: sync data-theme from localStorage before paint -->
     <script>(function(){var t=localStorage.getItem('gestalt-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);})();</script>
 </head>
@@ -229,7 +229,10 @@ $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
     <script src="<?= htmlspecialchars($panelBaseUrl . '/assets/lucide.min.js', ENT_QUOTES | ENT_HTML5) ?>"></script>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <?php foreach (['api', 'i18n', 'store', 'router', 'icons', 'theme', 'app'] as $js): ?>
-    <script src="<?= htmlspecialchars($panelBaseUrl . '/js/' . $js . '.js', ENT_QUOTES | ENT_HTML5) ?>"></script>
+    <script src="<?= htmlspecialchars($panelBaseUrl . '/js/' . $js . '.js?v=' . filemtime(__DIR__ . '/js/' . $js . '.js'), ENT_QUOTES | ENT_HTML5) ?>"></script>
+    <?php endforeach; ?>
+    <?php foreach (glob(__DIR__ . '/js/components/*.js') as $component): ?>
+    <script src="<?= htmlspecialchars($panelBaseUrl . '/js/components/' . basename($component) . '?v=' . filemtime($component), ENT_QUOTES | ENT_HTML5) ?>"></script>
     <?php endforeach; ?>
 </body>
 </html>

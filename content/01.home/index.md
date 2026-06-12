@@ -1,44 +1,57 @@
-=== _cta
-
-
-=== _fuir_wen
-
-
-=== _funktionen
-
-
-=== _haltung
+=== _closing
 
 
 === _hero
 
 
-=== _was
+=== _manifestation
 
 
-=== cta_headline
+=== _observation
 
 
-=== cta_sub
+=== _principles
 
 
-=== fuir_wen_text
-|
+=== closing_headline
+On form and substance.
 
-=== funktionen_text
-|
+=== closing_text
+Die Grenzen zwischen digitalem Werkzeug und kulturellem Ausdruck sind fließend. gestalt ist der Versuch, diesen Raum zu öffnen — für Redaktionen, Museen, Verlage und alle, die Inhalten eine Form geben, die ihrer Substanz entspricht.
 
-=== haltung_items
-
+Das Panel steht offen. Die Struktur ist bereit.
 
 === hero_headline
 Depth requires space.
 
-=== hero_images
+=== hero_subtitle
+gestalt.page
+
+=== manifestation_headline
+A system
+
+=== manifestation_text
+Aus dieser Perspektive ist ein editoriales System entstanden.
+
+Es basiert auf Dateien, nicht auf Datenbanken. Es arbeitet mit Markdown, nicht mit proprietären Formaten. Es setzt auf Typografie und Raum, nicht auf Dashboard-Metriken.
+
+gestalt reduziert das CMS auf das, was für die Arbeit mit Inhalten notwendig ist: eine klare Struktur, ein störungsfreies Interface, Platz für das, was gesagt werden will.
+
+=== observation_headline
+On speed and depth.
+
+=== observation_text
+Die digitale Kultur neigt zur Beschleunigung. Veröffentlichen, Aktualisieren, Archivieren — ein Kreislauf, der selten innehält.
+
+Kulturelle Arbeit aber braucht Intervalle. Den Abstand zwischen zwei Gedanken, die Stille zwischen zwei Bildern, den Atem zwischen Wort und Bedeutung.
+
+Wo Geschwindigkeit zum Standard wird, bleibt Substanz auf der Strecke. Nicht, weil sie fehlt — sondern weil ihr der Raum fehlt, sich zu zeigen.
+
+=== principles_items
 
 
-=== hero_lead
-Kultur lebt vom ständigen Dialog zwischen Reflexion und Ausdruck. gestalt schafft den digitalen Raum für diesen Prozess. Ein editoriales System für jene, die Inhalte nicht verwalten, sondern kuratieren. Damit Substanz eine Form bekommt, die wirklich bewegt.
+=== principles_label
+The logic
 
 === slug
 home
@@ -48,6 +61,3 @@ home
 
 === title
 gestalt — CMS for substance
-
-=== was_text
-|

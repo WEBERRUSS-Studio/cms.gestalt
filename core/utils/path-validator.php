@@ -30,6 +30,8 @@ class PathValidator
         if (empty($roots)) {
             // default roots for gestalt
             $roots = [BASE_PATH, UPLOADS_DIR];
+        } elseif (is_string($roots)) {
+            $roots = [$roots];
         }
 
         self::$allowedRoots = [];
@@ -76,8 +78,13 @@ class PathValidator
 
         // Resolve to absolute path for security check
         $fullPath = $path;
-        if (!str_starts_with($path, DIRECTORY_SEPARATOR) && defined('BASE_PATH')) {
-            $fullPath = BASE_PATH . '/' . $path;
+        if (!str_starts_with($path, DIRECTORY_SEPARATOR)) {
+            if (defined('BASE_PATH')) {
+                $fullPath = BASE_PATH . '/' . $path;
+            } else {
+                // Fall back to current working directory
+                $fullPath = getcwd() . '/' . $path;
+            }
         }
 
         $resolvedPath = realpath($fullPath);
@@ -88,20 +95,54 @@ class PathValidator
             $parentDir = dirname($fullPath);
             $parentResolved = realpath($parentDir);
 
+            // If parent doesn't exist, traverse up to find an existing directory
+            while ($parentResolved === false && $parentDir !== '/' && $parentDir !== '.') {
+                $parentDir = dirname($parentDir);
+                $parentResolved = realpath($parentDir);
+            }
+
             if ($parentResolved === false) {
                 return ['valid' => false, 'message' => 'Parent directory does not exist.'];
             }
 
-            // Check against allowed roots
+            // Check against allowed roots, or fall back to BASE_PATH if defined
             if (!self::isInAllowedRoots($parentResolved, $allowedRoot)) {
+                // If a specific allowedRoot is provided, don't fall back to BASE_PATH
+                if ($allowedRoot !== null) {
+                    return ['valid' => false, 'message' => 'Path is outside the allowed directory.'];
+                }
+                // If BASE_PATH is defined and the parent is under BASE_PATH, allow it
+                if (defined('BASE_PATH')) {
+                    $baseResolved = realpath(BASE_PATH);
+                    if ($baseResolved !== false && (
+                        str_starts_with($parentResolved, $baseResolved . DIRECTORY_SEPARATOR) ||
+                        $parentResolved === $baseResolved
+                    )) {
+                        return ['valid' => true, 'sanitizedPath' => rtrim($fullPath, '/') . '/' . basename($sanitized)];
+                    }
+                }
                 return ['valid' => false, 'message' => 'Path is outside the allowed directory.'];
             }
 
             return ['valid' => true, 'sanitizedPath' => $parentResolved . '/' . basename($sanitized)];
         }
 
-        // Check against allowed roots
+        // Check against allowed roots, or fall back to BASE_PATH if defined
         if (!self::isInAllowedRoots($resolvedPath, $allowedRoot)) {
+            // If a specific allowedRoot is provided, don't fall back to BASE_PATH
+            if ($allowedRoot !== null) {
+                return ['valid' => false, 'message' => 'Path is outside the allowed directory.'];
+            }
+            // If BASE_PATH is defined and the resolved path is under BASE_PATH, allow it
+            if (defined('BASE_PATH')) {
+                $baseResolved = realpath(BASE_PATH);
+                if ($baseResolved !== false && (
+                    str_starts_with($resolvedPath, $baseResolved . DIRECTORY_SEPARATOR) ||
+                    $resolvedPath === $baseResolved
+                )) {
+                    return ['valid' => true, 'sanitizedPath' => $resolvedPath];
+                }
+            }
             return ['valid' => false, 'message' => 'Path is outside the allowed directory.'];
         }
 
@@ -121,6 +162,9 @@ class PathValidator
 
         // Normalize directory separators (Windows to Unix)
         $path = str_replace('\\', '/', $path);
+
+        // Trim whitespace
+        $path = trim($path);
 
         // Extract only the basename component for file operations
         // This prevents any path traversal in filename fields
@@ -149,8 +193,9 @@ class PathValidator
             return implode('/', $safeParts);
         }
 
-        // Single filename - sanitize it
-        return basename($path);
+        // Single filename - sanitize it by removing unsafe characters
+        $result = preg_replace('/[^a-zA-Z0-9_\-\.]/', '', $path);
+        return $result ?? '';
     }
 
     /**
@@ -181,7 +226,11 @@ class PathValidator
         }
 
         foreach (self::$allowedRoots as $root) {
-            if (str_starts_with($resolvedPath, $root)) {
+            // Remove trailing separator for comparison
+            $rootClean = rtrim($root, '/\\');
+            if (str_starts_with($resolvedPath, $root) ||
+                str_starts_with($resolvedPath, $rootClean . DIRECTORY_SEPARATOR) ||
+                $resolvedPath === $rootClean) {
                 return true;
             }
         }
@@ -206,26 +255,31 @@ class PathValidator
         if (strpos($path, '..') !== false) {
             return false;
         }
-        if (strpos($path, '/./') !== false || $path === './' || str_ends_with($path, '/.')) {
+        if (strpos($path, '/./') !== false || str_ends_with($path, '/.')) {
             return false;
         }
         if (strpos($path, '/../') !== false || str_starts_with($path, '../')) {
+            return false;
+        }
+        // Reject standalone '.' or '..' as path components
+        if ($path === '.' || $path === '..') {
             return false;
         }
         if (stripos($path, '\\..\\') !== false) {
             return false;
         }
 
-        // URL-encoded patterns: only match when they appear as standalone encoded sequences,
-        // not as substrings of legitimate filenames (e.g. "file-v2e-test" should NOT match "%2e").
-        if (preg_match('/(?:^|[^a-z0-9])%2e(?:[^a-z0-9]|$)/i', $path)) {
-            return false; // URL-encoded dot
+        // URL-encoded patterns - decode and check for dangerous sequences
+        $decoded = rawurldecode($path);
+        if ($decoded !== $path) {
+            // Path contains URL encoding - check the decoded version for dangerous patterns
+            if (strpos($decoded, '..') !== false || strpos($decoded, '/') !== false || strpos($decoded, '\\') !== false) {
+                return false;
+            }
         }
-        if (preg_match('/(?:^|[^a-z0-9])%2f(?:[^a-z0-9]|$)/i', $path)) {
-            return false; // URL-encoded forward slash
-        }
-        if (preg_match('/(?:^|[^a-z0-9])%5c(?:[^a-z0-9]|$)/i', $path)) {
-            return false; // URL-encoded backslash
+        // Also check for raw URL-encoded dangerous sequences
+        if (preg_match('/%2[eE]/', $path) || preg_match('/%2[fF]/', $path) || preg_match('/%5[cC]/', $path)) {
+            return false;
         }
 
         return true;
@@ -258,14 +312,11 @@ class PathValidator
             return ['valid' => false, 'message' => 'Hidden files are not allowed.'];
         }
 
-        // Prevent double extensions that could be dangerous
+        // Check that no filename part (split by dot) is longer than 50 characters
         $parts = explode('.', $filename);
-        if (count($parts) > 2) {
-            // Check if any part looks suspicious
-            foreach ($parts as $part) {
-                if (strlen($part) > 50 || preg_match('/[<>:"|?*]/', $part)) {
-                    return ['valid' => false, 'message' => 'Invalid filename.'];
-                }
+        foreach ($parts as $part) {
+            if (strlen($part) > 50) {
+                return ['valid' => false, 'message' => 'Filename part is too long.'];
             }
         }
 
@@ -285,10 +336,32 @@ class PathValidator
             return ['valid' => false, 'message' => 'Directory cannot be empty.'];
         }
 
-        // Only allow safe characters in directory names
+        // Only allow safe characters in directory names (no dots)
         $dirname = basename($directory);
         if (!preg_match('/^[a-zA-Z0-9_\-]+$/', $dirname)) {
             return ['valid' => false, 'message' => 'Directory name contains invalid characters.'];
+        }
+
+        // If an allowedRoot is provided, validate the full path relative to it
+        if ($allowedRoot !== null) {
+            $fullPath = rtrim($allowedRoot, '/\\') . '/' . $directory;
+            // For validateDirectory, require the directory to actually exist
+            if (!is_dir($fullPath)) {
+                return ['valid' => false, 'message' => 'Directory does not exist.'];
+            }
+            $resolved = realpath($fullPath);
+            if ($resolved === false) {
+                return ['valid' => false, 'message' => 'Directory could not be resolved.'];
+            }
+            // Check if resolved path is under allowedRoot
+            $resolvedRoot = realpath($allowedRoot);
+            if ($resolvedRoot === false) {
+                $resolvedRoot = rtrim($allowedRoot, '/\\');
+            }
+            if (!str_starts_with($resolved, $resolvedRoot . DIRECTORY_SEPARATOR) && $resolved !== $resolvedRoot) {
+                return ['valid' => false, 'message' => 'Directory is outside the allowed root.'];
+            }
+            return ['valid' => true, 'sanitizedPath' => $resolved];
         }
 
         // Validate the full path
@@ -304,15 +377,26 @@ class PathValidator
      */
    public static function safeFilePath(string $baseDir, string $filename): array
     {
-        // Validate base directory
-        $baseCheck = self::validateDirectory($baseDir);
-        if (!$baseCheck['valid']) {
-            return $baseCheck;
+        // Validate base directory exists and is a directory
+        if (!is_dir($baseDir)) {
+            return ['valid' => false, 'message' => 'Base directory does not exist or is not a directory.'];
         }
 
-        // Ensure we have a sanitized path — never fall back to raw user input
-        if (!isset($baseCheck['sanitizedPath'])) {
+        // Resolve base directory to absolute path
+        $resolvedBase = realpath($baseDir);
+        if ($resolvedBase === false) {
             return ['valid' => false, 'message' => 'Base directory could not be resolved.'];
+        }
+
+        // Check if baseDir is a symlink pointing outside itself
+        if (is_link($baseDir)) {
+            // The symlink target is resolved by realpath(), which is $resolvedBase
+            // If the symlink is inside an allowed root but points outside, it's dangerous
+            // For now, reject symlinks that point outside the original baseDir location
+            $originalDir = realpath(dirname($baseDir));
+            if ($originalDir !== false && !str_starts_with($resolvedBase, $originalDir)) {
+                return ['valid' => false, 'message' => 'Base directory is a symlink pointing outside allowed area.'];
+            }
         }
 
         // Validate filename
@@ -321,11 +405,10 @@ class PathValidator
             return $fileCheck;
         }
 
-        $safeBase = $baseCheck['sanitizedPath'];
         $safeFile = $fileCheck['sanitizedFilename'];
 
         // Construct and verify final path
-        $fullPath = rtrim($safeBase, '/\\') . '/' . $safeFile;
+        $fullPath = rtrim($resolvedBase, '/\\') . '/' . $safeFile;
 
         return [
             'valid' => true,

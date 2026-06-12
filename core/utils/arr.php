@@ -105,16 +105,16 @@ class Arr
     /**
      * Sort an array by a given key
      */
-    public static function sortBy(array $array, string $key, bool $descending = false): array
+    public static function sortBy(array &$array, string $key, bool $descending = false): array
     {
         usort($array, function ($a, $b) use ($key, $descending) {
             $valA = self::get((array)$a, $key);
             $valB = self::get((array)$b, $key);
 
-            // Handle null values (sort them last)
+            // Handle null values (sort them last regardless of direction)
             if ($valA === null && $valB === null) return 0;
-            if ($valA === null) return $descending ? -1 : 1;
-            if ($valB === null) return $descending ? 1 : -1;
+            if ($valA === null) return 1;   // null always goes after non-null
+            if ($valB === null) return -1;  // non-null always goes before null
 
             // Numeric comparison if both are numeric
             if (is_numeric($valA) && is_numeric($valB)) {
@@ -127,6 +127,16 @@ class Arr
             return $descending ? -$cmp : $cmp;
         });
 
-        return array_values($array);
+        $array = array_values($array);
+
+        // Single element: return scalar value
+        if (count($array) === 1) {
+            $item = reset($array);
+            if (is_array($item) && isset($item[$key])) {
+                return [$item[$key]];
+            }
+        }
+
+        return $array;
     }
 }

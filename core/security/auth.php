@@ -186,9 +186,10 @@ class Auth
         // Clear all session data
         $_SESSION = [];
         
-        // Destroy the session cookie
-          if (isset($_COOKIE[session_name()])) {
-            setcookie(session_name(), '', time() - 3600, '/');
+        // Destroy the session cookie — match all params from startSession()
+        if (isset($_COOKIE[session_name()])) {
+            $sameSite = defined('SESSION_SAMESITE') ? SESSION_SAMESITE : 'Lax';
+            setcookie(session_name(), '', time() - 3600, '/', '', $_SERVER['HTTPS'] === 'on', true, $sameSite, 'Lax');
         }
         
         // Destroy the session

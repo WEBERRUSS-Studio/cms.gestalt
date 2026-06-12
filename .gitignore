@@ -68,3 +68,5 @@ build/
 
 # Docker (optional)
 docker-compose.override.yml
+# Local Pi runtime state
+.atl/

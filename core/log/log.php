@@ -136,8 +136,8 @@ class Log
 
             $result = file_put_contents($logFile, $logEntry, FILE_APPEND | LOCK_EX);
             if ($result === false) {
-                // Silent fallback — log failure to error_log
-                error_log('[gestalt] Failed to write to log file: ' . $logFile);
+                // Silent fallback — log failure without exposing internal paths
+                error_log('[gestalt] Failed to write to log file.');
             }
         } catch (\Throwable $e) {
             error_log('[gestalt] log error: ' . $e->getMessage());

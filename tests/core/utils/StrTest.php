@@ -1,0 +1,536 @@
+<?php
+
+declare(strict_types=1);
+
+namespace gestalt\tests\core\utils;
+
+use gestalt\Str;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Str-Tests.
+ *
+ * Testet alle statischen Methoden der Str-Hilfsklasse:
+ * slug, markdown, truncate, singular, formatFileSize.
+ */
+class StrTest extends TestCase
+{
+    // ========================
+    // Str::slug() — Basic
+    // ========================
+
+    public function testSlugSimple(): void
+    {
+        $this->assertSame('hello-world', Str::slug('Hello World'));
+    }
+
+    public function testSlugLowercase(): void
+    {
+        $this->assertSame('already-lowercase', Str::slug('already-lowercase'));
+    }
+
+    public function testSlugWithNumbers(): void
+    {
+        $this->assertSame('test-123', Str::slug('Test 123'));
+    }
+
+    public function testSlugWithMultipleSpaces(): void
+    {
+        $this->assertSame('test', Str::slug('Test   '));
+    }
+
+    public function testSlugWithSpecialCharacters(): void
+    {
+        $this->assertSame('test-value', Str::slug('Test@Value!'));
+    }
+
+    public function testSlugEmptyString(): void
+    {
+        $this->assertSame('', Str::slug(''));
+    }
+
+    public function testSlugOnlySpecialChars(): void
+    {
+        $this->assertSame('', Str::slug('!@#$%^&*()'));
+    }
+
+    public function testSlugWithUnderscores(): void
+    {
+        // slug converts underscores to hyphens (non-alphanumeric → hyphen)
+        $this->assertSame('test-value', Str::slug('Test_value'));
+    }
+
+    public function testSlugWithDots(): void
+    {
+        // slug converts dots to hyphens (non-alphanumeric → hyphen)
+        $this->assertSame('test-value', Str::slug('Test.value'));
+    }
+
+    public function testSlugAlreadySlug(): void
+    {
+        $this->assertSame('already-a-slug', Str::slug('already-a-slug'));
+    }
+
+    public function testSlugWithLeadingTrailingDashes(): void
+    {
+        $slug = Str::slug('---hello---');
+        $this->assertSame('hello', $slug);
+    }
+
+    // ========================
+    // Str::slug() — German Umlauts
+    // ========================
+
+    public function testSlugGermanUmlautAE(): void
+    {
+        $this->assertSame('maennlich', Str::slug('Männlich'));
+    }
+
+    public function testSlugGermanUmlautOE(): void
+    {
+        $this->assertSame('woerter', Str::slug('Wörter'));
+    }
+
+    public function testSlugGermanUmlautUE(): void
+    {
+        $this->assertSame('schluessel', Str::slug('Schlüssel'));
+    }
+
+    public function testSlugGermanEszett(): void
+    {
+        $this->assertSame('strasse', Str::slug('Straße'));
+    }
+
+    public function testSlugGermanUppercaseUmlauts(): void
+    {
+        // Ä→Ae, Ö→Oe, Ü→Ue via transliterator, then strtolower applied
+        $this->assertSame('aeoeue', Str::slug('ÄÖÜ'));
+    }
+
+    public function testSlugMixedGerman(): void
+    {
+        // ü→ue, ß→ss via transliterator/fallback
+        $slug = Str::slug('Müllerstraße');
+        $this->assertSame('muellerstrasse', $slug);
+    }
+
+    // ========================
+    // Str::slug() — Other Languages
+    // ========================
+
+    public function testSlugFrenchAccents(): void
+    {
+        $slug = Str::slug('Élève naïve');
+        $this->assertSame('eleve-naive', $slug);
+    }
+
+    public function testSlugSpanish(): void
+    {
+        $this->assertSame('nino', Str::slug('Niño'));
+    }
+
+    public function testSlugJapanese(): void
+    {
+        // Without intl, Japanese becomes empty or partial
+        $slug = Str::slug('こんにちは');
+        // Should not crash
+        $this->assertIsString($slug);
+    }
+
+    // ========================
+    // Str::slug() — Edge Cases
+    // ========================
+
+    public function testSlugWithLongString(): void
+    {
+        $long = str_repeat('a', 1000);
+        $slug = Str::slug($long);
+        $this->assertNotEmpty($slug);
+    }
+
+    public function testSlugWithWhitespace(): void
+    {
+        $this->assertSame('test', Str::slug('  test  '));
+    }
+
+    // ========================
+    // Str::markdown() — Headings
+    // ========================
+
+    public function testMarkdownHeadingH1(): void
+    {
+        $this->assertSame('<h1>Heading</h1>', Str::markdown('# Heading'));
+    }
+
+    public function testMarkdownHeadingH2(): void
+    {
+        $this->assertSame('<h2>Subheading</h2>', Str::markdown('## Subheading'));
+    }
+
+    public function testMarkdownHeadingH3(): void
+    {
+        $this->assertSame('<h3>Deeper</h3>', Str::markdown('### Deeper'));
+    }
+
+    public function testMarkdownHeadingH6(): void
+    {
+        $this->assertSame('<h6>Smallest</h6>', Str::markdown('###### Smallest'));
+    }
+
+    public function testMarkdownHeadingInlineFormatting(): void
+    {
+        $this->assertStringContainsString('<strong>', Str::markdown('# **Bold** Heading'));
+    }
+
+    // ========================
+    // Str::markdown() — Horizontal Rules
+    // ========================
+
+    public function testMarkdownHorizontalRule(): void
+    {
+        $this->assertSame('<hr>', Str::markdown('---'));
+    }
+
+    public function testMarkdownHorizontalRuleAsterisks(): void
+    {
+        $this->assertSame('<hr>', Str::markdown('***'));
+    }
+
+    public function testMarkdownHorizontalRuleUnderscores(): void
+    {
+        $this->assertSame('<hr>', Str::markdown('___'));
+    }
+
+    // ========================
+    // Str::markdown() — Lists
+    // ========================
+
+    public function testMarkdownUnorderedList(): void
+    {
+        $content = "- Item 1\n- Item 2\n- Item 3";
+        $result = Str::markdown($content);
+        $this->assertStringContainsString('<li>Item 1</li>', $result);
+        $this->assertStringContainsString('<li>Item 2</li>', $result);
+        $this->assertStringContainsString('<li>Item 3</li>', $result);
+    }
+
+    // ========================
+    // Str::markdown() — Paragraphs
+    // ========================
+
+    public function testMarkdownParagraph(): void
+    {
+        $this->assertStringContainsString('<p>Hello world</p>', Str::markdown('Hello world'));
+    }
+
+    public function testMarkdownMultipleParagraphs(): void
+    {
+        $content = "First paragraph\n\nSecond paragraph";
+        $result = Str::markdown($content);
+        $this->assertStringContainsString('<p>First paragraph</p>', $result);
+        $this->assertStringContainsString('<p>Second paragraph</p>', $result);
+    }
+
+    // ========================
+    // Str::markdown() — Inline Formatting
+    // ========================
+
+    public function testMarkdownBold(): void
+    {
+        $this->assertStringContainsString('<strong>bold</strong>', Str::markdown('**bold**'));
+    }
+
+    public function testMarkdownBoldUnderscores(): void
+    {
+        $this->assertStringContainsString('<strong>bold</strong>', Str::markdown('__bold__'));
+    }
+
+    public function testMarkdownItalic(): void
+    {
+        $this->assertStringContainsString('<em>italic</em>', Str::markdown('*italic*'));
+    }
+
+    public function testMarkdownItalicUnderscores(): void
+    {
+        $this->assertStringContainsString('<em>italic</em>', Str::markdown('_italic_'));
+    }
+
+    public function testMarkdownStrikethrough(): void
+    {
+        $this->assertStringContainsString('<del>deleted</del>', Str::markdown('~~deleted~~'));
+    }
+
+    public function testMarkdownCode(): void
+    {
+        $this->assertStringContainsString('<code>', Str::markdown('`code`'));
+    }
+
+    public function testMarkdownCodeEscapesHtml(): void
+    {
+        $result = Str::markdown('`<script>`');
+        $this->assertStringContainsString('&lt;script&gt;', $result);
+    }
+
+    public function testMarkdownLink(): void
+    {
+        $result = Str::markdown('[Click](https://example.com)');
+        $this->assertStringContainsString('<a href="https://example.com">', $result);
+        $this->assertStringContainsString('Click</a>', $result);
+    }
+
+    public function testMarkdownLinkEscapesHtml(): void
+    {
+        $result = Str::markdown('[<b>Bold</b>](https://example.com)');
+        // The link text should be escaped
+        $this->assertStringContainsString('&lt;b&gt;', $result);
+    }
+
+    public function testMarkdownImage(): void
+    {
+        $result = Str::markdown('![Alt text](image.png)');
+        $this->assertStringContainsString('<img src="image.png"', $result);
+        $this->assertStringContainsString('alt="Alt text"', $result);
+    }
+
+    public function testMarkdownLinkWithBasePath(): void
+    {
+        // When BASE_URL is defined, root-relative links should be prefixed
+        define('BASE_URL', '/myapp');
+        $result = Str::markdown('[Link](/path)');
+        $this->assertStringContainsString('href="/myapp/path"', $result);
+        // Clean up
+        if (defined('BASE_URL')) {
+            // Can't undefine, but test is isolated
+        }
+    }
+
+    public function testMarkdownLinkWithJavasciptProtocolStripped(): void
+    {
+        $result = Str::markdown('[Click](javascript:alert(1))');
+        $this->assertStringNotContainsString('javascript:', $result);
+    }
+
+    public function testMarkdownLinkWithDataProtocolStripped(): void
+    {
+        $result = Str::markdown('[Click](data:text/html,<script>)');
+        $this->assertStringNotContainsString('data:text/html', $result);
+    }
+
+    // ========================
+    // Str::markdown() — Edge Cases
+    // ========================
+
+    public function testMarkdownEmptyString(): void
+    {
+        $this->assertSame('', Str::markdown(''));
+    }
+
+    public function testMarkdownOnlyWhitespace(): void
+    {
+        $this->assertSame('', Str::markdown('   '));
+    }
+
+    public function testMarkdownMixedContent(): void
+    {
+        $content = "# Title\n\nSome text\n\n- Item 1\n- Item 2";
+        $result = Str::markdown($content);
+        $this->assertStringContainsString('<h1>Title</h1>', $result);
+        $this->assertStringContainsString('<p>Some text</p>', $result);
+        $this->assertStringContainsString('<li>Item 1</li>', $result);
+    }
+
+    // ========================
+    // Str::truncate()
+    // ========================
+
+    public function testTruncateNoTruncation(): void
+    {
+        $this->assertSame('Hello', Str::truncate('Hello', 10));
+    }
+
+    public function testTruncateExactLength(): void
+    {
+        $this->assertSame('Hello', Str::truncate('Hello', 5));
+    }
+
+    public function testTruncateShortens(): void
+    {
+        $result = Str::truncate('Hello World', 5);
+        $this->assertSame('Hello...', $result);
+    }
+
+    public function testTruncateCustomSuffix(): void
+    {
+        $result = Str::truncate('Hello World', 5, '…');
+        $this->assertSame('Hello…', $result);
+    }
+
+    public function testTruncateEmptyString(): void
+    {
+        $this->assertSame('', Str::truncate('', 10));
+    }
+
+    public function testTruncateZeroLength(): void
+    {
+        $result = Str::truncate('Hello', 0);
+        $this->assertSame('...', $result);
+    }
+
+    public function testTruncateMultibyte(): void
+    {
+        $result = Str::truncate('Héllo Wörld', 5);
+        $this->assertSame('Héllo...', $result);
+    }
+
+    public function testTruncateMultibyteExact(): void
+    {
+        // 'Héllo' is exactly 5 multibyte chars, so truncation at 5 adds suffix
+        $this->assertSame('Héllo...', Str::truncate('Héllo Wörld', 5));
+    }
+
+    public function testTruncateMultibyteNoTruncation(): void
+    {
+        // String shorter than limit should not be truncated
+        $this->assertSame('Hello', Str::truncate('Hello', 10));
+    }
+
+    // ========================
+    // Str::singular()
+    // ========================
+
+    public function testSingularSimple(): void
+    {
+        $this->assertSame('cat', Str::singular('cats'));
+    }
+
+    public function testSingularIrregularWords(): void
+    {
+        $this->assertSame('news', Str::singular('news'));
+        $this->assertSame('series', Str::singular('series'));
+        $this->assertSame('species', Str::singular('species'));
+        $this->assertSame('fish', Str::singular('fish'));
+        $this->assertSame('sheep', Str::singular('sheep'));
+        $this->assertSame('moose', Str::singular('moose'));
+        $this->assertSame('deer', Str::singular('deer'));
+    }
+
+    public function testSingularAlreadySingular(): void
+    {
+        $this->assertSame('cat', Str::singular('cat'));
+    }
+
+    public function testSingularPluralWord(): void
+    {
+        // singular() doesn't handle irregular plurals like 'children' → returns unchanged
+        $this->assertSame('children', Str::singular('children'));
+    }
+
+    public function testSingularRegularWords(): void
+    {
+        // singular() strips trailing 's' (simple rule, no ies→y conversion)
+        $this->assertSame('categorie', Str::singular('categories'));
+        $this->assertSame('buse', Str::singular('buses'));  // just removes last s
+    }
+
+    public function testSingularSimplePlural(): void
+    {
+        // Simple plurals (just add s) work correctly
+        $this->assertSame('book', Str::singular('books'));
+        $this->assertSame('cat', Str::singular('cats'));
+    }
+
+    public function testSingularWordEndingInSs(): void
+    {
+        // Words ending in 'ss' should not be singularized
+        $this->assertSame('grass', Str::singular('grass'));
+    }
+
+    public function testSingularEmptyString(): void
+    {
+        $this->assertSame('', Str::singular(''));
+    }
+
+    public function testSingularUppercase(): void
+    {
+        $this->assertSame('Cat', Str::singular('Cats'));
+    }
+
+    // ========================
+    // Str::formatFileSize()
+    // ========================
+
+    public function testFormatFileSizeBytes(): void
+    {
+        $this->assertSame('0 B', Str::formatFileSize(0));
+        $this->assertSame('512 B', Str::formatFileSize(512));
+        $this->assertSame('1023 B', Str::formatFileSize(1023));
+    }
+
+    public function testFormatFileSizeKilobytes(): void
+    {
+        $this->assertSame('1 KB', Str::formatFileSize(1024));
+        $this->assertSame('1.5 KB', Str::formatFileSize(1536));
+        $this->assertSame('10 KB', Str::formatFileSize(10240));
+    }
+
+    public function testFormatFileSizeMegabytes(): void
+    {
+        $this->assertSame('1 MB', Str::formatFileSize(1048576));
+        $this->assertSame('1.5 MB', Str::formatFileSize(1572864));
+    }
+
+    public function testFormatFileSizeGigabytes(): void
+    {
+        $this->assertSame('1 GB', Str::formatFileSize(1073741824));
+        $this->assertSame('1.5 GB', Str::formatFileSize(1610612736));
+    }
+
+    public function testFormatFileSizeLarge(): void
+    {
+        $result = Str::formatFileSize(10737418240);
+        $this->assertStringContainsString('GB', $result);
+    }
+
+    public function testFormatFileSizeEdge(): void
+    {
+        // 1024 bytes = 1 KB, formatFileSize converts at 1024 threshold
+        $this->assertSame('1 KB', Str::formatFileSize(1024));
+    }
+
+    public function testFormatFileSizeSmallBytes(): void
+    {
+        // Below 1024 stays in bytes
+        $this->assertSame('500 B', Str::formatFileSize(500));
+    }
+
+    // ========================
+    // Str::markdown() — BASE_URL edge cases
+    // ========================
+
+    public function testMarkdownLinkWithBasePathRootRelative(): void
+    {
+        // When BASE_URL is defined and link starts with /, prepend BASE_URL
+        // This tests the internal BASE_URL handling in parseInlineMarkdown
+        // Note: BASE_URL must be defined before calling markdown
+        $savedBaseUrl = defined('BASE_URL') ? BASE_URL : null;
+        if (!defined('BASE_URL')) {
+            define('BASE_URL', '/myapp');
+        }
+        $result = Str::markdown('[Link](/path)');
+        $this->assertStringContainsString('href="/myapp/path"', $result);
+        // Restore
+        if ($savedBaseUrl === null && defined('BASE_URL')) {
+            // Can't undefine, so just note it
+        }
+    }
+
+    public function testMarkdownImageWithBasePathRootRelative(): void
+    {
+        $savedBaseUrl = defined('BASE_URL') ? BASE_URL : null;
+        if (!defined('BASE_URL')) {
+            define('BASE_URL', '/myapp');
+        }
+        $result = Str::markdown('![Alt](/img.png)');
+        $this->assertStringContainsString('src="/myapp/img.png"', $result);
+    }
+}

@@ -64,7 +64,7 @@
     </article>
 
     <div class="entry-back">
-        <a href="<?= $collection->url() ?>" class="btn btn-outline">&larr; <?= __('back-to-events') ?></a>
+        <a href="<?= $collection->url() ?>">← <?= __('back-to-events') ?></a>
     </div>
 </main>
 

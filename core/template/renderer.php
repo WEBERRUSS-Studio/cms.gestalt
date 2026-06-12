@@ -72,7 +72,7 @@ class Renderer
                     ${$key} = $value;
                 }
             }
-            require_once $templateFile;
+            require $templateFile;
         } catch (\Exception $e) {
             ob_end_clean();
             throw $e;
@@ -130,7 +130,6 @@ class Renderer
 
         if ($return) {
             ob_start();
-            // Use `require` not `require_once` so the same snippet can be rendered multiple times.
             require $snippetFile;
             return ob_get_clean();
         }
@@ -155,10 +154,15 @@ class Renderer
         ]);
         
         ob_start();
-        // Safely expose data variables to layout scope without extract()
-        $layoutData = $defaultData;
+        // Safely expose data variables to layout scope (same pattern as render() and snippet())
         $content = $defaultData['content'] ?? '';
-        require_once $layoutFile;
+        foreach ($defaultData as $key => $value) {
+            if (preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $key)) {
+                ${$key} = $value;
+            }
+        }
+        // Use `require` not `require_once` so layouts can be rendered multiple times per request.
+        require $layoutFile;
         
         return ob_get_clean();
     }

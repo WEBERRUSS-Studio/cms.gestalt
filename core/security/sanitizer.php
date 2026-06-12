@@ -44,15 +44,15 @@ class Sanitizer
         return basename(preg_replace('/[^a-z0-9\-\.]/', '', strtolower(trim($input))));
     }
 
-    public static function html(string $input, array $allowedTags = []): string
+    public static function html(string $input, ?array $allowedTags = null): string
     {
-        if (empty($allowedTags)) {
+        if ($allowedTags === null) {
             $allowedTags = ['p','br','strong','em','ul','ol','li','a','img','h1','h2','h3','h4','h5','h6'];
         }
 
         if (in_array('a', $allowedTags)) {
-            // Strip all tags first to prevent encoded bypasses (e.g. jav&#x61;script)
-            $input = strip_tags($input, '<a>');
+            // Strip disallowed tags but preserve all allowed ones including <a>
+            $input = strip_tags($input, '<' . implode('>,<', $allowedTags) . '>');
             $input = preg_replace_callback('/<a\s+(?:[^>]*?\s+)?href=["\']([^"\']*)["\']([^>]*)>/i', function($m) {
                 $href = trim($m[1]);
                 // Normalize whitespace in href to prevent tab/newline injection
@@ -62,18 +62,18 @@ class Sanitizer
                     return '<a href="' . $href . '"' . $m[2] . '>';
                 }
                 // Allow relative paths and fragments
-                if (preg_match('#^/[^"\'>\s]*$#', $href) || preg_match('#^#[^"\'>\s]*$#', $href)) {
+                if (preg_match('/^\/[^"\x27>\s]*$/', $href) || preg_match('/^#[^"\x27>\s]*$/', $href)) {
                     return '<a href="' . $href . '"' . $m[2] . '>';
                 }
                 // Allow mailto and tel links
-                if (preg_match('#^(mailto|tel):[^"\'>\s]+$#i', $href)) {
+                if (preg_match('/^(mailto|tel):[^"\x27>\s]+$/i', $href)) {
                     return '<a href="' . $href . '"' . $m[2] . '>';
                 }
                 return '';
             }, $input);
         }
 
-        $output = strip_tags($input, '<' . implode('>,<', $allowedTags));
+        $output = strip_tags($input, '<' . implode('>,<', $allowedTags) . '>');
 
         // strip_tags does not remove attributes from allowed tags — strip all event handler
         // attributes (onerror, onclick, onload, …) to prevent XSS via e.g. <img onerror="…">
@@ -82,8 +82,9 @@ class Sanitizer
         return $output;
     }
 
-    public static function email(string $input): string|false
+    public static function email(?string $input): string|false
     {
+        if ($input === null) return false;
         return filter_var(trim($input), FILTER_VALIDATE_EMAIL);
     }
 
@@ -152,13 +153,19 @@ class Sanitizer
     public static function safeUrl(string $input): string|false
     {
         if ($input === '') return '';
-        $url = filter_var(trim($input), FILTER_VALIDATE_URL);
-        if ($url === false) return false;
-        $parsed = parse_url($url);
-        if ($parsed !== false && isset($parsed['scheme'])) {
-            if (!in_array(strtolower($parsed['scheme']), ['http','https','mailto','tel'], true)) return false;
+        $url = trim($input);
+        // filter_var rejects tel: and mailto: URLs, so check them first
+        if (preg_match('/^(tel|mailto):[^\s]+$/i', $url)) {
+            return strtolower($url);
         }
-        return (string)$url;
+        // Standard URL validation for http/https etc.
+        $validated = filter_var($url, FILTER_VALIDATE_URL);
+        if ($validated === false) return false;
+        $parsed = parse_url($validated);
+        if ($parsed !== false && isset($parsed['scheme'])) {
+            if (!in_array(strtolower($parsed['scheme']), ['http','https'], true)) return false;
+        }
+        return (string)$validated;
     }
 
     public static function cssClass(string $input, int $maxLength = 100): string

@@ -13,8 +13,8 @@
         </div>
     <?php else: ?>
         <div class="card-grid">
-            <?php foreach ($entries as $item): ?>
-                <a href="<?= $item->url() ?>" class="collection-card">
+            <?php foreach ($entries as $i => $item): ?>
+                <a href="<?= $item->url() ?>" class="collection-card<?= $i === 0 ? ' collection-card--featured' : '' ?>">
                     <div class="card-body">
                         <div class="card-meta">
                             <?php if ($item->get('date', '')): ?>

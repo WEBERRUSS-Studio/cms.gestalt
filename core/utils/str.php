@@ -80,7 +80,7 @@ class Str
         foreach ($lines as $line) {
             $line = trim($line);
             if ($line === '') {
-                if ($c !== '') { $p[] = $c; $c = ''; }
+                if ($c !== '') { $p[] = '<p>'.trim($c).'</p>'; $c = ''; }
             } else {
                 if (preg_match('/^#{1,6}\s+(.*)$/', $line, $m)) {
                     if ($c) { $p[] = '<p>'.$c.'</p>'; $c = ''; }
@@ -119,6 +119,15 @@ class Str
         $text = preg_replace('/_(.+?)_/', '<em>$1</em>', $text);
         $text = preg_replace('/~~(.+?)~~/', '<del>$1</del>', $text);
         $text = preg_replace_callback('/`(.+?)`/', fn($m) => '<code>' . htmlspecialchars($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8') . '</code>', $text);
+        // Images BEFORE links so ![Alt](src) is not parsed as a link
+        $text = preg_replace_callback('/!\[(.+?)\]\((.+?)\)/', function($m) {
+            $src = trim($m[2]);
+            // Prepend BASE_URL to root-relative image paths (starting with /)
+            if (strlen($src) > 0 && $src[0] === '/' && defined('BASE_URL') && BASE_URL !== '') {
+                $src = BASE_URL . $src;
+            }
+            return '<img src="'.htmlspecialchars($src, ENT_QUOTES | ENT_HTML5, 'UTF-8').'" alt="'.htmlspecialchars($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8').'">';
+        }, $text);
         $text = preg_replace_callback('/\[(.+?)\]\((.+?)\)/', function($m) {
             $href = trim($m[2]);
             if (stripos($href, 'javascript:') === 0 || stripos($href, 'data:text/html') === 0) {
@@ -129,14 +138,6 @@ class Str
                 $href = BASE_URL . $href;
             }
             return '<a href="'.htmlspecialchars($href, ENT_QUOTES | ENT_HTML5, 'UTF-8').'">'.htmlspecialchars($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8').'</a>';
-        }, $text);
-        $text = preg_replace_callback('/!\[(.+?)\]\((.+?)\)/', function($m) {
-            $src = trim($m[2]);
-            // Prepend BASE_URL to root-relative image paths (starting with /)
-            if (strlen($src) > 0 && $src[0] === '/' && defined('BASE_URL') && BASE_URL !== '') {
-                $src = BASE_URL . $src;
-            }
-            return '<img src="'.htmlspecialchars($src, ENT_QUOTES | ENT_HTML5, 'UTF-8').'" alt="'.htmlspecialchars($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8').'">';
         }, $text);
         return $text;
     }

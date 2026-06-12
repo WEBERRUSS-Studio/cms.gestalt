@@ -4,90 +4,86 @@
 
 <main id="main-content">
 
-    <!-- Hero -->
-    <section class="page-hero container">
-        <h1><?= htmlspecialchars($page->hero_headline() ?: $page->title(), ENT_QUOTES) ?></h1>
-        <?php if ($lead = $page->hero_lead()): ?>
-            <p class="hero-lead"><?= Str::markdown($lead) ?></p>
+    <!-- Hero: Minimalist -->
+    <section class="essay-hero container">
+        <p class="essay-hero-sub"><?= htmlspecialchars($page->hero_subtitle() ?: 'gestalt.page', ENT_QUOTES) ?></p>
+        <h1 class="essay-hero-headline"><?= htmlspecialchars($page->hero_headline() ?: 'Depth requires space.', ENT_QUOTES) ?></h1>
+    </section>
+
+    <!-- Die Beobachtung -->
+    <?php
+    $obsHeadline = $page->observation_headline();
+    $obsText = $page->observation_text();
+    if ($obsHeadline || $obsText):
+    ?>
+    <section class="essay-section container">
+        <?php if ($obsHeadline): ?>
+            <h2 class="essay-headline"><?= htmlspecialchars($obsHeadline, ENT_QUOTES) ?></h2>
         <?php endif; ?>
-        <?php
-        $images = $page->hero_images();
-        if ($images):
-            $imageArr = is_string($images) ? json_decode($images, true) : $images;
-            if (is_array($imageArr)):
-        ?>
-        <div class="hero-images">
-            <?php foreach ($imageArr as $img): ?>
-                <figure>
-                    <img src="<?= htmlspecialchars($img['src'] ?? '', ENT_QUOTES) ?>"
-                         alt="<?= htmlspecialchars($img['alt'] ?? '', ENT_QUOTES) ?>">
-                    <?php if (!empty($img['caption'])): ?>
-                        <figcaption><?= htmlspecialchars($img['caption'], ENT_QUOTES) ?></figcaption>
-                    <?php endif; ?>
-                </figure>
-            <?php endforeach; ?>
-        </div>
-        <?php
-            endif;
-        endif;
-        ?>
-    </section>
-
-    <!-- Was ist gestalt -->
-    <?php if ($text = $page->was_text()): ?>
-    <section class="container section-text">
-        <h2>Was ist gestalt?</h2>
-        <?= Str::markdown($text) ?>
+        <?php if ($obsText): ?>
+            <div class="essay-body"><?= Str::markdown($obsText) ?></div>
+        <?php endif; ?>
     </section>
     <?php endif; ?>
 
-    <!-- Für wen -->
-    <?php if ($text = $page->fuir_wen_text()): ?>
-    <section class="container section-text">
-        <h2>Für wen?</h2>
-        <?= Str::markdown($text) ?>
-    </section>
-    <?php endif; ?>
-
-    <!-- Haltung -->
+    <!-- Die Prinzipien -->
     <?php
-    $haltung = $page->haltung_items();
-    if ($haltung):
-        $items = is_string($haltung) ? json_decode($haltung, true) : $haltung;
-        if (is_array($items)):
+    $principlesRaw = $page->principles_items();
+    $principlesItems = null;
+    if ($principlesRaw) {
+        $principlesItems = is_string($principlesRaw) ? json_decode($principlesRaw, true) : $principlesRaw;
+    }
+    $principlesLabel = $page->principles_label();
     ?>
-    <section class="container section-haltung">
-        <h2>Haltung</h2>
-        <?php foreach ($items as $item): ?>
-            <div class="haltung-item">
-                <?php if (!empty($item['headline'])): ?>
-                    <h3><?= htmlspecialchars($item['headline'], ENT_QUOTES) ?></h3>
-                <?php endif; ?>
-                <?php if (!empty($item['text'])): ?>
-                    <?= Str::markdown($item['text']) ?>
-                <?php endif; ?>
+    <section class="essay-section container">
+        <?php if ($principlesLabel): ?>
+            <p class="essay-label"><?= htmlspecialchars($principlesLabel, ENT_QUOTES) ?></p>
+        <?php endif; ?>
+        <?php if ($principlesItems): ?>
+            <div class="essay-principles">
+                <?php $i = 1; foreach ($principlesItems as $item): ?>
+                    <article class="essay-principle">
+                        <span class="essay-principle-num">0<?= $i ?></span>
+                        <?php if (!empty($item['name'])): ?>
+                            <h3 class="essay-principle-name"><?= htmlspecialchars($item['name'], ENT_QUOTES) ?></h3>
+                        <?php endif; ?>
+                        <?php if (!empty($item['text'])): ?>
+                            <div class="essay-principle-text"><?= Str::markdown($item['text']) ?></div>
+                        <?php endif; ?>
+                    </article>
+                <?php $i++; endforeach; ?>
             </div>
-        <?php endforeach; ?>
+        <?php endif; ?>
     </section>
-    <?php
-        endif;
-    endif;
-    ?>
 
-    <!-- Funktionen -->
-    <?php if ($text = $page->funktionen_text()): ?>
-    <section class="container section-text">
-        <h2>Funktionen</h2>
-        <?= Str::markdown($text) ?>
+    <!-- Die Manifestation -->
+    <?php
+    $manHeadline = $page->manifestation_headline();
+    $manText = $page->manifestation_text();
+    if ($manHeadline || $manText):
+    ?>
+    <section class="essay-section container">
+        <?php if ($manHeadline): ?>
+            <h2 class="essay-headline"><?= htmlspecialchars($manHeadline, ENT_QUOTES) ?></h2>
+        <?php endif; ?>
+        <?php if ($manText): ?>
+            <div class="essay-body"><?= Str::markdown($manText) ?></div>
+        <?php endif; ?>
     </section>
     <?php endif; ?>
 
-    <!-- CTA -->
-    <?php if ($headline = $page->cta_headline()): ?>
-    <section class="container section-cta">
-        <h2><?= htmlspecialchars($headline, ENT_QUOTES) ?></h2>
-        <?php if ($sub = $page->cta_sub()): ?>
-            <?= Str::markdown($sub) ?>
+    <!-- Der Abschluss -->
+    <?php
+    $closeHeadline = $page->closing_headline();
+    $closeText = $page->closing_text();
+    if ($closeHeadline || $closeText):
+    ?>
+    <section class="essay-closing container">
+        <?php if ($closeHeadline): ?>
+            <h2 class="essay-closing-headline"><?= htmlspecialchars($closeHeadline, ENT_QUOTES) ?></h2>
+        <?php endif; ?>
+        <?php if ($closeText): ?>
+            <div class="essay-body"><?= Str::markdown($closeText) ?></div>
         <?php endif; ?>
     </section>
     <?php endif; ?>
