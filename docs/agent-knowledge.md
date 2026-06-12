@@ -1,26 +1,26 @@
 # Agent Knowledge Base
 
-**Aktiv:** 2026-06-11  
-**Ziel:** Gestalt CMS Entwicklung & Fehlerbehebung
+**Active:** 2026-06-12  
+**Goal:** Gestalt CMS Development & Bug Fixing
 
 ---
 
-## 🎯 Aktuelle Priorität
+## 🎯 Current Priorities
 
-> ⚠️ **Hinweis**: CSRF-Audit wurde durchgeführt. Prüfe `audits/current/csrf-error-handling-audit.md` für den aktuellen Status.
+> ⚠️ **Note**: CSRF audit has been completed. Check `audits/current/csrf-error-handling-audit.md` for the current status.
 
 ### CSRF + Error Handling
-- Siehe Audit-Datei für Details
-- Alle POST/PUT/DELETE Endpoints benötigen `Csrf::require()`
-- Kritische Operationen in try-catch Blöcken
+- See audit file for details
+- All POST/PUT/DELETE endpoints require `Csrf::require()`
+- Critical operations in try-catch blocks
 
 ---
 
-## 🔴 Kritische Probleme (13 gefunden)
+## 🔴 Critical Issues (13 found)
 
-Siehe `/workspace/audits/current/csrf-error-handling-audit.md` für Details.
+See `/workspace/audits/current/csrf-error-handling-audit.md` for details.
 
-**Zusammenfassung:**
+**Summary:**
 - api/pages/create.php - CSRF + Error Handling
 - api/pages/delete.php - CSRF + Error Handling
 - api/pages/index.php - CSRF + Error Handling
@@ -34,67 +34,41 @@ Siehe `/workspace/audits/current/csrf-error-handling-audit.md` für Details.
 
 ## 🤖 LLM Models (LlamaCPP)
 
-**Provider**: llamacpp  
-**Base URL**: http://llamacpp.service/v1  
-**Konfiguration**: /root/.pi/agent/models.json
-
-### Geladen (1):
-- `qwen3.6-35b-code` - 17.3 GB, 128k Kontext, 35.5B Parameter
-
-### Entladen (21):
-- **Gemma 4:** 12b, 26b, 31b, e4b (+ think Varianten)
-- **GLM 4.7 Flash:** Standard, Code, Think
-- **GPT-OSS:** 20b, 120b (+ think Varianten)
-- **Qwen 3.6:** 27b, 35b (+ code, think, crack Varianten)
-
 **Provider:** llamacpp  
 **Base URL:** http://llamacpp.service/v1  
-**Konfiguration:** /root/.pi/agent/models.json
+**Configuration:** /root/.pi/agent/models.json
 
-### Geladen (1):
-- `qwen3.6-35b-code` - 17.3 GB, 128k Kontext, 35.5B Parameter
+### Loaded (1):
+- `qwen3.6-35b-code` - 17.3 GB, 128k context, 35.5B parameters
 
-### Entladen (21):
-- **Gemma 4:** 12b, 26b, 31b, e4b (+ think Varianten)
+### Unloaded (21):
+- **Gemma 4:** 12b, 26b, 31b, e4b (+ think variants)
 - **GLM 4.7 Flash:** Standard, Code, Think
-- **GPT-OSS:** 20b, 120b (+ think Varianten)
-- **Qwen 3.6:** 27b, 35b (+ code, think, crack Varianten)
+- **GPT-OSS:** 20b, 120b (+ think variants)
+- **Qwen 3.6:** 27b, 35b (+ code, think, crack variants)
 
 ---
 
 ## 🌐 Translation UI
 
-### Implementiert:
-- ✅ 409 Error Handling: Bei existierender Translation zum Edit wechseln
-- ✅ "Edit" Button in Translation-Matrix
-- ✅ "Copy from Default" Button
-- ✅ Übersetzungsfortschritt-Anzeige
-- ✅ Missing Fields Indicator
-- ✅ Default Entry im Store speichern
+### Implemented:
+- ✅ 409 Error Handling: Switch to edit when translation already exists
+- ✅ "Edit" button in translation matrix
+- ✅ "Copy from Default" button
+- ✅ Translation progress indicator
+- ✅ Missing Fields indicator
+- ✅ Default entry saved in store
 
-### Dateien:
-- `panel/js/app.js` - Translation UI Logic
-- `panel/css/admin.css` - Translation UI CSS
-- `panel/js/store.js` - Default Entry Loading
-
-### Implementiert:
-- ✅ 409 Error Handling: Bei existierender Translation zum Edit wechseln
-- ✅ "Edit" Button in Translation-Matrix
-- ✅ "Copy from Default" Button
-- ✅ Übersetzungsfortschritt-Anzeige
-- ✅ Missing Fields Indicator
-- ✅ Default Entry im Store speichern
-
-### Dateien:
+### Files:
 - `panel/js/app.js` - Translation UI Logic
 - `panel/css/admin.css` - Translation UI CSS
 - `panel/js/store.js` - Default Entry Loading
 
 ---
 
-## 📁 Projektstruktur
+## 📁 Project Structure
 
-Siehe AGENTS.md für vollständige Verzeichnisstruktur.
+See AGENTS.md for the full directory structure.
 
 ```
 /workspace/
@@ -131,17 +105,17 @@ git push origin main-development
 
 ---
 
-## ⚠️ Wichtige Erinnerungen
+## ⚠️ Important Reminders
 
-1. **CSRF Protection:** Alle POST/PUT/DELETE Endpoints müssen `Csrf::require()` haben
-2. **Error Handling:** Alle kritischen Operationen in try-catch Blöcke
-3. **Rate Limiting:** API Endpoints sollten Rate Limiting haben
-4. **Input Validation:** Alle POST Endpoints sollten Validation haben
-5. **Cache Invalidation:** Nach Updates muss Cache geleert werden
+1. **CSRF Protection:** All POST/PUT/DELETE endpoints must have `Csrf::require()`
+2. **Error Handling:** All critical operations in try-catch blocks
+3. **Rate Limiting:** API endpoints should have rate limiting
+4. **Input Validation:** All POST endpoints should have validation
+5. **Cache Invalidation:** Cache must be cleared after updates
 
 ---
 
-## 📚 Referenzen
+## 📚 References
 
 - **CSRF Audit:** `/workspace/audits/current/csrf-error-handling-audit.md`
 - **Pi Models:** `/root/.pi/agent/models.json`
@@ -149,5 +123,5 @@ git push origin main-development
 
 ---
 
-**Letzte Aktualisierung:** 2026-06-12  
-**Status:** Bereinigt — Docker-Dateien entfernt, Referenzen aktualisiert
+**Last Updated:** 2026-06-12  
+**Status:** Cleaned up — Docker files removed, references updated
