@@ -324,6 +324,14 @@ class ApiClient {
 		return this.delete(this.path("/api/entries/delete.php"), payload);
 	}
 
+	async createEntryTranslation(collectionName, entryId, targetLocale) {
+		return this.post(this.path("/api/entries/translate.php"), {
+			collection: collectionName,
+			entryId,
+			targetLocale,
+		});
+	}
+
 	async duplicateEntry(collectionName, entryId, newTitle) {
 		return this.post(this.path("/api/entries/duplicate.php"), {
 			collection: collectionName,

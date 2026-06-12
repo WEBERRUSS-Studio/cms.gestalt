@@ -1972,6 +1972,37 @@
 		}
 	};
 
+	/**
+	 * Create a translation for an entry from the editor.
+	 */
+	window.createEntryTranslationFromEditor = async (
+		collectionName,
+		entryId,
+		targetLocale,
+	) => {
+		showLoading();
+		try {
+			const res = await api.createEntryTranslation(
+				collectionName,
+				entryId,
+				targetLocale,
+			);
+			if (res.success) {
+				hideLoading();
+				showToast("Translation created successfully.", "success");
+				router.navigate(
+					"#/collections/" + collectionName + "/entries/" + entryId,
+				);
+			} else {
+				hideLoading();
+				showToast(res.message || "Failed to create translation.", "error");
+			}
+		} catch (err) {
+			hideLoading();
+			showToast(`Error creating translation: ${err.message}`, "error");
+		}
+	};
+
 	// ── Block Editor Actions (unified) ─────────────────────────────────
 
 	window.removeBlock = async (key, id) => {
@@ -3101,25 +3132,42 @@
 	};
 
 	function updateBulkActionBar() {
-		// remove existing bar
-		const existing = document.querySelector(".bulk-action-bar");
-		if (existing) existing.remove();
-
-		const selected = window._selectedFiles || [];
-		if (selected.length === 0) return;
-
-		let actionsHtml = `<span class="bulk-count">${selected.length} selected</span>`;
-		actionsHtml += `<button onclick="bulkCopyUrls()">Copy URLs</button>`;
-		if (store.can("file.delete")) {
-			actionsHtml += `<button class="bulk-danger" onclick="bulkDeleteFiles()">Delete Selected</button>`;
+		// Handle file bulk actions
+		const fileBar = document.querySelector(".bulk-action-bar");
+		if (fileBar) {
+			const selectedFiles = window._selectedFiles || [];
+			if (selectedFiles.length === 0) {
+				fileBar.innerHTML = "";
+				return;
+			}
+			let fileActionsHtml = `<span class="bulk-count">${selectedFiles.length} selected</span>`;
+			fileActionsHtml += `<button onclick="bulkCopyUrls()">Copy URLs</button>`;
+			if (store.can("file.delete")) {
+				fileActionsHtml += `<button class="bulk-danger" onclick="bulkDeleteFiles()">Delete Selected</button>`;
+			}
+			fileBar.innerHTML = fileActionsHtml;
 		}
-		contentArea.insertAdjacentHTML(
-			"beforeend",
-			`
-            <div class="bulk-action-bar">
-                ${actionsHtml}
-            </div>`,
-		);
+
+		// Handle entry bulk actions
+		const entryBar = document.querySelector(".bulk-entry-actions");
+		if (entryBar) {
+			const selectedEntries = window._selectedEntries || [];
+			if (selectedEntries.length === 0) {
+				entryBar.className = "bulk-entry-actions";
+				entryBar.innerHTML = "";
+				return;
+			}
+			entryBar.className = "bulk-entry-actions active";
+			let entryActionsHtml = `<span class="bulk-count">${selectedEntries.length} selected</span>`;
+			if (store.can("entry.edit")) {
+				entryActionsHtml += `<button onclick="bulkPublishEntries()">Publish Selected</button>
+            <button onclick="bulkUnpublishEntries()">Unpublish Selected</button>`;
+			}
+			if (store.can("entry.delete")) {
+				entryActionsHtml += `<button class="bulk-danger" onclick="bulkDeleteEntries()">Delete Selected</button>`;
+			}
+			entryBar.innerHTML = entryActionsHtml;
+		}
 	}
 
 	window.bulkCopyUrls = () => {
@@ -3217,29 +3265,6 @@
 		updateBulkActionBar();
 	};
 
-	function updateBulkActionBar() {
-		const existing = document.querySelector(".bulk-entry-actions");
-		if (!existing) return;
-
-		const selected = window._selectedEntries || [];
-		if (selected.length === 0) {
-			existing.className = "bulk-entry-actions";
-			existing.innerHTML = "";
-			return;
-		}
-
-		existing.className = "bulk-entry-actions active";
-		let actionsHtml = `<span class="bulk-count">${selected.length} selected</span>`;
-		if (store.can("entry.edit")) {
-			actionsHtml += `<button onclick="bulkPublishEntries()">Publish Selected</button>
-            <button onclick="bulkUnpublishEntries()">Unpublish Selected</button>`;
-		}
-		if (store.can("entry.delete")) {
-			actionsHtml += `<button class="bulk-danger" onclick="bulkDeleteEntries()">Delete Selected</button>`;
-		}
-		existing.innerHTML = actionsHtml;
-	}
-
 	window.bulkPublishEntries = async () => {
 		const selected = window._selectedEntries || [];
 		if (selected.length === 0) return;
@@ -3249,7 +3274,7 @@
 		let failCount = 0;
 		const collectionName =
 			new URLSearchParams(window.location.search).get("name") ||
-			document.querySelector("#/collections/")?.params?.name ||
+			document.querySelector(".collection-card")?.dataset.name ||
 			"";
 
 		// get current route name from the hash
@@ -4270,7 +4295,7 @@
 		hideLoading();
 	});
 
-	router.register("#/collections/:name", async ({ name}) => {
+	router.register("#/collections/:name", async ({ name }) => {
 		if (!store.can("collection.view")) {
 			pageTitle.textContent = "Access Denied";
 			contentArea.innerHTML =
@@ -4407,6 +4432,7 @@
 		html += '<div class="bulk-entry-actions" id="bulk-entry-actions"></div>';
 
 		contentArea.innerHTML = html;
+		hideLoading();
 		updateBulkActionBar();
 	});
 
@@ -4427,7 +4453,12 @@
 		await store.loadCollection(name);
 
 		const formSchema = store.get("collectionFormSchema") || {};
-		contentArea.innerHTML = renderEntryForm(formSchema, null, name, "");
+		contentArea.innerHTML = TranslationUX.renderEntryForm(
+			formSchema,
+			null,
+			name,
+			"",
+		);
 		initAllEntryBlockFields();
 
 		// Slug auto-generation from title field
@@ -4490,7 +4521,7 @@
 			const entry = store.get("currentEntry");
 
 			if (entry) {
-				contentArea.innerHTML = renderEntryForm(
+				contentArea.innerHTML = TranslationUX.renderEntryForm(
 					formSchema,
 					entry,
 					name,
@@ -4564,7 +4595,7 @@
 				}
 
 				// Initial progress update after render
-				updateTranslationProgress();
+				TranslationUX.updateTranslationProgress();
 			} else {
 				const currentLocale = store.get("currentLocale") || "en";
 				contentArea.innerHTML = `
@@ -5995,7 +6026,12 @@
 		}
 
 		// Render preview in a modal
-		const formHtml = renderEntryForm(formSchema, null, collectionName, "");
+		const formHtml = TranslationUX.renderEntryForm(
+			formSchema,
+			null,
+			collectionName,
+			"",
+		);
 
 		contentArea.insertAdjacentHTML(
 			"beforeend",
