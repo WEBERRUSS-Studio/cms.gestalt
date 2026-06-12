@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed — Entry Detail View Crash & Collection Data Loading
+
+#### Fixed (Panel)
+
+- **Entry detail view crash** ([`panel/js/app.js`](panel/js/app.js)) — `renderEntryForm()` was called without namespace prefix. It is exported via `window.TranslationUX`, not globally. Updated all 3 call sites to use `TranslationUX.renderEntryForm()`. Added missing `createEntryTranslationFromEditor()` global function stub with API integration.
+- **Collection entries not loading** ([`panel/js/store.js`](panel/js/store.js)) — `loadCollection()` returned data from API but did not update the store's `entries` state. Fixed to persist `data.entries || []` into store, ensuring the collection table displays correct per-collection entries.
+- **Duplicate bulk action handler** ([`panel/js/app.js`](panel/js/app.js)) — `updateBulkActionBar()` was defined twice (files vs entries). Merged into a single unified handler that manages both `.bulk-action-bar` and `.bulk-entry-actions` selectors correctly.
+- **Invalid CSS selector crash** ([`panel/js/app.js`](panel/js/app.js)) — Removed invalid `document.querySelector("#/collections/")` in `bulkPublishEntries()`. Replaced with safe fallback logic using URL params and DOM dataset attributes.
+
+#### Fixed (API)
+
+- **Missing translation API client method** ([`panel/js/api.js`](panel/js/api.js)) — Added `createEntryTranslation()` to the API client to support creating entry translations from the editor UI.
+
 ### Blueprint-driven Page Sections
 
 #### Added (Core)
