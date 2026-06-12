@@ -1775,10 +1775,14 @@
                         <button class="btn btn-outline" onclick="router.navigate('#/pages')">← Zurück</button>
                         <div class="editor-header-actions">
                             <span class="autosave-status" id="autosave-status"></span>
-                            ${page ? `<button class="btn btn-outline" onclick="openPageRevisionHistory('${escapeHtml(page.slug)}')" title="Revision History">
+                            ${
+															page
+																? `<button class="btn btn-outline" onclick="openPageRevisionHistory('${escapeHtml(page.slug)}')" title="Revision History">
                                 ${icon("rotate-ccw", 14)}
                                 History
-                            </button>` : ""}
+                            </button>`
+																: ""
+														}
                             <button class="btn btn-success" id="save-page-btn">Seite speichern</button>
                         </div>
                     </div>
@@ -1836,10 +1840,14 @@
                             <button type="button" class="btn btn-outline btn-preview-toggle" id="preview-toggle-btn-__page__" onclick="toggleBlockPreview('__page__')">
                                 ${icon("eye", 15)} Vorschau
                             </button>
-                            ${page ? `<button class="btn btn-outline" onclick="openPageRevisionHistory('${escapeHtml(page.slug)}')" title="Revision History">
+                            ${
+															page
+																? `<button class="btn btn-outline" onclick="openPageRevisionHistory('${escapeHtml(page.slug)}')" title="Revision History">
                                 ${icon("rotate-ccw", 14)}
                                 History
-                            </button>` : ""}
+                            </button>`
+																: ""
+														}
                             <button class="btn btn-success" id="save-page-btn">Seite speichern</button>
                         </div>
                     </div>
@@ -4204,9 +4212,6 @@
 		closeSection();
 
 		return formFieldsHtml;
-	}
-
-	/**
 	}
 
 	// ── Collection Routes ────────────────────────────────────
