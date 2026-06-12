@@ -34,6 +34,11 @@ if ($locale !== null) {
     }
 }
 
+// Set locale globally so caching keys align with the requested locale
+if ($locale !== null) {
+    Locale::set($locale);
+}
+
 $site = new Site();
 $pages = $site->pages($locale);
 

@@ -156,10 +156,23 @@ class Collection
         return $this->loadCachedEntries('entries', function () {
             $entries = [];
             if (!is_dir($this->directory)) return $entries;
+
+            // Build regex to detect locale-suffixed filenames (e.g., slug.de.md, 2024-01-01.slug.en.md)
+            $availableLocales = config('locale.available_locales', ['en']);
+            $quotedLocales = implode('|', array_map('preg_quote', $availableLocales));
+            // Matches: anything.{locale}.md  → these are locale variants, NOT base entries
+            $localeVariantPattern = '/\.(' . $quotedLocales . ')\.md$/';
+
             $dirIterator = new \DirectoryIterator($this->directory);
             foreach ($dirIterator as $file) {
                 if ($file->isDot() || $file->isDir()) continue;
                 $filename = $file->getFilename();
+
+                // Skip locale-variant files (e.g., slug.de.md, 2024-01-01.slug.en.md)
+                if (preg_match($localeVariantPattern, $filename)) {
+                    continue;
+                }
+
                 // Support both dated entries (YYYY-MM-DD.slug.md) and simple entries (slug.md)
                 if (preg_match('/^\d{4}-\d{2}-\d{2}\..+\.md$/', $filename) || preg_match('/^[a-z0-9_-]+\.md$/', $filename)) {
                     $entries[] = new Entry($this->directory, $filename, $this);
@@ -484,6 +497,7 @@ class Collection
 
         $allEntries = $this->entries()->toArray();
         $grouped = [];
+        $defaultLocale = config('locale.default_locale', 'en');
 
         // Group entries by base slug (without locale suffix)
         foreach ($allEntries as $entry) {
@@ -504,23 +518,33 @@ class Collection
             $grouped[$baseSlug][] = $entry;
         }
 
-        // For each group, find the entry for the requested locale
+        // For each group, find the entry for the requested locale.
+        // If not available in the requested locale, fall back to the default locale version
+        // so entries are always visible — but only from known locales.
         $result = [];
         foreach ($grouped as $baseSlug => $entries) {
-            $found = false;
+            // First: try exact match for requested locale
             foreach ($entries as $entry) {
-                $entryLocale = $entry->locale();
-                if ($entryLocale === $locale) {
+                if ($entry->locale() === $locale) {
                     $result[] = $entry;
-                    $found = true;
-                    break;
+                    goto nextGroup;
                 }
             }
 
-            // Fallback: if no entry for requested locale, use the first available
-            if (!$found) {
-                $result[] = $entries[0];
+            // Second: fall back to default locale version (not an arbitrary locale)
+            if ($locale !== $defaultLocale) {
+                foreach ($entries as $entry) {
+                    if ($entry->locale() === $defaultLocale) {
+                        $result[] = $entry;
+                        goto nextGroup;
+                    }
+                }
             }
+
+            // Third: no suitable entry found — skip this group entirely
+            continue;
+
+            nextGroup:
         }
 
         usort($result, fn(entry $a, entry $b) => strcmp($a->id(), $b->id()));

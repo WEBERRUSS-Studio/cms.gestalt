@@ -68,10 +68,15 @@ class Site extends Page
 
         $all = [];
 
-        foreach ($this->children($locale) as $child) {
-            $all[] = $child;
-            foreach ($child->descendants() as $desc) {
-                $all[] = $desc;
+        // Scan all children directories once, then create locale-aware page instances.
+        foreach ($this->children() as $child) {
+            // For each child directory, load the page with the requested locale if available.
+            $loadedPage = $this->loadPageWithLocale($child, $locale);
+            $all[] = $loadedPage;
+
+            // Recursively handle descendants with the same locale logic.
+            foreach ($loadedPage->descendants() as $desc) {
+                $all[] = $this->loadPageWithLocale($desc, $locale);
             }
         }
 
@@ -81,6 +86,29 @@ class Site extends Page
         }
 
         return new PageList($all);
+    }
+
+    /**
+     * Load a page with locale awareness.
+     *
+     * If the requested locale has a translation file (index.{locale}.md),
+     * creates a new Page instance with that locale. Otherwise falls back
+     * to the default locale version.
+     */
+    protected function loadPageWithLocale(Page $page, string $locale): Page
+    {
+        if ($locale === config('locale.default_locale', 'en')) {
+            return $page;
+        }
+
+        // Check if a translation file exists for the requested locale
+        $localeFile = $page->directory() . '/index.' . $locale . '.md';
+        if (file_exists($localeFile)) {
+            return new Page($page->directory(), $page->slug(), $page->parent(), $locale);
+        }
+
+        // No translation for this locale — return the page as-is (default locale)
+        return $page;
     }
 
     /**
