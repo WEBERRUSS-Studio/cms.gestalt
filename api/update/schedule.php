@@ -19,8 +19,8 @@ header('Content-Type: application/json');
 // Require admin permission
 Auth::requirePermission('admin');
 
-// Validate CSRF for mutations
-Csrf::validate();
+// Require CSRF token for mutations
+Csrf::require();
 
 try {
     $input = json_decode(file_get_contents('php://input'), true) ?: [];

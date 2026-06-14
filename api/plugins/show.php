@@ -35,6 +35,7 @@ if (!RateLimiter::attempt($rateKey, PLUGIN_SHOW_MAX_ATTEMPTS, PLUGIN_SHOW_WINDOW
 }
 
 try {
+    $request = Request::create();
     // Extract slug from the request path
     $path = $request->path();
     $segments = array_filter(explode('/', ltrim($path, '/')));

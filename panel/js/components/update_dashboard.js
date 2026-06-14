@@ -75,6 +75,12 @@ class UpdateDashboardComponent {
         `;
 
 		this.container.innerHTML = html;
+
+		// Attach event listener for update button (safe, no inline handler)
+		const updateBtn = this.container.querySelector('#update-now-btn');
+		if (updateBtn) {
+			updateBtn.addEventListener('click', () => this.handleUpdate());
+		}
 	}
 
 	/**
@@ -100,7 +106,7 @@ class UpdateDashboardComponent {
                 <h4>New Version Available</h4>
                 <p>Version <strong>${escapeHtml(info.latest_version)}</strong> is available.</p>
                 <div class="update-actions">
-                    <button class="btn btn-primary" onclick="updateDashboard.handleUpdate('${info.download_url}')">Update Now</button>
+                    <button class="btn btn-primary" id="update-now-btn">Update Now</button>
                 </div>
             </div>
         `;
