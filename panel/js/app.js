@@ -509,9 +509,9 @@
 		contentArea.innerHTML = html;
 	});
 
-	router.register("#/extensions", async () => {
-		setActiveNav("extensions");
-		Extensions.render();
+	router.register("#/plugins", async () => {
+		setActiveNav("plugins");
+		Plugins.render();
 	});
 
 	router.register("#/pages", async () => {

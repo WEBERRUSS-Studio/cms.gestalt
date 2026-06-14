@@ -1,14 +1,14 @@
 /**
- * Extensions Component
+ * Plugins Component
  *
- * Handles browsing available extensions and uploading new ones.
+ * Handles browsing available plugins and uploading new ones.
  */
-const Extensions = {
+const Plugins = {
 	async render() {
 		const pageTitle = document.getElementById("page-title");
 		const contentArea = document.getElementById("content-area");
 
-		if (pageTitle) pageTitle.textContent = "Erweiterungen";
+		if (pageTitle) pageTitle.textContent = "Plugins";
 		if (typeof window.setBreadcrumbs === "function") {
 			window.setBreadcrumbs([]);
 		} else if (typeof setBreadcrumbs === "function") {
@@ -16,39 +16,39 @@ const Extensions = {
 		}
 
 		const html = `
-            <div class="extensions-container">
-                <div class="extensions-header">
+            <div class="plugins-container">
+                <div class="plugins-header">
                     <div class="header-text">
-                        <h3>Verfügbare Erweiterungen</h3>
+                        <h3>Verfügbare Plugins</h3>
                         <p>Entdecke neue Funktionen für dein CMS oder lade eigene Plugins hoch.</p>
                     </div>
                     <div class="header-actions">
                         <label class="btn btn-primary" style="cursor:pointer;">
                             <i data-lucide="upload" width="16" height="16"></i>
                             <span>Plugin hochladen</span>
-                            <input type="file" id="extension-upload-input" style="display:none;" accept=".zip" onchange="Extensions.handleUpload(event)">
+                            <input type="file" id="plugin-upload-input" style="display:none;" accept=".zip" onchange="Plugins.handleUpload(event)">
                         </label>
                     </div>
                 </div>
 
-                <div id="extensions-grid" class="extensions-grid">
+                <div id="plugins-grid" class="plugins-grid">
                     ${icon("loader", 48)}
-                    <p>Lade Erweiterungen...</p>
+                    <p>Lade Plugins...</p>
                 </div>
             </div>
         `;
 		if (contentArea) contentArea.innerHTML = html;
 		lucide.createIcons();
 
-		await this.loadExtensions();
+		await this.loadPlugins();
 	},
 
-	async loadExtensions(query = "") {
-		const grid = document.getElementById("extensions-grid");
+	async loadPlugins(query = "") {
+		const grid = document.getElementById("plugins-grid");
 		if (!grid) return;
 
 		try {
-			const res = await api.request(api.path("/api/extensions/index.php"), {
+			const res = await api.request(api.path("/api/plugins/marketplace.php"), {
 				method: "GET",
 				params: { q: query },
 			});
@@ -56,7 +56,7 @@ const Extensions = {
 			if (res.success) {
 				this.renderGrid(res.plugins || []);
 			} else {
-				grid.innerHTML = `<div class="alert alert-error">${escapeHtml(res.message || "Fehler beim Laden der Erweiterungen.")}</div>`;
+				grid.innerHTML = `<div class="alert alert-error">${escapeHtml(res.message || "Fehler beim Laden der Plugins.")}</div>`;
 			}
 		} catch (err) {
 			grid.innerHTML = `<div class="alert alert-error">Ein unerwarteter Fehler ist aufgetreten: ${escapeHtml(err.message)}</div>`;
@@ -64,14 +64,14 @@ const Extensions = {
 	},
 
 	renderGrid(plugins) {
-		const grid = document.getElementById("extensions-grid");
+		const grid = document.getElementById("plugins-grid");
 		if (!grid) return;
 
 		if (plugins.length === 0) {
 			grid.innerHTML = `
                 <div class="empty-state">
                     ${icon("package", 48)}
-                    <h3>Keine Erweiterungen gefunden</h3>
+                    <h3>Keine Plugins gefunden</h3>
                     <p>Aktuell sind keine Plugins verfügbar, die deiner Suche entsprechen.</p>
                 </div>
             `;
@@ -81,23 +81,23 @@ const Extensions = {
 		let html = "";
 		plugins.forEach((plugin) => {
 			html += `
-                <div class="extension-card">
-                    <div class="extension-card-header">
-                        <div class="extension-icon">${icon(plugin.icon || "package", 24)}</div>
-                        <div class="extension-title-group">
+                <div class="plugin-card">
+                    <div class="plugin-card-header">
+                        <div class="plugin-icon">${icon(plugin.icon || "package", 24)}</div>
+                        <div class="plugin-title-group">
                             <h4>${escapeHtml(plugin.name)}</h4>
-                            <span class="extension-version">v${escapeHtml(plugin.version)}</span>
+                            <span class="plugin-version">v${escapeHtml(plugin.version)}</span>
                         </div>
                     </div>
-                    <div class="extension-card-body">
+                    <div class="plugin-card-body">
                         <p>${escapeHtml(plugin.description)}</p>
-                        <div class="extension-meta">
+                        <div class="plugin-meta">
                             <span><strong>Autor:</strong> ${escapeHtml(plugin.author)}</span>
                             <span><strong>Kategorie:</strong> ${escapeHtml(plugin.category)}</span>
                         </div>
                     </div>
-                    <div class="extension-card-footer">
-                        <button class="btn btn-sm btn-primary" onclick="Extensions.installPlugin('${escapeHtml(plugin.slug)}')">Installieren</button>
+                    <div class="plugin-card-footer">
+                        <button class="btn btn-sm btn-primary" onclick="Plugins.installPlugin('${escapeHtml(plugin.slug)}')">Installieren</button>
                     </div>
                 </div>
             `;
@@ -108,11 +108,7 @@ const Extensions = {
 	},
 
 	async installPlugin(slug) {
-		if (
-			!(await showConfirm(
-				`Möchtest du die Erweiterung "${slug}" installieren?`,
-			))
-		)
+		if (!(await showConfirm(`Möchtest du das Plugin "${slug}" installieren?`)))
 			return;
 
 		showLoading();
@@ -120,14 +116,14 @@ const Extensions = {
 			const formData = new FormData();
 			formData.append("slug", slug);
 
-			const res = await api.request(api.path("/api/extensions/install.php"), {
+			const res = await api.request(api.path("/api/plugins/install.php"), {
 				method: "POST",
 				body: formData,
 			});
 
 			if (res.success) {
-				showToast("Erweiterung erfolgreich installiert!", "success");
-				await this.loadExtensions();
+				showToast("Plugin erfolgreich installiert!", "success");
+				await this.loadPlugins();
 			} else {
 				showToast(res.message || "Installation fehlgeschlagen.", "error");
 			}
@@ -154,14 +150,14 @@ const Extensions = {
 
 		showLoading();
 		try {
-			const res = await api.request(api.path("/api/extensions/upload.php"), {
+			const res = await api.request(api.path("/api/plugins/upload.php"), {
 				method: "POST",
 				body: formData,
 			});
 
 			if (res.success) {
 				showToast("Plugin erfolgreich hochgeladen und installiert!", "success");
-				await this.loadExtensions();
+				await this.loadPlugins();
 			} else {
 				showToast(res.message || "Upload fehlgeschlagen.", "error");
 			}
@@ -174,4 +170,4 @@ const Extensions = {
 };
 
 // Make it global for the router and event handlers
-window.Extensions = Extensions;
+window.Plugins = Plugins;

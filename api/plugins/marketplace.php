@@ -50,11 +50,11 @@ if (!$marketplaceEnabled) {
     exit;
 }
 
-// Load Marketplace class if not already aliased
-if (!class_exists('Marketplace', false)) {
-    class_exists('gestalt\\plugins\\Marketplace', true);
-    if (class_exists('gestalt\\plugins\\Marketplace')) {
-        class_alias('gestalt\\plugins\\Marketplace', 'Marketplace');
+// Load Plugin Platform class if not already aliased
+if (!class_exists('PluginPlatform', false)) {
+    class_exists('gestalt\\plugins\\PluginPlatform', true);
+    if (class_exists('gestalt\\plugins\\PluginPlatform')) {
+        class_alias('gestalt\\plugins\\PluginPlatform', 'PluginPlatform');
     }
 }
 
@@ -62,19 +62,17 @@ $query = $request->get('q', '');
 $page = max(1, (int) $request->get('page', 1));
 $perPage = min(max(1, (int) $request->get('per_page', 20)), 100);
 
-$marketplace = new Marketplace();
-$result = $marketplace->search($query, $page, $perPage);
+$platform = new PluginPlatform();
+$result = $platform->search($query, $page, $perPage);
 
 if ($result['success']) {
     http_response_code(200);
     echo json_encode([
         'success' => true,
-        'data' => [
-            'plugins' => $result['plugins'] ?? [],
-            'total' => $result['total'] ?? 0,
-            'page' => $result['page'] ?? $page,
-            'per_page' => $result['per_page'] ?? $perPage,
-        ],
+        'plugins' => $result['plugins'] ?? [],
+        'total' => $result['total'] ?? 0,
+        'page' => $result['page'] ?? $page,
+        'per_page' => $result['per_page'] ?? $perPage,
     ]);
 } else {
     http_response_code(502);

@@ -83,16 +83,16 @@ if ($version !== 'latest' && !preg_match('/^[0-9]+\.[0-9]+\.[0-9]+/', $version))
     exit;
 }
 
-// Load Marketplace class if not already aliased
-if (!class_exists('Marketplace', false)) {
-    class_exists('gestalt\\plugins\\Marketplace', true);
-    if (class_exists('gestalt\\plugins\\Marketplace')) {
-        class_alias('gestalt\\plugins\\Marketplace', 'Marketplace');
+// Load Plugin Platform class if not already aliased
+if (!class_exists('PluginPlatform', false)) {
+    class_exists('gestalt\\plugins\\PluginPlatform', true);
+    if (class_exists('gestalt\\plugins\\PluginPlatform')) {
+        class_alias('gestalt\\plugins\\PluginPlatform', 'PluginPlatform');
     }
 }
 
-$marketplace = new Marketplace();
-$result = $marketplace->install($slug, $version);
+$platform = new PluginPlatform();
+$result = $platform->install($slug, $version);
 
 if ($result['success']) {
     http_response_code(201);

@@ -153,11 +153,11 @@ foreach ($gestaltApiAliases as $alias) {
    }
 }
 
-// Extension Platform lives in gestalt\plugins namespace — alias manually
-if (!class_exists('ExtensionPlatform', false)) {
-    class_exists('gestalt\\plugins\\ExtensionPlatform', true);
-    if (class_exists('gestalt\\plugins\\ExtensionPlatform')) {
-        class_alias('gestalt\\plugins\\ExtensionPlatform', 'ExtensionPlatform');
+// Plugin Platform lives in gestalt\plugins namespace — alias manually
+if (!class_exists('PluginPlatform', false)) {
+    class_exists('gestalt\\plugins\\PluginPlatform', true);
+    if (class_exists('gestalt\\plugins\\PluginPlatform')) {
+        class_alias('gestalt\\plugins\\PluginPlatform', 'PluginPlatform');
     }
 }
 unset($gestaltApiAliases, $alias);

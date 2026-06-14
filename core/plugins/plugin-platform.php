@@ -16,7 +16,7 @@ use gestalt\PluginManager;
  * plugins. The marketplace URL is configurable per installation so different
  * instances can use different sources.
  */
-class ExtensionPlatform
+class PluginPlatform
 {
     /**
      * Base URL of the marketplace API.
@@ -54,11 +54,11 @@ class ExtensionPlatform
             $this->baseUrl = $baseUrl;
         } else {
             $GLOBALS['config'] ??= [];
-            $this->baseUrl = $GLOBALS['config']['extension_platform_url'] ?? '';
+            $this->baseUrl = $GLOBALS['config']['plugin_platform_url'] ?? '';
         }
 
         // Enabled flag from config (default: true when a URL is set)
-        $this->enabled = ($GLOBALS['config']['extension_platform_enabled'] ?? true) && $this->baseUrl !== '';
+        $this->enabled = ($GLOBALS['config']['plugin_platform_enabled'] ?? true) && $this->baseUrl !== '';
     }
 
     /**
@@ -254,7 +254,7 @@ class ExtensionPlatform
     public function install(string $slug, string $version = 'latest'): array
     {
         if (!$this->isEnabled()) {
-            return ['success' => false, 'error' => 'Extension platform is not configured or disabled.'];
+            return ['success' => false, 'error' => 'Plugin platform is not configured or disabled.'];
         }
 
         // Validate slug format

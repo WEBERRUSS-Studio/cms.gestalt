@@ -1356,13 +1356,13 @@ body {
 }
 
 /* ===================================
-   Extensions Gallery
+   Plugins Gallery
    =================================== */
-.extensions-container {
+.plugins-container {
 	max-width: 1200px;
 }
 
-.extensions-header {
+.plugins-header {
 	display: flex;
 	justify-content: space-between;
 	align-items: center;
@@ -1370,23 +1370,23 @@ body {
 	gap: var(--space-24px);
 }
 
-.extensions-header .header-text h3 {
+.plugins-header .header-text h3 {
 	font-size: var(--font-size-lg);
 	margin-bottom: var(--space-8px);
 }
 
-.extensions-header .header-text p {
+.plugins-header .header-text p {
 	color: var(--color-text-light);
 	font-size: var(--font-size-sm);
 }
 
-.extensions-grid {
+.plugins-grid {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
 	gap: var(--space-24px);
 }
 
-.extension-card {
+.plugin-card {
 	background: var(--color-white);
 	border: 1px solid var(--color-border);
 	border-radius: var(--radius-md);
@@ -1397,12 +1397,12 @@ body {
 		box-shadow 0.2s;
 }
 
-.extension-card:hover {
+.plugin-card:hover {
 	transform: translateY(-4px);
 	box-shadow: var(--shadow-md);
 }
 
-.extension-card-header {
+.plugin-card-header {
 	padding: var(--space-16px);
 	display: flex;
 	align-items: center;
@@ -1410,7 +1410,7 @@ body {
 	border-bottom: 1px solid var(--color-border-subtle);
 }
 
-.extension-icon {
+.plugin-icon {
 	width: 40px;
 	height: 40px;
 	background: var(--color-bg-secondary);
@@ -1421,13 +1421,13 @@ body {
 	flex-shrink: 0;
 }
 
-.extension-title-group {
+.plugin-title-group {
 	display: flex;
 	flex-direction: column;
 	min-width: 0;
 }
 
-.extension-title-group h4 {
+.plugin-title-group h4 {
 	font-size: var(--font-size-base);
 	font-weight: var(--font-weight);
 	margin-bottom: var(--space-2px);
@@ -1436,39 +1436,39 @@ body {
 	text-overflow: ellipsis;
 }
 
-.extension-version {
+.plugin-version {
 	font-size: var(--font-size-xs);
 	color: var(--color-text-light);
 	font-family: var(--font-mono);
 }
 
-.extension-card-body {
+.plugin-card-body {
 	padding: var(--space-16px);
 	flex: 1;
 	display: flex;
 	flex-direction: column;
 }
 
-.extension-card-body p {
+.plugin-card-body p {
 	font-size: var(--font-size-sm);
 	color: var(--color-text-light);
 	margin-bottom: var(--space-16px);
 	line-height: 1.5;
 }
 
-.extension-meta {
+.plugin-meta {
 	margin-top: auto;
 	display: flex;
 	flex-direction: column;
 	gap: var(--space-4px);
 }
 
-.extension-meta span {
+.plugin-meta span {
 	font-size: var(--font-size-xs);
 	color: var(--color-text-muted);
 }
 
-.extension-card-footer {
+.plugin-card-footer {
 	padding: var(--space-12px) var(--space-16px);
 	border-top: 1px solid var(--color-border-subtle);
 	display: flex;
@@ -1501,13 +1501,13 @@ body {
    =================================== */
 @media (max-width: 768px) {
 	/* ===================================
-   Extensions Gallery
+   Plugins Gallery
    =================================== */
-	.extensions-container {
+	.plugins-container {
 		max-width: 1200px;
 	}
 
-	.extensions-header {
+	.plugins-header {
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
@@ -1515,23 +1515,23 @@ body {
 		gap: var(--space-24px);
 	}
 
-	.extensions-header .header-text h3 {
+	.plugins-header .header-text h3 {
 		font-size: var(--font-size-lg);
 		margin-bottom: var(--space-8px);
 	}
 
-	.extensions-header .header-text p {
+	.plugins-header .header-text p {
 		color: var(--color-text-light);
 		font-size: var(--font-size-sm);
 	}
 
-	.extensions-grid {
+	.plugins-grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
 		gap: var(--space-24px);
 	}
 
-	.extension-card {
+	.plugin-card {
 		background: var(--color-white);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
@@ -1542,12 +1542,12 @@ body {
 			box-shadow 0.2s;
 	}
 
-	.extension-card:hover {
+	.plugin-card:hover {
 		transform: translateY(-4px);
 		box-shadow: var(--shadow-md);
 	}
 
-	.extension-card-header {
+	.plugin-card-header {
 		padding: var(--space-16px);
 		display: flex;
 		align-items: center;
@@ -1555,7 +1555,7 @@ body {
 		border-bottom: 1px solid var(--color-border-subtle);
 	}
 
-	.extension-icon {
+	.plugin-icon {
 		width: 40px;
 		height: 40px;
 		background: var(--color-bg-secondary);
@@ -1566,13 +1566,13 @@ body {
 		flex-shrink: 0;
 	}
 
-	.extension-title-group {
+	.plugin-title-group {
 		display: flex;
 		flex-direction: column;
 		min-width: 0;
 	}
 
-	.extension-title-group h4 {
+	.plugin-title-group h4 {
 		font-size: var(--font-size-base);
 		font-weight: var(--font-weight);
 		margin-bottom: var(--space-2px);
@@ -1581,39 +1581,39 @@ body {
 		text-overflow: ellipsis;
 	}
 
-	.extension-version {
+	.plugin-version {
 		font-size: var(--font-size-xs);
 		color: var(--color-text-light);
 		font-family: var(--font-mono);
 	}
 
-	.extension-card-body {
+	.plugin-card-body {
 		padding: var(--space-16px);
 		flex: 1;
 		display: flex;
 		flex-direction: column;
 	}
 
-	.extension-card-body p {
+	.plugin-card-body p {
 		font-size: var(--font-size-sm);
 		color: var(--color-text-light);
 		margin-bottom: var(--space-16px);
 		line-height: 1.5;
 	}
 
-	.extension-meta {
+	.plugin-meta {
 		margin-top: auto;
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-4px);
 	}
 
-	.extension-meta span {
+	.plugin-meta span {
 		font-size: var(--font-size-xs);
 		color: var(--color-text-muted);
 	}
 
-	.extension-card-footer {
+	.plugin-card-footer {
 		padding: var(--space-12px) var(--space-16px);
 		border-top: 1px solid var(--color-border-subtle);
 		display: flex;
