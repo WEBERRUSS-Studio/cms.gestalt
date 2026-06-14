@@ -7911,6 +7911,26 @@
 		});
 	});
 
+	// ── Update Notification ─────────────────────────────────
+
+	/**
+	 * Check for available updates and show a non-intrusive notification.
+	 */
+	async function checkForUpdateNotification() {
+		try {
+			const res = await api.get(api.path("/api/update/info"));
+			if (res.success && res.data.update_available) {
+				const latestVersion = res.data.latest_version;
+				showToast(
+					`Update available: version ${latestVersion}. Visit the Updates page for details.`,
+					"info",
+				);
+			}
+		} catch (err) {
+			// Silently fail - update check is not critical
+		}
+	}
+
 	// ── Init ─────────────────────────────────────────────────
 
 	async function init() {
@@ -7926,6 +7946,7 @@
 			showApp(username);
 			initGlobalSearch();
 			initLocaleSwitcher();
+			checkForUpdateNotification();
 			const hash = window.location.hash;
 			if (!hash || hash === "#" || hash === "#/") {
 				router.navigate("#/dashboard");
