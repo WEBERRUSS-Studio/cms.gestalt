@@ -19,12 +19,14 @@ header('Content-Type: application/json');
 // Require admin permission
 Auth::requirePermission('admin');
 
-// Require CSRF token for mutations
-Csrf::require();
-
 try {
     $input = json_decode(file_get_contents('php://input'), true) ?: [];
     $applyUpdates = isset($input['apply']) && $input['apply'] === true;
+
+	// Require CSRF token only for mutations (apply updates)
+	if ($applyUpdates) {
+		Csrf::require();
+	}
 
     $updater = Updater::instance();
 

@@ -7918,7 +7918,7 @@
 	 */
 	async function checkForUpdateNotification() {
 		try {
-			const res = await api.get(api.path("/api/update/info"));
+			const res = await api.get(api.path("/api/update/info.php"));
 			if (res.success && res.data.update_available) {
 				const latestVersion = res.data.latest_version;
 				showToast(

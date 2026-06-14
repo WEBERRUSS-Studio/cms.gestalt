@@ -16,8 +16,8 @@ class UpdateDashboardComponent {
 
 		try {
 			const [infoRes, logRes] = await Promise.all([
-				api.get(api.path("/api/update/info")),
-				api.get(api.path("/api/update/log")),
+				api.get(api.path("/api/update/info.php")),
+				api.get(api.path("/api/update/log.php")),
 			]);
 
 			if (infoRes.success && logRes.success) {
