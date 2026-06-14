@@ -182,18 +182,19 @@ class PluginPlatform
     {
         if (!$this->isEnabled()) {
             // Return demo info if not enabled/configured for now
-            $demo = $this->getDemoPlugins($slug);
-            if (!empty($demo)) {
-                $plugin = $demo[0];
-                return [
-                    'success' => true,
-                    'info' => $plugin,
-                    'installed' => false,
-                    'installed_version' => null,
-                    'needs_update' => false,
-                ];
+            $demo = $this->getDemoPlugins();
+            foreach ($demo as $plugin) {
+                if ($plugin['slug'] === $slug) {
+                    return [
+                        'success' => true,
+                        'info' => $plugin,
+                        'installed' => false,
+                        'installed_version' => null,
+                        'needs_update' => false,
+                    ];
+                }
             }
-            return ['success' => false, 'error' => 'Marketplace is not configured or disabled.'];
+            return ['success' => false, 'error' => 'Plugin not found in demo content.'];
         }
 
         // Validate slug format (kebab-case)
