@@ -24,7 +24,7 @@ try {
         'success' => true,
         'data' => [
             'updates' => $log,
-            'backups' => count($backups),
+            'backups' => $backups,
         ]
     ]);
 } catch (\Exception $e) {

@@ -380,11 +380,15 @@
                             </div>
                         </div>
                     		<div class="meta">${metaHtml}</div>
-                    		${coverage ? `
-                            <div class="translation-coverage-badge ${coverage.coverage_percent === 100 ? 'level-complete' : coverage.coverage_percent >= 30 ? 'level-warning' : 'level-danger'}">
+                    		${
+													coverage
+														? `
+                            <div class="translation-coverage-badge ${coverage.coverage_percent === 100 ? "level-complete" : coverage.coverage_percent >= 30 ? "level-warning" : "level-danger"}">
                                 <span class="translation-coverage-icon">🌐</span>
                                 <span class="translation-coverage-text">${coverage.coverage_percent}% translated</span>
-                            </div>` : ""}
+                            </div>`
+														: ""
+												}
                         <div class="actions">
                             <a href="#/collections/${escapeHtml(name)}" class="btn btn-sm btn-outline">Entries</a>
                             ${store.can("entry.create") ? `<a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-sm btn-primary">New Entry</a>` : ""}
@@ -8435,6 +8439,20 @@
 		} finally {
 			hideLoading();
 		}
+	});
+
+	router.register("#/marketplace", async () => {
+		setActiveNav("marketplace");
+		pageTitle.textContent = "Marketplace";
+		setBreadcrumbs([{ label: "Marketplace" }]);
+		await window.marketplace.render(contentArea);
+	});
+
+	router.register("#/updates", async () => {
+		setActiveNav("updates");
+		pageTitle.textContent = "Updates";
+		setBreadcrumbs([]);
+		await window.updateDashboard.render(contentArea);
 	});
 
 	if (document.readyState === "loading") {
