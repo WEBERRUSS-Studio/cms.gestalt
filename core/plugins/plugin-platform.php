@@ -181,6 +181,18 @@ class PluginPlatform
     public function getPluginInfo(string $slug): array
     {
         if (!$this->isEnabled()) {
+            // Return demo info if not enabled/configured for now
+            $demo = $this->getDemoPlugins($slug);
+            if (!empty($demo)) {
+                $plugin = $demo[0];
+                return [
+                    'success' => true,
+                    'info' => $plugin,
+                    'installed' => false,
+                    'installed_version' => null,
+                    'needs_update' => false,
+                ];
+            }
             return ['success' => false, 'error' => 'Marketplace is not configured or disabled.'];
         }
 
