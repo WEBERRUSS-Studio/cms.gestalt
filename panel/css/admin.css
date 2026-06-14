@@ -3223,10 +3223,15 @@ body {
 		margin: 0;
 	}
 
+	/* Top bar adjustments */
+	.top-bar {
+		padding: 0 var(--space-16px);
+	}
+
 	/* Content area adjustments */
 	.content-area {
-		padding: var(--space-12px);
-		margin-left: 56px;
+		padding: var(--space-16px);
+		margin-left: 0;
 	}
 
 	/* Page header stacks vertically */
@@ -4712,7 +4717,7 @@ body {
 
 	/* ── Top Bar ── */
 	.top-bar {
-		padding: 0 var(--space-12px);
+		padding: 0 var(--space-16px);
 		height: 56px;
 	}
 
@@ -4752,7 +4757,8 @@ body {
 
 	/* ── Content Area ── */
 	.content-area {
-		padding: var(--space-12px) !important;
+		padding: var(--space-16px) !important;
+		margin-left: 0 !important;
 	}
 
 	/* ── Tables: Horizontal scroll ── */
