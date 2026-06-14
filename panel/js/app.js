@@ -509,6 +509,11 @@
 		contentArea.innerHTML = html;
 	});
 
+	router.register("#/extensions", async () => {
+		setActiveNav("extensions");
+		Extensions.render();
+	});
+
 	router.register("#/pages", async () => {
 		if (!store.can("page.view")) {
 			pageTitle.textContent = "Access Denied";
@@ -7071,7 +7076,7 @@
 		});
 	}
 
-	function setBreadcrumbs(crumbs) {
+	window.setBreadcrumbs = function setBreadcrumbs(crumbs) {
 		const el = document.getElementById("breadcrumbs");
 		if (!el) return;
 		if (!crumbs || crumbs.length === 0) {
@@ -7088,7 +7093,7 @@
 				return `<a href="${escapeHtml(c.href)}">${escapeHtml(c.label)}</a><span class="separator" aria-hidden="true">/</span>`;
 			})
 			.join("");
-	}
+	};
 
 	/**
 	 * Show a toast notification with icon, type, and auto-dismiss progress bar.
@@ -8168,7 +8173,7 @@
 	window.activatePlugin = async (slug) => {
 		try {
 			showLoading();
-			await api.post(api.path("api/plugins/activate"), { slug });
+			await api.post(api.path("/api/plugins/activate.php"), { slug });
 			showToast(`Plugin "${slug}" activated`, "success");
 			location.hash = "#/plugins";
 		} catch (err) {
@@ -8181,7 +8186,7 @@
 	window.deactivatePlugin = async (slug) => {
 		try {
 			showLoading();
-			await api.post(api.path("api/plugins/deactivate"), { slug });
+			await api.post(api.path("/api/plugins/deactivate.php"), { slug });
 			showToast(`Plugin "${slug}" deactivated`, "success");
 			location.hash = "#/plugins";
 		} catch (err) {
@@ -8200,7 +8205,7 @@
 			return;
 		try {
 			showLoading();
-			await api.post(api.path("api/plugins/delete"), { slug });
+			await api.post(api.path("/api/plugins/delete.php"), { slug });
 			showToast(`Plugin "${name}" deleted`, "success");
 			location.hash = "#/plugins";
 		} catch (err) {
@@ -8219,7 +8224,7 @@
 		statusEl.innerHTML =
 			'<div class="alert alert-info">Checking for updates...</div>';
 		try {
-			const res = await api.post(api.path("api/update/check"));
+			const res = await api.post(api.path("/api/update/check.php"));
 			const data = await res.json();
 			if (data.update_available) {
 				statusEl.innerHTML = `
@@ -8245,7 +8250,7 @@
 		statusEl.innerHTML =
 			'<div class="alert alert-info">Downloading update...</div>';
 		try {
-			const res = await api.postJson(api.path("api/update/download"), {
+			const res = await api.postJson(api.path("/api/update/download.php"), {
 				version,
 			});
 			const data = await res.json();
@@ -8274,7 +8279,9 @@
 		statusEl.innerHTML =
 			'<div class="alert alert-info">Applying update...</div>';
 		try {
-			const res = await api.postJson(api.path("api/update/apply"), { version });
+			const res = await api.postJson(api.path("/api/update/apply.php"), {
+				version,
+			});
 			const data = await res.json();
 			if (!data.success) throw new Error(data.message);
 			statusEl.innerHTML = `
@@ -8299,8 +8306,7 @@
 		showLoading();
 
 		try {
-			const res = await api.get(api.path("api/plugins"));
-			const data = await res.json();
+			const data = await api.get(api.path("/api/plugins/index.php"));
 
 			const plugins = data.plugins || [];
 			const cmsVersion = data.cms_version || cms_version();
@@ -8362,106 +8368,8 @@
 	});
 
 	// =====================
-	// Updates Page
+	// Marketplace Route
 	// =====================
-	router.register("#/updates", async () => {
-		setActiveNav("updates");
-		pageTitle.textContent = "Updates";
-		setBreadcrumbs([]);
-		showLoading();
-
-		try {
-			const [infoRes, logRes] = await Promise.all([
-				api.get(api.path("api/update/info")),
-				api.get(api.path("api/update/log")),
-			]);
-			const info = await infoRes.json();
-			const log = await logRes.json();
-
-			const updateLog = log.log || [];
-			const backups = log.backups || [];
-
-			let html = `
-                <div class="update-section">
-                    <div class="update-header">
-                        <div>
-                            <h3>CMS Version</h3>
-                            <p class="text-muted">Current installation information</p>
-                        </div>
-                    </div>
-                    <div class="version-info">
-                        <div class="version-item">
-                            <span class="version-label">CMS Version</span>
-                            <span class="version-value">${escapeHtml(info.version || "unknown")}</span>
-                        </div>
-                        <div class="version-item">
-                            <span class="version-label">PHP Version</span>
-                            <span class="version-value">${escapeHtml(info.php_version || "unknown")}</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="update-section">
-                    <div class="update-header">
-                        <div>
-                            <h3>Check for Updates</h3>
-                            <p class="text-muted">Look for new CMS versions</p>
-                        </div>
-                        <button class="btn btn-primary" onclick="checkForUpdates()">Check for Updates</button>
-                    </div>
-                    <div id="update-status"></div>
-                </div>
-            `;
-
-			if (updateLog.length > 0) {
-				html += `
-                    <div class="update-section">
-                        <h3>Update History</h3>
-                        <div class="update-log">
-                `;
-				updateLog
-					.slice()
-					.reverse()
-					.forEach((entry) => {
-						const statusClass =
-							entry.status === "success" ? "badge-success" : "badge-danger";
-						html += `
-                        <div class="log-entry">
-                            <span class="log-date">${escapeHtml(entry.date || "")}</span>
-                            <span class="log-version">v${escapeHtml(entry.version || "?")}</span>
-                            <span class="badge ${statusClass}">${escapeHtml(entry.status || "unknown")}</span>
-                            ${entry.message ? `<span class="log-message">${escapeHtml(entry.message)}</span>` : ""}
-                        </div>
-                    `;
-					});
-				html += `</div></div>`;
-			}
-
-			if (backups.length > 0) {
-				html += `
-                    <div class="update-section">
-                        <h3>Backups</h3>
-                        <div class="backup-list">
-                `;
-				backups.forEach((backup) => {
-					html += `
-                        <div class="backup-item">
-                            <span class="backup-name">${escapeHtml(backup.name || "")}</span>
-                            <span class="backup-date">${escapeHtml(backup.date || "")}</span>
-                        </div>
-                    `;
-				});
-				html += `</div></div>`;
-			}
-
-			contentArea.innerHTML = html;
-		} catch (err) {
-			contentArea.innerHTML = `<div class="alert alert-error">Failed to load update info: ${escapeHtml(err.message)}</div>`;
-		} finally {
-			hideLoading();
-		}
-	});
-
 	router.register("#/marketplace", async () => {
 		setActiveNav("marketplace");
 		pageTitle.textContent = "Marketplace";

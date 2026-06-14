@@ -16,7 +16,7 @@ use gestalt\PluginManager;
  * plugins. The marketplace URL is configurable per installation so different
  * instances can use different sources.
  */
-class Marketplace
+class ExtensionPlatform
 {
     /**
      * Base URL of the marketplace API.
@@ -54,11 +54,11 @@ class Marketplace
             $this->baseUrl = $baseUrl;
         } else {
             $GLOBALS['config'] ??= [];
-            $this->baseUrl = $GLOBALS['config']['marketplace_url'] ?? '';
+            $this->baseUrl = $GLOBALS['config']['extension_platform_url'] ?? '';
         }
 
         // Enabled flag from config (default: true when a URL is set)
-        $this->enabled = ($GLOBALS['config']['marketplace_enabled'] ?? true) && $this->baseUrl !== '';
+        $this->enabled = ($GLOBALS['config']['extension_platform_enabled'] ?? true) && $this->baseUrl !== '';
     }
 
     /**
@@ -88,7 +88,14 @@ class Marketplace
     public function search(string $query = '', int $page = 1, int $perPage = 20): array
     {
         if (!$this->isEnabled()) {
-            return ['success' => false, 'error' => 'Marketplace is not configured or disabled.'];
+            // Return demo content if not enabled/configured for now
+            return [
+                'success' => true,
+                'plugins' => $this->getDemoPlugins($query),
+                'total' => count($this->getDemoPlugins($query)),
+                'page' => $page,
+                'per_page' => $perPage,
+            ];
         }
 
         // Clamp pagination values
@@ -105,7 +112,7 @@ class Marketplace
 
         $response = $this->fetchJson($url);
         if ($response === null) {
-            return ['success' => false, 'error' => 'Failed to reach the marketplace.'];
+            return ['success' => false, 'error' => 'Failed to reach the platform.'];
         }
 
         // Normalize response
@@ -119,6 +126,50 @@ class Marketplace
             'page' => $page,
             'per_page' => $perPage,
         ];
+    }
+
+    /**
+     * Return a set of demo plugins for development and testing.
+     */
+    private function getDemoPlugins(string $query = ''): array
+    {
+        $demo = [
+            [
+                'slug' => 'seo-optimizer',
+                'name' => 'SEO Optimizer',
+                'version' => '1.0.0',
+                'description' => 'Enhances your site SEO with automatic meta tags and sitemaps.',
+                'author' => 'Gestalt Team',
+                'category' => 'Marketing',
+                'icon' => 'search',
+            ],
+            [
+                'slug' => 'advanced-forms',
+                'name' => 'Advanced Forms',
+                'version' => '2.1.0',
+                'description' => 'Create complex contact forms with validation and email routing.',
+                'author' => 'FormMaster',
+                'category' => 'Utility',
+                'icon' => 'file-text',
+            ],
+            [
+                'slug' => 'image-optimizer',
+                'name' => 'Image Optimizer',
+                'version' => '0.9.5',
+                'description' => 'Automatically compresses images on upload to improve page speed.',
+                'author' => 'Speedy',
+                'category' => 'Performance',
+                'icon' => 'image',
+            ],
+        ];
+
+        if (empty($query)) {
+            return $demo;
+        }
+
+        return array_values(array_filter($demo, fn($p) => 
+            stripos($p['name'], $query) !== false || stripos($p['description'], $query) !== false
+        ));
     }
 
     /**
@@ -174,16 +225,27 @@ class Marketplace
     }
 
     /**
-     * Download and install a plugin from the marketplace.
+     * Install a plugin from a local ZIP file.
      *
-     * The process:
-     * 1. Fetch plugin info (download URL + SHA-256 hash)
-     * 2. Validate download URL (HTTPS only, no SSRF)
-     * 3. Download ZIP to a temporary location
-     * 4. Verify SHA-256 hash
-     * 5. Extract into plugins/<slug>/ after validating the archive contents
-     * 6. Validate plugin manifest via ManifestValidator
-     * 7. Invalidate caches
+     * @param string $zipPath Absolute path to the ZIP archive.
+     * @return array{success: bool, message?: string, slug?: string, version?: string, error?: string}
+     */
+    public function installFromZip(string $zipPath): array
+    {
+        if (!is_file($zipPath)) {
+            return ['success' => false, 'error' => 'Plugin ZIP file not found.'];
+        }
+
+        // Validate ZIP size
+        if (filesize($zipPath) > self::MAX_DOWNLOAD_SIZE) {
+            return ['success' => false, 'error' => 'Plugin package exceeds maximum allowed size.'];
+        }
+
+        return $this->processInstallation($zipPath);
+    }
+
+    /**
+     * Download and install a plugin from the platform.
      *
      * @param string $slug Plugin slug.
      * @param string $version Version to install (default: "latest").
@@ -192,7 +254,7 @@ class Marketplace
     public function install(string $slug, string $version = 'latest'): array
     {
         if (!$this->isEnabled()) {
-            return ['success' => false, 'error' => 'Marketplace is not configured or disabled.'];
+            return ['success' => false, 'error' => 'Extension platform is not configured or disabled.'];
         }
 
         // Validate slug format
@@ -209,7 +271,7 @@ class Marketplace
             }
         }
 
-        // Fetch plugin info from marketplace
+        // Fetch plugin info from platform
         $url = rtrim($this->baseUrl, '/') . '/plugin/' . urlencode($slug);
         if ($version !== 'latest') {
             $url .= '?version=' . urlencode($version);
@@ -217,7 +279,7 @@ class Marketplace
 
         $response = $this->fetchJson($url);
         if ($response === null) {
-            return ['success' => false, 'error' => 'Plugin not found on the marketplace.'];
+            return ['success' => false, 'error' => 'Plugin not found on the platform.'];
         }
 
         $downloadUrl = $response['download_url'] ?? null;
@@ -228,7 +290,7 @@ class Marketplace
         // Validate download URL (HTTPS only, no SSRF)
         $urlValidation = $this->validateDownloadUrl($downloadUrl);
         if (!$urlValidation['valid']) {
-            Log::warning('Blocked marketplace download', ['slug' => $slug, 'reason' => $urlValidation['message']]);
+            Log::warning('Blocked platform download', ['slug' => $slug, 'reason' => $urlValidation['message']]);
             return ['success' => false, 'error' => 'Download URL is not allowed.'];
         }
 
@@ -249,6 +311,20 @@ class Marketplace
             }
         }
 
+        $result = $this->processInstallation($zipPath);
+        @unlink($zipPath); // Remove ZIP after installation attempt
+
+        return $result;
+    }
+
+    /**
+     * Core installation logic: extracts, validates and moves a plugin package to its target directory.
+     *
+     * @param string $zipPath Path to the ZIP archive.
+     * @return array{success: bool, message?: string, slug?: string, version?: string, error?: string}
+     */
+    private function processInstallation(string $zipPath): array
+    {
         // Extract ZIP to a temporary staging directory first
         $tempDir = defined('BASE_PATH') ? BASE_PATH . DIRECTORY_SEPARATOR . '.updates' : sys_get_temp_dir();
         if (!is_dir($tempDir)) {
@@ -257,12 +333,10 @@ class Marketplace
 
         $stagingDir = $tempDir . DIRECTORY_SEPARATOR . 'plugin-install-' . uniqid();
         if (!@mkdir($stagingDir, 0755, true)) {
-            @unlink($zipPath);
             return ['success' => false, 'error' => 'Failed to create temporary directory.'];
         }
 
         $extractResult = $this->extractZip($zipPath, $stagingDir);
-        @unlink($zipPath); // Remove ZIP after extraction attempt
 
         if (!$extractResult['valid']) {
             $this->cleanupDirectory($stagingDir);
@@ -292,11 +366,20 @@ class Marketplace
         $validation = ManifestValidator::validatePluginManifest($manifest);
         if (!$validation['valid']) {
             $this->cleanupDirectory($stagingDir);
-            Log::warning('Marketplace plugin manifest validation failed', [
-                'slug' => $slug,
+            Log::warning('Plugin manifest validation failed', [
+                'slug' => $manifest['slug'] ?? 'unknown',
                 'errors' => $validation['errors'],
             ]);
             return ['success' => false, 'error' => 'Plugin manifest is invalid: ' . implode(', ', $validation['errors'])];
+        }
+
+        $slug = $manifest['slug'];
+
+        // Check if already installed (prevent overwriting via ZIP upload)
+        $manager = PluginManager::instance();
+        if ($manager->get($slug)) {
+            $this->cleanupDirectory($stagingDir);
+            return ['success' => false, 'error' => 'Plugin "' . $slug . '" is already installed.'];
         }
 
         // Determine target directory inside plugins/
@@ -306,12 +389,6 @@ class Marketplace
         }
 
         $targetDir = $pluginsDir . DIRECTORY_SEPARATOR . $slug;
-
-        // If target already exists (shouldn't happen after the earlier check), abort
-        if (is_dir($targetDir)) {
-            $this->cleanupDirectory($stagingDir);
-            return ['success' => false, 'error' => 'Plugin directory already exists.'];
-        }
 
         // Move staged files to target
         if (!@rename($stagingDir, $targetDir)) {
@@ -340,7 +417,7 @@ class Marketplace
 
         $installedVersion = $manifest['version'] ?? 'unknown';
 
-        Log::info('Plugin installed from marketplace', ['slug' => $slug, 'version' => $installedVersion]);
+        Log::info('Plugin installed', ['slug' => $slug, 'version' => $installedVersion]);
 
         return [
             'success' => true,

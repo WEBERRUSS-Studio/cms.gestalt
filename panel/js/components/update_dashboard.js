@@ -77,9 +77,9 @@ class UpdateDashboardComponent {
 		this.container.innerHTML = html;
 
 		// Attach event listener for update button (safe, no inline handler)
-		const updateBtn = this.container.querySelector('#update-now-btn');
+		const updateBtn = this.container.querySelector("#update-now-btn");
 		if (updateBtn) {
-			updateBtn.addEventListener('click', () => this.handleUpdate());
+			updateBtn.addEventListener("click", () => this.handleUpdate());
 		}
 	}
 
