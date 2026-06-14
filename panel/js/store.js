@@ -1014,16 +1014,56 @@ class Store {
 		if (!this.state.availableLocales.some((l) => l.code === locale)) {
 			return false;
 		}
-		this.set("currentLocale", locale);
-		localStorage.setItem("gestalt.locale", locale);
+		const success = await api.setLocale(locale);
+		if (success) {
+			this.set("currentLocale", locale);
+			localStorage.setItem("gestalt.locale", locale);
 
-		// Reload UI translations for the new locale
-		await this.loadTranslations(locale);
+			// Reload UI translations for the new locale
+			await this.loadTranslations(locale);
 
-		// Refresh current data with new locale
-		await this.refreshAllData();
+			// Refresh all current data with new locale
+			await this.refreshAllData();
+		}
+		return success;
+	}
 
-		return true;
+	/**
+	 * Periodically check for new translation versions.
+	 */
+	async pollTranslationUpdates() {
+		try {
+			const res = await api.getUITranslations(this.state.currentLocale);
+			if (res.success && typeof window.i18n !== "undefined") {
+				if (window.i18n.updateIfNewer(res.data)) {
+					console.log("i18n: New translations detected and loaded.");
+					this.notify();
+				}
+			}
+		} catch (err) {
+			console.error("Failed to poll translation updates:", err);
+		}
+	}
+
+	/**
+	 * Starts the translation polling loop.
+	 */
+	startTranslationPolling(intervalMs = 30000) {
+		this.stopTranslationPolling();
+		this._translationPollInterval = setInterval(
+			() => this.pollTranslationUpdates(),
+			intervalMs,
+		);
+	}
+
+	/**
+	 * Stops the translation polling loop.
+	 */
+	stopTranslationPolling() {
+		if (this._translationPollInterval) {
+			clearInterval(this._translationPollInterval);
+			this._translationPollInterval = null;
+		}
 	}
 
 	/**

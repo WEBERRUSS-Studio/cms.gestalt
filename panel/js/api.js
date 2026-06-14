@@ -519,6 +519,13 @@ class ApiClient {
 		);
 	}
 
+	async setLocale(locale) {
+		return this.post(this.path("/api/locales/index.php"), {
+			action: "set",
+			locale,
+		});
+	}
+
 	async bulkCreateTranslations(collectionName, items, targetLocale) {
 		return this.post(this.path("/api/entries/bulk-translate.php"), {
 			collection: collectionName,

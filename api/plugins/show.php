@@ -50,12 +50,12 @@ try {
 
     $slug = $segments[2];
 
-    // Validate slug - only allow alphanumeric, hyphens, underscores
-    if (!preg_match('/^[a-zA-Z0-9_-]+$/', $slug)) {
+    // Validate slug - must be valid kebab-case (lowercase, numbers, and hyphens)
+    if (!preg_match('/^[a-z0-9]+(-[a-z0-9]+)*$/', $slug)) {
         http_response_code(400);
         echo json_encode([
             'success' => false,
-            'message' => 'Invalid plugin slug.',
+            'message' => 'Invalid plugin slug. Must be kebab-case.',
         ]);
         exit;
     }

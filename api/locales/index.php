@@ -55,6 +55,10 @@ try {
                 $result = handleUpdateAllLocales($config, $request);
                 break;
 
+            case 'set':
+                $result = handleSetLocale($config, $request);
+                break;
+
             default:
                 http_response_code(400);
                 $result = [
@@ -430,6 +434,44 @@ function handleUpdateAllLocales(array &$config, Request $request): array
             'locales' => $localeCodes,
             'default_locale' => $defaultLocale,
             'fallback_locale' => $fallbackLocale
+        ]
+    ];
+}
+
+/**
+ * Handle setting the user's preferred locale in the session.
+ */
+function handleSetLocale(array &$config, Request $request): array
+{
+    $locale = Sanitizer::string($request->post('locale', ''));
+
+    $availableLocales = $config['locale']['available_locales'] ?? ['en'];
+
+    // Validate locale code format and existence
+    if (!Validator::matches($locale, '/^[a-z]{2}(-[a-zA-Z]{2,4})?$/')) {
+        return [
+            'success' => false,
+            'message' => 'Invalid locale code.',
+            'status' => 400
+        ];
+    }
+
+    if (!in_array($locale, $availableLocales, true)) {
+        return [
+            'success' => false,
+            'message' => 'Locale not found in configuration.',
+            'status' => 404
+        ];
+    }
+
+    // Set the locale in the session
+    $_SESSION['locale'] = $locale;
+
+    return [
+        'success' => true,
+        'message' => 'Locale updated successfully.',
+        'data' => [
+            'locale' => $locale
         ]
     ];
 }
