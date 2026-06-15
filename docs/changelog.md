@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed — Entry Creation API Error
+
+#### Fixed (API)
+
+- **Incorrect Blueprint method call** ([`api/entries/create.php`](api/entries/create.php)) — Called `$blueprint->getFields()` which does not exist on the `Blueprint` class. Changed to `$blueprint->fields()`. This caused entry creation to fail with a 500 error ("Call to undefined method gestalt\\Blueprint::getFields()").
+
 ### Fixed — Admin Panel Blank Screen
 
 #### Fixed (Panel)
