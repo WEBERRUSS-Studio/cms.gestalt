@@ -8368,13 +8368,13 @@
 	});
 
 	// =====================
-	// Marketplace Route
+	// Plugins Route
 	// =====================
-	router.register("#/marketplace", async () => {
-		setActiveNav("marketplace");
-		pageTitle.textContent = "Marketplace";
-		setBreadcrumbs([{ label: "Marketplace" }]);
-		await window.marketplace.render(contentArea);
+	router.register("#/plugins", async () => {
+		setActiveNav("plugins");
+		pageTitle.textContent = "Plugins";
+		setBreadcrumbs([{ label: "Plugins" }]);
+		await window.plugins.render(contentArea);
 	});
 
 	router.register("#/updates", async () => {
