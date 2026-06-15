@@ -239,7 +239,7 @@ class Collection
     public static function clearCache(string $name): void
     {
         if (cache_enabled()) {
-            $locale = $GLOBALS['locale'] ?? config('site.language', 'en');
+            $locale = Locale::current();
             cache()->forget("collection:entries:{$name}:{$locale}");
             cache()->forget("collection:published:{$name}:{$locale}");
         }

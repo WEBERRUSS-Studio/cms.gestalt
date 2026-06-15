@@ -177,4 +177,54 @@ class Application
     {
         // Override in subclasses
     }
+
+    // ============================================================
+    // i18n Service Interface
+    // ============================================================
+
+    /**
+     * Initialize i18n services with configuration.
+     *
+     * @param array $config Locale configuration array.
+     */
+    public function initI18n(array $config): void
+    {
+        Locale::init($config);
+    }
+
+    /**
+     * Get the current locale.
+     *
+     * @return string The current locale code.
+     */
+    public function locale(): string
+    {
+        return Locale::current();
+    }
+
+    /**
+     * Set the current locale and load translations.
+     *
+     * @param string $locale The locale code to set.
+     */
+    public function setLocale(string $locale): void
+    {
+        Locale::set($locale);
+        Translator::load($locale);
+    }
+
+    /**
+     * Translate a key.
+     *
+     * @param string $key The translation key.
+     * @param array $params Optional key-value pairs for placeholder substitution.
+     * @param string|null $locale Optional locale override.
+     * @return string The translated string.
+     */
+    public function translate(string $key, array $params = [], ?string $locale = null): string
+    {
+        return Translator::translate($key, $params, $locale);
+    }
+
+
 }

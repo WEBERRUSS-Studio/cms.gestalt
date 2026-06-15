@@ -15,9 +15,9 @@
 
 	// ── Dirty State Tracking ─────────────────────────────────
 
-	let _isDirty = false;
+	window._isDirty = false;
 	let _formDataSnapshot = null;
-	let _saveInProgress = false;
+	window._saveInProgress = false;
 
 	function captureFormSnapshot() {
 		const formEl = document.querySelector(
@@ -33,7 +33,7 @@
 			data[inp.id || inp.name] = inp.value;
 		});
 		_formDataSnapshot = JSON.stringify(data);
-		_isDirty = false;
+		window._isDirty = false;
 	}
 
 	function checkDirty() {
@@ -41,7 +41,7 @@
 			"#entry-form, .editor-fields, .entry-form",
 		);
 		if (!formEl || _formDataSnapshot === null) {
-			_isDirty = false;
+			window._isDirty = false;
 			return;
 		}
 		const inputs = formEl.querySelectorAll("input, textarea, select");
@@ -49,16 +49,16 @@
 		inputs.forEach((inp) => {
 			data[inp.id || inp.name] = inp.value;
 		});
-		_isDirty = JSON.stringify(data) !== _formDataSnapshot;
+		window._isDirty = JSON.stringify(data) !== _formDataSnapshot;
 	}
 
 	function markClean() {
 		captureFormSnapshot();
-		_isDirty = false;
+		window._isDirty = false;
 	}
 
 	function setSaveInProgress(inProgress) {
-		_saveInProgress = inProgress;
+		window._saveInProgress = inProgress;
 		const saveBtn = document.getElementById("save-entry-btn");
 		if (saveBtn) {
 			saveBtn.classList.toggle("loading", inProgress);
@@ -69,7 +69,7 @@
 
 	// Warn before navigating away with unsaved changes
 	window.addEventListener("beforeunload", (e) => {
-		if (_isDirty && !_saveInProgress) {
+		if (window._isDirty && !window._saveInProgress) {
 			e.preventDefault();
 			e.returnValue = "";
 		}

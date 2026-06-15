@@ -273,15 +273,27 @@ class Page
         $this->parent = $parent;
     }
 
-    public function url(): string
+    /**
+     * Get the URL for this page.
+     *
+     * @param string|null $locale Optional locale for URL generation.
+     * @return string The page URL.
+     */
+    public function url(?string $locale = null): string
     {
         $base = defined('BASE_URL') ? BASE_URL : '';
 
         if ($this->parent && $this->parent->slug() !== '') {
-            return $this->parent->url() . '/' . $this->slug;
+            $path = $this->parent->url() . '/' . $this->slug;
+        } else {
+            $path = '/' . $this->slug;
         }
 
-        return $base . '/' . $this->slug;
+        if ($locale !== null) {
+            return $base . Locale::urlFor($path, $locale);
+        }
+
+        return $base . $path;
     }
 
     public function template(): string

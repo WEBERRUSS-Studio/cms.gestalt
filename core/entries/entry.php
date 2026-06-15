@@ -39,7 +39,7 @@ class Entry
     {
         // Use the entry's own locale (set from filename or constructor param),
         // falling back to the current locale only when no entry-specific locale exists.
-        $locale = $this->locale ?? (Locale::current() ?? config('site.language', 'en'));
+        $locale = $this->locale ?? Locale::current();
         $cacheKey = 'entry:' . ($this->collection ? $this->collection->slug() : 'unknown') . ':' . $this->filename . ':' . $locale;
 
         if (cache_enabled()) {
@@ -160,6 +160,15 @@ class Entry
      * @param string $locale Target locale code.
      * @return self New entry instance for the target locale.
      */
+    /**
+     * Clone this entry to a new locale.
+     *
+     * Copies all fields except those excluded by cloneExcludes in the blueprint.
+     * Default excludes: ['date', 'slug']
+     *
+     * @param string $locale The target locale.
+     * @return Entry The cloned entry.
+     */
     public function cloneToLocale(string $locale): self
     {
         if ($this->hasTranslation($locale)) {
@@ -175,12 +184,23 @@ class Entry
             ? "{$date}.{$slug}.{$locale}.md"
             : "{$slug}.{$locale}.md";
 
-        // Create new entry with same fields
+        // Get clone excludes from blueprint
+        $excludes = ['date', 'slug'];
+        if ($this->collection) {
+            $blueprint = $this->collection->blueprint();
+            $blueprintExcludes = $blueprint->cloneExcludes();
+            if (is_array($blueprintExcludes)) {
+                $excludes = $blueprintExcludes;
+            }
+        }
+
+        // Create new entry with same fields (minus excluded ones)
         $newEntry = new static($this->directory, $newFilename, $this->collection, $locale);
 
-        // Copy fields from current entry
         foreach ($this->fields as $key => $value) {
-            $newEntry->fields[$key] = $value;
+            if (!in_array($key, $excludes, true)) {
+                $newEntry->fields[$key] = $value;
+            }
         }
 
         return $newEntry;
@@ -366,11 +386,19 @@ class Entry
         return $this->collection;
     }
 
-    public function url(): string
+    /**
+     * Get the URL for this entry.
+     *
+     * @param string|null $locale Optional locale for URL generation.
+     * @return string The entry URL.
+     */
+    public function url(?string $locale = null): string
     {
         $base = defined('BASE_URL') ? BASE_URL : '';
         $collectionSlug = $this->collection ? $this->collection->slug() : '';
-        return $base . '/' . $collectionSlug . '/' . $this->slug;
+        $path = '/' . $collectionSlug . '/' . $this->slug;
+
+        return $base . Locale::urlFor($path, $locale);
     }
 
     public function exists(): bool

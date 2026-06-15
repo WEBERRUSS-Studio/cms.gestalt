@@ -48,6 +48,12 @@ class Blueprint
     protected array $searchFields = [];
 
     /**
+     * Fields to exclude when cloning entries to a new locale.
+     * When null, defaults to ['date', 'slug'] in Entry::cloneToLocale().
+     */
+    protected ?array $cloneExcludes = null;
+
+    /**
      * Constructor.
      *
      * @param array $config blueprint configuration array
@@ -75,6 +81,11 @@ class Blueprint
         // Parse searchFields configuration if present
         if (isset($config['searchFields']) && is_array($config['searchFields'])) {
             $this->searchFields = $config['searchFields'];
+        }
+
+        // Parse cloneExcludes configuration if present
+        if (isset($config['cloneExcludes']) && is_array($config['cloneExcludes'])) {
+            $this->cloneExcludes = $config['cloneExcludes'];
         }
 
         // Extract fields from config - support both 'fields' key and direct array
@@ -679,6 +690,16 @@ class Blueprint
         }
 
         return $fields;
+    }
+
+    /**
+     * Get the list of fields to exclude when cloning entries to a new locale.
+     *
+     * @return array|null List of field names to exclude, or null to use defaults.
+     */
+    public function cloneExcludes(): ?array
+    {
+        return $this->cloneExcludes;
     }
 
     /**

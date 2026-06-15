@@ -506,7 +506,7 @@
 	 * Switch entry locale - reloads the entry in the selected locale.
 	 */
 	async function switchEntryLocale(_collectionName, _entryId, targetLocale) {
-		if (_isDirty && !_saveInProgress) {
+		if (window._isDirty && !window._saveInProgress) {
 			if (
 				!(await showConfirm("You have unsaved changes. Switch locale anyway?"))
 			) {
@@ -571,7 +571,7 @@
 		entryId,
 		targetLocale,
 	) {
-		if (_isDirty && !_saveInProgress) {
+		if (window._isDirty && !window._saveInProgress) {
 			if (
 				!(await showConfirm("You have unsaved changes. Switch locale anyway?"))
 			) {
