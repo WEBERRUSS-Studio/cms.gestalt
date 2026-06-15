@@ -59,7 +59,6 @@ if (!$collection) {
 }
 
 // Update config
-$configFile = $collection->directory() . '/_config.yml';
 $config = [
     'name' => $title ?: $collection->name(),
     'template' => $template ?: $collection->template(),
@@ -87,6 +86,8 @@ if ($blueprintJson !== null && is_string($blueprintJson) && trim($blueprintJson)
 /**
  * Escape a value for safe inclusion in YAML output.
  * Escapes backslashes, single quotes, and wraps multi-line values.
+ * @param string $value
+ * @return string
  */
 $yamlEscape = function(string $value): string {
     $value = str_replace(['\\', "'"], ['\\\\', "\\'"], $value);
@@ -175,7 +176,7 @@ if (!is_dir($collection->directory())) {
     mkdir($collection->directory(), 0755, true);
 }
 
-if (file_put_contents($configFile, $yaml) === false) {
+if (atomicFilePutContents($configFile, $yaml, LOCK_EX) === false) {
     http_response_code(500);
     echo json_encode(['success' => false, 'message' => 'Failed to save collection configuration to disk. Check file permissions.']);
     exit;
@@ -184,9 +185,12 @@ if (file_put_contents($configFile, $yaml) === false) {
 // Reload collection to get updated config
 $collection = new Collection($name);
 
-// Invalidate cache
-cache()->forget('collection:entries:' . $name);
-cache()->forget('collection:published:' . $name);
+// Invalidate cache for all locale variants
+$locales = config('locale.available_locales', ['en']);
+foreach ($locales as $loc) {
+    cache()->forget('collection:entries:' . $name . ':' . $loc);
+    cache()->forget('collection:published:' . $name . ':' . $loc);
+}
 cache()->forget('collections:list');
 
 echo json_encode([
