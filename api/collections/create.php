@@ -106,9 +106,12 @@ if (!$success) {
     exit;
 }
 
-// Invalidate cache
-cache()->forget('collection:entries:' . $name);
-cache()->forget('collection:published:' . $name);
+// Invalidate cache for all locale variants
+$locales = config('locale.available_locales', ['en']);
+foreach ($locales as $loc) {
+    cache()->forget('collection:entries:' . $name . ':' . $loc);
+    cache()->forget('collection:published:' . $name . ':' . $loc);
+}
 cache()->forget('collections:list');
 
 http_response_code(201);

@@ -662,8 +662,12 @@ class Entry
         $collectionName = $this->getCollectionName();
         $locale = $this->locale() ?? config('locale.default_locale', 'en');
         cache()->forget('entry:' . $collectionName . ':' . $this->filename . ':' . $locale);
-        cache()->forget('collection:entries:' . $collectionName . ':' . $locale);
-        cache()->forget('collection:published:' . $collectionName . ':' . $locale);
+        // Invalidate collection-level caches for ALL locale variants
+        $locales = config('locale.available_locales', ['en']);
+        foreach ($locales as $loc) {
+            cache()->forget('collection:entries:' . $collectionName . ':' . $loc);
+            cache()->forget('collection:published:' . $collectionName . ':' . $loc);
+        }
     }
 
     public function validateFields(array $data): array

@@ -58,6 +58,13 @@ class Str
             $string = str_replace(array_keys($charMap), array_values($charMap), $string);
         }
 
+        // Ensure German umlaut replacements before lowercasing
+        $umlautMap = [
+            'ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'ß' => 'ss',
+            'Ä' => 'Ae', 'Ö' => 'Oe', 'Ü' => 'Ue',
+        ];
+        $string = str_replace(array_keys($umlautMap), array_values($umlautMap), $string);
+
         $string = strtolower($string);
         $string = preg_replace('/[^a-z0-9]+/', '-', $string);
         return trim($string, '-');
