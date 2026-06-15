@@ -3,7 +3,7 @@
  *
  * Provides a t() function for translating UI strings with:
  * - Fallback chain (current locale → default locale → key)
- * - Placeholder interpolation (:placeholder syntax)
+ * - Placeholder interpolation ({placeholder} syntax)
  * - Missing translation detection (console.warn + visual marker)
  */
 
@@ -48,6 +48,8 @@ class I18n {
 		console.log(
 			`i18n: Initialized with locale '${this.locale}' (version: ${this.version})`,
 		);
+
+		this.applyDataI18n();
 	}
 
 	/**
@@ -67,7 +69,7 @@ class I18n {
 	 * Translate a key to the current locale.
 	 *
 	 * Fallback chain: current locale → fallback/default locale → raw key
-	 * Supports :placeholder interpolation via params object.
+	 * Supports {placeholder} interpolation via params object.
 	 * Logs missing translations to console and marks them visually.
 	 *
 	 * @param {string} key - The translation key.
@@ -84,24 +86,8 @@ class I18n {
 			return key;
 		}
 
-		// Interpolate :placeholders
+		// Interpolate {placeholders}
 		return this._interpolate(str, params);
-	}
-
-	/**
-	 * Translate with plural support.
-	 * Selects singular or plural form based on count.
-	 *
-	 * @param {string} singular - Translation key for singular form.
-	 * @param {string} plural - Translation key for plural form.
-	 * @param {number} count - The count to determine plurality.
-	 * @param {Object} [params={}] - Optional params for placeholder substitution.
-	 * @returns {string} The translated string.
-	 */
-	p(singular, plural, count, params = {}) {
-		const key = count === 1 ? singular : plural;
-		const mergedParams = Object.assign({ count: count }, params);
-		return this.t(key, mergedParams);
 	}
 
 	/**
@@ -127,6 +113,33 @@ class I18n {
 	 */
 	getMissing() {
 		return Array.from(this.missingTranslations);
+	}
+
+	/**
+	 * Apply translations to elements with data-i18n and data-i18n-attr attributes.
+	 * Called on i18n.init() and when locale changes.
+	 */
+	applyDataI18n() {
+		// Translate text content
+		document.querySelectorAll("[data-i18n]").forEach((el) => {
+			const key = el.getAttribute("data-i18n");
+			if (key) {
+				el.textContent = this.t(key);
+			}
+		});
+
+		// Translate attributes
+		document.querySelectorAll("[data-i18n-attr]").forEach((el) => {
+			const attrSpec = el.getAttribute("data-i18n-attr");
+			if (attrSpec) {
+				const colonIndex = attrSpec.indexOf(":");
+				if (colonIndex > 0) {
+					const attrName = attrSpec.substring(0, colonIndex);
+					const key = attrSpec.substring(colonIndex + 1);
+					el.setAttribute(attrName, this.t(key));
+				}
+			}
+		});
 	}
 
 	// ── Private Methods ──────────────────────────────────────
@@ -179,14 +192,14 @@ class I18n {
 	}
 
 	/**
-	 * Interpolate :placeholders in a string using params.
+	 * Interpolate {placeholders} in a string using params.
 	 * @param {string} str - The string with placeholders.
 	 * @param {Object} params - Key-value pairs for substitution.
 	 * @returns {string} The interpolated string.
 	 */
 	_interpolate(str, params) {
 		for (const [k, v] of Object.entries(params)) {
-			str = str.replace(":" + k, String(v));
+			str = str.replace("{" + k + "}", String(v));
 		}
 		return str;
 	}

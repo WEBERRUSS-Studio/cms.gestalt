@@ -43,7 +43,6 @@ class Locale
     public static function set(string $locale): void
     {
         self::$current = $locale;
-        $GLOBALS['locale'] = $locale;
     }
 
     /**
@@ -117,21 +116,48 @@ class Locale
     /**
      * Detect locale from the browser's Accept-Language header.
      *
-     * @return string|null The first matching locale, or null.
+     * Parses quality values per RFC 2616 and matches against available locales.
+     * Tries exact match first (e.g. 'de-AT'), then 2-letter prefix (e.g. 'de').
+     *
+     * @return string|null The highest-priority matching locale, or null.
      */
     public static function detectFromBrowser(): ?string
     {
         if (!isset($_SERVER['HTTP_ACCEPT_LANGUAGE'])) {
             return null;
         }
-        $langs = explode(',', $_SERVER['HTTP_ACCEPT_LANGUAGE']);
-        foreach ($langs as $lang) {
-            $code = substr($lang, 0, 2);
-            if (self::isAvailable($code)) {
-                return $code;
+
+        $available = self::available();
+        $preferences = [];
+
+        foreach (explode(',', $_SERVER['HTTP_ACCEPT_LANGUAGE']) as $part) {
+            $part = trim($part);
+
+            // Parse: lang-code;q=quality (quality is optional, defaults to 1.0)
+            if (preg_match('/^([A-Za-z]{2}(?:-[A-Za-z0-9]+)*)(?:;q=([0-9.]+))?$/i', $part, $m)) {
+                $lang = strtolower($m[1]);
+                $q = isset($m[2]) ? (float)$m[2] : 1.0;
+
+                // Try exact match first
+                if (in_array($lang, $available, true)) {
+                    $preferences[$lang] = max($preferences[$lang] ?? 0.0, $q);
+                } else {
+                    // Try 2-letter prefix (e.g. 'de-AT' -> 'de')
+                    $prefix = substr($lang, 0, 2);
+                    if (in_array($prefix, $available, true)) {
+                        $preferences[$prefix] = max($preferences[$prefix] ?? 0.0, $q);
+                    }
+                }
             }
         }
-        return null;
+
+        if (empty($preferences)) {
+            return null;
+        }
+
+        // Sort by quality value descending, return highest
+        arsort($preferences, SORT_NUMERIC);
+        return key($preferences);
     }
 
     /**
@@ -173,5 +199,29 @@ class Locale
     public static function isRtl(string $locale): bool
     {
         return in_array($locale, ['ar', 'he', 'fa', 'ur', 'yi'], true);
+    }
+
+    /**
+     * Generate a URL with locale prefix.
+     *
+     * Adds the locale prefix to the path if the locale is not the default.
+     * E.g., /news/article with locale 'en' (default) → /news/article
+     * E.g., /news/article with locale 'de' → /de/news/article
+     *
+     * @param string $path The URL path (without locale prefix).
+     * @param string|null $locale Optional locale. Defaults to current locale.
+     * @return string The URL with locale prefix if applicable.
+     */
+    public static function urlFor(string $path, ?string $locale = null): string
+    {
+        $locale = $locale ?? self::current();
+        $default = self::default();
+
+        // Only add prefix if locale differs from default
+        if ($locale !== $default) {
+            $path = '/' . $locale . $path;
+        }
+
+        return $path;
     }
 }

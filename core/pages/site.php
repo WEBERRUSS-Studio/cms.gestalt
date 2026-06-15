@@ -34,7 +34,7 @@ class Site extends Page
      */
     protected function loadChildren(): array
     {
-        $locale = $GLOBALS['locale'] ?? config('site.language', 'en');
+        $locale = Locale::current();
 
         if (cache_enabled()) {
             $cached = cache()->get('site:children:' . $locale);
@@ -56,7 +56,7 @@ class Site extends Page
     public function pages(?string $locale = null): PageList
     {
         if ($locale === null) {
-            $locale = $GLOBALS['locale'] ?? config('site.language', 'en');
+            $locale = Locale::current();
         }
 
         if (cache_enabled()) {
@@ -232,7 +232,7 @@ class Site extends Page
         }
 
         return [
-            'site'  => ['title' => 'My Website', 'description' => '', 'language' => 'en'],
+            'site'  => ['title' => 'My Website', 'description' => ''],
             'users' => [],
         ];
     }
