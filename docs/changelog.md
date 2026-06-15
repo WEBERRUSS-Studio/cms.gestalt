@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed — Admin Panel Blank Screen
+
+#### Fixed (Panel)
+
+- **Literal `\n` causing syntax error** ([`panel/js/app.js`](panel/js/app.js)) — Line 1571 contained a literal backslash-n (`\n`) instead of a real newline in the `renderBlockEditForm()` function declaration. This caused a `SyntaxError` that prevented the entire app.js IIFE from executing, leaving both `#login-screen` and `#app` at `display: none` — resulting in a completely blank admin panel.
+
 ### Code Quality & Security Fixes
 
 #### Fixed (Security)
