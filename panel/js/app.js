@@ -556,8 +556,7 @@
 		} else {
 			pages.forEach((page) => {
 				const title = page.content?.title || page.title || page.slug;
-				const translations = page.translations || {};
-				html += `
+			html += `
                     <tr>
                         <td>
                             <a href="#/pages/${page.slug}" class="page-title-link">${escapeHtml(title)}</a>
@@ -599,7 +598,7 @@
 		);
 	}
 
-	window.switchPageLocale = (slug, targetLocale) => {
+	window.switchPageLocale = (_slug, targetLocale) => {
 		store.setLocale(targetLocale);
 		router.navigate("#/pages");
 	};
@@ -1142,7 +1141,7 @@
 			}
 		});
 
-		list.addEventListener("dragend", (e) => {
+		list.addEventListener("dragend", () => {
 			if (draggedItem) {
 				draggedItem.classList.remove("dragging");
 				draggedItem = null;
@@ -1174,7 +1173,7 @@
 				formData.append("action", "reorder");
 				formData.append("order", JSON.stringify(newOrder));
 
-				const result = await api.request(api.path("/api/locales/"), {
+				const result = await api.request(api.path("/api/locales/index.php"), {
 					method: "POST",
 					body: formData,
 				});
@@ -1345,7 +1344,7 @@
 		_syncBlocks(state);
 	}
 
-	function _renderBlockCard(editorKey, state, block, index) {
+	function _renderBlockCard(editorKey, _state, block, index) {
 		const typeInfo = BLOCK_TYPES.find((t) => t.type === block.type) || {
 			label: block.type,
 			icon: "square",
@@ -1569,36 +1568,6 @@
 			.join("\n");
 	}
 
-	function blockPreview(block) {
-		if (block.type === "text")
-			return (
-				(block.content || "")
-					.slice(0, 100)
-					.replace(/[#*_`>-]/g, "")
-					.trim() || "(leer)"
-			);
-		if (block.type === "heading") return (block.text || "(leer)").slice(0, 100);
-		if (block.type === "image")
-			return block.src ? block.src.split("/").pop() : "(kein Bild)";
-		if (block.type === "quote")
-			return "”" + (block.text || "").slice(0, 80) + "”";
-		if (block.type === "divider") return "────────";
-		if (block.type === "code")
-			return (
-				(block.language ? "[" + block.language + "] " : "") +
-				(block.content || "").slice(0, 60).trim()
-			);
-		if (block.type === "callout")
-			return (
-				(block.variant || "info").toUpperCase() +
-				": " +
-				(block.text || "").slice(0, 80)
-			);
-		if (block.type === "video") return block.url || "(keine URL)";
-		return "";
-	}
-
-	function renderBlockEditForm(block, editorKey) {
 		const ek = escapeHtml(editorKey || "__page__");
 		const bid = block.id;
 
@@ -1958,7 +1927,7 @@
 	/**
 	 * Switch page to a different locale.
 	 */
-	window.switchPageToLocale = async (slug, targetLocale) => {
+	window.switchPageToLocale = async (_slug, targetLocale) => {
 		showLoading();
 		try {
 			await store.setLocale(targetLocale);
@@ -2968,7 +2937,7 @@
 		});
 	};
 
-	window.confirmRename = async (originalName, placeholder) => {
+	window.confirmRename = async (originalName, _placeholder) => {
 		const input = document.getElementById(
 			`rename-input-${escapeHtml(originalName)}`,
 		);
@@ -2999,7 +2968,7 @@
 		}
 	};
 
-	window.cancelRename = (filename) => {
+	window.cancelRename = (_filename) => {
 		router.navigate("#/files");
 	};
 
@@ -3755,7 +3724,7 @@
 			formData.append("locale", code);
 			formData.append("name", name);
 
-			const result = await api.request(api.path("/api/locales/"), {
+			const result = await api.request(api.path("/api/locales/index.php"), {
 				method: "POST",
 				body: formData,
 			});
@@ -3785,7 +3754,7 @@
 			formData.append("action", "remove");
 			formData.append("locale", code);
 
-			const result = await api.request(api.path("/api/locales/"), {
+			const result = await api.request(api.path("/api/locales/index.php"), {
 				method: "POST",
 				body: formData,
 			});
@@ -3821,7 +3790,7 @@
 			formData.append("locale", code);
 			formData.append("name", name);
 
-			const result = await api.request(api.path("/api/locales/"), {
+			const result = await api.request(api.path("/api/locales/index.php"), {
 				method: "POST",
 				body: formData,
 			});
@@ -4350,8 +4319,10 @@
 		await Promise.all([store.loadCollection(name), store.loadLocales()]);
 
 		const collection = store.get("currentCollection") || {};
-		const entries = store.get("entries") || [];
-		const blueprint = store.get("collectionBlueprint") || {};
+		// eslint-disable-next-line @typescript-eslint/no-unused-vars
+		const _entries = store.get("entries") || [];
+		// eslint-disable-next-line @typescript-eslint/no-unused-vars
+		const _blueprint = store.get("collectionBlueprint") || {};
 
 		// reset bulk selection state
 		window._selectedEntries = [];
@@ -5437,10 +5408,6 @@
 	 * Render the field configuration panel for editing a field.
 	 */
 	function renderFieldConfigPanel(field, index) {
-		const typeInfo = BLUEPRINT_FIELD_TYPES.find(
-			(t) => t.type === field.type,
-		) || { type: field.type, label: field.type };
-
 		// Section fields have a simplified config panel
 		if (field.type === "section") {
 			return `
@@ -6949,7 +6916,6 @@
 		const container = document.getElementById(`${structureId}-blocks`);
 		if (!container) return;
 		const structureField = document.getElementById(structureId);
-		const fields = structureField?.dataset?.fieldsConfig || "[]";
 		// parse fields from the structure field element
 		const blocks = container.querySelectorAll(".structure-block");
 		const newIndex = blocks.length;
@@ -7211,8 +7177,6 @@
 	/**
 	 * Show a full-screen loading overlay.
 	 */
-	let _loadingAbort = null;
-
 	function showLoading(withCancel) {
 		let overlay = document.querySelector(".loading-overlay");
 		if (!overlay) {
@@ -7225,7 +7189,6 @@
 			if (withCancel) {
 				cancelButton =
 					'<button class="loading-cancel-btn" onclick="cancelLoading()">Cancel</button>';
-				_loadingAbort = false;
 			}
 
 			overlay.innerHTML =
@@ -7242,7 +7205,6 @@
 	function hideLoading() {
 		const overlay = document.querySelector(".loading-overlay");
 		if (overlay) overlay.remove();
-		_loadingAbort = null;
 	}
 
 	// Expose globally for component scripts (entryEditor.js)
@@ -7250,7 +7212,6 @@
 	window.hideLoading = hideLoading;
 
 	window.cancelLoading = () => {
-		_loadingAbort = true;
 		hideLoading();
 	};
 

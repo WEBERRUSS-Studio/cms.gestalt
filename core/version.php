@@ -10,7 +10,7 @@ declare(strict_types=1);
  */
 
 if (!defined('GESTALT_VERSION')) {
-    define('GESTALT_VERSION', '0.0.2');
+    define('GESTALT_VERSION', '1.1.0');
 }
 
 if (!defined('GESTALT_VERSION_CODE')) {

@@ -228,6 +228,6 @@ function cleanupPluginBackups(): void
     $result = \gestalt\BackupCleanup::cleanupBackups($backupDir, $maxCount, $maxAgeDays);
 
     if (!empty($result['errors'])) {
-        error_log('[Plugin Delete] Backup cleanup errors: ' . implode(', ', $result['errors']));
+        Log::error('[Plugin Delete] Backup cleanup errors: ' . implode(', ', $result['errors']));
     }
 }

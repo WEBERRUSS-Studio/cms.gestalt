@@ -152,7 +152,7 @@ try {
 
 } catch (Exception $e) {
     // Log error internally, return generic message externally
-    error_log('Translation Diff API Error: ' . $e->getMessage());
+    Log::error('Translation Diff API Error: ' . $e->getMessage());
 
     Response::json([
         'success' => false,

@@ -417,7 +417,9 @@ class ApiClient {
 	// ── Activity ──────────────────────────────────────────────
 
 	async getActivityLog(page = 1, limit = 20) {
-		return this.get(this.path(`/api/activity/?page=${page}&limit=${limit}`));
+		return this.get(
+			this.path(`/api/activity/index.php?page=${page}&limit=${limit}`),
+		);
 	}
 
 	// ── Users ────────────────────────────────────────────────

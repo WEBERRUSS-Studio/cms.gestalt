@@ -12,7 +12,7 @@ namespace gestalt;
 
 class Router
 {
-    protected request $request;
+    protected Request $request;
 
     public function __construct(?request $request = null)
     {

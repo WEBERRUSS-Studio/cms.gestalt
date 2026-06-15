@@ -100,7 +100,7 @@ try {
 
 } catch (Exception $e) {
     // Log error internally, return generic message externally
-    error_log('UI Translations API Error: ' . $e->getMessage());
+    Log::error('UI Translations API Error: ' . $e->getMessage());
     
     Response::json([
         'success' => false,

@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Code Quality & Security Fixes
+
+#### Fixed (Security)
+
+- **auth_bypass.php DEBUG gate** ([`api/auth_bypass.php`](api/auth_bypass.php)) — Added hard `DEBUG` constant check. Endpoint now returns HTTP 403 when debug mode is disabled, preventing accidental exposure of unauthenticated admin access in production.
+
+#### Fixed (Core)
+
+- **Version constant mismatch** ([`core/version.php`](core/version.php)) — `GESTALT_VERSION` was `'0.0.2'` while `GESTALT_VERSION_CODE` was `10100` (1.1.0). Aligned to `'1.1.0'`.
+- **Router property type hint** ([`core/router.php`](core/router.php)) — `protected request $request` used lowercase type hint. Fixed to `protected Request $request`.
+
+#### Fixed (API)
+
+- **error_log() → Log::error()** ([`api/locales/diff.php`](api/locales/diff.php), [`api/locales/ui.php`](api/locales/ui.php), [`api/plugins/delete.php`](api/plugins/delete.php)) — Replaced direct `error_log()` calls with `Log::error()` to comply with centralized logging rules. Error handlers in `api/bootstrap.php` kept as-is to avoid recursive logging.
+
+#### Fixed (Panel)
+
+- **Dead code cleanup** ([`panel/js/app.js`](panel/js/app.js)) — Removed 10+ unused variables (`translations`, `slug`, `blockPreview`, `placeholder`, `filename`, `entries`, `blueprint`, `typeInfo`, `fields`, `_loadingAbort`). Prefixed intentionally-unused parameters with `_`.
+
 ### Fixed — Entry Detail View Crash & Collection Data Loading
 
 #### Fixed (Panel)
