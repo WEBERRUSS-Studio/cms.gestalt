@@ -139,8 +139,13 @@ class Field
             return false;
         }
 
-        extract($data);
-        
+        // Safe variable injection: only allow alphanumeric keys to be extracted
+        foreach ($data as $key => $value) {
+            if (preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $key)) {
+                ${$key} = $value;
+            }
+        }
+
         if ($return) {
             ob_start();
             require $snippetPath;

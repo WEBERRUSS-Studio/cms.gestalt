@@ -32,14 +32,14 @@ try {
     // Validate filename with pathvalidator
     $fileCheck = PathValidator::validateFilename($filename);
     if (!$fileCheck['valid']) {
-        throw new Exception($fileCheck['message']);
+        throw new \Exception($fileCheck['message']);
     }
     $safeFilename = $fileCheck['sanitizedFilename'];
 
     // Validate file path
     $pathCheck = PathValidator::safeFilePath(UPLOADS_DIR, $safeFilename);
     if (!$pathCheck['valid']) {
-        throw new Exception($pathCheck['message']);
+        throw new \Exception($pathCheck['message']);
     }
     $filePath = $pathCheck['path'];
 

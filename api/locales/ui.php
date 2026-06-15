@@ -22,19 +22,15 @@ Auth::requirePermission('page.view');
 try {
     $request = Request::create();
     
-    // Get requested locale from query parameter or session
-    $locale = $request->get('locale', null);
-    if ($locale === null) {
-        $locale = $_SESSION['locale'] ?? null;
-    }
+    // Get requested locale from query parameter or use detected locale
+    $locale = $request->get('locale', Locale::detect());
     
-    // Fallback to default locale if not provided or invalid
-    $config = (include SITE_DIR . '/config.php');
-    $availableLocales = $config['locale']['available_locales'] ?? ['en'];
-    $defaultLocale = $config['locale']['default_locale'] ?? 'en';
-    $fallbackLocale = $config['locale']['fallback_locale'] ?? $defaultLocale;
+    // Fallback to default locale if invalid
+    $availableLocales = config('locale.available_locales', ['en']);
+    $defaultLocale = config('locale.default_locale', 'en');
+    $fallbackLocale = config('locale.fallback_locale', $defaultLocale);
     
-    if ($locale === null || !in_array($locale, $availableLocales)) {
+    if (!in_array($locale, $availableLocales, true)) {
         $locale = $defaultLocale;
     }
 
@@ -69,7 +65,7 @@ try {
     }
 
     // Get display names for locales
-    $displayNames = $config['locale']['display_names'] ?? [];
+    $displayNames = config('locale.display_names', []);
     $locales = [];
     foreach ($availableLocales as $code) {
         $locales[] = [
@@ -77,6 +73,16 @@ try {
             'name' => $displayNames[$code] ?? $code,
             'is_default' => $code === $defaultLocale,
         ];
+    }
+
+    // Calculate version based on the latest modification time of any translation file
+    $version = 0;
+    $files = glob(SITE_DIR . '/translations/*.json');
+    foreach ($files as $file) {
+        $mtime = filemtime($file);
+        if ($mtime > $version) {
+            $version = $mtime;
+        }
     }
 
     Response::json([
@@ -88,12 +94,13 @@ try {
             'default_locale' => $defaultLocale,
             'fallback_locale' => $fallbackLocale,
             'using_fallback_for' => array_keys($fallbackTranslations),
+            'version' => $version,
         ],
     ])->send();
 
 } catch (Exception $e) {
     // Log error internally, return generic message externally
-    error_log('UI Translations API Error: ' . $e->getMessage());
+    Log::error('UI Translations API Error: ' . $e->getMessage());
     
     Response::json([
         'success' => false,

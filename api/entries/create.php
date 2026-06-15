@@ -147,7 +147,7 @@ $blueprint = $collection->blueprint();
 // Build allowed field list from collection blueprint to prevent arbitrary field injection.
 $allowedCustomFields = [];
 if ($blueprint) {
-    $blueprintFields = $blueprint->getFields();
+    $blueprintFields = $blueprint->fields();
     if (is_array($blueprintFields)) {
         $allowedCustomFields = array_keys($blueprintFields);
     }

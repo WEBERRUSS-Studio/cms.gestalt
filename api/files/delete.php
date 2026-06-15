@@ -25,6 +25,13 @@ if ($request->method() !== 'POST' && $request->method() !== 'DELETE') {
 // Validate CSRF token
 Csrf::require();
 
+// Rate limit: 30 attempts per 60 seconds
+if (!RateLimiter::attempt('file-delete', 30, 60)) {
+    http_response_code(429);
+    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
+    exit;
+}
+
 $filename = Sanitizer::string($request->post('_filename', ''), 255);
 
 if (empty($filename)) {
@@ -40,14 +47,14 @@ if (empty($filename)) {
 // Use pathvalidator for filename validation
 $fileCheck = PathValidator::validateFilename($filename);
 if (!$fileCheck['valid']) {
-    throw new Exception($fileCheck['message']);
+    throw new \Exception($fileCheck['message']);
 }
 $safeFilename = $fileCheck['sanitizedFilename'];
 
 // Use pathvalidator for full path validation
 $pathCheck = PathValidator::safeFilePath(UPLOADS_DIR, $safeFilename);
 if (!$pathCheck['valid']) {
-    throw new Exception($pathCheck['message']);
+    throw new \Exception($pathCheck['message']);
 }
 $filePath = $pathCheck['path'];
 

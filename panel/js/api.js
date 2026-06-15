@@ -417,7 +417,9 @@ class ApiClient {
 	// ── Activity ──────────────────────────────────────────────
 
 	async getActivityLog(page = 1, limit = 20) {
-		return this.get(this.path(`/api/activity/?page=${page}&limit=${limit}`));
+		return this.get(
+			this.path(`/api/activity/index.php?page=${page}&limit=${limit}`),
+		);
 	}
 
 	// ── Users ────────────────────────────────────────────────
@@ -519,12 +521,26 @@ class ApiClient {
 		);
 	}
 
+	async setLocale(locale) {
+		return this.post(this.path("/api/locales/index.php"), {
+			action: "set",
+			locale,
+		});
+	}
+
 	async bulkCreateTranslations(collectionName, items, targetLocale) {
 		return this.post(this.path("/api/entries/bulk-translate.php"), {
 			collection: collectionName,
 			items: JSON.stringify(items),
 			targetLocale,
 		});
+	}
+
+	// T4-3: Get translation coverage for all collections
+	async getCollectionCoverage() {
+		return this.get(
+			this.path("/api/locales/translations.php") + "?type=collections",
+		);
 	}
 
 	async bulkCreatePageTranslations(items, targetLocale) {

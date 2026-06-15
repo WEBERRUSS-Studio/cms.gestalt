@@ -47,10 +47,6 @@ try {
     // Get slug from POST body (frontend sends it as form data)
     $slug = $request->post('slug');
 
-    // DEBUG: Log what we received
-    // error_log("DEACTIVATE DEBUG - Path: " . $request->path());
-    // error_log("DEACTIVATE DEBUG - POST data: " . json_encode($_POST));
-
     if (empty($slug)) {
         http_response_code(400);
         echo json_encode(['success' => false, 'message' => 'Plugin slug is required.']);
@@ -58,9 +54,9 @@ try {
     }
 
     // Validate slug
-    if (!preg_match('/^[a-zA-Z0-9_-]+$/', $slug)) {
+    if (!preg_match('/^[a-z0-9]+(-[a-z0-9]+)*$/', $slug)) {
         http_response_code(400);
-        echo json_encode(['success' => false, 'message' => 'Invalid plugin slug.']);
+        echo json_encode(['success' => false, 'message' => 'Invalid plugin slug. Must be kebab-case.']);
         exit;
     }
 

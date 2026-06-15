@@ -47,19 +47,21 @@ if ($type === 'entries' && $collection !== null) {
 
     if ($collectionObj) {
         $coverage = $collectionObj->getTranslationCoverage();
-        $totalEntries = count($coverage[$defaultLocale] ?? []);
+        // T1-1: Fix — get actual count from coverage data, not array key count
+        $totalEntries = $coverage[$defaultLocale]['count'] ?? 0;
 
         foreach ($availableLocales as $locale) {
-            $count = count($coverage[$locale] ?? []);
+            $count = $coverage[$locale]['count'] ?? 0;
             $result['locales'][$locale]['count'] = $count;
             $result['coverage'][$locale] = $totalEntries > 0 ? round(($count / $totalEntries) * 100) : 0;
         }
 
         // Get individual entry translation maps
+        // T1-2: Use Entry::toArray() for consistent 'exists' logic across all views
         $entries = $collectionObj->entries()->toArray();
         $grouped = [];
 
-        // Group entries by base slug
+        // Group entries by base slug, using toArray() data for consistency
         foreach ($entries as $entry) {
             $parsed = pathinfo($entry->filename(), PATHINFO_FILENAME);
             $baseSlug = $parsed;
@@ -78,7 +80,15 @@ if ($type === 'entries' && $collection !== null) {
             }
 
             $entryLocale = $entry->locale() ?? $defaultLocale;
-            $grouped[$baseSlug]['translations'][$entryLocale] = true;
+            // T1-2: Use Entry::toArray() for consistent translation data
+            $entryArray = $entry->toArray();
+            if (isset($entryArray['translations'][$entryLocale])) {
+                $transData = $entryArray['translations'][$entryLocale];
+                $grouped[$baseSlug]['translations'][$entryLocale] = [
+                    'exists' => $transData['exists'] ?? false,
+                    'completion_percent' => $transData['completion_percent'] ?? 0,
+                ];
+            }
 
             // Get title from default locale entry
             if ($entryLocale === $defaultLocale && $grouped[$baseSlug]['title'] === null) {
@@ -116,6 +126,38 @@ if ($type === 'entries' && $collection !== null) {
         $count = $result['locales'][$locale]['count'];
         $result['coverage'][$locale] = $totalPages > 0 ? round(($count / $totalPages) * 100) : 0;
     }
+} elseif ($type === 'collections') {
+	// T4-3: Get translation coverage for all collections (lightweight overview)
+	$collections = Collection::all();
+	$collectionCoverage = [];
+
+	foreach ($collections as $col) {
+		$name = $col->name();
+		$coverage = $col->getTranslationCoverage();
+		$totalEntries = $coverage[$defaultLocale]['count'] ?? 0;
+
+		// Calculate overall coverage percentage across all locales (excluding default)
+		$otherLocalesCount = count($availableLocales) - 1; // exclude default
+		if ($totalEntries > 0 && $otherLocalesCount > 0) {
+			$totalCoverageSum = 0;
+			foreach ($availableLocales as $locale) {
+				if ($locale === $defaultLocale) continue;
+				$count = $coverage[$locale]['count'] ?? 0;
+				$totalCoverageSum += round(($count / $totalEntries) * 100);
+			}
+			$overallPercent = round($totalCoverageSum / $otherLocalesCount);
+		} else {
+			$overallPercent = 100; // no translations needed
+		}
+
+		$collectionCoverage[] = [
+			'name' => $name,
+			'total_entries' => $totalEntries,
+			'coverage_percent' => $overallPercent,
+		];
+	}
+
+	$result['items'] = $collectionCoverage;
 }
 
 echo json_encode([

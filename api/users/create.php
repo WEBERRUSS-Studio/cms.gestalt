@@ -23,6 +23,13 @@ if ($request->method() !== 'POST') {
 
 Csrf::require();
 
+// Rate limit: 10 attempts per 15 minutes (strict — user creation is sensitive)
+if (!RateLimiter::attempt('user-create', 10, 900)) {
+    http_response_code(429);
+    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
+    exit;
+}
+
 $username = Sanitizer::string($request->post('username', ''), 64);
 $password = $request->post('password', '');
 $role     = in_array($request->post('role', 'user'), ['admin', 'redakteur', 'editor', 'user'], true)

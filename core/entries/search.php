@@ -57,6 +57,11 @@ class Search
     protected float $minScore = 10.0;
 
     /**
+     * Whether to filter out draft entries (default: true for security).
+     */
+    protected bool $publishedOnly = true;
+
+    /**
      * Create a new Search instance.
      *
      * @param array<int, collection> $collections Collections to search across.
@@ -72,7 +77,7 @@ class Search
      * @param Collection $collection The collection to add.
      * @return self
      */
-    public function addCollection(collection $collection): self
+    public function addCollection(Collection $collection): self
     {
         $this->collections[] = $collection;
         return $this;
@@ -177,6 +182,18 @@ class Search
     }
 
     /**
+     * Set whether to filter out draft entries.
+     *
+     * @param bool $publishedOnly True (default) to only search published entries.
+     * @return self
+     */
+    public function publishedOnly(bool $publishedOnly = true): self
+    {
+        $this->publishedOnly = $publishedOnly;
+        return $this;
+    }
+
+    /**
      * Perform the search across all added collections.
      *
      * @return SearchResults The search results with relevance scores.
@@ -197,6 +214,14 @@ class Search
             foreach ($entries as $entry) {
                 if (!$entry instanceof Entry) {
                     continue;
+                }
+
+                // Filter out draft entries by default (security: don't leak unpublished content)
+                if ($this->publishedOnly) {
+                    $status = $entry->get('status', 'published');
+                    if ($status !== 'published') {
+                        continue;
+                    }
                 }
 
                 // Apply field filter

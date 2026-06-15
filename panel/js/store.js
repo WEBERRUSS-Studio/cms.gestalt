@@ -37,6 +37,9 @@ class Store {
 
 		this.listeners = [];
 
+		// PB-1: Entry cache for translation data (collection → Map of entryId/locale → data)
+		this._entryCache = {};
+
 		this.permissions = {
 			admin: [
 				"page.view",
@@ -587,6 +590,32 @@ class Store {
 
 		const currentLocale = this.state.currentLocale;
 		const defaultLocale = this.state.defaultLocale || "en";
+
+		// PB-1: Check cache first
+		const cacheKey = entryId + "/" + currentLocale;
+		if (this._entryCache[collectionName]?.has(cacheKey)) {
+			const cached = this._entryCache[collectionName].get(cacheKey);
+			// Move to end for LRU
+			this._entryCache[collectionName].delete(cacheKey);
+			this._entryCache[collectionName].set(cacheKey, cached);
+
+			const defaultCacheKey = entryId + "/" + defaultLocale;
+			let defaultEntry = null;
+			if (
+				currentLocale !== defaultLocale &&
+				this._entryCache[collectionName]?.has(defaultCacheKey)
+			) {
+				defaultEntry = this._entryCache[collectionName].get(defaultCacheKey);
+			}
+
+			this.update({
+				currentEntry: cached,
+				defaultEntry: defaultEntry,
+				loading: false,
+			});
+			return cached;
+		}
+
 		let res = null;
 
 		// Try current locale first
@@ -637,6 +666,29 @@ class Store {
 				} catch (e) {
 					// Default entry might not exist, that's ok
 				}
+			}
+
+			// PB-1: Store in cache with LRU eviction
+			const MAX_CACHE = 10;
+			if (!this._entryCache[collectionName]) {
+				this._entryCache[collectionName] = new Map();
+			}
+			const cacheMap = this._entryCache[collectionName];
+
+			// Evict oldest entries if over limit
+			while (cacheMap.size >= MAX_CACHE) {
+				const firstKey = cacheMap.keys().next().value;
+				cacheMap.delete(firstKey);
+			}
+
+			cacheMap.set(entryId + "/" + currentLocale, entry);
+			if (defaultEntry && currentLocale !== defaultLocale) {
+				// Re-check and evict for default entry too
+				while (cacheMap.size >= MAX_CACHE) {
+					const firstKey = cacheMap.keys().next().value;
+					cacheMap.delete(firstKey);
+				}
+				cacheMap.set(entryId + "/" + defaultLocale, defaultEntry);
 			}
 
 			this.update({
@@ -692,6 +744,13 @@ class Store {
 			};
 			const res = await api.updateEntry(collectionName, entryId, payload);
 			if (res.success) {
+				// PB-1: Invalidate cache on save
+				const currentLocale = this.state.currentLocale;
+				if (this._entryCache[collectionName]) {
+					this._entryCache[collectionName].delete(
+						entryId + "/" + currentLocale,
+					);
+				}
 				await this.loadCollection(collectionName);
 				this.set("loading", false);
 				return res;
@@ -955,16 +1014,56 @@ class Store {
 		if (!this.state.availableLocales.some((l) => l.code === locale)) {
 			return false;
 		}
-		this.set("currentLocale", locale);
-		localStorage.setItem("gestalt.locale", locale);
+		const success = await api.setLocale(locale);
+		if (success) {
+			this.set("currentLocale", locale);
+			localStorage.setItem("gestalt.locale", locale);
 
-		// Reload UI translations for the new locale
-		await this.loadTranslations(locale);
+			// Reload UI translations for the new locale
+			await this.loadTranslations(locale);
 
-		// Refresh current data with new locale
-		await this.refreshAllData();
+			// Refresh all current data with new locale
+			await this.refreshAllData();
+		}
+		return success;
+	}
 
-		return true;
+	/**
+	 * Periodically check for new translation versions.
+	 */
+	async pollTranslationUpdates() {
+		try {
+			const res = await api.getUITranslations(this.state.currentLocale);
+			if (res.success && typeof window.i18n !== "undefined") {
+				if (window.i18n.updateIfNewer(res.data)) {
+					console.log("i18n: New translations detected and loaded.");
+					this.notify();
+				}
+			}
+		} catch (err) {
+			console.error("Failed to poll translation updates:", err);
+		}
+	}
+
+	/**
+	 * Starts the translation polling loop.
+	 */
+	startTranslationPolling(intervalMs = 30000) {
+		this.stopTranslationPolling();
+		this._translationPollInterval = setInterval(
+			() => this.pollTranslationUpdates(),
+			intervalMs,
+		);
+	}
+
+	/**
+	 * Stops the translation polling loop.
+	 */
+	stopTranslationPolling() {
+		if (this._translationPollInterval) {
+			clearInterval(this._translationPollInterval);
+			this._translationPollInterval = null;
+		}
 	}
 
 	/**

@@ -13,8 +13,6 @@ namespace gestalt;
 class PageList implements \IteratorAggregate, \Countable
 {
     protected array $pages = [];
-    protected ?int $limit = null;
-    protected ?int $offset = null;
 
     public function __construct(array $pages = [])
     {

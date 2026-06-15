@@ -13,6 +13,9 @@ require_once __DIR__ . '/bootstrap.php';
 
 header('Content-Type: application/json');
 
+// Require authentication — search should not be publicly accessible
+Auth::require();
+
 $request = Request::create();
 if ($request->method() !== 'GET') {
     JsonResponse::methodNotAllowed();

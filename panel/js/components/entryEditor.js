@@ -7,6 +7,9 @@
  * It exposes functions to the global scope for use in event handlers.
  */
 (function EntryEditorModule() {
+	// ── Module State ───────────────────────────────────────
+	let _previousLocaleCode = null;
+
 	// ── Private Helpers ──────────────────────────────────────
 
 	/**
@@ -100,6 +103,26 @@
 	}
 
 	/**
+	 * Simple debounce utility (T2-3).
+	 */
+	function debounce(fn, delay) {
+		let timer;
+		return function (...args) {
+			clearTimeout(timer);
+			timer = setTimeout(() => fn.apply(this, args), delay);
+		};
+	}
+
+	/**
+	 * Get CSS class for progress fill based on completion level.
+	 */
+	function getProgressLevelClass(percent) {
+		if (percent < 30) return "level-danger";
+		if (percent < 70) return "level-warning";
+		return ""; // 70-100: default green
+	}
+
+	/**
 	 * Calculate translation completion percentage for an entry.
 	 * Compares filled fields against the form schema.
 	 */
@@ -164,17 +187,48 @@
 		// Build source reference panel for translations
 		let sourcePanelHtml = "";
 		if (isTranslation) {
+			const collapsed =
+				localStorage.getItem("gestalt.sourcePanelCollapsed") === "true";
 			sourcePanelHtml = `
-                <div class="translation-source-panel" id="translation-source-panel" style="display:none;">
+                <div class="translation-source-panel" id="translation-source-panel${collapsed ? '" style="display:none;' : ""}">
                     <div class="translation-source-header" onclick="TranslationUX.toggleSourcePanel()">
                         <h4>Source (${escapeHtml(defaultLocale.toUpperCase())})</h4>
-                        <span class="translation-source-toggle">▼</span>
+                        <span class="translation-source-toggle">${collapsed ? "▶" : "▼"}</span>
                         <button type="button" class="btn btn-sm btn-outline" onclick="event.stopPropagation(); TranslationUX.copyAllFromSource()" id="copy-all-btn">📋 Copy all from source</button>
                     </div>
-                    <div class="translation-source-fields" id="translation-source-fields">
+                    <div class="translation-source-fields${collapsed ? '" style="display:none;' : ""}">
                         ${generateFieldsHtml(formSchema, defaultEntry)}
                     </div>
                 </div>`;
+		} else if (entryId && currentLocale === defaultLocale) {
+			// T2-2: Show translations reference panel when editing default locale
+			const translations = entryData?.translations || {};
+			const availableLocales = store.get("availableLocales") || [];
+			const translatedLocales = availableLocales.filter(
+				(l) =>
+					l.code !== defaultLocale && translations[l.code]?.exists === true,
+			);
+			if (translatedLocales.length > 0) {
+				sourcePanelHtml = `
+                <div class="translation-reference-panel" id="translation-reference-panel">
+                    <div class="translation-reference-header" onclick="TranslationUX.toggleReferencePanel()">
+                        <h4>Translations (${translatedLocales.length} locale${translatedLocales.length > 1 ? "s" : ""})</h4>
+                        <span class="translation-source-toggle">▶</span>
+                    </div>
+                    <div class="translation-reference-list" id="translation-reference-list" style="display:none;">
+                        ${translatedLocales
+													.map(
+														(l) => `
+                            <div class="translation-reference-row">
+                                <span class="translation-reference-name">${escapeHtml(l.name)} (${l.code})</span>
+                                <button type="button" class="btn btn-sm btn-outline" onclick="event.stopPropagation(); TranslationUX.switchEntryLocale('${escapeHtml(collectionName)}','${escapeHtml(entryId)}','${l.code}')">Edit ${escapeHtml(l.name)}</button>
+                            </div>
+                        `,
+													)
+													.join("")}
+                    </div>
+                </div>`;
+			}
 		}
 
 		return `
@@ -242,21 +296,21 @@
 				statusText,
 				tabProgress = "";
 			if (exists) {
-				// For the current locale, use actual progress; for others, just show ●
-				if (isActive) {
-					if (currentProgress.percent === 100) {
-						statusClass = "translated";
-						indicator = "●";
-						statusText = "Translated";
-						tabProgress = `<span class="locale-tab-progress" title="${currentProgress.percent}% complete">(${currentProgress.percent}%)</span>`;
-					} else {
-						statusClass = "in-progress";
-						indicator = "◆";
-						statusText = `${currentProgress.percent}% complete`;
-						tabProgress = `<span class="locale-tab-progress" title="${currentProgress.percent}% complete">(${currentProgress.percent}%)</span>`;
-					}
+				// T4-1: Show progress on all locale tabs using completion_percent from API
+				const pct = isActive
+					? currentProgress.percent
+					: (trans.completion_percent ?? 0);
+				if (isActive || pct === 100) {
+					statusClass = "translated";
+					indicator = "●";
+					statusText = isActive ? "Translated" : `${pct}% complete`;
+					tabProgress = `<span class="locale-tab-progress" title="${pct}% complete">(${pct}%)</span>`;
+				} else if (pct > 0) {
+					statusClass = "in-progress";
+					indicator = "◆";
+					statusText = `${pct}% complete`;
+					tabProgress = `<span class="locale-tab-progress" title="${pct}% complete">(${pct}%)</span>`;
 				} else {
-					// For non-active locales, just show status without progress
 					statusClass = "translated";
 					indicator = "●";
 					statusText = "Translated";
@@ -283,6 +337,16 @@
 
 		tabsHtml += "</div></div>";
 
+		// Back to previous locale link (T0-5)
+		if (_previousLocaleCode && _previousLocaleCode !== currentLocale) {
+			const locales = store.get("availableLocales") || [];
+			const prevLocaleObj = locales.find((l) => l.code === _previousLocaleCode);
+			const prevName = prevLocaleObj?.name || _previousLocaleCode;
+			tabsHtml += `<div class="locale-back-link">
+				<button type="button" onclick="TranslationUX.backToPreviousLocale('${escapeHtml(_collectionName)}','${escapeHtml(_entryId)}')">← Back to ${escapeHtml(prevName)}</button>
+			</div>`;
+		}
+
 		// Add progress bar for current locale
 		if (
 			currentLocale &&
@@ -292,7 +356,7 @@
 			tabsHtml += `<div class="translation-progress-bar">
                 <div class="translation-progress-label">Translation progress: ${currentProgress.filled}/${currentProgress.total} fields (${currentProgress.percent}%)</div>
                 <div class="translation-progress-track">
-                    <div class="translation-progress-fill" style="width:${currentProgress.percent}%"></div>
+                    <div class="translation-progress-fill${getProgressLevelClass(currentProgress.percent) ? " " + getProgressLevelClass(currentProgress.percent) : ""}" style="width:${currentProgress.percent}%"></div>
                 </div>
             </div>`;
 		} else if (currentLocale && currentProgress.percent === 100) {
@@ -316,6 +380,21 @@
 		const isCollapsed = panel.classList.toggle("collapsed");
 		fields.style.display = isCollapsed ? "none" : "";
 		if (toggle) toggle.textContent = isCollapsed ? "▶" : "▼";
+		localStorage.setItem("gestalt.sourcePanelCollapsed", String(isCollapsed));
+	}
+
+	/**
+	 * Toggle the translations reference panel for default locale (T2-2).
+	 */
+	function toggleReferencePanel() {
+		const panel = document.getElementById("translation-reference-panel");
+		const toggle = panel?.querySelector(".translation-source-toggle");
+		const list = panel?.querySelector(".translation-reference-list");
+		if (!panel || !list) return;
+
+		const isCollapsed = list.style.display === "none";
+		list.style.display = isCollapsed ? "" : "none";
+		if (toggle) toggle.textContent = isCollapsed ? "▼" : "▶";
 	}
 
 	/**
@@ -413,6 +492,12 @@
 			const fill = progressBar.querySelector(".translation-progress-fill");
 			if (fill) {
 				fill.style.width = percent + "%";
+				// Update color class based on completion level
+				fill.classList.remove("level-danger", "level-warning");
+				const levelClass = getProgressLevelClass(percent);
+				if (levelClass) {
+					fill.classList.add(levelClass);
+				}
 			}
 		}
 	}
@@ -428,6 +513,9 @@
 				return;
 			}
 		}
+
+		// Store previous locale for back-navigation (T0-5)
+		_previousLocaleCode = store.get("currentLocale") || "en";
 
 		showLoading();
 		let timedOut = false;
@@ -451,11 +539,28 @@
 				);
 			}
 		} catch (err) {
-			showToast(`Error switching locale: ${err.message}`, "error");
+			// ER-1: Reset UI state on error
+			_previousLocaleCode = null;
+			showToast(
+				`Failed to switch locale: ${err.message}. Check your connection and try again.`,
+				"error",
+				5000,
+			);
 		} finally {
 			clearTimeout(timeout);
 			if (!timedOut) hideLoading();
 		}
+	}
+
+	/**
+	 * Navigate back to the previous locale (T0-5).
+	 */
+	async function backToPreviousLocale(collectionName, entryId) {
+		if (!_previousLocaleCode) return;
+		const target = _previousLocaleCode;
+		_previousLocaleCode = null;
+		// Re-use switch logic
+		await switchEntryLocale(collectionName, entryId, target);
 	}
 
 	/**
@@ -473,6 +578,9 @@
 				return;
 			}
 		}
+
+		// Store previous locale for back-navigation (T0-5)
+		_previousLocaleCode = store.get("currentLocale") || "en";
 
 		showLoading();
 		let timedOut = false;
@@ -499,10 +607,21 @@
 				showToast("Translation exists — opening for editing.", "info");
 				await store.setLocale(targetLocale);
 			} else {
-				showToast(result?.message || "Failed to create translation.", "error");
+				// ER-1: Actionable error message for failed translation
+				_previousLocaleCode = null;
+				const errorMsg =
+					result?.message ||
+					`Failed to create ${targetLocale} translation. Check file permissions and try again.`;
+				showToast(errorMsg, "error", 5000);
 			}
 		} catch (err) {
-			showToast(`Error: ${err.message}`, "error");
+			// ER-1: Reset UI state on error
+			_previousLocaleCode = null;
+			showToast(
+				`Failed to create translation: ${err.message}. Check your connection and try again.`,
+				"error",
+				5000,
+			);
 		} finally {
 			clearTimeout(timeout);
 			if (!timedOut) hideLoading();
@@ -577,9 +696,80 @@
 		return html;
 	}
 
+	/**
+	 * Live-update the missing fields indicator from DOM values (T2-3).
+	 */
+	function updateMissingFieldsIndicator() {
+		const currentLocale = store.get("currentLocale");
+		const defaultLocale = store.get("defaultLocale") || "en";
+		if (currentLocale === defaultLocale) return;
+
+		const formSchema = store.get("collectionFormSchema") || {};
+		const formEl = document.getElementById("entry-form");
+		const indicator = document.querySelector(".missing-fields-indicator");
+		if (!formEl || !indicator || Object.keys(formSchema).length === 0) return;
+
+		// Calculate current filled/missing from DOM inputs
+		const fieldNames = Object.keys(formSchema);
+		const missingFields = [];
+		for (const fieldName of fieldNames) {
+			const input = formEl.querySelector("#field-" + fieldName);
+			if (!input || !input.value) {
+				missingFields.push(fieldName);
+			}
+		}
+
+		// Auto-hide when all fields filled
+		if (missingFields.length === 0) {
+			indicator.style.display = "none";
+			return;
+		}
+
+		// Show if hidden, update list
+		indicator.style.display = "";
+		const listEl = indicator.querySelector(".missing-fields-list");
+		if (!listEl) return;
+
+		// Build new tags using DOM manipulation
+		listEl.textContent = "";
+		for (const fieldName of missingFields) {
+			const schema = formSchema[fieldName] || {};
+			const label = schema.label || schema.name || fieldName;
+			const tag = document.createElement("span");
+			tag.className = "missing-field-tag";
+			tag.textContent = label;
+			listEl.appendChild(tag);
+		}
+
+		// Update header text
+		const headerEl = indicator.querySelector("p strong");
+		if (headerEl) {
+			headerEl.textContent = "Missing in " + currentLocale + ":";
+		}
+	}
+
 	// ── Event Delegation ─────────────────────────────────────
+	// T2-3: Debounced live update of missing fields indicator
+	const _debouncedMissingFieldsUpdate = debounce(
+		updateMissingFieldsIndicator,
+		200,
+	);
+	const _debouncedProgressUpdate = debounce(updateTranslationProgress, 200);
+
 	// Attach once after DOM is ready - handles all copy buttons
 	function initEventDelegation() {
+		// T2-3: Wire debounced input events for live missing fields update
+		document.addEventListener(
+			"input",
+			(e) => {
+				const formEl = document.getElementById("entry-form");
+				if (!formEl || !formEl.contains(e.target)) return;
+				_debouncedMissingFieldsUpdate();
+				_debouncedProgressUpdate();
+			},
+			{ passive: true },
+		);
+
 		document.addEventListener("click", (e) => {
 			// Handle copy field source buttons
 			const copyBtn = e.target.closest(".btn-copy-source");
@@ -625,11 +815,13 @@
 		renderEntryForm,
 		renderEntryLocaleTabs,
 		toggleSourcePanel,
+		toggleReferencePanel,
 		copyFieldSource,
 		copyAllFromSource,
 		updateTranslationProgress,
 		switchEntryLocale,
 		switchEntryLocaleWithCreate,
+		backToPreviousLocale,
 		copyFromDefaultLocale,
 		renderMissingFieldsIndicator,
 	};

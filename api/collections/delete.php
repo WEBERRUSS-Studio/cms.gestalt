@@ -23,6 +23,13 @@ if ($request->method() !== 'POST' && $request->method() !== 'DELETE') {
 
 Csrf::require();
 
+// Rate limit: 10 attempts per 60 seconds (strict — deletion is destructive)
+if (!RateLimiter::attempt('collection-delete', 10, 60)) {
+    http_response_code(429);
+    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
+    exit;
+}
+
 $name = Sanitizer::slug($request->post('_name', $request->post('name', '')));
 
 if ($name === '') {

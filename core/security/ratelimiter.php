@@ -110,7 +110,7 @@ class RateLimiter
         $file = self::getRateLimitFile($key);
 
         // Acquire exclusive lock for the entire load-check-save cycle to prevent race conditions.
-        $resource = @fopen($file, 'c');
+        $resource = @fopen($file, 'c+');
         if ($resource === false) {
             return true; // Cannot open file — allow and fail silently
         }
@@ -121,12 +121,9 @@ class RateLimiter
         }
 
         // Load existing timestamps (under lock)
-        $content = '';
-        fseek($resource, 0);
-        while (!feof($resource)) {
-            $chunk = fread($resource, 8192);
-            if ($chunk === false) break;
-            $content .= $chunk;
+        $content = stream_get_contents($resource);
+        if ($content === false) {
+            $content = '';
         }
 
         $timestamps = [];

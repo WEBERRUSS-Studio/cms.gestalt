@@ -54,9 +54,9 @@ try {
     }
 
     // Validate slug
-    if (!preg_match('/^[a-zA-Z0-9_-]+$/', $slug)) {
+    if (!preg_match('/^[a-z0-9]+(-[a-z0-9]+)*$/', $slug)) {
         http_response_code(400);
-        echo json_encode(['success' => false, 'message' => 'Invalid plugin slug.']);
+        echo json_encode(['success' => false, 'message' => 'Invalid plugin slug. Must be kebab-case.']);
         exit;
     }
 
@@ -228,6 +228,6 @@ function cleanupPluginBackups(): void
     $result = \gestalt\BackupCleanup::cleanupBackups($backupDir, $maxCount, $maxAgeDays);
 
     if (!empty($result['errors'])) {
-        error_log('[Plugin Delete] Backup cleanup errors: ' . implode(', ', $result['errors']));
+        Log::error('[Plugin Delete] Backup cleanup errors: ' . implode(', ', $result['errors']));
     }
 }

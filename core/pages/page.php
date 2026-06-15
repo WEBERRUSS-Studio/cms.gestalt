@@ -54,8 +54,19 @@ class Page
     protected function loadContent(): Content
     {
         $locale = $this->locale ?? config('locale.default_locale', 'en');
+        $defaultLocale = config('locale.default_locale', 'en');
         $contentFile = $this->getContentFilePath();
         $cacheKey = 'page_content:' . md5($this->directory) . ':' . $locale;
+
+        // Fallback: if requested locale file doesn't exist and it's not the default, try default
+        if (!is_file($contentFile) && $locale !== $defaultLocale) {
+            $fallbackFile = $this->directory . '/index.md';
+            if (is_file($fallbackFile)) {
+                $locale = $defaultLocale;
+                $contentFile = $fallbackFile;
+                $cacheKey = 'page_content:' . md5($this->directory) . ':' . $locale;
+            }
+        }
 
         // Check mtime-based cache first
         if (cache_enabled() && is_file($contentFile)) {
@@ -310,7 +321,7 @@ class Page
             }
         }
 
-        usort($children, static function (Page $a, page $b) {
+        usort($children, static function (Page $a, Page $b) {
             preg_match('/^(\d+)\./', basename($a->directory()), $aMatch);
             preg_match('/^(\d+)\./', basename($b->directory()), $bMatch);
 
@@ -330,7 +341,7 @@ class Page
      * @param string $directory Full path to the directory.
      * @return bool True if a content file exists.
      */
-    protected static function hasContentFile(string $directory): bool
+    public static function hasContentFile(string $directory): bool
     {
         // Check for default locale file first (fast path)
         if (file_exists($directory . '/index.md')) {

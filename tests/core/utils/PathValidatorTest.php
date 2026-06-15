@@ -42,9 +42,14 @@ class PathValidatorTest extends TestCase
         $files = array_diff(scandir($dir), ['.', '..']);
         foreach ($files as $file) {
             $path = $dir . '/' . $file;
-            is_dir($path) ? $this->removeDirectory($path) : unlink($path);
+            // Symlinks to directories: remove the symlink itself, don't recurse
+            if (is_link($path)) {
+                @unlink($path);
+                continue;
+            }
+            is_dir($path) ? $this->removeDirectory($path) : @unlink($path);
         }
-        rmdir($dir);
+        @rmdir($dir);
     }
 
     // ========================
@@ -73,12 +78,10 @@ class PathValidatorTest extends TestCase
 
     public function testValidateRelativePath(): void
     {
-        define('BASE_PATH', $this->tempDir);
+        // BASE_PATH is already defined by bootstrap.php — use it as-is.
+        // The test verifies that relative paths are resolved against BASE_PATH.
         $result = PathValidator::validate('testfile.txt');
         $this->assertTrue($result['valid']);
-        if (defined('BASE_PATH')) {
-            // Can't undefine
-        }
     }
 
     public function testValidateAbsoluteOutsideAllowedRoot(): void

@@ -294,6 +294,7 @@
 		const blueprint = col.blueprint || {};
 		const entryCount = col.entryCount ?? null;
 		const mode = options.mode || "collection";
+		const coverage = options.coverage || null;
 
 		let metaHtml = "";
 		if (entryCount !== null) {
@@ -378,7 +379,16 @@
 																}
                             </div>
                         </div>
-                        <div class="meta">${metaHtml}</div>
+                    		<div class="meta">${metaHtml}</div>
+                    		${
+													coverage
+														? `
+                            <div class="translation-coverage-badge ${coverage.coverage_percent === 100 ? "level-complete" : coverage.coverage_percent >= 30 ? "level-warning" : "level-danger"}">
+                                <span class="translation-coverage-icon">🌐</span>
+                                <span class="translation-coverage-text">${coverage.coverage_percent}% translated</span>
+                            </div>`
+														: ""
+												}
                         <div class="actions">
                             <a href="#/collections/${escapeHtml(name)}" class="btn btn-sm btn-outline">Entries</a>
                             ${store.can("entry.create") ? `<a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-sm btn-primary">New Entry</a>` : ""}
@@ -499,6 +509,11 @@
 		contentArea.innerHTML = html;
 	});
 
+	router.register("#/plugins", async () => {
+		setActiveNav("plugins");
+		Plugins.render();
+	});
+
 	router.register("#/pages", async () => {
 		if (!store.can("page.view")) {
 			pageTitle.textContent = "Access Denied";
@@ -541,7 +556,6 @@
 		} else {
 			pages.forEach((page) => {
 				const title = page.content?.title || page.title || page.slug;
-				const translations = page.translations || {};
 				html += `
                     <tr>
                         <td>
@@ -584,7 +598,7 @@
 		);
 	}
 
-	window.switchPageLocale = (slug, targetLocale) => {
+	window.switchPageLocale = (_slug, targetLocale) => {
 		store.setLocale(targetLocale);
 		router.navigate("#/pages");
 	};
@@ -1127,7 +1141,7 @@
 			}
 		});
 
-		list.addEventListener("dragend", (e) => {
+		list.addEventListener("dragend", () => {
 			if (draggedItem) {
 				draggedItem.classList.remove("dragging");
 				draggedItem = null;
@@ -1159,7 +1173,7 @@
 				formData.append("action", "reorder");
 				formData.append("order", JSON.stringify(newOrder));
 
-				const result = await api.request(api.path("/api/locales/"), {
+				const result = await api.request(api.path("/api/locales/index.php"), {
 					method: "POST",
 					body: formData,
 				});
@@ -1330,7 +1344,7 @@
 		_syncBlocks(state);
 	}
 
-	function _renderBlockCard(editorKey, state, block, index) {
+	function _renderBlockCard(editorKey, _state, block, index) {
 		const typeInfo = BLOCK_TYPES.find((t) => t.type === block.type) || {
 			label: block.type,
 			icon: "square",
@@ -1552,35 +1566,6 @@
 			})
 			.filter(Boolean)
 			.join("\n");
-	}
-
-	function blockPreview(block) {
-		if (block.type === "text")
-			return (
-				(block.content || "")
-					.slice(0, 100)
-					.replace(/[#*_`>-]/g, "")
-					.trim() || "(leer)"
-			);
-		if (block.type === "heading") return (block.text || "(leer)").slice(0, 100);
-		if (block.type === "image")
-			return block.src ? block.src.split("/").pop() : "(kein Bild)";
-		if (block.type === "quote")
-			return "”" + (block.text || "").slice(0, 80) + "”";
-		if (block.type === "divider") return "────────";
-		if (block.type === "code")
-			return (
-				(block.language ? "[" + block.language + "] " : "") +
-				(block.content || "").slice(0, 60).trim()
-			);
-		if (block.type === "callout")
-			return (
-				(block.variant || "info").toUpperCase() +
-				": " +
-				(block.text || "").slice(0, 80)
-			);
-		if (block.type === "video") return block.url || "(keine URL)";
-		return "";
 	}
 
 	function renderBlockEditForm(block, editorKey) {
@@ -1943,7 +1928,7 @@
 	/**
 	 * Switch page to a different locale.
 	 */
-	window.switchPageToLocale = async (slug, targetLocale) => {
+	window.switchPageToLocale = async (_slug, targetLocale) => {
 		showLoading();
 		try {
 			await store.setLocale(targetLocale);
@@ -2953,7 +2938,7 @@
 		});
 	};
 
-	window.confirmRename = async (originalName, placeholder) => {
+	window.confirmRename = async (originalName, _placeholder) => {
 		const input = document.getElementById(
 			`rename-input-${escapeHtml(originalName)}`,
 		);
@@ -2984,7 +2969,7 @@
 		}
 	};
 
-	window.cancelRename = (filename) => {
+	window.cancelRename = (_filename) => {
 		router.navigate("#/files");
 	};
 
@@ -3740,7 +3725,7 @@
 			formData.append("locale", code);
 			formData.append("name", name);
 
-			const result = await api.request(api.path("/api/locales/"), {
+			const result = await api.request(api.path("/api/locales/index.php"), {
 				method: "POST",
 				body: formData,
 			});
@@ -3770,7 +3755,7 @@
 			formData.append("action", "remove");
 			formData.append("locale", code);
 
-			const result = await api.request(api.path("/api/locales/"), {
+			const result = await api.request(api.path("/api/locales/index.php"), {
 				method: "POST",
 				body: formData,
 			});
@@ -3806,7 +3791,7 @@
 			formData.append("locale", code);
 			formData.append("name", name);
 
-			const result = await api.request(api.path("/api/locales/"), {
+			const result = await api.request(api.path("/api/locales/index.php"), {
 				method: "POST",
 				body: formData,
 			});
@@ -4183,8 +4168,12 @@
 				"$1" + ariaDescribedby,
 			);
 		}
+		// T2-4: Resolve locale-specific label
+		const currentLocale = store.get("currentLocale") || "en";
+		const localeLabelKey = "label_" + currentLocale;
+		const resolvedLabel = schema[localeLabelKey] ?? schema.label ?? name;
 		return `<div class="form-field${widthClass}">
-            <label for="field-${escapeHtml(name)}">${escapeHtml(schema.label)} ${requiredMark}</label>
+            <label for="field-${escapeHtml(name)}">${escapeHtml(resolvedLabel)} ${requiredMark}</label>
             ${enhancedInput}
             ${helpText}
         </div>`;
@@ -4240,6 +4229,7 @@
 	}
 
 	// Expose globally for component scripts (entryEditor.js)
+	window.generateFieldHtml = generateFieldHtml;
 	window.generateFieldsHtml = generateFieldsHtml;
 
 	// ── Collection Routes ────────────────────────────────────
@@ -4273,6 +4263,19 @@
 
 		const collections = store.get("collections") || [];
 
+		// T4-3: Load collection translation coverage data
+		const collectionCoverageMap = {};
+		try {
+			const coverageRes = await api.getCollectionCoverage();
+			if (coverageRes?.success && coverageRes.data?.items) {
+				for (const item of coverageRes.data.items) {
+					collectionCoverageMap[item.name] = item;
+				}
+			}
+		} catch (err) {
+			// Non-critical — badge will just not show
+		}
+
 		let html = `
             <div class="page-list-header">
                 <h3>All Collections (${collections.length})</h3>
@@ -4289,7 +4292,8 @@
                 </div>`;
 		} else {
 			collections.forEach((col) => {
-				html += renderCollectionCard(col, { mode: "collection" });
+				const coverage = collectionCoverageMap[col.name] || null;
+				html += renderCollectionCard(col, { mode: "collection", coverage });
 			});
 		}
 
@@ -4316,8 +4320,10 @@
 		await Promise.all([store.loadCollection(name), store.loadLocales()]);
 
 		const collection = store.get("currentCollection") || {};
-		const entries = store.get("entries") || [];
-		const blueprint = store.get("collectionBlueprint") || {};
+		// eslint-disable-next-line @typescript-eslint/no-unused-vars
+		const _entries = store.get("entries") || [];
+		// eslint-disable-next-line @typescript-eslint/no-unused-vars
+		const _blueprint = store.get("collectionBlueprint") || {};
 
 		// reset bulk selection state
 		window._selectedEntries = [];
@@ -4339,8 +4345,23 @@
 					.map((locale) => {
 						const trans = translations[locale.code] || {};
 						const exists = trans.exists === true;
-						const title = `${locale.name} (${locale.code})`;
-						return `<span class="translation-badge ${exists ? "translated" : "missing"}" title="${escapeHtml(title)}" onclick="switchEntryLocale('${escapeHtml(name)}','${escapeHtml(entry.slug || entry.id || "")}','${locale.code}')">${exists ? "●" : "○"}</span>`;
+						// T2-1: Three-state badge with completion percentage
+						const pct = trans.completion_percent ?? 0;
+						let indicator, badgeClass, statusText;
+						if (exists && pct === 100) {
+							indicator = "●";
+							badgeClass = "translated";
+							statusText = `${locale.name} (${locale.code}) — Translated`;
+						} else if (exists && pct > 0) {
+							indicator = "◆";
+							badgeClass = "in-progress";
+							statusText = `${locale.name} (${locale.code}) — ${pct}% complete`;
+						} else {
+							indicator = "○";
+							badgeClass = "missing";
+							statusText = `${locale.name} (${locale.code}) — Not translated`;
+						}
+						return `<span class="translation-badge ${badgeClass}" title="${escapeHtml(statusText)}" onclick="switchEntryLocale('${escapeHtml(name)}','${escapeHtml(entry.slug || entry.id || "")}','${locale.code}')">${indicator}</span>`;
 					})
 					.join("") +
 				"</div>"
@@ -4857,20 +4878,35 @@
                                     </td>
                                     ${localeCodes
 																			.map((code) => {
+																				// T1-2: Handle both old boolean and new object format
+																				const trans = translations[code];
 																				const exists =
-																					translations[code] === true;
+																					trans === true ||
+																					(trans && trans.exists === true);
+																				const pct =
+																					typeof trans === "object"
+																						? (trans.completion_percent ?? 0)
+																						: 100;
 																				const loc = locales[code];
+																				// T2-1: Show in-progress indicator for partial translations
+																				let badgeClass, inner;
+																				if (exists && pct === 100) {
+																					badgeClass =
+																						"translation-status-badge exists";
+																					inner = `<span class="translation-checkmark">✓</span>
+                                                       <button class="btn btn-xs btn-link" onclick="event.stopPropagation();editExistingTranslation('${escapeHtml(collectionName)}','${escapeHtml(item.slug)}','${code}')" title="Edit ${escapeHtml(loc.name || code)} translation">Edit</button>`;
+																				} else if (exists && pct > 0) {
+																					badgeClass =
+																						"translation-status-badge in-progress";
+																					inner = `<span class="translation-checkmark">◆</span> ${pct}%
+                                                       <button class="btn btn-xs btn-link" onclick="event.stopPropagation();editExistingTranslation('${escapeHtml(collectionName)}','${escapeHtml(item.slug)}','${code}')" title="Edit ${escapeHtml(loc.name || code)} translation">Edit</button>`;
+																				} else {
+																					badgeClass =
+																						"translation-status-badge missing";
+																					inner = `<span class="translation-dash">—</span>`;
+																				}
 																				return `<td class="translation-cell">
-                                            ${
-																							exists
-																								? `<span class="translation-status-badge exists" title="${escapeHtml(loc.name || code)} translation exists — Click to edit">
-                                                       <span class="translation-checkmark">✓</span>
-                                                       <button class="btn btn-xs btn-link" onclick="event.stopPropagation();editExistingTranslation('${escapeHtml(collectionName)}','${escapeHtml(item.slug)}','${code}')" title="Edit ${escapeHtml(loc.name || code)} translation">Edit</button>
-                                                   </span>`
-																								: `<span class="translation-status-badge missing" title="Missing ${escapeHtml(loc.name || code)} translation">
-                                                       <span class="translation-dash">—</span>
-                                                   </span>`
-																						}
+                                            <span class="${badgeClass}" title="${escapeHtml(loc.name || code)} — ${exists ? (pct === 100 ? "Translated" : pct + "% complete") : "Not translated"}">${inner}</span>
                                         </td>`;
 																			})
 																			.join("")}
@@ -5373,10 +5409,6 @@
 	 * Render the field configuration panel for editing a field.
 	 */
 	function renderFieldConfigPanel(field, index) {
-		const typeInfo = BLUEPRINT_FIELD_TYPES.find(
-			(t) => t.type === field.type,
-		) || { type: field.type, label: field.type };
-
 		// Section fields have a simplified config panel
 		if (field.type === "section") {
 			return `
@@ -6442,12 +6474,24 @@
 
 			if (result?.success) {
 				markClean();
-				showToast(
-					entryId
-						? "Entry updated successfully."
-						: "Entry created successfully.",
-					"success",
-				);
+				const currentLocale = store.get("currentLocale") || "en";
+				const defaultLocale = store.get("defaultLocale") || "en";
+				const availableLocales = store.get("availableLocales") || [];
+				if (entryId && currentLocale !== defaultLocale) {
+					// Translation save — show locale-specific toast
+					const localeObj = availableLocales.find(
+						(l) => l.code === currentLocale,
+					);
+					const localeName = localeObj?.name || currentLocale;
+					showToast(`Translation for ${localeName} saved.`, "success");
+				} else {
+					showToast(
+						entryId
+							? "Entry updated successfully."
+							: "Entry created successfully.",
+						"success",
+					);
+				}
 				router.navigate("#/collections/" + collectionName);
 			} else {
 				// Display validation errors
@@ -6873,7 +6917,6 @@
 		const container = document.getElementById(`${structureId}-blocks`);
 		if (!container) return;
 		const structureField = document.getElementById(structureId);
-		const fields = structureField?.dataset?.fieldsConfig || "[]";
 		// parse fields from the structure field element
 		const blocks = container.querySelectorAll(".structure-block");
 		const newIndex = blocks.length;
@@ -7000,7 +7043,7 @@
 		});
 	}
 
-	function setBreadcrumbs(crumbs) {
+	window.setBreadcrumbs = function setBreadcrumbs(crumbs) {
 		const el = document.getElementById("breadcrumbs");
 		if (!el) return;
 		if (!crumbs || crumbs.length === 0) {
@@ -7017,7 +7060,7 @@
 				return `<a href="${escapeHtml(c.href)}">${escapeHtml(c.label)}</a><span class="separator" aria-hidden="true">/</span>`;
 			})
 			.join("");
-	}
+	};
 
 	/**
 	 * Show a toast notification with icon, type, and auto-dismiss progress bar.
@@ -7135,8 +7178,6 @@
 	/**
 	 * Show a full-screen loading overlay.
 	 */
-	let _loadingAbort = null;
-
 	function showLoading(withCancel) {
 		let overlay = document.querySelector(".loading-overlay");
 		if (!overlay) {
@@ -7149,7 +7190,6 @@
 			if (withCancel) {
 				cancelButton =
 					'<button class="loading-cancel-btn" onclick="cancelLoading()">Cancel</button>';
-				_loadingAbort = false;
 			}
 
 			overlay.innerHTML =
@@ -7166,7 +7206,6 @@
 	function hideLoading() {
 		const overlay = document.querySelector(".loading-overlay");
 		if (overlay) overlay.remove();
-		_loadingAbort = null;
 	}
 
 	// Expose globally for component scripts (entryEditor.js)
@@ -7174,7 +7213,6 @@
 	window.hideLoading = hideLoading;
 
 	window.cancelLoading = () => {
-		_loadingAbort = true;
 		hideLoading();
 	};
 
@@ -7840,6 +7878,26 @@
 		});
 	});
 
+	// ── Update Notification ─────────────────────────────────
+
+	/**
+	 * Check for available updates and show a non-intrusive notification.
+	 */
+	async function checkForUpdateNotification() {
+		try {
+			const res = await api.get(api.path("/api/update/info.php"));
+			if (res.success && res.data.update_available) {
+				const latestVersion = res.data.latest_version;
+				showToast(
+					`Update available: version ${latestVersion}. Visit the Updates page for details.`,
+					"info",
+				);
+			}
+		} catch (err) {
+			// Silently fail - update check is not critical
+		}
+	}
+
 	// ── Init ─────────────────────────────────────────────────
 
 	async function init() {
@@ -7855,6 +7913,7 @@
 			showApp(username);
 			initGlobalSearch();
 			initLocaleSwitcher();
+			checkForUpdateNotification();
 			const hash = window.location.hash;
 			if (!hash || hash === "#" || hash === "#/") {
 				router.navigate("#/dashboard");
@@ -8076,7 +8135,7 @@
 	window.activatePlugin = async (slug) => {
 		try {
 			showLoading();
-			await api.post(api.path("api/plugins/activate"), { slug });
+			await api.post(api.path("/api/plugins/activate.php"), { slug });
 			showToast(`Plugin "${slug}" activated`, "success");
 			location.hash = "#/plugins";
 		} catch (err) {
@@ -8089,7 +8148,7 @@
 	window.deactivatePlugin = async (slug) => {
 		try {
 			showLoading();
-			await api.post(api.path("api/plugins/deactivate"), { slug });
+			await api.post(api.path("/api/plugins/deactivate.php"), { slug });
 			showToast(`Plugin "${slug}" deactivated`, "success");
 			location.hash = "#/plugins";
 		} catch (err) {
@@ -8108,7 +8167,7 @@
 			return;
 		try {
 			showLoading();
-			await api.post(api.path("api/plugins/delete"), { slug });
+			await api.post(api.path("/api/plugins/delete.php"), { slug });
 			showToast(`Plugin "${name}" deleted`, "success");
 			location.hash = "#/plugins";
 		} catch (err) {
@@ -8127,7 +8186,7 @@
 		statusEl.innerHTML =
 			'<div class="alert alert-info">Checking for updates...</div>';
 		try {
-			const res = await api.post(api.path("api/update/check"));
+			const res = await api.post(api.path("/api/update/check.php"));
 			const data = await res.json();
 			if (data.update_available) {
 				statusEl.innerHTML = `
@@ -8153,7 +8212,7 @@
 		statusEl.innerHTML =
 			'<div class="alert alert-info">Downloading update...</div>';
 		try {
-			const res = await api.postJson(api.path("api/update/download"), {
+			const res = await api.postJson(api.path("/api/update/download.php"), {
 				version,
 			});
 			const data = await res.json();
@@ -8182,7 +8241,9 @@
 		statusEl.innerHTML =
 			'<div class="alert alert-info">Applying update...</div>';
 		try {
-			const res = await api.postJson(api.path("api/update/apply"), { version });
+			const res = await api.postJson(api.path("/api/update/apply.php"), {
+				version,
+			});
 			const data = await res.json();
 			if (!data.success) throw new Error(data.message);
 			statusEl.innerHTML = `
@@ -8207,8 +8268,7 @@
 		showLoading();
 
 		try {
-			const res = await api.get(api.path("api/plugins"));
-			const data = await res.json();
+			const data = await api.get(api.path("/api/plugins/index.php"));
 
 			const plugins = data.plugins || [];
 			const cmsVersion = data.cms_version || cms_version();
@@ -8270,104 +8330,20 @@
 	});
 
 	// =====================
-	// Updates Page
+	// Plugins Route
 	// =====================
+	router.register("#/plugins", async () => {
+		setActiveNav("plugins");
+		pageTitle.textContent = "Plugins";
+		setBreadcrumbs([{ label: "Plugins" }]);
+		await window.plugins.render(contentArea);
+	});
+
 	router.register("#/updates", async () => {
 		setActiveNav("updates");
 		pageTitle.textContent = "Updates";
 		setBreadcrumbs([]);
-		showLoading();
-
-		try {
-			const [infoRes, logRes] = await Promise.all([
-				api.get(api.path("api/update/info")),
-				api.get(api.path("api/update/log")),
-			]);
-			const info = await infoRes.json();
-			const log = await logRes.json();
-
-			const updateLog = log.log || [];
-			const backups = log.backups || [];
-
-			let html = `
-                <div class="update-section">
-                    <div class="update-header">
-                        <div>
-                            <h3>CMS Version</h3>
-                            <p class="text-muted">Current installation information</p>
-                        </div>
-                    </div>
-                    <div class="version-info">
-                        <div class="version-item">
-                            <span class="version-label">CMS Version</span>
-                            <span class="version-value">${escapeHtml(info.version || "unknown")}</span>
-                        </div>
-                        <div class="version-item">
-                            <span class="version-label">PHP Version</span>
-                            <span class="version-value">${escapeHtml(info.php_version || "unknown")}</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="update-section">
-                    <div class="update-header">
-                        <div>
-                            <h3>Check for Updates</h3>
-                            <p class="text-muted">Look for new CMS versions</p>
-                        </div>
-                        <button class="btn btn-primary" onclick="checkForUpdates()">Check for Updates</button>
-                    </div>
-                    <div id="update-status"></div>
-                </div>
-            `;
-
-			if (updateLog.length > 0) {
-				html += `
-                    <div class="update-section">
-                        <h3>Update History</h3>
-                        <div class="update-log">
-                `;
-				updateLog
-					.slice()
-					.reverse()
-					.forEach((entry) => {
-						const statusClass =
-							entry.status === "success" ? "badge-success" : "badge-danger";
-						html += `
-                        <div class="log-entry">
-                            <span class="log-date">${escapeHtml(entry.date || "")}</span>
-                            <span class="log-version">v${escapeHtml(entry.version || "?")}</span>
-                            <span class="badge ${statusClass}">${escapeHtml(entry.status || "unknown")}</span>
-                            ${entry.message ? `<span class="log-message">${escapeHtml(entry.message)}</span>` : ""}
-                        </div>
-                    `;
-					});
-				html += `</div></div>`;
-			}
-
-			if (backups.length > 0) {
-				html += `
-                    <div class="update-section">
-                        <h3>Backups</h3>
-                        <div class="backup-list">
-                `;
-				backups.forEach((backup) => {
-					html += `
-                        <div class="backup-item">
-                            <span class="backup-name">${escapeHtml(backup.name || "")}</span>
-                            <span class="backup-date">${escapeHtml(backup.date || "")}</span>
-                        </div>
-                    `;
-				});
-				html += `</div></div>`;
-			}
-
-			contentArea.innerHTML = html;
-		} catch (err) {
-			contentArea.innerHTML = `<div class="alert alert-error">Failed to load update info: ${escapeHtml(err.message)}</div>`;
-		} finally {
-			hideLoading();
-		}
+		await window.updateDashboard.render(contentArea);
 	});
 
 	if (document.readyState === "loading") {

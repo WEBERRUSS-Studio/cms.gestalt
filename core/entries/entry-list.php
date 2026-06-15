@@ -5,16 +5,14 @@ declare(strict_types=1);
 namespace gestalt;
 
 /**
- * gestalt - entry List
+ * gestalt - Entry List
  *
- * collection of entry objects with filtering, sorting, and pagination capabilities.
+ * Collection of Entry objects with filtering, sorting, and pagination capabilities.
  */
 
 class EntryList implements \IteratorAggregate, \Countable
 {
     protected array $entries = [];
-    protected ?int $limit = null;
-    protected ?int $offset = null;
 
     public function __construct(array $entries = [])
     {
@@ -180,9 +178,9 @@ class EntryList implements \IteratorAggregate, \Countable
         });
     }
 
-/**
-      * Sort entries by a field value.
-      */
+    /**
+     * Sort entries by a field value.
+     */
     public function sortBy(string $field, string $direction = 'asc'): self
     {
         $entries = $this->entries;
@@ -215,9 +213,9 @@ class EntryList implements \IteratorAggregate, \Countable
     }
 
     /**
-      * Sort entries by date (descending by default - newest first).
-      * For entries without a date, uses file creation time or empty string.
-      */
+     * Sort entries by date (descending by default - newest first).
+     * For entries without a date, uses file creation time or empty string.
+     */
     public function sortByDate(string $direction = 'desc'): self
     {
         $entries = $this->entries;
@@ -396,7 +394,7 @@ class EntryList implements \IteratorAggregate, \Countable
     }
 
     /**
-     * Merge another entrylist into this one.
+     * Merge another EntryList into this one.
      */
     public function merge(self $other): self
     {

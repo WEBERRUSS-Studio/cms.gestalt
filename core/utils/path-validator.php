@@ -244,7 +244,7 @@ class PathValidator
      * @param string $path The path to check.
      * @return bool True if no dangerous patterns found.
      */
-   protected static function checkDangerousPatterns(string $path): bool
+    protected static function checkDangerousPatterns(string $path): bool
     {
         // Check for null bytes
         if (strpos($path, "\0") !== false) {
@@ -375,7 +375,7 @@ class PathValidator
      * @param string $filename The filename.
      * @return array{valid: bool, message?: string, path?: string}
      */
-   public static function safeFilePath(string $baseDir, string $filename): array
+    public static function safeFilePath(string $baseDir, string $filename): array
     {
         // Validate base directory exists and is a directory
         if (!is_dir($baseDir)) {

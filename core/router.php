@@ -12,9 +12,9 @@ namespace gestalt;
 
 class Router
 {
-    protected request $request;
+    protected Request $request;
 
-    public function __construct(?request $request = null)
+    public function __construct(?Request $request = null)
     {
         $this->request = $request ?? Request::create();
     }
@@ -175,7 +175,7 @@ class Router
 
         // Fall back to page routing
         $locale = $GLOBALS['locale'] ?? config('site.language', 'en');
-        $contentCacheKey = 'content_directory:' . $locale;
+        $contentCacheKey = 'content_directories';
         $cachedPages = Cache::instance()->get($contentCacheKey);
         if ($cachedPages === null || !is_array($cachedPages)) {
             // cache miss or corrupted/legacy data (e.g., JSON string instead of array) - rebuild
@@ -201,7 +201,7 @@ class Router
             foreach ($pages as $dirName) {
                 $dirPath = CONTENT_DIR . '/' . $dirName;
                 $parts = explode('.', $dirName, 2);
-                if (isset($parts[1]) && file_exists($dirPath . '/index.md')) {
+                if (isset($parts[1]) && Page::hasContentFile($dirPath)) {
                     $pageDir  = $dirPath;
                     $pageSlug = $parts[1];
                     break;
@@ -212,7 +212,7 @@ class Router
             foreach ($pages as $dirName) {
                 $dirPath = CONTENT_DIR . '/' . $dirName;
                 $parts = explode('.', $dirName, 2);
-                if (isset($parts[1]) && $parts[1] === $slug && file_exists($dirPath . '/index.md')) {
+                if (isset($parts[1]) && $parts[1] === $slug && Page::hasContentFile($dirPath)) {
                     $pageDir = $dirPath;
                     break;
                 }
@@ -251,7 +251,7 @@ class Router
     /**
      * Render a collection listing page.
      */
-    protected function renderCollection(collection $collection): Response
+    protected function renderCollection(Collection $collection): Response
     {
         $templateName = $collection->template();
         $slug = $collection->slug();
@@ -291,7 +291,7 @@ class Router
     /**
      * Render a single entry page.
      */
-    protected function renderEntry(collection $collection, string $entrySlug): Response
+    protected function renderEntry(Collection $collection, string $entrySlug): Response
     {
         $locale = Locale::current();
         $entry = $collection->getEntries($locale)->findBySlug($entrySlug);

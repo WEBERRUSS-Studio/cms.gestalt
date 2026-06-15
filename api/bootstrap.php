@@ -88,6 +88,7 @@ if (!defined('SITE_SNIPPETS_DIR')) {
 
 // Load autoloader and helpers BEFORE any class method calls
 require_once BASE_PATH . '/core/autoloader.php';
+require_once BASE_PATH . '/core/version.php';
 require_once BASE_PATH . '/core/helpers.php';
 
 // Debug mode: read from site config so production stays silent by default
@@ -152,11 +153,11 @@ foreach ($gestaltApiAliases as $alias) {
    }
 }
 
-// Marketplace lives in gestalt\plugins namespace — alias manually
-if (!class_exists('Marketplace', false)) {
-    class_exists('gestalt\\plugins\\Marketplace', true);
-    if (class_exists('gestalt\\plugins\\Marketplace')) {
-        class_alias('gestalt\\plugins\\Marketplace', 'Marketplace');
+// Plugin Platform lives in gestalt\plugins namespace — alias manually
+if (!class_exists('PluginPlatform', false)) {
+    class_exists('gestalt\\plugins\\PluginPlatform', true);
+    if (class_exists('gestalt\\plugins\\PluginPlatform')) {
+        class_alias('gestalt\\plugins\\PluginPlatform', 'PluginPlatform');
     }
 }
 unset($gestaltApiAliases, $alias);

@@ -43,27 +43,27 @@ try {
     // Validate old filename
     $oldCheck = PathValidator::validateFilename($oldName);
     if (!$oldCheck['valid']) {
-        throw new Exception($oldCheck['message']);
+        throw new \Exception($oldCheck['message']);
     }
     $safeOldName = $oldCheck['sanitizedFilename'];
 
     // Validate new filename
     $newCheck = PathValidator::validateFilename($newName);
     if (!$newCheck['valid']) {
-        throw new Exception($newCheck['message']);
+        throw new \Exception($newCheck['message']);
     }
     $safeNewName = $newCheck['sanitizedFilename'];
 
     // Build safe paths
     $oldPathCheck = PathValidator::safeFilePath(UPLOADS_DIR, $safeOldName);
     if (!$oldPathCheck['valid']) {
-        throw new Exception($oldPathCheck['message']);
+        throw new \Exception($oldPathCheck['message']);
     }
     $oldPath = $oldPathCheck['path'];
 
     $newPathCheck = PathValidator::safeFilePath(UPLOADS_DIR, $safeNewName);
     if (!$newPathCheck['valid']) {
-        throw new Exception($newPathCheck['message']);
+        throw new \Exception($newPathCheck['message']);
     }
     $newPath = $newPathCheck['path'];
 
