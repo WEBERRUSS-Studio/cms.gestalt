@@ -1568,6 +1568,7 @@
 			.join("\n");
 	}
 
+	function renderBlockEditForm(block, editorKey) {
 		const ek = escapeHtml(editorKey || "__page__");
 		const bid = block.id;
 
