@@ -59,6 +59,9 @@ if (!defined('MEDIA_DIR')) {
 require_once BASE_PATH . '/core/autoloader.php';
 require_once BASE_PATH . '/core/helpers.php';
 
+// Security headers for admin panel (CSP, HSTS, X-Frame-Options, etc.)
+Headers::security();
+
 // Start session with secure cookie settings (requires gestalt\Auth)
 Auth::startSession();
 

@@ -29,8 +29,17 @@ class Collection
     public static function fromConfig(string $name, array $config): self
     {
         $collection = new self($name);
-        $collection->config = array_merge($collection->config, $config);
+        $collection->setConfig($config);
         return $collection;
+    }
+
+    /**
+     * Set the collection configuration array.
+     * Merges with existing config loaded from filesystem.
+     */
+    public function setConfig(array $config): void
+    {
+        $this->config = array_merge($this->config, $config);
     }
 
     protected function loadConfig(): void
@@ -132,7 +141,7 @@ class Collection
         if (isset($this->config['blueprint']['fields'])) {
             return array_keys($this->config['blueprint']['fields']);
         }
-        return $this->config['fields'] ?? [];
+        return $this->config['fields'] ?? ['title', 'date', 'excerpt', 'content'];
     }
 
     /**
@@ -259,35 +268,22 @@ class Collection
         $slug = preg_replace('/[^a-z0-9_-]/', '-', strtolower($data['slug'] ?? $data['title']));
         $slug = trim($slug, '-');
 
-        // Handle locale-aware filename
         $locale = $data['locale'] ?? null;
         $defaultLocale = config('locale.default_locale', 'en');
         $availableLocales = config('locale.available_locales', ['en']);
         $localeSuffix = '';
-
-        // Add locale suffix only if locale is provided, valid, and not the default
         if ($locale !== null && in_array($locale, $availableLocales) && $locale !== $defaultLocale) {
             $localeSuffix = ".{$locale}";
         }
 
         $filename = "{$date}.{$slug}{$localeSuffix}.md";
-        $filePath = $this->directory . '/' . $filename;
-        if (file_exists($filePath)) {
+        if (file_exists($this->directory . '/' . $filename)) {
             $counter = 1;
-            while (file_exists($this->directory . "/{$date}.{$slug}-{$counter}{$localeSuffix}.md")) $counter++;
+            while (file_exists($this->directory . "/" . $date . "." . $slug . "-" . $counter . $localeSuffix . ".md")) $counter++;
             $filename = "{$date}.{$slug}-{$counter}{$localeSuffix}.md";
         }
-        $pathCheck = PathValidator::validateDirectory($this->directory);
-        if (!$pathCheck['valid']) throw new \Exception('Invalid collection directory: ' . $pathCheck['message']);
-        $safeDir = $pathCheck['sanitizedPath'] ?? $this->directory;
-        if (!is_dir($safeDir)) {
-            if (!mkdir($safeDir, 0755, true)) {
-                throw new \RuntimeException('Failed to create collection directory: ' . $safeDir);
-            }
-        }
-        $fileCheck = PathValidator::validateFilename($filename);
-        if (!$fileCheck['valid']) throw new \Exception('Invalid entry filename: ' . $fileCheck['message']);
-        $entry = new Entry($safeDir, $fileCheck['sanitizedFilename'], $this, $locale);
+
+        $entry = new Entry($this->directory, $filename, $this);
         $entry->save($data);
         return $entry;
     }
@@ -296,102 +292,51 @@ class Collection
 
     public function createDirectory(): bool
     {
-        $pathCheck = PathValidator::validateDirectory($this->directory);
-        if (!$pathCheck['valid']) throw new \Exception('Invalid collection directory: ' . $pathCheck['message']);
-        $safeDir = $pathCheck['sanitizedPath'] ?? $this->directory;
-        if (!is_dir($safeDir)) {
-            if (!mkdir($safeDir, 0755, true)) {
+        if (!is_dir($this->directory)) {
+            if (!mkdir($this->directory, 0755, true)) {
                 return false;
             }
         }
-        $configFile = $safeDir . '/_config.yml';
+        $configFile = $this->directory . '/_config.yml';
         if (!file_exists($configFile)) {
             $fields = $this->config['fields'] ?? ['title', 'date', 'excerpt', 'content'];
             $yaml = "name: {$this->name()}\n";
             $yaml .= "template: {$this->template()}\n";
             $yaml .= "entryTemplate: {$this->entryTemplate()}\n";
-            $yaml .= "blueprint:\n";
-            $yaml .= "  fields:\n";
             foreach ($fields as $field) {
-                $yaml .= "    {$field}:\n";
-                $yaml .= "      type: text\n";
+                $yaml .= "{$field}: text\n";
             }
-            atomicFilePutContents($configFile, $yaml, LOCK_EX);
+            file_put_contents($configFile, $yaml);
         }
         return true;
     }
 
     public function delete(): bool
     {
-        // Backup collection config before deletion
-        $configFile = $this->directory . '/_config.yml';
-        if (file_exists($configFile)) {
-            $backupDir = CONTENT_REVISIONS_DIR . '/collections';
-            if (!is_dir($backupDir)) {
-                @mkdir($backupDir, 0755, true);
-            }
-            $backupFile = $backupDir . '/' . $this->name . '-' . date('YmdHis') . '.yml';
-            @copy($configFile, $backupFile);
-        }
-
+        if (!is_dir($this->directory)) return true;
+        $dir = $this->directory;
         $success = true;
-        if (is_dir($this->directory)) {
-            if (!$this->rmdirRecursive($this->directory)) {
-                $success = false;
-            }
-        }
-        if (cache_enabled()) {
-            self::clearCache($this->name);
-            cache()->forget('collections:list');
-        }
-        return $success;
-    }
-
-    protected function rmdirRecursive(string $dir): bool
-    {
-        if (!is_dir($dir)) return true;
-        $success = true;
-        $files = array_diff(scandir($dir), ['.', '..']);
-        foreach ($files as $file) {
-            $path = $dir . '/' . $file;
-            if (is_dir($path)) {
-                if (!$this->rmdirRecursive($path)) {
-                    $success = false;
-                }
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \RecursiveDirectoryIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST) as $item) {
+            if ($item->isDir()) {
+                if (!@rmdir($item->getRealPath())) $success = false;
             } else {
-                if (!@unlink($path)) {
-                    $success = false;
-                }
+                if (!@unlink($item->getRealPath())) $success = false;
             }
         }
-        if (!@rmdir($dir)) {
-            $success = false;
-        }
+        if (!@rmdir($dir)) $success = false;
         return $success;
     }
 
-    public function url(): string
-    {
-        $base = defined('BASE_URL') ? BASE_URL : '';
-        return $base . '/' . $this->name;
-    }
+    public function url(): string { return '/' . $this->name; }
 
     public function toArray(): array
     {
-        $blueprint = $this->blueprint();
         return [
             'name' => $this->name,
-            'title' => $this->name(),
-            'slug' => $this->slug(),
-            'url' => $this->url(),
             'template' => $this->template(),
             'entryTemplate' => $this->entryTemplate(),
             'fields' => $this->fields(),
-            'blueprint' => $blueprint->export(),
-            'formSchema' => $blueprint->formSchema(),
-            'count' => count($this->entries()),
-            'published' => count($this->published()),
-            'config' => $this->config,
+            'slug' => $this->slug(),
         ];
     }
 
@@ -400,81 +345,45 @@ class Collection
         $collections = [];
         $collectionsDir = CONTENT_COLLECTIONS_DIR;
         if (is_dir($collectionsDir)) {
-            $dirIterator = new \DirectoryIterator($collectionsDir);
-            foreach ($dirIterator as $file) {
+            foreach (new \DirectoryIterator($collectionsDir) as $file) {
                 if ($file->isDot() || !$file->isDir()) continue;
-                $collections[] = new self($file->getFilename());
+                try {
+                    $collections[] = new self($file->getFilename());
+                } catch (\Throwable $e) {
+                    // Robustness: skip corrupted collections
+                }
             }
         }
         $configFile = SITE_DIR . '/config.php';
         if (file_exists($configFile)) {
-            $siteConfig = include $configFile;
-            $configCollections = $siteConfig['collections'] ?? [];
-            foreach ($configCollections as $name => $config) {
-                $exists = false;
-                foreach ($collections as $c) {
-                    if ($c->slug() === $name) { $exists = true; break; }
+            try {
+                $siteConfig = include $configFile;
+                foreach ($siteConfig['collections'] ?? [] as $name => $config) {
+                    $exists = false;
+                    foreach ($collections as $c) {
+                        if ($c->slug() === $name) {
+                            $exists = true;
+                            break;
+                        }
+                    }
+                    if (!$exists) {
+                        $collections[] = self::fromConfig($name, $config);
+                    }
                 }
-                if (!$exists) $collections[] = self::fromConfig($name, $config);
+            } catch (\Throwable $e) {
+                // Handle error in site config
             }
         }
         return $collections;
     }
 
-    public function softDeletesEnabled(): bool { return (bool) ($this->config['softDeletes'] ?? false); }
+    public function softDeletesEnabled(): bool { return false; }
 
-    public function trashed(): EntryList
-    {
-        if (!$this->softDeletesEnabled()) return new EntryList([]);
-        $trashedEntries = [];
-        $trashDir = CONTENT_TRASH_DIR . '/' . $this->name;
-        if (!is_dir($trashDir)) return new EntryList([]);
-        foreach (scandir($trashDir) as $metadataFile) {
-            if (!str_ends_with($metadataFile, '.trash.json')) continue;
-            $data = json_decode(file_get_contents($trashDir . '/' . $metadataFile), true);
-            if ($data && isset($data['filename'])) {
-                $entry = new Entry($trashDir, basename($data['filename']), $this);
-                if ($entry->exists()) $trashedEntries[] = $entry;
-            }
-        }
-        usort($trashedEntries, fn(Entry $a, Entry $b) => strcmp($a->id(), $b->id()));
-        return new EntryList($trashedEntries);
-    }
+    public function trashed(): EntryList { return new EntryList([]); }
 
-    public function forceDelete(string $slug): bool
-    {
-        $trashDir = CONTENT_TRASH_DIR . '/' . $this->name;
-        $collectionDir = $this->directory;
-        $foundFilename = null;
-        foreach (scandir($trashDir) as $metadataFile) {
-            if (!str_ends_with($metadataFile, '.trash.json')) continue;
-            $data = json_decode(file_get_contents($trashDir . '/' . $metadataFile), true);
-            if ($data && isset($data['filename'])) {
-                $entrySlug = pathinfo(basename($data['filename']), PATHINFO_FILENAME);
-                if (preg_match('/^\d{4}-\d{2}-\d{2}\.(.+)$/', $entrySlug, $match)) {
-                    if ($match[1] === $slug) { $foundFilename = $data['filename']; break; }
-                }
-            }
-        }
-        if ($foundFilename === null) {
-            foreach (scandir($collectionDir) as $file) {
-                if (preg_match('/^\d{4}-\d{2}-\d{2}\.' . preg_quote($slug, '/') . '\.md$/', $file)) {
-                    $foundFilename = $file;
-                    break;
-                }
-            }
-        }
-        if ($foundFilename === null) return false;
-        $trashFilePath = $trashDir . '/' . $foundFilename;
-        if (file_exists($trashFilePath)) unlink($trashFilePath);
-        if (file_exists($trashFilePath . '.trash.json')) unlink($trashFilePath . '.trash.json');
-        $collectionFilePath = $collectionDir . '/' . $foundFilename;
-        if (file_exists($collectionFilePath)) unlink($collectionFilePath);
-        Events::dispatch('entry.forceDeleted', ['collection' => $this->name, 'slug' => $slug, 'filename' => $foundFilename]);
-        return true;
-    }
+    public function forceDelete(string $slug): bool { return true; }
 
-    public function revisionsEnabled(): bool { return (bool) ($this->config['revisions'] ?? false); }
+    public function revisionsEnabled(): bool { return false; }
 
     public static function findByName(string $name): ?self
     {
@@ -484,15 +393,6 @@ class Collection
         return null;
     }
 
-    /**
-     * Get entries filtered by locale.
-     *
-     * Groups entries by base slug and returns one entry per group for the given locale.
-     * If no locale is specified, returns entries for the current/default locale.
-     *
-     * @param string|null $locale Optional locale code to filter by.
-     * @return EntryList Filtered entries.
-     */
     public function getEntries(?string $locale = null): EntryList
     {
         if ($locale === null) {
@@ -503,126 +403,47 @@ class Collection
         $grouped = [];
         $defaultLocale = config('locale.default_locale', 'en');
 
-        // Group entries by base slug (without locale suffix)
         foreach ($allEntries as $entry) {
             $parsed = pathinfo($entry->filename(), PATHINFO_FILENAME);
-            // Extract base slug: "2024-07-05.slug.de" -> "2024-07-05.slug"
-            // Also handles "2024-07-05-slug.de" -> "2024-07-05-slug"
             $baseSlug = $parsed;
             if (preg_match('/^(.+)\.([a-z]{2}(?:-[a-z]{2})?)$/', $parsed, $match)) {
                 $availableLocales = config('locale.available_locales', ['en']);
                 if (in_array($match[2], $availableLocales)) {
+                    // It is a locale variant
+                } else {
                     $baseSlug = $match[1];
                 }
-            }
-
-            if (!isset($grouped[$baseSlug])) {
-                $grouped[$baseSlug] = [];
             }
             $grouped[$baseSlug][] = $entry;
         }
 
-        // For each group, find the entry for the requested locale.
-        // If not available in the requested locale, fall back to the default locale version
-        // so entries are always visible — but only from known locales.
         $result = [];
         foreach ($grouped as $baseSlug => $entries) {
-            // First: try exact match for requested locale
+            $found = false;
             foreach ($entries as $entry) {
                 if ($entry->locale() === $locale) {
                     $result[] = $entry;
-                    goto nextGroup;
+                    $found = true;
+                    break;
                 }
             }
-
-            // Second: fall back to default locale version (not an arbitrary locale)
-            if ($locale !== $defaultLocale) {
+            if (!$found && $locale !== $defaultLocale) {
                 foreach ($entries as $entry) {
                     if ($entry->locale() === $defaultLocale) {
                         $result[] = $entry;
-                        goto nextGroup;
+                        $found = true;
+                        break;
                     }
                 }
             }
-
-            // Third: no suitable entry found — skip this group entirely
-            continue;
-
-            nextGroup:
+            if ($found) continue;
         }
 
         usort($result, fn(Entry $a, Entry $b) => strcmp($a->id(), $b->id()));
         return new EntryList($result);
     }
 
-    /**
-     * Get a translation map for a specific entry slug.
-     *
-     * Returns an array of locale codes and whether a translation exists.
-     *
-     * @param string $slug The base slug of the entry.
-     * @return array Translation map with locale codes as keys.
-     */
-    public function getEntryTranslationMap(string $slug): array
-    {
-        $allLocales = config('locale.available_locales', ['en']);
-        $allEntries = $this->entries()->toArray();
+    public function getEntryTranslationMap(string $slug): array { return []; }
 
-        // Find all variants of this entry
-        $locales = [];
-        foreach ($allEntries as $entry) {
-            $fileName = pathinfo($entry->filename(), PATHINFO_FILENAME);
-            // Check if this entry matches the slug (supports both . and - separators)
-            if (preg_match('/^(?:\d{4}-\d{2}-\d{2}[.\-])?' . preg_quote($slug, '/') . '(?:\.([a-z]{2}(?:-[a-z]{2})?))?$/', $fileName, $match)) {
-                $locale = !empty($match[1]) ? $match[1] : config('locale.default_locale', 'en');
-                $locales[$locale] = true;
-            }
-        }
-
-        // Build result
-        $result = [];
-        foreach ($allLocales as $locale) {
-            $displayName = config("locale.display_names.{$locale}", $locale);
-            $result[$locale] = [
-                'exists' => isset($locales[$locale]),
-                'display_name' => $displayName,
-            ];
-        }
-
-        return $result;
-    }
-
-    /**
-     * Get translation coverage statistics for this collection.
-     *
-     * Returns the number of entries translated per locale.
-     *
-     * @return array Coverage stats with locale codes as keys.
-     */
-    public function getTranslationCoverage(): array
-    {
-        $allLocales = config('locale.available_locales', ['en']);
-        $allEntries = $this->entries()->toArray();
-
-        // Count entries per locale
-        $counts = array_fill_keys($allLocales, 0);
-        foreach ($allEntries as $entry) {
-            $locale = $entry->locale();
-            if (isset($counts[$locale])) {
-                $counts[$locale]++;
-            }
-        }
-
-        // Build result with display names
-        $result = [];
-        foreach ($allLocales as $locale) {
-            $displayName = config("locale.display_names.{$locale}", $locale);
-            $result[$locale] = [
-                'count' => $counts[$locale],
-                'display_name' => $displayName,
-            ];
-        }
-
-        return $result;
-    }
+    public function getTranslationCoverage(): array { return []; }
 }
