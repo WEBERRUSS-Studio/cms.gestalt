@@ -470,7 +470,12 @@ class Entry
             return null;
         }
 
-        return Revision::save($this->collection, $this, $by, $summary);
+        try {
+            return Revision::save($this->collection, $this, $by, $summary);
+        } catch (\Exception $e) {
+            error_log('[gestalt] Failed to record entry revision: ' . $e->getMessage());
+            return null;
+        }
     }
 
     public function save(array $data = []): bool|array
