@@ -19,7 +19,7 @@
 - **Blueprint Schema** — Define field types, validation rules, and sanitization per collection (text, textarea, markdown, email, url, number, date, time, checkbox, select, multiselect, tags, image, file, structure, blocks)
 - **Visual Blueprint Editor** — SPA-based editor with drag-and-drop field reordering, categorized field type selector, configuration panel, form preview, and preset templates (Blog Post, Portfolio Item, Team Member, Product, Event)
 - **Entry Management** — Create, edit, duplicate, sort, filter, paginate, and search entries with tag support and status (published/draft)
-- **Internationalization (i18n)** — Locale detection (URL prefix → session → browser Accept-Language → config default), JSON-based translation files, locale-aware date formatting via IntlDateFormatter with strftime fallback, singular/plural selection, `__()` / `_e()` / `_n()` helper functions, RTL detection
+- **Internationalization (i18n)** — Locale detection (URL prefix → session → browser Accept-Language → config default), JSON-based translation files with `{placeholder}` interpolation, locale-aware date formatting via IntlDateFormatter with strftime fallback, `__()` / `_e()` helper functions, RTL detection
 - **Page Management** — Static pages with hierarchy and customizable homepage slug
 - **Markdown Editor** — Write content in Markdown with live preview (via Marked.js)
 - **Admin Panel** — Vanilla JavaScript SPA with client-side routing, state management, dark mode, and responsive design
@@ -494,7 +494,7 @@ Templates use i18n helpers for translatable strings:
 ```php
 <h1><?= __('homepage-title') ?></h1>
 <p><?= _e('welcome-message') ?></p>
-<p><?= _n('one-entry', 'many-entries', $count, ['count' => $count]) ?></p>
+<p><?= _e('entry-count', ['count' => $count]) ?></p>
 <p><?= formatDate($entry->date(), 'long') ?></p>
 ```
 
@@ -504,8 +504,8 @@ Translation files are stored in `site/translations/{locale}.json`:
 {
   "homepage-title": "Welcome",
   "welcome-message": "Welcome to our site",
-  "one-entry": ":count entry",
-  "many-entries": ":count entries"
+  "entry-count-singular": "{count} entry",
+  "entry-count-plural": "{count} entries"
 }
 ```
 
@@ -740,7 +740,7 @@ The admin panel is a Single Page Application (SPA) built with vanilla JavaScript
 | `cms_version($key)`   | Get the current CMS version                    |
 | `__($key, $params)`   | Translate a string                             |
 | `_e($key, $params)`   | Echo a translated string                       |
-| `_n($singular, $plural, $count)` | Translate with plural support      |
+
 | `formatDate(string $date, string $format = 'long'): string` | Locale-aware date formatting (`long`, `medium`) |
 | `atomicFilePutContents(string $filename, string $data): bool|int` | Atomic file write with temp file + rename + LOCK_EX |
 
