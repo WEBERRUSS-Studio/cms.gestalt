@@ -303,13 +303,20 @@ p {
 	display: none;
 	min-height: 100vh;
 }
-
-.login-container {
+#login-screen.active {
 	display: flex;
 	justify-content: center;
 	align-items: center;
 	min-height: 100vh;
 	background: var(--color-bg);
+}
+
+.login-container {
+	width: 100%;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	min-height: 100vh;
 }
 
 .login-box {

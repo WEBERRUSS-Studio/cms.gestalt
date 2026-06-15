@@ -77,7 +77,7 @@ class Search
      * @param Collection $collection The collection to add.
      * @return self
      */
-    public function addCollection(collection $collection): self
+    public function addCollection(Collection $collection): self
     {
         $this->collections[] = $collection;
         return $this;

@@ -182,7 +182,7 @@ class Collection
                     $entries[] = new Entry($this->directory, $filename, $this);
                 }
             }
-            usort($entries, fn(entry $a, entry $b) => strcmp($a->id(), $b->id()));
+            usort($entries, fn(Entry $a, Entry $b) => strcmp($a->id(), $b->id()));
             return $entries;
         });
     }
@@ -437,7 +437,7 @@ class Collection
                 if ($entry->exists()) $trashedEntries[] = $entry;
             }
         }
-        usort($trashedEntries, fn(entry $a, entry $b) => strcmp($a->id(), $b->id()));
+        usort($trashedEntries, fn(Entry $a, Entry $b) => strcmp($a->id(), $b->id()));
         return new EntryList($trashedEntries);
     }
 
@@ -551,7 +551,7 @@ class Collection
             nextGroup:
         }
 
-        usort($result, fn(entry $a, entry $b) => strcmp($a->id(), $b->id()));
+        usort($result, fn(Entry $a, Entry $b) => strcmp($a->id(), $b->id()));
         return new EntryList($result);
     }
 

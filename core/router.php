@@ -14,7 +14,7 @@ class Router
 {
     protected Request $request;
 
-    public function __construct(?request $request = null)
+    public function __construct(?Request $request = null)
     {
         $this->request = $request ?? Request::create();
     }
@@ -251,7 +251,7 @@ class Router
     /**
      * Render a collection listing page.
      */
-    protected function renderCollection(collection $collection): Response
+    protected function renderCollection(Collection $collection): Response
     {
         $templateName = $collection->template();
         $slug = $collection->slug();
@@ -291,7 +291,7 @@ class Router
     /**
      * Render a single entry page.
      */
-    protected function renderEntry(collection $collection, string $entrySlug): Response
+    protected function renderEntry(Collection $collection, string $entrySlug): Response
     {
         $locale = Locale::current();
         $entry = $collection->getEntries($locale)->findBySlug($entrySlug);

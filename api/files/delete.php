@@ -47,14 +47,14 @@ if (empty($filename)) {
 // Use pathvalidator for filename validation
 $fileCheck = PathValidator::validateFilename($filename);
 if (!$fileCheck['valid']) {
-    throw new Exception($fileCheck['message']);
+    throw new \Exception($fileCheck['message']);
 }
 $safeFilename = $fileCheck['sanitizedFilename'];
 
 // Use pathvalidator for full path validation
 $pathCheck = PathValidator::safeFilePath(UPLOADS_DIR, $safeFilename);
 if (!$pathCheck['valid']) {
-    throw new Exception($pathCheck['message']);
+    throw new \Exception($pathCheck['message']);
 }
 $filePath = $pathCheck['path'];
 

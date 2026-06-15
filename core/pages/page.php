@@ -321,7 +321,7 @@ class Page
             }
         }
 
-        usort($children, static function (Page $a, page $b) {
+        usort($children, static function (Page $a, Page $b) {
             preg_match('/^(\d+)\./', basename($a->directory()), $aMatch);
             preg_match('/^(\d+)\./', basename($b->directory()), $bMatch);
 

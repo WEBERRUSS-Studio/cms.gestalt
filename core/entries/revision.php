@@ -235,7 +235,7 @@ class Revision
      * @param string $summary A human-readable summary of what changed.
      * @return Revision The newly created revision instance.
      */
-    public static function save(collection $collection, entry $entry, string $by = 'admin', string $summary = ''): self
+    public static function save(Collection $collection, Entry $entry, string $by = 'admin', string $summary = ''): self
     {
         // Get current version number
         $version = static::count($collection, $entry->slug()) + 1;
@@ -277,7 +277,7 @@ class Revision
      * @param string $entrySlug The slug of the entry.
      * @return array<int, self> Array of revision instances sorted by version descending.
      */
-    public static function getHistory(collection $collection, string $entrySlug): array
+    public static function getHistory(Collection $collection, string $entrySlug): array
     {
         $revisions = [];
         $revisionDir = CONTENT_REVISIONS_DIR . '/' . $collection->slug() . '/' . $entrySlug;
@@ -319,7 +319,7 @@ class Revision
      * @param int $version The version number to retrieve.
      * @return self|null The revision instance or null if not found.
      */
-    public static function getVersion(collection $collection, string $entrySlug, int $version): ?self
+    public static function getVersion(Collection $collection, string $entrySlug, int $version): ?self
     {
         $revisionDir = CONTENT_REVISIONS_DIR . '/' . $collection->slug() . '/' . $entrySlug;
 
@@ -353,7 +353,7 @@ class Revision
      * @param string $entrySlug The slug of the entry.
      * @return int The revision count.
      */
-    public static function count(collection $collection, string $entrySlug): int
+    public static function count(Collection $collection, string $entrySlug): int
     {
         $revisionDir = CONTENT_REVISIONS_DIR . '/' . $collection->slug() . '/' . $entrySlug;
 

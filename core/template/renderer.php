@@ -42,7 +42,7 @@ class Renderer
     /**
      * Render a page template
      */
-    public function render(page $page, array $data = []): string
+    public function render(Page $page, array $data = []): string
     {
         $templateName = $page->template();
         
@@ -84,7 +84,7 @@ class Renderer
     /**
      * Find the appropriate template file for a page
      */
-    protected function findTemplate(page $page): ?string
+    protected function findTemplate(Page $page): ?string
     {
         $templateName = $page->template();
         $slug = $page->slug();
@@ -183,7 +183,7 @@ function render(): Renderer
 /**
  * Render a page
  */
-function page_render(page $page, array $data = []): string
+function page_render(Page $page, array $data = []): string
 {
     return render()->render($page, $data);
 }

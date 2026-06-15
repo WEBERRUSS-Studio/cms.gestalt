@@ -41,12 +41,12 @@ if (empty($name) || empty($newName)) {
 // Validate collection names
 $nameCheck = PathValidator::validateFilename($name);
 if (!$nameCheck['valid']) {
-    throw new Exception('invalid source collection name.');
+    throw new \Exception('invalid source collection name.');
 }
 
 $newNameCheck = PathValidator::validateFilename($newName);
 if (!$newNameCheck['valid']) {
-    throw new Exception('invalid target collection name.');
+    throw new \Exception('invalid target collection name.');
 }
 $newName = $newNameCheck['sanitizedFilename'];
 
@@ -74,7 +74,7 @@ if (is_dir($targetDir)) {
 
 // Recursive directory copy
 if (!FileUtil::recursiveCopy($sourceDir, $targetDir)) {
-    throw new Exception('failed to copy collection files.');
+    throw new \Exception('failed to copy collection files.');
 }
 
 // Update _config.yml with new name
@@ -88,7 +88,7 @@ if (file_exists($configFile)) {
         $configContent
     );
     if ($configContent === null) {
-        throw new Exception('failed to process config file.');
+        throw new \Exception('failed to process config file.');
     }
     file_put_contents($configFile, $configContent);
 }

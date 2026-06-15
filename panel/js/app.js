@@ -556,7 +556,7 @@
 		} else {
 			pages.forEach((page) => {
 				const title = page.content?.title || page.title || page.slug;
-			html += `
+				html += `
                     <tr>
                         <td>
                             <a href="#/pages/${page.slug}" class="page-title-link">${escapeHtml(title)}</a>

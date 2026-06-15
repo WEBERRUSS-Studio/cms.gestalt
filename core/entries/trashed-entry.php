@@ -300,12 +300,12 @@ class TrashedEntry
     /**
      * Move an entry to the trash.
      *
-     * @param collection $collection The collection the entry belongs to.
-     * @param entry $entry The entry to trash.
+     * @param Collection $collection The collection the entry belongs to.
+     * @param Entry $entry The entry to trash.
      * @param string $by The username of the user performing the action.
      * @return bool True if trashing was successful.
      */
-    public static function trash(collection $collection, entry $entry, string $by = 'admin'): bool
+    public static function trash(Collection $collection, Entry $entry, string $by = 'admin'): bool
     {
         $trashDir = CONTENT_TRASH_DIR . '/' . $collection->slug();
         $collectionDir = $entry->directory();
