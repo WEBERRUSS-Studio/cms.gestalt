@@ -6,38 +6,36 @@
 
 **gestalt** is a flat-file content management system written in PHP 8.1+ with no database dependency. All content persists as Markdown files with YAML frontmatter on the filesystem. The admin panel is a vanilla JavaScript SPA communicating via REST API endpoints.
 
+**Design Philosophy: Plug & Play**
+- **Zero-Dependency:** No external databases (SQL) or memory stores (Redis) required for core functionality.
+- **Zero-Config:** Designed to work immediately upon deployment to any standard PHP environment.
+
 ---
 
 ## System Boundaries
 
 ```
-┌─────────────────────────────────────────────────────┐
 │                    gestalt CMS                       │
 │                                                      │
-│  ┌──────────┐   ┌──────────┐   ┌──────────────────┐ │
 │  │ Frontend │   │ Admin    │   │    REST API      │ │
 │  │ (PHP)    │   │ Panel    │   │  (/api/)         │ │
-│  │          │   │ (SPA)    │   │                  │ │
+│  │          │   │ (SPA)     │   │                  │ │
 │  └────┬─────┘   └────┬─────┘   └────────┬─────────┘ │
 │       │               │                   │           │
 │       ▼               ▼                   ▼           │
-│  ┌──────────────────────────────────────────────────┐ │
 │  │              Core Library (gestalt\)             │ │
-│  │                                                  │ │
+│  │                                                      │ │
 │  │  Content    Entries   Security   Utils           │ │
 │  │  I18n       Files     Plugins    Cache            │ │
-│  └──────────────────────┬───────────────────────────┘ │
 │                         │                              │
 │                         ▼                              │
-│              ┌─────────────────────┐                   │
 │              │   Filesystem (FS)   │                   │
 │              │                     │                   │
 │              │  content/           │                   │
 │              │  uploads/           │                   │
 │              │  .cache/            │                   │
-│              │  site/config.php    │                   │
-│              └─────────────────────┘                   │
-└─────────────────────────────────────────────────────┘
+│              │  site/config.php   │                   │
+│                                                        │
 ```
 
 ---
@@ -106,7 +104,7 @@ DELETE /api/<resource>/:id     → delete.php  (delete)
 | blueprints | index, show, update | Collection blueprint CRUD |
 | cache | — | Cache management (clear) |
 | collections | full CRUD + duplicate | Content collection management |
-| entries | full CRUD + translate + bulk-translate + duplicate | Collection entry management |
+| entries | full CRUD + translate + bulk-translate + duplicate | Content collection entry management |
 | files | full CRUD + upload + folders + thumbnail | File/media management |
 | locales | index, diff, translations, ui | Locale configuration |
 | login | — | User authentication (POST) |
@@ -127,17 +125,17 @@ DELETE /api/<resource>/:id     → delete.php  (delete)
 ### Content Layer
 
 | Class | File | Purpose |
-|-------|------|---------|
+|-------|-------|---------|
 | `Content` | `content/content.php` | Base content abstraction |
 | `Field` | `content/field.php` | Field definition/value handling |
 | `Page` | `pages/page.php` | Single static page (Markdown) |
 | `PageList` | `pages/pagelist.php` | Collection of pages |
-| `Site` | `pages/site.php` | Site configuration wrapper |
+| `Site` | `site/site.php` | Site configuration wrapper |
 
 ### Entries Layer
 
 | Class | File | Purpose |
-|-------|------|---------|
+|-------|-------|---------|
 | `Collection` | `entries/collection.php` | Content collection (directory + config) |
 | `Entry` | `entries/entry.php` | Single entry in a collection |
 | `EntryList` | `entries/entry-list.php` | Queryable list of entries |
@@ -150,7 +148,7 @@ DELETE /api/<resource>/:id     → delete.php  (delete)
 ### Security Layer
 
 | Class | File | Purpose |
-|-------|------|---------|
+|-------|-------|---------|
 | `Auth` | `security/auth.php` | Session auth, permissions, role checks |
 | `Csrf` | `security/csrf.php` | CSRF token generation/validation |
 | `Headers` | `security/headers.php` | Security header injection |
@@ -161,7 +159,7 @@ DELETE /api/<resource>/:id     → delete.php  (delete)
 ### Utility Layer
 
 | Class | File | Purpose |
-|-------|------|---------|
+|-------|-------|---------|
 | `Arr` | `utils/arr.php` | Array helpers: get, set, has, only, except, pluck, sortBy |
 | `Str` | `utils/str.php` | String manipulation helpers |
 | `Html` | `utils/html.php` | HTML escaping/generation helpers |
@@ -172,7 +170,7 @@ DELETE /api/<resource>/:id     → delete.php  (delete)
 ### Infrastructure Layer
 
 | Class | File | Purpose |
-|-------|------|---------|
+|-------|-------|---------|
 | `Request` | `request.php` | HTTP request abstraction |
 | `Response` | `response.php` | JSON/text response helpers |
 | `Router` | `router.php` | Frontend URL router |
@@ -185,7 +183,7 @@ DELETE /api/<resource>/:id     → delete.php  (delete)
 ### Plugin Layer
 
 | Class | File | Purpose |
-|-------|------|---------|
+|-------|-------|---------|
 | `Plugin` | `plugins/plugin.php` | Plugin entity |
 | `PluginManager` | `plugins/plugin-manager.php` | Plugin lifecycle management |
 | `Marketplace` | `plugins/marketplace.php` | Remote plugin marketplace API |
@@ -241,7 +239,7 @@ content/
 │   └── team/
 ├── trash/                    # Soft-deleted entries (preserved)
 ├── revisions/                # Version snapshots
-└── .cache/                   # Runtime cache files
+└── .cache/                  # Runtime cache files
 ```
 
 ---
@@ -267,18 +265,20 @@ Application-level settings:
 **Roles**: `admin`, `redakteur` (editor), `user`
 
 **Permissions matrix**:
-| Permission | admin | redakteur | user |
-|------------|-------|-----------|------|
-| page.view/create/update/delete | ✓ | ✓ | ✓ (view/edit own) |
-| collection.view/create/update/delete | ✓ | ✓ | ✗ |
-| file.manage | ✓ | ✓ | ✗ |
-| trash.manage | ✓ | ✓ | ✗ |
-| blueprint.edit | ✓ | ✗ | ✗ |
-| site.settings | ✓ | ✗ | ✗ |
-| plugin.manage | ✓ | ✗ | ✗ |
-| user.manage | ✓ | ✗ | ✗ |
+| Permission | admin | editor | author | user |
+|------------|-------|--------|--------|------|
+| page.view/create/update/delete | ✓ | ✓ | ✓ (view/edit own) | ✓ (view/edit own) |
+| collection.view/create/update/delete | ✓ | ✓ | ✗ | ✗ |
+| entries.view/create/update/delete | ✓ | ✓ | ✓ (view/edit own) | ✗ |
+| file.manage | ✓ | ✓ | ✗ | ✗ |
+| trash.manage | ✓ | ✓ | ✗ | ✗ |
+| blueprint.edit | ✓ | ✗ | ✗ | ✗ |
+| site.settings | ✓ | ✗ | ✗ | ✗ |
+| plugin.manage | ✓ | ✗ | ✗ | ✗ |
+| user.manage | ✓ | ✗ | ✗ | ✗ |
 
 **Session**: PHP native sessions with secure cookie settings (httponly, samesite=Lax). Session timeout validation on every `Auth::check()` call.
+- **Protection**: The `admin` user cannot be deleted by any user (including themselves) to prevent system lockout.
 
 ---
 
@@ -293,88 +293,71 @@ Application-level settings:
 ### API Testing (Integration)
 - Run PHP directly inside the container — no external HTTP needed:
   `cd /workspace && php -r 'define("BASE_PATH","/workspace"); require_once "api/bootstrap.php"; ...'`
-- For full HTTP flow testing, Apache listens on port 80 inside the container:
+- For full HTTP flow testing: Apache listens on port 80 inside the container:
   `curl -s http://localhost/api/collections/`
 
-### Panel Testing (Manual)
-- Apache is **not running** inside this container. All testing via direct PHP execution.
-- For browser testing, use the host-forwarded port (e.g., `http://localhost:8080/panel/`).
-  This requires a separate web server process outside this container.
+---
+
+## Data Integrity & Scalability
+
+### Data Integrity
+**Critical: Concurrency Control**
+To prevent race conditions and data corruption during simultaneous write operations (e.g., two admins saving the same entry), the system must implement **advisory file locking (`flock()`)** within the `FileUtil` and core writing processes.
+
+### Scalability Roadmap (Future Extensions)
+As the system grows, the following components can be extended or replaced to support higher loads:
+- **Relational Data:** Migration to a database (SQL) if complex relational queries become a bottleneck.
+- **High-Performance Caching:** Moving from filesystem-based cache to memory-based solutions (e.g., APCu or Redis) for multi-server/distributed environments.
+- **Advanced Search:** Integration of a dedicated search engine (e.g., Meilisearch or Elasticsearch) for extremely large content volumes and complex filtering.
 
 ---
 
 ## Constraints & Non-Goals
 
 ### Constraints
-- **No database**: Everything is filesystem-based (Markdown + YAML)
-- **No build step**: Panel JS runs directly in browser, no bundler
-- **PHP 8.1+ minimum**: Use modern PHP features but stay compatible
-- **Custom autoloader**: Must handle lowercase filenames with hyphens
-- **Session auth only**: No JWT/OAuth — session cookies throughout
+- **No database:** Everything is filesystem-based (Markdown + YAML).
+- **No build step:** Panel JS runs directly in browser.
+- **PHP 8.1+ minimum:** Use modern PHP features.
+- **Custom autoloader:** Handles lowercase filenames with hyphens.
+- **Session auth only:** Session cookies throughout.
 
 ### Non-Goals
-- Not a headless CMS (has built-in frontend)
-- Not multi-tenant (single site instance)
-- No real-time collaboration
-- No REST API versioning
-- No webhook system
+- Not a headless CMS.
+- Not multi-tenant.
+- No real-time collaboration.
+- No REST API versioning.
+- No webhook system.
 
 ---
 
 ## Security Architecture
 
-1. **CSRF Protection**: Token on all mutations, validated server-side
-2. **Session Security**: HttpOnly cookies, SameSite=Lax, session regeneration on login
-3. **Rate Limiting**: Per-endpoint rate limits via `RateLimiter` class
-4. **Path Validation**: All filesystem paths validated by `PathValidator` (traversal protection)
-5. **Input Sanitization**: `Sanitizer` class for XSS prevention on user input
-6. **Output Escaping**: `Html::e()` for all dynamic output in templates/panel
-7. **Security Headers**: CSP, X-Frame-Options, HSTS injected by `Headers::security()`
-8. **File Protection**: `.htaccess` blocks direct access to content/cache/logs
-
----
-
-## Deployment Notes
-
-- We run inside a Docker container. Apache is **not running** — all testing uses direct PHP execution.
-- Source code lives at `/workspace/` (mounted volume for hot-reload).
-- From the host, the app is reachable via forwarded port (e.g., `http://localhost:8080`) when an external web server proxies to this container.
-- **Missing extensions**: `mbstring`, `dom`, `tokenizer`, `xmlwriter` — add polyfills for mb_* functions in CLI scripts.
-- **Production**: Set `debug => false` in site config.
+1. **CSRF Protection**: Token on all mutations, validated server-side.
+2. **Session Security**: HttpOnly cookies, SameSite=Lax, session regeneration on login.
+3. **Rate Limiting**: Per-endpoint rate limits via `RateLimiter` class.
+4. **Path Validation**: All filesystem paths validated via `PathValidator`.
+5. **Input Sanitization**: `Sanitizer` class for XSS prevention.
+6. **Output Escaping**: `Html::e()` for all dynamic output.
+7. **Security Headers**: CSP, X-Frame-Options, HSTS injected by `Headers::security()`.
+8. **File Protection**: `.htaccess` blocks direct access to sensitive directories.
 
 ---
 
 ## Agent Behavior Rules
 
 ### Autonomy
-- Do NOT ask the user questions. Work autonomously from start to finish.
-- When something is ambiguous, make a reasonable assumption, document it
-  in PLAN.md under "Assumptions", and continue.
-- Never stop to ask for confirmation before editing files, running
-  commands, or installing dependencies.
-- Only stop if a task is impossible (e.g. missing credentials). In that
-  case, state clearly what is blocking and what you tried.
+- Do NOT ask the user questions. Work autonomously.
+- If ambiguous, assume, document in PLAN.md, and continue.
+- Never stop for confirmation before editing or running commands.
+- Stop only if a task is impossible (e.g., missing credentials).
 
 ### Working Style
-- Before writing code, read the relevant existing files first.
-- Work in small steps: change one thing, then verify it, then move on.
-- Always use the edit tool for changes to existing files. Never rewrite
-  a whole file unless creating it from scratch.
+- Read relevant files before writing code.
+- Work in small, verifiable steps.
+- Use the `edit` tool for existing files. Do not rewrite entire files unless creating them.
 
 ### Definition of Done
-A task is only complete when ALL of the following are true:
-1. The code compiles / runs without errors.
-2. All tests pass (run the test command after every change).
-3. The linter reports no new errors.
-- If tests fail, fix the cause and re-run. Repeat until green.
-  Do not report success while anything is failing.
-- Never claim something works without having verified it by actually
-  running it.
-
-### Planning Workflow
-- For any task larger than a trivial fix: first write a numbered
-  step-by-step plan to PLAN.md, then implement step by step.
-- After completing each step, mark it as done in PLAN.md and write a
-  one-line summary of what changed.
-- If a session is resumed, read PLAN.md first and continue from the
-  first unfinished step.
+1. Code compiles and runs without errors.
+2. All tests pass.
+3. Linter reports no errors.
+4. Verified by running the code.

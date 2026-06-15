@@ -174,7 +174,7 @@ class Router
         }
 
         // Fall back to page routing
-        $locale = $GLOBALS['locale'] ?? config('site.language', 'en');
+        $locale = Locale::current();
         $contentCacheKey = 'content_directories';
         $cachedPages = Cache::instance()->get($contentCacheKey);
         if ($cachedPages === null || !is_array($cachedPages)) {

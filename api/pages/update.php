@@ -83,7 +83,7 @@ if ($locale !== null && $locale !== config('locale.default_locale', 'en')) {
         $page = new Page($page->directory(), $slug, $page->parent(), $locale);
     } else {
         // Translation doesn't exist — capture default-locale fields as fallback before switching.
-        $defaultLocaleFields = $page->content ? $page->content->toArray() : [];
+        $defaultLocaleFields = $page->content() ? $page->content()->toArray() : [];
         $page = new Page($page->directory(), $slug, $page->parent(), $locale);
     }
 }

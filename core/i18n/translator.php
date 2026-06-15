@@ -8,7 +8,7 @@ namespace gestalt;
  * gestalt - Translator class
  *
  * Translation system with JSON file loading, fallback chain,
- * placeholder interpolation, and CLDR-style plural support.
+ * and {placeholder} interpolation.
  */
 class Translator
 {
@@ -39,7 +39,7 @@ class Translator
      * Translate a key to the current locale.
      *
      * Falls back through: requested locale → fallback locale → raw key.
-     * Supports :placeholder interpolation from the params array.
+     * Supports {placeholder} interpolation from the params array.
      *
      * @param string $key The translation key.
      * @param array $params Optional key-value pairs for placeholder substitution.
@@ -50,6 +50,11 @@ class Translator
     {
         $locale = $locale ?? self::$locale ?? Locale::current();
 
+        // Lazy load if not yet loaded
+        if (!isset(self::$strings[$locale])) {
+            self::load($locale);
+        }
+
         // Try requested locale
         if (isset(self::$strings[$locale][$key])) {
             $str = self::$strings[$locale][$key];
@@ -59,34 +64,27 @@ class Translator
             if ($fallback !== $locale && isset(self::$strings[$fallback][$key])) {
                 $str = self::$strings[$fallback][$key];
             } else {
-                return $key; // Return key as fallback
+                // Lazy load fallback if not yet loaded
+                if ($fallback !== $locale && !isset(self::$strings[$fallback])) {
+                    self::load($fallback);
+                    if (isset(self::$strings[$fallback][$key])) {
+                        $str = self::$strings[$fallback][$key];
+                    } else {
+                        return $key; // Return key as fallback
+                    }
+                } else {
+                    return $key; // Return key as fallback
+                }
             }
         }
 
-        // Interpolate :placeholders
+        // Interpolate {placeholders}
         foreach ($params as $k => $v) {
-            $str = str_replace(':' . $k, (string)$v, $str);
+            $str = str_replace('{' . $k . '}', (string)$v, $str);
         }
 
         return $str;
     }
 
-    /**
-     * Translate with plural support.
-     *
-     * Selects singular or plural form based on count.
-     * The $singular and $plural parameters are translation keys.
-     *
-     * @param string $singular Translation key for singular form.
-     * @param string $plural Translation key for plural form.
-     * @param int $count The count to determine plurality.
-     * @param array $params Optional params for placeholder substitution.
-     * @return string The translated string.
-     */
-    public static function plural(string $singular, string $plural, int $count, array $params = []): string
-    {
-        $key = $count === 1 ? $singular : $plural;
-        $params['count'] = $count;
-        return self::translate($key, $params);
-    }
+
 }
