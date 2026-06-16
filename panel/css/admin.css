@@ -7197,6 +7197,14 @@ h3 {
 	color: var(--color-muted);
 }
 
+.locale-tab.outdated .locale-tab-indicator {
+	color: var(--color-warning, #b45309);
+}
+
+.locale-tab.outdated {
+	border-color: rgba(245, 158, 11, 0.4);
+}
+
 .locale-tab.active .locale-tab-indicator {
 	color: white !important;
 }
@@ -7222,6 +7230,71 @@ h3 {
 .locale-back-link button:hover {
 	opacity: 1;
 	text-decoration-thickness: 2px;
+}
+
+/* ── Split-Panel Translation View ───────────────────────── */
+
+.editor-container.split-view {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	grid-template-areas:
+		"header   header"
+		"tabs     tabs"
+		"missing  missing"
+		"source   form";
+	gap: 0 var(--space-24px);
+	align-items: start;
+}
+
+.editor-container.split-view .editor-header {
+	grid-area: header;
+}
+
+.editor-container.split-view .locale-tabs,
+.editor-container.split-view .locale-back-link {
+	grid-area: tabs;
+}
+
+.editor-container.split-view .missing-fields-indicator {
+	grid-area: missing;
+}
+
+.editor-container.split-view .translation-source-panel {
+	grid-area: source;
+	position: sticky;
+	top: var(--space-16px);
+	max-height: calc(100vh - 120px);
+	overflow-y: auto;
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
+	padding: var(--space-16px);
+}
+
+.editor-container.split-view #entry-form {
+	grid-area: form;
+}
+
+#split-view-btn.active {
+	background: var(--color-primary);
+	color: #fff;
+	border-color: var(--color-primary);
+}
+
+@media (max-width: 900px) {
+	.editor-container.split-view {
+		grid-template-columns: 1fr;
+		grid-template-areas:
+			"header"
+			"tabs"
+			"missing"
+			"source"
+			"form";
+	}
+
+	.editor-container.split-view .translation-source-panel {
+		position: static;
+		max-height: none;
+	}
 }
 
 /* ── Translation Badges in List Views ────────────────────── */
@@ -7264,6 +7337,15 @@ h3 {
 
 .translation-badge.missing:hover {
 	background: rgba(107, 114, 128, 0.2);
+}
+
+.translation-badge.outdated {
+	color: var(--color-warning, #b45309);
+	background: rgba(245, 158, 11, 0.1);
+}
+
+.translation-badge.outdated:hover {
+	background: rgba(245, 158, 11, 0.2);
 }
 
 /* Responsive locale tabs */
@@ -7421,6 +7503,17 @@ h3 {
 .translation-status-badge.in-progress {
 	color: var(--color-warning, #b45309);
 	background: rgba(180, 83, 9, 0.1);
+}
+
+.translation-status-badge.outdated {
+	color: var(--color-warning, #b45309);
+	background: rgba(245, 158, 11, 0.12);
+	gap: 4px;
+	padding: 2px 8px;
+	border-radius: 4px;
+	width: auto;
+	font-size: var(--font-size-xs);
+	border: 1px solid rgba(245, 158, 11, 0.3);
 }
 
 .translation-checkmark {
@@ -7748,6 +7841,81 @@ h3 {
 	background: var(--color-primary, #3b82f6);
 	border-radius: 4px;
 	transition: width 0.3s ease;
+}
+
+/* ── Translation Filter Bar ──────────────────────────────── */
+
+.translation-filter-bar {
+	display: flex;
+	align-items: center;
+	gap: var(--space-6px);
+	padding: var(--space-8px) 0;
+	margin-bottom: var(--space-8px);
+	flex-wrap: wrap;
+}
+
+.translation-filter-label {
+	font-size: var(--font-size-xs);
+	color: var(--color-muted);
+	font-weight: 500;
+	margin-right: var(--space-4px);
+}
+
+.translation-filter-btn {
+	padding: 3px 10px;
+	font-size: var(--font-size-xs);
+	border-radius: var(--radius-sm);
+	border: 1px solid var(--color-border);
+	background: transparent;
+	cursor: pointer;
+	color: var(--color-text);
+	transition: all 0.15s ease;
+}
+
+.translation-filter-btn:hover {
+	border-color: var(--color-primary);
+	color: var(--color-primary);
+}
+
+.translation-filter-btn.active {
+	background: var(--color-primary);
+	border-color: var(--color-primary);
+	color: #fff;
+}
+
+.translation-filter-btn[data-filter="outdated"].active {
+	background: var(--color-warning, #b45309);
+	border-color: var(--color-warning, #b45309);
+}
+
+.translation-filter-btn[data-filter="untranslated"].active {
+	background: var(--color-danger, #ef4444);
+	border-color: var(--color-danger, #ef4444);
+}
+
+.translation-filter-btn[data-filter="complete"].active {
+	background: var(--color-success, #22c55e);
+	border-color: var(--color-success, #22c55e);
+}
+
+.translation-filter-count {
+	font-size: var(--font-size-xs);
+	color: var(--color-muted);
+	margin-left: var(--space-4px);
+}
+
+/* Farbcodierte Coverage-Balken */
+.coverage-bar-fill {
+	background: var(--color-success, #22c55e);
+	transition: background 0.3s ease;
+}
+
+.coverage-bar-fill.low {
+	background: var(--color-danger, #ef4444);
+}
+
+.coverage-bar-fill.medium {
+	background: var(--color-warning, #b45309);
 }
 
 .translation-stat-details {

@@ -52,12 +52,7 @@ if ($locale !== null && $locale !== '') {
     $locale = Sanitizer::string($locale, 10);
     $availableLocales = config('locale.available_locales', ['en']);
     if (!in_array($locale, $availableLocales)) {
-        http_response_code(400);
-        echo json_encode([
-            'success' => false,
-            'message' => 'Invalid locale.',
-            'errors' => ['locale' => 'The requested locale is not available.'],
-        ]);
+        JsonResponse::error('Invalid locale.', ['locale' => 'The requested locale is not available.'], 400);
         exit;
     }
 } else {
@@ -65,8 +60,7 @@ if ($locale !== null && $locale !== '') {
 }
 
 if ($validator->fails()) {
-    http_response_code(400);
-    echo json_encode($validator->toJsonResponse());
+    JsonResponse::validationFailure($validator->errors());
     exit;
 }
 
@@ -81,30 +75,23 @@ $tags = Sanitizer::string($request->post('tags', ''), 255);
 $status = in_array($request->post('status', 'published'), ['draft', 'published'], true) ? $request->post('status', 'published') : 'published';
 
 if ($collectionName === '') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'collection name is required.',
-        'errors' => ['collection' => 'A collection name is required.'],
-    ]);
+    JsonResponse::error('Collection name is required.', ['collection' => 'A collection name is required.'], 400);
     exit;
 }
 
+// Check resource-based permission (non-admin users can only access allowed collections)
+Auth::requireResourcePermission('collection', $collectionName);
+
 // Rate limit: 60 attempts per 60 seconds
-if (!RateLimiter::attempt('entry-create', 60, 60)) {
-    http_response_code(429);
-    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
+if (!RateLimiter::attempt('entry-create', Config::RATE_LIMIT_API, Config::RATE_LIMIT_API_WINDOW)) {
+    JsonResponse::tooManyRequests('Too many requests.');
     exit;
 }
 
 $collection = Collection::findByName($collectionName);
 
 if (!$collection) {
-    http_response_code(404);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Collection not found.',
-    ]);
+    JsonResponse::notFound('Collection not found.');
     exit;
 }
 
@@ -115,12 +102,7 @@ if (!$collection->exists()) {
 
 // Validate date format
 if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Invalid date format. Use YYYY-MM-DD.',
-        'errors' => ['date' => 'Date must be in YYYY-MM-DD format.'],
-    ]);
+    JsonResponse::error('Invalid date format.', ['date' => 'Date must be in YYYY-MM-DD format.'], 400);
     exit;
 }
 
@@ -180,20 +162,14 @@ foreach ($_POST as $key => $value) {
 if ($blueprint) {
     $validationResult = $blueprint->validate($data);
     if (!$validationResult['valid']) {
-        http_response_code(400);
-        echo json_encode([
-            'success' => false,
-            'message' => 'Validation failed.',
-            'errors' => $validationResult['errors'],
-        ]);
+        JsonResponse::validationFailure($validationResult['errors']);
         exit;
     }
 }
 
 $entry = $collection->create($data);
 if (!$entry) {
-    http_response_code(500);
-    echo json_encode(['success' => false, 'message' => 'Failed to create entry. Check file permissions.']);
+    JsonResponse::error('Failed to create entry.', httpCode: 500);
     exit;
 }
 

@@ -158,7 +158,7 @@ class ApiClient {
 
 			// Handle unauthorized - redirect to login
 			if (response.status === 401 && !url.includes("/login")) {
-				window.location.hash = "#/login";
+				router.navigate("/login");
 				throw new Error("Unauthorized");
 			}
 
@@ -187,6 +187,14 @@ class ApiClient {
 
 	async logout() {
 		return this.post(this.path("/api/logout.php"), {});
+	}
+
+	async changePassword(currentPassword, newPassword, confirmPassword) {
+		return this.post(this.path("/api/users/change-password.php"), {
+			currentPassword,
+			newPassword,
+			confirmPassword,
+		});
 	}
 
 	async getPages(locale) {

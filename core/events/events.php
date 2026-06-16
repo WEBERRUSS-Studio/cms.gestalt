@@ -93,6 +93,88 @@ class Events
     }
 
     /**
+     * Register a listener that fires before the default listeners.
+     *
+     * Lower default priority (5) means it runs before regular listeners.
+     *
+     * @param string $event Event name.
+     * @param callable $listener Callback to invoke.
+     * @param int $priority Execution priority (default 5).
+     */
+    public static function before(string $event, callable $listener, int $priority = 5): void
+    {
+        self::on($event, $listener, $priority);
+    }
+
+    /**
+     * Register a listener that fires after the default listeners.
+     *
+     * Higher default priority (15) means it runs after regular listeners.
+     *
+     * @param string $event Event name.
+     * @param callable $listener Callback to invoke.
+     * @param int $priority Execution priority (default 15).
+     */
+    public static function after(string $event, callable $listener, int $priority = 15): void
+    {
+        self::on($event, $listener, $priority);
+    }
+
+    /**
+     * Register a filter listener: first non-null result wins.
+     *
+     * Filters modify data and return the modified value. Only the first
+     * non-null return value is used as the final result.
+     *
+     * @param string $event Event name.
+     * @param callable $listener Callback that receives data and returns modified data.
+     * @param int $priority Execution priority (default 10).
+     */
+    public static function filter(string $event, callable $listener, int $priority = 10): void
+    {
+        self::on($event, $listener, $priority);
+    }
+
+    /**
+     * Apply filter listeners to a value.
+     *
+     * Runs all filter listeners for the event. The first non-null
+     * modification wins; if none modify, returns the original value.
+     *
+     * @param string $event Event name.
+     * @param mixed $value The value to filter.
+     * @param mixed $data Optional additional data to pass to listeners.
+     * @return mixed The filtered value.
+     */
+    public static function filterApply(string $event, mixed $value, mixed $data = null): mixed
+    {
+        $listeners = self::$listeners[$event] ?? [];
+        usort($listeners, fn($a, $b) => $a['priority'] - $b['priority']);
+
+        foreach ($listeners as $item) {
+            $result = call_user_func($item['listener'], $value, $data);
+            if ($result !== null) {
+                return $result;
+            }
+        }
+
+        return $value;
+    }
+
+    /**
+     * Get all registered listeners for an event.
+     *
+     * Useful for debugging and introspection.
+     *
+     * @param string $event Event name.
+     * @return array<array{listener: callable, priority: int}> List of listeners.
+     */
+    public static function getListeners(string $event): array
+    {
+        return self::$listeners[$event] ?? [];
+    }
+
+    /**
      * Register a listener that fires only once.
      *
      * @param string $event Event name.

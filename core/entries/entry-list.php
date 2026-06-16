@@ -14,24 +14,128 @@ class EntryList implements \IteratorAggregate, \Countable
 {
     protected array $entries = [];
 
+    /**
+     * Lazy-loaded file paths (entry data => ['path' => string, 'collection' => ?Collection]).
+     *
+     * @var array<int, array{path: string, collection: ?Collection, parsed: bool}>
+     */
+    protected array $lazyPaths = [];
+
+    /**
+     * Whether this list was created via lazy loading.
+     */
+    protected bool $isLazy = false;
+
     public function __construct(array $entries = [])
     {
         $this->entries = $entries;
     }
 
     /**
+     * Create a lazy-loaded EntryList from file paths.
+     *
+     * @param array<int, array{path: string, collection: ?Collection}> $paths
+     * @return self
+     */
+    public static function lazy(array $paths): self
+    {
+        $lazyPaths = [];
+        foreach ($paths as $pathData) {
+            $lazyPaths[] = [
+                'path' => $pathData['path'],
+                'collection' => $pathData['collection'] ?? null,
+                'parsed' => false,
+            ];
+        }
+
+        $list = new self([]);
+        $list->lazyPaths = $lazyPaths;
+        $list->isLazy = true;
+        return $list;
+    }
+
+    /**
+     * Load a single entry from its file path on demand.
+     *
+     * @param int $index The index in lazyPaths to load.
+     * @return Entry|null The parsed Entry, or null if parsing failed.
+     */
+    public function loadEntry(int $index): ?Entry
+    {
+        if (!isset($this->lazyPaths[$index])) {
+            return null;
+        }
+
+        $lazyPath = &$this->lazyPaths[$index];
+
+        // Already parsed
+        if ($lazyPath['parsed']) {
+            return $this->entries[$index] ?? null;
+        }
+
+        $path = $lazyPath['path'];
+        $collection = $lazyPath['collection'];
+
+        if (!is_file($path)) {
+            return null;
+        }
+
+        $filename = basename($path, '.md');
+        $directory = dirname($path);
+
+        try {
+            $entry = new Entry($directory, $filename, $collection);
+            $this->entries[$index] = $entry;
+            $lazyPath['parsed'] = true;
+            return $entry;
+        } catch (\Exception $e) {
+            return null;
+        }
+    }
+
+    /**
+     * Force all lazy entries to be parsed.
+     */
+    public function forceLoad(): void
+    {
+        if (!$this->isLazy) {
+            return;
+        }
+
+        foreach (array_keys($this->lazyPaths) as $index) {
+            $this->loadEntry($index);
+        }
+    }
+
+    /**
+     * Check if the list is lazy-loaded.
+     */
+    public function isLazy(): bool
+    {
+        return $this->isLazy;
+    }
+
+    /**
      * Get an iterator for the entries.
+     * Triggers lazy loading on first iteration.
      */
     public function getIterator(): \Traversable
     {
+        if ($this->isLazy) {
+            $this->forceLoad();
+        }
         return new \ArrayIterator($this->entries);
     }
 
     /**
      * Get the count of entries.
+     * For lazy lists, returns the number of file paths without parsing entries.
      */
     public function count(): int
     {
+        if ($this->isLazy) {
+            return count($this->lazyPaths);
+        }
         return count($this->entries);
     }
 

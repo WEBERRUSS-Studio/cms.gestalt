@@ -8,14 +8,31 @@ namespace gestalt;
  * gestalt - JSON response Helper
  *
  * Utilities for generating JSON API responses.
+ * Uses ResponseType enum for consistent status code mapping.
  */
 class JsonResponse
 {
-    private static function send(mixed $data, int $status = 200): void
+    /**
+     * Send a JSON response.
+     *
+     * @param ResponseType $type The response type.
+     * @param mixed $data Optional data payload.
+     * @param string $message Optional message.
+     * @param array|null $errors Optional error details.
+     */
+    private static function sendJson(ResponseType $type, mixed $data = null, string $message = '', ?array $errors = null, int $overrideStatus = 0): void
     {
+        $status = $overrideStatus > 0 ? $overrideStatus : $type->statusCode();
+
         http_response_code($status);
         header('Content-Type: application/json');
-        echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        $response = ['success' => !$type->isError()];
+        if ($message !== '') $response['message'] = $message;
+        if ($data !== null) $response['data'] = $data;
+        if ($errors !== null) $response['errors'] = $errors;
+
+        echo json_encode($response, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
     /**
@@ -23,14 +40,11 @@ class JsonResponse
      *
      * @param mixed $data Optional data payload.
      * @param string $message Optional success message.
-     * @param int $httpCode HTTP status code (default 200).
+     * @param int $httpCode HTTP status code override (default 200).
      */
     public static function success(mixed $data = null, string $message = '', int $httpCode = 200): void
     {
-        $response = ['success' => true];
-        if ($message !== '') $response['message'] = $message;
-        if ($data !== null) $response['data'] = $data;
-        self::send($response, $httpCode);
+        self::sendJson(ResponseType::SUCCESS, $data, $message, overrideStatus: $httpCode);
     }
 
     /**
@@ -42,20 +56,18 @@ class JsonResponse
      */
     public static function error(string $message, ?array $errors = null, int $httpCode = 400): void
     {
-        $response = ['success' => false, 'message' => $message];
-        if ($errors !== null && !empty($errors)) $response['errors'] = $errors;
-        self::send($response, $httpCode);
+        self::sendJson(ResponseType::ERROR, message: $message, errors: $errors, overrideStatus: $httpCode);
     }
 
     /**
      * Send a validation failure response.
      *
      * @param array $errors Validation errors.
-     * @param int $httpCode HTTP status code (default 422).
+     * @param string $message Optional message.
      */
-    public static function validationFailure(array $errors, int $httpCode = 422): void
+    public static function validationFailure(array $errors, string $message = 'Validation failed.'): void
     {
-        self::send(['success' => false, 'message' => 'Validation failed.', 'errors' => $errors], $httpCode);
+        self::sendJson(ResponseType::VALIDATION_ERROR, message: $message, errors: $errors);
     }
 
     /**
@@ -65,7 +77,7 @@ class JsonResponse
      */
     public static function notFound(string $message = 'Resource not found.'): void
     {
-        self::send(['success' => false, 'message' => $message], 404);
+        self::sendJson(ResponseType::NOT_FOUND, message: $message);
     }
 
     /**
@@ -75,17 +87,7 @@ class JsonResponse
      */
     public static function conflict(string $message = 'Resource already exists.'): void
     {
-        self::send(['success' => false, 'message' => $message], 409);
-    }
-
-    /**
-     * Send a method-not-allowed response.
-     *
-     * @param string $message Error message.
-     */
-    public static function methodNotAllowed(string $message = 'Method not allowed.'): void
-    {
-        self::send(['success' => false, 'message' => $message], 405);
+        self::sendJson(ResponseType::CONFLICT, message: $message);
     }
 
     /**
@@ -95,7 +97,7 @@ class JsonResponse
      */
     public static function unauthorized(string $message = 'Unauthorized.'): void
     {
-        self::send(['success' => false, 'message' => $message], 401);
+        self::sendJson(ResponseType::UNAUTHORIZED, message: $message);
     }
 
     /**
@@ -105,7 +107,23 @@ class JsonResponse
      */
     public static function forbidden(string $message = 'Forbidden.'): void
     {
-        self::send(['success' => false, 'message' => $message], 403);
+        self::sendJson(ResponseType::FORBIDDEN, message: $message);
+    }
+
+    /**
+     * Send a server-error response.
+     *
+     * @param string $message Exception message (used when debug is true).
+     * @param bool $debug Whether to expose the exception message.
+     */
+    public static function serverError(string $message, bool $debug = false): void
+    {
+        $response = ['success' => false, 'message' => $debug ? $message : 'An internal error occurred.'];
+        if ($debug) $response['error'] = $message;
+
+        http_response_code(500);
+        header('Content-Type: application/json');
+        echo json_encode($response, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
     /**
@@ -125,19 +143,6 @@ class JsonResponse
     }
 
     /**
-     * Send a server-error response.
-     *
-     * @param string $message Exception message (used when debug is true).
-     * @param bool $debug Whether to expose the exception message.
-     */
-    public static function serverError(string $message, bool $debug = false): void
-    {
-        $response = ['success' => false, 'message' => $debug ? $message : 'An internal error occurred.'];
-        if ($debug) $response['error'] = $message;
-        self::send($response, 500);
-    }
-
-    /**
      * Send a custom JSON response.
      *
      * @param array $data Full response array.
@@ -145,7 +150,9 @@ class JsonResponse
      */
     public static function make(array $data, int $httpCode = 200): void
     {
-        self::send($data, $httpCode);
+        http_response_code($httpCode);
+        header('Content-Type: application/json');
+        echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
     /**
@@ -160,9 +167,8 @@ class JsonResponse
     public static function paginated(array $items, int $currentPage, int $perPage, int $total, string $message = ''): void
     {
         $lastPage = max(1, (int) ceil($total / $perPage));
-        $response = [
-            'success' => true,
-            'data' => $items,
+        $data = [
+            'items' => $items,
             'pagination' => [
                 'currentPage' => $currentPage,
                 'perPage' => $perPage,
@@ -171,7 +177,6 @@ class JsonResponse
                 'hasMore' => $currentPage < $lastPage,
             ],
         ];
-        if ($message !== '') $response['message'] = $message;
-        self::send($response);
+        self::sendJson(ResponseType::SUCCESS, $data, $message);
     }
 }

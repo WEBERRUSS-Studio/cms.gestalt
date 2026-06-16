@@ -22,7 +22,7 @@ class Csrf
      */
     public static function token(): string
     {
-        if (session_status() === PHP_SESSION_NONE) {
+        if (session_status() === \PHP_SESSION_NONE) {
             session_start();
         }
 
@@ -39,7 +39,7 @@ class Csrf
      */
     public static function rotate(): string
     {
-        if (session_status() === PHP_SESSION_NONE) {
+        if (session_status() === \PHP_SESSION_NONE) {
             session_start();
         }
 
@@ -74,7 +74,7 @@ class Csrf
      */
     public static function validate(?string $token): bool
     {
-        if (session_status() === PHP_SESSION_NONE) {
+        if (session_status() === \PHP_SESSION_NONE) {
             session_start();
         }
 

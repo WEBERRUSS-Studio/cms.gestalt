@@ -42,6 +42,9 @@ if ($name === '') {
     exit;
 }
 
+// Check resource-based permission (non-admin users can only access allowed collections)
+Auth::requireResourcePermission('collection', $name);
+
 $collection = Collection::findByName($name);
 
 if (!$collection) {

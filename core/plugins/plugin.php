@@ -34,6 +34,7 @@ class Plugin
         'uninstall_hook' => 'uninstall',
         'admin_menu' => [],
         'capabilities' => ['admin'],
+        'hooks' => [],
     ];
 
     protected string $slug;
@@ -69,6 +70,13 @@ class Plugin
      * @var array<int, string>
      */
     protected array $allowedRoles;
+
+    /**
+     * Registered hook listeners (event => array of listener references).
+     *
+     * @var array<string, array<int, callable>>
+     */
+    protected array $hookListeners = [];
 
     /**
      * Create a new Plugin instance.
@@ -276,11 +284,10 @@ class Plugin
      */
     public function isCompatible(): bool
     {
-        if (defined('GESTALT_VERSION_CODE')) {
+        if (defined('GESTALT_VERSION')) {
+            $cmsVersion = GESTALT_VERSION;
             $minVersion = $this->minimumCmsVersion();
-            $parts = array_map('intval', explode('.', $minVersion));
-            $minCode = ($parts[0] ?? 0) * 10000 + ($parts[1] ?? 0) * 100 + ($parts[2] ?? 0);
-            return GESTALT_VERSION_CODE >= $minCode;
+            return VersionComparator::satisfies($cmsVersion, '>=' . $minVersion);
         }
         return true;
     }
@@ -404,6 +411,23 @@ class Plugin
     }
 
     /**
+     * Check if the plugin's CMS version requirement is satisfied.
+     *
+     * @param string $cmsVersion The current CMS version (e.g., "1.0.0").
+     * @return string|null Error message if not satisfied, null if satisfied.
+     */
+    public function checkCmsVersion(string $cmsVersion): ?string
+    {
+        $minVersion = $this->minimumCmsVersion();
+
+        if (!VersionComparator::satisfies($cmsVersion, '>=' . $minVersion)) {
+            return "Plugin requires CMS version >= {$minVersion}, but version {$cmsVersion} is installed.";
+        }
+
+        return null;
+    }
+
+    /**
      * Check plugin conflicts against currently active plugins.
      * Returns an array of conflict descriptions (empty = no conflicts).
      *
@@ -446,58 +470,62 @@ class Plugin
      */
     protected function satisfiesVersionConstraint(string $installed, string $constraint): bool
     {
-        $constraint = trim($constraint);
+        return VersionComparator::satisfies($installed, $constraint);
+    }
 
-        // Parse operator and version from constraint
-        $operator = '=';
-        $version = $constraint;
+    /**
+     * Get the hooks defined in the manifest.
+     *
+     * @return array<string, string> Associative array of event => hook file path.
+     */
+    public function hooks(): array
+    {
+        return $this->manifest['hooks'] ?? [];
+    }
 
-        if (preg_match('/^(>=|<=|>|<|=|\^|~)(.+)$/', $constraint, $matches)) {
-            $operator = $matches[1];
-            $version = trim($matches[2]);
+    /**
+     * Register a hook listener for this plugin.
+     *
+     * @param string $event The event name.
+     * @param callable $listener The listener callback.
+     * @param string $hookFile The hook file path (for reference).
+     * @return void
+     */
+    public function registerHookListener(string $event, callable $listener, string $hookFile): void
+    {
+        if (!isset($this->hookListeners[$event])) {
+            $this->hookListeners[$event] = [];
         }
+        $this->hookListeners[$event][] = $listener;
+    }
 
-        // Convert versions to numeric codes for comparison
-        $installedCode = ManifestValidator::semverToCode($installed);
-        $versionCode = ManifestValidator::semverToCode($version);
+    /**
+     * Get all registered hook listeners for an event.
+     *
+     * @param string $event The event name.
+     * @return array<int, callable>
+     */
+    public function getHookListeners(string $event): array
+    {
+        return $this->hookListeners[$event] ?? [];
+    }
 
-        // Parse installed version parts for ^ and ~ operators
-        $installedParts = array_map('intval', explode('.', $installed));
-        $versionParts = array_map('intval', explode('.', $version));
+    /**
+     * Get all registered hook listeners.
+     *
+     * @return array<string, array<int, callable>>
+     */
+    public function getAllHookListeners(): array
+    {
+        return $this->hookListeners;
+    }
 
-        switch ($operator) {
-            case '>=':
-                return $installedCode >= $versionCode;
-            case '<=':
-                return $installedCode <= $versionCode;
-            case '>':
-                return $installedCode > $versionCode;
-            case '<':
-                return $installedCode < $versionCode;
-            case '=':
-                return $installedCode === $versionCode;
-            case '^':
-                // Compatible with major version (same major, >= constraint version)
-                // ^1.2.3 => >=1.2.3 <2.0.0
-                // ^0.2.3 => >=0.2.3 <0.3.0
-                $major = $versionParts[0] ?? 0;
-                if ($major === 0) {
-                    // For 0.x, pin minor as well
-                    return $installedCode >= $versionCode
-                        && ($installedParts[0] ?? 0) === 0
-                        && ($installedParts[1] ?? 0) === ($versionParts[1] ?? 0);
-                }
-                return $installedCode >= $versionCode
-                    && ($installedParts[0] ?? 0) === $major;
-            case '~':
-                // Patch-level compatible (same major.minor, >= constraint version)
-                // ~1.2.3 => >=1.2.3 <1.3.0
-                return $installedCode >= $versionCode
-                    && ($installedParts[0] ?? 0) === ($versionParts[0] ?? 0)
-                    && ($installedParts[1] ?? 0) === ($versionParts[1] ?? 0);
-            default:
-                return false;
-        }
+    /**
+     * Clear all registered hook listeners (for deactivation).
+     */
+    public function clearHookListeners(): void
+    {
+        $this->hookListeners = [];
     }
 
     /**

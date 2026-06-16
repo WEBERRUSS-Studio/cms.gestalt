@@ -15,30 +15,97 @@ class Headers
     /**
      * Set security headers on the current response.
      *
-     * headers set:
-     * - X-content-Type-Options: Prevents MIME type sniffing
-     * - X-Frame-Options: Prevents clickjacking
-     * - content-Security-Policy: Restricts resource loading
-     * - Strict-Transport-Security: Enforces HTTPS (HSTS)
-     * - Referrer-Policy: Controls referrer information
-     * - Permissions-Policy: Restricts browser feature access
+     * Headers set:
+     * - X-Content-Type-Options: nosniff
+     *   Prevents MIME type sniffing — forces browser to respect declared Content-Type.
+     *   Mitigates drive-by download attacks via content-type confusion.
+     *
+     * - X-Frame-Options: SAMEORIGIN
+     *   Prevents clickjacking — disallows embedding in frames from other origins.
+     *   CSP frame-ancestors provides additional/override control.
+     *
+     * - Content-Security-Policy: (configurable)
+     *   Restricts resource loading sources. Configurable via HEADERS_CSP_POLICY constant.
+     *   Mitigates XSS, data injection, and other code injection attacks.
+     *
+     * - Strict-Transport-Security: max-age={HSTS_MAX_AGE}; includeSubDomains; preload
+     *   Enforces HTTPS for this domain and subdomains for the specified max-age.
+     *   Configurable via HEADERS_HSTS_MAX_AGE (default: 31536000 = 1 year).
+     *   includeSubDomains: applies to all subdomains.
+     *   preload: eligible for browser HSTS preload lists (chromium, firefox, safari).
+     *
+     * - Cross-Origin-Opener-Policy: same-origin
+     *   Isolates this document's browsing context to same-origin windows/tabs.
+     *   Prevents cross-origin scripts from accessing window.opener after navigation.
+     *   Mitigates tabnabbing and reverse tabnapping attacks.
+     *
+     * - Cross-Origin-Embedder-Policy: require-corp (optional)
+     *   Blocks cross-origin content that doesn't explicitly grant permission.
+     *   ONLY enable when site is fully self-hosted with no cross-origin resources.
+     *   Off by default because require-corp breaks:
+     *     - Embedded Google Maps, analytics pixels
+     *     - Third-party fonts/CDNs without CORP headers
+     *     - Image hosting services
+     *   Enable via HEADERS_COEP constant (set to 'require-corp').
+     *
+     * - Cross-Origin-Resource-Policy: same-origin
+     *   Prevents other origins from reading this resource's content.
+     *   Works with COEP to enforce a strict cross-origin isolation model.
+     *
+     * - Referrer-Policy: strict-origin-when-cross-origin
+     *   Controls referrer information sent with requests.
+     *   Sends full URL for same-origin, origin only for cross-origin, nothing for downgrade.
+     *
+     * - Permissions-Policy: geolocation=(), microphone=(), camera=()
+     *   Restricts browser feature access — disables geolocation, microphone, camera.
+     *   Additional features can be restricted by extending this header.
      */
     public static function security(): void
     {
-        header('X-content-Type-Options: nosniff');
+        // X-Content-Type-Options: Prevents MIME type sniffing
+        header('X-Content-Type-Options: nosniff');
+
+        // X-Frame-Options: Prevents clickjacking
         header('X-Frame-Options: SAMEORIGIN');
 
-        // content-Security-Policy — configurable via HEADERS_CSP_POLICY constant
+        // Content-Security-Policy: Restricts resource loading (configurable via HEADERS_CSP_POLICY)
         $csp = defined('HEADERS_CSP_POLICY') ? HEADERS_CSP_POLICY : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' fonts.googleapis.com; img-src 'self' data:; font-src 'self' fonts.gstatic.com; connect-src 'self'; frame-ancestors 'self'";
-        header('content-Security-Policy: ' . $csp);
+        header('Content-Security-Policy: ' . $csp);
 
-        // Strict-Transport-Security — configurable via HEADERS_HSTS_MAX_AGE constant
+        // Strict-Transport-Security: Enforces HTTPS (configurable max-age, includeSubDomains, preload)
         $hstsMaxAge = defined('HEADERS_HSTS_MAX_AGE') ? HEADERS_HSTS_MAX_AGE : 31536000;
-        header('Strict-Transport-Security: max-age=' . $hstsMaxAge . '; includeSubDomains; preload');
+        $hstsIncludeSubDomains = defined('HEADERS_HSTS_INCLUDE_SUBDOMAINS') ? HEADERS_HSTS_INCLUDE_SUBDOMAINS : true;
+        $hstsPreload = defined('HEADERS_HSTS_PRELOAD') ? HEADERS_HSTS_PRELOAD : true;
+
+        $hstsValue = 'max-age=' . $hstsMaxAge;
+        if ($hstsIncludeSubDomains) {
+            $hstsValue .= '; includeSubDomains';
+        }
+        if ($hstsPreload) {
+            $hstsValue .= '; preload';
+        }
+        header('Strict-Transport-Security: ' . $hstsValue);
+
+        // Cross-Origin-Opener-Policy: Isolates browsing context to same-origin
+        // Prevents cross-origin scripts from accessing window.opener after navigation
+        header('Cross-Origin-Opener-Policy: same-origin');
+
+        // Cross-Origin-Embedder-Policy: Blocks cross-origin content without explicit permission
+        // OFF BY DEFAULT — only enable when site is fully self-hosted
+        if (defined('HEADERS_COEP')) {
+            header('Cross-Origin-Embedder-Policy: ' . HEADERS_COEP);
+        }
+
+        // Cross-Origin-Resource-Policy: Prevents other origins from reading this resource
+        header('Cross-Origin-Resource-Policy: same-origin');
 
         // Note: X-XSS-Protection removed — deprecated per OWASP 2024 guidance.
         // CSP frame-ancestors and origin policies provide equivalent or better protection.
+
+        // Referrer-Policy: Controls referrer information sent with requests
         header('Referrer-Policy: strict-origin-when-cross-origin');
+
+        // Permissions-Policy: Restricts browser feature access
         header('Permissions-Policy: geolocation=(), microphone=(), camera=()');
     }
 }

@@ -258,6 +258,9 @@ class PluginManager
             }
         }
 
+        // Register plugin hooks from manifest
+        $this->registerPluginHooks($plugin);
+
         // Only mark as activated after the hook succeeded
         $plugin->setActivated(true);
 
@@ -323,6 +326,9 @@ class PluginManager
                 Log::warning('Deactivation hook failed for ' . $slug, ['error' => $e->getMessage()]);
             }
         }
+
+        // Unregister plugin hooks
+        $this->unregisterPluginHooks($plugin);
 
         // Mark as deactivated
         $plugin->setActivated(false);
@@ -546,6 +552,84 @@ class PluginManager
         }
 
         return $dependents;
+    }
+
+    /**
+     * Register plugin hooks from manifest.
+     *
+     * Scans the plugin's hooks directory, loads each hook file,
+     * and registers the callback with the Events system.
+     *
+     * @param Plugin $plugin The plugin to register hooks for.
+     * @return void
+     */
+    private function registerPluginHooks(Plugin $plugin): void
+    {
+        $hooks = $plugin->hooks();
+
+        if (empty($hooks)) {
+            return;
+        }
+
+        foreach ($hooks as $event => $hookFile) {
+            $fullPath = $plugin->path() . DIRECTORY_SEPARATOR . $hookFile;
+
+            if (!is_file($fullPath)) {
+                Log::warning('Plugin hook file not found', [
+                    'plugin' => $plugin->slug(),
+                    'event' => $event,
+                    'file' => $fullPath,
+                ]);
+                continue;
+            }
+
+            try {
+                // Load the hook file and extract the callback
+                $callback = require $fullPath;
+
+                if (!is_callable($callback)) {
+                    Log::warning('Plugin hook does not return a callable', [
+                        'plugin' => $plugin->slug(),
+                        'event' => $event,
+                        'file' => $fullPath,
+                    ]);
+                    continue;
+                }
+
+                // Register with Events system
+                Events::on($event, $callback);
+
+                // Store listener reference for cleanup
+                $plugin->registerHookListener($event, $callback, $hookFile);
+            } catch (\Exception $e) {
+                Log::error('Failed to load plugin hook', [
+                    'plugin' => $plugin->slug(),
+                    'event' => $event,
+                    'file' => $fullPath,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+    }
+
+    /**
+     * Unregister plugin hooks.
+     *
+     * Clears all hook listeners registered by the plugin.
+     * Note: Events system does not support removing individual listeners,
+     * so we clear the plugin's internal listener registry.
+     *
+     * @param Plugin $plugin The plugin to unregister hooks for.
+     * @return void
+     */
+    private function unregisterPluginHooks(Plugin $plugin): void
+    {
+        // Clear the plugin's internal listener registry
+        $plugin->clearHookListeners();
+
+        // Note: The Events system does not support removing individual listeners.
+        // To fully unregister, the plugin should implement its own cleanup mechanism
+        // in the deactivation hook.
     }
 
     /**

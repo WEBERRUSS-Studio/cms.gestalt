@@ -98,7 +98,7 @@
 			const btn = loginForm.querySelector('button[type="submit"]');
 			if (btn) {
 				btn.disabled = true;
-				btn.textContent = "Signing in…";
+				btn.textContent = i18n.t("login.signing_in");
 			}
 
 			const username = document.getElementById("username").value;
@@ -112,9 +112,10 @@
 			} else {
 				if (btn) {
 					btn.disabled = false;
-					btn.textContent = "Sign In";
+					btn.textContent = i18n.t("sign-in");
 				}
-				loginError.textContent = store.get("error") || "Login failed";
+				loginError.textContent =
+					store.get("error") || i18n.t("error.login_failed");
 				loginError.style.display = "block";
 			}
 		});
@@ -203,7 +204,7 @@
 
                 <div class="dashboard-activity">
                     <div class="dashboard-activity-header">
-                        <h3>Recent Activity</h3>
+                        <h3 data-i18n="heading.recent_activity">Recent Activity</h3>
                         ${totalPages > 1 ? `<span class="activity-page-info">Page ${currentPage} / ${totalPages}</span>` : ""}
                     </div>`;
 
@@ -211,8 +212,8 @@
 			html += `
                     <div class="empty-state">
                         ${icon("clock", 48)}
-                        <h3>No activity yet</h3>
-                        <p>Activity will appear here as you make changes.</p>
+                        <h3 data-i18n="heading.no_activity">No activity yet</h3>
+                        <p data-i18n="heading.no_activity_desc">Activity will appear here as you make changes.</p>
                     </div>`;
 		} else {
 			html += '<div class="activity-list">';
@@ -257,7 +258,7 @@
                 </div>
             </div>`;
 
-		pageTitle.textContent = "Dashboard";
+		pageTitle.textContent = i18n.t("panel.dashboard");
 		contentArea.innerHTML = html;
 	}
 
@@ -398,7 +399,7 @@
 
 	// ── Routes ───────────────────────────────────────────────
 
-	router.register("#/dashboard", async () => {
+	router.register("/dashboard", async () => {
 		setBreadcrumbs([]);
 		setActiveNav("dashboard");
 		showLoading();
@@ -416,16 +417,15 @@
 
 	// ── Blueprints Overview Route ──────────────────────────────
 
-	router.register("#/blueprints", async () => {
+	router.register("/blueprints", async () => {
 		if (!store.can("collection.edit")) {
-			pageTitle.textContent = "Access Denied";
-			contentArea.innerHTML =
-				'<p class="text-center">You do not have permission to manage blueprints.</p>';
+			pageTitle.textContent = i18n.t("page.access_denied");
+			contentArea.innerHTML = `<p class="text-center">${i18n.t("page.access_denied")}.</p>`;
 			return;
 		}
 
 		setActiveNav("blueprints");
-		pageTitle.textContent = "Blueprints";
+		pageTitle.textContent = i18n.t("page.blueprints");
 		setBreadcrumbs([]);
 		await store.loadCollections();
 
@@ -433,7 +433,7 @@
 
 		let html = `
             <div class="page-list-header">
-                <h3>All Blueprints (${collections.length})</h3>
+                <h3 data-i18n="heading.all_blueprints">All Blueprints (${collections.length})</h3>
             </div>
             <div class="collection-grid">`;
 
@@ -441,8 +441,8 @@
 			html += `
                 <div class="empty-state">
                     ${icon("align-justify", 48)}
-                    <h3>No blueprints found</h3>
-                    <p>Create a collection first to get a blueprint editor.</p>
+                    <h3 data-i18n="heading.no_blueprints">No blueprints found</h3>
+                    <p data-i18n="heading.no_blueprints_desc">Create a collection first to get a blueprint editor.</p>
                 </div>`;
 		} else {
 			collections.forEach((col) => {
@@ -454,15 +454,14 @@
 		contentArea.innerHTML = html;
 	});
 
-	router.register("#/users", async () => {
+	router.register("/users", async () => {
 		if (!store.can("user.manage")) {
-			pageTitle.textContent = "Access Denied";
-			contentArea.innerHTML =
-				'<p class="text-center">You do not have permission to manage users.</p>';
+			pageTitle.textContent = i18n.t("page.access_denied");
+			contentArea.innerHTML = `<p class="text-center">${i18n.t("page.access_denied")}.</p>`;
 			return;
 		}
 		setActiveNav("users");
-		pageTitle.textContent = "Users";
+		pageTitle.textContent = i18n.t("page.users");
 		setBreadcrumbs([]);
 		await store.loadUsers();
 
@@ -470,7 +469,7 @@
 
 		let html = `
             <div class="page-list-header">
-                <h3>All Users (${users.length})</h3>
+                <h3 data-i18n="heading.all_users">All Users (${users.length})</h3>
                 <button class="btn btn-primary" onclick="showCreateUserModal()">+ New User</button>
             </div>
             <div class="table-scroll-wrapper">
@@ -509,15 +508,14 @@
 		contentArea.innerHTML = html;
 	});
 
-	router.register("#/pages", async () => {
+	router.register("/pages", async () => {
 		if (!store.can("page.view")) {
-			pageTitle.textContent = "Access Denied";
-			contentArea.innerHTML =
-				'<p class="text-center">You do not have permission to view pages.</p>';
+			pageTitle.textContent = i18n.t("page.access_denied");
+			contentArea.innerHTML = `<p class="text-center">${i18n.t("page.access_denied")}.</p>`;
 			return;
 		}
 		setActiveNav("pages");
-		pageTitle.textContent = "Pages";
+		pageTitle.textContent = i18n.t("page.pages");
 		setBreadcrumbs([]);
 		await Promise.all([store.loadPages(), store.loadLocales()]);
 
@@ -527,7 +525,7 @@
 
 		let html = `
             <div class="page-list-header">
-                <h3>All Pages (${pages.length})</h3>
+                <h3 data-i18n="heading.all_pages">All Pages (${pages.length})</h3>
                 <div style="display:flex;gap:.5rem;">
                     ${store.can("page.create") ? '<button class="btn btn-primary" onclick="showCreatePageModal()">+ New Page</button>' : ""}
                     ${showTranslations && store.can("page.view") ? `<a href="#/pages/translations" class="btn btn-outline">Translations</a>` : ""}
@@ -595,38 +593,37 @@
 
 	window.switchPageLocale = (_slug, targetLocale) => {
 		store.setLocale(targetLocale);
-		router.navigate("#/pages");
+		router.navigate("/pages");
 	};
 
-	router.register("#/pages/create", async () => {
+	router.register("/pages/create", async () => {
 		if (!store.can("page.create")) {
-			pageTitle.textContent = "Access Denied";
+			pageTitle.textContent = i18n.t("page.access_denied");
 			contentArea.innerHTML =
 				'<p class="text-center">You do not have permission to create pages.</p>';
 			return;
 		}
-		pageTitle.textContent = "Pages";
+		pageTitle.textContent = i18n.t("panel.pages");
 		setBreadcrumbs([
-			{ label: "Pages", href: "#/pages" },
-			{ label: "New Page" },
+			{ label: i18n.t("breadcrumb.pages"), href: "/pages" },
+			{ label: i18n.t("breadcrumb.new_page") },
 		]);
 		await store.loadSiteConfig();
 		renderPageEditor(null);
 	});
 
 	// Static routes must come before #/pages/:slug to avoid being swallowed by the dynamic pattern
-	router.register("#/pages/translations", async () => {
+	router.register("/pages/translations", async () => {
 		if (!store.can("page.view")) {
-			pageTitle.textContent = "Access Denied";
-			contentArea.innerHTML =
-				'<p class="text-center">You do not have permission to view pages.</p>';
+			pageTitle.textContent = i18n.t("page.access_denied");
+			contentArea.innerHTML = `<p class="text-center">${i18n.t("page.access_denied")}.</p>`;
 			return;
 		}
 		setActiveNav("pages");
-		pageTitle.textContent = "Pages";
+		pageTitle.textContent = i18n.t("page.pages");
 		setBreadcrumbs([
-			{ label: "Pages", href: "#/pages" },
-			{ label: "Translations" },
+			{ label: i18n.t("breadcrumb.pages"), href: "/pages" },
+			{ label: i18n.t("breadcrumb.translations") },
 		]);
 		await Promise.all([store.loadPages(), store.loadLocales()]);
 
@@ -635,34 +632,37 @@
 	});
 
 	// Dynamic route: #/pages/:slug  (must come after all static /pages/* routes)
-	router.register("#/pages/:slug", async ({ slug }) => {
+	router.register("/pages/:slug", async ({ slug }) => {
 		if (!store.can("page.edit")) {
-			pageTitle.textContent = "Access Denied";
+			pageTitle.textContent = i18n.t("page.access_denied");
 			contentArea.innerHTML =
 				'<p class="text-center">You do not have permission to edit pages.</p>';
 			return;
 		}
-		pageTitle.textContent = "Pages";
-		setBreadcrumbs([{ label: "Pages", href: "#/pages" }, { label: slug }]);
+		pageTitle.textContent = i18n.t("panel.pages");
+		setBreadcrumbs([
+			{ label: i18n.t("breadcrumb.pages"), href: "/pages" },
+			{ label: slug },
+		]);
 		await store.loadPage(slug);
 		const page = store.get("currentPage");
 
 		if (page) {
 			renderPageEditor(page);
 		} else {
-			contentArea.innerHTML = '<p class="text-center">Page not found.</p>';
+			contentArea.innerHTML = `<p class="text-center">${i18n.t("page.not_found")}</p>`;
 		}
 	});
 
-	router.register("#/files", async () => {
+	router.register("/files", async () => {
 		if (!store.can("file.view")) {
-			pageTitle.textContent = "Access Denied";
+			pageTitle.textContent = i18n.t("page.access_denied");
 			contentArea.innerHTML =
 				'<p class="text-center">You do not have permission to view files.</p>';
 			return;
 		}
 		setActiveNav("files");
-		pageTitle.textContent = "Files";
+		pageTitle.textContent = i18n.t("page.files");
 		setBreadcrumbs([]);
 		await store.loadFiles();
 
@@ -694,7 +694,7 @@
 
 		let html = `
             <div class="file-browser-header">
-                <h3>Uploads (${files.length})</h3>
+                <h3 data-i18n="heading.uploads">Uploads (${files.length})</h3>
                 <div class="file-search">
                     ${icon("search", 18, { class: "search-icon" })}
                     <input type="text" id="file-search-input" placeholder="Search files...">
@@ -745,8 +745,8 @@
 			html += `
                 <div class="empty-state">
                     ${icon("image", 48)}
-                    <h3>No files yet</h3>
-                    <p>Upload images, documents, and other files to your media library.</p>
+                    <h3 data-i18n="heading.no_files">No files yet</h3>
+                    <p data-i18n="heading.no_files_desc">Upload images, documents, and other files to your media library.</p>
                 </div>`;
 		} else {
 			html += '<div class="file-grid" id="file-grid">';
@@ -857,15 +857,15 @@
 
 	// ── Trash Route ──────────────────────────────────────────
 
-	router.register("#/trash", async () => {
+	router.register("/trash", async () => {
 		if (!store.can("file.edit")) {
-			pageTitle.textContent = "Access Denied";
+			pageTitle.textContent = i18n.t("page.access_denied");
 			contentArea.innerHTML =
 				'<p class="text-center">You do not have permission to access the trash.</p>';
 			return;
 		}
 		setActiveNav("trash");
-		pageTitle.textContent = "Trash";
+		pageTitle.textContent = i18n.t("page.trash");
 		setBreadcrumbs([]);
 		store.set("loading", true);
 
@@ -877,8 +877,8 @@
 				html = `
                     <div class="empty-state">
                         ${icon("trash-2", 48)}
-                        <h3>Trash is empty</h3>
-                        <p>Deleted items will appear here.</p>
+                        <h3 data-i18n="heading.trash_empty">Trash is empty</h3>
+                        <p data-i18n="heading.trash_empty_desc">Deleted items will appear here.</p>
                     </div>`;
 			} else {
 				html = `
@@ -924,25 +924,30 @@
 
 			contentArea.innerHTML = html;
 		} catch (err) {
-			contentArea.innerHTML = `<div class="alert alert-error">Failed to load trash: ${escapeHtml(err.message)}</div>`;
+			contentArea.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_trash", { error: err.message }))}</div>`;
 		} finally {
 			store.set("loading", false);
 		}
 	});
 
 	window.restoreTrashItem = async (collection, slug) => {
-		if (!(await showConfirm(`Restore "${slug}"?`))) return;
+		if (
+			!(await showConfirm(
+				i18n.t("confirm.restore_entry").replace("{slug}", slug),
+			))
+		)
+			return;
 		store.set("loading", true);
 		try {
 			const result = await store.restoreTrash(collection, slug);
 			if (result?.success) {
-				showToast("Entry restored successfully.", "success");
-				router.navigate("#/trash");
+				showToast(i18n.t("toast.entry_restored"), "success");
+				router.navigate("/trash");
 			} else {
 				showToast(result?.message || "Failed to restore entry.", "error");
 			}
 		} catch (err) {
-			showToast("Failed to restore entry.", "error");
+			showToast(i18n.t("toast.failed_restore"), "error");
 		} finally {
 			store.set("loading", false);
 		}
@@ -959,21 +964,20 @@
 		try {
 			const result = await store.deleteTrash(collection, slug);
 			if (result?.success) {
-				showToast("Entry permanently deleted.", "success");
-				router.navigate("#/trash");
+				showToast(i18n.t("toast.entry_permanently_deleted"), "success");
+				router.navigate("/trash");
 			} else {
 				showToast(result?.message || "Failed to delete entry.", "error");
 			}
 		} catch (err) {
-			showToast("Failed to delete entry.", "error");
+			showToast(i18n.t("toast.failed_delete_entry"), "error");
 		} finally {
 			store.set("loading", false);
 		}
 	};
 
 	window.emptyTrashAll = async () => {
-		if (!(await showConfirm("Empty the entire trash? This cannot be undone.")))
-			return;
+		if (!(await showConfirm(i18n.t("confirm.empty_trash")))) return;
 		store.set("loading", true);
 		try {
 			// reload trash to show current items, then delete each
@@ -987,23 +991,23 @@
 				if (result?.success) deleted++;
 			}
 			showToast(`Deleted ${deleted} item(s) permanently.`, "success");
-			router.navigate("#/trash");
+			router.navigate("/trash");
 		} catch (err) {
-			showToast("Failed to empty trash.", "error");
+			showToast(i18n.t("toast.failed_empty_trash"), "error");
 		} finally {
 			store.set("loading", false);
 		}
 	};
 
-	router.register("#/site", async () => {
+	router.register("/site", async () => {
 		if (!store.can("site.settings")) {
-			pageTitle.textContent = "Access Denied";
+			pageTitle.textContent = i18n.t("page.access_denied");
 			contentArea.innerHTML =
 				'<p class="text-center">You do not have permission to access site settings.</p>';
 			return;
 		}
 		setActiveNav("site");
-		pageTitle.textContent = "Site Settings";
+		pageTitle.textContent = i18n.t("page.settings");
 		setBreadcrumbs([]);
 		await Promise.all([store.loadSiteConfig(), store.loadLocales()]);
 
@@ -1025,7 +1029,7 @@
 
 		document.getElementById("settings-tab-content").innerHTML = `
             <div class="editor-container">
-                <div class="editor-header"><h3>General Settings</h3></div>
+                <div class="editor-header"><h3 data-i18n="heading.general_settings">General Settings</h3></div>
                 <div class="editor-fields">
                     <div class="editor-field">
                         <label for="site-title">Site Title</label>
@@ -1129,8 +1133,8 @@
                     <div class="locale-custom-add">
                         <h4>Add Custom Language</h4>
                         <div class="locale-custom-add-form">
-                            <input type="text" id="custom-locale-code" placeholder="Code (e.g., sv, pt-BR)" class="form-input" maxlength="10">
-                            <input type="text" id="custom-locale-name" placeholder="Display name (e.g., Svenska)" class="form-input" maxlength="50">
+                            <input type="text" id="custom-locale-code" placeholder="${i18n.t("locale.placeholder_code")}" class="form-input" maxlength="10">
+                            <input type="text" id="custom-locale-name" placeholder="${i18n.t("locale.placeholder_name")}" class="form-input" maxlength="50">
                             <button class="btn btn-primary" onclick="addCustomLocale()">Add</button>
                         </div>
                     </div>
@@ -1196,7 +1200,7 @@
 				if (result?.success) {
 					await store.loadLocales();
 					renderLanguagesSettingsTab();
-					showToast("Language order updated.", "success");
+					showToast(i18n.t("toast.language_order_updated"), "success");
 				} else {
 					// Revert visual order on failure
 					renderLanguagesSettingsTab();
@@ -1251,51 +1255,51 @@
 	const BLOCK_TYPES = [
 		{
 			type: "text",
-			label: "Text",
+			label: "block.text",
 			icon: "pilcrow",
-			desc: "Fließtext mit Markdown",
+			desc: "block.text_desc",
 		},
 		{
 			type: "heading",
-			label: "Heading",
+			label: "block.heading",
 			icon: "heading-1",
-			desc: "Überschrift H2–H4",
+			desc: "block.heading_desc",
 		},
 		{
 			type: "image",
-			label: "Bild",
+			label: "block.image",
 			icon: "image",
-			desc: "Bild mit Beschriftung",
+			desc: "block.image_desc",
 		},
 		{
 			type: "quote",
-			label: "Zitat",
+			label: "block.quote",
 			icon: "quote",
-			desc: "Blockzitat mit Quelle",
+			desc: "block.quote_desc",
 		},
 		{
 			type: "divider",
-			label: "Trenner",
+			label: "block.divider",
 			icon: "minus",
-			desc: "Horizontale Trennlinie",
+			desc: "block.divider_desc",
 		},
 		{
 			type: "code",
-			label: "Code",
+			label: "block.code",
 			icon: "code",
-			desc: "Code-Block mit Sprache",
+			desc: "block.code_desc",
 		},
 		{
 			type: "callout",
-			label: "Hinweis",
+			label: "block.callout",
 			icon: "info",
-			desc: "Info, Warnung oder Tipp",
+			desc: "block.callout_desc",
 		},
 		{
 			type: "video",
-			label: "Video",
+			label: "block.video",
 			icon: "play-circle",
-			desc: "YouTube / Vimeo Embed",
+			desc: "block.video_desc",
 		},
 	];
 
@@ -1594,7 +1598,7 @@
                 class="block-inline-textarea"
                 data-block-id="${bid}"
                 data-editor-key="${ek}"
-                placeholder="Text schreiben… tippe / für weitere Blöcke"
+                placeholder="${i18n.t("block.textarea_placeholder")}"
                 oninput="autoGrow(this);handleSlashCommand('${ek}','${bid}',event)"
             >${content}</textarea>`;
 		}
@@ -1623,7 +1627,7 @@
                     <input type="text" id="block-text-${bid}"
                            class="block-inline-heading level-${lvl}"
                            value="${escapeHtml(block.text || "")}"
-                           placeholder="Überschrift…">
+                           placeholder="${i18n.t("block.heading_placeholder")}">
                 </div>`;
 		}
 
@@ -1648,11 +1652,11 @@
                     </div>
                     <input id="block-alt-${bid}" type="text"
                            class="block-inline-caption"
-                           placeholder="Alt-Text (Bildbeschreibung)"
+                           placeholder="${i18n.t("block.image_alt_placeholder")}"
                            value="${escapeHtml(block.alt || "")}">
                     <input id="block-caption-${bid}" type="text"
                            class="block-inline-caption"
-                           placeholder="Bildunterschrift (optional)"
+                           placeholder="${i18n.t("block.image_caption_placeholder")}"
                            value="${escapeHtml(block.caption || "")}">
                     <input type="hidden" id="block-src-${bid}" value="${escapeHtml(block.src || "")}">
                 </figure>`;
@@ -1663,13 +1667,13 @@
                 <blockquote class="block-inline-quote">
                     <textarea id="block-text-${bid}"
                               class="block-inline-textarea"
-                              placeholder="Das Zitat…"
+                              placeholder="${i18n.t("block.quote_placeholder")}"
                               oninput="autoGrow(this)">${escapeHtml(block.text || "")}</textarea>
                     <footer class="block-inline-quote-footer">
                         <span class="quote-dash">—</span>
                         <input id="block-cite-${bid}" type="text"
                                class="block-inline-cite"
-                               placeholder="Quelle"
+                               placeholder="${i18n.t("block.quote_cite_placeholder")}"
                                value="${escapeHtml(block.cite || "")}">
                     </footer>
                 </blockquote>`;
@@ -1708,7 +1712,7 @@
                     </div>
                     <textarea id="block-content-${bid}"
                               class="block-inline-code-textarea"
-                              placeholder="Code hier…"
+                              placeholder="${i18n.t("block.code_placeholder")}"
                               spellcheck="false" autocorrect="off" autocapitalize="off"
                               oninput="autoGrow(this)">${escapeHtml(block.content || "")}</textarea>
                 </div>`;
@@ -1736,7 +1740,7 @@
                     </div>
                     <textarea id="block-text-${bid}"
                               class="block-inline-textarea block-inline-callout-text-area"
-                              placeholder="Hinweis-Text…"
+                              placeholder="${i18n.t("block.callout_placeholder")}"
                               oninput="autoGrow(this)">${escapeHtml(block.text || "")}</textarea>
                 </div>`;
 		}
@@ -1748,12 +1752,12 @@
                         ${icon("play-circle", 16)}
                         <input id="block-url-${bid}" type="url"
                                class="block-inline-url-input"
-                               placeholder="YouTube oder Vimeo URL…"
+                               placeholder="${i18n.t("block.video_placeholder")}"
                                value="${escapeHtml(block.url || "")}">
                     </div>
                     <input id="block-caption-${bid}" type="text"
                            class="block-inline-caption"
-                           placeholder="Beschriftung (optional)"
+                           placeholder="${i18n.t("block.caption_placeholder")}"
                            value="${escapeHtml(block.caption || "")}">
                 </div>`;
 		}
@@ -1772,7 +1776,7 @@
 			contentArea.innerHTML = `
                 <div class="editor-container">
                     <div class="editor-header">
-                        <button class="btn btn-outline" onclick="router.navigate('#/pages')">← Zurück</button>
+                        <button class="btn btn-outline" onclick="router.navigate('/pages')">← Zurück</button>
                         <div class="editor-header-actions">
                             <span class="autosave-status" id="autosave-status"></span>
                             ${
@@ -1834,7 +1838,7 @@
 			contentArea.innerHTML = `
                 <div class="editor-container block-page-editor">
                     <div class="editor-header">
-                        <button class="btn btn-outline" onclick="router.navigate('#/pages')">← Zurück</button>
+                        <button class="btn btn-outline" onclick="router.navigate('/pages')">← Zurück</button>
                         <div class="editor-header-actions">
                             <span class="autosave-status autosave-idle" id="autosave-status"></span>
                             <button type="button" class="btn btn-outline btn-preview-toggle" id="preview-toggle-btn-__page__" onclick="toggleBlockPreview('__page__')">
@@ -1856,15 +1860,15 @@
                     <div class="editor-fields">
                         <div class="editor-field">
                             <label for="page-slug">Slug</label>
-                            <input type="text" id="page-slug" value="${escapeHtml(slug)}" ${page ? "readonly" : ""} placeholder="my-page">
+                            <input type="text" id="page-slug" value="${escapeHtml(slug)}" ${page ? "readonly" : ""} placeholder="${i18n.t("page.slug_placeholder")}">
                         </div>
                         <div class="editor-field">
                             <label for="field-title">Titel</label>
-                            <input type="text" id="field-title" value="${escapeHtml(title)}" placeholder="Seitentitel">
+                            <input type="text" id="field-title" value="${escapeHtml(title)}" placeholder="${i18n.t("page.title_placeholder")}">
                         </div>
                         <div class="editor-field">
                             <label for="field-subtitle">Untertitel</label>
-                            <input type="text" id="field-subtitle" value="${escapeHtml(subtitle)}" placeholder="Untertitel">
+                            <input type="text" id="field-subtitle" value="${escapeHtml(subtitle)}" placeholder="${i18n.t("page.subtitle_placeholder")}">
                         </div>
                         <div class="editor-field">
                             <label for="page-template">Template</label>
@@ -1962,9 +1966,7 @@
 		showLoading();
 		try {
 			await store.setLocale(targetLocale);
-			router.navigate(
-				"#/collections/" + collectionName + "/entries/" + entryId,
-			);
+			router.navigate("/collections/" + collectionName + "/entries/" + entryId);
 		} catch (err) {
 			showToast(`Error switching locale: ${err.message}`, "error");
 		} finally {
@@ -1989,9 +1991,9 @@
 			);
 			if (res.success) {
 				hideLoading();
-				showToast("Translation created successfully.", "success");
+				showToast(i18n.t("toast.translation_created"), "success");
 				router.navigate(
-					"#/collections/" + collectionName + "/entries/" + entryId,
+					"/collections/" + collectionName + "/entries/" + entryId,
 				);
 			} else {
 				hideLoading();
@@ -2006,7 +2008,7 @@
 	// ── Block Editor Actions (unified) ─────────────────────────────────
 
 	window.removeBlock = async (key, id) => {
-		if (!(await showConfirm("Block entfernen?"))) return;
+		if (!(await showConfirm(i18n.t("confirm.block_remove")))) return;
 		const state = _blockEditors[key];
 		if (!state) return;
 		_collectFromDom(state);
@@ -2032,8 +2034,8 @@
 											(t) => `
                         <button type="button" class="block-picker-card" onclick="addBlockAt('${escapeHtml(key)}','${t.type}',${insertIndex})">
                             <span class="block-picker-icon">${icon(t.icon, 28)}</span>
-                            <span class="block-picker-label">${escapeHtml(t.label)}</span>
-                            <span class="block-picker-desc">${escapeHtml(t.desc)}</span>
+                            <span class="block-picker-label">${escapeHtml(i18n.t(t.label))}</span>
+                            <span class="block-picker-desc">${escapeHtml(i18n.t(t.desc))}</span>
                         </button>`,
 										).join("")}
                 </div>
@@ -2308,8 +2310,8 @@
 				(t) => `
             <button type="button" class="slash-picker-item" data-type="${t.type}">
                 ${icon(t.icon, 16)}
-                <span class="slash-picker-name">${escapeHtml(t.label)}</span>
-                <span class="slash-picker-desc">${escapeHtml(t.desc)}</span>
+                <span class="slash-picker-name">${escapeHtml(i18n.t(t.label))}</span>
+                <span class="slash-picker-desc">${escapeHtml(i18n.t(t.desc))}</span>
             </button>`,
 			)
 			.join("");
@@ -2450,19 +2452,19 @@
 		const el = document.getElementById("autosave-status");
 		if (!el) return;
 		const map = {
-			idle: { text: "", cls: "idle" },
-			pending: { text: "Ungespeichert…", cls: "pending" },
-			saving: { text: "Speichern…", cls: "saving" },
+			idle: { text: i18n.t("autosave.idle"), cls: "idle" },
+			pending: { text: i18n.t("autosave.pending"), cls: "pending" },
+			saving: { text: i18n.t("autosave.saving"), cls: "saving" },
 			saved: {
 				text:
 					"✓ " +
-					new Date().toLocaleTimeString("de", {
+					new Date().toLocaleTimeString(i18n.getLocale(), {
 						hour: "2-digit",
 						minute: "2-digit",
 					}),
 				cls: "saved",
 			},
-			error: { text: "✗ Fehler beim Speichern", cls: "error" },
+			error: { text: "✗ " + i18n.t("autosave.error"), cls: "error" },
 		};
 		const s = map[status] || map.idle;
 		el.textContent = s.text;
@@ -2537,11 +2539,11 @@
                     <div class="modal-body">
                         <div class="editor-field">
                             <label for="new-page-slug">Slug (required)</label>
-                            <input type="text" id="new-page-slug" placeholder="my-new-page">
+                            <input type="text" id="new-page-slug" placeholder="${i18n.t("page.slug_placeholder")}">
                         </div>
                         <div class="editor-field">
                             <label for="new-page-title">Title</label>
-                            <input type="text" id="new-page-title" placeholder="My New Page">
+                            <input type="text" id="new-page-title" placeholder="${i18n.t("page.title_placeholder")}">
                         </div>
                     </div>
                     <div class="modal-footer">
@@ -2580,7 +2582,7 @@
 		const title = document.getElementById("new-page-title").value.trim();
 
 		if (!slug) {
-			showToast("Slug is required.", "error");
+			showToast(i18n.t("toast.slug_required"), "error");
 			return;
 		}
 
@@ -2598,7 +2600,7 @@
 		closeModal();
 
 		if (result?.success) {
-			router.navigate("#/pages/" + slug);
+			router.navigate("/pages/" + slug);
 		} else {
 			showToast(result?.message || "Failed to create page.", "error");
 		}
@@ -2626,11 +2628,11 @@
 			const result = await store.updatePage(slug, payload);
 
 			if (result?.success) {
-				if (!silent) showToast("Seite gespeichert.", "success");
+				if (!silent) showToast(i18n.t("toast.page_saved"), "success");
 				markClean();
 			} else {
 				if (!silent)
-					showToast(result?.message || "Fehler beim Speichern.", "error");
+					showToast(result?.message || i18n.t("toast.save_error"), "error");
 				else throw new Error(result?.message || "save failed");
 			}
 		} else {
@@ -2645,7 +2647,7 @@
 			const template = document.getElementById("page-template")?.value;
 
 			if (!slug) {
-				if (!silent) showToast("Slug is required.", "error");
+				if (!silent) showToast(i18n.t("toast.slug_required"), "error");
 				return;
 			}
 
@@ -2661,23 +2663,27 @@
 			});
 
 			if (result?.success) {
-				if (!silent) showToast("Seite gespeichert.", "success");
+				if (!silent) showToast(i18n.t("toast.page_saved"), "success");
 				markClean();
 			} else {
 				if (!silent)
-					showToast(result?.message || "Fehler beim Speichern.", "error");
+					showToast(result?.message || i18n.t("toast.save_error"), "error");
 				else throw new Error(result?.message || "save failed");
 			}
 		}
 	};
 
 	window.deletePage = async (slug) => {
-		if (!(await showConfirm(`Delete "${slug}"? This cannot be undone.`)))
+		if (
+			!(await showConfirm(
+				i18n.t("confirm.delete_page").replace("{slug}", slug),
+			))
+		)
 			return;
 
 		const result = await store.deletePage(slug);
 		if (result?.success) {
-			router.navigate("#/pages");
+			router.navigate("/pages");
 		} else {
 			showToast(result?.message || "Failed to delete page.", "error");
 		}
@@ -2754,11 +2760,15 @@
 
 		// reload files after all uploads
 		await store.loadFiles();
-		router.navigate("#/files");
+		router.navigate("/files");
 	};
 
 	window.deleteFile = async (filename) => {
-		if (!(await showConfirm(`Delete "${filename}"? This cannot be undone.`)))
+		if (
+			!(await showConfirm(
+				i18n.t("confirm.delete_file").replace("{filename}", filename),
+			))
+		)
 			return;
 
 		showLoading();
@@ -2766,7 +2776,7 @@
 			const result = await store.deleteFile(filename);
 			if (result?.success) {
 				showToast(`"${filename}" deleted.`, "success");
-				router.navigate("#/files");
+				router.navigate("/files");
 			} else {
 				showToast(result?.message || "Failed to delete file.", "error");
 			}
@@ -2778,7 +2788,7 @@
 	// ── Folder Navigation ─────────────────────────────────────
 
 	window.navigateToFolder = (subdir) => {
-		router.navigate("#/files", { subdir: subdir });
+		router.navigate("/files", { subdir: subdir });
 	};
 
 	window.showCreateFolderModal = () => {
@@ -2795,7 +2805,7 @@
                     <div class="modal-body">
                         <div class="form-field">
                             <label>Folder Name</label>
-                            <input type="text" id="new-folder-name" placeholder="my-folder" autofocus>
+                            <input type="text" id="new-folder-name" placeholder="${i18n.t("folder.name")}" autofocus>
                         </div>
                         ${
 													currentSubdir !== "/"
@@ -2826,7 +2836,7 @@
 		if (!nameInput) return;
 		const name = nameInput.value.trim();
 		if (!name) {
-			showToast("Folder name is required.", "error");
+			showToast(i18n.t("toast.folder_name_required"), "error");
 			return;
 		}
 		const parentInput = document.getElementById("create-folder-parent");
@@ -2838,7 +2848,7 @@
 			if (result?.success) {
 				showToast(`Folder "${name}" created successfully.`, "success");
 				closeCreateFolderModal();
-				router.navigate("#/files", { subdir: subdir });
+				router.navigate("/files", { subdir: subdir });
 			} else {
 				showToast(result?.message || "Failed to create folder.", "error");
 			}
@@ -2961,7 +2971,7 @@
 
 		const newName = input.value.trim();
 		if (!newName) {
-			showToast("Filename cannot be empty.", "error");
+			showToast(i18n.t("toast.filename_cannot_be_empty"), "error");
 			return;
 		}
 		if (newName === originalName) {
@@ -2974,7 +2984,7 @@
 			const result = await store.renameFile(originalName, newName);
 			if (result?.success) {
 				showToast(`Renamed to "${newName}".`, "success");
-				router.navigate("#/files");
+				router.navigate("/files");
 			} else {
 				showToast(result?.message || "Rename failed.", "error");
 				cancelRename(originalName);
@@ -2985,7 +2995,7 @@
 	};
 
 	window.cancelRename = (_filename) => {
-		router.navigate("#/files");
+		router.navigate("/files");
 	};
 
 	// ── Folder Operations ──────────────────────────────────────
@@ -3017,7 +3027,7 @@
 		if (actionsEl) {
 			actionsEl.innerHTML = `
                 <button class="btn btn-sm btn-primary" onclick="confirmFolderRename('${escapeHtml(folderPath)}')">Save</button>
-                <button class="btn btn-sm btn-outline" onclick="router.navigate('#/files${parentDir ? "?subdir=" + encodeURIComponent(parentDir) : ""}')">Cancel</button>
+                <button class="btn btn-sm btn-outline" onclick="router.navigate('/files${parentDir ? "?subdir=" + encodeURIComponent(parentDir) : ""}')">Cancel</button>
             `;
 		}
 	};
@@ -3027,7 +3037,7 @@
 			e.preventDefault();
 			confirmFolderRename(folderPath);
 		} else if (e.key === "Escape") {
-			router.navigate("#/files");
+			router.navigate("/files");
 		}
 	};
 
@@ -3037,7 +3047,7 @@
 
 		const newName = input.value.trim();
 		if (!newName) {
-			showToast("Folder name cannot be empty.", "error");
+			showToast(i18n.t("toast.folder_name_cannot_be_empty"), "error");
 			return;
 		}
 
@@ -3050,14 +3060,14 @@
 					? folderPath.substring(0, folderPath.lastIndexOf("/"))
 					: "";
 				router.navigate(
-					"#/files" +
+					"/files" +
 						(parentDir ? `?subdir=${encodeURIComponent(parentDir)}` : ""),
 				);
 			} else {
 				showToast(result?.message || "Failed to rename folder.", "error");
 			}
 		} catch (err) {
-			showToast("Failed to rename folder.", "error");
+			showToast(i18n.t("toast.failed_rename_folder"), "error");
 		} finally {
 			hideLoading();
 		}
@@ -3083,14 +3093,14 @@
 					? folderPath.substring(0, folderPath.lastIndexOf("/"))
 					: "";
 				router.navigate(
-					"#/files" +
+					"/files" +
 						(parentDir ? `?subdir=${encodeURIComponent(parentDir)}` : ""),
 				);
 			} else {
 				showToast(result?.message || "Failed to delete folder.", "error");
 			}
 		} catch (err) {
-			showToast("Failed to delete folder.", "error");
+			showToast(i18n.t("toast.failed_delete_folder"), "error");
 		} finally {
 			hideLoading();
 		}
@@ -3181,7 +3191,7 @@
 				showToast(`${selected.length} url(s) copied to clipboard.`, "success");
 			})
 			.catch(() => {
-				showToast("Failed to copy urls.", "error");
+				showToast(i18n.t("toast.failed_copy_urls"), "error");
 			});
 	};
 
@@ -3218,7 +3228,7 @@
 			`${successCount} file(s) deleted.${failCount > 0 ? ` ${failCount} failed.` : ""}`,
 			successCount > 0 ? "success" : "error",
 		);
-		router.navigate("#/files");
+		router.navigate("/files");
 	};
 
 	window.clearBulkSelection = () => {
@@ -3278,7 +3288,7 @@
 			"";
 
 		// get current route name from the hash
-		const match = window.location.hash.match(/#\/collections\/([^/]+)/);
+		const match = window.location.hash.match(/\/collections\/([^/]+)/);
 		const colName = match ? match[1] : collectionName;
 
 		for (const entryId of selected) {
@@ -3312,7 +3322,7 @@
 		let successCount = 0;
 		let failCount = 0;
 
-		const match = window.location.hash.match(/#\/collections\/([^/]+)/);
+		const match = window.location.hash.match(/\/collections\/([^/]+)/);
 		const colName = match ? match[1] : "";
 
 		for (const entryId of selected) {
@@ -3353,7 +3363,7 @@
 		let successCount = 0;
 		let failCount = 0;
 
-		const match = window.location.hash.match(/#\/collections\/([^/]+)/);
+		const match = window.location.hash.match(/\/collections\/([^/]+)/);
 		const colName = match ? match[1] : "";
 
 		for (const entryId of selected) {
@@ -3400,17 +3410,29 @@
 		};
 
 		const fieldTypes = [
-			{ type: "text", label: "Text", desc: "single-line text input" },
-			{ type: "textarea", label: "Textarea", desc: "multi-line text" },
-			{ type: "number", label: "Number", desc: "numeric value" },
-			{ type: "email", label: "Email", desc: "email address" },
-			{ type: "url", label: "URL", desc: "web address" },
-			{ type: "date", label: "Date", desc: "date picker" },
-			{ type: "checkbox", label: "Checkbox", desc: "yes/no toggle" },
-			{ type: "select", label: "Select", desc: "dropdown list" },
-			{ type: "tags", label: "Tags", desc: "comma-separated tags" },
-			{ type: "image", label: "Image", desc: "image upload" },
-			{ type: "markdown", label: "Markdown", desc: "markdown editor" },
+			{ type: "text", label: "block.text", desc: "block.text_desc" },
+			{
+				type: "textarea",
+				label: "field.textarea",
+				desc: "field.textarea_desc",
+			},
+			{ type: "number", label: "field.number", desc: "field.number_desc" },
+			{ type: "email", label: "field.email", desc: "field.email_desc" },
+			{ type: "url", label: "field.url", desc: "field.url_desc" },
+			{ type: "date", label: "field.date", desc: "field.date_desc" },
+			{
+				type: "checkbox",
+				label: "field.checkbox",
+				desc: "field.checkbox_desc",
+			},
+			{ type: "select", label: "field.select", desc: "field.select_desc" },
+			{ type: "tags", label: "field.tags", desc: "field.tags_desc" },
+			{ type: "image", label: "block.image", desc: "block.image_desc" },
+			{
+				type: "markdown",
+				label: "field.markdown",
+				desc: "field.markdown_desc",
+			},
 		];
 
 		contentArea.insertAdjacentHTML(
@@ -3447,12 +3469,12 @@
             <h4>Step 1: Basic Info</h4>
             <div class="form-field">
                 <label for="wizard-col-name">Name (slug) <span class="required">*</span></label>
-                <input type="text" id="wizard-col-name" value="${escapeHtml(collectionWizardState.name)}" placeholder="my-collection" aria-describedby="wizard-col-name-help" oninput="collectionWizardState.name = this.value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-')">
+                <input type="text" id="wizard-col-name" value="${escapeHtml(collectionWizardState.name)}" placeholder="${i18n.t("collection.wizard_name")}" aria-describedby="wizard-col-name-help" oninput="collectionWizardState.name = this.value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-')">
                 <div class="help-text" id="wizard-col-name-help">Unique identifier using lowercase letters, numbers, hyphens and underscores.</div>
             </div>
             <div class="form-field">
                 <label for="wizard-col-title">Title</label>
-                <input type="text" id="wizard-col-title" value="${escapeHtml(collectionWizardState.title)}" placeholder="My Collection" aria-describedby="wizard-col-title-help">
+                <input type="text" id="wizard-col-title" value="${escapeHtml(collectionWizardState.title)}" placeholder="${i18n.t("collection.wizard_title")}" aria-describedby="wizard-col-title-help">
                 <div class="help-text" id="wizard-col-title-help">Display name for the collection.</div>
             </div>`;
 	}
@@ -3554,7 +3576,7 @@
 				: "";
 			state.title = titleEl ? titleEl.value.trim() : "";
 			if (!state.name) {
-				showToast("Collection name is required.", "error");
+				showToast(i18n.t("toast.collection_name_required"), "error");
 				return;
 			}
 			state.step = 2;
@@ -3598,17 +3620,29 @@
 
 		// Render current step
 		const fieldTypes = [
-			{ type: "text", label: "Text", desc: "single-line text input" },
-			{ type: "textarea", label: "Textarea", desc: "multi-line text" },
-			{ type: "number", label: "Number", desc: "numeric value" },
-			{ type: "email", label: "Email", desc: "email address" },
-			{ type: "url", label: "URL", desc: "web address" },
-			{ type: "date", label: "Date", desc: "date picker" },
-			{ type: "checkbox", label: "Checkbox", desc: "yes/no toggle" },
-			{ type: "select", label: "Select", desc: "dropdown list" },
-			{ type: "tags", label: "Tags", desc: "comma-separated tags" },
-			{ type: "image", label: "Image", desc: "image upload" },
-			{ type: "markdown", label: "Markdown", desc: "markdown editor" },
+			{ type: "text", label: "block.text", desc: "block.text_desc" },
+			{
+				type: "textarea",
+				label: "field.textarea",
+				desc: "field.textarea_desc",
+			},
+			{ type: "number", label: "field.number", desc: "field.number_desc" },
+			{ type: "email", label: "field.email", desc: "field.email_desc" },
+			{ type: "url", label: "field.url", desc: "field.url_desc" },
+			{ type: "date", label: "field.date", desc: "field.date_desc" },
+			{
+				type: "checkbox",
+				label: "field.checkbox",
+				desc: "field.checkbox_desc",
+			},
+			{ type: "select", label: "field.select", desc: "field.select_desc" },
+			{ type: "tags", label: "field.tags", desc: "field.tags_desc" },
+			{ type: "image", label: "block.image", desc: "block.image_desc" },
+			{
+				type: "markdown",
+				label: "field.markdown",
+				desc: "field.markdown_desc",
+			},
 		];
 
 		switch (collectionWizardState.step) {
@@ -3629,9 +3663,9 @@
 		// Update buttons
 		if (nextBtn) {
 			if (collectionWizardState.step === 4) {
-				nextBtn.textContent = "Create Collection";
+				nextBtn.textContent = i18n.t("collection.wizard_create");
 			} else {
-				nextBtn.textContent = "Next";
+				nextBtn.textContent = i18n.t("collection.wizard_next");
 			}
 		}
 
@@ -3644,7 +3678,7 @@
 				const backBtn = document.createElement("button");
 				backBtn.className = "btn btn-outline";
 				backBtn.id = "wizard-back-btn";
-				backBtn.textContent = "Back";
+				backBtn.textContent = i18n.t("collection.wizard_back");
 				backBtn.onclick = wizardBack;
 				footer.insertBefore(backBtn, footer.querySelector("#wizard-next-btn"));
 			}
@@ -3696,7 +3730,7 @@
 					`Collection "${state.name}" created successfully.`,
 					"success",
 				);
-				router.navigate("#/collections");
+				router.navigate("/collections");
 			} else {
 				showToast(result?.message || "Failed to create collection.", "error");
 			}
@@ -3721,7 +3755,7 @@
 		try {
 			const result = await store.updateSiteConfig({ title, description });
 			if (result?.success) {
-				showToast("Site settings saved.", "success");
+				showToast(i18n.t("toast.site_settings_saved"), "success");
 			} else {
 				showToast(result?.message || "Failed to save settings.", "error");
 			}
@@ -3760,7 +3794,9 @@
 
 	window.removeLocale = async (code) => {
 		if (
-			!(await showConfirm(`Remove language "${code}"? This cannot be undone.`))
+			!(await showConfirm(
+				i18n.t("confirm.remove_locale").replace("{code}", code),
+			))
 		)
 			return;
 
@@ -3777,7 +3813,7 @@
 			if (result?.success) {
 				await store.loadLocales();
 				renderLanguagesSettingsTab();
-				showToast("Language removed.", "success");
+				showToast(i18n.t("toast.language_removed"), "success");
 			} else {
 				showToast(result?.message || "Failed to remove language.", "error");
 			}
@@ -3795,7 +3831,7 @@
 		const name = nameInput?.value?.trim() || "";
 
 		if (!code || !name) {
-			showToast("Please enter both a code and a display name.", "error");
+			showToast(i18n.t("toast.locale_name_required"), "error");
 			return;
 		}
 
@@ -3842,11 +3878,11 @@
                     <div class="modal-body">
                         <div class="form-field">
                             <label>Username <span class="required">*</span></label>
-                            <input type="text" id="new-user-username" placeholder="new-username" autofocus>
+                            <input type="text" id="new-user-username" placeholder="${i18n.t("login.username")}" autofocus>
                         </div>
                         <div class="form-field">
                             <label>Password <span class="required">*</span></label>
-                            <input type="password" id="new-user-password" placeholder="Set a password">
+                            <input type="password" id="new-user-password" placeholder="${i18n.t("user.new_password_placeholder")}">
                         </div>
                         <div class="form-field">
                             <label>Role</label>
@@ -3876,11 +3912,11 @@
 		const role = document.getElementById("new-user-role").value;
 
 		if (!username) {
-			showToast("Username is required.", "error");
+			showToast(i18n.t("toast.username_required"), "error");
 			return;
 		}
 		if (!password) {
-			showToast("Password is required.", "error");
+			showToast(i18n.t("toast.password_required"), "error");
 			return;
 		}
 
@@ -3890,7 +3926,7 @@
 			if (result?.success) {
 				showToast(`User "${username}" created successfully.`, "success");
 				closeCreateUserModal();
-				router.navigate("#/users");
+				router.navigate("/users");
 			} else {
 				showToast(result?.message || "Failed to create user.", "error");
 			}
@@ -3916,7 +3952,7 @@
                         </div>
                         <div class="form-field">
                             <label>New Password (leave empty to keep current)</label>
-                            <input type="password" id="edit-user-password" placeholder="New password">
+                            <input type="password" id="edit-user-password" placeholder="${i18n.t("user.new_password_placeholder")}">
                         </div>
                         <div class="form-field">
                             <label>Role</label>
@@ -3955,7 +3991,7 @@
 			if (result?.success) {
 				showToast(`User "${username}" updated successfully.`, "success");
 				closeEditUserModal();
-				router.navigate("#/users");
+				router.navigate("/users");
 			} else {
 				showToast(result?.message || "Failed to update user.", "error");
 			}
@@ -3966,7 +4002,9 @@
 
 	window.deleteUserConfirm = async (username) => {
 		if (
-			!(await showConfirm(`Delete user "${username}"? This cannot be undone.`))
+			!(await showConfirm(
+				i18n.t("confirm.delete_user").replace("{username}", username),
+			))
 		)
 			return;
 
@@ -3975,7 +4013,7 @@
 			const result = await store.deleteUser(username);
 			if (result?.success) {
 				showToast(`User "${username}" deleted.`, "success");
-				router.navigate("#/users");
+				router.navigate("/users");
 			} else {
 				showToast(result?.message || "Failed to delete user.", "error");
 			}
@@ -4249,15 +4287,15 @@
 
 	// ── Collection Routes ────────────────────────────────────
 
-	router.register("#/collections", async () => {
+	router.register("/collections", async () => {
 		if (!store.can("collection.view")) {
-			pageTitle.textContent = "Access Denied";
+			pageTitle.textContent = i18n.t("page.access_denied");
 			contentArea.innerHTML =
 				'<p class="text-center">You do not have permission to view collections.</p>';
 			return;
 		}
 		setActiveNav("collections");
-		pageTitle.textContent = "Collections";
+		pageTitle.textContent = i18n.t("panel.collections");
 		setBreadcrumbs([]);
 		showLoading();
 
@@ -4265,14 +4303,14 @@
 			await store.loadCollections();
 		} catch (err) {
 			hideLoading();
-			contentArea.innerHTML = `<div class="alert alert-error">Failed to load collections: ${escapeHtml(err.message)}</div>`;
+			contentArea.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_collections", { error: err.message }))}</div>`;
 			return;
 		}
 
 		const error = store.get("error");
 		if (error) {
 			hideLoading();
-			contentArea.innerHTML = `<div class="alert alert-error">Failed to load collections: ${escapeHtml(error)}</div>`;
+			contentArea.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_collections", { error: error }))}</div>`;
 			return;
 		}
 
@@ -4317,17 +4355,17 @@
 		hideLoading();
 	});
 
-	router.register("#/collections/:name", async ({ name }) => {
+	router.register("/collections/:name", async ({ name }) => {
 		if (!store.can("collection.view")) {
-			pageTitle.textContent = "Access Denied";
+			pageTitle.textContent = i18n.t("page.access_denied");
 			contentArea.innerHTML =
 				'<p class="text-center">You do not have permission to view collections.</p>';
 			return;
 		}
 		setActiveNav("collections");
-		pageTitle.textContent = "Collections";
+		pageTitle.textContent = i18n.t("panel.collections");
 		setBreadcrumbs([
-			{ label: "Collections", href: "#/collections" },
+			{ label: "Collections", href: "/collections" },
 			{ label: name },
 		]);
 
@@ -4360,10 +4398,14 @@
 					.map((locale) => {
 						const trans = translations[locale.code] || {};
 						const exists = trans.exists === true;
-						// T2-1: Three-state badge with completion percentage
+						const isOutdated = trans.is_outdated === true;
 						const pct = trans.completion_percent ?? 0;
 						let indicator, badgeClass, statusText;
-						if (exists && pct === 100) {
+						if (isOutdated) {
+							indicator = "⚠";
+							badgeClass = "outdated";
+							statusText = `${locale.name} (${locale.code}) — Veraltet`;
+						} else if (exists && pct === 100) {
 							indicator = "●";
 							badgeClass = "translated";
 							statusText = `${locale.name} (${locale.code}) — Translated`;
@@ -4425,7 +4467,7 @@
 		let html = `
             <div class="page-list-header">
                 <div>
-                    <button class="btn btn-outline" onclick="router.navigate('#/collections')">← Collections</button>
+                    <button class="btn btn-outline" onclick="router.navigate('/collections')">← Collections</button>
                     <h3 style="display:inline;margin-left:1rem;">${escapeHtml(collection.name || name)}</h3>
                 </div>
                 <div style="display:flex;gap:.5rem;align-items:center;">
@@ -4475,18 +4517,18 @@
 		updateBulkActionBar();
 	});
 
-	router.register("#/collections/:name/entries/new", async ({ name }) => {
+	router.register("/collections/:name/entries/new", async ({ name }) => {
 		if (!store.can("entry.create")) {
-			pageTitle.textContent = "Access Denied";
+			pageTitle.textContent = i18n.t("page.access_denied");
 			contentArea.innerHTML =
 				'<p class="text-center">You do not have permission to create entries.</p>';
 			return;
 		}
 		setActiveNav("collections");
-		pageTitle.textContent = "Collections";
+		pageTitle.textContent = i18n.t("panel.collections");
 		setBreadcrumbs([
-			{ label: "Collections", href: "#/collections" },
-			{ label: name, href: `#/collections/${name}` },
+			{ label: "Collections", href: "/collections" },
+			{ label: name, href: `/collections/${name}` },
 			{ label: "New Entry" },
 		]);
 		await store.loadCollection(name);
@@ -4530,19 +4572,19 @@
 	});
 
 	router.register(
-		"#/collections/:name/entries/:entryId",
+		"/collections/:name/entries/:entryId",
 		async ({ name, entryId }) => {
 			if (!store.can("entry.edit")) {
-				pageTitle.textContent = "Access Denied";
+				pageTitle.textContent = i18n.t("page.access_denied");
 				contentArea.innerHTML =
 					'<p class="text-center">You do not have permission to edit entries.</p>';
 				return;
 			}
 			setActiveNav("collections");
-			pageTitle.textContent = "Collections";
+			pageTitle.textContent = i18n.t("panel.collections");
 			setBreadcrumbs([
-				{ label: "Collections", href: "#/collections" },
-				{ label: name, href: `#/collections/${name}` },
+				{ label: "Collections", href: "/collections" },
+				{ label: name, href: `/collections/${name}` },
 				{ label: entryId },
 			]);
 
@@ -4648,18 +4690,18 @@
 
 	// ── Blueprint Editor Route ───────────────────────────────
 
-	router.register("#/collections/:name/blueprint", async ({ name }) => {
+	router.register("/collections/:name/blueprint", async ({ name }) => {
 		if (!store.can("collection.edit")) {
-			pageTitle.textContent = "Access Denied";
+			pageTitle.textContent = i18n.t("page.access_denied");
 			contentArea.innerHTML =
 				'<p class="text-center">You do not have permission to edit blueprints.</p>';
 			return;
 		}
 		setActiveNav("collections");
-		pageTitle.textContent = "Blueprints";
+		pageTitle.textContent = i18n.t("page.blueprints");
 		setBreadcrumbs([
-			{ label: "Collections", href: "#/collections" },
-			{ label: name, href: `#/collections/${name}` },
+			{ label: "Collections", href: "/collections" },
+			{ label: name, href: `/collections/${name}` },
 			{ label: "Blueprint" },
 		]);
 		await store.loadCollection(name);
@@ -4680,18 +4722,18 @@
 
 	// ── Translation Overview Route: Collection Entries ─────────
 
-	router.register("#/collections/:name/translations", async ({ name }) => {
+	router.register("/collections/:name/translations", async ({ name }) => {
 		if (!store.can("collection.view")) {
-			pageTitle.textContent = "Access Denied";
+			pageTitle.textContent = i18n.t("page.access_denied");
 			contentArea.innerHTML =
 				'<p class="text-center">You do not have permission to view collections.</p>';
 			return;
 		}
 		setActiveNav("collections");
-		pageTitle.textContent = "Collections";
+		pageTitle.textContent = i18n.t("panel.collections");
 		setBreadcrumbs([
-			{ label: "Collections", href: "#/collections" },
-			{ label: name, href: `#/collections/${name}` },
+			{ label: "Collections", href: "/collections" },
+			{ label: name, href: `/collections/${name}` },
 			{ label: "Translations" },
 		]);
 		await Promise.all([store.loadCollection(name), store.loadLocales()]);
@@ -4701,9 +4743,9 @@
 		renderCollectionTranslationOverview(name, collection, overview || {});
 	});
 
-	router.register("#/translations", async () => {
+	router.register("/translations", async () => {
 		if (!store.can("site.settings")) {
-			pageTitle.textContent = "Access Denied";
+			pageTitle.textContent = i18n.t("page.access_denied");
 			contentArea.innerHTML =
 				'<p class="text-center">You do not have permission to access the translation dashboard.</p>';
 			return;
@@ -4711,7 +4753,7 @@
 		setActiveNav("settings");
 		pageTitle.textContent = i18n.t("translation-dashboard-title");
 		setBreadcrumbs([
-			{ label: "Site Settings", href: "#/site" },
+			{ label: "Site Settings", href: "/site" },
 			{ label: i18n.t("translation-dashboard-title") },
 		]);
 		showLoading();
@@ -4793,7 +4835,7 @@
 
 			contentArea.innerHTML = html;
 		} catch (err) {
-			contentArea.innerHTML = `<div class="alert alert-error">Failed to load translation dashboard: ${escapeHtml(err.message)}</div>`;
+			contentArea.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_translations", { error: err.message }))}</div>`;
 		} finally {
 			hideLoading();
 		}
@@ -4814,7 +4856,7 @@
 		const html = `
             <div class="page-list-header">
                 <div>
-                    <button class="btn btn-outline" onclick="router.navigate('#/collections/${escapeHtml(collectionName)}')">← Back to ${escapeHtml(collection.name || collectionName)}</button>
+                    <button class="btn btn-outline" onclick="router.navigate('/collections/${escapeHtml(collectionName)}')">← Back to ${escapeHtml(collection.name || collectionName)}</button>
                     <h3 style="display:inline;margin-left:1rem;">Translation Overview — ${escapeHtml(collection.name || collectionName)}</h3>
                 </div>
                 <div style="display:flex;gap:.5rem;align-items:center;">
@@ -4837,7 +4879,7 @@
                                     <span class="coverage-bar-count">${loc.count || 0} / ${items.length}</span>
                                 </div>
                                 <div class="coverage-bar-track">
-                                    <div class="coverage-bar-fill" style="width:${pct}%" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"></div>
+                                    <div class="${pct < 33 ? 'coverage-bar-fill low' : pct < 66 ? 'coverage-bar-fill medium' : 'coverage-bar-fill'}" style="width:${pct}%" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"></div>
                                 </div>
                                 <div class="coverage-bar-pct">${pct}%</div>
                             </div>`;
@@ -4846,7 +4888,17 @@
                 </div>
             </div>
 
-            <!-- Translation Matrix -->
+            
+            <!-- Filter Bar -->
+            <div class="translation-filter-bar" id="trans-filter-bar">
+                <span class="translation-filter-label">Filter:</span>
+                <button class="btn btn-sm translation-filter-btn active" data-filter="all" onclick="filterTranslationMatrix('all')">Alle</button>
+                <button class="btn btn-sm translation-filter-btn" data-filter="untranslated" onclick="filterTranslationMatrix('untranslated')">Nicht übersetzt</button>
+                <button class="btn btn-sm translation-filter-btn" data-filter="outdated" onclick="filterTranslationMatrix('outdated')">Veraltet</button>
+                <button class="btn btn-sm translation-filter-btn" data-filter="complete" onclick="filterTranslationMatrix('complete')">Vollständig</button>
+                <span class="translation-filter-count" id="trans-filter-count"></span>
+            </div>
+<!-- Translation Matrix -->
             <div class="table-scroll-wrapper">
                 <table class="translation-matrix-table">
                     <thead>
@@ -4865,8 +4917,9 @@
 														: items
 																.map((item) => {
 																	const translations = item.translations || {};
+																	const rowStatus = item.overall_status || "complete";
 																	return `
-                                <tr>
+                                <tr data-status="${escapeHtml(rowStatus)}">
                                     <td class="translation-item-title">
                                         <a href="#/collections/${escapeHtml(collectionName)}/entries/${escapeHtml(item.slug)}">${escapeHtml(item.title || item.slug || "Untitled")}</a>
                                     </td>
@@ -4881,10 +4934,14 @@
 																					typeof trans === "object"
 																						? (trans.completion_percent ?? 0)
 																						: 100;
+																				const isOutdated = typeof trans === "object" && trans.is_outdated === true;
 																				const loc = locales[code];
-																				// T2-1: Show in-progress indicator for partial translations
 																				let badgeClass, inner;
-																				if (exists && pct === 100) {
+																				if (isOutdated) {
+																					badgeClass = "translation-status-badge outdated";
+																					inner = `<span class="translation-checkmark">⚠</span>
+                                                       <button class="btn btn-xs btn-link" onclick="event.stopPropagation();editExistingTranslation('${escapeHtml(collectionName)}','${escapeHtml(item.slug)}','${code}')" title="Edit ${escapeHtml(loc.name || code)} — veraltet">Edit</button>`;
+																				} else if (exists && pct === 100) {
 																					badgeClass =
 																						"translation-status-badge exists";
 																					inner = `<span class="translation-checkmark">✓</span>
@@ -4899,8 +4956,11 @@
 																						"translation-status-badge missing";
 																					inner = `<span class="translation-dash">—</span>`;
 																				}
+																				const titleAttr = isOutdated
+																					? `${escapeHtml(loc.name || code)} — Veraltet`
+																					: `${escapeHtml(loc.name || code)} — ${exists ? (pct === 100 ? "Translated" : pct + "% complete") : "Not translated"}`;
 																				return `<td class="translation-cell">
-                                            <span class="${badgeClass}" title="${escapeHtml(loc.name || code)} — ${exists ? (pct === 100 ? "Translated" : pct + "% complete") : "Not translated"}">${inner}</span>
+                                            <span class="${badgeClass}" title="${titleAttr}">${inner}</span>
                                         </td>`;
 																			})
 																			.join("")}
@@ -4916,7 +4976,31 @@
             </div>`;
 
 		contentArea.innerHTML = html;
+
+		// Initialise filter count display
+		filterTranslationMatrix("all");
 	}
+
+	function filterTranslationMatrix(filter) {
+		const rows = document.querySelectorAll(".translation-matrix-table tbody tr[data-status]");
+		let visible = 0;
+		rows.forEach((row) => {
+			const status = row.dataset.status || "complete";
+			const show = filter === "all" || status === filter;
+			row.style.display = show ? "" : "none";
+			if (show) visible++;
+		});
+		// Update active button
+		document.querySelectorAll(".translation-filter-btn").forEach((btn) => {
+			btn.classList.toggle("active", btn.dataset.filter === filter);
+		});
+		// Update count
+		const countEl = document.getElementById("trans-filter-count");
+		if (countEl) {
+			countEl.textContent = filter === "all" ? `${visible} Einträge` : `${visible} gefunden`;
+		}
+	}
+	window.filterTranslationMatrix = filterTranslationMatrix;
 
 	// ── Page Translation Overview Renderer ────────────────────
 
@@ -4929,7 +5013,7 @@
 		const html = `
             <div class="page-list-header">
                 <div>
-                    <button class="btn btn-outline" onclick="router.navigate('#/pages')">← Back to Pages</button>
+                    <button class="btn btn-outline" onclick="router.navigate('/pages')">← Back to Pages</button>
                     <h3 style="display:inline;margin-left:1rem;">Translation Overview — Pages</h3>
                 </div>
                 <div style="display:flex;gap:.5rem;align-items:center;">
@@ -4952,7 +5036,7 @@
                                     <span class="coverage-bar-count">${loc.count || 0} / ${items.length}</span>
                                 </div>
                                 <div class="coverage-bar-track">
-                                    <div class="coverage-bar-fill" style="width:${pct}%" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"></div>
+                                    <div class="${pct < 33 ? 'coverage-bar-fill low' : pct < 66 ? 'coverage-bar-fill medium' : 'coverage-bar-fill'}" style="width:${pct}%" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"></div>
                                 </div>
                                 <div class="coverage-bar-pct">${pct}%</div>
                             </div>`;
@@ -5087,7 +5171,7 @@
 		const items = overview.items || [];
 
 		if (items.length === 0) {
-			showToast("No items to translate.", "info");
+			showToast(i18n.t("toast.no_items_to_translate"), "info");
 			return;
 		}
 
@@ -5096,7 +5180,7 @@
 
 		// Extract collection name from the hash route, not the server URL path
 		const collectionName =
-			type === "entry" ? window.location.hash.split("/")[2] || null : null;
+			type === "entry" ? window.location.pathname.split("/")[2] || null : null;
 
 		let result;
 		if (type === "entry") {
@@ -5166,9 +5250,9 @@
 			);
 		} else if (result?.message?.includes?.("already exists")) {
 			// Translation already exists - open it for editing
-			showToast("Translation exists — opening for editing.", "info");
+			showToast(i18n.t("toast.translation_exists_opening"), "info");
 			router.navigate(
-				"#/collections/" + collectionName + "/entries/" + entrySlug,
+				"/collections/" + collectionName + "/entries/" + entrySlug,
 			);
 			await store.setLocale(targetLocale);
 		} else {
@@ -5186,8 +5270,8 @@
 			renderPageTranslationOverview(overview || {});
 		} else if (result?.message?.includes?.("already exists")) {
 			// Translation already exists - open it for editing
-			showToast("Translation exists — opening for editing.", "info");
-			router.navigate("#/pages/" + pageSlug);
+			showToast(i18n.t("toast.translation_exists_opening"), "info");
+			router.navigate("/pages/" + pageSlug);
 			await store.setLocale(targetLocale);
 		} else {
 			showToast(result?.message || "Failed to create translation.", "error");
@@ -5202,9 +5286,7 @@
 		targetLocale,
 	) => {
 		// Navigate to the entry in the target locale
-		router.navigate(
-			"#/collections/" + collectionName + "/entries/" + entrySlug,
-		);
+		router.navigate("/collections/" + collectionName + "/entries/" + entrySlug);
 		await store.setLocale(targetLocale);
 	};
 
@@ -5321,7 +5403,7 @@
 		const html = `
             <div class="page-list-header">
                 <div>
-                    <button class="btn btn-outline" onclick="router.navigate('#/collections/${escapeHtml(collectionName)}')">← Back to ${escapeHtml(collectionName)}</button>
+                    <button class="btn btn-outline" onclick="router.navigate('/collections/${escapeHtml(collectionName)}')">← Back to ${escapeHtml(collectionName)}</button>
                     <h3 style="display:inline;margin-left:1rem;">Blueprint Editor</h3>
                 </div>
                 <div style="display:flex;gap:.5rem;">
@@ -5817,7 +5899,7 @@
 			renderFieldConfigPanel(field, index);
 		initDragAndDrop();
 
-		showToast("Field updated.", "success", 2000);
+		showToast(i18n.t("toast.field_updated"), "success", 2000);
 	};
 
 	/**
@@ -5827,7 +5909,13 @@
 		const field = blueprintState.fields[index];
 		if (!field) return;
 
-		if (!(await showConfirm(`Remove field "${field.label || field.name}"?`)))
+		if (
+			!(await showConfirm(
+				i18n
+					.t("confirm.remove_field")
+					.replace("{name}", field.label || field.name),
+			))
+		)
 			return;
 
 		blueprintState.fields.splice(index, 1);
@@ -6022,7 +6110,7 @@
 			);
 
 			if (result?.success) {
-				showToast("Blueprint saved successfully.", "success");
+				showToast(i18n.t("toast.blueprint_saved"), "success");
 				// Reload collection to get fresh data
 				await store.loadCollection(collectionName);
 			} else {
@@ -6486,7 +6574,7 @@
 						"success",
 					);
 				}
-				router.navigate("#/collections/" + collectionName);
+				router.navigate("/collections/" + collectionName);
 			} else {
 				// Display validation errors
 				const message = result?.message || "Operation failed.";
@@ -6519,8 +6607,8 @@
 			const result = await store.deleteEntry(collectionName, entryId);
 			if (result?.success) {
 				showToast(`Entry "${entryId}" deleted.`, "success");
-				const targetHash = "#/collections/" + collectionName;
-				if (window.location.hash === targetHash) {
+				const targetHash = "/collections/" + collectionName;
+				if (window.location.pathname === targetHash) {
 					// Already on the list — navigate won't fire hashchange, force refresh
 					await router.refresh();
 				} else {
@@ -6553,7 +6641,7 @@
 					`Entry duplicated as "${result.data?.title || newTitle}".`,
 					"success",
 				);
-				router.navigate("#/collections/" + collectionName);
+				router.navigate("/collections/" + collectionName);
 			} else {
 				showToast(result?.message || "Failed to duplicate entry.", "error");
 			}
@@ -6615,7 +6703,7 @@
 
 			contentArea.insertAdjacentHTML("beforeend", html);
 		} catch (err) {
-			showToast("Failed to load revision history.", "error");
+			showToast(i18n.t("toast.failed_load_revisions"), "error");
 		} finally {
 			hideLoading();
 		}
@@ -6682,7 +6770,7 @@
 
 			contentArea.insertAdjacentHTML("beforeend", html);
 		} catch (err) {
-			showToast("Failed to load page revision history.", "error");
+			showToast(i18n.t("toast.failed_load_page_revisions"), "error");
 		} finally {
 			hideLoading();
 		}
@@ -6702,15 +6790,18 @@
 		try {
 			const res = await api.restorePageRevision(pageSlug, revisionId);
 			if (res?.success) {
-				showToast("Page revision restored successfully.", "success");
+				showToast(i18n.t("toast.page_revision_restored"), "success");
 				closeRevisionHistory();
 				// Refresh the page by navigating back to its route
-				router.navigate("#/pages/" + pageSlug);
+				router.navigate("/pages/" + pageSlug);
 			} else {
-				showToast(res?.message || "Failed to restore revision.", "error");
+				showToast(
+					res?.message || i18n.t("toast.failed_restore_revision"),
+					"error",
+				);
 			}
 		} catch (err) {
-			showToast("Failed to restore revision.", "error");
+			showToast(i18n.t("toast.failed_restore_revision"), "error");
 		} finally {
 			hideLoading();
 		}
@@ -6731,17 +6822,20 @@
 				revisionId,
 			);
 			if (result?.success) {
-				showToast("Revision restored successfully.", "success");
+				showToast(i18n.t("toast.revision_restored"), "success");
 				closeRevisionHistory();
 				// reload the entry editor
 				router.navigate(
-					"#/collections/" + collectionName + "/entries/" + entryId,
+					"/collections/" + collectionName + "/entries/" + entryId,
 				);
 			} else {
-				showToast(result?.message || "Failed to restore revision.", "error");
+				showToast(
+					result?.message || i18n.t("toast.failed_restore_revision"),
+					"error",
+				);
 			}
 		} catch (err) {
-			showToast("Failed to restore revision.", "error");
+			showToast(i18n.t("toast.failed_restore_revision"), "error");
 		} finally {
 			hideLoading();
 		}
@@ -7178,7 +7272,7 @@
 			overlay = document.createElement("div");
 			overlay.className = "loading-overlay";
 			overlay.setAttribute("role", "status");
-			overlay.setAttribute("aria-label", "Loading");
+			overlay.setAttribute("aria-label", i18n.t("panel.loading"));
 
 			let cancelButton = "";
 			if (withCancel) {
@@ -7221,7 +7315,7 @@
 			btn.classList.add("copied");
 			const originalHtml = btn.innerHTML;
 			btn.innerHTML = icon("check", 18);
-			showToast("URL copied to clipboard.", "success", 2000);
+			showToast(i18n.t("toast.url_copied"), "success", 2000);
 			setTimeout(() => {
 				btn.classList.remove("copied");
 				btn.innerHTML = originalHtml;
@@ -7235,7 +7329,7 @@
 			document.execCommand("copy");
 			document.body.removeChild(textarea);
 			btn.classList.add("copied");
-			showToast("URL copied to clipboard.", "success", 2000);
+			showToast(i18n.t("toast.url_copied"), "success", 2000);
 			setTimeout(() => btn.classList.remove("copied"), 1500);
 		}
 	};
@@ -7255,7 +7349,7 @@
 			const result = await store.deleteCollection(name);
 			if (result?.success) {
 				showToast(`Collection "${name}" deleted.`, "success");
-				router.navigate("#/collections");
+				router.navigate("/collections");
 			} else {
 				showToast(result?.message || "Failed to delete collection.", "error");
 			}
@@ -7331,8 +7425,8 @@
 			const result = await store.updateCollection(name, data);
 			closeCollectionSettings();
 			if (result?.success) {
-				showToast("Collection settings saved.", "success");
-				router.navigate("#/collections");
+				showToast(i18n.t("toast.collection_settings_saved"), "success");
+				router.navigate("/collections");
 			} else {
 				showToast(result?.message || "Failed to save settings.", "error");
 			}
@@ -7391,19 +7485,19 @@
 			.toLowerCase()
 			.replace(/[^a-z0-9-]/g, "-");
 		if (trimmed === name) {
-			showToast("New name must be different from original.", "error");
+			showToast(i18n.t("toast.new_name_different"), "error");
 			return;
 		}
 		try {
 			const result = await store.duplicateCollection(name, trimmed);
 			if (result?.success) {
 				showToast(`Collection "${trimmed}" created.`, "success");
-				router.navigate("#/collections");
+				router.navigate("/collections");
 			} else {
 				showToast(result?.error || "Failed to duplicate collection.", "error");
 			}
 		} catch (err) {
-			showToast("Failed to duplicate collection.", "error");
+			showToast(i18n.t("toast.failed_duplicate_collection"), "error");
 		}
 	};
 
@@ -7908,14 +8002,8 @@
 			initGlobalSearch();
 			initLocaleSwitcher();
 			checkForUpdateNotification();
-			const hash = window.location.hash;
-			if (!hash || hash === "#" || hash === "#/") {
-				router.navigate("#/dashboard");
-			}
-			router.start();
 		} else {
 			showLogin();
-			router.start();
 		}
 	}
 
@@ -8077,7 +8165,7 @@
 				const collection = item.dataset.collection;
 				const slug = item.dataset.slug;
 				// Navigate to the entry edit view
-				router.navigate(`#/collections/${collection}/entries/${slug}`);
+				router.navigate(`/collections/${collection}/entries/${slug}`);
 				document.getElementById("global-search").value = "";
 				container.style.display = "none";
 			});
@@ -8131,7 +8219,7 @@
 			showLoading();
 			await api.post(api.path("/api/plugins/activate.php"), { slug });
 			showToast(`Plugin "${slug}" activated`, "success");
-			location.hash = "#/plugins";
+			router.navigate("#/plugins");
 		} catch (err) {
 			showToast(err.message || "Failed to activate plugin", "error");
 		} finally {
@@ -8144,7 +8232,7 @@
 			showLoading();
 			await api.post(api.path("/api/plugins/deactivate.php"), { slug });
 			showToast(`Plugin "${slug}" deactivated`, "success");
-			location.hash = "#/plugins";
+			router.navigate("#/plugins");
 		} catch (err) {
 			showToast(err.message || "Failed to deactivate plugin", "error");
 		} finally {
@@ -8163,7 +8251,7 @@
 			showLoading();
 			await api.post(api.path("/api/plugins/delete.php"), { slug });
 			showToast(`Plugin "${name}" deleted`, "success");
-			location.hash = "#/plugins";
+			router.navigate("#/plugins");
 		} catch (err) {
 			showToast(err.message || "Failed to delete plugin", "error");
 		} finally {
@@ -8195,7 +8283,7 @@
 					'<div class="alert alert-success"><strong>Up to date!</strong> You are running the latest version.</div>';
 			}
 		} catch (err) {
-			statusEl.innerHTML = `<div class="alert alert-error">Failed to check for updates: ${escapeHtml(err.message)}</div>`;
+			statusEl.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_check_updates", { error: err.message }))}</div>`;
 		}
 	};
 
@@ -8217,7 +8305,7 @@
                 </div>
             `;
 		} catch (err) {
-			statusEl.innerHTML = `<div class="alert alert-error">Failed to download update: ${escapeHtml(err.message)}</div>`;
+			statusEl.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_download_update", { error: err.message }))}</div>`;
 		}
 	};
 
@@ -8241,20 +8329,20 @@
                 <div class="alert alert-success">
                     <strong>Update applied successfully!</strong> Version ${escapeHtml(version)} is now installed.
                     <br><br>
-                    <button class="btn btn-primary" onclick="location.hash='#/updates'">Refresh Page</button>
+                    <button class="btn btn-primary" onclick="window.location.pathname='/updates'">Refresh Page</button>
                 </div>
             `;
 		} catch (err) {
-			statusEl.innerHTML = `<div class="alert alert-error">Failed to apply update: ${escapeHtml(err.message)}</div>`;
+			statusEl.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_apply_update", { error: err.message }))}</div>`;
 		}
 	};
 
 	// =====================
 	// Plugins Page
 	// =====================
-	router.register("#/plugins", async () => {
+	router.register("/plugins", async () => {
 		setActiveNav("plugins");
-		pageTitle.textContent = "Plugins";
+		pageTitle.textContent = i18n.t("page.plugins");
 		setBreadcrumbs([]);
 		showLoading();
 
@@ -8262,7 +8350,7 @@
 			const data = await api.get(api.path("/api/plugins/index.php"));
 
 			const plugins = data.plugins || [];
-			const cmsVersion = data.cms_version || 'unknown';
+			const cmsVersion = data.cms_version || "unknown";
 
 			let html = `
                 <div class="page-list-header">
@@ -8314,15 +8402,15 @@
 
 			contentArea.innerHTML = html;
 		} catch (err) {
-			contentArea.innerHTML = `<div class="alert alert-error">Failed to load plugins: ${escapeHtml(err.message)}</div>`;
+			contentArea.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_plugins", { error: err.message }))}</div>`;
 		} finally {
 			hideLoading();
 		}
 	});
 
-	router.register("#/updates", async () => {
+	router.register("/updates", async () => {
 		setActiveNav("updates");
-		pageTitle.textContent = "Updates";
+		pageTitle.textContent = i18n.t("page.updates");
 		setBreadcrumbs([{ label: "Updates" }]);
 		contentArea.innerHTML = `
 			<div class="page-list-header">
@@ -8335,9 +8423,197 @@
 		await window.checkForUpdates();
 	});
 
+	// ── Password Change ─────────────────────────────────────
+
+	window.changePassword = async () => {
+		const currentPassword = document.getElementById("current-password").value;
+		const newPassword = document.getElementById("new-password").value;
+		const confirmPassword = document.getElementById("confirm-password").value;
+
+		if (!currentPassword || !newPassword || !confirmPassword) {
+			showToast(i18n.t("toast.all_fields_required"), "error");
+			return;
+		}
+
+		if (newPassword !== confirmPassword) {
+			showToast(i18n.t("toast.passwords_do_not_match"), "error");
+			return;
+		}
+
+		showLoading();
+		try {
+			const result = await store.changePassword(
+				currentPassword,
+				newPassword,
+				confirmPassword,
+			);
+			if (result?.success) {
+				showToast(i18n.t("toast.password_changed"), "success");
+				router.navigate("/dashboard");
+			} else {
+				showToast(
+					result?.message || i18n.t("error.failed_change_password"),
+					"error",
+				);
+			}
+		} finally {
+			hideLoading();
+		}
+	};
+
+	window.renderChangePasswordPage = async () => {
+		setActiveNav("change-password");
+		pageTitle.textContent = i18n.t("page.change_password");
+		setBreadcrumbs([{ label: i18n.t("page.change_password") }]);
+
+		contentArea.innerHTML = `
+			<div class="card">
+				<div class="card-header">
+					<h3>${i18n.t("page.change_password")}</h3>
+				</div>
+				<div class="card-body">
+					<form id="change-password-form" onsubmit="event.preventDefault(); window.changePassword();">
+						<div class="form-group">
+							<label for="current-password">${i18n.t("form.current_password")}</label>
+							<input type="password" id="current-password" required autocomplete="current-password">
+						</div>
+						<div class="form-group">
+							<label for="new-password">${i18n.t("form.new_password")}</label>
+							<input type="password" id="new-password" required autocomplete="new-password" minlength="8">
+							<small class="form-text">${i18n.t("form.password_requirements")}</small>
+						</div>
+						<div class="form-group">
+							<label for="confirm-password">${i18n.t("form.confirm_password")}</label>
+							<input type="password" id="confirm-password" required autocomplete="new-password">
+						</div>
+						<div class="form-actions">
+							<button type="submit" class="btn btn-primary">${i18n.t("form.change_password")}</button>
+						</div>
+					</form>
+				</div>
+			</div>
+		`;
+	};
+
+	// ── Register Routes ─────────────────────────────────────
+
+	const initRoutes = async () => {
+		setActiveNav("dashboard");
+
+		// Redirect users who need to change their password
+		if (window.cms_is_logged_in && window.cms_needs_password_change) {
+			setTimeout(() => {
+				router.navigate("/change-password");
+			}, 100);
+		}
+
+		router.register("/dashboard", async () => {
+			setActiveNav("dashboard");
+			pageTitle.textContent = i18n.t("page.dashboard");
+			setBreadcrumbs([{ label: i18n.t("page.dashboard") }]);
+			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.dashboard_welcome", { username: window.cms_username })}</div>`;
+		});
+
+		router.register("/change-password", window.renderChangePasswordPage);
+
+		router.register("/blueprints", async () => {
+			setActiveNav("blueprints");
+			pageTitle.textContent = i18n.t("page.blueprints");
+			setBreadcrumbs([{ label: i18n.t("page.blueprints") }]);
+			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.blueprints_desc")}</div>`;
+		});
+
+		router.register("/users", async () => {
+			setActiveNav("users");
+			pageTitle.textContent = i18n.t("page.users");
+			setBreadcrumbs([{ label: i18n.t("page.users") }]);
+			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.users_desc")}</div>`;
+		});
+
+		router.register("/pages", async () => {
+			setActiveNav("pages");
+			pageTitle.textContent = i18n.t("page.pages");
+			setBreadcrumbs([{ label: i18n.t("page.pages") }]);
+			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.pages_desc")}</div>`;
+		});
+
+		router.register("/pages/create", async () => {
+			setActiveNav("pages");
+			pageTitle.textContent = i18n.t("page.create_page");
+			setBreadcrumbs([
+				{ label: i18n.t("page.pages"), url: "#/pages" },
+				{ label: i18n.t("page.create_page") },
+			]);
+			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.create_page_desc")}</div>`;
+		});
+
+		router.register("/pages/translations", async () => {
+			setActiveNav("pages");
+			pageTitle.textContent = i18n.t("page.translations");
+			setBreadcrumbs([
+				{ label: i18n.t("page.pages"), url: "#/pages" },
+				{ label: i18n.t("page.translations") },
+			]);
+			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.translations_desc")}</div>`;
+		});
+
+		router.register("/pages/:slug", async ({ slug }) => {
+			setActiveNav("pages");
+			pageTitle.textContent = i18n.t("page.edit_page");
+			setBreadcrumbs([
+				{ label: i18n.t("page.pages"), url: "#/pages" },
+				{ label: slug },
+			]);
+			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.edit_page_desc", { slug })}</div>`;
+		});
+
+		router.register("/files", async () => {
+			setActiveNav("files");
+			pageTitle.textContent = i18n.t("page.files");
+			setBreadcrumbs([{ label: i18n.t("page.files") }]);
+			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.files_desc")}</div>`;
+		});
+
+		router.register("/trash", async () => {
+			setActiveNav("trash");
+			pageTitle.textContent = i18n.t("page.trash");
+			setBreadcrumbs([{ label: i18n.t("page.trash") }]);
+			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.trash_desc")}</div>`;
+		});
+
+		router.register("/site", async () => {
+			setActiveNav("site");
+			pageTitle.textContent = i18n.t("page.site_settings");
+			setBreadcrumbs([{ label: i18n.t("page.site_settings") }]);
+			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.site_settings_desc")}</div>`;
+		});
+
+		router.register("/plugins", async () => {
+			setActiveNav("plugins");
+			pageTitle.textContent = i18n.t("page.plugins");
+			setBreadcrumbs([{ label: i18n.t("page.plugins") }]);
+			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.plugins_desc")}</div>`;
+		});
+
+		router.register("/updates", async () => {
+			setActiveNav("updates");
+			pageTitle.textContent = i18n.t("page.updates");
+			setBreadcrumbs([{ label: i18n.t("page.updates") }]);
+			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.updates_desc")}</div>`;
+		});
+
+		// Handle initial route
+		router.handleRoute();
+	};
+
 	if (document.readyState === "loading") {
-		document.addEventListener("DOMContentLoaded", init);
+		document.addEventListener("DOMContentLoaded", async () => {
+			await initRoutes();
+			init();
+		});
 	} else {
+		// DOM already ready — run initRoutes synchronously first
+		initRoutes();
 		init();
 	}
 })();

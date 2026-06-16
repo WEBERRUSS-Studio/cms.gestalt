@@ -23,7 +23,7 @@ if ($request->method() !== 'POST') {
 
 Csrf::require();
 
-// Validate and sanitize input using validator class
+// Validate input using unified validator pattern
 $validator = new Validator([
     'slug'     => $request->post('slug', ''),
     'title'    => $request->post('title', ''),
@@ -35,12 +35,7 @@ $validator = new Validator([
     'content'  => [],
     'template' => ['maxLength:50'],
 ]);
-
-if ($validator->fails()) {
-    http_response_code(400);
-    echo json_encode($validator->toJsonResponse());
-    exit;
-}
+$validator->validateOrExit(400);
 
 // Sanitize inputs
 $slug     = Sanitizer::slug($request->post('slug', ''));
@@ -48,23 +43,12 @@ $title    = Sanitizer::string($request->post('title', ''), 255);
 $content  = Sanitizer::html($request->post('content', ''));
 $template = Sanitizer::string($request->post('template', 'default'), 50);
 
-if ($slug === '') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Slug is required.',
-        'errors'  => ['slug' => 'A unique slug is required.'],
-    ]);
-    exit;
-}
-
 // Final slug sanitization
 $slug = preg_replace('/[^a-z0-9_-]/', '-', strtolower($slug));
 $slug = trim($slug, '-');
 
 if ($slug === '') {
-    http_response_code(400);
-    echo json_encode(['success' => false, 'message' => 'Invalid slug.']);
+    JsonResponse::error('Invalid slug.', ['slug' => 'A unique slug is required.'], 400);
     exit;
 }
 
@@ -93,14 +77,12 @@ $dirName = $prefix . '.' . $slug;
 $contentDir = CONTENT_DIR . '/' . $dirName;
 
 if (is_dir($contentDir)) {
-    http_response_code(409);
-    echo json_encode(['success' => false, 'message' => 'A page with this slug already exists.']);
+    JsonResponse::conflict('A page with this slug already exists.');
     exit;
 }
 
 if (!mkdir($contentDir, 0755, true)) {
-    http_response_code(500);
-    echo json_encode(['success' => false, 'message' => 'Failed to create page directory. Check file permissions.']);
+    JsonResponse::error('Failed to create page directory. Check file permissions.', httpCode: 500);
     exit;
 }
 
@@ -112,8 +94,7 @@ $success = $newPage->save([
     'content'  => $content,
 ]);
 if (!$success) {
-    http_response_code(500);
-    echo json_encode(['success' => false, 'message' => 'Failed to save page to disk. Check file permissions.']);
+    JsonResponse::error('Failed to save page to disk. Check file permissions.', httpCode: 500);
     exit;
 }
 

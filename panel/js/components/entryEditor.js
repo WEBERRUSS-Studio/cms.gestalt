@@ -231,16 +231,18 @@
 			}
 		}
 
+		const splitViewActive = isTranslation && localStorage.getItem("gestalt.splitView") === "true";
+
 		return `
-            <div class="editor-container">
+            <div class="editor-container${splitViewActive ? " split-view" : ""}">
                 <div class="editor-header">
                     <div>
-                        <button class="btn btn-outline" onclick="router.navigate('#/collections/${escapeHtml(collectionName)}')">← Back to ${escapeHtml(collectionName)}</button>
+                        <button class="btn btn-outline" onclick="router.navigate('/collections/${escapeHtml(collectionName)}')">← Back to ${escapeHtml(collectionName)}</button>
                     </div>
                     <div style="display:flex;gap:.5rem;">
                         ${
 													entryId
-														? `<a href="index.php#/collections/${escapeHtml(collectionName)}/${escapeHtml(entryId)}" target="_blank" class="btn btn-outline" title="Preview on frontend">
+														? `<a href="index.php/collections/${escapeHtml(collectionName)}/${escapeHtml(entryId)}" target="_blank" class="btn btn-outline" title="Preview on frontend">
                             ${icon("external-link", 14)}
                             Preview
                         </a>`
@@ -254,6 +256,7 @@
                         </button>`
 														: ""
 												}
+                        ${isTranslation ? `<button class="btn btn-outline" id="split-view-btn" onclick="TranslationUX.toggleSplitView()" title="Source und Übersetzung nebeneinander">⬛ Split</button>` : ""}
                         <button class="btn btn-outline" id="copy-default-btn" onclick="TranslationUX.copyFromDefaultLocale()" title="Copy fields from default locale" style="display:none">Copy from Default</button>
                         <button class="btn btn-success" id="save-entry-btn">Save Entry</button>
                     </div>
@@ -289,13 +292,18 @@
 			const trans = translations[locale.code] || {};
 			const exists = trans.exists === true;
 			const isActive = locale.code === currentLocale;
+			const isOutdated = trans.is_outdated === true;
 
-			// Three-state status: translated (100%), in-progress (partial), missing
+			// Four-state status: outdated, translated (100%), in-progress (partial), missing
 			let statusClass,
 				indicator,
 				statusText,
 				tabProgress = "";
-			if (exists) {
+			if (isOutdated && !isActive) {
+				statusClass = "outdated";
+				indicator = "⚠";
+				statusText = "Veraltet — Quelle hat sich geändert";
+			} else if (exists) {
 				// T4-1: Show progress on all locale tabs using completion_percent from API
 				const pct = isActive
 					? currentProgress.percent
@@ -420,7 +428,7 @@
 			setTimeout(() => input.classList.remove("modified"), 1000);
 			input.dispatchEvent(new Event("input", { bubbles: true }));
 			input.dispatchEvent(new Event("change", { bubbles: true }));
-			showToast("Copied from source", "success", 1500);
+			showToast(i18n.t("translation.copied_from_source"), "success", 1500);
 			updateTranslationProgress();
 		}
 	}
@@ -454,7 +462,13 @@
 		});
 
 		if (copied > 0) {
-			showToast(`Copied ${copied} field(s) from source`, "success", 2000);
+			showToast(
+				i18n
+					.t("translation.copied_fields_from_source")
+					.replace("{count}", copied),
+				"success",
+				2000,
+			);
 			updateTranslationProgress();
 		}
 	}
@@ -507,9 +521,7 @@
 	 */
 	async function switchEntryLocale(_collectionName, _entryId, targetLocale) {
 		if (window._isDirty && !window._saveInProgress) {
-			if (
-				!(await showConfirm("You have unsaved changes. Switch locale anyway?"))
-			) {
+			if (!(await showConfirm(i18n.t("confirm.unsaved_changes_locale")))) {
 				return;
 			}
 		}
@@ -522,18 +534,16 @@
 		const timeout = setTimeout(() => {
 			timedOut = true;
 			hideLoading();
-			showToast(
-				"Locale switch is taking longer than expected. Please wait...",
-				"warning",
-				5000,
-			);
+			showToast(i18n.t("loading.long_wait"), "warning", 5000);
 		}, 5000);
 
 		try {
 			const ok = await store.setLocale(targetLocale);
 			if (ok === false) {
 				showToast(
-					`Cannot switch to "${targetLocale}" — please reload the page.`,
+					i18n
+						.t("toast.locale_switch_failed")
+						.replace("{locale}", targetLocale),
 					"warning",
 					4000,
 				);
@@ -564,6 +574,24 @@
 	}
 
 	/**
+		} finally {
+			clearTimeout(timeout);
+			if (!timedOut) hideLoading();
+		}
+	}
+
+	/**
+	 * Navigate back to the previous locale (T0-5).
+	 */
+	async function backToPreviousLocale(collectionName, entryId) {
+		if (!_previousLocaleCode) return;
+		const target = _previousLocaleCode;
+		_previousLocaleCode = null;
+		// Re-use switch logic
+		await switchEntryLocale(collectionName, entryId, target);
+	}
+
+	/**
 	 * Switch entry locale with create - creates a translation if missing, then switches.
 	 */
 	async function switchEntryLocaleWithCreate(
@@ -572,9 +600,7 @@
 		targetLocale,
 	) {
 		if (window._isDirty && !window._saveInProgress) {
-			if (
-				!(await showConfirm("You have unsaved changes. Switch locale anyway?"))
-			) {
+			if (!(await showConfirm(i18n.t("confirm.unsaved_changes_locale")))) {
 				return;
 			}
 		}
@@ -587,11 +613,7 @@
 		const timeout = setTimeout(() => {
 			timedOut = true;
 			hideLoading();
-			showToast(
-				"Creating translation is taking longer than expected. Please wait...",
-				"warning",
-				5000,
-			);
+			showToast(i18n.t("loading.long_wait"), "warning", 5000);
 		}, 5000);
 
 		try {
@@ -601,10 +623,14 @@
 				targetLocale,
 			);
 			if (result?.success) {
-				showToast(`Translation for ${targetLocale} created.`, "success", 2000);
+				showToast(
+					i18n.t("toast.translation_created").replace("{locale}", targetLocale),
+					"success",
+					2000,
+				);
 				await store.setLocale(targetLocale);
 			} else if (result?.message?.includes?.("already exists")) {
-				showToast("Translation exists — opening for editing.", "info");
+				showToast(i18n.t("toast.translation_exists_opening"), "info");
 				await store.setLocale(targetLocale);
 			} else {
 				// ER-1: Actionable error message for failed translation
@@ -634,7 +660,7 @@
 	async function copyFromDefaultLocale() {
 		const defaultEntry = store.get("defaultEntry");
 		if (!defaultEntry) {
-			showToast("No default locale entry found.", "error");
+			showToast(i18n.t("translation.no_default_entry"), "error");
 			return;
 		}
 
@@ -665,7 +691,7 @@
 			);
 			updateTranslationProgress();
 		} else {
-			showToast("No fields to copy.", "info");
+			showToast(i18n.t("translation.no_fields_to_copy"), "info");
 		}
 	}
 
@@ -744,7 +770,7 @@
 		// Update header text
 		const headerEl = indicator.querySelector("p strong");
 		if (headerEl) {
-			headerEl.textContent = "Missing in " + currentLocale + ":";
+			headerEl.textContent = i18n.t("translation.missing_in", {locale: currentLocale});
 		}
 	}
 
@@ -811,11 +837,26 @@
 
 	// ── Expose Public API ────────────────────────────────────
 
+	function toggleSplitView() {
+		const container = document.querySelector(".editor-container");
+		if (!container) return;
+		const isActive = container.classList.toggle("split-view");
+		localStorage.setItem("gestalt.splitView", isActive ? "true" : "false");
+		const btn = document.getElementById("split-view-btn");
+		if (btn) btn.classList.toggle("active", isActive);
+		// Ensure source panel is visible in split view
+		if (isActive) {
+			const srcPanel = document.getElementById("translation-source-panel");
+			if (srcPanel) srcPanel.style.display = "";
+		}
+	}
+
 	window.TranslationUX = {
 		renderEntryForm,
 		renderEntryLocaleTabs,
 		toggleSourcePanel,
 		toggleReferencePanel,
+		toggleSplitView,
 		copyFieldSource,
 		copyAllFromSource,
 		updateTranslationProgress,

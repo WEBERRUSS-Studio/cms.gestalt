@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Security
+
+#### Fixed (Security)
+
+- **Auth, CSRF, rate limiter, sanitizer hardening** — Multiple security improvements across core security modules including session handling, resource permissions, password policies, CSRF token rotation, and input sanitization.
+
+#### Fixed (API)
+
+- **Resource-based permissions on API endpoints** ([`api/collections/*.php`](api/collections/*.php), [`api/entries/*.php`](api/entries/*.php)) — Added `Auth::requireResourcePermission()` checks to all collection and entry endpoints. Non-admin users can now only access configured resources.
+- **Global API rate limiting** ([`api/bootstrap.php`](api/bootstrap.php)) — Added defense-in-depth rate limiting for all API endpoints via bootstrap, excluding login/logout.
+
 ### Fixed — Entry Creation API Error
 
 #### Fixed (API)
@@ -15,6 +26,26 @@ All notable changes to this project will be documented in this file.
 #### Fixed (Panel)
 
 - **Literal `\n` causing syntax error** ([`panel/js/app.js`](panel/js/app.js)) — Line 1571 contained a literal backslash-n (`\n`) instead of a real newline in the `renderBlockEditForm()` function declaration. This caused a `SyntaxError` that prevented the entire app.js IIFE from executing, leaving both `#login-screen` and `#app` at `display: none` — resulting in a completely blank admin panel.
+
+### Panel — Password Change & marked.js
+
+#### Added (Panel)
+
+- **Password change flow** ([`panel/js/app.js`](panel/js/app.js), [`panel/js/store.js`](panel/js/store.js), [`panel/js/api.js`](panel/js/api.js)) — Users can now change their password from the panel. Default-password users are forced to change on first login.
+
+#### Changed (Panel)
+
+- **Localize marked.js** ([`panel/index.php`](panel/index.php)) — Switched from CDN to local `marked.min.js` for offline support.
+
+#### Added (i18n)
+
+- **Password change and page descriptions** ([`site/translations/de.json`](site/translations/de.json), [`site/translations/en.json`](site/translations/en.json)) — Added translations for password change UI and page descriptions across all panel pages.
+
+#### Added
+
+- **Password change API endpoint** ([`api/users/change-password.php`](api/users/change-password.php)) — Backend endpoint for the panel password change flow.
+- **Project roadmap** ([`docs/roadmap.md`](docs/roadmap.md)) — Added project roadmap documentation.
+- **Local marked.js** ([`panel/js/marked.min.js`](panel/js/marked.min.js)) — Local copy of marked.js for offline markdown rendering support.
 
 ### Code Quality & Security Fixes
 
@@ -489,6 +520,21 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 
 - **Panel** (`panel/js/icons.js`) — fixed "TypeError: children.map is not a function" error when rendering icons on #/files and #/collections routes; added proper Array.isArray() guards to ensure children is always treated as an array before calling .map()
+
+### Added — Translation UX Improvements
+
+#### Added (Panel)
+
+- **Split-view translation editor** (`panel/js/components/entryEditor.js`, `panel/css/admin.css`) — Toggle side-by-side source and translation view with the "Split" button. Layout uses CSS Grid with sticky source panel. Responsive: stacks vertically below 900px.
+- **Outdated translation detection** (`panel/js/app.js`, `panel/js/components/entryEditor.js`) — Locale tabs and translation matrix now show four states: outdated (⚠), translated (●), in-progress (◐), and missing (—). Outdated status comes from `is_outdated` flag in the API response. Warning styles use amber/orange color variables.
+- **Translation matrix filter bar** (`panel/js/app.js`, `panel/css/admin.css`) — Filter rows by status: all, untranslated, outdated, or complete. Active filter highlighted with color-coded button. Row count displayed in German ("Einträge" / "gefunden").
+- **Color-coded coverage bars** (`panel/js/app.js`, `panel/css/admin.css`) — Coverage progress bars now use green (≥66%), amber (33–65%), and red (<33%) fill colors based on completion percentage.
+
+#### Added (API)
+
+- **AI translation service** (`api/entries/ai-translate.php`, `core/translation/TranslationProvider.php`, `core/translation/TranslationService.php`) — Backend service for AI-powered translation of entry fields. Configurable provider (DeepL, OpenAI) via `translation.provider` and `translation.api_key` in `site/config.php`.
+- **DeepL translation provider** (`core/translation/providers/DeepLProvider.php`) — DeepL API integration for neural machine translation. Supports auto-detection and target locale specification.
+- **OpenAI translation provider** (`core/translation/providers/OpenAIProvider.php`) — OpenAI API integration for translation via GPT models. Falls back to DeepL if no OpenAI key is configured.
 
 ## [1.1.0] - 2026-05-31
 

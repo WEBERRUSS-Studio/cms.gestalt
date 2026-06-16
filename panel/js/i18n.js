@@ -140,6 +140,26 @@ class I18n {
 				}
 			}
 		});
+
+		// Translate elements where textContent equals an i18n key
+		// (handles keys rendered as textContent that weren't originally data-i18n)
+		document.querySelectorAll("[data-i18n-key]").forEach((el) => {
+			const key = el.getAttribute("data-i18n-key");
+			if (key) {
+				el.textContent = this.t(key);
+			}
+		});
+	}
+
+	/**
+	 * Translate a key with placeholder interpolation.
+	 * Alias for t() — exported for convenience in templates.
+	 * @param {string} key - The translation key.
+	 * @param {Object} [params={}] - Optional params for {placeholder} substitution.
+	 * @returns {string} The translated string.
+	 */
+	translate(key, params = {}) {
+		return this.t(key, params);
 	}
 
 	// ── Private Methods ──────────────────────────────────────

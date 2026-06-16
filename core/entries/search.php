@@ -62,6 +62,13 @@ class Search
     protected bool $publishedOnly = true;
 
     /**
+     * Programmatic filters from addFilter() or fromQuery().
+     *
+     * @var array<int, array{field: string, operator: string, value: mixed}>
+     */
+    protected array $filters = [];
+
+    /**
      * Create a new Search instance.
      *
      * @param array<int, collection> $collections Collections to search across.
@@ -194,6 +201,47 @@ class Search
     }
 
     /**
+     * Add a programmatic filter.
+     *
+     * @param string $field The field name to filter on.
+     * @param string $operator The comparison operator (=, !=, >, <, >=, <=, in, not_in, contains).
+     * @param mixed $value The value to compare against.
+     * @return self
+     */
+    public function addFilter(string $field, string $operator, mixed $value): self
+    {
+        $this->filters[] = [
+            'field' => strtolower(trim($field)),
+            'operator' => strtolower(trim($operator)),
+            'value' => $value,
+        ];
+        return $this;
+    }
+
+    /**
+     * Parse a query string and apply filters.
+     *
+     * @param string $queryString The query string (e.g., "status=published&date>2024-01-01").
+     * @return self
+     */
+    public function fromQuery(string $queryString): self
+    {
+        $parsed = QueryParser::parse($queryString);
+
+        // Set search term if present
+        if ($parsed['term'] !== '') {
+            $this->query($parsed['term']);
+        }
+
+        // Apply filters
+        foreach ($parsed['filters'] as $filter) {
+            $this->addFilter($filter['field'], $filter['operator'], $filter['value']);
+        }
+
+        return $this;
+    }
+
+    /**
      * Perform the search across all added collections.
      *
      * @return SearchResults The search results with relevance scores.
@@ -251,6 +299,11 @@ class Search
                     } else {
                         continue; // Skip entries without dates when filtering by date range
                     }
+                }
+
+                // Apply programmatic filters
+                if (!$this->applyFilters($entry)) {
+                    continue;
                 }
 
                 // Calculate relevance score
@@ -412,6 +465,97 @@ class Search
 
         // Normalize to max 100
         return min(100.0, $score);
+    }
+
+    /**
+     * Apply programmatic filters to an entry.
+     */
+    private function applyFilters(Entry $entry): bool
+    {
+        foreach ($this->filters as $filter) {
+            $field = $filter['field'];
+            $operator = $filter['operator'];
+            $value = $filter['value'];
+
+            $entryValue = $entry->get($field, '');
+
+            if (!self::evaluateFilter($entryValue, $operator, $value)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Evaluate a single filter condition.
+     */
+    private static function evaluateFilter(mixed $entryValue, string $operator, mixed $filterValue): bool
+    {
+        // Handle 'in' and 'not_in' operators (filterValue is array)
+        if (in_array($operator, ['in', 'not_in'], true) && is_array($filterValue)) {
+            $entryStr = (string) $entryValue;
+            $matches = in_array($entryStr, $filterValue, true);
+            return $operator === 'in' ? $matches : !$matches;
+        }
+
+        // Handle 'contains' operator
+        if ($operator === 'contains') {
+            $entryStr = strtolower((string) $entryValue);
+            $searchStr = strtolower((string) $filterValue);
+            return strpos($entryStr, $searchStr) !== false;
+        }
+
+        // Handle '!=' operator
+        if ($operator === '!=') {
+            return (string) $entryValue !== (string) $filterValue;
+        }
+
+        // Handle '=' operator
+        if ($operator === '=') {
+            return (string) $entryValue === (string) $filterValue;
+        }
+
+        // Handle comparison operators (>, <, >=, <=)
+        $entryNum = is_numeric($entryValue) ? (float) $entryValue : null;
+        $filterNum = is_numeric($filterValue) ? (float) $filterValue : null;
+
+        // If both are numeric, compare numerically
+        if ($entryNum !== null && $filterNum !== null) {
+            return self::compareNumbers($entryNum, $operator, $filterNum);
+        }
+
+        // Fall back to string comparison
+        $entryStr = (string) $entryValue;
+        $filterStr = (string) $filterValue;
+        return self::compareStrings($entryStr, $operator, $filterStr);
+    }
+
+    /**
+     * Compare two numbers with the given operator.
+     */
+    private static function compareNumbers(float $a, string $operator, float $b): bool
+    {
+        return match ($operator) {
+            '>' => $a > $b,
+            '<' => $a < $b,
+            '>=' => $a >= $b,
+            '<=' => $a <= $b,
+            default => false,
+        };
+    }
+
+    /**
+     * Compare two strings with the given operator.
+     */
+    private static function compareStrings(string $a, string $operator, string $b): bool
+    {
+        return match ($operator) {
+            '>' => $a > $b,
+            '<' => $a < $b,
+            '>=' => $a >= $b,
+            '<=' => $a <= $b,
+            default => false,
+        };
     }
 
     /**

@@ -45,9 +45,12 @@ class Request
         // Strip the base path (subdirectory) from the URI
         // When running in a subdirectory like /00_essay/, we need to detect and remove it
         // Use PHP_SELF for reliable base path detection (mod_rewrite may strip prefix from SCRIPT_NAME)
+        // Strip /index.php prefix to handle clean URLs like /gestalt-dev/index.php/portfolio
         if (isset($_SERVER['PHP_SELF'])) {
             $phpSelf = $_SERVER['PHP_SELF'];
-            $basePath = dirname($phpSelf);
+            // Remove /index.php and everything after it to get the base path
+            $phpSelf = preg_replace('#/index\.php.*$#', '', $phpSelf);
+            $basePath = $phpSelf === '' || $phpSelf === '/' ? '' : $phpSelf;
             if ($basePath !== '.' && $basePath !== '/' && strlen($basePath) > 0) {
                 if (strpos($this->pathInfo, $basePath) === 0) {
                     $this->pathInfo = substr($this->pathInfo, strlen($basePath)) ?: '/';
@@ -89,7 +92,9 @@ class Request
         if (strpos($this->pathInfo, '/index.php/') === 0) {
             $this->pathInfo = '/' . substr($this->pathInfo, strlen('/index.php/'));
         } elseif ($this->pathInfo === '/index.php') {
-            $this->pathInfo = '/';
+            $this->pathInfo = !empty($_GET['route'])
+                ? '/' . ltrim($_GET['route'], '/')
+                : '/';
         }
 
         $this->get = $_GET;

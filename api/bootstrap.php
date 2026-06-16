@@ -136,13 +136,21 @@ set_error_handler(function (int $errno, string $errstr, string $errfile, int $er
 // they run in the global namespace. Create global class aliases so
 // API endpoints can reference gestalt classes without namespace prefix.
 $gestaltApiAliases = [
-   'Arr', 'Auth', 'BackupCleanup', 'Cache', 'Collection', 'Content', 'Csrf',
-   'Entry', 'EntryList', 'Events', 'Field', 'File', 'FileUtil',
-   'Headers', 'Html', 'JsonResponse', 'Locale', 'Log', 'Page', 'PageList',
+   'Arr', 'Auth', 'BackupCleanup', 'Cache', 'Collection', 'ConditionEvaluator', 'Content', 'Csrf',
+   'Entry', 'EntryList', 'Events', 'Field', 'FieldGroupRegistry', 'FieldRegistry', 'File', 'FileUtil',
+   'Headers', 'HookNames', 'Html', 'JsonResponse', 'Locale', 'Log', 'Page', 'PageList',
    'PathValidator', 'Plugin', 'PluginManager', 'RateLimiter', 'Request',
-   'Response', 'Revision', 'Router', 'Sanitizer', 'Search', 'SearchResults',
+   'Response', 'ResponseType', 'Revision', 'Router', 'Sanitizer', 'Search', 'SearchResults',
    'Site', 'Str', 'TrashedEntry', 'Updater', 'Validator',
 ];
+
+// Config is loaded via autoloader (utils/config.php)
+if (!class_exists('Config', false)) {
+    class_exists('gestalt\Config', true);
+    if (class_exists('gestalt\Config')) {
+        class_alias('gestalt\Config', 'Config');
+    }
+}
 foreach ($gestaltApiAliases as $alias) {
    if (!class_exists($alias, false)) {
        // Trigger autoloading to load the class first, then create alias
@@ -161,6 +169,32 @@ if (!class_exists('PluginPlatform', false)) {
     }
 }
 unset($gestaltApiAliases, $alias);
+
+// Apply rate limiting to all API endpoints (unless already handled in the endpoint)
+// This provides defense-in-depth against abuse and DDoS attacks.
+if (!defined('RATE_LIMITING_DISABLED')) {
+    $requestUri = $_SERVER['REQUEST_URI'] ?? '';
+    $basePath = defined('BASE_URL') ? BASE_URL : '';
+    $path = str_replace($basePath, '', $requestUri);
+    
+    // Determine if this is a write operation
+    $isWrite = in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['POST', 'PUT', 'PATCH', 'DELETE'], true);
+    
+    // Skip rate limiting for endpoints that already have their own rate limiting
+    $skipEndpoints = [
+        '/api/login.php',
+        '/api/logout.php',
+    ];
+    
+    if (!in_array($path, $skipEndpoints, true)) {
+        $rateInfo = RateLimiter::check($path, $isWrite);
+        RateLimiter::applyHeaders($rateInfo);
+        
+        if (!$rateInfo['allowed']) {
+            RateLimiter::handleExceeded($path);
+        }
+    }
+}
 
 // Shutdown handler: catch fatal errors (E_ERROR, E_PARSE, E_CORE_ERROR, etc.)
 register_shutdown_function(function () {

@@ -48,6 +48,9 @@ if ($entryId === '') {
     exit;
 }
 
+// Check resource-based permission (non-admin users can only access allowed collections)
+Auth::requireResourcePermission('collection', $collectionName);
+
 // Rate limit: 30 attempts per 60 seconds (destructive operations are more sensitive)
 if (!RateLimiter::attempt('entry-delete', 30, 60)) {
     http_response_code(429);

@@ -82,6 +82,7 @@ $availableLocales = Locale::available();
 $csrfToken = Csrf::token();
 $username  = Auth::check() ? (Auth::user()['username'] ?? '') : '';
 $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
+$needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
 ?>
 <!DOCTYPE html>
 <html lang="<?= Locale::current() ?>" dir="ltr">
@@ -230,13 +231,14 @@ $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
     <!-- Scripts -->
     <script>
         // Expose server-side state to JS before any script loads.
-        window.BASE_URL        = <?= json_encode($projectBaseUrl) ?>;
-        window.cms_is_logged_in = <?= Auth::check() ? 'true' : 'false' ?>;
-        window.cms_username    = <?= json_encode($username) ?>;
-        window.cms_role        = <?= json_encode($userRole) ?>;
+        window.BASE_URL              = <?= json_encode($projectBaseUrl) ?>;
+        window.cms_is_logged_in      = <?= Auth::check() ? 'true' : 'false' ?>;
+        window.cms_username          = <?= json_encode($username) ?>;
+        window.cms_role              = <?= json_encode($userRole) ?>;
+        window.cms_needs_password_change = <?= $needsPasswordChange ? 'true' : 'false' ?>;
     </script>
     <script src="<?= htmlspecialchars($panelBaseUrl . '/assets/lucide.min.js', ENT_QUOTES | ENT_HTML5) ?>"></script>
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="js/marked.min.js"></script>
     <?php foreach (['api', 'i18n', 'store', 'router', 'icons', 'theme', 'app'] as $js): ?>
     <script src="<?= htmlspecialchars($panelBaseUrl . '/js/' . $js . '.js?v=' . filemtime(__DIR__ . '/js/' . $js . '.js'), ENT_QUOTES | ENT_HTML5) ?>"></script>
     <?php endforeach; ?>

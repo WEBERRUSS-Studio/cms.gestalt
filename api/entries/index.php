@@ -24,6 +24,7 @@ $sort = $request->get('sort', 'date');
 $direction = $request->get('direction', 'desc');
 $limit = (int) $request->get('limit', 100);
 $page = (int) $request->get('page', 1);
+$query = Sanitizer::string($request->get('q', ''), Config::MAX_INPUT_LENGTH);
 
 // Validate locale if provided
 if ($locale !== null) {
@@ -88,15 +89,102 @@ if ($tag) {
 // Sort
 $entries = $entries->sortBy($sort, $direction);
 
+// Apply query string filters
+if ($query !== '') {
+    $parsed = QueryParser::parse($query);
+
+    // Apply term-based filtering (simple search)
+    if ($parsed['term'] !== '') {
+        $entries = $entries->filter(function ($entry) use ($parsed) {
+            $term = strtolower($parsed['term']);
+            $data = $entry->data();
+            foreach ($data as $value) {
+                if (stripos((string) $value, $term) !== false) {
+                    return true;
+                }
+            }
+            return false;
+        });
+    }
+
+    // Apply field filters
+    foreach ($parsed['filters'] as $filter) {
+        $field = $filter['field'];
+        $operator = $filter['operator'];
+        $value = $filter['value'];
+
+        $entries = $entries->filter(function ($entry) use ($field, $operator, $value) {
+            $entryValue = $entry->get($field, '');
+
+            // Handle 'in' and 'not_in' operators
+            if (in_array($operator, ['in', 'not_in'], true) && is_array($value)) {
+                $matches = in_array((string) $entryValue, $value, true);
+                return $operator === 'in' ? $matches : !$matches;
+            }
+
+            // Handle 'contains' operator
+            if ($operator === 'contains') {
+                return stripos((string) $entryValue, (string) $value) !== false;
+            }
+
+            // Handle comparison operators
+            $entryNum = is_numeric($entryValue) ? (float) $entryValue : null;
+            $valueNum = is_numeric($value) ? (float) $value : null;
+
+            if ($entryNum !== null && $valueNum !== null) {
+                return match ($operator) {
+                    '>' => $entryNum > $valueNum,
+                    '<' => $entryNum < $valueNum,
+                    '>=' => $entryNum >= $valueNum,
+                    '<=' => $entryNum <= $valueNum,
+                    '!=' => $entryNum != $valueNum,
+                    '=' => $entryNum == $valueNum,
+                    default => false,
+                };
+            }
+
+            // String comparison
+            $entryStr = (string) $entryValue;
+            $valueStr = (string) $value;
+            return match ($operator) {
+                '>' => $entryStr > $valueStr,
+                '<' => $entryStr < $valueStr,
+                '>=' => $entryStr >= $valueStr,
+                '<=' => $entryStr <= $valueStr,
+                '!=' => $entryStr !== $valueStr,
+                '=' => $entryStr === $valueStr,
+                default => false,
+            };
+        });
+    }
+}
+
 // Get total BEFORE pagination for correct metadata
 $total = count($entries);
 $entries = $entries->paginate($limit, $page);
 
-echo json_encode([
+$responseData = [
     'success' => true,
     'data' => [
         'collection' => $collection->toArray(),
         'entries' => $entries->toArrayData(),
         'pagination' => ['current_page' => $page, 'per_page' => $limit, 'total' => $total, 'total_pages' => ceil($total / $limit), 'has_more' => $page < ceil($total / $limit), 'has_prev' => $page > 1],
     ]
-]);
+];
+
+// ETag support for conditional requests
+if (!headers_sent()) {
+    $response = Response::json($responseData);
+    $etagResponse = $response->withEtag($responseData);
+
+    if ($etagResponse !== null && $etagResponse->status() === 304) {
+        http_response_code(304);
+        exit;
+    }
+
+    foreach ($response->getHeaders() as $header => $value) {
+        header("{$header}: {$value}");
+    }
+}
+
+echo json_encode($responseData);
