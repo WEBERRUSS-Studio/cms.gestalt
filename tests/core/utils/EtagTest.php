@@ -22,7 +22,7 @@ class EtagTest extends TestCase
     {
         $etag = Etag::generate(['key' => 'value']);
 
-        $this->assertMatchesRegularExpression('/^w\/"[a-f0-9]{16}-\d+$/', $etag);
+        $this->assertMatchesRegularExpression('/^w\/"[a-f0-9]{16}-\d+"$/', $etag);
     }
 
     public function testGenerateIsDeterministic(): void
@@ -47,14 +47,14 @@ class EtagTest extends TestCase
     {
         $etag = Etag::generate('simple string');
 
-        $this->assertMatchesRegularExpression('/^w\/"[a-f0-9]{16}-\d+$/', $etag);
+        $this->assertMatchesRegularExpression('/^w\/"[a-f0-9]{16}-\d+"$/', $etag);
     }
 
     public function testGenerateHandlesNumericData(): void
     {
         $etag = Etag::generate(12345);
 
-        $this->assertMatchesRegularExpression('/^w\/"[a-f0-9]{16}-\d+$/', $etag);
+        $this->assertMatchesRegularExpression('/^w\/"[a-f0-9]{16}-\d+"$/', $etag);
     }
 
     // ========================
@@ -155,7 +155,7 @@ class EtagTest extends TestCase
     {
         $etag = Etag::generate([]);
 
-        $this->assertMatchesRegularExpression('/^w\/"[a-f0-9]{16}-\d+$/', $etag);
+        $this->assertMatchesRegularExpression('/^w\/"[a-f0-9]{16}-\d+"$/', $etag);
     }
 
     public function testGenerateHandlesNestedArrays(): void
@@ -170,7 +170,7 @@ class EtagTest extends TestCase
 
         $etag = Etag::generate($data);
 
-        $this->assertMatchesRegularExpression('/^w\/"[a-f0-9]{16}-\d+$/', $etag);
+        $this->assertMatchesRegularExpression('/^w\/"[a-f0-9]{16}-\d+"$/', $etag);
     }
 
     public function testGenerateHandlesSpecialCharacters(): void
@@ -179,7 +179,7 @@ class EtagTest extends TestCase
 
         $etag = Etag::generate($data);
 
-        $this->assertMatchesRegularExpression('/^w\/"[a-f0-9]{16}-\d+$/', $etag);
+        $this->assertMatchesRegularExpression('/^w\/"[a-f0-9]{16}-\d+"$/', $etag);
     }
 
     public function testValidateHandlesWeakPrefixInClientEtag(): void

@@ -78,9 +78,9 @@ class Etag
 
         // Extract the ETag value from server ETag (remove W/ prefix and quotes)
         $serverValue = trim($serverEtag);
+        // Remove surrounding quotes if present
+        $serverValue = trim($serverValue, '"');
         // Remove W/ or w/ prefix if present
-        $serverValue = preg_replace('/^W?\/\//i', '', $serverValue);
-        // If still starts with w/ or W/, remove it
         $serverValue = preg_replace('/^[wW]\//', '', $serverValue);
         $serverValue = trim($serverValue, '"');
 
@@ -88,9 +88,11 @@ class Etag
         $clientEtags = array_map('trim', explode(',', $clientEtag));
 
         foreach ($clientEtags as $clientEtagItem) {
-            // Remove W/ or w/ prefix if present
-            $clientValue = preg_replace('/^[wW]\//', '', $clientEtagItem);
             // Remove surrounding quotes if present
+            $clientValue = trim($clientEtagItem, '"');
+            // Remove W/ or w/ prefix if present
+            $clientValue = preg_replace('/^[wW]\//', '', $clientValue);
+            // Remove surrounding quotes again if present
             $clientValue = trim($clientValue, '"');
 
             if ($clientValue === $serverValue) {
