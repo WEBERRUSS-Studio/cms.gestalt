@@ -141,13 +141,15 @@ if (!$entry) {
 }
 
 // Build update data - only update provided fields
+// Ignore empty strings to prevent validation errors on required fields
+// when the user hasn't actually changed the value.
 $data = [];
-if ($title !== null) $data['title'] = trim($title);
+if ($title !== null && trim($title) !== '') $data['title'] = trim($title);
 if ($date !== null) $data['date'] = trim($date);
-if ($excerpt !== null) $data['excerpt'] = trim($excerpt);
-if ($content !== null) $data['content'] = trim($content);
-if ($image !== null) $data['image'] = trim($image);
-if ($tags !== null) $data['tags'] = trim($tags);
+if ($excerpt !== null && trim($excerpt) !== '') $data['excerpt'] = trim($excerpt);
+if ($content !== null && trim($content) !== '') $data['content'] = trim($content);
+if ($image !== null && trim($image) !== '') $data['image'] = trim($image);
+if ($tags !== null && trim($tags) !== '') $data['tags'] = trim($tags);
 if ($status !== null) $data['status'] = trim($status);
 
 // Add any additional custom fields from POST (blueprint-defined fields)
@@ -168,10 +170,13 @@ foreach ($_POST as $key => $value) {
 }
 
 // Validate against collection blueprint
+// Merge with existing fields so required fields that aren't being updated don't fail validation
 if (!empty($data)) {
     $blueprint = $collection->blueprint();
     if ($blueprint) {
-        $validationResult = $blueprint->validate($data);
+        $existingFields = $entry->toArray()['fields'] ?? [];
+        $validationData = array_merge($existingFields, $data);
+        $validationResult = $blueprint->validate($validationData);
         if (!$validationResult['valid']) {
             http_response_code(400);
             echo json_encode([
@@ -205,6 +210,7 @@ if ($slug !== null && trim($slug) !== '' && trim($slug) !== $currentSlug) {
     } else {
         $newFilename = "{$newSlug}{$localeSuffix}.md";
     }
+    $data['slug'] = $newSlug; // Ensure the YAML frontmatter slug matches the new filename
     $success = $entry->saveAs($newFilename, $data);
     if (!$success) {
         http_response_code(500);

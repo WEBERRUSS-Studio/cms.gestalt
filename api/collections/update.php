@@ -140,9 +140,9 @@ if ($blueprint !== null) {
                                 $yaml .= "        " . $deepKey . ": " . $yamlEscape((string)$deepVal) . "\n";
                             }
                         } elseif (is_bool($subVal)) {
-                            $yaml .= "      " . $subKey . ": " . ($subVal ? 'true' : 'false') . "\n";
+                            $yaml .= "    " . $key . ": " . ($subVal ? 'true' : 'false') . "\n";
                         } else {
-                            $yaml .= "      " . $subKey . ": " . $yamlEscape((string)$subVal) . "\n";
+                            $yaml .= "    " . $key . ": " . $yamlEscape((string)$val) . "\n";
                         }
                     }
                 } elseif (is_bool($val)) {
@@ -176,25 +176,35 @@ if (!is_dir($collection->directory())) {
     mkdir($collection->directory(), 0755, true);
 }
 
-if (atomicFilePutContents($configFile, $yaml, LOCK_EX) === false) {
+/**
+ * Perform atomic write using helper.
+ */
+try {
+    $configFile = $collection->directory() . '/_config.yml';
+    
+    // Use the atomic helper with exclusive lock
+    if (atomicFilePutContents($configFile, $yaml, LOCK_EX) === false) {
+        throw new \RuntimeException('Failed to write configuration file.');
+    }
+
+    // Invalidate cache
+    $locales = config('locale.available_locales', ['en']);
+    foreach ($locales as $loc) {
+        cache()->forget('collection:entries:' . $name . ':' . $loc);
+        cache()->forget('collection:published:' . $name . ':' . $loc);
+    }
+    cache()->forget('collections:list');
+
+    echo json_encode([
+        'success' => true,
+        'message' => 'collection updated successfully.',
+        'data' => $collection->toArray(),
+    ]);
+
+} catch (\Throwable $e) {
     http_response_code(500);
-    echo json_encode(['success' => false, 'message' => 'Failed to save collection configuration to disk. Check file permissions.']);
-    exit;
+    echo json_encode([
+        'success' => false,
+        'message' => $e->getMessage(),
+    ]);
 }
-
-// Reload collection to get updated config
-$collection = new Collection($name);
-
-// Invalidate cache for all locale variants
-$locales = config('locale.available_locales', ['en']);
-foreach ($locales as $loc) {
-    cache()->forget('collection:entries:' . $name . ':' . $loc);
-    cache()->forget('collection:published:' . $name . ':' . $loc);
-}
-cache()->forget('collections:list');
-
-echo json_encode([
-    'success' => true,
-    'message' => 'collection updated successfully.',
-    'data' => $collection->toArray(),
-]);

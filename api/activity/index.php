@@ -166,8 +166,8 @@ try {
 
     // Count files in media/
     if (is_dir(MEDIA_DIR)) {
-        $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator(MEDIA_DIR, RecursiveDirectoryIterator::SKIP_DOTS)
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator(MEDIA_DIR, \RecursiveDirectoryIterator::SKIP_DOTS)
         );
         foreach ($iterator as $file) {
             if ($file->isFile()) $stats['files']++;

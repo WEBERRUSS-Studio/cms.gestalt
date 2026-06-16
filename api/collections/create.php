@@ -92,12 +92,12 @@ if (is_string($fields)) {
 }
 
 // Create the collection
-$collection->config = [
+$collection->setConfig([
     'name' => $title ?: ucfirst($name),
     'template' => $template ?: $name,
     'entryTemplate' => $entryTemplate ?: '',
     'fields' => $fields,
-];
+]);
 
 $success = $collection->createDirectory();
 if (!$success) {

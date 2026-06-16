@@ -69,8 +69,8 @@ foreach ($collections as $collection) {
     $collectionDir = $collection->directory();
     if (is_dir($collectionDir)) {
         $lastModified = 0;
-        $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($collectionDir, RecursiveDirectoryIterator::SKIP_DOTS)
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($collectionDir, \RecursiveDirectoryIterator::SKIP_DOTS)
         );
         foreach ($iterator as $file) {
             if ($file->isFile() && $file->getMTime() > $lastModified) {
