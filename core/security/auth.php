@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace gestalt;
 
+// Some PHP builds (e.g. Alpine/libc-musl) omit PHP_SESSION_DESTROYED.
+if (!defined('PHP_SESSION_DESTROYED')) {
+    define('PHP_SESSION_DESTROYED', 2);
+}
+
 /**
  * gestalt - Authentication
  *
@@ -17,23 +22,30 @@ class Auth
     /**
      * Start the session with secure cookie settings.
      *
-     * Always configures secure cookie parameters, even if the session
-     * was already started elsewhere. This ensures the Secure, HttpOnly
-     * and SameSite flags are applied consistently.
+     * Configures secure cookie parameters BEFORE starting the session.
+     * If the session is already active, this is a no-op (params were set elsewhere).
      */
     public static function startSession(): void
     {
-        // Configure SameSite cookie attribute - default to Lax for better compatibility
+        // If session is already active, params were set when it started — nothing to do
+        if (session_status() === \PHP_SESSION_ACTIVE) {
+            return;
+        }
+
+        // If session is already destroyed, restart it
+        if (session_status() === \PHP_SESSION_DESTROYED) {
+            session_start();
+            return;
+        }
+
+        // Session is not active — configure secure params BEFORE starting
         $sameSite = defined('SESSION_SAMESITE') ? SESSION_SAMESITE : 'Lax';
 
-        // Determine if connection is secure (including behind proxies)
         $isSecure = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'
             || isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https';
 
         $basePath = defined('BASE_URL') && BASE_URL !== '/' ? BASE_URL : '/';
 
-        // Always set secure cookie params — even if session was started elsewhere.
-        // PHP 7.3+: session_set_cookie_params() updates params for the current request.
         session_set_cookie_params([
             'lifetime' => 0,
             'path' => $basePath,
@@ -42,10 +54,7 @@ class Auth
             'samesite' => $sameSite,
         ]);
 
-        // Only start the session if it hasn't been started yet
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
+        session_start();
     }
 
     /**
@@ -71,12 +80,21 @@ class Auth
                     // Regenerate session ID to prevent session fixation
                     session_regenerate_id(true);
                     
-                    $_SESSION['auth_user'] = [
+                    $sessionData = [
                         'username' => $username,
                         'role' => $storedUser['role'] ?? 'admin',
                         'logged_in_at' => time(),
-                        'last_activity' => time()
+                        'last_activity' => time(),
+                        'password_changed_at' => $storedUser['password_changed_at'] ?? null,
                     ];
+                    
+                    $_SESSION['auth_user'] = $sessionData;
+                    
+                    // Force password change if user hasn't changed password since creation
+                    if (!isset($storedUser['password_changed_at'])) {
+                        $_SESSION['force_password_change'] = true;
+                        Log::info('Password change forced for user: ' . $username . ' (default password)');
+                    }
                     
                     return true;
                 } else {
@@ -357,6 +375,296 @@ class Auth
     public static function needsRehash(string $hash): bool
     {
         return password_needs_rehash($hash, PASSWORD_BCRYPT);
+    }
+
+    /**
+     * Get resource permissions for a user.
+     *
+     * Returns an array of allowed resources per type (e.g., collections, pages).
+     * Admin users get '*' (all resources) by default.
+     *
+     * @param string|null $username Username to get permissions for (defaults to current user).
+     * @return array<string, array<string>> Resource permissions keyed by resource type.
+     */
+    public static function getResourcePermissions(?string $username = null): array
+    {
+        if ($username === null) {
+            $user = self::user();
+            $username = $user['username'] ?? null;
+        }
+
+        if ($username === null) {
+            return [];
+        }
+
+        $configFile = __DIR__ . '/../../site/config.php';
+        if (!file_exists($configFile)) {
+            return [];
+        }
+
+        $config = include $configFile;
+        $resourceConfig = $config['resource_permissions']['users'][$username] ?? [];
+
+        // Admin users get unrestricted access to all resources
+        $userRole = $config['users'][array_search($username, array_column($config['users'] ?? [], 'username'), true)]['role'] ?? 'user';
+        if ($userRole === 'admin') {
+            return ['*' => ['*']];
+        }
+
+        return $resourceConfig;
+    }
+
+    /**
+     * Check if current user has permission to access a specific resource.
+     *
+     * @param string $resourceType Resource type (e.g., 'collection', 'page').
+     * @param string $resourceName Resource name (e.g., 'news', 'home').
+     * @return bool True if user has access.
+     */
+    public static function hasResourcePermission(string $resourceType, string $resourceName): bool
+    {
+        $permissions = self::getResourcePermissions();
+
+        // Admin check: if user has wildcard access to all resources
+        if (isset($permissions['*']) && in_array('*', $permissions['*'], true)) {
+            return true;
+        }
+
+        // Check specific resource type
+        if (isset($permissions[$resourceType])) {
+            $allowedResources = $permissions[$resourceType];
+            // Wildcard means all resources of this type
+            if (in_array('*', $allowedResources, true)) {
+                return true;
+            }
+            return in_array($resourceName, $allowedResources, true);
+        }
+
+        // If no resource permissions are configured for this user, deny access
+        // (principle of least privilege)
+        return false;
+    }
+
+    /**
+     * Require resource permission, exit with 403 if not met.
+     *
+     * @param string $resourceType Resource type (e.g., 'collection', 'page').
+     * @param string $resourceName Resource name (e.g., 'news', 'home').
+     */
+    public static function requireResourcePermission(string $resourceType, string $resourceName): void
+    {
+        self::require();
+        if (!self::hasResourcePermission($resourceType, $resourceName)) {
+            http_response_code(403);
+            header('Content-Type: application/json');
+            echo json_encode([
+                'success' => false,
+                'message' => 'Access denied. You do not have permission to access this resource.',
+            ]);
+            exit;
+        }
+    }
+
+    /**
+     * Get all resources of a type that the current user can access.
+     *
+     * @param string $resourceType Resource type (e.g., 'collection', 'page').
+     * @param array<string> $allResources All available resources.
+     * @return array<string> Filtered list of accessible resources.
+     */
+    public static function filterAccessibleResources(string $resourceType, array $allResources): array
+    {
+        $permissions = self::getResourcePermissions();
+
+        // Admin gets all resources
+        if (isset($permissions['*']) && in_array('*', $permissions['*'], true)) {
+            return $allResources;
+        }
+
+        // Check specific resource type
+        if (isset($permissions[$resourceType])) {
+            $allowedResources = $permissions[$resourceType];
+            // Wildcard means all resources of this type
+            if (in_array('*', $allowedResources, true)) {
+                return $allResources;
+            }
+            // Filter to only allowed resources
+            return array_values(array_intersect($allResources, $allowedResources));
+        }
+
+        // No permissions configured — return empty (principle of least privilege)
+        return [];
+    }
+
+    /**
+     * Check if the current user needs to change their password.
+     *
+     * Returns true if:
+     * - The user has never changed their password after initial login
+     * - The password was set more than PASSWORD_MAX_AGE days ago
+     *
+     * @return bool True if password change is required.
+     */
+    public static function needsPasswordChange(): bool
+    {
+        $user = self::user();
+        if ($user === null) {
+            return false;
+        }
+
+        // Check if password change is forced via session flag
+        if (isset($_SESSION['force_password_change']) && $_SESSION['force_password_change'] === true) {
+            return true;
+        }
+
+        // Check if password was changed recently
+        $passwordChangedAt = $user['password_changed_at'] ?? null;
+        if ($passwordChangedAt === null) {
+            // User has never explicitly changed their password — check if they're using a default
+            $configFile = __DIR__ . '/../../site/config.php';
+            if (file_exists($configFile)) {
+                $config = include $configFile;
+                $users = $config['users'] ?? [];
+                foreach ($users as $storedUser) {
+                    if ($storedUser['username'] === $user['username']) {
+                        // If password_changed_at is not set in config, treat as default password
+                        if (!isset($storedUser['password_changed_at'])) {
+                            return true;
+                        }
+                        $passwordChangedAt = $storedUser['password_changed_at'];
+                        break;
+                    }
+                }
+            }
+        }
+
+        if ($passwordChangedAt !== null) {
+            $maxAge = defined('PASSWORD_MAX_AGE') ? PASSWORD_MAX_AGE : 90; // 90 days default
+            if ((time() - $passwordChangedAt) > $maxAge) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Force the current user to change their password on next request.
+     */
+    public static function forcePasswordChange(): void
+    {
+        self::startSession();
+        $_SESSION['force_password_change'] = true;
+    }
+
+    /**
+     * Change the current user's password.
+     *
+     * Validates:
+     * - Current password is correct
+     * - New password meets strength requirements
+     * - New password is different from current password
+     *
+     * @param string $currentPassword The current password.
+     * @param string $newPassword The new password.
+     * @return array{success: bool, message?: string, errors?: array}
+     */
+    public static function changePassword(string $currentPassword, string $newPassword): array
+    {
+        $user = self::user();
+        if ($user === null) {
+            return ['success' => false, 'message' => 'Not authenticated.'];
+        }
+
+        // Validate current password
+        $configFile = __DIR__ . '/../../site/config.php';
+        if (!file_exists($configFile)) {
+            return ['success' => false, 'message' => 'Configuration error.'];
+        }
+
+        $config = include $configFile;
+        $users = $config['users'] ?? [];
+        $storedUser = null;
+        foreach ($users as $u) {
+            if ($u['username'] === $user['username']) {
+                $storedUser = $u;
+                break;
+            }
+        }
+
+        if ($storedUser === null || !password_verify($currentPassword, $storedUser['password'])) {
+            return ['success' => false, 'message' => 'Current password is incorrect.', 'errors' => ['currentPassword' => 'Current password is incorrect.']];
+        }
+
+        // Validate new password strength
+        $validation = self::validatePasswordStrength($newPassword);
+        if (!$validation['valid']) {
+            return ['success' => false, 'message' => 'Password does not meet requirements.', 'errors' => ['newPassword' => $validation['message']]];
+        }
+
+        // Check if new password is different from current
+        if (password_verify($newPassword, $storedUser['password'])) {
+            return ['success' => false, 'message' => 'New password must be different from current password.', 'errors' => ['newPassword' => 'New password must be different from current password.']];
+        }
+
+        // Hash and save new password
+        $newHash = password_hash($newPassword, PASSWORD_BCRYPT);
+        $newPasswordChangedAt = time();
+        $targetUsername = $storedUser['username'];
+
+        // Update config file
+        $config['users'] = array_map(function ($u) use ($targetUsername, $newHash, $newPasswordChangedAt) {
+            if ($u['username'] === $targetUsername) {
+                $u['password'] = $newHash;
+                $u['password_changed_at'] = $newPasswordChangedAt;
+            }
+            return $u;
+        }, $config['users']);
+
+        file_put_contents($configFile, "<?php\n\nreturn " . var_export($config, true) . ";\n", LOCK_EX);
+
+        // Update session
+        $_SESSION['auth_user']['password_changed_at'] = $newPasswordChangedAt;
+        unset($_SESSION['force_password_change']);
+
+        Log::info('Password changed for user: ' . $user['username']);
+
+        return ['success' => true, 'message' => 'Password changed successfully.'];
+    }
+
+    /**
+     * Validate password strength.
+     *
+     * Requirements (configurable):
+     * - Minimum 8 characters
+     * - At least one uppercase letter
+     * - At least one lowercase letter
+     * - At least one digit
+     *
+     * @param string $password The password to validate.
+     * @return array{valid: bool, message?: string}
+     */
+    public static function validatePasswordStrength(string $password): array
+    {
+        $minLength = defined('PASSWORD_MIN_LENGTH') ? PASSWORD_MIN_LENGTH : 8;
+
+        if (strlen($password) < $minLength) {
+            return ['valid' => false, 'message' => "Password must be at least {$minLength} characters long."];
+        }
+
+        if (!preg_match('/[A-Z]/', $password)) {
+            return ['valid' => false, 'message' => 'Password must contain at least one uppercase letter.'];
+        }
+
+        if (!preg_match('/[a-z]/', $password)) {
+            return ['valid' => false, 'message' => 'Password must contain at least one lowercase letter.'];
+        }
+
+        if (!preg_match('/[0-9]/', $password)) {
+            return ['valid' => false, 'message' => 'Password must contain at least one digit.'];
+        }
+
+        return ['valid' => true];
     }
 }
 

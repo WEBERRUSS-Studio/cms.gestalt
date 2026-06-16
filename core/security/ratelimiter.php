@@ -11,9 +11,134 @@ namespace gestalt;
  * Uses file-based storage in the cache directory for persistence across requests
  * and processes.
  */
-
 class RateLimiter
 {
+    /**
+     * Default rate limit configuration.
+     */
+    private const DEFAULT_READ_LIMIT = 100;
+    private const DEFAULT_READ_WINDOW = 60;
+    private const DEFAULT_WRITE_LIMIT = 30;
+    private const DEFAULT_WRITE_WINDOW = 60;
+
+    /**
+     * Check if an endpoint should be rate limited and return rate limit info.
+     *
+     * @param string $endpoint The endpoint identifier (e.g., 'pages.show', 'entries.create').
+     * @param bool $isWrite Whether this is a write operation.
+     * @return array{allowed: bool, limit: int, remaining: int, reset: int, retryAfter?: int}
+     */
+    public static function check(string $endpoint, bool $isWrite = false): array
+    {
+        $ip = self::getClientIp();
+        $key = $ip . ':' . $endpoint;
+
+        // Determine rate limit based on endpoint type
+        if ($isWrite) {
+            $limit = self::DEFAULT_WRITE_LIMIT;
+            $window = self::DEFAULT_WRITE_WINDOW;
+        } else {
+            $limit = self::DEFAULT_READ_LIMIT;
+            $window = self::DEFAULT_READ_WINDOW;
+        }
+
+        // Check if rate limited
+        $allowed = self::attempt($key, $limit, $window);
+        $remaining = max(0, $limit - count(self::getCurrentTimestamps($key, $window)));
+        $reset = self::resetTime($key, $window);
+
+        $result = [
+            'allowed' => $allowed,
+            'limit' => $limit,
+            'remaining' => $remaining,
+            'reset' => $reset,
+        ];
+
+        if (!$allowed) {
+            $result['retryAfter'] = $reset;
+        }
+
+        return $result;
+    }
+
+    /**
+     * Apply rate limiting headers to the response.
+     *
+     * @param array $rateInfo The rate limit info from check().
+     * @return void
+     */
+    public static function applyHeaders(array $rateInfo): void
+    {
+        header('X-RateLimit-Limit: ' . $rateInfo['limit']);
+        header('X-RateLimit-Remaining: ' . $rateInfo['remaining']);
+        header('X-RateLimit-Reset: ' . (time() + $rateInfo['reset']));
+
+        if (!$rateInfo['allowed']) {
+            header('Retry-After: ' . ($rateInfo['retryAfter'] ?? $rateInfo['reset']));
+        }
+    }
+
+    /**
+     * Handle rate limit exceeded response.
+     *
+     * @param string $endpoint The endpoint that was rate limited.
+     * @return never
+     */
+    public static function handleExceeded(string $endpoint): void
+    {
+        http_response_code(429);
+        header('Content-Type: application/json');
+        echo json_encode([
+            'success' => false,
+            'message' => 'Too many requests. Please try again later.',
+            'rate_limit' => [
+                'endpoint' => $endpoint,
+                'retry_after' => self::resetTime(self::getClientIp() . ':' . $endpoint, self::DEFAULT_READ_WINDOW),
+            ],
+        ]);
+        exit;
+    }
+
+    /**
+     * Get the current client IP address.
+     *
+     * @return string The client IP address.
+     */
+    private static function getClientIp(): string
+    {
+        // Check for reverse proxy headers
+        $headers = [
+            'HTTP_CF_CONNECTING_IP',    // Cloudflare
+            'HTTP_X_FORWARDED_FOR',     // Load balancer/proxy
+            'HTTP_X_REAL_IP',           // Nginx
+        ];
+
+        foreach ($headers as $header) {
+            if (!empty($_SERVER[$header])) {
+                // X-Forwarded-For can contain multiple IPs, take the first one
+                $ips = explode(',', $_SERVER[$header]);
+                return trim($ips[0]);
+            }
+        }
+
+        return $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+    }
+
+    /**
+     * Get current timestamps for a key (without modifying).
+     *
+     * @param string $key The rate limit key.
+     * @param int $window The time window in seconds.
+     * @return array<int> Array of timestamps.
+     */
+    private static function getCurrentTimestamps(string $key, int $window): array
+    {
+        $now = time();
+        $key = 'rate:' . $key;
+        $timestamps = self::loadRateLimitData($key);
+        $cutoff = $now - $window;
+        return array_values(array_filter($timestamps, fn($t) => (int)$t > $cutoff));
+    }
     /**
      * Directory where rate limit files are stored.
      *

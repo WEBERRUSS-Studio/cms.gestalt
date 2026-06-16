@@ -44,49 +44,169 @@ class Sanitizer
         return basename(preg_replace('/[^a-z0-9\-\.]/', '', strtolower(trim($input))));
     }
 
-    public static function html(string $input, ?array $allowedTags = null): string
+    /**
+     * Sanitize HTML input using DOMDocument for robust XSS protection.
+     *
+     * This method provides much stronger protection than strip_tags() by:
+     * - Parsing the HTML into a proper DOM tree
+     * - Removing dangerous tags (script, object, embed, iframe, form, input, etc.)
+     * - Removing all event handler attributes (onclick, onerror, onload, etc.)
+     * - Blocking javascript: and vbscript: URLs in href and src attributes
+     * - Only allowing explicitly configured tags and attributes
+     *
+     * @param string $input The HTML input to sanitize.
+     * @param array|null $allowedTags List of allowed HTML tags. Default: basic block/inline elements.
+     * @param array|null $allowedAttributes List of allowed attributes per tag. Default: safe subset.
+     * @return string The sanitized HTML.
+     */
+    public static function html(string $input, ?array $allowedTags = null, ?array $allowedAttributes = null): string
     {
+        if ($input === '') {
+            return '';
+        }
+
+        // Default allowed tags
         if ($allowedTags === null) {
-            $allowedTags = ['p','br','strong','em','ul','ol','li','a','img','h1','h2','h3','h4','h5','h6'];
+            $allowedTags = ['p','br','strong','em','ul','ol','li','a','img','h1','h2','h3','h4','h5','h6','blockquote','code','pre','table','thead','tbody','tr','th','td'];
         }
 
-        if (in_array('a', $allowedTags)) {
-            // Strip disallowed tags but preserve all allowed ones including <a>
-            $input = strip_tags($input, '<' . implode('>,<', $allowedTags) . '>');
-            $input = preg_replace_callback('/<a\s+(?:[^>]*?\s+)?href=["\']([^"\']*)["\']([^>]*)>/i', function($m) {
-                $href = trim($m[1]);
-                // Normalize whitespace in href to prevent tab/newline injection
-                $href = preg_replace('/\s+/', '', $href);
-
-                // Explicitly block javascript: and vbscript: URIs — these are XSS vectors
-                $lowerHref = strtolower($href);
-                if (str_starts_with($lowerHref, 'javascript:') || str_starts_with($lowerHref, 'vbscript:')) {
-                    return '';
-                }
-
-                // Use filter_var for robust URL validation
-                if (filter_var($href, FILTER_VALIDATE_URL) !== false) {
-                    return '<a href="' . $href . '"' . $m[2] . '>';
-                }
-                // Allow relative paths and fragments
-                if (preg_match('/^\/[^"\x27>\s]*$/', $href) || preg_match('/^#[^"\x27>\s]*$/', $href)) {
-                    return '<a href="' . $href . '"' . $m[2] . '>';
-                }
-                // Allow mailto and tel links
-                if (preg_match('/^(mailto|tel):[^"\x27>\s]+$/i', $href)) {
-                    return '<a href="' . $href . '"' . $m[2] . '>';
-                }
-                return '';
-            }, $input);
+        // Default allowed attributes per tag
+        if ($allowedAttributes === null) {
+            $allowedAttributes = [
+                'a' => ['href', 'title'],
+                'img' => ['src', 'alt', 'width', 'height'],
+                'table' => ['class', 'style'],
+                'th' => ['class', 'style', 'colspan', 'rowspan'],
+                'td' => ['class', 'style', 'colspan', 'rowspan'],
+            ];
         }
 
-        $output = strip_tags($input, '<' . implode('>,<', $allowedTags) . '>');
+        // Wrap input in a fragment to avoid HTML5 auto-correction
+        $html = '<div class="_html_sanitizer_wrapper">' . $input . '</div>';
 
-        // strip_tags does not remove attributes from allowed tags — strip all event handler
-        // attributes (onerror, onclick, onload, …) to prevent XSS via e.g. <img onerror="…">
-        $output = preg_replace('/\s+on[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]*)/i', '', $output) ?? $output;
+        $dom = new \DOMDocument('encoding="UTF-8"');
+        libxml_use_internal_errors(true);
+        $dom->loadHTML($html, \LIBXML_HTML_NOIMPLIED | \LIBXML_HTML_NODEFDTD);
+        libxml_clear_errors();
 
-        return $output;
+        $wrapper = $dom->getElementsByTagName('div')->item(0);
+        if ($wrapper === null) {
+            return '';
+        }
+
+        self::_sanitizeDomNode($wrapper, $allowedTags, $allowedAttributes);
+
+        $result = '';
+        foreach ($wrapper->childNodes as $child) {
+            $result .= $dom->saveHTML($child);
+        }
+
+        return trim($result);
+    }
+
+    /**
+     * Recursively sanitize a DOM node tree.
+     *
+     * @param \DOMNode $node The root node to sanitize.
+     * @param array $allowedTags List of allowed tag names (lowercase).
+     * @param array $allowedAttributes List of allowed attributes per tag.
+     */
+    private static function _sanitizeDomNode(\DOMNode $node, array $allowedTags, array $allowedAttributes): void
+    {
+        $dangerousTags = ['script','object','embed','iframe','form','input','textarea','select','button','link','meta','style','base','frame','frameset','applet','noscript'];
+
+        // Process child nodes first (depth-first)
+        $children = [];
+        foreach ($node->childNodes as $child) {
+            $children[] = $child;
+        }
+
+        foreach ($children as $child) {
+            if ($child instanceof \DOMElement) {
+                $tagName = strtolower($child->tagName);
+
+                // Remove dangerous tags entirely (with all children)
+                if (in_array($tagName, $dangerousTags, true)) {
+                    $node->removeChild($child);
+                    continue;
+                }
+
+                // Remove non-allowed tags but preserve their content
+                if (!in_array($tagName, $allowedTags, true)) {
+                    // Move children up to parent and sanitize them
+                    while ($child->childNodes->length > 0) {
+                        $grandchild = $child->childNodes->item(0);
+                        $node->insertBefore($grandchild, $child);
+                        // If the moved child is a dangerous tag, remove it
+                        if ($grandchild instanceof \DOMElement) {
+                            $grandchildTagName = strtolower($grandchild->tagName);
+                            if (in_array($grandchildTagName, $dangerousTags, true)) {
+                                $node->removeChild($grandchild);
+                            } else {
+                                // Recursively sanitize allowed but non-root tags
+                                self::_sanitizeDomNode($grandchild, $allowedTags, $allowedAttributes);
+                            }
+                        }
+                    }
+                    $node->removeChild($child);
+                    continue;
+                }
+
+                // Sanitize attributes for allowed tags
+                $tagAttrs = $allowedAttributes[$tagName] ?? [];
+                $attrsToRemove = [];
+                foreach ($child->attributes as $attr) {
+                    $attrName = strtolower($attr->name);
+
+                    // Remove all event handler attributes
+                    if (str_starts_with($attrName, 'on')) {
+                        $attrsToRemove[] = $attr->name;
+                        continue;
+                    }
+
+                    // Remove attribute if not in allowed list
+                    if (!empty($tagAttrs) && !in_array($attrName, $tagAttrs, true)) {
+                        $attrsToRemove[] = $attr->name;
+                        continue;
+                    }
+
+                    // Sanitize URL attributes (href, src, action)
+                    if (in_array($attrName, ['href', 'src', 'action', 'background'], true)) {
+                        $value = trim($attr->value);
+                        $lowerValue = strtolower($value);
+
+                        // Block javascript:, vbscript:, and data: URLs
+                        if (str_starts_with($lowerValue, 'javascript:') || str_starts_with($lowerValue, 'vbscript:') || str_starts_with($lowerValue, 'data:')) {
+                            $attrsToRemove[] = $attr->name;
+                            continue;
+                        }
+
+                        // Allow mailto: and tel: URLs
+                        if (preg_match('/^(mailto|tel):/i', $value)) {
+                            continue;
+                        }
+
+                        // Validate URLs
+                        if (filter_var($value, FILTER_VALIDATE_URL) !== false) {
+                            continue;
+                        }
+
+                        // Allow relative paths and fragments
+                        if (preg_match('/^\//', $value) || preg_match('/^#/', $value)) {
+                            continue;
+                        }
+                    }
+                }
+
+                // Remove disallowed attributes
+                foreach ($attrsToRemove as $attrName) {
+                    $child->removeAttribute($attrName);
+                }
+
+                // Recursively sanitize child elements
+                self::_sanitizeDomNode($child, $allowedTags, $allowedAttributes);
+            }
+        }
     }
 
     public static function email(?string $input): string|false
