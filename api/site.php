@@ -64,7 +64,7 @@ try {
     $templateDir = SITE_DIR . '/templates/';
 
     if (is_dir($templateDir)) {
-        $iterator = new DirectoryIterator($templateDir);
+        $iterator = new \DirectoryIterator($templateDir);
         foreach ($iterator as $file) {
             if ($file->isFile() && $file->getExtension() === 'php' && !$file->isDot()) {
                 $name = pathinfo($file->getFilename(), PATHINFO_FILENAME);

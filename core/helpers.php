@@ -239,22 +239,6 @@ if (!function_exists('_e')) {
     }
 }
 
-if (!function_exists('_n')) {
-    /**
-     * Translate with plural support (singular/plural + count).
-     *
-     * @param string $singular Translation key for singular form.
-     * @param string $plural Translation key for plural form.
-     * @param int $count The count determining plurality.
-     * @param array $params Optional placeholder substitution parameters.
-     * @return string The translated string.
-     */
-    function _n(string $singular, string $plural, int $count, array $params = []): string
-    {
-        return Translator::plural($singular, $plural, $count, $params);
-    }
-}
-
 if (!function_exists('formatDate')) {
     /**
      * Format a date string in a locale-aware manner.

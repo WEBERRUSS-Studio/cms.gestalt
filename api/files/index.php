@@ -55,7 +55,7 @@ $files = [];
 $folders = [];
 
 if (is_dir($uploadDir)) {
-    $iterator = new DirectoryIterator($uploadDir);
+    $iterator = new \DirectoryIterator($uploadDir);
 
     foreach ($iterator as $file) {
         // Skip . and .. entries

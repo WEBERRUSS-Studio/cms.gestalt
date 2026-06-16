@@ -171,6 +171,9 @@ class Validator
         if (is_array($value)) {
             return count($value) < $min ? $this->getMessage($field, 'min', ['min' => $min]) : true;
         }
+        if (!is_numeric($value)) {
+            return mb_strlen((string)$value) < $min ? $this->getMessage($field, 'min', ['min' => $min]) : true;
+        }
         $num = is_numeric($value) ? (float)$value : (int)$value;
         return $num < $min ? $this->getMessage($field, 'min', ['min' => $min]) : true;
     }
@@ -181,6 +184,9 @@ class Validator
         $max = isset($params[0]) ? (int)$params[0] : PHP_INT_MAX;
         if (is_array($value)) {
             return count($value) > $max ? $this->getMessage($field, 'max', ['max' => $max]) : true;
+        }
+        if (!is_numeric($value)) {
+            return mb_strlen((string)$value) > $max ? $this->getMessage($field, 'max', ['max' => $max]) : true;
         }
         $num = is_numeric($value) ? (float)$value : (int)$value;
         return $num > $max ? $this->getMessage($field, 'max', ['max' => $max]) : true;
