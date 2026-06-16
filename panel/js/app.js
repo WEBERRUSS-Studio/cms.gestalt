@@ -4398,10 +4398,14 @@
 					.map((locale) => {
 						const trans = translations[locale.code] || {};
 						const exists = trans.exists === true;
-						// T2-1: Three-state badge with completion percentage
+						const isOutdated = trans.is_outdated === true;
 						const pct = trans.completion_percent ?? 0;
 						let indicator, badgeClass, statusText;
-						if (exists && pct === 100) {
+						if (isOutdated) {
+							indicator = "⚠";
+							badgeClass = "outdated";
+							statusText = `${locale.name} (${locale.code}) — Veraltet`;
+						} else if (exists && pct === 100) {
 							indicator = "●";
 							badgeClass = "translated";
 							statusText = `${locale.name} (${locale.code}) — Translated`;
@@ -4875,7 +4879,7 @@
                                     <span class="coverage-bar-count">${loc.count || 0} / ${items.length}</span>
                                 </div>
                                 <div class="coverage-bar-track">
-                                    <div class="coverage-bar-fill" style="width:${pct}%" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"></div>
+                                    <div class="${pct < 33 ? 'coverage-bar-fill low' : pct < 66 ? 'coverage-bar-fill medium' : 'coverage-bar-fill'}" style="width:${pct}%" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"></div>
                                 </div>
                                 <div class="coverage-bar-pct">${pct}%</div>
                             </div>`;
@@ -4884,7 +4888,17 @@
                 </div>
             </div>
 
-            <!-- Translation Matrix -->
+            
+            <!-- Filter Bar -->
+            <div class="translation-filter-bar" id="trans-filter-bar">
+                <span class="translation-filter-label">Filter:</span>
+                <button class="btn btn-sm translation-filter-btn active" data-filter="all" onclick="filterTranslationMatrix('all')">Alle</button>
+                <button class="btn btn-sm translation-filter-btn" data-filter="untranslated" onclick="filterTranslationMatrix('untranslated')">Nicht übersetzt</button>
+                <button class="btn btn-sm translation-filter-btn" data-filter="outdated" onclick="filterTranslationMatrix('outdated')">Veraltet</button>
+                <button class="btn btn-sm translation-filter-btn" data-filter="complete" onclick="filterTranslationMatrix('complete')">Vollständig</button>
+                <span class="translation-filter-count" id="trans-filter-count"></span>
+            </div>
+<!-- Translation Matrix -->
             <div class="table-scroll-wrapper">
                 <table class="translation-matrix-table">
                     <thead>
@@ -4903,8 +4917,9 @@
 														: items
 																.map((item) => {
 																	const translations = item.translations || {};
+																	const rowStatus = item.overall_status || "complete";
 																	return `
-                                <tr>
+                                <tr data-status="${escapeHtml(rowStatus)}">
                                     <td class="translation-item-title">
                                         <a href="#/collections/${escapeHtml(collectionName)}/entries/${escapeHtml(item.slug)}">${escapeHtml(item.title || item.slug || "Untitled")}</a>
                                     </td>
@@ -4919,10 +4934,14 @@
 																					typeof trans === "object"
 																						? (trans.completion_percent ?? 0)
 																						: 100;
+																				const isOutdated = typeof trans === "object" && trans.is_outdated === true;
 																				const loc = locales[code];
-																				// T2-1: Show in-progress indicator for partial translations
 																				let badgeClass, inner;
-																				if (exists && pct === 100) {
+																				if (isOutdated) {
+																					badgeClass = "translation-status-badge outdated";
+																					inner = `<span class="translation-checkmark">⚠</span>
+                                                       <button class="btn btn-xs btn-link" onclick="event.stopPropagation();editExistingTranslation('${escapeHtml(collectionName)}','${escapeHtml(item.slug)}','${code}')" title="Edit ${escapeHtml(loc.name || code)} — veraltet">Edit</button>`;
+																				} else if (exists && pct === 100) {
 																					badgeClass =
 																						"translation-status-badge exists";
 																					inner = `<span class="translation-checkmark">✓</span>
@@ -4937,8 +4956,11 @@
 																						"translation-status-badge missing";
 																					inner = `<span class="translation-dash">—</span>`;
 																				}
+																				const titleAttr = isOutdated
+																					? `${escapeHtml(loc.name || code)} — Veraltet`
+																					: `${escapeHtml(loc.name || code)} — ${exists ? (pct === 100 ? "Translated" : pct + "% complete") : "Not translated"}`;
 																				return `<td class="translation-cell">
-                                            <span class="${badgeClass}" title="${escapeHtml(loc.name || code)} — ${exists ? (pct === 100 ? "Translated" : pct + "% complete") : "Not translated"}">${inner}</span>
+                                            <span class="${badgeClass}" title="${titleAttr}">${inner}</span>
                                         </td>`;
 																			})
 																			.join("")}
@@ -4954,7 +4976,31 @@
             </div>`;
 
 		contentArea.innerHTML = html;
+
+		// Initialise filter count display
+		filterTranslationMatrix("all");
 	}
+
+	function filterTranslationMatrix(filter) {
+		const rows = document.querySelectorAll(".translation-matrix-table tbody tr[data-status]");
+		let visible = 0;
+		rows.forEach((row) => {
+			const status = row.dataset.status || "complete";
+			const show = filter === "all" || status === filter;
+			row.style.display = show ? "" : "none";
+			if (show) visible++;
+		});
+		// Update active button
+		document.querySelectorAll(".translation-filter-btn").forEach((btn) => {
+			btn.classList.toggle("active", btn.dataset.filter === filter);
+		});
+		// Update count
+		const countEl = document.getElementById("trans-filter-count");
+		if (countEl) {
+			countEl.textContent = filter === "all" ? `${visible} Einträge` : `${visible} gefunden`;
+		}
+	}
+	window.filterTranslationMatrix = filterTranslationMatrix;
 
 	// ── Page Translation Overview Renderer ────────────────────
 
@@ -4990,7 +5036,7 @@
                                     <span class="coverage-bar-count">${loc.count || 0} / ${items.length}</span>
                                 </div>
                                 <div class="coverage-bar-track">
-                                    <div class="coverage-bar-fill" style="width:${pct}%" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"></div>
+                                    <div class="${pct < 33 ? 'coverage-bar-fill low' : pct < 66 ? 'coverage-bar-fill medium' : 'coverage-bar-fill'}" style="width:${pct}%" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"></div>
                                 </div>
                                 <div class="coverage-bar-pct">${pct}%</div>
                             </div>`;

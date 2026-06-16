@@ -231,8 +231,10 @@
 			}
 		}
 
+		const splitViewActive = isTranslation && localStorage.getItem("gestalt.splitView") === "true";
+
 		return `
-            <div class="editor-container">
+            <div class="editor-container${splitViewActive ? " split-view" : ""}">
                 <div class="editor-header">
                     <div>
                         <button class="btn btn-outline" onclick="router.navigate('/collections/${escapeHtml(collectionName)}')">← Back to ${escapeHtml(collectionName)}</button>
@@ -254,6 +256,7 @@
                         </button>`
 														: ""
 												}
+                        ${isTranslation ? `<button class="btn btn-outline" id="split-view-btn" onclick="TranslationUX.toggleSplitView()" title="Source und Übersetzung nebeneinander">⬛ Split</button>` : ""}
                         <button class="btn btn-outline" id="copy-default-btn" onclick="TranslationUX.copyFromDefaultLocale()" title="Copy fields from default locale" style="display:none">Copy from Default</button>
                         <button class="btn btn-success" id="save-entry-btn">Save Entry</button>
                     </div>
@@ -289,13 +292,18 @@
 			const trans = translations[locale.code] || {};
 			const exists = trans.exists === true;
 			const isActive = locale.code === currentLocale;
+			const isOutdated = trans.is_outdated === true;
 
-			// Three-state status: translated (100%), in-progress (partial), missing
+			// Four-state status: outdated, translated (100%), in-progress (partial), missing
 			let statusClass,
 				indicator,
 				statusText,
 				tabProgress = "";
-			if (exists) {
+			if (isOutdated && !isActive) {
+				statusClass = "outdated";
+				indicator = "⚠";
+				statusText = "Veraltet — Quelle hat sich geändert";
+			} else if (exists) {
 				// T4-1: Show progress on all locale tabs using completion_percent from API
 				const pct = isActive
 					? currentProgress.percent
@@ -829,11 +837,26 @@
 
 	// ── Expose Public API ────────────────────────────────────
 
+	function toggleSplitView() {
+		const container = document.querySelector(".editor-container");
+		if (!container) return;
+		const isActive = container.classList.toggle("split-view");
+		localStorage.setItem("gestalt.splitView", isActive ? "true" : "false");
+		const btn = document.getElementById("split-view-btn");
+		if (btn) btn.classList.toggle("active", isActive);
+		// Ensure source panel is visible in split view
+		if (isActive) {
+			const srcPanel = document.getElementById("translation-source-panel");
+			if (srcPanel) srcPanel.style.display = "";
+		}
+	}
+
 	window.TranslationUX = {
 		renderEntryForm,
 		renderEntryLocaleTabs,
 		toggleSourcePanel,
 		toggleReferencePanel,
+		toggleSplitView,
 		copyFieldSource,
 		copyAllFromSource,
 		updateTranslationProgress,
