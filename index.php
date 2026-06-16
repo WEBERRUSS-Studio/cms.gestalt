@@ -59,8 +59,24 @@ if (!defined('BASE_URL')) {
 }
 unset($scriptDir);
 
-// Start session if not started
+// Configure and start session with secure cookie settings
 if (session_status() === PHP_SESSION_NONE) {
+    // Determine if connection is secure (including behind proxies)
+    $isSecure = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'
+        || isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https';
+
+    $sameSite = defined('SESSION_SAMESITE') ? SESSION_SAMESITE : 'Lax';
+    $basePath = defined('BASE_URL') && BASE_URL !== '/' ? BASE_URL : '/';
+
+    // Set secure cookie params BEFORE session_start()
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path' => $basePath,
+        'secure' => $isSecure,
+        'httponly' => true,
+        'samesite' => $sameSite,
+    ]);
+
     ini_set('session.cookie_httponly', '1');
     ini_set('session.use_only_cookies', '1');
     session_start();

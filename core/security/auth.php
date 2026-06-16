@@ -15,29 +15,35 @@ class Auth
     protected static ?array $user = null;
     
     /**
-     * Start the session with secure cookie settings
+     * Start the session with secure cookie settings.
+     *
+     * Always configures secure cookie parameters, even if the session
+     * was already started elsewhere. This ensures the Secure, HttpOnly
+     * and SameSite flags are applied consistently.
      */
     public static function startSession(): void
     {
+        // Configure SameSite cookie attribute - default to Lax for better compatibility
+        $sameSite = defined('SESSION_SAMESITE') ? SESSION_SAMESITE : 'Lax';
+
+        // Determine if connection is secure (including behind proxies)
+        $isSecure = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'
+            || isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https';
+
+        $basePath = defined('BASE_URL') && BASE_URL !== '/' ? BASE_URL : '/';
+
+        // Always set secure cookie params — even if session was started elsewhere.
+        // PHP 7.3+: session_set_cookie_params() updates params for the current request.
+        session_set_cookie_params([
+            'lifetime' => 0,
+            'path' => $basePath,
+            'secure' => $isSecure,
+            'httponly' => true,
+            'samesite' => $sameSite,
+        ]);
+
+        // Only start the session if it hasn't been started yet
         if (session_status() === PHP_SESSION_NONE) {
-            // Configure SameSite cookie attribute - default to Lax for better compatibility
-            $sameSite = defined('SESSION_SAMESITE') ? SESSION_SAMESITE : 'Lax';
-            
-            // Determine if connection is secure (including behind proxies)
-            $isSecure = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'
-                || isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https'
-                || isset($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) === 'on';
-            
-            $basePath = defined('BASE_URL') && BASE_URL !== '/' ? BASE_URL : '/';
-            
-            session_set_cookie_params([
-                'lifetime' => 0,
-                'path' => '/',
-                'secure' => $isSecure,
-                'httponly' => true,
-                'samesite' => $sameSite
-            ]);
-            
             session_start();
         }
     }
