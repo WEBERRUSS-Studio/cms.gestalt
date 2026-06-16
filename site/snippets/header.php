@@ -30,26 +30,42 @@ $navItems = [
                 <img src="<?= url('/assets/gestalt.svg') ?>" alt="gestalt — cms for substance" />
             </a>
 
+            <!-- Locale switcher — visible in header on desktop, hidden on mobile -->
+            <?php if (count($availableLocales) > 1): ?>
+                <div class="locale-switcher locale-switcher-desktop" aria-label="<?= __('locale-switcher') ?>">
+                    <?php foreach ($availableLocales as $altLocale): ?>
+                        <a href="<?= url('/' . $altLocale . $relativePath) ?>"
+                           class="locale-btn <?= $locale === $altLocale ? 'locale-btn--active' : '' ?>"
+                           <?= $locale === $altLocale ? 'aria-current="true"' : '' ?>>
+                            <?= strtoupper($altLocale) ?>
+                        </a>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+
             <ul class="nav-menu" id="nav-menu" role="list">
                 <?php foreach ($navItems as $path => $label): ?>
                     <li class="<?= isActiveNav($path, $currentUri, $basePath) ? 'active' : '' ?>">
                         <a href="<?= url($path) ?>"><?= htmlspecialchars($label, ENT_QUOTES) ?></a>
                     </li>
                 <?php endforeach; ?>
+                <!-- Locale switcher — only visible inside mobile menu -->
+                <?php if (count($availableLocales) > 1): ?>
+                    <li class="nav-menu-locale">
+                        <div class="locale-switcher locale-switcher-mobile" aria-label="<?= __('locale-switcher') ?>">
+                            <?php foreach ($availableLocales as $altLocale): ?>
+                                <a href="<?= url('/' . $altLocale . $relativePath) ?>"
+                                   class="locale-btn <?= $locale === $altLocale ? 'locale-btn--active' : '' ?>"
+                                   <?= $locale === $altLocale ? 'aria-current="true"' : '' ?>>
+                                    <?= strtoupper($altLocale) ?>
+                                </a>
+                            <?php endforeach; ?>
+                        </div>
+                    </li>
+                <?php endif; ?>
             </ul>
 
             <div class="nav-actions">
-                <?php if (count($availableLocales) > 1): ?>
-                    <div class="locale-switcher" aria-label="<?= __('locale-switcher') ?>">
-                        <?php foreach ($availableLocales as $altLocale): ?>
-                            <a href="<?= url('/' . $altLocale . $relativePath) ?>"
-                               class="locale-btn <?= $locale === $altLocale ? 'locale-btn--active' : '' ?>"
-                               <?= $locale === $altLocale ? 'aria-current="true"' : '' ?>>
-                                <?= strtoupper($altLocale) ?>
-                            </a>
-                        <?php endforeach; ?>
-                    </div>
-                <?php endif; ?>
                 <a href="<?= url('panel/') ?>" class="btn btn-sm btn-primary">
                     <?= Auth::check() ? 'Panel' : __('open-panel') ?>
                 </a>
@@ -65,18 +81,3 @@ $navItems = [
         </nav>
     </div>
 </header>
-<script>
-(function() {
-    var toggle = document.getElementById('nav-toggle');
-    var menu = document.getElementById('nav-menu');
-    if (!toggle || !menu) return;
-    toggle.addEventListener('click', function() {
-        var expanded = this.getAttribute('aria-expanded') === 'true';
-        this.setAttribute('aria-expanded', !expanded);
-        this.setAttribute('aria-label', expanded
-            ? <?= json_encode(__('open-menu')) ?>
-            : <?= json_encode(__('close-menu')) ?>);
-        menu.classList.toggle('is-open');
-    });
-})();
-</script>

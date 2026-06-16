@@ -30,3 +30,4 @@
         </div>
     </div>
 </footer>
+<script src="<?= url('site/js/nav.js') ?>"></script>
