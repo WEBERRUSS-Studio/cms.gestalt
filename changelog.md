@@ -521,6 +521,21 @@ All notable changes to this project will be documented in this file.
 
 - **Panel** (`panel/js/icons.js`) — fixed "TypeError: children.map is not a function" error when rendering icons on #/files and #/collections routes; added proper Array.isArray() guards to ensure children is always treated as an array before calling .map()
 
+### Added — Translation UX Improvements
+
+#### Added (Panel)
+
+- **Split-view translation editor** (`panel/js/components/entryEditor.js`, `panel/css/admin.css`) — Toggle side-by-side source and translation view with the "Split" button. Layout uses CSS Grid with sticky source panel. Responsive: stacks vertically below 900px.
+- **Outdated translation detection** (`panel/js/app.js`, `panel/js/components/entryEditor.js`) — Locale tabs and translation matrix now show four states: outdated (⚠), translated (●), in-progress (◐), and missing (—). Outdated status comes from `is_outdated` flag in the API response. Warning styles use amber/orange color variables.
+- **Translation matrix filter bar** (`panel/js/app.js`, `panel/css/admin.css`) — Filter rows by status: all, untranslated, outdated, or complete. Active filter highlighted with color-coded button. Row count displayed in German ("Einträge" / "gefunden").
+- **Color-coded coverage bars** (`panel/js/app.js`, `panel/css/admin.css`) — Coverage progress bars now use green (≥66%), amber (33–65%), and red (<33%) fill colors based on completion percentage.
+
+#### Added (API)
+
+- **AI translation service** (`api/entries/ai-translate.php`, `core/translation/TranslationProvider.php`, `core/translation/TranslationService.php`) — Backend service for AI-powered translation of entry fields. Configurable provider (DeepL, OpenAI) via `translation.provider` and `translation.api_key` in `site/config.php`.
+- **DeepL translation provider** (`core/translation/providers/DeepLProvider.php`) — DeepL API integration for neural machine translation. Supports auto-detection and target locale specification.
+- **OpenAI translation provider** (`core/translation/providers/OpenAIProvider.php`) — OpenAI API integration for translation via GPT models. Falls back to DeepL if no OpenAI key is configured.
+
 ## [1.1.0] - 2026-05-31
 
 ### Typography & Colors
