@@ -41,6 +41,12 @@ All notable changes to this project will be documented in this file.
 
 - **Password change and page descriptions** ([`site/translations/de.json`](site/translations/de.json), [`site/translations/en.json`](site/translations/en.json)) — Added translations for password change UI and page descriptions across all panel pages.
 
+#### Added
+
+- **Password change API endpoint** ([`api/users/change-password.php`](api/users/change-password.php)) — Backend endpoint for the panel password change flow.
+- **Project roadmap** ([`docs/roadmap.md`](docs/roadmap.md)) — Added project roadmap documentation.
+- **Local marked.js** ([`panel/js/marked.min.js`](panel/js/marked.min.js)) — Local copy of marked.js for offline markdown rendering support.
+
 ### Code Quality & Security Fixes
 
 #### Fixed (Security)
