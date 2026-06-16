@@ -509,11 +509,6 @@
 		contentArea.innerHTML = html;
 	});
 
-	router.register("#/plugins", async () => {
-		setActiveNav("plugins");
-		Plugins.render();
-	});
-
 	router.register("#/pages", async () => {
 		if (!store.can("page.view")) {
 			pageTitle.textContent = "Access Denied";
@@ -619,7 +614,27 @@
 		renderPageEditor(null);
 	});
 
-	// Dynamic route: #/pages/:slug  (must come after static /pages/create)
+	// Static routes must come before #/pages/:slug to avoid being swallowed by the dynamic pattern
+	router.register("#/pages/translations", async () => {
+		if (!store.can("page.view")) {
+			pageTitle.textContent = "Access Denied";
+			contentArea.innerHTML =
+				'<p class="text-center">You do not have permission to view pages.</p>';
+			return;
+		}
+		setActiveNav("pages");
+		pageTitle.textContent = "Pages";
+		setBreadcrumbs([
+			{ label: "Pages", href: "#/pages" },
+			{ label: "Translations" },
+		]);
+		await Promise.all([store.loadPages(), store.loadLocales()]);
+
+		const overview = await store.loadTranslationOverview("pages");
+		renderPageTranslationOverview(overview || {});
+	});
+
+	// Dynamic route: #/pages/:slug  (must come after all static /pages/* routes)
 	router.register("#/pages/:slug", async ({ slug }) => {
 		if (!store.can("page.edit")) {
 			pageTitle.textContent = "Access Denied";
@@ -4686,27 +4701,6 @@
 		renderCollectionTranslationOverview(name, collection, overview || {});
 	});
 
-	// ── Translation Overview Route: Pages ─────────────────────
-
-	router.register("#/pages/translations", async () => {
-		if (!store.can("page.view")) {
-			pageTitle.textContent = "Access Denied";
-			contentArea.innerHTML =
-				'<p class="text-center">You do not have permission to view pages.</p>';
-			return;
-		}
-		setActiveNav("pages");
-		pageTitle.textContent = "Pages";
-		setBreadcrumbs([
-			{ label: "Pages", href: "#/pages" },
-			{ label: "Translations" },
-		]);
-		await Promise.all([store.loadPages(), store.loadLocales()]);
-
-		const overview = await store.loadTranslationOverview("pages");
-		renderPageTranslationOverview(overview || {});
-	});
-
 	router.register("#/translations", async () => {
 		if (!store.can("site.settings")) {
 			pageTitle.textContent = "Access Denied";
@@ -8186,8 +8180,7 @@
 		statusEl.innerHTML =
 			'<div class="alert alert-info">Checking for updates...</div>';
 		try {
-			const res = await api.post(api.path("/api/update/check.php"));
-			const data = await res.json();
+			const data = await api.post(api.path("/api/update/check.php"));
 			if (data.update_available) {
 				statusEl.innerHTML = `
                     <div class="alert alert-success">
@@ -8212,10 +8205,9 @@
 		statusEl.innerHTML =
 			'<div class="alert alert-info">Downloading update...</div>';
 		try {
-			const res = await api.postJson(api.path("/api/update/download.php"), {
+			const data = await api.postJson(api.path("/api/update/download.php"), {
 				version,
 			});
-			const data = await res.json();
 			if (!data.success) throw new Error(data.message);
 			statusEl.innerHTML = `
                 <div class="alert alert-info">
@@ -8241,10 +8233,9 @@
 		statusEl.innerHTML =
 			'<div class="alert alert-info">Applying update...</div>';
 		try {
-			const res = await api.postJson(api.path("/api/update/apply.php"), {
+			const data = await api.postJson(api.path("/api/update/apply.php"), {
 				version,
 			});
-			const data = await res.json();
 			if (!data.success) throw new Error(data.message);
 			statusEl.innerHTML = `
                 <div class="alert alert-success">
@@ -8271,7 +8262,7 @@
 			const data = await api.get(api.path("/api/plugins/index.php"));
 
 			const plugins = data.plugins || [];
-			const cmsVersion = data.cms_version || cms_version();
+			const cmsVersion = data.cms_version || 'unknown';
 
 			let html = `
                 <div class="page-list-header">
@@ -8329,21 +8320,19 @@
 		}
 	});
 
-	// =====================
-	// Plugins Route
-	// =====================
-	router.register("#/plugins", async () => {
-		setActiveNav("plugins");
-		pageTitle.textContent = "Plugins";
-		setBreadcrumbs([{ label: "Plugins" }]);
-		await window.plugins.render(contentArea);
-	});
-
 	router.register("#/updates", async () => {
 		setActiveNav("updates");
 		pageTitle.textContent = "Updates";
-		setBreadcrumbs([]);
-		await window.updateDashboard.render(contentArea);
+		setBreadcrumbs([{ label: "Updates" }]);
+		contentArea.innerHTML = `
+			<div class="page-list-header">
+				<h3>System Updates</h3>
+			</div>
+			<div id="update-status">
+				<div class="alert alert-info">Loading update info...</div>
+			</div>
+		`;
+		await window.checkForUpdates();
 	});
 
 	if (document.readyState === "loading") {

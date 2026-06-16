@@ -83,7 +83,15 @@ class Request
                 }
             }
         }
-        
+
+        // Strip /index.php prefix for nginx compatibility
+        // When URLs include index.php/ (e.g. /index.php/about), strip it so routing sees /about
+        if (strpos($this->pathInfo, '/index.php/') === 0) {
+            $this->pathInfo = '/' . substr($this->pathInfo, strlen('/index.php/'));
+        } elseif ($this->pathInfo === '/index.php') {
+            $this->pathInfo = '/';
+        }
+
         $this->get = $_GET;
         $this->post = $_POST;
         $this->cookies = $_COOKIE;

@@ -47,7 +47,18 @@ if (!function_exists('url')) {
     function url(string $path = ''): string
     {
         $base = defined('BASE_URL') ? BASE_URL : '';
-        return $base . '/' . ltrim($path, '/');
+        $path = '/' . ltrim($path, '/');
+
+        // Skip processing for API, panel, static assets, and paths that already contain index.php
+        if (strpos($path, '/api/') !== 0 && strpos($path, '/panel') !== 0) {
+            $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+            $staticExts = ['css','js','png','jpg','jpeg','gif','svg','ico','webp','woff','woff2','ttf','map'];
+            if (!in_array($ext, $staticExts, true) && strpos($path, 'index.php') === false) {
+                $path = ($path === '/') ? '/index.php' : '/index.php?route=' . substr($path, 1);
+            }
+        }
+
+        return $base . $path;
     }
 }
 
