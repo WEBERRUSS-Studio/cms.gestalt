@@ -297,7 +297,7 @@ class StrTest extends TestCase
         // When BASE_URL is defined, root-relative links should be prefixed
         define('BASE_URL', '/myapp');
         $result = Str::markdown('[Link](/path)');
-        $this->assertStringContainsString('href="/myapp/path"', $result);
+        $this->assertStringContainsString('href="/myapp/index.php/path"', $result);
         // Clean up
         if (defined('BASE_URL')) {
             // Can't undefine, but test is isolated
@@ -517,7 +517,7 @@ class StrTest extends TestCase
             define('BASE_URL', '/myapp');
         }
         $result = Str::markdown('[Link](/path)');
-        $this->assertStringContainsString('href="/myapp/path"', $result);
+        $this->assertStringContainsString('href="/myapp/index.php/path"', $result);
         // Restore
         if ($savedBaseUrl === null && defined('BASE_URL')) {
             // Can't undefine, so just note it
@@ -531,6 +531,6 @@ class StrTest extends TestCase
             define('BASE_URL', '/myapp');
         }
         $result = Str::markdown('![Alt](/img.png)');
-        $this->assertStringContainsString('src="/myapp/img.png"', $result);
+        $this->assertStringContainsString('src="/myapp/index.php/img.png"', $result);
     }
 }

@@ -286,7 +286,7 @@ class Page
         if ($this->parent && $this->parent->slug() !== '') {
             $path = $this->parent->url() . '/' . $this->slug;
         } else {
-            $path = '/' . $this->slug;
+            $path = '/index.php?route=' . $this->slug;
         }
 
         if ($locale !== null) {
