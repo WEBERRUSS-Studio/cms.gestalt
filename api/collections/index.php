@@ -88,10 +88,27 @@ foreach ($collections as $collection) {
     $data[] = $collectionData;
 }
 
-echo json_encode([
+$responseData = [
     'success' => true,
     'data' => [
         'collections' => $data,
         'count' => count($data),
     ]
-]);
+];
+
+// ETag support for conditional requests
+if (!headers_sent()) {
+    $response = Response::json($responseData);
+    $etagResponse = $response->withEtag($responseData);
+
+    if ($etagResponse !== null && $etagResponse->status() === 304) {
+        http_response_code(304);
+        exit;
+    }
+
+    foreach ($response->headers as $header => $value) {
+        header("{$header}: {$value}");
+    }
+}
+
+echo json_encode($responseData);

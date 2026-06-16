@@ -196,6 +196,53 @@ class Collection
         });
     }
 
+    /**
+     * Get a lazy-loaded EntryList for this collection.
+     *
+     * Only parses entry files when accessed, not on collection scan.
+     * This is useful for large collections where not all entries
+     * will be used in a given request.
+     *
+     * @param string|null $locale Optional locale filter (not yet implemented).
+     * @return EntryList Lazy-loaded entry list.
+     */
+    public function lazyFind(?string $locale = null): EntryList
+    {
+        $paths = [];
+        if (!is_dir($this->directory)) {
+            return EntryList::lazy([]);
+        }
+
+        // Build regex to detect locale-suffixed filenames
+        $availableLocales = config('locale.available_locales', ['en']);
+        $quotedLocales = implode('|', array_map('preg_quote', $availableLocales));
+        $localeVariantPattern = '/\.(' . $quotedLocales . ')\.md$/';
+
+        $dirIterator = new \DirectoryIterator($this->directory);
+        foreach ($dirIterator as $file) {
+            if ($file->isDot() || $file->isDir()) continue;
+            $filename = $file->getFilename();
+
+            // Skip locale-variant files
+            if (preg_match($localeVariantPattern, $filename)) {
+                continue;
+            }
+
+            // Support dated entries and simple slug-based entries
+            if (
+                preg_match('/^\d{4}-\d{2}-\d{2}[.\-].+\.md$/', $filename) ||
+                preg_match('/^[a-z0-9_-]+\.md$/', $filename)
+            ) {
+                $paths[] = [
+                    'path' => $file->getPathname(),
+                    'collection' => $this,
+                ];
+            }
+        }
+
+        return EntryList::lazy($paths);
+    }
+
     public function published(): EntryList
     {
         return $this->loadCachedEntries('published', function () {
@@ -327,7 +374,7 @@ class Collection
         return $success;
     }
 
-    public function url(): string { return '/index.php/' . $this->name; }
+    public function url(): string { return '/' . $this->name; }
 
     public function toArray(): array
     {

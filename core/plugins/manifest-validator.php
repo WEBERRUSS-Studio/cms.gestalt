@@ -246,6 +246,51 @@ class ManifestValidator
             }
         }
 
+        // --- hooks (optional, object with event => file path) ---
+        if (isset($manifest['hooks'])) {
+            if (!is_array($manifest['hooks'])) {
+                $errors[] = 'Field "hooks" must be an object with event names as keys and file paths as values.';
+            } else {
+                foreach ($manifest['hooks'] as $eventName => $hookFile) {
+                    // Validate event name format (domain.action pattern)
+                    if (!is_string($eventName) || trim($eventName) === '') {
+                        $errors[] = 'Field "hooks" contains an invalid event name: "' . $eventName . '".';
+                        continue;
+                    }
+
+                    // Event name must match domain.action pattern (e.g., entry.beforeSave)
+                    // Allow alphanumeric, hyphens, and dots (for nested events like blueprint.field-type.register)
+                    if (!preg_match('/^[a-z0-9]+(-[a-z0-9]+)*\.[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*(\.[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*)*$/', trim($eventName))) {
+                        // Simpler check: must contain exactly one dot, no spaces, valid chars
+                        if (!preg_match('/^[a-z0-9.\-]+\.[a-zA-Z0-9.\-]+$/', trim($eventName))) {
+                            $errors[] = 'Field "hooks" contains an invalid event name format: "' . $eventName . '". Expected format: domain.action (e.g., entry.beforeSave).';
+                            continue;
+                        }
+                    }
+
+                    // Validate hook file path
+                    if (!is_string($hookFile) || trim($hookFile) === '') {
+                        $errors[] = 'Field "hooks" has an empty or invalid file path for event "' . $eventName . '".';
+                        continue;
+                    }
+
+                    $trimmedHookFile = trim($hookFile);
+
+                    // Check for directory traversal
+                    if (strpos($trimmedHookFile, '..') !== false) {
+                        $errors[] = 'Field "hooks" contains a path with directory traversal for event "' . $eventName . '": "' . $hookFile . '".';
+                        continue;
+                    }
+
+                    // Validate file path format
+                    if (!preg_match('/^[a-zA-Z0-9_.\/-]*\.php$/', $trimmedHookFile)) {
+                        $errors[] = 'Field "hooks" contains an invalid file path for event "' . $eventName . '": "' . $hookFile . '". Must end with .php.';
+                        continue;
+                    }
+                }
+            }
+        }
+
         return [
             'valid' => empty($errors),
             'errors' => $errors,

@@ -142,4 +142,27 @@ class Response
     {
         return isset($this->headers[$name]);
     }
+
+    /**
+     * Add an ETag to the response and return 304 if the client's cache is fresh.
+     *
+     * Generates a weak ETag from the response data, sets the ETag header,
+     * and checks against the If-None-Match header. If the client already
+     * has the current version, returns a 304 Not Modified response.
+     *
+     * @param mixed $data The data to generate an ETag from.
+     * @return self|null A 304 response if the client's cache is fresh, or the original response with ETag header.
+     */
+    public function withEtag(mixed $data): ?self
+    {
+        $serverEtag = Etag::generate($data);
+
+        if (Etag::validate(Etag::getClientEtag(), $serverEtag)) {
+            // Client already has the current version
+            return self::make(304);
+        }
+
+        $this->headers['ETag'] = $serverEtag;
+        return $this;
+    }
 }

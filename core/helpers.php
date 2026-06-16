@@ -49,14 +49,9 @@ if (!function_exists('url')) {
         $base = defined('BASE_URL') ? BASE_URL : '';
         $path = '/' . ltrim($path, '/');
 
-        // Skip processing for API, panel, static assets, and paths that already contain index.php
-        if (strpos($path, '/api/') !== 0 && strpos($path, '/panel') !== 0) {
-            $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-            $staticExts = ['css','js','png','jpg','jpeg','gif','svg','ico','webp','woff','woff2','ttf','map'];
-            if (!in_array($ext, $staticExts, true) && strpos($path, 'index.php') === false) {
-                $path = ($path === '/') ? '/index.php' : '/index.php?route=' . substr($path, 1);
-            }
-        }
+        // Skip processing for API, panel, static assets
+        // Clean URLs — no index.php prefix needed (server rewrites handle routing)
+        // e.g. url('/portfolio') → '/portfolio' (not '/index.php/portfolio')
 
         return $base . $path;
     }

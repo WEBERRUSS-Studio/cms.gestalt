@@ -136,13 +136,21 @@ set_error_handler(function (int $errno, string $errstr, string $errfile, int $er
 // they run in the global namespace. Create global class aliases so
 // API endpoints can reference gestalt classes without namespace prefix.
 $gestaltApiAliases = [
-   'Arr', 'Auth', 'BackupCleanup', 'Cache', 'Collection', 'Content', 'Csrf',
-   'Entry', 'EntryList', 'Events', 'Field', 'File', 'FileUtil',
-   'Headers', 'Html', 'JsonResponse', 'Locale', 'Log', 'Page', 'PageList',
+   'Arr', 'Auth', 'BackupCleanup', 'Cache', 'Collection', 'ConditionEvaluator', 'Content', 'Csrf',
+   'Entry', 'EntryList', 'Events', 'Field', 'FieldGroupRegistry', 'FieldRegistry', 'File', 'FileUtil',
+   'Headers', 'HookNames', 'Html', 'JsonResponse', 'Locale', 'Log', 'Page', 'PageList',
    'PathValidator', 'Plugin', 'PluginManager', 'RateLimiter', 'Request',
-   'Response', 'Revision', 'Router', 'Sanitizer', 'Search', 'SearchResults',
+   'Response', 'ResponseType', 'Revision', 'Router', 'Sanitizer', 'Search', 'SearchResults',
    'Site', 'Str', 'TrashedEntry', 'Updater', 'Validator',
 ];
+
+// Config is loaded via autoloader (utils/config.php)
+if (!class_exists('Config', false)) {
+    class_exists('gestalt\Config', true);
+    if (class_exists('gestalt\Config')) {
+        class_alias('gestalt\Config', 'Config');
+    }
+}
 foreach ($gestaltApiAliases as $alias) {
    if (!class_exists($alias, false)) {
        // Trigger autoloading to load the class first, then create alias

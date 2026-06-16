@@ -22,15 +22,15 @@ if ($request->method() !== 'GET') {
     exit;
 }
 
-$term = trim($request->get('q', $request->get('query', '')));
+// Sanitize and parse query string
+$rawQuery = Sanitizer::string($request->get('q', $request->get('query', '')), Config::MAX_INPUT_LENGTH);
+$parsed = QueryParser::parse($rawQuery);
+
+// Use parsed term as search query
+$term = trim($parsed['term']);
 
 if ($term === '') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'search query is required.',
-        'errors' => ['q' => 'A search query is required.'],
-    ]);
+    JsonResponse::error('Search query is required.', ['q' => 'A search query is required.'], 400);
     exit;
 }
 
@@ -69,6 +69,13 @@ if ($field !== '') {
 // Apply date range filter
 if ($dateFrom !== '' || $dateTo !== '') {
     $search->dateRange($dateFrom !== '' ? $dateFrom : null, $dateTo !== '' ? $dateTo : null);
+}
+
+// Apply query string filters (fromQuery also sets the term, but we already set it above)
+if ($rawQuery !== '' && $parsed['filters'] !== []) {
+    foreach ($parsed['filters'] as $filter) {
+        $search->addFilter($filter['field'], $filter['operator'], $filter['value']);
+    }
 }
 
 $results = $search->results();

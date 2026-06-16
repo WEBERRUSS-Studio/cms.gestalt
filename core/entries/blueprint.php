@@ -14,32 +14,48 @@ namespace gestalt;
 class Blueprint
 {
     /**
-     * Supported field types and their default configurations.
+     * Get the field type registry instance.
+     * Plugins can add custom types via FieldRegistry::instance()->register().
+     *
+     * @return FieldRegistry
      */
-    private const FIELD_TYPES = [
-        'text'       => ['default' => '', 'input' => 'text'],
-        'textarea'   => ['default' => '', 'input' => 'textarea'],
-        'number'     => ['default' => 0, 'input' => 'number'],
-        'email'      => ['default' => '', 'input' => 'email'],
-        'url'        => ['default' => '', 'input' => 'url'],
-        'date'       => ['default' => '', 'input' => 'date'],
-        'time'       => ['default' => '', 'input' => 'time'],
-        'checkbox'   => ['default' => false, 'input' => 'checkbox'],
-        'select'     => ['default' => null, 'input' => 'select'],
-        'multiselect' => ['default' => [], 'input' => 'multiselect'],
-        'tags'       => ['default' => [], 'input' => 'tags'],
-        'file'       => ['default' => '', 'input' => 'file'],
-        'image'      => ['default' => '', 'input' => 'file'],
-        'structure'  => ['default' => [], 'input' => 'structure'],
-        'markdown'   => ['default' => '', 'input' => 'textarea'],
-        'blocks'     => ['default' => '[]', 'input' => 'blocks'],
-        'section'    => ['default' => null, 'input' => 'section'],
-    ];
+    public static function registry(): FieldRegistry
+    {
+        return FieldRegistry::instance();
+    }
+
+    /**
+     * Check if a field type is registered.
+     *
+     * @param string $type Field type name.
+     * @return bool True if registered.
+     */
+    public static function hasFieldType(string $type): bool
+    {
+        return FieldRegistry::instance()->has($type);
+    }
+
+    /**
+     * Get the default configuration for a field type.
+     *
+     * @param string $type Field type name.
+     * @return array|null Type config or null if not registered.
+     */
+    public static function fieldTypeConfig(string $type): ?array
+    {
+        return FieldRegistry::instance()->get($type);
+    }
 
     /**
      * Parsed field definitions.
      */
     protected array $fields = [];
+
+    /**
+     * Field visibility conditions (field_name => condition array).
+     * Populated during parse() from 'if' keys in field definitions.
+     */
+    protected array $fieldConditions = [];
 
     /**
      * Fields to include in full-text search.
@@ -88,6 +104,9 @@ class Blueprint
             $this->cloneExcludes = $config['cloneExcludes'];
         }
 
+        // Expand field group extends (top-level key, sibling of fields:)
+        $config = FieldGroupRegistry::instance()->expand($config);
+
         // Extract fields from config - support both 'fields' key and direct array
         $rawFields = $config['fields'] ?? $config;
 
@@ -114,6 +133,10 @@ class Blueprint
 
                 // Full blueprint definition
                 if (is_array($definition)) {
+                    // Extract 'if' condition before building field definition
+                    if (isset($definition['if'])) {
+                        $this->fieldConditions[$name] = $definition['if'];
+                    }
                     $this->fields[$name] = $this->makeFieldDefinition($name, $definition);
                 }
             }
@@ -150,11 +173,11 @@ class Blueprint
         $type = strtolower($config['type'] ?? 'text');
 
         // Fallback to text if type is not supported
-        if (!isset(self::FIELD_TYPES[$type])) {
+        if (!self::hasFieldType($type)) {
             $type = 'text';
         }
 
-        $typeDefaults = self::FIELD_TYPES[$type];
+        $typeDefaults = self::fieldTypeConfig($type);
 
         return [
             'name'        => $name,
@@ -303,6 +326,32 @@ class Blueprint
     {
         $field = $this->field($name);
         return $field ? (bool) $field['hidden'] : false;
+    }
+
+    /**
+     * Check if a field is visible based on its condition and entry data.
+     *
+     * @param string $name field name
+     * @param array<string, mixed> $data Entry data for condition evaluation
+     * @return bool True if the field should be visible
+     */
+    public function isVisible(string $name, array $data): bool
+    {
+        if (!isset($this->fieldConditions[$name])) {
+            return true;
+        }
+        return ConditionEvaluator::evaluate($this->fieldConditions[$name], $data);
+    }
+
+    /**
+     * Get the visibility condition for a field.
+     *
+     * @param string $name field name
+     * @return array|null The condition array or null if no condition
+     */
+    public function fieldCondition(string $name): ?array
+    {
+        return $this->fieldConditions[$name] ?? null;
     }
 
     /**
@@ -732,6 +781,11 @@ class Blueprint
                 'default'     => $field['default'],
             ];
 
+            // Include visibility condition if defined
+            if (isset($this->fieldConditions[$name])) {
+                $schema[$name]['if'] = $this->fieldConditions[$name];
+            }
+
             // Add type-specific properties
             match ($field['type']) {
                 'select', 'multiselect' => $schema[$name]['options'] = $this->formatOptions($field['options']),
@@ -900,7 +954,7 @@ class Blueprint
                 'type'        => $field['type'],
                 'label'       => $field['label'] !== $this->humanize($name) ? $field['label'] : null,
                 'required'    => $field['required'] ? true : null,
-                'default'     => $field['default'] !== self::FIELD_TYPES[$field['type']]['default'] ? $field['default'] : null,
+                'default'     => $field['default'] !== (self::fieldTypeConfig($field['type'])['default'] ?? null) ? $field['default'] : null,
                 'placeholder' => $field['placeholder'] !== '' ? $field['placeholder'] : null,
                 'options'     => !empty($field['options']) ? $field['options'] : null,
                 'help'        => $field['help'] !== '' ? $field['help'] : null,
