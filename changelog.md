@@ -10,6 +10,11 @@ All notable changes to this project will be documented in this file.
 
 - **Auth, CSRF, rate limiter, sanitizer hardening** — Multiple security improvements across core security modules including session handling, resource permissions, password policies, CSRF token rotation, and input sanitization.
 
+#### Fixed (API)
+
+- **Resource-based permissions on API endpoints** ([`api/collections/*.php`](api/collections/*.php), [`api/entries/*.php`](api/entries/*.php)) — Added `Auth::requireResourcePermission()` checks to all collection and entry endpoints. Non-admin users can now only access configured resources.
+- **Global API rate limiting** ([`api/bootstrap.php`](api/bootstrap.php)) — Added defense-in-depth rate limiting for all API endpoints via bootstrap, excluding login/logout.
+
 ### Fixed — Entry Creation API Error
 
 #### Fixed (API)

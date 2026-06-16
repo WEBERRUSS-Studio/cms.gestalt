@@ -79,6 +79,9 @@ if ($collectionName === '') {
     exit;
 }
 
+// Check resource-based permission (non-admin users can only access allowed collections)
+Auth::requireResourcePermission('collection', $collectionName);
+
 // Rate limit: 60 attempts per 60 seconds
 if (!RateLimiter::attempt('entry-create', Config::RATE_LIMIT_API, Config::RATE_LIMIT_API_WINDOW)) {
     JsonResponse::tooManyRequests('Too many requests.');

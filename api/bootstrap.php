@@ -170,6 +170,32 @@ if (!class_exists('PluginPlatform', false)) {
 }
 unset($gestaltApiAliases, $alias);
 
+// Apply rate limiting to all API endpoints (unless already handled in the endpoint)
+// This provides defense-in-depth against abuse and DDoS attacks.
+if (!defined('RATE_LIMITING_DISABLED')) {
+    $requestUri = $_SERVER['REQUEST_URI'] ?? '';
+    $basePath = defined('BASE_URL') ? BASE_URL : '';
+    $path = str_replace($basePath, '', $requestUri);
+    
+    // Determine if this is a write operation
+    $isWrite = in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['POST', 'PUT', 'PATCH', 'DELETE'], true);
+    
+    // Skip rate limiting for endpoints that already have their own rate limiting
+    $skipEndpoints = [
+        '/api/login.php',
+        '/api/logout.php',
+    ];
+    
+    if (!in_array($path, $skipEndpoints, true)) {
+        $rateInfo = RateLimiter::check($path, $isWrite);
+        RateLimiter::applyHeaders($rateInfo);
+        
+        if (!$rateInfo['allowed']) {
+            RateLimiter::handleExceeded($path);
+        }
+    }
+}
+
 // Shutdown handler: catch fatal errors (E_ERROR, E_PARSE, E_CORE_ERROR, etc.)
 register_shutdown_function(function () {
     $error = error_get_last();
