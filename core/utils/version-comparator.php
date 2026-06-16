@@ -1,0 +1,262 @@
+<?php
+
+declare(strict_types=1);
+
+namespace gestalt;
+
+/**
+ * gestalt - Version Comparator
+ *
+ * Provides semantic version comparison and constraint resolution for plugin
+ * dependencies and CMS version requirements. Supports operators: >=, <=, >, <,
+ * =, ^ (caret/compatible), ~ (tilde/patch), and compound constraints.
+ *
+ * Based on Composer's version constraint syntax.
+ */
+class VersionComparator
+{
+    /**
+     * Regex for parsing a single version constraint (e.g., ">=1.2.3", "^2.0").
+     */
+    private const CONSTRAINT_PATTERN = '/^(>=|<=|>|<|=|\^|~)\s*(.+)$/';
+
+    /**
+     * Regex for parsing a plain version number (e.g., "1.2.3").
+     */
+    private const VERSION_PATTERN = '/^(\d+)\.(\d+)\.(\d+)/';
+
+    /**
+     * Check if a version satisfies a constraint.
+     *
+     * @param string $version The version to check (e.g., "1.2.3").
+     * @param string $constraint The constraint to satisfy (e.g., ">=1.0.0", "^2.0").
+     * @return bool True if the version satisfies the constraint.
+     */
+    public static function satisfies(string $version, string $constraint): bool
+    {
+        $constraint = trim($constraint);
+
+        // Handle wildcard constraint (matches any version)
+        if ($constraint === '*') {
+            return true;
+        }
+
+        // Handle compound constraints (e.g., ">=1.0.0 <2.0.0")
+        // Only treat as compound if there are multiple operators
+        $operatorCount = preg_match_all('/(>=|<=|>|<|=|\^|~)\s*\d/', $constraint);
+        if ($operatorCount > 1) {
+            $parts = preg_split('/\s+(?=(>=|<=|>|<|=|\^|~)\s*\d)/', $constraint);
+            foreach ($parts as $part) {
+                if (!self::satisfies($version, trim($part))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        // Parse operator and version (allow spaces around operator)
+        if (preg_match(self::CONSTRAINT_PATTERN, $constraint, $matches)) {
+            $operator = $matches[1];
+            $constrainedVersion = trim($matches[2]);
+        } else {
+            // No operator — assume '='
+            $operator = '=';
+            $constrainedVersion = trim($constraint);
+        }
+
+        $versionParts = self::parseVersion($version);
+        $constraintParts = self::parseVersion($constrainedVersion);
+
+        if ($versionParts === null || $constraintParts === null) {
+            return false;
+        }
+
+        return self::evaluateOperator($operator, $versionParts, $constraintParts);
+    }
+
+    /**
+     * Check if a version is within a range.
+     *
+     * @param string $version The version to check.
+     * @param string $minVersion The minimum version (inclusive).
+     * @param string|null $maxVersion The maximum version (inclusive), or null for no upper bound.
+     * @return bool True if the version is within the range.
+     */
+    public static function inRange(string $version, string $minVersion, ?string $maxVersion = null): bool
+    {
+        if (!self::satisfies($version, '>=' . $minVersion)) {
+            return false;
+        }
+
+        if ($maxVersion !== null && !self::satisfies($version, '<=' . $maxVersion)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Compare two versions numerically.
+     *
+     * Returns -1 if $a < $b, 0 if equal, 1 if $a > $b.
+     *
+     * @param string $a First version.
+     * @param string $b Second version.
+     * @return int -1, 0, or 1.
+     */
+    public static function compare(string $a, string $b): int
+    {
+        $partsA = self::parseVersion($a);
+        $partsB = self::parseVersion($b);
+
+        if ($partsA === null && $partsB === null) {
+            return 0;
+        }
+
+        if ($partsA === null) {
+            return -1;
+        }
+
+        if ($partsB === null) {
+            return 1;
+        }
+
+        for ($i = 0; $i < max(count($partsA), count($partsB)); $i++) {
+            $valA = $partsA[$i] ?? 0;
+            $valB = $partsB[$i] ?? 0;
+
+            if ($valA < $valB) {
+                return -1;
+            }
+            if ($valA > $valB) {
+                return 1;
+            }
+        }
+
+        return 0;
+    }
+
+    /**
+     * Get the numeric version code for a version string.
+     *
+     * Format: MAJOR * 10000 + MINOR * 100 + PATCH
+     *
+     * @param string $version The version string (e.g., "1.2.3").
+     * @return int Numeric version code.
+     */
+    public static function toCode(string $version): int
+    {
+        $parts = array_map('intval', explode('.', trim($version)));
+        return ($parts[0] ?? 0) * 10000 + ($parts[1] ?? 0) * 100 + ($parts[2] ?? 0);
+    }
+
+    /**
+     * Parse a version string into its numeric components.
+     *
+     * @param string $version The version string (e.g., "1.2.3").
+     * @return array<int, int>|null Array of [major, minor, patch, ...] or null if invalid.
+     */
+    private static function parseVersion(string $version): ?array
+    {
+        $version = trim($version);
+
+        if (!preg_match(self::VERSION_PATTERN, $version, $matches)) {
+            return null;
+        }
+
+        return [
+            (int) $matches[1],
+            (int) $matches[2],
+            (int) $matches[3],
+        ];
+    }
+
+    /**
+     * Evaluate a single operator against two version tuples.
+     *
+     * @param string $operator The comparison operator.
+     * @param array<int, int> $versionA The first version parts.
+     * @param array<int, int> $versionB The second version parts.
+     * @return bool True if the comparison holds.
+     */
+    private static function evaluateOperator(string $operator, array $versionA, array $versionB): bool
+    {
+        $codeA = self::toCode(implode('.', $versionA));
+        $codeB = self::toCode(implode('.', $versionB));
+
+        switch ($operator) {
+            case '>=':
+                return $codeA >= $codeB;
+            case '<=':
+                return $codeA <= $codeB;
+            case '>':
+                return $codeA > $codeB;
+            case '<':
+                return $codeA < $codeB;
+            case '=':
+                return $codeA === $codeB;
+            case '^':
+                return self::evaluateCaret($versionA, $versionB);
+            case '~':
+                return self::evaluateTilde($versionA, $versionB);
+            default:
+                return false;
+        }
+    }
+
+    /**
+     * Evaluate caret (^) constraint (compatible with major version).
+     *
+     * ^1.2.3 => >=1.2.3 <2.0.0
+     * ^0.2.3 => >=0.2.3 <0.3.0
+     * ^0.0.3 => >=0.0.3 <0.0.4
+     *
+     * @param array<int, int> $versionA The installed version parts.
+     * @param array<int, int> $versionB The constraint version parts.
+     * @return bool True if the caret constraint is satisfied.
+     */
+    private static function evaluateCaret(array $versionA, array $versionB): bool
+    {
+        $major = $versionB[0] ?? 0;
+        $minor = $versionB[1] ?? 0;
+
+        // Must be >= constraint version
+        if (self::toCode(implode('.', $versionA)) < self::toCode(implode('.', $versionB))) {
+            return false;
+        }
+
+        // For 0.0.x, pin both minor and patch
+        if ($major === 0 && $minor === 0) {
+            return ($versionA[2] ?? 0) === ($versionB[2] ?? 0);
+        }
+
+        // For 0.x, pin minor as well
+        if ($major === 0) {
+            return ($versionA[1] ?? 0) === $minor;
+        }
+
+        // Must be same major version
+        return ($versionA[0] ?? 0) === $major;
+    }
+
+    /**
+     * Evaluate tilde (~) constraint (patch-level compatible).
+     *
+     * ~1.2.3 => >=1.2.3 <1.3.0
+     *
+     * @param array<int, int> $versionA The installed version parts.
+     * @param array<int, int> $versionB The constraint version parts.
+     * @return bool True if the tilde constraint is satisfied.
+     */
+    private static function evaluateTilde(array $versionA, array $versionB): bool
+    {
+        // Must be >= constraint version
+        if (self::toCode(implode('.', $versionA)) < self::toCode(implode('.', $versionB))) {
+            return false;
+        }
+
+        // Must be same major.minor
+        return ($versionA[0] ?? 0) === ($versionB[0] ?? 0)
+            && ($versionA[1] ?? 0) === ($versionB[1] ?? 0);
+    }
+}

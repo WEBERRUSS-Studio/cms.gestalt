@@ -235,12 +235,12 @@
             <div class="editor-container">
                 <div class="editor-header">
                     <div>
-                        <button class="btn btn-outline" onclick="router.navigate('#/collections/${escapeHtml(collectionName)}')">← Back to ${escapeHtml(collectionName)}</button>
+                        <button class="btn btn-outline" onclick="router.navigate('/collections/${escapeHtml(collectionName)}')">← Back to ${escapeHtml(collectionName)}</button>
                     </div>
                     <div style="display:flex;gap:.5rem;">
                         ${
 													entryId
-														? `<a href="index.php#/collections/${escapeHtml(collectionName)}/${escapeHtml(entryId)}" target="_blank" class="btn btn-outline" title="Preview on frontend">
+														? `<a href="index.php/collections/${escapeHtml(collectionName)}/${escapeHtml(entryId)}" target="_blank" class="btn btn-outline" title="Preview on frontend">
                             ${icon("external-link", 14)}
                             Preview
                         </a>`

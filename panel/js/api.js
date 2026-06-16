@@ -158,7 +158,7 @@ class ApiClient {
 
 			// Handle unauthorized - redirect to login
 			if (response.status === 401 && !url.includes("/login")) {
-				window.location.hash = "#/login";
+				router.navigate("/login");
 				throw new Error("Unauthorized");
 			}
 

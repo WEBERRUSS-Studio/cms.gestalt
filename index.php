@@ -48,7 +48,12 @@ if (!defined('SITE_SNIPPETS_DIR')) {
 
 // Detect the URL base directory (e.g. '/cms-latest' when running in a subdirectory)
 // Use PHP_SELF which always contains the full URL path (e.g. '/cms-latest/index.php')
-$scriptDir = dirname($_SERVER['PHP_SELF'] ?? '/index.php');
+// Strip /index.php prefix to handle clean URLs like /index.php/about
+$phpSelf = $_SERVER['PHP_SELF'] ?? '/index.php';
+// Remove /index.php and everything after it to get the base path
+$phpSelf = preg_replace('#/index\.php.*$#', '', $phpSelf);
+// Handle edge cases: empty string means root, "/" means root
+$scriptDir = $phpSelf === '' || $phpSelf === '/' ? '' : $phpSelf;
 if (!defined('BASE_URL')) {
     define('BASE_URL', ($scriptDir === '/' || $scriptDir === '\\') ? '' : rtrim($scriptDir, '/\\'));
 }

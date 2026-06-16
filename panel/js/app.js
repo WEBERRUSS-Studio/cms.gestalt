@@ -171,28 +171,28 @@
 		let html = `
             <div class="dashboard">
                 <div class="dashboard-stats">
-                    <a href="#/pages" class="stat-card stat-card-link">
+                    <a href="/pages" class="stat-card stat-card-link">
                         <div class="stat-icon" style="color: var(--color-primary);">
                             ${icon("file-text", 24)}
                         </div>
                         <div class="stat-value">${stats.pages ?? "—"}</div>
                         <div class="stat-label">Pages</div>
                     </a>
-                    <a href="#/collections" class="stat-card stat-card-link">
+                    <a href="/collections" class="stat-card stat-card-link">
                         <div class="stat-icon" style="color: var(--color-info, #0ea5e9);">
                             ${icon("align-justify", 24)}
                         </div>
                         <div class="stat-value">${stats.entries ?? "—"}</div>
                         <div class="stat-label">Entries</div>
                     </a>
-                    <a href="#/files" class="stat-card stat-card-link">
+                    <a href="/files" class="stat-card stat-card-link">
                         <div class="stat-icon" style="color: var(--color-success);">
                             ${icon("monitor", 24)}
                         </div>
                         <div class="stat-value">${stats.files ?? "—"}</div>
                         <div class="stat-label">Files</div>
                     </a>
-                    <a href="#/trash" class="stat-card stat-card-link">
+                    <a href="/trash" class="stat-card stat-card-link">
                         <div class="stat-icon" style="color: var(--color-warning);">
                             ${icon("trash-2", 24)}
                         </div>
@@ -315,11 +315,11 @@
                         </div>`;
 			return `
                     <div class="collection-card">
-                        <h3><a href="#/collections/${escapeHtml(name)}/blueprint" class="page-title-link">${escapeHtml(name)}</a></h3>
+                        <h3><a href="/collections/${escapeHtml(name)}/blueprint" class="page-title-link">${escapeHtml(name)}</a></h3>
                         <div class="meta">${metaHtml}</div>
                         <div class="actions">
-                            <a href="#/collections/${escapeHtml(name)}/blueprint" class="btn btn-sm btn-primary">Edit Blueprint</a>
-                            <a href="#/collections/${escapeHtml(name)}" class="btn btn-sm btn-outline">View Entries</a>
+                            <a href="/collections/${escapeHtml(name)}/blueprint" class="btn btn-sm btn-primary">Edit Blueprint</a>
+                            <a href="/collections/${escapeHtml(name)}" class="btn btn-sm btn-outline">View Entries</a>
                         </div>
                     </div>`;
 		}
@@ -357,7 +357,7 @@
 		return `
                     <div class="collection-card">
                         <div class="card-header">
-                            <h3><a href="#/collections/${escapeHtml(name)}" class="page-title-link">${escapeHtml(name)}</a></h3>
+                            <h3><a href="/collections/${escapeHtml(name)}" class="page-title-link">${escapeHtml(name)}</a></h3>
                             <div class="card-mgmt-actions">
                                 ${
 																	store.can("collection.edit")
@@ -390,15 +390,15 @@
 														: ""
 												}
                         <div class="actions">
-                            <a href="#/collections/${escapeHtml(name)}" class="btn btn-sm btn-outline">Entries</a>
-                            ${store.can("entry.create") ? `<a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-sm btn-primary">New Entry</a>` : ""}
+                            <a href="/collections/${escapeHtml(name)}" class="btn btn-sm btn-outline">Entries</a>
+                            ${store.can("entry.create") ? `<a href="/collections/${escapeHtml(name)}/entries/new" class="btn btn-sm btn-primary">New Entry</a>` : ""}
                         </div>
                     </div>`;
 	}
 
 	// ── Routes ───────────────────────────────────────────────
 
-	router.register("#/dashboard", async () => {
+	router.register("/dashboard", async () => {
 		setBreadcrumbs([]);
 		setActiveNav("dashboard");
 		showLoading();
@@ -416,7 +416,7 @@
 
 	// ── Blueprints Overview Route ──────────────────────────────
 
-	router.register("#/blueprints", async () => {
+	router.register("/blueprints", async () => {
 		if (!store.can("collection.edit")) {
 			pageTitle.textContent = "Access Denied";
 			contentArea.innerHTML =
@@ -454,7 +454,7 @@
 		contentArea.innerHTML = html;
 	});
 
-	router.register("#/users", async () => {
+	router.register("/users", async () => {
 		if (!store.can("user.manage")) {
 			pageTitle.textContent = "Access Denied";
 			contentArea.innerHTML =
@@ -509,7 +509,7 @@
 		contentArea.innerHTML = html;
 	});
 
-	router.register("#/pages", async () => {
+	router.register("/pages", async () => {
 		if (!store.can("page.view")) {
 			pageTitle.textContent = "Access Denied";
 			contentArea.innerHTML =
@@ -530,7 +530,7 @@
                 <h3>All Pages (${pages.length})</h3>
                 <div style="display:flex;gap:.5rem;">
                     ${store.can("page.create") ? '<button class="btn btn-primary" onclick="showCreatePageModal()">+ New Page</button>' : ""}
-                    ${showTranslations && store.can("page.view") ? `<a href="#/pages/translations" class="btn btn-outline">Translations</a>` : ""}
+                    ${showTranslations && store.can("page.view") ? `<a href="/pages/translations" class="btn btn-outline">Translations</a>` : ""}
                 </div>
             </div>
             <div class="table-scroll-wrapper">
@@ -554,13 +554,13 @@
 				html += `
                     <tr>
                         <td>
-                            <a href="#/pages/${page.slug}" class="page-title-link">${escapeHtml(title)}</a>
+                            <a href="/pages/${page.slug}" class="page-title-link">${escapeHtml(title)}</a>
                         </td>
                         <td>${escapeHtml(page.template || "default")}</td>
                         ${showTranslations ? `<td>${renderPageTranslationsBadges(page, locales)}</td>` : ""}
                         <td>
                             <div class="page-actions">
-                                ${store.can("page.edit") ? `<a href="#/pages/${page.slug}" class="btn btn-sm btn-outline">Edit</a>` : ""}
+                                ${store.can("page.edit") ? `<a href="/pages/${page.slug}" class="btn btn-sm btn-outline">Edit</a>` : ""}
                                 ${
 																	store.can("page.delete")
 																		? `<button class="btn btn-sm btn-danger"
@@ -595,10 +595,10 @@
 
 	window.switchPageLocale = (_slug, targetLocale) => {
 		store.setLocale(targetLocale);
-		router.navigate("#/pages");
+		router.navigate("/pages");
 	};
 
-	router.register("#/pages/create", async () => {
+	router.register("/pages/create", async () => {
 		if (!store.can("page.create")) {
 			pageTitle.textContent = "Access Denied";
 			contentArea.innerHTML =
@@ -606,16 +606,13 @@
 			return;
 		}
 		pageTitle.textContent = "Pages";
-		setBreadcrumbs([
-			{ label: "Pages", href: "#/pages" },
-			{ label: "New Page" },
-		]);
+		setBreadcrumbs([{ label: "Pages", href: "/pages" }, { label: "New Page" }]);
 		await store.loadSiteConfig();
 		renderPageEditor(null);
 	});
 
 	// Static routes must come before #/pages/:slug to avoid being swallowed by the dynamic pattern
-	router.register("#/pages/translations", async () => {
+	router.register("/pages/translations", async () => {
 		if (!store.can("page.view")) {
 			pageTitle.textContent = "Access Denied";
 			contentArea.innerHTML =
@@ -625,7 +622,7 @@
 		setActiveNav("pages");
 		pageTitle.textContent = "Pages";
 		setBreadcrumbs([
-			{ label: "Pages", href: "#/pages" },
+			{ label: "Pages", href: "/pages" },
 			{ label: "Translations" },
 		]);
 		await Promise.all([store.loadPages(), store.loadLocales()]);
@@ -635,7 +632,7 @@
 	});
 
 	// Dynamic route: #/pages/:slug  (must come after all static /pages/* routes)
-	router.register("#/pages/:slug", async ({ slug }) => {
+	router.register("/pages/:slug", async ({ slug }) => {
 		if (!store.can("page.edit")) {
 			pageTitle.textContent = "Access Denied";
 			contentArea.innerHTML =
@@ -643,7 +640,7 @@
 			return;
 		}
 		pageTitle.textContent = "Pages";
-		setBreadcrumbs([{ label: "Pages", href: "#/pages" }, { label: slug }]);
+		setBreadcrumbs([{ label: "Pages", href: "/pages" }, { label: slug }]);
 		await store.loadPage(slug);
 		const page = store.get("currentPage");
 
@@ -654,7 +651,7 @@
 		}
 	});
 
-	router.register("#/files", async () => {
+	router.register("/files", async () => {
 		if (!store.can("file.view")) {
 			pageTitle.textContent = "Access Denied";
 			contentArea.innerHTML =
@@ -857,7 +854,7 @@
 
 	// ── Trash Route ──────────────────────────────────────────
 
-	router.register("#/trash", async () => {
+	router.register("/trash", async () => {
 		if (!store.can("file.edit")) {
 			pageTitle.textContent = "Access Denied";
 			contentArea.innerHTML =
@@ -937,7 +934,7 @@
 			const result = await store.restoreTrash(collection, slug);
 			if (result?.success) {
 				showToast("Entry restored successfully.", "success");
-				router.navigate("#/trash");
+				router.navigate("/trash");
 			} else {
 				showToast(result?.message || "Failed to restore entry.", "error");
 			}
@@ -960,7 +957,7 @@
 			const result = await store.deleteTrash(collection, slug);
 			if (result?.success) {
 				showToast("Entry permanently deleted.", "success");
-				router.navigate("#/trash");
+				router.navigate("/trash");
 			} else {
 				showToast(result?.message || "Failed to delete entry.", "error");
 			}
@@ -987,7 +984,7 @@
 				if (result?.success) deleted++;
 			}
 			showToast(`Deleted ${deleted} item(s) permanently.`, "success");
-			router.navigate("#/trash");
+			router.navigate("/trash");
 		} catch (err) {
 			showToast("Failed to empty trash.", "error");
 		} finally {
@@ -995,7 +992,7 @@
 		}
 	};
 
-	router.register("#/site", async () => {
+	router.register("/site", async () => {
 		if (!store.can("site.settings")) {
 			pageTitle.textContent = "Access Denied";
 			contentArea.innerHTML =
@@ -1772,7 +1769,7 @@
 			contentArea.innerHTML = `
                 <div class="editor-container">
                     <div class="editor-header">
-                        <button class="btn btn-outline" onclick="router.navigate('#/pages')">← Zurück</button>
+                        <button class="btn btn-outline" onclick="router.navigate('/pages')">← Zurück</button>
                         <div class="editor-header-actions">
                             <span class="autosave-status" id="autosave-status"></span>
                             ${
@@ -1834,7 +1831,7 @@
 			contentArea.innerHTML = `
                 <div class="editor-container block-page-editor">
                     <div class="editor-header">
-                        <button class="btn btn-outline" onclick="router.navigate('#/pages')">← Zurück</button>
+                        <button class="btn btn-outline" onclick="router.navigate('/pages')">← Zurück</button>
                         <div class="editor-header-actions">
                             <span class="autosave-status autosave-idle" id="autosave-status"></span>
                             <button type="button" class="btn btn-outline btn-preview-toggle" id="preview-toggle-btn-__page__" onclick="toggleBlockPreview('__page__')">
@@ -1962,9 +1959,7 @@
 		showLoading();
 		try {
 			await store.setLocale(targetLocale);
-			router.navigate(
-				"#/collections/" + collectionName + "/entries/" + entryId,
-			);
+			router.navigate("/collections/" + collectionName + "/entries/" + entryId);
 		} catch (err) {
 			showToast(`Error switching locale: ${err.message}`, "error");
 		} finally {
@@ -1991,7 +1986,7 @@
 				hideLoading();
 				showToast("Translation created successfully.", "success");
 				router.navigate(
-					"#/collections/" + collectionName + "/entries/" + entryId,
+					"/collections/" + collectionName + "/entries/" + entryId,
 				);
 			} else {
 				hideLoading();
@@ -2598,7 +2593,7 @@
 		closeModal();
 
 		if (result?.success) {
-			router.navigate("#/pages/" + slug);
+			router.navigate("/pages/" + slug);
 		} else {
 			showToast(result?.message || "Failed to create page.", "error");
 		}
@@ -2677,7 +2672,7 @@
 
 		const result = await store.deletePage(slug);
 		if (result?.success) {
-			router.navigate("#/pages");
+			router.navigate("/pages");
 		} else {
 			showToast(result?.message || "Failed to delete page.", "error");
 		}
@@ -2754,7 +2749,7 @@
 
 		// reload files after all uploads
 		await store.loadFiles();
-		router.navigate("#/files");
+		router.navigate("/files");
 	};
 
 	window.deleteFile = async (filename) => {
@@ -2766,7 +2761,7 @@
 			const result = await store.deleteFile(filename);
 			if (result?.success) {
 				showToast(`"${filename}" deleted.`, "success");
-				router.navigate("#/files");
+				router.navigate("/files");
 			} else {
 				showToast(result?.message || "Failed to delete file.", "error");
 			}
@@ -2778,7 +2773,7 @@
 	// ── Folder Navigation ─────────────────────────────────────
 
 	window.navigateToFolder = (subdir) => {
-		router.navigate("#/files", { subdir: subdir });
+		router.navigate("/files", { subdir: subdir });
 	};
 
 	window.showCreateFolderModal = () => {
@@ -2838,7 +2833,7 @@
 			if (result?.success) {
 				showToast(`Folder "${name}" created successfully.`, "success");
 				closeCreateFolderModal();
-				router.navigate("#/files", { subdir: subdir });
+				router.navigate("/files", { subdir: subdir });
 			} else {
 				showToast(result?.message || "Failed to create folder.", "error");
 			}
@@ -2974,7 +2969,7 @@
 			const result = await store.renameFile(originalName, newName);
 			if (result?.success) {
 				showToast(`Renamed to "${newName}".`, "success");
-				router.navigate("#/files");
+				router.navigate("/files");
 			} else {
 				showToast(result?.message || "Rename failed.", "error");
 				cancelRename(originalName);
@@ -2985,7 +2980,7 @@
 	};
 
 	window.cancelRename = (_filename) => {
-		router.navigate("#/files");
+		router.navigate("/files");
 	};
 
 	// ── Folder Operations ──────────────────────────────────────
@@ -3017,7 +3012,7 @@
 		if (actionsEl) {
 			actionsEl.innerHTML = `
                 <button class="btn btn-sm btn-primary" onclick="confirmFolderRename('${escapeHtml(folderPath)}')">Save</button>
-                <button class="btn btn-sm btn-outline" onclick="router.navigate('#/files${parentDir ? "?subdir=" + encodeURIComponent(parentDir) : ""}')">Cancel</button>
+                <button class="btn btn-sm btn-outline" onclick="router.navigate('/files${parentDir ? "?subdir=" + encodeURIComponent(parentDir) : ""}')">Cancel</button>
             `;
 		}
 	};
@@ -3027,7 +3022,7 @@
 			e.preventDefault();
 			confirmFolderRename(folderPath);
 		} else if (e.key === "Escape") {
-			router.navigate("#/files");
+			router.navigate("/files");
 		}
 	};
 
@@ -3050,7 +3045,7 @@
 					? folderPath.substring(0, folderPath.lastIndexOf("/"))
 					: "";
 				router.navigate(
-					"#/files" +
+					"/files" +
 						(parentDir ? `?subdir=${encodeURIComponent(parentDir)}` : ""),
 				);
 			} else {
@@ -3083,7 +3078,7 @@
 					? folderPath.substring(0, folderPath.lastIndexOf("/"))
 					: "";
 				router.navigate(
-					"#/files" +
+					"/files" +
 						(parentDir ? `?subdir=${encodeURIComponent(parentDir)}` : ""),
 				);
 			} else {
@@ -3218,7 +3213,7 @@
 			`${successCount} file(s) deleted.${failCount > 0 ? ` ${failCount} failed.` : ""}`,
 			successCount > 0 ? "success" : "error",
 		);
-		router.navigate("#/files");
+		router.navigate("/files");
 	};
 
 	window.clearBulkSelection = () => {
@@ -3278,7 +3273,7 @@
 			"";
 
 		// get current route name from the hash
-		const match = window.location.hash.match(/#\/collections\/([^/]+)/);
+		const match = window.location.pathname.match(/collections/([^/]+)/);
 		const colName = match ? match[1] : collectionName;
 
 		for (const entryId of selected) {
@@ -3312,7 +3307,7 @@
 		let successCount = 0;
 		let failCount = 0;
 
-		const match = window.location.hash.match(/#\/collections\/([^/]+)/);
+		const match = window.location.pathname.match(/collections/([^/]+)/);
 		const colName = match ? match[1] : "";
 
 		for (const entryId of selected) {
@@ -3353,7 +3348,7 @@
 		let successCount = 0;
 		let failCount = 0;
 
-		const match = window.location.hash.match(/#\/collections\/([^/]+)/);
+		const match = window.location.pathname.match(/collections/([^/]+)/);
 		const colName = match ? match[1] : "";
 
 		for (const entryId of selected) {
@@ -3696,7 +3691,7 @@
 					`Collection "${state.name}" created successfully.`,
 					"success",
 				);
-				router.navigate("#/collections");
+				router.navigate("/collections");
 			} else {
 				showToast(result?.message || "Failed to create collection.", "error");
 			}
@@ -3890,7 +3885,7 @@
 			if (result?.success) {
 				showToast(`User "${username}" created successfully.`, "success");
 				closeCreateUserModal();
-				router.navigate("#/users");
+				router.navigate("/users");
 			} else {
 				showToast(result?.message || "Failed to create user.", "error");
 			}
@@ -3955,7 +3950,7 @@
 			if (result?.success) {
 				showToast(`User "${username}" updated successfully.`, "success");
 				closeEditUserModal();
-				router.navigate("#/users");
+				router.navigate("/users");
 			} else {
 				showToast(result?.message || "Failed to update user.", "error");
 			}
@@ -3975,7 +3970,7 @@
 			const result = await store.deleteUser(username);
 			if (result?.success) {
 				showToast(`User "${username}" deleted.`, "success");
-				router.navigate("#/users");
+				router.navigate("/users");
 			} else {
 				showToast(result?.message || "Failed to delete user.", "error");
 			}
@@ -4249,7 +4244,7 @@
 
 	// ── Collection Routes ────────────────────────────────────
 
-	router.register("#/collections", async () => {
+	router.register("/collections", async () => {
 		if (!store.can("collection.view")) {
 			pageTitle.textContent = "Access Denied";
 			contentArea.innerHTML =
@@ -4317,7 +4312,7 @@
 		hideLoading();
 	});
 
-	router.register("#/collections/:name", async ({ name }) => {
+	router.register("/collections/:name", async ({ name }) => {
 		if (!store.can("collection.view")) {
 			pageTitle.textContent = "Access Denied";
 			contentArea.innerHTML =
@@ -4327,7 +4322,7 @@
 		setActiveNav("collections");
 		pageTitle.textContent = "Collections";
 		setBreadcrumbs([
-			{ label: "Collections", href: "#/collections" },
+			{ label: "Collections", href: "/collections" },
 			{ label: name },
 		]);
 
@@ -4399,14 +4394,14 @@
                     <tr>
                         <td><input type="checkbox" class="entry-checkbox" data-entry-id="${escapeHtml(entryId)}" onchange="toggleEntrySelection('${escapeHtml(entryId)}', this.checked)"></td>
                         <td>
-                            <a href="#/collections/${escapeHtml(name)}/entries/${escapeHtml(entryId)}" class="page-title-link">${escapeHtml(title)}</a>
+                            <a href="/collections/${escapeHtml(name)}/entries/${escapeHtml(entryId)}" class="page-title-link">${escapeHtml(title)}</a>
                         </td>
                         <td>${escapeHtml(date)}</td>
                         <td><span class="entry-status ${escapeHtml(status)}">${escapeHtml(status)}</span></td>
                         ${locales.length > 1 ? `<td>${renderTranslationsBadges(entry)}</td>` : ""}
                         <td>
                             <div class="page-actions">
-                                ${store.can("entry.edit") ? `<a href="#/collections/${escapeHtml(name)}/entries/${escapeHtml(entryId)}" class="btn btn-sm btn-outline">Edit</a>` : ""}
+                                ${store.can("entry.edit") ? `<a href="/collections/${escapeHtml(name)}/entries/${escapeHtml(entryId)}" class="btn btn-sm btn-outline">Edit</a>` : ""}
                                 ${
 																	store.can("entry.create")
 																		? `<button class="btn btn-sm btn-outline btn-duplicate" onclick="duplicateEntry('${escapeHtml(name)}','${escapeHtml(entryId)}')" title="Duplicate">
@@ -4425,20 +4420,20 @@
 		let html = `
             <div class="page-list-header">
                 <div>
-                    <button class="btn btn-outline" onclick="router.navigate('#/collections')">← Collections</button>
+                    <button class="btn btn-outline" onclick="router.navigate('/collections')">← Collections</button>
                     <h3 style="display:inline;margin-left:1rem;">${escapeHtml(collection.name || name)}</h3>
                 </div>
                 <div style="display:flex;gap:.5rem;align-items:center;">
                     ${
 											store.can("collection.edit")
-												? `<a href="#/collections/${escapeHtml(name)}/blueprint" class="btn btn-outline">
+												? `<a href="/collections/${escapeHtml(name)}/blueprint" class="btn btn-outline">
                         ${icon("align-justify", 14)}
                         Blueprint
                     </a>`
 												: ""
 										}
-                    ${locales.length > 1 && store.can("collection.view") ? `<a href="#/collections/${escapeHtml(name)}/translations" class="btn btn-outline">Translations</a>` : ""}
-                    ${store.can("entry.create") ? `<a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-primary">+ New Entry</a>` : ""}
+                    ${locales.length > 1 && store.can("collection.view") ? `<a href="/collections/${escapeHtml(name)}/translations" class="btn btn-outline">Translations</a>` : ""}
+                    ${store.can("entry.create") ? `<a href="/collections/${escapeHtml(name)}/entries/new" class="btn btn-primary">+ New Entry</a>` : ""}
                     <select class="sort-select" id="entry-sort-select" onchange="sortEntries('${escapeHtml(name)}', this.value)">
                         <option value="date-desc">Date (Newest)</option>
                         <option value="date-asc">Date (Oldest)</option>
@@ -4475,7 +4470,7 @@
 		updateBulkActionBar();
 	});
 
-	router.register("#/collections/:name/entries/new", async ({ name }) => {
+	router.register("/collections/:name/entries/new", async ({ name }) => {
 		if (!store.can("entry.create")) {
 			pageTitle.textContent = "Access Denied";
 			contentArea.innerHTML =
@@ -4485,8 +4480,8 @@
 		setActiveNav("collections");
 		pageTitle.textContent = "Collections";
 		setBreadcrumbs([
-			{ label: "Collections", href: "#/collections" },
-			{ label: name, href: `#/collections/${name}` },
+			{ label: "Collections", href: "/collections" },
+			{ label: name, href: `/collections/${name}` },
 			{ label: "New Entry" },
 		]);
 		await store.loadCollection(name);
@@ -4530,7 +4525,7 @@
 	});
 
 	router.register(
-		"#/collections/:name/entries/:entryId",
+		"/collections/:name/entries/:entryId",
 		async ({ name, entryId }) => {
 			if (!store.can("entry.edit")) {
 				pageTitle.textContent = "Access Denied";
@@ -4541,8 +4536,8 @@
 			setActiveNav("collections");
 			pageTitle.textContent = "Collections";
 			setBreadcrumbs([
-				{ label: "Collections", href: "#/collections" },
-				{ label: name, href: `#/collections/${name}` },
+				{ label: "Collections", href: "/collections" },
+				{ label: name, href: `/collections/${name}` },
 				{ label: entryId },
 			]);
 
@@ -4648,7 +4643,7 @@
 
 	// ── Blueprint Editor Route ───────────────────────────────
 
-	router.register("#/collections/:name/blueprint", async ({ name }) => {
+	router.register("/collections/:name/blueprint", async ({ name }) => {
 		if (!store.can("collection.edit")) {
 			pageTitle.textContent = "Access Denied";
 			contentArea.innerHTML =
@@ -4658,8 +4653,8 @@
 		setActiveNav("collections");
 		pageTitle.textContent = "Blueprints";
 		setBreadcrumbs([
-			{ label: "Collections", href: "#/collections" },
-			{ label: name, href: `#/collections/${name}` },
+			{ label: "Collections", href: "/collections" },
+			{ label: name, href: `/collections/${name}` },
 			{ label: "Blueprint" },
 		]);
 		await store.loadCollection(name);
@@ -4680,7 +4675,7 @@
 
 	// ── Translation Overview Route: Collection Entries ─────────
 
-	router.register("#/collections/:name/translations", async ({ name }) => {
+	router.register("/collections/:name/translations", async ({ name }) => {
 		if (!store.can("collection.view")) {
 			pageTitle.textContent = "Access Denied";
 			contentArea.innerHTML =
@@ -4690,8 +4685,8 @@
 		setActiveNav("collections");
 		pageTitle.textContent = "Collections";
 		setBreadcrumbs([
-			{ label: "Collections", href: "#/collections" },
-			{ label: name, href: `#/collections/${name}` },
+			{ label: "Collections", href: "/collections" },
+			{ label: name, href: `/collections/${name}` },
 			{ label: "Translations" },
 		]);
 		await Promise.all([store.loadCollection(name), store.loadLocales()]);
@@ -4701,7 +4696,7 @@
 		renderCollectionTranslationOverview(name, collection, overview || {});
 	});
 
-	router.register("#/translations", async () => {
+	router.register("/translations", async () => {
 		if (!store.can("site.settings")) {
 			pageTitle.textContent = "Access Denied";
 			contentArea.innerHTML =
@@ -4711,7 +4706,7 @@
 		setActiveNav("settings");
 		pageTitle.textContent = i18n.t("translation-dashboard-title");
 		setBreadcrumbs([
-			{ label: "Site Settings", href: "#/site" },
+			{ label: "Site Settings", href: "/site" },
 			{ label: i18n.t("translation-dashboard-title") },
 		]);
 		showLoading();
@@ -4814,7 +4809,7 @@
 		const html = `
             <div class="page-list-header">
                 <div>
-                    <button class="btn btn-outline" onclick="router.navigate('#/collections/${escapeHtml(collectionName)}')">← Back to ${escapeHtml(collection.name || collectionName)}</button>
+                    <button class="btn btn-outline" onclick="router.navigate('/collections/${escapeHtml(collectionName)}')">← Back to ${escapeHtml(collection.name || collectionName)}</button>
                     <h3 style="display:inline;margin-left:1rem;">Translation Overview — ${escapeHtml(collection.name || collectionName)}</h3>
                 </div>
                 <div style="display:flex;gap:.5rem;align-items:center;">
@@ -4868,7 +4863,7 @@
 																	return `
                                 <tr>
                                     <td class="translation-item-title">
-                                        <a href="#/collections/${escapeHtml(collectionName)}/entries/${escapeHtml(item.slug)}">${escapeHtml(item.title || item.slug || "Untitled")}</a>
+                                        <a href="/collections/${escapeHtml(collectionName)}/entries/${escapeHtml(item.slug)}">${escapeHtml(item.title || item.slug || "Untitled")}</a>
                                     </td>
                                     ${localeCodes
 																			.map((code) => {
@@ -4929,7 +4924,7 @@
 		const html = `
             <div class="page-list-header">
                 <div>
-                    <button class="btn btn-outline" onclick="router.navigate('#/pages')">← Back to Pages</button>
+                    <button class="btn btn-outline" onclick="router.navigate('/pages')">← Back to Pages</button>
                     <h3 style="display:inline;margin-left:1rem;">Translation Overview — Pages</h3>
                 </div>
                 <div style="display:flex;gap:.5rem;align-items:center;">
@@ -4983,7 +4978,7 @@
 																	return `
                                 <tr>
                                     <td class="translation-item-title">
-                                        <a href="#/pages/${escapeHtml(page.slug)}">${escapeHtml(page.title || page.slug || "Untitled")}</a>
+                                        <a href="/pages/${escapeHtml(page.slug)}">${escapeHtml(page.title || page.slug || "Untitled")}</a>
                                     </td>
                                     ${localeCodes
 																			.map((code) => {
@@ -5096,7 +5091,7 @@
 
 		// Extract collection name from the hash route, not the server URL path
 		const collectionName =
-			type === "entry" ? window.location.hash.split("/")[2] || null : null;
+			type === "entry" ? window.location.pathname.split("/")[2] || null : null;
 
 		let result;
 		if (type === "entry") {
@@ -5168,7 +5163,7 @@
 			// Translation already exists - open it for editing
 			showToast("Translation exists — opening for editing.", "info");
 			router.navigate(
-				"#/collections/" + collectionName + "/entries/" + entrySlug,
+				"/collections/" + collectionName + "/entries/" + entrySlug,
 			);
 			await store.setLocale(targetLocale);
 		} else {
@@ -5187,7 +5182,7 @@
 		} else if (result?.message?.includes?.("already exists")) {
 			// Translation already exists - open it for editing
 			showToast("Translation exists — opening for editing.", "info");
-			router.navigate("#/pages/" + pageSlug);
+			router.navigate("/pages/" + pageSlug);
 			await store.setLocale(targetLocale);
 		} else {
 			showToast(result?.message || "Failed to create translation.", "error");
@@ -5202,9 +5197,7 @@
 		targetLocale,
 	) => {
 		// Navigate to the entry in the target locale
-		router.navigate(
-			"#/collections/" + collectionName + "/entries/" + entrySlug,
-		);
+		router.navigate("/collections/" + collectionName + "/entries/" + entrySlug);
 		await store.setLocale(targetLocale);
 	};
 
@@ -5321,7 +5314,7 @@
 		const html = `
             <div class="page-list-header">
                 <div>
-                    <button class="btn btn-outline" onclick="router.navigate('#/collections/${escapeHtml(collectionName)}')">← Back to ${escapeHtml(collectionName)}</button>
+                    <button class="btn btn-outline" onclick="router.navigate('/collections/${escapeHtml(collectionName)}')">← Back to ${escapeHtml(collectionName)}</button>
                     <h3 style="display:inline;margin-left:1rem;">Blueprint Editor</h3>
                 </div>
                 <div style="display:flex;gap:.5rem;">
@@ -6486,7 +6479,7 @@
 						"success",
 					);
 				}
-				router.navigate("#/collections/" + collectionName);
+				router.navigate("/collections/" + collectionName);
 			} else {
 				// Display validation errors
 				const message = result?.message || "Operation failed.";
@@ -6519,8 +6512,8 @@
 			const result = await store.deleteEntry(collectionName, entryId);
 			if (result?.success) {
 				showToast(`Entry "${entryId}" deleted.`, "success");
-				const targetHash = "#/collections/" + collectionName;
-				if (window.location.hash === targetHash) {
+				const targetHash = "/collections/" + collectionName;
+				if (window.location.pathname === targetHash) {
 					// Already on the list — navigate won't fire hashchange, force refresh
 					await router.refresh();
 				} else {
@@ -6553,7 +6546,7 @@
 					`Entry duplicated as "${result.data?.title || newTitle}".`,
 					"success",
 				);
-				router.navigate("#/collections/" + collectionName);
+				router.navigate("/collections/" + collectionName);
 			} else {
 				showToast(result?.message || "Failed to duplicate entry.", "error");
 			}
@@ -6705,7 +6698,7 @@
 				showToast("Page revision restored successfully.", "success");
 				closeRevisionHistory();
 				// Refresh the page by navigating back to its route
-				router.navigate("#/pages/" + pageSlug);
+				router.navigate("/pages/" + pageSlug);
 			} else {
 				showToast(res?.message || "Failed to restore revision.", "error");
 			}
@@ -6735,7 +6728,7 @@
 				closeRevisionHistory();
 				// reload the entry editor
 				router.navigate(
-					"#/collections/" + collectionName + "/entries/" + entryId,
+					"/collections/" + collectionName + "/entries/" + entryId,
 				);
 			} else {
 				showToast(result?.message || "Failed to restore revision.", "error");
@@ -7255,7 +7248,7 @@
 			const result = await store.deleteCollection(name);
 			if (result?.success) {
 				showToast(`Collection "${name}" deleted.`, "success");
-				router.navigate("#/collections");
+				router.navigate("/collections");
 			} else {
 				showToast(result?.message || "Failed to delete collection.", "error");
 			}
@@ -7332,7 +7325,7 @@
 			closeCollectionSettings();
 			if (result?.success) {
 				showToast("Collection settings saved.", "success");
-				router.navigate("#/collections");
+				router.navigate("/collections");
 			} else {
 				showToast(result?.message || "Failed to save settings.", "error");
 			}
@@ -7398,7 +7391,7 @@
 			const result = await store.duplicateCollection(name, trimmed);
 			if (result?.success) {
 				showToast(`Collection "${trimmed}" created.`, "success");
-				router.navigate("#/collections");
+				router.navigate("/collections");
 			} else {
 				showToast(result?.error || "Failed to duplicate collection.", "error");
 			}
@@ -7630,13 +7623,13 @@
 					html += `
                         <tr>
                             <td>
-                                <a href="#/collections/${escapeHtml(collectionName)}/entries/${escapeHtml(entryId)}" class="page-title-link">${escapeHtml(title)}</a>
+                                <a href="/collections/${escapeHtml(collectionName)}/entries/${escapeHtml(entryId)}" class="page-title-link">${escapeHtml(title)}</a>
                             </td>
                             <td>${escapeHtml(date)}</td>
                             <td><span class="entry-status ${escapeHtml(status)}">${escapeHtml(status)}</span></td>
                             <td>
                                 <div class="page-actions">
-                                    ${store.can("entry.edit") ? `<a href="#/collections/${escapeHtml(collectionName)}/entries/${escapeHtml(entryId)}" class="btn btn-sm btn-outline">Edit</a>` : ""}
+                                    ${store.can("entry.edit") ? `<a href="/collections/${escapeHtml(collectionName)}/entries/${escapeHtml(entryId)}" class="btn btn-sm btn-outline">Edit</a>` : ""}
                                     ${store.can("entry.delete") ? `<button class="btn btn-sm btn-danger" onclick="deleteEntry('${escapeHtml(collectionName)}','${escapeHtml(entryId)}')">Delete</button>` : ""}
                                 </div>
                             </td>
@@ -7908,9 +7901,9 @@
 			initGlobalSearch();
 			initLocaleSwitcher();
 			checkForUpdateNotification();
-			const hash = window.location.hash;
-			if (!hash || hash === "#" || hash === "#/") {
-				router.navigate("#/dashboard");
+			const hash = window.location.pathname;
+			if (!hash || hash === "#" || hash === "/") {
+				router.navigate("/dashboard");
 			}
 			router.start();
 		} else {
@@ -8077,7 +8070,7 @@
 				const collection = item.dataset.collection;
 				const slug = item.dataset.slug;
 				// Navigate to the entry edit view
-				router.navigate(`#/collections/${collection}/entries/${slug}`);
+				router.navigate(`/collections/${collection}/entries/${slug}`);
 				document.getElementById("global-search").value = "";
 				container.style.display = "none";
 			});
@@ -8131,7 +8124,7 @@
 			showLoading();
 			await api.post(api.path("/api/plugins/activate.php"), { slug });
 			showToast(`Plugin "${slug}" activated`, "success");
-			location.hash = "#/plugins";
+			window.location.pathname = "/plugins";
 		} catch (err) {
 			showToast(err.message || "Failed to activate plugin", "error");
 		} finally {
@@ -8144,7 +8137,7 @@
 			showLoading();
 			await api.post(api.path("/api/plugins/deactivate.php"), { slug });
 			showToast(`Plugin "${slug}" deactivated`, "success");
-			location.hash = "#/plugins";
+			window.location.pathname = "/plugins";
 		} catch (err) {
 			showToast(err.message || "Failed to deactivate plugin", "error");
 		} finally {
@@ -8163,7 +8156,7 @@
 			showLoading();
 			await api.post(api.path("/api/plugins/delete.php"), { slug });
 			showToast(`Plugin "${name}" deleted`, "success");
-			location.hash = "#/plugins";
+			window.location.pathname = "/plugins";
 		} catch (err) {
 			showToast(err.message || "Failed to delete plugin", "error");
 		} finally {
@@ -8241,7 +8234,7 @@
                 <div class="alert alert-success">
                     <strong>Update applied successfully!</strong> Version ${escapeHtml(version)} is now installed.
                     <br><br>
-                    <button class="btn btn-primary" onclick="location.hash='#/updates'">Refresh Page</button>
+                    <button class="btn btn-primary" onclick="window.location.pathname='/updates'">Refresh Page</button>
                 </div>
             `;
 		} catch (err) {
@@ -8252,7 +8245,7 @@
 	// =====================
 	// Plugins Page
 	// =====================
-	router.register("#/plugins", async () => {
+	router.register("/plugins", async () => {
 		setActiveNav("plugins");
 		pageTitle.textContent = "Plugins";
 		setBreadcrumbs([]);
@@ -8262,7 +8255,7 @@
 			const data = await api.get(api.path("/api/plugins/index.php"));
 
 			const plugins = data.plugins || [];
-			const cmsVersion = data.cms_version || 'unknown';
+			const cmsVersion = data.cms_version || "unknown";
 
 			let html = `
                 <div class="page-list-header">
@@ -8320,7 +8313,7 @@
 		}
 	});
 
-	router.register("#/updates", async () => {
+	router.register("/updates", async () => {
 		setActiveNav("updates");
 		pageTitle.textContent = "Updates";
 		setBreadcrumbs([{ label: "Updates" }]);

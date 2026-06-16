@@ -1,0 +1,181 @@
+<?php
+
+declare(strict_types=1);
+
+namespace gestalt\tests\core\events;
+
+use gestalt\HookNames;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * HookNames-Tests.
+ *
+ * Testet die Existenz aller Hook-Namen-Konstanten und ihre Format.
+ */
+class HookNamesTest extends TestCase
+{
+    // ========================
+    // Entry Lifecycle Hooks
+    // ========================
+
+    public function testEntryBeforeSaveHook(): void
+    {
+        $this->assertSame('entry.beforeSave', HookNames::ENTRY_BEFORE_SAVE);
+    }
+
+    public function testEntryAfterSaveHook(): void
+    {
+        $this->assertSame('entry.afterSave', HookNames::ENTRY_AFTER_SAVE);
+    }
+
+    public function testEntryBeforeDeleteHook(): void
+    {
+        $this->assertSame('entry.beforeDelete', HookNames::ENTRY_BEFORE_DELETE);
+    }
+
+    public function testEntryAfterDeleteHook(): void
+    {
+        $this->assertSame('entry.afterDelete', HookNames::ENTRY_AFTER_DELETE);
+    }
+
+    // ========================
+    // Collection Hooks
+    // ========================
+
+    public function testCollectionBeforeCreateHook(): void
+    {
+        $this->assertSame('collection.beforeCreate', HookNames::COLLECTION_BEFORE_CREATE);
+    }
+
+    public function testCollectionAfterCreateHook(): void
+    {
+        $this->assertSame('collection.afterCreate', HookNames::COLLECTION_AFTER_CREATE);
+    }
+
+    // ========================
+    // Blueprint Hooks
+    // ========================
+
+    public function testBlueprintFieldTypeRegisterHook(): void
+    {
+        $this->assertSame('blueprint.field-type.register', HookNames::BLUEPRINT_FIELD_TYPE_REGISTER);
+    }
+
+    public function testBlueprintBeforeParseHook(): void
+    {
+        $this->assertSame('blueprint.beforeParse', HookNames::BLUEPRINT_BEFORE_PARSE);
+    }
+
+    public function testBlueprintAfterParseHook(): void
+    {
+        $this->assertSame('blueprint.afterParse', HookNames::BLUEPRINT_AFTER_PARSE);
+    }
+
+    // ========================
+    // Plugin Hooks
+    // ========================
+
+    public function testPluginBeforeActivateHook(): void
+    {
+        $this->assertSame('plugin.beforeActivate', HookNames::PLUGIN_BEFORE_ACTIVATE);
+    }
+
+    public function testPluginAfterActivateHook(): void
+    {
+        $this->assertSame('plugin.afterActivate', HookNames::PLUGIN_AFTER_ACTIVATE);
+    }
+
+    public function testPluginBeforeDeactivateHook(): void
+    {
+        $this->assertSame('plugin.beforeDeactivate', HookNames::PLUGIN_BEFORE_DEACTIVATE);
+    }
+
+    public function testPluginAfterDeactivateHook(): void
+    {
+        $this->assertSame('plugin.afterDeactivate', HookNames::PLUGIN_AFTER_DEACTIVATE);
+    }
+
+    // ========================
+    // Page Hooks
+    // ========================
+
+    public function testPageBeforeSaveHook(): void
+    {
+        $this->assertSame('page.beforeSave', HookNames::PAGE_BEFORE_SAVE);
+    }
+
+    public function testPageAfterSaveHook(): void
+    {
+        $this->assertSame('page.afterSave', HookNames::PAGE_AFTER_SAVE);
+    }
+
+    // ========================
+    // File Hooks
+    // ========================
+
+    public function testFileBeforeUploadHook(): void
+    {
+        $this->assertSame('file.beforeUpload', HookNames::FILE_BEFORE_UPLOAD);
+    }
+
+    public function testFileAfterUploadHook(): void
+    {
+        $this->assertSame('file.afterUpload', HookNames::FILE_AFTER_UPLOAD);
+    }
+
+    // ========================
+    // CMS Hooks
+    // ========================
+
+    public function testCmsPluginsLoadedHook(): void
+    {
+        $this->assertSame('cms.plugins_loaded', HookNames::CMS_PLUGINS_LOADED);
+    }
+
+    public function testCmsBootstrapHook(): void
+    {
+        $this->assertSame('cms.bootstrap', HookNames::CMS_BOOTSTRAP);
+    }
+
+    public function testCmsShutdownHook(): void
+    {
+        $this->assertSame('cms.shutdown', HookNames::CMS_SHUTDOWN);
+    }
+
+    // ========================
+    // all() method
+    // ========================
+
+    public function testAllReturnsAllHooks(): void
+    {
+        $all = HookNames::all();
+        $this->assertArrayHasKey('ENTRY_BEFORE_SAVE', $all);
+        $this->assertArrayHasKey('ENTRY_AFTER_SAVE', $all);
+        $this->assertArrayHasKey('BLUEPRINT_FIELD_TYPE_REGISTER', $all);
+        $this->assertArrayHasKey('PLUGIN_AFTER_ACTIVATE', $all);
+        $this->assertArrayHasKey('CMS_PLUGINS_LOADED', $all);
+    }
+
+    public function testAllReturnsCorrectCount(): void
+    {
+        $all = HookNames::all();
+        // Should have 20 hook constants
+        $this->assertCount(20, $all);
+    }
+
+    // ========================
+    // Naming convention
+    // ========================
+
+    public function testAllHookNamesFollowDotNotation(): void
+    {
+        $all = HookNames::all();
+        foreach ($all as $name => $value) {
+            $this->assertMatchesRegularExpression(
+                '/^[a-z]+[a-z0-9-]*(\.[a-zA-Z][a-zA-Z0-9_-]*)+$/',
+                $value,
+                "Hook name '{$value}' ({$name}) does not follow dot notation."
+            );
+        }
+    }
+}
