@@ -189,6 +189,14 @@ class ApiClient {
 		return this.post(this.path("/api/logout.php"), {});
 	}
 
+	async changePassword(currentPassword, newPassword, confirmPassword) {
+		return this.post(this.path("/api/users/change-password.php"), {
+			currentPassword,
+			newPassword,
+			confirmPassword,
+		});
+	}
+
 	async getPages(locale) {
 		const params = {};
 		if (locale) params.locale = locale;

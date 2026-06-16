@@ -158,6 +158,29 @@ class Store {
 		window.location.reload();
 	}
 
+	async changePassword(currentPassword, newPassword, confirmPassword) {
+		this.update({ loading: true, error: null });
+
+		try {
+			const response = await api.changePassword(
+				currentPassword,
+				newPassword,
+				confirmPassword,
+			);
+			this.update({ loading: false });
+			return response;
+		} catch (err) {
+			this.update({
+				error: err.message || "Failed to change password",
+				loading: false,
+			});
+			return {
+				success: false,
+				message: err.message || "Failed to change password",
+			};
+		}
+	}
+
 	// ── Pages ───────────────────────────────────────────────
 
 	async loadPages() {

@@ -27,6 +27,16 @@ All notable changes to this project will be documented in this file.
 
 - **Literal `\n` causing syntax error** ([`panel/js/app.js`](panel/js/app.js)) — Line 1571 contained a literal backslash-n (`\n`) instead of a real newline in the `renderBlockEditForm()` function declaration. This caused a `SyntaxError` that prevented the entire app.js IIFE from executing, leaving both `#login-screen` and `#app` at `display: none` — resulting in a completely blank admin panel.
 
+### Panel — Password Change & marked.js
+
+#### Added (Panel)
+
+- **Password change flow** ([`panel/js/app.js`](panel/js/app.js), [`panel/js/store.js`](panel/js/store.js), [`panel/js/api.js`](panel/js/api.js)) — Users can now change their password from the panel. Default-password users are forced to change on first login.
+
+#### Changed (Panel)
+
+- **Localize marked.js** ([`panel/index.php`](panel/index.php)) — Switched from CDN to local `marked.min.js` for offline support.
+
 ### Code Quality & Security Fixes
 
 #### Fixed (Security)

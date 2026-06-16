@@ -114,7 +114,8 @@
 					btn.disabled = false;
 					btn.textContent = i18n.t("sign-in");
 				}
-				loginError.textContent = store.get("error") || i18n.t("error.login_failed");
+				loginError.textContent =
+					store.get("error") || i18n.t("error.login_failed");
 				loginError.style.display = "block";
 			}
 		});
@@ -419,8 +420,7 @@
 	router.register("/blueprints", async () => {
 		if (!store.can("collection.edit")) {
 			pageTitle.textContent = i18n.t("page.access_denied");
-			contentArea.innerHTML =
-				`<p class="text-center">${i18n.t("page.access_denied")}.</p>`;
+			contentArea.innerHTML = `<p class="text-center">${i18n.t("page.access_denied")}.</p>`;
 			return;
 		}
 
@@ -457,8 +457,7 @@
 	router.register("/users", async () => {
 		if (!store.can("user.manage")) {
 			pageTitle.textContent = i18n.t("page.access_denied");
-			contentArea.innerHTML =
-				`<p class="text-center">${i18n.t("page.access_denied")}.</p>`;
+			contentArea.innerHTML = `<p class="text-center">${i18n.t("page.access_denied")}.</p>`;
 			return;
 		}
 		setActiveNav("users");
@@ -512,8 +511,7 @@
 	router.register("/pages", async () => {
 		if (!store.can("page.view")) {
 			pageTitle.textContent = i18n.t("page.access_denied");
-			contentArea.innerHTML =
-				`<p class="text-center">${i18n.t("page.access_denied")}.</p>`;
+			contentArea.innerHTML = `<p class="text-center">${i18n.t("page.access_denied")}.</p>`;
 			return;
 		}
 		setActiveNav("pages");
@@ -606,7 +604,10 @@
 			return;
 		}
 		pageTitle.textContent = i18n.t("panel.pages");
-		setBreadcrumbs([{ label: i18n.t("breadcrumb.pages"), href: "/pages" }, { label: i18n.t("breadcrumb.new_page") }]);
+		setBreadcrumbs([
+			{ label: i18n.t("breadcrumb.pages"), href: "/pages" },
+			{ label: i18n.t("breadcrumb.new_page") },
+		]);
 		await store.loadSiteConfig();
 		renderPageEditor(null);
 	});
@@ -615,8 +616,7 @@
 	router.register("/pages/translations", async () => {
 		if (!store.can("page.view")) {
 			pageTitle.textContent = i18n.t("page.access_denied");
-			contentArea.innerHTML =
-				`<p class="text-center">${i18n.t("page.access_denied")}.</p>`;
+			contentArea.innerHTML = `<p class="text-center">${i18n.t("page.access_denied")}.</p>`;
 			return;
 		}
 		setActiveNav("pages");
@@ -640,7 +640,10 @@
 			return;
 		}
 		pageTitle.textContent = i18n.t("panel.pages");
-		setBreadcrumbs([{ label: i18n.t("breadcrumb.pages"), href: "/pages" }, { label: slug }]);
+		setBreadcrumbs([
+			{ label: i18n.t("breadcrumb.pages"), href: "/pages" },
+			{ label: slug },
+		]);
 		await store.loadPage(slug);
 		const page = store.get("currentPage");
 
@@ -921,14 +924,19 @@
 
 			contentArea.innerHTML = html;
 		} catch (err) {
-			contentArea.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_trash", {error: err.message}))}</div>`;
+			contentArea.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_trash", { error: err.message }))}</div>`;
 		} finally {
 			store.set("loading", false);
 		}
 	});
 
 	window.restoreTrashItem = async (collection, slug) => {
-		if (!(await showConfirm(i18n.t("confirm.restore_entry").replace("{slug}", slug)))) return;
+		if (
+			!(await showConfirm(
+				i18n.t("confirm.restore_entry").replace("{slug}", slug),
+			))
+		)
+			return;
 		store.set("loading", true);
 		try {
 			const result = await store.restoreTrash(collection, slug);
@@ -969,8 +977,7 @@
 	};
 
 	window.emptyTrashAll = async () => {
-			if (!(await showConfirm(i18n.t("confirm.empty_trash"))))
-			return;
+		if (!(await showConfirm(i18n.t("confirm.empty_trash")))) return;
 		store.set("loading", true);
 		try {
 			// reload trash to show current items, then delete each
@@ -1126,8 +1133,8 @@
                     <div class="locale-custom-add">
                         <h4>Add Custom Language</h4>
                         <div class="locale-custom-add-form">
-                            <input type="text" id="custom-locale-code" placeholder="${i18n.t('locale.placeholder_code')}" class="form-input" maxlength="10">
-                            <input type="text" id="custom-locale-name" placeholder="${i18n.t('locale.placeholder_name')}" class="form-input" maxlength="50">
+                            <input type="text" id="custom-locale-code" placeholder="${i18n.t("locale.placeholder_code")}" class="form-input" maxlength="10">
+                            <input type="text" id="custom-locale-name" placeholder="${i18n.t("locale.placeholder_name")}" class="form-input" maxlength="50">
                             <button class="btn btn-primary" onclick="addCustomLocale()">Add</button>
                         </div>
                     </div>
@@ -1591,7 +1598,7 @@
                 class="block-inline-textarea"
                 data-block-id="${bid}"
                 data-editor-key="${ek}"
-                placeholder="${i18n.t('block.textarea_placeholder')}"
+                placeholder="${i18n.t("block.textarea_placeholder")}"
                 oninput="autoGrow(this);handleSlashCommand('${ek}','${bid}',event)"
             >${content}</textarea>`;
 		}
@@ -1620,7 +1627,7 @@
                     <input type="text" id="block-text-${bid}"
                            class="block-inline-heading level-${lvl}"
                            value="${escapeHtml(block.text || "")}"
-                           placeholder="${i18n.t('block.heading_placeholder')}">
+                           placeholder="${i18n.t("block.heading_placeholder")}">
                 </div>`;
 		}
 
@@ -1645,11 +1652,11 @@
                     </div>
                     <input id="block-alt-${bid}" type="text"
                            class="block-inline-caption"
-                           placeholder="${i18n.t('block.image_alt_placeholder')}"
+                           placeholder="${i18n.t("block.image_alt_placeholder")}"
                            value="${escapeHtml(block.alt || "")}">
                     <input id="block-caption-${bid}" type="text"
                            class="block-inline-caption"
-                           placeholder="${i18n.t('block.image_caption_placeholder')}"
+                           placeholder="${i18n.t("block.image_caption_placeholder")}"
                            value="${escapeHtml(block.caption || "")}">
                     <input type="hidden" id="block-src-${bid}" value="${escapeHtml(block.src || "")}">
                 </figure>`;
@@ -1660,13 +1667,13 @@
                 <blockquote class="block-inline-quote">
                     <textarea id="block-text-${bid}"
                               class="block-inline-textarea"
-                              placeholder="${i18n.t('block.quote_placeholder')}"
+                              placeholder="${i18n.t("block.quote_placeholder")}"
                               oninput="autoGrow(this)">${escapeHtml(block.text || "")}</textarea>
                     <footer class="block-inline-quote-footer">
                         <span class="quote-dash">—</span>
                         <input id="block-cite-${bid}" type="text"
                                class="block-inline-cite"
-                               placeholder="${i18n.t('block.quote_cite_placeholder')}"
+                               placeholder="${i18n.t("block.quote_cite_placeholder")}"
                                value="${escapeHtml(block.cite || "")}">
                     </footer>
                 </blockquote>`;
@@ -1705,7 +1712,7 @@
                     </div>
                     <textarea id="block-content-${bid}"
                               class="block-inline-code-textarea"
-                              placeholder="${i18n.t('block.code_placeholder')}"
+                              placeholder="${i18n.t("block.code_placeholder")}"
                               spellcheck="false" autocorrect="off" autocapitalize="off"
                               oninput="autoGrow(this)">${escapeHtml(block.content || "")}</textarea>
                 </div>`;
@@ -1733,7 +1740,7 @@
                     </div>
                     <textarea id="block-text-${bid}"
                               class="block-inline-textarea block-inline-callout-text-area"
-                              placeholder="${i18n.t('block.callout_placeholder')}"
+                              placeholder="${i18n.t("block.callout_placeholder")}"
                               oninput="autoGrow(this)">${escapeHtml(block.text || "")}</textarea>
                 </div>`;
 		}
@@ -1745,12 +1752,12 @@
                         ${icon("play-circle", 16)}
                         <input id="block-url-${bid}" type="url"
                                class="block-inline-url-input"
-                               placeholder="${i18n.t('block.video_placeholder')}"
+                               placeholder="${i18n.t("block.video_placeholder")}"
                                value="${escapeHtml(block.url || "")}">
                     </div>
                     <input id="block-caption-${bid}" type="text"
                            class="block-inline-caption"
-                           placeholder="${i18n.t('block.caption_placeholder')}"
+                           placeholder="${i18n.t("block.caption_placeholder")}"
                            value="${escapeHtml(block.caption || "")}">
                 </div>`;
 		}
@@ -1853,15 +1860,15 @@
                     <div class="editor-fields">
                         <div class="editor-field">
                             <label for="page-slug">Slug</label>
-                            <input type="text" id="page-slug" value="${escapeHtml(slug)}" ${page ? "readonly" : ""} placeholder="${i18n.t('page.slug_placeholder')}">
+                            <input type="text" id="page-slug" value="${escapeHtml(slug)}" ${page ? "readonly" : ""} placeholder="${i18n.t("page.slug_placeholder")}">
                         </div>
                         <div class="editor-field">
                             <label for="field-title">Titel</label>
-                            <input type="text" id="field-title" value="${escapeHtml(title)}" placeholder="${i18n.t('page.title_placeholder')}">
+                            <input type="text" id="field-title" value="${escapeHtml(title)}" placeholder="${i18n.t("page.title_placeholder")}">
                         </div>
                         <div class="editor-field">
                             <label for="field-subtitle">Untertitel</label>
-                            <input type="text" id="field-subtitle" value="${escapeHtml(subtitle)}" placeholder="${i18n.t('page.subtitle_placeholder')}">
+                            <input type="text" id="field-subtitle" value="${escapeHtml(subtitle)}" placeholder="${i18n.t("page.subtitle_placeholder")}">
                         </div>
                         <div class="editor-field">
                             <label for="page-template">Template</label>
@@ -2001,7 +2008,7 @@
 	// ── Block Editor Actions (unified) ─────────────────────────────────
 
 	window.removeBlock = async (key, id) => {
-			if (!(await showConfirm(i18n.t("confirm.block_remove")))) return;
+		if (!(await showConfirm(i18n.t("confirm.block_remove")))) return;
 		const state = _blockEditors[key];
 		if (!state) return;
 		_collectFromDom(state);
@@ -2024,13 +2031,13 @@
                 </div>
                 <div class="block-picker-grid">
                     ${BLOCK_TYPES.map(
-									(t) => `
+											(t) => `
                         <button type="button" class="block-picker-card" onclick="addBlockAt('${escapeHtml(key)}','${t.type}',${insertIndex})">
                             <span class="block-picker-icon">${icon(t.icon, 28)}</span>
                             <span class="block-picker-label">${escapeHtml(i18n.t(t.label))}</span>
                             <span class="block-picker-desc">${escapeHtml(i18n.t(t.desc))}</span>
                         </button>`,
-								).join("")}
+										).join("")}
                 </div>
             </div>`;
 		document.body.appendChild(modal);
@@ -2532,11 +2539,11 @@
                     <div class="modal-body">
                         <div class="editor-field">
                             <label for="new-page-slug">Slug (required)</label>
-                            <input type="text" id="new-page-slug" placeholder="${i18n.t('page.slug_placeholder')}">
+                            <input type="text" id="new-page-slug" placeholder="${i18n.t("page.slug_placeholder")}">
                         </div>
                         <div class="editor-field">
                             <label for="new-page-title">Title</label>
-                            <input type="text" id="new-page-title" placeholder="${i18n.t('page.title_placeholder')}">
+                            <input type="text" id="new-page-title" placeholder="${i18n.t("page.title_placeholder")}">
                         </div>
                     </div>
                     <div class="modal-footer">
@@ -2667,7 +2674,11 @@
 	};
 
 	window.deletePage = async (slug) => {
-		if (!(await showConfirm(i18n.t("confirm.delete_page").replace("{slug}", slug))))
+		if (
+			!(await showConfirm(
+				i18n.t("confirm.delete_page").replace("{slug}", slug),
+			))
+		)
 			return;
 
 		const result = await store.deletePage(slug);
@@ -2753,7 +2764,11 @@
 	};
 
 	window.deleteFile = async (filename) => {
-		if (!(await showConfirm(i18n.t("confirm.delete_file").replace("{filename}", filename))))
+		if (
+			!(await showConfirm(
+				i18n.t("confirm.delete_file").replace("{filename}", filename),
+			))
+		)
 			return;
 
 		showLoading();
@@ -2790,7 +2805,7 @@
                     <div class="modal-body">
                         <div class="form-field">
                             <label>Folder Name</label>
-                            <input type="text" id="new-folder-name" placeholder="${i18n.t('folder.name')}" autofocus>
+                            <input type="text" id="new-folder-name" placeholder="${i18n.t("folder.name")}" autofocus>
                         </div>
                         ${
 													currentSubdir !== "/"
@@ -3396,16 +3411,28 @@
 
 		const fieldTypes = [
 			{ type: "text", label: "block.text", desc: "block.text_desc" },
-			{ type: "textarea", label: "field.textarea", desc: "field.textarea_desc" },
+			{
+				type: "textarea",
+				label: "field.textarea",
+				desc: "field.textarea_desc",
+			},
 			{ type: "number", label: "field.number", desc: "field.number_desc" },
 			{ type: "email", label: "field.email", desc: "field.email_desc" },
 			{ type: "url", label: "field.url", desc: "field.url_desc" },
 			{ type: "date", label: "field.date", desc: "field.date_desc" },
-			{ type: "checkbox", label: "field.checkbox", desc: "field.checkbox_desc" },
+			{
+				type: "checkbox",
+				label: "field.checkbox",
+				desc: "field.checkbox_desc",
+			},
 			{ type: "select", label: "field.select", desc: "field.select_desc" },
 			{ type: "tags", label: "field.tags", desc: "field.tags_desc" },
 			{ type: "image", label: "block.image", desc: "block.image_desc" },
-			{ type: "markdown", label: "field.markdown", desc: "field.markdown_desc" },
+			{
+				type: "markdown",
+				label: "field.markdown",
+				desc: "field.markdown_desc",
+			},
 		];
 
 		contentArea.insertAdjacentHTML(
@@ -3442,12 +3469,12 @@
             <h4>Step 1: Basic Info</h4>
             <div class="form-field">
                 <label for="wizard-col-name">Name (slug) <span class="required">*</span></label>
-                <input type="text" id="wizard-col-name" value="${escapeHtml(collectionWizardState.name)}" placeholder="${i18n.t('collection.wizard_name')}" aria-describedby="wizard-col-name-help" oninput="collectionWizardState.name = this.value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-')">
+                <input type="text" id="wizard-col-name" value="${escapeHtml(collectionWizardState.name)}" placeholder="${i18n.t("collection.wizard_name")}" aria-describedby="wizard-col-name-help" oninput="collectionWizardState.name = this.value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-')">
                 <div class="help-text" id="wizard-col-name-help">Unique identifier using lowercase letters, numbers, hyphens and underscores.</div>
             </div>
             <div class="form-field">
                 <label for="wizard-col-title">Title</label>
-                <input type="text" id="wizard-col-title" value="${escapeHtml(collectionWizardState.title)}" placeholder="${i18n.t('collection.wizard_title')}" aria-describedby="wizard-col-title-help">
+                <input type="text" id="wizard-col-title" value="${escapeHtml(collectionWizardState.title)}" placeholder="${i18n.t("collection.wizard_title")}" aria-describedby="wizard-col-title-help">
                 <div class="help-text" id="wizard-col-title-help">Display name for the collection.</div>
             </div>`;
 	}
@@ -3594,16 +3621,28 @@
 		// Render current step
 		const fieldTypes = [
 			{ type: "text", label: "block.text", desc: "block.text_desc" },
-			{ type: "textarea", label: "field.textarea", desc: "field.textarea_desc" },
+			{
+				type: "textarea",
+				label: "field.textarea",
+				desc: "field.textarea_desc",
+			},
 			{ type: "number", label: "field.number", desc: "field.number_desc" },
 			{ type: "email", label: "field.email", desc: "field.email_desc" },
 			{ type: "url", label: "field.url", desc: "field.url_desc" },
 			{ type: "date", label: "field.date", desc: "field.date_desc" },
-			{ type: "checkbox", label: "field.checkbox", desc: "field.checkbox_desc" },
+			{
+				type: "checkbox",
+				label: "field.checkbox",
+				desc: "field.checkbox_desc",
+			},
 			{ type: "select", label: "field.select", desc: "field.select_desc" },
 			{ type: "tags", label: "field.tags", desc: "field.tags_desc" },
 			{ type: "image", label: "block.image", desc: "block.image_desc" },
-			{ type: "markdown", label: "field.markdown", desc: "field.markdown_desc" },
+			{
+				type: "markdown",
+				label: "field.markdown",
+				desc: "field.markdown_desc",
+			},
 		];
 
 		switch (collectionWizardState.step) {
@@ -3755,7 +3794,9 @@
 
 	window.removeLocale = async (code) => {
 		if (
-			!(await showConfirm(i18n.t("confirm.remove_locale").replace("{code}", code)))
+			!(await showConfirm(
+				i18n.t("confirm.remove_locale").replace("{code}", code),
+			))
 		)
 			return;
 
@@ -3837,11 +3878,11 @@
                     <div class="modal-body">
                         <div class="form-field">
                             <label>Username <span class="required">*</span></label>
-                            <input type="text" id="new-user-username" placeholder="${i18n.t('login.username')}" autofocus>
+                            <input type="text" id="new-user-username" placeholder="${i18n.t("login.username")}" autofocus>
                         </div>
                         <div class="form-field">
                             <label>Password <span class="required">*</span></label>
-                            <input type="password" id="new-user-password" placeholder="${i18n.t('user.new_password_placeholder')}">
+                            <input type="password" id="new-user-password" placeholder="${i18n.t("user.new_password_placeholder")}">
                         </div>
                         <div class="form-field">
                             <label>Role</label>
@@ -3911,7 +3952,7 @@
                         </div>
                         <div class="form-field">
                             <label>New Password (leave empty to keep current)</label>
-                            <input type="password" id="edit-user-password" placeholder="${i18n.t('user.new_password_placeholder')}">
+                            <input type="password" id="edit-user-password" placeholder="${i18n.t("user.new_password_placeholder")}">
                         </div>
                         <div class="form-field">
                             <label>Role</label>
@@ -3961,7 +4002,9 @@
 
 	window.deleteUserConfirm = async (username) => {
 		if (
-			!(await showConfirm(i18n.t("confirm.delete_user").replace("{username}", username)))
+			!(await showConfirm(
+				i18n.t("confirm.delete_user").replace("{username}", username),
+			))
 		)
 			return;
 
@@ -4260,14 +4303,14 @@
 			await store.loadCollections();
 		} catch (err) {
 			hideLoading();
-			contentArea.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_collections", {error: err.message}))}</div>`;
+			contentArea.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_collections", { error: err.message }))}</div>`;
 			return;
 		}
 
 		const error = store.get("error");
 		if (error) {
 			hideLoading();
-			contentArea.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_collections", {error: error}))}</div>`;
+			contentArea.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_collections", { error: error }))}</div>`;
 			return;
 		}
 
@@ -4788,7 +4831,7 @@
 
 			contentArea.innerHTML = html;
 		} catch (err) {
-			contentArea.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_translations", {error: err.message}))}</div>`;
+			contentArea.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_translations", { error: err.message }))}</div>`;
 		} finally {
 			hideLoading();
 		}
@@ -5820,7 +5863,13 @@
 		const field = blueprintState.fields[index];
 		if (!field) return;
 
-		if (!(await showConfirm(i18n.t("confirm.remove_field").replace("{name}", field.label || field.name))))
+		if (
+			!(await showConfirm(
+				i18n
+					.t("confirm.remove_field")
+					.replace("{name}", field.label || field.name),
+			))
+		)
 			return;
 
 		blueprintState.fields.splice(index, 1);
@@ -6700,7 +6749,10 @@
 				// Refresh the page by navigating back to its route
 				router.navigate("/pages/" + pageSlug);
 			} else {
-				showToast(res?.message || i18n.t("toast.failed_restore_revision"), "error");
+				showToast(
+					res?.message || i18n.t("toast.failed_restore_revision"),
+					"error",
+				);
 			}
 		} catch (err) {
 			showToast(i18n.t("toast.failed_restore_revision"), "error");
@@ -6731,7 +6783,10 @@
 					"/collections/" + collectionName + "/entries/" + entryId,
 				);
 			} else {
-				showToast(result?.message || i18n.t("toast.failed_restore_revision"), "error");
+				showToast(
+					result?.message || i18n.t("toast.failed_restore_revision"),
+					"error",
+				);
 			}
 		} catch (err) {
 			showToast(i18n.t("toast.failed_restore_revision"), "error");
@@ -7901,14 +7956,8 @@
 			initGlobalSearch();
 			initLocaleSwitcher();
 			checkForUpdateNotification();
-			const hash = window.location.hash;
-			if (!hash || hash === "#" || hash === "/") {
-				router.navigate("/dashboard");
-			}
-			router.start();
 		} else {
 			showLogin();
-			router.start();
 		}
 	}
 
@@ -8188,7 +8237,7 @@
 					'<div class="alert alert-success"><strong>Up to date!</strong> You are running the latest version.</div>';
 			}
 		} catch (err) {
-			statusEl.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_check_updates", {error: err.message}))}</div>`;
+			statusEl.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_check_updates", { error: err.message }))}</div>`;
 		}
 	};
 
@@ -8210,7 +8259,7 @@
                 </div>
             `;
 		} catch (err) {
-			statusEl.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_download_update", {error: err.message}))}</div>`;
+			statusEl.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_download_update", { error: err.message }))}</div>`;
 		}
 	};
 
@@ -8238,7 +8287,7 @@
                 </div>
             `;
 		} catch (err) {
-			statusEl.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_apply_update", {error: err.message}))}</div>`;
+			statusEl.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_apply_update", { error: err.message }))}</div>`;
 		}
 	};
 
@@ -8307,7 +8356,7 @@
 
 			contentArea.innerHTML = html;
 		} catch (err) {
-			contentArea.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_plugins", {error: err.message}))}</div>`;
+			contentArea.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_plugins", { error: err.message }))}</div>`;
 		} finally {
 			hideLoading();
 		}
@@ -8328,9 +8377,197 @@
 		await window.checkForUpdates();
 	});
 
+	// ── Password Change ─────────────────────────────────────
+
+	window.changePassword = async () => {
+		const currentPassword = document.getElementById("current-password").value;
+		const newPassword = document.getElementById("new-password").value;
+		const confirmPassword = document.getElementById("confirm-password").value;
+
+		if (!currentPassword || !newPassword || !confirmPassword) {
+			showToast(i18n.t("toast.all_fields_required"), "error");
+			return;
+		}
+
+		if (newPassword !== confirmPassword) {
+			showToast(i18n.t("toast.passwords_do_not_match"), "error");
+			return;
+		}
+
+		showLoading();
+		try {
+			const result = await store.changePassword(
+				currentPassword,
+				newPassword,
+				confirmPassword,
+			);
+			if (result?.success) {
+				showToast(i18n.t("toast.password_changed"), "success");
+				router.navigate("/dashboard");
+			} else {
+				showToast(
+					result?.message || i18n.t("error.failed_change_password"),
+					"error",
+				);
+			}
+		} finally {
+			hideLoading();
+		}
+	};
+
+	window.renderChangePasswordPage = async () => {
+		setActiveNav("change-password");
+		pageTitle.textContent = i18n.t("page.change_password");
+		setBreadcrumbs([{ label: i18n.t("page.change_password") }]);
+
+		contentArea.innerHTML = `
+			<div class="card">
+				<div class="card-header">
+					<h3>${i18n.t("page.change_password")}</h3>
+				</div>
+				<div class="card-body">
+					<form id="change-password-form" onsubmit="event.preventDefault(); window.changePassword();">
+						<div class="form-group">
+							<label for="current-password">${i18n.t("form.current_password")}</label>
+							<input type="password" id="current-password" required autocomplete="current-password">
+						</div>
+						<div class="form-group">
+							<label for="new-password">${i18n.t("form.new_password")}</label>
+							<input type="password" id="new-password" required autocomplete="new-password" minlength="8">
+							<small class="form-text">${i18n.t("form.password_requirements")}</small>
+						</div>
+						<div class="form-group">
+							<label for="confirm-password">${i18n.t("form.confirm_password")}</label>
+							<input type="password" id="confirm-password" required autocomplete="new-password">
+						</div>
+						<div class="form-actions">
+							<button type="submit" class="btn btn-primary">${i18n.t("form.change_password")}</button>
+						</div>
+					</form>
+				</div>
+			</div>
+		`;
+	};
+
+	// ── Register Routes ─────────────────────────────────────
+
+	const initRoutes = async () => {
+		setActiveNav("dashboard");
+
+		// Redirect users who need to change their password
+		if (window.cms_is_logged_in && window.cms_needs_password_change) {
+			setTimeout(() => {
+				router.navigate("/change-password");
+			}, 100);
+		}
+
+		router.register("/dashboard", async () => {
+			setActiveNav("dashboard");
+			pageTitle.textContent = i18n.t("page.dashboard");
+			setBreadcrumbs([{ label: i18n.t("page.dashboard") }]);
+			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.dashboard_welcome", { username: window.cms_username })}</div>`;
+		});
+
+		router.register("/change-password", window.renderChangePasswordPage);
+
+		router.register("/blueprints", async () => {
+			setActiveNav("blueprints");
+			pageTitle.textContent = i18n.t("page.blueprints");
+			setBreadcrumbs([{ label: i18n.t("page.blueprints") }]);
+			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.blueprints_desc")}</div>`;
+		});
+
+		router.register("/users", async () => {
+			setActiveNav("users");
+			pageTitle.textContent = i18n.t("page.users");
+			setBreadcrumbs([{ label: i18n.t("page.users") }]);
+			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.users_desc")}</div>`;
+		});
+
+		router.register("/pages", async () => {
+			setActiveNav("pages");
+			pageTitle.textContent = i18n.t("page.pages");
+			setBreadcrumbs([{ label: i18n.t("page.pages") }]);
+			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.pages_desc")}</div>`;
+		});
+
+		router.register("/pages/create", async () => {
+			setActiveNav("pages");
+			pageTitle.textContent = i18n.t("page.create_page");
+			setBreadcrumbs([
+				{ label: i18n.t("page.pages"), url: "#/pages" },
+				{ label: i18n.t("page.create_page") },
+			]);
+			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.create_page_desc")}</div>`;
+		});
+
+		router.register("/pages/translations", async () => {
+			setActiveNav("pages");
+			pageTitle.textContent = i18n.t("page.translations");
+			setBreadcrumbs([
+				{ label: i18n.t("page.pages"), url: "#/pages" },
+				{ label: i18n.t("page.translations") },
+			]);
+			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.translations_desc")}</div>`;
+		});
+
+		router.register("/pages/:slug", async ({ slug }) => {
+			setActiveNav("pages");
+			pageTitle.textContent = i18n.t("page.edit_page");
+			setBreadcrumbs([
+				{ label: i18n.t("page.pages"), url: "#/pages" },
+				{ label: slug },
+			]);
+			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.edit_page_desc", { slug })}</div>`;
+		});
+
+		router.register("/files", async () => {
+			setActiveNav("files");
+			pageTitle.textContent = i18n.t("page.files");
+			setBreadcrumbs([{ label: i18n.t("page.files") }]);
+			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.files_desc")}</div>`;
+		});
+
+		router.register("/trash", async () => {
+			setActiveNav("trash");
+			pageTitle.textContent = i18n.t("page.trash");
+			setBreadcrumbs([{ label: i18n.t("page.trash") }]);
+			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.trash_desc")}</div>`;
+		});
+
+		router.register("/site", async () => {
+			setActiveNav("site");
+			pageTitle.textContent = i18n.t("page.site_settings");
+			setBreadcrumbs([{ label: i18n.t("page.site_settings") }]);
+			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.site_settings_desc")}</div>`;
+		});
+
+		router.register("/plugins", async () => {
+			setActiveNav("plugins");
+			pageTitle.textContent = i18n.t("page.plugins");
+			setBreadcrumbs([{ label: i18n.t("page.plugins") }]);
+			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.plugins_desc")}</div>`;
+		});
+
+		router.register("/updates", async () => {
+			setActiveNav("updates");
+			pageTitle.textContent = i18n.t("page.updates");
+			setBreadcrumbs([{ label: i18n.t("page.updates") }]);
+			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.updates_desc")}</div>`;
+		});
+
+		// Handle initial route
+		router.handleRoute();
+	};
+
 	if (document.readyState === "loading") {
-		document.addEventListener("DOMContentLoaded", init);
+		document.addEventListener("DOMContentLoaded", async () => {
+			await initRoutes();
+			init();
+		});
 	} else {
+		// DOM already ready — run initRoutes synchronously first
+		initRoutes();
 		init();
 	}
 })();
