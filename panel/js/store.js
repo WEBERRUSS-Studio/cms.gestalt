@@ -1014,18 +1014,24 @@ class Store {
 		if (!this.state.availableLocales.some((l) => l.code === locale)) {
 			return false;
 		}
-		const success = await api.setLocale(locale);
-		if (success) {
-			this.set("currentLocale", locale);
-			localStorage.setItem("gestalt.locale", locale);
 
-			// Reload UI translations for the new locale
-			await this.loadTranslations(locale);
-
-			// Refresh all current data with new locale
-			await this.refreshAllData();
+		// Persist to server best-effort — never block the client-side switch
+		try {
+			await api.setLocale(locale);
+		} catch (err) {
+			console.warn("i18n: Could not persist locale to server:", err);
 		}
-		return success;
+
+		this.set("currentLocale", locale);
+		localStorage.setItem("gestalt.locale", locale);
+
+		// Reload UI translations for the new locale
+		await this.loadTranslations(locale);
+
+		// Refresh all current data with new locale
+		await this.refreshAllData();
+
+		return true;
 	}
 
 	/**
@@ -1104,6 +1110,11 @@ class Store {
 			typeof window.router.refresh === "function"
 		) {
 			await window.router.refresh();
+		}
+
+		// Re-apply data-i18n to any elements rendered by the route handler
+		if (typeof window.i18n !== "undefined") {
+			window.i18n.applyDataI18n();
 		}
 	}
 

@@ -101,6 +101,30 @@ if (!empty($expectedMimes) && !in_array($mimeType, $expectedMimes, true)) {
     exit;
 }
 
+// SVG sanitization: prevent XSS via embedded JavaScript in SVG files
+if ($extension === 'svg') {
+    $svgContent = file_get_contents($file['tmp_name']);
+    if ($svgContent === false) {
+        http_response_code(500);
+        echo json_encode(['success' => false, 'message' => 'Failed to read uploaded file.']);
+        exit;
+    }
+
+    $sanitizedSvg = Sanitizer::sanitizeSvg($svgContent);
+    if ($sanitizedSvg === null) {
+        http_response_code(400);
+        echo json_encode([
+            'success' => false,
+            'message' => 'SVG file contains dangerous content and was rejected.',
+            'errors' => ['file' => 'SVG files must not contain scripts, event handlers, or embedded HTML.']
+        ]);
+        exit;
+    }
+
+    // Overwrite the temp file with sanitized content before saving
+    file_put_contents($file['tmp_name'], $sanitizedSvg);
+}
+
 // Rate limit: 20 uploads per 60 seconds
 if (!RateLimiter::attempt('file-upload', 20, 60)) {
     http_response_code(429);

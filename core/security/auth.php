@@ -233,12 +233,14 @@ class Auth
     }
 
     /**
-     * Get the current user's role
+     * Get the current user's role.
+     *
+     * @return string The role name, or 'none' if no user is authenticated.
      */
     public static function role(): string
     {
         $user = self::user();
-        return $user['role'] ?? 'admin';
+        return $user['role'] ?? 'none';
     }
 
     /**

@@ -144,6 +144,14 @@ class Response
     }
 
     /**
+     * Get all response headers.
+     */
+    public function getHeaders(): array
+    {
+        return $this->headers;
+    }
+
+    /**
      * Add an ETag to the response and return 304 if the client's cache is fresh.
      *
      * Generates a weak ETag from the response data, sets the ETag header,

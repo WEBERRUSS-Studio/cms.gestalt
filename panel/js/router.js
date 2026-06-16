@@ -9,7 +9,7 @@ class Router {
 		this.routes = [];
 		this.currentPath = null;
 
-		window.addEventListener("popstate", () => this.handleRoute());
+		window.addEventListener("hashchange", () => this.handleRoute());
 	}
 
 	/**
@@ -25,12 +25,12 @@ class Router {
 		this.routes.push({ pattern, regex: new RegExp(regexStr), handler });
 	}
 
-	navigate(path, state = {}) {
-		window.history.pushState(state, "", path);
+	navigate(path) {
+		window.location.hash = path.startsWith("#") ? path : "#" + path;
 	}
 
 	getCurrentPath() {
-		return window.location.pathname;
+		return window.location.hash.replace(/^#/, "") || "/";
 	}
 
 	async handleRoute() {

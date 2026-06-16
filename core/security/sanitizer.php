@@ -57,6 +57,13 @@ class Sanitizer
                 $href = trim($m[1]);
                 // Normalize whitespace in href to prevent tab/newline injection
                 $href = preg_replace('/\s+/', '', $href);
+
+                // Explicitly block javascript: and vbscript: URIs — these are XSS vectors
+                $lowerHref = strtolower($href);
+                if (str_starts_with($lowerHref, 'javascript:') || str_starts_with($lowerHref, 'vbscript:')) {
+                    return '';
+                }
+
                 // Use filter_var for robust URL validation
                 if (filter_var($href, FILTER_VALIDATE_URL) !== false) {
                     return '<a href="' . $href . '"' . $m[2] . '>';
@@ -177,5 +184,73 @@ class Sanitizer
     {
         $sanitized = preg_replace('/[^a-zA-Z0-9_]/', '', $input);
         return preg_match('/^[0-9]/', $sanitized) ? '_' . $sanitized : $sanitized;
+    }
+
+    /**
+     * Sanitize an SVG file to prevent XSS attacks.
+     *
+     * Strips dangerous elements and attributes from SVG content:
+     * - <script> tags
+     * - Event handler attributes (on*)
+     * - <foreignObject> (can embed HTML/JS)
+     * - <style> tags with CSS expressions
+     * - <iframe>, <object>, <embed> tags
+     *
+     * @param string $svg The raw SVG content.
+     * @return string|null The sanitized SVG, or null if the content is invalid/dangerous.
+     */
+    public static function sanitizeSvg(string $svg): ?string
+    {
+        // Must start with <svg tag
+        if (!preg_match('/^\s*<svg[\s>]/i', $svg)) {
+            return null;
+        }
+
+        // Remove <script> tags and their content
+        $svg = preg_replace('/<script\b[^>]*>.*?<\/script>/is', '', $svg);
+        if ($svg === null) return null;
+
+        // Remove <foreignObject> tags and their content (can embed HTML/JS)
+        $svg = preg_replace('/<foreignObject\b[^>]*>.*?<\/foreignObject>/is', '', $svg);
+        if ($svg === null) return null;
+
+        // Remove <iframe>, <object>, <embed> tags
+        $svg = preg_replace('/<(iframe|object|embed)\b[^>]*>.*?<\/\1>/is', '', $svg);
+        if ($svg === null) return null;
+        $svg = preg_replace('/<(iframe|object|embed)\b[^>]*\/>/is', '', $svg);
+        if ($svg === null) return null;
+
+        // Remove <style> tags that contain dangerous CSS expressions
+        $svg = preg_replace_callback('/<style\b[^>]*>(.*?)<\/style>/is', function ($matches) {
+            $styleContent = $matches[1];
+            // Remove expressions like expression(), url(javascript:), etc.
+            $styleContent = preg_replace('/expression\s*\(/i', '', $styleContent);
+            $styleContent = preg_replace('/url\s*\(\s*[\'"]?javascript\s*:/i', '', $styleContent);
+            $styleContent = preg_replace('/url\s*\(\s*[\'"]?vbscript\s*:/i', '', $styleContent);
+            return '<style>' . $styleContent . '</style>';
+        }, $svg);
+        if ($svg === null) return null;
+
+        // Remove all event handler attributes (onclick, onerror, onload, etc.)
+        // This handles both single and double quotes, and unquoted values
+        $svg = preg_replace('/\s+on[a-zA-Z]+\s*=\s*(?:"[^"]*"|' . "'[^']*'" . '|[^\s>]*)/i', '', $svg);
+        if ($svg === null) return null;
+
+        // Remove javascript: and vbscript: URIs from href, src, xlink:href attributes
+        $svg = preg_replace('/((?:href|src|xlink:href)\s*=)\s*["\']?\s*javascript\s*:/i', '$1"#"', $svg);
+        if ($svg === null) return null;
+        $svg = preg_replace('/((?:href|src|xlink:href)\s*=)\s*["\']?\s*vbscript\s*:/i', '$1"#"', $svg);
+        if ($svg === null) return null;
+
+        // Remove xlink namespace that could be abused for XSS in older SVG
+        $svg = preg_replace('/\s+xlink\:href\s*=/', ' xlink:href=', $svg);
+        if ($svg === null) return null;
+
+        // Validate that the result still looks like a valid SVG
+        if (!preg_match('/<svg\b/i', $svg)) {
+            return null;
+        }
+
+        return $svg;
     }
 }

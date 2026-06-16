@@ -420,7 +420,7 @@
 			setTimeout(() => input.classList.remove("modified"), 1000);
 			input.dispatchEvent(new Event("input", { bubbles: true }));
 			input.dispatchEvent(new Event("change", { bubbles: true }));
-			showToast("Copied from source", "success", 1500);
+			showToast(i18n.t("translation.copied_from_source"), "success", 1500);
 			updateTranslationProgress();
 		}
 	}
@@ -454,7 +454,13 @@
 		});
 
 		if (copied > 0) {
-			showToast(`Copied ${copied} field(s) from source`, "success", 2000);
+			showToast(
+				i18n
+					.t("translation.copied_fields_from_source")
+					.replace("{count}", copied),
+				"success",
+				2000,
+			);
 			updateTranslationProgress();
 		}
 	}
@@ -507,9 +513,7 @@
 	 */
 	async function switchEntryLocale(_collectionName, _entryId, targetLocale) {
 		if (window._isDirty && !window._saveInProgress) {
-			if (
-				!(await showConfirm("You have unsaved changes. Switch locale anyway?"))
-			) {
+			if (!(await showConfirm(i18n.t("confirm.unsaved_changes_locale")))) {
 				return;
 			}
 		}
@@ -522,18 +526,16 @@
 		const timeout = setTimeout(() => {
 			timedOut = true;
 			hideLoading();
-			showToast(
-				"Locale switch is taking longer than expected. Please wait...",
-				"warning",
-				5000,
-			);
+			showToast(i18n.t("loading.long_wait"), "warning", 5000);
 		}, 5000);
 
 		try {
 			const ok = await store.setLocale(targetLocale);
 			if (ok === false) {
 				showToast(
-					`Cannot switch to "${targetLocale}" — please reload the page.`,
+					i18n
+						.t("toast.locale_switch_failed")
+						.replace("{locale}", targetLocale),
 					"warning",
 					4000,
 				);
@@ -564,6 +566,24 @@
 	}
 
 	/**
+		} finally {
+			clearTimeout(timeout);
+			if (!timedOut) hideLoading();
+		}
+	}
+
+	/**
+	 * Navigate back to the previous locale (T0-5).
+	 */
+	async function backToPreviousLocale(collectionName, entryId) {
+		if (!_previousLocaleCode) return;
+		const target = _previousLocaleCode;
+		_previousLocaleCode = null;
+		// Re-use switch logic
+		await switchEntryLocale(collectionName, entryId, target);
+	}
+
+	/**
 	 * Switch entry locale with create - creates a translation if missing, then switches.
 	 */
 	async function switchEntryLocaleWithCreate(
@@ -572,9 +592,7 @@
 		targetLocale,
 	) {
 		if (window._isDirty && !window._saveInProgress) {
-			if (
-				!(await showConfirm("You have unsaved changes. Switch locale anyway?"))
-			) {
+			if (!(await showConfirm(i18n.t("confirm.unsaved_changes_locale")))) {
 				return;
 			}
 		}
@@ -587,11 +605,7 @@
 		const timeout = setTimeout(() => {
 			timedOut = true;
 			hideLoading();
-			showToast(
-				"Creating translation is taking longer than expected. Please wait...",
-				"warning",
-				5000,
-			);
+			showToast(i18n.t("loading.long_wait"), "warning", 5000);
 		}, 5000);
 
 		try {
@@ -601,10 +615,14 @@
 				targetLocale,
 			);
 			if (result?.success) {
-				showToast(`Translation for ${targetLocale} created.`, "success", 2000);
+				showToast(
+					i18n.t("toast.translation_created").replace("{locale}", targetLocale),
+					"success",
+					2000,
+				);
 				await store.setLocale(targetLocale);
 			} else if (result?.message?.includes?.("already exists")) {
-				showToast("Translation exists — opening for editing.", "info");
+				showToast(i18n.t("toast.translation_exists_opening"), "info");
 				await store.setLocale(targetLocale);
 			} else {
 				// ER-1: Actionable error message for failed translation
@@ -634,7 +652,7 @@
 	async function copyFromDefaultLocale() {
 		const defaultEntry = store.get("defaultEntry");
 		if (!defaultEntry) {
-			showToast("No default locale entry found.", "error");
+			showToast(i18n.t("translation.no_default_entry"), "error");
 			return;
 		}
 
@@ -665,7 +683,7 @@
 			);
 			updateTranslationProgress();
 		} else {
-			showToast("No fields to copy.", "info");
+			showToast(i18n.t("translation.no_fields_to_copy"), "info");
 		}
 	}
 
@@ -744,7 +762,7 @@
 		// Update header text
 		const headerEl = indicator.querySelector("p strong");
 		if (headerEl) {
-			headerEl.textContent = "Missing in " + currentLocale + ":";
+			headerEl.textContent = i18n.t("translation.missing_in", {locale: currentLocale});
 		}
 	}
 

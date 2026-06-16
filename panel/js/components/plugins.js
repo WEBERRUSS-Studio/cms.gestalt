@@ -8,7 +8,7 @@ const Plugins = {
 		const pageTitle = document.getElementById("page-title");
 		const contentArea = document.getElementById("content-area");
 
-		if (pageTitle) pageTitle.textContent = "Plugins";
+		if (pageTitle) pageTitle.textContent = i18n.t("page.plugins");
 		if (typeof window.setBreadcrumbs === "function") {
 			window.setBreadcrumbs([]);
 		} else if (typeof setBreadcrumbs === "function") {
@@ -19,13 +19,13 @@ const Plugins = {
             <div class="plugins-container">
                 <div class="plugins-header">
                     <div class="header-text">
-                        <h3>Verfügbare Plugins</h3>
-                        <p>Entdecke neue Funktionen für dein CMS oder lade eigene Plugins hoch.</p>
+                        <h3>${i18n.t("plugin.available_title")}</h3>
+                        <p>${i18n.t("plugin.available_desc")}</p>
                     </div>
                     <div class="header-actions">
                         <label class="btn btn-primary" style="cursor:pointer;">
                             <i data-lucide="upload" width="16" height="16"></i>
-                            <span>Plugin hochladen</span>
+                            <span>${i18n.t("plugin.upload_btn")}</span>
                             <input type="file" id="plugin-upload-input" style="display:none;" accept=".zip" onchange="Plugins.handleUpload(event)">
                         </label>
                     </div>
@@ -33,7 +33,7 @@ const Plugins = {
 
                 <div id="plugins-grid" class="plugins-grid">
                     ${icon("loader", 48)}
-                    <p>Lade Plugins...</p>
+                    <p>${i18n.t("plugin.loading")}</p>
                 </div>
             </div>
         `;
@@ -56,10 +56,10 @@ const Plugins = {
 			if (res.success) {
 				this.renderGrid(res.plugins || []);
 			} else {
-				grid.innerHTML = `<div class="alert alert-error">${escapeHtml(res.message || "Fehler beim Laden der Plugins.")}</div>`;
+				grid.innerHTML = `<div class="alert alert-error">${escapeHtml(res.message || i18n.t("panel.error"))}</div>`;
 			}
 		} catch (err) {
-			grid.innerHTML = `<div class="alert alert-error">Ein unerwarteter Fehler ist aufgetreten: ${escapeHtml(err.message)}</div>`;
+			grid.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.unexpected_detail", {error: err.message}))}</div>`;
 		}
 	},
 
@@ -71,8 +71,8 @@ const Plugins = {
 			grid.innerHTML = `
                 <div class="empty-state">
                     ${icon("package", 48)}
-                    <h3>Keine Plugins gefunden</h3>
-                    <p>Aktuell sind keine Plugins verfügbar, die deiner Suche entsprechen.</p>
+                    <h3>${i18n.t("plugin.none_found")}</h3>
+                    <p>${i18n.t("plugin.none_found_desc")}</p>
                 </div>
             `;
 			return;
@@ -92,12 +92,12 @@ const Plugins = {
                     <div class="plugin-card-body">
                         <p>${escapeHtml(plugin.description)}</p>
                         <div class="plugin-meta">
-                            <span><strong>Autor:</strong> ${escapeHtml(plugin.author)}</span>
-                            <span><strong>Kategorie:</strong> ${escapeHtml(plugin.category)}</span>
+                            <span><strong>${i18n.t("plugin.author")}:</strong> ${escapeHtml(plugin.author)}</span>
+                            <span><strong>${i18n.t("plugin.category")}:</strong> ${escapeHtml(plugin.category)}</span>
                         </div>
                     </div>
                     <div class="plugin-card-footer">
-                        <button class="btn btn-sm btn-primary" onclick="Plugins.installPlugin('${escapeHtml(plugin.slug)}')">Installieren</button>
+                        <button class="btn btn-sm btn-primary" onclick="Plugins.installPlugin('${escapeHtml(plugin.slug)}')">${i18n.t("plugin.install_btn")}</button>
                     </div>
                 </div>
             `;
@@ -108,7 +108,7 @@ const Plugins = {
 	},
 
 	async installPlugin(slug) {
-		if (!(await showConfirm(`Möchtest du das Plugin "${slug}" installieren?`)))
+		if (!(await showConfirm(i18n.t("plugin.install_confirm", {slug: slug}))))
 			return;
 
 		showLoading();
@@ -122,13 +122,13 @@ const Plugins = {
 			});
 
 			if (res.success) {
-				showToast("Plugin erfolgreich installiert!", "success");
+				showToast(i18n.t("plugin.installed"), "success");
 				await this.loadPlugins();
 			} else {
-				showToast(res.message || "Installation fehlgeschlagen.", "error");
+				showToast(res.message || i18n.t("plugin.install_failed"), "error");
 			}
 		} catch (err) {
-			showToast("Ein Fehler ist aufgetreten: " + err.message, "error");
+			showToast(i18n.t("error.occurred_detail", {error: err.message}), "error");
 		} finally {
 			hideLoading();
 		}
@@ -140,7 +140,7 @@ const Plugins = {
 
 		if (
 			!(await showConfirm(
-				`Möchtest du das Plugin "${file.name}" hochladen und installieren?`,
+				i18n.t("plugin.upload_confirm", {name: file.name}),
 			))
 		)
 			return;
@@ -156,13 +156,13 @@ const Plugins = {
 			});
 
 			if (res.success) {
-				showToast("Plugin erfolgreich hochgeladen und installiert!", "success");
+				showToast(i18n.t("plugin.uploaded_installed"), "success");
 				await this.loadPlugins();
 			} else {
-				showToast(res.message || "Upload fehlgeschlagen.", "error");
+				showToast(res.message || i18n.t("plugin.upload_failed"), "error");
 			}
 		} catch (err) {
-			showToast("Ein Fehler ist aufgetreten: " + err.message, "error");
+			showToast(i18n.t("error.occurred_detail", {error: err.message}), "error");
 		} finally {
 			hideLoading();
 		}

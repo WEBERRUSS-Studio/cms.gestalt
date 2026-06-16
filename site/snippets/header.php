@@ -65,6 +65,9 @@ $navItems = [
                 <?php endif; ?>
             </ul>
 
+            <!-- Mobile Nav Overlay -->
+            <div class="nav-overlay" id="nav-overlay" aria-hidden="true"></div>
+
             <div class="nav-actions">
                 <a href="<?= url('panel/') ?>" class="btn btn-sm btn-primary">
                     <?= Auth::check() ? 'Panel' : __('open-panel') ?>
@@ -72,7 +75,9 @@ $navItems = [
                 <button class="nav-toggle" id="nav-toggle"
                         aria-expanded="false"
                         aria-controls="nav-menu"
-                        aria-label="<?= __('open-menu') ?>">
+                        aria-label="<?= __('open-menu') ?>"
+                        data-label-open="<?= __('open-menu') ?>"
+                        data-label-close="<?= __('close-menu') ?>">
                     <span></span>
                     <span></span>
                     <span></span>

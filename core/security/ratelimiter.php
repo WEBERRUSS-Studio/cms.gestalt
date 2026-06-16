@@ -88,8 +88,7 @@ class RateLimiter
         fseek($resource, 0);
         fwrite($resource, json_encode(['timestamps' => $timestamps], JSON_THROW_ON_ERROR));
         fflush($resource);
-        flock($resource, LOCK_UN);
-        fclose($resource);
+        fclose($resource);  // fclose automatically releases the flock
     }
 
     /**

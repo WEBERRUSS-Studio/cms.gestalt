@@ -182,7 +182,7 @@ if (!headers_sent()) {
         exit;
     }
 
-    foreach ($response->headers as $header => $value) {
+    foreach ($response->getHeaders() as $header => $value) {
         header("{$header}: {$value}");
     }
 }

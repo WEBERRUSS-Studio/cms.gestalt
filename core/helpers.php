@@ -48,11 +48,6 @@ if (!function_exists('url')) {
     {
         $base = defined('BASE_URL') ? BASE_URL : '';
         $path = '/' . ltrim($path, '/');
-
-        // Skip processing for API, panel, static assets
-        // Clean URLs — no index.php prefix needed (server rewrites handle routing)
-        // e.g. url('/portfolio') → '/portfolio' (not '/index.php/portfolio')
-
         return $base . $path;
     }
 }
