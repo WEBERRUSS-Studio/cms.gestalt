@@ -32,23 +32,6 @@ See `/workspace/audits/current/csrf-error-handling-audit.md` for details.
 
 ---
 
-## 🤖 LLM Models (LlamaCPP)
-
-**Provider:** llamacpp  
-**Base URL:** http://llamacpp.service/v1  
-**Configuration:** /root/.pi/agent/models.json
-
-### Loaded (1):
-- `qwen3.6-35b-code` - 17.3 GB, 128k context, 35.5B parameters
-
-### Unloaded (21):
-- **Gemma 4:** 12b, 26b, 31b, e4b (+ think variants)
-- **GLM 4.7 Flash:** Standard, Code, Think
-- **GPT-OSS:** 20b, 120b (+ think variants)
-- **Qwen 3.6:** 27b, 35b (+ code, think, crack variants)
-
----
-
 ## 🌐 Translation UI
 
 ### Implemented:
