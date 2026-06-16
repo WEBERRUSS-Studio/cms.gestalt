@@ -7901,7 +7901,7 @@
 			initGlobalSearch();
 			initLocaleSwitcher();
 			checkForUpdateNotification();
-			const hash = window.location.pathname;
+			const hash = window.location.hash;
 			if (!hash || hash === "#" || hash === "/") {
 				router.navigate("/dashboard");
 			}
