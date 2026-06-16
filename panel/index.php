@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use gestalt\Auth;
 use gestalt\Csrf;
+use gestalt\Headers;
 use gestalt\Locale;
 
 /**
@@ -58,6 +59,14 @@ if (!defined('MEDIA_DIR')) {
 // Load autoloader and helpers BEFORE any class method calls
 require_once BASE_PATH . '/core/autoloader.php';
 require_once BASE_PATH . '/core/helpers.php';
+
+// Security headers for admin panel (CSP, HSTS, X-Frame-Options, etc.)
+// Note: Panel uses inline scripts (event handlers, FOUC prevention), so we need 'unsafe-inline'
+// This is acceptable for an authenticated admin interface.
+if (!defined('HEADERS_CSP_POLICY')) {
+    define('HEADERS_CSP_POLICY', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' fonts.googleapis.com; img-src 'self' data:; font-src 'self' fonts.gstatic.com; connect-src 'self'; frame-ancestors 'self'");
+}
+Headers::security();
 
 // Start session with secure cookie settings (requires gestalt\Auth)
 Auth::startSession();
