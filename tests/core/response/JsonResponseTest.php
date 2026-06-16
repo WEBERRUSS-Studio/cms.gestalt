@@ -14,18 +14,18 @@ use PHPUnit\Framework\TestCase;
  */
 class JsonResponseTest extends TestCase
 {
+    private int $obLevelBefore = 0;
+
     protected function setUp(): void
     {
-        // Disable output buffering for clean output capture
-        if (ob_get_level() > 0) {
-            ob_end_flush();
-        }
+        // Record the output buffering depth before this test
+        $this->obLevelBefore = ob_get_level();
     }
 
     protected function tearDown(): void
     {
-        // Clean up any output buffering
-        while (ob_get_level() > 0) {
+        // Only clean up buffers that were opened after setUp
+        while (ob_get_level() > $this->obLevelBefore) {
             ob_end_clean();
         }
     }
