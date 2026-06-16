@@ -402,7 +402,7 @@ class Entry
     {
         $base = defined('BASE_URL') ? BASE_URL : '';
         $collectionSlug = $this->collection ? $this->collection->slug() : '';
-        $path = '/' . $collectionSlug . '/' . $this->slug;
+        $path = '/index.php?route=' . $collectionSlug . '/' . $this->slug;
 
         return $base . Locale::urlFor($path, $locale);
     }

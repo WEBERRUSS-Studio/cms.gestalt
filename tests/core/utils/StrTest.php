@@ -297,7 +297,7 @@ class StrTest extends TestCase
         // When BASE_URL is defined, root-relative links should be prefixed
         define('BASE_URL', '/myapp');
         $result = Str::markdown('[Link](/path)');
-        $this->assertStringContainsString('href="/myapp/index.php/path"', $result);
+        $this->assertStringContainsString('href="/myapp/index.php?route=path"', $result);
         // Clean up
         if (defined('BASE_URL')) {
             // Can't undefine, but test is isolated
@@ -517,7 +517,7 @@ class StrTest extends TestCase
             define('BASE_URL', '/myapp');
         }
         $result = Str::markdown('[Link](/path)');
-        $this->assertStringContainsString('href="/myapp/index.php/path"', $result);
+        $this->assertStringContainsString('href="/myapp/index.php?route=path"', $result);
         // Restore
         if ($savedBaseUrl === null && defined('BASE_URL')) {
             // Can't undefine, so just note it
@@ -531,6 +531,29 @@ class StrTest extends TestCase
             define('BASE_URL', '/myapp');
         }
         $result = Str::markdown('![Alt](/img.png)');
-        $this->assertStringContainsString('src="/myapp/index.php/img.png"', $result);
+        $this->assertStringContainsString('src="/myapp/img.png"', $result);
+    }
+
+    // ========================
+    // Str::markdown() — nginx-Routing: Bilder & Links mit BASE_URL
+    // ========================
+
+    public function testMarkdownImageStaticExtensionNoRoutePrefix(): void
+    {
+        // Bilder mit statischer Extension (jpg, png, etc.) erhalten KEINEN Route-Präfix.
+        // BASE_URL kann bereits von einem vorherigen Test gesetzt sein.
+        $baseUrl = defined('BASE_URL') ? BASE_URL : '';
+        $result = Str::markdown('![Foto](/uploads/foto.jpg)');
+        // Statisches Bild → BASE_URL + Pfad (kein index.php?route=)
+        $this->assertStringContainsString('src="' . $baseUrl . '/uploads/foto.jpg"', $result);
+    }
+
+    public function testMarkdownLinkRoutePrefixForRootPath(): void
+    {
+        // Root-relative Links ohne Extension werden zu index.php?route=<path>.
+        $baseUrl = defined('BASE_URL') ? BASE_URL : '';
+        $result = Str::markdown('[text](/about)');
+        // Kein Extension → Route-Prefix
+        $this->assertStringContainsString('href="' . $baseUrl . '/index.php?route=about"', $result);
     }
 }

@@ -92,7 +92,9 @@ class Request
         if (strpos($this->pathInfo, '/index.php/') === 0) {
             $this->pathInfo = '/' . substr($this->pathInfo, strlen('/index.php/'));
         } elseif ($this->pathInfo === '/index.php') {
-            $this->pathInfo = '/';
+            $this->pathInfo = !empty($_GET['route'])
+                ? '/' . ltrim($_GET['route'], '/')
+                : '/';
         }
 
         $this->get = $_GET;

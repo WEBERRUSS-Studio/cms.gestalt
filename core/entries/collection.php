@@ -374,7 +374,7 @@ class Collection
         return $success;
     }
 
-    public function url(): string { return '/' . $this->name; }
+    public function url(): string { return '/index.php?route=' . $this->name; }
 
     public function toArray(): array
     {
