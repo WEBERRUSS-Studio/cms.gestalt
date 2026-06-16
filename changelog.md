@@ -37,6 +37,10 @@ All notable changes to this project will be documented in this file.
 
 - **Localize marked.js** ([`panel/index.php`](panel/index.php)) — Switched from CDN to local `marked.min.js` for offline support.
 
+#### Added (i18n)
+
+- **Password change and page descriptions** ([`site/translations/de.json`](site/translations/de.json), [`site/translations/en.json`](site/translations/en.json)) — Added translations for password change UI and page descriptions across all panel pages.
+
 ### Code Quality & Security Fixes
 
 #### Fixed (Security)
