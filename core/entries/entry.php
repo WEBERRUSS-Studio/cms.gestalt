@@ -208,26 +208,32 @@ class Entry
 
     protected function parseContentFile(string $raw): void
     {
-        $sections = preg_split('/^===\s+/m', $raw);
-
-        foreach ($sections as $section) {
-            $section = ltrim($section, "\r\n");
-            if ($section === '') {
-                continue;
+        // Robustly parse the custom === delimiter format, handling multi-line values correctly.
+        // Matches: === key\nvalue (until next === key or end of string)
+        if (preg_match_all('/^===\s+(\w+)\s*\n(.*?)(?=\n*===\s+\w+|\z)/ms', $raw, $matches, PREG_SET_ORDER)) {
+            foreach ($matches as $match) {
+                $fieldName = strtolower($match[1]);
+                $fieldValue = trim($match[2]);
+                if ($fieldName !== '') {
+                    $this->fields[$fieldName] = $fieldValue;
+                }
             }
-
-            $newlinePos = strpos($section, "\n");
-            if ($newlinePos === false) {
-                $fieldName = trim($section);
-                $fieldValue = '';
-            } else {
-                $fieldName = trim(substr($section, 0, $newlinePos));
-                $fieldValue = trim(substr($section, $newlinePos + 1));
+        } else {
+            // Fallback for empty files or malformed content
+            if (trim($raw) === '') {
+                return;
             }
-
-            if ($fieldName !== '') {
-                // Normalize field names to lowercase for consistency with Content class
-                $this->fields[strtolower($fieldName)] = $fieldValue;
+            // Last-resort legacy parsing
+            $sections = preg_split('/^===\s+/m', $raw);
+            foreach ($sections as $section) {
+                $section = ltrim($section, "\r\n");
+                if ($section === '') continue;
+                $newlinePos = strpos($section, "\n");
+                $fieldName = $newlinePos === false ? trim($section) : trim(substr($section, 0, $newlinePos));
+                $fieldValue = $newlinePos === false ? '' : trim(substr($section, $newlinePos + 1));
+                if ($fieldName !== '') {
+                    $this->fields[strtolower($fieldName)] = $fieldValue;
+                }
             }
         }
     }
