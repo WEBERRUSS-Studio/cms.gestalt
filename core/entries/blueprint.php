@@ -434,7 +434,7 @@ class Blueprint
             }
 
             // Skip further validation if value is empty and not required
-            if ($value === null || $value === '') {
+            if ($value === null || $value === '' || (is_array($value) && empty($value))) {
                 continue;
             }
 
@@ -471,6 +471,8 @@ class Blueprint
             'date'  => $this->validateDateType($label, $value, $errors),
             'image' => $this->validateImageType($label, $value, $errors),
             'markdown' => null, /* No max length for markdown */
+            'tags'    => null, /* Tags are stored as array or comma-string — no type constraint */
+            'blocks'  => null, /* Blocks are stored as JSON string or array — no type constraint */
             default   => $this->validateDefaultType($label, $name, $value, $errors),
         };
 
