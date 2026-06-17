@@ -472,11 +472,25 @@ class Entry
 			}
 		}
 
+		// Outdated detection: compare default-locale file mtime with each translation's mtime
+		$defaultLocale = config('locale.default_locale', 'en');
+		$parsedFn = $this->parseFilename($this->filename);
+		$fileDate = $parsedFn['date'];
+		$fileSlug = $parsedFn['slug'];
+		$srcFilename = $fileDate !== '' ? "{$fileDate}.{$fileSlug}.md" : "{$fileSlug}.md";
+		$srcPath = $this->directory . '/' . $srcFilename;
+		if (!is_file($srcPath)) {
+			$srcFilename = $fileDate !== '' ? "{$fileDate}.{$fileSlug}.{$defaultLocale}.md" : "{$fileSlug}.{$defaultLocale}.md";
+			$srcPath = $this->directory . '/' . $srcFilename;
+		}
+		$sourceMtime = is_file($srcPath) ? filemtime($srcPath) : 0;
+
 		$data['translations'] = [];
 		foreach ($allLocales as $locale) {
 			$displayName = config("locale.display_names.{$locale}", $locale);
 			$exists = in_array($locale, $availableLocales);
 			$isCurrentLocale = $locale === $currentLocale;
+			$isDefaultLocale = $locale === $defaultLocale;
 
 			// T1-2/T2-1: Calculate completion percent for each translation
 			$completionPercent = 0;
@@ -487,10 +501,36 @@ class Entry
 				$completionPercent = 50; // Default: assume partial when file exists but not loaded
 			}
 
+			// Outdated detection: translation is outdated when source was modified after it
+			$isOutdated = false;
+			if ($exists && !$isDefaultLocale && $sourceMtime > 0) {
+				if ($isCurrentLocale) {
+					$transMtime = is_file($this->getFilePath()) ? filemtime($this->getFilePath()) : 0;
+				} else {
+					$transFile = $fileDate !== '' ? "{$fileDate}.{$fileSlug}.{$locale}.md" : "{$fileSlug}.{$locale}.md";
+					$transPath = $this->directory . '/' . $transFile;
+					$transMtime = is_file($transPath) ? filemtime($transPath) : 0;
+				}
+				$isOutdated = $transMtime > 0 && $sourceMtime > $transMtime;
+			}
+
+			// Status: source | complete | outdated | untranslated
+			if ($isDefaultLocale) {
+				$status = 'source';
+			} elseif (!$exists) {
+				$status = 'untranslated';
+			} elseif ($isOutdated) {
+				$status = 'outdated';
+			} else {
+				$status = 'complete';
+			}
+
 			$data['translations'][$locale] = [
 				'exists' => $exists,
 				'display_name' => $displayName,
 				'completion_percent' => $completionPercent,
+				'is_outdated' => $isOutdated,
+				'status' => $status,
 			];
 		}
 		$data['available_locales'] = $availableLocales;

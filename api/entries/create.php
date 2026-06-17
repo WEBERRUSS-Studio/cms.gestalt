@@ -68,6 +68,22 @@ $collectionName = Sanitizer::slug($request->post('collection', ''));
 $title = Sanitizer::string($request->post('title', ''), 255);
 $date = $request->post('date', date('Y-m-d'));
 $slug = Sanitizer::slug($request->post('slug', ''));
+
+// Auto-generate title from slug if not provided
+if ($title === '' && $slug !== '') {
+    $title = ucfirst($slug);
+}
+
+// Auto-generate slug from title if not provided
+if ($slug === '' && $title !== '') {
+    $slug = Sanitizer::slug($title);
+}
+
+// Fallback: use 'Untitled' if both title and slug are empty
+if ($title === '') {
+    $title = 'Untitled';
+    $slug = 'untitled';
+}
 $excerpt = Sanitizer::string($request->post('excerpt', ''), 500);
 $content = Sanitizer::html($request->post('content', ''));
 $image = Sanitizer::string($request->post('image', ''), 255);

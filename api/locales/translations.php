@@ -87,6 +87,8 @@ if ($type === 'entries' && $collection !== null) {
                 $grouped[$baseSlug]['translations'][$entryLocale] = [
                     'exists' => $transData['exists'] ?? false,
                     'completion_percent' => $transData['completion_percent'] ?? 0,
+                    'is_outdated' => $transData['is_outdated'] ?? false,
+                    'status' => $transData['status'] ?? 'untranslated',
                 ];
             }
 
@@ -97,6 +99,18 @@ if ($type === 'entries' && $collection !== null) {
         }
 
         $result['items'] = array_values($grouped);
+
+        // Compute overall_status per entry group for dashboard filters
+        foreach ($result['items'] as &$item) {
+            $hasOutdated = false;
+            $hasUntranslated = false;
+            foreach ($item['translations'] as $trans) {
+                if (($trans['status'] ?? '') === 'outdated') $hasOutdated = true;
+                if (($trans['status'] ?? '') === 'untranslated') $hasUntranslated = true;
+            }
+            $item['overall_status'] = $hasUntranslated ? 'untranslated' : ($hasOutdated ? 'outdated' : 'complete');
+        }
+        unset($item);
     }
 } elseif ($type === 'pages') {
     // Get translation coverage for pages
