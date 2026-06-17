@@ -1712,8 +1712,9 @@ body {
 }
 
 .form-field .required {
-	color: var(--color-text);
+	color: var(--color-danger);
 	margin-left: var(--space-4px);
+	font-weight: bold;
 }
 
 .form-field .help-text {
