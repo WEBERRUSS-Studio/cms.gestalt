@@ -162,6 +162,13 @@ class ApiClient {
 				throw new Error("Unauthorized");
 			}
 
+			// Handle CSRF token expired (419) - refresh token and retry
+			if (response.status === 419) {
+				await this.refreshCsrfToken();
+				// Retry the request with the new token
+				return this.request(url, options);
+			}
+
 			return data;
 		} catch (error) {
 			console.error("API Error:", error);
@@ -175,6 +182,30 @@ class ApiClient {
 	getCsrfToken() {
 		const meta = document.querySelector('meta[name="csrf-token"]');
 		return meta ? meta.content : null;
+	}
+
+	/**
+	 * Refresh the CSRF token from the server.
+	 * Called automatically when a 419 response is received.
+	 */
+	async refreshCsrfToken() {
+		try {
+			const response = await fetch(this.path("/api/csrf-token.php"), {
+				method: "GET",
+				headers: { "X-Requested-With": "XMLHttpRequest" },
+			});
+			const data = await response.json();
+			if (data.token) {
+				const meta = document.querySelector('meta[name="csrf-token"]');
+				if (meta) {
+					meta.content = data.token;
+				}
+			}
+		} catch (error) {
+			console.error("Failed to refresh CSRF token:", error);
+			// Fallback: reload the page to get a fresh token
+			window.location.reload();
+		}
 	}
 
 	// ===================================
@@ -587,3 +618,8 @@ class ApiClient {
 
 // Global API instance — explicitly on window for reliable cross-script visibility
 window.api = new ApiClient();
+
+// Export for testing
+if (typeof module !== "undefined" && module.exports) {
+	module.exports = { ApiClient };
+}

@@ -25,7 +25,11 @@ Csrf::require();
 
 // api.delete() prefixes all field names with '_'
 $collectionName = Sanitizer::slug($request->post('_collection', $request->post('collection', '')));
-$entryId = Sanitizer::entryId($request->post('_entryId', $request->post('_slug', $request->post('entryId', ''))));
+$entryId = validateEntryId($request->post('_entryId', $request->post('_slug', $request->post('entryId', '')) ?? '') ?? '');
+if ($entryId === null) {
+    jsonApiError('Invalid entry ID.', 400, ['entryId' => 'The entry ID format is invalid.']);
+    exit;
+}
 $locale = $request->post('_locale', $request->post('locale', null)) ?: null;
 
 if ($collectionName === '') {

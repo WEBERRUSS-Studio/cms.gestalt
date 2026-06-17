@@ -135,8 +135,9 @@ class PluginManager
             $seenSlugs[$slug] = $pluginPath;
 
             $activated = !empty($settings[$slug]['activated']);
+            $verified = !empty($manifest['verified']) || !empty($settings[$slug]['verified']);
 
-            $plugin = new Plugin($slug, $pluginPath, $manifest, $activated);
+            $plugin = new Plugin($slug, $pluginPath, $manifest, $activated, $verified);
             $this->plugins[$slug] = $plugin;
         }
 
@@ -186,6 +187,26 @@ class PluginManager
     public function getInactive(): array
     {
         return array_filter($this->getAll(), fn($p) => !$p->isActivated());
+    }
+
+    /**
+     * Get all unverified plugins (potential security risk).
+     *
+     * @return array<string, Plugin>
+     */
+    public function getUnverified(): array
+    {
+        return array_filter($this->getAll(), fn($p) => !$p->isVerified());
+    }
+
+    /**
+     * Check if there are any unverified plugins installed.
+     *
+     * @return bool True if there are unverified plugins.
+     */
+    public function hasUnverifiedPlugins(): bool
+    {
+        return !empty($this->getUnverified());
     }
 
     /**

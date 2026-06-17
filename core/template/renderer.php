@@ -82,6 +82,65 @@ class Renderer
     }
 
     /**
+     * Render a page template with caching.
+     *
+     * Caches the rendered HTML output to reduce file I/O on subsequent requests.
+     * Cache is invalidated when entry content changes.
+     *
+     * @param Page $page The page to render.
+     * @param array $data Additional template data.
+     * @param int|null $ttl Time-to-live in seconds. Uses default if null.
+     * @return string The rendered HTML.
+     */
+    public function renderCached(Page $page, array $data = [], ?int $ttl = null): string
+    {
+        if (!cache_enabled()) {
+            return $this->render($page, $data);
+        }
+
+        $templateFile = $this->findTemplate($page);
+        if (!$templateFile) {
+            return '<h1>No template found for page: ' . $page->slug() . '</h1>';
+        }
+
+        // Generate cache key based on template file and page slug
+        $cacheKey = 'template:' . md5($templateFile) . ':' . $page->slug();
+
+        // Try to get cached output
+        $cached = cache()->get($cacheKey);
+        if ($cached !== null) {
+            return $cached;
+        }
+
+        // Render and cache the output
+        $output = $this->render($page, $data);
+        cache()->set($cacheKey, $output, $ttl);
+
+        return $output;
+    }
+
+    /**
+     * Invalidate all template caches for a given page.
+     *
+     * @param Page $page The page whose template caches should be invalidated.
+     */
+    public static function invalidatePageTemplates(Page $page): void
+    {
+        if (!cache_enabled()) {
+            return;
+        }
+
+        $templateDir = defined('SITE_TEMPLATES_DIR') ? SITE_TEMPLATES_DIR : __DIR__ . '/../../site/templates';
+        $slug = $page->slug();
+
+        // Invalidate all template caches for this page
+        foreach (glob($templateDir . '/*.php') as $templateFile) {
+            $cacheKey = 'template:' . md5($templateFile) . ':' . $slug;
+            cache()->forget($cacheKey);
+        }
+    }
+
+    /**
      * Find the appropriate template file for a page
      */
     protected function findTemplate(Page $page): ?string

@@ -32,15 +32,9 @@ if (!RateLimiter::attempt('file-delete', 30, 60)) {
     exit;
 }
 
-$filename = Sanitizer::string($request->post('_filename', ''), 255);
-
-if (empty($filename)) {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Filename is required.',
-        'errors'  => ['_filename' => 'The filename field is required.']
-    ]);
+$filename = validateFilename($request->post('_filename', '') ?? '');
+if ($filename === null) {
+    jsonApiError('Invalid filename.', 400, ['_filename' => 'The filename format is invalid.']);
     exit;
 }
 

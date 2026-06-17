@@ -1,0 +1,239 @@
+/**
+ * Store-Tests
+ *
+ * Testet State-Management für das gestalt Admin-Panel.
+ */
+
+const { Store } = require("../panel/js/store.js");
+
+describe("Store", () => {
+	let store;
+
+	beforeEach(() => {
+		store = new Store();
+		jest.clearAllMocks();
+	});
+
+	// ========================
+	// Test: Initialisierung
+	// ========================
+
+	test("initializes with correct default state", () => {
+		expect(store.state.role).toBe("user");
+		expect(store.state.loading).toBe(false);
+		expect(store.state.error).toBeNull();
+		expect(store.state.pages).toEqual([]);
+		expect(store.state.entries).toEqual([]);
+	});
+
+	test("initializes with role from window.cms_role", () => {
+		global.window.cms_role = "admin";
+		const testStore = new Store();
+		expect(testStore.state.role).toBe("admin");
+	});
+
+	// ========================
+	// Test: get() / set()
+	// ========================
+
+	test("get returns state value", () => {
+		// Note: role may be 'admin' if window.cms_role is set in setup.js
+		expect(["user", "admin", "redakteur", "editor"]).toContain(
+			store.get("role"),
+		);
+	});
+
+	test("get returns entire state when key is falsy", () => {
+		const state = store.get();
+		expect(state).toEqual(store.state);
+	});
+
+	test("set updates state", () => {
+		store.set("role", "admin");
+		expect(store.get("role")).toBe("admin");
+	});
+
+	test("update merges partial state", () => {
+		store.update({ role: "admin", loading: true });
+		expect(store.get("role")).toBe("admin");
+		expect(store.get("loading")).toBe(true);
+		// Other state should remain unchanged
+		expect(store.get("error")).toBeNull();
+	});
+
+	// ========================
+	// Test: Event System
+	// ========================
+
+	test("subscribe adds listener", () => {
+		const callback = jest.fn();
+		store.subscribe(callback);
+		store.set("role", "admin");
+		expect(callback).toHaveBeenCalled();
+	});
+
+	test("subscribe returns unsubscribe function", () => {
+		const callback = jest.fn();
+		const unsubscribe = store.subscribe(callback);
+		unsubscribe();
+		store.set("role", "admin");
+		expect(callback).not.toHaveBeenCalled();
+	});
+
+	test("notify calls all listeners with state", () => {
+		const callback = jest.fn();
+		store.subscribe(callback);
+		store.set("role", "admin");
+		expect(callback).toHaveBeenCalledWith(store.state);
+	});
+
+	// ========================
+	// Test: can() - Permissions
+	// ========================
+
+	test("can returns true for admin", () => {
+		store.set("role", "admin");
+		expect(store.can("entries.create")).toBe(true);
+		expect(store.can("users.manage")).toBe(true);
+	});
+
+	test("can checks role permissions", () => {
+		store.set("role", "redakteur");
+		expect(store.can("entry.create")).toBe(true);
+		expect(store.can("users.manage")).toBe(false);
+	});
+
+	test("can returns false for user without permission", () => {
+		store.set("role", "user");
+		expect(store.can("entries.create")).toBe(false);
+		expect(store.can("page.view")).toBe(true); // user has page.view
+	});
+
+	test("can handles unknown role", () => {
+		store.set("role", "unknown");
+		expect(store.can("entries.create")).toBe(false);
+	});
+
+	// ========================
+	// Test: Theme
+	// ========================
+
+	test("theme initializes to auto", () => {
+		expect(store.get("theme")).toBe("auto");
+	});
+
+	test("set updates theme", () => {
+		store.set("theme", "dark");
+		expect(store.get("theme")).toBe("dark");
+	});
+
+	// ========================
+	// Test: Auth Methods
+	// ========================
+
+	test("login sets loading state", async () => {
+		global.api.login = jest
+			.fn()
+			.mockResolvedValue({ success: true, data: { user: { role: "admin" } } });
+
+		const result = await store.login("user", "pass");
+
+		expect(result).toBe(true);
+		expect(store.get("role")).toBe("admin");
+	});
+
+	test("login handles failure", async () => {
+		global.api.login = jest
+			.fn()
+			.mockResolvedValue({ success: false, message: "Invalid credentials" });
+
+		const result = await store.login("user", "wrong");
+
+		expect(result).toBe(false);
+		expect(store.get("error")).toBe("Invalid credentials");
+	});
+
+	// ========================
+	// Test: Data Loading
+	// ========================
+
+	test("loadPages sets pages on success", async () => {
+		global.api.getPages = jest
+			.fn()
+			.mockResolvedValue({
+				success: true,
+				data: { pages: [{ slug: "about" }] },
+			});
+
+		await store.loadPages();
+
+		expect(store.get("pages")).toEqual([{ slug: "about" }]);
+		expect(store.get("loading")).toBe(false);
+	});
+
+	test("loadPages sets error on failure", async () => {
+		global.api.getPages = jest
+			.fn()
+			.mockResolvedValue({ success: false, message: "Error" });
+
+		await store.loadPages();
+
+		expect(store.get("error")).toBe("Error");
+		expect(store.get("loading")).toBe(false);
+	});
+
+	test("loadCollections sets collections on success", async () => {
+		global.api.getCollections = jest
+			.fn()
+			.mockResolvedValue({
+				success: true,
+				data: { collections: [{ name: "posts" }] },
+			});
+
+		await store.loadCollections();
+
+		expect(store.get("collections")).toEqual([{ name: "posts" }]);
+		expect(store.get("loading")).toBe(false);
+	});
+
+	test("loadEntries sets entries on success", async () => {
+		global.api.getEntries = jest
+			.fn()
+			.mockResolvedValue({ success: true, data: { entries: [{ id: "1" }] } });
+
+		await store.loadEntries("posts");
+
+		expect(store.get("entries")).toEqual([{ id: "1" }]);
+		expect(store.get("loading")).toBe(false);
+	});
+
+	// ========================
+	// Test: Entry Cache
+	// ========================
+
+	test("has entry cache object", () => {
+		expect(store._entryCache).toEqual({});
+	});
+
+	test("loadEntry uses cache", async () => {
+		// Set current locale
+		store.set("currentLocale", "en");
+		store.set("defaultLocale", "en");
+
+		// Pre-populate cache with correct key format
+		store._entryCache["posts"] = new Map();
+		store._entryCache["posts"].set("123/en", { id: "123", title: "Test" });
+
+		global.api.getEntry = jest
+			.fn()
+			.mockResolvedValue({
+				success: true,
+				data: { entry: { id: "123", title: "Test" } },
+			});
+
+		await store.loadEntry("posts", "123");
+
+		// Should use cached entry
+		expect(global.api.getEntry).not.toHaveBeenCalled();
+	});
+});

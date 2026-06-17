@@ -60,13 +60,13 @@ if (!defined('MEDIA_DIR')) {
 require_once BASE_PATH . '/core/autoloader.php';
 require_once BASE_PATH . '/core/helpers.php';
 
-// Security headers for admin panel (CSP, HSTS, X-Frame-Options, etc.)
-// Note: Panel uses inline scripts (event handlers, FOUC prevention), so we need 'unsafe-inline'
-// This is acceptable for an authenticated admin interface.
-if (!defined('HEADERS_CSP_POLICY')) {
-    define('HEADERS_CSP_POLICY', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' fonts.googleapis.com; img-src 'self' data:; font-src 'self' fonts.gstatic.com; connect-src 'self'; frame-ancestors 'self'");
-}
+// Security headers for admin panel (CSP with nonces, HSTS, X-Frame-Options, etc.)
+// CSP now uses per-request nonces instead of 'unsafe-inline' for script-src.
+// All inline <script> tags must include nonce="<?= Headers::getNonce() ?>".
+// Inline event handlers (onclick) have been replaced with data-action + event delegation.
+// Nonce is generated inside Headers::security() and stored for HTML template use.
 Headers::security();
+$nonce = Headers::getNonce();
 
 // Start session with secure cookie settings (requires gestalt\Auth)
 Auth::startSession();
@@ -93,7 +93,7 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
     <title>Admin Panel - gestalt</title>
     <link rel="stylesheet" href="<?= htmlspecialchars($panelBaseUrl . '/css/admin.css?v=' . filemtime(__DIR__ . '/css/admin.css'), ENT_QUOTES | ENT_HTML5) ?>">
     <!-- FOUC prevention: sync data-theme from localStorage before paint -->
-    <script>(function(){var t=localStorage.getItem('gestalt-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);})();</script>
+    <script nonce="<?= $nonce ?>">(function(){var t=localStorage.getItem('gestalt-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);})();</script>
 </head>
 <body>
     <!-- Login Screen -->
@@ -229,7 +229,7 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
     </div>
 
     <!-- Scripts -->
-    <script>
+    <script nonce="<?= $nonce ?>">
         // Expose server-side state to JS before any script loads.
         window.BASE_URL              = <?= json_encode($projectBaseUrl) ?>;
         window.cms_is_logged_in      = <?= Auth::check() ? 'true' : 'false' ?>;
@@ -237,13 +237,13 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
         window.cms_role              = <?= json_encode($userRole) ?>;
         window.cms_needs_password_change = <?= $needsPasswordChange ? 'true' : 'false' ?>;
     </script>
-    <script src="<?= htmlspecialchars($panelBaseUrl . '/assets/lucide.min.js', ENT_QUOTES | ENT_HTML5) ?>"></script>
-    <script src="js/marked.min.js"></script>
+    <script nonce="<?= $nonce ?>" src="<?= htmlspecialchars($panelBaseUrl . '/assets/lucide.min.js', ENT_QUOTES | ENT_HTML5) ?>"></script>
+    <script nonce="<?= $nonce ?>" src="js/marked.min.js"></script>
     <?php foreach (['api', 'i18n', 'store', 'router', 'icons', 'theme', 'app'] as $js): ?>
-    <script src="<?= htmlspecialchars($panelBaseUrl . '/js/' . $js . '.js?v=' . filemtime(__DIR__ . '/js/' . $js . '.js'), ENT_QUOTES | ENT_HTML5) ?>"></script>
+    <script nonce="<?= $nonce ?>" src="<?= htmlspecialchars($panelBaseUrl . '/js/' . $js . '.js?v=' . filemtime(__DIR__ . '/js/' . $js . '.js'), ENT_QUOTES | ENT_HTML5) ?>"></script>
     <?php endforeach; ?>
     <?php foreach (glob(__DIR__ . '/js/components/*.js') as $component): ?>
-    <script src="<?= htmlspecialchars($panelBaseUrl . '/js/components/' . basename($component) . '?v=' . filemtime($component), ENT_QUOTES | ENT_HTML5) ?>"></script>
+    <script nonce="<?= $nonce ?>" src="<?= htmlspecialchars($panelBaseUrl . '/js/components/' . basename($component) . '?v=' . filemtime($component), ENT_QUOTES | ENT_HTML5) ?>"></script>
     <?php endforeach; ?>
 </body>
 </html>

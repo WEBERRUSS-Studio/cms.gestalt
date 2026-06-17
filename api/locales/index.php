@@ -74,22 +74,9 @@ try {
         }
 
         if ($result['success']) {
-            // Write config back as valid PHP using atomic write (temp file + rename)
+            // Write config back as valid PHP using atomic write
             $phpContent = "<?php\n\nreturn " . var_export($config, true) . ";\n";
-            $configPath = SITE_DIR . '/config.php';
-            $tempPath = $configPath . '.tmp.' . uniqid();
-
-            if (file_put_contents($tempPath, $phpContent) === false) {
-                http_response_code(500);
-                echo json_encode([
-                    'success' => false,
-                    'message' => 'Failed to save locale configuration.'
-                ]);
-                exit;
-            }
-
-            if (!rename($tempPath, $configPath)) {
-                @unlink($tempPath);
+            if (atomicFilePutContents(SITE_DIR . '/config.php', $phpContent) === false) {
                 http_response_code(500);
                 echo json_encode([
                     'success' => false,

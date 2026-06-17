@@ -368,4 +368,42 @@ class Request
         }
         return $result;
     }
+
+    /**
+     * Validate and get an entry ID from input.
+     *
+     * @param string $key The input key to read from.
+     * @return string The validated entry ID.
+     * @throws \InvalidArgumentException If the entry ID is invalid.
+     */
+    public function validateEntryId(string $key = 'entryId'): string
+    {
+        $value = $this->get($key);
+        $validated = validateEntryId($value ?? '');
+
+        if ($validated === null) {
+            throw new \InvalidArgumentException("Invalid entry ID: " . ($value ?? '(empty)'));
+        }
+
+        return $validated;
+    }
+
+    /**
+     * Validate and get a filename from input.
+     *
+     * @param string $key The input key to read from.
+     * @return string The validated filename.
+     * @throws \InvalidArgumentException If the filename is invalid.
+     */
+    public function validateFilename(string $key = 'file'): string
+    {
+        $value = $this->get($key);
+        $validated = validateFilename($value ?? '');
+
+        if ($validated === null) {
+            throw new \InvalidArgumentException("Invalid filename: " . ($value ?? '(empty)'));
+        }
+
+        return $validated;
+    }
 }

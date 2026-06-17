@@ -192,9 +192,7 @@ if (!$entry) {
 // Dispatch event
 Events::dispatch('entry.created', $entry);
 
-http_response_code(201);
-echo json_encode([
-    'success' => true,
+jsonApiSuccess([
     'message' => 'Entry created successfully.',
     'data' => $entry->toArray(),
-]);
+], 201);

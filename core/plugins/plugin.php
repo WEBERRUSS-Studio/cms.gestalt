@@ -79,19 +79,28 @@ class Plugin
     protected array $hookListeners = [];
 
     /**
+     * Whether the plugin is verified (from a trusted source).
+     *
+     * @var bool
+     */
+    protected bool $verified;
+
+    /**
      * Create a new Plugin instance.
      *
      * @param string $slug Plugin slug (unique identifier).
      * @param string $path Absolute filesystem path to the plugin directory.
      * @param array<string, mixed> $manifest Parsed plugin.json data.
      * @param bool $activated Whether the plugin is currently activated.
+     * @param bool $verified Whether the plugin is verified (from a trusted source).
      */
-    public function __construct(string $slug, string $path, array $manifest, bool $activated = false)
+    public function __construct(string $slug, string $path, array $manifest, bool $activated = false, bool $verified = false)
     {
         $this->slug = $slug;
         $this->path = rtrim($path, DIRECTORY_SEPARATOR);
         $this->manifest = array_replace(self::DEFAULT_MANIFEST, $manifest);
         $this->activated = $activated;
+        $this->verified = $manifest['verified'] ?? $verified;
         $this->dependencies = $manifest['dependencies'] ?? [];
         $this->conflicts = $manifest['conflicts'] ?? [];
         $this->multiUser = $manifest['multi_user'] ?? false;
@@ -542,6 +551,14 @@ class Plugin
     }
 
     /**
+     * Check if the plugin is verified (from a trusted source).
+     */
+    public function isVerified(): bool
+    {
+        return $this->verified;
+    }
+
+    /**
      * Get the allowed roles for this plugin.
      *
      * @return array<int, string>
@@ -566,6 +583,7 @@ class Plugin
             'author' => $this->author(),
             'website' => $this->website(),
             'active' => $this->activated,
+            'verified' => $this->verified,
             'compatible' => $this->isCompatible(),
             'minimum_cms_version' => $this->minimumCmsVersion(),
             'dependencies' => $this->dependencies,
@@ -575,6 +593,7 @@ class Plugin
             'url' => $this->url(),
             'multi_user' => $this->multiUser,
             'allowed_roles' => $this->allowedRoles,
+            'trust_level' => $this->verified ? 'verified' : 'unverified',
         ];
     }
 }

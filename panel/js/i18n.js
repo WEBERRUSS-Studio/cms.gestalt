@@ -27,7 +27,7 @@ class I18n {
 		this.locale = data.locale || "en";
 		this.defaultLocale = data.default_locale || "en";
 		this.fallbackLocale = data.fallback_locale || this.defaultLocale;
-		this.translations[this.locale] = data.translations || {};
+		this.translations = data.translations || {};
 		this.version = data.version || 0;
 
 		// Track which keys are using fallback
@@ -227,3 +227,8 @@ class I18n {
 
 // Create and export a single global instance
 window.i18n = new I18n();
+
+// Export for testing
+if (typeof module !== "undefined" && module.exports) {
+	module.exports = { I18n };
+}

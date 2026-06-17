@@ -90,7 +90,7 @@ if (file_exists($configFile)) {
     if ($configContent === null) {
         throw new \Exception('failed to process config file.');
     }
-    file_put_contents($configFile, $configContent);
+    atomicFilePutContents($configFile, $configContent);
 }
 
 echo json_encode([

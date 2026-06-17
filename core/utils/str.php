@@ -71,10 +71,15 @@ class Str
     }
 
     /**
-     * Parse a subset of Markdown into HTML.
+     * Parse a subset of Markdown into HTML with XSS protection.
      *
      * Supports headings, horizontal rules, lists, paragraphs, and
      * inline formatting (bold, italic, strikethrough, code, links, images).
+     *
+     * Security measures:
+     * - Escapes raw HTML entities in text content
+     * - Validates link/image URLs (blocks javascript:, data:text/html, etc.)
+     * - Escapes all attribute values with htmlspecialchars
      *
      * @param string $content Raw Markdown content.
      * @return string HTML output.
@@ -129,6 +134,10 @@ class Str
         // Images BEFORE links so ![Alt](src) is not parsed as a link
         $text = preg_replace_callback('/!\[(.+?)\]\((.+?)\)/', function($m) {
             $src = trim($m[2]);
+            // Block dangerous URL schemes
+            if (stripos($src, 'javascript:') === 0 || stripos($src, 'data:text/html') === 0) {
+                return htmlspecialchars($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            }
             // Prepend BASE_URL to root-relative image paths (starting with /)
             if (strlen($src) > 0 && $src[0] === '/' && defined('BASE_URL') && BASE_URL !== '') {
                 $ext = strtolower(pathinfo($src, PATHINFO_EXTENSION));

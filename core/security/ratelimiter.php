@@ -22,6 +22,16 @@ class RateLimiter
     private const DEFAULT_WRITE_WINDOW = 60;
 
     /**
+     * Rate limiter statistics.
+     */
+    private static array $stats = [
+        'total_requests' => 0,
+        'allowed' => 0,
+        'blocked' => 0,
+        'fail_open' => 0,
+    ];
+
+    /**
      * Check if an endpoint should be rate limited and return rate limit info.
      *
      * @param string $endpoint The endpoint identifier (e.g., 'pages.show', 'entries.create').
@@ -30,6 +40,8 @@ class RateLimiter
      */
     public static function check(string $endpoint, bool $isWrite = false): array
     {
+        self::$stats['total_requests']++;
+
         $ip = self::getClientIp();
         $key = $ip . ':' . $endpoint;
 
@@ -46,6 +58,13 @@ class RateLimiter
         $allowed = self::attempt($key, $limit, $window);
         $remaining = max(0, $limit - count(self::getCurrentTimestamps($key, $window)));
         $reset = self::resetTime($key, $window);
+
+        // Update statistics
+        if ($allowed) {
+            self::$stats['allowed']++;
+        } else {
+            self::$stats['blocked']++;
+        }
 
         $result = [
             'allowed' => $allowed,
@@ -236,15 +255,20 @@ class RateLimiter
         // Acquire exclusive lock for the entire load-check-save cycle to prevent race conditions.
         $resource = @fopen($file, 'c+');
         if ($resource === false) {
+            self::$stats['fail_open']++;
+            error_log('[RATE-LIMIT] Failed to open rate limit file: ' . $file . ' — allowing request');
             return true; // Cannot open file — allow and fail silently
         }
 
         if (!flock($resource, LOCK_EX)) {
+            self::$stats['fail_open']++;
             fclose($resource);
+            error_log('[RATE-LIMIT] Failed to acquire lock for: ' . $file . ' — allowing request');
             return true; // Cannot lock — allow and fail silently
         }
 
         // Load existing timestamps (under lock)
+        fseek($resource, 0); // Reset file pointer to beginning
         $content = stream_get_contents($resource);
         if ($content === false) {
             $content = '';
@@ -348,5 +372,28 @@ class RateLimiter
         }
 
         return $removed;
+    }
+
+    /**
+     * Get rate limiter statistics.
+     *
+     * @return array{total_requests: int, allowed: int, blocked: int, fail_open: int}
+     */
+    public static function getStats(): array
+    {
+        return self::$stats;
+    }
+
+    /**
+     * Reset rate limiter statistics.
+     */
+    public static function resetStats(): void
+    {
+        self::$stats = [
+            'total_requests' => 0,
+            'allowed' => 0,
+            'blocked' => 0,
+            'fail_open' => 0,
+        ];
     }
 }

@@ -232,7 +232,7 @@ class Validator
         if (is_null($value) || $value === '') return true;
         if (!is_string($value)) return "The {$field} must be a string.";
         $format = $params[0] ?? 'Y-m-d';
-        $dt = DateTime::createFromFormat($format, trim($value));
+        $dt = \DateTime::createFromFormat($format, trim($value));
         return ($dt === false || $dt->format($format) !== trim($value)) ? $this->getMessage($field, 'date') : true;
     }
 
@@ -249,7 +249,7 @@ class Validator
         if (empty($params)) return "The regex rule requires a pattern parameter.";
         $pattern = $params[0];
         if ($pattern[0] !== '/') $pattern = '/' . $pattern . '/';
-        return (@preg_match($pattern, (string)$value) === false) ? $this->getMessage($field, 'regex') : true;
+        return (@preg_match($pattern, (string)$value) !== 1) ? $this->getMessage($field, 'regex') : true;
     }
 
     protected function validateArray(string $field, mixed $value, array $params): bool|string

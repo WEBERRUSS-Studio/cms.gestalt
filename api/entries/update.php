@@ -24,7 +24,11 @@ if ($request->method() !== 'POST' && $request->method() !== 'PUT') {
 Csrf::require();
 
 $collectionName = Sanitizer::slug($request->post('collection', ''));
-$entryId = Sanitizer::entryId($request->post('entryId', $request->post('_slug', '')));
+$entryId = validateEntryId($request->post('entryId', $request->post('_slug', '')) ?? '');
+if ($entryId === null) {
+    jsonApiError('Invalid entry ID.', 400, ['entryId' => 'The entry ID format is invalid.']);
+    exit;
+}
 $locale = $request->post('locale', null);
 $title = $request->post('title', null) !== null ? Sanitizer::string($request->post('title'), 255) : null;
 $date = $request->post('date', null);
@@ -40,12 +44,7 @@ if ($locale !== null && $locale !== '') {
     $locale = Sanitizer::string($locale, 10);
     $availableLocales = config('locale.available_locales', ['en']);
     if (!in_array($locale, $availableLocales)) {
-        http_response_code(400);
-        echo json_encode([
-            'success' => false,
-            'message' => 'Invalid locale.',
-            'errors' => ['locale' => 'The requested locale is not available.'],
-        ]);
+        jsonApiError('Invalid locale.', 400, ['locale' => 'The requested locale is not available.']);
         exit;
     }
 } else {
@@ -53,22 +52,12 @@ if ($locale !== null && $locale !== '') {
 }
 
 if ($collectionName === '') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'collection name is required.',
-        'errors' => ['collection' => 'A collection name is required.'],
-    ]);
+    jsonApiError('Collection name is required.', 400, ['collection' => 'A collection name is required.']);
     exit;
 }
 
 if ($entryId === '') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'entry ID is required.',
-        'errors' => ['entryId' => 'An entry ID is required.'],
-    ]);
+    jsonApiError('Entry ID is required.', 400, ['entryId' => 'An entry ID is required.']);
     exit;
 }
 
@@ -88,8 +77,7 @@ if ($status !== null) $validationData['status'] = $status;
 if (!empty($validationData)) {
     $fieldValidator = new Validator($validationData, $validationRules);
     if ($fieldValidator->fails()) {
-        http_response_code(400);
-        echo json_encode($fieldValidator->toJsonResponse());
+        jsonApiError('Validation failed.', 400, $fieldValidator->errors());
         exit;
     }
 }
@@ -101,19 +89,14 @@ if ($status !== null) {
 
 // Rate limit: 60 attempts per 60 seconds
 if (!RateLimiter::attempt('entry-update', 60, 60)) {
-    http_response_code(429);
-    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
+    jsonApiError('Too many requests.', 429);
     exit;
 }
 
 $collection = Collection::findByName($collectionName);
 
 if (!$collection) {
-    http_response_code(404);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Collection not found.',
-    ]);
+    jsonApiError('Collection not found.', 404);
     exit;
 }
 
@@ -135,24 +118,20 @@ if ($locale !== null) {
 }
 
 if (!$entry) {
-    http_response_code(404);
-    echo json_encode([
-        'success' => false,
-        'message' => 'entry not found.',
-    ]);
+    jsonApiError('Entry not found.', 404);
     exit;
 }
 
-// Build update data - only update provided fields
-// Ignore empty strings to prevent validation errors on required fields
-// when the user hasn't actually changed the value.
+// Build update data — include all provided fields (even empty strings).
+// null means the field was not in the POST body at all (partial update, keep existing value).
+// empty string means the user deliberately cleared the field.
 $data = [];
-if ($title !== null && trim($title) !== '') $data['title'] = trim($title);
+if ($title !== null) $data['title'] = trim($title);
 if ($date !== null) $data['date'] = trim($date);
-if ($excerpt !== null && trim($excerpt) !== '') $data['excerpt'] = trim($excerpt);
-if ($content !== null && trim($content) !== '') $data['content'] = trim($content);
-if ($image !== null && trim($image) !== '') $data['image'] = trim($image);
-if ($tags !== null && trim($tags) !== '') $data['tags'] = trim($tags);
+if ($excerpt !== null) $data['excerpt'] = trim($excerpt);
+if ($content !== null) $data['content'] = trim($content);
+if ($image !== null) $data['image'] = trim($image);
+if ($tags !== null) $data['tags'] = trim($tags);
 if ($status !== null) $data['status'] = trim($status);
 
 // Add any additional custom fields from POST (blueprint-defined fields)
@@ -181,12 +160,7 @@ if (!empty($data)) {
         $validationData = array_merge($existingFields, $data);
         $validationResult = $blueprint->validate($validationData);
         if (!$validationResult['valid']) {
-            http_response_code(400);
-            echo json_encode([
-                'success' => false,
-                'message' => 'Validation failed.',
-                'errors' => $validationResult['errors'],
-            ]);
+            jsonApiError('Validation failed.', 400, $validationResult['errors']);
             exit;
         }
     }
@@ -215,22 +189,23 @@ if ($slug !== null && trim($slug) !== '' && trim($slug) !== $currentSlug) {
     }
     $data['slug'] = $newSlug; // Ensure the YAML frontmatter slug matches the new filename
     $success = $entry->saveAs($newFilename, $data);
+    if (is_array($success)) {
+        // Validation error returned before file was touched — no data loss
+        jsonApiError('Validation failed.', 422, $success['errors'] ?? []);
+        exit;
+    }
     if (!$success) {
-        http_response_code(500);
-        echo json_encode(['success' => false, 'message' => 'Failed to save entry to disk. Check file permissions.']);
+        jsonApiError('Failed to save entry to disk. Check file permissions.', 500);
         exit;
     }
 } else {
-    $result = $entry->save($data);
+    $result = $entry->save($data, true); // blueprint already validated above
     if (is_array($result)) {
-        // Validation errors returned
-        http_response_code(422);
-        echo json_encode(['success' => false, 'message' => 'Validation failed.', 'errors' => $result['errors'] ?? []]);
+        jsonApiError('Validation failed.', 422, $result['errors'] ?? []);
         exit;
     }
     if (!$result) {
-        http_response_code(500);
-        echo json_encode(['success' => false, 'message' => 'Failed to save entry to disk. Check file permissions.']);
+        jsonApiError('Failed to save entry to disk. Check file permissions.', 500);
         exit;
     }
 }
@@ -238,8 +213,7 @@ if ($slug !== null && trim($slug) !== '' && trim($slug) !== $currentSlug) {
 // Dispatch event
 Events::dispatch('entry.updated', $entry);
 
-echo json_encode([
-    'success' => true,
-    'message' => 'entry updated successfully.',
+jsonApiSuccess([
+    'message' => 'Entry updated successfully.',
     'data' => $entry->toArray(),
 ]);

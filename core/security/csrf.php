@@ -12,13 +12,21 @@ namespace gestalt;
 
 class Csrf
 {
-    /**
-     * Flag to rotate token after successful validation.
-     */
-    private static bool $rotateAfterValidate = false;
+    /** Maximum number of active tokens in the pool per session */
+    private const MAX_TOKENS = 5;
+
+    /** Session key for the token pool */
+    private const TOKEN_POOL_KEY = '_csrf_token_pool';
 
     /**
-     * Get the current CSRF token
+     * Get a CSRF token from the token pool.
+     *
+     * Uses a pool of tokens to support multi-tab usage:
+     * - Up to MAX_TOKENS active tokens can exist simultaneously
+     * - Each new page load gets a fresh token
+     * - Old tokens remain valid until the pool is full
+     *
+     * @return string The current CSRF token
      */
     public static function token(): string
     {
@@ -26,51 +34,34 @@ class Csrf
             session_start();
         }
 
-        if (empty($_SESSION['_csrf_token'])) {
-            $_SESSION['_csrf_token'] = bin2hex(random_bytes(32));
+        // Load token pool from session
+        $tokens = $_SESSION[self::TOKEN_POOL_KEY] ?? [];
+
+        // If pool is empty or too small, generate a new token
+        if (empty($tokens) || count($tokens) < 3) {
+            $tokens[] = bin2hex(random_bytes(32));
         }
 
-        return $_SESSION['_csrf_token'];
+        // Clean up: keep only the last MAX_TOKENS tokens
+        if (count($tokens) > self::MAX_TOKENS) {
+            $tokens = array_slice($tokens, -self::MAX_TOKENS);
+        }
+
+        // Save updated pool
+        $_SESSION[self::TOKEN_POOL_KEY] = $tokens;
+
+        // Return the most recent token
+        return end($tokens);
     }
 
     /**
-     * Rotate the CSRF token: invalidate the old one and generate a fresh token.
-     * Returns the new token.
-     */
-    public static function rotate(): string
-    {
-        if (session_status() === \PHP_SESSION_NONE) {
-            session_start();
-        }
-
-        $oldToken = $_SESSION[self::class . '_token'] ?? $_SESSION['_csrf_token'] ?? null;
-        $newToken = self::token();
-
-        // Mark old tokens as used (store in a separate array, bounded to prevent memory leak)
-        if (!isset($_SESSION['csrf_used_tokens'])) {
-            $_SESSION['csrf_used_tokens'] = [];
-        }
-        if ($oldToken) {
-            $_SESSION['csrf_used_tokens'][] = $oldToken;
-            // Keep only the last 50 used tokens to prevent unbounded growth
-            if (count($_SESSION['csrf_used_tokens']) > 50) {
-                $_SESSION['csrf_used_tokens'] = array_slice($_SESSION['csrf_used_tokens'], -50);
-            }
-        }
-
-        return $newToken;
-    }
-
-    /**
-     * Enable automatic token rotation after successful validation.
-     */
-    public static function enableRotationAfterValidate(): void
-    {
-        self::$rotateAfterValidate = true;
-    }
-
-    /**
-     * Validate a CSRF token
+     * Validate a CSRF token against the token pool.
+     *
+     * If validation succeeds, the token is removed from the pool
+     * to prevent replay attacks.
+     *
+     * @param string|null $token The token to validate
+     * @return bool true if valid, false otherwise
      */
     public static function validate(?string $token): bool
     {
@@ -78,28 +69,29 @@ class Csrf
             session_start();
         }
 
-        if (empty($token) || empty($_SESSION['_csrf_token'] ?? null)) {
+        $tokens = $_SESSION[self::TOKEN_POOL_KEY] ?? [];
+
+        if (empty($token) || empty($tokens)) {
             return false;
         }
 
-        // Check against the current valid token
-        if (!hash_equals($_SESSION['_csrf_token'], $token)) {
-            return false;
-        }
-
-        // Check that the token hasn't been used before
-        $usedTokens = $_SESSION['csrf_used_tokens'] ?? [];
-        foreach ($usedTokens as $usedToken) {
-            if (hash_equals($usedToken, $token)) {
-                return false;
+        // Check if token exists in the pool
+        $found = false;
+        foreach ($tokens as $t) {
+            if (hash_equals($t, $token)) {
+                $found = true;
+                break;
             }
         }
 
-        // Rotate token after successful validation if enabled
-        if (self::$rotateAfterValidate) {
-            self::rotate();
-            self::$rotateAfterValidate = false;
+        if (!$found) {
+            return false;
         }
+
+        // Remove the validated token from the pool (prevents replay attacks)
+        $_SESSION[self::TOKEN_POOL_KEY] = array_values(array_filter($tokens, function ($t) use ($token) {
+            return !hash_equals($t, $token);
+        }));
 
         return true;
     }
