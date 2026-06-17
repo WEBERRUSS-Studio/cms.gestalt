@@ -116,6 +116,8 @@ Fokus: Redaktions-Workflow, mächtige Feldtypen und Performance.
 | **2FA für Admin-Accounts** | Sicherheit für sensitive Accounts |
 | **Bulk-Operationen** — mehrere Entries gleichzeitig veröffentlichen/löschen/übersetzen | Zeitersparnis bei vielen Entries |
 | **Erweiterte Suchfilter** — nach Feld, Datum, Autor, Status | Schnelleres Finden in großen Collections |
+| **Autor auf Seiten und Entries** — Author-Feld wird auf Pages und Collection-Entries angezeigt (z.B. im List-Overlay und Detail-View) | Transparenz wer Content erstellt hat |
+| **Revisions mit Autorenschaft** — in der Versionshistorie wird angezeigt wer welche Änderung vorgenommen hat | Nachvollziehbarkeit bei Review und Audit |
 
 ### Neue Feldtypen
 | Feldtyp | Beschreibung |
@@ -177,5 +179,6 @@ v1.1 ──── v1.2 ─────────────── v1.3 ──
           Error Handling,     API-Tokens,            Live Preview,
           Login-Protokoll,    Plugin-DX,             Image Opt., Feeds,
           Daten-Export        i18n Phase 1           Drag & Drop,
-                                                    Übersetzungen löschen
+                                                    Übersetzungen löschen,
+                                                    Autor-Anzeige, Revisions-Autoren
 ```
