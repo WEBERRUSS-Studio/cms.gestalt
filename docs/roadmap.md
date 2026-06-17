@@ -110,6 +110,7 @@ Fokus: Redaktions-Workflow, mächtige Feldtypen und Performance.
 | **Live Preview** — Panel öffnet Frontend-URL im geteilten Fenster, aktualisiert beim Speichern | Kein Build-Step nötig, PHP rendert direkt |
 | **Inhalts-Locks** — Redakteur A editiert Entry → Redakteur B sieht Warnung; als `.lock`-Datei implementierbar | Verhindert gleichzeitiges Überschreiben |
 | **Inhalts-Duplikation mit Übersetzungs-Workflow** — Entry duplizieren, Original links / Übersetzung rechts | Macht i18n-Arbeit dramatisch schneller |
+| **Übersetzungen löschen** — einzelne Übersetzungen pro Entry und Sprache entfernen (z.B. wenn Content nicht mehr benötigt wird) | Redakteure können veraltete oder falsche Übersetzungen bereinigen |
 | **Entry-Templates / Vorlagen** — "Neuer Artikel basierend auf Vorlage X" mit vordefinierten Inhalten | Gut für wiederkehrende Content-Formate |
 | **Sortierbare Entries per Drag & Drop** — manuelle Reihenfolge als `_order` im Frontmatter | Fehlt bei vielen Flat-file-CMS |
 | **2FA für Admin-Accounts** | Sicherheit für sensitive Accounts |
@@ -175,5 +176,6 @@ v1.1 ──── v1.2 ─────────────── v1.3 ──
           Dashboard,          CLI, Webhooks,         Repeater, Scheduled,      Search
           Error Handling,     API-Tokens,            Live Preview,
           Login-Protokoll,    Plugin-DX,             Image Opt., Feeds,
-          Daten-Export        i18n Phase 1           Drag & Drop
+          Daten-Export        i18n Phase 1           Drag & Drop,
+                                                    Übersetzungen löschen
 ```
