@@ -1787,6 +1787,13 @@
                             </button>`
 																: ""
 														}
+                            ${(() => {
+																	const cl = store.get("currentLocale");
+																	const dl = store.get("defaultLocale") || "en";
+																	return page && cl && cl !== dl && store.get("aiTranslationAvailable")
+																		? `<button class="btn btn-outline" id="ai-translate-page-btn" onclick="aiTranslatePage('${escapeHtml(page.slug)}')" title="AI-Übersetzung aller Felder">✨ AI Translate</button>`
+																		: "";
+																})()}
                             <button class="btn btn-success" id="save-page-btn">Seite speichern</button>
                         </div>
                     </div>
@@ -2002,6 +2009,47 @@
 		} catch (err) {
 			hideLoading();
 			showToast(`Error creating translation: ${err.message}`, "error");
+		}
+	};
+
+	/**
+	 * AI-translate all fields of a page into the current locale.
+	 */
+	window.aiTranslatePage = async (pageSlug) => {
+		const currentLocale = store.get("currentLocale");
+		const defaultLocale = store.get("defaultLocale") || "en";
+		const btn = document.getElementById("ai-translate-page-btn");
+		if (btn) { btn.disabled = true; btn.textContent = "✨ Translating…"; }
+
+		try {
+			const res = await store.aiTranslatePage(pageSlug, currentLocale, defaultLocale);
+			if (!res.success) {
+				showToast(res.message || "AI translation failed.", "error", 5000);
+				return;
+			}
+			const fields = res.data?.fields || {};
+			let filled = 0;
+			for (const [fieldName, value] of Object.entries(fields)) {
+				const input = document.getElementById("field-" + fieldName)
+					|| document.querySelector(`[name="field-${fieldName}"]`);
+				if (input && value !== undefined && value !== null && value !== "") {
+					input.value = value;
+					input.dispatchEvent(new Event("input", { bubbles: true }));
+					input.dispatchEvent(new Event("change", { bubbles: true }));
+					filled++;
+				}
+			}
+			showToast(
+				filled > 0
+					? `✨ ${filled} field(s) translated to ${currentLocale}. Review and save.`
+					: "No translatable fields found.",
+				filled > 0 ? "success" : "info",
+				4000,
+			);
+		} catch (err) {
+			showToast(`AI translation error: ${err.message}`, "error", 5000);
+		} finally {
+			if (btn) { btn.disabled = false; btn.textContent = "✨ AI Translate"; }
 		}
 	};
 

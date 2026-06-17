@@ -279,13 +279,13 @@ class ApiClient {
 	}
 
 	async updateCollection(name, data) {
-		data._name = name;
+		data.name = name;
 		return this.post(this.path("/api/collections/update.php"), data);
 	}
 
 	async updateCollectionBlueprint(name, blueprint) {
 		return this.post(this.path("/api/collections/update.php"), {
-			_name: name,
+			name,
 			blueprint: JSON.stringify(blueprint),
 		});
 	}
@@ -516,6 +516,23 @@ class ApiClient {
 		return this.post(this.path("/api/pages/translate.php"), {
 			pageSlug,
 			targetLocale,
+		});
+	}
+
+	async aiTranslateEntry(collectionName, entryId, targetLocale, sourceLocale) {
+		return this.post(this.path("/api/entries/ai-translate.php"), {
+			collection: collectionName,
+			entryId,
+			targetLocale,
+			sourceLocale,
+		});
+	}
+
+	async aiTranslatePage(pageSlug, targetLocale, sourceLocale) {
+		return this.post(this.path("/api/pages/ai-translate.php"), {
+			pageSlug,
+			targetLocale,
+			sourceLocale,
 		});
 	}
 

@@ -257,6 +257,7 @@
 														: ""
 												}
                         ${isTranslation ? `<button class="btn btn-outline" id="split-view-btn" onclick="TranslationUX.toggleSplitView()" title="Source und Übersetzung nebeneinander">⬛ Split</button>` : ""}
+                        ${isTranslation && store.get("aiTranslationAvailable") ? `<button class="btn btn-outline" id="ai-translate-btn" onclick="TranslationUX.aiTranslate('${escapeHtml(collectionName)}','${escapeHtml(entryId)}')" title="AI-Übersetzung aller Felder">✨ AI Translate</button>` : ""}
                         <button class="btn btn-outline" id="copy-default-btn" onclick="TranslationUX.copyFromDefaultLocale()" title="Copy fields from default locale" style="display:none">Copy from Default</button>
                         <button class="btn btn-success" id="save-entry-btn">Save Entry</button>
                     </div>
@@ -351,7 +352,7 @@
 			const prevLocaleObj = locales.find((l) => l.code === _previousLocaleCode);
 			const prevName = prevLocaleObj?.name || _previousLocaleCode;
 			tabsHtml += `<div class="locale-back-link">
-				<button type="button" onclick="TranslationUX.backToPreviousLocale('${escapeHtml(_collectionName)}','${escapeHtml(_entryId)}')">← Back to ${escapeHtml(prevName)}</button>
+				<button type="button" onclick="TranslationUX.backToPreviousLocale('${escapeHtml(collectionName)}','${escapeHtml(entryId)}')">← Back to ${escapeHtml(prevName)}</button>
 			</div>`;
 		}
 
@@ -851,6 +852,66 @@
 		}
 	}
 
+	/**
+	 * AI-translate all fields of the current entry into the active locale.
+	 * Populates form fields with translated values for user review before saving.
+	 */
+	async function aiTranslate(collectionName, entryId) {
+		const currentLocale = store.get("currentLocale");
+		const defaultLocale = store.get("defaultLocale") || "en";
+		const btn = document.getElementById("ai-translate-btn");
+		if (btn) {
+			btn.disabled = true;
+			btn.textContent = "✨ Translating…";
+		}
+
+		try {
+			const res = await store.aiTranslateEntry(
+				collectionName,
+				entryId,
+				currentLocale,
+				defaultLocale,
+			);
+
+			if (!res.success) {
+				showToast(res.message || "AI translation failed.", "error", 5000);
+				return;
+			}
+
+			const fields = res.data?.fields || {};
+			let filled = 0;
+			for (const [fieldName, value] of Object.entries(fields)) {
+				const input =
+					document.getElementById("field-" + fieldName) ||
+					document.querySelector(`[name="field-${fieldName}"]`);
+				if (input && value !== undefined && value !== null && value !== "") {
+					input.value = value;
+					input.dispatchEvent(new Event("input", { bubbles: true }));
+					input.dispatchEvent(new Event("change", { bubbles: true }));
+					filled++;
+				}
+			}
+
+			if (filled > 0) {
+				showToast(
+					`✨ ${filled} field(s) translated to ${currentLocale}. Review and save.`,
+					"success",
+					4000,
+				);
+				updateTranslationProgress();
+			} else {
+				showToast("No translatable fields found.", "info");
+			}
+		} catch (err) {
+			showToast(`AI translation error: ${err.message}`, "error", 5000);
+		} finally {
+			if (btn) {
+				btn.disabled = false;
+				btn.textContent = "✨ AI Translate";
+			}
+		}
+	}
+
 	window.TranslationUX = {
 		renderEntryForm,
 		renderEntryLocaleTabs,
@@ -865,5 +926,6 @@
 		backToPreviousLocale,
 		copyFromDefaultLocale,
 		renderMissingFieldsIndicator,
+		aiTranslate,
 	};
 })();

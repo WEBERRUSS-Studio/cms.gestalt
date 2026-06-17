@@ -29,6 +29,7 @@ class Store {
 			currentLocale: null,
 			availableLocales: [],
 			defaultLocale: "en",
+			aiTranslationAvailable: false,
 			uiTranslations: {},
 			translationStatus: null,
 			loading: false,
@@ -741,6 +742,7 @@ class Store {
 			};
 			const res = await api.createEntry(payload);
 			if (res.success) {
+				// Force a fresh load of the collection to ensure the new entry appears
 				await this.loadCollection(collectionName);
 				this.set("loading", false);
 				return res;
@@ -1014,6 +1016,7 @@ class Store {
 				this.update({
 					availableLocales: locales,
 					defaultLocale: locales.length > 0 ? locales[0].code : "en",
+					aiTranslationAvailable: data.ai_translation_available === true,
 				});
 				// Restore locale from localStorage or default to configured default
 				const savedLocale = localStorage.getItem("gestalt.locale");
@@ -1186,6 +1189,22 @@ class Store {
 			return { success: false, message: res.message || "Unknown error" };
 		} catch (err) {
 			this.update({ error: err.message, loading: false });
+			return { success: false, message: err.message };
+		}
+	}
+
+	async aiTranslateEntry(collectionName, entryId, targetLocale, sourceLocale) {
+		try {
+			return await api.aiTranslateEntry(collectionName, entryId, targetLocale, sourceLocale);
+		} catch (err) {
+			return { success: false, message: err.message };
+		}
+	}
+
+	async aiTranslatePage(pageSlug, targetLocale, sourceLocale) {
+		try {
+			return await api.aiTranslatePage(pageSlug, targetLocale, sourceLocale);
+		} catch (err) {
 			return { success: false, message: err.message };
 		}
 	}

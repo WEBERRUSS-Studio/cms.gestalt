@@ -22,13 +22,23 @@ Auth::requirePermission('page.view');
 try {
     $config = (include SITE_DIR . '/config.php');
 
-    // Handle POST - update locale configuration (Admin only)
+    // Handle POST - update locale configuration
     $request = Request::create();
     if ($request->method() === 'POST') {
+        $action = Sanitizer::string($request->post('action', ''));
+
+        // Setting the UI locale is a per-user preference — only requires page.view
+        if ($action === 'set') {
+            Csrf::require();
+            $result = handleSetLocale($config, $request);
+            http_response_code($result['status'] ?? 200);
+            echo json_encode($result);
+            exit;
+        }
+
+        // All other actions modify site config — require admin permission
         Auth::requirePermission('site.settings');
         Csrf::require();
-
-        $action = Sanitizer::string($request->post('action', ''));
 
         switch ($action) {
             case 'add':
@@ -55,15 +65,11 @@ try {
                 $result = handleUpdateAllLocales($config, $request);
                 break;
 
-            case 'set':
-                $result = handleSetLocale($config, $request);
-                break;
-
             default:
                 http_response_code(400);
                 $result = [
                     'success' => false,
-                    'message' => 'Invalid action. Must be: add, remove, set-default, set-fallback, update-all.'
+                    'message' => 'Invalid action. Must be: add, remove, set-default, set-fallback, update-all, set.'
                 ];
         }
 
@@ -129,10 +135,11 @@ try {
         'data' => [
             'locales' => $locales,
             'default_locale' => $defaultLocale,
+            'ai_translation_available' => \gestalt\translation\TranslationService::isAvailable(),
         ]
     ]);
 
-} catch (\Exception $e) {
+} catch (\Throwable $e) {
     http_response_code(500);
     echo json_encode([
         'success' => false,
