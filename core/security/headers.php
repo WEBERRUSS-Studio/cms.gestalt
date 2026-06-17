@@ -12,6 +12,9 @@ namespace gestalt;
 
 class Headers
 {
+    /** @var string|null Generated nonce for this request */
+    private static ?string $nonce = null;
+
     /**
      * Set security headers on the current response.
      *
@@ -26,6 +29,7 @@ class Headers
      *
      * - Content-Security-Policy: (configurable)
      *   Restricts resource loading sources. Configurable via HEADERS_CSP_POLICY constant.
+     *   Uses CSP nonces for inline script/style allowlisting.
      *   Mitigates XSS, data injection, and other code injection attacks.
      *
      * - Strict-Transport-Security: max-age={HSTS_MAX_AGE}; includeSubDomains; preload
@@ -68,9 +72,13 @@ class Headers
         // X-Frame-Options: Prevents clickjacking
         header('X-Frame-Options: SAMEORIGIN');
 
-        // Content-Security-Policy: Restricts resource loading (configurable via HEADERS_CSP_POLICY)
-        $csp = defined('HEADERS_CSP_POLICY') ? HEADERS_CSP_POLICY : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' fonts.googleapis.com; img-src 'self' data:; font-src 'self' fonts.gstatic.com; connect-src 'self'; frame-ancestors 'self'";
+        // Content-Security-Policy: Restricts resource loading with nonce-based inline script allowlisting
+        $nonce = self::generateNonce();
+        $csp = self::buildCspPolicy($nonce);
         header('Content-Security-Policy: ' . $csp);
+        // Prevent caching of pages with CSP nonces (nonce changes per request)
+        header('Cache-Control: no-store, no-cache, must-revalidate');
+        header('Pragma: no-cache');
 
         // Strict-Transport-Security: Enforces HTTPS (configurable max-age, includeSubDomains, preload)
         $hstsMaxAge = defined('HEADERS_HSTS_MAX_AGE') ? HEADERS_HSTS_MAX_AGE : 31536000;
@@ -107,5 +115,71 @@ class Headers
 
         // Permissions-Policy: Restricts browser feature access
         header('Permissions-Policy: geolocation=(), microphone=(), camera=()');
+    }
+
+    /**
+     * Generate a cryptographically secure random nonce.
+     *
+     * @return string 32-character hex string (16 bytes)
+     */
+    private static function generateNonce(): string
+    {
+        self::$nonce = bin2hex(random_bytes(16));
+        return self::$nonce;
+    }
+
+    /**
+     * Build the CSP policy string with the given nonce.
+     *
+     * If HEADERS_CSP_POLICY is defined, it is used as-is (backwards compatibility).
+     * Otherwise, a nonce-based policy is built.
+     *
+     * @param string $nonce The nonce to embed in script-src and style-src
+     * @return string The complete CSP policy string
+     */
+    private static function buildCspPolicy(string $nonce): string
+    {
+        // If a custom policy is defined, use it (backwards compatibility)
+        if (defined('HEADERS_CSP_POLICY')) {
+            return HEADERS_CSP_POLICY;
+        }
+
+        // Default nonce-based CSP policy
+        $policy = "default-src 'self'; ";
+        $policy .= "script-src 'self' 'nonce-{$nonce}'; ";
+        $policy .= "style-src 'self' 'nonce-{$nonce}' fonts.googleapis.com; ";
+        $policy .= "img-src 'self' data:; ";
+        $policy .= "font-src 'self' fonts.gstatic.com; ";
+        $policy .= "connect-src 'self'; ";
+        $policy .= "frame-ancestors 'self'; ";
+        $policy .= "object-src 'none'; ";
+        $policy .= "base-uri 'self'; ";
+        $policy .= "form-action 'self';";
+
+        return $policy;
+    }
+
+    /**
+     * Get the current request nonce for use in HTML script/style tags.
+     *
+     * @return string The nonce string
+     * @throws \RuntimeException if called before security() was invoked
+     */
+    public static function getNonce(): string
+    {
+        if (self::$nonce === null) {
+            throw new \RuntimeException('Nonce not generated. Headers::security() must be called first.');
+        }
+        return self::$nonce;
+    }
+
+    /**
+     * Check if a nonce has been generated for the current request.
+     *
+     * @return bool true if a nonce exists
+     */
+    public static function hasNonce(): bool
+    {
+        return self::$nonce !== null;
     }
 }

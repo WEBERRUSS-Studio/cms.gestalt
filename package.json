@@ -2,5 +2,9 @@
   "dependencies": {
     "@juicesharp/rpiv-todo": "^1.19.1",
     "pi-subagents": "^0.28.0"
+  },
+  "devDependencies": {
+    "jest": "^30.4.2",
+    "jest-environment-jsdom": "^30.4.1"
   }
 }

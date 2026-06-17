@@ -13,6 +13,88 @@
 	const pageTitle = document.getElementById("page-title");
 	const navLinks = document.querySelectorAll(".nav-link");
 
+	// ── Event Delegation System ──────────────────────────────
+	// Replaces all inline onclick handlers with a single delegated listener.
+	// HTML: <button data-action="showCollectionSettings" data-params='{"name":"news"}'>
+	// JS:   app.dispatchAction('showCollectionSettings', {name: 'news'})
+
+	function dispatchAction(action, params = {}) {
+		try {
+			// Handle manual: prefix for special actions
+			if (action.startsWith("manual:")) {
+				const methodName = action.substring(7);
+				const handlers = {
+					'removeToast': () => {
+						const toast = document.querySelector('.toast');
+						if (toast) toast.remove();
+					},
+					'triggerFileUpload': () => {
+						const input = document.getElementById('file-upload-input');
+						if (input) input.click();
+					},
+					'navigateTo': () => {
+						const url = params.url || '';
+						if (url) window.location.href = url;
+					},
+				};
+				if (handlers[methodName]) {
+					handlers[methodName]();
+				} else {
+					console.warn(`[app] Unknown manual action: ${methodName}`);
+				}
+				return;
+			}
+
+			// Handle router.navigate actions
+			if (action === "router.navigate") {
+				const url = params.url || '';
+				if (url && window.router) {
+					window.router.navigate(url);
+				}
+				return;
+			}
+
+			// Handle direct function calls
+			const handler = window[action];
+			if (typeof handler === "function") {
+				handler(params);
+			} else {
+				console.warn(`[app] Unknown action: ${action}`);
+			}
+		} catch (err) {
+			console.error(`[app] Error dispatching action '${action}':`, err);
+		}
+	}
+
+	// Global click delegation — handles all data-action clicks
+	document.addEventListener("click", (e) => {
+		const target = e.target.closest("[data-action]");
+		if (!target) return;
+
+		e.preventDefault();
+		e.stopPropagation();
+
+		const action = target.dataset.action;
+		let params = {};
+		try {
+			params = target.dataset.params ? JSON.parse(target.dataset.params) : {};
+		} catch {
+			params = {};
+		}
+
+		dispatchAction(action, params);
+	});
+
+	// Global keyboard shortcut delegation
+	document.addEventListener("keydown", (e) => {
+		// Ctrl+K / Cmd+K → focus global search
+		if ((e.ctrlKey || e.metaKey) && e.key === "k") {
+			e.preventDefault();
+			const searchInput = document.getElementById("global-search");
+			if (searchInput) searchInput.focus();
+		}
+	});
+
 	// ── Dirty State Tracking ─────────────────────────────────
 
 	window._isDirty = false;
@@ -240,15 +322,15 @@
 			if (totalPages > 1) {
 				html += `<div class="dashboard-pagination">`;
 				if (currentPage > 1) {
-					html += `<button class="btn btn-sm btn-outline" onclick="loadDashboardPage(${currentPage - 1})">← Previous</button>`;
+					html += `<button class="btn btn-sm btn-outline" data-action="loadDashboardPage" data-params="{"raw":"${currentPage - 1}"}"← Previous</button>`;
 				}
 				html += `<span class="pagination-pages">`;
 				for (let p = 1; p <= totalPages; p++) {
-					html += `<button class="btn btn-sm ${p === currentPage ? "btn-primary" : "btn-outline"}" onclick="loadDashboardPage(${p})">${p}</button>`;
+					html += `<button class="btn btn-sm ${p === currentPage ? "btn-primary" : "btn-outline"}" data-action="loadDashboardPage" data-params="{"raw":"${p}"}"${p}</button>`;
 				}
 				html += `</span>`;
 				if (currentPage < totalPages) {
-					html += `<button class="btn btn-sm btn-outline" onclick="loadDashboardPage(${currentPage + 1})">Next →</button>`;
+					html += `<button class="btn btn-sm btn-outline" data-action="loadDashboardPage" data-params="{"raw":"${currentPage + 1}"}"Next →</button>`;
 				}
 				html += `</div>`;
 			}
@@ -363,17 +445,17 @@
                                 ${
 																	store.can("collection.edit")
 																		? `
-                                <button class="btn btn-outline btn-icon-action" onclick="showCollectionSettings('${escapeHtml(name)}')" title="Settings">
+                                <button class="btn btn-outline btn-icon-action" data-action="showCollectionSettings" data-params=""${escapeHtml(name)}"" title="Settings"
                                     ${icon("settings", 14)}
                                 </button>
-                                <button class="btn btn-outline btn-icon-action" onclick="duplicateCollection('${escapeHtml(name)}')" title="Duplicate">
+                                <button class="btn btn-outline btn-icon-action" data-action="duplicateCollection" data-params=""${escapeHtml(name)}"" title="Duplicate"
                                     ${icon("copy", 14)}
                                 </button>`
 																		: ""
 																}
                                 ${
 																	store.can("collection.delete")
-																		? `<button class="btn btn-danger btn-icon-action" onclick="deleteCollection('${escapeHtml(name)}')" title="Delete">
+																		? `<button class="btn btn-danger btn-icon-action" data-action="deleteCollection" data-params=""${escapeHtml(name)}"" title="Delete"
                                     ${icon("trash-2", 14)}
                                 </button>`
 																		: ""
@@ -470,7 +552,7 @@
 		let html = `
             <div class="page-list-header">
                 <h3 data-i18n="heading.all_users">All Users (${users.length})</h3>
-                <button class="btn btn-primary" onclick="showCreateUserModal()">+ New User</button>
+                <button class="btn btn-primary" data-action="showCreateUserModal"+ New User</button>
             </div>
             <div class="table-scroll-wrapper">
             <table class="page-table">
@@ -496,8 +578,8 @@
                         <td>${roleBadge}</td>
                         <td>
                             <div class="page-actions">
-                                <button class="btn btn-sm btn-outline" onclick="showEditUserModal('${escapeHtml(username)}', '${escapeHtml(role)}')">Edit</button>
-                                <button class="btn btn-sm btn-danger" onclick="deleteUserConfirm('${escapeHtml(username)}')">Delete</button>
+                                <button class="btn btn-sm btn-outline" data-action="showEditUserModal" data-params="{"raw":""${escapeHtml(username)}", "${escapeHtml(role)}""}"Edit</button>
+                                <button class="btn btn-sm btn-danger" data-action="deleteUserConfirm" data-params=""${escapeHtml(username)}""Delete</button>
                             </div>
                         </td>
                     </tr>`;
@@ -527,7 +609,7 @@
             <div class="page-list-header">
                 <h3 data-i18n="heading.all_pages">All Pages (${pages.length})</h3>
                 <div style="display:flex;gap:.5rem;">
-                    ${store.can("page.create") ? '<button class="btn btn-primary" onclick="showCreatePageModal()">+ New Page</button>' : ""}
+                    ${store.can("page.create") ? '<button class="btn btn-primary" data-action="showCreatePageModal"+ New Page</button>' : ""}
                     ${showTranslations && store.can("page.view") ? `<a href="#/pages/translations" class="btn btn-outline">Translations</a>` : ""}
                 </div>
             </div>
@@ -562,7 +644,7 @@
                                 ${
 																	store.can("page.delete")
 																		? `<button class="btn btn-sm btn-danger"
-                                    onclick="deletePage('${escapeHtml(page.slug)}')">Delete</button>`
+                                    data-action="deletePage" data-params=""${escapeHtml(page.slug)}""Delete</button>`
 																		: ""
 																}
                             </div>
@@ -584,7 +666,7 @@
 					const trans = translations[locale.code] || {};
 					const exists = trans.exists === true;
 					const title = `${locale.name} (${locale.code})`;
-					return `<span class="translation-badge ${exists ? "translated" : "missing"}" title="${escapeHtml(title)}" onclick="switchPageLocale('${escapeHtml(page.slug)}','${locale.code}')">${exists ? "●" : "○"}</span>`;
+					return `<span class="translation-badge ${exists ? "translated" : "missing"}" title="${escapeHtml(title)}" data-action="switchPageLocale" data-params="{"raw":""${escapeHtml(page.slug)}","${locale.code}""}"${exists ? "●" : "○"}</span>`;
 				})
 				.join("") +
 			"</div>"
@@ -679,7 +761,7 @@
 			breadcrumbHtml = '<span class="breadcrumb-item">Uploads</span>';
 		} else {
 			const parts = currentSubdir.split("/");
-			breadcrumbHtml = `<a href="#" class="breadcrumb-item" onclick="event.preventDefault(); navigateToFolder('')">Uploads</a>`;
+			breadcrumbHtml = `<a href="#" class="breadcrumb-item" data-action="navigateToFolder" data-params='{"path":""}'>Uploads</a>`;
 			let pathSoFar = "";
 			for (let i = 0; i < parts.length; i++) {
 				pathSoFar += (pathSoFar ? "/" : "") + parts[i];
@@ -687,7 +769,7 @@
 				if (isLast) {
 					breadcrumbHtml += `<span class="breadcrumb-sep">›</span><span class="breadcrumb-item breadcrumb-current">${escapeHtml(parts[i])}</span>`;
 				} else {
-					breadcrumbHtml += `<span class="breadcrumb-sep">›</span><a href="#" class="breadcrumb-item" onclick="event.preventDefault(); navigateToFolder('${escapeHtml(pathSoFar)}')">${escapeHtml(parts[i])}</a>`;
+					breadcrumbHtml += `<span class="breadcrumb-sep">›</span><a href="#" class="breadcrumb-item" data-action="navigateToFolder" data-params='{"path":"${escapeHtml(pathSoFar)}"}'>${escapeHtml(parts[i])}</a>`;
 				}
 			}
 		}
@@ -726,13 +808,13 @@
 		// drag-and-drop zone
 		if (files.length === 0 && folders.length === 0) {
 			html += `
-                <div class="drop-zone" id="file-drop-zone" onclick="document.getElementById('file-upload-input').click()">
+                <div class="drop-zone" id="file-drop-zone" data-action="manual:triggerFileUpload()"
                     ${icon("upload", 24)}
                     <p>Drop files here or click to upload</p>
                 </div>`;
 		} else {
 			html += `
-                <div class="drop-zone drop-zone--compact" id="file-drop-zone" onclick="document.getElementById('file-upload-input').click()">
+                <div class="drop-zone drop-zone--compact" id="file-drop-zone" data-action="manual:triggerFileUpload()"
                     ${icon("upload", 20)}
                     <p>Drop files here to upload</p>
                 </div>`;
@@ -759,10 +841,10 @@
 						: currentSubdir + "/" + folder.name;
 				html += `
                     <div class="folder-item" data-folder-name="${escapeHtml(folder.name).toLowerCase()}">
-                        <div class="folder-icon" onclick="navigateToFolder('${escapeHtml(folder.name)}')" style="cursor:pointer;">
+                        <div class="folder-icon" data-action="navigateToFolder" data-params=""${escapeHtml(folder.name)}"" style="cursor:pointer;"
                             ${icon("folder", 18)}
                         </div>
-                        <div class="file-info" onclick="navigateToFolder('${escapeHtml(folder.name)}')" style="cursor:pointer;">
+                        <div class="file-info" data-action="navigateToFolder" data-params=""${escapeHtml(folder.name)}"" style="cursor:pointer;"
                             <div class="file-name">${escapeHtml(folder.name)}</div>
                             <div class="file-meta">
                                 <span class="folder-badge">folder</span>
@@ -772,10 +854,10 @@
                         ${
 													store.can("file.edit")
 														? `<div class="folder-actions">
-                            <button class="btn btn-sm btn-outline btn-rename" onclick="event.stopPropagation(); startFolderRename('${escapeHtml(folderPath)}', '${escapeHtml(folder.name)}')" title="Rename folder">
+                            <button class="btn btn-sm btn-outline btn-rename" data-action="startFolderRename" data-params='{"folderPath":"${escapeHtml(folderPath)}","folderName":"${escapeHtml(folder.name)}"}' title="Rename folder">
                                 ${icon("pencil", 14)}
                             </button>
-                            <button class="btn btn-sm btn-danger" onclick="event.stopPropagation(); deleteFolder('${escapeHtml(folderPath)}')" title="Delete folder">
+                            <button class="btn btn-sm btn-danger" data-action="deleteFolder" data-params='{"folderPath":"${escapeHtml(folderPath)}"}' title="Delete folder">
                                 ${icon("trash-2", 14)}
                             </button>
                         </div>`
@@ -804,7 +886,7 @@
 				html += `
                     <div class="file-item" data-filename="${escapeHtml(file.filename).toLowerCase()}">
                         ${store.can("file.edit") ? `<input type="checkbox" class="file-checkbox" data-filename="${escapeHtml(file.filename)}" onchange="toggleFileSelection('${escapeHtml(file.filename)}', this.checked)">` : ""}
-                        ${fileType === "image" ? `<div class="file-thumbnail" onclick="openImageLightbox('${escapeHtml(fileUrl)}', '${escapeHtml(file.filename)}', '${escapeHtml(file.sizeHuman || "")}', '${escapeHtml(file.type || "")}', '${escapeHtml(file.date || "")}')" style="cursor:pointer;">${thumbnailHtml}</div>` : `<div class="file-thumbnail">${thumbnailHtml}</div>`}
+                        ${fileType === "image" ? `<div class="file-thumbnail" data-action="openImageLightbox" data-params="{"raw":"\"${escapeHtml(fileUrl)}\", \"${escapeHtml(file.filename"}"")}', '${escapeHtml(file.type || "")}', '${escapeHtml(file.date || "")}')" style="cursor:pointer;"${thumbnailHtml}</div>` : `<div class="file-thumbnail">${thumbnailHtml}</div>`}
                         <div class="file-info">
                             <div class="file-name" title="${escapeHtml(file.filename)}">${escapeHtml(file.filename)}</div>
                             <div class="file-meta">
@@ -813,19 +895,19 @@
                             </div>
                         </div>
                         <div class="file-actions">
-                            <button class="btn-copy btn-icon-min" onclick="copyUrl('${escapeHtml(fileUrl)}', this)" title="Copy URL">
+                            <button class="btn-copy btn-icon-min" data-action="copyUrl" data-params="{"raw":"\"${escapeHtml(fileUrl)}\", this"}" title="Copy URL"
                                 ${icon("copy", 14)}
                             </button>
                             ${
 															store.can("file.edit")
-																? `<button class="btn-rename btn-icon-min" onclick="startRename('${escapeHtml(file.filename)}', this)" title="Rename">
-                                ${icon("pencil", 14)}
+																? `<button class="btn-rename btn-icon-min" data-action="startRename" data-params="{"raw":"\"${escapeHtml(file.filename)}\", this"}" title="Rename"
+                                $icon("pencil", 14)
                             </button>`
 																: ""
 														}
                             ${
 															store.can("file.delete")
-																? `<button class="btn-icon btn-icon-min btn-danger" onclick="deleteFile('${escapeHtml(file.filename)}')" title="Delete">
+																? `<button class="btn-icon btn-icon-min btn-danger" data-action="deleteFile" data-params=""${escapeHtml(file.filename)}"" title="Delete"
                                 ${icon("trash-2", 14)}
                             </button>`
 																: ""
@@ -887,7 +969,7 @@
                             <span class="trash-count">${trashItems.length} item(s)</span>
                         </div>
                         <div class="trash-toolbar-right">
-                            <button class="btn btn-sm btn-danger" onclick="emptyTrashAll()">Empty Trash</button>
+                            <button class="btn btn-sm btn-danger" data-action="emptyTrashAll"Empty Trash</button>
                         </div>
                     </div>
                     <div class="trash-list">`;
@@ -913,8 +995,8 @@
                                 </div>
                             </div>
                             <div class="trash-item-actions">
-                                <button class="btn btn-sm btn-outline btn-restore" onclick="restoreTrashItem('${escapeHtml(collection)}', '${escapeHtml(item.slug || "")}')">Restore</button>
-                                <button class="btn btn-sm btn-danger btn-delete-permanent" onclick="deleteTrashItem('${escapeHtml(collection)}', '${escapeHtml(item.slug || "")}')">Delete</button>
+                                <button class="btn btn-sm btn-outline btn-restore" data-action="restoreTrashItem" data-params="{"raw":"\"${escapeHtml(collection"}"")}')"Restore</button>
+                                <button class="btn btn-sm btn-danger btn-delete-permanent" data-action="deleteTrashItem" data-params="{"raw":"\"${escapeHtml(collection"}"")}')"Delete</button>
                             </div>
                         </div>`;
 				});
@@ -1014,8 +1096,8 @@
 		// Render tab bar
 		contentArea.innerHTML = `
             <div class="settings-tabs">
-                <button class="settings-tab active" data-tab="general" onclick="switchSettingsTab('general')">General</button>
-                <button class="settings-tab" data-tab="languages" onclick="switchSettingsTab('languages')">Languages</button>
+                <button class="settings-tab active" data-tab="general" data-action="switchSettingsTab" data-params=""general""General</button>
+                <button class="settings-tab" data-tab="languages" data-action="switchSettingsTab" data-params=""languages""Languages</button>
             </div>
             <div id="settings-tab-content"></div>`;
 
@@ -1039,7 +1121,7 @@
                         <label for="site-description">Description</label>
                         <textarea id="site-description" rows="3">${escapeHtml(site.description || "")}</textarea>
                     </div>
-                    <button class="btn btn-primary" onclick="saveSiteSettings()">Save Settings</button>
+                    <button class="btn btn-primary" data-action="saveSiteSettings"Save Settings</button>
                 </div>
             </div>`;
 	}
@@ -1092,7 +1174,7 @@
                             ${isFirst ? '<span class="locale-badge default">Default</span>' : ""}
                         </div>
                         <div class="locale-actions">
-                            ${canRemove ? `<button class="btn btn-sm btn-danger" onclick="removeLocale('${escapeHtml(locale.code)}')" title="Remove language">Remove</button>` : ""}
+                            ${canRemove ? `<button class="btn btn-sm btn-danger" data-action="removeLocale" data-params=""${escapeHtml(locale.code)}"" title="Remove language"Remove</button>` : ""}
                         </div>
                     </div>`;
 				})
@@ -1108,7 +1190,7 @@
                         ${availableToAdd
 													.map(
 														(q) => `
-                            <button class="btn btn-sm btn-outline locale-quick-add-btn" onclick="quickAddLocale('${escapeHtml(q.code)}', '${escapeHtml(q.name)}')">
+                            <button class="btn btn-sm btn-outline locale-quick-add-btn" data-action="quickAddLocale" data-params="{"raw":""${escapeHtml(q.code)}", "${escapeHtml(q.name)}""}"
                                 + ${escapeHtml(q.name)}
                             </button>
                         `,
@@ -1135,7 +1217,7 @@
                         <div class="locale-custom-add-form">
                             <input type="text" id="custom-locale-code" placeholder="${i18n.t("locale.placeholder_code")}" class="form-input" maxlength="10">
                             <input type="text" id="custom-locale-name" placeholder="${i18n.t("locale.placeholder_name")}" class="form-input" maxlength="50">
-                            <button class="btn btn-primary" onclick="addCustomLocale()">Add</button>
+                            <button class="btn btn-primary" data-action="addCustomLocale"Add</button>
                         </div>
                     </div>
                 </div>
@@ -1373,7 +1455,7 @@
 		const id = escapeHtml(block.id);
 		return `
             <div class="block-wrapper" data-block-id="${id}" data-editor-key="${k}">
-                <button type="button" class="block-between-add" onclick="showBlockPickerAt('${k}',${index})" title="Block hier einfügen">
+                <button type="button" class="block-between-add" data-action="showBlockPickerAt" data-params="{"raw":""${k}",${index}"}" title="Block hier einfügen"
                     <span class="block-between-line"></span>
                     <span class="block-between-plus">+</span>
                     <span class="block-between-line"></span>
@@ -1389,7 +1471,7 @@
                     </div>
                     <div class="block-inline-actions">
                         <span class="block-type-chip block-type-${block.type}">${icon(typeInfo.icon, 11)} ${escapeHtml(typeInfo.label)}</span>
-                        <button type="button" class="block-kebab-btn" onclick="showBlockMenu('${k}','${id}',this)" title="Block-Optionen">⋯</button>
+                        <button type="button" class="block-kebab-btn" data-action="showBlockMenu" data-params="{"raw":""${k}","${id}",this"}" title="Block-Optionen"⋯</button>
                     </div>
                 </div>
             </div>`;
@@ -1400,7 +1482,7 @@
 		if (!container) return;
 		if (state.blocks.length === 0) {
 			container.innerHTML = `
-                <div class="block-empty-state" onclick="showBlockPickerAt('${escapeHtml(editorKey)}',0)" style="cursor:pointer">
+                <div class="block-empty-state" data-action="showBlockPickerAt" data-params="{"raw":""${escapeHtml(editorKey)}",0"}" style="cursor:pointer"
                     ${icon("layout-grid", 40)}
                     <p>Noch keine Blöcke — klicke zum Hinzufügen.</p>
                 </div>`;
@@ -1415,7 +1497,7 @@
 		container.insertAdjacentHTML(
 			"beforeend",
 			`
-            <button type="button" class="block-add-bottom" onclick="showBlockPickerAt('${escapeHtml(editorKey)}',${state.blocks.length})">
+            <button type="button" class="block-add-bottom" data-action="showBlockPickerAt" data-params="{"raw":""${escapeHtml(editorKey)}",${state.blocks.length}"}"
                 ${icon("plus", 14)} Block hinzufügen
             </button>`,
 		);
@@ -1618,7 +1700,7 @@
 													.map(
 														(n) =>
 															`<button type="button"
-                                     onclick="setHeadingLevel('${bid}',${n},this)"
+                                     data-action="setHeadingLevel" data-params='{"bid":"${bid}","level":${n}}'
                                      class="${lvl === n ? "active" : ""}">H${n}</button>`,
 													)
 													.join("")}
@@ -1634,7 +1716,7 @@
 		if (block.type === "image") {
 			if (!block.src) {
 				return `
-                    <div class="block-inline-image-empty" onclick="openBlockImagePicker('${bid}')">
+                    <div class="block-inline-image-empty" data-action="openBlockImagePicker" data-params=""${bid}""
                         ${icon("image", 32)}
                         <span>Bild auswählen…</span>
                         <input type="hidden" id="block-src-${bid}" value="">
@@ -1646,7 +1728,7 @@
                 <figure class="block-inline-image-figure">
                     <div class="block-inline-image-container">
                         <img src="${escapeHtml(block.src)}" alt="${escapeHtml(block.alt || "")}">
-                        <div class="block-inline-image-overlay" onclick="openBlockImagePicker('${bid}')">
+                        <div class="block-inline-image-overlay" data-action="openBlockImagePicker" data-params=""${bid}""
                             ${icon("image", 16)} Bild ändern
                         </div>
                     </div>
@@ -1728,13 +1810,13 @@
                         <span class="block-callout-icon">${ICONS[v] || "ℹ"}</span>
                         <div class="block-inline-callout-types">
                             <button type="button" class="${v === "info" ? "active" : ""}"
-                                    onclick="setCalloutVariant('${bid}','info',this)"
+                                    data-action="setCalloutVariant" data-params='{"bid":"${bid}","variant":"info"}'
                                     title="Info">ℹ</button>
                             <button type="button" class="${v === "warning" ? "active" : ""}"
-                                    onclick="setCalloutVariant('${bid}','warning',this)"
+                                    data-action="setCalloutVariant" data-params='{"bid":"${bid}","variant":"warning"}'
                                     title="Warnung">⚠</button>
                             <button type="button" class="${v === "tip" ? "active" : ""}"
-                                    onclick="setCalloutVariant('${bid}','tip',this)"
+                                    data-action="setCalloutVariant" data-params='{"bid":"${bid}","variant":"tip"}'
                                     title="Tipp">💡</button>
                         </div>
                     </div>
@@ -1776,24 +1858,27 @@
 			contentArea.innerHTML = `
                 <div class="editor-container">
                     <div class="editor-header">
-                        <button class="btn btn-outline" onclick="router.navigate('/pages')">← Zurück</button>
+                        <button class="btn btn-outline" data-action="router.navigate"← Zurück</button>
                         <div class="editor-header-actions">
                             <span class="autosave-status" id="autosave-status"></span>
                             ${
 															page
-																? `<button class="btn btn-outline" onclick="openPageRevisionHistory('${escapeHtml(page.slug)}')" title="Revision History">
+																? `<button class="btn btn-outline" data-action="openPageRevisionHistory" data-params=""${escapeHtml(page.slug)}"" title="Revision History"
                                 ${icon("rotate-ccw", 14)}
                                 History
                             </button>`
 																: ""
 														}
                             ${(() => {
-																	const cl = store.get("currentLocale");
-																	const dl = store.get("defaultLocale") || "en";
-																	return page && cl && cl !== dl && store.get("aiTranslationAvailable")
-																		? `<button class="btn btn-outline" id="ai-translate-page-btn" onclick="aiTranslatePage('${escapeHtml(page.slug)}')" title="AI-Übersetzung aller Felder">✨ AI Translate</button>`
-																		: "";
-																})()}
+															const cl = store.get("currentLocale");
+															const dl = store.get("defaultLocale") || "en";
+															return page &&
+																cl &&
+																cl !== dl &&
+																store.get("aiTranslationAvailable")
+																? `<button class="btn btn-outline" id="ai-translate-page-btn" data-action="aiTranslatePage" data-params=""${escapeHtml(page.slug)}"" title="AI-Übersetzung aller Felder"✨ AI Translate</button>`
+																: "";
+														})()}
                             <button class="btn btn-success" id="save-page-btn">Seite speichern</button>
                         </div>
                     </div>
@@ -1845,15 +1930,15 @@
 			contentArea.innerHTML = `
                 <div class="editor-container block-page-editor">
                     <div class="editor-header">
-                        <button class="btn btn-outline" onclick="router.navigate('/pages')">← Zurück</button>
+                        <button class="btn btn-outline" data-action="router.navigate"← Zurück</button>
                         <div class="editor-header-actions">
                             <span class="autosave-status autosave-idle" id="autosave-status"></span>
-                            <button type="button" class="btn btn-outline btn-preview-toggle" id="preview-toggle-btn-__page__" onclick="toggleBlockPreview('__page__')">
+                            <button type="button" class="btn btn-outline btn-preview-toggle" id="preview-toggle-btn-__page__" data-action="toggleBlockPreview" data-params=""__page__""
                                 ${icon("eye", 15)} Vorschau
                             </button>
                             ${
 															page
-																? `<button class="btn btn-outline" onclick="openPageRevisionHistory('${escapeHtml(page.slug)}')" title="Revision History">
+																? `<button class="btn btn-outline" data-action="openPageRevisionHistory" data-params=""${escapeHtml(page.slug)}"" title="Revision History"
                                 ${icon("rotate-ccw", 14)}
                                 History
                             </button>`
@@ -1894,10 +1979,10 @@
                             <div class="block-preview-toolbar">
                                 <span class="block-preview-label">${icon("eye", 14)} Vorschau</span>
                                 <div class="preview-width-toggles">
-                                    <button type="button" class="preview-width-btn active" data-width="desktop" onclick="setPreviewWidth('__page__','desktop',this)" title="Desktop">
+                                    <button type="button" class="preview-width-btn active" data-width="desktop" data-action="setPreviewWidth" data-params="{"raw":""__page__","desktop",this"}" title="Desktop"
                                         ${icon("monitor", 14)}
                                     </button>
-                                    <button type="button" class="preview-width-btn" data-width="mobile" onclick="setPreviewWidth('__page__','mobile',this)" title="Mobil">
+                                    <button type="button" class="preview-width-btn" data-width="mobile" data-action="setPreviewWidth" data-params="{"raw":""__page__","mobile",this"}" title="Mobil"
                                         ${icon("smartphone", 14)}
                                     </button>
                                 </div>
@@ -1940,7 +2025,7 @@
 			const indicator = exists ? "●" : "○";
 
 			tabsHtml += `<button class="locale-tab ${statusClass} ${isActive ? "active" : ""}"
-                onclick="switchPageToLocale('${escapeHtml(page.slug)}','${locale.code}')"
+                data-action="switchPageToLocale" data-params='{"pageSlug":"${escapeHtml(page.slug)}","code":"${locale.code}"}'
                 title="${escapeHtml(locale.name)} (${locale.code}) - ${exists ? "Translated" : "Not translated"}">
                 <span class="locale-tab-indicator">${indicator}</span>
                 <span class="locale-tab-name">${escapeHtml(locale.name)}</span>
@@ -2019,10 +2104,17 @@
 		const currentLocale = store.get("currentLocale");
 		const defaultLocale = store.get("defaultLocale") || "en";
 		const btn = document.getElementById("ai-translate-page-btn");
-		if (btn) { btn.disabled = true; btn.textContent = "✨ Translating…"; }
+		if (btn) {
+			btn.disabled = true;
+			btn.textContent = "✨ Translating…";
+		}
 
 		try {
-			const res = await store.aiTranslatePage(pageSlug, currentLocale, defaultLocale);
+			const res = await store.aiTranslatePage(
+				pageSlug,
+				currentLocale,
+				defaultLocale,
+			);
 			if (!res.success) {
 				showToast(res.message || "AI translation failed.", "error", 5000);
 				return;
@@ -2030,8 +2122,9 @@
 			const fields = res.data?.fields || {};
 			let filled = 0;
 			for (const [fieldName, value] of Object.entries(fields)) {
-				const input = document.getElementById("field-" + fieldName)
-					|| document.querySelector(`[name="field-${fieldName}"]`);
+				const input =
+					document.getElementById("field-" + fieldName) ||
+					document.querySelector(`[name="field-${fieldName}"]`);
 				if (input && value !== undefined && value !== null && value !== "") {
 					input.value = value;
 					input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -2049,7 +2142,10 @@
 		} catch (err) {
 			showToast(`AI translation error: ${err.message}`, "error", 5000);
 		} finally {
-			if (btn) { btn.disabled = false; btn.textContent = "✨ AI Translate"; }
+			if (btn) {
+				btn.disabled = false;
+				btn.textContent = "✨ AI Translate";
+			}
 		}
 	};
 
@@ -2075,12 +2171,12 @@
             <div class="modal block-picker-dialog" role="dialog" aria-label="Block hinzufügen">
                 <div class="modal-header">
                     <h3>Block hinzufügen</h3>
-                    <button type="button" class="modal-close" onclick="closeBlockPicker()">✕</button>
+                    <button type="button" class="modal-close" data-action="closeBlockPicker"✕</button>
                 </div>
                 <div class="block-picker-grid">
                     ${BLOCK_TYPES.map(
 											(t) => `
-                        <button type="button" class="block-picker-card" onclick="addBlockAt('${escapeHtml(key)}','${t.type}',${insertIndex})">
+                        <button type="button" class="block-picker-card" data-action="addBlockAt" data-params="{"raw":""${escapeHtml(key)}","${t.type}",${insertIndex}"}"
                             <span class="block-picker-icon">${icon(t.icon, 28)}</span>
                             <span class="block-picker-label">${escapeHtml(i18n.t(t.label))}</span>
                             <span class="block-picker-desc">${escapeHtml(i18n.t(t.desc))}</span>
@@ -2130,11 +2226,11 @@
 		const menu = document.createElement("div");
 		menu.className = "block-context-menu";
 		menu.innerHTML = `
-            <button type="button" onclick="duplicateBlock('${escapeHtml(key)}','${escapeHtml(id)}')">
+            <button type="button" data-action="duplicateBlock" data-params="{"raw":""${escapeHtml(key)}","${escapeHtml(id)}""}"
                 ${icon("copy", 14)} Duplizieren
             </button>
             <hr class="block-menu-divider">
-            <button type="button" class="danger" onclick="removeBlock('${escapeHtml(key)}','${escapeHtml(id)}')">
+            <button type="button" class="danger" data-action="removeBlock" data-params="{"raw":""${escapeHtml(key)}","${escapeHtml(id)}""}"
                 ${icon("trash-2", 14)} Entfernen
             </button>`;
 		// Append to body and position fixed below the button
@@ -2582,7 +2678,7 @@
                 <div class="modal">
                     <div class="modal-header">
                         <h3>Create New Page</h3>
-                        <button class="modal-close" onclick="closeModal()">&times;</button>
+                        <button class="modal-close" data-action="closeModal"&times;</button>
                     </div>
                     <div class="modal-body">
                         <div class="editor-field">
@@ -2595,8 +2691,8 @@
                         </div>
                     </div>
                     <div class="modal-footer">
-                        <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
-                        <button class="btn btn-primary" onclick="createPage()">Create</button>
+                        <button class="btn btn-outline" data-action="closeModal"Cancel</button>
+                        <button class="btn btn-primary" data-action="createPage"Create</button>
                     </div>
                 </div>
             </div>`,
@@ -2670,6 +2766,29 @@
 				if (schema.type === "multiselect" || schema.type === "tags") {
 					payload[name] = fd.getAll(name);
 				}
+			}
+
+			// Client-side validation before submission
+			clearAllFieldErrors(form);
+			const validationErrors = validateForm(form, formSchema);
+			if (Object.keys(validationErrors).length > 0) {
+				for (const [fieldName, errorMessage] of Object.entries(
+					validationErrors,
+				)) {
+					showFieldError(fieldName, errorMessage);
+				}
+				const errorCount = Object.keys(validationErrors).length;
+				if (!silent)
+					showToast(
+						`Bitte ${errorCount} Validierungsfehler${errorCount > 1 ? "e" : ""} korrigieren, bevor du speicherst.`,
+						"error",
+						5000,
+					);
+				const firstErrorField = form.querySelector(
+					".form-field.field-error input, .form-field.field-error textarea, .form-field.field-error select",
+				);
+				if (firstErrorField) firstErrorField.focus();
+				return;
 			}
 
 			const slug = document.getElementById("page-slug")?.value.trim();
@@ -2848,7 +2967,7 @@
                 <div class="modal" style="max-width:400px;">
                     <div class="modal-header">
                         <h3>Create New Folder</h3>
-                        <button class="modal-close" onclick="closeCreateFolderModal()">&times;</button>
+                        <button class="modal-close" data-action="closeCreateFolderModal"&times;</button>
                     </div>
                     <div class="modal-body">
                         <div class="form-field">
@@ -2865,8 +2984,8 @@
 												}
                     </div>
                     <div class="modal-footer">
-                        <button class="btn btn-outline" onclick="closeCreateFolderModal()">Cancel</button>
-                        <button class="btn btn-primary" onclick="createFolder()">Create Folder</button>
+                        <button class="btn btn-outline" data-action="closeCreateFolderModal"Cancel</button>
+                        <button class="btn btn-primary" data-action="createFolder"Create Folder</button>
                     </div>
                 </div>
             </div>`,
@@ -2993,10 +3112,10 @@
 		actionsDiv.insertAdjacentHTML(
 			"beforeend",
 			`
-            <button class="btn-copy" onclick="confirmRename('${escapeHtml(currentName)}', '${escapeHtml(currentName)}')" title="Save">
+            <button class="btn-copy" data-action="confirmRename" data-params="{"raw":""${escapeHtml(currentName)}", "${escapeHtml(currentName)}""}" title="Save"
                 ${icon("check", 18)}
             </button>
-            <button class="btn-icon btn-danger" onclick="cancelRename('${escapeHtml(currentName)}')" title="Cancel">
+            <button class="btn-icon btn-danger" data-action="cancelRename" data-params=""${escapeHtml(currentName)}"" title="Cancel"
                 ${icon("x", 18)}
             </button>`,
 		);
@@ -3074,8 +3193,8 @@
 		const actionsEl = folderEl.querySelector(".folder-actions");
 		if (actionsEl) {
 			actionsEl.innerHTML = `
-                <button class="btn btn-sm btn-primary" onclick="confirmFolderRename('${escapeHtml(folderPath)}')">Save</button>
-                <button class="btn btn-sm btn-outline" onclick="router.navigate('/files${parentDir ? "?subdir=" + encodeURIComponent(parentDir) : ""}')">Cancel</button>
+                <button class="btn btn-sm btn-primary" data-action="confirmFolderRename" data-params=""${escapeHtml(folderPath)}""Save</button>
+                <button class="btn btn-sm btn-outline" data-action="router.navigate" data-url="/files${parentDir ? '?subdir=' + encodeURIComponent(parentDir) : ''}">Cancel</button>
             `;
 		}
 	};
@@ -3199,9 +3318,9 @@
 				return;
 			}
 			let fileActionsHtml = `<span class="bulk-count">${selectedFiles.length} selected</span>`;
-			fileActionsHtml += `<button onclick="bulkCopyUrls()">Copy URLs</button>`;
+			fileActionsHtml += `<button data-action="bulkCopyUrls"Copy URLs</button>`;
 			if (store.can("file.delete")) {
-				fileActionsHtml += `<button class="bulk-danger" onclick="bulkDeleteFiles()">Delete Selected</button>`;
+				fileActionsHtml += `<button class="bulk-danger" data-action="bulkDeleteFiles"Delete Selected</button>`;
 			}
 			fileBar.innerHTML = fileActionsHtml;
 		}
@@ -3218,11 +3337,11 @@
 			entryBar.className = "bulk-entry-actions active";
 			let entryActionsHtml = `<span class="bulk-count">${selectedEntries.length} selected</span>`;
 			if (store.can("entry.edit")) {
-				entryActionsHtml += `<button onclick="bulkPublishEntries()">Publish Selected</button>
-            <button onclick="bulkUnpublishEntries()">Unpublish Selected</button>`;
+				entryActionsHtml += `<button data-action="bulkPublishEntries"Publish Selected</button>
+            <button data-action="bulkUnpublishEntries"Unpublish Selected</button>`;
 			}
 			if (store.can("entry.delete")) {
-				entryActionsHtml += `<button class="bulk-danger" onclick="bulkDeleteEntries()">Delete Selected</button>`;
+				entryActionsHtml += `<button class="bulk-danger" data-action="bulkDeleteEntries"Delete Selected</button>`;
 			}
 			entryBar.innerHTML = entryActionsHtml;
 		}
@@ -3490,7 +3609,7 @@
                 <div class="modal" style="max-width:600px;">
                     <div class="modal-header">
                         <h3>Create New Collection</h3>
-                        <button class="modal-close" onclick="closeCollectionWizard()">&times;</button>
+                        <button class="modal-close" data-action="closeCollectionWizard"&times;</button>
                     </div>
                     <div class="modal-body">
                         <div class="wizard-steps">
@@ -3504,8 +3623,8 @@
                         </div>
                     </div>
                     <div class="modal-footer">
-                        <button class="btn btn-outline" onclick="closeCollectionWizard()">Cancel</button>
-                        <button class="btn btn-primary" id="wizard-next-btn" onclick="wizardNext()">Next</button>
+                        <button class="btn btn-outline" data-action="closeCollectionWizard"Cancel</button>
+                        <button class="btn btn-primary" id="wizard-next-btn" data-action="wizardNext"Next</button>
                     </div>
                 </div>
             </div>`,
@@ -3551,7 +3670,7 @@
                     <div class="wizard-field-item">
                         <span class="field-type-badge">${escapeHtml(f.type)}</span>
                         <span>${escapeHtml(f.name)}</span>
-                        <button class="btn-icon btn-danger btn-sm" onclick="wizardRemoveField(${i})" title="Remove">
+                        <button class="btn-icon btn-danger btn-sm" data-action="wizardRemoveField" data-params="{"raw":"${i}"}" title="Remove"
                             ${icon("x", 14)}
                         </button>
                     </div>`;
@@ -3562,7 +3681,7 @@
 		const typesGridHtml = fieldTypes
 			.map(
 				(t) => `
-            <div class="field-type-option" onclick="wizardAddField('${t.type}')">
+            <div class="field-type-option" data-action="wizardAddField" data-params=""${t.type}""
                 <div class="type-name">${t.label}</div>
                 <div class="type-desc">${t.desc}</div>
             </div>`,
@@ -3921,7 +4040,7 @@
                 <div class="modal">
                     <div class="modal-header">
                         <h3>Create New User</h3>
-                        <button class="modal-close" onclick="closeCreateUserModal()">&times;</button>
+                        <button class="modal-close" data-action="closeCreateUserModal"&times;</button>
                     </div>
                     <div class="modal-body">
                         <div class="form-field">
@@ -3942,8 +4061,8 @@
                         </div>
                     </div>
                     <div class="modal-footer">
-                        <button class="btn btn-outline" onclick="closeCreateUserModal()">Cancel</button>
-                        <button class="btn btn-primary" onclick="createUser()">Create User</button>
+                        <button class="btn btn-outline" data-action="closeCreateUserModal"Cancel</button>
+                        <button class="btn btn-primary" data-action="createUser"Create User</button>
                     </div>
                 </div>
             </div>`,
@@ -3991,7 +4110,7 @@
                 <div class="modal">
                     <div class="modal-header">
                         <h3>Edit User</h3>
-                        <button class="modal-close" onclick="closeEditUserModal()">&times;</button>
+                        <button class="modal-close" data-action="closeEditUserModal"&times;</button>
                     </div>
                     <div class="modal-body">
                         <div class="form-field">
@@ -4012,8 +4131,8 @@
                         </div>
                     </div>
                     <div class="modal-footer">
-                        <button class="btn btn-outline" onclick="closeEditUserModal()">Cancel</button>
-                        <button class="btn btn-primary" onclick="updateUser('${escapeHtml(username)}')">Save Changes</button>
+                        <button class="btn btn-outline" data-action="closeEditUserModal"Cancel</button>
+                        <button class="btn btn-primary" data-action="updateUser" data-params=""${escapeHtml(username)}""Save Changes</button>
                     </div>
                 </div>
             </div>`,
@@ -4215,7 +4334,7 @@
 				inputHtml = `
                     <div class="file-input-wrapper">
                         <input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" class="file-input" value="${escapeHtml(value)}" ${placeholder || 'placeholder="URL or filename"'} ${readonly} ${acceptAttr} ${ariaInvalid}>
-                        <button type="button" class="btn btn-sm btn-outline" onclick="browseFiles('${escapeHtml(name)}')">Browse</button>
+                        <button type="button" class="btn btn-sm btn-outline" data-action="browseFiles" data-params=""${escapeHtml(name)}""Browse</button>
                     </div>`;
 				break;
 			}
@@ -4249,7 +4368,7 @@
                         <div class="structure-blocks" id="${structureId}-blocks" data-structure-fields="${fieldsJson}">
                             ${structureValue.map((block, i) => renderStructureBlock(name, structureFields, block, i)).join("")}
                         </div>
-                        <button type="button" class="structure-add-btn" onclick="addStructureBlock('${escapeHtml(name)}', '${structureId}')">
+                        <button type="button" class="structure-add-btn" data-action="addStructureBlock" data-params="{"raw":""${escapeHtml(name)}", "${structureId}""}"
                             + Add Block
                         </button>
                     </div>`;
@@ -4380,7 +4499,7 @@
 		let html = `
             <div class="page-list-header">
                 <h3>All Collections (${collections.length})</h3>
-                ${store.can("collection.create") ? '<button class="btn btn-primary" onclick="showCreateCollectionModal()">+ New Collection</button>' : ""}
+                ${store.can("collection.create") ? '<button class="btn btn-primary" data-action="showCreateCollectionModal"+ New Collection</button>' : ""}
             </div>
             <div class="collection-grid">`;
 
@@ -4466,7 +4585,7 @@
 							badgeClass = "missing";
 							statusText = `${locale.name} (${locale.code}) — Not translated`;
 						}
-						return `<span class="translation-badge ${badgeClass}" title="${escapeHtml(statusText)}" onclick="switchEntryLocale('${escapeHtml(name)}','${escapeHtml(entry.slug || entry.id || "")}','${locale.code}')">${indicator}</span>`;
+						return `<span class="translation-badge ${badgeClass}" title="${escapeHtml(statusText)}" data-action="switchEntryLocale" data-params="{"raw":"\"${escapeHtml(name"}"")}','${locale.code}')"${indicator}</span>`;
 					})
 					.join("") +
 				"</div>"
@@ -4499,12 +4618,12 @@
                                 ${store.can("entry.edit") ? `<a href="#/collections/${escapeHtml(name)}/entries/${escapeHtml(entryId)}" class="btn btn-sm btn-outline">Edit</a>` : ""}
                                 ${
 																	store.can("entry.create")
-																		? `<button class="btn btn-sm btn-outline btn-duplicate" onclick="duplicateEntry('${escapeHtml(name)}','${escapeHtml(entryId)}')" title="Duplicate">
+																		? `<button class="btn btn-sm btn-outline btn-duplicate" data-action="duplicateEntry" data-params="{"raw":""${escapeHtml(name)}","${escapeHtml(entryId)}""}" title="Duplicate"
                                     ${icon("copy", 14)}
                                 </button>`
 																		: ""
 																}
-                                ${store.can("entry.delete") ? `<button class="btn btn-sm btn-danger" onclick="deleteEntry('${escapeHtml(name)}','${escapeHtml(entryId)}')">Delete</button>` : ""}
+                                ${store.can("entry.delete") ? `<button class="btn btn-sm btn-danger" data-action="deleteEntry" data-params="{"raw":""${escapeHtml(name)}","${escapeHtml(entryId)}""}"Delete</button>` : ""}
                             </div>
                         </td>
                     </tr>`;
@@ -4515,7 +4634,7 @@
 		let html = `
             <div class="page-list-header">
                 <div>
-                    <button class="btn btn-outline" onclick="router.navigate('/collections')">← Collections</button>
+                    <button class="btn btn-outline" data-action="router.navigate"← Collections</button>
                     <h3 style="display:inline;margin-left:1rem;">${escapeHtml(collection.name || name)}</h3>
                 </div>
                 <div style="display:flex;gap:.5rem;align-items:center;">
@@ -4730,7 +4849,7 @@
 				contentArea.innerHTML = `
                 <div class="empty-state">
                     <p>No translation exists for <strong>${escapeHtml(currentLocale)}</strong>.</p>
-                    ${store.can("entry.create") ? `<button class="btn btn-primary" onclick="createEntryTranslationFromEditor('${escapeHtml(name)}', '${escapeHtml(entryId)}', '${escapeHtml(currentLocale)}')">Create translation</button>` : ""}
+                    ${store.can("entry.create") ? `<button class="btn btn-primary" data-action="createEntryTranslationFromEditor" data-params="{"raw":""${escapeHtml(name)}", "${escapeHtml(entryId)}", "${escapeHtml(currentLocale)}""}"Create translation</button>` : ""}
                 </div>`;
 			}
 		},
@@ -4904,7 +5023,7 @@
 		const html = `
             <div class="page-list-header">
                 <div>
-                    <button class="btn btn-outline" onclick="router.navigate('/collections/${escapeHtml(collectionName)}')">← Back to ${escapeHtml(collection.name || collectionName)}</button>
+                    <button class="btn btn-outline" data-action="router.navigate"← Back to ${escapeHtml(collection.name || collectionName)}</button>
                     <h3 style="display:inline;margin-left:1rem;">Translation Overview — ${escapeHtml(collection.name || collectionName)}</h3>
                 </div>
                 <div style="display:flex;gap:.5rem;align-items:center;">
@@ -4927,7 +5046,7 @@
                                     <span class="coverage-bar-count">${loc.count || 0} / ${items.length}</span>
                                 </div>
                                 <div class="coverage-bar-track">
-                                    <div class="${pct < 33 ? 'coverage-bar-fill low' : pct < 66 ? 'coverage-bar-fill medium' : 'coverage-bar-fill'}" style="width:${pct}%" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"></div>
+                                    <div class="${pct < 33 ? "coverage-bar-fill low" : pct < 66 ? "coverage-bar-fill medium" : "coverage-bar-fill"}" style="width:${pct}%" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"></div>
                                 </div>
                                 <div class="coverage-bar-pct">${pct}%</div>
                             </div>`;
@@ -4940,10 +5059,10 @@
             <!-- Filter Bar -->
             <div class="translation-filter-bar" id="trans-filter-bar">
                 <span class="translation-filter-label">Filter:</span>
-                <button class="btn btn-sm translation-filter-btn active" data-filter="all" onclick="filterTranslationMatrix('all')">Alle</button>
-                <button class="btn btn-sm translation-filter-btn" data-filter="untranslated" onclick="filterTranslationMatrix('untranslated')">Nicht übersetzt</button>
-                <button class="btn btn-sm translation-filter-btn" data-filter="outdated" onclick="filterTranslationMatrix('outdated')">Veraltet</button>
-                <button class="btn btn-sm translation-filter-btn" data-filter="complete" onclick="filterTranslationMatrix('complete')">Vollständig</button>
+                <button class="btn btn-sm translation-filter-btn active" data-filter="all" data-action="filterTranslationMatrix" data-params=""all""Alle</button>
+                <button class="btn btn-sm translation-filter-btn" data-filter="untranslated" data-action="filterTranslationMatrix" data-params=""untranslated""Nicht übersetzt</button>
+                <button class="btn btn-sm translation-filter-btn" data-filter="outdated" data-action="filterTranslationMatrix" data-params=""outdated""Veraltet</button>
+                <button class="btn btn-sm translation-filter-btn" data-filter="complete" data-action="filterTranslationMatrix" data-params=""complete""Vollständig</button>
                 <span class="translation-filter-count" id="trans-filter-count"></span>
             </div>
 <!-- Translation Matrix -->
@@ -4965,7 +5084,8 @@
 														: items
 																.map((item) => {
 																	const translations = item.translations || {};
-																	const rowStatus = item.overall_status || "complete";
+																	const rowStatus =
+																		item.overall_status || "complete";
 																	return `
                                 <tr data-status="${escapeHtml(rowStatus)}">
                                     <td class="translation-item-title">
@@ -4982,23 +5102,26 @@
 																					typeof trans === "object"
 																						? (trans.completion_percent ?? 0)
 																						: 100;
-																				const isOutdated = typeof trans === "object" && trans.is_outdated === true;
+																				const isOutdated =
+																					typeof trans === "object" &&
+																					trans.is_outdated === true;
 																				const loc = locales[code];
 																				let badgeClass, inner;
 																				if (isOutdated) {
-																					badgeClass = "translation-status-badge outdated";
+																					badgeClass =
+																						"translation-status-badge outdated";
 																					inner = `<span class="translation-checkmark">⚠</span>
-                                                       <button class="btn btn-xs btn-link" onclick="event.stopPropagation();editExistingTranslation('${escapeHtml(collectionName)}','${escapeHtml(item.slug)}','${code}')" title="Edit ${escapeHtml(loc.name || code)} — veraltet">Edit</button>`;
+                                                       <button class="btn btn-xs btn-link" data-action="editExistingTranslation" data-params='{"collectionName":"${escapeHtml(collectionName)}","itemSlug":"${escapeHtml(item.slug)}","code":"${code}"}' title="Edit ${escapeHtml(loc.name || code)} — veraltet">Edit</button>`;
 																				} else if (exists && pct === 100) {
 																					badgeClass =
 																						"translation-status-badge exists";
-																					inner = `<span class="translation-checkmark">✓</span>
-                                                       <button class="btn btn-xs btn-link" onclick="event.stopPropagation();editExistingTranslation('${escapeHtml(collectionName)}','${escapeHtml(item.slug)}','${code}')" title="Edit ${escapeHtml(loc.name || code)} translation">Edit</button>`;
-																				} else if (exists && pct > 0) {
+											inner = `<span class="translation-checkmark">✓</span>
+										                                                       <button class="btn btn-xs btn-link" data-action="editExistingTranslation" data-params='{"collectionName":"${escapeHtml(collectionName)}","itemSlug":"${escapeHtml(item.slug)}","code":"${code}"}' title="Edit ${escapeHtml(loc.name || code)} translation">Edit</button>`;
+										} else if (exists && pct > 0) {
 																					badgeClass =
 																						"translation-status-badge in-progress";
 																					inner = `<span class="translation-checkmark">◆</span> ${pct}%
-                                                       <button class="btn btn-xs btn-link" onclick="event.stopPropagation();editExistingTranslation('${escapeHtml(collectionName)}','${escapeHtml(item.slug)}','${code}')" title="Edit ${escapeHtml(loc.name || code)} translation">Edit</button>`;
+                                                       <button class="btn btn-xs btn-link" data-action="editExistingTranslation" data-params='{"collectionName":"${escapeHtml(collectionName)}","itemSlug":"${escapeHtml(item.slug)}","code":"${code}"}' title="Edit ${escapeHtml(loc.name || code)} translation">Edit</button>`;
 																				} else {
 																					badgeClass =
 																						"translation-status-badge missing";
@@ -5030,7 +5153,9 @@
 	}
 
 	function filterTranslationMatrix(filter) {
-		const rows = document.querySelectorAll(".translation-matrix-table tbody tr[data-status]");
+		const rows = document.querySelectorAll(
+			".translation-matrix-table tbody tr[data-status]",
+		);
 		let visible = 0;
 		rows.forEach((row) => {
 			const status = row.dataset.status || "complete";
@@ -5045,7 +5170,8 @@
 		// Update count
 		const countEl = document.getElementById("trans-filter-count");
 		if (countEl) {
-			countEl.textContent = filter === "all" ? `${visible} Einträge` : `${visible} gefunden`;
+			countEl.textContent =
+				filter === "all" ? `${visible} Einträge` : `${visible} gefunden`;
 		}
 	}
 	window.filterTranslationMatrix = filterTranslationMatrix;
@@ -5061,7 +5187,7 @@
 		const html = `
             <div class="page-list-header">
                 <div>
-                    <button class="btn btn-outline" onclick="router.navigate('/pages')">← Back to Pages</button>
+                    <button class="btn btn-outline" data-action="router.navigate"← Back to Pages</button>
                     <h3 style="display:inline;margin-left:1rem;">Translation Overview — Pages</h3>
                 </div>
                 <div style="display:flex;gap:.5rem;align-items:center;">
@@ -5084,7 +5210,7 @@
                                     <span class="coverage-bar-count">${loc.count || 0} / ${items.length}</span>
                                 </div>
                                 <div class="coverage-bar-track">
-                                    <div class="${pct < 33 ? 'coverage-bar-fill low' : pct < 66 ? 'coverage-bar-fill medium' : 'coverage-bar-fill'}" style="width:${pct}%" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"></div>
+                                    <div class="${pct < 33 ? "coverage-bar-fill low" : pct < 66 ? "coverage-bar-fill medium" : "coverage-bar-fill"}" style="width:${pct}%" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"></div>
                                 </div>
                                 <div class="coverage-bar-pct">${pct}%</div>
                             </div>`;
@@ -5127,7 +5253,7 @@
 																							exists
 																								? `<span class="translation-status-badge exists" title="${escapeHtml(loc.name || code)} translation exists — Click to edit">
                                                        <span class="translation-checkmark">✓</span>
-                                                       <button class="btn btn-xs btn-link" onclick="event.stopPropagation();editExistingTranslation('pages','${escapeHtml(page.slug)}','${code}')" title="Edit ${escapeHtml(loc.name || code)} translation">Edit</button>
+                                                       <button class="btn btn-xs btn-link" data-action="editExistingTranslation" data-params='{"collectionName":"pages","itemSlug":"${escapeHtml(page.slug)}","code":"${code}"}' title="Edit ${escapeHtml(loc.name || code)} translation">Edit</button>
                                                    </span>`
 																								: `<span class="translation-status-badge missing" title="Missing ${escapeHtml(loc.name || code)} translation">
                                                        <span class="translation-dash">—</span>
@@ -5164,7 +5290,7 @@
 			.join("");
 
 		return `<select class="sort-select" id="bulk-translate-locale">${options}</select>
-                <button class="btn btn-primary" id="bulk-translate-btn" onclick="bulkCreateTranslations('${type}')">Create Missing Translations</button>`;
+                <button class="btn btn-primary" id="bulk-translate-btn" data-action="bulkCreateTranslations" data-params=""${type}""Create Missing Translations</button>`;
 	}
 
 	// ── Quick Create Buttons ──────────────────────────────────
@@ -5177,7 +5303,7 @@
 		pageType,
 	) {
 		let html = '<div class="quick-create-dropdown">';
-		html += `<button class="btn btn-sm btn-outline" onclick="toggleQuickCreate(this)" aria-label="Create translation">+</button>`;
+		html += `<button class="btn btn-sm btn-outline" data-action="toggleQuickCreate" data-params="{"raw":"this"}" aria-label="Create translation"+</button>`;
 		html += '<div class="quick-create-menu">';
 
 		for (const code of localeCodes) {
@@ -5190,7 +5316,7 @@
 					pageType === "page"
 						? `createPageTranslation('${item.slug}','${code}')`
 						: `createEntryTranslation('${collectionName}','${item.slug}','${code}')`;
-				html += `<button type="button" onclick="${action}">+ ${escapeHtml(loc?.name || code)}</button>`;
+				html += `<button type="button" data-action="quickAddLocale" data-params='{"code":"${code}","name":"${escapeHtml(loc?.name || code)}"}'>+ ${escapeHtml(loc?.name || code)}</button>`;
 			}
 		}
 
@@ -5451,7 +5577,7 @@
 		const html = `
             <div class="page-list-header">
                 <div>
-                    <button class="btn btn-outline" onclick="router.navigate('/collections/${escapeHtml(collectionName)}')">← Back to ${escapeHtml(collectionName)}</button>
+                    <button class="btn btn-outline" data-action="router.navigate"← Back to ${escapeHtml(collectionName)}</button>
                     <h3 style="display:inline;margin-left:1rem;">Blueprint Editor</h3>
                 </div>
                 <div style="display:flex;gap:.5rem;">
@@ -5516,12 +5642,12 @@
             <div class="blueprint-field-card ${index === blueprintState.activeFieldIndex ? "active" : ""} ${isSection ? "is-section" : ""} ${isInSection ? "in-section" : ""}"
                  data-index="${index}"
                  draggable="true"
-                 onclick="selectField(${index})">
+                 data-action="selectField" data-params="{"raw":"${index}"}"
                 ${icon("grip-vertical", 18, { class: "drag-handle" })}
                 ${isSection ? icon("panel-top", 14, { class: "section-icon" }) : ""}
                 <span class="field-label-text">${escapeHtml(field.label || field.name)}</span>
                 <span class="field-type-badge">${escapeHtml(field.type)}</span>
-                <button class="remove-field-btn" onclick="event.stopPropagation(); removeField(${index})" title="Remove field">
+                <button class="remove-field-btn" data-action="removeField" data-params='{"index":${index}}' title="Remove field">
                     ${icon("x", 18)}
                 </button>
             </div>`;
@@ -5556,7 +5682,7 @@
                     </div>
                 </div>
                 <div style="display:flex;gap:0.5rem;justify-content:flex-end;margin-top:1.5rem;">
-                    <button class="btn btn-primary" onclick="updateField(${index})">Update Section</button>
+                    <button class="btn btn-primary" data-action="updateField" data-params="{"raw":"${index}"}"Update Section</button>
                 </div>
             </div>`;
 		}
@@ -5576,7 +5702,7 @@
                             <div class="option-row">
                                 <input type="text" class="option-value" value="${escapeHtml(opt.value || "")}" placeholder="value" data-index="${i}">
                                 <input type="text" class="option-label" value="${escapeHtml(opt.label || "")}" placeholder="label" data-index="${i}">
-                                <button class="remove-option-btn" onclick="removeOption(${index}, ${i})">
+                                <button class="remove-option-btn" data-action="removeOption" data-params="{"raw":"${index}, ${i}"}"
                                     ${icon("x", 14)}
                                 </button>
                             </div>
@@ -5584,7 +5710,7 @@
 													)
 													.join("")}
                     </div>
-                    <button class="add-option-btn" onclick="addOption(${index})">+ Add Option</button>
+                    <button class="add-option-btn" data-action="addOption" data-params="{"raw":"${index}"}"+ Add Option</button>
                 </div>`;
 		}
 
@@ -5696,7 +5822,7 @@
                 ${typeSpecificHtml}
 
                 <div style="display:flex;gap:0.5rem;justify-content:flex-end;margin-top:1.5rem;">
-                    <button class="btn btn-primary" onclick="updateField(${index})">Update Field</button>
+                    <button class="btn btn-primary" data-action="updateField" data-params="{"raw":"${index}"}"Update Field</button>
                 </div>
             </div>`;
 	}
@@ -5753,7 +5879,7 @@
                         ${types
 													.map(
 														(t) => `
-                            <div class="field-type-option" onclick="addField('${t.type}')">
+                            <div class="field-type-option" data-action="addField" data-params=""${t.type}""
                                 <div class="type-name">${t.label}</div>
                                 <div class="type-desc">${t.desc}</div>
                             </div>
@@ -5771,7 +5897,7 @@
                 <div class="modal" style="max-width:600px;">
                     <div class="modal-header">
                         <h3>Add Field</h3>
-                        <button class="modal-close" onclick="closeModal()">&times;</button>
+                        <button class="modal-close" data-action="closeModal"&times;</button>
                     </div>
                     <div class="modal-body">
                         ${gridHtml}
@@ -6205,7 +6331,7 @@
                 <div class="modal" style="max-width:700px;">
                     <div class="modal-header">
                         <h3>Form Preview</h3>
-                        <button class="modal-close" onclick="closeModal()">&times;</button>
+                        <button class="modal-close" data-action="closeModal"&times;</button>
                     </div>
                     <div class="modal-body" style="max-height:70vh;overflow-y:auto;">
                         ${formHtml}
@@ -6319,6 +6445,62 @@
 				case "time":
 					if (!isValidTime(value)) {
 						errors[fieldName] = `${fieldLabel} must be a valid time.`;
+					}
+					break;
+
+				case "blocks":
+					// Blocks fields store JSON in a hidden input — check if required blocks are empty
+					if (fieldSchema.required) {
+						let blocksValue;
+						// Try to find the hidden blocks JSON input
+						const hiddenInput = form.querySelector(
+							`#entry-blocks-json-${CSS.escape(fieldName)}`,
+						);
+						if (hiddenInput) {
+							try {
+								blocksValue = JSON.parse(hiddenInput.value);
+							} catch {
+								blocksValue = [];
+							}
+						} else {
+							blocksValue = value;
+						}
+						if (
+							(Array.isArray(blocksValue) && blocksValue.length === 0) ||
+							blocksValue === "" ||
+							blocksValue === null ||
+							blocksValue === undefined
+						) {
+							errors[fieldName] = `${fieldLabel} is required.`;
+						}
+					}
+					break;
+
+				case "tags":
+					if (
+						fieldSchema.required &&
+						(isFieldEmpty(value, "tags") ||
+							(Array.isArray(value) && value.length === 0))
+					) {
+						errors[fieldName] = `${fieldLabel} is required.`;
+					}
+					break;
+
+				case "image":
+					if (fieldSchema.required && isFieldEmpty(value, "image")) {
+						errors[fieldName] = `${fieldLabel} is required.`;
+					}
+					break;
+
+				case "file":
+					if (fieldSchema.required && isFieldEmpty(value, "file")) {
+						errors[fieldName] = `${fieldLabel} is required.`;
+					}
+					break;
+
+				case "markdown":
+					if (fieldSchema.required && isFieldEmpty(value, "markdown")) {
+						errors[fieldName] = `${fieldLabel} is required.`;
 					}
 					break;
 			}
@@ -6529,7 +6711,7 @@
 		clearAllFieldErrors(form);
 
 		// Run client-side validation if schema is available
-		if (formSchema) {
+		if (formSchema != null && typeof formSchema === "object") {
 			const validationErrors = validateForm(form, formSchema);
 
 			// If there are validation errors, display them and stop
@@ -6705,11 +6887,11 @@
 		try {
 			const revisions = await store.loadRevisions(collectionName, entryId);
 			let html = `
-                <div class="modal-overlay" id="revision-history-modal" onclick="if(event.target===this)closeRevisionHistory()">
+                <div class="modal-overlay" id="revision-history-modal" data-action="manual:closeRevisionHistory()"
                     <div class="modal" style="max-width:650px;max-height:80vh;overflow-y:auto;">
                         <div class="modal-header">
                             <h3>Revision History</h3>
-                            <button class="modal-close" onclick="closeRevisionHistory()">
+                            <button class="modal-close" data-action="closeRevisionHistory"
                                 ${icon("x", 18)}
                             </button>
                         </div>
@@ -6737,7 +6919,7 @@
                             </div>
                             <div class="revision-summary">${escapeHtml(summary)}</div>
                             <div class="revision-actions">
-                                <button class="btn btn-sm btn-outline" onclick="restoreRevision('${escapeHtml(collectionName)}','${escapeHtml(entryId)}',${revId})">Restore</button>
+                                <button class="btn btn-sm btn-outline" data-action="restoreRevision" data-params="{"raw":""${escapeHtml(collectionName)}","${escapeHtml(entryId)}",${revId}"}"Restore</button>
                             </div>
                         </div>`;
 				});
@@ -6772,11 +6954,11 @@
 			const revisions = data.revisions || [];
 
 			let html = `
-				<div class="modal-overlay" id="revision-history-modal" onclick="if(event.target===this)closeRevisionHistory()">
+				<div class="modal-overlay" id="revision-history-modal" data-action="manual:closeRevisionHistory()"
 					<div class="modal" style="max-width:650px;max-height:80vh;overflow-y:auto;">
 						<div class="modal-header">
 							<h3>Revision History — ${escapeHtml(pageSlug)}</h3>
-							<button class="modal-close" onclick="closeRevisionHistory()">
+							<button class="modal-close" data-action="closeRevisionHistory"
 								${icon("x", 18)}
 							</button>
 						</div>
@@ -6804,7 +6986,7 @@
 							</div>
 							<div class="revision-summary">${escapeHtml(summary)}</div>
 							<div class="revision-actions">
-								<button class="btn btn-sm btn-outline" onclick="restorePageRevision('${escapeHtml(pageSlug)}',${revId})">Restore</button>
+								<button class="btn btn-sm btn-outline" data-action="restorePageRevision" data-params="{"raw":""${escapeHtml(pageSlug)}",${revId}"}"Restore</button>
 							</div>
 						</div>`;
 				});
@@ -6920,7 +7102,7 @@
 			}
 
 			gridHtml += `
-                <div class="file-item" onclick="selectFileForField('${escapeHtml(fileUrl)}', '${escapeHtml(file.filename)}')">
+                <div class="file-item" data-action="selectFileForField" data-params="{"raw":""${escapeHtml(fileUrl)}", "${escapeHtml(file.filename)}""}"
                     <div class="file-thumbnail">${thumbnailHtml}</div>
                     <div class="file-info">
                         <div class="file-name" title="${escapeHtml(file.filename)}">${escapeHtml(file.filename)}</div>
@@ -6939,7 +7121,7 @@
                 <div class="modal file-picker-modal">
                     <div class="modal-header">
                         <h3>Select File</h3>
-                        <button class="modal-close" onclick="closeFilePicker()">&times;</button>
+                        <button class="modal-close" data-action="closeFilePicker"&times;</button>
                     </div>
                     <div class="modal-body">
                         <div class="file-picker-search">
@@ -7041,7 +7223,7 @@
 		return `<div class="structure-block" data-index="${index}">
             <div class="structure-block-header">
                 <span>Block ${index + 1}</span>
-                <button type="button" class="structure-remove-btn" onclick="removeStructureBlock('${escapeHtml(fieldName)}', ${index})" title="remove block">×</button>
+                <button type="button" class="structure-remove-btn" data-action="removeStructureBlock" data-params="{"raw":""${escapeHtml(fieldName)}", ${index}"}" title="remove block"×</button>
             </div>
             <div class="structure-block-content">
                 ${fieldsHtml}
@@ -7239,7 +7421,7 @@
                 <div class="toast-title">${escapeHtml(titles[type] || titles.info)}</div>
                 <div class="toast-message">${escapeHtml(message)}</div>
             </div>
-            <button class="toast-close" onclick="this.closest('.toast').remove()">
+            <button class="toast-close" data-action="manual:removeToast()"
                 ${icon("x", 18)}
             </button>
             <div class="toast-progress"></div>
@@ -7325,7 +7507,7 @@
 			let cancelButton = "";
 			if (withCancel) {
 				cancelButton =
-					'<button class="loading-cancel-btn" onclick="cancelLoading()">Cancel</button>';
+					'<button class="loading-cancel-btn" data-action="cancelLoading"Cancel</button>';
 			}
 
 			overlay.innerHTML =
@@ -7419,7 +7601,7 @@
                 <div class="modal" style="max-width:500px;">
                     <div class="modal-header">
                         <h3>Collection Settings: ${escapeHtml(name)}</h3>
-                        <button class="modal-close" onclick="closeCollectionSettings()">&times;</button>
+                        <button class="modal-close" data-action="closeCollectionSettings"&times;</button>
                     </div>
                     <div class="modal-body">
                         <div class="form-field">
@@ -7443,8 +7625,8 @@
                         </div>
                     </div>
                     <div class="modal-footer">
-                        <button class="btn btn-outline" onclick="closeCollectionSettings()">Cancel</button>
-                        <button class="btn btn-primary" onclick="saveCollectionSettings('${escapeHtml(name)}')">Save Settings</button>
+                        <button class="btn btn-outline" data-action="closeCollectionSettings"Cancel</button>
+                        <button class="btn btn-primary" data-action="saveCollectionSettings" data-params=""${escapeHtml(name)}""Save Settings</button>
                     </div>
                 </div>
             </div>`,
@@ -7489,9 +7671,9 @@
 		contentArea.insertAdjacentHTML(
 			"beforeend",
 			`
-            <div class="modal-overlay" id="image-lightbox" onclick="if(event.target===this)closeLightbox()">
+            <div class="modal-overlay" id="image-lightbox" data-action="manual:closeLightbox()"
                 <div class="lightbox">
-                    <button class="lightbox-close" onclick="closeLightbox()">
+                    <button class="lightbox-close" data-action="closeLightbox"
                         ${icon("x", 18)}
                     </button>
                     <div class="lightbox-image-container">
@@ -7505,7 +7687,7 @@
                             ${date ? `<span>Date: ${escapeHtml(date)}</span>` : ""}
                         </div>
                         <div class="lightbox-actions">
-                            <button class="btn btn-sm btn-outline" onclick="copyUrl('${escapeHtml(url)}', this)">
+                            <button class="btn btn-sm btn-outline" data-action="copyUrl" data-params="{"raw":""${escapeHtml(url)}", this"}"
                                 ${icon("copy", 14)}
                                 Copy URL
                             </button>
@@ -7636,7 +7818,7 @@
 		const cardsHtml = presets
 			.map(
 				([key, preset]) => `
-            <div class="preset-card" onclick="loadPreset('${key}')">
+            <div class="preset-card" data-action="loadPreset" data-params=""${key}""
                 <h4>${escapeHtml(preset.title)}</h4>
                 <p>${escapeHtml(preset.description)}</p>
                 <span class="preset-field-count">${preset.fields.length} fields</span>
@@ -7652,7 +7834,7 @@
                 <div class="modal-content" style="max-width:600px;">
                     <div class="modal-header">
                         <h3>Load Blueprint Preset</h3>
-                        <button class="modal-close" onclick="closePresetModal()">×</button>
+                        <button class="modal-close" data-action="closePresetModal"×</button>
                     </div>
                     <div class="preset-grid">
                         ${cardsHtml}
@@ -7779,7 +7961,7 @@
                             <td>
                                 <div class="page-actions">
                                     ${store.can("entry.edit") ? `<a href="#/collections/${escapeHtml(collectionName)}/entries/${escapeHtml(entryId)}" class="btn btn-sm btn-outline">Edit</a>` : ""}
-                                    ${store.can("entry.delete") ? `<button class="btn btn-sm btn-danger" onclick="deleteEntry('${escapeHtml(collectionName)}','${escapeHtml(entryId)}')">Delete</button>` : ""}
+                                    ${store.can("entry.delete") ? `<button class="btn btn-sm btn-danger" data-action="deleteEntry" data-params="{"raw":""${escapeHtml(collectionName)}","${escapeHtml(entryId)}""}"Delete</button>` : ""}
                                 </div>
                             </td>
                         </tr>`;
@@ -7865,7 +8047,7 @@
                 <div class="modal" style="max-width:500px;">
                     <div class="modal-header">
                         <h3>Keyboard Shortcuts</h3>
-                        <button class="modal-close" onclick="closeModal()">&times;</button>
+                        <button class="modal-close" data-action="closeModal"&times;</button>
                     </div>
                     <div class="modal-body">
                         <div class="shortcuts-grid">${gridHtml}</div>
@@ -8323,7 +8505,7 @@
                         <strong>Update available!</strong> Version ${escapeHtml(data.latest_version)} is available.
                         <br><small>Current: ${escapeHtml(data.current_version)}</small>
                         <br><br>
-                        <button class="btn btn-primary" onclick="downloadUpdate('${escapeHtml(data.latest_version)}')">Download Update</button>
+                        <button class="btn btn-primary" data-action="downloadUpdate" data-params=""${escapeHtml(data.latest_version)}""Download Update</button>
                     </div>
                 `;
 			} else {
@@ -8349,7 +8531,7 @@
                 <div class="alert alert-info">
                     Update downloaded. Ready to apply.
                     <br><br>
-                    <button class="btn btn-primary" onclick="applyUpdate('${escapeHtml(version)}')">Apply Update</button>
+                    <button class="btn btn-primary" data-action="applyUpdate" data-params=""${escapeHtml(version)}""Apply Update</button>
                 </div>
             `;
 		} catch (err) {
@@ -8377,7 +8559,7 @@
                 <div class="alert alert-success">
                     <strong>Update applied successfully!</strong> Version ${escapeHtml(version)} is now installed.
                     <br><br>
-                    <button class="btn btn-primary" onclick="window.location.pathname='/updates'">Refresh Page</button>
+                    <button class="btn btn-primary" data-action="manual:navigateTo" data-url="/updates">Refresh Page</button>
                 </div>
             `;
 		} catch (err) {
@@ -8432,13 +8614,13 @@
                                     ${
 																			isActive
 																				? `
-                                        <button class="btn btn-sm btn-outline" onclick="deactivatePlugin('${escapeHtml(p.slug)}')">Deactivate</button>
+                                        <button class="btn btn-sm btn-outline" data-action="deactivatePlugin" data-params=""${escapeHtml(p.slug)}""Deactivate</button>
                                     `
 																				: `
-                                        <button class="btn btn-sm btn-primary" onclick="activatePlugin('${escapeHtml(p.slug)}')" ${!isCompatible ? "disabled" : ""}>Activate</button>
+                                        <button class="btn btn-sm btn-primary" data-action="activatePlugin" data-params=""${escapeHtml(p.slug)}"" ${!isCompatible ? "disabled" : ""}Activate</button>
                                     `
 																		}
-                                    <button class="btn btn-sm btn-danger" onclick="deletePlugin('${escapeHtml(p.slug)}', '${escapeHtml(p.name)}')">Delete</button>
+                                    <button class="btn btn-sm btn-danger" data-action="deletePlugin" data-params="{"raw":""${escapeHtml(p.slug)}", "${escapeHtml(p.name)}""}"Delete</button>
                                 </div>
                             </div>
                             ${p.description ? `<p class="plugin-description">${escapeHtml(p.description)}</p>` : ""}

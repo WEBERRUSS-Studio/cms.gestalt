@@ -425,9 +425,9 @@ class Blueprint
         foreach ($this->fields as $name => $field) {
             $value = $data[$name] ?? null;
 
-            // Required check
+            // Required check — null, empty string, and empty array all count as missing
             if ($field['required']) {
-                if ($value === null || $value === '') {
+                if ($value === null || $value === '' || (is_array($value) && empty($value))) {
                     $errors[$name] = "{$field['label']} is required.";
                     continue;
                 }

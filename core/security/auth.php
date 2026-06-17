@@ -77,6 +77,9 @@ class Auth
         foreach ($users as $storedUser) {
             if ($storedUser['username'] === $username) {
                 if (password_verify($password, $storedUser['password'])) {
+                    // Migrate BCRYPT → ARGON2ID if needed (transparent, after verify)
+                    self::migratePasswordToArgon2id($username, $password);
+
                     // Regenerate session ID to prevent session fixation
                     session_regenerate_id(true);
                     
@@ -362,19 +365,92 @@ class Auth
     }
 
     /**
-     * Hash a password
+     * Hash a password using ARGON2ID (PHP 7.3+).
+     *
+     * ARGON2ID is memory-hard and resistant to GPU/ASIC attacks.
+     * Existing BCRYPT passwords are migrated transparently on login.
      */
     public static function hash(string $password): string
     {
-        return password_hash($password, PASSWORD_BCRYPT);
+        return password_hash($password, PASSWORD_ARGON2ID);
     }
 
     /**
-     * Check if password needs rehashing
+     * Check if a password hash needs rehashing to ARGON2ID.
+     *
+     * Returns true for:
+     * - BCRYPT hashes with cost < 12
+     * - Any hash that is not ARGON2ID
      */
     public static function needsRehash(string $hash): bool
     {
-        return password_needs_rehash($hash, PASSWORD_BCRYPT);
+        // Check if it's a BCRYPT hash with insufficient cost
+        $info = password_get_info($hash);
+        if ($info['algo'] === PASSWORD_BCRYPT) {
+            // BCRYPT cost is in the format: $2y$10$...
+            if (preg_match('/\$2y\$(\d+)\$/', $hash, $matches)) {
+                return (int)$matches[1] < 12;
+            }
+            return true; // Can't parse cost — rehash to be safe
+        }
+
+        // For ARGON2ID or other algorithms, check if rehash is needed
+        return password_needs_rehash($hash, PASSWORD_ARGON2ID);
+    }
+
+    /**
+     * Migrate a BCRYPT password hash to ARGON2ID.
+     *
+     * Used during login to transparently upgrade existing passwords.
+     *
+     * @param string $username The username whose password to migrate.
+     * @param string $password The plain-text password (already verified).
+     * @return bool True if migration was performed.
+     */
+    public static function migratePasswordToArgon2id(string $username, string $password): bool
+    {
+        $configFile = __DIR__ . '/../../site/config.php';
+        if (!file_exists($configFile)) {
+            return false;
+        }
+
+        $config = include $configFile;
+        $users = $config['users'] ?? [];
+        $targetIndex = null;
+
+        foreach ($users as $index => $u) {
+            if ($u['username'] === $username) {
+                $targetIndex = $index;
+                break;
+            }
+        }
+
+        if ($targetIndex === null) {
+            return false;
+        }
+
+        $oldHash = $users[$targetIndex]['password'];
+
+        // Only migrate if the hash actually needs it
+        if (!self::needsRehash($oldHash)) {
+            return false;
+        }
+
+        // Hash with ARGON2ID and save
+        $newHash = self::hash($password);
+        $users[$targetIndex]['password'] = $newHash;
+
+        // Preserve password_changed_at if it exists
+        if (isset($users[$targetIndex]['password_changed_at'])) {
+            $users[$targetIndex]['password_changed_at'] = time();
+        }
+
+        $phpContent = "<?php\n\nreturn " . var_export($config, true) . ";\n";
+        if (!self::atomicFilePutContents($configFile, $phpContent)) {
+            return false;
+        }
+
+        return true;
     }
 
     /**
@@ -607,8 +683,8 @@ class Auth
             return ['success' => false, 'message' => 'New password must be different from current password.', 'errors' => ['newPassword' => 'New password must be different from current password.']];
         }
 
-        // Hash and save new password
-        $newHash = password_hash($newPassword, PASSWORD_BCRYPT);
+        // Hash and save new password with ARGON2ID
+        $newHash = self::hash($newPassword);
         $newPasswordChangedAt = time();
         $targetUsername = $storedUser['username'];
 
@@ -621,7 +697,12 @@ class Auth
             return $u;
         }, $config['users']);
 
-        file_put_contents($configFile, "<?php\n\nreturn " . var_export($config, true) . ";\n", LOCK_EX);
+        if (!self::atomicFilePutContents($configFile, "<?php\n\nreturn " . var_export($config, true) . ";\n")) {
+            return ['success' => false, 'message' => 'Failed to save password.'];
+        }
+
+        // Regenerate session ID to prevent session fixation after password change
+        session_regenerate_id(true);
 
         // Update session
         $_SESSION['auth_user']['password_changed_at'] = $newPasswordChangedAt;
@@ -665,6 +746,37 @@ class Auth
         }
 
         return ['valid' => true];
+    }
+
+    /**
+     * Write file contents atomically.
+     *
+     * Writes to a temp file in the same directory, then renames.
+     * This prevents partial/corrupt files on crash.
+     */
+    private static function atomicFilePutContents(string $file, string $data): bool
+    {
+        $tempFile = $file . '.tmp.' . uniqid();
+
+        try {
+            if (file_put_contents($tempFile, $data) === false) {
+                return false;
+            }
+
+            if (!rename($tempFile, $file)) {
+                if (file_exists($tempFile)) {
+                    unlink($tempFile);
+                }
+                return false;
+            }
+
+            return true;
+        } catch (\Throwable $e) {
+            if (file_exists($tempFile)) {
+                unlink($tempFile);
+            }
+            throw $e;
+        }
     }
 }
 

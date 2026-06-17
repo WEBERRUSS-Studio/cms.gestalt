@@ -1195,7 +1195,12 @@ class Store {
 
 	async aiTranslateEntry(collectionName, entryId, targetLocale, sourceLocale) {
 		try {
-			return await api.aiTranslateEntry(collectionName, entryId, targetLocale, sourceLocale);
+			return await api.aiTranslateEntry(
+				collectionName,
+				entryId,
+				targetLocale,
+				sourceLocale,
+			);
 		} catch (err) {
 			return { success: false, message: err.message };
 		}
@@ -1280,3 +1285,8 @@ class Store {
 
 // Global instance — explicitly on window for reliable cross-script visibility
 window.store = new Store();
+
+// Export for testing
+if (typeof module !== "undefined" && module.exports) {
+	module.exports = { Store };
+}

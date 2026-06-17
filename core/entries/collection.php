@@ -353,7 +353,7 @@ class Collection
             foreach ($fields as $field) {
                 $yaml .= "{$field}: text\n";
             }
-            file_put_contents($configFile, $yaml);
+            atomicFilePutContents($configFile, $yaml);
         }
         return true;
     }

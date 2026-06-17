@@ -77,3 +77,8 @@ class Router {
 }
 
 const router = new Router();
+
+// Export for testing
+if (typeof module !== "undefined" && module.exports) {
+	module.exports = { Router };
+}

@@ -125,7 +125,7 @@ try {
         mkdir($collection->directory(), 0755, true);
     }
 
-    if (file_put_contents($fieldsFile, $yaml) === false) {
+    if (atomicFilePutContents($fieldsFile, $yaml) === false) {
         http_response_code(500);
         echo json_encode(['success' => false, 'message' => 'Failed to save blueprint file.']);
         exit;

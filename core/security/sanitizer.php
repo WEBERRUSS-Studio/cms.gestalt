@@ -10,8 +10,17 @@ namespace gestalt;
  * Input sanitization utilities.
  */
 
+// Load HTMLPurifier autoloader if available
+if (file_exists(__DIR__ . '/../../vendor/ezyang/htmlpurifier/library/HTMLPurifier.auto.php')) {
+    require_once __DIR__ . '/../../vendor/ezyang/htmlpurifier/library/HTMLPurifier.auto.php';
+}
+
 class Sanitizer
 {
+    /**
+     * HTMLPurifier instance (lazy-loaded).
+     */
+    private static ?\HTMLPurifier $purifier = null;
     /**
      * Sanitize a string: trim, strip HTML tags, and truncate.
      *
@@ -45,14 +54,71 @@ class Sanitizer
     }
 
     /**
-     * Sanitize HTML input using DOMDocument for robust XSS protection.
+     * Get the HTMLPurifier instance (lazy-loaded with caching).
      *
-     * This method provides much stronger protection than strip_tags() by:
-     * - Parsing the HTML into a proper DOM tree
-     * - Removing dangerous tags (script, object, embed, iframe, form, input, etc.)
-     * - Removing all event handler attributes (onclick, onerror, onload, etc.)
-     * - Blocking javascript: and vbscript: URLs in href and src attributes
-     * - Only allowing explicitly configured tags and attributes
+     * @return \HTMLPurifier|null The purifier instance, or null if HTMLPurifier is not available.
+     */
+    private static function getPurifier(): ?\HTMLPurifier
+    {
+        if (self::$purifier === null && class_exists('HTMLPurifier_Config')) {
+            try {
+                $config = \HTMLPurifier_Config::createDefault();
+
+                // Allowed tags
+                $config->set('HTML.Allowed',
+                    'p,b,strong,i,em,u,s,sub,sup,a[href|title],img[src|alt|width|height|class],'
+                    . 'ul,ol,li,blockquote,cite,code,pre,hr,h1,h2,h3,h4,h5,h6,br,'
+                    . 'table,thead,tbody,tfoot,tr,th,td,figure,figcaption,span'
+                );
+
+                // Allowed attributes
+                $config->set('HTML.AllowedAttributes',
+                    'id,class,style,href,src,alt,title,width,height,colspan,rowspan,summary,abbr'
+                );
+
+                // Allow table elements with required attributes
+                $config->set('HTML.DefinitionID', 'gestalt_sanitizer');
+                $config->set('HTML.DefinitionRev', 1);
+
+                // Allowed URL schemes
+                $config->set('URI.AllowedSchemes', [
+                    'http' => true,
+                    'https' => true,
+                    'mailto' => true,
+                    'tel' => true,
+                    'data' => true,
+                ]);
+
+                // Safe iframe for YouTube/Vimeo
+                $config->set('HTML.SafeIframe', true);
+                $config->set('URI.SafeIframeRegexp',
+                    '%^https://(www\\.youtube\\.com/embed/|player\\.vimeo\\.com/video/)%.'
+                );
+
+                // Output formatting
+                $config->set('HTML.Doctype', 'XHTML 1.0 Strict');
+
+                // Cache for performance
+                $cachePath = sys_get_temp_dir() . '/gestalt-htmlpurifier';
+                if (!is_dir($cachePath)) {
+                    @mkdir($cachePath, 0755, true);
+                }
+                $config->set('Cache.SerializerPath', $cachePath);
+
+                self::$purifier = new \HTMLPurifier($config);
+            } catch (\Exception $e) {
+                // Fall back to DOMDocument-based sanitization
+                self::$purifier = null;
+            }
+        }
+
+        return self::$purifier;
+    }
+
+    /**
+     * Sanitize HTML input using HTMLPurifier for robust XSS protection.
+     *
+     * Falls back to DOMDocument-based sanitization if HTMLPurifier is not available.
      *
      * @param string $input The HTML input to sanitize.
      * @param array|null $allowedTags List of allowed HTML tags. Default: basic block/inline elements.
@@ -65,6 +131,26 @@ class Sanitizer
             return '';
         }
 
+        // Try HTMLPurifier first
+        $purifier = self::getPurifier();
+        if ($purifier !== null) {
+            return $purifier->purify($input);
+        }
+
+        // Fallback to DOMDocument-based sanitization
+        return self::htmlDomDocument($input, $allowedTags, $allowedAttributes);
+    }
+
+    /**
+     * Sanitize HTML input using DOMDocument (fallback when HTMLPurifier is unavailable).
+     *
+     * @param string $input The HTML input to sanitize.
+     * @param array|null $allowedTags List of allowed HTML tags.
+     * @param array|null $allowedAttributes List of allowed attributes per tag.
+     * @return string The sanitized HTML.
+     */
+    private static function htmlDomDocument(string $input, ?array $allowedTags = null, ?array $allowedAttributes = null): string
+    {
         // Default allowed tags
         if ($allowedTags === null) {
             $allowedTags = ['p','br','strong','em','ul','ol','li','a','img','h1','h2','h3','h4','h5','h6','blockquote','code','pre','table','thead','tbody','tr','th','td'];

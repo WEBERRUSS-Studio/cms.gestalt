@@ -1,0 +1,189 @@
+<?php
+
+declare(strict_types=1);
+
+namespace gestalt\tests\core;
+
+use gestalt\Sanitizer;
+use gestalt\Str;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Sanitizer-Tests.
+ *
+ * Testet XSS-Schutz, SVG-Sanitization und Markdown-Sicherheit.
+ */
+class SanitizerTest extends TestCase
+{
+    // ========================
+    // Test: Sanitizer::html()
+    // ========================
+
+    public function testHtmlEscapesSpecialChars(): void
+    {
+        $result = Sanitizer::html('<script>alert("XSS")</script>');
+        // script tags should be completely removed
+        $this->assertStringNotContainsString('<script>', $result);
+        $this->assertStringNotContainsString('alert', $result);
+    }
+
+    public function testHtmlPreservesAllowedTags(): void
+    {
+        $result = Sanitizer::html('<strong>bold</strong> <em>italic</em>');
+        $this->assertStringContainsString('<strong>bold</strong>', $result);
+        $this->assertStringContainsString('<em>italic</em>', $result);
+    }
+
+    public function testHtmlEscapesEventHandlers(): void
+    {
+        $result = Sanitizer::html('<img src="x" onerror="alert(1)">');
+        // onerror should be stripped (not in allowed attributes)
+        $this->assertStringNotContainsString('onerror', $result);
+        $this->assertStringNotContainsString('alert', $result);
+    }
+
+    // ========================
+    // Test: Sanitizer::sanitizeSvg()
+    // ========================
+
+    public function testSanitizeSvgRemovesScriptTags(): void
+    {
+        $svg = '<svg><script>alert("XSS")</script></svg>';
+        $result = Sanitizer::sanitizeSvg($svg);
+        $this->assertStringNotContainsString('<script>', $result);
+    }
+
+    public function testSanitizeSvgRemovesEventHandlers(): void
+    {
+        $svg = '<svg onload="alert(1)"><circle cx="50" cy="50" r="40"/></svg>';
+        $result = Sanitizer::sanitizeSvg($svg);
+        $this->assertStringNotContainsString('onload', $result);
+    }
+
+    public function testSanitizeSvgPreservesAllowedTags(): void
+    {
+        $svg = '<svg><circle cx="50" cy="50" r="40"/><path d="M10 10"/></svg>';
+        $result = Sanitizer::sanitizeSvg($svg);
+        $this->assertStringContainsString('<circle', $result);
+        $this->assertStringContainsString('<path', $result);
+    }
+
+    public function testSanitizeSvgRemovesJavaScriptUrls(): void
+    {
+        $svg = '<svg><a href="javascript:alert(1)">click</a></svg>';
+        $result = Sanitizer::sanitizeSvg($svg);
+        $this->assertStringNotContainsString('javascript:', $result);
+    }
+
+    public function testSanitizeSvgHandlesEmptyInput(): void
+    {
+        $result = Sanitizer::sanitizeSvg('');
+        // Empty input returns null (not a valid SVG)
+        $this->assertNull($result);
+    }
+
+    public function testSanitizeSvgHandlesMalformedSvg(): void
+    {
+        $result = Sanitizer::sanitizeSvg('not a svg');
+        // Malformed SVG returns null
+        $this->assertNull($result);
+    }
+
+    // ========================
+    // Test: Str::markdown() XSS protection
+    // ========================
+
+    public function testMarkdownEscapesXssInLinks(): void
+    {
+        $result = Str::markdown('[click](javascript:alert(1))');
+        $this->assertStringNotContainsString('javascript:', $result);
+        $this->assertStringContainsString('click', $result);
+    }
+
+    public function testMarkdownEscapesXssInImages(): void
+    {
+        $result = Str::markdown('![alt](javascript:alert(1))');
+        $this->assertStringNotContainsString('javascript:', $result);
+        $this->assertStringContainsString('alt', $result);
+    }
+
+    public function testMarkdownPreservesHeadings(): void
+    {
+        $result = Str::markdown('# Heading 1');
+        $this->assertStringContainsString('<h1>Heading 1</h1>', $result);
+    }
+
+    public function testMarkdownPreservesLists(): void
+    {
+        $result = Str::markdown("- item 1\n- item 2");
+        $this->assertStringContainsString('<li>', $result);
+    }
+
+    public function testMarkdownPreservesLinks(): void
+    {
+        $result = Str::markdown('[Click](https://example.com)');
+        $this->assertStringContainsString('<a href="https://example.com">', $result);
+        $this->assertStringContainsString('Click</a>', $result);
+    }
+
+    public function testMarkdownPreservesImages(): void
+    {
+        $result = Str::markdown('![Alt text](image.png)');
+        $this->assertStringContainsString('<img src="image.png"', $result);
+        $this->assertStringContainsString('alt="Alt text"', $result);
+    }
+
+    public function testMarkdownPreservesCodeBlocks(): void
+    {
+        $result = Str::markdown('`code`');
+        $this->assertStringContainsString('<code>', $result);
+    }
+
+    public function testMarkdownHandlesEmptyInput(): void
+    {
+        $result = Str::markdown('');
+        $this->assertEquals('', $result);
+    }
+
+    public function testMarkdownPreservesBold(): void
+    {
+        $result = Str::markdown('**bold text**');
+        $this->assertStringContainsString('<strong>bold text</strong>', $result);
+    }
+
+    public function testMarkdownPreservesItalic(): void
+    {
+        $result = Str::markdown('*italic text*');
+        $this->assertStringContainsString('<em>italic text</em>', $result);
+    }
+
+    public function testMarkdownPreservesInlineCode(): void
+    {
+        $result = Str::markdown('`code`');
+        $this->assertStringContainsString('<code>', $result);
+    }
+
+    public function testMarkdownCodeEscapesHtml(): void
+    {
+        $result = Str::markdown('`<script>`');
+        $this->assertStringContainsString('&lt;script&gt;', $result);
+    }
+
+    public function testMarkdownLinkEscapesHtml(): void
+    {
+        $result = Str::markdown('[<b>Bold</b>](https://example.com)');
+        $this->assertStringContainsString('&lt;b&gt;', $result);
+    }
+
+    public function testMarkdownPreservesHorizontalRules(): void
+    {
+        $result = Str::markdown('---');
+        $this->assertStringContainsString('<hr>', $result);
+    }
+
+    public function testMarkdownPreservesStrikethrough(): void
+    {
+        $result = Str::markdown('~~deleted~~');
+        $this->assertStringContainsString('<del>deleted</del>', $result);
+    }
+}

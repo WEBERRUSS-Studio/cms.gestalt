@@ -1,6 +1,6 @@
 # gestalt CMS — Roadmap
 
-> Stand: 2026-06-16 | Basis: Codebase-Analyse, Audit-Report, cms-insights-Plan, Feature-Brainstorming
+> Stand: 2026-07-10 | Basis: Codebase-Analyse, Audit-Report, cms-insights-Plan, Feature-Brainstorming, **QA-Critical-Review (2026-07-10)**
 
 ---
 
@@ -21,24 +21,51 @@ Was bereits läuft:
 
 ## v1.2 — Produktionsreife
 
+> **QA-Review Urteil: 6.5/10** — Struktur solide, aber Testabdeckung und inkonsistente Utility-Nutzung verhindern Release.
+
 Fokus: Lücken schließen, die vor einem öffentlichen Release kritisch sind.
+
+**QA-Review Prioritäten (ergänzt 2026-07-10):**
+1. Test-Infrastruktur + Core-Tests (Auth, Sanitizer, Csrf, Validator, Entry)
+2. Password-Hashing auf ARGON2ID
+3. Atomic File Writes konsequent anwenden
+4. Session-Regeneration nach Password-Change
+5. XSS-Sicherstellung bei `Str::markdown()`
+6. CSP Nonces statt `'unsafe-inline'`
+7. Rate-Limiter Logging bei Lock-Failure
 
 ### Security & Stabilität
 | Priorität | Aufgabe | Datei / Kontext |
 |-----------|---------|-----------------|
-| 🔴 Hoch | Rate Limiting auf **alle** API-Endpunkte ausweiten | `api/*/index.php`, `api/search.php` etc. |
-| 🔴 Hoch | Error Information Disclosure beheben — kein Stack-Trace in Produktion | `api/bootstrap.php`, Error-Handler |
-| 🟠 Mittel | `Content-Type: application/json` auf allen JSON-Responses sicherstellen | `core/helpers/json-response.php` |
+| 🔴 Hoch | **Test-Infrastruktur aufbauen** — PHPUnit + Jest als CI-Gate | `tests/`, `jest.config.js` |
+| 🔴 Hoch | **Password-Hashing auf ARGON2ID umstellen** — `PASSWORD_ARGON2ID` statt `PASSWORD_BCRYPT` | `core/security/auth.php` |
+| 🔴 Hoch | **Atomic File Writes** — `atomicFilePutContents()` überall verwenden (config.php, `changePassword()`) | `api/users/create.php`, `core/security/auth.php` |
+| 🔴 Hoch | **Session-Regeneration nach Password-Change** — Session-Hijacking verhindern | `core/security/auth.php` |
+| 🔴 Hoch | **XSS-Sicherstellung bei `Str::markdown()`** — Output auf korrektes Escaping prüfen | `core/utils/str.php`, `site/snippets/blocks.php` |
+| 🔴 Hoch | **Core-Tests schreiben** — Auth, Sanitizer, Csrf, Validator, Entry CRUD (alle ungetestet) | `tests/core/` |
+| 🟠 Mittel | CSP Nonces statt `'unsafe-inline'` — Inline-Skripte im Panel härten | `panel/index.php`, `core/security/headers.php` |
 | 🟠 Mittel | CSRF-Token-Regeneration bei Multi-Tab-Nutzung stabilisieren | `core/security/csrf.php` |
+| 🟠 Mittel | Rate-Limiter Logging bei Lock-Failure — silent fail-open dokumentieren/addieren | `core/security/ratelimiter.php` |
 | 🟠 Mittel | HTMLPurifier vollständig für HTML-Felder aktivieren (statt `strip_tags`) | `core/security/sanitizer.php` |
+| 🟠 Mittel | `Content-Type: application/json` auf allen JSON-Responses sicherstellen | `core/helpers/json-response.php` |
+| 🟡 Niedrig | Plugin-Sandbox: `disable_functions` Empfehlung in Dokumentation | `core/plugins/plugin-manager.php` |
 | 🟡 Niedrig | N+1-Query-Problem in Templates lösen | `site/templates/*.php` |
+| 🟡 Niedrig | Input-Validierung für `entryId` in API-Endpunkten standardisieren | `api/entries/*.php` |
 
 ### Testing
-| Priorität | Aufgabe |
-|-----------|---------|
-| 🔴 Hoch | Tests für alle Security-kritischen Module (`auth.php`, `csrf.php`, `sanitizer.php`) |
-| 🟠 Mittel | Integration-Tests für alle API-Endpunkte (Happy Path + Auth-Fehler) |
-| 🟡 Niedrig | 80% Abdeckung als CI-Gate setzen |
+| Priorität | Aufgabe | Ziel |
+|-----------|---------|------|
+| 🔴 Kritisch | **PHPUnit-Infrastruktur aufsetzen** — aktuell: 1 Testklasse (RequestTest) bei ~8.000 PHP-Zeilen | Basis |
+| 🔴 Kritisch | **Auth-Tests** — `attempt()`, `changePassword()`, `needsPasswordChange()`, Session-Regeneration | ~30 Tests |
+| 🔴 Kritisch | **Sanitizer-Tests** — `html()`, `sanitizeSvg()`, `markdown()` Output | ~25 Tests |
+| 🔴 Kritisch | **Csrf-Tests** — `token()`, `validate()`, Rotation, Multi-Tab | ~15 Tests |
+| 🔴 Kritisch | **Validator-Tests** — Alle Regel-Typen (email, url, min, max, in, required, etc.) | ~30 Tests |
+| 🔴 Kritisch | **Entry-CRUD-Tests** — `save()`, `delete()`, `getFilePath()`, Cache-Invalidation | ~20 Tests |
+| 🔴 Kritisch | **Frontend JS-Tests** — `store.js`, `api.js`, `router.js` mit Jest | ~40 Tests |
+| 🟠 Hoch | **Integration-Tests** — API-Endpunkte (Happy Path + Auth-Fehler) | ~50 Tests |
+| 🟠 Hoch | **Updater-Tests** — SHA-256-Verifikation, Backup/Rollback, SSRF-Schutz | ~20 Tests |
+| 🟡 Mittel | **E2E-Tests** — Panel-Workflow (Login → Entry erstellen → veröffentlichen) | ~10 Tests |
+| 🟡 Mittel | **CI-Gate** — 70% Abdeckung v1.2, 80% v1.3 | `github/workflows/` |
 
 ### UX & Vollständigkeit
 | Aufgabe | Status |
@@ -50,10 +77,13 @@ Fokus: Lücken schließen, die vor einem öffentlichen Release kritisch sind.
 | **Login-Protokoll** — wer hat sich wann von welcher IP eingeloggt, fehlgeschlagene Versuche | Fehlt komplett |
 | **Environment-Flag** — `APP_ENV=production` blendet Debug-Infos aus, aktiviert aggressiveres Caching | Fehlt komplett |
 | **Daten-Export** — Content als ZIP aus dem Panel herunterladen (Backup-Funktion) | Fehlt komplett |
+| **JavaScript-Event-Delegation** — Inline `onclick` durch delegation ersetzen (app.js) | QA-Review Find #11 |
 
 ---
 
 ## v1.3 — Developer Platform
+
+> **Voraussetzung:** v1.2 Testing-Baseline erreicht (70% Abdeckung, alle P0 behoben).
 
 Fokus: Plugin-Ökosystem, Extensibility und Developer Experience.
 
@@ -89,6 +119,8 @@ Fokus: Plugin-Ökosystem, Extensibility und Developer Experience.
 ---
 
 ## v1.4 — Content Power
+
+> **Voraussetzung:** v1.3 Plugin-Ökosystem stabil + 80% Testabdeckung.
 
 Fokus: Redaktions-Workflow, mächtige Feldtypen und Performance.
 
@@ -147,6 +179,8 @@ Fokus: Redaktions-Workflow, mächtige Feldtypen und Performance.
 
 ## v2.0 — Plattform (langfristig)
 
+> **Voraussetzung:** Nachweisbare Nutzerzahlen, die Flat-File-Limits erreichen.
+
 Nur wenn Nutzer- oder Content-Menge es erfordert:
 
 | Bereich | Option |
@@ -171,14 +205,35 @@ Nur wenn Nutzer- oder Content-Menge es erfordert:
 ## Schnell-Übersicht
 
 ```
-v1.1 ──── v1.2 ─────────────── v1.3 ──────────────── v1.4 ───────────────────── v2.0
-(jetzt)  (Produktionsreife)  (Dev Platform)         (Content Power)           (Skala)
-          Security, Tests,    Field Registry,        Draft/Publish, Preview,   DB opt.,
-          Rate Limiting,      Events/Hooks,          Relationship Fields,      Redis,
-          Dashboard,          CLI, Webhooks,         Repeater, Scheduled,      Search
-          Error Handling,     API-Tokens,            Live Preview,
-          Login-Protokoll,    Plugin-DX,             Image Opt., Feeds,
-          Daten-Export        i18n Phase 1           Drag & Drop,
-                                                    Übersetzungen löschen,
-                                                    Autor-Anzeige, Revisions-Autoren
+v1.1 ──── v1.2 ──────────────────── v1.3 ──────────────────── v1.4 ──────────────────────── v2.0
+(jetzt)  (Produktionsreife)       (Dev Platform)             (Content Power)              (Skala)
+          ┌─────────────────┐     ┌─────────────────┐       ┌─────────────────┐        ┌──────────────┐
+          │ 🔴 Test-Infra   │     │ Field Registry  │       │ Draft/Publish   │        │ DB opt.,     │
+          │ 🔴 ARGON2ID     │     │ Events/Hooks    │       │ Relationship    │        │ Redis,       │
+          │ 🔴 Atomic Writes│     │ CLI, Webhooks   │       │ Repeater        │        │ Search       │
+          │ 🔴 Session Reg. │     │ API-Tokens      │       │ Scheduled       │        │              │
+          │ 🔴 XSS Fix      │     │ Plugin-DX       │       │ Live Preview    │        │              │
+          │ 🟠 CSP Nonces   │     │ i18n Phase 1    │       │ Image Opt.,     │        │              │
+          │ 🟠 Rate-Limit   │     │                 │       │ Feeds, Drag&Drop│        │              │
+          │ Logging         │     │                 │       │ Übersetzungen   │        │              │
+          │                 │     │                 │       │ Autor/Revisions │        │              │
+          ├─────────────────┤     ├─────────────────┤       ├─────────────────┤        ├──────────────┤
+          │ Dashboard       │     │                 │       │ Bulk Ops, 2FA   │        │              │
+          │ Login-Protokoll │     │                 │       │ Erweiterte      │        │              │
+          │ Daten-Export    │     │                 │       │ Suchfilter      │        │              │
+          │ Error Handling  │     │                 │       │                 │        │              │
+          └─────────────────┘     └─────────────────┘       └─────────────────┘        └──────────────┘
 ```
+
+---
+
+## QA-Review Zusammenfassung (2026-07-10)
+
+| Kategorie | Bewertung | Hauptproblem |
+|---|---:|---|
+| Sicherheit | 7/10 | Solide Grundlagen, ARGON2ID und CSP-Nonces fehlen |
+| Code-Qualität | 6/10 | Gut strukturiert, aber inkonsistente Utility-Nutzung |
+| Architektur | 7/10 | Klar getrennt, aber zu viel Duplikation |
+| **Testabdeckung** | **2/10** | **Nur 1 Testklasse bei ~8.000 PHP-Zeilen** |
+| Frontend | 6/10 | Funktionell, aber Inline-Handler und keine JS-Tests |
+| Performance | 6/10 | Cache vorhanden, aber N+1-Abfragen in Templates |

@@ -84,7 +84,7 @@ try {
 
     $phpContent = "<?php\n\nreturn " . var_export($config, true) . ";\n";
 
-    if (file_put_contents(SITE_DIR . '/config.php', $phpContent) === false) {
+    if (atomicFilePutContents(SITE_DIR . '/config.php', $phpContent) === false) {
         http_response_code(500);
         echo json_encode(['success' => false, 'message' => 'Failed to save configuration.']);
         exit;

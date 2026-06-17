@@ -552,10 +552,10 @@ class Entry
         }
     }
 
-    public function save(array $data = []): bool|array
+    public function save(array $data = [], bool $skipValidation = false): bool|array
     {
-        // Validate data if provided
-        if (!empty($data)) {
+        // Validate data if provided (callers that pre-validate can pass $skipValidation = true)
+        if (!$skipValidation && !empty($data)) {
             $validation = $this->validateFields($data);
             if (!$validation['valid']) {
                 return $validation;
@@ -603,8 +603,16 @@ class Entry
         return $result;
     }
 
-    public function saveAs(string $newFilename, array $data = []): bool
+    public function saveAs(string $newFilename, array $data = []): bool|array
     {
+        // Validate BEFORE any destructive file operation to prevent data loss
+        if (!empty($data)) {
+            $validation = $this->validateFields($data);
+            if (!$validation['valid']) {
+                return $validation;
+            }
+        }
+
         if ($this->exists) {
             $oldPath = $this->getFilePath();
             if (file_exists($oldPath)) {
@@ -615,7 +623,7 @@ class Entry
         $this->filename = basename($newFilename);
         $this->slug = $this->parseFilename($this->filename)['slug'];
 
-        return $this->save($data);
+        return $this->save($data, true); // already validated above
     }
 
     public function isTrashed(): bool
@@ -713,6 +721,45 @@ class Entry
         foreach ($locales as $loc) {
             cache()->forget('collection:entries:' . $collectionName . ':' . $loc);
             cache()->forget('collection:published:' . $collectionName . ':' . $loc);
+        }
+        // Invalidate template caches for this entry
+        $this->invalidateTemplateCaches();
+    }
+
+    /**
+     * Invalidate template caches for this entry.
+     */
+    protected function invalidateTemplateCaches(): void
+    {
+        if (!cache_enabled()) {
+            return;
+        }
+
+        $collectionName = $this->getCollectionName();
+        if ($collectionName === null) {
+            return;
+        }
+
+        // Invalidate template caches for all entries in this collection
+        $templateDir = defined('SITE_TEMPLATES_DIR') ? SITE_TEMPLATES_DIR : __DIR__ . '/../../site/templates';
+        foreach (glob($templateDir . '/*.php') as $templateFile) {
+            $templateKey = md5($templateFile);
+            // Pattern: template:{template_hash}:{entry_slug}
+            $pattern = 'template:' . $templateKey . ':*';
+            foreach (glob($templateDir . '/../../.cache/*.cache') as $cacheFile) {
+                $cacheContent = @file_get_contents($cacheFile);
+                if ($cacheContent === false) {
+                    continue;
+                }
+                $data = json_decode($cacheContent, true);
+                if ($data === null || !isset($data['value'])) {
+                    continue;
+                }
+                // Check if this cache entry is related to our collection
+                if (strpos($cacheFile, $collectionName) !== false) {
+                    @unlink($cacheFile);
+                }
+            }
         }
     }
 

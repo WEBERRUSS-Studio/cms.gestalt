@@ -21,33 +21,23 @@ $locale = $request->get('locale', null);
 
 // Accept entryId (full filename without extension, e.g. "2024-01-15.my-entry")
 // or slug (just the slug part, e.g. "my-entry") for backward compatibility
-$entryId = $request->get('entryId', $request->post('entryId', ''));
-$slug    = $request->get('slug',    $request->post('slug',    ''));
+$entryId = validateEntryId($request->get('entryId', $request->post('entryId', '')) ?? '');
+$slug    = validateEntryId($request->get('slug', $request->post('slug', '')) ?? '');
 
 // Validate locale if provided
 if ($locale !== null) {
     $locale = Sanitizer::string($locale, 10);
     $availableLocales = config('locale.available_locales', ['en']);
     if (!in_array($locale, $availableLocales)) {
-        http_response_code(400);
-        echo json_encode([
-            'success' => false,
-            'message' => 'Invalid locale.',
-            'errors' => ['locale' => 'The requested locale is not available.'],
-        ]);
+        jsonApiError('Invalid locale.', 400, ['locale' => 'The requested locale is not available.']);
         exit;
     }
 }
 
 if ($collectionName === '' || ($entryId === '' && $slug === '')) {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'collection name and entry ID are required.',
-        'errors' => [
-            'collection' => 'A collection name is required.',
-            'entryId'    => 'An entry ID is required.',
-        ],
+    jsonApiError('collection name and entry ID are required.', 400, [
+        'collection' => 'A collection name is required.',
+        'entryId'    => 'An entry ID is required.',
     ]);
     exit;
 }
@@ -55,8 +45,7 @@ if ($collectionName === '' || ($entryId === '' && $slug === '')) {
 $collection = Collection::findByName($collectionName);
 
 if (!$collection) {
-    http_response_code(404);
-    echo json_encode(['success' => false, 'message' => 'collection not found.']);
+    jsonApiError('Collection not found.', 404);
     exit;
 }
 
@@ -107,15 +96,11 @@ if (!$entry && $locale !== null) {
 }
 
 if (!$entry) {
-    http_response_code(404);
-    echo json_encode(['success' => false, 'message' => 'entry not found.']);
+    jsonApiError('Entry not found.', 404);
     exit;
 }
 
-echo json_encode([
-    'success' => true,
-    'data' => [
-        'collection' => $collection->toArray(),
-        'entry' => $entry->toArray(),
-    ]
+jsonApiSuccess([
+    'collection' => $collection->toArray(),
+    'entry' => $entry->toArray(),
 ]);

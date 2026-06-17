@@ -26,6 +26,14 @@ class TranslationService
         'text', 'textarea', 'markdown', 'content', 'richtext', 'title', 'excerpt',
     ];
 
+    /**
+     * Field names that must never be translated, regardless of their type.
+     * Slugs are URL identifiers shared across all locales (only the locale
+     * suffix in the filename differs). Translating them would break URLs and
+     * the locale-file-naming convention (date.slug.locale.md).
+     */
+    private const NON_TRANSLATABLE_NAMES = ['slug', 'date', 'status', 'template', 'image'];
+
     private static ?TranslationProvider $provider = null;
 
     public static function provider(): ?TranslationProvider
@@ -83,6 +91,10 @@ class TranslationService
         foreach ($schema as $name => $fieldConfig) {
             $type = $fieldConfig['type'] ?? 'text';
             if (!in_array($type, self::TRANSLATABLE_TYPES, true)) {
+                continue;
+            }
+            // Skip structural/identifier fields that must stay identical across locales
+            if (in_array($name, self::NON_TRANSLATABLE_NAMES, true)) {
                 continue;
             }
             $value = $fields[$name] ?? '';
