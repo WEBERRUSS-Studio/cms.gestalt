@@ -124,7 +124,9 @@ class Headers
      */
     private static function generateNonce(): string
     {
-        self::$nonce = bin2hex(random_bytes(16));
+        if (self::$nonce === null) {
+            self::$nonce = bin2hex(random_bytes(16));
+        }
         return self::$nonce;
     }
 

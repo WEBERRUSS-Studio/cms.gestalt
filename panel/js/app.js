@@ -24,16 +24,16 @@
 			if (action.startsWith("manual:")) {
 				const methodName = action.substring(7);
 				const handlers = {
-					'removeToast': () => {
-						const toast = document.querySelector('.toast');
+					removeToast: () => {
+						const toast = document.querySelector(".toast");
 						if (toast) toast.remove();
 					},
-					'triggerFileUpload': () => {
-						const input = document.getElementById('file-upload-input');
+					triggerFileUpload: () => {
+						const input = document.getElementById("file-upload-input");
 						if (input) input.click();
 					},
-					'navigateTo': () => {
-						const url = params.url || '';
+					navigateTo: () => {
+						const url = params.url || "";
 						if (url) window.location.href = url;
 					},
 				};
@@ -47,7 +47,7 @@
 
 			// Handle router.navigate actions
 			if (action === "router.navigate") {
-				const url = params.url || '';
+				const url = params.url || "";
 				if (url && window.router) {
 					window.router.navigate(url);
 				}
@@ -57,7 +57,16 @@
 			// Handle direct function calls
 			const handler = window[action];
 			if (typeof handler === "function") {
-				handler(params);
+				// Extract params: single "raw" key → pass value directly
+				// Multi-key object → spread as individual arguments
+				const keys = Object.keys(params);
+				if (keys.length === 1 && keys[0] === "raw") {
+					handler(params.raw);
+				} else if (keys.length > 0) {
+					handler(...keys.map((k) => params[k]));
+				} else {
+					handler();
+				}
 			} else {
 				console.warn(`[app] Unknown action: ${action}`);
 			}
@@ -198,7 +207,7 @@
 				}
 				loginError.textContent =
 					store.get("error") || i18n.t("error.login_failed");
-				loginError.style.display = "block";
+				loginError.classList.remove("is-hidden");
 			}
 		});
 	}
@@ -221,10 +230,10 @@
 	// ── Show / hide screens ──────────────────────────────────
 
 	function showApp(username) {
-		loginScreen.style.display = "none";
 		loginScreen.classList.remove("active");
-		appEl.style.display = "flex";
+		loginScreen.classList.add("is-hidden");
 		appEl.classList.add("active");
+		appEl.classList.remove("is-hidden");
 
 		const usernameEl = appEl.querySelector(".username");
 		if (usernameEl && username) {
@@ -233,11 +242,11 @@
 	}
 
 	function showLogin() {
-		appEl.style.display = "none";
 		appEl.classList.remove("active");
-		loginScreen.style.display = "flex";
+		appEl.classList.add("is-hidden");
 		loginScreen.classList.add("active");
-		if (loginError) loginError.style.display = "none";
+		loginScreen.classList.remove("is-hidden");
+		if (loginError) loginError.classList.add("is-hidden");
 	}
 
 	// ── Dashboard ─────────────────────────────────────────────
@@ -322,15 +331,15 @@
 			if (totalPages > 1) {
 				html += `<div class="dashboard-pagination">`;
 				if (currentPage > 1) {
-					html += `<button class="btn btn-sm btn-outline" data-action="loadDashboardPage" data-params="{"raw":"${currentPage - 1}"}"← Previous</button>`;
+					html += `<button class="btn btn-sm btn-outline" data-action="loadDashboardPage" data-params='{"raw":"${currentPage - 1}"}"← Previous</button>`;
 				}
 				html += `<span class="pagination-pages">`;
 				for (let p = 1; p <= totalPages; p++) {
-					html += `<button class="btn btn-sm ${p === currentPage ? "btn-primary" : "btn-outline"}" data-action="loadDashboardPage" data-params="{"raw":"${p}"}"${p}</button>`;
+					html += `<button class="btn btn-sm ${p === currentPage ? "btn-primary" : "btn-outline"}" data-action="loadDashboardPage" data-params='{"raw":"${p}"}"${p}</button>`;
 				}
 				html += `</span>`;
 				if (currentPage < totalPages) {
-					html += `<button class="btn btn-sm btn-outline" data-action="loadDashboardPage" data-params="{"raw":"${currentPage + 1}"}"Next →</button>`;
+					html += `<button class="btn btn-sm btn-outline" data-action="loadDashboardPage" data-params='{"raw":"${currentPage + 1}"}"Next →</button>`;
 				}
 				html += `</div>`;
 			}
@@ -445,17 +454,17 @@
                                 ${
 																	store.can("collection.edit")
 																		? `
-                                <button class="btn btn-outline btn-icon-action" data-action="showCollectionSettings" data-params=""${escapeHtml(name)}"" title="Settings"
+                                <button class="btn btn-outline btn-icon-action" data-action="showCollectionSettings" data-params='{"raw":"${escapeHtml(name)}"}' title="Settings"
                                     ${icon("settings", 14)}
                                 </button>
-                                <button class="btn btn-outline btn-icon-action" data-action="duplicateCollection" data-params=""${escapeHtml(name)}"" title="Duplicate"
+                                <button class="btn btn-outline btn-icon-action" data-action="duplicateCollection" data-params='{"raw":"${escapeHtml(name)}"}' title="Duplicate"
                                     ${icon("copy", 14)}
                                 </button>`
 																		: ""
 																}
                                 ${
 																	store.can("collection.delete")
-																		? `<button class="btn btn-danger btn-icon-action" data-action="deleteCollection" data-params=""${escapeHtml(name)}"" title="Delete"
+																		? `<button class="btn btn-danger btn-icon-action" data-action="deleteCollection" data-params='{"raw":"${escapeHtml(name)}"}' title="Delete"
                                     ${icon("trash-2", 14)}
                                 </button>`
 																		: ""
@@ -552,7 +561,7 @@
 		let html = `
             <div class="page-list-header">
                 <h3 data-i18n="heading.all_users">All Users (${users.length})</h3>
-                <button class="btn btn-primary" data-action="showCreateUserModal"+ New User</button>
+                <button class="btn btn-primary" data-action="showCreateUserModal">New User</button>
             </div>
             <div class="table-scroll-wrapper">
             <table class="page-table">
@@ -578,8 +587,8 @@
                         <td>${roleBadge}</td>
                         <td>
                             <div class="page-actions">
-                                <button class="btn btn-sm btn-outline" data-action="showEditUserModal" data-params="{"raw":""${escapeHtml(username)}", "${escapeHtml(role)}""}"Edit</button>
-                                <button class="btn btn-sm btn-danger" data-action="deleteUserConfirm" data-params=""${escapeHtml(username)}""Delete</button>
+                                <button class="btn btn-sm btn-outline" data-action="showEditUserModal" data-params='{"raw":"${escapeHtml(username)}", "${escapeHtml(role)}"}"Edit</button>
+                                <button class="btn btn-sm btn-danger" data-action="deleteUserConfirm" data-params='{"raw":"${escapeHtml(username)}"}'Delete</button>
                             </div>
                         </td>
                     </tr>`;
@@ -609,7 +618,7 @@
             <div class="page-list-header">
                 <h3 data-i18n="heading.all_pages">All Pages (${pages.length})</h3>
                 <div style="display:flex;gap:.5rem;">
-                    ${store.can("page.create") ? '<button class="btn btn-primary" data-action="showCreatePageModal"+ New Page</button>' : ""}
+                    ${store.can("page.create") ? '<button class="btn btn-primary" data-action="showCreatePageModal">New Page</button>' : ""}
                     ${showTranslations && store.can("page.view") ? `<a href="#/pages/translations" class="btn btn-outline">Translations</a>` : ""}
                 </div>
             </div>
@@ -644,7 +653,7 @@
                                 ${
 																	store.can("page.delete")
 																		? `<button class="btn btn-sm btn-danger"
-                                    data-action="deletePage" data-params=""${escapeHtml(page.slug)}""Delete</button>`
+                                    data-action="deletePage" data-params='{"raw":"${escapeHtml(page.slug)}"}'Delete</button>`
 																		: ""
 																}
                             </div>
@@ -666,7 +675,7 @@
 					const trans = translations[locale.code] || {};
 					const exists = trans.exists === true;
 					const title = `${locale.name} (${locale.code})`;
-					return `<span class="translation-badge ${exists ? "translated" : "missing"}" title="${escapeHtml(title)}" data-action="switchPageLocale" data-params="{"raw":""${escapeHtml(page.slug)}","${locale.code}""}"${exists ? "●" : "○"}</span>`;
+					return `<span class="translation-badge ${exists ? "translated" : "missing"}" title="${escapeHtml(title)}" data-action="switchPageLocale" data-params='{"raw":"${escapeHtml(page.slug)}","${locale.code}"}"${exists ? "●" : "○"}</span>`;
 				})
 				.join("") +
 			"</div>"
@@ -841,10 +850,10 @@
 						: currentSubdir + "/" + folder.name;
 				html += `
                     <div class="folder-item" data-folder-name="${escapeHtml(folder.name).toLowerCase()}">
-                        <div class="folder-icon" data-action="navigateToFolder" data-params=""${escapeHtml(folder.name)}"" style="cursor:pointer;"
+                        <div class="folder-icon" data-action="navigateToFolder" data-params='{"raw":"${escapeHtml(folder.name)}"}' style="cursor:pointer;"
                             ${icon("folder", 18)}
                         </div>
-                        <div class="file-info" data-action="navigateToFolder" data-params=""${escapeHtml(folder.name)}"" style="cursor:pointer;"
+                        <div class="file-info" data-action="navigateToFolder" data-params='{"raw":"${escapeHtml(folder.name)}"}' style="cursor:pointer;"
                             <div class="file-name">${escapeHtml(folder.name)}</div>
                             <div class="file-meta">
                                 <span class="folder-badge">folder</span>
@@ -886,7 +895,7 @@
 				html += `
                     <div class="file-item" data-filename="${escapeHtml(file.filename).toLowerCase()}">
                         ${store.can("file.edit") ? `<input type="checkbox" class="file-checkbox" data-filename="${escapeHtml(file.filename)}" onchange="toggleFileSelection('${escapeHtml(file.filename)}', this.checked)">` : ""}
-                        ${fileType === "image" ? `<div class="file-thumbnail" data-action="openImageLightbox" data-params="{"raw":"\"${escapeHtml(fileUrl)}\", \"${escapeHtml(file.filename"}"")}', '${escapeHtml(file.type || "")}', '${escapeHtml(file.date || "")}')" style="cursor:pointer;"${thumbnailHtml}</div>` : `<div class="file-thumbnail">${thumbnailHtml}</div>`}
+                        ${fileType === "image" ? `<div class="file-thumbnail" data-action="openImageLightbox" data-params='{"url":"${escapeHtml(fileUrl)}", "filename":"${escapeHtml(file.filename)}", "type":"${escapeHtml(file.type || "")}", "date":"${escapeHtml(file.date || "")}"}'')" style="cursor:pointer;"${thumbnailHtml}</div>` : `<div class="file-thumbnail">${thumbnailHtml}</div>`}
                         <div class="file-info">
                             <div class="file-name" title="${escapeHtml(file.filename)}">${escapeHtml(file.filename)}</div>
                             <div class="file-meta">
@@ -895,19 +904,19 @@
                             </div>
                         </div>
                         <div class="file-actions">
-                            <button class="btn-copy btn-icon-min" data-action="copyUrl" data-params="{"raw":"\"${escapeHtml(fileUrl)}\", this"}" title="Copy URL"
+                            <button class="btn-copy btn-icon-min" data-action="copyUrl" data-params='{"url":"${escapeHtml(fileUrl)}", "btn":this}'  title="Copy URL"
                                 ${icon("copy", 14)}
                             </button>
                             ${
 															store.can("file.edit")
-																? `<button class="btn-rename btn-icon-min" data-action="startRename" data-params="{"raw":"\"${escapeHtml(file.filename)}\", this"}" title="Rename"
+																? `<button class="btn-rename btn-icon-min" data-action="startRename" data-params='{"filename":"${escapeHtml(file.filename)}", "btn":this}'  title="Rename"
                                 $icon("pencil", 14)
                             </button>`
 																: ""
 														}
                             ${
 															store.can("file.delete")
-																? `<button class="btn-icon btn-icon-min btn-danger" data-action="deleteFile" data-params=""${escapeHtml(file.filename)}"" title="Delete"
+																? `<button class="btn-icon btn-icon-min btn-danger" data-action="deleteFile" data-params='{"raw":"${escapeHtml(file.filename)}"}' title="Delete"
                                 ${icon("trash-2", 14)}
                             </button>`
 																: ""
@@ -995,8 +1004,8 @@
                                 </div>
                             </div>
                             <div class="trash-item-actions">
-                                <button class="btn btn-sm btn-outline btn-restore" data-action="restoreTrashItem" data-params="{"raw":"\"${escapeHtml(collection"}"")}')"Restore</button>
-                                <button class="btn btn-sm btn-danger btn-delete-permanent" data-action="deleteTrashItem" data-params="{"raw":"\"${escapeHtml(collection"}"")}')"Delete</button>
+                                <button class="btn btn-sm btn-outline btn-restore" data-action="restoreTrashItem" data-params='{"name":"${escapeHtml(collection)}"}'}")}')"Restore</button>
+                                <button class="btn btn-sm btn-danger btn-delete-permanent" data-action="deleteTrashItem" data-params='{"name":"${escapeHtml(collection)}"}'}")}')"Delete</button>
                             </div>
                         </div>`;
 				});
@@ -1096,8 +1105,8 @@
 		// Render tab bar
 		contentArea.innerHTML = `
             <div class="settings-tabs">
-                <button class="settings-tab active" data-tab="general" data-action="switchSettingsTab" data-params=""general""General</button>
-                <button class="settings-tab" data-tab="languages" data-action="switchSettingsTab" data-params=""languages""Languages</button>
+                <button class="settings-tab active" data-tab="general" data-action="switchSettingsTab" data-params='{"raw":"general"}'General</button>
+                <button class="settings-tab" data-tab="languages" data-action="switchSettingsTab" data-params='{"raw":"languages"}'Languages</button>
             </div>
             <div id="settings-tab-content"></div>`;
 
@@ -1174,7 +1183,7 @@
                             ${isFirst ? '<span class="locale-badge default">Default</span>' : ""}
                         </div>
                         <div class="locale-actions">
-                            ${canRemove ? `<button class="btn btn-sm btn-danger" data-action="removeLocale" data-params=""${escapeHtml(locale.code)}"" title="Remove language"Remove</button>` : ""}
+                            ${canRemove ? `<button class="btn btn-sm btn-danger" data-action="removeLocale" data-params='{"raw":"${escapeHtml(locale.code)}"}' title="Remove language"Remove</button>` : ""}
                         </div>
                     </div>`;
 				})
@@ -1190,7 +1199,7 @@
                         ${availableToAdd
 													.map(
 														(q) => `
-                            <button class="btn btn-sm btn-outline locale-quick-add-btn" data-action="quickAddLocale" data-params="{"raw":""${escapeHtml(q.code)}", "${escapeHtml(q.name)}""}"
+                            <button class="btn btn-sm btn-outline locale-quick-add-btn" data-action="quickAddLocale" data-params='{"raw":"${escapeHtml(q.code)}", "${escapeHtml(q.name)}"}"
                                 + ${escapeHtml(q.name)}
                             </button>
                         `,
@@ -1455,7 +1464,7 @@
 		const id = escapeHtml(block.id);
 		return `
             <div class="block-wrapper" data-block-id="${id}" data-editor-key="${k}">
-                <button type="button" class="block-between-add" data-action="showBlockPickerAt" data-params="{"raw":""${k}",${index}"}" title="Block hier einfügen"
+                <button type="button" class="block-between-add" data-action="showBlockPickerAt" data-params='{"raw":"${k}",${index}"}" title="Block hier einfügen"
                     <span class="block-between-line"></span>
                     <span class="block-between-plus">+</span>
                     <span class="block-between-line"></span>
@@ -1471,7 +1480,7 @@
                     </div>
                     <div class="block-inline-actions">
                         <span class="block-type-chip block-type-${block.type}">${icon(typeInfo.icon, 11)} ${escapeHtml(typeInfo.label)}</span>
-                        <button type="button" class="block-kebab-btn" data-action="showBlockMenu" data-params="{"raw":""${k}","${id}",this"}" title="Block-Optionen"⋯</button>
+                        <button type="button" class="block-kebab-btn" data-action="showBlockMenu" data-params='{"raw":"${k}","${id}",this"}" title="Block-Optionen"⋯</button>
                     </div>
                 </div>
             </div>`;
@@ -1482,7 +1491,7 @@
 		if (!container) return;
 		if (state.blocks.length === 0) {
 			container.innerHTML = `
-                <div class="block-empty-state" data-action="showBlockPickerAt" data-params="{"raw":""${escapeHtml(editorKey)}",0"}" style="cursor:pointer"
+                <div class="block-empty-state" data-action="showBlockPickerAt" data-params='{"raw":"${escapeHtml(editorKey)}",0"}" style="cursor:pointer"
                     ${icon("layout-grid", 40)}
                     <p>Noch keine Blöcke — klicke zum Hinzufügen.</p>
                 </div>`;
@@ -1497,7 +1506,7 @@
 		container.insertAdjacentHTML(
 			"beforeend",
 			`
-            <button type="button" class="block-add-bottom" data-action="showBlockPickerAt" data-params="{"raw":""${escapeHtml(editorKey)}",${state.blocks.length}"}"
+            <button type="button" class="block-add-bottom" data-action="showBlockPickerAt" data-params='{"raw":"${escapeHtml(editorKey)}",${state.blocks.length}"}"
                 ${icon("plus", 14)} Block hinzufügen
             </button>`,
 		);
@@ -1716,7 +1725,7 @@
 		if (block.type === "image") {
 			if (!block.src) {
 				return `
-                    <div class="block-inline-image-empty" data-action="openBlockImagePicker" data-params=""${bid}""
+                    <div class="block-inline-image-empty" data-action="openBlockImagePicker" data-params='{"raw":"${bid}"}'
                         ${icon("image", 32)}
                         <span>Bild auswählen…</span>
                         <input type="hidden" id="block-src-${bid}" value="">
@@ -1728,7 +1737,7 @@
                 <figure class="block-inline-image-figure">
                     <div class="block-inline-image-container">
                         <img src="${escapeHtml(block.src)}" alt="${escapeHtml(block.alt || "")}">
-                        <div class="block-inline-image-overlay" data-action="openBlockImagePicker" data-params=""${bid}""
+                        <div class="block-inline-image-overlay" data-action="openBlockImagePicker" data-params='{"raw":"${bid}"}'
                             ${icon("image", 16)} Bild ändern
                         </div>
                     </div>
@@ -1863,7 +1872,7 @@
                             <span class="autosave-status" id="autosave-status"></span>
                             ${
 															page
-																? `<button class="btn btn-outline" data-action="openPageRevisionHistory" data-params=""${escapeHtml(page.slug)}"" title="Revision History"
+																? `<button class="btn btn-outline" data-action="openPageRevisionHistory" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="Revision History"
                                 ${icon("rotate-ccw", 14)}
                                 History
                             </button>`
@@ -1876,7 +1885,7 @@
 																cl &&
 																cl !== dl &&
 																store.get("aiTranslationAvailable")
-																? `<button class="btn btn-outline" id="ai-translate-page-btn" data-action="aiTranslatePage" data-params=""${escapeHtml(page.slug)}"" title="AI-Übersetzung aller Felder"✨ AI Translate</button>`
+																? `<button class="btn btn-outline" id="ai-translate-page-btn" data-action="aiTranslatePage" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="AI-Übersetzung aller Felder"✨ AI Translate</button>`
 																: "";
 														})()}
                             <button class="btn btn-success" id="save-page-btn">Seite speichern</button>
@@ -1933,12 +1942,12 @@
                         <button class="btn btn-outline" data-action="router.navigate"← Zurück</button>
                         <div class="editor-header-actions">
                             <span class="autosave-status autosave-idle" id="autosave-status"></span>
-                            <button type="button" class="btn btn-outline btn-preview-toggle" id="preview-toggle-btn-__page__" data-action="toggleBlockPreview" data-params=""__page__""
+                            <button type="button" class="btn btn-outline btn-preview-toggle" id="preview-toggle-btn-__page__" data-action="toggleBlockPreview" data-params='{"raw":"__page__"}'
                                 ${icon("eye", 15)} Vorschau
                             </button>
                             ${
 															page
-																? `<button class="btn btn-outline" data-action="openPageRevisionHistory" data-params=""${escapeHtml(page.slug)}"" title="Revision History"
+																? `<button class="btn btn-outline" data-action="openPageRevisionHistory" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="Revision History"
                                 ${icon("rotate-ccw", 14)}
                                 History
                             </button>`
@@ -1979,10 +1988,10 @@
                             <div class="block-preview-toolbar">
                                 <span class="block-preview-label">${icon("eye", 14)} Vorschau</span>
                                 <div class="preview-width-toggles">
-                                    <button type="button" class="preview-width-btn active" data-width="desktop" data-action="setPreviewWidth" data-params="{"raw":""__page__","desktop",this"}" title="Desktop"
+                                    <button type="button" class="preview-width-btn active" data-width="desktop" data-action="setPreviewWidth" data-params='{"raw":""__page__","desktop",this'}" title="Desktop"
                                         ${icon("monitor", 14)}
                                     </button>
-                                    <button type="button" class="preview-width-btn" data-width="mobile" data-action="setPreviewWidth" data-params="{"raw":""__page__","mobile",this"}" title="Mobil"
+                                    <button type="button" class="preview-width-btn" data-width="mobile" data-action="setPreviewWidth" data-params='{"raw":""__page__","mobile",this'}" title="Mobil"
                                         ${icon("smartphone", 14)}
                                     </button>
                                 </div>
@@ -2176,7 +2185,7 @@
                 <div class="block-picker-grid">
                     ${BLOCK_TYPES.map(
 											(t) => `
-                        <button type="button" class="block-picker-card" data-action="addBlockAt" data-params="{"raw":""${escapeHtml(key)}","${t.type}",${insertIndex}"}"
+                        <button type="button" class="block-picker-card" data-action="addBlockAt" data-params='{"raw":"${escapeHtml(key)}","${t.type}",${insertIndex}"}"
                             <span class="block-picker-icon">${icon(t.icon, 28)}</span>
                             <span class="block-picker-label">${escapeHtml(i18n.t(t.label))}</span>
                             <span class="block-picker-desc">${escapeHtml(i18n.t(t.desc))}</span>
@@ -2226,11 +2235,11 @@
 		const menu = document.createElement("div");
 		menu.className = "block-context-menu";
 		menu.innerHTML = `
-            <button type="button" data-action="duplicateBlock" data-params="{"raw":""${escapeHtml(key)}","${escapeHtml(id)}""}"
+            <button type="button" data-action="duplicateBlock" data-params='{"raw":"${escapeHtml(key)}","${escapeHtml(id)}"}"
                 ${icon("copy", 14)} Duplizieren
             </button>
             <hr class="block-menu-divider">
-            <button type="button" class="danger" data-action="removeBlock" data-params="{"raw":""${escapeHtml(key)}","${escapeHtml(id)}""}"
+            <button type="button" class="danger" data-action="removeBlock" data-params='{"raw":"${escapeHtml(key)}","${escapeHtml(id)}"}"
                 ${icon("trash-2", 14)} Entfernen
             </button>`;
 		// Append to body and position fixed below the button
@@ -3112,10 +3121,10 @@
 		actionsDiv.insertAdjacentHTML(
 			"beforeend",
 			`
-            <button class="btn-copy" data-action="confirmRename" data-params="{"raw":""${escapeHtml(currentName)}", "${escapeHtml(currentName)}""}" title="Save"
+            <button class="btn-copy" data-action="confirmRename" data-params='{"raw":"${escapeHtml(currentName)}", "${escapeHtml(currentName)}"}" title="Save"
                 ${icon("check", 18)}
             </button>
-            <button class="btn-icon btn-danger" data-action="cancelRename" data-params=""${escapeHtml(currentName)}"" title="Cancel"
+            <button class="btn-icon btn-danger" data-action="cancelRename" data-params='{"raw":"${escapeHtml(currentName)}"}' title="Cancel"
                 ${icon("x", 18)}
             </button>`,
 		);
@@ -3193,8 +3202,8 @@
 		const actionsEl = folderEl.querySelector(".folder-actions");
 		if (actionsEl) {
 			actionsEl.innerHTML = `
-                <button class="btn btn-sm btn-primary" data-action="confirmFolderRename" data-params=""${escapeHtml(folderPath)}""Save</button>
-                <button class="btn btn-sm btn-outline" data-action="router.navigate" data-url="/files${parentDir ? '?subdir=' + encodeURIComponent(parentDir) : ''}">Cancel</button>
+                <button class="btn btn-sm btn-primary" data-action="confirmFolderRename" data-params='{"raw":"${escapeHtml(folderPath)}"}'Save</button>
+                <button class="btn btn-sm btn-outline" data-action="router.navigate" data-url="/files${parentDir ? "?subdir=" + encodeURIComponent(parentDir) : ""}">Cancel</button>
             `;
 		}
 	};
@@ -3670,7 +3679,7 @@
                     <div class="wizard-field-item">
                         <span class="field-type-badge">${escapeHtml(f.type)}</span>
                         <span>${escapeHtml(f.name)}</span>
-                        <button class="btn-icon btn-danger btn-sm" data-action="wizardRemoveField" data-params="{"raw":"${i}"}" title="Remove"
+                        <button class="btn-icon btn-danger btn-sm" data-action="wizardRemoveField" data-params='{"raw":"${i}"}" title="Remove"
                             ${icon("x", 14)}
                         </button>
                     </div>`;
@@ -3681,7 +3690,7 @@
 		const typesGridHtml = fieldTypes
 			.map(
 				(t) => `
-            <div class="field-type-option" data-action="wizardAddField" data-params=""${t.type}""
+            <div class="field-type-option" data-action="wizardAddField" data-params='{"raw":"${t.type}"}'
                 <div class="type-name">${t.label}</div>
                 <div class="type-desc">${t.desc}</div>
             </div>`,
@@ -4132,7 +4141,7 @@
                     </div>
                     <div class="modal-footer">
                         <button class="btn btn-outline" data-action="closeEditUserModal"Cancel</button>
-                        <button class="btn btn-primary" data-action="updateUser" data-params=""${escapeHtml(username)}""Save Changes</button>
+                        <button class="btn btn-primary" data-action="updateUser" data-params='{"raw":"${escapeHtml(username)}"}'Save Changes</button>
                     </div>
                 </div>
             </div>`,
@@ -4334,7 +4343,7 @@
 				inputHtml = `
                     <div class="file-input-wrapper">
                         <input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" class="file-input" value="${escapeHtml(value)}" ${placeholder || 'placeholder="URL or filename"'} ${readonly} ${acceptAttr} ${ariaInvalid}>
-                        <button type="button" class="btn btn-sm btn-outline" data-action="browseFiles" data-params=""${escapeHtml(name)}""Browse</button>
+                        <button type="button" class="btn btn-sm btn-outline" data-action="browseFiles" data-params='{"raw":"${escapeHtml(name)}"}'Browse</button>
                     </div>`;
 				break;
 			}
@@ -4368,7 +4377,7 @@
                         <div class="structure-blocks" id="${structureId}-blocks" data-structure-fields="${fieldsJson}">
                             ${structureValue.map((block, i) => renderStructureBlock(name, structureFields, block, i)).join("")}
                         </div>
-                        <button type="button" class="structure-add-btn" data-action="addStructureBlock" data-params="{"raw":""${escapeHtml(name)}", "${structureId}""}"
+                        <button type="button" class="structure-add-btn" data-action="addStructureBlock" data-params='{"raw":"${escapeHtml(name)}", "${structureId}"}"
                             + Add Block
                         </button>
                     </div>`;
@@ -4499,7 +4508,7 @@
 		let html = `
             <div class="page-list-header">
                 <h3>All Collections (${collections.length})</h3>
-                ${store.can("collection.create") ? '<button class="btn btn-primary" data-action="showCreateCollectionModal"+ New Collection</button>' : ""}
+                ${store.can("collection.create") ? '<button class="btn btn-primary" data-action="showCreateCollectionModal">New Collection</button>' : ""}
             </div>
             <div class="collection-grid">`;
 
@@ -4585,7 +4594,7 @@
 							badgeClass = "missing";
 							statusText = `${locale.name} (${locale.code}) — Not translated`;
 						}
-						return `<span class="translation-badge ${badgeClass}" title="${escapeHtml(statusText)}" data-action="switchEntryLocale" data-params="{"raw":"\"${escapeHtml(name"}"")}','${locale.code}')"${indicator}</span>`;
+						return `<span class="translation-badge ${badgeClass}" title="${escapeHtml(statusText)}" data-action="switchEntryLocale" data-params='{"name":"${escapeHtml(name)}","locale":"${locale.code}"}'}")}','${locale.code}')"${indicator}</span>`;
 					})
 					.join("") +
 				"</div>"
@@ -4618,12 +4627,12 @@
                                 ${store.can("entry.edit") ? `<a href="#/collections/${escapeHtml(name)}/entries/${escapeHtml(entryId)}" class="btn btn-sm btn-outline">Edit</a>` : ""}
                                 ${
 																	store.can("entry.create")
-																		? `<button class="btn btn-sm btn-outline btn-duplicate" data-action="duplicateEntry" data-params="{"raw":""${escapeHtml(name)}","${escapeHtml(entryId)}""}" title="Duplicate"
+																		? `<button class="btn btn-sm btn-outline btn-duplicate" data-action="duplicateEntry" data-params='{"raw":"${escapeHtml(name)}","${escapeHtml(entryId)}"}" title="Duplicate"
                                     ${icon("copy", 14)}
                                 </button>`
 																		: ""
 																}
-                                ${store.can("entry.delete") ? `<button class="btn btn-sm btn-danger" data-action="deleteEntry" data-params="{"raw":""${escapeHtml(name)}","${escapeHtml(entryId)}""}"Delete</button>` : ""}
+                                ${store.can("entry.delete") ? `<button class="btn btn-sm btn-danger" data-action="deleteEntry" data-params='{"raw":"${escapeHtml(name)}","${escapeHtml(entryId)}"}"Delete</button>` : ""}
                             </div>
                         </td>
                     </tr>`;
@@ -4849,7 +4858,7 @@
 				contentArea.innerHTML = `
                 <div class="empty-state">
                     <p>No translation exists for <strong>${escapeHtml(currentLocale)}</strong>.</p>
-                    ${store.can("entry.create") ? `<button class="btn btn-primary" data-action="createEntryTranslationFromEditor" data-params="{"raw":""${escapeHtml(name)}", "${escapeHtml(entryId)}", "${escapeHtml(currentLocale)}""}"Create translation</button>` : ""}
+                    ${store.can("entry.create") ? `<button class="btn btn-primary" data-action="createEntryTranslationFromEditor" data-params='{"raw":"${escapeHtml(name)}", "${escapeHtml(entryId)}", "${escapeHtml(currentLocale)}"}"Create translation</button>` : ""}
                 </div>`;
 			}
 		},
@@ -5059,10 +5068,10 @@
             <!-- Filter Bar -->
             <div class="translation-filter-bar" id="trans-filter-bar">
                 <span class="translation-filter-label">Filter:</span>
-                <button class="btn btn-sm translation-filter-btn active" data-filter="all" data-action="filterTranslationMatrix" data-params=""all""Alle</button>
-                <button class="btn btn-sm translation-filter-btn" data-filter="untranslated" data-action="filterTranslationMatrix" data-params=""untranslated""Nicht übersetzt</button>
-                <button class="btn btn-sm translation-filter-btn" data-filter="outdated" data-action="filterTranslationMatrix" data-params=""outdated""Veraltet</button>
-                <button class="btn btn-sm translation-filter-btn" data-filter="complete" data-action="filterTranslationMatrix" data-params=""complete""Vollständig</button>
+                <button class="btn btn-sm translation-filter-btn active" data-filter="all" data-action="filterTranslationMatrix" data-params='{"raw":"all"}'Alle</button>
+                <button class="btn btn-sm translation-filter-btn" data-filter="untranslated" data-action="filterTranslationMatrix" data-params='{"raw":"untranslated"}'Nicht übersetzt</button>
+                <button class="btn btn-sm translation-filter-btn" data-filter="outdated" data-action="filterTranslationMatrix" data-params='{"raw":"outdated"}'Veraltet</button>
+                <button class="btn btn-sm translation-filter-btn" data-filter="complete" data-action="filterTranslationMatrix" data-params='{"raw":"complete"}'Vollständig</button>
                 <span class="translation-filter-count" id="trans-filter-count"></span>
             </div>
 <!-- Translation Matrix -->
@@ -5115,9 +5124,9 @@
 																				} else if (exists && pct === 100) {
 																					badgeClass =
 																						"translation-status-badge exists";
-											inner = `<span class="translation-checkmark">✓</span>
+																					inner = `<span class="translation-checkmark">✓</span>
 										                                                       <button class="btn btn-xs btn-link" data-action="editExistingTranslation" data-params='{"collectionName":"${escapeHtml(collectionName)}","itemSlug":"${escapeHtml(item.slug)}","code":"${code}"}' title="Edit ${escapeHtml(loc.name || code)} translation">Edit</button>`;
-										} else if (exists && pct > 0) {
+																				} else if (exists && pct > 0) {
 																					badgeClass =
 																						"translation-status-badge in-progress";
 																					inner = `<span class="translation-checkmark">◆</span> ${pct}%
@@ -5290,7 +5299,7 @@
 			.join("");
 
 		return `<select class="sort-select" id="bulk-translate-locale">${options}</select>
-                <button class="btn btn-primary" id="bulk-translate-btn" data-action="bulkCreateTranslations" data-params=""${type}""Create Missing Translations</button>`;
+                <button class="btn btn-primary" id="bulk-translate-btn" data-action="bulkCreateTranslations" data-params='{"raw":"${type}"}'Create Missing Translations</button>`;
 	}
 
 	// ── Quick Create Buttons ──────────────────────────────────
@@ -5303,7 +5312,7 @@
 		pageType,
 	) {
 		let html = '<div class="quick-create-dropdown">';
-		html += `<button class="btn btn-sm btn-outline" data-action="toggleQuickCreate" data-params="{"raw":"this"}" aria-label="Create translation"+</button>`;
+		html += `<button class="btn btn-sm btn-outline" data-action="toggleQuickCreate" data-params='{"raw":"this'}" aria-label="Create translation"+</button>`;
 		html += '<div class="quick-create-menu">';
 
 		for (const code of localeCodes) {
@@ -5642,7 +5651,7 @@
             <div class="blueprint-field-card ${index === blueprintState.activeFieldIndex ? "active" : ""} ${isSection ? "is-section" : ""} ${isInSection ? "in-section" : ""}"
                  data-index="${index}"
                  draggable="true"
-                 data-action="selectField" data-params="{"raw":"${index}"}"
+                 data-action="selectField" data-params='{"raw":"${index}"}"
                 ${icon("grip-vertical", 18, { class: "drag-handle" })}
                 ${isSection ? icon("panel-top", 14, { class: "section-icon" }) : ""}
                 <span class="field-label-text">${escapeHtml(field.label || field.name)}</span>
@@ -5682,7 +5691,7 @@
                     </div>
                 </div>
                 <div style="display:flex;gap:0.5rem;justify-content:flex-end;margin-top:1.5rem;">
-                    <button class="btn btn-primary" data-action="updateField" data-params="{"raw":"${index}"}"Update Section</button>
+                    <button class="btn btn-primary" data-action="updateField" data-params='{"raw":"${index}"}"Update Section</button>
                 </div>
             </div>`;
 		}
@@ -5702,7 +5711,7 @@
                             <div class="option-row">
                                 <input type="text" class="option-value" value="${escapeHtml(opt.value || "")}" placeholder="value" data-index="${i}">
                                 <input type="text" class="option-label" value="${escapeHtml(opt.label || "")}" placeholder="label" data-index="${i}">
-                                <button class="remove-option-btn" data-action="removeOption" data-params="{"raw":"${index}, ${i}"}"
+                                <button class="remove-option-btn" data-action="removeOption" data-params='{"index":${index}, "i":${i}}' 
                                     ${icon("x", 14)}
                                 </button>
                             </div>
@@ -5710,7 +5719,7 @@
 													)
 													.join("")}
                     </div>
-                    <button class="add-option-btn" data-action="addOption" data-params="{"raw":"${index}"}"+ Add Option</button>
+                    <button class="add-option-btn" data-action="addOption" data-params='{"raw":"${index}"}"+ Add Option</button>
                 </div>`;
 		}
 
@@ -5822,7 +5831,7 @@
                 ${typeSpecificHtml}
 
                 <div style="display:flex;gap:0.5rem;justify-content:flex-end;margin-top:1.5rem;">
-                    <button class="btn btn-primary" data-action="updateField" data-params="{"raw":"${index}"}"Update Field</button>
+                    <button class="btn btn-primary" data-action="updateField" data-params='{"raw":"${index}"}"Update Field</button>
                 </div>
             </div>`;
 	}
@@ -5879,7 +5888,7 @@
                         ${types
 													.map(
 														(t) => `
-                            <div class="field-type-option" data-action="addField" data-params=""${t.type}""
+                            <div class="field-type-option" data-action="addField" data-params='{"raw":"${t.type}"}'
                                 <div class="type-name">${t.label}</div>
                                 <div class="type-desc">${t.desc}</div>
                             </div>
@@ -6919,7 +6928,7 @@
                             </div>
                             <div class="revision-summary">${escapeHtml(summary)}</div>
                             <div class="revision-actions">
-                                <button class="btn btn-sm btn-outline" data-action="restoreRevision" data-params="{"raw":""${escapeHtml(collectionName)}","${escapeHtml(entryId)}",${revId}"}"Restore</button>
+                                <button class="btn btn-sm btn-outline" data-action="restoreRevision" data-params='{"raw":"${escapeHtml(collectionName)}","${escapeHtml(entryId)}",${revId}"}"Restore</button>
                             </div>
                         </div>`;
 				});
@@ -6986,7 +6995,7 @@
 							</div>
 							<div class="revision-summary">${escapeHtml(summary)}</div>
 							<div class="revision-actions">
-								<button class="btn btn-sm btn-outline" data-action="restorePageRevision" data-params="{"raw":""${escapeHtml(pageSlug)}",${revId}"}"Restore</button>
+								<button class="btn btn-sm btn-outline" data-action="restorePageRevision" data-params='{"raw":"${escapeHtml(pageSlug)}",${revId}"}"Restore</button>
 							</div>
 						</div>`;
 				});
@@ -7102,7 +7111,7 @@
 			}
 
 			gridHtml += `
-                <div class="file-item" data-action="selectFileForField" data-params="{"raw":""${escapeHtml(fileUrl)}", "${escapeHtml(file.filename)}""}"
+                <div class="file-item" data-action="selectFileForField" data-params='{"raw":"${escapeHtml(fileUrl)}", "${escapeHtml(file.filename)}"}"
                     <div class="file-thumbnail">${thumbnailHtml}</div>
                     <div class="file-info">
                         <div class="file-name" title="${escapeHtml(file.filename)}">${escapeHtml(file.filename)}</div>
@@ -7223,7 +7232,7 @@
 		return `<div class="structure-block" data-index="${index}">
             <div class="structure-block-header">
                 <span>Block ${index + 1}</span>
-                <button type="button" class="structure-remove-btn" data-action="removeStructureBlock" data-params="{"raw":""${escapeHtml(fieldName)}", ${index}"}" title="remove block"×</button>
+                <button type="button" class="structure-remove-btn" data-action="removeStructureBlock" data-params='{"raw":"${escapeHtml(fieldName)}", ${index}"}" title="remove block"×</button>
             </div>
             <div class="structure-block-content">
                 ${fieldsHtml}
@@ -7626,7 +7635,7 @@
                     </div>
                     <div class="modal-footer">
                         <button class="btn btn-outline" data-action="closeCollectionSettings"Cancel</button>
-                        <button class="btn btn-primary" data-action="saveCollectionSettings" data-params=""${escapeHtml(name)}""Save Settings</button>
+                        <button class="btn btn-primary" data-action="saveCollectionSettings" data-params='{"raw":"${escapeHtml(name)}"}'Save Settings</button>
                     </div>
                 </div>
             </div>`,
@@ -7687,7 +7696,7 @@
                             ${date ? `<span>Date: ${escapeHtml(date)}</span>` : ""}
                         </div>
                         <div class="lightbox-actions">
-                            <button class="btn btn-sm btn-outline" data-action="copyUrl" data-params="{"raw":""${escapeHtml(url)}", this"}"
+                            <button class="btn btn-sm btn-outline" data-action="copyUrl" data-params='{"raw":"${escapeHtml(url)}", this"}"
                                 ${icon("copy", 14)}
                                 Copy URL
                             </button>
@@ -7818,7 +7827,7 @@
 		const cardsHtml = presets
 			.map(
 				([key, preset]) => `
-            <div class="preset-card" data-action="loadPreset" data-params=""${key}""
+            <div class="preset-card" data-action="loadPreset" data-params='{"raw":"${key}"}'
                 <h4>${escapeHtml(preset.title)}</h4>
                 <p>${escapeHtml(preset.description)}</p>
                 <span class="preset-field-count">${preset.fields.length} fields</span>
@@ -7961,7 +7970,7 @@
                             <td>
                                 <div class="page-actions">
                                     ${store.can("entry.edit") ? `<a href="#/collections/${escapeHtml(collectionName)}/entries/${escapeHtml(entryId)}" class="btn btn-sm btn-outline">Edit</a>` : ""}
-                                    ${store.can("entry.delete") ? `<button class="btn btn-sm btn-danger" data-action="deleteEntry" data-params="{"raw":""${escapeHtml(collectionName)}","${escapeHtml(entryId)}""}"Delete</button>` : ""}
+                                    ${store.can("entry.delete") ? `<button class="btn btn-sm btn-danger" data-action="deleteEntry" data-params='{"raw":"${escapeHtml(collectionName)}","${escapeHtml(entryId)}"}"Delete</button>` : ""}
                                 </div>
                             </td>
                         </tr>`;
@@ -8100,6 +8109,7 @@
 			return;
 		}
 
+		switcher.classList.remove("is-hidden");
 		switcher.style.display = "inline-block";
 		renderLocaleDropdown();
 
@@ -8109,8 +8119,8 @@
 			btn.addEventListener("click", (e) => {
 				e.stopPropagation();
 				const dropdown = switcher.querySelector(".locale-switcher-dropdown");
-				const isOpen = dropdown.style.display !== "none";
-				dropdown.style.display = isOpen ? "none" : "block";
+				const isOpen = !dropdown.classList.contains("is-hidden");
+				dropdown.classList.toggle("is-hidden", !isOpen);
 				btn.setAttribute("aria-expanded", String(!isOpen));
 			});
 		}
@@ -8119,7 +8129,7 @@
 		document.addEventListener("click", (e) => {
 			if (!switcher.contains(e.target)) {
 				const dropdown = switcher.querySelector(".locale-switcher-dropdown");
-				if (dropdown) dropdown.style.display = "none";
+				if (dropdown) dropdown.classList.add("is-hidden");
 				btn?.setAttribute("aria-expanded", "false");
 			}
 		});
@@ -8223,11 +8233,10 @@
 		const isLoggedIn = window.cms_is_logged_in === true;
 		const username = window.cms_username || "";
 
-		// Load locales and translations first (required for both login and app)
-		await store.loadLocales();
-		await store.loadTranslations(store.get("currentLocale"));
-
 		if (isLoggedIn && username) {
+			// Load locales and translations (requires authentication)
+			await store.loadLocales();
+			await store.loadTranslations(store.get("currentLocale"));
 			showApp(username);
 			initGlobalSearch();
 			initLocaleSwitcher();
@@ -8259,11 +8268,11 @@
 
 			titleEl.textContent = title;
 			msgEl.textContent = message;
-			dialog.style.display = "flex";
+			dialog.classList.remove("is-hidden");
 			cancelBtn.focus();
 
 			const cleanup = () => {
-				dialog.style.display = "none";
+				dialog.classList.add("is-hidden");
 				okBtn.removeEventListener("click", onOk);
 				cancelBtn.removeEventListener("click", onCancel);
 				triggerEl?.focus();
@@ -8350,12 +8359,12 @@
 					const res = await api.search(query);
 					if (res.success && res.data?.results) {
 						renderSearchResults(res.data.results, searchResults);
-						searchResults.style.display = "block";
+						searchResults.classList.remove("is-hidden");
 					} else {
-						searchResults.style.display = "none";
+						searchResults.classList.add("is-hidden");
 					}
 				} catch (err) {
-					searchResults.style.display = "none";
+					searchResults.classList.add("is-hidden");
 				}
 			}, 300);
 		});
@@ -8363,7 +8372,7 @@
 		searchInput.addEventListener("blur", () => {
 			// Delay hiding to allow click on results
 			setTimeout(() => {
-				searchResults.style.display = "none";
+				searchResults.classList.add("is-hidden");
 				searchResultIndex = -1;
 			}, 150);
 		});
@@ -8505,7 +8514,7 @@
                         <strong>Update available!</strong> Version ${escapeHtml(data.latest_version)} is available.
                         <br><small>Current: ${escapeHtml(data.current_version)}</small>
                         <br><br>
-                        <button class="btn btn-primary" data-action="downloadUpdate" data-params=""${escapeHtml(data.latest_version)}""Download Update</button>
+                        <button class="btn btn-primary" data-action="downloadUpdate" data-params='{"raw":"${escapeHtml(data.latest_version)}"}'Download Update</button>
                     </div>
                 `;
 			} else {
@@ -8531,7 +8540,7 @@
                 <div class="alert alert-info">
                     Update downloaded. Ready to apply.
                     <br><br>
-                    <button class="btn btn-primary" data-action="applyUpdate" data-params=""${escapeHtml(version)}""Apply Update</button>
+                    <button class="btn btn-primary" data-action="applyUpdate" data-params='{"raw":"${escapeHtml(version)}"}'Apply Update</button>
                 </div>
             `;
 		} catch (err) {
@@ -8614,13 +8623,13 @@
                                     ${
 																			isActive
 																				? `
-                                        <button class="btn btn-sm btn-outline" data-action="deactivatePlugin" data-params=""${escapeHtml(p.slug)}""Deactivate</button>
+                                        <button class="btn btn-sm btn-outline" data-action="deactivatePlugin" data-params='{"raw":"${escapeHtml(p.slug)}"}'Deactivate</button>
                                     `
 																				: `
-                                        <button class="btn btn-sm btn-primary" data-action="activatePlugin" data-params=""${escapeHtml(p.slug)}"" ${!isCompatible ? "disabled" : ""}Activate</button>
+                                        <button class="btn btn-sm btn-primary" data-action="activatePlugin" data-params='{"raw":"${escapeHtml(p.slug)}"}' ${!isCompatible ? "disabled" : ""}Activate</button>
                                     `
 																		}
-                                    <button class="btn btn-sm btn-danger" data-action="deletePlugin" data-params="{"raw":""${escapeHtml(p.slug)}", "${escapeHtml(p.name)}""}"Delete</button>
+                                    <button class="btn btn-sm btn-danger" data-action="deletePlugin" data-params='{"raw":"${escapeHtml(p.slug)}", "${escapeHtml(p.name)}"}"Delete</button>
                                 </div>
                             </div>
                             ${p.description ? `<p class="plugin-description">${escapeHtml(p.description)}</p>` : ""}
@@ -8737,6 +8746,12 @@
 			}, 100);
 		}
 
+		// Default route: redirect "/" → "/dashboard" so the panel never
+		// shows a blank content area after a page reload without a hash.
+		router.register("/", async () => {
+			router.navigate("/dashboard");
+		});
+
 		router.register("/dashboard", async () => {
 			setActiveNav("dashboard");
 			pageTitle.textContent = i18n.t("page.dashboard");
@@ -8842,8 +8857,10 @@
 			init();
 		});
 	} else {
-		// DOM already ready — run initRoutes synchronously first
-		initRoutes();
-		init();
+		// DOM already ready — run initRoutes first (awaited!), then init
+		(async () => {
+			await initRoutes();
+			init();
+		})();
 	}
 })();

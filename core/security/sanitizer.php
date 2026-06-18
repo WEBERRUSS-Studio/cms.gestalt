@@ -80,13 +80,12 @@ class Sanitizer
                 $config->set('HTML.DefinitionID', 'gestalt_sanitizer');
                 $config->set('HTML.DefinitionRev', 1);
 
-                // Allowed URL schemes
+                // Allowed URL schemes — data: URIs blocked (XSS vector via data:text/html or data:svg with script)
                 $config->set('URI.AllowedSchemes', [
                     'http' => true,
                     'https' => true,
                     'mailto' => true,
                     'tel' => true,
-                    'data' => true,
                 ]);
 
                 // Safe iframe for YouTube/Vimeo

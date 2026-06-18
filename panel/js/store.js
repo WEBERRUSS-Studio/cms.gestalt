@@ -38,64 +38,19 @@ class Store {
 
 		this.listeners = [];
 
-		// PB-1: Entry cache for translation data (collection → Map of entryId/locale → data)
-		this._entryCache = {};
+		// PB-1: Entry cache for translation data (Map: collectionName → Map of entryId/locale → data)
+		this._entryCache = new Map();
 
-		this.permissions = {
-			admin: [
-				"page.view",
-				"page.edit",
-				"page.create",
-				"page.delete",
-				"collection.view",
-				"collection.edit",
-				"collection.create",
-				"collection.delete",
-				"entry.view",
-				"entry.edit",
-				"entry.create",
-				"entry.delete",
-				"file.view",
-				"file.edit",
-				"file.create",
-				"file.delete",
-				"site.settings",
-				"user.manage",
-				"cache.clear",
-			],
-			redakteur: [
-				"page.view",
-				"page.edit",
-				"page.create",
-				"page.delete",
-				"collection.view",
-				"entry.view",
-				"entry.edit",
-				"entry.create",
-				"entry.delete",
-				"file.view",
-				"file.edit",
-				"file.create",
-				"file.delete",
-			],
-			editor: [
-				"page.view",
-				"page.edit",
-				"collection.view",
-				"entry.view",
-				"entry.edit",
-				"entry.create",
-			],
-			user: ["page.view", "collection.view", "entry.view"],
-		};
+		// Permissions from PHP (single source of truth) — window.cms_permissions set by server
+		this.permissions = window.cms_permissions || [];
 	}
 
 	/** Check if current user has a permission. */
 	can(permission) {
-		const role = this.state.role || "user";
-		if (role === "admin") return true;
-		const perms = this.permissions[role] || [];
-		return perms.includes(permission);
+		// Admin has all permissions
+		if (this.state.role === "admin") return true;
+		// Permissions are now a flat array from PHP (single source of truth)
+		return this.permissions.includes(permission);
 	}
 
 	get(key) {
@@ -617,19 +572,20 @@ class Store {
 
 		// PB-1: Check cache first
 		const cacheKey = entryId + "/" + currentLocale;
-		if (this._entryCache[collectionName]?.has(cacheKey)) {
-			const cached = this._entryCache[collectionName].get(cacheKey);
+		const collectionCache = this._entryCache.get(collectionName);
+		if (collectionCache?.has(cacheKey)) {
+			const cached = collectionCache.get(cacheKey);
 			// Move to end for LRU
-			this._entryCache[collectionName].delete(cacheKey);
-			this._entryCache[collectionName].set(cacheKey, cached);
+			collectionCache.delete(cacheKey);
+			collectionCache.set(cacheKey, cached);
 
 			const defaultCacheKey = entryId + "/" + defaultLocale;
 			let defaultEntry = null;
 			if (
 				currentLocale !== defaultLocale &&
-				this._entryCache[collectionName]?.has(defaultCacheKey)
+				collectionCache.has(defaultCacheKey)
 			) {
-				defaultEntry = this._entryCache[collectionName].get(defaultCacheKey);
+				defaultEntry = collectionCache.get(defaultCacheKey);
 			}
 
 			this.update({
@@ -694,10 +650,10 @@ class Store {
 
 			// PB-1: Store in cache with LRU eviction
 			const MAX_CACHE = 10;
-			if (!this._entryCache[collectionName]) {
-				this._entryCache[collectionName] = new Map();
+			if (!this._entryCache.has(collectionName)) {
+				this._entryCache.set(collectionName, new Map());
 			}
-			const cacheMap = this._entryCache[collectionName];
+			const cacheMap = this._entryCache.get(collectionName);
 
 			// Evict oldest entries if over limit
 			while (cacheMap.size >= MAX_CACHE) {
@@ -771,10 +727,9 @@ class Store {
 			if (res.success) {
 				// PB-1: Invalidate cache on save
 				const currentLocale = this.state.currentLocale;
-				if (this._entryCache[collectionName]) {
-					this._entryCache[collectionName].delete(
-						entryId + "/" + currentLocale,
-					);
+				const collectionCache = this._entryCache.get(collectionName);
+				if (collectionCache) {
+					collectionCache.delete(entryId + "/" + currentLocale);
 				}
 				await this.loadCollection(collectionName);
 				this.set("loading", false);

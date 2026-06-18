@@ -10,6 +10,8 @@ describe("Store", () => {
 	let store;
 
 	beforeEach(() => {
+		// Mock window.cms_permissions (from PHP, single source of truth)
+		global.cms_permissions = ["page.view", "collection.view", "entry.view"];
 		store = new Store();
 		jest.clearAllMocks();
 	});
@@ -98,12 +100,32 @@ describe("Store", () => {
 	});
 
 	test("can checks role permissions", () => {
+		// Set redakteur permissions
+		global.cms_permissions = [
+			"page.view",
+			"page.edit",
+			"page.create",
+			"page.delete",
+			"collection.view",
+			"entry.view",
+			"entry.edit",
+			"entry.create",
+			"entry.delete",
+			"file.view",
+			"file.edit",
+			"file.create",
+			"file.delete",
+		];
+		store = new Store();
 		store.set("role", "redakteur");
 		expect(store.can("entry.create")).toBe(true);
 		expect(store.can("users.manage")).toBe(false);
 	});
 
 	test("can returns false for user without permission", () => {
+		// Set user permissions
+		global.cms_permissions = ["page.view", "collection.view", "entry.view"];
+		store = new Store();
 		store.set("role", "user");
 		expect(store.can("entries.create")).toBe(false);
 		expect(store.can("page.view")).toBe(true); // user has page.view
@@ -158,12 +180,10 @@ describe("Store", () => {
 	// ========================
 
 	test("loadPages sets pages on success", async () => {
-		global.api.getPages = jest
-			.fn()
-			.mockResolvedValue({
-				success: true,
-				data: { pages: [{ slug: "about" }] },
-			});
+		global.api.getPages = jest.fn().mockResolvedValue({
+			success: true,
+			data: { pages: [{ slug: "about" }] },
+		});
 
 		await store.loadPages();
 
@@ -183,12 +203,10 @@ describe("Store", () => {
 	});
 
 	test("loadCollections sets collections on success", async () => {
-		global.api.getCollections = jest
-			.fn()
-			.mockResolvedValue({
-				success: true,
-				data: { collections: [{ name: "posts" }] },
-			});
+		global.api.getCollections = jest.fn().mockResolvedValue({
+			success: true,
+			data: { collections: [{ name: "posts" }] },
+		});
 
 		await store.loadCollections();
 
@@ -211,8 +229,8 @@ describe("Store", () => {
 	// Test: Entry Cache
 	// ========================
 
-	test("has entry cache object", () => {
-		expect(store._entryCache).toEqual({});
+	test("has entry cache Map", () => {
+		expect(store._entryCache).toBeInstanceOf(Map);
 	});
 
 	test("loadEntry uses cache", async () => {
@@ -220,16 +238,15 @@ describe("Store", () => {
 		store.set("currentLocale", "en");
 		store.set("defaultLocale", "en");
 
-		// Pre-populate cache with correct key format
-		store._entryCache["posts"] = new Map();
-		store._entryCache["posts"].set("123/en", { id: "123", title: "Test" });
+		// Pre-populate cache with correct key format (Map-based)
+		const collectionCache = new Map();
+		collectionCache.set("123/en", { id: "123", title: "Test" });
+		store._entryCache.set("posts", collectionCache);
 
-		global.api.getEntry = jest
-			.fn()
-			.mockResolvedValue({
-				success: true,
-				data: { entry: { id: "123", title: "Test" } },
-			});
+		global.api.getEntry = jest.fn().mockResolvedValue({
+			success: true,
+			data: { entry: { id: "123", title: "Test" } },
+		});
 
 		await store.loadEntry("posts", "123");
 

@@ -18,7 +18,7 @@ Auth::requirePermission('entry.view');
 $request = Request::create();
 if ($request->method() !== 'GET') {
     http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'method not allowed.']);
+    jsonApiError('method not allowed.', 405);
     exit;
 }
 
@@ -187,24 +187,16 @@ try {
         }
     }
 
-    echo json_encode([
-        'success' => true,
-        'data' => [
-            'activities' => $paginated,
-            'pagination' => [
-                'current_page' => $page,
-                'per_page' => $limit,
-                'total' => $total,
-                'total_pages' => (int) ceil($total / $limit),
-            ],
-            'stats' => $stats,
+    jsonApiSuccess([
+        'activities' => $paginated,
+        'pagination' => [
+            'current_page' => $page,
+            'per_page' => $limit,
+            'total' => $total,
+            'total_pages' => (int) ceil($total / $limit),
         ],
+        'stats' => $stats,
     ]);
 } catch (\Exception $e) {
-    http_response_code(500);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Failed to retrieve activity log.',
-        'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
-    ]);
+    jsonApiError('Failed to retrieve activity log.', 500, defined('DEBUG') && DEBUG ? $e->getMessage() : null);
 }

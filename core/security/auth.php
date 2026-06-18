@@ -44,17 +44,39 @@ class Auth
         $isSecure = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'
             || isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https';
 
-        $basePath = defined('BASE_URL') && BASE_URL !== '/' ? BASE_URL : '/';
+        // Session cookie path MUST always be '/' so that panel, API, and frontend
+        // all share the same session. Using sub-paths (e.g. '/panel/', '/api/') causes
+        // the browser to send different cookies to different endpoints, breaking
+        // CSRF validation and authentication across requests.
+        //
+        // We use ini_set() to force PHP to include Path=/ in the Set-Cookie header.
+        // Without this, PHP omits the Path attribute (since / is the default), and
+        // browsers/curl fall back to the request URL's directory as the cookie path.
+        ini_set('session.cookie_path', '/');
 
         session_set_cookie_params([
             'lifetime' => 0,
-            'path' => $basePath,
+            'path' => '/',
             'secure' => $isSecure,
             'httponly' => true,
             'samesite' => $sameSite,
         ]);
 
         session_start();
+
+        // Force Path=/ in Set-Cookie header. PHP 8.x omits the Path attribute
+        // when it equals '/' (the default), causing browsers to fall back to the
+        // request URL's directory. Re-send the cookie with an explicit Path=/ to
+        // ensure panel, API, and frontend all share the same session.
+        $cookieParams = session_get_cookie_params();
+        header(
+            'Set-Cookie: ' . session_name() . '=' . session_id() . '; '
+            . 'Path=/' .
+            ($cookieParams['httponly'] ? '; HttpOnly' : '') .
+            ($cookieParams['secure'] ? '; Secure' : '') .
+            '; SameSite=' . $cookieParams['samesite'],
+            false
+        );
     }
 
     /**

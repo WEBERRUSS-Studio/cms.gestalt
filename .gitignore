@@ -70,3 +70,5 @@ build/
 docker-compose.override.yml
 # Local Pi runtime state
 .atl/
+.pi/
+.pi-lens/

@@ -296,6 +296,11 @@ p {
 	display: block;
 }
 
+/* Utility: hide elements (CSP-safe alternative to inline style="display:none;") */
+.is-hidden {
+	display: none !important;
+}
+
 /* ===================================
    Login Screen
    =================================== */

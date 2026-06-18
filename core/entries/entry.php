@@ -728,6 +728,7 @@ class Entry
 
     /**
      * Invalidate template caches for this entry.
+     * Uses targeted cache invalidation instead of O(n*m) file scanning.
      */
     protected function invalidateTemplateCaches(): void
     {
@@ -740,26 +741,25 @@ class Entry
             return;
         }
 
-        // Invalidate template caches for all entries in this collection
+        $slug = $this->slug();
+
+        // Invalidate all cache entries for this entry and collection
+        // This is O(1) per key instead of O(n*m) file scanning
+        $cache = cache();
+
+        // Entry-specific cache keys
+        $cache->forget('entry:' . $collectionName . ':' . $slug);
+        $cache->forget('entry:published:' . $collectionName . ':' . $slug);
+
+        // Collection cache keys
+        $cache->forget('collection:entries:' . $collectionName);
+        $cache->forget('collection:published:' . $collectionName);
+
+        // Template cache for this entry (all templates)
         $templateDir = defined('SITE_TEMPLATES_DIR') ? SITE_TEMPLATES_DIR : __DIR__ . '/../../site/templates';
         foreach (glob($templateDir . '/*.php') as $templateFile) {
             $templateKey = md5($templateFile);
-            // Pattern: template:{template_hash}:{entry_slug}
-            $pattern = 'template:' . $templateKey . ':*';
-            foreach (glob($templateDir . '/../../.cache/*.cache') as $cacheFile) {
-                $cacheContent = @file_get_contents($cacheFile);
-                if ($cacheContent === false) {
-                    continue;
-                }
-                $data = json_decode($cacheContent, true);
-                if ($data === null || !isset($data['value'])) {
-                    continue;
-                }
-                // Check if this cache entry is related to our collection
-                if (strpos($cacheFile, $collectionName) !== false) {
-                    @unlink($cacheFile);
-                }
-            }
+            $cache->forget('template:' . $templateKey . ':' . $slug);
         }
     }
 

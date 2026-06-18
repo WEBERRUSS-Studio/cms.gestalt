@@ -134,19 +134,34 @@ if ($image !== null) $data['image'] = trim($image);
 if ($tags !== null) $data['tags'] = trim($tags);
 if ($status !== null) $data['status'] = trim($status);
 
-// Add any additional custom fields from POST (blueprint-defined fields)
+// Build allowed field list from collection blueprint to prevent arbitrary field injection.
+$blueprint = $collection->blueprint();
+$allowedCustomFields = [];
+if ($blueprint) {
+    $blueprintFields = $blueprint->fields();
+    if (is_array($blueprintFields)) {
+        $allowedCustomFields = array_keys($blueprintFields);
+    }
+}
+
+// Add any additional custom fields from POST — whitelist against blueprint-defined fields only.
 $knownFields = ['collection', 'entryId', '_slug', 'title', 'date', 'slug', 'excerpt', 'content', 'image', 'tags', 'status', '_csrf_token', 'blueprint'];
 foreach ($_POST as $key => $value) {
-    if (!in_array($key, $knownFields) && !str_starts_with($key, '_')) {
-        if (is_array($value)) {
-            $data[$key] = $value;
+    if (in_array($key, $knownFields) || str_starts_with($key, '_')) {
+        continue;
+    }
+    // Only accept fields defined in the collection blueprint
+    if (!empty($allowedCustomFields) && !in_array($key, $allowedCustomFields)) {
+        continue;
+    }
+    if (is_array($value)) {
+        $data[$key] = $value;
+    } else {
+        $value = trim($value);
+        if (preg_match('/\b(html|content|body|markdown|richtext)\b/i', $key)) {
+            $data[$key] = Sanitizer::html($value);
         } else {
-            $value = trim($value);
-            if (preg_match('/\b(html|content|body|markdown|richtext)\b/i', $key)) {
-                $data[$key] = Sanitizer::html($value);
-            } else {
-                $data[$key] = Sanitizer::string($value, 65535);
-            }
+            $data[$key] = Sanitizer::string($value, 65535);
         }
     }
 }

@@ -121,27 +121,42 @@ class RateLimiter
     /**
      * Get the current client IP address.
      *
+     * Only trusts proxy headers when TRUSTED_PROXY is explicitly enabled.
+     * By default, uses REMOTE_ADDR to prevent IP spoofing via X-Forwarded-For.
+     *
      * @return string The client IP address.
      */
     private static function getClientIp(): string
     {
-        // Check for reverse proxy headers
-        $headers = [
-            'HTTP_CF_CONNECTING_IP',    // Cloudflare
-            'HTTP_X_FORWARDED_FOR',     // Load balancer/proxy
-            'HTTP_X_REAL_IP',           // Nginx
-        ];
+        // Only trust proxy headers when explicitly configured
+        // Otherwise attackers can spoof their IP via X-Forwarded-For headers
+        $trustProxy = defined('TRUSTED_PROXY') && TRUSTED_PROXY;
 
-        foreach ($headers as $header) {
-            if (!empty($_SERVER[$header])) {
-                // X-Forwarded-For can contain multiple IPs, take the first one
-                $ips = explode(',', $_SERVER[$header]);
-                return trim($ips[0]);
+        if ($trustProxy) {
+            $headers = [
+                'HTTP_CF_CONNECTING_IP',    // Cloudflare
+                'HTTP_X_REAL_IP',           // Nginx
+                'HTTP_X_FORWARDED_FOR',     // Load balancer/proxy
+            ];
+
+            foreach ($headers as $header) {
+                if (!empty($_SERVER[$header])) {
+                    // X-Forwarded-For can contain multiple IPs, take the first one
+                    $ips = explode(',', $_SERVER[$header]);
+                    return trim($ips[0]);
+                }
             }
         }
 
         return $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
     }
+
+    /**
+     * Directory where rate limit files are stored.
+     *
+     * @var string
+     */
+    protected static string $rateLimitDir;
 
     /**
      * Get current timestamps for a key (without modifying).
@@ -152,18 +167,14 @@ class RateLimiter
      */
     private static function getCurrentTimestamps(string $key, int $window): array
     {
+        self::initRateLimitDir();
+
         $now = time();
         $key = 'rate:' . $key;
         $timestamps = self::loadRateLimitData($key);
         $cutoff = $now - $window;
         return array_values(array_filter($timestamps, fn($t) => (int)$t > $cutoff));
     }
-    /**
-     * Directory where rate limit files are stored.
-     *
-     * @var string
-     */
-    protected static string $rateLimitDir;
 
     /**
      * Initialize the rate limiter directory.
@@ -220,13 +231,15 @@ class RateLimiter
     }
 
     /**
-     * Save rate limit data to file for a given key.
+     * Write timestamps to an already-open and locked file resource.
      *
-     * @param string $key The rate limit key.
-     * @param array<int> $timestamps Array of timestamps.
-     * @return bool True on success.
+     * Truncates the file, writes JSON-encoded timestamps, flushes, and closes the handle.
+     * After this call, the resource handle is closed and the flock is released.
+     *
+     * @param resource $resource An open file handle (opened with 'c+'), held under LOCK_EX.
+     * @param array<int> $timestamps Array of timestamps to write.
      */
-  private static function writeTimestamps(&$resource, array $timestamps): void
+    private static function writeTimestamps($resource, array $timestamps): void
     {
         ftruncate($resource, 0);
         fseek($resource, 0);
