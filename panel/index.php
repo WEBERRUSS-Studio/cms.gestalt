@@ -69,6 +69,7 @@ Headers::security();
 $nonce = Headers::getNonce();
 
 // Start session with secure cookie settings (requires gestalt\Auth)
+error_log("[DEBUG] Before Auth::startSession, session_status=" . session_status());
 Auth::startSession();
 
 // Initialize locale system for panel access
@@ -97,7 +98,7 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
 </head>
 <body>
     <!-- Login Screen -->
-    <div id="login-screen" class="screen">
+    <div id="login-screen" class="screen<?= Auth::check() ? ' is-hidden' : ' active' ?>">
         <div class="login-container">
             <div class="login-box">
                 <div class="login-logo">
@@ -126,7 +127,7 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
     </div>
 
     <!-- Main App -->
-    <div id="app" class="screen">
+    <div id="app" class="screen<?= Auth::check() ? ' active' : ' is-hidden' ?>">
         <a href="#content-area" class="skip-link">Skip to main content</a>
         <!-- Sidebar -->
         <aside class="sidebar">

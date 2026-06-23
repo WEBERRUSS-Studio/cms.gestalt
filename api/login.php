@@ -59,6 +59,24 @@ if (!RateLimiter::attempt($rateKey, 5, 300)) {
 $isAuthenticated = Auth::attempt($username, $password);
 
 if ($isAuthenticated) {
+    // Destroy old session cookie with subdirectory path to prevent dual-cookie conflict.
+    // The panel served via index.php previously set the session cookie with
+    // path=/gestalt-dev (or similar subdirectory). The API sets path=/.
+    // If both cookies coexist, PHP picks the wrong one → 401 on API calls.
+    // Fix: explicitly expire the old cookie with the subdirectory path.
+    $oldPath = defined('BASE_URL') && BASE_URL !== '/' ? BASE_URL : null;
+    if ($oldPath) {
+        $isSecure = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'
+            || isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https';
+        setcookie(session_name(), '', [
+            'expires' => time() - 3600,
+            'path' => $oldPath,
+            'secure' => $isSecure,
+            'httponly' => true,
+            'samesite' => defined('SESSION_SAMESITE') ? SESSION_SAMESITE : 'Lax',
+        ]);
+    }
+
     // Dispatch login event
     Events::dispatch('auth.login', Auth::user());
 

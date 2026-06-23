@@ -149,7 +149,7 @@ class Headers
         // Default nonce-based CSP policy
         $policy = "default-src 'self'; ";
         $policy .= "script-src 'self' 'nonce-{$nonce}'; ";
-        $policy .= "style-src 'self' 'nonce-{$nonce}' fonts.googleapis.com; ";
+        $policy .= "style-src 'self' 'nonce-{$nonce}' 'unsafe-inline' fonts.googleapis.com; ";
         $policy .= "img-src 'self' data:; ";
         $policy .= "font-src 'self' fonts.gstatic.com; ";
         $policy .= "connect-src 'self'; ";

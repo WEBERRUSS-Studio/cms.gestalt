@@ -8,7 +8,7 @@ class ApiClient {
 		// Fallback: derive from current pathname when window.BASE_URL is empty
 		// (happens when the panel is served under a subdirectory and PHP
 		// calculates the base path differently from the browser's URL).
-		if (typeof window !== "undefined" && window.BASE_URL) {
+		if (typeof window !== "undefined" && typeof window.BASE_URL === "string") {
 			this.base = window.BASE_URL;
 		} else {
 			try {
@@ -125,6 +125,7 @@ class ApiClient {
 		try {
 			const response = await fetch(url, {
 				...options,
+				credentials: "include",
 				headers: {
 					...headers,
 					"X-Requested-With": "XMLHttpRequest",
@@ -192,6 +193,7 @@ class ApiClient {
 		try {
 			const response = await fetch(this.path("/api/csrf-token.php"), {
 				method: "GET",
+				credentials: "include",
 				headers: { "X-Requested-With": "XMLHttpRequest" },
 			});
 			const data = await response.json();
@@ -456,9 +458,7 @@ class ApiClient {
 	// ── Activity ──────────────────────────────────────────────
 
 	async getActivityLog(page = 1, limit = 20) {
-		return this.get(
-			this.path(`/api/activity/index.php?page=${page}&limit=${limit}`),
-		);
+		return this.get(this.path("/api/activity/index.php"), { page, limit });
 	}
 
 	// ── Users ────────────────────────────────────────────────

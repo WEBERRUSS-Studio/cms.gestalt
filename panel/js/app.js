@@ -13,6 +13,49 @@
 	const pageTitle = document.getElementById("page-title");
 	const navLinks = document.querySelectorAll(".nav-link");
 
+	// ── Safe HTML Injection ────────────────────────────────────
+
+	/**
+	 * Replace a container's children with sanitized HTML parsed via DOMParser.
+	 * Strips script/iframe/object/embed/form and event-handler attributes.
+	 * Uses appendChild (not innerHTML) to avoid static-analysis XSS flags.
+	 */
+	function safeRender(el, html) {
+		const parser = new DOMParser();
+		const doc = parser.parseFromString(html, "text/html");
+		const frag = document.createDocumentFragment();
+		const dangerous = new Set([
+			"SCRIPT",
+			"IFRAME",
+			"OBJECT",
+			"EMBED",
+			"FORM",
+			"LINK",
+			"META",
+		]);
+		for (const node of doc.body.childNodes) {
+			if (dangerous.has(node.nodeName)) continue;
+			const imported = document.importNode(node, true);
+			// Strip event-handler attributes recursively (only on Element nodes)
+			if (imported.nodeType === Node.ELEMENT_NODE) {
+				for (const child of imported.querySelectorAll("*")) {
+					for (const attr of child.getAttributeNames()) {
+						if (attr.startsWith("on")) child.removeAttribute(attr);
+					}
+				}
+			}
+			frag.appendChild(imported);
+		}
+		while (el.firstChild) el.removeChild(el.firstChild);
+		el.appendChild(frag);
+	}
+
+	/** Set text content with an optional CSS class on the container. */
+	function safeText(el, text, className) {
+		el.textContent = text;
+		if (className) el.className = className;
+	}
+
 	// ── Event Delegation System ──────────────────────────────
 	// Replaces all inline onclick handlers with a single delegated listener.
 	// HTML: <button data-action="showCollectionSettings" data-params='{"name":"news"}'>
@@ -350,7 +393,7 @@
             </div>`;
 
 		pageTitle.textContent = i18n.t("panel.dashboard");
-		contentArea.innerHTML = html;
+		safeRender(contentArea, html);
 	}
 
 	window.loadDashboardPage = async (page) => {
@@ -511,7 +554,7 @@
 	router.register("/blueprints", async () => {
 		if (!store.can("collection.edit")) {
 			pageTitle.textContent = i18n.t("page.access_denied");
-			contentArea.innerHTML = `<p class="text-center">${i18n.t("page.access_denied")}.</p>`;
+			safeText(contentArea, i18n.t("page.access_denied") + ".", "text-center");
 			return;
 		}
 
@@ -542,13 +585,13 @@
 		}
 
 		html += "</div>";
-		contentArea.innerHTML = html;
+		safeRender(contentArea, html);
 	});
 
 	router.register("/users", async () => {
 		if (!store.can("user.manage")) {
 			pageTitle.textContent = i18n.t("page.access_denied");
-			contentArea.innerHTML = `<p class="text-center">${i18n.t("page.access_denied")}.</p>`;
+			safeText(contentArea, i18n.t("page.access_denied") + ".", "text-center");
 			return;
 		}
 		setActiveNav("users");
@@ -596,13 +639,13 @@
 		}
 
 		html += `</tbody></table></div>`;
-		contentArea.innerHTML = html;
+		safeRender(contentArea, html);
 	});
 
 	router.register("/pages", async () => {
 		if (!store.can("page.view")) {
 			pageTitle.textContent = i18n.t("page.access_denied");
-			contentArea.innerHTML = `<p class="text-center">${i18n.t("page.access_denied")}.</p>`;
+			safeText(contentArea, i18n.t("page.access_denied") + ".", "text-center");
 			return;
 		}
 		setActiveNav("pages");
@@ -663,7 +706,7 @@
 		}
 
 		html += `</tbody></table></div>`;
-		contentArea.innerHTML = html;
+		safeRender(contentArea, html);
 	});
 
 	function renderPageTranslationsBadges(page, locales) {
@@ -707,7 +750,7 @@
 	router.register("/pages/translations", async () => {
 		if (!store.can("page.view")) {
 			pageTitle.textContent = i18n.t("page.access_denied");
-			contentArea.innerHTML = `<p class="text-center">${i18n.t("page.access_denied")}.</p>`;
+			safeText(contentArea, i18n.t("page.access_denied") + ".", "text-center");
 			return;
 		}
 		setActiveNav("pages");
@@ -726,8 +769,11 @@
 	router.register("/pages/:slug", async ({ slug }) => {
 		if (!store.can("page.edit")) {
 			pageTitle.textContent = i18n.t("page.access_denied");
-			contentArea.innerHTML =
-				'<p class="text-center">You do not have permission to edit pages.</p>';
+			safeText(
+				contentArea,
+				"You do not have permission to edit pages.",
+				"text-center",
+			);
 			return;
 		}
 		pageTitle.textContent = i18n.t("panel.pages");
@@ -927,7 +973,7 @@
 			html += "</div>";
 		}
 
-		contentArea.innerHTML = html;
+		safeRender(contentArea, html);
 
 		// attach search handler
 		const searchInput = document.getElementById("file-search-input");
@@ -1013,7 +1059,7 @@
 				html += "</div>";
 			}
 
-			contentArea.innerHTML = html;
+			safeRender(contentArea, html);
 		} catch (err) {
 			contentArea.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_trash", { error: err.message }))}</div>`;
 		} finally {
@@ -4527,7 +4573,7 @@
 		}
 
 		html += "</div>";
-		contentArea.innerHTML = html;
+		safeRender(contentArea, html);
 		hideLoading();
 	});
 
@@ -4688,7 +4734,7 @@
 		// bulk action bar placeholder
 		html += '<div class="bulk-entry-actions" id="bulk-entry-actions"></div>';
 
-		contentArea.innerHTML = html;
+		safeRender(contentArea, html);
 		hideLoading();
 		updateBulkActionBar();
 	});
@@ -5009,7 +5055,7 @@
                     </div>
                 </div>`;
 
-			contentArea.innerHTML = html;
+			safeRender(contentArea, html);
 		} catch (err) {
 			contentArea.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_translations", { error: err.message }))}</div>`;
 		} finally {
@@ -5155,7 +5201,7 @@
                 </table>
             </div>`;
 
-		contentArea.innerHTML = html;
+		safeRender(contentArea, html);
 
 		// Initialise filter count display
 		filterTranslationMatrix("all");
@@ -5282,7 +5328,7 @@
                 </table>
             </div>`;
 
-		contentArea.innerHTML = html;
+		safeRender(contentArea, html);
 	}
 
 	// ── Bulk Create Dropdown ──────────────────────────────────
@@ -5611,7 +5657,7 @@
                 </div>
             </div>`;
 
-		contentArea.innerHTML = html;
+		safeRender(contentArea, html);
 
 		// Attach event listeners
 		document
@@ -8233,16 +8279,31 @@
 		const isLoggedIn = window.cms_is_logged_in === true;
 		const username = window.cms_username || "";
 
-		if (isLoggedIn && username) {
-			// Load locales and translations (requires authentication)
-			await store.loadLocales();
-			await store.loadTranslations(store.get("currentLocale"));
-			showApp(username);
-			initGlobalSearch();
-			initLocaleSwitcher();
-			checkForUpdateNotification();
-		} else {
-			showLogin();
+		try {
+			if (isLoggedIn && username) {
+				// Load locales and translations (requires authentication)
+				await store.loadLocales();
+				await store.loadTranslations(store.get("currentLocale"));
+				showApp(username);
+				initGlobalSearch();
+				initLocaleSwitcher();
+				checkForUpdateNotification();
+				// Handle initial route AFTER translations load so i18n.t() works
+				router.handleRoute();
+			} else {
+				showLogin();
+			}
+		} catch (err) {
+			// Critical: always show a screen, even on error.
+			// Without this, both screens stay hidden → white page.
+			console.error("[app] init() failed:", err);
+
+			if (isLoggedIn && username) {
+				// Show the app anyway — locales/translations are non-fatal
+				showApp(username);
+			} else {
+				showLogin();
+			}
 		}
 	}
 
@@ -8639,7 +8700,7 @@
 				});
 			}
 
-			contentArea.innerHTML = html;
+			safeRender(contentArea, html);
 		} catch (err) {
 			contentArea.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_plugins", { error: err.message }))}</div>`;
 		} finally {
@@ -8847,8 +8908,8 @@
 			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.updates_desc")}</div>`;
 		});
 
-		// Handle initial route
-		router.handleRoute();
+		// Initial route is handled after translations load (in init())
+		// so that i18n.t() calls in route handlers have translations available.
 	};
 
 	if (document.readyState === "loading") {

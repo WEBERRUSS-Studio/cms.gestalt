@@ -504,6 +504,11 @@ p {
 	min-height: 100vh;
 }
 
+#app.active {
+	display: flex;
+	min-height: 100vh;
+}
+
 /* Ensure body doesn't interfere with layout */
 body {
 	overflow-x: auto;

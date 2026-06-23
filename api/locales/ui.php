@@ -48,12 +48,14 @@ try {
 
     // Load fallback translations for missing keys
     $fallbackTranslations = [];
+    $fallbackFullTranslations = [];
     if ($locale !== $fallbackLocale) {
         $fallbackFile = SITE_DIR . '/translations/' . $fallbackLocale . '.json';
         if (file_exists($fallbackFile)) {
             $content = file_get_contents($fallbackFile);
             $decoded = json_decode($content, true);
             if (is_array($decoded)) {
+                $fallbackFullTranslations = $decoded;
                 foreach ($decoded as $key => $value) {
                     if (!isset($translations[$key])) {
                         $translations[$key] = $value;
@@ -85,11 +87,18 @@ try {
         }
     }
 
+    // Nest translations by locale code — i18n.js expects { locale: { key: value } }
+    $nestedTranslations = [];
+    $nestedTranslations[$locale] = $translations;
+    if ($locale !== $fallbackLocale && !empty($fallbackFullTranslations)) {
+        $nestedTranslations[$fallbackLocale] = $fallbackFullTranslations;
+    }
+
     Response::json([
         'success' => true,
         'data' => [
             'locale' => $locale,
-            'translations' => $translations,
+            'translations' => $nestedTranslations,
             'locales' => $locales,
             'default_locale' => $defaultLocale,
             'fallback_locale' => $fallbackLocale,

@@ -1,7 +1,8 @@
 {
   "dependencies": {
     "@juicesharp/rpiv-todo": "^1.19.1",
-    "pi-subagents": "^0.28.0"
+    "pi-subagents": "^0.28.0",
+    "puppeteer": "^25.1.0"
   },
   "devDependencies": {
     "jest": "^30.4.2",
