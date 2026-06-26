@@ -170,9 +170,10 @@ class Sanitizer
         $html = '<div class="_html_sanitizer_wrapper">' . $input . '</div>';
 
         $dom = new \DOMDocument('encoding="UTF-8"');
-        libxml_use_internal_errors(true);
+        $oldErrors = libxml_use_internal_errors(true);
         $dom->loadHTML($html, \LIBXML_HTML_NOIMPLIED | \LIBXML_HTML_NODEFDTD);
         libxml_clear_errors();
+        libxml_use_internal_errors($oldErrors);
 
         $wrapper = $dom->getElementsByTagName('div')->item(0);
         if ($wrapper === null) {

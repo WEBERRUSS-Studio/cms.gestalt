@@ -88,6 +88,25 @@
 				return;
 			}
 
+			// Action registry — only explicitly registered actions can be dispatched.
+			// This prevents arbitrary global function invocation via data-action attributes.
+			const actionRegistry = new Map();
+
+			/**
+			 * Register a handler for a data-action.
+			 * @param {string} name - Action name
+			 * @param {Function} handler - The handler function
+			 */
+			window.registerAction = (name, handler) => {
+				if (typeof handler !== "function") {
+					console.error(
+						`[app] registerAction: "${name}" handler must be a function`,
+					);
+					return;
+				}
+				actionRegistry.set(name, handler);
+			};
+
 			// Handle router.navigate actions
 			if (action === "router.navigate") {
 				const url = params.url || "";
@@ -97,8 +116,8 @@
 				return;
 			}
 
-			// Handle direct function calls
-			const handler = window[action];
+			// Look up in registry — only registered actions are allowed
+			const handler = actionRegistry.get(action);
 			if (typeof handler === "function") {
 				// Extract params: single "raw" key → pass value directly
 				// Multi-key object → spread as individual arguments
@@ -111,7 +130,7 @@
 					handler();
 				}
 			} else {
-				console.warn(`[app] Unknown action: ${action}`);
+				console.warn(`[app] Unknown or unregistered action: ${action}`);
 			}
 		} catch (err) {
 			console.error(`[app] Error dispatching action '${action}':`, err);
@@ -8911,6 +8930,109 @@
 		// Initial route is handled after translations load (in init())
 		// so that i18n.t() calls in route handlers have translations available.
 	};
+
+	// Auto-register all window functions as dispatchable actions.
+	// This populates the actionRegistry so data-action attributes work.
+	// Only whitelisted actions (not starting with "manual:") are registered.
+	const registeredActions = [
+		"activatePlugin",
+		"addBlockAt",
+		"addCustomLocale",
+		"addField",
+		"addOption",
+		"addStructureBlock",
+		"aiTranslatePage",
+		"applyUpdate",
+		"browseFiles",
+		"bulkCopyUrls",
+		"bulkCreateTranslations",
+		"bulkDeleteEntries",
+		"bulkDeleteFiles",
+		"bulkPublishEntries",
+		"bulkUnpublishEntries",
+		"cancelLoading",
+		"cancelRename",
+		"closeBlockPicker",
+		"closeCollectionSettings",
+		"closeCollectionWizard",
+		"closeCreateFolderModal",
+		"closeCreateUserModal",
+		"closeEditUserModal",
+		"closeFilePicker",
+		"closeLightbox",
+		"closeModal",
+		"closePresetModal",
+		"closeRevisionHistory",
+		"confirmFolderRename",
+		"confirmRename",
+		"copyUrl",
+		"createEntryTranslationFromEditor",
+		"createFolder",
+		"createUser",
+		"deactivatePlugin",
+		"deleteCollection",
+		"deleteEntry",
+		"deleteFile",
+		"deleteFolder",
+		"deletePage",
+		"deletePlugin",
+		"deleteTrashItem",
+		"deleteUserConfirm",
+		"downloadUpdate",
+		"duplicateBlock",
+		"duplicateCollection",
+		"duplicateEntry",
+		"editExistingTranslation",
+		"emptyTrashAll",
+		"filterTranslationMatrix",
+		"loadDashboardPage",
+		"loadPreset",
+		"navigateToFolder",
+		"openBlockImagePicker",
+		"openImageLightbox",
+		"openPageRevisionHistory",
+		"quickAddLocale",
+		"removeBlock",
+		"removeField",
+		"removeLocale",
+		"removeOption",
+		"removeStructureBlock",
+		"restorePageRevision",
+		"restoreRevision",
+		"restoreTrashItem",
+		"saveCollectionSettings",
+		"saveSiteSettings",
+		"selectField",
+		"selectFileForField",
+		"setCalloutVariant",
+		"setHeadingLevel",
+		"setPreviewWidth",
+		"showBlockMenu",
+		"showBlockPickerAt",
+		"showCollectionSettings",
+		"showCreateCollectionModal",
+		"showCreatePageModal",
+		"showCreateUserModal",
+		"showEditUserModal",
+		"startFolderRename",
+		"startRename",
+		"switchEntryLocale",
+		"switchPageLocale",
+		"switchPageToLocale",
+		"toggleBlockPreview",
+		"toggleQuickCreate",
+		"toggleSidebar",
+		"updateField",
+		"updateUser",
+		"wizardAddField",
+		"wizardNext",
+		"wizardRemoveField",
+	];
+	registeredActions.forEach((name) => {
+		if (typeof window[name] === "function") {
+			actionRegistry.set(name, window[name]);
+		}
+	});
 
 	if (document.readyState === "loading") {
 		document.addEventListener("DOMContentLoaded", async () => {

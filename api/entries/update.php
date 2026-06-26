@@ -30,14 +30,24 @@ if ($entryId === null) {
     exit;
 }
 $locale = $request->post('locale', null);
-$title = $request->post('title', null) !== null ? Sanitizer::string($request->post('title'), 255) : null;
+// Read each POST value once to avoid double-fetch and TOCTOU on $_POST mutation
+$postTitle = $request->post('title', null);
+$title = $postTitle !== null ? Sanitizer::string($postTitle, 255) : null;
 $date = $request->post('date', null);
-$slug = $request->post('slug', null) !== null ? Sanitizer::slug($request->post('slug')) : null;
-$excerpt = $request->post('excerpt', null) !== null ? Sanitizer::string($request->post('excerpt'), 500) : null;
-$content = $request->post('content', null) !== null ? Sanitizer::html($request->post('content')) : null;
-$image = $request->post('image', null) !== null ? Sanitizer::string($request->post('image'), 255) : null;
-$tags = $request->post('tags', null) !== null ? Sanitizer::string($request->post('tags'), 255) : null;
-$status = $request->post('status', null) !== null ? $request->post('status') : null;
+$postSlug = $request->post('slug', null);
+$slug = $postSlug !== null ? Sanitizer::slug($postSlug) : null;
+$postExcerpt = $request->post('excerpt', null);
+$excerpt = $postExcerpt !== null ? Sanitizer::string($postExcerpt, 500) : null;
+// Limit HTML content length to prevent memory exhaustion (1MB)
+$postContent = $request->post('content', null);
+$content = $postContent !== null ? Sanitizer::html($postContent, 1048576) : null;
+$postImage = $request->post('image', null);
+$image = $postImage !== null ? Sanitizer::string($postImage, 255) : null;
+$postTags = $request->post('tags', null);
+$tags = $postTags !== null ? Sanitizer::string($postTags, 255) : null;
+// Sanitize status to only allow known values
+$postStatus = $request->post('status', null);
+$status = in_array($postStatus, ['draft', 'published', 'archived'], true) ? $postStatus : null;
 
 // Validate locale if provided
 if ($locale !== null && $locale !== '') {

@@ -51,6 +51,8 @@ if (!defined('BASE_PATH')) {
 // Find the position of '/api/' in the script path and take everything before it.
 if (!defined('BASE_URL')) {
     $phpSelf = $_SERVER['PHP_SELF'] ?? '/api/index.php';
+    // Sanitize: only allow safe characters to prevent path traversal via PHP_SELF
+    $phpSelf = preg_replace('/[^a-zA-Z0-9_\/\.\-]/', '', $phpSelf);
     $apiPos = strpos($phpSelf, '/api/');
     $projectBase = ($apiPos !== false && $apiPos > 0) ? substr($phpSelf, 0, $apiPos) : '';
     define('BASE_URL', rtrim($projectBase, '/\\'));
@@ -98,6 +100,9 @@ if (!defined('DEBUG')) {
 
 // Start session with secure cookie settings
 Auth::startSession();
+
+// Reset security header state to prevent cross-request nonce leakage
+Headers::reset();
 
 // Set security headers
 Headers::security();
@@ -175,21 +180,26 @@ unset($gestaltApiAliases, $alias);
 if (!defined('RATE_LIMITING_DISABLED')) {
     $requestUri = $_SERVER['REQUEST_URI'] ?? '';
     $basePath = defined('BASE_URL') ? BASE_URL : '';
+    // Sanitize: strip non-safe characters to prevent path manipulation
+    $requestUri = preg_replace('/[^a-zA-Z0-9_\/\.\-\?&=%@]/', '', $requestUri);
     $path = str_replace($basePath, '', $requestUri);
-    
+    // Normalize: collapse multiple slashes, remove trailing slash
+    $path = preg_replace('#/+#', '/', $path);
+    $path = rtrim($path, '/');
+
     // Determine if this is a write operation
     $isWrite = in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['POST', 'PUT', 'PATCH', 'DELETE'], true);
-    
+
     // Skip rate limiting for endpoints that already have their own rate limiting
     $skipEndpoints = [
         '/api/login.php',
         '/api/logout.php',
     ];
-    
+
     if (!in_array($path, $skipEndpoints, true)) {
         $rateInfo = RateLimiter::check($path, $isWrite);
         RateLimiter::applyHeaders($rateInfo);
-        
+
         if (!$rateInfo['allowed']) {
             RateLimiter::handleExceeded($path);
         }

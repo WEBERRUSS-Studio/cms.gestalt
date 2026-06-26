@@ -249,7 +249,25 @@ class Validator
         if (empty($params)) return "The regex rule requires a pattern parameter.";
         $pattern = $params[0];
         if ($pattern[0] !== '/') $pattern = '/' . $pattern . '/';
-        return (@preg_match($pattern, (string)$value) !== 1) ? $this->getMessage($field, 'regex') : true;
+
+        // Prevent ReDoS: reject patterns with nested quantifiers (e.g., (a+)+, (a*)*)
+        // These patterns cause exponential backtracking on non-matching input.
+        if (preg_match('/\([^()]*[+*][^()]*\)[+*]/', $pattern)) {
+            return "The regex pattern for {$field} is too complex and may cause performance issues.";
+        }
+
+        // Limit pattern length to prevent DoS
+        if (strlen($pattern) > 512) {
+            return "The regex pattern for {$field} exceeds the maximum allowed length.";
+        }
+
+        $error = @preg_match($pattern, (string)$value);
+        if ($error === false) {
+            // Invalid regex — log and fail gracefully
+            Log::warning('Invalid regex in validator', ['pattern' => $pattern, 'field' => $field]);
+            return $this->getMessage($field, 'regex');
+        }
+        return $error !== 1 ? $this->getMessage($field, 'regex') : true;
     }
 
     protected function validateArray(string $field, mixed $value, array $params): bool|string

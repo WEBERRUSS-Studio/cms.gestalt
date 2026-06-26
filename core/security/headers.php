@@ -16,6 +16,16 @@ class Headers
     private static ?string $nonce = null;
 
     /**
+     * Reset static state at the start of each request.
+     * Call this from bootstrap to prevent nonce leakage across requests
+     * in persistent PHP workers (PHP-FPM, Swoole, etc.).
+     */
+    public static function reset(): void
+    {
+        self::$nonce = null;
+    }
+
+    /**
      * Set security headers on the current response.
      *
      * Headers set:
@@ -66,6 +76,9 @@ class Headers
      */
     public static function security(): void
     {
+        // Ensure nonce is fresh for this request (prevents cross-request leakage)
+        self::$nonce = null;
+
         // X-Content-Type-Options: Prevents MIME type sniffing
         header('X-Content-Type-Options: nosniff');
 
