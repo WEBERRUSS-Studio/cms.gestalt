@@ -17,22 +17,12 @@ use gestalt\Locale;
 if (!defined('BASE_PATH')) {
     define('BASE_PATH', dirname(__DIR__));
 }
-// Calculate the panel's base URL from REQUEST_URI (most reliable under mod_rewrite).
-// REQUEST_URI contains the full URL path as requested by the browser,
-// e.g. '/cms-latest/panel/' or '/cms-latest/panel/index.php'.
-// Strip query string, then take dirname to get the directory.
-// IMPORTANT: dirname('/cms-latest/panel/') returns '/cms-latest' (wrong!),
-// so we append a dummy filename when the URI ends with '/' first.
+// Calculate the panel's base URL from REQUEST_URI.
+// We want to strip 'index.php' and any trailing slash to get the directory path.
 $requestUri = explode('?', $_SERVER['REQUEST_URI'] ?? '/panel/')[0];
-if (substr($requestUri, -1) === '/') {
-    $requestUri .= 'index.php';
-}
-$webPath = dirname($requestUri);
-// Use $panelBaseUrl instead of BASE_URL constant because the main index.php
-// may have already defined BASE_URL to the project root (e.g. '/cms-latest')
-// and PHP constants cannot be redefined. The panel needs its own directory
-// (e.g. '/cms-latest/panel') so that asset paths resolve correctly.
-$panelBaseUrl = ($webPath === '/') ? '' : $webPath;
+$panelBaseUrl = preg_replace('/\/index\.php$/', '', $requestUri);
+$panelBaseUrl = rtrim($panelBaseUrl, '/');
+
 // $projectBaseUrl is the project root (strip '/panel' from panel URL).
 // Used for API calls and links to the frontend site.
 $projectBaseUrl = str_replace('/panel', '', $panelBaseUrl);
@@ -42,7 +32,7 @@ $projectBaseUrl = str_replace('/panel', '', $panelBaseUrl);
 if (!defined('BASE_URL')) {
     define('BASE_URL', $projectBaseUrl);
 }
-unset($requestUri, $webPath);
+unset($requestUri);
 if (!defined('CONTENT_DIR')) {
     define('CONTENT_DIR', BASE_PATH . '/content');
 }
@@ -241,7 +231,7 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
         window.cms_permissions       = <?= json_encode(Auth::getPermissions($userRole)) ?>;
     </script>
     <script nonce="<?= $nonce ?>" src="<?= htmlspecialchars($panelBaseUrl . '/assets/lucide.min.js', ENT_QUOTES | ENT_HTML5) ?>"></script>
-    <script nonce="<?= $nonce ?>" src="js/marked.min.js"></script>
+    <script nonce="<?= $nonce ?>" src="<?= htmlspecialchars($panelBaseUrl . '/js/marked.min.js', ENT_QUOTES | ENT_HTML5) ?>"></script>
     <?php foreach (['api', 'i18n', 'store', 'router', 'icons', 'theme', 'app'] as $js): ?>
     <script nonce="<?= $nonce ?>" src="<?= htmlspecialchars($panelBaseUrl . '/js/' . $js . '.js?v=' . filemtime(__DIR__ . '/js/' . $js . '.js'), ENT_QUOTES | ENT_HTML5) ?>"></script>
     <?php endforeach; ?>
