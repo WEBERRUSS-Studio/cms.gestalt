@@ -1,11 +1,26 @@
 {
-  "dependencies": {
-    "@juicesharp/rpiv-todo": "^1.19.1",
-    "pi-subagents": "^0.28.0",
-    "puppeteer": "^25.1.0"
+  "scripts": {
+    "build": "webpack --mode production --config webpack.config.js",
+    "install": "npm install && npm audit fix --force",
+    "start": "webpack serve --mode development --open --devMedium --progress --watch",
+    "test": "phpunit tests",
+    "test-watch": "php vendor/bin/phpunit --test-suites=Core --full-console",
+    "watch": "npm run serve -- --watch --no-open --no-progress"
   },
-  "devDependencies": {
-    "jest": "^30.4.2",
-    "jest-environment-jsdom": "^30.4.1"
+  "description": "Gestalt CMS",
+  "name": "gestalt",
+  "type": "commonjs",
+  "version": "0.0.1",
+  "homepage": "http://localhost/gestalt/",
+  "license": "MIT",
+  "main": "dist/bundled.js",
+  "publish": {
+    "fixed": true,
+    "name": "gestalt-admin",
+    "react": false
+  },
+  "typings": {
+    "definition": "ts/index.d.ts",
+    "type": "module"
   }
 }
