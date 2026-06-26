@@ -438,13 +438,31 @@ class Blueprint
                 continue;
             }
 
-            // Type-specific validation
-            $errors = array_merge($errors, $this->validateField($name, $field, $value));
+            // Type-specific validation — returns indexed array of error messages
+            $fieldErrors = $this->validateField($name, $field, $value);
+            if (!empty($fieldErrors)) {
+                // Prefix each error with the field name for consistent format
+                foreach ($fieldErrors as $err) {
+                    $errors[$name][] = $err;
+                }
+            }
+        }
+
+        // Normalize: convert nested arrays to flat indexed array for consistency
+        $normalized = [];
+        foreach ($errors as $field => $messages) {
+            if (is_array($messages)) {
+                foreach ($messages as $msg) {
+                    $normalized[] = "{$field}: {$msg}";
+                }
+            } else {
+                $normalized[] = $messages;
+            }
         }
 
         return [
-            'valid'  => empty($errors),
-            'errors' => $errors,
+            'valid'  => empty($normalized),
+            'errors' => $normalized,
         ];
     }
 

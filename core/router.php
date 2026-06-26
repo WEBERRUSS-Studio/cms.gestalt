@@ -131,8 +131,17 @@ class Router
         $indexPhp = $panelDir . '/index.php';
         if (file_exists($indexPhp)) {
             ob_start();
-            require_once $indexPhp;
-            return Response::html(ob_get_clean());
+            try {
+                require_once $indexPhp;
+                $output = ob_get_clean();
+                return Response::html($output ?: '');
+            } catch (\Throwable $e) {
+                if (ob_get_level() > 0) {
+                    ob_end_clean();
+                }
+                Log::error('Panel render failed', ['file' => $indexPhp, 'error' => $e->getMessage()]);
+                return Response::html('<h1>Panel error</h1>', 500);
+            }
         }
 
         // Fallback to static HTML

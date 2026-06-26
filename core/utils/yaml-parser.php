@@ -13,6 +13,8 @@ namespace gestalt\utils;
  */
 class YamlParser
 {
+    /** Maximum nesting depth to prevent stack overflow on malformed YAML */
+    private const MAX_DEPTH = 64;
 
     /**
      * Parse a YAML string into an associative or indexed array.
@@ -50,7 +52,7 @@ class YamlParser
         }
 
         $pos = [0];
-        return self::parseBlock($lines, $pos, 0);
+        return self::parseBlock($lines, $pos, 0, 0);
     }
 
     /**
@@ -62,10 +64,16 @@ class YamlParser
      * @param array[] $lines Tokenized YAML lines with type, level, key/value fields.
      * @param int[]   $pos   Current position in the line array (passed by reference).
      * @param int     $level Target indentation level for this block.
+     * @param int     $depth Current recursion depth (for overflow protection).
      * @return array Parsed block as a PHP array.
      */
-    protected static function parseBlock(array $lines, array &$pos, int $level): array
+    protected static function parseBlock(array $lines, array &$pos, int $level, int $depth = 0): array
     {
+        // Prevent stack overflow on deeply nested/malformed YAML
+        if ($depth > self::MAX_DEPTH) {
+            return ['_truncation_error' => 'YAML nesting depth exceeded maximum (' . self::MAX_DEPTH . ')'];
+        }
+
         $result = [];
 
         if ($pos[0] >= count($lines)) {
@@ -93,7 +101,7 @@ class YamlParser
                 $pos[0]++;
             } elseif (!$isList && $line['type'] === 'key') {
                 $pos[0]++;
-                $result[$line['key']] = self::parseBlock($lines, $pos, $level + 1);
+                $result[$line['key']] = self::parseBlock($lines, $pos, $level + 1, $depth + 1);
             } else {
                 break;
             }

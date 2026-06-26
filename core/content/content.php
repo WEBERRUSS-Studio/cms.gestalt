@@ -114,6 +114,35 @@ class Content
     }
 
     /**
+     * Clone this content to a new locale.
+     *
+     * @param string $locale Target locale code.
+     * @return self New content instance for the target locale.
+     * @throws \RuntimeException If translation already exists.
+     */
+    public function cloneToLocale(string $locale): self
+    {
+        if ($this->hasTranslation($locale)) {
+            throw new \RuntimeException("Translation already exists for locale: {$locale}");
+        }
+
+        // Create new content instance for target locale
+        $newContent = new static($this->directory, $locale);
+
+        // Propagate stable ID for i18n stability
+        if ($this->has('___id')) {
+            $newContent->set('source_id', $this->get('___id'));
+        }
+
+        // Copy all fields
+        foreach ($this->fields as $key => $value) {
+            $newContent->set($key, $value);
+        }
+
+        return $newContent;
+    }
+
+    /**
      * Parse content from a file, supporting both YAML frontmatter and
      * the '=== fieldname' delimited format. YAML frontmatter (between
      * leading --- delimiters) is parsed first; === sections override
@@ -226,6 +255,11 @@ class Content
      */
     public function save(): bool
     {
+        // Ensure a stable identity exists for i18n stability
+        if (!$this->has('___id')) {
+            $this->set('___id', bin2hex(random_bytes(16)));
+        }
+
         $contentFile = $this->getContentFilePath();
 
         ksort($this->fields); // Ensure consistent ordering

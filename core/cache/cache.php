@@ -82,6 +82,10 @@ class Cache
      */
     protected function encodeValue(mixed $value): string
     {
+        // Objects that are not arrays/strings may not serialize well
+        if (is_object($value) && !is_scalar($value) && !is_array($value)) {
+            $value = (string)$value;
+        }
         return json_encode([
             '__type__' => get_debug_type($value),
             '__value__' => $value,
@@ -200,7 +204,7 @@ class Cache
 
         $content = @file_get_contents($cacheFile);
         if ($content === false) {
-            throw new \RuntimeException('Cannot read cache file: ' . $cacheFile);
+            return false; // unreadable/corrupt cache file — treat as miss
         }
 
         // Try JSON format first

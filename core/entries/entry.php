@@ -138,6 +138,27 @@ class Entry
             }
         }
 
+        // Secondary scan: If this entry has a stable ID, search for any file that references it as source_id.
+        // This prevents "orphaned" translations if the slug/filename changed.
+        if ($this->has('___id')) {
+            $id = $this->get('___id');
+            foreach (scandir($this->directory) as $file) {
+                if ($file === '.' || $file === '..') continue;
+                if (pathinfo($file, PATHINFO_EXTENSION) !== 'md') continue;
+
+                $filePath = $this->directory . '/' . $file;
+                $content = @file_get_contents($filePath);
+                if ($content && str_contains($content, "source_id: {$id}")) {
+                    $parsedFile = $this->parseFilename($file);
+                    if ($parsedFile['locale']) {
+                        $locales[] = $parsedFile['locale'];
+                    } else {
+                        $locales[] = config('locale.default_locale', 'en');
+                    }
+                }
+            }
+        }
+
         return array_values(array_unique($locales));
     }
 
@@ -197,10 +218,20 @@ class Entry
         // Create new entry with same fields (minus excluded ones)
         $newEntry = new static($this->directory, $newFilename, $this->collection, $locale);
 
+        // Propagate stable ID for i18n stability
+        if ($this->has('___id')) {
+            $newEntry->set('source_id', $this->get('___id'));
+        }
+
         foreach ($this->fields as $key => $value) {
             if (!in_array($key, $excludes, true)) {
                 $newEntry->fields[$key] = $value;
             }
+        }
+
+        // Save to disk to actually create the translation
+        if ($newEntry->save() === false) {
+            throw new \RuntimeException("Failed to create translation file for locale: {$locale}");
         }
 
         return $newEntry;
@@ -554,6 +585,11 @@ class Entry
 
     public function save(array $data = [], bool $skipValidation = false): bool|array
     {
+        // Ensure a stable identity exists for i18n stability
+        if (!$this->has('___id')) {
+            $this->set('___id', bin2hex(random_bytes(16)));
+        }
+
         // Validate data if provided (callers that pre-validate can pass $skipValidation = true)
         if (!$skipValidation && !empty($data)) {
             $validation = $this->validateFields($data);
@@ -586,7 +622,12 @@ class Entry
         $filePath = $this->getFilePath();
         $dir = dirname($filePath);
         if (!is_dir($dir)) {
-            if (!mkdir($dir, 0755, true)) {
+            try {
+                if (!mkdir($dir, 0755, true)) {
+                    return false;
+                }
+            } catch (\Throwable $e) {
+                Log::error('Failed to create entry directory', ['dir' => $dir, 'error' => $e->getMessage()]);
                 return false;
             }
         }
@@ -684,6 +725,7 @@ class Entry
         }
 
         $deleted = false;
+        $scanErrors = 0;
         foreach (scandir($this->directory) as $file) {
             if ($file === '.' || $file === '..') {
                 continue;
@@ -692,8 +734,18 @@ class Entry
                 $filePath = $this->directory . '/' . $file;
                 if (@unlink($filePath)) {
                     $deleted = true;
+                } else {
+                    $scanErrors++;
                 }
             }
+        }
+
+        if ($scanErrors > 0 && !$deleted) {
+            Log::warning('Failed to delete all entry variants', [
+                'directory' => $this->directory,
+                'filename' => $this->filename,
+                'scanErrors' => $scanErrors,
+            ]);
         }
 
         if ($deleted) {

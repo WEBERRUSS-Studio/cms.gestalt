@@ -62,6 +62,11 @@ class Search
     protected bool $publishedOnly = true;
 
     /**
+     * Maximum number of entries to scan (prevents memory exhaustion on large collections).
+     */
+    protected int $maxEntriesScanned = 10000;
+
+    /**
      * Programmatic filters from addFilter() or fromQuery().
      *
      * @var array<int, array{field: string, operator: string, value: mixed}>
@@ -201,6 +206,18 @@ class Search
     }
 
     /**
+     * Set the maximum number of entries to scan (prevents memory exhaustion).
+     *
+     * @param int $max Maximum entries to scan. Default 10000.
+     * @return self
+     */
+    public function maxEntriesScanned(int $max): self
+    {
+        $this->maxEntriesScanned = max(1, $max);
+        return $this;
+    }
+
+    /**
      * Add a programmatic filter.
      *
      * @param string $field The field name to filter on.
@@ -254,12 +271,22 @@ class Search
 
         $allResults = [];
         $totalHits = 0;
+        $entriesScanned = 0;
 
         foreach ($this->collections as $collection) {
             // Get published entries (and trashed if configured to include them)
             $entries = $collection->entries()->toArray();
 
             foreach ($entries as $entry) {
+                // Prevent memory exhaustion on very large collections
+                if ($entriesScanned >= $this->maxEntriesScanned) {
+                    Log::warning('Search aborted: max entries scanned reached', [
+                        'max' => $this->maxEntriesScanned,
+                        'scanned' => $entriesScanned,
+                    ]);
+                    break 2;
+                }
+                $entriesScanned++;
                 if (!$entry instanceof Entry) {
                     continue;
                 }

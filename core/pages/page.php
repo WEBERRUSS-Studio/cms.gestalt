@@ -134,6 +134,26 @@ class Page
             }
         }
 
+        // Secondary scan: If this page has a stable ID, search for any file that references it as source_id.
+        // This prevents "orphaned" translations if the slug/directory changed.
+        if ($this->content && $this->content->has('___id')) {
+            $id = $this->content->get('___id');
+            foreach (scandir($this->directory) as $file) {
+                if ($file === '.' || $file === '..') continue;
+                if (pathinfo($file, PATHINFO_EXTENSION) !== 'md') continue;
+
+                $filePath = $this->directory . '/' . $file;
+                $content = @file_get_contents($filePath);
+                if ($content && str_contains($content, "source_id: {$id}")) {
+                    if (preg_match('/^index\.([a-z]{2}(?:-[a-z]{2})?)\.md$/', $file, $match)) {
+                        $locales[] = $match[1];
+                    } elseif ($file === 'index.md') {
+                        $locales[] = config('locale.default_locale', 'en');
+                    }
+                }
+            }
+        }
+
         return array_values(array_unique($locales));
     }
 
@@ -164,20 +184,11 @@ class Page
             throw new \RuntimeException("Translation already exists for locale: {$locale}");
         }
 
-        // Read content from the current (source) locale file
-        $sourceFile = $this->getContentFilePath();
-        if (!file_exists($sourceFile)) {
-            throw new \RuntimeException("Source content file not found: {$sourceFile}");
-        }
-
-        $sourceContent = file_get_contents($sourceFile);
-        if ($sourceContent === false) {
-            throw new \RuntimeException("Failed to read source content file.");
-        }
-
-        // Write new locale file in the SAME directory (no new directory created)
-        $targetFile = $this->directory . '/index.' . $locale . '.md';
-        if (atomicFilePutContents($targetFile, rtrim($sourceContent) . "\n", LOCK_EX) === false) {
+        // Clone the current content to a new locale
+        $clonedContent = $this->content->cloneToLocale($locale);
+        
+        // Save the cloned content to disk
+        if ($clonedContent->save() === false) {
             throw new \RuntimeException("Failed to create translation file.");
         }
 
