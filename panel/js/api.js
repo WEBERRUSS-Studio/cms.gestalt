@@ -8,7 +8,7 @@ class ApiClient {
 		// Fallback: derive from current pathname when window.BASE_URL is empty
 		// (happens when the panel is served under a subdirectory and PHP
 		// calculates the base path differently from the browser's URL).
-		if (typeof window !== "undefined" && window.BASE_URL) {
+		if (typeof window !== "undefined" && typeof window.BASE_URL === "string") {
 			this.base = window.BASE_URL;
 		} else {
 			try {
@@ -123,13 +123,21 @@ class ApiClient {
 		}
 
 		try {
+			// AbortController for request timeout (30s default)
+			const controller = new AbortController();
+			const timeoutId = setTimeout(() => controller.abort(), 30000);
+
 			const response = await fetch(url, {
 				...options,
+				credentials: "include",
+				signal: controller.signal,
 				headers: {
 					...headers,
 					"X-Requested-With": "XMLHttpRequest",
 				},
 			});
+
+			clearTimeout(timeoutId);
 
 			// Read raw body first to detect empty responses
 			const rawBody = await response.text();
@@ -156,9 +164,10 @@ class ApiClient {
 				throw new Error(data.message || "Request failed");
 			}
 
-			// Handle unauthorized - redirect to login
+			// Handle unauthorized - redirect to login with return URL preserved
 			if (response.status === 401 && !url.includes("/login")) {
-				router.navigate("/login");
+				const currentPath = window.location.hash || window.location.pathname;
+				router.navigate(`/login?return=${encodeURIComponent(currentPath)}`);
 				throw new Error("Unauthorized");
 			}
 
@@ -192,6 +201,7 @@ class ApiClient {
 		try {
 			const response = await fetch(this.path("/api/csrf-token.php"), {
 				method: "GET",
+				credentials: "include",
 				headers: { "X-Requested-With": "XMLHttpRequest" },
 			});
 			const data = await response.json();
@@ -200,12 +210,19 @@ class ApiClient {
 				if (meta) {
 					meta.content = data.token;
 				}
+				return true;
 			}
 		} catch (error) {
 			console.error("Failed to refresh CSRF token:", error);
-			// Fallback: reload the page to get a fresh token
+			// Only reload on repeated failures — first attempt just retries
+			if (!this._csrfRetryAttempted) {
+				this._csrfRetryAttempted = true;
+				return false;
+			}
 			window.location.reload();
+			return false;
 		}
+		return false;
 	}
 
 	// ===================================
@@ -456,9 +473,7 @@ class ApiClient {
 	// ── Activity ──────────────────────────────────────────────
 
 	async getActivityLog(page = 1, limit = 20) {
-		return this.get(
-			this.path(`/api/activity/index.php?page=${page}&limit=${limit}`),
-		);
+		return this.get(this.path("/api/activity/index.php"), { page, limit });
 	}
 
 	// ── Users ────────────────────────────────────────────────

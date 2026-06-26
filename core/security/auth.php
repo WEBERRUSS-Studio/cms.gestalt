@@ -20,6 +20,30 @@ class Auth
     protected static ?array $user = null;
     
     /**
+     * Expire conflicting session cookies if installed in a subdirectory.
+     *
+     * If BASE_URL is not '/', browsers may store multiple session cookies
+     * (e.g. one for '/' and one for '/subdir/'). This can lead to PHP loading
+     * the wrong session, causing CSRF failures.
+     */
+    protected static function cleanupConflictingCookies(): void
+    {
+        $oldPath = defined('BASE_URL') && BASE_URL !== '/' ? BASE_URL : null;
+        if ($oldPath) {
+            $isSecure = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'
+                || isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https';
+            
+            setcookie(session_name(), '', [
+                'expires' => time() - 3600,
+                'path' => $oldPath,
+                'secure' => $isSecure,
+                'httponly' => true,
+                'samesite' => defined('SESSION_SAMESITE') ? SESSION_SAMESITE : 'Lax',
+            ]);
+        }
+    }
+
+    /**
      * Start the session with secure cookie settings.
      *
      * Configures secure cookie parameters BEFORE starting the session.
@@ -41,20 +65,45 @@ class Auth
         // Session is not active — configure secure params BEFORE starting
         $sameSite = defined('SESSION_SAMESITE') ? SESSION_SAMESITE : 'Lax';
 
+        // Resolve dual-cookie conflicts before session_start()
+        self::cleanupConflictingCookies();
+
         $isSecure = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'
             || isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https';
 
-        $basePath = defined('BASE_URL') && BASE_URL !== '/' ? BASE_URL : '/';
+        // Session cookie path MUST always be '/' so that panel, API, and frontend
+        // all share the same session. Using sub-paths (e.g. '/panel/', '/api/') causes
+        // the browser to send different cookies to different endpoints, breaking
+        // CSRF validation and authentication across requests.
+        //
+        // We use ini_set() to force PHP to include Path=/ in the Set-Cookie header.
+        // Without this, PHP omits the Path attribute (since / is the default), and
+        // browsers/curl fall back to the request URL's directory as the cookie path.
+        ini_set('session.cookie_path', '/');
 
         session_set_cookie_params([
             'lifetime' => 0,
-            'path' => $basePath,
+            'path' => '/',
             'secure' => $isSecure,
             'httponly' => true,
             'samesite' => $sameSite,
         ]);
 
         session_start();
+
+        // Force Path=/ in Set-Cookie header. PHP 8.x omits the Path attribute
+        // when it equals '/' (the default), causing browsers to fall back to the
+        // request URL's directory. Re-send the cookie with an explicit Path=/ to
+        // ensure panel, API, and frontend all share the same session.
+        $cookieParams = session_get_cookie_params();
+        header(
+            'Set-Cookie: ' . session_name() . '=' . session_id() . '; '
+            . 'Path=/' .
+            ($cookieParams['httponly'] ? '; HttpOnly' : '') .
+            ($cookieParams['secure'] ? '; Secure' : '') .
+            '; SameSite=' . $cookieParams['samesite'],
+            false
+        );
     }
 
     /**
@@ -370,9 +419,14 @@ class Auth
      * ARGON2ID is memory-hard and resistant to GPU/ASIC attacks.
      * Existing BCRYPT passwords are migrated transparently on login.
      */
-    public static function hash(string $password): string
+    public static function hash(string $password, array $options = []): string
     {
-        return password_hash($password, PASSWORD_ARGON2ID);
+        $defaultOptions = [
+            'memory_cost' => defined('PASSWORD_ARGON2ID_MEMORY_COST') ? constant('PASSWORD_ARGON2ID_MEMORY_COST') : 65536,
+            'time_cost' => defined('PASSWORD_ARGON2ID_TIME_COST') ? constant('PASSWORD_ARGON2ID_TIME_COST') : 4,
+            'threads' => defined('PASSWORD_ARGON2ID_THREADS') ? constant('PASSWORD_ARGON2ID_THREADS') : 1,
+        ];
+        return password_hash($password, PASSWORD_ARGON2ID, array_merge($defaultOptions, $options));
     }
 
     /**
@@ -395,7 +449,12 @@ class Auth
         }
 
         // For ARGON2ID or other algorithms, check if rehash is needed
-        return password_needs_rehash($hash, PASSWORD_ARGON2ID);
+        $options = [
+            'memory_cost' => defined('PASSWORD_ARGON2ID_MEMORY_COST') ? constant('PASSWORD_ARGON2ID_MEMORY_COST') : 65536,
+            'time_cost' => defined('PASSWORD_ARGON2ID_TIME_COST') ? constant('PASSWORD_ARGON2ID_TIME_COST') : 4,
+            'threads' => defined('PASSWORD_ARGON2ID_THREADS') ? constant('PASSWORD_ARGON2ID_THREADS') : 1,
+        ];
+        return password_needs_rehash($hash, PASSWORD_ARGON2ID, $options);
     }
 
     /**
@@ -445,8 +504,13 @@ class Auth
             $users[$targetIndex]['password_changed_at'] = time();
         }
 
-        $phpContent = "<?php\n\nreturn " . var_export($config, true) . ";\n";
-        if (!self::atomicFilePutContents($configFile, $phpContent)) {
+        try {
+            $phpContent = "<?php\n\nreturn " . var_export($config, true) . ";\n";
+            if (!self::atomicFilePutContents($configFile, $phpContent)) {
+                return false;
+            }
+        } catch (\Throwable $e) {
+            Log::error('Password migration failed', ['username' => $username, 'error' => $e->getMessage()]);
             return false;
         }
 

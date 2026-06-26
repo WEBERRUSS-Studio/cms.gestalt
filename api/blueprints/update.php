@@ -16,8 +16,7 @@ Auth::requirePermission('collection.edit');
 
 $request = Request::create();
 if ($request->method() !== 'POST') {
-    http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'method not allowed.']);
+    jsonApiError('method not allowed.', 405);
     exit;
 }
 
@@ -25,8 +24,7 @@ Csrf::require();
 
 // Rate limit: 30 attempts per 60 seconds
 if (!RateLimiter::attempt('blueprint-update', 30, 60)) {
-    http_response_code(429);
-    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
+    jsonApiError('Too many requests.', 429);
     exit;
 }
 
@@ -34,33 +32,18 @@ $name = Sanitizer::slug($request->post('collection', ''));
 $blueprintJson = $request->post('blueprint', null);
 
 if ($name === '') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Collection name is required.',
-        'errors'  => ['collection' => 'A collection name is required.'],
-    ]);
+    jsonApiError('Collection name is required.', 400, null, ['collection' => 'A collection name is required.']);
     exit;
 }
 
 if ($blueprintJson === null || !is_string($blueprintJson) || trim($blueprintJson) === '') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Blueprint data is required.',
-        'errors'  => ['blueprint' => 'Blueprint JSON is required.'],
-    ]);
+    jsonApiError('Blueprint data is required.', 400, null, ['blueprint' => 'Blueprint JSON is required.']);
     exit;
 }
 
 $decoded = json_decode($blueprintJson, true);
 if (json_last_error() !== JSON_ERROR_NONE || !is_array($decoded)) {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Invalid blueprint JSON.',
-        'errors'  => ['blueprint' => 'Blueprint must be valid JSON.'],
-    ]);
+    jsonApiError('Invalid blueprint JSON.', 400, null, ['blueprint' => 'Blueprint must be valid JSON.']);
     exit;
 }
 
@@ -68,8 +51,7 @@ try {
     $collection = Collection::findByName($name);
 
     if (!$collection) {
-        http_response_code(404);
-        echo json_encode(['success' => false, 'message' => 'Collection not found.']);
+        jsonApiError('Collection not found.', 404);
         exit;
     }
 
@@ -126,8 +108,7 @@ try {
     }
 
     if (atomicFilePutContents($fieldsFile, $yaml) === false) {
-        http_response_code(500);
-        echo json_encode(['success' => false, 'message' => 'Failed to save blueprint file.']);
+        jsonApiError('Failed to save blueprint file.', 500);
         exit;
     }
 
@@ -142,21 +123,12 @@ try {
     $collection = new Collection($name);
     $bp = $collection->blueprint();
 
-    echo json_encode([
-        'success' => true,
-        'message' => 'Blueprint updated successfully.',
-        'data'    => [
-            'collection' => $collection->name(),
-            'fieldCount' => $bp->count(),
-            'schema'     => $bp->export(),
-            'formSchema' => $bp->formSchema(),
-        ],
-    ]);
+    jsonApiSuccess([
+        'collection' => $collection->name(),
+        'fieldCount' => $bp->count(),
+        'schema'     => $bp->export(),
+        'formSchema' => $bp->formSchema(),
+    ], 'Blueprint updated successfully.');
 } catch (\Exception $e) {
-    http_response_code(500);
-    echo json_encode([
-        'success' => false,
-        'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
-        'error'   => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
-    ]);
+    jsonApiError(defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.', 500, defined('DEBUG') && DEBUG ? $e->getMessage() : null);
 }

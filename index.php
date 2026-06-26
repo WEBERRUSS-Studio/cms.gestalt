@@ -66,12 +66,14 @@ if (session_status() === PHP_SESSION_NONE) {
         || isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https';
 
     $sameSite = defined('SESSION_SAMESITE') ? SESSION_SAMESITE : 'Lax';
-    $basePath = defined('BASE_URL') && BASE_URL !== '/' ? BASE_URL : '/';
 
-    // Set secure cookie params BEFORE session_start()
+    // Session cookie path MUST always be '/' so that panel, API, and frontend
+    // all share the same session. Using sub-paths (e.g. '/gestalt-dev') causes
+    // the browser to send different cookies to different endpoints, breaking
+    // authentication across requests.
     session_set_cookie_params([
         'lifetime' => 0,
-        'path' => $basePath,
+        'path' => '/',
         'secure' => $isSecure,
         'httponly' => true,
         'samesite' => $sameSite,

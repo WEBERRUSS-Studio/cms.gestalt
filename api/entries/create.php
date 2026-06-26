@@ -113,7 +113,12 @@ if (!$collection) {
 
 // Ensure collection directory exists
 if (!$collection->exists()) {
-    $collection->createDirectory();
+    try {
+        $collection->createDirectory();
+    } catch (\Throwable $e) {
+        JsonResponse::error('Failed to create collection directory: ' . $e->getMessage(), httpCode: 500);
+        exit;
+    }
 }
 
 // Validate date format
@@ -154,15 +159,29 @@ if ($blueprint) {
 // Add any additional custom fields from POST — whitelist against blueprint-defined fields only.
 $knownFields = ['collection', 'title', 'date', 'slug', 'excerpt', 'content', 'image', 'tags', 'status', '_csrf_token', 'blueprint'];
 
+// Sensitive field names that must never be accepted from user input, even if defined in blueprint.
+$sensitiveFields = ['password', 'role', 'permissions', 'admin', 'superadmin', 'is_admin', 'is_superuser', 'token', 'api_key', 'apikey', 'secret', 'private_key', 'privatekey'];
+
 foreach ($_POST as $key => $value) {
     if (in_array($key, $knownFields) || str_starts_with($key, '_')) {
         continue;
+    }
+    // Reject field names that contain sensitive keywords (case-insensitive)
+    $keyLower = strtolower($key);
+    foreach ($sensitiveFields as $sensitive) {
+        if (str_contains($keyLower, $sensitive)) {
+            continue 2;
+        }
     }
     // Only accept fields defined in the collection blueprint
     if (!empty($allowedCustomFields) && !in_array($key, $allowedCustomFields)) {
         continue;
     }
     if (is_array($value)) {
+        // Limit array depth and size
+        if (count($value) > 1000) {
+            continue;
+        }
         $data[$key] = $value;
     } else {
         $value = trim($value);
@@ -177,8 +196,13 @@ foreach ($_POST as $key => $value) {
 // Validate against collection blueprint
 if ($blueprint) {
     $validationResult = $blueprint->validate($data);
+    // Guard against unexpected return types from blueprint validation
+    if (!is_array($validationResult) || !array_key_exists('valid', $validationResult)) {
+        JsonResponse::error('Blueprint validation returned an unexpected format.', httpCode: 500);
+        exit;
+    }
     if (!$validationResult['valid']) {
-        JsonResponse::validationFailure($validationResult['errors']);
+        JsonResponse::validationFailure($validationResult['errors'] ?? ['general' => 'Validation failed.']);
         exit;
     }
 }

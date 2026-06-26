@@ -16,6 +16,16 @@ class Headers
     private static ?string $nonce = null;
 
     /**
+     * Reset static state at the start of each request.
+     * Call this from bootstrap to prevent nonce leakage across requests
+     * in persistent PHP workers (PHP-FPM, Swoole, etc.).
+     */
+    public static function reset(): void
+    {
+        self::$nonce = null;
+    }
+
+    /**
      * Set security headers on the current response.
      *
      * Headers set:
@@ -66,6 +76,9 @@ class Headers
      */
     public static function security(): void
     {
+        // Ensure nonce is fresh for this request (prevents cross-request leakage)
+        self::$nonce = null;
+
         // X-Content-Type-Options: Prevents MIME type sniffing
         header('X-Content-Type-Options: nosniff');
 
@@ -124,7 +137,9 @@ class Headers
      */
     private static function generateNonce(): string
     {
-        self::$nonce = bin2hex(random_bytes(16));
+        if (self::$nonce === null) {
+            self::$nonce = bin2hex(random_bytes(16));
+        }
         return self::$nonce;
     }
 
@@ -147,7 +162,7 @@ class Headers
         // Default nonce-based CSP policy
         $policy = "default-src 'self'; ";
         $policy .= "script-src 'self' 'nonce-{$nonce}'; ";
-        $policy .= "style-src 'self' 'nonce-{$nonce}' fonts.googleapis.com; ";
+        $policy .= "style-src 'self' 'nonce-{$nonce}' 'unsafe-inline' fonts.googleapis.com; ";
         $policy .= "img-src 'self' data:; ";
         $policy .= "font-src 'self' fonts.gstatic.com; ";
         $policy .= "connect-src 'self'; ";

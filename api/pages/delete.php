@@ -30,15 +30,13 @@ Csrf::require();
 $slug = Sanitizer::slug($request->post('_slug', ''));
 
 if (empty($slug)) {
-    http_response_code(400);
-    echo json_encode(['success' => false, 'message' => 'Slug is required.']);
+    jsonApiError('Slug is required.', 400, ['slug' => 'A page slug is required.']);
     exit;
 }
 
 // Rate limit: 30 attempts per 60 seconds
 if (!RateLimiter::attempt('page-delete', 30, 60)) {
-    http_response_code(429);
-    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
+    jsonApiError('Too many requests.', 429);
     exit;
 }
 
@@ -46,18 +44,20 @@ $site = new Site();
 $page = $site->find($slug);
 
 if (!$page) {
-    http_response_code(404);
-    echo json_encode(['success' => false, 'message' => 'page not found.']);
+    jsonApiError('Page not found.', 404);
     exit;
 }
 
 // Delete the page
-$page->delete();
+$deleted = $page->delete();
+if (!$deleted) {
+    jsonApiError('Failed to delete page. Check file permissions.', 500);
+    exit;
+}
 
-// Dispatch event
-Events::dispatch('page.deleted', $slug);
+// Dispatch event with the Page object for consistency with other events
+Events::dispatch('page.deleted', $page);
 
-echo json_encode([
-    'success' => true,
-    'message' => 'page deleted successfully.'
+jsonApiSuccess([
+    'message' => 'Page deleted successfully.',
 ]);

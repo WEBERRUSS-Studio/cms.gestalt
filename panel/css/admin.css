@@ -296,6 +296,11 @@ p {
 	display: block;
 }
 
+/* Utility: hide elements (CSP-safe alternative to inline style="display:none;") */
+.is-hidden {
+	display: none !important;
+}
+
 /* ===================================
    Login Screen
    =================================== */
@@ -496,6 +501,11 @@ p {
    =================================== */
 #app {
 	display: none;
+	min-height: 100vh;
+}
+
+#app.active {
+	display: flex;
 	min-height: 100vh;
 }
 

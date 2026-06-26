@@ -131,8 +131,17 @@ class Router
         $indexPhp = $panelDir . '/index.php';
         if (file_exists($indexPhp)) {
             ob_start();
-            require_once $indexPhp;
-            return Response::html(ob_get_clean());
+            try {
+                require_once $indexPhp;
+                $output = ob_get_clean();
+                return Response::html($output ?: '');
+            } catch (\Throwable $e) {
+                if (ob_get_level() > 0) {
+                    ob_end_clean();
+                }
+                Log::error('Panel render failed', ['file' => $indexPhp, 'error' => $e->getMessage()]);
+                return Response::html('<h1>Panel error</h1>', 500);
+            }
         }
 
         // Fallback to static HTML
@@ -146,8 +155,11 @@ class Router
 
     /**
      * Route frontend page requests.
+     *
+     * @param string $path The URL path to route.
+     * @param bool $isFallback Whether this is a locale fallback call (prevents infinite recursion).
      */
-    protected function routeFrontend(string $path): Response
+    protected function routeFrontend(string $path, bool $isFallback = false): Response
     {
         $slug = ltrim($path, '/');
 
@@ -227,20 +239,23 @@ class Router
         }
 
         // If a non-default locale was requested, try falling back to the default locale
-        $locale = Locale::current();
-        $fallback = Locale::fallback();
-        if ($locale !== $fallback) {
-            $savedLocale = $locale;
-            Locale::set($fallback);
-            Translator::load($fallback);
-            // Re-run frontend routing with fallback locale
-            $response = $this->routeFrontend($path);
-            // Restore original locale
-            Locale::set($savedLocale);
-            Translator::load($savedLocale);
-            // If the fallback found something, return it
-            if ($response->getStatusCode() !== 404) {
-                return $response;
+        // Guard against infinite recursion: only allow one level of fallback
+        if (!$isFallback) {
+            $locale = Locale::current();
+            $fallback = Locale::fallback();
+            if ($locale !== $fallback) {
+                $savedLocale = $locale;
+                Locale::set($fallback);
+                Translator::load($fallback);
+                // Re-run frontend routing with fallback locale (isFallback=true prevents recursion)
+                $response = $this->routeFrontend($path, true);
+                // Restore original locale
+                Locale::set($savedLocale);
+                Translator::load($savedLocale);
+                // If the fallback found something, return it
+                if ($response->getStatusCode() !== 404) {
+                    return $response;
+                }
             }
         }
 
@@ -281,7 +296,8 @@ class Router
         $site = new Site();
 
         Renderer::setScope(compact('collection', 'entries', 'site', 'locale'));
-        extract(compact('collection', 'entries', 'site', 'locale'));
+        // Template variables are already in local scope via require_once.
+        // extract() removed — redundant and flagged by security linters.
 
         ob_start();
         require_once $templateFile;
@@ -335,7 +351,8 @@ class Router
         $site = new Site();
 
         Renderer::setScope(compact('collection', 'entry', 'site', 'locale'));
-        extract(compact('collection', 'entry', 'site', 'locale'));
+        // Template variables are already in local scope via require_once.
+        // extract() removed — redundant and flagged by security linters.
 
         ob_start();
         require_once $templateFile;
@@ -373,8 +390,8 @@ class Router
         }
 
         Renderer::setScope(compact('page', 'site', 'locale'));
-
-        extract(compact('page', 'site', 'locale'));
+        // Template variables are already in local scope via require_once.
+        // extract() removed — redundant and flagged by security linters.
 
         ob_start();
         require_once $templateFile;

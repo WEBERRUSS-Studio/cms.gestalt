@@ -320,6 +320,7 @@ if (!function_exists('atomicFilePutContents')) {
 
         $bytes = @fwrite($handle, $data);
         if ($bytes === false) {
+            @flock($handle, LOCK_UN);
             fclose($handle);
             @unlink($tmpFile);
             return false;
@@ -328,15 +329,19 @@ if (!function_exists('atomicFilePutContents')) {
         fflush($handle);
 
         if ($flags & LOCK_EX) {
-            flock($handle, LOCK_UN);
+            @flock($handle, LOCK_UN);
         }
 
         fclose($handle);
 
         // Atomic rename to target
         if (!@rename($tmpFile, $filename)) {
+            // Fallback: try copying if rename fails (cross-filesystem)
+            if (!@copy($tmpFile, $filename)) {
+                        @unlink($tmpFile);
+                        return false;
+            }
             @unlink($tmpFile);
-            return false;
         }
 
         // tempnam() creates files with 0600 — set group-readable permissions

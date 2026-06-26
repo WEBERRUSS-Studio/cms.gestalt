@@ -55,6 +55,9 @@ class Events
     /**
      * Dispatch an event to all registered listeners.
      *
+     * Each listener is wrapped in try/catch so a single failing
+     * listener does not abort the entire dispatch chain.
+     *
      * @param string $event Event name.
      * @param array $data Optional data to pass to listeners.
      * @return array Array of all listener results.
@@ -63,9 +66,14 @@ class Events
     {
         $results = [];
         foreach (self::$listeners[$event] ?? [] as $item) {
-            $result = call_user_func($item['listener'], $data);
-            if ($result !== null) {
-                $results[] = $result;
+            try {
+                $result = call_user_func($item['listener'], $data);
+                if ($result !== null) {
+                    $results[] = $result;
+                }
+            } catch (\Throwable $e) {
+                // Log but do not abort — one bad listener shouldn't break the request
+                error_log('[gestalt] Event listener failed: ' . $event . ' — ' . $e->getMessage());
             }
         }
 

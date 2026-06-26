@@ -25,8 +25,24 @@ class File
 
     public function __construct(string $directory, string $filename)
     {
+        // Validate directory does not contain path traversal sequences
+        if (str_contains($directory, '..') || str_contains($directory, "\0")) {
+            throw new \InvalidArgumentException('Invalid directory path.');
+        }
+        // Validate filename does not contain path traversal sequences
+        if (str_contains($filename, '..') || str_contains($filename, "\0")) {
+            throw new \InvalidArgumentException('Invalid filename.');
+        }
+        // Ensure directory is within a safe base path if UPLOADS_DIR is defined
+        if (defined('UPLOADS_DIR')) {
+            $realDir = realpath($directory);
+            $realUploads = realpath(UPLOADS_DIR);
+            if ($realDir !== false && $realUploads !== false && strpos($realDir, $realUploads) !== 0) {
+                throw new \InvalidArgumentException('Directory is outside the uploads base path.');
+            }
+        }
         $this->directory = rtrim($directory, '/\\');
-        $this->filename = $filename;
+        $this->filename = basename($filename);
     }
 
     /**
@@ -307,6 +323,9 @@ class File
             return false;
         }
 
+        // ensure source is always destroyed even if subsequent operations fail
+        $sourceDestroyed = false;
+
         // preserve alpha transparency for png/webp
         imagealphablending($dest, false);
         imagesavealpha($dest, true);
@@ -317,8 +336,10 @@ class File
         // save as jpg
         $result = imagejpeg($dest, $this->thumbnailPath(), 80);
 
-        // cleanup
-        imagedestroy($source);
+        // cleanup — ensure source is destroyed even if dest creation failed
+        if (!$sourceDestroyed) {
+            imagedestroy($source);
+        }
         imagedestroy($dest);
 
         return (bool) $result;

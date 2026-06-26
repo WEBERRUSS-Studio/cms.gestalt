@@ -99,10 +99,12 @@ if (!$success) {
 }
 
 // Create default _fields.yml blueprint
+// Use YAML quoting to prevent injection via template name containing special chars
+$quotedTemplate = str_replace("'", "''", $template);
 $fieldsYaml = "fields:\n"
     . "  title:\n    type: text\n    required: true\n"
     . "  content:\n    type: textarea\n"
-    . "  template:\n    type: select\n    default: {$template}\n";
+    . "  template:\n    type: select\n    default: '{$quotedTemplate}'\n";
 atomicFilePutContents($contentDir . '/_fields.yml', $fieldsYaml, LOCK_EX);
 
 // Dispatch event

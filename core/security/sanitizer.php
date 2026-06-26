@@ -80,13 +80,12 @@ class Sanitizer
                 $config->set('HTML.DefinitionID', 'gestalt_sanitizer');
                 $config->set('HTML.DefinitionRev', 1);
 
-                // Allowed URL schemes
+                // Allowed URL schemes — data: URIs blocked (XSS vector via data:text/html or data:svg with script)
                 $config->set('URI.AllowedSchemes', [
                     'http' => true,
                     'https' => true,
                     'mailto' => true,
                     'tel' => true,
-                    'data' => true,
                 ]);
 
                 // Safe iframe for YouTube/Vimeo
@@ -171,9 +170,10 @@ class Sanitizer
         $html = '<div class="_html_sanitizer_wrapper">' . $input . '</div>';
 
         $dom = new \DOMDocument('encoding="UTF-8"');
-        libxml_use_internal_errors(true);
+        $oldErrors = libxml_use_internal_errors(true);
         $dom->loadHTML($html, \LIBXML_HTML_NOIMPLIED | \LIBXML_HTML_NODEFDTD);
         libxml_clear_errors();
+        libxml_use_internal_errors($oldErrors);
 
         $wrapper = $dom->getElementsByTagName('div')->item(0);
         if ($wrapper === null) {

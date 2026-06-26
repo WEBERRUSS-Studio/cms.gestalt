@@ -294,7 +294,7 @@ class Updater
             curl_setopt_array($ch, [
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_TIMEOUT => 10,
-                CURLOPT_FOLLOWLOCATION => true,
+                CURLOPT_FOLLOWLOCATION => false, // SSRF risk — do not follow redirects
                 CURLOPT_USERAGENT => 'gestalt/' . $this->currentVersion(),
                 CURLOPT_SSL_VERIFYPEER => true,
             ]);
@@ -387,7 +387,7 @@ class Updater
             curl_setopt_array($ch, [
                 CURLOPT_FILE => $fp,
                 CURLOPT_TIMEOUT => 120,
-                CURLOPT_FOLLOWLOCATION => true,
+                CURLOPT_FOLLOWLOCATION => false, // SSRF risk — do not follow redirects
                 CURLOPT_USERAGENT => 'gestalt/' . $this->currentVersion(),
                 CURLOPT_SSL_VERIFYPEER => true,
             ]);
@@ -420,6 +420,12 @@ class Updater
             return ['success' => false, 'message' => $hashResult['message']];
         }
 
+        // Store the verified hash in a sidecar file for TOCTOU protection during apply.
+        // This ensures the ZIP hasn't been swapped between download and apply.
+        $hashSidecar = $zipPath . '.sha256';
+        $expectedHash = $manifestForValidation['sha256'] ?? '';
+        @file_put_contents($hashSidecar, $expectedHash, LOCK_EX);
+
         return [
             'success' => true,
             'message' => 'Update package downloaded and verified successfully.',
@@ -447,6 +453,17 @@ class Updater
 
         if (!is_file($zipPath)) {
             return ['success' => false, 'message' => 'Update package not found. Download it first.'];
+        }
+
+        // TOCTOU protection: verify the ZIP hash hasn't changed since download.
+        // Read the sidecar hash file and compare against current file hash.
+        $hashSidecar = $zipPath . '.sha256';
+        if (is_file($hashSidecar)) {
+            $expectedHash = trim(file_get_contents($hashSidecar));
+            $currentHash = hash_file('sha256', $zipPath);
+            if ($currentHash !== false && $expectedHash !== '' && !hash_equals($expectedHash, $currentHash)) {
+                return ['success' => false, 'message' => 'Update package integrity check failed. The file may have been tampered with.'];
+            }
         }
 
         // Check PHP ZIP extension
@@ -984,9 +1001,11 @@ class Updater
 
         $expectedHash = $manifest['sha256'] ?? null;
 
-        // If no hash is provided in the manifest, allow the update (permissive mode)
+        // Require SHA-256 hash — permissive mode is a security risk.
+        // Log a warning but reject updates without hash verification.
         if (empty($expectedHash)) {
-            return ['valid' => true, 'message' => 'No SHA-256 hash provided in manifest. Update allowed in permissive mode.'];
+            Log::warning('Update manifest missing SHA-256 hash — update rejected');
+            return ['valid' => false, 'message' => 'Update manifest missing SHA-256 hash. Update rejected for security.'];
         }
 
         // Calculate the actual hash of the downloaded file

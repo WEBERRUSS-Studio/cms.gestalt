@@ -38,28 +38,32 @@ class FileUtil
             return false;
         }
 
-        while (false !== ($entry = readdir($dir))) {
-            if ($entry === '.' || $entry === '..') {
-                continue;
-            }
-
-            $srcPath = $source . '/' . $entry;
-            $dstPath = $dest . '/' . $entry;
-
-            if (is_dir($srcPath)) {
-                if (!self::recursiveCopy($srcPath, $dstPath)) {
-                    closedir($dir);
-                    return false;
+        $success = true;
+        try {
+            while (false !== ($entry = readdir($dir))) {
+                if ($entry === '.' || $entry === '..') {
+                    continue;
                 }
-            } else {
-                if (!copy($srcPath, $dstPath)) {
-                    closedir($dir);
-                    return false;
+
+                $srcPath = $source . '/' . $entry;
+                $dstPath = $dest . '/' . $entry;
+
+                if (is_dir($srcPath)) {
+                    if (!self::recursiveCopy($srcPath, $dstPath)) {
+                        $success = false;
+                        break;
+                    }
+                } else {
+                    if (!copy($srcPath, $dstPath)) {
+                        $success = false;
+                        break;
+                    }
                 }
             }
+        } finally {
+            closedir($dir);
         }
 
-        closedir($dir);
-        return true;
+        return $success;
     }
 }

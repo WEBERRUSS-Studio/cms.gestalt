@@ -47,10 +47,14 @@ class Collection
         $configFile = $this->directory . '/_config.yml';
         if (file_exists($configFile)) {
             $raw = @file_get_contents($configFile);
-            if ($raw === false) {
-                throw new \RuntimeException('Cannot read collection config file: ' . $configFile);
+            if ($raw !== false) {
+                $parsed = $this->parseYaml($raw);
+                if (is_array($parsed)) {
+                    $this->config = $parsed;
+                }
+            } else {
+                Log::warning('Cannot read collection config file', ['file' => $configFile]);
             }
-            $this->config = $this->parseYaml($raw);
         }
 
         // Load standalone blueprint from _fields.yml (written by the blueprint editor).
@@ -59,12 +63,13 @@ class Collection
         $fieldsFile = $this->directory . '/_fields.yml';
         if (file_exists($fieldsFile)) {
             $raw = @file_get_contents($fieldsFile);
-            if ($raw === false) {
-                throw new \RuntimeException('Cannot read fields file: ' . $fieldsFile);
-            }
-            $fieldsConfig = $this->parseYaml($raw);
-            if (isset($fieldsConfig['fields']) && is_array($fieldsConfig['fields'])) {
-                $this->config['blueprint']['fields'] = $fieldsConfig['fields'];
+            if ($raw !== false) {
+                $fieldsConfig = $this->parseYaml($raw);
+                if (isset($fieldsConfig['fields']) && is_array($fieldsConfig['fields'])) {
+                    $this->config['blueprint']['fields'] = $fieldsConfig['fields'];
+                }
+            } else {
+                Log::warning('Cannot read collection fields file', ['file' => $fieldsFile]);
             }
         }
 
@@ -365,12 +370,21 @@ class Collection
         $success = true;
         foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \RecursiveDirectoryIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST) as $item) {
             if ($item->isDir()) {
-                if (!@rmdir($item->getRealPath())) $success = false;
+                if (!@rmdir($item->getRealPath())) {
+                    Log::warning('Failed to remove directory during collection delete', ['dir' => $item->getRealPath()]);
+                    $success = false;
+                }
             } else {
-                if (!@unlink($item->getRealPath())) $success = false;
+                if (!@unlink($item->getRealPath())) {
+                    Log::warning('Failed to remove file during collection delete', ['file' => $item->getRealPath()]);
+                    $success = false;
+                }
             }
         }
-        if (!@rmdir($dir)) $success = false;
+        if (!@rmdir($dir)) {
+            Log::warning('Failed to remove collection directory', ['dir' => $dir]);
+            $success = false;
+        }
         return $success;
     }
 

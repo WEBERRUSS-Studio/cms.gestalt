@@ -28,10 +28,7 @@ foreach ($collections as $collection) {
     ];
 }
 
-echo json_encode([
-    'success' => true,
-    'data'    => [
-        'blueprints' => $blueprints,
-        'count'      => count($blueprints),
-    ],
+jsonApiSuccess([
+    'blueprints' => $blueprints,
+    'count'      => count($blueprints),
 ]);

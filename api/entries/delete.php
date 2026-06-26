@@ -33,22 +33,12 @@ if ($entryId === null) {
 $locale = $request->post('_locale', $request->post('locale', null)) ?: null;
 
 if ($collectionName === '') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'collection name is required.',
-        'errors' => ['collection' => 'A collection name is required.'],
-    ]);
+    jsonApiError('Collection name is required.', 400, ['collection' => 'A collection name is required.']);
     exit;
 }
 
 if ($entryId === '') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'entry ID is required.',
-        'errors' => ['entryId' => 'An entry ID is required.'],
-    ]);
+    jsonApiError('Entry ID is required.', 400, ['entryId' => 'An entry ID is required.']);
     exit;
 }
 
@@ -57,19 +47,14 @@ Auth::requireResourcePermission('collection', $collectionName);
 
 // Rate limit: 30 attempts per 60 seconds (destructive operations are more sensitive)
 if (!RateLimiter::attempt('entry-delete', 30, 60)) {
-    http_response_code(429);
-    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
+    jsonApiError('Too many requests.', 429);
     exit;
 }
 
 $collection = Collection::findByName($collectionName);
 
 if (!$collection) {
-    http_response_code(404);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Collection not found.',
-    ]);
+    jsonApiError('Collection not found.', 404);
     exit;
 }
 
@@ -89,20 +74,19 @@ if ($locale !== null) {
 }
 
 if (!$entry) {
-    http_response_code(404);
-    echo json_encode([
-        'success' => false,
-        'message' => 'entry not found.',
-    ]);
+    jsonApiError('Entry not found.', 404);
     exit;
 }
 
-$entry->delete();
+$deleted = $entry->delete();
+if (!$deleted) {
+    jsonApiError('Failed to delete entry. Check file permissions.', 500);
+    exit;
+}
 
 // Dispatch event
 Events::dispatch('entry.deleted', $entry);
 
-echo json_encode([
-    'success' => true,
-    'message' => 'entry deleted successfully.',
+jsonApiSuccess([
+    'message' => 'Entry deleted successfully.',
 ]);

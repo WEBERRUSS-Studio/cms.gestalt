@@ -41,7 +41,7 @@
 
 		// Sync to store
 		if (window.store) {
-			store.set("theme", theme);
+			window.store.set("theme", theme);
 		}
 
 		// Update button aria-checked

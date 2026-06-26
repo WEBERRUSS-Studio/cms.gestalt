@@ -17,22 +17,12 @@ use gestalt\Locale;
 if (!defined('BASE_PATH')) {
     define('BASE_PATH', dirname(__DIR__));
 }
-// Calculate the panel's base URL from REQUEST_URI (most reliable under mod_rewrite).
-// REQUEST_URI contains the full URL path as requested by the browser,
-// e.g. '/cms-latest/panel/' or '/cms-latest/panel/index.php'.
-// Strip query string, then take dirname to get the directory.
-// IMPORTANT: dirname('/cms-latest/panel/') returns '/cms-latest' (wrong!),
-// so we append a dummy filename when the URI ends with '/' first.
+// Calculate the panel's base URL from REQUEST_URI.
+// We want to strip 'index.php' and any trailing slash to get the directory path.
 $requestUri = explode('?', $_SERVER['REQUEST_URI'] ?? '/panel/')[0];
-if (substr($requestUri, -1) === '/') {
-    $requestUri .= 'index.php';
-}
-$webPath = dirname($requestUri);
-// Use $panelBaseUrl instead of BASE_URL constant because the main index.php
-// may have already defined BASE_URL to the project root (e.g. '/cms-latest')
-// and PHP constants cannot be redefined. The panel needs its own directory
-// (e.g. '/cms-latest/panel') so that asset paths resolve correctly.
-$panelBaseUrl = ($webPath === '/') ? '' : $webPath;
+$panelBaseUrl = preg_replace('/\/index\.php$/', '', $requestUri);
+$panelBaseUrl = rtrim($panelBaseUrl, '/');
+
 // $projectBaseUrl is the project root (strip '/panel' from panel URL).
 // Used for API calls and links to the frontend site.
 $projectBaseUrl = str_replace('/panel', '', $panelBaseUrl);
@@ -42,7 +32,7 @@ $projectBaseUrl = str_replace('/panel', '', $panelBaseUrl);
 if (!defined('BASE_URL')) {
     define('BASE_URL', $projectBaseUrl);
 }
-unset($requestUri, $webPath);
+unset($requestUri);
 if (!defined('CONTENT_DIR')) {
     define('CONTENT_DIR', BASE_PATH . '/content');
 }
@@ -62,13 +52,14 @@ require_once BASE_PATH . '/core/helpers.php';
 
 // Security headers for admin panel (CSP with nonces, HSTS, X-Frame-Options, etc.)
 // CSP now uses per-request nonces instead of 'unsafe-inline' for script-src.
-// All inline <script> tags must include nonce="<?= Headers::getNonce() ?>".
+// All inline <script> tags must include the nonce attribute from Headers::getNonce().
 // Inline event handlers (onclick) have been replaced with data-action + event delegation.
 // Nonce is generated inside Headers::security() and stored for HTML template use.
 Headers::security();
 $nonce = Headers::getNonce();
 
 // Start session with secure cookie settings (requires gestalt\Auth)
+error_log("[DEBUG] Before Auth::startSession, session_status=" . session_status());
 Auth::startSession();
 
 // Initialize locale system for panel access
@@ -97,7 +88,7 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
 </head>
 <body>
     <!-- Login Screen -->
-    <div id="login-screen" class="screen" style="display: none;">
+    <div id="login-screen" class="screen<?= Auth::check() ? ' is-hidden' : ' active' ?>">
         <div class="login-container">
             <div class="login-box">
                 <div class="login-logo">
@@ -120,13 +111,13 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
                     <button type="submit" class="btn btn-primary btn-block" data-i18n="login-sign-in">Sign In</button>
                 </form>
 
-                <div id="login-error" class="alert alert-error" style="display: none;"></div>
+                <div id="login-error" class="alert alert-error is-hidden"></div>
             </div>
         </div>
     </div>
 
     <!-- Main App -->
-    <div id="app" class="screen" style="display: none;">
+    <div id="app" class="screen<?= Auth::check() ? ' active' : ' is-hidden' ?>">
         <a href="#content-area" class="skip-link">Skip to main content</a>
         <!-- Sidebar -->
         <aside class="sidebar">
@@ -173,7 +164,7 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
         <main class="main-content">
             <!-- Top Bar -->
             <header class="top-bar">
-                <button class="hamburger-btn" id="hamburger-btn" aria-label="Toggle navigation" onclick="window.toggleSidebar()">
+                <button class="hamburger-btn" id="hamburger-btn" aria-label="Toggle navigation" data-action="toggleSidebar">
                     <i data-lucide="menu" width="24" height="24"></i>
                 </button>
                 <h2 id="page-title" data-i18n="nav-pages">Pages</h2>
@@ -181,17 +172,17 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
                     <div class="search-input-wrapper">
                         <i data-lucide="search" class="search-icon" width="16" height="16"></i>
                         <input type="text" id="global-search" class="search-input" data-i18n-attr="placeholder:search-placeholder" placeholder="search entries... (ctrl+k)" autocomplete="off" aria-label="Search entries">
-                        <div id="search-results" class="search-results" style="display:none;"></div>
+                        <div id="search-results" class="search-results is-hidden"></div>
                     </div>
                 </div>
                 <div class="top-bar-actions">
                     <!-- Locale Switcher -->
-                    <div id="locale-switcher" class="locale-switcher" style="display:none;" title="Switch content locale">
+                    <div id="locale-switcher" class="locale-switcher is-hidden" title="Switch content locale">
                         <button type="button" class="locale-switcher-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Content language">
                             <i data-lucide="globe" width="16" height="16" aria-hidden="true"></i>
                             <span class="locale-switcher-code">EN</span>
                         </button>
-                        <div class="locale-switcher-dropdown" role="listbox" aria-label="Available languages" style="display:none;">
+                        <div class="locale-switcher-dropdown is-hidden" role="listbox" aria-label="Available languages">
                         </div>
                     </div>
                     <button id="theme-toggle" class="theme-toggle-switch" aria-label="Switch to dark mode" aria-checked="false">
@@ -214,7 +205,7 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
     </div>
 
     <!-- Confirmation Dialog -->
-    <div id="confirm-dialog" class="modal-overlay" style="display:none;">
+    <div id="confirm-dialog" class="modal-overlay is-hidden">
         <div class="modal confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
             <div class="confirm-icon" id="confirm-icon">
                 <i data-lucide="alert-triangle" width="48" height="48"></i>
@@ -236,9 +227,11 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
         window.cms_username          = <?= json_encode($username) ?>;
         window.cms_role              = <?= json_encode($userRole) ?>;
         window.cms_needs_password_change = <?= $needsPasswordChange ? 'true' : 'false' ?>;
+        // Permissions from PHP (single source of truth) — replaces duplicate JS permission definitions
+        window.cms_permissions       = <?= json_encode(Auth::getPermissions($userRole)) ?>;
     </script>
     <script nonce="<?= $nonce ?>" src="<?= htmlspecialchars($panelBaseUrl . '/assets/lucide.min.js', ENT_QUOTES | ENT_HTML5) ?>"></script>
-    <script nonce="<?= $nonce ?>" src="js/marked.min.js"></script>
+    <script nonce="<?= $nonce ?>" src="<?= htmlspecialchars($panelBaseUrl . '/js/marked.min.js', ENT_QUOTES | ENT_HTML5) ?>"></script>
     <?php foreach (['api', 'i18n', 'store', 'router', 'icons', 'theme', 'app'] as $js): ?>
     <script nonce="<?= $nonce ?>" src="<?= htmlspecialchars($panelBaseUrl . '/js/' . $js . '.js?v=' . filemtime(__DIR__ . '/js/' . $js . '.js'), ENT_QUOTES | ENT_HTML5) ?>"></script>
     <?php endforeach; ?>
