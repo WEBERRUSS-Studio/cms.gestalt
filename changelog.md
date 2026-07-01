@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+#### Added (Core)
+
+- **i18n field-level fallback chain** ([`core/content/content.php`](core/content/content.php)) — `Content::get()` now resolves field values through a fallback chain: current locale → default locale file → provided default. New `loadDefaultLocaleFields()` loads the default locale for transparent fallback.
+- **Locale detection by source_id** ([`core/content/content.php`](core/content/content.php)) — `getAvailableLocales()` now performs a secondary scan for orphaned translations that reference this content via `source_id`, preventing lost translations after slug/filename changes.
+- **i18n content hashing** ([`core/content/content.php`](core/content/content.php)) — New `generateI18nHashes()`, `getI18nHashes()`, and `setI18nHashes()` methods provide field-level content hashing for change tracking across translations.
+- **Blueprint-driven weighted completion** ([`core/entries/blueprint.php`](core/entries/blueprint.php), [`core/entries/entry.php`](core/entries/entry.php)) — New `Blueprint::calculateCompletion()` evaluates content completeness using weighted fields (required=1.0, optional=0.5). Entry completion metrics now use this weighted percentage.
+- **Delegated locale resolution** ([`core/pages/page.php`](core/pages/page.php)) — `Page::getAvailableLocales()` now delegates to `Content::getAvailableLocales()`, consolidating locale scanning logic and eliminating code duplication.
+
 ### Security
 
 #### Fixed (Security)
