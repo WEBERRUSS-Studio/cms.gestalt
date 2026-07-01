@@ -19,6 +19,17 @@ class Content
     protected array $fields = [];
     protected bool $exists = false;
 
+    /**
+     * Cached fields from the default locale file, used for fallback resolution.
+     * Null until first fallback access.
+     */
+    protected ?array $defaultLocaleFields = null;
+
+    /**
+     * Whether the default locale fallback has been attempted.
+     */
+    protected bool $fallbackLoaded = false;
+
     public function __construct(string $directory, ?string $locale = null)
     {
         $this->directory = rtrim($directory, '/\\');
@@ -73,7 +84,8 @@ class Content
     /**
      * Get available locales for this content.
      *
-     * Scans the directory for index.{locale}.md variants.
+     * Scans the directory for index.{locale}.md variants and
+     * performs a secondary source_id scan for orphaned translations.
      *
      * @return array Available locale codes.
      */
@@ -99,7 +111,49 @@ class Content
             }
         }
 
+        // Secondary scan: search for files referencing this content via source_id
+        if ($this->has('___id')) {
+            $locales = array_merge($locales, $this->findLocalesBySourceId($this->get('___id')));
+        }
+
         return array_values(array_unique($locales));
+    }
+
+    /**
+     * Find locale codes by scanning directory files that reference a given source_id.
+     *
+     * Prevents orphaned translations if the slug or filename changed.
+     *
+     * @param string $id The stable identity (___id) to search for.
+     * @return array Locale codes found via source_id references.
+     */
+    protected function findLocalesBySourceId(string $id): array
+    {
+        $locales = [];
+        if (!is_dir($this->directory)) {
+            return $locales;
+        }
+
+        foreach (scandir($this->directory) as $file) {
+            if ($file === '.' || $file === '..') {
+                continue;
+            }
+            if (pathinfo($file, PATHINFO_EXTENSION) !== 'md') {
+                continue;
+            }
+
+            $filePath = $this->directory . '/' . $file;
+            $content = @file_get_contents($filePath);
+            if ($content && str_contains($content, "source_id: {$id}")) {
+                if (preg_match('/^index\.([a-z]{2}(?:-[a-z]{2})?)\.md$/', $file, $match)) {
+                    $locales[] = $match[1];
+                } elseif ($file === 'index.md') {
+                    $locales[] = config('locale.default_locale', 'en');
+                }
+            }
+        }
+
+        return $locales;
     }
 
     /**
@@ -111,6 +165,52 @@ class Content
     public function hasTranslation(string $locale): bool
     {
         return in_array($locale, $this->getAvailableLocales());
+    }
+
+    /**
+     * Get all ___i18n_hashes for this content.
+     *
+     * @return array|null Map of field_name => hash, or null if not set.
+     */
+    public function getI18nHashes(): ?array
+    {
+        $hashes = $this->get('___i18n_hashes');
+        if (is_string($hashes)) {
+            $decoded = json_decode($hashes, true);
+            return is_array($decoded) ? $decoded : null;
+        }
+        return is_array($hashes) ? $hashes : null;
+    }
+
+    /**
+     * Generate ___i18n_hashes for all current fields.
+     * Hidden fields (prefixed with ___) are excluded from hashing.
+     *
+     * @return array Map of field_name => sha1 hash.
+     */
+    public function generateI18nHashes(): array
+    {
+        $hashes = [];
+        foreach ($this->fields as $key => $value) {
+            // Skip hidden/internal fields
+            if (str_starts_with($key, '___')) {
+                continue;
+            }
+            $hashes[$key] = sha1(is_array($value) ? json_encode($value) : (string)$value);
+        }
+        return $hashes;
+    }
+
+    /**
+     * Set the ___i18n_hashes from a hash map.
+     *
+     * @param array $hashes Map of field_name => hash.
+     * @return self For method chaining.
+     */
+    public function setI18nHashes(array $hashes): self
+    {
+        $this->set('___i18n_hashes', $hashes);
+        return $this;
     }
 
     /**
@@ -133,6 +233,9 @@ class Content
         if ($this->has('___id')) {
             $newContent->set('source_id', $this->get('___id'));
         }
+
+        // Initialize i18n hashes from source for field-level change tracking
+        $newContent->set('___i18n_hashes', json_encode($this->generateI18nHashes()));
 
         // Copy all fields
         foreach ($this->fields as $key => $value) {
@@ -210,9 +313,69 @@ class Content
         }
     }
 
+    /**
+     * Get a field value with i18n fallback chain.
+     *
+     * Resolves in order:
+     *   1. Current locale fields
+     *   2. Default locale file fields (if not already in default locale)
+     *   3. Provided $default value
+     *
+     * @param string $name Field name.
+     * @param mixed $default Default value if field is not set in any locale.
+     * @return mixed The field value or default.
+     */
     public function get(string $name, mixed $default = null): mixed
     {
-        return $this->fields[$name] ?? $default;
+        // 1. Check current locale fields
+        if (array_key_exists($name, $this->fields)) {
+            $value = $this->fields[$name];
+            if ($value !== null && $value !== '' && $value !== false) {
+                return $value;
+            }
+        }
+
+        // 2. Fallback to default locale if not already in default locale
+        $defaultLocale = config('locale.default_locale', 'en');
+        if ($this->locale !== null && $this->locale !== $defaultLocale) {
+            if (!$this->fallbackLoaded) {
+                $this->loadDefaultLocaleFields();
+            }
+            if ($this->defaultLocaleFields !== null && array_key_exists($name, $this->defaultLocaleFields)) {
+                return $this->defaultLocaleFields[$name];
+            }
+        }
+
+        // 3. Return provided default
+        return $default;
+    }
+
+    /**
+     * Load field values from the default locale file for fallback resolution.
+     */
+    protected function loadDefaultLocaleFields(): void
+    {
+        $this->fallbackLoaded = true;
+        $defaultLocale = config('locale.default_locale', 'en');
+
+        if ($this->locale === $defaultLocale) {
+            return;
+        }
+
+        $defaultFile = $this->directory . '/index.md';
+        if (is_file($defaultFile)) {
+            $content = @file_get_contents($defaultFile);
+            if ($content !== false) {
+                // Parse into temporary fields without affecting $this->fields
+                $tmpFields = [];
+                if (preg_match_all('/^===\s+(\w+)\s*\n(.*?)(?=\n*===\s+\w+|\z)/ms', $content, $matches, PREG_SET_ORDER)) {
+                    foreach ($matches as $match) {
+                        $tmpFields[strtolower($match[1])] = trim($match[2]);
+                    }
+                }
+                $this->defaultLocaleFields = $tmpFields;
+            }
+        }
     }
 
     public function set(string $name, mixed $value): self
@@ -259,6 +422,9 @@ class Content
         if (!$this->has('___id')) {
             $this->set('___id', bin2hex(random_bytes(16)));
         }
+
+        // Update field-level i18n hashes for change tracking
+        $this->set('___i18n_hashes', json_encode($this->generateI18nHashes()));
 
         $contentFile = $this->getContentFilePath();
 

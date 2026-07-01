@@ -110,51 +110,17 @@ class Page
     /**
      * Get available locales for this page.
      *
+     * Delegates to Content which handles filename pattern matching
+     * and source_id-based orphan detection.
+     *
      * @return array Available locale codes.
      */
     public function getAvailableLocales(): array
     {
-        $locales = [];
-        if (!is_dir($this->directory)) {
-            return $locales;
+        if ($this->content) {
+            return $this->content->getAvailableLocales();
         }
-
-        foreach (scandir($this->directory) as $file) {
-            if ($file === '.' || $file === '..') {
-                continue;
-            }
-
-            // Match index.{locale}.md
-            if (preg_match('/^index\.([a-z]{2}(?:-[a-z]{2})?)\.md$/', $file, $match)) {
-                $locales[] = $match[1];
-            }
-            // Match default index.md
-            elseif ($file === 'index.md') {
-                $locales[] = config('locale.default_locale', 'en');
-            }
-        }
-
-        // Secondary scan: If this page has a stable ID, search for any file that references it as source_id.
-        // This prevents "orphaned" translations if the slug/directory changed.
-        if ($this->content && $this->content->has('___id')) {
-            $id = $this->content->get('___id');
-            foreach (scandir($this->directory) as $file) {
-                if ($file === '.' || $file === '..') continue;
-                if (pathinfo($file, PATHINFO_EXTENSION) !== 'md') continue;
-
-                $filePath = $this->directory . '/' . $file;
-                $content = @file_get_contents($filePath);
-                if ($content && str_contains($content, "source_id: {$id}")) {
-                    if (preg_match('/^index\.([a-z]{2}(?:-[a-z]{2})?)\.md$/', $file, $match)) {
-                        $locales[] = $match[1];
-                    } elseif ($file === 'index.md') {
-                        $locales[] = config('locale.default_locale', 'en');
-                    }
-                }
-            }
-        }
-
-        return array_values(array_unique($locales));
+        return [];
     }
 
     /**

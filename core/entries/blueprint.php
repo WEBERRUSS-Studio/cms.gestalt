@@ -959,6 +959,43 @@ class Blueprint
     }
 
     /**
+     * Calculate the completion percentage for a content object based on
+     * weighted blueprint fields.
+     *
+     * Required fields are weighted 1.0, optional fields 0.5.
+     * Hidden/internal fields (prefixed with ___) are excluded.
+     *
+     * @param Content $content The content object to evaluate.
+     * @return int Completion percentage (0-100).
+     */
+    public function calculateCompletion(Content $content): int
+    {
+        $totalWeight = 0.0;
+        $filledWeight = 0.0;
+
+        foreach ($this->fields as $name => $field) {
+            // Skip hidden/internal fields
+            if (str_starts_with($name, '___')) {
+                continue;
+            }
+
+            $weight = $field['required'] ? 1.0 : 0.5;
+            $totalWeight += $weight;
+
+            $value = $content->get($name);
+            if ($value !== null && $value !== '' && $value !== false) {
+                $filledWeight += $weight;
+            }
+        }
+
+        if ($totalWeight <= 0.0) {
+            return 100;
+        }
+
+        return (int) round(($filledWeight / $totalWeight) * 100);
+    }
+
+    /**
      * Export the blueprint configuration as a raw array.
      *
      * Useful for serializing the blueprint back to YAML.

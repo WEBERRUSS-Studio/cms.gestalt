@@ -486,21 +486,24 @@ class Entry
 
 		// Add translation information
 		$availableLocales = $this->getAvailableLocales();
-		// T1-2/T2-1: Get blueprint fields for completion calculation
-		$totalFields = 0;
+
+		// Blueprint-driven completion metrics (weighted: required=1.0, optional=0.5)
+		$blueprintCompletion = 0;
+		$hasBlueprint = false;
 		if ($this->collection !== null) {
 			$blueprint = $this->collection->blueprint();
-			$totalFields = count($blueprint->fields());
-		}
-		// Calculate current entry completion
-		$currentFilled = 0;
-		if ($totalFields > 0 && $this->collection !== null) {
-			foreach ($this->collection->blueprint()->fields() as $fieldName => $_fieldConfig) {
+			$hasBlueprint = true;
+			$totalWeight = 0.0;
+			$filledWeight = 0.0;
+			foreach ($blueprint->fields() as $fieldName => $fieldConfig) {
+				$weight = !empty($fieldConfig['required']) ? 1.0 : 0.5;
+				$totalWeight += $weight;
 				$value = $this->get($fieldName);
 				if ($value !== null && $value !== '' && $value !== false) {
-					$currentFilled++;
+					$filledWeight += $weight;
 				}
 			}
+			$blueprintCompletion = $totalWeight > 0 ? (int) round(($filledWeight / $totalWeight) * 100) : 100;
 		}
 
 		// Outdated detection: compare default-locale file mtime with each translation's mtime
@@ -523,13 +526,12 @@ class Entry
 			$isCurrentLocale = $locale === $currentLocale;
 			$isDefaultLocale = $locale === $defaultLocale;
 
-			// T1-2/T2-1: Calculate completion percent for each translation
+			// Blueprint-driven weighted completion percentage
 			$completionPercent = 0;
-			if ($isCurrentLocale && $totalFields > 0) {
-				$completionPercent = round(($currentFilled / $totalFields) * 100);
+			if ($isCurrentLocale && $hasBlueprint) {
+				$completionPercent = $blueprintCompletion;
 			} elseif ($exists && !$isCurrentLocale && $this->directory !== null) {
-				// For other locales, check if file exists and try to estimate completion
-				$completionPercent = 50; // Default: assume partial when file exists but not loaded
+				$completionPercent = 50;
 			}
 
 			// Outdated detection: translation is outdated when source was modified after it
