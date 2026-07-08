@@ -4,6 +4,29 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+#### Changed (Core)
+
+- **Default admin credentials** (`site/config.php`) — Changed default admin username from `testuser` to `admin` with password `admin123` (argon2id-hashed). Added `password_changed_at` to prevent forced password change prompt on first login.
+
+### Removed
+
+#### Removed (Core/API/Panel)
+
+- **AI/automatic translation** (`core/translation/`, `api/entries/ai-translate.php`, `api/pages/ai-translate.php`) — Removed the DeepL/OpenAI-backed AI translation service and its "AI Translate" buttons in the entry/page editors. Product decision: translations must be entered manually by editors; no machine-translation shortcut is offered. Manual translation workflows (`translate.php`, `bulk-translate.php`, locale tabs, split view, copy-from-default) are unaffected.
+
+### Fixed
+
+#### Fixed (Core)
+
+- **`Entry::get()` field-level i18n fallback** ([`core/entries/entry.php`](core/entries/entry.php)) — Collection entries now resolve missing/blank fields through the same fallback chain (current locale → default-locale file → default) that `Content`/`Page` already had, via new `defaultLocaleFilePath()`, `loadDefaultLocaleFields()`, and `extractFields()` helpers. Previously a blank field in a translation rendered empty on the frontend instead of falling back, unlike Pages. `Entry::toArray()['fields']` (admin edit form) and the blueprint completion calculation deliberately keep reading raw, non-fallback values so the editor still sees genuinely untranslated fields instead of a value silently borrowed from the default locale.
+- **Non-current-locale completion percentage always 0%** ([`core/entries/entry.php`](core/entries/entry.php)) — The per-locale completion calculation in `Entry::toArray()` read translation files as YAML frontmatter (`---\n...\n---`) via an unqualified `YamlParser::parse()` call that resolved to the non-existent `gestalt\YamlParser` (the real class is `gestalt\utils\YamlParser`). Since entry files actually use the `=== field` format, the regex never matched, so this code path — and its latent fatal-error risk — never ran, and completion silently stayed at 0% for every non-active-locale translation. Now parsed with the same `extractFields()` helper used for loading; verified against `content/collections/events/2024-03-15.tech-meetup-berlin.de.md` (0% → 53%, matching the current-locale calculation).
+
+#### Fixed (Panel)
+
+- **Duplicate `.translation-progress-bar`/`.translation-progress-fill` CSS** ([`panel/css/admin.css`](panel/css/admin.css)) — These were defined three times (two dead duplicates plus the "Enhanced Translation Progress" version with `level-danger`/`level-warning` modifiers that always won the cascade). Removed the two dead duplicates.
+
 ### Added
 
 #### Added (Core)
