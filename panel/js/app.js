@@ -837,8 +837,20 @@
 		await store.loadPage(slug);
 		const page = store.get("currentPage");
 
+		// When editing a translation, fetch the default-locale version too so
+		// the editor can show per-field source references (same as entries).
+		let defaultPage = null;
+		const defaultLocale = store.get("defaultLocale") || "en";
+		const currentLocale = store.get("currentLocale") || defaultLocale;
+		if (page && currentLocale !== defaultLocale && page.locale === currentLocale) {
+			try {
+				const res = await api.getPage(slug, defaultLocale);
+				if (res.success) defaultPage = res.data;
+			} catch (_) {}
+		}
+
 		if (page) {
-			renderPageEditor(page);
+			renderPageEditor(page, defaultPage);
 		} else {
 			contentArea.innerHTML = `<p class="text-center">${i18n.t("page.not_found")}</p>`;
 		}
@@ -1994,13 +2006,75 @@
 		return "";
 	}
 
-	function renderPageEditor(page) {
+	function renderPageEditor(page, defaultPage = null) {
 		const formSchema = page?.formSchema ?? {};
 		const hasBlueprint = Object.keys(formSchema).length > 0;
 
 		if (hasBlueprint) {
 			// Blueprint-driven editor — same field layout as entries, but with page-specific header and save handler.
-			const fieldsHtml = generateFieldsHtml(formSchema, page?.content ?? {});
+			const currentLocale = store.get("currentLocale") || "en";
+			const defaultLocale = store.get("defaultLocale") || "en";
+			// Translation mode: editing an existing non-default-locale version
+			// with the default-locale page available as source reference.
+			const isTranslation =
+				!!defaultPage &&
+				currentLocale !== defaultLocale &&
+				page?.locale === currentLocale;
+
+			// The shared translation helpers in entryEditor.js (live progress
+			// bar, missing-fields indicator) read the schema from the store.
+			store.set("collectionFormSchema", formSchema);
+
+			const fieldsHtml = isTranslation
+				? window.TranslationUX.generateFieldsHtmlWithSource(
+						formSchema,
+						page?.content ?? {},
+						defaultPage.content ?? {},
+					)
+				: generateFieldsHtml(formSchema, page?.content ?? {});
+
+			// Source reference panel + progress bar — same UX as entry translations.
+			let sourcePanelHtml = "";
+			let progressHtml = "";
+			if (isTranslation) {
+				const collapsed =
+					localStorage.getItem("gestalt.sourcePanelCollapsed") === "true";
+				sourcePanelHtml = `
+                <div class="translation-source-panel" id="translation-source-panel${collapsed ? '" style="display:none;' : ""}">
+                    <div class="translation-source-header" data-action="txToggleSourcePanel">
+                        <h4>${escapeHtml(i18n.t("translation.source_locale", { locale: defaultLocale.toUpperCase() }))}</h4>
+                        <span class="translation-source-toggle">${collapsed ? "▶" : "▼"}</span>
+                        <button type="button" class="btn btn-sm btn-outline" data-action="txCopyAllFromSource" id="copy-all-btn">${icon("copy", 14)} ${escapeHtml(i18n.t("translation.copy_all_from_source"))}</button>
+                    </div>
+                    <div class="translation-source-fields${collapsed ? '" style="display:none;' : ""}">
+                        ${generateFieldsHtml(formSchema, defaultPage.content ?? {})}
+                    </div>
+                </div>`;
+
+				const progress = window.TranslationUX.calculateTranslationProgress(
+					page?.content ?? {},
+					formSchema,
+				);
+				if (progress.percent > 0 && progress.percent < 100) {
+					const levelClass = window.TranslationUX.getProgressLevelClass(
+						progress.percent,
+					);
+					progressHtml = `<div class="translation-progress-bar">
+                    <div class="translation-progress-label">${escapeHtml(i18n.t("translation.progress_fields", { filled: progress.filled, total: progress.total, percent: progress.percent }))}</div>
+                    <div class="translation-progress-track">
+                        <div class="translation-progress-fill${levelClass ? " " + levelClass : ""}" style="width:${progress.percent}%"></div>
+                    </div>
+                </div>`;
+				} else if (progress.percent === 100) {
+					progressHtml = `<div class="translation-progress-bar translation-progress-complete">
+                    <div class="translation-progress-label">${escapeHtml(i18n.t("translation.complete_fields", { filled: progress.filled, total: progress.total }))}</div>
+                </div>`;
+				}
+				progressHtml += window.TranslationUX.renderMissingFieldsIndicator(
+					page?.content ?? {},
+					formSchema,
+				);
+			}
 
 			contentArea.innerHTML = `
                 <div class="editor-container">
@@ -2021,6 +2095,8 @@
                         </div>
                     </div>
                     ${page ? renderPageLocaleTabs(page) : ""}
+                    ${progressHtml}
+                    ${sourcePanelHtml}
 
                     <form id="entry-form" class="form-grid">
                         <div class="editor-field">
@@ -2225,12 +2301,24 @@
 			const statusText = exists
 				? i18n.t("locale.status_translated")
 				: i18n.t("locale.status_missing");
+			// Visible label — the hollow dot alone reads as decorative, not a state.
+			const tabProgress = exists
+				? ""
+				: `<span class="locale-tab-progress">${escapeHtml(i18n.t("locale.status_missing"))}</span>`;
+
+			// Missing translations go through the confirm-and-create flow,
+			// same as entry locale tabs — a bare setLocale() would silently
+			// re-render the default-locale content and look like a no-op.
+			const localeAction = exists
+				? "switchPageToLocale"
+				: "switchPageToLocaleWithCreate";
 
 			tabsHtml += `<button class="locale-tab ${statusClass} ${isActive ? "active" : ""}"
-                data-action="switchPageToLocale" data-params='{"pageSlug":"${escapeHtml(page.slug)}","code":"${locale.code}"}'
+                data-action="${localeAction}" data-params='{"pageSlug":"${escapeHtml(page.slug)}","code":"${locale.code}"}'
                 title="${escapeHtml(locale.name)} (${locale.code}) - ${escapeHtml(statusText)}">
                 <span class="locale-tab-indicator">${indicator}</span>
                 <span class="locale-tab-name">${escapeHtml(locale.name)}</span>
+                ${tabProgress}
             </button>`;
 		});
 
@@ -2242,12 +2330,75 @@
 	 * Switch page to a different locale.
 	 */
 	window.switchPageToLocale = async (_slug, targetLocale) => {
+		if (window._isDirty && !window._saveInProgress) {
+			if (!(await showConfirm(i18n.t("confirm.unsaved_changes_locale")))) {
+				return;
+			}
+		}
 		showLoading();
 		try {
 			await store.setLocale(targetLocale);
 			// store.setLocale calls router.refresh() which re-runs the route handler
 		} catch (err) {
 			showToast(`Error switching locale: ${err.message}`, "error");
+		} finally {
+			hideLoading();
+		}
+	};
+
+	/**
+	 * Create a missing page translation, then switch to it — mirrors
+	 * switchEntryLocaleWithCreate for collection entries.
+	 */
+	window.switchPageToLocaleWithCreate = async (pageSlug, targetLocale) => {
+		if (window._isDirty && !window._saveInProgress) {
+			if (!(await showConfirm(i18n.t("confirm.unsaved_changes_locale")))) {
+				return;
+			}
+		}
+
+		// Creating a translation isn't obvious from a bare locale-tab click, so
+		// confirm first — it copies every field as a starting point and switches
+		// straight into editing it.
+		const localeName =
+			(store.get("availableLocales") || []).find(
+				(l) => l.code === targetLocale,
+			)?.name || targetLocale;
+		if (
+			!(await showConfirm(
+				i18n.t("translation.confirm_create", { name: localeName }),
+				i18n.t("translation.create"),
+			))
+		) {
+			return;
+		}
+
+		showLoading();
+		try {
+			const result = await store.translateEntry("pages", pageSlug, targetLocale);
+			if (result?.success) {
+				showToast(
+					i18n.t("toast.translation_created").replace("{locale}", targetLocale),
+					"success",
+					2000,
+				);
+				await store.setLocale(targetLocale);
+			} else if (result?.message?.includes?.("already exists")) {
+				showToast(i18n.t("toast.translation_exists_opening"), "info");
+				await store.setLocale(targetLocale);
+			} else {
+				showToast(
+					result?.message || i18n.t("translation.create_failed"),
+					"error",
+					5000,
+				);
+			}
+		} catch (err) {
+			showToast(
+				`Failed to create translation: ${err.message}. Check your connection and try again.`,
+				"error",
+				5000,
+			);
 		} finally {
 			hideLoading();
 		}
@@ -9397,6 +9548,7 @@
 		"switchEntryLocale",
 		"switchPageLocale",
 		"switchPageToLocale",
+		"switchPageToLocaleWithCreate",
 		"switchSettingsTab",
 		"toggleBlockPreview",
 		"toggleQuickCreate",

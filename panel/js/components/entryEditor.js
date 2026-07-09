@@ -926,6 +926,10 @@
 	window.TranslationUX = {
 		renderEntryForm,
 		renderEntryLocaleTabs,
+		// Shared with the page editor so pages get the same translation UX
+		generateFieldsHtmlWithSource,
+		calculateTranslationProgress,
+		getProgressLevelClass,
 		toggleSourcePanel,
 		toggleReferencePanel,
 		toggleSplitView,
