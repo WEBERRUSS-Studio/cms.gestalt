@@ -160,8 +160,24 @@ class ApiClient {
 				);
 			}
 
-			if (!response.ok) {
-				throw new Error(data.message || "Request failed");
+			// Handle CSRF token expired (419) - refresh token and retry once.
+			// Must run before the generic !response.ok throw below, since 419
+			// is not `ok` and would otherwise always short-circuit into it.
+			if (response.status === 419 && !options._csrfRetried) {
+				await this.refreshCsrfToken();
+				return this.request(url, { ...options, _csrfRetried: true });
+			}
+
+			// CSRF tokens are single-use server-side: any state-changing request
+			// that got PAST CSRF validation consumes the token from the pool, so the
+			// cached meta token is now stale — this is true whether the endpoint then
+			// returned success OR a validation/server error (2xx/4xx/5xx), and only a
+			// 419 (handled above) leaves the token unconsumed. Proactively refresh so
+			// the NEXT mutating request uses a valid token instead of always failing
+			// its first attempt with 419 and leaning on the retry path (which made
+			// every save after the first flaky). Refresh before any throw below.
+			if (method !== "GET" && response.status !== 419) {
+				await this.refreshCsrfToken();
 			}
 
 			// Handle unauthorized - redirect to login with return URL preserved
@@ -171,11 +187,8 @@ class ApiClient {
 				throw new Error("Unauthorized");
 			}
 
-			// Handle CSRF token expired (419) - refresh token and retry
-			if (response.status === 419) {
-				await this.refreshCsrfToken();
-				// Retry the request with the new token
-				return this.request(url, options);
+			if (!response.ok) {
+				throw new Error(data.message || "Request failed");
 			}
 
 			return data;
@@ -266,8 +279,10 @@ class ApiClient {
 		return this.post(this.path("/api/pages/update.php"), data);
 	}
 
-	async deletePage(slug) {
-		return this.delete(this.path("/api/pages/delete.php"), { slug });
+	async deletePage(slug, locale = null) {
+		const data = { slug };
+		if (locale) data.locale = locale;
+		return this.delete(this.path("/api/pages/delete.php"), data);
 	}
 
 	async getFiles(subdir = "") {
@@ -374,9 +389,11 @@ class ApiClient {
 		return this.post(this.path("/api/entries/update.php"), data);
 	}
 
-	async deleteEntry(collectionName, entryId, locale) {
+	async deleteEntry(collectionName, entryId, locale, translationOnly = false) {
 		const payload = { collection: collectionName, entryId };
 		if (locale) payload.locale = locale;
+		// Deletes only the {slug}.{locale}.md file instead of the whole entry
+		if (translationOnly) payload.translationOnly = "true";
 		return this.delete(this.path("/api/entries/delete.php"), payload);
 	}
 
@@ -562,23 +579,6 @@ class ApiClient {
 		return this.post(this.path("/api/pages/translate.php"), {
 			pageSlug,
 			targetLocale,
-		});
-	}
-
-	async aiTranslateEntry(collectionName, entryId, targetLocale, sourceLocale) {
-		return this.post(this.path("/api/entries/ai-translate.php"), {
-			collection: collectionName,
-			entryId,
-			targetLocale,
-			sourceLocale,
-		});
-	}
-
-	async aiTranslatePage(pageSlug, targetLocale, sourceLocale) {
-		return this.post(this.path("/api/pages/ai-translate.php"), {
-			pageSlug,
-			targetLocale,
-			sourceLocale,
 		});
 	}
 

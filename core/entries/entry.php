@@ -20,6 +20,17 @@ class Entry
     protected array $fields = [];
     protected bool $exists = false;
 
+    /**
+     * Cached fields from the default-locale file, used for field-level fallback.
+     * Null until first fallback access.
+     */
+    protected ?array $defaultLocaleFields = null;
+
+    /**
+     * Whether the default-locale fallback has been attempted.
+     */
+    protected bool $fallbackLoaded = false;
+
     public function __construct(string $directory, string $filename, ?Collection $collection = null, ?string $locale = null)
     {
         $this->directory = rtrim($directory, '/\\');
@@ -306,9 +317,121 @@ class Entry
      * @param mixed $default Default value if field is not set.
      * @return mixed The field value or default.
      */
+    /**
+     * Get a field value with i18n fallback chain.
+     *
+     * Resolves in order:
+     *   1. Current locale fields
+     *   2. Default locale file fields (if this entry is not itself the default locale)
+     *   3. Provided $default value
+     *
+     * Mirrors Content::get() so Pages and Collection-Entries behave consistently
+     * when a translation is missing or incomplete.
+     *
+     * @param string $name Field name.
+     * @param mixed $default Default value if field is not set in any locale.
+     * @return mixed The field value or default.
+     */
     public function get(string $name, mixed $default = null): mixed
     {
-        return $this->fields[$name] ?? $this->fields[strtolower($name)] ?? $default;
+        // 1. Check current locale fields
+        $key = array_key_exists($name, $this->fields) ? $name : strtolower($name);
+        if (array_key_exists($key, $this->fields)) {
+            $value = $this->fields[$key];
+            if ($value !== null && $value !== '' && $value !== false) {
+                return $value;
+            }
+        }
+
+        // 2. Fallback to default locale if this entry is not already the default locale
+        $defaultLocale = config('locale.default_locale', 'en');
+        if ($this->locale !== null && $this->locale !== $defaultLocale) {
+            if (!$this->fallbackLoaded) {
+                $this->loadDefaultLocaleFields();
+            }
+            if ($this->defaultLocaleFields !== null) {
+                $fallbackKey = strtolower($name);
+                if (array_key_exists($fallbackKey, $this->defaultLocaleFields)) {
+                    return $this->defaultLocaleFields[$fallbackKey];
+                }
+            }
+        }
+
+        // 3. Return provided default
+        return $default;
+    }
+
+    /**
+     * Parse `=== field\nvalue` sections from raw entry-file content into an array.
+     * Shared by the main content parser and the default-locale fallback loader.
+     *
+     * @param string $raw Raw file content.
+     * @return array<string, string> Field name (lowercase) => value.
+     */
+    private function extractFields(string $raw): array
+    {
+        $fields = [];
+        if (preg_match_all('/^===\s+(\w+)\s*\n(.*?)(?=\n*===\s+\w+|\z)/ms', $raw, $matches, PREG_SET_ORDER)) {
+            foreach ($matches as $match) {
+                $fieldName = strtolower($match[1]);
+                if ($fieldName !== '') {
+                    $fields[$fieldName] = trim($match[2]);
+                }
+            }
+        }
+        return $fields;
+    }
+
+    /**
+     * Resolve the file path of the default-locale variant of this entry, if any.
+     * Tries the suffix-less filename first (e.g. `slug.md`), then the explicit
+     * default-locale suffix (e.g. `slug.en.md`) for setups where the default
+     * locale is still filed with its own suffix.
+     *
+     * @return string|null Absolute file path, or null if no default-locale file exists.
+     */
+    private function defaultLocaleFilePath(): ?string
+    {
+        $defaultLocale = config('locale.default_locale', 'en');
+        $parsed = $this->parseFilename($this->filename);
+        $date = $parsed['date'];
+        $slug = $parsed['slug'];
+
+        $filename = $date !== '' ? "{$date}.{$slug}.md" : "{$slug}.md";
+        $path = $this->directory . '/' . $filename;
+        if (is_file($path)) {
+            return $path;
+        }
+
+        $filename = $date !== '' ? "{$date}.{$slug}.{$defaultLocale}.md" : "{$slug}.{$defaultLocale}.md";
+        $path = $this->directory . '/' . $filename;
+        return is_file($path) ? $path : null;
+    }
+
+    /**
+     * Load field values from the default-locale file for fallback resolution.
+     * Parsed into a temporary array so it never affects $this->fields.
+     */
+    protected function loadDefaultLocaleFields(): void
+    {
+        $this->fallbackLoaded = true;
+        $defaultLocale = config('locale.default_locale', 'en');
+
+        if ($this->locale === $defaultLocale) {
+            return;
+        }
+
+        $path = $this->defaultLocaleFilePath();
+        if ($path === null) {
+            return;
+        }
+
+        $raw = @file_get_contents($path);
+        if ($raw === false) {
+            return;
+        }
+
+        $this->defaultLocaleFields = $this->extractFields($raw);
     }
 
     /**
@@ -468,7 +591,13 @@ class Entry
         $data['image'] = $this->get('image', '');
         $data['tags'] = $this->tags();
 
-        // Expose all fields dynamically from blueprint
+        // Expose all fields dynamically from blueprint.
+        // Read raw (non-fallback) values here: this feeds the admin edit form and
+        // the completion/missing-fields UI, which both need to reflect what THIS
+        // translation actually contains — not a value borrowed via the i18n
+        // fallback chain, which would hide genuinely untranslated fields from
+        // editors. Frontend rendering should keep using get() directly for the
+        // fallback benefit.
         if ($this->collection !== null) {
             $blueprint = $this->collection->blueprint();
             $data['fields'] = [];
@@ -477,7 +606,7 @@ class Entry
                 if ($fieldConfig['type'] === 'tags') {
                     $data['fields'][$fieldName] = $this->tags();
                 } else {
-                    $data['fields'][$fieldName] = $this->get($fieldName);
+                    $data['fields'][$fieldName] = $this->fields[$fieldName] ?? $this->fields[strtolower($fieldName)] ?? null;
                 }
             }
         } else {
@@ -498,7 +627,11 @@ class Entry
 			foreach ($blueprint->fields() as $fieldName => $fieldConfig) {
 				$weight = !empty($fieldConfig['required']) ? 1.0 : 0.5;
 				$totalWeight += $weight;
-				$value = $this->get($fieldName);
+				// Read the raw field directly (not via get()): completion must reflect
+				// what this translation itself has filled in, not values inherited
+				// through the i18n fallback chain — otherwise a translation with
+				// entirely blank fields would still show as "complete".
+				$value = $this->fields[$fieldName] ?? $this->fields[strtolower($fieldName)] ?? null;
 				if ($value !== null && $value !== '' && $value !== false) {
 					$filledWeight += $weight;
 				}
@@ -511,13 +644,8 @@ class Entry
 		$parsedFn = $this->parseFilename($this->filename);
 		$fileDate = $parsedFn['date'];
 		$fileSlug = $parsedFn['slug'];
-		$srcFilename = $fileDate !== '' ? "{$fileDate}.{$fileSlug}.md" : "{$fileSlug}.md";
-		$srcPath = $this->directory . '/' . $srcFilename;
-		if (!is_file($srcPath)) {
-			$srcFilename = $fileDate !== '' ? "{$fileDate}.{$fileSlug}.{$defaultLocale}.md" : "{$fileSlug}.{$defaultLocale}.md";
-			$srcPath = $this->directory . '/' . $srcFilename;
-		}
-		$sourceMtime = is_file($srcPath) ? filemtime($srcPath) : 0;
+		$srcPath = $this->defaultLocaleFilePath();
+		$sourceMtime = $srcPath !== null ? filemtime($srcPath) : 0;
 
 		$data['translations'] = [];
 		foreach ($allLocales as $locale) {
@@ -530,8 +658,30 @@ class Entry
 			$completionPercent = 0;
 			if ($isCurrentLocale && $hasBlueprint) {
 				$completionPercent = $blueprintCompletion;
-			} elseif ($exists && !$isCurrentLocale && $this->directory !== null) {
-				$completionPercent = 50;
+			} elseif ($exists && !$isCurrentLocale && $hasBlueprint && $this->directory !== null) {
+				// Calculate actual completion for non-current locale by reading the
+				// translation file's fields directly (entry files use the "=== field"
+				// format, not YAML frontmatter — a previous version of this code read
+				// them as frontmatter and always fell through to 0%).
+				$transFileForPct = $fileDate !== '' ? "{$fileDate}.{$fileSlug}.{$locale}.md" : "{$fileSlug}.{$locale}.md";
+				$transPathForPct = $this->directory . '/' . $transFileForPct;
+				if (is_file($transPathForPct)) {
+					$transRaw = @file_get_contents($transPathForPct);
+					if ($transRaw !== false) {
+						$transFields = $this->extractFields($transRaw);
+						$transTotalWeight = 0.0;
+						$transFilledWeight = 0.0;
+						foreach ($blueprint->fields() as $fieldName => $fieldConfig) {
+							$weight = !empty($fieldConfig['required']) ? 1.0 : 0.5;
+							$transTotalWeight += $weight;
+							$transVal = $transFields[strtolower($fieldName)] ?? null;
+							if ($transVal !== null && $transVal !== '' && $transVal !== false) {
+								$transFilledWeight += $weight;
+							}
+						}
+						$completionPercent = $transTotalWeight > 0 ? (int) round(($transFilledWeight / $transTotalWeight) * 100) : 100;
+					}
+				}
 			}
 
 			// Outdated detection: translation is outdated when source was modified after it
@@ -698,6 +848,41 @@ class Entry
 
         // Find and delete ALL locale variants of this entry
         return $this->deleteAllVariants();
+    }
+
+    /**
+     * Delete a single locale's translation file for this entry.
+     *
+     * Unlike delete(), which removes ALL locale variants, this removes only
+     * the "{slug}.{locale}.md" variant file (same naming scheme as
+     * cloneToLocale()), leaving the default-locale file and all other
+     * translations untouched. Collection::entries() only instantiates base
+     * entries, so this is called on the base Entry with the target locale.
+     */
+    public function deleteTranslationFile(string $locale): bool
+    {
+        $parsed = $this->parseFilename($this->filename);
+        $date = $parsed['date'];
+        $slug = $parsed['slug'];
+
+        $translationFilename = $date !== ''
+            ? "{$date}.{$slug}.{$locale}.md"
+            : "{$slug}.{$locale}.md";
+
+        $filePath = $this->directory . '/' . $translationFilename;
+        if (!is_file($filePath)) {
+            return false;
+        }
+
+        if (!@unlink($filePath)) {
+            return false;
+        }
+
+        if (cache_enabled()) {
+            $this->invalidateCache();
+        }
+
+        return true;
     }
 
     /**

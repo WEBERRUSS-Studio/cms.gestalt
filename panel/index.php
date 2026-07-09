@@ -66,9 +66,6 @@ Auth::startSession();
 $panelLocaleConfig = is_file(SITE_DIR . '/config.php') ? (include SITE_DIR . '/config.php') : [];
 Locale::init($panelLocaleConfig['locale'] ?? []);
 
-// Get available locales for conditional rendering
-$availableLocales = Locale::available();
-
 // Generate CSRF token (requires gestalt\Csrf)
 $csrfToken = Csrf::token();
 $username  = Auth::check() ? (Auth::user()['username'] ?? '') : '';
@@ -132,9 +129,6 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
                     <li class="nav-group-label" data-i18n="nav-group-content">Content</li>
                     <li><a href="#/pages" class="nav-link" data-route="pages"><i data-lucide="file-text" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-pages">Pages</span></a></li>
                     <li><a href="#/collections" class="nav-link" data-route="collections"><i data-lucide="layers" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-collections">Collections</span></a></li>
-                    <?php if (!empty($availableLocales) && count($availableLocales) > 1): ?>
-                    <li><a href="#/translations" class="nav-link" data-route="translations"><i data-lucide="languages" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-translations">Translations</span></a></li>
-                    <?php endif; ?>
                     <?php if (in_array($userRole, ['admin', 'redakteur'])): ?>
                     <li><a href="#/files" class="nav-link" data-route="files"><i data-lucide="folder-open" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-files">Files</span></a></li>
                     <li><a href="#/trash" class="nav-link" data-route="trash"><i data-lucide="trash-2" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-trash">Trash</span></a></li>
@@ -215,6 +209,19 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
             <div class="confirm-actions">
                 <button class="btn btn-outline" id="confirm-cancel">Cancel</button>
                 <button class="btn btn-danger" id="confirm-ok">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Prompt Dialog -->
+    <div id="prompt-dialog" class="modal-overlay is-hidden">
+        <div class="modal confirm-modal" role="dialog" aria-modal="true" aria-labelledby="prompt-title">
+            <h3 id="prompt-title">Enter a value</h3>
+            <p id="prompt-message" class="confirm-message"></p>
+            <input type="text" id="prompt-input" class="prompt-input">
+            <div class="confirm-actions">
+                <button class="btn btn-outline" id="prompt-cancel">Cancel</button>
+                <button class="btn btn-primary" id="prompt-ok">OK</button>
             </div>
         </div>
     </div>

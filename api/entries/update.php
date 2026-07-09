@@ -40,7 +40,7 @@ $postExcerpt = $request->post('excerpt', null);
 $excerpt = $postExcerpt !== null ? Sanitizer::string($postExcerpt, 500) : null;
 // Limit HTML content length to prevent memory exhaustion (1MB)
 $postContent = $request->post('content', null);
-$content = $postContent !== null ? Sanitizer::html($postContent, 1048576) : null;
+$content = $postContent !== null ? Sanitizer::html(substr($postContent, 0, 1048576)) : null;
 $postImage = $request->post('image', null);
 $image = $postImage !== null ? Sanitizer::string($postImage, 255) : null;
 $postTags = $request->post('tags', null);
@@ -192,8 +192,18 @@ if (!empty($data)) {
 }
 
 // Handle slug change (rename file)
-// Only rename if the slug actually changed to avoid spurious renames
-$currentSlug = $entry->slug();
+// Only rename if the slug actually changed to avoid spurious renames.
+//
+// Compare the submitted slug against the slug the EDIT FORM was populated with
+// (the entry's stored "=== slug" field), not the filename-derived slug. These
+// two can legitimately differ (e.g. filename "…customer-success.md" but stored
+// slug "customer-success-techcorp"). Comparing against the filename slug made a
+// save that never touched the slug field look like a rename, silently renaming
+// the file on every save and orphaning locale translation files.
+$existingSlugField = $entry->toArray()['fields']['slug'] ?? '';
+$currentSlug = ($existingSlugField !== '' && $existingSlugField !== null)
+    ? Sanitizer::slug($existingSlugField)
+    : $entry->slug();
 if ($slug !== null && trim($slug) !== '' && trim($slug) !== $currentSlug) {
     $newSlug = preg_replace('/[^a-z0-9_-]/', '-', strtolower(trim($slug)));
     $newSlug = trim($newSlug, '-');

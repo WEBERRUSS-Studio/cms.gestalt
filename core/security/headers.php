@@ -162,7 +162,12 @@ class Headers
         // Default nonce-based CSP policy
         $policy = "default-src 'self'; ";
         $policy .= "script-src 'self' 'nonce-{$nonce}'; ";
-        $policy .= "style-src 'self' 'nonce-{$nonce}' 'unsafe-inline' fonts.googleapis.com; ";
+        // No nonce here: per the CSP spec, a nonce in a directive's source list
+        // makes the browser ignore 'unsafe-inline' for that directive entirely.
+        // The panel relies on inline style="" attributes throughout (show/hide
+        // toggles, dynamic widths, positioning) — with a nonce present, every one
+        // of those was silently blocked, so 'unsafe-inline' alone is used instead.
+        $policy .= "style-src 'self' 'unsafe-inline' fonts.googleapis.com; ";
         $policy .= "img-src 'self' data:; ";
         $policy .= "font-src 'self' fonts.gstatic.com; ";
         $policy .= "connect-src 'self'; ";

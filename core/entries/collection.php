@@ -506,5 +506,35 @@ class Collection
 
     public function getEntryTranslationMap(string $slug): array { return []; }
 
-    public function getTranslationCoverage(): array { return []; }
+    /**
+     * Get translation coverage counts per locale.
+     *
+     * Counts how many entries in this collection have a translation
+     * for each available locale. Uses Entry::getAvailableLocales()
+     * for consistency with the rest of the system.
+     *
+     * @return array Associative array keyed by locale code, each value has ['count' => int].
+     */
+    public function getTranslationCoverage(): array
+    {
+        $availableLocales = config('locale.available_locales', ['en']);
+        $defaultLocale = config('locale.default_locale', 'en');
+
+        $coverage = [];
+        foreach ($availableLocales as $locale) {
+            $coverage[$locale] = ['count' => 0];
+        }
+
+        $entries = $this->entries()->toArray();
+        foreach ($entries as $entry) {
+            $entryLocales = $entry->getAvailableLocales();
+            foreach ($entryLocales as $loc) {
+                if (isset($coverage[$loc])) {
+                    $coverage[$loc]['count']++;
+                }
+            }
+        }
+
+        return $coverage;
+    }
 }

@@ -26,8 +26,19 @@ All notable changes to this project will be documented in this file.
 #### Fixed (Panel)
 
 - **Duplicate `.translation-progress-bar`/`.translation-progress-fill` CSS** ([`panel/css/admin.css`](panel/css/admin.css)) — These were defined three times (two dead duplicates plus the "Enhanced Translation Progress" version with `level-danger`/`level-warning` modifiers that always won the cascade). Removed the two dead duplicates.
+- **Translation-matrix "+" quick-create buttons wired to the wrong action** ([`panel/js/app.js`](panel/js/app.js)) — The per-row quick-create menu dispatched `quickAddLocale` (which adds a new *site language* in settings) instead of the computed-but-dead `createEntryTranslation`/`createPageTranslation` action. Buttons now dispatch the correct action with proper params, both actions are registered in the dispatch whitelist, and the existence check understands the new object format of `item.translations[code]` (previously only `=== true`).
+- **`bulkCreateTranslations` never found the collection** ([`panel/js/app.js`](panel/js/app.js)) — The collection name was read from `window.location.pathname`, but panel routing is hash-based (`#/collections/news/translations`), so bulk create for entries always ran with `collectionName = null`. Now parsed from `window.location.hash`. Also replaced the native `confirm()` with the panel's `showConfirm()` dialog.
+
+#### Changed (Panel)
+
+- **Translation UI fully internationalized** ([`panel/js/app.js`](panel/js/app.js), [`panel/js/components/entryEditor.js`](panel/js/components/entryEditor.js), [`site/translations/en.json`](site/translations/en.json), [`site/translations/de.json`](site/translations/de.json)) — Translation matrix (headers, cells, badges, tooltips), filter bar, locale tabs, editor status lines, split-view/copy-from-default buttons, empty states, toasts, and confirm dialogs now use `i18n.t()` keys (~38 new `translation.*`/`locale.*` keys in both languages) instead of hardcoded mixed German/English strings.
+- **Translation filter bar shows live per-status counts** ([`panel/js/app.js`](panel/js/app.js)) — The All/Not translated/Outdated/Complete filter buttons display the number of matching items, and the result counter is localized.
 
 ### Added
+
+#### Added (Panel/API)
+
+- **Delete a single translation** ([`panel/js/app.js`](panel/js/app.js), [`panel/js/components/entryEditor.js`](panel/js/components/entryEditor.js), [`core/entries/entry.php`](core/entries/entry.php), [`api/entries/delete.php`](api/entries/delete.php), [`api/pages/delete.php`](api/pages/delete.php), [`panel/js/api.js`](panel/js/api.js), [`panel/js/store.js`](panel/js/store.js)) — Entry and page editors show a "Delete translation" button when a non-default locale is active and its translation exists (requires `entry.delete`/`page.delete` permission). Deletes only the `{slug}.{locale}.md` / `index.{locale}.md` file after a confirm dialog, then switches back to the default locale. Because `Entry::delete()` intentionally removes ALL locale variants (and the regular delete also sends `_locale`), `api/entries/delete.php` gained an explicit `_translationOnly` flag that calls the new `Entry::deleteTranslationFile($locale)` instead; `api/pages/delete.php` gained an analogous locale-only branch. Both paths refuse the default locale, validate against `available_locales`, and dispatch `entry.translation_deleted` / `page.translation_deleted`. Verified end-to-end in the panel (create → delete round-trip for an entry and a page; base files untouched).
 
 #### Added (Core)
 

@@ -58,16 +58,16 @@ if (!$collection) {
     exit;
 }
 
-// Find source entry
+// Find source entry.
+// Use the same robust lookups as show.php: the panel sends the base ID
+// (filename without extension, e.g. "2024-02-20.customer-success"), which the
+// old manual loop never matched — it only compared against slug() ("customer-
+// success") and filename() ("…customer-success.md"), so every duplicate 404'd.
 $entries = $collection->entries();
-$sourceEntry = null;
-
-foreach ($entries as $entry) {
-    if ($entry instanceof entry && ($entry->slug() === $entryId || $entry->filename() === $entryId)) {
-        $sourceEntry = $entry;
-        break;
-    }
-}
+$sourceEntry = $entries->findById($entryId)
+    ?? $entries->findByBaseId($entryId)
+    ?? $entries->findBySlug($entryId)
+    ?? $entries->findByFilename($entryId);
 
 if (!$sourceEntry) {
     http_response_code(404);
@@ -92,7 +92,7 @@ $baseSlug = str_replace(' ', '-', strtolower(preg_replace('/[^a-zA-Z0-9\s]/', ''
 $newSlug = $baseSlug;
 $suffix = 1;
 
-while ($collection->entry($newSlug)) {
+while ($collection->find($newSlug)) {
     $newSlug = $baseSlug . '-' . $suffix;
     $suffix++;
 }
@@ -104,10 +104,36 @@ $newData = [
     'date' => date('Y-m-d'),
 ];
 
-// Merge source data, excluding id fields
+// Merge source content into the copy.
+//
+// toArray() exposes both real content fields AND computed metadata (id, base_id,
+// filename, locale, url) plus NESTED arrays (translations, available_locales, and
+// a nested "fields" map). Copying those verbatim broke the save: Entry::save()
+// serializes each value with implode() and a nested array triggers an
+// "Array to string conversion" warning, which the API error handler escalates to
+// a 500. So copy only the scalar top-level content fields here, then pull the
+// blueprint's custom fields from the nested "fields" map separately.
+$metaKeys = ['title', 'slug', 'date', 'id', 'base_id', 'filename', 'locale', 'url', 'translations', 'available_locales', 'fields'];
 foreach ($sourceData as $key => $value) {
-    if (!in_array($key, ['title', 'slug', 'date']) && $value !== '') {
+    if (in_array($key, $metaKeys, true)) {
+        continue;
+    }
+    if ((is_scalar($value) || is_array($value)) && $value !== '') {
         $newData[$key] = $value;
+    }
+}
+
+// Custom blueprint fields (author, category, blocks, …) live under the nested
+// "fields" map, not at the top level — carry them over too, without overwriting
+// anything already set above.
+if (isset($sourceData['fields']) && is_array($sourceData['fields'])) {
+    foreach ($sourceData['fields'] as $key => $value) {
+        if (in_array($key, $metaKeys, true) || array_key_exists($key, $newData)) {
+            continue;
+        }
+        if ((is_scalar($value) || is_array($value)) && $value !== '') {
+            $newData[$key] = $value;
+        }
     }
 }
 
@@ -132,6 +158,6 @@ echo json_encode([
     'message' => 'entry duplicated successfully.',
     'data' => [
         'entryId' => $newEntry->slug(),
-        'title' => $newEntry->title(),
+        'title' => $newEntry->get('title', $newTitle),
     ],
 ]);

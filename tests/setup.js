@@ -208,8 +208,6 @@ global.api = {
 	getTranslationStatus: jest.fn(),
 	translateEntry: jest.fn(),
 	translatePage: jest.fn(),
-	aiTranslateEntry: jest.fn(),
-	aiTranslatePage: jest.fn(),
 	getTranslationOverview: jest.fn(),
 	setLocale: jest.fn(),
 	bulkCreateTranslations: jest.fn(),
