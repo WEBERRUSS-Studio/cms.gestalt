@@ -469,6 +469,17 @@ p {
 	border-color: var(--color-border);
 }
 
+.btn-delete-translation {
+	color: var(--color-danger);
+	border-color: var(--color-danger);
+}
+
+.btn-delete-translation:hover {
+	background: var(--color-danger);
+	color: var(--color-white);
+	border-color: var(--color-danger);
+}
+
 .btn-success {
 	background: var(--color-text);
 	color: var(--color-bg);
@@ -816,6 +827,7 @@ body {
 	border: 1px solid var(--color-border);
 	border-radius: var(--radius-md);
 	background: var(--color-white);
+	font-family: var(--font-family);
 	font-size: var(--font-size-sm);
 	color: var(--color-text);
 	outline: none;
@@ -1157,7 +1169,9 @@ body {
 	max-width: 500px;
 	max-height: 90vh;
 	overflow-y: auto;
-	border: var(--space-4px) solid var(--color-text);
+	border: none;
+	border-radius: var(--radius-lg);
+	box-shadow: var(--shadow-lg);
 }
 
 .modal-header {
@@ -1225,6 +1239,11 @@ body {
 	display: flex;
 	gap: var(--space-12px);
 	justify-content: center;
+}
+
+.prompt-input {
+	width: 100%;
+	margin-bottom: var(--space-24px);
 }
 
 /* ===================================
@@ -1791,6 +1810,42 @@ body {
 
 .form-grid .form-field.full-width {
 	grid-column: 1 / -1;
+}
+
+/* Entry editor: main content column + metadata sidebar */
+.entry-editor-layout {
+	display: grid;
+	grid-template-columns: 1fr 300px;
+	gap: var(--space-24px);
+	align-items: start;
+	padding: var(--space-16px);
+}
+
+.entry-editor-main,
+.entry-editor-sidebar {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-4px);
+	min-width: 0;
+}
+
+.entry-editor-sidebar {
+	background: var(--color-bg-secondary);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
+	padding: var(--space-16px);
+	position: sticky;
+	top: var(--space-16px);
+}
+
+@media (max-width: 900px) {
+	.entry-editor-layout {
+		grid-template-columns: 1fr;
+	}
+
+	.entry-editor-sidebar {
+		position: static;
+	}
 }
 
 /* Tags input */
@@ -2669,6 +2724,47 @@ body {
 	height: 14px;
 }
 
+.blueprint-field-card .field-reorder-controls {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	flex-shrink: 0;
+	opacity: 0;
+	transition: opacity 0.15s;
+}
+
+.blueprint-field-card:hover .field-reorder-controls,
+.blueprint-field-card:focus-within .field-reorder-controls {
+	opacity: 1;
+}
+
+.blueprint-field-card .field-reorder-controls button {
+	background: none;
+	border: none;
+	color: var(--color-muted);
+	cursor: pointer;
+	padding: 0 var(--space-4px);
+	border-radius: var(--space-4px);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	line-height: 0;
+}
+
+.blueprint-field-card .field-reorder-controls button:hover:not(:disabled) {
+	color: var(--color-text);
+}
+
+.blueprint-field-card .field-reorder-controls button:disabled {
+	opacity: 0.3;
+	cursor: default;
+}
+
+.blueprint-field-card .field-reorder-controls svg {
+	width: 14px;
+	height: 14px;
+}
+
 .add-field-btn {
 	width: 100%;
 	padding: var(--space-8px);
@@ -3108,7 +3204,9 @@ body {
 	max-width: 800px;
 	max-height: 90vh;
 	overflow-y: auto;
-	border: var(--space-4px) solid var(--color-text);
+	border: none;
+	border-radius: var(--radius-lg);
+	box-shadow: var(--shadow-lg);
 	position: relative;
 }
 
@@ -3136,6 +3234,35 @@ body {
 .lightbox-close svg {
 	width: var(--space-16px);
 	height: var(--space-16px);
+}
+
+.lightbox-nav {
+	position: absolute;
+	top: 50%;
+	transform: translateY(-50%);
+	background: var(--color-white);
+	border: 1px solid var(--color-border);
+	border-radius: var(--space-4px);
+	width: var(--space-32px);
+	height: var(--space-32px);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+	z-index: 1;
+	transition: background 0.2s;
+}
+
+.lightbox-nav:hover {
+	background: var(--color-bg);
+}
+
+.lightbox-prev {
+	left: var(--space-12px);
+}
+
+.lightbox-next {
+	right: var(--space-12px);
 }
 
 .lightbox-image-container {
@@ -3279,62 +3406,6 @@ body {
 		width: 100%;
 	}
 
-	/* Tables scroll horizontally */
-	.table-scroll-wrapper {
-		overflow-x: auto;
-		-webkit-overflow-scrolling: touch;
-	}
-
-	.page-table,
-	.entry-table {
-		display: block;
-		overflow-x: auto;
-		white-space: nowrap;
-	}
-
-	.page-table thead,
-	.page-table tbody,
-	.page-table tr,
-	.page-table th,
-	.page-table td,
-	.entry-table thead,
-	.entry-table tbody,
-	.entry-table tr,
-	.entry-table th,
-	.entry-table td {
-		display: block;
-	}
-
-	.page-table thead,
-	.entry-table thead {
-		display: none;
-	}
-
-	.page-table tr,
-	.entry-table tr {
-		margin-bottom: var(--space-16px);
-		border: 1px solid var(--color-border);
-		border-radius: var(--space-4px);
-		padding: var(--space-12px);
-	}
-
-	.page-table td,
-	.entry-table td {
-		border: none;
-		padding: var(--space-4px) 0;
-		text-align: left;
-	}
-
-	.page-table td::before,
-	.entry-table td::before {
-		content: attr(data-label);
-		display: block;
-		font-size: var(--font-size-sm);
-		text-transform: uppercase;
-		color: var(--color-text-light);
-		margin-bottom: var(--space-4px);
-	}
-
 	/* Touch-friendly controls */
 	select {
 		min-height: 44px;
@@ -3348,12 +3419,6 @@ body {
 
 	.file-item .file-thumbnail {
 		height: 100px;
-	}
-
-	/* Collection cards stack */
-	.collection-grid {
-		grid-template-columns: 1fr;
-		gap: var(--space-16px);
 	}
 
 	.collection-card .actions {
@@ -3387,17 +3452,6 @@ body {
 
 	.form-grid {
 		grid-template-columns: 1fr;
-	}
-
-	/* Blueprint editor */
-	.blueprint-editor {
-		flex-direction: column;
-	}
-
-	.blueprint-editor-sidebar {
-		border-right: none;
-		border-bottom: 1px solid var(--color-border);
-		max-height: 200px;
 	}
 
 	/* Lightbox */
@@ -3798,6 +3852,11 @@ body {
 	height: 18px;
 	accent-color: var(--color-primary);
 	cursor: pointer;
+}
+
+/* Rendered statically with the files view; only visible with a selection */
+.bulk-action-bar:empty {
+	display: none;
 }
 
 .bulk-action-bar {
@@ -5952,7 +6011,8 @@ body {
 	line-height: 1.75;
 	color: var(--color-text);
 	padding: 0;
-	min-height: 4rem; /* enough for at least ~2 lines */
+	field-sizing: content; /* grow/shrink with content (JS autoGrow is the fallback) */
+	min-height: 1.75em; /* one line — empty blocks stay compact */
 	overflow: hidden;
 }
 
@@ -6196,7 +6256,10 @@ body {
 	line-height: 1.55;
 	color: var(--color-text);
 	padding: 0.75rem 1rem;
-	min-height: 80px;
+	field-sizing: content;
+	min-height: 3rem; /* ~1 code line incl. padding */
+	max-height: 60vh;
+	overflow-y: auto;
 	tab-size: 4;
 }
 
@@ -6945,6 +7008,7 @@ h3 {
 
 .settings-tab {
 	padding: var(--space-12px) var(--space-16px);
+	font-family: var(--font-family);
 	font-size: var(--font-size-sm);
 	font-weight: var(--font-weight);
 	color: var(--color-text-light);
@@ -7174,6 +7238,7 @@ h3 {
 	align-items: center;
 	gap: var(--space-6px);
 	padding: var(--space-8px) var(--space-12px);
+	font-family: var(--font-family);
 	font-size: var(--font-size-sm);
 	font-weight: var(--font-weight);
 	border: 1px solid var(--color-border);
@@ -7218,6 +7283,11 @@ h3 {
 
 .locale-tab.active .locale-tab-indicator {
 	color: white !important;
+}
+
+.locale-tab-progress {
+	font-size: var(--font-size-xs);
+	opacity: 0.75;
 }
 
 /* ── Locale Back Link (T0-5) ─────────────────────────────── */
@@ -7555,20 +7625,8 @@ h3 {
 }
 
 /* Translation Progress & Missing Fields */
-.translation-progress-bar {
-	height: 4px;
-	background: var(--color-border);
-	border-radius: 2px;
-	overflow: hidden;
-	margin-top: 4px;
-}
-
-.translation-progress-fill {
-	height: 100%;
-	background: var(--color-success);
-	border-radius: 2px;
-	transition: width 0.3s ease;
-}
+/* .translation-progress-bar / -fill are defined once, in the "Enhanced Translation
+   Progress" section below, which adds level-danger/level-warning modifiers. */
 
 .missing-fields-indicator {
 	margin: 8px 0 16px 0;
@@ -7620,20 +7678,6 @@ h3 {
 	font-size: 11px;
 	color: var(--color-muted);
 	margin-bottom: 2px;
-}
-
-.translation-progress-bar {
-	height: 4px;
-	background: var(--color-border);
-	border-radius: 2px;
-	overflow: hidden;
-}
-
-.translation-progress-fill {
-	height: 100%;
-	background: var(--color-success);
-	border-radius: 2px;
-	transition: width 0.3s ease;
 }
 
 .translation-actions {
@@ -8387,4 +8431,35 @@ h3 {
 
 .translation-coverage-text {
 	font-weight: var(--font-weight-semibold, 600);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Auto-growing form textareas
+   Appended: overrides the fixed rows="" heights everywhere.
+   Textareas track their content (field-sizing; JS autoGrow is
+   the fallback), within sensible min/max bounds.
+   ═══════════════════════════════════════════════════════════ */
+
+/* Direct children only — block-editor textareas nested inside a
+   .form-field (blocks field type) size themselves via their own rules. */
+.form-field > textarea,
+.editor-field > textarea,
+.form-group > textarea,
+.config-field > textarea {
+	field-sizing: content;
+	min-height: 5.5rem; /* ~3 lines — keeps empty fields inviting but compact */
+	max-height: 60vh; /* very long content scrolls instead of endless page growth */
+	overflow-y: auto;
+	resize: vertical;
+	line-height: 1.6;
+}
+
+/* Main content field: markdown deserves more initial room */
+.form-field > textarea.markdown-editor {
+	min-height: 11rem;
+}
+
+/* Structure-block sub-fields stay compact */
+.structure-block-content .form-field > textarea {
+	min-height: 4rem;
 }
