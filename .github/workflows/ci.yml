@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  php:
+    name: PHP Lint + PHPUnit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: intl, gd, mbstring
+          coverage: none
+
+      - name: PHP syntax check
+        run: |
+          ERRORS=0
+          while IFS= read -r file; do
+            php -l "$file" > /dev/null || ERRORS=1
+          done < <(find api core site index.php router.php router-entry.php -name '*.php' -type f 2>/dev/null)
+          exit $ERRORS
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --no-progress
+
+      - name: Run PHPUnit
+        run: php vendor/bin/phpunit
+
+  js:
+    name: Jest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Run Jest
+        run: npx jest --ci
