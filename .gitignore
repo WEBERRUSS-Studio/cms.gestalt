@@ -72,3 +72,12 @@ docker-compose.override.yml
 .atl/
 .pi/
 .pi-lens/
+
+# Test artifacts
+.phpunit.result.cache
+test-results/
+site/config.php.phpunit-backup
+
+# Session/tooling state
+.auto/
+.opcache_cache/
