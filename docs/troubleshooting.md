@@ -135,3 +135,28 @@ In the browser this should work automatically.
 chown -R www-data:www-data /var/www/gestalt-dev/content
 chmod -R 775 /var/www/gestalt-dev/content
 ```
+
+## Admin Locked Out / Password Forgotten
+
+There is no password reset flow (single-admin setup). Recovery requires file
+access (SSH/SFTP):
+
+1. Generate a new hash on the server (or any machine with PHP):
+
+   ```bash
+   php -r "echo password_hash('new-password', PASSWORD_ARGON2ID), PHP_EOL;"
+   ```
+
+2. Open `site/config.php` and replace the `password` value of your user with
+   the generated hash.
+
+3. If login is rate-limited (HTTP 429), wait 5 minutes or delete the rate-limit
+   state in `core/cache/rate_limits/`.
+
+## Tests Overwrote site/config.php (fixed 2026-07-09)
+
+`AuthTest` used to overwrite the real `site/config.php` with a `testuser`
+config and never restored it — after a PHPUnit run, the admin login was broken.
+Since 2026-07-09 the test backs up and restores the config automatically.
+If you hit this on an older checkout: restore `site/config.php` from
+`site/config.example.php` and re-add your password hash.

@@ -30,7 +30,7 @@
 - **Update System** — Manifest-based update checking, download, backup creation, and atomic application
 - **Cache System** — File-based caching with configurable TTL and mtime-based invalidation
 - **Logging** — 8 severity levels with monthly log rotation
-- **Authentication** — Session-based authentication with role-based access control (admin, editor)
+- **Authentication** — Session-based authentication with role-based access control (admin, redakteur, autor, mitarbeiter)
 - **Security** — CSRF protection, rate limiting, security headers (CSP, HSTS, X-Frame-Options), input sanitization, path traversal prevention, atomic file writes with file locking
 - **File Management** — Upload, rename, delete, bulk operations, drag-and-drop upload, modal file picker, thumbnail generation (GD library), image preview lightbox
 - **Zero Dependencies** — Pure PHP backend, no frameworks required
@@ -121,8 +121,13 @@ Ensure `AllowOverride All` is set in your Apache config.
 
 ### nginx
 
-The `.htaccess` file is **ignored by nginx**. If you get 404s on frontend SPA routes,
-add a PHP handler. See `nginx.conf` for a minimal example.
+⚠️ **nginx requires configuration — the "zero config" promise applies to Apache only.**
+
+nginx ignores `.htaccess` completely. That file is what protects `content/`,
+`.logs/`, `.backups/`, `.env` and `site/config.php` from direct download on
+Apache. On nginx you **must** use the provided [`nginx.conf`](nginx.conf),
+which replicates all deny rules and blocks script execution in `uploads/`.
+Deploying on nginx without it exposes drafts, logs, backups and credentials.
 
 ### cPanel / Plesk / Shared Hosting
 
@@ -701,7 +706,7 @@ The admin panel is a Single Page Application (SPA) built with vanilla JavaScript
 
 ### Users (admin only)
 - List, create, edit, and delete users
-- Role assignment (admin, editor)
+- Role assignment: admin (everything), redakteur (all content, no structure), autor (create & edit, no delete), mitarbeiter (read-only)
 
 ### Trash
 - View trashed entries with expiry dates
