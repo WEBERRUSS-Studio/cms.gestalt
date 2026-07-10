@@ -1536,14 +1536,31 @@
 		typeof CSS !== "undefined" && CSS.supports("field-sizing", "content");
 
 	function _makeBlockState(containerId, syncInputId = null) {
-		return { blocks: [], containerId, syncInputId };
+		// containerEl/syncInputEl are set for entry-style fields: the page
+		// translation source panel duplicates the whole form (same IDs), so
+		// getElementById would hit the source panel's copy instead of the
+		// editable one. Element refs are re-established on every init.
+		return {
+			blocks: [],
+			containerId,
+			syncInputId,
+			containerEl: null,
+			syncInputEl: null,
+		};
+	}
+
+	function _blockContainerOf(state) {
+		if (state.containerEl?.isConnected) return state.containerEl;
+		return document.getElementById(state.containerId);
 	}
 
 	function _syncBlocks(state) {
-		if (state.syncInputId) {
-			const el = document.getElementById(state.syncInputId);
-			if (el) el.value = JSON.stringify(state.blocks);
-		}
+		const el = state.syncInputEl?.isConnected
+			? state.syncInputEl
+			: state.syncInputId
+				? document.getElementById(state.syncInputId)
+				: null;
+		if (el) el.value = JSON.stringify(state.blocks);
 	}
 
 	function _collectFromDom(state) {
@@ -1600,14 +1617,14 @@
 		const id = escapeHtml(block.id);
 		return `
             <div class="block-wrapper" data-block-id="${id}" data-editor-key="${k}">
-                <button type="button" class="block-between-add" data-action="showBlockPickerAt" data-params='{"key":"${k}","insertIndex":${index}}' title="Block hier einfügen">
+                <button type="button" class="block-between-add" data-action="showBlockPickerAt" data-params='{"key":"${k}","insertIndex":${index}}' title="${escapeHtml(i18n.t("block.add_block_btn"))}">
                     <span class="block-between-line"></span>
                     <span class="block-between-plus">+</span>
                     <span class="block-between-line"></span>
                 </button>
-                <div class="block-card block-inline" draggable="true" data-block-id="${id}" data-editor-key="${k}" id="block-card-${id}">
+                <div class="block-card block-inline" data-block-id="${id}" data-editor-key="${k}" id="block-card-${id}">
                     <div class="block-card-gutter">
-                        <span class="block-drag-handle" title="Ziehen zum Sortieren">⠿</span>
+                        <span class="block-drag-handle" title="${escapeHtml(i18n.t("block.drag_sort"))}">⠿</span>
                     </div>
                     <div class="block-card-inner">
                         <div class="block-card-body block-inline-body">
@@ -1615,21 +1632,21 @@
                         </div>
                     </div>
                     <div class="block-inline-actions">
-                        <span class="block-type-chip block-type-${block.type}">${icon(typeInfo.icon, 11)} ${escapeHtml(typeInfo.label)}</span>
-                        <button type="button" class="block-kebab-btn" data-action="showBlockMenu" data-params='{"key":"${k}","id":"${id}"}' title="Block-Optionen">⋯</button>
+                        <span class="block-type-chip block-type-${block.type}">${icon(typeInfo.icon, 11)} ${escapeHtml(i18n.t(typeInfo.label))}</span>
+                        <button type="button" class="block-kebab-btn" data-action="showBlockMenu" data-params='{"key":"${k}","id":"${id}"}' title="${escapeHtml(i18n.t("block.options"))}">⋯</button>
                     </div>
                 </div>
             </div>`;
 	}
 
 	function _renderBlockList(editorKey, state) {
-		const container = document.getElementById(state.containerId);
+		const container = _blockContainerOf(state);
 		if (!container) return;
 		if (state.blocks.length === 0) {
 			container.innerHTML = `
                 <div class="block-empty-state" data-action="showBlockPickerAt" data-params='{"key":"${escapeHtml(editorKey)}","insertIndex":0}' style="cursor:pointer">
                     ${icon("layout-grid", 40)}
-                    <p>Noch keine Blöcke — klicke zum Hinzufügen.</p>
+                    <p>${escapeHtml(i18n.t("block.empty_state"))}</p>
                 </div>`;
 			_initDragDrop(editorKey);
 			_initBlockInputListeners(editorKey);
@@ -1643,7 +1660,7 @@
 			"beforeend",
 			`
             <button type="button" class="block-add-bottom" data-action="showBlockPickerAt" data-params='{"key":"${escapeHtml(editorKey)}","insertIndex":${state.blocks.length}}'>
-                ${icon("plus", 14)} Block hinzufügen
+                ${icon("plus", 14)} ${escapeHtml(i18n.t("block.add_block"))}
             </button>`,
 		);
 		_initDragDrop(editorKey);
@@ -1663,7 +1680,7 @@
 	function _initBlockInputListeners(editorKey) {
 		const state = _blockEditors[editorKey];
 		if (!state) return;
-		const container = document.getElementById(state.containerId);
+		const container = _blockContainerOf(state);
 		if (!container || container._blockListenersAttached) return;
 		container._blockListenersAttached = true;
 		// Delegated replacement for the former inline oninput="" handlers —
@@ -1687,30 +1704,44 @@
 		container.addEventListener("change", handler);
 	}
 
-	window.initEntryBlockField = (fieldName, rawJson) => {
+	window.initEntryBlockField = (fieldName, rawJson, rootEl = null) => {
 		let blocks = [];
 		try {
 			if (rawJson) blocks = JSON.parse(rawJson);
 		} catch (e) {
 			blocks = [];
 		}
-		_blockEditors[fieldName] = _makeBlockState(
+		const root =
+			rootEl ||
+			document.querySelector(
+				`#entry-form .entry-block-editor[data-field="${CSS.escape(fieldName)}"]`,
+			) ||
+			document.querySelector(
+				`.entry-block-editor[data-field="${CSS.escape(fieldName)}"]`,
+			);
+		const state = _makeBlockState(
 			"entry-block-list-" + fieldName,
 			"entry-blocks-json-" + fieldName,
 		);
-		_blockEditors[fieldName].blocks = blocks;
-		_renderBlockList(fieldName, _blockEditors[fieldName]);
-		_syncBlocks(_blockEditors[fieldName]);
+		if (root) {
+			state.containerEl = root.querySelector(".block-list");
+			state.syncInputEl = root.querySelector('input[type="hidden"]');
+		}
+		state.blocks = blocks;
+		_blockEditors[fieldName] = state;
+		_renderBlockList(fieldName, state);
+		_syncBlocks(state);
 	};
 
 	function initAllEntryBlockFields() {
-		document
-			.querySelectorAll(".entry-block-editor[data-field]")
-			.forEach((el) => {
-				const fieldName = el.dataset.field;
-				const input = document.getElementById("entry-blocks-json-" + fieldName);
-				initEntryBlockField(fieldName, input?.value || "");
-			});
+		// Scope to the editable form: the page translation source panel renders
+		// a second copy of every field with identical IDs — it must stay inert.
+		const scope = document.getElementById("entry-form") || document;
+		scope.querySelectorAll(".entry-block-editor[data-field]").forEach((el) => {
+			const fieldName = el.dataset.field;
+			const input = el.querySelector('input[type="hidden"]');
+			initEntryBlockField(fieldName, input?.value || "", el);
+		});
 	}
 
 	function genBlockId() {
@@ -1818,11 +1849,21 @@
 					const cap = b.caption
 						? `<figcaption>${escapeHtml(b.caption)}</figcaption>`
 						: "";
+					// No iframes in the editor preview: the panel CSP has no frame-src
+					// (default-src 'self'), so embeds render as blank boxes. Show a
+					// placeholder instead — the real embed happens on the live site.
+					const providerBox = (provider, vid) => `
+                    <figure class="block-video"><div class="block-video-wrapper block-video-placeholder">
+                        <span class="block-video-play">▶</span>
+                        <span class="block-video-provider">${provider}</span>
+                        <span class="block-video-vid">${escapeHtml(vid)}</span>
+                        <span class="block-video-hint">${escapeHtml(i18n.t("block.video_embed_hint"))}</span>
+                    </div>${cap}</figure>`;
 					if (ytM) {
-						return `<figure class="block-video"><div class="block-video-wrapper"><iframe src="https://www.youtube-nocookie.com/embed/${ytM[1]}" frameborder="0" allowfullscreen></iframe></div>${cap}</figure>`;
+						return providerBox("YouTube", ytM[1]);
 					}
 					if (vimeoM) {
-						return `<figure class="block-video"><div class="block-video-wrapper"><iframe src="https://player.vimeo.com/video/${vimeoM[1]}" frameborder="0" allowfullscreen></iframe></div>${cap}</figure>`;
+						return providerBox("Vimeo", vimeoM[1]);
 					}
 					return `<figure class="block-video"><a href="${escapeHtml(b.url)}" class="block-video-link" target="_blank" rel="noopener">▶ ${escapeHtml(b.url)}</a>${cap}</figure>`;
 				}
@@ -1880,7 +1921,7 @@
 				return `
                     <div class="block-inline-image-empty" data-action="openBlockImagePicker" data-params='{"raw":"${bid}"}'>
                         ${icon("image", 32)}
-                        <span>Bild auswählen…</span>
+                        <span>${escapeHtml(i18n.t("block.image_placeholder"))}</span>
                         <input type="hidden" id="block-src-${bid}" value="">
                         <input type="hidden" id="block-alt-${bid}" value="">
                         <input type="hidden" id="block-caption-${bid}" value="">
@@ -1891,7 +1932,7 @@
                     <div class="block-inline-image-container">
                         <img src="${escapeHtml(block.src)}" alt="${escapeHtml(block.alt || "")}">
                         <div class="block-inline-image-overlay" data-action="openBlockImagePicker" data-params='{"raw":"${bid}"}'>
-                            ${icon("image", 16)} Bild ändern
+                            ${icon("image", 16)} ${escapeHtml(i18n.t("block.image_change"))}
                         </div>
                     </div>
                     <input id="block-alt-${bid}" type="text"
@@ -1945,7 +1986,7 @@
 			const langOptions = langs
 				.map(
 					(l) =>
-						`<option value="${l}" ${block.language === l ? "selected" : ""}>${l || "— Sprache wählen —"}</option>`,
+						`<option value="${l}" ${block.language === l ? "selected" : ""}>${l || escapeHtml(i18n.t("block.code_lang_placeholder"))}</option>`,
 				)
 				.join("");
 			return `
@@ -2083,6 +2124,14 @@
                         <div class="editor-header-actions">
                             <span class="autosave-status" id="autosave-status"></span>
                             ${
+															page && store.can("page.blueprint")
+																? `<button class="btn btn-outline" data-action="openPageBlueprintEditor" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="Inhaltsfelder dieser Seite verwalten (nur Admin)">
+                                ${icon("list-plus", 14)}
+                                Felder
+                            </button>`
+																: ""
+														}
+                            ${
 															page
 																? `<button class="btn btn-outline" data-action="openPageRevisionHistory" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="Revision History">
                                 ${icon("rotate-ccw", 14)}
@@ -2098,7 +2147,7 @@
                     ${progressHtml}
                     ${sourcePanelHtml}
 
-                    <form id="entry-form" class="form-grid">
+                    <form id="entry-form" class="form-stack">
                         <div class="editor-field">
                             <label for="page-slug">Slug</label>
                             <input type="text" id="page-slug" value="${escapeHtml(page?.slug || "")}" readonly>
@@ -2116,6 +2165,9 @@
 			document
 				.getElementById("entry-form")
 				?.addEventListener("submit", (e) => e.preventDefault());
+			// Blueprint pages can contain blocks fields — without this they
+			// render as an empty box (entries do the same call in their routes).
+			initAllEntryBlockFields();
 		} else {
 			// Existing hardcoded block editor — unchanged
 			_blockEditors["__page__"] = _makeBlockState("block-list");
@@ -2154,7 +2206,7 @@
                         <div class="editor-header-actions">
                             <span class="autosave-status autosave-idle" id="autosave-status"></span>
                             <button type="button" class="btn btn-outline btn-preview-toggle" id="preview-toggle-btn-__page__" data-action="toggleBlockPreview" data-params='{"raw":"__page__"}'>
-                                ${icon("eye", 15)} Vorschau
+                                ${icon("eye", 15)} ${escapeHtml(i18n.t("block.preview"))}
                             </button>
                             ${
 															page
@@ -2198,19 +2250,19 @@
                         </div>
                         <div class="block-preview-pane" id="block-preview-pane-__page__" style="display:none">
                             <div class="block-preview-toolbar">
-                                <span class="block-preview-label">${icon("eye", 14)} Vorschau</span>
+                                <span class="block-preview-label">${icon("eye", 14)} ${escapeHtml(i18n.t("block.preview"))}</span>
                                 <div class="preview-width-toggles">
-                                    <button type="button" class="preview-width-btn active" data-width="desktop" data-action="setPreviewWidth" data-params='{"editorKey":"__page__","width":"desktop"}' title="Desktop">
+                                    <button type="button" class="preview-width-btn active" data-width="desktop" data-action="setPreviewWidth" data-params='{"editorKey":"__page__","width":"desktop"}' title="${escapeHtml(i18n.t("block.preview_desktop"))}">
                                         ${icon("monitor", 14)}
                                     </button>
-                                    <button type="button" class="preview-width-btn" data-width="mobile" data-action="setPreviewWidth" data-params='{"editorKey":"__page__","width":"mobile"}' title="Mobil">
+                                    <button type="button" class="preview-width-btn" data-width="mobile" data-action="setPreviewWidth" data-params='{"editorKey":"__page__","width":"mobile"}' title="${escapeHtml(i18n.t("block.preview_mobile"))}">
                                         ${icon("smartphone", 14)}
                                     </button>
                                 </div>
                             </div>
                             <div class="block-preview-scroll">
                                 <div class="block-preview-content" id="block-preview-content-__page__">
-                                    <p class="preview-empty-state">Tippe etwas, um die Vorschau zu sehen.</p>
+                                    <p class="preview-empty-state">${escapeHtml(i18n.t("block.preview_empty"))}</p>
                                 </div>
                             </div>
                         </div>
@@ -2460,6 +2512,7 @@
 		state.blocks = state.blocks.filter((b) => b.id !== id);
 		_renderBlockList(key, state);
 		_syncBlocks(state);
+		_scheduleAutosave(key);
 	};
 
 	window.showBlockPickerAt = (key, insertIndex) => {
@@ -2469,9 +2522,9 @@
 		modal.id = "block-picker-modal";
 		modal.className = "modal-overlay";
 		modal.innerHTML = `
-            <div class="modal block-picker-dialog" role="dialog" aria-label="Block hinzufügen">
+            <div class="modal block-picker-dialog" role="dialog" aria-label="${escapeHtml(i18n.t("block.add_block"))}">
                 <div class="modal-header">
-                    <h3>Block hinzufügen</h3>
+                    <h3>${escapeHtml(i18n.t("block.add_block"))}</h3>
                     <button type="button" class="modal-close" data-action="closeBlockPicker">✕</button>
                 </div>
                 <div class="block-picker-grid">
@@ -2489,15 +2542,22 @@
 		modal.addEventListener("click", (e) => {
 			if (e.target === modal) closeBlockPicker();
 		});
-		// Keyboard: Escape closes
-		modal.addEventListener("keydown", (e) => {
+		// Escape must work no matter where focus sits (the opener button lives
+		// outside the modal), so listen on document, not the modal.
+		window._blockPickerEscHandler = (e) => {
 			if (e.key === "Escape") closeBlockPicker();
-		});
+		};
+		document.addEventListener("keydown", window._blockPickerEscHandler);
+		modal.querySelector(".block-picker-card")?.focus();
 	};
 
 	window.closeBlockPicker = () => {
 		document.getElementById("block-picker-modal")?.remove();
 		window._blockPickerTarget = null;
+		if (window._blockPickerEscHandler) {
+			document.removeEventListener("keydown", window._blockPickerEscHandler);
+			window._blockPickerEscHandler = null;
+		}
 	};
 
 	window.addBlockAt = (key, type, insertIndex) => {
@@ -2509,6 +2569,7 @@
 		state.blocks.splice(insertIndex, 0, newBlock);
 		_renderBlockList(key, state);
 		_syncBlocks(state);
+		_scheduleAutosave(key);
 		setTimeout(() => {
 			const card = document.getElementById(`block-card-${newBlock.id}`);
 			card?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -2527,12 +2588,19 @@
 		const menu = document.createElement("div");
 		menu.className = "block-context-menu";
 		menu.innerHTML = `
+            <button type="button" data-action="moveBlock" data-params='{"key":"${escapeHtml(key)}","id":"${escapeHtml(id)}","dir":-1}'>
+                ${icon("arrow-up", 14)} ${escapeHtml(i18n.t("block.move_up"))}
+            </button>
+            <button type="button" data-action="moveBlock" data-params='{"key":"${escapeHtml(key)}","id":"${escapeHtml(id)}","dir":1}'>
+                ${icon("arrow-down", 14)} ${escapeHtml(i18n.t("block.move_down"))}
+            </button>
+            <hr class="block-menu-divider">
             <button type="button" data-action="duplicateBlock" data-params='{"key":"${escapeHtml(key)}","id":"${escapeHtml(id)}"}'>
-                ${icon("copy", 14)} Duplizieren
+                ${icon("copy", 14)} ${escapeHtml(i18n.t("block.duplicate"))}
             </button>
             <hr class="block-menu-divider">
             <button type="button" class="danger" data-action="removeBlock" data-params='{"key":"${escapeHtml(key)}","id":"${escapeHtml(id)}"}'>
-                ${icon("trash-2", 14)} Entfernen
+                ${icon("trash-2", 14)} ${escapeHtml(i18n.t("block.remove"))}
             </button>`;
 		// Append to body and position fixed below the button
 		document.body.appendChild(menu);
@@ -2562,6 +2630,26 @@
 		state.blocks.splice(idx + 1, 0, copy);
 		_renderBlockList(key, state);
 		_syncBlocks(state);
+		_scheduleAutosave(key);
+	};
+
+	// Keyboard-accessible alternative to drag & drop reordering.
+	window.moveBlock = (key, id, dir) => {
+		document.querySelectorAll(".block-context-menu").forEach((m) => m.remove());
+		const state = _blockEditors[key];
+		if (!state) return;
+		_collectFromDom(state);
+		const idx = state.blocks.findIndex((b) => b.id === id);
+		const to = idx + (typeof dir === "string" ? parseInt(dir, 10) : dir);
+		if (idx < 0 || to < 0 || to >= state.blocks.length) return;
+		const [moved] = state.blocks.splice(idx, 1);
+		state.blocks.splice(to, 0, moved);
+		_renderBlockList(key, state);
+		_syncBlocks(state);
+		_scheduleAutosave(key);
+		document
+			.getElementById(`block-card-${id}`)
+			?.scrollIntoView({ behavior: "smooth", block: "nearest" });
 	};
 
 	window.insertMarkdownBlock = (blockId, before, after) => {
@@ -2574,6 +2662,9 @@
 			ta.value.substring(0, s) + before + sel + after + ta.value.substring(e);
 		ta.setSelectionRange(s + before.length, s + before.length + sel.length);
 		ta.focus();
+		// Programmatic value changes fire no events — dispatch input so the
+		// delegated listeners run (auto-grow, preview refresh, autosave).
+		ta.dispatchEvent(new Event("input", { bubbles: true }));
 	};
 
 	window.openBlockImagePicker = async (blockId) => {
@@ -2584,16 +2675,35 @@
 	// ── Drag & Drop ───────────────────────────────────────────────────────────
 
 	function _initDragDrop(editorKey) {
-		const state = _blockEditors[editorKey];
-		if (!state) return;
-		const container = document.getElementById(state.containerId);
+		const initState = _blockEditors[editorKey];
+		if (!initState) return;
+		const container = _blockContainerOf(initState);
 		// Guard: only attach once per container element lifetime
 		if (!container || container._dndAttached) return;
 		container._dndAttached = true;
 
-		// Use state object to share drag state across all handlers
-		state._dragId = null;
-		state._dropTarget = null;
+		// Listeners survive re-inits of the editor (initEntryBlockField replaces
+		// _blockEditors[editorKey] with a fresh object, the container element
+		// stays). Never close over the state object — resolve it per event, and
+		// keep transient drag bookkeeping local to this attachment.
+		const drag = { id: null, target: null };
+
+		// Cards are NOT draggable by default: a draggable ancestor suppresses
+		// native mouse text selection inside its textareas/inputs (Chromium),
+		// which broke selecting text to format it. Instead, draggable is armed
+		// only while the pointer is down on the drag handle.
+		container.addEventListener("mousedown", (e) => {
+			const handle = e.target.closest(".block-drag-handle");
+			if (!handle) return;
+			const card = handle.closest(".block-card");
+			if (card) card.draggable = true;
+		});
+		const disarmDrag = () => {
+			container
+				.querySelectorAll('.block-card[draggable="true"]')
+				.forEach((c) => (c.draggable = false));
+		};
+		container.addEventListener("mouseup", disarmDrag);
 
 		container.addEventListener("dragstart", (e) => {
 			// Block drag initiation from text inputs
@@ -2603,9 +2713,9 @@
 			}
 			const card = e.target.closest(".block-card[draggable]");
 			if (!card || card.dataset.editorKey !== editorKey) return;
-			state._dragId = card.dataset.blockId;
+			drag.id = card.dataset.blockId;
 			e.dataTransfer.effectAllowed = "move";
-			e.dataTransfer.setData("text/plain", state._dragId);
+			e.dataTransfer.setData("text/plain", drag.id);
 			card.classList.add("block-dragging");
 		});
 
@@ -2616,19 +2726,20 @@
 			container
 				.querySelectorAll(".drop-before,.drop-after")
 				.forEach((el) => el.classList.remove("drop-before", "drop-after"));
-			state._dragId = null;
-			state._dropTarget = null;
+			drag.id = null;
+			drag.target = null;
+			disarmDrag();
 		});
 
 		container.addEventListener("dragover", (e) => {
 			e.preventDefault();
 			e.dataTransfer.dropEffect = "move";
 			const wrapper = e.target.closest(".block-wrapper");
-			if (!wrapper || wrapper.dataset.blockId === state._dragId) return;
-			if (state._dropTarget && state._dropTarget !== wrapper) {
-				state._dropTarget.classList.remove("drop-before", "drop-after");
+			if (!wrapper || wrapper.dataset.blockId === drag.id) return;
+			if (drag.target && drag.target !== wrapper) {
+				drag.target.classList.remove("drop-before", "drop-after");
 			}
-			state._dropTarget = wrapper;
+			drag.target = wrapper;
 			const rect = wrapper.getBoundingClientRect();
 			const isTop = e.clientY < rect.top + rect.height / 2;
 			wrapper.classList.toggle("drop-before", isTop);
@@ -2637,14 +2748,16 @@
 
 		container.addEventListener("dragleave", (e) => {
 			if (!container.contains(e.relatedTarget)) {
-				state._dropTarget?.classList.remove("drop-before", "drop-after");
-				state._dropTarget = null;
+				drag.target?.classList.remove("drop-before", "drop-after");
+				drag.target = null;
 			}
 		});
 
 		container.addEventListener("drop", (e) => {
 			e.preventDefault();
-			const fromId = state._dragId || e.dataTransfer.getData("text/plain");
+			const state = _blockEditors[editorKey];
+			if (!state) return;
+			const fromId = drag.id || e.dataTransfer.getData("text/plain");
 			const wrapper = e.target.closest(".block-wrapper");
 			if (!wrapper || !fromId) return;
 			const toId = wrapper.dataset.blockId;
@@ -2660,6 +2773,7 @@
 			state.blocks.splice(before ? toIdx : toIdx + 1, 0, moved);
 			_renderBlockList(editorKey, state);
 			_syncBlocks(state);
+			_scheduleAutosave(editorKey);
 		});
 	}
 
@@ -2671,14 +2785,23 @@
 		const menu = document.createElement("div");
 		menu.id = "block-bubble-menu";
 		menu.className = "block-bubble-menu";
+		// data-attributes + one delegated listener — inline on*= handlers are
+		// silently blocked by the nonce CSP (script-src without 'unsafe-inline').
 		menu.innerHTML = `
-            <button type="button" onmousedown="event.preventDefault();insertMarkdownBlock('${blockId}','**','**')" title="Fett"><strong>B</strong></button>
-            <button type="button" onmousedown="event.preventDefault();insertMarkdownBlock('${blockId}','*','*')" title="Kursiv"><em>I</em></button>
-            <button type="button" onmousedown="event.preventDefault();insertMarkdownBlock('${blockId}','~~','~~')" title="Durchgestrichen"><s>S</s></button>
-            <button type="button" onmousedown="event.preventDefault();insertMarkdownBlock('${blockId}','[','](url)')" title="Link">↗</button>
+            <button type="button" data-md-before="**" data-md-after="**" title="${escapeHtml(i18n.t("bubble.bold"))}"><strong>B</strong></button>
+            <button type="button" data-md-before="*" data-md-after="*" title="${escapeHtml(i18n.t("bubble.italic"))}"><em>I</em></button>
+            <button type="button" data-md-before="~~" data-md-after="~~" title="${escapeHtml(i18n.t("bubble.strikethrough"))}"><s>S</s></button>
+            <button type="button" data-md-before="[" data-md-after="](url)" title="${escapeHtml(i18n.t("bubble.link"))}">↗</button>
             <span class="bubble-sep"></span>
-            <button type="button" onmousedown="event.preventDefault();insertMarkdownBlock('${blockId}','## ','')" title="H2">H2</button>
-            <button type="button" onmousedown="event.preventDefault();insertMarkdownBlock('${blockId}','### ','')" title="H3">H3</button>`;
+            <button type="button" data-md-before="## " data-md-after="" title="H2">H2</button>
+            <button type="button" data-md-before="### " data-md-after="" title="H3">H3</button>`;
+		menu.addEventListener("mousedown", (e) => {
+			const btn = e.target.closest("button[data-md-before]");
+			if (!btn) return;
+			// Keep focus (and the selection) in the textarea
+			e.preventDefault();
+			insertMarkdownBlock(blockId, btn.dataset.mdBefore, btn.dataset.mdAfter);
+		});
 		document.body.appendChild(menu);
 		const mRect = menu.getBoundingClientRect();
 		const top = Math.max(8, rect.top + window.scrollY - mRect.height - 6);
@@ -2764,27 +2887,62 @@
 		document.body.appendChild(picker);
 		picker.style.top = rect.bottom + window.scrollY + 4 + "px";
 		picker.style.left = rect.left + window.scrollX + "px";
+
+		const pick = (type) => {
+			ta.value =
+				ta.value.substring(0, slashPos - 1) + ta.value.substring(slashPos);
+			const state = _blockEditors[editorKey];
+			if (!state) return;
+			_collectFromDom(state);
+			const idx = state.blocks.findIndex((b) => b.id === blockId);
+			const insertIdx = idx >= 0 ? idx + 1 : state.blocks.length;
+			const newBlock = makeBlock(type);
+			state.blocks.splice(insertIdx, 0, newBlock);
+			_renderBlockList(editorKey, state);
+			_syncBlocks(state);
+			_scheduleAutosave(editorKey);
+			_hideSlashPicker();
+			setTimeout(() => {
+				const card = document.getElementById(`block-card-${newBlock.id}`);
+				card?.querySelector("textarea,input:not([type=hidden])")?.focus();
+			}, 40);
+		};
+
 		picker.querySelectorAll("button").forEach((btn) => {
 			btn.addEventListener("mousedown", (e) => {
 				e.preventDefault();
-				ta.value =
-					ta.value.substring(0, slashPos - 1) + ta.value.substring(slashPos);
-				const state = _blockEditors[editorKey];
-				if (!state) return;
-				_collectFromDom(state);
-				const idx = state.blocks.findIndex((b) => b.id === blockId);
-				const insertIdx = idx >= 0 ? idx + 1 : state.blocks.length;
-				const newBlock = makeBlock(btn.dataset.type);
-				state.blocks.splice(insertIdx, 0, newBlock);
-				_renderBlockList(editorKey, state);
-				_syncBlocks(state);
-				_hideSlashPicker();
-				setTimeout(() => {
-					const card = document.getElementById(`block-card-${newBlock.id}`);
-					card?.querySelector("textarea,input:not([type=hidden])")?.focus();
-				}, 40);
+				pick(btn.dataset.type);
 			});
 		});
+
+		// Keyboard navigation — focus stays in the textarea, so intercept keys
+		// there: ↑/↓ move the highlight, Enter picks, Escape closes.
+		const items = [...picker.querySelectorAll(".slash-picker-item")];
+		let activeIdx = 0;
+		const setActive = (i) => {
+			activeIdx = (i + items.length) % items.length;
+			items.forEach((el, n) => el.classList.toggle("active", n === activeIdx));
+			items[activeIdx].scrollIntoView({ block: "nearest" });
+		};
+		setActive(0);
+		const keyHandler = (e) => {
+			if (e.key === "ArrowDown") {
+				e.preventDefault();
+				setActive(activeIdx + 1);
+			} else if (e.key === "ArrowUp") {
+				e.preventDefault();
+				setActive(activeIdx - 1);
+			} else if (e.key === "Enter") {
+				e.preventDefault();
+				pick(items[activeIdx].dataset.type);
+			} else if (e.key === "Escape") {
+				e.preventDefault();
+				_hideSlashPicker();
+			}
+		};
+		ta.addEventListener("keydown", keyHandler);
+		picker._cleanup = () => ta.removeEventListener("keydown", keyHandler);
+
 		const close = (e) => {
 			if (!picker.contains(e.target)) {
 				_hideSlashPicker();
@@ -2795,7 +2953,11 @@
 	}
 
 	function _hideSlashPicker() {
-		document.getElementById("slash-picker")?.remove();
+		const picker = document.getElementById("slash-picker");
+		if (picker) {
+			picker._cleanup?.();
+			picker.remove();
+		}
 	}
 
 	// ── Inline Block Helpers ──────────────────────────────────────────────────
@@ -2878,7 +3040,7 @@
 		_collectFromDom(state);
 		el.innerHTML = state.blocks.length
 			? `<div class="blocks-content">${blocksToHtml(state.blocks)}</div>`
-			: '<p class="preview-empty-state">Noch kein Inhalt zum Anzeigen.</p>';
+			: `<p class="preview-empty-state">${escapeHtml(i18n.t("block.preview_no_content"))}</p>`;
 	}
 
 	function _schedulePreviewUpdate(editorKey) {
@@ -3078,7 +3240,12 @@
 		const formSchema = currentPage?.formSchema ?? {};
 
 		if (Object.keys(formSchema).length > 0) {
-			// Blueprint-driven save: collect from form via FormData
+			// Blueprint-driven save: collect from form via FormData.
+			// Blocks fields live in editor state — flush them into their hidden
+			// inputs first, same as saveEntry does.
+			Object.entries(_blockEditors).forEach(([key, state]) => {
+				if (key !== "__page__") _collectFromDom(state);
+			});
 			const form = document.getElementById("entry-form");
 			const fd = new FormData(form);
 			const payload = Object.fromEntries(fd.entries());
@@ -4400,9 +4567,10 @@
                         <div class="form-field">
                             <label>Role</label>
                             <select id="new-user-role">
-                                <option value="user">User</option>
-                                <option value="redakteur">Redakteur</option>
-                                <option value="admin">Admin</option>
+                                <option value="mitarbeiter">Mitarbeiter (nur lesen)</option>
+                                <option value="autor">Autor (erstellen & bearbeiten)</option>
+                                <option value="redakteur">Redakteur (alle Inhalte, kein Struktur-Zugriff)</option>
+                                <option value="admin">Admin (alles)</option>
                             </select>
                         </div>
                     </div>
@@ -4449,6 +4617,9 @@
 	};
 
 	window.showEditUserModal = (username, role) => {
+		// Map legacy role names from older configs to the canonical set
+		const normalizedRole =
+			{ editor: "autor", user: "mitarbeiter" }[role] || role;
 		contentArea.insertAdjacentHTML(
 			"beforeend",
 			`
@@ -4470,9 +4641,10 @@
                         <div class="form-field">
                             <label>Role</label>
                             <select id="edit-user-role">
-                                <option value="user" ${role === "user" ? "selected" : ""}>User</option>
-                                <option value="redakteur" ${role === "redakteur" ? "selected" : ""}>Redakteur</option>
-                                <option value="admin" ${role === "admin" ? "selected" : ""}>Admin</option>
+                                <option value="mitarbeiter" ${normalizedRole === "mitarbeiter" ? "selected" : ""}>Mitarbeiter (nur lesen)</option>
+                                <option value="autor" ${normalizedRole === "autor" ? "selected" : ""}>Autor (erstellen & bearbeiten)</option>
+                                <option value="redakteur" ${normalizedRole === "redakteur" ? "selected" : ""}>Redakteur (alle Inhalte, kein Struktur-Zugriff)</option>
+                                <option value="admin" ${normalizedRole === "admin" ? "selected" : ""}>Admin (alles)</option>
                             </select>
                         </div>
                     </div>
@@ -4571,6 +4743,16 @@
 	 * @param {object} [entryData] - Current entry values (null for new entries)
 	 * @returns {string} HTML for the form field
 	 */
+	/**
+	 * Resolve an image field value (URL, absolute path, or bare filename)
+	 * to a displayable src for preview thumbnails.
+	 */
+	function imagePreviewSrc(value) {
+		if (!value || typeof value !== "string") return "";
+		if (/^(https?:)?\/\//.test(value) || value.startsWith("/")) return value;
+		return `${window.BASE_URL || ""}/uploads/${value}`;
+	}
+
 	function generateFieldHtml(name, schema, entryData) {
 		// Custom fields live in entryData.fields; well-known fields (title, date…) are at top level
 		let value = entryData
@@ -4693,11 +4875,23 @@
 				const acceptAttr = schema.accept
 					? `accept="${escapeHtml(schema.accept)}"`
 					: "";
+				// formSchema maps 'type' to the input widget ("file"); the semantic
+				// type lives in fieldType (with accept as fallback for old schemas).
+				const isImage =
+					schema.fieldType === "image" ||
+					schema.type === "image" ||
+					(schema.accept || "").startsWith("image/");
+				const previewSrc = isImage && value ? imagePreviewSrc(value) : "";
+				const previewHtml = isImage
+					? `<div class="image-field-preview${previewSrc ? "" : " is-hidden"}" id="field-${escapeHtml(name)}-preview">
+                        <img src="${escapeHtml(previewSrc)}" alt="" loading="lazy">
+                    </div>`
+					: "";
 				inputHtml = `
                     <div class="file-input-wrapper">
-                        <input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" class="file-input" value="${escapeHtml(value)}" ${placeholder || 'placeholder="URL or filename"'} ${readonly} ${acceptAttr} ${ariaInvalid}>
+                        <input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" class="file-input" value="${escapeHtml(value)}" ${placeholder || 'placeholder="URL or filename"'} ${readonly} ${acceptAttr} ${ariaInvalid}${isImage ? ` data-action-input="updateImageFieldPreview" data-params='{"raw":"${escapeHtml(name)}"}'` : ""}>
                         <button type="button" class="btn btn-sm btn-outline" data-action="browseFiles" data-params='{"raw":"${escapeHtml(name)}"}'>Browse</button>
-                    </div>`;
+                    </div>${previewHtml}`;
 				break;
 			}
 
@@ -5048,11 +5242,15 @@
 				const date = entry.date || "";
 				const status = entry.status || "draft";
 				const entryId = entry.base_id || entry.slug || entry.id || "";
+				const thumbSrc = imagePreviewSrc(entry.image || "");
+				const thumbHtml = thumbSrc
+					? `<img class="entry-thumb" src="${escapeHtml(thumbSrc)}" alt="" loading="lazy">`
+					: "";
 				tableHtml += `
                     <tr>
                         <td><input type="checkbox" class="entry-checkbox" data-entry-id="${escapeHtml(entryId)}" data-action-change="entryCheckboxChanged" data-params='{"raw":"${escapeHtml(entryId)}"}'></td>
                         <td>
-                            <a href="#/collections/${escapeHtml(name)}/entries/${escapeHtml(entryId)}" class="page-title-link">${escapeHtml(title)}</a>
+                            ${thumbHtml}<a href="#/collections/${escapeHtml(name)}/entries/${escapeHtml(entryId)}" class="page-title-link">${escapeHtml(title)}</a>
                         </td>
                         <td>${escapeHtml(date)}</td>
                         <td><span class="entry-status ${escapeHtml(status)}">${escapeHtml(status)}</span></td>
@@ -7267,7 +7465,16 @@
 						"success",
 					);
 				}
-				router.navigate("/collections/" + collectionName);
+				// Stay in the editor after saving. Only a freshly created entry
+				// navigates — to its own editor URL, so subsequent saves are updates.
+				if (!entryId) {
+					const newId = result.data?.base_id || result.data?.id;
+					router.navigate(
+						newId
+							? `/collections/${collectionName}/entries/${newId}`
+							: "/collections/" + collectionName,
+					);
+				}
 			} else {
 				// Display validation errors
 				const message = result?.message || "Operation failed.";
@@ -7635,9 +7842,194 @@
 		const input = document.getElementById(`field-${fieldName}`);
 		if (input) {
 			input.value = url;
+			// Programmatic value changes don't fire input events — dispatch one
+			// so the delegated preview handler (updateImageFieldPreview) runs.
+			input.dispatchEvent(new Event("input", { bubbles: true }));
 		}
 		closeFilePicker();
 		showToast(`Selected "${filename}"`, "success", 2000);
+	};
+
+	// ── Page Blueprint Editor (admin only) ─────────────────────────────
+	// Simple structured editor for a page's _fields.yml: add/remove/reorder
+	// fields, edit label/type/required. Unknown config keys (options,
+	// defaults, help, ...) are preserved untouched — only the edited
+	// properties are written back.
+	let _pageBpState = null;
+
+	function pbRender() {
+		const list = document.getElementById("pb-field-list");
+		if (!list || !_pageBpState) return;
+		const types = _pageBpState.allowedTypes;
+		list.innerHTML = _pageBpState.order
+			.map((name, i) => {
+				const cfg = _pageBpState.configs[name] || {};
+				const isTitle = name === "title";
+				const typeOptions = types
+					.map(
+						(t) =>
+							`<option value="${t}" ${(cfg.type || "text") === t ? "selected" : ""}>${t}</option>`,
+					)
+					.join("");
+				return `
+            <div class="pb-field-row${cfg.type === "section" ? " pb-section-row" : ""}" data-pb-name="${escapeHtml(name)}">
+                <span class="pb-field-name" title="${escapeHtml(name)}">${escapeHtml(name)}</span>
+                <select class="pb-prop-type" ${isTitle ? "disabled" : ""}>${typeOptions}</select>
+                <input type="text" class="pb-prop-label" placeholder="Label" value="${escapeHtml(cfg.label || "")}">
+                <label class="pb-required-label" title="Pflichtfeld"><input type="checkbox" class="pb-prop-required" ${cfg.required ? "checked" : ""} ${cfg.type === "section" ? "disabled" : ""}> *</label>
+                <button type="button" class="btn btn-sm btn-outline" data-action="pbMoveField" data-params='{"index":${i},"dir":-1}' title="Nach oben" ${i === 0 ? "disabled" : ""}>↑</button>
+                <button type="button" class="btn btn-sm btn-outline" data-action="pbMoveField" data-params='{"index":${i},"dir":1}' title="Nach unten" ${i === _pageBpState.order.length - 1 ? "disabled" : ""}>↓</button>
+                <button type="button" class="btn btn-sm btn-danger" data-action="pbRemoveField" data-params='{"raw":${i}}' title="${isTitle ? "Titel kann nicht entfernt werden" : "Feld entfernen"}" ${isTitle ? "disabled" : ""}>×</button>
+            </div>`;
+			})
+			.join("");
+	}
+
+	function pbCollectFromDom() {
+		if (!_pageBpState) return;
+		document.querySelectorAll("#pb-field-list .pb-field-row").forEach((row) => {
+			const name = row.dataset.pbName;
+			const cfg = _pageBpState.configs[name];
+			if (!cfg) return;
+			const type = row.querySelector(".pb-prop-type")?.value;
+			if (type) cfg.type = type;
+			const label = row.querySelector(".pb-prop-label")?.value.trim();
+			if (label) {
+				cfg.label = label;
+			} else {
+				delete cfg.label;
+			}
+			const required = row.querySelector(".pb-prop-required")?.checked;
+			if (required) {
+				cfg.required = true;
+			} else {
+				delete cfg.required;
+			}
+		});
+	}
+
+	window.openPageBlueprintEditor = async (slug) => {
+		showLoading();
+		try {
+			const res = await api.getPageBlueprint(slug);
+			if (!res?.success) {
+				showToast(res?.message || "Failed to load page blueprint.", "error");
+				return;
+			}
+			const fields = res.data?.fields || {};
+			_pageBpState = {
+				slug,
+				order: Object.keys(fields),
+				configs: fields,
+				allowedTypes: res.data?.allowedTypes || ["text", "textarea", "markdown"],
+			};
+
+			contentArea.insertAdjacentHTML(
+				"beforeend",
+				`
+            <div class="modal-overlay" id="page-blueprint-modal">
+                <div class="modal" style="max-width:760px;">
+                    <div class="modal-header">
+                        <h3>Inhaltsfelder — ${escapeHtml(slug)}</h3>
+                        <button type="button" class="modal-close" data-action="closePageBlueprintEditor">×</button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="help-text">Struktur dieser Seite (nur Admin). Optionen komplexer Felder (z.&nbsp;B. Selects) bleiben erhalten und sind weiterhin über <code>_fields.yml</code> pflegbar.</p>
+                        <div id="pb-field-list"></div>
+                        <div class="pb-add-row">
+                            <input type="text" id="pb-new-name" placeholder="feldname (a–z, 0–9, _)">
+                            <select id="pb-new-type"></select>
+                            <input type="text" id="pb-new-label" placeholder="Label">
+                            <button type="button" class="btn btn-sm btn-primary" data-action="pbAddField">+ Feld</button>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline" data-action="closePageBlueprintEditor">Abbrechen</button>
+                        <button type="button" class="btn btn-success" data-action="pbSaveBlueprint">Felder speichern</button>
+                    </div>
+                </div>
+            </div>`,
+			);
+			document.getElementById("pb-new-type").innerHTML = _pageBpState.allowedTypes
+				.map((t) => `<option value="${t}">${t}</option>`)
+				.join("");
+			pbRender();
+		} finally {
+			hideLoading();
+		}
+	};
+
+	window.closePageBlueprintEditor = () => {
+		document.getElementById("page-blueprint-modal")?.remove();
+		_pageBpState = null;
+	};
+
+	window.pbAddField = () => {
+		if (!_pageBpState) return;
+		const nameInput = document.getElementById("pb-new-name");
+		const name = nameInput.value.trim();
+		if (!/^_?[a-zA-Z][a-zA-Z0-9_]*$/.test(name)) {
+			showToast("Ungültiger Feldname (Buchstaben, Ziffern, Unterstriche; muss mit Buchstabe beginnen).", "error");
+			return;
+		}
+		if (_pageBpState.order.includes(name)) {
+			showToast(`Feld "${name}" existiert bereits.`, "error");
+			return;
+		}
+		pbCollectFromDom();
+		const cfg = { type: document.getElementById("pb-new-type").value || "text" };
+		const label = document.getElementById("pb-new-label").value.trim();
+		if (label) cfg.label = label;
+		_pageBpState.configs[name] = cfg;
+		_pageBpState.order.push(name);
+		nameInput.value = "";
+		document.getElementById("pb-new-label").value = "";
+		pbRender();
+	};
+
+	window.pbRemoveField = (index) => {
+		if (!_pageBpState) return;
+		const name = _pageBpState.order[index];
+		if (!name || name === "title") return;
+		pbCollectFromDom();
+		_pageBpState.order.splice(index, 1);
+		delete _pageBpState.configs[name];
+		pbRender();
+	};
+
+	window.pbMoveField = (index, dir) => {
+		if (!_pageBpState) return;
+		const target = index + dir;
+		if (target < 0 || target >= _pageBpState.order.length) return;
+		pbCollectFromDom();
+		const o = _pageBpState.order;
+		[o[index], o[target]] = [o[target], o[index]];
+		pbRender();
+	};
+
+	window.pbSaveBlueprint = async () => {
+		if (!_pageBpState) return;
+		pbCollectFromDom();
+		const fields = {};
+		_pageBpState.order.forEach((name) => {
+			fields[name] = _pageBpState.configs[name];
+		});
+		showLoading();
+		try {
+			const res = await api.updatePageBlueprint(_pageBpState.slug, fields);
+			if (res?.success) {
+				showToast("Felder gespeichert.", "success");
+				closePageBlueprintEditor();
+				await router.refresh();
+			} else {
+				const details = res?.errors
+					? "\n" + Object.entries(res.errors).map(([k, v]) => `${k}: ${v}`).join("\n")
+					: "";
+				showToast((res?.message || "Speichern fehlgeschlagen.") + details, "error", 8000);
+			}
+		} finally {
+			hideLoading();
+		}
 	};
 
 	window.filterFilePicker = (query) => {
@@ -9484,6 +9876,7 @@
 		"closeFilePicker",
 		"closeLightbox",
 		"closeModal",
+		"closePageBlueprintEditor",
 		"closePresetModal",
 		"closeRevisionHistory",
 		"confirmFolderRename",
@@ -9514,12 +9907,19 @@
 		"filterTranslationMatrix",
 		"loadDashboardPage",
 		"loadPreset",
+		"moveBlock",
 		"moveField",
 		"navigateLightbox",
 		"navigateToFolder",
 		"openBlockImagePicker",
 		"openImageLightbox",
+		"openPageBlueprintEditor",
 		"openPageRevisionHistory",
+		"openRevisionHistory",
+		"pbAddField",
+		"pbMoveField",
+		"pbRemoveField",
+		"pbSaveBlueprint",
 		"quickAddLocale",
 		"removeBlock",
 		"removeField",
@@ -9568,6 +9968,36 @@
 	// Adapters for data-action-change / data-action-input (see the form-event
 	// delegation near the top): the control element arrives as the trailing
 	// argument; these unwrap .checked/.value for the underlying handlers.
+	registerAction("updateImageFieldPreview", (fieldName, el) => {
+		const preview = document.getElementById(`field-${fieldName}-preview`);
+		if (!preview) return;
+		const img = preview.querySelector("img");
+		const src = imagePreviewSrc(el.value.trim());
+		if (src) {
+			img.src = src;
+			preview.classList.remove("is-hidden");
+		} else {
+			img.removeAttribute("src");
+			preview.classList.add("is-hidden");
+		}
+	});
+
+	// Hide preview thumbnails whose image fails to load (error events don't
+	// bubble, so this needs the capture phase — inline onerror is CSP-blocked).
+	document.addEventListener(
+		"error",
+		(e) => {
+			const img = e.target;
+			if (img.tagName === "IMG" && img.closest(".image-field-preview")) {
+				img.closest(".image-field-preview").classList.add("is-hidden");
+			}
+			if (img.tagName === "IMG" && img.classList.contains("entry-thumb")) {
+				img.classList.add("is-hidden");
+			}
+		},
+		true,
+	);
+
 	registerAction("fileCheckboxChanged", (filename, el) =>
 		toggleFileSelection(filename, el.checked),
 	);

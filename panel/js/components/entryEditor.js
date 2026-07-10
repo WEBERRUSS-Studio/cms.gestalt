@@ -259,11 +259,20 @@
                     </div>
                     <div style="display:flex;gap:.5rem;">
                         ${
-													entryId
-														? `<a href="index.php/collections/${escapeHtml(collectionName)}/${escapeHtml(entryId)}" target="_blank" class="btn btn-outline" title="Preview on frontend">
+													// Entry::url() is the rewrite-independent frontend URL
+													// (/index.php?route=collection/slug). The frontend only
+													// renders published entries, so drafts get a disabled
+													// button instead of a link that would 404.
+													entryId && entryData?.url
+														? entryData.status === "published"
+															? `<a href="${escapeHtml(entryData.url)}" target="_blank" class="btn btn-outline" title="Preview on frontend">
                             ${icon("external-link", 14)}
                             ${escapeHtml(i18n.t("action.preview"))}
                         </a>`
+															: `<button type="button" class="btn btn-outline" disabled title="Draft entries are not visible on the frontend — publish to preview">
+                            ${icon("external-link", 14)}
+                            ${escapeHtml(i18n.t("action.preview"))}
+                        </button>`
 														: ""
 												}
                         ${
@@ -283,7 +292,7 @@
                 ${entryId ? renderEntryLocaleTabs(entryData, collectionName, entryId) : ""}
                 ${entryId && entryData ? renderMissingFieldsIndicator(entryData, formSchema || store.get("collectionFormSchema") || {}) : ""}
                 ${sourcePanelHtml}
-                <form id="entry-form" class="${isTranslation ? "form-grid" : ""}" method="post" action="javascript:void(0)">
+                <form id="entry-form" class="${isTranslation ? "form-grid" : "form-stack"}" method="post" action="javascript:void(0)">
                     ${fieldsHtml}
                 </form>
             </div>`;

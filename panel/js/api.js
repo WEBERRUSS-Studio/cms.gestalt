@@ -533,6 +533,17 @@ class ApiClient {
 		});
 	}
 
+	async getPageBlueprint(slug) {
+		return this.get(this.path("/api/pages/blueprint.php"), { slug });
+	}
+
+	async updatePageBlueprint(slug, fields) {
+		return this.post(this.path("/api/pages/blueprint.php"), {
+			slug,
+			fields: JSON.stringify(fields),
+		});
+	}
+
 	// ── Site Config ──────────────────────────────────────────
 
 	async updateSiteConfig(data) {

@@ -101,6 +101,17 @@ class UpdateDashboardComponent {
 	 * @returns {string} HTML string
 	 */
 	renderUpdateAction(info) {
+		// Self-update blocked (git checkout or update.enabled = false):
+		// show the reason instead of a button that would only return an error.
+		if (info.self_update_blocked) {
+			return `
+            <div class="update-card">
+                <h4>New Version Available</h4>
+                <p>Version <strong>${escapeHtml(info.latest_version)}</strong> is available.</p>
+                <p class="help-text">⚠️ ${escapeHtml(info.self_update_blocked)}</p>
+            </div>
+        `;
+		}
 		return `
             <div class="update-card highlight">
                 <h4>New Version Available</h4>
