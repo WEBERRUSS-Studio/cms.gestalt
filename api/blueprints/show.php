@@ -18,7 +18,7 @@ $request = Request::create();
 $name = Sanitizer::slug($request->get('collection', $request->post('collection', '')));
 
 if ($name === '') {
-    jsonApiError('Collection name is required.', 400, null, ['collection' => 'A collection name is required.']);
+    jsonApiError('Collection name is required.', 400, ['collection' => 'A collection name is required.']);
     exit;
 }
 
@@ -41,5 +41,5 @@ try {
         'formSchema' => $bp->formSchema(),
     ]);
 } catch (\Exception $e) {
-    jsonApiError(defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.', 500, defined('DEBUG') && DEBUG ? $e->getMessage() : null);
+    jsonApiError(defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.', 500);
 }

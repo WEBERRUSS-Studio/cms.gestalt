@@ -25,6 +25,14 @@ class Str
      */
     public static function slug(string $string, string $locale = 'en'): string
     {
+        // German umlauts must be mapped before the generic transliteration,
+        // which would otherwise fold ü→u instead of the expected ü→ue.
+        $umlautMap = [
+            'ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'ß' => 'ss',
+            'Ä' => 'Ae', 'Ö' => 'Oe', 'Ü' => 'Ue',
+        ];
+        $string = str_replace(array_keys($umlautMap), array_values($umlautMap), $string);
+
         // Use Transliterator when intl extension is available
         if (function_exists('transliterator_transliterate')) {
             // Use locale-aware transliteration: first to Latin, then to ASCII
@@ -57,13 +65,6 @@ class Str
             ];
             $string = str_replace(array_keys($charMap), array_values($charMap), $string);
         }
-
-        // Ensure German umlaut replacements before lowercasing
-        $umlautMap = [
-            'ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'ß' => 'ss',
-            'Ä' => 'Ae', 'Ö' => 'Oe', 'Ü' => 'Ue',
-        ];
-        $string = str_replace(array_keys($umlautMap), array_values($umlautMap), $string);
 
         $string = strtolower($string);
         $string = preg_replace('/[^a-z0-9]+/', '-', $string);

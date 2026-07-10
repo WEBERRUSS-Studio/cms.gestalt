@@ -176,4 +176,26 @@ class CollectionTest extends TestCase
         $collection = Collection::fromConfig('news', []);
         $this->assertStringContainsString('collections/news', $collection->directory());
     }
+
+    // ========================
+    // revisionsEnabled()
+    // ========================
+
+    public function testRevisionsEnabledByDefault(): void
+    {
+        $collection = Collection::fromConfig('revtest-' . uniqid(), []);
+        $this->assertTrue($collection->revisionsEnabled());
+    }
+
+    public function testRevisionsCanBeDisabledViaConfig(): void
+    {
+        $collection = Collection::fromConfig('revtest-' . uniqid(), ['revisions' => false]);
+        $this->assertFalse($collection->revisionsEnabled());
+    }
+
+    public function testRevisionsExplicitlyEnabledViaConfig(): void
+    {
+        $collection = Collection::fromConfig('revtest-' . uniqid(), ['revisions' => true]);
+        $this->assertTrue($collection->revisionsEnabled());
+    }
 }

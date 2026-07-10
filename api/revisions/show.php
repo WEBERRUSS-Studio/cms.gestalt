@@ -24,7 +24,7 @@ if ($request->method() !== 'GET') {
 }
 
 $collectionName = Sanitizer::slug($request->get('collection', ''));
-$slug = Sanitizer::slug($request->get('slug', $request->get('_slug', '')));
+$slug = Sanitizer::entryId($request->get('slug', $request->get('_slug', '')));
 $version = (int) $request->get('version', 0);
 $type = $request->get('type', 'entry');
 
@@ -116,6 +116,9 @@ try {
     }
 
     // Get the specific revision
+
+    // Panel sends the full entry id; revisions are keyed by Entry::slug()
+    $slug = Revision::resolveEntrySlug($collection, $slug);
     $revision = Revision::getVersion($collection, $slug, $version);
 
     if ($revision === null) {

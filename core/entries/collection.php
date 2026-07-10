@@ -444,7 +444,16 @@ class Collection
 
     public function forceDelete(string $slug): bool { return true; }
 
-    public function revisionsEnabled(): bool { return false; }
+    /**
+     * Whether entry revisions are recorded for this collection.
+     *
+     * Enabled by default; opt out per collection via `revisions: false`
+     * in _config.yml.
+     */
+    public function revisionsEnabled(): bool
+    {
+        return (bool) ($this->config['revisions'] ?? true);
+    }
 
     public static function findByName(string $name): ?self
     {

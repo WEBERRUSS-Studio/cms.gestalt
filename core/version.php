@@ -24,7 +24,16 @@ if (!defined('CMS_RELEASE_DATE')) {
 }
 
 if (!defined('CMS_UPDATE_MANIFEST_URL')) {
-    // Remote manifest URL for update checks.
+    // Remote manifest URL for update checks (override: config update.manifest_url).
     // Set to null to disable automatic update checks.
-    define('CMS_UPDATE_MANIFEST_URL', null);
+    define('CMS_UPDATE_MANIFEST_URL', 'https://updates.gestalt.page/manifest.json');
+}
+
+if (!defined('CMS_UPDATE_PUBLIC_KEY')) {
+    // ed25519 public key (base64) used to verify manifest.json signatures.
+    // Generate the key pair with bin/generate-update-keys.php and paste the
+    // printed public key here BEFORE publishing the first release. While this
+    // is null, manifests are accepted unsigned (verification is off).
+    // Override for staging/tests: config update.public_key.
+    define('CMS_UPDATE_PUBLIC_KEY', null);
 }

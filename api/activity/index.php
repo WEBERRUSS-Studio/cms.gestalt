@@ -198,5 +198,5 @@ try {
         'stats' => $stats,
     ]);
 } catch (\Exception $e) {
-    jsonApiError('Failed to retrieve activity log.', 500, defined('DEBUG') && DEBUG ? $e->getMessage() : null);
+    jsonApiError(defined('DEBUG') && DEBUG ? $e->getMessage() : 'Failed to retrieve activity log.', 500);
 }

@@ -24,7 +24,7 @@ if ($request->method() !== 'GET') {
 }
 
 $collectionName = Sanitizer::slug($request->get('collection', ''));
-$slug = Sanitizer::slug($request->get('slug', $request->get('_slug', '')));
+$slug = Sanitizer::entryId($request->get('slug', $request->get('_slug', '')));
 $type = $request->get('type', 'entry');
 
 if ($type === 'page') {
@@ -106,6 +106,9 @@ try {
         exit;
     }
 
+
+    // Panel sends the full entry id; revisions are keyed by Entry::slug()
+    $slug = Revision::resolveEntrySlug($collection, $slug);
     // Check if revisions are enabled for this collection
     if (!$collection->revisionsEnabled()) {
         echo json_encode([

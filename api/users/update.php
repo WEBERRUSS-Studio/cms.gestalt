@@ -32,9 +32,10 @@ if (!RateLimiter::attempt('user-update', 10, 900)) {
 
 $username = Sanitizer::string($request->post('username', ''), 64);
 $password = $request->post('password', '');
-$role     = in_array($request->post('role', 'user'), ['admin', 'redakteur', 'editor', 'user'], true)
-    ? $request->post('role', 'user')
-    : null;
+$role     = Auth::normalizeRole($request->post('role', ''));
+if (!in_array($role, Auth::availableRoles(), true)) {
+    $role = null; // keep the user's current role
+}
 $email    = Sanitizer::string($request->post('email', ''), 255);
 $enabled  = $request->post('enabled', null) !== null ? (bool) $request->post('enabled') : null;
 

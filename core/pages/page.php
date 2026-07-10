@@ -437,7 +437,12 @@ class Page
         $result = $this->content()->save();
 
         if ($result && cache_enabled()) {
-            cache()->forget('page:content:' . $this->slug);
+            // Key must match content(): 'page_content:' . md5(directory) . ':' . locale.
+            // The mtime check in content() would catch stale data anyway, but an
+            // explicit forget keeps the cache dir from accumulating dead entries.
+            foreach (config('locale.available_locales', ['en']) as $loc) {
+                cache()->forget('page_content:' . md5($this->directory) . ':' . $loc);
+            }
             Site::clearCache();
         }
 

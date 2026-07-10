@@ -316,7 +316,30 @@ class Auth
     public static function role(): string
     {
         $user = self::user();
-        return $user['role'] ?? 'none';
+        return self::normalizeRole($user['role'] ?? 'none');
+    }
+
+    /**
+     * Canonical roles: admin, redakteur, autor, mitarbeiter.
+     *
+     * Maps legacy role names from older site/config.php files to their
+     * closest current equivalent so existing installs keep working.
+     */
+    public static function normalizeRole(string $role): string
+    {
+        return match ($role) {
+            'editor' => 'autor',
+            'user' => 'mitarbeiter',
+            default => $role,
+        };
+    }
+
+    /**
+     * All roles a user may be assigned to (canonical names only).
+     */
+    public static function availableRoles(): array
+    {
+        return ['admin', 'redakteur', 'autor', 'mitarbeiter'];
     }
 
     /**
@@ -340,9 +363,16 @@ class Auth
      */
     public static function getPermissions(string $role): array
     {
+        // Role ladder (canonical roles, see normalizeRole()):
+        //   admin       — everything incl. structure (blueprints/collections),
+        //                 settings, users
+        //   redakteur   — full content control (pages, entries, files, trash),
+        //                 but NO structure changes
+        //   autor       — creates and edits content, cannot delete anything
+        //   mitarbeiter — read-only access to the panel
         $permissions = [
             'admin' => [
-                'page.view', 'page.edit', 'page.create', 'page.delete',
+                'page.view', 'page.edit', 'page.create', 'page.delete', 'page.blueprint',
                 'collection.view', 'collection.edit', 'collection.create', 'collection.delete',
                 'entry.view', 'entry.edit', 'entry.create', 'entry.delete',
                 'file.view', 'file.edit', 'file.create', 'file.delete',
@@ -354,19 +384,21 @@ class Auth
                 'entry.view', 'entry.edit', 'entry.create', 'entry.delete',
                 'file.view', 'file.edit', 'file.create', 'file.delete'
             ],
-            'editor' => [
+            'autor' => [
                 'page.view', 'page.edit',
                 'collection.view',
-                'entry.view', 'entry.edit', 'entry.create'
+                'entry.view', 'entry.edit', 'entry.create',
+                'file.view', 'file.create'
             ],
-            'user' => [
+            'mitarbeiter' => [
                 'page.view',
                 'collection.view',
-                'entry.view'
+                'entry.view',
+                'file.view'
             ]
         ];
 
-        return $permissions[$role] ?? [];
+        return $permissions[self::normalizeRole($role)] ?? [];
     }
 
     /**

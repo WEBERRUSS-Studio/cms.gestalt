@@ -140,4 +140,75 @@ class YamlParser
 
         return $value;
     }
+
+    /**
+     * Serialize a blueprint fields map back to YAML (inverse of parse() for
+     * the `fields:` structure used in _fields.yml / _config.yml).
+     *
+     * Supports the shapes the blueprint system produces: a map of field
+     * configs whose values are scalars, booleans, or one level of nested
+     * arrays (e.g. select options). Strings are quoted whenever they could
+     * be misread by the parser.
+     *
+     * @param array $fields Map of fieldName => config array.
+     * @return string YAML document starting with "fields:".
+     */
+    public static function dumpFields(array $fields): string
+    {
+        $yaml = "fields:\n";
+        foreach ($fields as $fieldName => $fieldConfig) {
+            if (!is_array($fieldConfig)) {
+                continue;
+            }
+            $yaml .= "  {$fieldName}:\n";
+            foreach ($fieldConfig as $key => $val) {
+                if (is_bool($val)) {
+                    $yaml .= "    {$key}: " . ($val ? 'true' : 'false') . "\n";
+                } elseif (is_array($val)) {
+                    $yaml .= "    {$key}:\n";
+                    foreach ($val as $arrKey => $arrVal) {
+                        if (is_int($arrKey)) {
+                            $yaml .= "      - " . self::dumpScalar($arrVal) . "\n";
+                        } else {
+                            $yaml .= "      {$arrKey}: " . self::dumpScalar($arrVal) . "\n";
+                        }
+                    }
+                } elseif ($val === null) {
+                    $yaml .= "    {$key}: null\n";
+                } else {
+                    $yaml .= "    {$key}: " . self::dumpScalar($val) . "\n";
+                }
+            }
+        }
+        return $yaml;
+    }
+
+    /**
+     * Render a scalar as a YAML value, quoting when necessary.
+     */
+    private static function dumpScalar(mixed $value): string
+    {
+        if (is_bool($value)) {
+            return $value ? 'true' : 'false';
+        }
+        if (is_int($value) || is_float($value)) {
+            return (string) $value;
+        }
+        $str = (string) $value;
+        // Newlines cannot be represented in this line-based dialect
+        $str = str_replace(["\r", "\n"], ' ', $str);
+        // Quote strings the parser would otherwise reinterpret: empty,
+        // leading/trailing spaces, YAML specials, or type-lookalikes.
+        // parseScalar() strips exactly one surrounding quote pair without
+        // unescaping, so we wrap without escaping inner quotes.
+        $needsQuoting = $str === ''
+            || trim($str) !== $str
+            || preg_match('/[:#\-\[\]{}&*!|>%@`"\']/', $str)
+            || preg_match('/^(true|false|null|~|yes|no|on|off)$/i', $str)
+            || is_numeric($str);
+        if ($needsQuoting) {
+            return "'" . $str . "'";
+        }
+        return $str;
+    }
 }
