@@ -26,7 +26,7 @@ const Plugins = {
                         <label class="btn btn-primary" style="cursor:pointer;">
                             <i data-lucide="upload" width="16" height="16"></i>
                             <span>${i18n.t("plugin.upload_btn")}</span>
-                            <input type="file" id="plugin-upload-input" style="display:none;" accept=".zip" onchange="Plugins.handleUpload(event)">
+                            <input type="file" id="plugin-upload-input" style="display:none;" accept=".zip" data-action="handlePluginUpload">
                         </label>
                     </div>
                 </div>
@@ -59,7 +59,7 @@ const Plugins = {
 				grid.innerHTML = `<div class="alert alert-error">${escapeHtml(res.message || i18n.t("panel.error"))}</div>`;
 			}
 		} catch (err) {
-			grid.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.unexpected_detail", {error: err.message}))}</div>`;
+			grid.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.unexpected_detail", { error: err.message }))}</div>`;
 		}
 	},
 
@@ -97,7 +97,7 @@ const Plugins = {
                         </div>
                     </div>
                     <div class="plugin-card-footer">
-                        <button class="btn btn-sm btn-primary" onclick="Plugins.installPlugin('${escapeHtml(plugin.slug)}')">${i18n.t("plugin.install_btn")}</button>
+                        <button class="btn btn-sm btn-primary" data-action="installPlugin" data-params='{"slug":"${escapeHtml(plugin.slug)}"}'>${i18n.t("plugin.install_btn")}</button>
                     </div>
                 </div>
             `;
@@ -108,7 +108,7 @@ const Plugins = {
 	},
 
 	async installPlugin(slug) {
-		if (!(await showConfirm(i18n.t("plugin.install_confirm", {slug: slug}))))
+		if (!(await showConfirm(i18n.t("plugin.install_confirm", { slug: slug }))))
 			return;
 
 		showLoading();
@@ -128,7 +128,10 @@ const Plugins = {
 				showToast(res.message || i18n.t("plugin.install_failed"), "error");
 			}
 		} catch (err) {
-			showToast(i18n.t("error.occurred_detail", {error: err.message}), "error");
+			showToast(
+				i18n.t("error.occurred_detail", { error: err.message }),
+				"error",
+			);
 		} finally {
 			hideLoading();
 		}
@@ -139,9 +142,7 @@ const Plugins = {
 		if (!file) return;
 
 		if (
-			!(await showConfirm(
-				i18n.t("plugin.upload_confirm", {name: file.name}),
-			))
+			!(await showConfirm(i18n.t("plugin.upload_confirm", { name: file.name })))
 		)
 			return;
 
@@ -162,7 +163,10 @@ const Plugins = {
 				showToast(res.message || i18n.t("plugin.upload_failed"), "error");
 			}
 		} catch (err) {
-			showToast(i18n.t("error.occurred_detail", {error: err.message}), "error");
+			showToast(
+				i18n.t("error.occurred_detail", { error: err.message }),
+				"error",
+			);
 		} finally {
 			hideLoading();
 		}

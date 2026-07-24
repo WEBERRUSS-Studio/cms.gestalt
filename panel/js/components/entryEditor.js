@@ -191,10 +191,10 @@
 				localStorage.getItem("gestalt.sourcePanelCollapsed") === "true";
 			sourcePanelHtml = `
                 <div class="translation-source-panel" id="translation-source-panel${collapsed ? '" style="display:none;' : ""}">
-                    <div class="translation-source-header" onclick="TranslationUX.toggleSourcePanel()">
+                    <div class="translation-source-header" data-action="toggle-source-panel">
                         <h4>Source (${escapeHtml(defaultLocale.toUpperCase())})</h4>
                         <span class="translation-source-toggle">${collapsed ? "▶" : "▼"}</span>
-                        <button type="button" class="btn btn-sm btn-outline" onclick="event.stopPropagation(); TranslationUX.copyAllFromSource()" id="copy-all-btn">📋 Copy all from source</button>
+                        <button type="button" class="btn btn-sm btn-outline" data-action="copy-all-from-source" id="copy-all-btn">📋 Copy all from source</button>
                     </div>
                     <div class="translation-source-fields${collapsed ? '" style="display:none;' : ""}">
                         ${generateFieldsHtml(formSchema, defaultEntry)}
@@ -211,7 +211,7 @@
 			if (translatedLocales.length > 0) {
 				sourcePanelHtml = `
                 <div class="translation-reference-panel" id="translation-reference-panel">
-                    <div class="translation-reference-header" onclick="TranslationUX.toggleReferencePanel()">
+                    <div class="translation-reference-header" data-action="toggle-reference-panel">
                         <h4>Translations (${translatedLocales.length} locale${translatedLocales.length > 1 ? "s" : ""})</h4>
                         <span class="translation-source-toggle">▶</span>
                     </div>
@@ -221,7 +221,7 @@
 														(l) => `
                             <div class="translation-reference-row">
                                 <span class="translation-reference-name">${escapeHtml(l.name)} (${l.code})</span>
-                                <button type="button" class="btn btn-sm btn-outline" onclick="event.stopPropagation(); TranslationUX.switchEntryLocale('${escapeHtml(collectionName)}','${escapeHtml(entryId)}','${l.code}')">Edit ${escapeHtml(l.name)}</button>
+                                <button type="button" class="btn btn-sm btn-outline" data-action="switch-entry-locale" data-collection="${escapeHtml(collectionName)}" data-entry-id="${escapeHtml(entryId)}" data-locale="${l.code}">Edit ${escapeHtml(l.name)}</button>
                             </div>
                         `,
 													)
@@ -231,13 +231,14 @@
 			}
 		}
 
-		const splitViewActive = isTranslation && localStorage.getItem("gestalt.splitView") === "true";
+		const splitViewActive =
+			isTranslation && localStorage.getItem("gestalt.splitView") === "true";
 
 		return `
             <div class="editor-container${splitViewActive ? " split-view" : ""}">
                 <div class="editor-header">
                     <div>
-                        <button class="btn btn-outline" onclick="router.navigate('/collections/${escapeHtml(collectionName)}')">← Back to ${escapeHtml(collectionName)}</button>
+                        <button class="btn btn-outline" data-action="navigate-collections" data-collection="${escapeHtml(collectionName)}">← Back to ${escapeHtml(collectionName)}</button>
                     </div>
                     <div style="display:flex;gap:.5rem;">
                         ${
@@ -250,22 +251,22 @@
 												}
                         ${
 													entryId
-														? `<button class="btn btn-outline" onclick="openRevisionHistory('${escapeHtml(collectionName)}','${escapeHtml(entryId)}')" title="Revision History">
+														? `<button class="btn btn-outline" data-action="open-revision-history" data-collection="${escapeHtml(collectionName)}" data-entry-id="${escapeHtml(entryId)}" title="Revision History">
                             ${icon("rotate-ccw", 14)}
                             History
                         </button>`
 														: ""
 												}
-                        ${isTranslation ? `<button class="btn btn-outline" id="split-view-btn" onclick="TranslationUX.toggleSplitView()" title="Source und Übersetzung nebeneinander">⬛ Split</button>` : ""}
-                        ${isTranslation && store.get("aiTranslationAvailable") ? `<button class="btn btn-outline" id="ai-translate-btn" onclick="TranslationUX.aiTranslate('${escapeHtml(collectionName)}','${escapeHtml(entryId)}')" title="AI-Übersetzung aller Felder">✨ AI Translate</button>` : ""}
-                        <button class="btn btn-outline" id="copy-default-btn" onclick="TranslationUX.copyFromDefaultLocale()" title="Copy fields from default locale" style="display:none">Copy from Default</button>
+                        ${isTranslation ? `<button class="btn btn-outline" id="split-view-btn" data-action="toggle-split-view" title="Source und Übersetzung nebeneinander">⬛ Split</button>` : ""}
+                        ${isTranslation && store.get("aiTranslationAvailable") ? `<button class="btn btn-outline" id="ai-translate-btn" data-action="ai-translate" data-collection="${escapeHtml(collectionName)}" data-entry-id="${escapeHtml(entryId)}" title="AI-Übersetzung aller Felder">✨ AI Translate</button>` : ""}
+                        <button class="btn btn-outline" id="copy-default-btn" data-action="copy-from-default-locale" title="Copy fields from default locale" style="display:none">Copy from Default</button>
                         <button class="btn btn-success" id="save-entry-btn">Save Entry</button>
                     </div>
                 </div>
                 ${entryId ? renderEntryLocaleTabs(entryData, collectionName, entryId) : ""}
                 ${entryId && entryData ? renderMissingFieldsIndicator(entryData, formSchema || store.get("collectionFormSchema") || {}) : ""}
                 ${sourcePanelHtml}
-                <form id="entry-form" class="form-grid" method="post" action="javascript:void(0)" onsubmit="return false">
+                <form id="entry-form" class="form-grid" method="post" action="javascript:void(0)">
                     ${fieldsHtml}
                 </form>
             </div>`;
@@ -330,13 +331,10 @@
 				statusText = "Not translated";
 			}
 
-			// Choose handler based on translation status
-			const onClick = exists
-				? `TranslationUX.switchEntryLocale('${escapeHtml(collectionName)}','${escapeHtml(entryId)}','${locale.code}')`
-				: `TranslationUX.switchEntryLocaleWithCreate('${escapeHtml(collectionName)}','${escapeHtml(entryId)}','${locale.code}')`;
+			// Choose handler based on translation status (now via data-action delegation)
 
 			tabsHtml += `<button class="locale-tab ${statusClass} ${isActive ? "active" : ""}"
-                onclick="${onClick}"
+                data-action="switch-locale" data-collection="${escapeHtml(collectionName)}" data-entry-id="${escapeHtml(entryId)}" data-locale="${locale.code}" data-create="${exists ? "false" : "true"}"
                 title="${escapeHtml(locale.name)} (${locale.code}) - ${statusText}">
                 <span class="locale-tab-indicator">${indicator}</span>
                 <span class="locale-tab-name">${escapeHtml(locale.name)}</span>
@@ -352,7 +350,7 @@
 			const prevLocaleObj = locales.find((l) => l.code === _previousLocaleCode);
 			const prevName = prevLocaleObj?.name || _previousLocaleCode;
 			tabsHtml += `<div class="locale-back-link">
-				<button type="button" onclick="TranslationUX.backToPreviousLocale('${escapeHtml(collectionName)}','${escapeHtml(entryId)}')">← Back to ${escapeHtml(prevName)}</button>
+				<button type="button" data-action="back-to-previous-locale" data-collection="${escapeHtml(collectionName)}" data-entry-id="${escapeHtml(entryId)}">← Back to ${escapeHtml(prevName)}</button>
 			</div>`;
 		}
 
@@ -771,7 +769,9 @@
 		// Update header text
 		const headerEl = indicator.querySelector("p strong");
 		if (headerEl) {
-			headerEl.textContent = i18n.t("translation.missing_in", {locale: currentLocale});
+			headerEl.textContent = i18n.t("translation.missing_in", {
+				locale: currentLocale,
+			});
 		}
 	}
 
@@ -796,6 +796,14 @@
 			},
 			{ passive: true },
 		);
+
+		// Prevent form submission (replaces inline onsubmit="return false")
+		document.addEventListener("submit", (e) => {
+			if (e.target.id === "entry-form") {
+				e.preventDefault();
+				return false;
+			}
+		});
 
 		document.addEventListener("click", (e) => {
 			// Handle copy field source buttons
@@ -823,7 +831,89 @@
 			// Handle source panel toggle
 			const sourceHeader = e.target.closest(".translation-source-header");
 			if (sourceHeader && !e.target.closest("button")) {
+				e.preventDefault();
+				e.stopPropagation();
 				toggleSourcePanel();
+				return;
+			}
+
+			// Handle reference panel toggle
+			const refHeader = e.target.closest(".translation-reference-header");
+			if (refHeader && !e.target.closest("button")) {
+				e.preventDefault();
+				e.stopPropagation();
+				toggleReferencePanel();
+				return;
+			}
+
+			// Handle data-action dispatch (event delegation for all inline onclick replacements)
+			const actionBtn = e.target.closest("[data-action]");
+			if (actionBtn) {
+				e.preventDefault();
+				e.stopPropagation();
+				const action = actionBtn.dataset.action;
+				switch (action) {
+					case "toggle-source-panel":
+						toggleSourcePanel();
+						break;
+					case "copy-all-from-source":
+						copyAllFromSource();
+						break;
+					case "toggle-reference-panel":
+						toggleReferencePanel();
+						break;
+					case "switch-entry-locale":
+						switchEntryLocale(
+							actionBtn.dataset.collection,
+							actionBtn.dataset.entryId,
+							actionBtn.dataset.locale,
+						);
+						break;
+					case "switch-locale":
+						if (actionBtn.dataset.create === "true") {
+							switchEntryLocaleWithCreate(
+								actionBtn.dataset.collection,
+								actionBtn.dataset.entryId,
+								actionBtn.dataset.locale,
+							);
+						} else {
+							switchEntryLocale(
+								actionBtn.dataset.collection,
+								actionBtn.dataset.entryId,
+								actionBtn.dataset.locale,
+							);
+						}
+						break;
+					case "back-to-previous-locale":
+						backToPreviousLocale(
+							actionBtn.dataset.collection,
+							actionBtn.dataset.entryId,
+						);
+						break;
+					case "navigate-collections":
+						router.navigate("/collections/" + actionBtn.dataset.collection);
+						break;
+					case "open-revision-history":
+						openRevisionHistory(
+							actionBtn.dataset.collection,
+							actionBtn.dataset.entryId,
+						);
+						break;
+					case "toggle-split-view":
+						toggleSplitView();
+						break;
+					case "ai-translate":
+						aiTranslate(
+							actionBtn.dataset.collection,
+							actionBtn.dataset.entryId,
+						);
+						break;
+					case "copy-from-default-locale":
+						copyFromDefaultLocale();
+						break;
+					default:
+						console.warn("[entryEditor] Unknown data-action:", action);
+				}
 				return;
 			}
 		});

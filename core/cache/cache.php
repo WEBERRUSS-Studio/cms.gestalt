@@ -224,13 +224,14 @@ class Cache
     }
 
     /**
-     * Remove a key from the cache.
+     * Remove a key from the cache (also cleans up tag indices).
      *
      * @param string $key The cache key.
      * @return bool True on success.
      */
     public function forget(string $key): bool
     {
+        $this->removeKeyFromTags($key);
         $file = $this->getCacheFile($key);
         if (file_exists($file)) {
             return @unlink($file);
@@ -271,5 +272,150 @@ class Cache
         $value = $callback();
         $this->set($key, $value, $ttl);
         return $value;
+    }
+
+    /**
+     * Store a value in the cache with associated tags.
+     *
+     * Tags allow granular invalidation: calling forgetTag() with a tag
+     * will remove all cache entries associated with that tag.
+     *
+     * @param string $key The cache key.
+     * @param mixed $value The value to store.
+     * @param array $tags Array of tag strings.
+     * @param int|null $ttl Time-to-live in seconds.
+     * @return bool True on success, false on failure.
+     */
+    public function setWithTags(string $key, mixed $value, array $tags, ?int $ttl = null): bool
+    {
+        $result = $this->set($key, $value, $ttl);
+        if (!$result) {
+            return false;
+        }
+
+        foreach ($tags as $tag) {
+            $this->addTag($tag, $key);
+        }
+
+        return true;
+    }
+
+    /**
+     * Add a cache key to a tag's index.
+     *
+     * @param string $tag The tag name.
+     * @param string $key The cache key to associate with the tag.
+     */
+    protected function addTag(string $tag, string $key): void
+    {
+        $tagFile = $this->cacheDir . '/tags_' . md5($tag) . '.json';
+        $keys = [];
+        if (file_exists($tagFile)) {
+            $content = @file_get_contents($tagFile);
+            if ($content !== false) {
+                $keys = json_decode($content, true) ?: [];
+            }
+        }
+        if (!in_array($key, $keys, true)) {
+            $keys[] = $key;
+            @file_put_contents($tagFile, json_encode(array_values($keys)));
+        }
+    }
+
+    /**
+     * Remove a cache key from all tag indices.
+     *
+     * @param string $key The cache key to remove from tags.
+     */
+    protected function removeKeyFromTags(string $key): void
+    {
+        foreach (glob($this->cacheDir . '/tags_*.json') as $tagFile) {
+            $content = @file_get_contents($tagFile);
+            if ($content === false) {
+                continue;
+            }
+            $keys = json_decode($content, true);
+            if (!is_array($keys)) {
+                continue;
+            }
+            $keys = array_values(array_filter($keys, fn ($k) => $k !== $key));
+            if (empty($keys)) {
+                @unlink($tagFile);
+            } else {
+                @file_put_contents($tagFile, json_encode($keys));
+            }
+        }
+    }
+
+    /**
+     * Invalidate all cache entries associated with a tag.
+     *
+     * @param string $tag The tag to invalidate.
+     * @return int Number of cache entries removed.
+     */
+    public function forgetTag(string $tag): int
+    {
+        $tagFile = $this->cacheDir . '/tags_' . md5($tag) . '.json';
+        if (!file_exists($tagFile)) {
+            return 0;
+        }
+
+        $content = @file_get_contents($tagFile);
+        if ($content === false) {
+            return 0;
+        }
+
+        $keys = json_decode($content, true);
+        if (!is_array($keys)) {
+            @unlink($tagFile);
+            return 0;
+        }
+
+        $count = 0;
+        foreach ($keys as $key) {
+            if ($this->forget($key)) {
+                $count++;
+            }
+        }
+
+        @unlink($tagFile);
+        return $count;
+    }
+
+    /**
+     * Get cache statistics.
+     *
+     * @return array Statistics including hits, misses, entry count, and total size.
+     */
+    public function getStats(): array
+    {
+        $files = glob($this->cacheDir . '/*.cache');
+        $totalSize = 0;
+        $count = 0;
+        foreach ($files as $file) {
+            $totalSize += filesize($file);
+            $count++;
+        }
+
+        return [
+            'entries' => $count,
+            'size' => $totalSize,
+            'size_human' => $this->formatSize($totalSize),
+            'cache_dir' => $this->cacheDir,
+        ];
+    }
+
+    /**
+     * Format a byte count as a human-readable string.
+     *
+     * @param int $bytes Number of bytes.
+     * @return string Human-readable size (e.g. "1.5 MB").
+     */
+    protected function formatSize(int $bytes): string
+    {
+        if ($bytes < 1024) return $bytes . ' B';
+        if ($bytes < 1048576) return round($bytes / 1024, 1) . ' KB';
+        if ($bytes < 1073741824) return round($bytes / 1048576, 1) . ' MB';
+        return round($bytes / 1073741824, 1) . ' GB';
     }
 }

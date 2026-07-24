@@ -9046,4 +9046,28 @@
 			init();
 		})();
 	}
+});
+
+	// ── Plugin Handler Wrappers (for data-action delegation) ──
+
+	window.installPlugin = (params) => {
+		if (typeof Plugins?.installPlugin === "function") {
+			Plugins.installPlugin(params.slug);
+		}
+	};
+
+	window.handlePluginUpload = () => {
+		const input = document.getElementById("plugin-upload-input");
+		if (input) {
+			input.click();
+		}
+	};
+
+	// Wire up the plugin upload input via event listener (replaces inline onchange)
+	const _pluginUploadInput = document.getElementById("plugin-upload-input");
+	if (_pluginUploadInput) {
+		_pluginUploadInput.addEventListener("change", (e) => {
+			Plugins.handleUpload(e);
+		});
+	}
 })();

@@ -107,6 +107,9 @@ Headers::reset();
 // Set security headers
 Headers::security();
 
+// Set default Content-Type for all API responses
+header('Content-Type: application/json; charset=utf-8');
+
 // Global error handler for API endpoints: catch PHP errors and convert to JSON
 // This prevents empty responses when display_errors is off and a fatal error occurs.
 set_error_handler(function (int $errno, string $errstr, string $errfile, int $errline) {

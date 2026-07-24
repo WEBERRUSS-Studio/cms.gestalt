@@ -25,6 +25,15 @@ class Str
      */
     public static function slug(string $string, string $locale = 'en'): string
     {
+        // Apply German umlaut replacements BEFORE transliterator, since
+        // transliterator_transliterate('Any-Latin; Latin-ASCII') converts
+        // ü→u (not ü→ue), which would prevent the umlautMap from matching.
+        $umlautMap = [
+            'ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'ß' => 'ss',
+            'Ä' => 'Ae', 'Ö' => 'Oe', 'Ü' => 'Ue',
+        ];
+        $string = str_replace(array_keys($umlautMap), array_values($umlautMap), $string);
+
         // Use Transliterator when intl extension is available
         if (function_exists('transliterator_transliterate')) {
             // Use locale-aware transliteration: first to Latin, then to ASCII
@@ -35,35 +44,25 @@ class Str
         } else {
             // Fallback: explicit character replacements for common non-ASCII chars
             $charMap = [
-                'ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue',
-                'Ä' => 'Ae', 'Ö' => 'Oe', 'Ü' => 'Ue',
-                'ß' => 'ss',
                 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e',
-                'á' => 'a', 'à' => 'a', 'â' => 'a', 'ã' => 'a', 'å' => 'a', 'ä' => 'ae',
+                'á' => 'a', 'à' => 'a', 'â' => 'a', 'ã' => 'a', 'å' => 'a',
                 'í' => 'i', 'ì' => 'i', 'î' => 'i', 'ï' => 'i',
-                'ó' => 'o', 'ò' => 'o', 'ô' => 'o', 'õ' => 'o', 'ø' => 'o', 'ö' => 'oe',
-                'ú' => 'u', 'ù' => 'u', 'û' => 'u', 'ü' => 'ue',
+                'ó' => 'o', 'ò' => 'o', 'ô' => 'o', 'õ' => 'o', 'ø' => 'o',
+                'ú' => 'u', 'ù' => 'u', 'û' => 'u',
                 'ý' => 'y', 'ÿ' => 'y',
                 'ñ' => 'n', 'ç' => 'c',
                 'æ' => 'ae', 'œ' => 'oe',
                 'É' => 'E', 'È' => 'E', 'Ê' => 'E', 'Ë' => 'E',
-                'Á' => 'A', 'À' => 'A', 'Â' => 'A', 'Ã' => 'A', 'Å' => 'A', 'Ä' => 'Ae',
+                'Á' => 'A', 'À' => 'A', 'Â' => 'A', 'Ã' => 'A', 'Å' => 'A',
                 'Í' => 'I', 'Ì' => 'I', 'Î' => 'I', 'Ï' => 'I',
-                'Ó' => 'O', 'Ò' => 'O', 'Ô' => 'O', 'Õ' => 'O', 'Ø' => 'O', 'Ö' => 'Oe',
-                'Ú' => 'U', 'Ù' => 'U', 'Û' => 'U', 'Ü' => 'Ue',
+                'Ó' => 'O', 'Ò' => 'O', 'Ô' => 'O', 'Õ' => 'O', 'Ø' => 'O',
+                'Ú' => 'U', 'Ù' => 'U', 'Û' => 'U',
                 'Ý' => 'Y', 'Ÿ' => 'Y',
                 'Ñ' => 'N', 'Ç' => 'C',
                 'Æ' => 'Ae', 'Œ' => 'Oe',
             ];
             $string = str_replace(array_keys($charMap), array_values($charMap), $string);
         }
-
-        // Ensure German umlaut replacements before lowercasing
-        $umlautMap = [
-            'ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'ß' => 'ss',
-            'Ä' => 'Ae', 'Ö' => 'Oe', 'Ü' => 'Ue',
-        ];
-        $string = str_replace(array_keys($umlautMap), array_values($umlautMap), $string);
 
         $string = strtolower($string);
         $string = preg_replace('/[^a-z0-9]+/', '-', $string);

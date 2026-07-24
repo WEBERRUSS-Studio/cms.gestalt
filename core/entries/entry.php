@@ -600,6 +600,14 @@ class Entry
             }
         }
 
+        // Server-side conditional field filtering: strip values for fields
+        // whose 'if' conditions evaluate to false. This prevents clients from
+        // saving data for conditionally-hidden fields via direct API calls.
+        if ($this->collection !== null && !empty($data)) {
+            $blueprint = $this->collection->blueprint();
+            $data = $blueprint->filterConditionalFields($data);
+        }
+
         if ($this->collection !== null && $this->collection->revisionsEnabled() && $this->exists) {
             $revision = $this->recordRevision();
             if ($revision === null) {
@@ -634,7 +642,19 @@ class Entry
             }
         }
 
-        $bytes = atomicFilePutContents($filePath, rtrim($output) . "\n", LOCK_EX);
+        // Acquire an exclusive lock on a per-entry lock file to prevent
+        // concurrent saves from overwriting each other (lost update).
+        $lockPath = $filePath . '.lock';
+        $lockHandle = @fopen($lockPath, 'w');
+        if ($lockHandle === false) {
+            // Fallback: proceed without lock (better than failing entirely)
+            $bytes = atomicFilePutContents($filePath, rtrim($output) . "\n", LOCK_EX);
+        } else {
+            flock($lockHandle, LOCK_EX);
+            $bytes = atomicFilePutContents($filePath, rtrim($output) . "\n", LOCK_EX);
+            flock($lockHandle, LOCK_UN);
+            fclose($lockHandle);
+        }
         $result = $bytes !== false;
         if ($result) {
             $this->exists = true;
