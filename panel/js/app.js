@@ -61,6 +61,9 @@
 	// HTML: <button data-action="showCollectionSettings" data-params='{"name":"news"}'>
 	// JS:   app.dispatchAction('showCollectionSettings', {name: 'news'})
 
+	// Action registry — shared across dispatchAction and the registeredActions loop.
+	const actionRegistry = new Map();
+
 	function dispatchAction(action, params = {}) {
 		try {
 			// Handle manual: prefix for special actions
@@ -87,10 +90,6 @@
 				}
 				return;
 			}
-
-			// Action registry — only explicitly registered actions can be dispatched.
-			// This prevents arbitrary global function invocation via data-action attributes.
-			const actionRegistry = new Map();
 
 			/**
 			 * Register a handler for a data-action.
@@ -9045,29 +9044,5 @@
 			await initRoutes();
 			init();
 		})();
-	}
-});
-
-	// ── Plugin Handler Wrappers (for data-action delegation) ──
-
-	window.installPlugin = (params) => {
-		if (typeof Plugins?.installPlugin === "function") {
-			Plugins.installPlugin(params.slug);
-		}
-	};
-
-	window.handlePluginUpload = () => {
-		const input = document.getElementById("plugin-upload-input");
-		if (input) {
-			input.click();
-		}
-	};
-
-	// Wire up the plugin upload input via event listener (replaces inline onchange)
-	const _pluginUploadInput = document.getElementById("plugin-upload-input");
-	if (_pluginUploadInput) {
-		_pluginUploadInput.addEventListener("change", (e) => {
-			Plugins.handleUpload(e);
-		});
 	}
 })();
