@@ -12,7 +12,7 @@
 
         <div class="content">
             <?php $blocksJson = $page->content('blocks'); ?>
-            <?php if ($blocksJson): ?>
+            <?php if (hasBlocks($blocksJson)): ?>
                 <?= snippet('blocks', ['blocks' => $blocksJson], true) ?>
             <?php else: ?>
                 <?= Str::markdown($page->content('content')) ?>

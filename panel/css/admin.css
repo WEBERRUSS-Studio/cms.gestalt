@@ -1846,13 +1846,13 @@ body {
 	display: flex;
 	flex-direction: column;
 	gap: var(--space-16px);
-	padding: 0;
+	padding: var(--space-16px);
 }
 
 .form-stack .form-field:has(.markdown-editor),
 .form-stack .form-field:has(.structure-field),
 .form-stack .form-field:has(textarea) {
-	max-width: 960px;
+	max-width: 960px; 
 }
 
 /* Block editor keeps extra room for its split-preview mode */
@@ -7400,7 +7400,7 @@ h3 {
 	display: flex;
 	align-items: center;
 	gap: var(--space-12px);
-	padding: var(--space-16px) 0;
+	padding: var(--space-16px);
 	border-bottom: 1px solid var(--color-border);
 	margin-bottom: var(--space-16px);
 }

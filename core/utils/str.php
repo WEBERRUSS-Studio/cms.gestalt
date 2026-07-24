@@ -141,11 +141,7 @@ class Str
             }
             // Prepend BASE_URL to root-relative image paths (starting with /)
             if (strlen($src) > 0 && $src[0] === '/' && defined('BASE_URL') && BASE_URL !== '') {
-                $ext = strtolower(pathinfo($src, PATHINFO_EXTENSION));
-                $staticExts = ['css','js','png','jpg','jpeg','gif','svg','ico','webp','woff','woff2','ttf','map'];
-                $src = BASE_URL . (in_array($ext, $staticExts, true)
-                    ? $src
-                    : '/index.php?route=' . ltrim($src, '/'));
+                $src = BASE_URL . $src;
             }
             return '<img src="'.htmlspecialchars($src, ENT_QUOTES | ENT_HTML5, 'UTF-8').'" alt="'.htmlspecialchars($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8').'">';
         }, $text);
@@ -156,11 +152,7 @@ class Str
             }
             // Prepend BASE_URL to root-relative links (starting with /)
             if (strlen($href) > 0 && $href[0] === '/' && defined('BASE_URL') && BASE_URL !== '') {
-                $ext = strtolower(pathinfo($href, PATHINFO_EXTENSION));
-                $staticExts = ['css','js','png','jpg','jpeg','gif','svg','ico','webp','woff','woff2','ttf','map'];
-                $href = BASE_URL . (in_array($ext, $staticExts, true)
-                    ? $href
-                    : '/index.php?route=' . ltrim($href, '/'));
+                $href = BASE_URL . $href;
             }
             return '<a href="'.htmlspecialchars($href, ENT_QUOTES | ENT_HTML5, 'UTF-8').'">'.htmlspecialchars($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8').'</a>';
         }, $text);

@@ -42,7 +42,7 @@
             <p class="entry-excerpt"><?= htmlspecialchars($entry->excerpt(), ENT_QUOTES) ?></p>
         <?php endif; ?>
 
-        <div class="entry-content">
+        <div class="entry-content content">
             <?= Str::markdown($entry->get('content')) ?>
         </div>
 
@@ -59,7 +59,8 @@
 
     </article>
 
-    <div class="entry-navigation">
+    <div class="entry-navigation closing-actions">
+        <a href="mailto:<?= __('contact-email') ?>" class="btn btn-outline"><?= __('contact-email') ?></a>
         <a href="<?= $collection->url() ?>" class="back-link">&larr; <?= htmlspecialchars($collection->name(), ENT_QUOTES) ?></a>
     </div>
 

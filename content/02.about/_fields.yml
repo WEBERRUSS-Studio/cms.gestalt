@@ -2,14 +2,90 @@ fields:
   title:
     type: text
     required: true
-  content:
-    type: textarea
-    buttons:
-      - bold
-      - italic
-      - links
   template:
     type: select
-    default: default
+    default: about
     options:
       default: Default Page
+      about: Über-Seite
+
+  _hero:
+    type: section
+    label: Hero
+  hero_subtitle:
+    type: text
+    label: Subtitle (z. B. „About")
+  hero_headline:
+    type: text
+    label: Headline (englisch)
+  hero_text:
+    type: markdown
+    label: Einleitung (deutsch)
+
+  _audience:
+    type: section
+    label: Zielgruppen
+  audience_label:
+    type: text
+    label: Label (englisch, z. B. „The Audience")
+  audience_headline:
+    type: text
+    label: Überschrift (englisch)
+  audience_intro:
+    type: markdown
+    label: Einleitung (deutsch)
+  audience_items:
+    type: structure
+    label: Zielgruppen
+    fields:
+      name:    { type: text, label: Zielgruppe }
+      text:    { type: markdown, label: Text (deutsch) }
+
+  _blocks:
+    type: section
+    label: Bausteine
+  blocks_label:
+    type: text
+    label: Label (englisch, z. B. „The Building Blocks")
+  blocks_headline:
+    type: text
+    label: Überschrift (englisch)
+  blocks_intro:
+    type: markdown
+    label: Einleitung (deutsch)
+  blocks_items:
+    type: structure
+    label: Blueprints & Collections
+    fields:
+      name:    { type: text, label: Name }
+      text:    { type: markdown, label: Beschreibung (deutsch) }
+      planned: { type: text, label: 'Status (leer oder „geplant")' }
+
+  _difference:
+    type: section
+    label: Der Unterschied
+  difference_label:
+    type: text
+    label: Label (englisch, z. B. „The Difference")
+  difference_headline:
+    type: text
+    label: Überschrift (englisch)
+  difference_items:
+    type: structure
+    label: Merkmale
+    fields:
+      name:    { type: text, label: Name }
+      text:    { type: markdown, label: Text (deutsch) }
+
+  _closing:
+    type: section
+    label: Der Abschluss
+  closing_headline:
+    type: text
+    label: Überschrift (englisch)
+  closing_text:
+    type: textarea
+    label: Text (deutsch)
+  contact_email:
+    type: text
+    label: Kontakt-E-Mail

@@ -193,6 +193,14 @@ foreach ($_POST as $key => $value) {
     }
 }
 
+// Upload-Referenzen portabel speichern (ohne installationsspezifisches BASE_URL)
+$data = portableUploadPaths($data);
+
+// Leerer Block-Editor darf kein "blocks: []"-Rauschen anlegen
+if (isset($data['blocks']) && !hasBlocks($data['blocks'])) {
+    unset($data['blocks']);
+}
+
 // Validate against collection blueprint
 if ($blueprint) {
     $validationResult = $blueprint->validate($data);

@@ -388,7 +388,11 @@ class Collection
         return $success;
     }
 
-    public function url(): string { return '/index.php?route=' . $this->name; }
+    public function url(): string
+    {
+        $base = defined('BASE_URL') ? BASE_URL : '';
+        return $base . Locale::urlFor('/' . $this->name);
+    }
 
     public function toArray(): array
     {

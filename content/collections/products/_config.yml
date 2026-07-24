@@ -1,4 +1,4 @@
-name: Products & Services
+name: Editions & Services
 template: products
 entryTemplate: product.php
 softDeletes: false

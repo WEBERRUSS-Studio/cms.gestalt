@@ -132,6 +132,20 @@ if ($bp->count() > 0) {
     if ($blocks !== '') $data['blocks'] = $blocks;
 }
 
+// Upload-Referenzen portabel speichern (ohne installationsspezifisches BASE_URL)
+$data = portableUploadPaths($data);
+
+// Leerer Block-Editor darf kein "blocks: []"-Rauschen persistieren
+// (gleiche Regel wie api/entries/update.php).
+if (isset($data['blocks']) && !hasBlocks($data['blocks'])) {
+    $existingBlocks = (string) ($page->content('blocks') ?? '');
+    if ($existingBlocks === '') {
+        unset($data['blocks']);
+    } else {
+        $data['blocks'] = '';
+    }
+}
+
 if ($defaultLocaleFields) {
     // Preserve fields from the default locale that are not being overridden by POST data.
     $data = array_merge($defaultLocaleFields, $data);

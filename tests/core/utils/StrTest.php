@@ -297,7 +297,7 @@ class StrTest extends TestCase
         // When BASE_URL is defined, root-relative links should be prefixed
         define('BASE_URL', '/myapp');
         $result = Str::markdown('[Link](/path)');
-        $this->assertStringContainsString('href="/myapp/index.php?route=path"', $result);
+        $this->assertStringContainsString('href="/myapp/path"', $result);
         // Clean up
         if (defined('BASE_URL')) {
             // Can't undefine, but test is isolated
@@ -517,7 +517,7 @@ class StrTest extends TestCase
             define('BASE_URL', '/myapp');
         }
         $result = Str::markdown('[Link](/path)');
-        $this->assertStringContainsString('href="/myapp/index.php?route=path"', $result);
+        $this->assertStringContainsString('href="/myapp/path"', $result);
         // Restore
         if ($savedBaseUrl === null && defined('BASE_URL')) {
             // Can't undefine, so just note it
@@ -544,16 +544,15 @@ class StrTest extends TestCase
         // BASE_URL kann bereits von einem vorherigen Test gesetzt sein.
         $baseUrl = defined('BASE_URL') ? BASE_URL : '';
         $result = Str::markdown('![Foto](/uploads/foto.jpg)');
-        // Statisches Bild → BASE_URL + Pfad (kein index.php?route=)
+        // Statisches Bild → BASE_URL + Pfad
         $this->assertStringContainsString('src="' . $baseUrl . '/uploads/foto.jpg"', $result);
     }
 
     public function testMarkdownLinkRoutePrefixForRootPath(): void
     {
-        // Root-relative Links ohne Extension werden zu index.php?route=<path>.
+        // Root-relative Links erhalten den BASE_URL-Präfix (saubere Pfade).
         $baseUrl = defined('BASE_URL') ? BASE_URL : '';
         $result = Str::markdown('[text](/about)');
-        // Kein Extension → Route-Prefix
-        $this->assertStringContainsString('href="' . $baseUrl . '/index.php?route=about"', $result);
+        $this->assertStringContainsString('href="' . $baseUrl . '/about"', $result);
     }
 }

@@ -9,16 +9,19 @@
                 <div class="footer-col">
                     <p class="footer-col-label"><?= __('footer-demo') ?></p>
                     <ul>
-                        <li><a href="<?= url('/portfolio') ?>"><?= __('nav-portfolio') ?></a></li>
-                        <li><a href="<?= url('/events') ?>"><?= __('nav-events') ?></a></li>
-                        <li><a href="<?= url('/news') ?>"><?= __('nav-news') ?></a></li>
-                        <li><a href="<?= url('/team') ?>">Team</a></li>
+                        <li><a href="<?= url(gestalt\Locale::urlFor('/demo')) ?>"><?= __('nav-demo') ?></a></li>
+                        <li><a href="<?= url(gestalt\Locale::urlFor('/portfolio')) ?>"><?= __('nav-portfolio') ?></a></li>
+                        <li><a href="<?= url(gestalt\Locale::urlFor('/events')) ?>"><?= __('nav-events') ?></a></li>
+                        <li><a href="<?= url(gestalt\Locale::urlFor('/team')) ?>">Team</a></li>
                     </ul>
                 </div>
                 <div class="footer-col">
                     <p class="footer-col-label"><?= __('footer-cms') ?></p>
                     <ul>
-                        <li><a href="<?= url('/about') ?>"><?= __('nav-about') ?></a></li>
+                        <li><a href="<?= url(gestalt\Locale::urlFor('/product')) ?>"><?= __('nav-product') ?></a></li>
+                        <li><a href="<?= url(gestalt\Locale::urlFor('/news')) ?>"><?= __('nav-news') ?></a></li>
+                        <li><a href="<?= url(gestalt\Locale::urlFor('/about')) ?>"><?= __('nav-about') ?></a></li>
+                        <li><a href="<?= url(gestalt\Locale::urlFor('/products')) ?>"><?= __('footer-products') ?></a></li>
                         <li><a href="<?= url('panel/') ?>"><?= __('footer-open-panel') ?></a></li>
                     </ul>
                 </div>

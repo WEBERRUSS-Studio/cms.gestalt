@@ -13,6 +13,8 @@ $currentPath = rtrim(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/
 $basePath = rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/');
 // Remove base path from current path to get the relative route
 $relativePath = strlen($basePath) > 0 ? substr($currentPath, strlen($basePath)) : $currentPath;
+// Strip an existing locale prefix so alternates don't double it (/de/de/...)
+$relativePath = rtrim(Locale::stripFromUrl($relativePath ?: '/'), '/');
 $relativePath = $relativePath ?: '/';
 
 // Available locales from configuration

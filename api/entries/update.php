@@ -176,6 +176,20 @@ foreach ($_POST as $key => $value) {
     }
 }
 
+// Upload-Referenzen portabel speichern (ohne installationsspezifisches BASE_URL)
+$data = portableUploadPaths($data);
+
+// Leerer Block-Editor darf kein "blocks: []"-Rauschen persistieren:
+// Feld nie dagewesen → gar nicht anlegen; vorhandenes Feld (auch "[]"-Altlast)
+// bei leerer Eingabe explizit auf '' neutralisieren — bewusstes Leeren bleibt möglich.
+if (isset($data['blocks']) && !hasBlocks($data['blocks'])) {
+    if ($entry->has('blocks')) {
+        $data['blocks'] = '';
+    } else {
+        unset($data['blocks']);
+    }
+}
+
 // Validate against collection blueprint
 // Merge with existing fields so required fields that aren't being updated don't fail validation
 if (!empty($data)) {

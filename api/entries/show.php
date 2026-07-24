@@ -100,7 +100,16 @@ if (!$entry) {
     exit;
 }
 
+$entryData = $entry->toArray();
+
+// Drafts sind im Frontend unsichtbar — der Editor bekommt einen signierten,
+// kurzlebigen Vorschau-Link (siehe core/security/preview.php, Router::renderEntry).
+if (!$entry->isPublished()) {
+    $entryData['previewUrl'] = $entry->url()
+        . '?preview=' . Preview::token($collection->slug(), $entry->slug());
+}
+
 jsonApiSuccess([
     'collection' => $collection->toArray(),
-    'entry' => $entry->toArray(),
+    'entry' => $entryData,
 ]);

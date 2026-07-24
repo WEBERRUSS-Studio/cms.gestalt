@@ -45,13 +45,15 @@
         <?php endif; ?>
 
         <div class="content">
-            <?php if ($entry->get('blocks', '')): ?>
+            <?php if (hasBlocks($entry->get('blocks', ''))): ?>
                 <?= snippet('blocks', ['blocks' => $entry->get('blocks')], true) ?>
             <?php else: ?>
                 <?= Str::markdown($entry->get('content')) ?>
             <?php endif; ?>
         </div>
     </article>
+
+    <?= snippet('entry-pagination', [], true) ?>
 
     <div class="entry-back">
         <a href="<?= $collection->url() ?>">← <?= htmlspecialchars($collection->name(), ENT_QUOTES) ?></a>

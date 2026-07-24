@@ -144,7 +144,7 @@ $gestaltApiAliases = [
    'Arr', 'Auth', 'BackupCleanup', 'Cache', 'Collection', 'ConditionEvaluator', 'Content', 'Csrf',
    'Entry', 'EntryList', 'Events', 'Field', 'FieldGroupRegistry', 'FieldRegistry', 'File', 'FileUtil',
    'Headers', 'HookNames', 'Html', 'JsonResponse', 'Locale', 'Log', 'Page', 'PageList',
-   'PathValidator', 'Plugin', 'PluginManager', 'RateLimiter', 'Request',
+   'PathValidator', 'Plugin', 'PluginManager', 'Preview', 'RateLimiter', 'Request',
    'Response', 'ResponseType', 'Revision', 'Router', 'Sanitizer', 'Search', 'SearchResults',
    'Site', 'Str', 'TrashedEntry', 'Updater', 'Validator',
 ];

@@ -5,7 +5,11 @@ use gestalt\Locale;
 $currentUri = rtrim(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/');
 $basePath = rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/');
 $relativePath = strlen($basePath) > 0 ? substr($currentUri, strlen($basePath)) : $currentUri;
+// Strip an existing locale prefix so switcher links don't double it (/de/de/...)
+$relativePath = rtrim(Locale::stripFromUrl($relativePath ?: '/'), '/');
 $relativePath = $relativePath ?: '/';
+// Locale-free URI for nav active-state matching
+$navUri = rtrim($basePath . $relativePath, '/');
 
 $locale = $locale ?? $site->option('site.language', 'en');
 $availableLocales = Locale::available();
@@ -16,10 +20,10 @@ function isActiveNav(string $path, string $currentUri, string $basePath): bool {
 }
 
 $navItems = [
-    '/about'     => __('nav-about'),
-    '/portfolio' => __('nav-portfolio'),
-    '/events'    => __('nav-events'),
-    '/news'      => __('nav-news'),
+    '/product' => __('nav-product'),
+    '/news'    => __('nav-news'),
+    '/demo'    => __('nav-demo'),
+    '/about'   => __('nav-about'),
 ];
 ?>
 <a href="#main-content" class="skip-to-content"><?= __('skip-to-content') ?></a>
@@ -30,23 +34,10 @@ $navItems = [
                 <img src="<?= url('/assets/gestalt.svg') ?>" alt="gestalt — cms for substance" />
             </a>
 
-            <!-- Locale switcher — visible in header on desktop, hidden on mobile -->
-            <?php if (count($availableLocales) > 1): ?>
-                <div class="locale-switcher locale-switcher-desktop" aria-label="<?= __('locale-switcher') ?>">
-                    <?php foreach ($availableLocales as $altLocale): ?>
-                        <a href="<?= url('/' . $altLocale . $relativePath) ?>"
-                           class="locale-btn <?= $locale === $altLocale ? 'locale-btn--active' : '' ?>"
-                           <?= $locale === $altLocale ? 'aria-current="true"' : '' ?>>
-                            <?= strtoupper($altLocale) ?>
-                        </a>
-                    <?php endforeach; ?>
-                </div>
-            <?php endif; ?>
-
             <ul class="nav-menu" id="nav-menu" role="list">
                 <?php foreach ($navItems as $path => $label): ?>
-                    <li class="<?= isActiveNav($path, $currentUri, $basePath) ? 'active' : '' ?>">
-                        <a href="<?= url($path) ?>"><?= htmlspecialchars($label, ENT_QUOTES) ?></a>
+                    <li class="<?= isActiveNav($path, $navUri, $basePath) ? 'active' : '' ?>">
+                        <a href="<?= url(Locale::urlFor($path)) ?>"><?= htmlspecialchars($label, ENT_QUOTES) ?></a>
                     </li>
                 <?php endforeach; ?>
                 <!-- Locale switcher — only visible inside mobile menu -->
@@ -69,6 +60,18 @@ $navItems = [
             <div class="nav-overlay" id="nav-overlay" aria-hidden="true"></div>
 
             <div class="nav-actions">
+                <!-- Locale switcher — visible in header on desktop, hidden on mobile -->
+                <?php if (count($availableLocales) > 1): ?>
+                    <div class="locale-switcher locale-switcher-desktop" aria-label="<?= __('locale-switcher') ?>">
+                        <?php foreach ($availableLocales as $altLocale): ?>
+                            <a href="<?= url('/' . $altLocale . $relativePath) ?>"
+                               class="locale-btn <?= $locale === $altLocale ? 'locale-btn--active' : '' ?>"
+                               <?= $locale === $altLocale ? 'aria-current="true"' : '' ?>>
+                                <?= strtoupper($altLocale) ?>
+                            </a>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
                 <a href="<?= url('panel/') ?>" class="btn btn-sm btn-primary">
                     <?= Auth::check() ? 'Panel' : __('open-panel') ?>
                 </a>

@@ -4749,8 +4749,14 @@
 	 */
 	function imagePreviewSrc(value) {
 		if (!value || typeof value !== "string") return "";
-		if (/^(https?:)?\/\//.test(value) || value.startsWith("/")) return value;
-		return `${window.BASE_URL || ""}/uploads/${value}`;
+		if (/^(https?:)?\/\//.test(value)) return value;
+		const base = window.BASE_URL || "";
+		if (value.startsWith("/")) {
+			// Base-relative Pfade (portables Speicherformat, z. B. /uploads/x.jpg)
+			// fürs Preview präfixen; bereits präfixte Alt-Werte unverändert lassen.
+			return base && !value.startsWith(base + "/") ? base + value : value;
+		}
+		return `${base}/uploads/${value}`;
 	}
 
 	function generateFieldHtml(name, schema, entryData) {

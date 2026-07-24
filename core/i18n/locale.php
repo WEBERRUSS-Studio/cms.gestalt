@@ -96,7 +96,14 @@ class Locale
     public static function detectFromUrl(): ?string
     {
         $uri = $_SERVER['REQUEST_URI'] ?? '';
-        $parts = explode('/', trim(parse_url($uri, PHP_URL_PATH), '/'));
+        $path = parse_url($uri, PHP_URL_PATH) ?? '';
+        // Bei Subdirectory-Installationen steht BASE_URL vor dem Locale-Präfix
+        // (/gestalt-dev/de/...) — erst abschneiden, sonst wird nie erkannt.
+        $base = defined('BASE_URL') ? BASE_URL : '';
+        if ($base !== '' && strpos($path, $base) === 0) {
+            $path = substr($path, strlen($base));
+        }
+        $parts = explode('/', trim($path, '/'));
         if (!empty($parts[0]) && self::isAvailable($parts[0])) {
             return $parts[0];
         }

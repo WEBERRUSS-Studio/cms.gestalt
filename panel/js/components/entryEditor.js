@@ -259,17 +259,22 @@
                     </div>
                     <div style="display:flex;gap:.5rem;">
                         ${
-													// Entry::url() is the rewrite-independent frontend URL
-													// (/index.php?route=collection/slug). The frontend only
-													// renders published entries, so drafts get a disabled
-													// button instead of a link that would 404.
+													// Entry::url() is the frontend URL (/collection/slug,
+													// locale-prefixed if applicable). Drafts get a signed,
+													// short-lived preview link (entryData.previewUrl) from
+													// the API; without one the button stays disabled.
 													entryId && entryData?.url
 														? entryData.status === "published"
 															? `<a href="${escapeHtml(entryData.url)}" target="_blank" class="btn btn-outline" title="Preview on frontend">
                             ${icon("external-link", 14)}
                             ${escapeHtml(i18n.t("action.preview"))}
                         </a>`
-															: `<button type="button" class="btn btn-outline" disabled title="Draft entries are not visible on the frontend — publish to preview">
+															: entryData.previewUrl
+																? `<a href="${escapeHtml(entryData.previewUrl)}" target="_blank" class="btn btn-outline" title="Draft preview — link valid for 15 minutes">
+                            ${icon("external-link", 14)}
+                            ${escapeHtml(i18n.t("action.preview"))}
+                        </a>`
+																: `<button type="button" class="btn btn-outline" disabled title="Draft entries are not visible on the frontend — publish to preview">
                             ${icon("external-link", 14)}
                             ${escapeHtml(i18n.t("action.preview"))}
                         </button>`

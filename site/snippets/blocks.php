@@ -38,8 +38,13 @@ if (empty($blockList)) {
 
     <?php elseif ($type === 'image'): ?>
         <?php if (!empty($block['src'])): ?>
+            <?php
+            // Externe URLs unverändert; lokale (base-relative) Pfade über url()
+            // auflösen — url() dedupliziert bereits präfixte Alt-Werte.
+            $blockSrc = preg_match('#^(https?:)?//#', $block['src']) ? $block['src'] : url($block['src']);
+            ?>
             <figure class="block-image">
-                <img src="<?= htmlspecialchars($block['src'], ENT_QUOTES) ?>"
+                <img src="<?= htmlspecialchars($blockSrc, ENT_QUOTES) ?>"
                      alt="<?= htmlspecialchars($block['alt'] ?? '', ENT_QUOTES) ?>">
                 <?php if (!empty($block['caption'])): ?>
                     <figcaption><?= htmlspecialchars($block['caption'], ENT_QUOTES) ?></figcaption>
