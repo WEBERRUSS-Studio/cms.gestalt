@@ -230,8 +230,8 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
         // Permissions from PHP (single source of truth) — replaces duplicate JS permission definitions
         window.cms_permissions       = <?= json_encode(Auth::getPermissions($userRole)) ?>;
     </script>
-    <script nonce="<?= $nonce ?>" src="<?= htmlspecialchars($panelBaseUrl . '/assets/lucide.min.js', ENT_QUOTES | ENT_HTML5) ?>"></script>
-    <script nonce="<?= $nonce ?>" src="<?= htmlspecialchars($panelBaseUrl . '/js/marked.min.js', ENT_QUOTES | ENT_HTML5) ?>"></script>
+    <script nonce="<?= $nonce ?>" src="<?= htmlspecialchars($panelBaseUrl . '/assets/lucide.min.js?v=' . filemtime(__DIR__ . '/assets/lucide.min.js'), ENT_QUOTES | ENT_HTML5) ?>"></script>
+    <script nonce="<?= $nonce ?>" src="<?= htmlspecialchars($panelBaseUrl . '/js/marked.min.js?v=' . filemtime(__DIR__ . '/js/marked.min.js'), ENT_QUOTES | ENT_HTML5) ?>"></script>
     <?php foreach (['api', 'i18n', 'store', 'router', 'icons', 'theme', 'app'] as $js): ?>
     <script nonce="<?= $nonce ?>" src="<?= htmlspecialchars($panelBaseUrl . '/js/' . $js . '.js?v=' . filemtime(__DIR__ . '/js/' . $js . '.js'), ENT_QUOTES | ENT_HTML5) ?>"></script>
     <?php endforeach; ?>
