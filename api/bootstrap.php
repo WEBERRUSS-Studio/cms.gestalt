@@ -183,8 +183,12 @@ unset($gestaltApiAliases, $alias);
 if (!defined('RATE_LIMITING_DISABLED')) {
     $requestUri = $_SERVER['REQUEST_URI'] ?? '';
     $basePath = defined('BASE_URL') ? BASE_URL : '';
+    // Strip query string BEFORE keying: otherwise every unique query string
+    // (e.g. ?page=1, ?q=abc) gets its own unlimited bucket, making the limit
+    // trivially bypassable.
+    $requestUri = strtok($requestUri, '?#');
     // Sanitize: strip non-safe characters to prevent path manipulation
-    $requestUri = preg_replace('/[^a-zA-Z0-9_\/\.\-\?&=%@]/', '', $requestUri);
+    $requestUri = preg_replace('/[^a-zA-Z0-9_\/\.\-]/', '', $requestUri);
     $path = str_replace($basePath, '', $requestUri);
     // Normalize: collapse multiple slashes, remove trailing slash
     $path = preg_replace('#/+#', '/', $path);
@@ -204,7 +208,7 @@ if (!defined('RATE_LIMITING_DISABLED')) {
         RateLimiter::applyHeaders($rateInfo);
 
         if (!$rateInfo['allowed']) {
-            RateLimiter::handleExceeded($path);
+            RateLimiter::handleExceeded($path, $isWrite);
         }
     }
 }

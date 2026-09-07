@@ -16,6 +16,8 @@ class AuthTest extends TestCase
 {
     private string $configFile = '';
     private string $originalBasePath = '';
+    private ?string $originalConfigContent = null;
+    private bool $originalConfigExisted = false;
 
     protected function setUp(): void
     {
@@ -27,14 +29,36 @@ class AuthTest extends TestCase
             mkdir($siteDir, 0755, true);
         }
         $this->configFile = $siteDir . '/config.php';
+
+        // Auth hard-codes the config path, so tests must write the REAL file.
+        // Back it up so tearDown can restore it — a test run must never leave
+        // test users in the production config (security + repo hygiene).
+        $this->originalConfigExisted = file_exists($this->configFile);
+        $this->originalConfigContent = $this->originalConfigExisted
+            ? (file_get_contents($this->configFile) ?: null)
+            : null;
         
         $this->clearSession();
     }
 
     protected function tearDown(): void
     {
+        $this->restoreConfig();
         $this->clearSession();
         parent::tearDown();
+    }
+
+    /**
+     * Restore the original site/config.php written before this test class ran.
+     */
+    private function restoreConfig(): void
+    {
+        if ($this->originalConfigContent !== null) {
+            file_put_contents($this->configFile, $this->originalConfigContent);
+        } elseif (file_exists($this->configFile)) {
+            @unlink($this->configFile);
+        }
+        $this->originalConfigContent = null;
     }
 
     /**

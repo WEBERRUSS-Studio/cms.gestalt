@@ -309,16 +309,60 @@ class Cache
     protected function addTag(string $tag, string $key): void
     {
         $tagFile = $this->cacheDir . '/tags_' . md5($tag) . '.json';
-        $keys = [];
-        if (file_exists($tagFile)) {
-            $content = @file_get_contents($tagFile);
-            if ($content !== false) {
-                $keys = json_decode($content, true) ?: [];
+        $this->withTagLock($tagFile, function (array $keys) use ($key): array {
+            if (in_array($key, $keys, true)) {
+                return $keys;
             }
-        }
-        if (!in_array($key, $keys, true)) {
             $keys[] = $key;
-            @file_put_contents($tagFile, json_encode(array_values($keys)));
+            return $keys;
+        });
+    }
+
+    /**
+     * Read-modify-write a tag index file under an exclusive lock.
+     *
+     * Tag indices are a best-effort invalidation optimization: on any I/O
+     * failure we silently skip rather than failing the cache operation.
+     * The lock prevents concurrent writers from losing tag entries
+     * (lost update), which would leave stale entries until TTL expiry.
+     *
+     * @param string $tagFile Path of the tag index file.
+     * @param callable $mutator Receives the current key array, returns the new key array.
+     * @return void
+     */
+    protected function withTagLock(string $tagFile, callable $mutator): void
+    {
+        $resource = @fopen($tagFile, 'c+');
+        if ($resource === false) {
+            return;
+        }
+
+        if (!flock($resource, LOCK_EX)) {
+            fclose($resource);
+            return;
+        }
+
+        try {
+            $content = stream_get_contents($resource);
+            $keys = (is_string($content) && trim($content) !== '')
+                ? (json_decode($content, true) ?: [])
+                : [];
+            $newKeys = $mutator(is_array($keys) ? array_values(array_map('strval', $keys)) : []);
+            if (!is_array($newKeys)) {
+                return;
+            }
+
+            ftruncate($resource, 0);
+            fseek($resource, 0);
+            $encoded = json_encode(array_values($newKeys));
+            if ($encoded !== false) {
+                fwrite($resource, $encoded);
+            }
+            fflush($resource);
+        } catch (\Throwable $e) {
+            // Best-effort index — never fail the cache operation
+        } finally {
+            fclose($resource); // releases the flock
         }
     }
 
@@ -330,19 +374,15 @@ class Cache
     protected function removeKeyFromTags(string $key): void
     {
         foreach (glob($this->cacheDir . '/tags_*.json') as $tagFile) {
-            $content = @file_get_contents($tagFile);
-            if ($content === false) {
-                continue;
-            }
-            $keys = json_decode($content, true);
-            if (!is_array($keys)) {
-                continue;
-            }
-            $keys = array_values(array_filter($keys, fn ($k) => $k !== $key));
-            if (empty($keys)) {
-                @unlink($tagFile);
-            } else {
-                @file_put_contents($tagFile, json_encode($keys));
+            $this->withTagLock($tagFile, function (array $keys) use ($key): array {
+                return array_values(array_filter($keys, fn ($k) => $k !== $key));
+            });
+            // Drop the index file once it is empty (no keys left to track)
+            if (file_exists($tagFile)) {
+                $content = @file_get_contents($tagFile);
+                if ($content !== false && json_decode($content, true) === []) {
+                    @unlink($tagFile);
+                }
             }
         }
     }

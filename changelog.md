@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-09-07
+
 ### Added
 
 #### Added (Core)
@@ -19,6 +21,11 @@ All notable changes to this project will be documented in this file.
 #### Fixed (Security)
 
 - **Auth, CSRF, rate limiter, sanitizer hardening** — Multiple security improvements across core security modules including session handling, resource permissions, password policies, CSRF token rotation, and input sanitization.
+- **Entry rename data-loss protection** ([`core/entries/entry.php`](core/entries/entry.php)) — `Entry::saveAs()` removed the old file *before* the save succeeded, so a failed write (e.g. disk full) lost the entry. The old file is now deleted only after the new file has been written successfully.
+- **Rate-limit key bypass** ([`api/bootstrap.php`](api/bootstrap.php)) — The global API rate limit was keyed on the full request URI *including* the query string, so every `?q=…` variant received its own unlimited bucket, making the limit trivially bypassable. The query string is now stripped before keying (verified live: 105 requests with unique queries → 429 at the 100th).
+- **Sanitizer DOM-fallback scheme bypass** ([`core/security/sanitizer.php`](core/security/sanitizer.php)) — The HTMLPurifier fallback now strips ASCII control characters and whitespace before the URL-scheme check, closing the `java\tscript:` control-character bypass (browsers ignore such characters in URL schemes).
+- **Cache tag-index race** ([`core/cache/cache.php`](core/cache/cache.php)) — Tag indices are now read-modify-written under an exclusive file lock (`withTagLock`); concurrent writers can no longer drop tag entries (lost update), which previously left stale cache entries until TTL expiry.
+- **Test suite no longer mutates `site/config.php`** ([`tests/core/AuthTest.php`](tests/core/AuthTest.php)) — Auth tests back up the real config in `setUp` and restore it in `tearDown`. Running the test suite can no longer leave test users or re-hashed passwords in the production config.
 
 #### Fixed (API)
 
@@ -545,6 +552,18 @@ All notable changes to this project will be documented in this file.
 - **AI translation service** (`api/entries/ai-translate.php`, `core/translation/TranslationProvider.php`, `core/translation/TranslationService.php`) — Backend service for AI-powered translation of entry fields. Configurable provider (DeepL, OpenAI) via `translation.provider` and `translation.api_key` in `site/config.php`.
 - **DeepL translation provider** (`core/translation/providers/DeepLProvider.php`) — DeepL API integration for neural machine translation. Supports auto-detection and target locale specification.
 - **OpenAI translation provider** (`core/translation/providers/OpenAIProvider.php`) — OpenAI API integration for translation via GPT models. Falls back to DeepL if no OpenAI key is configured.
+
+### Fixed
+
+#### Fixed (Core)
+
+- **RateLimiter 429 response window** ([`core/security/ratelimiter.php`](core/security/ratelimiter.php)) — `handleExceeded()` now reports the correct time window for write endpoints (previously always the read window).
+
+### Maintenance
+
+- **Removed stale `core/security/auth.php.bak`** — outdated backup of the auth module that shipped inside `core/security/`.
+- **PHP 8.5 test deprecations resolved** — removed no-op `ReflectionProperty::setAccessible()` calls (deprecated since PHP 8.5) from `RequestTest` and `EventsTest`. Test suite is now deprecation-free: 967 tests, 0 deprecations.
+- **Regression tests** — new coverage for `saveAs` data-loss protection, concurrent cache tag integrity (multi-process fork race test), DOM-fallback scheme neutralization, and cache tag merge/dedup behavior.
 
 ## [1.1.0] - 2026-05-31
 

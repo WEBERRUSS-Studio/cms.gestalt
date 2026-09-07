@@ -1,0 +1,129 @@
+<?php
+
+declare(strict_types=1);
+
+namespace gestalt\tests\core\cache;
+
+use gestalt\Cache;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Cache-Tests.
+ *
+ * Testet Tag-Index-Integrität, inklusive Lost-Update-Race beim parallelen
+ * Schreiben mehrerer Prozesse auf denselben Tag-Index.
+ */
+class CacheTest extends TestCase
+{
+    private string $cacheDir;
+
+    protected function setUp(): void
+    {
+        $this->cacheDir = sys_get_temp_dir() . '/gestalt-cache-test-' . uniqid();
+        mkdir($this->cacheDir, 0777, true);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->removeDirectory($this->cacheDir);
+    }
+
+    private function removeDirectory(string $dir): void
+    {
+        if (!is_dir($dir)) {
+            return;
+        }
+        foreach (array_diff(scandir($dir), ['.', '..']) as $file) {
+            $path = $dir . DIRECTORY_SEPARATOR . $file;
+            is_dir($path) ? $this->removeDirectory($path) : @unlink($path);
+        }
+        @rmdir($dir);
+    }
+
+    private function tagFile(string $tag): string
+    {
+        return $this->cacheDir . '/tags_' . md5($tag) . '.json';
+    }
+
+    public function testSetWithTagsAndForgetTag(): void
+    {
+        $cache = new Cache($this->cacheDir);
+
+        $cache->setWithTags('key-one', ['v' => 1], ['news']);
+        $cache->setWithTags('key-two', ['v' => 2], ['news']);
+
+        $this->assertTrue($cache->has('key-one'));
+        $this->assertTrue($cache->has('key-two'));
+
+        $removed = $cache->forgetTag('news');
+
+        $this->assertSame(2, $removed);
+        $this->assertFalse($cache->has('key-one'));
+        $this->assertFalse($cache->has('key-two'));
+    }
+
+    public function testAddTagMergesWithExistingIndex(): void
+    {
+        $cache = new Cache($this->cacheDir);
+
+        $method = new \ReflectionMethod(Cache::class, 'addTag');
+
+        $method->invoke($cache, 'news', 'key-a');
+        $method->invoke($cache, 'news', 'key-b');
+        $method->invoke($cache, 'news', 'key-a'); // duplicate — must not double up
+
+        $keys = json_decode(file_get_contents($this->tagFile('news')) ?: '[]', true);
+
+        $this->assertSame(['key-a', 'key-b'], $keys);
+    }
+
+    /**
+     * Lost-update regression: N processes each add a unique key to the same
+     * tag index concurrently. Without the exclusive lock, concurrent
+     * read-modify-write cycles drop keys (each process reads, appends, and
+     * overwrites the whole file). All keys must survive.
+     */
+    public function testConcurrentAddTagLosesNoKeys(): void
+    {
+        if (!function_exists('pcntl_fork')) {
+            $this->markTestSkipped('pcntl not available');
+        }
+
+        $cache = new Cache($this->cacheDir);
+        $method = new \ReflectionMethod(Cache::class, 'addTag');
+
+        // Warm the index file so every child performs a read-modify-write
+        $method->invoke($cache, 'news', 'seed');
+
+        $workers = 8;
+        $keysPerWorker = 10;
+
+        $pids = [];
+        for ($w = 0; $w < $workers; $w++) {
+            $pid = pcntl_fork();
+            if ($pid === -1) {
+                $this->fail('pcntl_fork failed');
+            }
+            if ($pid === 0) {
+                // Child: add $keysPerWorker unique keys to the same tag
+                for ($i = 0; $i < $keysPerWorker; $i++) {
+                    $m = new \ReflectionMethod(Cache::class, 'addTag');
+                    $m->invoke(new Cache($this->cacheDir), 'news', "w{$w}-k{$i}");
+                }
+                exit(0);
+            }
+            $pids[] = $pid;
+        }
+
+        foreach ($pids as $pid) {
+            pcntl_waitpid($pid, $status);
+            $this->assertSame(0, pcntl_wexitstatus($status), "child {$pid} exited non-zero");
+        }
+
+        $keys = json_decode(file_get_contents($this->tagFile('news')) ?: '[]', true);
+        $expected = $workers * $keysPerWorker + 1; // + seed
+
+        $this->assertCount($expected, array_unique($keys), 'concurrent tag writers must not lose keys');
+        $this->assertContains('seed', $keys);
+    }
+}

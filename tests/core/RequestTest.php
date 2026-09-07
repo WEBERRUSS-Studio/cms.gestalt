@@ -22,7 +22,6 @@ class RequestTest extends TestCase
     {
         $ref = new \ReflectionClass(Request::class);
         $prop = $ref->getProperty('instance');
-        $prop->setAccessible(true);
         $prop->setValue(null, null);
     }
 
