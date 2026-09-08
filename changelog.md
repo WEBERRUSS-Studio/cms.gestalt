@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+#### Added (CI)
+
+- **Gitea Actions CI pipeline** ([`.gitea/workflows/ci.yml`](.gitea/workflows/ci.yml)) — PHPUnit runs on every push to `main` and on pull requests. Jobs run on the self-hosted `pi-dev-runner` (Gitea Actions runner, docker executor) via the custom label `php`, which is bound to the dedicated CI image `gestalt/php-ci:8.2`.
+- **CI Docker image** ([`ci/php-ci.Dockerfile`](ci/php-ci.Dockerfile)) — `php:8.2-cli` plus `zip` and `intl` extensions, `git`, and Composer, so the CI environment matches the production target (PHP 8.2) instead of whatever PHP the host happens to run.
+
 ## [1.2.0] - 2026-09-07
 
 ### Added
