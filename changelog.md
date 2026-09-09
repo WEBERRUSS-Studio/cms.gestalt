@@ -13,6 +13,7 @@ All notable changes to this project will be documented in this file.
 - **`agent/` renamed to `.agent/`, project knowledge folders consolidated** — `docs/`, `features/` and `tasks/` moved into `.agent/`; `.agent/docs/` now holds only CMS documentation (architecture, plugin-security, roadmap, troubleshooting), completed audits went to `.agent/audits/completed/`, plans to `.agent/plans/`, external CMS research to `.agent/research/` (decision 0005 supersedes 0001).
 - **Feature-PR workflow** — AGENTS.md now mandates one feature branch per task (`feat/`, `fix/`, `refactor/`, `chore/`, `docs/`) merged into `main` via pull request; no direct commits to `main`. `main-development` is deprecated and no longer used (decision 0004 supersedes 0002).
 - **Untracked `.pi-lens/` from git** — pi-lens runtime cache (already gitignored) removed from version control; files stay on disk.
+- **No plugin marketplace** (decision 0006) — Product decision for maintenance reasons: gestalt operates no plugin marketplace (neither public nor self-hosted). Supported installation paths: plugins shipped with the release and manual ZIP upload in the admin panel. The existing marketplace endpoints stay in the code but are not operated; follow-up: default `marketplace_enabled: false` + config-key convergence (audit PLG-2). Docs (README, AGENTS.md, feature docs, roadmap) updated accordingly.
 
 ### Removed
 
