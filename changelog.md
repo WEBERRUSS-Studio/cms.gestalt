@@ -9,7 +9,8 @@ All notable changes to this project will be documented in this file.
 #### Changed (Core)
 
 - **Default admin credentials** (`site/config.php`) — Changed default admin username from `testuser` to `admin` with password `admin123` (argon2id-hashed). Added `password_changed_at` to prevent forced password change prompt on first login.
-- **Agent files consolidated into `agent/`** — Moved `.agent-memory/` → `agent/memory/`, `LEAN-CTX.md` → `agent/`, `docs/agent-knowledge.md` → `agent/`, and one-off agent notes (evaluation, login-*, oracle-advice, phase3-plans, main-tasks) → `agent/notes/`. `AGENTS.md` and `SYSTEM.md` remain at the repo root. Introduced ADR-style design-decision records in `agent/decisions/` (decisions 0001–0004) and retired the `agent/memory/MEMORY.md` index.
+- **Agent files consolidated into `.agent/`** — Moved `.agent-memory/` → `.agent/memory/`, `LEAN-CTX.md` → `.agent/`, `docs/agent-knowledge.md` → `.agent/`, and one-off agent notes (evaluation, login-*, oracle-advice, phase3-plans, main-tasks) → `.agent/notes/`. `AGENTS.md` and `SYSTEM.md` remain at the repo root. Introduced ADR-style design-decision records in `.agent/decisions/` (decisions 0001–0005) and retired the `.agent/memory/MEMORY.md` index.
+- **`agent/` renamed to `.agent/`, project knowledge folders consolidated** — `docs/`, `features/` and `tasks/` moved into `.agent/`; `.agent/docs/` now holds only CMS documentation (architecture, plugin-security, roadmap, troubleshooting), completed audits went to `.agent/audits/completed/`, plans to `.agent/plans/`, external CMS research to `.agent/research/` (decision 0005 supersedes 0001).
 - **Feature-PR workflow** — AGENTS.md now mandates one feature branch per task (`feat/`, `fix/`, `refactor/`, `chore/`, `docs/`) merged into `main` via pull request; no direct commits to `main`. `main-development` is deprecated and no longer used (decision 0004 supersedes 0002).
 - **Untracked `.pi-lens/` from git** — pi-lens runtime cache (already gitignored) removed from version control; files stay on disk.
 
@@ -18,6 +19,7 @@ All notable changes to this project will be documented in this file.
 #### Removed (Core/API/Panel)
 
 - **AI/automatic translation** (`core/translation/`, `api/entries/ai-translate.php`, `api/pages/ai-translate.php`) — Removed the DeepL/OpenAI-backed AI translation service and its "AI Translate" buttons in the entry/page editors. Product decision: translations must be entered manually by editors; no machine-translation shortcut is offered. Manual translation workflows (`translate.php`, `bulk-translate.php`, locale tabs, split view, copy-from-default) are unaffected.
+- **`.agent/memory/MEMORY.md`** — Removed the central memory index (ADR decision 0003). Memory files themselves are unaffected.
 
 ### Fixed
 
@@ -43,7 +45,8 @@ All notable changes to this project will be documented in this file.
 
 #### Added (Docs)
 
-- **Release-readiness audit for the public release** ([`docs/audits/release-readiness-audit-2026-09-09.md`](docs/audits/release-readiness-audit-2026-09-09.md)) — Critical review with role perspectives (security engineer, release manager, platform architect for updates/plugins, DevOps/SRE for maintenance effort, lead developer). Verdict: 🟡 nearly ready; 6 P0 blockers (admin password hashes in git history, update signature verification disabled + unreachable manifest host, missing LICENSE file, README drift, JS test suite not runnable/not in CI, self-attested plugin "verified" flag), plus P1/P2 lists including an operational maintenance estimate (~2–5 h/month without a public plugin marketplace and without unattended self-updates).
+- **`.agent/decisions/`** — New directory for ADR-style design-decision records (decisions 0001–0005); conventions documented in its `README.md`.
+- **Release-readiness audit for the public release** ([`.agent/audits/pending/release-readiness-audit-2026-09-09.md`](.agent/audits/pending/release-readiness-audit-2026-09-09.md)) — Critical review with role perspectives (security engineer, release manager, platform architect for updates/plugins, DevOps/SRE for maintenance effort, lead developer). Verdict: 🟡 nearly ready; 6 P0 blockers (admin password hashes in git history, update signature verification disabled + unreachable manifest host, missing LICENSE file, README drift, JS test suite not runnable/not in CI, self-attested plugin "verified" flag), plus P1/P2 lists including an operational maintenance estimate (~2–5 h/month without a public plugin marketplace and without unattended self-updates).
 
 #### Added (Panel/API)
 
@@ -123,7 +126,7 @@ All notable changes to this project will be documented in this file.
 #### Added
 
 - **Password change API endpoint** ([`api/users/change-password.php`](api/users/change-password.php)) — Backend endpoint for the panel password change flow.
-- **Project roadmap** ([`docs/roadmap.md`](docs/roadmap.md)) — Added project roadmap documentation.
+- **Project roadmap** ([`.agent/docs/roadmap.md`](.agent/docs/roadmap.md)) — Added project roadmap documentation.
 - **Local marked.js** ([`panel/js/marked.min.js`](panel/js/marked.min.js)) — Local copy of marked.js for offline markdown rendering support.
 
 ### Code Quality & Security Fixes

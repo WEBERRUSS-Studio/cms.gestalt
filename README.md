@@ -342,9 +342,8 @@ gestalt/
 │   └── hello-world/              # Example plugin
 ├── .backups/                     # Update backup archives
 ├── plans/                        # Development plans & documentation
+├── .agent/                       # Agent & project knowledge (memory, decisions, docs, features, tasks)
 ├── tests/                        # PHPUnit test suite
-├── docs/
-│   └── changelog.md              # Version history
 └── phpunit.xml.dist              # PHPUnit configuration
 ```
 
