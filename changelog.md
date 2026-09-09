@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+
 #### Added (Docs)
 
 - **`.agent/decisions/`** — New directory for ADR-style design-decision records (decisions 0001–0005); conventions documented in its `README.md`.
@@ -21,9 +22,10 @@ All notable changes to this project will be documented in this file.
 - **CI Docker image** ([`ci/php-ci.Dockerfile`](ci/php-ci.Dockerfile)) — `php:8.2-cli` plus `zip` and `intl` extensions, `git`, and Composer, so the CI environment matches the production target (PHP 8.2) instead of whatever PHP the host happens to run. `vendor/` (including dev dependencies) is baked into the image at `/opt/cms-vendor` at build time, because the runner host's job containers (docker user-defined bridge networks) cannot complete TLS handshakes to `api.github.com` (where packagist dist archives are downloaded) — image builds run on the default bridge and can. The workflow copies the cache into place before a no-op `composer install`; **rebuild the image whenever `composer.lock` changes**.
 - **Agent memory** ([`.agent/memory/gitea-actions-runner-setup.md`](.agent/memory/gitea-actions-runner-setup.md)) — Runner topology (scopes, labels, containers), SELinux/docker-socket requirements, `git.example.com` DNS workaround, and the GitHub-egress finding for future CI work.
 
-
 ### Changed
+
 #### Changed (Core)
+
 - **Default admin credentials** (`site/config.php`) — Changed default admin username from `testuser` to `admin` with password `admin123` (argon2id-hashed). Added `password_changed_at` to prevent forced password change prompt on first login.
 - **Agent files consolidated into `.agent/`** — Moved `.agent-memory/` → `.agent/memory/`, `LEAN-CTX.md` → `.agent/`, `docs/agent-knowledge.md` → `.agent/`, and one-off agent notes (evaluation, login-*, oracle-advice, phase3-plans, main-tasks) → `.agent/notes/`. `AGENTS.md` and `SYSTEM.md` remain at the repo root. Introduced ADR-style design-decision records in `.agent/decisions/` (decisions 0001–0005) and retired the `.agent/memory/MEMORY.md` index.
 - **`agent/` renamed to `.agent/`, project knowledge folders consolidated** — `docs/`, `features/` and `tasks/` moved into `.agent/`; `.agent/docs/` now holds only CMS documentation (architecture, plugin-security, roadmap, troubleshooting), completed audits went to `.agent/audits/completed/`, plans to `.agent/plans/`, external CMS research to `.agent/research/` (decision 0005 supersedes 0001).
@@ -31,38 +33,38 @@ All notable changes to this project will be documented in this file.
 - **Untracked `.pi-lens/` from git** — pi-lens runtime cache (already gitignored) removed from version control; files stay on disk.
 - **No plugin marketplace** (decision 0006) — Product decision for maintenance reasons: gestalt operates no plugin marketplace (neither public nor self-hosted). Supported installation paths: plugins shipped with the release and manual ZIP upload in the admin panel. The existing marketplace endpoints stay in the code but are not operated; follow-up: default `marketplace_enabled: false` + config-key convergence (audit PLG-2). Docs (README, AGENTS.md, feature docs, roadmap) updated accordingly.
 
-
 #### Changed (Panel)
+
 - **Translation UI fully internationalized** ([`panel/js/app.js`](panel/js/app.js), [`panel/js/components/entryEditor.js`](panel/js/components/entryEditor.js), [`site/translations/en.json`](site/translations/en.json), [`site/translations/de.json`](site/translations/de.json)) — Translation matrix (headers, cells, badges, tooltips), filter bar, locale tabs, editor status lines, split-view/copy-from-default buttons, empty states, toasts, and confirm dialogs now use `i18n.t()` keys (~38 new `translation.*`/`locale.*` keys in both languages) instead of hardcoded mixed German/English strings.
 - **Translation filter bar shows live per-status counts** ([`panel/js/app.js`](panel/js/app.js)) — The All/Not translated/Outdated/Complete filter buttons display the number of matching items, and the result counter is localized.
 
-
 ### Removed
+
 #### Removed (Core/API/Panel)
 
 - **AI/automatic translation** (`core/translation/`, `api/entries/ai-translate.php`, `api/pages/ai-translate.php`) — Removed the DeepL/OpenAI-backed AI translation service and its "AI Translate" buttons in the entry/page editors. Product decision: translations must be entered manually by editors; no machine-translation shortcut is offered. Manual translation workflows (`translate.php`, `bulk-translate.php`, locale tabs, split view, copy-from-default) are unaffected.
 - **`.agent/memory/MEMORY.md`** — Removed the central memory index (ADR decision 0003). Memory files themselves are unaffected.
 
-
 ### Fixed
+
 #### Fixed (Core)
+
 - **`Locale::stripFromUrl()` TypeError on protocol-relative paths** ([`core/i18n/locale.php`](core/i18n/locale.php)) — URLs with double slashes (e.g. `/cms.gestalt//index.php`) reach the router as `//index.php`; `parse_url()` returns no path component for such protocol-relative input, so `trim(null)` threw a TypeError and the frontend returned a 500. The raw value is now used as fallback. Covered by new `tests/core/i18n/LocaleTest.php`.
 - **Double slashes in the request path broke routing (404)** ([`core/request.php`](core/request.php)) — nginx/FPM normalize `PHP_SELF` but leave `REQUEST_URI` verbatim, so a request to `/cms.gestalt//index.php` left the path as `//index.php` after base-path stripping, which no route matches. Consecutive slashes in the path are now collapsed before routing. Covered by `testRequestCollapsesDoubleSlashesInUri` in `tests/core/RequestTest.php`.
 - **`Entry::get()` field-level i18n fallback** ([`core/entries/entry.php`](core/entries/entry.php)) — Collection entries now resolve missing/blank fields through the same fallback chain (current locale → default-locale file → default) that `Content`/`Page` already had, via new `defaultLocaleFilePath()`, `loadDefaultLocaleFields()`, and `extractFields()` helpers. Previously a blank field in a translation rendered empty on the frontend instead of falling back, unlike Pages. `Entry::toArray()['fields']` (admin edit form) and the blueprint completion calculation deliberately keep reading raw, non-fallback values so the editor still sees genuinely untranslated fields instead of a value silently borrowed from the default locale.
 - **Non-current-locale completion percentage always 0%** ([`core/entries/entry.php`](core/entries/entry.php)) — The per-locale completion calculation in `Entry::toArray()` read translation files as YAML frontmatter (`---\n...\n---`) via an unqualified `YamlParser::parse()` call that resolved to the non-existent `gestalt\YamlParser` (the real class is `gestalt\utils\YamlParser`). Since entry files actually use the `=== field` format, the regex never matched, so this code path — and its latent fatal-error risk — never ran, and completion silently stayed at 0% for every non-active-locale translation. Now parsed with the same `extractFields()` helper used for loading; verified against `content/collections/events/2024-03-15.tech-meetup-berlin.de.md` (0% → 53%, matching the current-locale calculation).
 - **Self-update guard missed git worktrees** ([`core/update/updater.php`](core/update/updater.php)) — `Updater::selfUpdateBlockedReason()` only checked `is_dir($basePath/.git)`; in a git worktree `.git` is a *file* (`gitdir: …`), so a worktree-based deployment would not be recognized as a git checkout and the self-updater could overwrite it. The guard now accepts both the directory (normal clone) and the file (worktree) form.
 
-
 #### Fixed (Panel)
+
 - **Duplicate `.translation-progress-bar`/`.translation-progress-fill` CSS** ([`panel/css/admin.css`](panel/css/admin.css)) — These were defined three times (two dead duplicates plus the "Enhanced Translation Progress" version with `level-danger`/`level-warning` modifiers that always won the cascade). Removed the two dead duplicates.
 - **Translation-matrix "+" quick-create buttons wired to the wrong action** ([`panel/js/app.js`](panel/js/app.js)) — The per-row quick-create menu dispatched `quickAddLocale` (which adds a new *site language* in settings) instead of the computed-but-dead `createEntryTranslation`/`createPageTranslation` action. Buttons now dispatch the correct action with proper params, both actions are registered in the dispatch whitelist, and the existence check understands the new object format of `item.translations[code]` (previously only `=== true`).
 - **`bulkCreateTranslations` never found the collection** ([`panel/js/app.js`](panel/js/app.js)) — The collection name was read from `window.location.pathname`, but panel routing is hash-based (`#/collections/news/translations`), so bulk create for entries always ran with `collectionName = null`. Now parsed from `window.location.hash`. Also replaced the native `confirm()` with the panel's `showConfirm()` dialog.
 
-
 #### Fixed (CI)
+
 - **Pinned `actions/checkout` to a real commit** ([`.gitea/workflows/ci.yml`](.gitea/workflows/ci.yml)) — the first pin referenced a SHA that does not exist in `actions/checkout`, so every job failed at Checkout. Now pinned to v4.2.2 (`11bd7190`), verified via `git rev-parse` against a fresh clone. The CI image also gains Node.js, required to execute JavaScript actions like `actions/checkout` (self-hosted job containers are not GitHub's pre-baked runner images).
 - **Anchored `.gitignore` user-data patterns** — `content/` and `uploads/` now match only the repo-root directories. The bare patterns also matched `tests/core/content/` and `core/content/`, silently hiding new files from git: the i18n test suite `tests/core/content/ContentI18nTest.php` (11 tests) had never been committed because of this and is now tracked.
-
 
 ## [1.2.0] - 2026-09-07
 
