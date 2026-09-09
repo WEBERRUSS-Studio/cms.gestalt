@@ -401,7 +401,9 @@ class Updater
         $basePath = $basePath ?? (defined('BASE_PATH') ? BASE_PATH : dirname(__DIR__, 2));
         $enabled = $enabled ?? (bool) config('update.enabled', true);
 
-        if (is_dir($basePath . '/.git')) {
+        // A worktree's .git is a file ("gitdir: ..."), not a directory —
+        // check both so worktree deployments stay blocked as well.
+        if (is_dir($basePath . '/.git') || is_file($basePath . '/.git')) {
             return 'This installation is a git checkout — update it with "git pull" instead of the self-updater.';
         }
         if (!$enabled) {

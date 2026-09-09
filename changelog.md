@@ -48,6 +48,10 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+#### Fixed (Core)
+
+- **Self-update guard missed git worktrees** ([`core/update/updater.php`](core/update/updater.php)) — `Updater::selfUpdateBlockedReason()` only checked `is_dir($basePath/.git)`; in a git worktree `.git` is a *file* (`gitdir: …`), so a worktree-based deployment would not be recognized as a git checkout and the self-updater could overwrite it. The guard now accepts both the directory (normal clone) and the file (worktree) form.
+
 #### Fixed (CI)
 
 - **Pinned `actions/checkout` to a real commit** ([`.gitea/workflows/ci.yml`](.gitea/workflows/ci.yml)) — the first pin referenced a SHA that does not exist in `actions/checkout`, so every job failed at Checkout. Now pinned to v4.2.2 (`11bd7190`), verified via `git rev-parse` against a fresh clone. The CI image also gains Node.js, required to execute JavaScript actions like `actions/checkout` (self-hosted job containers are not GitHub's pre-baked runner images).
