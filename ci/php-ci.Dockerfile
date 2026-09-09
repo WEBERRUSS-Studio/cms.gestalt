@@ -15,8 +15,9 @@
 # Rebuild this image when composer.lock changes.
 FROM php:8.2-cli
 
+# nodejs: required to run JavaScript actions (e.g. actions/checkout)
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libzip-dev libicu-dev git \
+    && apt-get install -y --no-install-recommends libzip-dev libicu-dev git nodejs npm \
     && rm -rf /var/lib/apt/lists/* \
     && docker-php-ext-install zip intl
 
