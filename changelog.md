@@ -12,6 +12,13 @@ All notable changes to this project will be documented in this file.
 - **CI Docker image** ([`ci/php-ci.Dockerfile`](ci/php-ci.Dockerfile)) — `php:8.2-cli` plus `zip` and `intl` extensions, `git`, and Composer, so the CI environment matches the production target (PHP 8.2) instead of whatever PHP the host happens to run. `vendor/` (including dev dependencies) is baked into the image at `/opt/cms-vendor` at build time, because the runner host's job containers (docker user-defined bridge networks) cannot complete TLS handshakes to `api.github.com` (where packagist dist archives are downloaded) — image builds run on the default bridge and can. The workflow copies the cache into place before a no-op `composer install`; **rebuild the image whenever `composer.lock` changes**.
 - **Agent memory** ([`.agent-memory/gitea-actions-runner-setup.md`](.agent-memory/gitea-actions-runner-setup.md)) — Runner topology (scopes, labels, containers), SELinux/docker-socket requirements, `git.example.com` DNS workaround, and the GitHub-egress finding for future CI work.
 
+### Fixed
+
+#### Fixed (CI)
+
+- **Pinned `actions/checkout` to a real commit** ([`.gitea/workflows/ci.yml`](.gitea/workflows/ci.yml)) — the first pin referenced a SHA that does not exist in `actions/checkout`, so every job failed at Checkout. Now pinned to v4.2.2 (`11bd7190`), verified via `git rev-parse` against a fresh clone. The CI image also gains Node.js, required to execute JavaScript actions like `actions/checkout` (self-hosted job containers are not GitHub's pre-baked runner images).
+- **Anchored `.gitignore` user-data patterns** — `content/` and `uploads/` now match only the repo-root directories. The bare patterns also matched `tests/core/content/` and `core/content/`, silently hiding new files from git: the i18n test suite `tests/core/content/ContentI18nTest.php` (11 tests) had never been committed because of this and is now tracked.
+
 ## [1.2.0] - 2026-09-07
 
 ### Added

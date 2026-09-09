@@ -1,9 +1,10 @@
 .cache/
 .logs/
 
-# User data
-content/
-uploads/
+# User data — anchored to repo root: a bare "content/" also matches
+tests/core/content/ and core/content/, silently hiding new files from git
+/content/
+/uploads/
 
 # Site configuration (contains credentials)
 site/config.php
