@@ -284,6 +284,18 @@ body {
 	letter-spacing: -0.02em;
 }
 
+/* Form controls don't inherit the document font by default — without this,
+   every <select>, <button>, <input> falls back to the system font and breaks
+   the panel's mono look. (Replaces scattered per-component fixes.) */
+button,
+input,
+select,
+textarea,
+optgroup,
+option {
+	font-family: inherit;
+}
+
 p {
 	line-height: 1.6;
 }
@@ -467,6 +479,17 @@ p {
 	background: var(--color-white);
 	color: var(--color-primary);
 	border-color: var(--color-border);
+}
+
+.btn-delete-translation {
+	color: var(--color-danger);
+	border-color: var(--color-danger);
+}
+
+.btn-delete-translation:hover {
+	background: var(--color-danger);
+	color: var(--color-white);
+	border-color: var(--color-danger);
 }
 
 .btn-success {
@@ -816,6 +839,7 @@ body {
 	border: 1px solid var(--color-border);
 	border-radius: var(--radius-md);
 	background: var(--color-white);
+	font-family: var(--font-family);
 	font-size: var(--font-size-sm);
 	color: var(--color-text);
 	outline: none;
@@ -1157,7 +1181,9 @@ body {
 	max-width: 500px;
 	max-height: 90vh;
 	overflow-y: auto;
-	border: var(--space-4px) solid var(--color-text);
+	border: none;
+	border-radius: var(--radius-lg);
+	box-shadow: var(--shadow-lg);
 }
 
 .modal-header {
@@ -1225,6 +1251,11 @@ body {
 	display: flex;
 	gap: var(--space-12px);
 	justify-content: center;
+}
+
+.prompt-input {
+	width: 100%;
+	margin-bottom: var(--space-24px);
 }
 
 /* ===================================
@@ -1791,6 +1822,149 @@ body {
 
 .form-grid .form-field.full-width {
 	grid-column: 1 / -1;
+}
+
+/* Stacked editor layout: fields below each other with readable line lengths.
+   Simple inputs are capped so lines stay scannable; long-form editors
+   (markdown, blocks, structure) get more room. */
+.form-stack {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-16px);
+	padding: var(--space-16px);
+}
+
+.form-stack .form-field,
+.form-stack .editor-field {
+	max-width: 720px;
+	width: 100%;
+}
+
+/* Section groups inside a stacked form must stack as well — they carry
+   .form-grid from the shared generator. */
+.form-stack .form-section-fields.form-grid {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-16px);
+	padding: var(--space-16px);
+}
+
+.form-stack .form-field:has(.markdown-editor),
+.form-stack .form-field:has(.structure-field),
+.form-stack .form-field:has(textarea) {
+	max-width: 960px; 
+}
+
+/* Block editor keeps extra room for its split-preview mode */
+.form-stack .form-field:has(.block-editor-area) {
+	max-width: 1200px;
+}
+
+/* Image/file field preview thumbnail below the input */
+.image-field-preview {
+	margin-top: var(--space-8px);
+}
+
+.image-field-preview img {
+	max-width: 200px;
+	max-height: 120px;
+	object-fit: cover;
+	border: 1px solid var(--color-border);
+	border-radius: 4px;
+	display: block;
+}
+
+/* Page blueprint editor modal */
+.pb-field-row,
+.pb-add-row {
+	display: flex;
+	align-items: center;
+	gap: var(--space-8px);
+	padding: var(--space-8px) 0;
+	border-bottom: 1px solid var(--color-border);
+}
+
+.pb-field-row.pb-section-row {
+	background: var(--color-bg-light);
+	margin: var(--space-8px) 0 0;
+	padding-left: var(--space-8px);
+}
+
+.pb-field-name {
+	flex: 0 0 160px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 0.85em;
+}
+
+.pb-field-row select,
+.pb-add-row select {
+	flex: 0 0 120px;
+}
+
+.pb-field-row input[type="text"],
+.pb-add-row input[type="text"] {
+	flex: 1;
+	min-width: 80px;
+}
+
+.pb-required-label {
+	flex: 0 0 auto;
+	cursor: pointer;
+}
+
+.pb-add-row {
+	margin-top: var(--space-16px);
+	border-bottom: none;
+}
+
+/* Entry list: title-cell thumbnail */
+.entry-thumb {
+	width: 36px;
+	height: 36px;
+	object-fit: cover;
+	border-radius: 4px;
+	border: 1px solid var(--color-border);
+	flex-shrink: 0;
+	vertical-align: middle;
+	margin-right: var(--space-8px);
+}
+
+/* Entry editor: main content column + metadata sidebar */
+.entry-editor-layout {
+	display: grid;
+	grid-template-columns: 1fr 300px;
+	gap: var(--space-24px);
+	align-items: start;
+	padding: var(--space-16px);
+}
+
+.entry-editor-main,
+.entry-editor-sidebar {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-4px);
+	min-width: 0;
+}
+
+.entry-editor-sidebar {
+	background: var(--color-bg-secondary);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
+	padding: var(--space-16px);
+	position: sticky;
+	top: var(--space-16px);
+}
+
+@media (max-width: 900px) {
+	.entry-editor-layout {
+		grid-template-columns: 1fr;
+	}
+
+	.entry-editor-sidebar {
+		position: static;
+	}
 }
 
 /* Tags input */
@@ -2669,6 +2843,47 @@ body {
 	height: 14px;
 }
 
+.blueprint-field-card .field-reorder-controls {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	flex-shrink: 0;
+	opacity: 0;
+	transition: opacity 0.15s;
+}
+
+.blueprint-field-card:hover .field-reorder-controls,
+.blueprint-field-card:focus-within .field-reorder-controls {
+	opacity: 1;
+}
+
+.blueprint-field-card .field-reorder-controls button {
+	background: none;
+	border: none;
+	color: var(--color-muted);
+	cursor: pointer;
+	padding: 0 var(--space-4px);
+	border-radius: var(--space-4px);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	line-height: 0;
+}
+
+.blueprint-field-card .field-reorder-controls button:hover:not(:disabled) {
+	color: var(--color-text);
+}
+
+.blueprint-field-card .field-reorder-controls button:disabled {
+	opacity: 0.3;
+	cursor: default;
+}
+
+.blueprint-field-card .field-reorder-controls svg {
+	width: 14px;
+	height: 14px;
+}
+
 .add-field-btn {
 	width: 100%;
 	padding: var(--space-8px);
@@ -3108,7 +3323,9 @@ body {
 	max-width: 800px;
 	max-height: 90vh;
 	overflow-y: auto;
-	border: var(--space-4px) solid var(--color-text);
+	border: none;
+	border-radius: var(--radius-lg);
+	box-shadow: var(--shadow-lg);
 	position: relative;
 }
 
@@ -3136,6 +3353,35 @@ body {
 .lightbox-close svg {
 	width: var(--space-16px);
 	height: var(--space-16px);
+}
+
+.lightbox-nav {
+	position: absolute;
+	top: 50%;
+	transform: translateY(-50%);
+	background: var(--color-white);
+	border: 1px solid var(--color-border);
+	border-radius: var(--space-4px);
+	width: var(--space-32px);
+	height: var(--space-32px);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+	z-index: 1;
+	transition: background 0.2s;
+}
+
+.lightbox-nav:hover {
+	background: var(--color-bg);
+}
+
+.lightbox-prev {
+	left: var(--space-12px);
+}
+
+.lightbox-next {
+	right: var(--space-12px);
 }
 
 .lightbox-image-container {
@@ -3279,62 +3525,6 @@ body {
 		width: 100%;
 	}
 
-	/* Tables scroll horizontally */
-	.table-scroll-wrapper {
-		overflow-x: auto;
-		-webkit-overflow-scrolling: touch;
-	}
-
-	.page-table,
-	.entry-table {
-		display: block;
-		overflow-x: auto;
-		white-space: nowrap;
-	}
-
-	.page-table thead,
-	.page-table tbody,
-	.page-table tr,
-	.page-table th,
-	.page-table td,
-	.entry-table thead,
-	.entry-table tbody,
-	.entry-table tr,
-	.entry-table th,
-	.entry-table td {
-		display: block;
-	}
-
-	.page-table thead,
-	.entry-table thead {
-		display: none;
-	}
-
-	.page-table tr,
-	.entry-table tr {
-		margin-bottom: var(--space-16px);
-		border: 1px solid var(--color-border);
-		border-radius: var(--space-4px);
-		padding: var(--space-12px);
-	}
-
-	.page-table td,
-	.entry-table td {
-		border: none;
-		padding: var(--space-4px) 0;
-		text-align: left;
-	}
-
-	.page-table td::before,
-	.entry-table td::before {
-		content: attr(data-label);
-		display: block;
-		font-size: var(--font-size-sm);
-		text-transform: uppercase;
-		color: var(--color-text-light);
-		margin-bottom: var(--space-4px);
-	}
-
 	/* Touch-friendly controls */
 	select {
 		min-height: 44px;
@@ -3348,12 +3538,6 @@ body {
 
 	.file-item .file-thumbnail {
 		height: 100px;
-	}
-
-	/* Collection cards stack */
-	.collection-grid {
-		grid-template-columns: 1fr;
-		gap: var(--space-16px);
 	}
 
 	.collection-card .actions {
@@ -3387,17 +3571,6 @@ body {
 
 	.form-grid {
 		grid-template-columns: 1fr;
-	}
-
-	/* Blueprint editor */
-	.blueprint-editor {
-		flex-direction: column;
-	}
-
-	.blueprint-editor-sidebar {
-		border-right: none;
-		border-bottom: 1px solid var(--color-border);
-		max-height: 200px;
 	}
 
 	/* Lightbox */
@@ -3798,6 +3971,11 @@ body {
 	height: 18px;
 	accent-color: var(--color-primary);
 	cursor: pointer;
+}
+
+/* Rendered statically with the files view; only visible with a selection */
+.bulk-action-bar:empty {
+	display: none;
 }
 
 .bulk-action-bar {
@@ -5665,73 +5843,102 @@ body {
 	background: color-mix(in srgb, var(--color-primary) 8%, transparent);
 }
 
+/* ── Block editor typography ──
+   Buttons/selects don't inherit the document font — without this, every
+   JS-generated control in the block editor falls back to the system font
+   and breaks the panel's mono look. */
+.block-picker-card,
+.block-context-menu button,
+.block-bubble-menu button,
+.slash-picker-item,
+.block-inline-level-bar button,
+.block-inline-callout-types button,
+.block-inline-lang-select,
+.block-add-bottom,
+.block-between-add,
+.modal-close {
+	font-family: var(--font-family);
+}
+
 /* ── Block Picker Modal ── */
 .block-picker-dialog {
-	width: min(520px, 92vw);
+	width: min(560px, 92vw);
 	max-height: 80vh;
 	overflow-y: auto;
 }
 
 .block-picker-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-	gap: 0.6rem;
-	padding: 0.25rem;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 0.5rem;
+	padding: 0.25rem 0 0;
+}
+
+@media (max-width: 480px) {
+	.block-picker-grid {
+		grid-template-columns: repeat(2, 1fr);
+	}
 }
 
 .block-picker-card {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: 0.3rem;
-	padding: 1rem 0.75rem 0.85rem;
+	gap: 0.35rem;
+	padding: 1rem 0.6rem 0.8rem;
 	border: 1px solid var(--color-border);
 	border-radius: var(--radius-md);
-	background: var(--color-bg);
+	background: var(--color-surface);
+	color: var(--color-text);
 	cursor: pointer;
 	text-align: center;
 	transition:
 		border-color 0.15s,
-		background 0.15s,
-		transform 0.1s,
-		box-shadow 0.15s;
+		background 0.15s;
 }
 
 .block-picker-card:hover {
 	border-color: var(--color-primary);
-	background: color-mix(in srgb, var(--color-primary) 5%, var(--color-bg));
-	transform: translateY(-1px);
-	box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
+	background: color-mix(in srgb, var(--color-primary) 5%, var(--color-surface));
+}
+
+.block-picker-card:focus-visible {
+	outline: 2px solid var(--color-primary);
+	outline-offset: 1px;
 }
 
 .block-picker-icon {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	width: 44px;
-	height: 44px;
+	width: 42px;
+	height: 42px;
 	border-radius: var(--radius-md);
 	background: var(--color-hover);
 	color: var(--color-text);
-	margin-bottom: 0.1rem;
-	transition: background 0.15s;
+	margin-bottom: 0.15rem;
+	transition:
+		background 0.15s,
+		color 0.15s;
 }
 
-.block-picker-card:hover .block-picker-icon {
-	background: color-mix(in srgb, var(--color-primary) 15%, transparent);
+.block-picker-card:hover .block-picker-icon,
+.block-picker-card:focus-visible .block-picker-icon {
+	background: color-mix(in srgb, var(--color-primary) 14%, transparent);
 	color: var(--color-primary);
 }
 
 .block-picker-label {
 	font-size: var(--font-size-sm);
 	font-weight: var(--font-weight);
+	letter-spacing: 0.02em;
 	color: var(--color-text);
 }
 
 .block-picker-desc {
-	font-size: 0.7rem;
+	font-size: 0.68rem;
 	color: var(--color-text-muted);
-	line-height: 1.3;
+	line-height: 1.35;
 }
 
 /* ── Bubble Menu (Floating Toolbar) ── */
@@ -5819,7 +6026,8 @@ body {
 	transition: background 0.1s;
 }
 
-.slash-picker-item:hover {
+.slash-picker-item:hover,
+.slash-picker-item.active {
 	background: color-mix(in srgb, var(--color-primary) 8%, transparent);
 }
 
@@ -5952,7 +6160,8 @@ body {
 	line-height: 1.75;
 	color: var(--color-text);
 	padding: 0;
-	min-height: 4rem; /* enough for at least ~2 lines */
+	field-sizing: content; /* grow/shrink with content (JS autoGrow is the fallback) */
+	min-height: 1.75em; /* one line — empty blocks stay compact */
 	overflow: hidden;
 }
 
@@ -6196,7 +6405,10 @@ body {
 	line-height: 1.55;
 	color: var(--color-text);
 	padding: 0.75rem 1rem;
-	min-height: 80px;
+	field-sizing: content;
+	min-height: 3rem; /* ~1 code line incl. padding */
+	max-height: 60vh;
+	overflow-y: auto;
 	tab-size: 4;
 }
 
@@ -6643,6 +6855,42 @@ body {
 	border: none;
 }
 
+/* CSP-safe embed placeholder (no iframes in the panel preview) */
+.block-preview-content .block-video-placeholder {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 0.3rem;
+	background: color-mix(in srgb, var(--color-text) 6%, var(--color-bg));
+	color: var(--color-text-muted);
+	padding-bottom: 0; /* override the 16:9 trick — flex box sizes itself */
+	height: auto;
+	min-height: 180px;
+}
+
+.block-preview-content .block-video-play {
+	font-size: 2rem;
+	line-height: 1;
+	color: var(--color-text);
+}
+
+.block-preview-content .block-video-provider {
+	font-size: var(--font-size-sm);
+	font-weight: var(--font-weight);
+	color: var(--color-text);
+}
+
+.block-preview-content .block-video-vid {
+	font-family: var(--font-mono, monospace);
+	font-size: 0.7rem;
+}
+
+.block-preview-content .block-video-hint {
+	font-size: 0.7rem;
+	font-style: italic;
+}
+
 .block-preview-content .block-video-link {
 	display: inline-flex;
 	align-items: center;
@@ -6945,6 +7193,7 @@ h3 {
 
 .settings-tab {
 	padding: var(--space-12px) var(--space-16px);
+	font-family: var(--font-family);
 	font-size: var(--font-size-sm);
 	font-weight: var(--font-weight);
 	color: var(--color-text-light);
@@ -7151,7 +7400,7 @@ h3 {
 	display: flex;
 	align-items: center;
 	gap: var(--space-12px);
-	padding: var(--space-16px) 0;
+	padding: var(--space-16px);
 	border-bottom: 1px solid var(--color-border);
 	margin-bottom: var(--space-16px);
 }
@@ -7174,6 +7423,7 @@ h3 {
 	align-items: center;
 	gap: var(--space-6px);
 	padding: var(--space-8px) var(--space-12px);
+	font-family: var(--font-family);
 	font-size: var(--font-size-sm);
 	font-weight: var(--font-weight);
 	border: 1px solid var(--color-border);
@@ -7218,6 +7468,11 @@ h3 {
 
 .locale-tab.active .locale-tab-indicator {
 	color: white !important;
+}
+
+.locale-tab-progress {
+	font-size: var(--font-size-xs);
+	opacity: 0.75;
 }
 
 /* ── Locale Back Link (T0-5) ─────────────────────────────── */
@@ -7555,20 +7810,8 @@ h3 {
 }
 
 /* Translation Progress & Missing Fields */
-.translation-progress-bar {
-	height: 4px;
-	background: var(--color-border);
-	border-radius: 2px;
-	overflow: hidden;
-	margin-top: 4px;
-}
-
-.translation-progress-fill {
-	height: 100%;
-	background: var(--color-success);
-	border-radius: 2px;
-	transition: width 0.3s ease;
-}
+/* .translation-progress-bar / -fill are defined once, in the "Enhanced Translation
+   Progress" section below, which adds level-danger/level-warning modifiers. */
 
 .missing-fields-indicator {
 	margin: 8px 0 16px 0;
@@ -7620,20 +7863,6 @@ h3 {
 	font-size: 11px;
 	color: var(--color-muted);
 	margin-bottom: 2px;
-}
-
-.translation-progress-bar {
-	height: 4px;
-	background: var(--color-border);
-	border-radius: 2px;
-	overflow: hidden;
-}
-
-.translation-progress-fill {
-	height: 100%;
-	background: var(--color-success);
-	border-radius: 2px;
-	transition: width 0.3s ease;
 }
 
 .translation-actions {
@@ -8387,4 +8616,35 @@ h3 {
 
 .translation-coverage-text {
 	font-weight: var(--font-weight-semibold, 600);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Auto-growing form textareas
+   Appended: overrides the fixed rows="" heights everywhere.
+   Textareas track their content (field-sizing; JS autoGrow is
+   the fallback), within sensible min/max bounds.
+   ═══════════════════════════════════════════════════════════ */
+
+/* Direct children only — block-editor textareas nested inside a
+   .form-field (blocks field type) size themselves via their own rules. */
+.form-field > textarea,
+.editor-field > textarea,
+.form-group > textarea,
+.config-field > textarea {
+	field-sizing: content;
+	min-height: 5.5rem; /* ~3 lines — keeps empty fields inviting but compact */
+	max-height: 60vh; /* very long content scrolls instead of endless page growth */
+	overflow-y: auto;
+	resize: vertical;
+	line-height: 1.6;
+}
+
+/* Main content field: markdown deserves more initial room */
+.form-field > textarea.markdown-editor {
+	min-height: 11rem;
+}
+
+/* Structure-block sub-fields stay compact */
+.structure-block-content .form-field > textarea {
+	min-height: 4rem;
 }

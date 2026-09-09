@@ -63,6 +63,13 @@ if (is_dir($uploadDir)) {
             continue;
         }
 
+        // Skip dotfiles/dot-directories (.htaccess, .gitkeep, ...): they are
+        // server configuration, not user content. PathValidator already blocks
+        // rename/delete on them — hiding them here keeps the panel consistent.
+        if (str_starts_with($file->getFilename(), '.')) {
+            continue;
+        }
+
         // Handle subdirectories
         if ($file->isDir()) {
             // Apply search filter to folder names

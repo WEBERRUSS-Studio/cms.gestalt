@@ -21,7 +21,7 @@
                     <span>— <?= htmlspecialchars($entry->get('location'), ENT_QUOTES) ?></span>
                 <?php endif; ?>
                 <?php if ($entry->get('startTime', '') && $entry->get('endTime', '')): ?>
-                    <span><?= htmlspecialchars($entry->get('startTime'), ENT_QUOTES) ?>–<?= htmlspecialchars($entry->get('endTime'), ENT_QUOTES) ?></span>
+                    <span>· <?= htmlspecialchars($entry->get('startTime'), ENT_QUOTES) ?>–<?= htmlspecialchars($entry->get('endTime'), ENT_QUOTES) ?></span>
                 <?php endif; ?>
                 <?php if ($entry->tags()): ?>
                     <?php foreach ($entry->tags() as $tag): ?>
@@ -42,7 +42,7 @@
         <?php endif; ?>
 
         <div class="content">
-            <?php if ($entry->get('blocks', '')): ?>
+            <?php if (hasBlocks($entry->get('blocks', ''))): ?>
                 <?= snippet('blocks', ['blocks' => $entry->get('blocks')], true) ?>
             <?php else: ?>
                 <?= Str::markdown($entry->get('content')) ?>
@@ -50,16 +50,20 @@
         </div>
 
         <?php if ($entry->get('organizer', '') || $entry->get('price', '')): ?>
-            <div class="entry-info">
-                <div class="entry-meta">
-                    <?php if ($entry->get('organizer', '')): ?>
-                        <span><?= __('organizer') ?>: <strong><?= htmlspecialchars($entry->get('organizer'), ENT_QUOTES) ?></strong></span>
-                    <?php endif; ?>
-                    <?php if ($entry->get('price', '') !== ''): ?>
-                        <span><?= __('admission') ?>: <strong><?= $entry->get('price') == 0 ? __('free-admission') : htmlspecialchars($entry->get('price') . ' €', ENT_QUOTES) ?></strong></span>
-                    <?php endif; ?>
-                </div>
-            </div>
+            <dl class="entry-facts">
+                <?php if ($entry->get('organizer', '')): ?>
+                    <div class="entry-fact">
+                        <dt><?= __('organizer') ?></dt>
+                        <dd><?= htmlspecialchars($entry->get('organizer'), ENT_QUOTES) ?></dd>
+                    </div>
+                <?php endif; ?>
+                <?php if ($entry->get('price', '') !== ''): ?>
+                    <div class="entry-fact">
+                        <dt><?= __('admission') ?></dt>
+                        <dd><?= $entry->get('price') == 0 ? __('free-admission') : htmlspecialchars($entry->get('price') . ' €', ENT_QUOTES) ?></dd>
+                    </div>
+                <?php endif; ?>
+            </dl>
         <?php endif; ?>
     </article>
 

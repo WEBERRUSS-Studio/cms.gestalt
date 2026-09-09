@@ -5,7 +5,8 @@ declare(strict_types=1);
 /**
  * gestalt - API Pages Delete
  *
- * Deletes a page and all its children.
+ * Deletes a page and all its children, or — when a non-default `_locale`
+ * is provided — only that locale's translation file (index.{locale}.md).
  */
 
 // Bootstrap gestalt core
@@ -45,6 +46,36 @@ $page = $site->find($slug);
 
 if (!$page) {
     jsonApiError('Page not found.', 404);
+    exit;
+}
+
+// Locale-only delete: remove a single translation file, keep the page
+$locale = $request->post('_locale', null);
+if ($locale !== null && $locale !== '' && $locale !== config('locale.default_locale', 'en')) {
+    $locale = Sanitizer::string($locale, 10);
+    $availableLocales = config('locale.available_locales', ['en']);
+    if (!in_array($locale, $availableLocales)) {
+        jsonApiError('Invalid locale.', 400, ['locale' => 'The requested locale is not available.']);
+        exit;
+    }
+
+    $translationFile = $page->directory() . '/index.' . $locale . '.md';
+    if (!is_file($translationFile)) {
+        jsonApiError('Translation not found.', 404);
+        exit;
+    }
+
+    if (!unlink($translationFile)) {
+        jsonApiError('Failed to delete translation. Check file permissions.', 500);
+        exit;
+    }
+
+    Site::clearCache();
+    Events::dispatch('page.translation_deleted', [$page, $locale]);
+
+    jsonApiSuccess([
+        'message' => 'Translation deleted successfully.',
+    ]);
     exit;
 }
 

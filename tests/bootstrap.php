@@ -65,3 +65,39 @@ if (!defined('PASSWORD_ARGON2ID_THREADS')) {
 
 // Test classes are loaded via composer autoload-dev (PSR-4: gestalt\tests\ -> tests/)
 // with StudlyCaps filenames matching class names for PHPUnit 10 compatibility.
+
+// ── Globale Sicherung von site/config.php ────────────────────────────────
+// Einzelne Tests (Auth, Users, Site-Settings) schreiben die echte Config und
+// haben ihre Restores in der Vergangenheit mehrfach verloren (Admin-Hash
+// überschrieben, Suite-Abbrüche). Die Suite sichert die Datei deshalb hier
+// zentral und stellt sie am Prozessende byte-identisch wieder her — egal,
+// was einzelne Tests tun oder ob sie crashen.
+(function (): void {
+    $configFile = SITE_DIR . '/config.php';
+    if (!is_file($configFile)) {
+        return;
+    }
+
+    $original = file_get_contents($configFile);
+    if ($original === false) {
+        fwrite(STDERR, "WARNUNG: site/config.php konnte nicht gesichert werden — Tests laufen ohne Config-Schutz.\n");
+        return;
+    }
+
+    register_shutdown_function(function () use ($configFile, $original): void {
+        $current = is_file($configFile) ? file_get_contents($configFile) : false;
+        if ($current === $original) {
+            return; // unverändert — nichts zu tun
+        }
+        // Direktes Überschreiben statt unlink+write: Tests können die Datei
+        // web-user-owned hinterlassen haben; Verzeichnis-Schreibrecht genügt.
+        if (@file_put_contents($configFile, $original) === false) {
+            @unlink($configFile);
+            if (file_put_contents($configFile, $original) === false) {
+                fwrite(STDERR, "FEHLER: site/config.php konnte nach dem Testlauf nicht wiederhergestellt werden!\n");
+                return;
+            }
+        }
+        fwrite(STDERR, "Hinweis: site/config.php wurde von Tests verändert und automatisch wiederhergestellt.\n");
+    });
+})();

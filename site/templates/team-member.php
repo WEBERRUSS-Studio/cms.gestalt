@@ -34,12 +34,12 @@
 
             <div class="member-actions">
                 <?php if ($entry->get('email', '')): ?>
-                    <a href="mailto:<?= htmlspecialchars($entry->get('email'), ENT_QUOTES) ?>">
+                    <a class="btn btn-outline btn-sm" href="mailto:<?= htmlspecialchars($entry->get('email'), ENT_QUOTES) ?>">
                         <?= __('send-email') ?>
                     </a>
                 <?php endif; ?>
                 <?php if ($entry->get('phone', '')): ?>
-                    <a href="tel:<?= htmlspecialchars($entry->get('phone'), ENT_QUOTES) ?>">
+                    <a class="btn btn-outline btn-sm" href="tel:<?= htmlspecialchars($entry->get('phone'), ENT_QUOTES) ?>">
                         <?= htmlspecialchars($entry->get('phone'), ENT_QUOTES) ?>
                     </a>
                 <?php endif; ?>
@@ -47,7 +47,7 @@
         </header>
 
         <div class="content">
-            <?php if ($entry->get('blocks', '')): ?>
+            <?php if (hasBlocks($entry->get('blocks', ''))): ?>
                 <?= snippet('blocks', ['blocks' => $entry->get('blocks')], true) ?>
             <?php else: ?>
                 <?= Str::markdown($entry->get('content')) ?>

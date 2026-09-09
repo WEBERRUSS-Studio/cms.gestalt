@@ -47,6 +47,9 @@ try {
             'update_available' => $updateStatus['update_available'] ?? false,
             'latest_version' => $updateStatus['latest_version'] ?? null,
             'last_checked' => $updateStatus['last_checked'] ?? null,
+            // Reason string when download/apply are blocked (git checkout or
+            // update.enabled = false); null when self-updating is allowed.
+            'self_update_blocked' => $updater->selfUpdateBlockedReason(),
         ]
     ]);
 } catch (\Exception $e) {

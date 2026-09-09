@@ -282,12 +282,73 @@ class Updater
      */
     private function fetchRemoteManifest(): ?array
     {
-        $url = defined('CMS_UPDATE_MANIFEST_URL') ? CMS_UPDATE_MANIFEST_URL : null;
+        // Config override first (tests, staging), then the shipped constant.
+        $url = config('update.manifest_url', defined('CMS_UPDATE_MANIFEST_URL') ? CMS_UPDATE_MANIFEST_URL : null);
 
         if (empty($url)) {
             return null;
         }
 
+        $response = $this->httpGet($url);
+        if ($response === null) {
+            Log::warning('Failed to fetch update manifest', ['url' => $url]);
+            return null;
+        }
+
+        // Signature verification: once a public key is configured (shipped
+        // constant or config override), an unsigned or tampered manifest is
+        // rejected outright — no permissive fallback.
+        $publicKey = config('update.public_key', defined('CMS_UPDATE_PUBLIC_KEY') ? CMS_UPDATE_PUBLIC_KEY : null);
+        if (!empty($publicKey)) {
+            $signature = $this->httpGet($url . '.sig');
+            if ($signature === null) {
+                Log::warning('Update manifest signature missing — rejecting manifest', ['url' => $url . '.sig']);
+                return null;
+            }
+            if (!self::verifyManifestSignature($response, trim($signature), $publicKey)) {
+                Log::warning('Update manifest signature INVALID — rejecting manifest', ['url' => $url]);
+                return null;
+            }
+        }
+
+        $manifest = json_decode($response, true);
+        return is_array($manifest) ? $manifest : null;
+    }
+
+    /**
+     * Verify an ed25519 detached signature (base64) over the raw manifest bytes.
+     *
+     * Key pair is produced by bin/generate-update-keys.php; the signature by
+     * bin/sign-manifest.php (both base64-encoded).
+     */
+    public static function verifyManifestSignature(string $manifestJson, string $signatureB64, string $publicKeyB64): bool
+    {
+        if (!function_exists('sodium_crypto_sign_verify_detached')) {
+            Log::warning('sodium extension missing — cannot verify update manifest signature');
+            return false;
+        }
+
+        $signature = base64_decode($signatureB64, true);
+        $publicKey = base64_decode($publicKeyB64, true);
+
+        if ($signature === false || $publicKey === false
+            || strlen($signature) !== SODIUM_CRYPTO_SIGN_BYTES
+            || strlen($publicKey) !== SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES) {
+            return false;
+        }
+
+        try {
+            return sodium_crypto_sign_verify_detached($signature, $manifestJson, $publicKey);
+        } catch (\SodiumException) {
+            return false;
+        }
+    }
+
+    /**
+     * Fetch a URL with a short timeout. Returns the body or null on any failure.
+     */
+    private function httpGet(string $url): ?string
+    {
         // Use cURL if available, fallback to file_get_contents
         if (function_exists('curl_init')) {
             $ch = curl_init($url);
@@ -304,26 +365,51 @@ class Updater
             $error = curl_error($ch);
             curl_close($ch);
 
-            if ($error || $httpCode !== 200) {
-                Log::warning('Failed to fetch update manifest', ['url' => $url, 'error' => $error]);
+            if ($error || $httpCode !== 200 || !is_string($response)) {
                 return null;
             }
-        } else {
-            $context = stream_context_create([
-                'http' => [
-                    'timeout' => 10,
-                    'user_agent' => 'gestalt/' . $this->currentVersion(),
-                ],
-            ]);
-
-            $response = @file_get_contents($url, false, $context);
-            if ($response === false) {
-                return null;
-            }
+            return $response;
         }
 
-        $manifest = json_decode($response, true);
-        return is_array($manifest) ? $manifest : null;
+        $context = stream_context_create([
+            'http' => [
+                'timeout' => 10,
+                'user_agent' => 'gestalt/' . $this->currentVersion(),
+            ],
+        ]);
+
+        $response = @file_get_contents($url, false, $context);
+        return $response === false ? null : $response;
+    }
+
+    /**
+     * Why self-updating is blocked for this installation — or null if allowed.
+     *
+     * Two independent guards (checking for updates stays allowed either way):
+     * 1. Git checkouts (development, git-based deploys) must never be
+     *    overwritten by the self-updater — release ZIPs contain no .git
+     *    directory (bin/build-release.sh uses an explicit include list),
+     *    so this only ever triggers on checkouts.
+     * 2. Explicit opt-out via `'update' => ['enabled' => false]` in
+     *    site/config.php.
+     *
+     * @param string|null $basePath Override for testing (defaults to BASE_PATH).
+     * @param bool|null $enabled Override for testing (defaults to config).
+     */
+    public function selfUpdateBlockedReason(?string $basePath = null, ?bool $enabled = null): ?string
+    {
+        $basePath = $basePath ?? (defined('BASE_PATH') ? BASE_PATH : dirname(__DIR__, 2));
+        $enabled = $enabled ?? (bool) config('update.enabled', true);
+
+        // A worktree's .git is a file ("gitdir: ..."), not a directory —
+        // check both so worktree deployments stay blocked as well.
+        if (is_dir($basePath . '/.git') || is_file($basePath . '/.git')) {
+            return 'This installation is a git checkout — update it with "git pull" instead of the self-updater.';
+        }
+        if (!$enabled) {
+            return 'Self-update is disabled in site/config.php (update.enabled = false).';
+        }
+        return null;
     }
 
     /**
@@ -334,6 +420,10 @@ class Updater
      */
     public function downloadUpdate(string $version): array
     {
+        if (($blocked = $this->selfUpdateBlockedReason()) !== null) {
+            return ['success' => false, 'message' => $blocked];
+        }
+
         // Get full check result to access sha256 hash from manifest
         $checkResult = $this->checkForUpdates();
 
@@ -448,6 +538,10 @@ class Updater
      */
     public function applyUpdate(string $version): array
     {
+        if (($blocked = $this->selfUpdateBlockedReason()) !== null) {
+            return ['success' => false, 'message' => $blocked];
+        }
+
         $tempDir = defined('BASE_PATH') ? BASE_PATH . DIRECTORY_SEPARATOR . '.updates' : sys_get_temp_dir();
         $zipPath = $tempDir . DIRECTORY_SEPARATOR . 'update-' . $version . '.zip';
 

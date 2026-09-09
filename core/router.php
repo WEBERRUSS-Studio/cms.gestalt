@@ -260,7 +260,7 @@ class Router
         }
 
         http_response_code(404);
-        return Response::html($this->renderNotFound());
+        return Response::html($this->renderNotFound(), 404);
     }
 
     /**
@@ -288,7 +288,7 @@ class Router
 
         if (!$templateFile) {
             http_response_code(404);
-            return Response::html($this->renderNotFound());
+            return Response::html($this->renderNotFound(), 404);
         }
 
         $locale = Locale::current();
@@ -310,18 +310,22 @@ class Router
     protected function renderEntry(Collection $collection, string $entrySlug): Response
     {
         $locale = Locale::current();
+        // Signierter Vorschau-Token macht genau diesen Draft kurzzeitig sichtbar
+        $isPreview = Preview::validate($collection->slug(), $entrySlug, $_GET['preview'] ?? null);
+        $visible = fn (?Entry $e): bool => $e !== null && ($e->isPublished() || $isPreview);
+
         $entry = $collection->getEntries($locale)->findBySlug($entrySlug);
 
-        if (!$entry || !$entry->isPublished()) {
+        if (!$visible($entry)) {
             // Fallback: if entry not found in requested locale, try the fallback locale
             $fallback = Locale::fallback();
             if ($locale !== $fallback) {
                 $entry = $collection->getEntries($fallback)->findBySlug($entrySlug);
             }
 
-            if (!$entry || !$entry->isPublished()) {
+            if (!$visible($entry)) {
                 http_response_code(404);
-                return Response::html($this->renderNotFound());
+                return Response::html($this->renderNotFound(), 404);
             }
         }
 
@@ -345,7 +349,7 @@ class Router
 
         if (!$templateFile) {
             http_response_code(404);
-            return Response::html($this->renderNotFound());
+            return Response::html($this->renderNotFound(), 404);
         }
 
         $site = new Site();
@@ -371,9 +375,12 @@ class Router
 
         $templateName = $page->template();
 
+        // Explicitly declared template wins over the slug convention —
+        // otherwise a page slug can collide with a collection template
+        // (e.g. page "product" vs. entry template product.php).
         $templates = [
-            SITE_TEMPLATES_DIR . '/' . $slug . '.php',
             SITE_TEMPLATES_DIR . '/' . $templateName . '.php',
+            SITE_TEMPLATES_DIR . '/' . $slug . '.php',
             SITE_TEMPLATES_DIR . '/default.php',
         ];
 
@@ -407,17 +414,17 @@ class Router
 <head>
     <meta charset="UTF-8">
     <title>' . __('page-title') . '</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@300&display=swap" rel="stylesheet">
     <style>
-        body{font-family:"Martian Mono",monospace;
+        /* Keine externen Requests — Martian Mono greift, wenn der Browser
+           sie kennt, sonst System-Monospace (gleiches Idiom wie das Panel). */
+        body{font-family:"Martian Mono",ui-monospace,monospace;font-weight:300;
              display:flex;justify-content:center;align-items:center;
-             min-height:100vh;margin:0;background:#f5f5f5}
+             min-height:100vh;margin:0;background:#fff;color:#000}
         .c{text-align:center;padding:2rem}
-        h1{font-size:4rem;color:#333;margin:0}
-        p{color:#666;font-size:1.2rem}
-        a{color:#2563eb;text-decoration:none}
+        h1{font-size:3rem;font-weight:300;margin:0 0 0.5rem}
+        p{font-size:0.9375rem}
+        a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+        @media (prefers-color-scheme:dark){body{background:#1a1a1a;color:#e0e0e0}}
     </style>
 </head>
 <body>

@@ -271,6 +271,27 @@ class Revision
     }
 
     /**
+     * Resolve a panel-supplied entry identifier to the canonical revision slug.
+     *
+     * The panel sends the full entry id (e.g. "2024-02-20.customer-success"),
+     * while revisions are keyed by Entry::slug() ("customer-success"). Accepts
+     * both forms; falls back to the given value when no matching entry exists
+     * (e.g. the entry was deleted but its revisions remain).
+     */
+    public static function resolveEntrySlug(Collection $collection, string $idOrSlug): string
+    {
+        foreach ($collection->entries()->toArray() as $entry) {
+            if (
+                $entry->slug() === $idOrSlug
+                || pathinfo($entry->filename(), PATHINFO_FILENAME) === $idOrSlug
+            ) {
+                return $entry->slug();
+            }
+        }
+        return $idOrSlug;
+    }
+
+    /**
      * Get all revisions for an entry, sorted by version descending.
      *
      * @param collection $collection The collection the entry belongs to.

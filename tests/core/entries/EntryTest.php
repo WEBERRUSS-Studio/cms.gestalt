@@ -61,7 +61,7 @@ class EntryTest extends TestCase
         $collection = Collection::fromConfig('news', []);
         $entry = new Entry($this->testDir, '2024-06-15.hello-world.md', $collection);
 
-        $this->assertSame('/index.php?route=news/hello-world', $entry->url());
+        $this->assertSame('/news/hello-world', $entry->url());
     }
 
     public function testEntryUrlWithDateSlug(): void
@@ -72,7 +72,7 @@ class EntryTest extends TestCase
         $collection = Collection::fromConfig('events', []);
         $entry = new Entry($this->testDir, '2024-01-01.new-year.md', $collection);
 
-        $this->assertSame('/index.php?route=events/new-year', $entry->url());
+        $this->assertSame('/events/new-year', $entry->url());
     }
 
     public function testEntryUrlWithHyphenatedSlug(): void
@@ -83,7 +83,7 @@ class EntryTest extends TestCase
         $collection = Collection::fromConfig('blog', []);
         $entry = new Entry($this->testDir, 'my-post.md', $collection);
 
-        $this->assertSame('/index.php?route=blog/my-post', $entry->url());
+        $this->assertSame('/blog/my-post', $entry->url());
     }
 
     public function testEntryUrlWithUnderscoredSlug(): void
@@ -94,7 +94,7 @@ class EntryTest extends TestCase
         $collection = Collection::fromConfig('docs', []);
         $entry = new Entry($this->testDir, 'test_entry.md', $collection);
 
-        $this->assertSame('/index.php?route=docs/test_entry', $entry->url());
+        $this->assertSame('/docs/test_entry', $entry->url());
     }
 
     // ========================

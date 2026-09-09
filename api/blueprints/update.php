@@ -32,18 +32,18 @@ $name = Sanitizer::slug($request->post('collection', ''));
 $blueprintJson = $request->post('blueprint', null);
 
 if ($name === '') {
-    jsonApiError('Collection name is required.', 400, null, ['collection' => 'A collection name is required.']);
+    jsonApiError('Collection name is required.', 400, ['collection' => 'A collection name is required.']);
     exit;
 }
 
 if ($blueprintJson === null || !is_string($blueprintJson) || trim($blueprintJson) === '') {
-    jsonApiError('Blueprint data is required.', 400, null, ['blueprint' => 'Blueprint JSON is required.']);
+    jsonApiError('Blueprint data is required.', 400, ['blueprint' => 'Blueprint JSON is required.']);
     exit;
 }
 
 $decoded = json_decode($blueprintJson, true);
 if (json_last_error() !== JSON_ERROR_NONE || !is_array($decoded)) {
-    jsonApiError('Invalid blueprint JSON.', 400, null, ['blueprint' => 'Blueprint must be valid JSON.']);
+    jsonApiError('Invalid blueprint JSON.', 400, ['blueprint' => 'Blueprint must be valid JSON.']);
     exit;
 }
 
@@ -55,50 +55,9 @@ try {
         exit;
     }
 
-    // Build YAML from blueprint array
-    $yamlEscape = function(string $value): string {
-        $value = str_replace(['\\', "'"], ['\\\\', "\\'"], $value);
-        if (preg_match('/[\n\r]/', $value)) {
-            return "'" . $value . "'";
-        }
-        return $value;
-    };
-
-    $yaml = "fields:\n";
-
-    if (isset($decoded['fields']) && is_array($decoded['fields'])) {
-        foreach ($decoded['fields'] as $fieldName => $fieldConfig) {
-            if (is_array($fieldConfig)) {
-                $yaml .= "  {$fieldName}:\n";
-                foreach ($fieldConfig as $key => $val) {
-                    if (is_bool($val)) {
-                        $yaml .= "    {$key}: " . ($val ? 'true' : 'false') . "\n";
-                    } elseif (is_array($val)) {
-                        $yaml .= "    {$key}:\n";
-                        foreach ($val as $arrKey => $arrVal) {
-                            if (is_int($arrKey)) {
-                                $yaml .= "      - " . $yamlEscape((string) $arrVal) . "\n";
-                            } else {
-                                $yaml .= "      {$arrKey}: " . $yamlEscape((string) $arrVal) . "\n";
-                            }
-                        }
-                    } else {
-                        $yaml .= "    {$key}: " . $yamlEscape((string) $val) . "\n";
-                    }
-                }
-            }
-        }
-    } else {
-        // Simple fields array
-        foreach ($decoded as $field) {
-            if (is_string($field)) {
-                $yaml .= "  - {$field}\n";
-            } elseif (is_array($field)) {
-                $yaml .= "  - name: " . ($field['name'] ?? '') . "\n";
-                $yaml .= "    type: " . ($field['type'] ?? 'text') . "\n";
-            }
-        }
-    }
+    // Serialize via the shared dumper (round-trip-safe quoting)
+    $fieldsMap = (isset($decoded['fields']) && is_array($decoded['fields'])) ? $decoded['fields'] : [];
+    $yaml = \gestalt\utils\YamlParser::dumpFields($fieldsMap);
 
     // Write to _fields.yml
     $fieldsFile = $collection->directory() . '/_fields.yml';
@@ -128,7 +87,7 @@ try {
         'fieldCount' => $bp->count(),
         'schema'     => $bp->export(),
         'formSchema' => $bp->formSchema(),
-    ], 'Blueprint updated successfully.');
+    ]);
 } catch (\Exception $e) {
-    jsonApiError(defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.', 500, defined('DEBUG') && DEBUG ? $e->getMessage() : null);
+    jsonApiError(defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.', 500);
 }

@@ -388,7 +388,11 @@ class Collection
         return $success;
     }
 
-    public function url(): string { return '/index.php?route=' . $this->name; }
+    public function url(): string
+    {
+        $base = defined('BASE_URL') ? BASE_URL : '';
+        return $base . Locale::urlFor('/' . $this->name);
+    }
 
     public function toArray(): array
     {
@@ -444,7 +448,16 @@ class Collection
 
     public function forceDelete(string $slug): bool { return true; }
 
-    public function revisionsEnabled(): bool { return false; }
+    /**
+     * Whether entry revisions are recorded for this collection.
+     *
+     * Enabled by default; opt out per collection via `revisions: false`
+     * in _config.yml.
+     */
+    public function revisionsEnabled(): bool
+    {
+        return (bool) ($this->config['revisions'] ?? true);
+    }
 
     public static function findByName(string $name): ?self
     {
@@ -506,5 +519,35 @@ class Collection
 
     public function getEntryTranslationMap(string $slug): array { return []; }
 
-    public function getTranslationCoverage(): array { return []; }
+    /**
+     * Get translation coverage counts per locale.
+     *
+     * Counts how many entries in this collection have a translation
+     * for each available locale. Uses Entry::getAvailableLocales()
+     * for consistency with the rest of the system.
+     *
+     * @return array Associative array keyed by locale code, each value has ['count' => int].
+     */
+    public function getTranslationCoverage(): array
+    {
+        $availableLocales = config('locale.available_locales', ['en']);
+        $defaultLocale = config('locale.default_locale', 'en');
+
+        $coverage = [];
+        foreach ($availableLocales as $locale) {
+            $coverage[$locale] = ['count' => 0];
+        }
+
+        $entries = $this->entries()->toArray();
+        foreach ($entries as $entry) {
+            $entryLocales = $entry->getAvailableLocales();
+            foreach ($entryLocales as $loc) {
+                if (isset($coverage[$loc])) {
+                    $coverage[$loc]['count']++;
+                }
+            }
+        }
+
+        return $coverage;
+    }
 }

@@ -124,7 +124,16 @@ class I18n {
 		document.querySelectorAll("[data-i18n]").forEach((el) => {
 			const key = el.getAttribute("data-i18n");
 			if (key) {
-				el.textContent = this.t(key);
+				const paramsAttr = el.getAttribute("data-i18n-params");
+				let params = {};
+				if (paramsAttr) {
+					try {
+						params = JSON.parse(paramsAttr);
+					} catch {
+						// ignore malformed params, fall back to no interpolation
+					}
+				}
+				el.textContent = this.t(key, params);
 			}
 		});
 

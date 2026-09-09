@@ -122,7 +122,6 @@ try {
         'data' => [
             'locales' => $locales,
             'default_locale' => $defaultLocale,
-            'ai_translation_available' => \gestalt\translation\TranslationService::isAvailable(),
         ]
     ]);
 

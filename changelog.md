@@ -4,7 +4,41 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+#### Changed (Core)
+
+- **Default admin credentials** (`site/config.php`) — Changed default admin username from `testuser` to `admin` with password `admin123` (argon2id-hashed). Added `password_changed_at` to prevent forced password change prompt on first login.
+
+### Removed
+
+#### Removed (Core/API/Panel)
+
+- **AI/automatic translation** (`core/translation/`, `api/entries/ai-translate.php`, `api/pages/ai-translate.php`) — Removed the DeepL/OpenAI-backed AI translation service and its "AI Translate" buttons in the entry/page editors. Product decision: translations must be entered manually by editors; no machine-translation shortcut is offered. Manual translation workflows (`translate.php`, `bulk-translate.php`, locale tabs, split view, copy-from-default) are unaffected.
+
+### Fixed
+
+#### Fixed (Core)
+
+- **`Entry::get()` field-level i18n fallback** ([`core/entries/entry.php`](core/entries/entry.php)) — Collection entries now resolve missing/blank fields through the same fallback chain (current locale → default-locale file → default) that `Content`/`Page` already had, via new `defaultLocaleFilePath()`, `loadDefaultLocaleFields()`, and `extractFields()` helpers. Previously a blank field in a translation rendered empty on the frontend instead of falling back, unlike Pages. `Entry::toArray()['fields']` (admin edit form) and the blueprint completion calculation deliberately keep reading raw, non-fallback values so the editor still sees genuinely untranslated fields instead of a value silently borrowed from the default locale.
+- **Non-current-locale completion percentage always 0%** ([`core/entries/entry.php`](core/entries/entry.php)) — The per-locale completion calculation in `Entry::toArray()` read translation files as YAML frontmatter (`---\n...\n---`) via an unqualified `YamlParser::parse()` call that resolved to the non-existent `gestalt\YamlParser` (the real class is `gestalt\utils\YamlParser`). Since entry files actually use the `=== field` format, the regex never matched, so this code path — and its latent fatal-error risk — never ran, and completion silently stayed at 0% for every non-active-locale translation. Now parsed with the same `extractFields()` helper used for loading; verified against `content/collections/events/2024-03-15.tech-meetup-berlin.de.md` (0% → 53%, matching the current-locale calculation).
+
+#### Fixed (Panel)
+
+- **Duplicate `.translation-progress-bar`/`.translation-progress-fill` CSS** ([`panel/css/admin.css`](panel/css/admin.css)) — These were defined three times (two dead duplicates plus the "Enhanced Translation Progress" version with `level-danger`/`level-warning` modifiers that always won the cascade). Removed the two dead duplicates.
+- **Translation-matrix "+" quick-create buttons wired to the wrong action** ([`panel/js/app.js`](panel/js/app.js)) — The per-row quick-create menu dispatched `quickAddLocale` (which adds a new *site language* in settings) instead of the computed-but-dead `createEntryTranslation`/`createPageTranslation` action. Buttons now dispatch the correct action with proper params, both actions are registered in the dispatch whitelist, and the existence check understands the new object format of `item.translations[code]` (previously only `=== true`).
+- **`bulkCreateTranslations` never found the collection** ([`panel/js/app.js`](panel/js/app.js)) — The collection name was read from `window.location.pathname`, but panel routing is hash-based (`#/collections/news/translations`), so bulk create for entries always ran with `collectionName = null`. Now parsed from `window.location.hash`. Also replaced the native `confirm()` with the panel's `showConfirm()` dialog.
+
+#### Changed (Panel)
+
+- **Translation UI fully internationalized** ([`panel/js/app.js`](panel/js/app.js), [`panel/js/components/entryEditor.js`](panel/js/components/entryEditor.js), [`site/translations/en.json`](site/translations/en.json), [`site/translations/de.json`](site/translations/de.json)) — Translation matrix (headers, cells, badges, tooltips), filter bar, locale tabs, editor status lines, split-view/copy-from-default buttons, empty states, toasts, and confirm dialogs now use `i18n.t()` keys (~38 new `translation.*`/`locale.*` keys in both languages) instead of hardcoded mixed German/English strings.
+- **Translation filter bar shows live per-status counts** ([`panel/js/app.js`](panel/js/app.js)) — The All/Not translated/Outdated/Complete filter buttons display the number of matching items, and the result counter is localized.
+
 ### Added
+
+#### Added (Panel/API)
+
+- **Delete a single translation** ([`panel/js/app.js`](panel/js/app.js), [`panel/js/components/entryEditor.js`](panel/js/components/entryEditor.js), [`core/entries/entry.php`](core/entries/entry.php), [`api/entries/delete.php`](api/entries/delete.php), [`api/pages/delete.php`](api/pages/delete.php), [`panel/js/api.js`](panel/js/api.js), [`panel/js/store.js`](panel/js/store.js)) — Entry and page editors show a "Delete translation" button when a non-default locale is active and its translation exists (requires `entry.delete`/`page.delete` permission). Deletes only the `{slug}.{locale}.md` / `index.{locale}.md` file after a confirm dialog, then switches back to the default locale. Because `Entry::delete()` intentionally removes ALL locale variants (and the regular delete also sends `_locale`), `api/entries/delete.php` gained an explicit `_translationOnly` flag that calls the new `Entry::deleteTranslationFile($locale)` instead; `api/pages/delete.php` gained an analogous locale-only branch. Both paths refuse the default locale, validate against `available_locales`, and dispatch `entry.translation_deleted` / `page.translation_deleted`. Verified end-to-end in the panel (create → delete round-trip for an entry and a page; base files untouched).
 
 #### Added (CI)
 
@@ -13,6 +47,10 @@ All notable changes to this project will be documented in this file.
 - **Agent memory** ([`.agent-memory/gitea-actions-runner-setup.md`](.agent-memory/gitea-actions-runner-setup.md)) — Runner topology (scopes, labels, containers), SELinux/docker-socket requirements, `git.example.com` DNS workaround, and the GitHub-egress finding for future CI work.
 
 ### Fixed
+
+#### Fixed (Core)
+
+- **Self-update guard missed git worktrees** ([`core/update/updater.php`](core/update/updater.php)) — `Updater::selfUpdateBlockedReason()` only checked `is_dir($basePath/.git)`; in a git worktree `.git` is a *file* (`gitdir: …`), so a worktree-based deployment would not be recognized as a git checkout and the self-updater could overwrite it. The guard now accepts both the directory (normal clone) and the file (worktree) form.
 
 #### Fixed (CI)
 

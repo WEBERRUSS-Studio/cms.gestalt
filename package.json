@@ -22,5 +22,8 @@
   "typings": {
     "definition": "ts/index.d.ts",
     "type": "module"
+  },
+  "devDependencies": {
+    "jest-environment-jsdom": "^30.4.1"
   }
 }

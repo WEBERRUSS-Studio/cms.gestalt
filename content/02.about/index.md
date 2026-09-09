@@ -1,61 +1,169 @@
-=== blocks
-[{"id":"b0qeqwgk","type":"text","content":"## Inhalte, die zählen — redaktionell, schön, dauerhaft.\n\ngestalt ist ein CMS mit einer klaren Haltung: Inhalte sollen nicht nur verwaltet, sondern erzählt werden. Ein Werkzeug für alle, die publizieren, dokumentieren, gestalten und zeigen wollen — mit tiefem Respekt vor Typografie, Form und Sprache.\n\n## Für wen ist gestalt?\n\ngestalt richtet sich an Menschen und Institutionen, die ihre Inhalte mit Haltung publizieren wollen:\n\n- **Verlage** — die digital publizieren und eine einfache, professionelle Infrastruktur für Artikel, Rezensionen und Beiträge brauchen.\n- **Museen und Kulturinstitutionen** — die zu einer Ausstellung eine Microsite aufbauen, ein Programm kommunizieren oder eine digitale Begleitpublikation erstellen möchten.\n- **Kitas und Bildungseinrichtungen** — die ihre pädagogischen Konzepte, Projekte und Berichte transparent und zugänglich dokumentieren wollen.\n- **Designer und Agenturen** — die ihre Arbeiten zeigen, Case Studies und Insights schreiben und Kunden übergabefähige Systeme bauen wollen.\n- **Künstlerinnen und Künstler** — die ein Portfolio führen, Werkberichte schreiben und ihre Praxis nach außen sichtbar machen möchten.\n\n## Blueprints & Collections\n\ngestalt kommt mit vorgefertigten Blueprints und Collections, die sofort einsetzbar sind und sich flexibel an jedes Projekt anpassen lassen:\n\n- **Portfolio** — Projekte mit Bild, Beschreibung und Tags\n- **Journal \/ News** — redaktionelle Beiträge mit Block-Editor\n- **Events** — datumbasierte Veranstaltungen und Ausstellungen\n- **Team** — Personenprofile und Porträts\n- **Ausstellungen** — strukturierte Microsites für kuratorische Inhalte *(geplant)*\n- **Publikationen** — Bücher, Hefte, Artikel *(geplant)*\n- **Case Studies** — ausführliche Projektdokumentation für Agenturen *(geplant)*\n- **Pädagogische Einheiten** — strukturierte Lern- und Projektberichte für Bildungseinrichtungen *(geplant)*\n- **Galerie** — visuelle Dokumentation für Künstlerinnen und Künstler *(geplant)*\n- **Pressemitteilungen** — strukturierte Kommunikation für Institutionen *(geplant)*\n\n## Was gestalt besonders macht\n\n### Editorialer Fokus\nTypografie, Textstruktur und visuelle Komposition stehen im Mittelpunkt. Der Block-Editor ist auf redaktionelle Inhalte ausgelegt — Texte, Bilder, Zitate, Trennlinien — klar strukturiert und ohne technischen Overhead.\n\n### Vanilla-Core — keine Abhängigkeiten\nDer PHP-Kern kommt ohne Frameworks, ohne erzwungene externe Bibliotheken. Alles, was das System braucht, ist darin enthalten. Alles andere bleibt draußen.\n\n### Erweiterbar durch Plugins\nSlider, Accordions, Galerien, Formular-Integrationen — was der Core bewusst nicht mitliefert, kommt als Plugin. Klar definierte Schnittstellen, keine Überraschungen.\n\n### Dateibasiert & dauerhaft\nKein Datenbankserver. Inhalte als Markdown-Dateien — versionierbar mit Git, archivierbar, portabel. Ein Backup ist eine Dateikopie.\n\n### Mehrsprachigkeit von Beginn an\ni18n ist kein Nachgedanke. Inhalte, URLs und Panel-Texte sind von Anfang an mehrsprachig durchdacht — ohne externe Plugins.\n\n## Für ein besseres Web\n\ngestalt ist Open Source. Eine Einladung an alle, die glauben, dass das Web langsamer, schöner und fokussierter sein kann — dass Inhalte ihre Werkzeuge überdauern sollten und dass gute Gestaltung keine Frage des Budgets ist.\n\n[hello@gestalt.design](mailto:hello@gestalt.design)"}]
+=== ___i18n_hashes
+{"_audience":"da39a3ee5e6b4b0d3255bfef95601890afd80709","_blocks":"da39a3ee5e6b4b0d3255bfef95601890afd80709","_closing":"da39a3ee5e6b4b0d3255bfef95601890afd80709","_difference":"da39a3ee5e6b4b0d3255bfef95601890afd80709","_hero":"da39a3ee5e6b4b0d3255bfef95601890afd80709","audience_headline":"7998695da96ab4165473b5548980825494585baa","audience_intro":"d3a0c6965b45722be9ad088e20779b5b3bcb2da1","audience_items":"9886ebeb08402b685910e4607709e3d4feec6980","audience_label":"4ad376863aabbcd4b127758e42426ceb6c665a5b","blocks_headline":"7db91e97e8506dd2e5b81720812cf4f8e5ef1f7e","blocks_intro":"99fc1d58044fc4db7392e47e1517a413d60a7c2b","blocks_items":"43a55a0e7211d969a820756fbf3314122eaf38c2","blocks_label":"8b5e3434c90e63c7083d09d5cc27dddf127b4c06","closing_headline":"f23db3400e46fc1e16d48f340045b9750c76c40c","closing_text":"4f59f77e752b4816a1a204273406da5918974da5","contact_email":"26fdfb76b740e2b061d21138e23622379b040e7b","difference_headline":"89b33399dd0c09df8c8e64f7ae217eccf191926a","difference_items":"9b88e25cab26ddc2d481fc93179b7c799c46c71f","difference_label":"af1394381367b23b20911733f7bce3197ce3410d","hero_headline":"977426c952a975a04c6f3777cbf91fd1639a8a11","hero_subtitle":"6b21fb791ac05170893860c248401cd24a59b732","hero_text":"443a5666c7ec22201202d50d20db202532093929","slug":"5780daf6db0b013dbf82807c9f85abba683b0820","template":"5780daf6db0b013dbf82807c9f85abba683b0820","title":"dcf0ca94a247d76fbe17a23b0711daf84528d9d7"}
 
-=== content
-## Inhalte, die zählen — redaktionell, schön, dauerhaft.
+=== ___id
+78cd931d7bc28dff4fac08f629ff0163
 
-gestalt ist ein CMS mit einer klaren Haltung: Inhalte sollen nicht nur verwaltet, sondern erzählt werden. Ein Werkzeug für alle, die publizieren, dokumentieren, gestalten und zeigen wollen — mit tiefem Respekt vor Typografie, Form und Sprache.
+=== _audience
 
-## Für wen ist gestalt?
 
-gestalt richtet sich an Menschen und Institutionen, die ihre Inhalte mit Haltung publizieren wollen:
+=== _blocks
 
-- **Verlage** — die digital publizieren und eine einfache, professionelle Infrastruktur für Artikel, Rezensionen und Beiträge brauchen.
-- **Museen und Kulturinstitutionen** — die zu einer Ausstellung eine Microsite aufbauen, ein Programm kommunizieren oder eine digitale Begleitpublikation erstellen möchten.
-- **Kitas und Bildungseinrichtungen** — die ihre pädagogischen Konzepte, Projekte und Berichte transparent und zugänglich dokumentieren wollen.
-- **Designer und Agenturen** — die ihre Arbeiten zeigen, Case Studies und Insights schreiben und Kunden übergabefähige Systeme bauen wollen.
-- **Künstlerinnen und Künstler** — die ein Portfolio führen, Werkberichte schreiben und ihre Praxis nach außen sichtbar machen möchten.
 
-## Blueprints & Collections
+=== _closing
 
-gestalt kommt mit vorgefertigten Blueprints und Collections, die sofort einsetzbar sind und sich flexibel an jedes Projekt anpassen lassen:
 
-- **Portfolio** — Projekte mit Bild, Beschreibung und Tags
-- **Journal / News** — redaktionelle Beiträge mit Block-Editor
-- **Events** — datumbasierte Veranstaltungen und Ausstellungen
-- **Team** — Personenprofile und Porträts
-- **Ausstellungen** — strukturierte Microsites für kuratorische Inhalte *(geplant)*
-- **Publikationen** — Bücher, Hefte, Artikel *(geplant)*
-- **Case Studies** — ausführliche Projektdokumentation für Agenturen *(geplant)*
-- **Pädagogische Einheiten** — strukturierte Lern- und Projektberichte für Bildungseinrichtungen *(geplant)*
-- **Galerie** — visuelle Dokumentation für Künstlerinnen und Künstler *(geplant)*
-- **Pressemitteilungen** — strukturierte Kommunikation für Institutionen *(geplant)*
+=== _difference
 
-## Was gestalt besonders macht
 
-### Editorialer Fokus
-Typografie, Textstruktur und visuelle Komposition stehen im Mittelpunkt. Der Block-Editor ist auf redaktionelle Inhalte ausgelegt — Texte, Bilder, Zitate, Trennlinien — klar strukturiert und ohne technischen Overhead.
+=== _hero
 
-### Vanilla-Core — keine Abhängigkeiten
-Der PHP-Kern kommt ohne Frameworks, ohne erzwungene externe Bibliotheken. Alles, was das System braucht, ist darin enthalten. Alles andere bleibt draußen.
 
-### Erweiterbar durch Plugins
-Slider, Accordions, Galerien, Formular-Integrationen — was der Core bewusst nicht mitliefert, kommt als Plugin. Klar definierte Schnittstellen, keine Überraschungen.
+=== audience_headline
+Who gestalt is for.
 
-### Dateibasiert & dauerhaft
-Kein Datenbankserver. Inhalte als Markdown-Dateien — versionierbar mit Git, archivierbar, portabel. Ein Backup ist eine Dateikopie.
+=== audience_intro
+gestalt richtet sich an Menschen und Institutionen, die ihre Inhalte mit Haltung publizieren wollen.
 
-### Mehrsprachigkeit von Beginn an
-i18n ist kein Nachgedanke. Inhalte, URLs und Panel-Texte sind von Anfang an mehrsprachig durchdacht — ohne externe Plugins.
+=== audience_items
+[
+    {
+        "name": "Verlage",
+        "text": "Digital publizieren mit einer einfachen, professionellen Infrastruktur — für Artikel, Rezensionen und Beiträge."
+    },
+    {
+        "name": "Museen & Kulturinstitutionen",
+        "text": "Microsites zu Ausstellungen, Programmkommunikation, digitale Begleitpublikationen."
+    },
+    {
+        "name": "Kitas & Bildungseinrichtungen",
+        "text": "Pädagogische Konzepte, Projekte und Berichte — transparent und zugänglich dokumentiert."
+    },
+    {
+        "name": "Designer & Agenturen",
+        "text": "Arbeiten zeigen, Case Studies schreiben, Kunden übergabefähige Systeme bauen."
+    },
+    {
+        "name": "Künstlerinnen & Künstler",
+        "text": "Ein Portfolio führen, Werkberichte schreiben, die eigene Praxis sichtbar machen."
+    }
+]
 
-## Für ein besseres Web
+=== audience_label
+The Audience
 
-gestalt ist Open Source. Eine Einladung an alle, die glauben, dass das Web langsamer, schöner und fokussierter sein kann — dass Inhalte ihre Werkzeuge überdauern sollten und dass gute Gestaltung keine Frage des Budgets ist.
+=== blocks_headline
+Blueprints & Collections.
 
-[hello@gestalt.design](mailto:hello@gestalt.design)
+=== blocks_intro
+gestalt kommt mit vorbereiteten Blueprints und Collections — sofort einsetzbar, anpassbar an jedes Projekt.
+
+=== blocks_items
+[
+    {
+        "name": "Portfolio",
+        "text": "Projekte mit Bild, Beschreibung und Tags.",
+        "planned": ""
+    },
+    {
+        "name": "Journal & News",
+        "text": "Redaktionelle Beiträge mit Block-Editor.",
+        "planned": ""
+    },
+    {
+        "name": "Events",
+        "text": "Datumsbasierte Veranstaltungen und Ausstellungen.",
+        "planned": ""
+    },
+    {
+        "name": "Team",
+        "text": "Personenprofile und Porträts.",
+        "planned": ""
+    },
+    {
+        "name": "Ausstellungen",
+        "text": "Strukturierte Microsites für kuratorische Inhalte.",
+        "planned": "geplant"
+    },
+    {
+        "name": "Publikationen",
+        "text": "Bücher, Hefte, Artikel.",
+        "planned": "geplant"
+    },
+    {
+        "name": "Case Studies",
+        "text": "Ausführliche Projektdokumentation für Agenturen.",
+        "planned": "geplant"
+    },
+    {
+        "name": "Pädagogische Einheiten",
+        "text": "Lern- und Projektberichte für Bildungseinrichtungen.",
+        "planned": "geplant"
+    }
+]
+
+=== blocks_label
+The Building Blocks
+
+=== closing_headline
+An invitation.
+
+=== closing_text
+gestalt ist Open Source. Eine Einladung an alle, die glauben, dass das Web langsamer, schöner und fokussierter sein kann — und dass Inhalte ihre Werkzeuge überdauern sollten.
+
+Wenn Sie Fragen zu Form, Inhalt oder Raum haben: wir sind erreichbar.
+
+=== contact_email
+hello@gestalt.page
+
+=== difference_headline
+What sets gestalt apart.
+
+=== difference_items
+[
+    {
+        "name": "Editorial first",
+        "text": "Typografie, Textstruktur und Komposition stehen im Mittelpunkt. Der Block-Editor ist auf redaktionelle Inhalte ausgelegt — klar strukturiert, ohne technischen Overhead."
+    },
+    {
+        "name": "Vanilla Core",
+        "text": "Pures PHP ohne Frameworks und ohne erzwungene Bibliotheken. Alles, was das System braucht, ist enthalten — alles andere bleibt draußen."
+    },
+    {
+        "name": "Plugins",
+        "text": "Galerien, Formulare, Integrationen: Was der Core bewusst nicht mitliefert, kommt gezielt als Plugin dazu. Klare Schnittstellen, keine Überraschungen."
+    },
+    {
+        "name": "Dateibasiert",
+        "text": "Kein Datenbankserver. Markdown-Dateien — versionierbar mit Git, archivierbar, portabel. Ein Backup ist eine Dateikopie."
+    },
+    {
+        "name": "Mehrsprachig",
+        "text": "i18n ist kein Nachgedanke: Inhalte, URLs und Panel sind von Beginn an mehrsprachig gedacht — ohne externe Plugins."
+    },
+    {
+        "name": "Revisionen",
+        "text": "Jede Änderung bleibt als Fassung erhalten und lässt sich wiederherstellen. Schreiben verträgt Umwege."
+    }
+]
+
+=== difference_label
+The Difference
+
+=== hero_headline
+Content that counts.
+
+=== hero_subtitle
+About
+
+=== hero_text
+gestalt ist ein CMS mit einer Haltung: Inhalte sollen nicht nur verwaltet, sondern erzählt werden. Ein Werkzeug für alle, die publizieren, dokumentieren, gestalten und zeigen wollen — mit Respekt vor Typografie, Form und Sprache.
+
+=== slug
+about
 
 === template
-default
+about
 
 === title
-über gestalt
+about gestalt

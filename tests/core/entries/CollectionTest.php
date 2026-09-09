@@ -23,25 +23,25 @@ class CollectionTest extends TestCase
     public function testCollectionUrl(): void
     {
         $collection = Collection::fromConfig('news', []);
-        $this->assertSame('/index.php?route=news', $collection->url());
+        $this->assertSame('/news', $collection->url());
     }
 
     public function testCollectionUrlWithDifferentName(): void
     {
         $collection = Collection::fromConfig('events', []);
-        $this->assertSame('/index.php?route=events', $collection->url());
+        $this->assertSame('/events', $collection->url());
     }
 
     public function testCollectionUrlWithHyphenatedName(): void
     {
         $collection = Collection::fromConfig('press-releases', []);
-        $this->assertSame('/index.php?route=press-releases', $collection->url());
+        $this->assertSame('/press-releases', $collection->url());
     }
 
     public function testCollectionUrlWithUnderscoredName(): void
     {
         $collection = Collection::fromConfig('my_collection', []);
-        $this->assertSame('/index.php?route=my_collection', $collection->url());
+        $this->assertSame('/my_collection', $collection->url());
     }
 
     // ========================
@@ -66,8 +66,10 @@ class CollectionTest extends TestCase
 
     public function testCollectionNameDefaultsToUppercasedSlug(): void
     {
-        $collection = Collection::fromConfig('news', []);
-        $this->assertSame('News', $collection->name());
+        // Absichtlich ein Slug ohne reales content/collections/-Verzeichnis:
+        // bei existierenden Collections gewinnt deren _config.yml-Name.
+        $collection = Collection::fromConfig('notes', []);
+        $this->assertSame('Notes', $collection->name());
     }
 
     public function testCollectionNameFromConfig(): void
@@ -175,5 +177,27 @@ class CollectionTest extends TestCase
     {
         $collection = Collection::fromConfig('news', []);
         $this->assertStringContainsString('collections/news', $collection->directory());
+    }
+
+    // ========================
+    // revisionsEnabled()
+    // ========================
+
+    public function testRevisionsEnabledByDefault(): void
+    {
+        $collection = Collection::fromConfig('revtest-' . uniqid(), []);
+        $this->assertTrue($collection->revisionsEnabled());
+    }
+
+    public function testRevisionsCanBeDisabledViaConfig(): void
+    {
+        $collection = Collection::fromConfig('revtest-' . uniqid(), ['revisions' => false]);
+        $this->assertFalse($collection->revisionsEnabled());
+    }
+
+    public function testRevisionsExplicitlyEnabledViaConfig(): void
+    {
+        $collection = Collection::fromConfig('revtest-' . uniqid(), ['revisions' => true]);
+        $this->assertTrue($collection->revisionsEnabled());
     }
 }

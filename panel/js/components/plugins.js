@@ -26,7 +26,7 @@ const Plugins = {
                         <label class="btn btn-primary" style="cursor:pointer;">
                             <i data-lucide="upload" width="16" height="16"></i>
                             <span>${i18n.t("plugin.upload_btn")}</span>
-                            <input type="file" id="plugin-upload-input" style="display:none;" accept=".zip" data-action="handlePluginUpload">
+                            <input type="file" id="plugin-upload-input" style="display:none;" accept=".zip">
                         </label>
                     </div>
                 </div>
@@ -39,6 +39,11 @@ const Plugins = {
         `;
 		if (contentArea) contentArea.innerHTML = html;
 		lucide.createIcons();
+
+		// Bound directly (not inline onchange= — the CSP blocks those).
+		document
+			.getElementById("plugin-upload-input")
+			?.addEventListener("change", (e) => this.handleUpload(e));
 
 		await this.loadPlugins();
 	},
@@ -97,7 +102,7 @@ const Plugins = {
                         </div>
                     </div>
                     <div class="plugin-card-footer">
-                        <button class="btn btn-sm btn-primary" data-action="installPlugin" data-params='{"slug":"${escapeHtml(plugin.slug)}"}'>${i18n.t("plugin.install_btn")}</button>
+                        <button class="btn btn-sm btn-primary" data-action="pluginInstall" data-params='{"raw":"${escapeHtml(plugin.slug)}"}'>${i18n.t("plugin.install_btn")}</button>
                     </div>
                 </div>
             `;

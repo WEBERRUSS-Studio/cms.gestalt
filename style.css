@@ -2,14 +2,26 @@
    gestalt — Frontend Styles
    =================================== */
 
-@import url("https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;1,400&display=swap");
-
+/* Martian Mono — lokal gehostet, wie Backend */
 @font-face {
 	font-family: "Martian Mono";
 	font-style: normal;
 	font-weight: 300;
+	font-stretch: 100%;
+	font-display: swap;
+	src: url("site/fonts/MartianMono-Light-latin-ext.woff2") format("woff2");
+	unicode-range:
+		U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+	font-family: "Martian Mono";
+	font-style: normal;
+	font-weight: 300;
+	font-stretch: 100%;
 	font-display: swap;
 	src: url("site/fonts/MartianMono-Light-latin.woff2") format("woff2");
+	unicode-range:
+		U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 /* Reset & Base */
@@ -33,13 +45,14 @@
 	--color-border-subtle: #e0e0e0;
 	--color-white: #ffffff;
 
-	/* Typography — 3 sizes */
+	/* Typography — eine Schrift, wie Backend */
 	--font-family: "Martian Mono", monospace;
-	--font-serif: "Playfair Display", Georgia, serif;
+	--font-mono: "Martian Mono", monospace;
+	--font-weight: 300;
 	--font-size-sm: 0.75rem;
 	--font-size-md: 0.9375rem;
-	--font-size-xl: clamp(1.875rem, 4vw, 3.5rem);
-	--font-size-display: clamp(2.5rem, 6vw, 5rem);
+	--font-size-xl: clamp(1.375rem, 2.4vw, 2rem);
+	--font-size-display: clamp(1.75rem, 4.5vw, 3.25rem);
 
 	/* Spacing */
 	--space-2px: 2px;
@@ -74,17 +87,18 @@
 	--header-height: 60px;
 }
 
+/* Dark mode — Werte identisch zum Backend (admin.css) */
 @media (prefers-color-scheme: dark) {
 	:root {
 		--color-primary: #ffffff;
 		--color-text: #e0e0e0;
 		--color-text-light: #e0e0e0;
-		--color-bg: #111111;
-		--color-bg-alt: #1c1c1c;
-		--color-bg-hover: #252525;
-		--color-border: #ffffff;
-		--color-border-subtle: #333333;
-		--color-white: #111111;
+		--color-bg: #1a1a1a;
+		--color-bg-alt: #2a2a2a;
+		--color-bg-hover: #3a3a3a;
+		--color-border: #555555;
+		--color-border-subtle: #444444;
+		--color-white: #1a1a1a;
 		--shadow-btn-hover: -4px 4px 0px 0px rgb(255, 255, 255);
 	}
 }
@@ -177,6 +191,12 @@ body {
 	z-index: 50;
 }
 
+/* Container muss die Header-Höhe füllen, damit die Navigation
+   vertikal zentriert (height: 100% greift sonst ins Leere). */
+.site-header .container {
+	height: 100%;
+}
+
 .navigation {
 	height: 100%;
 	display: flex;
@@ -201,6 +221,8 @@ body {
 	list-style: none;
 	gap: var(--space-4px);
 	flex: 1;
+	justify-content: center;
+	align-items: center;
 }
 
 .nav-menu li a {
@@ -433,8 +455,8 @@ body {
 
 .collection-card .card-body h2,
 .collection-card .card-body h3 {
-	font-family: var(--font-serif);
-	font-weight: 400;
+	font-weight: 300;
+	letter-spacing: -0.015em;
 }
 
 .collection-card--featured .card-body h2 {
@@ -548,17 +570,17 @@ body {
 }
 
 .collection-header h1 {
-	font-family: var(--font-serif);
 	font-size: var(--font-size-xl);
-	font-weight: 400;
-	line-height: 1.1;
+	font-weight: 300;
+	line-height: 1.2;
+	letter-spacing: -0.02em;
 	margin-bottom: var(--space-12px);
 }
 
 .collection-header p {
 	font-size: var(--font-size-md);
 	color: var(--color-text-light);
-	max-width: 540px;
+	max-width: 720px;
 	line-height: 1.7;
 }
 
@@ -605,7 +627,7 @@ body {
 }
 
 .entry-single {
-	max-width: 680px;
+	max-width: 720px;
 }
 
 /* ===================================
@@ -618,10 +640,10 @@ body {
 }
 
 .entry-header h1 {
-	font-family: var(--font-serif);
-	font-size: clamp(1.75rem, 3vw, 2.5rem);
-	font-weight: 400;
-	line-height: 1.1;
+	font-size: clamp(1.375rem, 2.4vw, 1.875rem);
+	font-weight: 300;
+	line-height: 1.25;
+	letter-spacing: -0.02em;
 	margin-bottom: var(--space-16px);
 }
 
@@ -663,7 +685,7 @@ body {
 	color: var(--color-text-light);
 	line-height: 1.8;
 	margin-bottom: var(--space-40px);
-	max-width: 680px;
+	max-width: 720px;
 }
 
 .entry-price {
@@ -692,12 +714,12 @@ body {
 }
 
 .entry-content {
-	max-width: 680px;
+	max-width: 720px;
 }
 
 .entry-features {
 	margin-top: var(--space-32px);
-	max-width: 680px;
+	max-width: 720px;
 }
 
 .entry-features h2 {
@@ -711,7 +733,6 @@ body {
 
 .entry-features ul {
 	list-style: none;
-	border-top: 1px solid var(--color-border-subtle);
 }
 
 .entry-features li {
@@ -744,16 +765,15 @@ body {
    Page Content (Einzelseiten)
    =================================== */
 .page-content {
-	max-width: 680px;
-	margin: 0 auto;
+	max-width: 720px;
 	padding: var(--space-40px) 0;
 }
 
 .page-content h1 {
-	font-family: var(--font-serif);
-	font-size: clamp(1.75rem, 3vw, 2.5rem);
-	font-weight: 400;
-	line-height: 1.1;
+	font-size: clamp(1.375rem, 2.4vw, 1.875rem);
+	font-weight: 300;
+	line-height: 1.25;
+	letter-spacing: -0.02em;
 	margin-bottom: var(--space-24px);
 }
 
@@ -768,23 +788,23 @@ body {
    =================================== */
 .content {
 	font-size: clamp(0.9375rem, 1.1vw, 1.0625rem);
-	max-width: 680px;
+	max-width: 720px;
 	line-height: 1.85;
 }
 
 .content h2 {
-	font-family: var(--font-serif);
-	font-size: clamp(1.375rem, 2.2vw, 1.75rem);
-	font-weight: 400;
-	line-height: 1.2;
+	font-size: clamp(1.125rem, 1.8vw, 1.375rem);
+	font-weight: 300;
+	line-height: 1.3;
+	letter-spacing: -0.015em;
 	margin: var(--space-48px) 0 var(--space-16px);
 }
 
 .content h3 {
-	font-family: var(--font-serif);
-	font-size: clamp(1rem, 1.3vw, 1.125rem);
-	font-weight: 400;
-	font-style: italic;
+	font-size: clamp(0.9375rem, 1.3vw, 1.0625rem);
+	font-weight: 300;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
 	margin: var(--space-32px) 0 var(--space-12px);
 }
 
@@ -874,23 +894,23 @@ body {
    Blocks Content
    =================================== */
 .blocks-content {
-	max-width: 680px;
+	max-width: 720px;
 	line-height: 1.85;
 }
 
 .blocks-content h2 {
-	font-family: var(--font-serif);
-	font-weight: 400;
-	font-size: clamp(1.375rem, 2.2vw, 1.75rem);
-	line-height: 1.2;
+	font-weight: 300;
+	font-size: clamp(1.125rem, 1.8vw, 1.375rem);
+	line-height: 1.3;
+	letter-spacing: -0.015em;
 	margin: var(--space-48px) 0 var(--space-16px);
 }
 
 .blocks-content h3 {
-	font-family: var(--font-serif);
-	font-weight: 400;
-	font-style: italic;
-	font-size: clamp(1rem, 1.3vw, 1.125rem);
+	font-weight: 300;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	font-size: clamp(0.9375rem, 1.3vw, 1.0625rem);
 	margin: var(--space-32px) 0 var(--space-12px);
 }
 
@@ -1354,8 +1374,8 @@ body {
 		gap: var(--space-8px);
 	}
 
-	/* Hide desktop locale-switcher (outside nav-menu) on mobile */
-	.navigation > .locale-switcher-desktop {
+	/* Hide desktop locale-switcher (inside nav-actions) on mobile */
+	.locale-switcher-desktop {
 		display: none !important;
 	}
 
@@ -1399,6 +1419,8 @@ body {
 		border-bottom: 1px solid var(--color-border);
 		padding: var(--space-16px) var(--space-24px) var(--space-24px);
 		flex-direction: column;
+		justify-content: flex-start;
+		align-items: stretch;
 		gap: 0;
 		z-index: 40;
 		max-height: calc(100vh - var(--header-height));
@@ -1976,7 +1998,7 @@ body {
    Entry Detail — Utility Classes
    =================================== */
 .entry-single--narrow {
-	max-width: 680px;
+	max-width: 720px;
 }
 
 .entry-back {
@@ -2045,25 +2067,12 @@ body {
 	display: block;
 }
 
+/* Kontakt-Aktionen als Buttons (Panel-Idiom) — keine Link-Styles nötig */
 .member-actions {
 	display: flex;
-	gap: var(--space-20px);
+	gap: var(--space-8px);
 	margin-top: var(--space-20px);
 	flex-wrap: wrap;
-	padding-top: var(--space-20px);
-	border-top: 1px solid var(--color-border-subtle);
-}
-
-.member-actions a {
-	font-size: var(--font-size-sm);
-	color: var(--color-text-light);
-	text-decoration: underline;
-	text-underline-offset: 2px;
-	text-decoration-thickness: 0.5px;
-}
-
-.member-actions a:hover {
-	color: var(--color-text);
 }
 
 .skills-label {
@@ -2398,11 +2407,11 @@ body {
    Essay / Homepage — Digitales Essay
    =================================== */
 
+/* Raster: Inhalt beginnt linksbündig am Logo (Container-Kante),
+   Lesebreite wird pro Textblock begrenzt — nicht per Zentrierung. */
 .essay-hero {
-	padding: var(--space-96px) 0 var(--space-64px);
+	padding: var(--space-96px) var(--space-24px) var(--space-64px);
 	border-bottom: 1px solid var(--color-border);
-	max-width: 680px;
-	margin: 0 auto;
 }
 
 .essay-hero-sub {
@@ -2414,30 +2423,26 @@ body {
 }
 
 .essay-hero-headline {
-	font-family: var(--font-serif);
 	font-size: var(--font-size-display);
-	font-weight: 400;
-	line-height: 1.05;
-	letter-spacing: -0.02em;
+	font-weight: 300;
+	line-height: 1.15;
+	letter-spacing: -0.03em;
 	margin-bottom: 0;
 	max-width: 100%;
 }
 
 .essay-section {
-	padding: var(--space-80px) 0;
+	padding: var(--space-80px) var(--space-24px);
 	border-bottom: 1px solid var(--color-border-subtle);
-	max-width: 680px;
-	margin: 0 auto;
 }
 
 .essay-headline {
-	font-family: var(--font-serif);
 	font-size: var(--font-size-xl);
-	font-weight: 400;
-	line-height: 1.15;
-	letter-spacing: -0.015em;
+	font-weight: 300;
+	line-height: 1.25;
+	letter-spacing: -0.02em;
 	margin-bottom: var(--space-32px);
-	max-width: 540px;
+	max-width: 720px;
 }
 
 .essay-label {
@@ -2449,8 +2454,7 @@ body {
 }
 
 .essay-body {
-	max-width: 680px;
-	margin: 0 auto;
+	max-width: 720px;
 }
 
 .essay-body p {
@@ -2484,10 +2488,10 @@ body {
 }
 
 .essay-principle-name {
-	font-family: var(--font-serif);
 	font-size: var(--font-size-md);
-	font-weight: 400;
-	font-style: italic;
+	font-weight: 300;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
 	margin-bottom: var(--space-12px);
 }
 
@@ -2506,35 +2510,32 @@ body {
 }
 
 .essay-closing {
-	padding: var(--space-96px) 0 var(--space-128px);
-	max-width: 680px;
-	margin: 0 auto;
+	padding: var(--space-96px) var(--space-24px) var(--space-128px);
 }
 
 .essay-closing-headline {
-	font-family: var(--font-serif);
 	font-size: var(--font-size-xl);
-	font-weight: 400;
-	line-height: 1.15;
-	letter-spacing: -0.015em;
+	font-weight: 300;
+	line-height: 1.25;
+	letter-spacing: -0.02em;
 	margin-bottom: var(--space-24px);
 }
 
 @media (max-width: 768px) {
 	.essay-hero {
-		padding: var(--space-48px) 0 var(--space-40px);
+		padding: var(--space-48px) var(--space-16px) var(--space-40px);
 	}
 
 	.essay-hero-headline {
-		font-size: clamp(1.75rem, 7vw, 2.5rem);
+		font-size: clamp(1.5rem, 6.5vw, 2rem);
 	}
 
 	.essay-section {
-		padding: var(--space-48px) 0;
+		padding: var(--space-48px) var(--space-16px);
 	}
 
 	.essay-closing {
-		padding: var(--space-48px) 0 var(--space-64px);
+		padding: var(--space-48px) var(--space-16px) var(--space-64px);
 	}
 
 	.essay-principles {
@@ -2622,8 +2623,9 @@ body {
 /* ===================================
    Hamburger / Mobile Nav Toggle
    =================================== */
+/* display kommt aus dem ersten .nav-toggle-Block + Mobile-Media-Query —
+   hier kein display setzen, sonst überschreibt es das mobile flex. */
 .nav-toggle {
-	display: none;
 	flex-direction: column;
 	justify-content: center;
 	align-items: center;
@@ -3038,5 +3040,327 @@ select:focus-visible {
 	/* ── Page breaks ── */
 	@page {
 		margin: 2cm;
+	}
+}
+
+/* ============================================================
+   Essay-Komponenten im Panel-Idiom (admin.css) — seitenübergreifend
+   ============================================================ */
+
+.hero-intro {
+	margin-top: var(--space-32px);
+}
+
+.section-intro {
+	margin-bottom: var(--space-48px);
+}
+
+/* Statische Panel-Miniatur — rein illustrativ, aria-hidden */
+.mock-panel {
+	margin-top: var(--space-48px);
+	max-width: 860px;
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-default);
+	background: var(--color-white);
+	box-shadow: var(--shadow-md);
+	font-size: var(--font-size-sm);
+	overflow: hidden;
+}
+
+.mock-panel-topbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: var(--space-8px) var(--space-12px);
+	border-bottom: 1px solid var(--color-border);
+}
+
+.mock-panel-brand {
+	font-size: var(--font-size-sm);
+	letter-spacing: -0.015em;
+}
+
+.mock-panel-btn {
+	display: inline-block;
+	padding: var(--space-2px) var(--space-8px);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-sm);
+	font-size: var(--font-size-sm);
+}
+
+.mock-panel-btn--primary {
+	background: var(--color-primary);
+	color: var(--color-bg);
+	border-color: var(--color-primary);
+}
+
+.mock-panel-body {
+	display: flex;
+}
+
+.mock-panel-sidebar {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2px);
+	width: 130px;
+	flex-shrink: 0;
+	padding: var(--space-12px) var(--space-8px);
+	border-right: 1px solid var(--color-border);
+}
+
+.mock-panel-nav {
+	padding: var(--space-4px) var(--space-8px);
+	border-radius: var(--radius-sm);
+	color: var(--color-text-light);
+}
+
+.mock-panel-nav--active {
+	background: var(--color-bg-alt);
+	color: var(--color-text);
+}
+
+.mock-panel-main {
+	flex: 1;
+	padding: var(--space-16px);
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-16px);
+	min-width: 0;
+}
+
+.mock-panel-field {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-6px);
+}
+
+.mock-panel-field-label {
+	font-size: 0.65rem;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	color: var(--color-text-light);
+}
+
+.mock-panel-field-input {
+	padding: var(--space-6px) var(--space-8px);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-sm);
+	background: var(--color-bg);
+}
+
+.mock-panel-block {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-6px);
+	padding: var(--space-8px);
+	border: 1px solid var(--color-border-subtle);
+	border-radius: var(--radius-sm);
+}
+
+.mock-panel-block-tag {
+	font-size: 0.65rem;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	color: var(--color-text-light);
+}
+
+.mock-panel-line {
+	display: block;
+	height: 6px;
+	border-radius: 2px;
+	background: var(--color-border-subtle);
+}
+
+.mock-panel-line--short {
+	width: 60%;
+}
+
+.mock-panel-image {
+	display: block;
+	height: 48px;
+	border: 1px dashed var(--color-border-subtle);
+	border-radius: var(--radius-sm);
+	background: var(--color-bg-alt);
+}
+
+/* Funktionen — Karten wie Panel-Stat-Cards */
+.feature-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+	gap: var(--space-16px);
+}
+
+.feature-card {
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-default);
+	background: var(--color-white);
+	padding: var(--space-20px) var(--space-24px);
+}
+
+/* Verlinkte Karte (z. B. Demo-Übersicht) — Hover wie Panel-Karten */
+.feature-card--link {
+	display: block;
+	text-decoration: none;
+	color: inherit;
+	transition:
+		background 0.15s ease,
+		border-color 0.15s ease;
+}
+
+.feature-card--link:hover {
+	background: var(--color-bg-hover);
+	border-color: var(--color-text);
+}
+
+.feature-card-num {
+	display: block;
+	font-size: var(--font-size-sm);
+	color: var(--color-text-light);
+	font-feature-settings: "tnum";
+	margin-bottom: var(--space-12px);
+}
+
+.feature-card-name {
+	font-size: var(--font-size-md);
+	font-weight: 300;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	margin-bottom: var(--space-8px);
+}
+
+.feature-card-text {
+	font-size: var(--font-size-md);
+	color: var(--color-text-light);
+	line-height: 1.7;
+}
+
+.feature-card-text p {
+	margin-bottom: var(--space-12px);
+}
+
+.feature-card-text p:last-child {
+	margin-bottom: 0;
+}
+
+/* Dateibaum — Fundament */
+.file-tree {
+	margin-top: var(--space-48px);
+	max-width: 720px;
+	padding: var(--space-20px) var(--space-24px);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-default);
+	background: var(--color-white);
+	box-shadow: var(--shadow-sm);
+	font-family: var(--font-family);
+	font-size: var(--font-size-sm);
+	line-height: 1.9;
+	overflow-x: auto;
+}
+
+.closing-actions {
+	display: flex;
+	align-items: center;
+	gap: var(--space-24px);
+	margin-top: var(--space-40px);
+}
+
+/* Entry-Fakten — Zeilen wie Panel-Listen (Events, About, Produktseite) */
+.entry-facts {
+	margin-top: var(--space-48px);
+	max-width: 720px;
+	border-top: 1px solid var(--color-border);
+}
+
+.entry-fact {
+	display: grid;
+	grid-template-columns: 200px 1fr;
+	gap: var(--space-24px);
+	padding: var(--space-12px) 0;
+	border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.entry-fact dt {
+	font-size: var(--font-size-sm);
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+}
+
+.entry-fact dd {
+	font-size: var(--font-size-md);
+	color: var(--color-text-light);
+}
+
+/* Vor/Zurück zwischen Einträgen — stiller nächster Schritt */
+.entry-pagination {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: var(--space-16px);
+	max-width: 720px;
+	margin-top: var(--space-48px);
+	padding-top: var(--space-24px);
+	border-top: 1px solid var(--color-border);
+}
+
+.entry-pagination-link {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-6px);
+	text-decoration: none;
+	color: var(--color-text);
+	padding: var(--space-12px);
+	border: 1px solid var(--color-border-subtle);
+	border-radius: var(--radius-default);
+	transition:
+		background 0.15s ease,
+		border-color 0.15s ease;
+}
+
+.entry-pagination-link:hover {
+	background: var(--color-bg-hover);
+	border-color: var(--color-text);
+}
+
+.entry-pagination-link--newer {
+	text-align: right;
+}
+
+.entry-pagination-label {
+	font-size: var(--font-size-sm);
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	color: var(--color-text-light);
+}
+
+.entry-pagination-title {
+	font-size: var(--font-size-md);
+	line-height: 1.4;
+}
+
+@media (max-width: 768px) {
+	.entry-pagination {
+		grid-template-columns: 1fr;
+	}
+
+	.entry-pagination-link--newer {
+		text-align: left;
+	}
+}
+
+@media (max-width: 768px) {
+	.feature-grid {
+		grid-template-columns: 1fr;
+	}
+
+	.entry-fact {
+		grid-template-columns: 1fr;
+		gap: var(--space-8px);
+	}
+
+	.mock-panel-sidebar {
+		width: 90px;
+	}
+
+	.hero-intro {
+		margin-top: var(--space-24px);
 	}
 }

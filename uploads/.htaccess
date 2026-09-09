@@ -1,0 +1,19 @@
+# uploads/ contains user-provided files only — never execute anything here.
+# Defense in depth: even if a script file ever slips through upload validation,
+# the server must refuse to run it.
+
+# Apache 2.4 (mod_php)
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+
+# Remove all script handlers regardless of PHP SAPI
+RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .php8 .phps .phar .pl .py .cgi .sh
+RemoveType .php .phtml .phar
+
+# Block direct requests to script-like files entirely
+<FilesMatch "\.(php[0-9]?|phtml|phar|pl|py|cgi|sh)$">
+    Require all denied
+</FilesMatch>
+
+Options -ExecCGI -Indexes

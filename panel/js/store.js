@@ -27,9 +27,11 @@ class Store {
 			users: [],
 			// Locale state
 			currentLocale: null,
+			// Admin panel's own display language — independent of currentLocale,
+			// which is which language of *content* (entries/pages) is being edited.
+			uiLocale: null,
 			availableLocales: [],
 			defaultLocale: "en",
-			aiTranslationAvailable: false,
 			uiTranslations: {},
 			translationStatus: null,
 			loading: false,
@@ -220,11 +222,11 @@ class Store {
 		}
 	}
 
-	async deletePage(slug) {
+	async deletePage(slug, locale = null) {
 		this.update({ loading: true, error: null });
 
 		try {
-			const res = await api.deletePage(slug);
+			const res = await api.deletePage(slug, locale);
 			if (res.success) {
 				await this.loadPages();
 				this.set("loading", false);
@@ -817,7 +819,7 @@ class Store {
 
 	// ── Entries ─────────────────────────────────────────────
 
-	async deleteEntry(collectionName, entryId) {
+	async deleteEntry(collectionName, entryId, translationOnly = false) {
 		this.update({ loading: true, error: null });
 
 		try {
@@ -825,6 +827,7 @@ class Store {
 				collectionName,
 				entryId,
 				this.state.currentLocale,
+				translationOnly,
 			);
 			if (res.success) {
 				await this.loadCollection(collectionName);
@@ -971,7 +974,6 @@ class Store {
 				this.update({
 					availableLocales: locales,
 					defaultLocale: locales.length > 0 ? locales[0].code : "en",
-					aiTranslationAvailable: data.ai_translation_available === true,
 				});
 				// Restore locale from localStorage or default to configured default
 				const savedLocale = localStorage.getItem("gestalt.locale");
@@ -983,6 +985,17 @@ class Store {
 				} else {
 					this.set("currentLocale", data.default_locale || "en");
 				}
+				// Restore the admin UI's own display language independently —
+				// separate localStorage key, never tied to the content locale above.
+				const savedUILocale = localStorage.getItem("gestalt.uiLocale");
+				if (
+					savedUILocale &&
+					(data.locales || []).some((l) => l.code === savedUILocale)
+				) {
+					this.set("uiLocale", savedUILocale);
+				} else {
+					this.set("uiLocale", data.default_locale || "en");
+				}
 				return data;
 			}
 		} catch (err) {
@@ -991,7 +1004,29 @@ class Store {
 		return null;
 	}
 
+	/**
+	 * Switch which language of *content* (entries/pages) is being viewed/edited.
+	 * Does not touch the admin UI's own display language — see setUILocale().
+	 */
 	async setLocale(locale) {
+		if (!this.state.availableLocales.some((l) => l.code === locale)) {
+			return false;
+		}
+
+		this.set("currentLocale", locale);
+		localStorage.setItem("gestalt.locale", locale);
+
+		// Refresh all current data with new locale
+		await this.refreshAllData();
+
+		return true;
+	}
+
+	/**
+	 * Switch the admin panel's own display language (nav labels, buttons, etc.).
+	 * Independent of setLocale(), which switches content locale instead.
+	 */
+	async setUILocale(locale) {
 		if (!this.state.availableLocales.some((l) => l.code === locale)) {
 			return false;
 		}
@@ -1000,17 +1035,19 @@ class Store {
 		try {
 			await api.setLocale(locale);
 		} catch (err) {
-			console.warn("i18n: Could not persist locale to server:", err);
+			console.warn("i18n: Could not persist UI locale to server:", err);
 		}
 
-		this.set("currentLocale", locale);
-		localStorage.setItem("gestalt.locale", locale);
+		this.set("uiLocale", locale);
+		localStorage.setItem("gestalt.uiLocale", locale);
 
-		// Reload UI translations for the new locale
+		// Reload UI translations for the new language
 		await this.loadTranslations(locale);
 
-		// Refresh all current data with new locale
-		await this.refreshAllData();
+		this.notify();
+		if (typeof window.i18n !== "undefined") {
+			window.i18n.applyDataI18n();
+		}
 
 		return true;
 	}
@@ -1020,7 +1057,7 @@ class Store {
 	 */
 	async pollTranslationUpdates() {
 		try {
-			const res = await api.getUITranslations(this.state.currentLocale);
+			const res = await api.getUITranslations(this.state.uiLocale);
 			if (res.success && typeof window.i18n !== "undefined") {
 				if (window.i18n.updateIfNewer(res.data)) {
 					console.log("i18n: New translations detected and loaded.");
@@ -1058,7 +1095,7 @@ class Store {
 	 */
 	async loadTranslations(locale) {
 		const targetLocale =
-			locale || this.state.currentLocale || this.state.defaultLocale;
+			locale || this.state.uiLocale || this.state.defaultLocale;
 		try {
 			const res = await api.getUITranslations(targetLocale);
 			if (res.success && res.data) {
@@ -1087,10 +1124,10 @@ class Store {
 
 		// If we have an active route handler, trigger a refresh via router
 		if (
-			typeof window.router !== "undefined" &&
-			typeof window.router.refresh === "function"
+			typeof router !== "undefined" &&
+			typeof router.refresh === "function"
 		) {
-			await window.router.refresh();
+			await router.refresh();
 		}
 
 		// Re-apply data-i18n to any elements rendered by the route handler
@@ -1144,27 +1181,6 @@ class Store {
 			return { success: false, message: res.message || "Unknown error" };
 		} catch (err) {
 			this.update({ error: err.message, loading: false });
-			return { success: false, message: err.message };
-		}
-	}
-
-	async aiTranslateEntry(collectionName, entryId, targetLocale, sourceLocale) {
-		try {
-			return await api.aiTranslateEntry(
-				collectionName,
-				entryId,
-				targetLocale,
-				sourceLocale,
-			);
-		} catch (err) {
-			return { success: false, message: err.message };
-		}
-	}
-
-	async aiTranslatePage(pageSlug, targetLocale, sourceLocale) {
-		try {
-			return await api.aiTranslatePage(pageSlug, targetLocale, sourceLocale);
-		} catch (err) {
 			return { success: false, message: err.message };
 		}
 	}

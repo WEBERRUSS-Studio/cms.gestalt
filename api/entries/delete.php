@@ -78,6 +78,32 @@ if (!$entry) {
     exit;
 }
 
+// Translation-only delete: remove just the requested locale's file.
+// Entry::delete() below removes ALL locale variants, so this must be an
+// explicit, separate branch — the regular delete also sends _locale.
+$translationOnly = filter_var($request->post('_translationOnly', false), FILTER_VALIDATE_BOOLEAN);
+if ($translationOnly) {
+    if ($locale === null || $locale === config('locale.default_locale', 'en')) {
+        jsonApiError('A non-default locale is required to delete a translation.', 400, ['locale' => 'Provide the translation locale to delete.']);
+        exit;
+    }
+    if (!$entry->hasTranslation($locale)) {
+        jsonApiError('Translation not found.', 404);
+        exit;
+    }
+    if (!$entry->deleteTranslationFile($locale)) {
+        jsonApiError('Failed to delete translation. Check file permissions.', 500);
+        exit;
+    }
+
+    Events::dispatch('entry.translation_deleted', [$entry, $locale]);
+
+    jsonApiSuccess([
+        'message' => 'Translation deleted successfully.',
+    ]);
+    exit;
+}
+
 $deleted = $entry->delete();
 if (!$deleted) {
     jsonApiError('Failed to delete entry. Check file permissions.', 500);

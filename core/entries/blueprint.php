@@ -823,6 +823,9 @@ class Blueprint
 
             $schema[$name] = [
                 'type'        => $field['input'],
+                // Semantic blueprint type ('image', 'markdown', …) — 'type' above
+                // is the input widget ('file', 'textarea') and loses this info.
+                'fieldType'   => $field['type'],
                 'label'       => $field['label'],
                 'name'        => $name,
                 'required'    => $field['required'],

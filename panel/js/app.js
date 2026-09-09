@@ -61,10 +61,27 @@
 	// HTML: <button data-action="showCollectionSettings" data-params='{"name":"news"}'>
 	// JS:   app.dispatchAction('showCollectionSettings', {name: 'news'})
 
-	// Action registry — shared across dispatchAction and the registeredActions loop.
+	// Action registry — only explicitly registered actions can be dispatched.
+	// This prevents arbitrary global function invocation via data-action attributes.
+	// Module-scoped so both dispatchAction() and the bulk-registration block below can share it.
 	const actionRegistry = new Map();
 
-	function dispatchAction(action, params = {}) {
+	/**
+	 * Register a handler for a data-action.
+	 * @param {string} name - Action name
+	 * @param {Function} handler - The handler function
+	 */
+	window.registerAction = (name, handler) => {
+		if (typeof handler !== "function") {
+			console.error(
+				`[app] registerAction: "${name}" handler must be a function`,
+			);
+			return;
+		}
+		actionRegistry.set(name, handler);
+	};
+
+	function dispatchAction(action, params = {}, el = null) {
 		try {
 			// Handle manual: prefix for special actions
 			if (action.startsWith("manual:")) {
@@ -91,26 +108,14 @@
 				return;
 			}
 
-			/**
-			 * Register a handler for a data-action.
-			 * @param {string} name - Action name
-			 * @param {Function} handler - The handler function
-			 */
-			window.registerAction = (name, handler) => {
-				if (typeof handler !== "function") {
-					console.error(
-						`[app] registerAction: "${name}" handler must be a function`,
-					);
-					return;
-				}
-				actionRegistry.set(name, handler);
-			};
-
 			// Handle router.navigate actions
+			// Note: `router` is a bare top-level identifier from router.js, not a
+			// window property — classic <script> tags share one lexical scope, but
+			// don't attach their top-level const/let bindings to window.
 			if (action === "router.navigate") {
 				const url = params.url || "";
-				if (url && window.router) {
-					window.router.navigate(url);
+				if (url) {
+					router.navigate(url);
 				}
 				return;
 			}
@@ -120,13 +125,16 @@
 			if (typeof handler === "function") {
 				// Extract params: single "raw" key → pass value directly
 				// Multi-key object → spread as individual arguments
+				// The clicked element is always appended last, for handlers that need
+				// a DOM reference (e.g. to toggle a class or read a sibling element).
+				// Handlers that don't declare that trailing parameter simply ignore it.
 				const keys = Object.keys(params);
 				if (keys.length === 1 && keys[0] === "raw") {
-					handler(params.raw);
+					handler(params.raw, el);
 				} else if (keys.length > 0) {
-					handler(...keys.map((k) => params[k]));
+					handler(...keys.map((k) => params[k]), el);
 				} else {
-					handler();
+					handler(el);
 				}
 			} else {
 				console.warn(`[app] Unknown or unregistered action: ${action}`);
@@ -152,8 +160,33 @@
 			params = {};
 		}
 
-		dispatchAction(action, params);
+		dispatchAction(action, params, target);
 	});
+
+	// Global change/input delegation — the nonce CSP kills inline on*=
+	// attributes, so form controls declare data-action-change / data-action-input
+	// instead. Unlike the click delegation above there is no preventDefault:
+	// change/input fire after native control behavior (checkbox toggle, typing)
+	// that must go through. Handlers read .checked/.value off the element,
+	// which dispatchAction passes as the trailing argument.
+	const delegateFormEvent = (eventType, attr) => {
+		document.addEventListener(eventType, (e) => {
+			const target = e.target.closest(`[${attr}]`);
+			if (!target) return;
+
+			const action = target.getAttribute(attr);
+			let params = {};
+			try {
+				params = target.dataset.params ? JSON.parse(target.dataset.params) : {};
+			} catch {
+				params = {};
+			}
+
+			dispatchAction(action, params, target);
+		});
+	};
+	delegateFormEvent("change", "data-action-change");
+	delegateFormEvent("input", "data-action-input");
 
 	// Global keyboard shortcut delegation
 	document.addEventListener("keydown", (e) => {
@@ -392,15 +425,15 @@
 			if (totalPages > 1) {
 				html += `<div class="dashboard-pagination">`;
 				if (currentPage > 1) {
-					html += `<button class="btn btn-sm btn-outline" data-action="loadDashboardPage" data-params='{"raw":"${currentPage - 1}"}"← Previous</button>`;
+					html += `<button class="btn btn-sm btn-outline" data-action="loadDashboardPage" data-params='{"raw":"${currentPage - 1}"}'>← Previous</button>`;
 				}
 				html += `<span class="pagination-pages">`;
 				for (let p = 1; p <= totalPages; p++) {
-					html += `<button class="btn btn-sm ${p === currentPage ? "btn-primary" : "btn-outline"}" data-action="loadDashboardPage" data-params='{"raw":"${p}"}"${p}</button>`;
+					html += `<button class="btn btn-sm ${p === currentPage ? "btn-primary" : "btn-outline"}" data-action="loadDashboardPage" data-params='{"raw":"${p}"}'>${p}</button>`;
 				}
 				html += `</span>`;
 				if (currentPage < totalPages) {
-					html += `<button class="btn btn-sm btn-outline" data-action="loadDashboardPage" data-params='{"raw":"${currentPage + 1}"}"Next →</button>`;
+					html += `<button class="btn btn-sm btn-outline" data-action="loadDashboardPage" data-params='{"raw":"${currentPage + 1}"}'>Next →</button>`;
 				}
 				html += `</div>`;
 			}
@@ -515,17 +548,17 @@
                                 ${
 																	store.can("collection.edit")
 																		? `
-                                <button class="btn btn-outline btn-icon-action" data-action="showCollectionSettings" data-params='{"raw":"${escapeHtml(name)}"}' title="Settings"
+                                <button class="btn btn-outline btn-icon-action" data-action="showCollectionSettings" data-params='{"raw":"${escapeHtml(name)}"}' title="${escapeHtml(i18n.t("panel.settings"))}">
                                     ${icon("settings", 14)}
                                 </button>
-                                <button class="btn btn-outline btn-icon-action" data-action="duplicateCollection" data-params='{"raw":"${escapeHtml(name)}"}' title="Duplicate"
+                                <button class="btn btn-outline btn-icon-action" data-action="duplicateCollection" data-params='{"raw":"${escapeHtml(name)}"}' title="${escapeHtml(i18n.t("action.duplicate"))}">
                                     ${icon("copy", 14)}
                                 </button>`
 																		: ""
 																}
                                 ${
 																	store.can("collection.delete")
-																		? `<button class="btn btn-danger btn-icon-action" data-action="deleteCollection" data-params='{"raw":"${escapeHtml(name)}"}' title="Delete"
+																		? `<button class="btn btn-danger btn-icon-action" data-action="deleteCollection" data-params='{"raw":"${escapeHtml(name)}"}' title="${escapeHtml(i18n.t("action.delete"))}">
                                     ${icon("trash-2", 14)}
                                 </button>`
 																		: ""
@@ -538,13 +571,13 @@
 														? `
                             <div class="translation-coverage-badge ${coverage.coverage_percent === 100 ? "level-complete" : coverage.coverage_percent >= 30 ? "level-warning" : "level-danger"}">
                                 <span class="translation-coverage-icon">🌐</span>
-                                <span class="translation-coverage-text">${coverage.coverage_percent}% translated</span>
+                                <span class="translation-coverage-text">${escapeHtml(i18n.t("translation.percent_translated", { pct: coverage.coverage_percent }))}</span>
                             </div>`
 														: ""
 												}
                         <div class="actions">
-                            <a href="#/collections/${escapeHtml(name)}" class="btn btn-sm btn-outline">Entries</a>
-                            ${store.can("entry.create") ? `<a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-sm btn-primary">New Entry</a>` : ""}
+                            <a href="#/collections/${escapeHtml(name)}" class="btn btn-sm btn-outline">${escapeHtml(i18n.t("collection.entries_link"))}</a>
+                            ${store.can("entry.create") ? `<a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-sm btn-primary">${escapeHtml(i18n.t("collection.new_entry"))}</a>` : ""}
                         </div>
                     </div>`;
 	}
@@ -585,7 +618,8 @@
 
 		let html = `
             <div class="page-list-header">
-                <h3 data-i18n="heading.all_blueprints">All Blueprints (${collections.length})</h3>
+                <h3 data-i18n="heading.all_blueprints" data-i18n-params='{"count":${collections.length}}'>${escapeHtml(i18n.t("heading.all_blueprints", { count: collections.length }))}</h3>
+                ${store.can("collection.create") ? `<button class="btn btn-primary" data-action="showCreateCollectionModal">${escapeHtml(i18n.t("blueprint.new_blueprint"))}</button>` : ""}
             </div>
             <div class="collection-grid">`;
 
@@ -594,7 +628,8 @@
                 <div class="empty-state">
                     ${icon("align-justify", 48)}
                     <h3 data-i18n="heading.no_blueprints">No blueprints found</h3>
-                    <p data-i18n="heading.no_blueprints_desc">Create a collection first to get a blueprint editor.</p>
+                    <p data-i18n="heading.no_blueprints_desc">Create a collection to get a blueprint editor.</p>
+                    ${store.can("collection.create") ? `<button class="btn btn-primary" data-action="showCreateCollectionModal">${escapeHtml(i18n.t("blueprint.new_blueprint"))}</button>` : ""}
                 </div>`;
 		} else {
 			collections.forEach((col) => {
@@ -621,7 +656,7 @@
 
 		let html = `
             <div class="page-list-header">
-                <h3 data-i18n="heading.all_users">All Users (${users.length})</h3>
+                <h3 data-i18n="heading.all_users" data-i18n-params='{"count":${users.length}}'>${escapeHtml(i18n.t("heading.all_users", { count: users.length }))}</h3>
                 <button class="btn btn-primary" data-action="showCreateUserModal">New User</button>
             </div>
             <div class="table-scroll-wrapper">
@@ -648,8 +683,8 @@
                         <td>${roleBadge}</td>
                         <td>
                             <div class="page-actions">
-                                <button class="btn btn-sm btn-outline" data-action="showEditUserModal" data-params='{"raw":"${escapeHtml(username)}", "${escapeHtml(role)}"}"Edit</button>
-                                <button class="btn btn-sm btn-danger" data-action="deleteUserConfirm" data-params='{"raw":"${escapeHtml(username)}"}'Delete</button>
+                                <button class="btn btn-sm btn-outline" data-action="showEditUserModal" data-params='{"username":"${escapeHtml(username)}","role":"${escapeHtml(role)}"}'>Edit</button>
+                                <button class="btn btn-sm btn-danger" data-action="deleteUserConfirm" data-params='{"raw":"${escapeHtml(username)}"}'>Delete</button>
                             </div>
                         </td>
                     </tr>`;
@@ -677,10 +712,10 @@
 
 		let html = `
             <div class="page-list-header">
-                <h3 data-i18n="heading.all_pages">All Pages (${pages.length})</h3>
+                <h3 data-i18n="heading.all_pages" data-i18n-params='{"count":${pages.length}}'>${escapeHtml(i18n.t("heading.all_pages", { count: pages.length }))}</h3>
                 <div style="display:flex;gap:.5rem;">
                     ${store.can("page.create") ? '<button class="btn btn-primary" data-action="showCreatePageModal">New Page</button>' : ""}
-                    ${showTranslations && store.can("page.view") ? `<a href="#/pages/translations" class="btn btn-outline">Translations</a>` : ""}
+                    ${showTranslations && store.can("page.view") ? `<a href="#/pages/translations" class="btn btn-outline">${escapeHtml(i18n.t("breadcrumb.translations"))}</a>` : ""}
                 </div>
             </div>
             <div class="table-scroll-wrapper">
@@ -714,7 +749,7 @@
                                 ${
 																	store.can("page.delete")
 																		? `<button class="btn btn-sm btn-danger"
-                                    data-action="deletePage" data-params='{"raw":"${escapeHtml(page.slug)}"}'Delete</button>`
+                                    data-action="deletePage" data-params='{"raw":"${escapeHtml(page.slug)}"}'>Delete</button>`
 																		: ""
 																}
                             </div>
@@ -736,7 +771,7 @@
 					const trans = translations[locale.code] || {};
 					const exists = trans.exists === true;
 					const title = `${locale.name} (${locale.code})`;
-					return `<span class="translation-badge ${exists ? "translated" : "missing"}" title="${escapeHtml(title)}" data-action="switchPageLocale" data-params='{"raw":"${escapeHtml(page.slug)}","${locale.code}"}"${exists ? "●" : "○"}</span>`;
+					return `<span class="translation-badge ${exists ? "translated" : "missing"}" title="${escapeHtml(title)}" data-action="switchPageLocale" data-params='{"raw":"${locale.code}"}'>${exists ? "●" : "○"}</span>`;
 				})
 				.join("") +
 			"</div>"
@@ -802,8 +837,20 @@
 		await store.loadPage(slug);
 		const page = store.get("currentPage");
 
+		// When editing a translation, fetch the default-locale version too so
+		// the editor can show per-field source references (same as entries).
+		let defaultPage = null;
+		const defaultLocale = store.get("defaultLocale") || "en";
+		const currentLocale = store.get("currentLocale") || defaultLocale;
+		if (page && currentLocale !== defaultLocale && page.locale === currentLocale) {
+			try {
+				const res = await api.getPage(slug, defaultLocale);
+				if (res.success) defaultPage = res.data;
+			} catch (_) {}
+		}
+
 		if (page) {
-			renderPageEditor(page);
+			renderPageEditor(page, defaultPage);
 		} else {
 			contentArea.innerHTML = `<p class="text-center">${i18n.t("page.not_found")}</p>`;
 		}
@@ -828,6 +875,19 @@
 		// reset bulk selection state
 		window._selectedFiles = [];
 
+		// Build the image list for lightbox keyboard navigation (arrow left/right)
+		lightboxImages = files
+			.filter(
+				(f) => getFileTypeCategory((f.extension || "").toLowerCase()) === "image",
+			)
+			.map((f) => ({
+				url: f.url,
+				filename: f.filename,
+				size: f.sizeHuman || "",
+				type: f.type || "",
+				date: f.date || "",
+			}));
+
 		// build breadcrumb path segments
 		let breadcrumbHtml = "";
 		if (currentSubdir === "/") {
@@ -849,7 +909,7 @@
 
 		let html = `
             <div class="file-browser-header">
-                <h3 data-i18n="heading.uploads">Uploads (${files.length})</h3>
+                <h3 data-i18n="heading.uploads" data-i18n-params='{"count":${files.length}}'>${escapeHtml(i18n.t("heading.uploads", { count: files.length }))}</h3>
                 <div class="file-search">
                     ${icon("search", 18, { class: "search-icon" })}
                     <input type="text" id="file-search-input" placeholder="Search files...">
@@ -858,18 +918,14 @@
                     ${
 											store.can("file.edit") && files.length > 0
 												? `<div class="select-all-wrapper">
-                        <input type="checkbox" id="select-all-files" onchange="toggleSelectAllFiles(this.checked)">
+                        <input type="checkbox" id="select-all-files">
                         <label for="select-all-files">Select All</label>
                     </div>`
 												: ""
 										}
                     ${
 											store.can("file.create")
-												? `<label class="btn btn-primary" style="cursor:pointer;">
-                        Upload File
-                        <input type="file" id="file-upload-input" style="display:none;"
-                               onchange="handleFileUpload(event)" multiple>
-                    </label>`
+												? `<input type="file" id="file-upload-input" style="display:none;" multiple>`
 												: ""
 										}
                 </div>
@@ -881,13 +937,13 @@
 		// drag-and-drop zone
 		if (files.length === 0 && folders.length === 0) {
 			html += `
-                <div class="drop-zone" id="file-drop-zone" data-action="manual:triggerFileUpload()"
+                <div class="drop-zone" id="file-drop-zone" data-action="manual:triggerFileUpload">
                     ${icon("upload", 24)}
                     <p>Drop files here or click to upload</p>
                 </div>`;
 		} else {
 			html += `
-                <div class="drop-zone drop-zone--compact" id="file-drop-zone" data-action="manual:triggerFileUpload()"
+                <div class="drop-zone drop-zone--compact" id="file-drop-zone" data-action="manual:triggerFileUpload">
                     ${icon("upload", 20)}
                     <p>Drop files here to upload</p>
                 </div>`;
@@ -895,6 +951,11 @@
 
 		// upload progress container
 		html += '<div class="upload-progress" id="upload-progress"></div>';
+
+		// Floating bulk bar for file selection — updateBulkActionBar() fills it;
+		// hidden while empty via CSS :empty. Was never rendered before, so file
+		// bulk actions (Copy URLs / Delete Selected) had no UI at all.
+		html += '<div class="bulk-action-bar" id="bulk-action-bar"></div>';
 
 		if (files.length === 0 && folders.length === 0) {
 			html += `
@@ -914,10 +975,10 @@
 						: currentSubdir + "/" + folder.name;
 				html += `
                     <div class="folder-item" data-folder-name="${escapeHtml(folder.name).toLowerCase()}">
-                        <div class="folder-icon" data-action="navigateToFolder" data-params='{"raw":"${escapeHtml(folder.name)}"}' style="cursor:pointer;"
+                        <div class="folder-icon" data-action="navigateToFolder" data-params='{"raw":"${escapeHtml(folderPath)}"}' style="cursor:pointer;">
                             ${icon("folder", 18)}
                         </div>
-                        <div class="file-info" data-action="navigateToFolder" data-params='{"raw":"${escapeHtml(folder.name)}"}' style="cursor:pointer;"
+                        <div class="file-info" data-action="navigateToFolder" data-params='{"raw":"${escapeHtml(folderPath)}"}' style="cursor:pointer;">
                             <div class="file-name">${escapeHtml(folder.name)}</div>
                             <div class="file-meta">
                                 <span class="folder-badge">folder</span>
@@ -956,10 +1017,15 @@
 					thumbnailHtml = `<div class="file-icon">${getFileIcon(ext)}</div>`;
 				}
 
+				const lightboxIndex =
+					fileType === "image"
+						? lightboxImages.findIndex((img) => img.url === fileUrl)
+						: -1;
+
 				html += `
                     <div class="file-item" data-filename="${escapeHtml(file.filename).toLowerCase()}">
-                        ${store.can("file.edit") ? `<input type="checkbox" class="file-checkbox" data-filename="${escapeHtml(file.filename)}" onchange="toggleFileSelection('${escapeHtml(file.filename)}', this.checked)">` : ""}
-                        ${fileType === "image" ? `<div class="file-thumbnail" data-action="openImageLightbox" data-params='{"url":"${escapeHtml(fileUrl)}", "filename":"${escapeHtml(file.filename)}", "type":"${escapeHtml(file.type || "")}", "date":"${escapeHtml(file.date || "")}"}'')" style="cursor:pointer;"${thumbnailHtml}</div>` : `<div class="file-thumbnail">${thumbnailHtml}</div>`}
+                        ${store.can("file.edit") ? `<input type="checkbox" class="file-checkbox" data-filename="${escapeHtml(file.filename)}" data-action-change="fileCheckboxChanged" data-params='{"raw":"${escapeHtml(file.filename)}"}'>` : ""}
+                        ${fileType === "image" ? `<div class="file-thumbnail" data-action="openImageLightbox" data-params='{"raw":${lightboxIndex}}' style="cursor:pointer;">${thumbnailHtml}</div>` : `<div class="file-thumbnail">${thumbnailHtml}</div>`}
                         <div class="file-info">
                             <div class="file-name" title="${escapeHtml(file.filename)}">${escapeHtml(file.filename)}</div>
                             <div class="file-meta">
@@ -968,19 +1034,19 @@
                             </div>
                         </div>
                         <div class="file-actions">
-                            <button class="btn-copy btn-icon-min" data-action="copyUrl" data-params='{"url":"${escapeHtml(fileUrl)}", "btn":this}'  title="Copy URL"
+                            <button class="btn-copy btn-icon-min" data-action="copyUrl" data-params='{"url":"${escapeHtml(fileUrl)}"}' title="Copy URL">
                                 ${icon("copy", 14)}
                             </button>
                             ${
 															store.can("file.edit")
-																? `<button class="btn-rename btn-icon-min" data-action="startRename" data-params='{"filename":"${escapeHtml(file.filename)}", "btn":this}'  title="Rename"
-                                $icon("pencil", 14)
+																? `<button class="btn-rename btn-icon-min" data-action="startRename" data-params='{"filename":"${escapeHtml(file.filename)}"}' title="Rename">
+                                ${icon("pencil", 14)}
                             </button>`
 																: ""
 														}
                             ${
 															store.can("file.delete")
-																? `<button class="btn-icon btn-icon-min btn-danger" data-action="deleteFile" data-params='{"raw":"${escapeHtml(file.filename)}"}' title="Delete"
+																? `<button class="btn-icon btn-icon-min btn-danger" data-action="deleteFile" data-params='{"raw":"${escapeHtml(file.filename)}"}' title="Delete">
                                 ${icon("trash-2", 14)}
                             </button>`
 																: ""
@@ -1007,7 +1073,7 @@
 		}
 
 		// attach drag-and-drop handlers
-		initDragAndDrop();
+		initFileDragAndDrop();
 	});
 
 	// ── Trash Route ──────────────────────────────────────────
@@ -1042,7 +1108,7 @@
                             <span class="trash-count">${trashItems.length} item(s)</span>
                         </div>
                         <div class="trash-toolbar-right">
-                            <button class="btn btn-sm btn-danger" data-action="emptyTrashAll"Empty Trash</button>
+                            <button class="btn btn-sm btn-danger" data-action="emptyTrashAll">Empty Trash</button>
                         </div>
                     </div>
                     <div class="trash-list">`;
@@ -1068,8 +1134,8 @@
                                 </div>
                             </div>
                             <div class="trash-item-actions">
-                                <button class="btn btn-sm btn-outline btn-restore" data-action="restoreTrashItem" data-params='{"name":"${escapeHtml(collection)}"}'}")}')"Restore</button>
-                                <button class="btn btn-sm btn-danger btn-delete-permanent" data-action="deleteTrashItem" data-params='{"name":"${escapeHtml(collection)}"}'}")}')"Delete</button>
+                                <button class="btn btn-sm btn-outline btn-restore" data-action="restoreTrashItem" data-params='{"collection":"${escapeHtml(collection)}","slug":"${escapeHtml(item.slug || "")}"}'>Restore</button>
+                                <button class="btn btn-sm btn-danger btn-delete-permanent" data-action="deleteTrashItem" data-params='{"collection":"${escapeHtml(collection)}","slug":"${escapeHtml(item.slug || "")}"}'>Delete</button>
                             </div>
                         </div>`;
 				});
@@ -1169,8 +1235,8 @@
 		// Render tab bar
 		contentArea.innerHTML = `
             <div class="settings-tabs">
-                <button class="settings-tab active" data-tab="general" data-action="switchSettingsTab" data-params='{"raw":"general"}'General</button>
-                <button class="settings-tab" data-tab="languages" data-action="switchSettingsTab" data-params='{"raw":"languages"}'Languages</button>
+                <button class="settings-tab active" data-tab="general" data-action="switchSettingsTab" data-params='{"raw":"general"}'>General</button>
+                <button class="settings-tab" data-tab="languages" data-action="switchSettingsTab" data-params='{"raw":"languages"}'>Languages</button>
             </div>
             <div id="settings-tab-content"></div>`;
 
@@ -1194,7 +1260,7 @@
                         <label for="site-description">Description</label>
                         <textarea id="site-description" rows="3">${escapeHtml(site.description || "")}</textarea>
                     </div>
-                    <button class="btn btn-primary" data-action="saveSiteSettings"Save Settings</button>
+                    <button class="btn btn-primary" data-action="saveSiteSettings">Save Settings</button>
                 </div>
             </div>`;
 	}
@@ -1247,7 +1313,7 @@
                             ${isFirst ? '<span class="locale-badge default">Default</span>' : ""}
                         </div>
                         <div class="locale-actions">
-                            ${canRemove ? `<button class="btn btn-sm btn-danger" data-action="removeLocale" data-params='{"raw":"${escapeHtml(locale.code)}"}' title="Remove language"Remove</button>` : ""}
+                            ${canRemove ? `<button class="btn btn-sm btn-danger" data-action="removeLocale" data-params='{"raw":"${escapeHtml(locale.code)}"}' title="Remove language">Remove</button>` : ""}
                         </div>
                     </div>`;
 				})
@@ -1263,7 +1329,7 @@
                         ${availableToAdd
 													.map(
 														(q) => `
-                            <button class="btn btn-sm btn-outline locale-quick-add-btn" data-action="quickAddLocale" data-params='{"raw":"${escapeHtml(q.code)}", "${escapeHtml(q.name)}"}"
+                            <button class="btn btn-sm btn-outline locale-quick-add-btn" data-action="quickAddLocale" data-params='{"code":"${escapeHtml(q.code)}","name":"${escapeHtml(q.name)}"}'>
                                 + ${escapeHtml(q.name)}
                             </button>
                         `,
@@ -1290,7 +1356,7 @@
                         <div class="locale-custom-add-form">
                             <input type="text" id="custom-locale-code" placeholder="${i18n.t("locale.placeholder_code")}" class="form-input" maxlength="10">
                             <input type="text" id="custom-locale-name" placeholder="${i18n.t("locale.placeholder_name")}" class="form-input" maxlength="50">
-                            <button class="btn btn-primary" data-action="addCustomLocale"Add</button>
+                            <button class="btn btn-primary" data-action="addCustomLocale">Add</button>
                         </div>
                     </div>
                 </div>
@@ -1463,15 +1529,38 @@
 	// Shape: { blocks, containerId, syncInputId }
 	const _blockEditors = {};
 
+	// With native CSS field-sizing support, textareas grow on their own and
+	// the JS autoGrow fallback must stay inert — an inline height would
+	// permanently override the CSS behavior.
+	const SUPPORTS_FIELD_SIZING =
+		typeof CSS !== "undefined" && CSS.supports("field-sizing", "content");
+
 	function _makeBlockState(containerId, syncInputId = null) {
-		return { blocks: [], containerId, syncInputId };
+		// containerEl/syncInputEl are set for entry-style fields: the page
+		// translation source panel duplicates the whole form (same IDs), so
+		// getElementById would hit the source panel's copy instead of the
+		// editable one. Element refs are re-established on every init.
+		return {
+			blocks: [],
+			containerId,
+			syncInputId,
+			containerEl: null,
+			syncInputEl: null,
+		};
+	}
+
+	function _blockContainerOf(state) {
+		if (state.containerEl?.isConnected) return state.containerEl;
+		return document.getElementById(state.containerId);
 	}
 
 	function _syncBlocks(state) {
-		if (state.syncInputId) {
-			const el = document.getElementById(state.syncInputId);
-			if (el) el.value = JSON.stringify(state.blocks);
-		}
+		const el = state.syncInputEl?.isConnected
+			? state.syncInputEl
+			: state.syncInputId
+				? document.getElementById(state.syncInputId)
+				: null;
+		if (el) el.value = JSON.stringify(state.blocks);
 	}
 
 	function _collectFromDom(state) {
@@ -1528,14 +1617,14 @@
 		const id = escapeHtml(block.id);
 		return `
             <div class="block-wrapper" data-block-id="${id}" data-editor-key="${k}">
-                <button type="button" class="block-between-add" data-action="showBlockPickerAt" data-params='{"raw":"${k}",${index}"}" title="Block hier einfügen"
+                <button type="button" class="block-between-add" data-action="showBlockPickerAt" data-params='{"key":"${k}","insertIndex":${index}}' title="${escapeHtml(i18n.t("block.add_block_btn"))}">
                     <span class="block-between-line"></span>
                     <span class="block-between-plus">+</span>
                     <span class="block-between-line"></span>
                 </button>
-                <div class="block-card block-inline" draggable="true" data-block-id="${id}" data-editor-key="${k}" id="block-card-${id}">
+                <div class="block-card block-inline" data-block-id="${id}" data-editor-key="${k}" id="block-card-${id}">
                     <div class="block-card-gutter">
-                        <span class="block-drag-handle" title="Ziehen zum Sortieren">⠿</span>
+                        <span class="block-drag-handle" title="${escapeHtml(i18n.t("block.drag_sort"))}">⠿</span>
                     </div>
                     <div class="block-card-inner">
                         <div class="block-card-body block-inline-body">
@@ -1543,21 +1632,21 @@
                         </div>
                     </div>
                     <div class="block-inline-actions">
-                        <span class="block-type-chip block-type-${block.type}">${icon(typeInfo.icon, 11)} ${escapeHtml(typeInfo.label)}</span>
-                        <button type="button" class="block-kebab-btn" data-action="showBlockMenu" data-params='{"raw":"${k}","${id}",this"}" title="Block-Optionen"⋯</button>
+                        <span class="block-type-chip block-type-${block.type}">${icon(typeInfo.icon, 11)} ${escapeHtml(i18n.t(typeInfo.label))}</span>
+                        <button type="button" class="block-kebab-btn" data-action="showBlockMenu" data-params='{"key":"${k}","id":"${id}"}' title="${escapeHtml(i18n.t("block.options"))}">⋯</button>
                     </div>
                 </div>
             </div>`;
 	}
 
 	function _renderBlockList(editorKey, state) {
-		const container = document.getElementById(state.containerId);
+		const container = _blockContainerOf(state);
 		if (!container) return;
 		if (state.blocks.length === 0) {
 			container.innerHTML = `
-                <div class="block-empty-state" data-action="showBlockPickerAt" data-params='{"raw":"${escapeHtml(editorKey)}",0"}" style="cursor:pointer"
+                <div class="block-empty-state" data-action="showBlockPickerAt" data-params='{"key":"${escapeHtml(editorKey)}","insertIndex":0}' style="cursor:pointer">
                     ${icon("layout-grid", 40)}
-                    <p>Noch keine Blöcke — klicke zum Hinzufügen.</p>
+                    <p>${escapeHtml(i18n.t("block.empty_state"))}</p>
                 </div>`;
 			_initDragDrop(editorKey);
 			_initBlockInputListeners(editorKey);
@@ -1570,26 +1659,44 @@
 		container.insertAdjacentHTML(
 			"beforeend",
 			`
-            <button type="button" class="block-add-bottom" data-action="showBlockPickerAt" data-params='{"raw":"${escapeHtml(editorKey)}",${state.blocks.length}"}"
-                ${icon("plus", 14)} Block hinzufügen
+            <button type="button" class="block-add-bottom" data-action="showBlockPickerAt" data-params='{"key":"${escapeHtml(editorKey)}","insertIndex":${state.blocks.length}}'>
+                ${icon("plus", 14)} ${escapeHtml(i18n.t("block.add_block"))}
             </button>`,
 		);
 		_initDragDrop(editorKey);
 		_initBlockInputListeners(editorKey);
 		_schedulePreviewUpdate(editorKey);
-		container.querySelectorAll("textarea").forEach((ta) => {
-			ta.style.height = "auto";
-			ta.style.height = ta.scrollHeight + "px";
-		});
+		if (!SUPPORTS_FIELD_SIZING) {
+			container.querySelectorAll("textarea").forEach((ta) => {
+				// scrollHeight is 0 while the container is hidden (e.g. inactive
+				// locale tab) — sizing then would collapse the textarea.
+				if (!ta.scrollHeight) return;
+				ta.style.height = "auto";
+				ta.style.height = ta.scrollHeight + "px";
+			});
+		}
 	}
 
 	function _initBlockInputListeners(editorKey) {
 		const state = _blockEditors[editorKey];
 		if (!state) return;
-		const container = document.getElementById(state.containerId);
+		const container = _blockContainerOf(state);
 		if (!container || container._blockListenersAttached) return;
 		container._blockListenersAttached = true;
-		const handler = () => {
+		// Delegated replacement for the former inline oninput="" handlers —
+		// the CSP (script-src without 'unsafe-inline') silently blocks those.
+		const handler = (e) => {
+			const t = e.target;
+			if (e.type === "input" && t instanceof HTMLTextAreaElement) {
+				autoGrow(t);
+				if (t.dataset.blockId) {
+					handleSlashCommand(
+						t.dataset.editorKey || editorKey,
+						t.dataset.blockId,
+						e,
+					);
+				}
+			}
 			_schedulePreviewUpdate(editorKey);
 			_scheduleAutosave(editorKey);
 		};
@@ -1597,30 +1704,44 @@
 		container.addEventListener("change", handler);
 	}
 
-	window.initEntryBlockField = (fieldName, rawJson) => {
+	window.initEntryBlockField = (fieldName, rawJson, rootEl = null) => {
 		let blocks = [];
 		try {
 			if (rawJson) blocks = JSON.parse(rawJson);
 		} catch (e) {
 			blocks = [];
 		}
-		_blockEditors[fieldName] = _makeBlockState(
+		const root =
+			rootEl ||
+			document.querySelector(
+				`#entry-form .entry-block-editor[data-field="${CSS.escape(fieldName)}"]`,
+			) ||
+			document.querySelector(
+				`.entry-block-editor[data-field="${CSS.escape(fieldName)}"]`,
+			);
+		const state = _makeBlockState(
 			"entry-block-list-" + fieldName,
 			"entry-blocks-json-" + fieldName,
 		);
-		_blockEditors[fieldName].blocks = blocks;
-		_renderBlockList(fieldName, _blockEditors[fieldName]);
-		_syncBlocks(_blockEditors[fieldName]);
+		if (root) {
+			state.containerEl = root.querySelector(".block-list");
+			state.syncInputEl = root.querySelector('input[type="hidden"]');
+		}
+		state.blocks = blocks;
+		_blockEditors[fieldName] = state;
+		_renderBlockList(fieldName, state);
+		_syncBlocks(state);
 	};
 
 	function initAllEntryBlockFields() {
-		document
-			.querySelectorAll(".entry-block-editor[data-field]")
-			.forEach((el) => {
-				const fieldName = el.dataset.field;
-				const input = document.getElementById("entry-blocks-json-" + fieldName);
-				initEntryBlockField(fieldName, input?.value || "");
-			});
+		// Scope to the editable form: the page translation source panel renders
+		// a second copy of every field with identical IDs — it must stay inert.
+		const scope = document.getElementById("entry-form") || document;
+		scope.querySelectorAll(".entry-block-editor[data-field]").forEach((el) => {
+			const fieldName = el.dataset.field;
+			const input = el.querySelector('input[type="hidden"]');
+			initEntryBlockField(fieldName, input?.value || "", el);
+		});
 	}
 
 	function genBlockId() {
@@ -1728,11 +1849,21 @@
 					const cap = b.caption
 						? `<figcaption>${escapeHtml(b.caption)}</figcaption>`
 						: "";
+					// No iframes in the editor preview: the panel CSP has no frame-src
+					// (default-src 'self'), so embeds render as blank boxes. Show a
+					// placeholder instead — the real embed happens on the live site.
+					const providerBox = (provider, vid) => `
+                    <figure class="block-video"><div class="block-video-wrapper block-video-placeholder">
+                        <span class="block-video-play">▶</span>
+                        <span class="block-video-provider">${provider}</span>
+                        <span class="block-video-vid">${escapeHtml(vid)}</span>
+                        <span class="block-video-hint">${escapeHtml(i18n.t("block.video_embed_hint"))}</span>
+                    </div>${cap}</figure>`;
 					if (ytM) {
-						return `<figure class="block-video"><div class="block-video-wrapper"><iframe src="https://www.youtube-nocookie.com/embed/${ytM[1]}" frameborder="0" allowfullscreen></iframe></div>${cap}</figure>`;
+						return providerBox("YouTube", ytM[1]);
 					}
 					if (vimeoM) {
-						return `<figure class="block-video"><div class="block-video-wrapper"><iframe src="https://player.vimeo.com/video/${vimeoM[1]}" frameborder="0" allowfullscreen></iframe></div>${cap}</figure>`;
+						return providerBox("Vimeo", vimeoM[1]);
 					}
 					return `<figure class="block-video"><a href="${escapeHtml(b.url)}" class="block-video-link" target="_blank" rel="noopener">▶ ${escapeHtml(b.url)}</a>${cap}</figure>`;
 				}
@@ -1754,7 +1885,6 @@
                 data-block-id="${bid}"
                 data-editor-key="${ek}"
                 placeholder="${i18n.t("block.textarea_placeholder")}"
-                oninput="autoGrow(this);handleSlashCommand('${ek}','${bid}',event)"
             >${content}</textarea>`;
 		}
 
@@ -1789,9 +1919,9 @@
 		if (block.type === "image") {
 			if (!block.src) {
 				return `
-                    <div class="block-inline-image-empty" data-action="openBlockImagePicker" data-params='{"raw":"${bid}"}'
+                    <div class="block-inline-image-empty" data-action="openBlockImagePicker" data-params='{"raw":"${bid}"}'>
                         ${icon("image", 32)}
-                        <span>Bild auswählen…</span>
+                        <span>${escapeHtml(i18n.t("block.image_placeholder"))}</span>
                         <input type="hidden" id="block-src-${bid}" value="">
                         <input type="hidden" id="block-alt-${bid}" value="">
                         <input type="hidden" id="block-caption-${bid}" value="">
@@ -1801,8 +1931,8 @@
                 <figure class="block-inline-image-figure">
                     <div class="block-inline-image-container">
                         <img src="${escapeHtml(block.src)}" alt="${escapeHtml(block.alt || "")}">
-                        <div class="block-inline-image-overlay" data-action="openBlockImagePicker" data-params='{"raw":"${bid}"}'
-                            ${icon("image", 16)} Bild ändern
+                        <div class="block-inline-image-overlay" data-action="openBlockImagePicker" data-params='{"raw":"${bid}"}'>
+                            ${icon("image", 16)} ${escapeHtml(i18n.t("block.image_change"))}
                         </div>
                     </div>
                     <input id="block-alt-${bid}" type="text"
@@ -1822,8 +1952,7 @@
                 <blockquote class="block-inline-quote">
                     <textarea id="block-text-${bid}"
                               class="block-inline-textarea"
-                              placeholder="${i18n.t("block.quote_placeholder")}"
-                              oninput="autoGrow(this)">${escapeHtml(block.text || "")}</textarea>
+                              placeholder="${i18n.t("block.quote_placeholder")}">${escapeHtml(block.text || "")}</textarea>
                     <footer class="block-inline-quote-footer">
                         <span class="quote-dash">—</span>
                         <input id="block-cite-${bid}" type="text"
@@ -1857,7 +1986,7 @@
 			const langOptions = langs
 				.map(
 					(l) =>
-						`<option value="${l}" ${block.language === l ? "selected" : ""}>${l || "— Sprache wählen —"}</option>`,
+						`<option value="${l}" ${block.language === l ? "selected" : ""}>${l || escapeHtml(i18n.t("block.code_lang_placeholder"))}</option>`,
 				)
 				.join("");
 			return `
@@ -1868,8 +1997,7 @@
                     <textarea id="block-content-${bid}"
                               class="block-inline-code-textarea"
                               placeholder="${i18n.t("block.code_placeholder")}"
-                              spellcheck="false" autocorrect="off" autocapitalize="off"
-                              oninput="autoGrow(this)">${escapeHtml(block.content || "")}</textarea>
+                              spellcheck="false" autocorrect="off" autocapitalize="off">${escapeHtml(block.content || "")}</textarea>
                 </div>`;
 		}
 
@@ -1895,8 +2023,7 @@
                     </div>
                     <textarea id="block-text-${bid}"
                               class="block-inline-textarea block-inline-callout-text-area"
-                              placeholder="${i18n.t("block.callout_placeholder")}"
-                              oninput="autoGrow(this)">${escapeHtml(block.text || "")}</textarea>
+                              placeholder="${i18n.t("block.callout_placeholder")}">${escapeHtml(block.text || "")}</textarea>
                 </div>`;
 		}
 
@@ -1920,44 +2047,107 @@
 		return "";
 	}
 
-	function renderPageEditor(page) {
+	function renderPageEditor(page, defaultPage = null) {
 		const formSchema = page?.formSchema ?? {};
 		const hasBlueprint = Object.keys(formSchema).length > 0;
 
 		if (hasBlueprint) {
 			// Blueprint-driven editor — same field layout as entries, but with page-specific header and save handler.
-			const fieldsHtml = generateFieldsHtml(formSchema, page?.content ?? {});
+			const currentLocale = store.get("currentLocale") || "en";
+			const defaultLocale = store.get("defaultLocale") || "en";
+			// Translation mode: editing an existing non-default-locale version
+			// with the default-locale page available as source reference.
+			const isTranslation =
+				!!defaultPage &&
+				currentLocale !== defaultLocale &&
+				page?.locale === currentLocale;
+
+			// The shared translation helpers in entryEditor.js (live progress
+			// bar, missing-fields indicator) read the schema from the store.
+			store.set("collectionFormSchema", formSchema);
+
+			const fieldsHtml = isTranslation
+				? window.TranslationUX.generateFieldsHtmlWithSource(
+						formSchema,
+						page?.content ?? {},
+						defaultPage.content ?? {},
+					)
+				: generateFieldsHtml(formSchema, page?.content ?? {});
+
+			// Source reference panel + progress bar — same UX as entry translations.
+			let sourcePanelHtml = "";
+			let progressHtml = "";
+			if (isTranslation) {
+				const collapsed =
+					localStorage.getItem("gestalt.sourcePanelCollapsed") === "true";
+				sourcePanelHtml = `
+                <div class="translation-source-panel" id="translation-source-panel${collapsed ? '" style="display:none;' : ""}">
+                    <div class="translation-source-header" data-action="txToggleSourcePanel">
+                        <h4>${escapeHtml(i18n.t("translation.source_locale", { locale: defaultLocale.toUpperCase() }))}</h4>
+                        <span class="translation-source-toggle">${collapsed ? "▶" : "▼"}</span>
+                        <button type="button" class="btn btn-sm btn-outline" data-action="txCopyAllFromSource" id="copy-all-btn">${icon("copy", 14)} ${escapeHtml(i18n.t("translation.copy_all_from_source"))}</button>
+                    </div>
+                    <div class="translation-source-fields${collapsed ? '" style="display:none;' : ""}">
+                        ${generateFieldsHtml(formSchema, defaultPage.content ?? {})}
+                    </div>
+                </div>`;
+
+				const progress = window.TranslationUX.calculateTranslationProgress(
+					page?.content ?? {},
+					formSchema,
+				);
+				if (progress.percent > 0 && progress.percent < 100) {
+					const levelClass = window.TranslationUX.getProgressLevelClass(
+						progress.percent,
+					);
+					progressHtml = `<div class="translation-progress-bar">
+                    <div class="translation-progress-label">${escapeHtml(i18n.t("translation.progress_fields", { filled: progress.filled, total: progress.total, percent: progress.percent }))}</div>
+                    <div class="translation-progress-track">
+                        <div class="translation-progress-fill${levelClass ? " " + levelClass : ""}" style="width:${progress.percent}%"></div>
+                    </div>
+                </div>`;
+				} else if (progress.percent === 100) {
+					progressHtml = `<div class="translation-progress-bar translation-progress-complete">
+                    <div class="translation-progress-label">${escapeHtml(i18n.t("translation.complete_fields", { filled: progress.filled, total: progress.total }))}</div>
+                </div>`;
+				}
+				progressHtml += window.TranslationUX.renderMissingFieldsIndicator(
+					page?.content ?? {},
+					formSchema,
+				);
+			}
 
 			contentArea.innerHTML = `
                 <div class="editor-container">
                     <div class="editor-header">
-                        <button class="btn btn-outline" data-action="router.navigate"← Zurück</button>
+                        <button class="btn btn-outline" data-action="router.navigate" data-params='{"url":"/pages"}'>← Zurück</button>
                         <div class="editor-header-actions">
                             <span class="autosave-status" id="autosave-status"></span>
                             ${
+															page && store.can("page.blueprint")
+																? `<button class="btn btn-outline" data-action="openPageBlueprintEditor" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="Inhaltsfelder dieser Seite verwalten (nur Admin)">
+                                ${icon("list-plus", 14)}
+                                Felder
+                            </button>`
+																: ""
+														}
+                            ${
 															page
-																? `<button class="btn btn-outline" data-action="openPageRevisionHistory" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="Revision History"
+																? `<button class="btn btn-outline" data-action="openPageRevisionHistory" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="Revision History">
                                 ${icon("rotate-ccw", 14)}
                                 History
                             </button>`
 																: ""
 														}
-                            ${(() => {
-															const cl = store.get("currentLocale");
-															const dl = store.get("defaultLocale") || "en";
-															return page &&
-																cl &&
-																cl !== dl &&
-																store.get("aiTranslationAvailable")
-																? `<button class="btn btn-outline" id="ai-translate-page-btn" data-action="aiTranslatePage" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="AI-Übersetzung aller Felder"✨ AI Translate</button>`
-																: "";
-														})()}
+                            ${renderPageDeleteTranslationButton(page)}
                             <button class="btn btn-success" id="save-page-btn">Seite speichern</button>
                         </div>
                     </div>
                     ${page ? renderPageLocaleTabs(page) : ""}
+                    ${progressHtml}
+                    ${sourcePanelHtml}
 
-                    <form id="entry-form" class="form-grid" onsubmit="return false">
+                    <form id="entry-form" class="form-stack">
                         <div class="editor-field">
                             <label for="page-slug">Slug</label>
                             <input type="text" id="page-slug" value="${escapeHtml(page?.slug || "")}" readonly>
@@ -1969,6 +2159,15 @@
 			document
 				.getElementById("save-page-btn")
 				.addEventListener("click", () => savePage());
+			// Replaces the old inline onsubmit="return false" (CSP blocks inline
+			// handlers) — without this, pressing Enter in a field would submit
+			// the form natively and reload the page.
+			document
+				.getElementById("entry-form")
+				?.addEventListener("submit", (e) => e.preventDefault());
+			// Blueprint pages can contain blocks fields — without this they
+			// render as an empty box (entries do the same call in their routes).
+			initAllEntryBlockFields();
 		} else {
 			// Existing hardcoded block editor — unchanged
 			_blockEditors["__page__"] = _makeBlockState("block-list");
@@ -2003,20 +2202,21 @@
 			contentArea.innerHTML = `
                 <div class="editor-container block-page-editor">
                     <div class="editor-header">
-                        <button class="btn btn-outline" data-action="router.navigate"← Zurück</button>
+                        <button class="btn btn-outline" data-action="router.navigate" data-params='{"url":"/pages"}'>← Zurück</button>
                         <div class="editor-header-actions">
                             <span class="autosave-status autosave-idle" id="autosave-status"></span>
-                            <button type="button" class="btn btn-outline btn-preview-toggle" id="preview-toggle-btn-__page__" data-action="toggleBlockPreview" data-params='{"raw":"__page__"}'
-                                ${icon("eye", 15)} Vorschau
+                            <button type="button" class="btn btn-outline btn-preview-toggle" id="preview-toggle-btn-__page__" data-action="toggleBlockPreview" data-params='{"raw":"__page__"}'>
+                                ${icon("eye", 15)} ${escapeHtml(i18n.t("block.preview"))}
                             </button>
                             ${
 															page
-																? `<button class="btn btn-outline" data-action="openPageRevisionHistory" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="Revision History"
+																? `<button class="btn btn-outline" data-action="openPageRevisionHistory" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="Revision History">
                                 ${icon("rotate-ccw", 14)}
                                 History
                             </button>`
 																: ""
 														}
+                            ${renderPageDeleteTranslationButton(page)}
                             <button class="btn btn-success" id="save-page-btn">Seite speichern</button>
                         </div>
                     </div>
@@ -2050,19 +2250,19 @@
                         </div>
                         <div class="block-preview-pane" id="block-preview-pane-__page__" style="display:none">
                             <div class="block-preview-toolbar">
-                                <span class="block-preview-label">${icon("eye", 14)} Vorschau</span>
+                                <span class="block-preview-label">${icon("eye", 14)} ${escapeHtml(i18n.t("block.preview"))}</span>
                                 <div class="preview-width-toggles">
-                                    <button type="button" class="preview-width-btn active" data-width="desktop" data-action="setPreviewWidth" data-params='{"raw":""__page__","desktop",this'}" title="Desktop"
+                                    <button type="button" class="preview-width-btn active" data-width="desktop" data-action="setPreviewWidth" data-params='{"editorKey":"__page__","width":"desktop"}' title="${escapeHtml(i18n.t("block.preview_desktop"))}">
                                         ${icon("monitor", 14)}
                                     </button>
-                                    <button type="button" class="preview-width-btn" data-width="mobile" data-action="setPreviewWidth" data-params='{"raw":""__page__","mobile",this'}" title="Mobil"
+                                    <button type="button" class="preview-width-btn" data-width="mobile" data-action="setPreviewWidth" data-params='{"editorKey":"__page__","width":"mobile"}' title="${escapeHtml(i18n.t("block.preview_mobile"))}">
                                         ${icon("smartphone", 14)}
                                     </button>
                                 </div>
                             </div>
                             <div class="block-preview-scroll">
                                 <div class="block-preview-content" id="block-preview-content-__page__">
-                                    <p class="preview-empty-state">Tippe etwas, um die Vorschau zu sehen.</p>
+                                    <p class="preview-empty-state">${escapeHtml(i18n.t("block.preview_empty"))}</p>
                                 </div>
                             </div>
                         </div>
@@ -2079,6 +2279,60 @@
 	/**
 	 * Render locale tabs for page editor.
 	 */
+	function renderPageDeleteTranslationButton(page) {
+		if (!page || !store.can("page.delete")) return "";
+		const currentLocale = store.get("currentLocale");
+		const defaultLocale = store.get("defaultLocale") || "en";
+		if (!currentLocale || currentLocale === defaultLocale) return "";
+		const trans = page.translations?.[currentLocale];
+		const exists = trans === true || trans?.exists === true;
+		if (!exists) return "";
+		const label = escapeHtml(i18n.t("translation.delete"));
+		return `<button class="btn btn-outline btn-delete-translation" data-action="deletePageTranslation" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="${label}">${icon("trash-2", 14)} ${label}</button>`;
+	}
+
+	window.deletePageTranslation = async (slug) => {
+		const currentLocale = store.get("currentLocale");
+		const defaultLocale = store.get("defaultLocale") || "en";
+		if (!currentLocale || currentLocale === defaultLocale) return;
+		const localeObj = (store.get("availableLocales") || []).find(
+			(l) => l.code === currentLocale,
+		);
+		if (
+			!(await showConfirm(
+				i18n.t("translation.confirm_delete", {
+					name: localeObj?.name || currentLocale,
+					code: currentLocale,
+				}),
+				i18n.t("translation.delete"),
+			))
+		)
+			return;
+		showLoading();
+		try {
+			const result = await store.deletePage(slug, currentLocale);
+			if (result?.success) {
+				showToast(i18n.t("translation.deleted"), "success");
+				// Clear the dirty flag so the locale switch below doesn't prompt
+				// about unsaved changes on a translation that no longer exists.
+				window._isDirty = false;
+				// setLocale triggers router.refresh(), re-rendering the editor
+				// in the default locale.
+				await store.setLocale(defaultLocale);
+			} else {
+				showToast(
+					result?.message || i18n.t("translation.delete_failed"),
+					"error",
+					5000,
+				);
+			}
+		} catch (err) {
+			showToast(err.message || i18n.t("translation.delete_failed"), "error", 5000);
+		} finally {
+			hideLoading();
+		}
+	};
+
 	function renderPageLocaleTabs(page) {
 		const locales = store.get("availableLocales") || [];
 		if (locales.length <= 1) return "";
@@ -2087,7 +2341,7 @@
 		const currentLocale = store.get("currentLocale") || page.locale || "en";
 
 		let tabsHtml = '<div class="locale-tabs">';
-		tabsHtml += '<span class="locale-tabs-label">Languages:</span>';
+		tabsHtml += `<span class="locale-tabs-label">${escapeHtml(i18n.t("locale.tabs_label"))}</span>`;
 		tabsHtml += '<div class="locale-tabs-list">';
 
 		locales.forEach((locale) => {
@@ -2096,12 +2350,27 @@
 			const isActive = locale.code === currentLocale;
 			const statusClass = exists ? "translated" : "missing";
 			const indicator = exists ? "●" : "○";
+			const statusText = exists
+				? i18n.t("locale.status_translated")
+				: i18n.t("locale.status_missing");
+			// Visible label — the hollow dot alone reads as decorative, not a state.
+			const tabProgress = exists
+				? ""
+				: `<span class="locale-tab-progress">${escapeHtml(i18n.t("locale.status_missing"))}</span>`;
+
+			// Missing translations go through the confirm-and-create flow,
+			// same as entry locale tabs — a bare setLocale() would silently
+			// re-render the default-locale content and look like a no-op.
+			const localeAction = exists
+				? "switchPageToLocale"
+				: "switchPageToLocaleWithCreate";
 
 			tabsHtml += `<button class="locale-tab ${statusClass} ${isActive ? "active" : ""}"
-                data-action="switchPageToLocale" data-params='{"pageSlug":"${escapeHtml(page.slug)}","code":"${locale.code}"}'
-                title="${escapeHtml(locale.name)} (${locale.code}) - ${exists ? "Translated" : "Not translated"}">
+                data-action="${localeAction}" data-params='{"pageSlug":"${escapeHtml(page.slug)}","code":"${locale.code}"}'
+                title="${escapeHtml(locale.name)} (${locale.code}) - ${escapeHtml(statusText)}">
                 <span class="locale-tab-indicator">${indicator}</span>
                 <span class="locale-tab-name">${escapeHtml(locale.name)}</span>
+                ${tabProgress}
             </button>`;
 		});
 
@@ -2113,12 +2382,75 @@
 	 * Switch page to a different locale.
 	 */
 	window.switchPageToLocale = async (_slug, targetLocale) => {
+		if (window._isDirty && !window._saveInProgress) {
+			if (!(await showConfirm(i18n.t("confirm.unsaved_changes_locale")))) {
+				return;
+			}
+		}
 		showLoading();
 		try {
 			await store.setLocale(targetLocale);
 			// store.setLocale calls router.refresh() which re-runs the route handler
 		} catch (err) {
 			showToast(`Error switching locale: ${err.message}`, "error");
+		} finally {
+			hideLoading();
+		}
+	};
+
+	/**
+	 * Create a missing page translation, then switch to it — mirrors
+	 * switchEntryLocaleWithCreate for collection entries.
+	 */
+	window.switchPageToLocaleWithCreate = async (pageSlug, targetLocale) => {
+		if (window._isDirty && !window._saveInProgress) {
+			if (!(await showConfirm(i18n.t("confirm.unsaved_changes_locale")))) {
+				return;
+			}
+		}
+
+		// Creating a translation isn't obvious from a bare locale-tab click, so
+		// confirm first — it copies every field as a starting point and switches
+		// straight into editing it.
+		const localeName =
+			(store.get("availableLocales") || []).find(
+				(l) => l.code === targetLocale,
+			)?.name || targetLocale;
+		if (
+			!(await showConfirm(
+				i18n.t("translation.confirm_create", { name: localeName }),
+				i18n.t("translation.create"),
+			))
+		) {
+			return;
+		}
+
+		showLoading();
+		try {
+			const result = await store.translateEntry("pages", pageSlug, targetLocale);
+			if (result?.success) {
+				showToast(
+					i18n.t("toast.translation_created").replace("{locale}", targetLocale),
+					"success",
+					2000,
+				);
+				await store.setLocale(targetLocale);
+			} else if (result?.message?.includes?.("already exists")) {
+				showToast(i18n.t("toast.translation_exists_opening"), "info");
+				await store.setLocale(targetLocale);
+			} else {
+				showToast(
+					result?.message || i18n.t("translation.create_failed"),
+					"error",
+					5000,
+				);
+			}
+		} catch (err) {
+			showToast(
+				`Failed to create translation: ${err.message}. Check your connection and try again.`,
+				"error",
+				5000,
+			);
 		} finally {
 			hideLoading();
 		}
@@ -2170,58 +2502,6 @@
 		}
 	};
 
-	/**
-	 * AI-translate all fields of a page into the current locale.
-	 */
-	window.aiTranslatePage = async (pageSlug) => {
-		const currentLocale = store.get("currentLocale");
-		const defaultLocale = store.get("defaultLocale") || "en";
-		const btn = document.getElementById("ai-translate-page-btn");
-		if (btn) {
-			btn.disabled = true;
-			btn.textContent = "✨ Translating…";
-		}
-
-		try {
-			const res = await store.aiTranslatePage(
-				pageSlug,
-				currentLocale,
-				defaultLocale,
-			);
-			if (!res.success) {
-				showToast(res.message || "AI translation failed.", "error", 5000);
-				return;
-			}
-			const fields = res.data?.fields || {};
-			let filled = 0;
-			for (const [fieldName, value] of Object.entries(fields)) {
-				const input =
-					document.getElementById("field-" + fieldName) ||
-					document.querySelector(`[name="field-${fieldName}"]`);
-				if (input && value !== undefined && value !== null && value !== "") {
-					input.value = value;
-					input.dispatchEvent(new Event("input", { bubbles: true }));
-					input.dispatchEvent(new Event("change", { bubbles: true }));
-					filled++;
-				}
-			}
-			showToast(
-				filled > 0
-					? `✨ ${filled} field(s) translated to ${currentLocale}. Review and save.`
-					: "No translatable fields found.",
-				filled > 0 ? "success" : "info",
-				4000,
-			);
-		} catch (err) {
-			showToast(`AI translation error: ${err.message}`, "error", 5000);
-		} finally {
-			if (btn) {
-				btn.disabled = false;
-				btn.textContent = "✨ AI Translate";
-			}
-		}
-	};
-
 	// ── Block Editor Actions (unified) ─────────────────────────────────
 
 	window.removeBlock = async (key, id) => {
@@ -2232,6 +2512,7 @@
 		state.blocks = state.blocks.filter((b) => b.id !== id);
 		_renderBlockList(key, state);
 		_syncBlocks(state);
+		_scheduleAutosave(key);
 	};
 
 	window.showBlockPickerAt = (key, insertIndex) => {
@@ -2241,15 +2522,15 @@
 		modal.id = "block-picker-modal";
 		modal.className = "modal-overlay";
 		modal.innerHTML = `
-            <div class="modal block-picker-dialog" role="dialog" aria-label="Block hinzufügen">
+            <div class="modal block-picker-dialog" role="dialog" aria-label="${escapeHtml(i18n.t("block.add_block"))}">
                 <div class="modal-header">
-                    <h3>Block hinzufügen</h3>
-                    <button type="button" class="modal-close" data-action="closeBlockPicker"✕</button>
+                    <h3>${escapeHtml(i18n.t("block.add_block"))}</h3>
+                    <button type="button" class="modal-close" data-action="closeBlockPicker">✕</button>
                 </div>
                 <div class="block-picker-grid">
                     ${BLOCK_TYPES.map(
 											(t) => `
-                        <button type="button" class="block-picker-card" data-action="addBlockAt" data-params='{"raw":"${escapeHtml(key)}","${t.type}",${insertIndex}"}"
+                        <button type="button" class="block-picker-card" data-action="addBlockAt" data-params='{"key":"${escapeHtml(key)}","type":"${t.type}","insertIndex":${insertIndex}}'>
                             <span class="block-picker-icon">${icon(t.icon, 28)}</span>
                             <span class="block-picker-label">${escapeHtml(i18n.t(t.label))}</span>
                             <span class="block-picker-desc">${escapeHtml(i18n.t(t.desc))}</span>
@@ -2261,15 +2542,22 @@
 		modal.addEventListener("click", (e) => {
 			if (e.target === modal) closeBlockPicker();
 		});
-		// Keyboard: Escape closes
-		modal.addEventListener("keydown", (e) => {
+		// Escape must work no matter where focus sits (the opener button lives
+		// outside the modal), so listen on document, not the modal.
+		window._blockPickerEscHandler = (e) => {
 			if (e.key === "Escape") closeBlockPicker();
-		});
+		};
+		document.addEventListener("keydown", window._blockPickerEscHandler);
+		modal.querySelector(".block-picker-card")?.focus();
 	};
 
 	window.closeBlockPicker = () => {
 		document.getElementById("block-picker-modal")?.remove();
 		window._blockPickerTarget = null;
+		if (window._blockPickerEscHandler) {
+			document.removeEventListener("keydown", window._blockPickerEscHandler);
+			window._blockPickerEscHandler = null;
+		}
 	};
 
 	window.addBlockAt = (key, type, insertIndex) => {
@@ -2281,6 +2569,7 @@
 		state.blocks.splice(insertIndex, 0, newBlock);
 		_renderBlockList(key, state);
 		_syncBlocks(state);
+		_scheduleAutosave(key);
 		setTimeout(() => {
 			const card = document.getElementById(`block-card-${newBlock.id}`);
 			card?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -2299,12 +2588,19 @@
 		const menu = document.createElement("div");
 		menu.className = "block-context-menu";
 		menu.innerHTML = `
-            <button type="button" data-action="duplicateBlock" data-params='{"raw":"${escapeHtml(key)}","${escapeHtml(id)}"}"
-                ${icon("copy", 14)} Duplizieren
+            <button type="button" data-action="moveBlock" data-params='{"key":"${escapeHtml(key)}","id":"${escapeHtml(id)}","dir":-1}'>
+                ${icon("arrow-up", 14)} ${escapeHtml(i18n.t("block.move_up"))}
+            </button>
+            <button type="button" data-action="moveBlock" data-params='{"key":"${escapeHtml(key)}","id":"${escapeHtml(id)}","dir":1}'>
+                ${icon("arrow-down", 14)} ${escapeHtml(i18n.t("block.move_down"))}
             </button>
             <hr class="block-menu-divider">
-            <button type="button" class="danger" data-action="removeBlock" data-params='{"raw":"${escapeHtml(key)}","${escapeHtml(id)}"}"
-                ${icon("trash-2", 14)} Entfernen
+            <button type="button" data-action="duplicateBlock" data-params='{"key":"${escapeHtml(key)}","id":"${escapeHtml(id)}"}'>
+                ${icon("copy", 14)} ${escapeHtml(i18n.t("block.duplicate"))}
+            </button>
+            <hr class="block-menu-divider">
+            <button type="button" class="danger" data-action="removeBlock" data-params='{"key":"${escapeHtml(key)}","id":"${escapeHtml(id)}"}'>
+                ${icon("trash-2", 14)} ${escapeHtml(i18n.t("block.remove"))}
             </button>`;
 		// Append to body and position fixed below the button
 		document.body.appendChild(menu);
@@ -2334,6 +2630,26 @@
 		state.blocks.splice(idx + 1, 0, copy);
 		_renderBlockList(key, state);
 		_syncBlocks(state);
+		_scheduleAutosave(key);
+	};
+
+	// Keyboard-accessible alternative to drag & drop reordering.
+	window.moveBlock = (key, id, dir) => {
+		document.querySelectorAll(".block-context-menu").forEach((m) => m.remove());
+		const state = _blockEditors[key];
+		if (!state) return;
+		_collectFromDom(state);
+		const idx = state.blocks.findIndex((b) => b.id === id);
+		const to = idx + (typeof dir === "string" ? parseInt(dir, 10) : dir);
+		if (idx < 0 || to < 0 || to >= state.blocks.length) return;
+		const [moved] = state.blocks.splice(idx, 1);
+		state.blocks.splice(to, 0, moved);
+		_renderBlockList(key, state);
+		_syncBlocks(state);
+		_scheduleAutosave(key);
+		document
+			.getElementById(`block-card-${id}`)
+			?.scrollIntoView({ behavior: "smooth", block: "nearest" });
 	};
 
 	window.insertMarkdownBlock = (blockId, before, after) => {
@@ -2346,6 +2662,9 @@
 			ta.value.substring(0, s) + before + sel + after + ta.value.substring(e);
 		ta.setSelectionRange(s + before.length, s + before.length + sel.length);
 		ta.focus();
+		// Programmatic value changes fire no events — dispatch input so the
+		// delegated listeners run (auto-grow, preview refresh, autosave).
+		ta.dispatchEvent(new Event("input", { bubbles: true }));
 	};
 
 	window.openBlockImagePicker = async (blockId) => {
@@ -2356,16 +2675,35 @@
 	// ── Drag & Drop ───────────────────────────────────────────────────────────
 
 	function _initDragDrop(editorKey) {
-		const state = _blockEditors[editorKey];
-		if (!state) return;
-		const container = document.getElementById(state.containerId);
+		const initState = _blockEditors[editorKey];
+		if (!initState) return;
+		const container = _blockContainerOf(initState);
 		// Guard: only attach once per container element lifetime
 		if (!container || container._dndAttached) return;
 		container._dndAttached = true;
 
-		// Use state object to share drag state across all handlers
-		state._dragId = null;
-		state._dropTarget = null;
+		// Listeners survive re-inits of the editor (initEntryBlockField replaces
+		// _blockEditors[editorKey] with a fresh object, the container element
+		// stays). Never close over the state object — resolve it per event, and
+		// keep transient drag bookkeeping local to this attachment.
+		const drag = { id: null, target: null };
+
+		// Cards are NOT draggable by default: a draggable ancestor suppresses
+		// native mouse text selection inside its textareas/inputs (Chromium),
+		// which broke selecting text to format it. Instead, draggable is armed
+		// only while the pointer is down on the drag handle.
+		container.addEventListener("mousedown", (e) => {
+			const handle = e.target.closest(".block-drag-handle");
+			if (!handle) return;
+			const card = handle.closest(".block-card");
+			if (card) card.draggable = true;
+		});
+		const disarmDrag = () => {
+			container
+				.querySelectorAll('.block-card[draggable="true"]')
+				.forEach((c) => (c.draggable = false));
+		};
+		container.addEventListener("mouseup", disarmDrag);
 
 		container.addEventListener("dragstart", (e) => {
 			// Block drag initiation from text inputs
@@ -2375,9 +2713,9 @@
 			}
 			const card = e.target.closest(".block-card[draggable]");
 			if (!card || card.dataset.editorKey !== editorKey) return;
-			state._dragId = card.dataset.blockId;
+			drag.id = card.dataset.blockId;
 			e.dataTransfer.effectAllowed = "move";
-			e.dataTransfer.setData("text/plain", state._dragId);
+			e.dataTransfer.setData("text/plain", drag.id);
 			card.classList.add("block-dragging");
 		});
 
@@ -2388,19 +2726,20 @@
 			container
 				.querySelectorAll(".drop-before,.drop-after")
 				.forEach((el) => el.classList.remove("drop-before", "drop-after"));
-			state._dragId = null;
-			state._dropTarget = null;
+			drag.id = null;
+			drag.target = null;
+			disarmDrag();
 		});
 
 		container.addEventListener("dragover", (e) => {
 			e.preventDefault();
 			e.dataTransfer.dropEffect = "move";
 			const wrapper = e.target.closest(".block-wrapper");
-			if (!wrapper || wrapper.dataset.blockId === state._dragId) return;
-			if (state._dropTarget && state._dropTarget !== wrapper) {
-				state._dropTarget.classList.remove("drop-before", "drop-after");
+			if (!wrapper || wrapper.dataset.blockId === drag.id) return;
+			if (drag.target && drag.target !== wrapper) {
+				drag.target.classList.remove("drop-before", "drop-after");
 			}
-			state._dropTarget = wrapper;
+			drag.target = wrapper;
 			const rect = wrapper.getBoundingClientRect();
 			const isTop = e.clientY < rect.top + rect.height / 2;
 			wrapper.classList.toggle("drop-before", isTop);
@@ -2409,14 +2748,16 @@
 
 		container.addEventListener("dragleave", (e) => {
 			if (!container.contains(e.relatedTarget)) {
-				state._dropTarget?.classList.remove("drop-before", "drop-after");
-				state._dropTarget = null;
+				drag.target?.classList.remove("drop-before", "drop-after");
+				drag.target = null;
 			}
 		});
 
 		container.addEventListener("drop", (e) => {
 			e.preventDefault();
-			const fromId = state._dragId || e.dataTransfer.getData("text/plain");
+			const state = _blockEditors[editorKey];
+			if (!state) return;
+			const fromId = drag.id || e.dataTransfer.getData("text/plain");
 			const wrapper = e.target.closest(".block-wrapper");
 			if (!wrapper || !fromId) return;
 			const toId = wrapper.dataset.blockId;
@@ -2432,6 +2773,7 @@
 			state.blocks.splice(before ? toIdx : toIdx + 1, 0, moved);
 			_renderBlockList(editorKey, state);
 			_syncBlocks(state);
+			_scheduleAutosave(editorKey);
 		});
 	}
 
@@ -2443,14 +2785,23 @@
 		const menu = document.createElement("div");
 		menu.id = "block-bubble-menu";
 		menu.className = "block-bubble-menu";
+		// data-attributes + one delegated listener — inline on*= handlers are
+		// silently blocked by the nonce CSP (script-src without 'unsafe-inline').
 		menu.innerHTML = `
-            <button type="button" onmousedown="event.preventDefault();insertMarkdownBlock('${blockId}','**','**')" title="Fett"><strong>B</strong></button>
-            <button type="button" onmousedown="event.preventDefault();insertMarkdownBlock('${blockId}','*','*')" title="Kursiv"><em>I</em></button>
-            <button type="button" onmousedown="event.preventDefault();insertMarkdownBlock('${blockId}','~~','~~')" title="Durchgestrichen"><s>S</s></button>
-            <button type="button" onmousedown="event.preventDefault();insertMarkdownBlock('${blockId}','[','](url)')" title="Link">↗</button>
+            <button type="button" data-md-before="**" data-md-after="**" title="${escapeHtml(i18n.t("bubble.bold"))}"><strong>B</strong></button>
+            <button type="button" data-md-before="*" data-md-after="*" title="${escapeHtml(i18n.t("bubble.italic"))}"><em>I</em></button>
+            <button type="button" data-md-before="~~" data-md-after="~~" title="${escapeHtml(i18n.t("bubble.strikethrough"))}"><s>S</s></button>
+            <button type="button" data-md-before="[" data-md-after="](url)" title="${escapeHtml(i18n.t("bubble.link"))}">↗</button>
             <span class="bubble-sep"></span>
-            <button type="button" onmousedown="event.preventDefault();insertMarkdownBlock('${blockId}','## ','')" title="H2">H2</button>
-            <button type="button" onmousedown="event.preventDefault();insertMarkdownBlock('${blockId}','### ','')" title="H3">H3</button>`;
+            <button type="button" data-md-before="## " data-md-after="" title="H2">H2</button>
+            <button type="button" data-md-before="### " data-md-after="" title="H3">H3</button>`;
+		menu.addEventListener("mousedown", (e) => {
+			const btn = e.target.closest("button[data-md-before]");
+			if (!btn) return;
+			// Keep focus (and the selection) in the textarea
+			e.preventDefault();
+			insertMarkdownBlock(blockId, btn.dataset.mdBefore, btn.dataset.mdAfter);
+		});
 		document.body.appendChild(menu);
 		const mRect = menu.getBoundingClientRect();
 		const top = Math.max(8, rect.top + window.scrollY - mRect.height - 6);
@@ -2536,27 +2887,62 @@
 		document.body.appendChild(picker);
 		picker.style.top = rect.bottom + window.scrollY + 4 + "px";
 		picker.style.left = rect.left + window.scrollX + "px";
+
+		const pick = (type) => {
+			ta.value =
+				ta.value.substring(0, slashPos - 1) + ta.value.substring(slashPos);
+			const state = _blockEditors[editorKey];
+			if (!state) return;
+			_collectFromDom(state);
+			const idx = state.blocks.findIndex((b) => b.id === blockId);
+			const insertIdx = idx >= 0 ? idx + 1 : state.blocks.length;
+			const newBlock = makeBlock(type);
+			state.blocks.splice(insertIdx, 0, newBlock);
+			_renderBlockList(editorKey, state);
+			_syncBlocks(state);
+			_scheduleAutosave(editorKey);
+			_hideSlashPicker();
+			setTimeout(() => {
+				const card = document.getElementById(`block-card-${newBlock.id}`);
+				card?.querySelector("textarea,input:not([type=hidden])")?.focus();
+			}, 40);
+		};
+
 		picker.querySelectorAll("button").forEach((btn) => {
 			btn.addEventListener("mousedown", (e) => {
 				e.preventDefault();
-				ta.value =
-					ta.value.substring(0, slashPos - 1) + ta.value.substring(slashPos);
-				const state = _blockEditors[editorKey];
-				if (!state) return;
-				_collectFromDom(state);
-				const idx = state.blocks.findIndex((b) => b.id === blockId);
-				const insertIdx = idx >= 0 ? idx + 1 : state.blocks.length;
-				const newBlock = makeBlock(btn.dataset.type);
-				state.blocks.splice(insertIdx, 0, newBlock);
-				_renderBlockList(editorKey, state);
-				_syncBlocks(state);
-				_hideSlashPicker();
-				setTimeout(() => {
-					const card = document.getElementById(`block-card-${newBlock.id}`);
-					card?.querySelector("textarea,input:not([type=hidden])")?.focus();
-				}, 40);
+				pick(btn.dataset.type);
 			});
 		});
+
+		// Keyboard navigation — focus stays in the textarea, so intercept keys
+		// there: ↑/↓ move the highlight, Enter picks, Escape closes.
+		const items = [...picker.querySelectorAll(".slash-picker-item")];
+		let activeIdx = 0;
+		const setActive = (i) => {
+			activeIdx = (i + items.length) % items.length;
+			items.forEach((el, n) => el.classList.toggle("active", n === activeIdx));
+			items[activeIdx].scrollIntoView({ block: "nearest" });
+		};
+		setActive(0);
+		const keyHandler = (e) => {
+			if (e.key === "ArrowDown") {
+				e.preventDefault();
+				setActive(activeIdx + 1);
+			} else if (e.key === "ArrowUp") {
+				e.preventDefault();
+				setActive(activeIdx - 1);
+			} else if (e.key === "Enter") {
+				e.preventDefault();
+				pick(items[activeIdx].dataset.type);
+			} else if (e.key === "Escape") {
+				e.preventDefault();
+				_hideSlashPicker();
+			}
+		};
+		ta.addEventListener("keydown", keyHandler);
+		picker._cleanup = () => ta.removeEventListener("keydown", keyHandler);
+
 		const close = (e) => {
 			if (!picker.contains(e.target)) {
 				_hideSlashPicker();
@@ -2567,15 +2953,40 @@
 	}
 
 	function _hideSlashPicker() {
-		document.getElementById("slash-picker")?.remove();
+		const picker = document.getElementById("slash-picker");
+		if (picker) {
+			picker._cleanup?.();
+			picker.remove();
+		}
 	}
 
 	// ── Inline Block Helpers ──────────────────────────────────────────────────
 
 	window.autoGrow = (ta) => {
+		if (SUPPORTS_FIELD_SIZING) return;
 		ta.style.height = "auto";
-		ta.style.height = ta.scrollHeight + "px";
+		// scrollHeight excludes the border; offsetHeight - clientHeight adds it
+		// back so bordered form textareas don't stay 2px short (scrollbar flicker).
+		ta.style.height =
+			ta.scrollHeight + (ta.offsetHeight - ta.clientHeight) + "px";
 	};
+
+	// Fallback auto-grow for regular form textareas in browsers without CSS
+	// field-sizing (the primary path lives in admin.css). Delegated because
+	// forms re-render constantly; focusin fixes fields that start out clipped.
+	if (!SUPPORTS_FIELD_SIZING) {
+		const growFormTextarea = (e) => {
+			const t = e.target;
+			if (
+				t instanceof HTMLTextAreaElement &&
+				t.closest(".form-field, .editor-field, .form-group, .config-field")
+			) {
+				autoGrow(t);
+			}
+		};
+		document.addEventListener("input", growFormTextarea);
+		document.addEventListener("focusin", growFormTextarea);
+	}
 
 	window.setHeadingLevel = (blockId, level, btn) => {
 		const sel = document.getElementById(`block-level-${blockId}`);
@@ -2629,7 +3040,7 @@
 		_collectFromDom(state);
 		el.innerHTML = state.blocks.length
 			? `<div class="blocks-content">${blocksToHtml(state.blocks)}</div>`
-			: '<p class="preview-empty-state">Noch kein Inhalt zum Anzeigen.</p>';
+			: `<p class="preview-empty-state">${escapeHtml(i18n.t("block.preview_no_content"))}</p>`;
 	}
 
 	function _schedulePreviewUpdate(editorKey) {
@@ -2751,7 +3162,7 @@
                 <div class="modal">
                     <div class="modal-header">
                         <h3>Create New Page</h3>
-                        <button class="modal-close" data-action="closeModal"&times;</button>
+                        <button class="modal-close" data-action="closeModal">&times;</button>
                     </div>
                     <div class="modal-body">
                         <div class="editor-field">
@@ -2764,8 +3175,8 @@
                         </div>
                     </div>
                     <div class="modal-footer">
-                        <button class="btn btn-outline" data-action="closeModal"Cancel</button>
-                        <button class="btn btn-primary" data-action="createPage"Create</button>
+                        <button class="btn btn-outline" data-action="closeModal">Cancel</button>
+                        <button class="btn btn-primary" data-action="createPage">Create</button>
                     </div>
                 </div>
             </div>`,
@@ -2829,7 +3240,12 @@
 		const formSchema = currentPage?.formSchema ?? {};
 
 		if (Object.keys(formSchema).length > 0) {
-			// Blueprint-driven save: collect from form via FormData
+			// Blueprint-driven save: collect from form via FormData.
+			// Blocks fields live in editor state — flush them into their hidden
+			// inputs first, same as saveEntry does.
+			Object.entries(_blockEditors).forEach(([key, state]) => {
+				if (key !== "__page__") _collectFromDom(state);
+			});
 			const form = document.getElementById("entry-form");
 			const fd = new FormData(form);
 			const payload = Object.fromEntries(fd.entries());
@@ -3040,7 +3456,7 @@
                 <div class="modal" style="max-width:400px;">
                     <div class="modal-header">
                         <h3>Create New Folder</h3>
-                        <button class="modal-close" data-action="closeCreateFolderModal"&times;</button>
+                        <button class="modal-close" data-action="closeCreateFolderModal">&times;</button>
                     </div>
                     <div class="modal-body">
                         <div class="form-field">
@@ -3057,8 +3473,8 @@
 												}
                     </div>
                     <div class="modal-footer">
-                        <button class="btn btn-outline" data-action="closeCreateFolderModal"Cancel</button>
-                        <button class="btn btn-primary" data-action="createFolder"Create Folder</button>
+                        <button class="btn btn-outline" data-action="closeCreateFolderModal">Cancel</button>
+                        <button class="btn btn-primary" data-action="createFolder">Create Folder</button>
                     </div>
                 </div>
             </div>`,
@@ -3098,10 +3514,28 @@
 	};
 
 	// ── Drag and Drop Upload ───────────────────────────────────
+	// Named distinctly from the blueprint field-reordering initDragAndDrop()
+	// further below — two functions sharing that name in this scope meant the
+	// second declaration silently won and this one never ran.
 
-	function initDragAndDrop() {
+	function initFileDragAndDrop() {
 		const dropZone = document.getElementById("file-drop-zone");
 		if (!dropZone) return;
+
+		// CSP blocks inline onchange="" attributes, so the file input's change
+		// event (native file picker, opened via the dropzone's click handler)
+		// is wired up here instead.
+		const fileInput = document.getElementById("file-upload-input");
+		if (fileInput) {
+			fileInput.addEventListener("change", handleFileUpload);
+		}
+
+		const selectAll = document.getElementById("select-all-files");
+		if (selectAll) {
+			selectAll.addEventListener("change", () =>
+				toggleSelectAllFiles(selectAll.checked),
+			);
+		}
 
 		const handleDragOver = (e) => {
 			e.preventDefault();
@@ -3185,10 +3619,10 @@
 		actionsDiv.insertAdjacentHTML(
 			"beforeend",
 			`
-            <button class="btn-copy" data-action="confirmRename" data-params='{"raw":"${escapeHtml(currentName)}", "${escapeHtml(currentName)}"}" title="Save"
+            <button class="btn-copy" data-action="confirmRename" data-params='{"raw":"${escapeHtml(currentName)}"}' title="Save">
                 ${icon("check", 18)}
             </button>
-            <button class="btn-icon btn-danger" data-action="cancelRename" data-params='{"raw":"${escapeHtml(currentName)}"}' title="Cancel"
+            <button class="btn-icon btn-danger" data-action="cancelRename" data-params='{"raw":"${escapeHtml(currentName)}"}' title="Cancel">
                 ${icon("x", 18)}
             </button>`,
 		);
@@ -3256,9 +3690,13 @@
 		const nameEl = folderEl.querySelector(".file-name");
 		if (!nameEl) return;
 
-		nameEl.innerHTML = `<input type="text" class="rename-input" id="folder-rename-input" value="${escapeHtml(currentName)}" onkeydown="handleFolderRenameKey(event, '${escapeHtml(folderPath)}')">`;
+		nameEl.innerHTML = `<input type="text" class="rename-input" id="folder-rename-input" value="${escapeHtml(currentName)}">`;
 		const input = folderEl.querySelector("#folder-rename-input");
 		if (input) {
+			// Bound directly (not inline onkeydown= — the CSP blocks those).
+			input.addEventListener("keydown", (e) =>
+				handleFolderRenameKey(e, folderPath),
+			);
 			input.focus();
 			input.select();
 		}
@@ -3266,8 +3704,8 @@
 		const actionsEl = folderEl.querySelector(".folder-actions");
 		if (actionsEl) {
 			actionsEl.innerHTML = `
-                <button class="btn btn-sm btn-primary" data-action="confirmFolderRename" data-params='{"raw":"${escapeHtml(folderPath)}"}'Save</button>
-                <button class="btn btn-sm btn-outline" data-action="router.navigate" data-url="/files${parentDir ? "?subdir=" + encodeURIComponent(parentDir) : ""}">Cancel</button>
+                <button class="btn btn-sm btn-primary" data-action="confirmFolderRename" data-params='{"raw":"${escapeHtml(folderPath)}"}'>Save</button>
+                <button class="btn btn-sm btn-outline" data-action="router.navigate" data-params='{"url":"/files${parentDir ? "?subdir=" + encodeURIComponent(parentDir) : ""}"}'>Cancel</button>
             `;
 		}
 	};
@@ -3391,9 +3829,9 @@
 				return;
 			}
 			let fileActionsHtml = `<span class="bulk-count">${selectedFiles.length} selected</span>`;
-			fileActionsHtml += `<button data-action="bulkCopyUrls"Copy URLs</button>`;
+			fileActionsHtml += `<button data-action="bulkCopyUrls">Copy URLs</button>`;
 			if (store.can("file.delete")) {
-				fileActionsHtml += `<button class="bulk-danger" data-action="bulkDeleteFiles"Delete Selected</button>`;
+				fileActionsHtml += `<button class="bulk-danger" data-action="bulkDeleteFiles">Delete Selected</button>`;
 			}
 			fileBar.innerHTML = fileActionsHtml;
 		}
@@ -3410,11 +3848,11 @@
 			entryBar.className = "bulk-entry-actions active";
 			let entryActionsHtml = `<span class="bulk-count">${selectedEntries.length} selected</span>`;
 			if (store.can("entry.edit")) {
-				entryActionsHtml += `<button data-action="bulkPublishEntries"Publish Selected</button>
-            <button data-action="bulkUnpublishEntries"Unpublish Selected</button>`;
+				entryActionsHtml += `<button data-action="bulkPublishEntries">Publish Selected</button>
+            <button data-action="bulkUnpublishEntries">Unpublish Selected</button>`;
 			}
 			if (store.can("entry.delete")) {
-				entryActionsHtml += `<button class="bulk-danger" data-action="bulkDeleteEntries"Delete Selected</button>`;
+				entryActionsHtml += `<button class="bulk-danger" data-action="bulkDeleteEntries">Delete Selected</button>`;
 			}
 			entryBar.innerHTML = entryActionsHtml;
 		}
@@ -3473,12 +3911,14 @@
 
 	window.clearBulkSelection = () => {
 		window._selectedFiles = [];
-		document.querySelector(".bulk-action-bar")?.remove();
-		document.querySelectorAll(".file-checkbox.checked").forEach((cb) => {
-			cb.classList.remove("checked");
-			cb.querySelector("input")?.forEach?.((i) => (i.checked = false));
-		});
-		const selectAll = document.getElementById("select-all-checkbox");
+		// Empty, don't remove — the container is rendered once with the files
+		// view and must survive for the next selection.
+		const bar = document.querySelector(".bulk-action-bar");
+		if (bar) bar.innerHTML = "";
+		document
+			.querySelectorAll(".file-checkbox:checked")
+			.forEach((cb) => (cb.checked = false));
+		const selectAll = document.getElementById("select-all-files");
 		if (selectAll) selectAll.checked = false;
 	};
 
@@ -3682,7 +4122,7 @@
                 <div class="modal" style="max-width:600px;">
                     <div class="modal-header">
                         <h3>Create New Collection</h3>
-                        <button class="modal-close" data-action="closeCollectionWizard"&times;</button>
+                        <button class="modal-close" data-action="closeCollectionWizard">&times;</button>
                     </div>
                     <div class="modal-body">
                         <div class="wizard-steps">
@@ -3696,8 +4136,8 @@
                         </div>
                     </div>
                     <div class="modal-footer">
-                        <button class="btn btn-outline" data-action="closeCollectionWizard"Cancel</button>
-                        <button class="btn btn-primary" id="wizard-next-btn" data-action="wizardNext"Next</button>
+                        <button class="btn btn-outline" data-action="closeCollectionWizard">Cancel</button>
+                        <button class="btn btn-primary" id="wizard-next-btn" data-action="wizardNext">Next</button>
                     </div>
                 </div>
             </div>`,
@@ -3709,7 +4149,7 @@
             <h4>Step 1: Basic Info</h4>
             <div class="form-field">
                 <label for="wizard-col-name">Name (slug) <span class="required">*</span></label>
-                <input type="text" id="wizard-col-name" value="${escapeHtml(collectionWizardState.name)}" placeholder="${i18n.t("collection.wizard_name")}" aria-describedby="wizard-col-name-help" oninput="collectionWizardState.name = this.value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-')">
+                <input type="text" id="wizard-col-name" value="${escapeHtml(collectionWizardState.name)}" placeholder="${i18n.t("collection.wizard_name")}" aria-describedby="wizard-col-name-help" data-action-input="wizardColNameChanged">
                 <div class="help-text" id="wizard-col-name-help">Unique identifier using lowercase letters, numbers, hyphens and underscores.</div>
             </div>
             <div class="form-field">
@@ -3743,7 +4183,7 @@
                     <div class="wizard-field-item">
                         <span class="field-type-badge">${escapeHtml(f.type)}</span>
                         <span>${escapeHtml(f.name)}</span>
-                        <button class="btn-icon btn-danger btn-sm" data-action="wizardRemoveField" data-params='{"raw":"${i}"}" title="Remove"
+                        <button class="btn-icon btn-danger btn-sm" data-action="wizardRemoveField" data-params='{"raw":"${i}"}' title="Remove">
                             ${icon("x", 14)}
                         </button>
                     </div>`;
@@ -3754,7 +4194,7 @@
 		const typesGridHtml = fieldTypes
 			.map(
 				(t) => `
-            <div class="field-type-option" data-action="wizardAddField" data-params='{"raw":"${t.type}"}'
+            <div class="field-type-option" data-action="wizardAddField" data-params='{"raw":"${t.type}"}'>
                 <div class="type-name">${t.label}</div>
                 <div class="type-desc">${t.desc}</div>
             </div>`,
@@ -4113,7 +4553,7 @@
                 <div class="modal">
                     <div class="modal-header">
                         <h3>Create New User</h3>
-                        <button class="modal-close" data-action="closeCreateUserModal"&times;</button>
+                        <button class="modal-close" data-action="closeCreateUserModal">&times;</button>
                     </div>
                     <div class="modal-body">
                         <div class="form-field">
@@ -4127,15 +4567,16 @@
                         <div class="form-field">
                             <label>Role</label>
                             <select id="new-user-role">
-                                <option value="user">User</option>
-                                <option value="redakteur">Redakteur</option>
-                                <option value="admin">Admin</option>
+                                <option value="mitarbeiter">Mitarbeiter (nur lesen)</option>
+                                <option value="autor">Autor (erstellen & bearbeiten)</option>
+                                <option value="redakteur">Redakteur (alle Inhalte, kein Struktur-Zugriff)</option>
+                                <option value="admin">Admin (alles)</option>
                             </select>
                         </div>
                     </div>
                     <div class="modal-footer">
-                        <button class="btn btn-outline" data-action="closeCreateUserModal"Cancel</button>
-                        <button class="btn btn-primary" data-action="createUser"Create User</button>
+                        <button class="btn btn-outline" data-action="closeCreateUserModal">Cancel</button>
+                        <button class="btn btn-primary" data-action="createUser">Create User</button>
                     </div>
                 </div>
             </div>`,
@@ -4176,6 +4617,9 @@
 	};
 
 	window.showEditUserModal = (username, role) => {
+		// Map legacy role names from older configs to the canonical set
+		const normalizedRole =
+			{ editor: "autor", user: "mitarbeiter" }[role] || role;
 		contentArea.insertAdjacentHTML(
 			"beforeend",
 			`
@@ -4183,7 +4627,7 @@
                 <div class="modal">
                     <div class="modal-header">
                         <h3>Edit User</h3>
-                        <button class="modal-close" data-action="closeEditUserModal"&times;</button>
+                        <button class="modal-close" data-action="closeEditUserModal">&times;</button>
                     </div>
                     <div class="modal-body">
                         <div class="form-field">
@@ -4197,15 +4641,16 @@
                         <div class="form-field">
                             <label>Role</label>
                             <select id="edit-user-role">
-                                <option value="user" ${role === "user" ? "selected" : ""}>User</option>
-                                <option value="redakteur" ${role === "redakteur" ? "selected" : ""}>Redakteur</option>
-                                <option value="admin" ${role === "admin" ? "selected" : ""}>Admin</option>
+                                <option value="mitarbeiter" ${normalizedRole === "mitarbeiter" ? "selected" : ""}>Mitarbeiter (nur lesen)</option>
+                                <option value="autor" ${normalizedRole === "autor" ? "selected" : ""}>Autor (erstellen & bearbeiten)</option>
+                                <option value="redakteur" ${normalizedRole === "redakteur" ? "selected" : ""}>Redakteur (alle Inhalte, kein Struktur-Zugriff)</option>
+                                <option value="admin" ${normalizedRole === "admin" ? "selected" : ""}>Admin (alles)</option>
                             </select>
                         </div>
                     </div>
                     <div class="modal-footer">
-                        <button class="btn btn-outline" data-action="closeEditUserModal"Cancel</button>
-                        <button class="btn btn-primary" data-action="updateUser" data-params='{"raw":"${escapeHtml(username)}"}'Save Changes</button>
+                        <button class="btn btn-outline" data-action="closeEditUserModal">Cancel</button>
+                        <button class="btn btn-primary" data-action="updateUser" data-params='{"raw":"${escapeHtml(username)}"}'>Save Changes</button>
                     </div>
                 </div>
             </div>`,
@@ -4298,13 +4743,45 @@
 	 * @param {object} [entryData] - Current entry values (null for new entries)
 	 * @returns {string} HTML for the form field
 	 */
+	/**
+	 * Resolve an image field value (URL, absolute path, or bare filename)
+	 * to a displayable src for preview thumbnails.
+	 */
+	function imagePreviewSrc(value) {
+		if (!value || typeof value !== "string") return "";
+		if (/^(https?:)?\/\//.test(value)) return value;
+		const base = window.BASE_URL || "";
+		if (value.startsWith("/")) {
+			// Base-relative Pfade (portables Speicherformat, z. B. /uploads/x.jpg)
+			// fürs Preview präfixen; bereits präfixte Alt-Werte unverändert lassen.
+			return base && !value.startsWith(base + "/") ? base + value : value;
+		}
+		return `${base}/uploads/${value}`;
+	}
+
 	function generateFieldHtml(name, schema, entryData) {
 		// Custom fields live in entryData.fields; well-known fields (title, date…) are at top level
-		const value = entryData
+		let value = entryData
 			? entryData.fields?.[name] !== undefined
 				? entryData.fields[name]
 				: (entryData[name] ?? schema.default ?? "")
 			: (schema.default ?? "");
+		// Resolve dynamic default keywords for date/time fields. Blueprints use
+		// `default: today` (or `now`), but a literal "today" in a <input type="date">
+		// value can't be displayed by the browser and is submitted as an empty
+		// string — which the create endpoint rejects (date is required), making
+		// new entries impossible to save without manually picking a date.
+		if (value === "today" || value === "now") {
+			const now = new Date();
+			const iso = now.toISOString();
+			if (schema.type === "date") {
+				value = iso.slice(0, 10); // YYYY-MM-DD
+			} else if (schema.type === "time") {
+				value = iso.slice(11, 16); // HH:MM
+			} else if (schema.type === "datetime" || schema.type === "datetime-local") {
+				value = iso.slice(0, 16); // YYYY-MM-DDTHH:MM
+			}
+		}
 		const required = schema.required ? "required" : "";
 		const requiredMark = schema.required
 			? '<span class="required">*</span>'
@@ -4404,11 +4881,23 @@
 				const acceptAttr = schema.accept
 					? `accept="${escapeHtml(schema.accept)}"`
 					: "";
+				// formSchema maps 'type' to the input widget ("file"); the semantic
+				// type lives in fieldType (with accept as fallback for old schemas).
+				const isImage =
+					schema.fieldType === "image" ||
+					schema.type === "image" ||
+					(schema.accept || "").startsWith("image/");
+				const previewSrc = isImage && value ? imagePreviewSrc(value) : "";
+				const previewHtml = isImage
+					? `<div class="image-field-preview${previewSrc ? "" : " is-hidden"}" id="field-${escapeHtml(name)}-preview">
+                        <img src="${escapeHtml(previewSrc)}" alt="" loading="lazy">
+                    </div>`
+					: "";
 				inputHtml = `
                     <div class="file-input-wrapper">
-                        <input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" class="file-input" value="${escapeHtml(value)}" ${placeholder || 'placeholder="URL or filename"'} ${readonly} ${acceptAttr} ${ariaInvalid}>
-                        <button type="button" class="btn btn-sm btn-outline" data-action="browseFiles" data-params='{"raw":"${escapeHtml(name)}"}'Browse</button>
-                    </div>`;
+                        <input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" class="file-input" value="${escapeHtml(value)}" ${placeholder || 'placeholder="URL or filename"'} ${readonly} ${acceptAttr} ${ariaInvalid}${isImage ? ` data-action-input="updateImageFieldPreview" data-params='{"raw":"${escapeHtml(name)}"}'` : ""}>
+                        <button type="button" class="btn btn-sm btn-outline" data-action="browseFiles" data-params='{"raw":"${escapeHtml(name)}"}'>Browse</button>
+                    </div>${previewHtml}`;
 				break;
 			}
 
@@ -4441,7 +4930,7 @@
                         <div class="structure-blocks" id="${structureId}-blocks" data-structure-fields="${fieldsJson}">
                             ${structureValue.map((block, i) => renderStructureBlock(name, structureFields, block, i)).join("")}
                         </div>
-                        <button type="button" class="structure-add-btn" data-action="addStructureBlock" data-params='{"raw":"${escapeHtml(name)}", "${structureId}"}"
+                        <button type="button" class="structure-add-btn" data-action="addStructureBlock" data-params='{"fieldName":"${escapeHtml(name)}","structureId":"${structureId}"}'>
                             + Add Block
                         </button>
                     </div>`;
@@ -4521,9 +5010,90 @@
 		return formFieldsHtml;
 	}
 
+	/**
+	 * A field belongs in the main content column if it's one of the long-form
+	 * body types; everything else (status, date, tags, image, short text, ...)
+	 * is metadata and belongs in the sidebar.
+	 */
+	function isMainContentField(schema) {
+		// Blueprint.php normalizes type:"markdown" into type:"textarea" with
+		// editor:"markdown" for the client — check both forms.
+		return (
+			["blocks", "markdown", "structure"].includes(schema.type) ||
+			schema.editor === "markdown"
+		);
+	}
+
+	/**
+	 * Same grouping logic as generateFieldsHtml(), but splits the result into
+	 * a main-content column and a metadata sidebar. "title" always stays in
+	 * main (the caller renders it first, outside either bucket); everything
+	 * else is routed by isMainContentField(). Sections are kept intact and
+	 * placed in whichever bucket contains their fields — if a section has
+	 * fields in both, the section renders once per bucket with only the
+	 * fields that belong there.
+	 */
+	function generateFieldsHtmlSplit(formSchema, data) {
+		if (!formSchema || Object.keys(formSchema).length === 0) {
+			return { main: "", sidebar: "" };
+		}
+
+		const fields = Object.entries(formSchema);
+		let mainHtml = "";
+		let sidebarHtml = "";
+		let currentSection = null;
+		let sectionFields = { main: "", sidebar: "" };
+
+		const closeSection = () => {
+			if (currentSection) {
+				["main", "sidebar"].forEach((bucket) => {
+					if (!sectionFields[bucket]) return;
+					const html = `
+                    <div class="form-section">
+                        <div class="form-section-header">
+                            <h3>${escapeHtml(currentSection.label || currentSection.name)}</h3>
+                            ${currentSection.help ? `<p class="form-section-description">${escapeHtml(currentSection.help)}</p>` : ""}
+                        </div>
+                        <div class="form-section-fields form-grid">
+                            ${sectionFields[bucket]}
+                        </div>
+                    </div>`;
+					if (bucket === "main") mainHtml += html;
+					else sidebarHtml += html;
+				});
+				sectionFields = { main: "", sidebar: "" };
+				currentSection = null;
+			}
+		};
+
+		fields.forEach(([name, schema]) => {
+			if (schema.type === "section") {
+				closeSection();
+				currentSection = schema;
+				return;
+			}
+			if (name === "title") return; // rendered separately, at the top of main
+
+			const bucket = isMainContentField(schema) ? "main" : "sidebar";
+			const html = generateFieldHtml(name, schema, data);
+			if (currentSection) {
+				sectionFields[bucket] += html;
+			} else if (bucket === "main") {
+				mainHtml += html;
+			} else {
+				sidebarHtml += html;
+			}
+		});
+
+		closeSection();
+
+		return { main: mainHtml, sidebar: sidebarHtml };
+	}
+
 	// Expose globally for component scripts (entryEditor.js)
 	window.generateFieldHtml = generateFieldHtml;
 	window.generateFieldsHtml = generateFieldsHtml;
+	window.generateFieldsHtmlSplit = generateFieldsHtmlSplit;
 
 	// ── Collection Routes ────────────────────────────────────
 
@@ -4571,8 +5141,8 @@
 
 		let html = `
             <div class="page-list-header">
-                <h3>All Collections (${collections.length})</h3>
-                ${store.can("collection.create") ? '<button class="btn btn-primary" data-action="showCreateCollectionModal">New Collection</button>' : ""}
+                <h3 data-i18n="heading.all_collections" data-i18n-params='{"count":${collections.length}}'>${escapeHtml(i18n.t("heading.all_collections", { count: collections.length }))}</h3>
+                ${store.can("collection.create") ? `<button class="btn btn-primary" data-action="showCreateCollectionModal">${escapeHtml(i18n.t("collection.new_collection"))}</button>` : ""}
             </div>
             <div class="collection-grid">`;
 
@@ -4580,8 +5150,8 @@
 			html += `
                 <div class="empty-state">
                     ${icon("align-justify", 48)}
-                    <h3>No collections yet</h3>
-                    <p>Create a collection to organize your content entries like news, events, or portfolio items.</p>
+                    <h3 data-i18n="heading.no_collections">${escapeHtml(i18n.t("heading.no_collections"))}</h3>
+                    <p data-i18n="heading.no_collections_desc">${escapeHtml(i18n.t("heading.no_collections_desc"))}</p>
                 </div>`;
 		} else {
 			collections.forEach((col) => {
@@ -4625,7 +5195,7 @@
 
 		const renderTranslationsColumnHeader = () => {
 			if (locales.length <= 1) return "";
-			return "<th>Translations</th>";
+			return `<th>${escapeHtml(i18n.t("translations"))}</th>`;
 		};
 
 		const renderTranslationsBadges = (entry) => {
@@ -4640,25 +5210,26 @@
 						const exists = trans.exists === true;
 						const isOutdated = trans.is_outdated === true;
 						const pct = trans.completion_percent ?? 0;
+						const label = `${locale.name} (${locale.code})`;
 						let indicator, badgeClass, statusText;
 						if (isOutdated) {
 							indicator = "⚠";
 							badgeClass = "outdated";
-							statusText = `${locale.name} (${locale.code}) — Veraltet`;
+							statusText = `${label} — ${i18n.t("locale.status_outdated")}`;
 						} else if (exists && pct === 100) {
 							indicator = "●";
 							badgeClass = "translated";
-							statusText = `${locale.name} (${locale.code}) — Translated`;
+							statusText = `${label} — ${i18n.t("locale.status_translated")}`;
 						} else if (exists && pct > 0) {
 							indicator = "◆";
 							badgeClass = "in-progress";
-							statusText = `${locale.name} (${locale.code}) — ${pct}% complete`;
+							statusText = `${label} — ${i18n.t("translation.percent_complete", { pct })}`;
 						} else {
 							indicator = "○";
 							badgeClass = "missing";
-							statusText = `${locale.name} (${locale.code}) — Not translated`;
+							statusText = `${label} — ${i18n.t("locale.status_missing")}`;
 						}
-						return `<span class="translation-badge ${badgeClass}" title="${escapeHtml(statusText)}" data-action="switchEntryLocale" data-params='{"name":"${escapeHtml(name)}","locale":"${locale.code}"}'}")}','${locale.code}')"${indicator}</span>`;
+						return `<span class="translation-badge ${badgeClass}" title="${escapeHtml(statusText)}" data-action="switchEntryLocale" data-params='{"collectionName":"${escapeHtml(name)}","entryId":"${escapeHtml(entry.base_id || entry.slug || entry.id || "")}","targetLocale":"${locale.code}"}'>${indicator}</span>`;
 					})
 					.join("") +
 				"</div>"
@@ -4669,7 +5240,7 @@
 			const entriesList = store.get("entries") || [];
 			const colspan = 5 + (locales.length > 1 ? 1 : 0);
 			if (entriesList.length === 0) {
-				return `<tr><td colspan="${colspan}" class="text-center">No entries yet. Create your first entry!</td></tr>`;
+				return `<tr><td colspan="${colspan}" class="text-center">${escapeHtml(i18n.t("collection.no_entries"))}</td></tr>`;
 			}
 			let tableHtml = "";
 			entriesList.forEach((entry) => {
@@ -4677,26 +5248,30 @@
 				const date = entry.date || "";
 				const status = entry.status || "draft";
 				const entryId = entry.base_id || entry.slug || entry.id || "";
+				const thumbSrc = imagePreviewSrc(entry.image || "");
+				const thumbHtml = thumbSrc
+					? `<img class="entry-thumb" src="${escapeHtml(thumbSrc)}" alt="" loading="lazy">`
+					: "";
 				tableHtml += `
                     <tr>
-                        <td><input type="checkbox" class="entry-checkbox" data-entry-id="${escapeHtml(entryId)}" onchange="toggleEntrySelection('${escapeHtml(entryId)}', this.checked)"></td>
+                        <td><input type="checkbox" class="entry-checkbox" data-entry-id="${escapeHtml(entryId)}" data-action-change="entryCheckboxChanged" data-params='{"raw":"${escapeHtml(entryId)}"}'></td>
                         <td>
-                            <a href="#/collections/${escapeHtml(name)}/entries/${escapeHtml(entryId)}" class="page-title-link">${escapeHtml(title)}</a>
+                            ${thumbHtml}<a href="#/collections/${escapeHtml(name)}/entries/${escapeHtml(entryId)}" class="page-title-link">${escapeHtml(title)}</a>
                         </td>
                         <td>${escapeHtml(date)}</td>
                         <td><span class="entry-status ${escapeHtml(status)}">${escapeHtml(status)}</span></td>
                         ${locales.length > 1 ? `<td>${renderTranslationsBadges(entry)}</td>` : ""}
                         <td>
                             <div class="page-actions">
-                                ${store.can("entry.edit") ? `<a href="#/collections/${escapeHtml(name)}/entries/${escapeHtml(entryId)}" class="btn btn-sm btn-outline">Edit</a>` : ""}
+                                ${store.can("entry.edit") ? `<a href="#/collections/${escapeHtml(name)}/entries/${escapeHtml(entryId)}" class="btn btn-sm btn-outline">${escapeHtml(i18n.t("action.edit"))}</a>` : ""}
                                 ${
 																	store.can("entry.create")
-																		? `<button class="btn btn-sm btn-outline btn-duplicate" data-action="duplicateEntry" data-params='{"raw":"${escapeHtml(name)}","${escapeHtml(entryId)}"}" title="Duplicate"
+																		? `<button class="btn btn-sm btn-outline btn-duplicate" data-action="duplicateEntry" data-params='{"collectionName":"${escapeHtml(name)}","entryId":"${escapeHtml(entryId)}"}' title="${escapeHtml(i18n.t("action.duplicate"))}">
                                     ${icon("copy", 14)}
                                 </button>`
 																		: ""
 																}
-                                ${store.can("entry.delete") ? `<button class="btn btn-sm btn-danger" data-action="deleteEntry" data-params='{"raw":"${escapeHtml(name)}","${escapeHtml(entryId)}"}"Delete</button>` : ""}
+                                ${store.can("entry.delete") ? `<button class="btn btn-sm btn-danger" data-action="deleteEntry" data-params='{"collectionName":"${escapeHtml(name)}","entryId":"${escapeHtml(entryId)}"}'>${escapeHtml(i18n.t("action.delete"))}</button>` : ""}
                             </div>
                         </td>
                     </tr>`;
@@ -4707,7 +5282,7 @@
 		let html = `
             <div class="page-list-header">
                 <div>
-                    <button class="btn btn-outline" data-action="router.navigate"← Collections</button>
+                    <button class="btn btn-outline" data-action="router.navigate" data-params='{"url":"/collections"}'>${escapeHtml(i18n.t("collection.back_to_collections"))}</button>
                     <h3 style="display:inline;margin-left:1rem;">${escapeHtml(collection.name || name)}</h3>
                 </div>
                 <div style="display:flex;gap:.5rem;align-items:center;">
@@ -4715,19 +5290,19 @@
 											store.can("collection.edit")
 												? `<a href="#/collections/${escapeHtml(name)}/blueprint" class="btn btn-outline">
                         ${icon("align-justify", 14)}
-                        Blueprint
+                        ${escapeHtml(i18n.t("collection.blueprint_link"))}
                     </a>`
 												: ""
 										}
-                    ${locales.length > 1 && store.can("collection.view") ? `<a href="#/collections/${escapeHtml(name)}/translations" class="btn btn-outline">Translations</a>` : ""}
-                    ${store.can("entry.create") ? `<a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-primary">+ New Entry</a>` : ""}
-                    <select class="sort-select" id="entry-sort-select" onchange="sortEntries('${escapeHtml(name)}', this.value)">
-                        <option value="date-desc">Date (Newest)</option>
-                        <option value="date-asc">Date (Oldest)</option>
-                        <option value="title-asc">Title (A-Z)</option>
-                        <option value="title-desc">Title (Z-A)</option>
-                        <option value="status-asc">Status (A-Z)</option>
-                        <option value="status-desc">Status (Z-A)</option>
+                    ${locales.length > 1 && store.can("collection.view") ? `<a href="#/collections/${escapeHtml(name)}/translations" class="btn btn-outline">${escapeHtml(i18n.t("translations"))}</a>` : ""}
+                    ${store.can("entry.create") ? `<a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-primary">${escapeHtml(i18n.t("collection.new_entry"))}</a>` : ""}
+                    <select class="sort-select" id="entry-sort-select" data-action-change="entrySortChanged" data-params='{"raw":"${escapeHtml(name)}"}'>
+                        <option value="date-desc">${escapeHtml(i18n.t("entry.sort.date_desc"))}</option>
+                        <option value="date-asc">${escapeHtml(i18n.t("entry.sort.date_asc"))}</option>
+                        <option value="title-asc">${escapeHtml(i18n.t("entry.sort.title_asc"))}</option>
+                        <option value="title-desc">${escapeHtml(i18n.t("entry.sort.title_desc"))}</option>
+                        <option value="status-asc">${escapeHtml(i18n.t("entry.sort.status_asc"))}</option>
+                        <option value="status-desc">${escapeHtml(i18n.t("entry.sort.status_desc"))}</option>
                     </select>
                 </div>
             </div>
@@ -4735,12 +5310,12 @@
             <table class="entry-table">
                 <thead>
                     <tr>
-                        <th style="width:36px;"><input type="checkbox" id="select-all-entries" onchange="toggleSelectAllEntries(this.checked)"></th>
-                        <th>Title</th>
-                        <th>Date</th>
-                        <th>Status</th>
+                        <th style="width:36px;"><input type="checkbox" id="select-all-entries" data-action-change="selectAllEntriesChanged"></th>
+                        <th>${escapeHtml(i18n.t("table.title"))}</th>
+                        <th>${escapeHtml(i18n.t("table.date"))}</th>
+                        <th>${escapeHtml(i18n.t("table.status"))}</th>
                         ${renderTranslationsColumnHeader()}
-                        <th>Actions</th>
+                        <th>${escapeHtml(i18n.t("table.actions"))}</th>
                     </tr>
                 </thead>
                 <tbody id="entries-tbody">
@@ -4808,6 +5383,12 @@
 		document
 			.getElementById("save-entry-btn")
 			?.addEventListener("click", () => saveEntry(name, ""));
+		// Replaces the old inline onsubmit="return false" (CSP blocks inline
+		// handlers) — without this, pressing Enter in a field would submit the
+		// form natively and reload the page.
+		document
+			.getElementById("entry-form")
+			?.addEventListener("submit", (e) => e.preventDefault());
 		captureFormSnapshot();
 	});
 
@@ -4850,12 +5431,24 @@
 				);
 				initAllEntryBlockFields();
 
-				// Slug auto-generation from title field
-				_slugManuallyEdited = false;
+				// Slug auto-generation from title field.
+				// For an EXISTING entry the slug is already established and drives the
+				// filename (and the entry's URL/ID). Auto-regenerating it from the title
+				// on every keystroke would silently rename the file on save — orphaning
+				// locale translation files and breaking permalinks. So treat the slug as
+				// "manually set" from the start: it only changes if the editor edits the
+				// slug field itself.
+				_slugManuallyEdited = true;
 				const titleField = document.getElementById("field-title");
 				const slugField = document.getElementById("field-slug");
 
 				if (titleField && slugField) {
+					// If the entry somehow has no slug yet, allow auto-generation until
+					// the user touches the slug field.
+					if (slugField.value.trim() === "") {
+						_slugManuallyEdited = false;
+					}
+
 					// Track manual edits to slug field
 					slugField.addEventListener("focus", () => {
 						_slugManuallyEdited = true;
@@ -4864,7 +5457,7 @@
 						_slugManuallyEdited = true;
 					});
 
-					// Auto-generate slug from title
+					// Auto-generate slug from title (only when slug was never set)
 					titleField.addEventListener("input", () => {
 						if (!_slugManuallyEdited) {
 							const autoSlug = generateSlug(titleField.value);
@@ -4878,6 +5471,12 @@
 				document
 					.getElementById("save-entry-btn")
 					?.addEventListener("click", () => saveEntry(name, saveId));
+				// Replaces the old inline onsubmit="return false" (CSP blocks inline
+				// handlers) — without this, pressing Enter in a field would submit
+				// the form natively and reload the page.
+				document
+					.getElementById("entry-form")
+					?.addEventListener("submit", (e) => e.preventDefault());
 				captureFormSnapshot();
 
 				// Show "Copy from Default" button when editing a non-default locale translation
@@ -4921,8 +5520,8 @@
 				const currentLocale = store.get("currentLocale") || "en";
 				contentArea.innerHTML = `
                 <div class="empty-state">
-                    <p>No translation exists for <strong>${escapeHtml(currentLocale)}</strong>.</p>
-                    ${store.can("entry.create") ? `<button class="btn btn-primary" data-action="createEntryTranslationFromEditor" data-params='{"raw":"${escapeHtml(name)}", "${escapeHtml(entryId)}", "${escapeHtml(currentLocale)}"}"Create translation</button>` : ""}
+                    <p>${escapeHtml(i18n.t("translation.none_for_locale", { locale: currentLocale }))}</p>
+                    ${store.can("entry.create") ? `<button class="btn btn-primary" data-action="createEntryTranslationFromEditor" data-params='{"collectionName":"${escapeHtml(name)}","entryId":"${escapeHtml(entryId)}","targetLocale":"${escapeHtml(currentLocale)}"}'>${escapeHtml(i18n.t("translation.create"))}</button>` : ""}
                 </div>`;
 			}
 		},
@@ -4983,104 +5582,6 @@
 		renderCollectionTranslationOverview(name, collection, overview || {});
 	});
 
-	router.register("/translations", async () => {
-		if (!store.can("site.settings")) {
-			pageTitle.textContent = i18n.t("page.access_denied");
-			contentArea.innerHTML =
-				'<p class="text-center">You do not have permission to access the translation dashboard.</p>';
-			return;
-		}
-		setActiveNav("settings");
-		pageTitle.textContent = i18n.t("translation-dashboard-title");
-		setBreadcrumbs([
-			{ label: "Site Settings", href: "/site" },
-			{ label: i18n.t("translation-dashboard-title") },
-		]);
-		showLoading();
-
-		try {
-			const locales = store.get("availableLocales") || [];
-			const localeCodes = locales.map((l) => l.code);
-
-			if (localeCodes.length < 2) {
-				contentArea.innerHTML = `
-                    <div class="translation-dashboard">
-                        <p>${i18n.t("no-missing-keys")}</p>
-                        <p class="text-muted">${i18n.t("compare-locales")} — ${i18n.t("locale-label")}: ${locales.map((l) => l.name).join(", ")}</p>
-                    </div>`;
-				hideLoading();
-				return;
-			}
-
-			const sourceLocale = localeCodes[0];
-			let html = `
-                <div class="translation-dashboard">
-                    <h2>${i18n.t("translation-coverage-title")}</h2>
-                    <div class="translation-stats">`;
-
-			// Fetch diff for each target locale against the source (default) locale
-			const diffs = await Promise.all(
-				localeCodes
-					.slice(1)
-					.map((target) => api.getTranslationDiff(sourceLocale, target)),
-			);
-
-			for (let i = 0; i < diffs.length; i++) {
-				const diff = diffs[i];
-				const target = localeCodes.slice(1)[i];
-				const data = diff?.data || {};
-				const totalKeys = data.total_keys || 0;
-				const translatedKeys = data.translated_keys || 0;
-				const missingKeys = data.missing_keys || [];
-				const coveragePercent = data.coverage_percent || 0;
-				const localeName =
-					locales.find((l) => l.code === target)?.name || target;
-
-				html += `
-                        <div class="translation-stat-card">
-                            <div class="translation-stat-header">
-                                <h3>${escapeHtml(localeName)}</h3>
-                                <span class="coverage-percent">${coveragePercent}%</span>
-                            </div>
-                            <div class="progress-bar" role="progressbar" aria-valuenow="${coveragePercent}" aria-valuemin="0" aria-valuemax="100">
-                                <div class="progress-fill" style="width: ${coveragePercent}%"></div>
-                            </div>
-                            <div class="translation-stat-details">
-                                <span>${i18n.t("total-keys")}: ${totalKeys}</span>
-                                <span>${i18n.t("translated")}: ${translatedKeys}</span>
-                                <span>${i18n.t("missing-translations")}: ${missingKeys.length}</span>
-                            </div>`;
-
-				if (missingKeys.length > 0) {
-					html += `<details class="missing-keys-details">
-                                <summary>Show missing (${missingKeys.length})</summary>
-                                <ul class="missing-keys-list">`;
-					const maxShow = Math.min(missingKeys.length, 20);
-					for (let j = 0; j < maxShow; j++) {
-						html += `<li><code>${escapeHtml(missingKeys[j].key)}</code></li>`;
-					}
-					if (missingKeys.length > maxShow) {
-						html += `<li class="more-keys">... and ${missingKeys.length - maxShow} more</li>`;
-					}
-					html += `</ul>
-                            </details>`;
-				}
-
-				html += `</div>`;
-			}
-
-			html += `
-                    </div>
-                </div>`;
-
-			safeRender(contentArea, html);
-		} catch (err) {
-			contentArea.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_translations", { error: err.message }))}</div>`;
-		} finally {
-			hideLoading();
-		}
-	});
-
 	// ── Collection Translation Overview Renderer ──────────────
 
 	function renderCollectionTranslationOverview(
@@ -5093,11 +5594,19 @@
 		const items = overview.items || [];
 		const coverage = overview.coverage || {};
 
+		// Per-status counts for the filter bar, so editors see at a glance how
+		// much work each bucket holds before clicking through the filters.
+		const statusCounts = { untranslated: 0, outdated: 0, complete: 0 };
+		items.forEach((it) => {
+			const s = it.overall_status || "complete";
+			if (statusCounts[s] !== undefined) statusCounts[s]++;
+		});
+
 		const html = `
             <div class="page-list-header">
                 <div>
-                    <button class="btn btn-outline" data-action="router.navigate"← Back to ${escapeHtml(collection.name || collectionName)}</button>
-                    <h3 style="display:inline;margin-left:1rem;">Translation Overview — ${escapeHtml(collection.name || collectionName)}</h3>
+                    <button class="btn btn-outline" data-action="router.navigate" data-params='{"url":"/collections/${encodeURIComponent(collectionName)}"}'>${escapeHtml(i18n.t("collection.back_to", { name: collection.name || collectionName }))}</button>
+                    <h3 style="display:inline;margin-left:1rem;">${escapeHtml(i18n.t("translation.overview_title", { name: collection.name || collectionName }))}</h3>
                 </div>
                 <div style="display:flex;gap:.5rem;align-items:center;">
                     ${renderBulkCreateDropdown(localeCodes, "entry")}
@@ -5106,7 +5615,7 @@
 
             <!-- Coverage Summary -->
             <div class="translation-coverage-summary">
-                <h4>Coverage by Language</h4>
+                <h4>${escapeHtml(i18n.t("translation.coverage_by_language"))}</h4>
                 <div class="coverage-bars">
                     ${localeCodes
 											.map((code) => {
@@ -5131,11 +5640,11 @@
             
             <!-- Filter Bar -->
             <div class="translation-filter-bar" id="trans-filter-bar">
-                <span class="translation-filter-label">Filter:</span>
-                <button class="btn btn-sm translation-filter-btn active" data-filter="all" data-action="filterTranslationMatrix" data-params='{"raw":"all"}'Alle</button>
-                <button class="btn btn-sm translation-filter-btn" data-filter="untranslated" data-action="filterTranslationMatrix" data-params='{"raw":"untranslated"}'Nicht übersetzt</button>
-                <button class="btn btn-sm translation-filter-btn" data-filter="outdated" data-action="filterTranslationMatrix" data-params='{"raw":"outdated"}'Veraltet</button>
-                <button class="btn btn-sm translation-filter-btn" data-filter="complete" data-action="filterTranslationMatrix" data-params='{"raw":"complete"}'Vollständig</button>
+                <span class="translation-filter-label">${escapeHtml(i18n.t("translation.filter_label"))}</span>
+                <button class="btn btn-sm translation-filter-btn active" data-filter="all" data-action="filterTranslationMatrix" data-params='{"raw":"all"}'>${escapeHtml(i18n.t("translation.filter_all"))} (${items.length})</button>
+                <button class="btn btn-sm translation-filter-btn" data-filter="untranslated" data-action="filterTranslationMatrix" data-params='{"raw":"untranslated"}'>${escapeHtml(i18n.t("locale.status_missing"))} (${statusCounts.untranslated})</button>
+                <button class="btn btn-sm translation-filter-btn" data-filter="outdated" data-action="filterTranslationMatrix" data-params='{"raw":"outdated"}'>${escapeHtml(i18n.t("locale.status_outdated"))} (${statusCounts.outdated})</button>
+                <button class="btn btn-sm translation-filter-btn" data-filter="complete" data-action="filterTranslationMatrix" data-params='{"raw":"complete"}'>${escapeHtml(i18n.t("translation.filter_complete"))} (${statusCounts.complete})</button>
                 <span class="translation-filter-count" id="trans-filter-count"></span>
             </div>
 <!-- Translation Matrix -->
@@ -5143,9 +5652,9 @@
                 <table class="translation-matrix-table">
                     <thead>
                         <tr>
-                            <th style="width:40%">Entry</th>
+                            <th style="width:40%">${escapeHtml(i18n.t("table.title"))}</th>
                             ${localeCodes.map((code) => `<th>${escapeHtml(locales[code]?.name || code)}</th>`).join("")}
-                            <th style="width:120px">Actions</th>
+                            <th style="width:120px">${escapeHtml(i18n.t("table.actions"))}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -5153,7 +5662,9 @@
 													items.length === 0
 														? '<tr><td colspan="' +
 															(localeCodes.length + 2) +
-															'" class="text-center">No entries yet.</td></tr>'
+															'" class="text-center">' +
+															escapeHtml(i18n.t("translation.no_items")) +
+															"</td></tr>"
 														: items
 																.map((item) => {
 																	const translations = item.translations || {};
@@ -5184,25 +5695,25 @@
 																					badgeClass =
 																						"translation-status-badge outdated";
 																					inner = `<span class="translation-checkmark">⚠</span>
-                                                       <button class="btn btn-xs btn-link" data-action="editExistingTranslation" data-params='{"collectionName":"${escapeHtml(collectionName)}","itemSlug":"${escapeHtml(item.slug)}","code":"${code}"}' title="Edit ${escapeHtml(loc.name || code)} — veraltet">Edit</button>`;
+                                                       <button class="btn btn-xs btn-link" data-action="editExistingTranslation" data-params='{"collectionName":"${escapeHtml(collectionName)}","itemSlug":"${escapeHtml(item.slug)}","code":"${code}"}' title="${escapeHtml(i18n.t("translation.edit_locale", { name: loc.name || code }))} — ${escapeHtml(i18n.t("locale.status_outdated"))}">${escapeHtml(i18n.t("translation.edit"))}</button>`;
 																				} else if (exists && pct === 100) {
 																					badgeClass =
 																						"translation-status-badge exists";
 																					inner = `<span class="translation-checkmark">✓</span>
-										                                                       <button class="btn btn-xs btn-link" data-action="editExistingTranslation" data-params='{"collectionName":"${escapeHtml(collectionName)}","itemSlug":"${escapeHtml(item.slug)}","code":"${code}"}' title="Edit ${escapeHtml(loc.name || code)} translation">Edit</button>`;
+										                                                       <button class="btn btn-xs btn-link" data-action="editExistingTranslation" data-params='{"collectionName":"${escapeHtml(collectionName)}","itemSlug":"${escapeHtml(item.slug)}","code":"${code}"}' title="${escapeHtml(i18n.t("translation.edit_locale", { name: loc.name || code }))}">${escapeHtml(i18n.t("translation.edit"))}</button>`;
 																				} else if (exists && pct > 0) {
 																					badgeClass =
 																						"translation-status-badge in-progress";
 																					inner = `<span class="translation-checkmark">◆</span> ${pct}%
-                                                       <button class="btn btn-xs btn-link" data-action="editExistingTranslation" data-params='{"collectionName":"${escapeHtml(collectionName)}","itemSlug":"${escapeHtml(item.slug)}","code":"${code}"}' title="Edit ${escapeHtml(loc.name || code)} translation">Edit</button>`;
+                                                       <button class="btn btn-xs btn-link" data-action="editExistingTranslation" data-params='{"collectionName":"${escapeHtml(collectionName)}","itemSlug":"${escapeHtml(item.slug)}","code":"${code}"}' title="${escapeHtml(i18n.t("translation.edit_locale", { name: loc.name || code }))}">${escapeHtml(i18n.t("translation.edit"))}</button>`;
 																				} else {
 																					badgeClass =
 																						"translation-status-badge missing";
 																					inner = `<span class="translation-dash">—</span>`;
 																				}
 																				const titleAttr = isOutdated
-																					? `${escapeHtml(loc.name || code)} — Veraltet`
-																					: `${escapeHtml(loc.name || code)} — ${exists ? (pct === 100 ? "Translated" : pct + "% complete") : "Not translated"}`;
+																					? `${escapeHtml(loc.name || code)} — ${escapeHtml(i18n.t("locale.status_outdated"))}`
+																					: `${escapeHtml(loc.name || code)} — ${exists ? (pct === 100 ? escapeHtml(i18n.t("locale.status_translated")) : escapeHtml(i18n.t("translation.percent_complete", { pct }))) : escapeHtml(i18n.t("locale.status_missing"))}`;
 																				return `<td class="translation-cell">
                                             <span class="${badgeClass}" title="${titleAttr}">${inner}</span>
                                         </td>`;
@@ -5244,7 +5755,9 @@
 		const countEl = document.getElementById("trans-filter-count");
 		if (countEl) {
 			countEl.textContent =
-				filter === "all" ? `${visible} Einträge` : `${visible} gefunden`;
+				filter === "all"
+					? i18n.t("translation.filter_count_items", { count: visible })
+					: i18n.t("translation.filter_count_found", { count: visible });
 		}
 	}
 	window.filterTranslationMatrix = filterTranslationMatrix;
@@ -5260,8 +5773,8 @@
 		const html = `
             <div class="page-list-header">
                 <div>
-                    <button class="btn btn-outline" data-action="router.navigate"← Back to Pages</button>
-                    <h3 style="display:inline;margin-left:1rem;">Translation Overview — Pages</h3>
+                    <button class="btn btn-outline" data-action="router.navigate" data-params='{"url":"/pages"}'>${escapeHtml(i18n.t("collection.back_to", { name: i18n.t("panel.pages") }))}</button>
+                    <h3 style="display:inline;margin-left:1rem;">${escapeHtml(i18n.t("translation.overview_title", { name: i18n.t("panel.pages") }))}</h3>
                 </div>
                 <div style="display:flex;gap:.5rem;align-items:center;">
                     ${renderBulkCreateDropdown(localeCodes, "page")}
@@ -5270,7 +5783,7 @@
 
             <!-- Coverage Summary -->
             <div class="translation-coverage-summary">
-                <h4>Coverage by Language</h4>
+                <h4>${escapeHtml(i18n.t("translation.coverage_by_language"))}</h4>
                 <div class="coverage-bars">
                     ${localeCodes
 											.map((code) => {
@@ -5297,9 +5810,9 @@
                 <table class="translation-matrix-table">
                     <thead>
                         <tr>
-                            <th style="width:40%">Page</th>
+                            <th style="width:40%">${escapeHtml(i18n.t("table.title"))}</th>
                             ${localeCodes.map((code) => `<th>${escapeHtml(locales[code]?.name || code)}</th>`).join("")}
-                            <th style="width:120px">Actions</th>
+                            <th style="width:120px">${escapeHtml(i18n.t("table.actions"))}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -5307,7 +5820,9 @@
 													items.length === 0
 														? '<tr><td colspan="' +
 															(localeCodes.length + 2) +
-															'" class="text-center">No pages found.</td></tr>'
+															'" class="text-center">' +
+															escapeHtml(i18n.t("translation.no_pages")) +
+															"</td></tr>"
 														: items
 																.map((page) => {
 																	const translations = page.translations || {};
@@ -5324,11 +5839,11 @@
 																				return `<td class="translation-cell">
                                             ${
 																							exists
-																								? `<span class="translation-status-badge exists" title="${escapeHtml(loc.name || code)} translation exists — Click to edit">
+																								? `<span class="translation-status-badge exists" title="${escapeHtml(loc.name || code)} — ${escapeHtml(i18n.t("locale.status_translated"))}">
                                                        <span class="translation-checkmark">✓</span>
-                                                       <button class="btn btn-xs btn-link" data-action="editExistingTranslation" data-params='{"collectionName":"pages","itemSlug":"${escapeHtml(page.slug)}","code":"${code}"}' title="Edit ${escapeHtml(loc.name || code)} translation">Edit</button>
+                                                       <button class="btn btn-xs btn-link" data-action="editExistingTranslation" data-params='{"collectionName":"pages","itemSlug":"${escapeHtml(page.slug)}","code":"${code}"}' title="${escapeHtml(i18n.t("translation.edit_locale", { name: loc.name || code }))}">${escapeHtml(i18n.t("translation.edit"))}</button>
                                                    </span>`
-																								: `<span class="translation-status-badge missing" title="Missing ${escapeHtml(loc.name || code)} translation">
+																								: `<span class="translation-status-badge missing" title="${escapeHtml(loc.name || code)} — ${escapeHtml(i18n.t("locale.status_missing"))}">
                                                        <span class="translation-dash">—</span>
                                                    </span>`
 																						}
@@ -5363,7 +5878,7 @@
 			.join("");
 
 		return `<select class="sort-select" id="bulk-translate-locale">${options}</select>
-                <button class="btn btn-primary" id="bulk-translate-btn" data-action="bulkCreateTranslations" data-params='{"raw":"${type}"}'Create Missing Translations</button>`;
+                <button class="btn btn-primary" id="bulk-translate-btn" data-action="bulkCreateTranslations" data-params='{"raw":"${type}"}'>${escapeHtml(i18n.t("translation.create_missing"))}</button>`;
 	}
 
 	// ── Quick Create Buttons ──────────────────────────────────
@@ -5376,20 +5891,32 @@
 		pageType,
 	) {
 		let html = '<div class="quick-create-dropdown">';
-		html += `<button class="btn btn-sm btn-outline" data-action="toggleQuickCreate" data-params='{"raw":"this'}" aria-label="Create translation"+</button>`;
+		html += `<button class="btn btn-sm btn-outline" data-action="toggleQuickCreate" aria-label="${escapeHtml(i18n.t("translation.create"))}">+</button>`;
 		html += '<div class="quick-create-menu">';
 
 		for (const code of localeCodes) {
-			const exists = translations[code] === true;
+			// Handle both old boolean and new object format
+			const trans = translations[code];
+			const exists = trans === true || (trans && trans.exists === true);
 			const loc = store
 				.get("availableLocales", [])
 				.find((l) => l.code === code);
 			if (!exists) {
+				// Param key order matters: dispatchAction spreads them as
+				// positional arguments in insertion order.
 				const action =
 					pageType === "page"
-						? `createPageTranslation('${item.slug}','${code}')`
-						: `createEntryTranslation('${collectionName}','${item.slug}','${code}')`;
-				html += `<button type="button" data-action="quickAddLocale" data-params='{"code":"${code}","name":"${escapeHtml(loc?.name || code)}"}'>+ ${escapeHtml(loc?.name || code)}</button>`;
+						? "createPageTranslation"
+						: "createEntryTranslation";
+				const params =
+					pageType === "page"
+						? { pageSlug: item.slug, targetLocale: code }
+						: {
+								collectionName,
+								entrySlug: item.slug,
+								targetLocale: code,
+							};
+				html += `<button type="button" data-action="${action}" data-params='${escapeHtml(JSON.stringify(params))}'>+ ${escapeHtml(loc?.name || code)}</button>`;
 			}
 		}
 
@@ -5422,12 +5949,20 @@
 			return;
 		}
 
-		if (!confirm(`Create ${targetLocale} translations for all missing items?`))
+		if (
+			!(await showConfirm(
+				i18n.t("translation.confirm_bulk_create", { locale: targetLocale }),
+				i18n.t("translation.create_missing"),
+			))
+		)
 			return;
 
 		// Extract collection name from the hash route, not the server URL path
+		// (panel routing is hash-based: "#/collections/news/translations")
 		const collectionName =
-			type === "entry" ? window.location.pathname.split("/")[2] || null : null;
+			type === "entry"
+				? window.location.hash.replace(/^#\/?/, "").split("/")[1] || null
+				: null;
 
 		let result;
 		if (type === "entry") {
@@ -5448,7 +5983,7 @@
 
 		if (result?.success) {
 			showToast(
-				`Created ${targetLocale} translations successfully.`,
+				i18n.t("translation.bulk_created", { locale: targetLocale }),
 				"success",
 			);
 			if (type === "entry") {
@@ -5467,7 +6002,10 @@
 				renderPageTranslationOverview(overview || {});
 			}
 		} else {
-			showToast(result?.message || "Failed to create translations.", "error");
+			showToast(
+				result?.message || i18n.t("translation.bulk_create_failed"),
+				"error",
+			);
 		}
 	};
 
@@ -5484,7 +6022,10 @@
 			targetLocale,
 		);
 		if (result?.success) {
-			showToast(`Created ${targetLocale} translation.`, "success");
+			showToast(
+				i18n.t("translation.created", { locale: targetLocale }),
+				"success",
+			);
 			const overview = await store.loadTranslationOverview(
 				"entries",
 				collectionName,
@@ -5503,7 +6044,10 @@
 			);
 			await store.setLocale(targetLocale);
 		} else {
-			showToast(result?.message || "Failed to create translation.", "error");
+			showToast(
+				result?.message || i18n.t("translation.create_failed"),
+				"error",
+			);
 		}
 	};
 
@@ -5512,7 +6056,10 @@
 	window.createPageTranslation = async (pageSlug, targetLocale) => {
 		const result = await store.translateEntry("pages", pageSlug, targetLocale);
 		if (result?.success) {
-			showToast(`Created ${targetLocale} translation.`, "success");
+			showToast(
+				i18n.t("translation.created", { locale: targetLocale }),
+				"success",
+			);
 			const overview = await store.loadTranslationOverview("pages");
 			renderPageTranslationOverview(overview || {});
 		} else if (result?.message?.includes?.("already exists")) {
@@ -5521,7 +6068,10 @@
 			router.navigate("/pages/" + pageSlug);
 			await store.setLocale(targetLocale);
 		} else {
-			showToast(result?.message || "Failed to create translation.", "error");
+			showToast(
+				result?.message || i18n.t("translation.create_failed"),
+				"error",
+			);
 		}
 	};
 
@@ -5650,7 +6200,7 @@
 		const html = `
             <div class="page-list-header">
                 <div>
-                    <button class="btn btn-outline" data-action="router.navigate"← Back to ${escapeHtml(collectionName)}</button>
+                    <button class="btn btn-outline" data-action="router.navigate" data-params='{"url":"/collections/${encodeURIComponent(collectionName)}"}'>← Back to ${escapeHtml(collectionName)}</button>
                     <h3 style="display:inline;margin-left:1rem;">Blueprint Editor</h3>
                 </div>
                 <div style="display:flex;gap:.5rem;">
@@ -5662,7 +6212,7 @@
             <div class="blueprint-editor">
                 <div class="blueprint-editor-sidebar">
                     <h4>Fields (${fields.length})</h4>
-                    <div class="blueprint-field-list" id="blueprint-field-list">
+                    <div class="blueprint-field-list" id="blueprint-field-list" aria-live="polite">
                         ${renderFieldList()}
                     </div>
                     <button class="add-field-btn" id="add-field-btn">
@@ -5704,6 +6254,7 @@
 		}
 
 		let currentSection = null;
+		const lastIndex = blueprintState.fields.length - 1;
 		return blueprintState.fields
 			.map((field, index) => {
 				const isSection = field.type === "section";
@@ -5715,11 +6266,19 @@
             <div class="blueprint-field-card ${index === blueprintState.activeFieldIndex ? "active" : ""} ${isSection ? "is-section" : ""} ${isInSection ? "in-section" : ""}"
                  data-index="${index}"
                  draggable="true"
-                 data-action="selectField" data-params='{"raw":"${index}"}"
+                 data-action="selectField" data-params='{"raw":"${index}"}'>
                 ${icon("grip-vertical", 18, { class: "drag-handle" })}
                 ${isSection ? icon("panel-top", 14, { class: "section-icon" }) : ""}
                 <span class="field-label-text">${escapeHtml(field.label || field.name)}</span>
                 <span class="field-type-badge">${escapeHtml(field.type)}</span>
+                <div class="field-reorder-controls">
+                    <button type="button" class="field-move-up" data-action="moveField" data-params='{"index":${index},"direction":-1}' title="Move up" aria-label="Move ${escapeHtml(field.label || field.name)} up" ${index === 0 ? "disabled" : ""}>
+                        ${icon("chevron-up", 16)}
+                    </button>
+                    <button type="button" class="field-move-down" data-action="moveField" data-params='{"index":${index},"direction":1}' title="Move down" aria-label="Move ${escapeHtml(field.label || field.name)} down" ${index === lastIndex ? "disabled" : ""}>
+                        ${icon("chevron-down", 16)}
+                    </button>
+                </div>
                 <button class="remove-field-btn" data-action="removeField" data-params='{"index":${index}}' title="Remove field">
                     ${icon("x", 18)}
                 </button>
@@ -5755,7 +6314,7 @@
                     </div>
                 </div>
                 <div style="display:flex;gap:0.5rem;justify-content:flex-end;margin-top:1.5rem;">
-                    <button class="btn btn-primary" data-action="updateField" data-params='{"raw":"${index}"}"Update Section</button>
+                    <button class="btn btn-primary" data-action="updateField" data-params='{"raw":"${index}"}'>Update Section</button>
                 </div>
             </div>`;
 		}
@@ -5775,7 +6334,7 @@
                             <div class="option-row">
                                 <input type="text" class="option-value" value="${escapeHtml(opt.value || "")}" placeholder="value" data-index="${i}">
                                 <input type="text" class="option-label" value="${escapeHtml(opt.label || "")}" placeholder="label" data-index="${i}">
-                                <button class="remove-option-btn" data-action="removeOption" data-params='{"index":${index}, "i":${i}}' 
+                                <button class="remove-option-btn" data-action="removeOption" data-params='{"index":${index}, "i":${i}}'>
                                     ${icon("x", 14)}
                                 </button>
                             </div>
@@ -5783,7 +6342,7 @@
 													)
 													.join("")}
                     </div>
-                    <button class="add-option-btn" data-action="addOption" data-params='{"raw":"${index}"}"+ Add Option</button>
+                    <button class="add-option-btn" data-action="addOption" data-params='{"raw":"${index}"}'>+ Add Option</button>
                 </div>`;
 		}
 
@@ -5895,7 +6454,7 @@
                 ${typeSpecificHtml}
 
                 <div style="display:flex;gap:0.5rem;justify-content:flex-end;margin-top:1.5rem;">
-                    <button class="btn btn-primary" data-action="updateField" data-params='{"raw":"${index}"}"Update Field</button>
+                    <button class="btn btn-primary" data-action="updateField" data-params='{"raw":"${index}"}'>Update Field</button>
                 </div>
             </div>`;
 	}
@@ -5952,7 +6511,7 @@
                         ${types
 													.map(
 														(t) => `
-                            <div class="field-type-option" data-action="addField" data-params='{"raw":"${t.type}"}'
+                            <div class="field-type-option" data-action="addField" data-params='{"raw":"${t.type}"}'>
                                 <div class="type-name">${t.label}</div>
                                 <div class="type-desc">${t.desc}</div>
                             </div>
@@ -5970,7 +6529,7 @@
                 <div class="modal" style="max-width:600px;">
                     <div class="modal-header">
                         <h3>Add Field</h3>
-                        <button class="modal-close" data-action="closeModal"&times;</button>
+                        <button class="modal-close" data-action="closeModal">&times;</button>
                     </div>
                     <div class="modal-body">
                         ${gridHtml}
@@ -6303,6 +6862,41 @@
 	}
 
 	/**
+	 * Keyboard-accessible alternative to drag-and-drop reordering.
+	 * Moves the field at `index` one slot up (direction -1) or down (direction 1).
+	 */
+	window.moveField = (index, direction) => {
+		const newIndex = index + direction;
+		if (newIndex < 0 || newIndex >= blueprintState.fields.length) return;
+
+		const [movedField] = blueprintState.fields.splice(index, 1);
+		blueprintState.fields.splice(newIndex, 0, movedField);
+
+		if (blueprintState.activeFieldIndex === index) {
+			blueprintState.activeFieldIndex = newIndex;
+		}
+
+		document.getElementById("blueprint-field-list").innerHTML =
+			renderFieldList();
+		if (blueprintState.fields.length > 0) {
+			document.getElementById("blueprint-editor-main").innerHTML =
+				renderFieldConfigPanel(
+					blueprintState.fields[blueprintState.activeFieldIndex],
+					blueprintState.activeFieldIndex,
+				);
+		}
+		initDragAndDrop();
+
+		// Keep keyboard focus on the moved card so repeated moves stay usable.
+		const focusSelector = direction < 0 ? ".field-move-up" : ".field-move-down";
+		document
+			.querySelector(
+				`.blueprint-field-card[data-index="${newIndex}"] ${focusSelector}`,
+			)
+			?.focus();
+	};
+
+	/**
 	 * Save the blueprint to the server.
 	 */
 	async function saveBlueprint(collectionName) {
@@ -6404,7 +6998,7 @@
                 <div class="modal" style="max-width:700px;">
                     <div class="modal-header">
                         <h3>Form Preview</h3>
-                        <button class="modal-close" data-action="closeModal"&times;</button>
+                        <button class="modal-close" data-action="closeModal">&times;</button>
                     </div>
                     <div class="modal-body" style="max-height:70vh;overflow-y:auto;">
                         ${formHtml}
@@ -6877,7 +7471,16 @@
 						"success",
 					);
 				}
-				router.navigate("/collections/" + collectionName);
+				// Stay in the editor after saving. Only a freshly created entry
+				// navigates — to its own editor URL, so subsequent saves are updates.
+				if (!entryId) {
+					const newId = result.data?.base_id || result.data?.id;
+					router.navigate(
+						newId
+							? `/collections/${collectionName}/entries/${newId}`
+							: "/collections/" + collectionName,
+					);
+				}
 			} else {
 				// Display validation errors
 				const message = result?.message || "Operation failed.";
@@ -6926,9 +7529,10 @@
 	};
 
 	window.duplicateEntry = async (collectionName, entryId) => {
-		const newTitle = prompt(
+		const newTitle = await showPrompt(
 			`Enter a title for the duplicate of "${entryId}":`,
 			`${entryId}-copy`,
+			"Duplicate entry",
 		);
 		if (!newTitle || newTitle.trim() === "") return;
 
@@ -6960,11 +7564,11 @@
 		try {
 			const revisions = await store.loadRevisions(collectionName, entryId);
 			let html = `
-                <div class="modal-overlay" id="revision-history-modal" data-action="manual:closeRevisionHistory()"
+                <div class="modal-overlay" id="revision-history-modal" data-action="closeRevisionHistory">
                     <div class="modal" style="max-width:650px;max-height:80vh;overflow-y:auto;">
                         <div class="modal-header">
                             <h3>Revision History</h3>
-                            <button class="modal-close" data-action="closeRevisionHistory"
+                            <button class="modal-close" data-action="closeRevisionHistory">
                                 ${icon("x", 18)}
                             </button>
                         </div>
@@ -6992,7 +7596,7 @@
                             </div>
                             <div class="revision-summary">${escapeHtml(summary)}</div>
                             <div class="revision-actions">
-                                <button class="btn btn-sm btn-outline" data-action="restoreRevision" data-params='{"raw":"${escapeHtml(collectionName)}","${escapeHtml(entryId)}",${revId}"}"Restore</button>
+                                <button class="btn btn-sm btn-outline" data-action="restoreRevision" data-params='{"collectionName":"${escapeHtml(collectionName)}","entryId":"${escapeHtml(entryId)}","revisionId":${revId}}'>Restore</button>
                             </div>
                         </div>`;
 				});
@@ -7027,11 +7631,11 @@
 			const revisions = data.revisions || [];
 
 			let html = `
-				<div class="modal-overlay" id="revision-history-modal" data-action="manual:closeRevisionHistory()"
+				<div class="modal-overlay" id="revision-history-modal" data-action="closeRevisionHistory">
 					<div class="modal" style="max-width:650px;max-height:80vh;overflow-y:auto;">
 						<div class="modal-header">
 							<h3>Revision History — ${escapeHtml(pageSlug)}</h3>
-							<button class="modal-close" data-action="closeRevisionHistory"
+							<button class="modal-close" data-action="closeRevisionHistory">
 								${icon("x", 18)}
 							</button>
 						</div>
@@ -7059,7 +7663,7 @@
 							</div>
 							<div class="revision-summary">${escapeHtml(summary)}</div>
 							<div class="revision-actions">
-								<button class="btn btn-sm btn-outline" data-action="restorePageRevision" data-params='{"raw":"${escapeHtml(pageSlug)}",${revId}"}"Restore</button>
+								<button class="btn btn-sm btn-outline" data-action="restorePageRevision" data-params='{"pageSlug":"${escapeHtml(pageSlug)}","revisionId":${revId}}'>Restore</button>
 							</div>
 						</div>`;
 				});
@@ -7175,7 +7779,7 @@
 			}
 
 			gridHtml += `
-                <div class="file-item" data-action="selectFileForField" data-params='{"raw":"${escapeHtml(fileUrl)}", "${escapeHtml(file.filename)}"}"
+                <div class="file-item" data-action="selectFileForField" data-params='{"url":"${escapeHtml(fileUrl)}","filename":"${escapeHtml(file.filename)}"}'>
                     <div class="file-thumbnail">${thumbnailHtml}</div>
                     <div class="file-info">
                         <div class="file-name" title="${escapeHtml(file.filename)}">${escapeHtml(file.filename)}</div>
@@ -7194,11 +7798,11 @@
                 <div class="modal file-picker-modal">
                     <div class="modal-header">
                         <h3>Select File</h3>
-                        <button class="modal-close" data-action="closeFilePicker"&times;</button>
+                        <button class="modal-close" data-action="closeFilePicker">&times;</button>
                     </div>
                     <div class="modal-body">
                         <div class="file-picker-search">
-                            <input type="text" id="file-picker-search-input" placeholder="Search files..." oninput="filterFilePicker(this.value)">
+                            <input type="text" id="file-picker-search-input" placeholder="Search files..." data-action-input="filePickerSearchChanged">
                         </div>
                         <div class="file-picker-grid" id="file-picker-grid">
                             ${gridHtml || '<p style="padding:1rem;color:var(--color-text-light);">No files available.</p>'}
@@ -7244,9 +7848,194 @@
 		const input = document.getElementById(`field-${fieldName}`);
 		if (input) {
 			input.value = url;
+			// Programmatic value changes don't fire input events — dispatch one
+			// so the delegated preview handler (updateImageFieldPreview) runs.
+			input.dispatchEvent(new Event("input", { bubbles: true }));
 		}
 		closeFilePicker();
 		showToast(`Selected "${filename}"`, "success", 2000);
+	};
+
+	// ── Page Blueprint Editor (admin only) ─────────────────────────────
+	// Simple structured editor for a page's _fields.yml: add/remove/reorder
+	// fields, edit label/type/required. Unknown config keys (options,
+	// defaults, help, ...) are preserved untouched — only the edited
+	// properties are written back.
+	let _pageBpState = null;
+
+	function pbRender() {
+		const list = document.getElementById("pb-field-list");
+		if (!list || !_pageBpState) return;
+		const types = _pageBpState.allowedTypes;
+		list.innerHTML = _pageBpState.order
+			.map((name, i) => {
+				const cfg = _pageBpState.configs[name] || {};
+				const isTitle = name === "title";
+				const typeOptions = types
+					.map(
+						(t) =>
+							`<option value="${t}" ${(cfg.type || "text") === t ? "selected" : ""}>${t}</option>`,
+					)
+					.join("");
+				return `
+            <div class="pb-field-row${cfg.type === "section" ? " pb-section-row" : ""}" data-pb-name="${escapeHtml(name)}">
+                <span class="pb-field-name" title="${escapeHtml(name)}">${escapeHtml(name)}</span>
+                <select class="pb-prop-type" ${isTitle ? "disabled" : ""}>${typeOptions}</select>
+                <input type="text" class="pb-prop-label" placeholder="Label" value="${escapeHtml(cfg.label || "")}">
+                <label class="pb-required-label" title="Pflichtfeld"><input type="checkbox" class="pb-prop-required" ${cfg.required ? "checked" : ""} ${cfg.type === "section" ? "disabled" : ""}> *</label>
+                <button type="button" class="btn btn-sm btn-outline" data-action="pbMoveField" data-params='{"index":${i},"dir":-1}' title="Nach oben" ${i === 0 ? "disabled" : ""}>↑</button>
+                <button type="button" class="btn btn-sm btn-outline" data-action="pbMoveField" data-params='{"index":${i},"dir":1}' title="Nach unten" ${i === _pageBpState.order.length - 1 ? "disabled" : ""}>↓</button>
+                <button type="button" class="btn btn-sm btn-danger" data-action="pbRemoveField" data-params='{"raw":${i}}' title="${isTitle ? "Titel kann nicht entfernt werden" : "Feld entfernen"}" ${isTitle ? "disabled" : ""}>×</button>
+            </div>`;
+			})
+			.join("");
+	}
+
+	function pbCollectFromDom() {
+		if (!_pageBpState) return;
+		document.querySelectorAll("#pb-field-list .pb-field-row").forEach((row) => {
+			const name = row.dataset.pbName;
+			const cfg = _pageBpState.configs[name];
+			if (!cfg) return;
+			const type = row.querySelector(".pb-prop-type")?.value;
+			if (type) cfg.type = type;
+			const label = row.querySelector(".pb-prop-label")?.value.trim();
+			if (label) {
+				cfg.label = label;
+			} else {
+				delete cfg.label;
+			}
+			const required = row.querySelector(".pb-prop-required")?.checked;
+			if (required) {
+				cfg.required = true;
+			} else {
+				delete cfg.required;
+			}
+		});
+	}
+
+	window.openPageBlueprintEditor = async (slug) => {
+		showLoading();
+		try {
+			const res = await api.getPageBlueprint(slug);
+			if (!res?.success) {
+				showToast(res?.message || "Failed to load page blueprint.", "error");
+				return;
+			}
+			const fields = res.data?.fields || {};
+			_pageBpState = {
+				slug,
+				order: Object.keys(fields),
+				configs: fields,
+				allowedTypes: res.data?.allowedTypes || ["text", "textarea", "markdown"],
+			};
+
+			contentArea.insertAdjacentHTML(
+				"beforeend",
+				`
+            <div class="modal-overlay" id="page-blueprint-modal">
+                <div class="modal" style="max-width:760px;">
+                    <div class="modal-header">
+                        <h3>Inhaltsfelder — ${escapeHtml(slug)}</h3>
+                        <button type="button" class="modal-close" data-action="closePageBlueprintEditor">×</button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="help-text">Struktur dieser Seite (nur Admin). Optionen komplexer Felder (z.&nbsp;B. Selects) bleiben erhalten und sind weiterhin über <code>_fields.yml</code> pflegbar.</p>
+                        <div id="pb-field-list"></div>
+                        <div class="pb-add-row">
+                            <input type="text" id="pb-new-name" placeholder="feldname (a–z, 0–9, _)">
+                            <select id="pb-new-type"></select>
+                            <input type="text" id="pb-new-label" placeholder="Label">
+                            <button type="button" class="btn btn-sm btn-primary" data-action="pbAddField">+ Feld</button>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline" data-action="closePageBlueprintEditor">Abbrechen</button>
+                        <button type="button" class="btn btn-success" data-action="pbSaveBlueprint">Felder speichern</button>
+                    </div>
+                </div>
+            </div>`,
+			);
+			document.getElementById("pb-new-type").innerHTML = _pageBpState.allowedTypes
+				.map((t) => `<option value="${t}">${t}</option>`)
+				.join("");
+			pbRender();
+		} finally {
+			hideLoading();
+		}
+	};
+
+	window.closePageBlueprintEditor = () => {
+		document.getElementById("page-blueprint-modal")?.remove();
+		_pageBpState = null;
+	};
+
+	window.pbAddField = () => {
+		if (!_pageBpState) return;
+		const nameInput = document.getElementById("pb-new-name");
+		const name = nameInput.value.trim();
+		if (!/^_?[a-zA-Z][a-zA-Z0-9_]*$/.test(name)) {
+			showToast("Ungültiger Feldname (Buchstaben, Ziffern, Unterstriche; muss mit Buchstabe beginnen).", "error");
+			return;
+		}
+		if (_pageBpState.order.includes(name)) {
+			showToast(`Feld "${name}" existiert bereits.`, "error");
+			return;
+		}
+		pbCollectFromDom();
+		const cfg = { type: document.getElementById("pb-new-type").value || "text" };
+		const label = document.getElementById("pb-new-label").value.trim();
+		if (label) cfg.label = label;
+		_pageBpState.configs[name] = cfg;
+		_pageBpState.order.push(name);
+		nameInput.value = "";
+		document.getElementById("pb-new-label").value = "";
+		pbRender();
+	};
+
+	window.pbRemoveField = (index) => {
+		if (!_pageBpState) return;
+		const name = _pageBpState.order[index];
+		if (!name || name === "title") return;
+		pbCollectFromDom();
+		_pageBpState.order.splice(index, 1);
+		delete _pageBpState.configs[name];
+		pbRender();
+	};
+
+	window.pbMoveField = (index, dir) => {
+		if (!_pageBpState) return;
+		const target = index + dir;
+		if (target < 0 || target >= _pageBpState.order.length) return;
+		pbCollectFromDom();
+		const o = _pageBpState.order;
+		[o[index], o[target]] = [o[target], o[index]];
+		pbRender();
+	};
+
+	window.pbSaveBlueprint = async () => {
+		if (!_pageBpState) return;
+		pbCollectFromDom();
+		const fields = {};
+		_pageBpState.order.forEach((name) => {
+			fields[name] = _pageBpState.configs[name];
+		});
+		showLoading();
+		try {
+			const res = await api.updatePageBlueprint(_pageBpState.slug, fields);
+			if (res?.success) {
+				showToast("Felder gespeichert.", "success");
+				closePageBlueprintEditor();
+				await router.refresh();
+			} else {
+				const details = res?.errors
+					? "\n" + Object.entries(res.errors).map(([k, v]) => `${k}: ${v}`).join("\n")
+					: "";
+				showToast((res?.message || "Speichern fehlgeschlagen.") + details, "error", 8000);
+			}
+		} finally {
+			hideLoading();
+		}
 	};
 
 	window.filterFilePicker = (query) => {
@@ -7296,7 +8085,7 @@
 		return `<div class="structure-block" data-index="${index}">
             <div class="structure-block-header">
                 <span>Block ${index + 1}</span>
-                <button type="button" class="structure-remove-btn" data-action="removeStructureBlock" data-params='{"raw":"${escapeHtml(fieldName)}", ${index}"}" title="remove block"×</button>
+                <button type="button" class="structure-remove-btn" data-action="removeStructureBlock" data-params='{"fieldName":"${escapeHtml(fieldName)}","blockIndex":${index}}' title="remove block">×</button>
             </div>
             <div class="structure-block-content">
                 ${fieldsHtml}
@@ -7494,7 +8283,7 @@
                 <div class="toast-title">${escapeHtml(titles[type] || titles.info)}</div>
                 <div class="toast-message">${escapeHtml(message)}</div>
             </div>
-            <button class="toast-close" data-action="manual:removeToast()"
+            <button class="toast-close" data-action="manual:removeToast">
                 ${icon("x", 18)}
             </button>
             <div class="toast-progress"></div>
@@ -7580,7 +8369,7 @@
 			let cancelButton = "";
 			if (withCancel) {
 				cancelButton =
-					'<button class="loading-cancel-btn" data-action="cancelLoading"Cancel</button>';
+					'<button class="loading-cancel-btn" data-action="cancelLoading">Cancel</button>';
 			}
 
 			overlay.innerHTML =
@@ -7674,7 +8463,7 @@
                 <div class="modal" style="max-width:500px;">
                     <div class="modal-header">
                         <h3>Collection Settings: ${escapeHtml(name)}</h3>
-                        <button class="modal-close" data-action="closeCollectionSettings"&times;</button>
+                        <button class="modal-close" data-action="closeCollectionSettings">&times;</button>
                     </div>
                     <div class="modal-body">
                         <div class="form-field">
@@ -7698,8 +8487,8 @@
                         </div>
                     </div>
                     <div class="modal-footer">
-                        <button class="btn btn-outline" data-action="closeCollectionSettings"Cancel</button>
-                        <button class="btn btn-primary" data-action="saveCollectionSettings" data-params='{"raw":"${escapeHtml(name)}"}'Save Settings</button>
+                        <button class="btn btn-outline" data-action="closeCollectionSettings">Cancel</button>
+                        <button class="btn btn-primary" data-action="saveCollectionSettings" data-params='{"raw":"${escapeHtml(name)}"}'>Save Settings</button>
                     </div>
                 </div>
             </div>`,
@@ -7740,47 +8529,86 @@
 
 	// ── Image Lightbox ─────────────────────────────────────────
 
-	window.openImageLightbox = (url, filename, size, type, date) => {
+	// Images shown in the currently rendered file grid, and the index of the
+	// one the lightbox has open — lets ArrowLeft/ArrowRight step through them.
+	let lightboxImages = [];
+	let lightboxIndex = -1;
+
+	function renderLightboxContent(index) {
+		const item = lightboxImages[index];
+		if (!item) return;
+		lightboxIndex = index;
+		const hasMultiple = lightboxImages.length > 1;
+
+		const lightbox = document.querySelector("#image-lightbox .lightbox");
+		if (!lightbox) return;
+
+		lightbox.innerHTML = `
+            <button class="lightbox-close" data-action="closeLightbox">
+                ${icon("x", 18)}
+            </button>
+            ${
+							hasMultiple
+								? `<button class="lightbox-nav lightbox-prev" data-action="navigateLightbox" data-params='{"raw":-1}' title="Previous (←)">
+                    ${icon("chevron-left", 20)}
+                </button>
+                <button class="lightbox-nav lightbox-next" data-action="navigateLightbox" data-params='{"raw":1}' title="Next (→)">
+                    ${icon("chevron-right", 20)}
+                </button>`
+								: ""
+						}
+            <div class="lightbox-image-container">
+                <img src="${escapeHtml(item.url)}" alt="${escapeHtml(item.filename)}" id="lightbox-image">
+            </div>
+            <div class="lightbox-metadata">
+                <div class="lightbox-filename">${escapeHtml(item.filename)}</div>
+                <div class="lightbox-details">
+                    ${item.size ? `<span>Size: ${escapeHtml(item.size)}</span>` : ""}
+                    ${item.type ? `<span>Type: ${escapeHtml(item.type)}</span>` : ""}
+                    ${item.date ? `<span>Date: ${escapeHtml(item.date)}</span>` : ""}
+                    ${hasMultiple ? `<span>${index + 1} / ${lightboxImages.length}</span>` : ""}
+                </div>
+                <div class="lightbox-actions">
+                    <button class="btn btn-sm btn-outline" data-action="copyUrl" data-params='{"url":"${escapeHtml(item.url)}"}'>
+                        ${icon("copy", 14)}
+                        Copy URL
+                    </button>
+                </div>
+            </div>`;
+	}
+
+	window.openImageLightbox = (index) => {
+		if (!lightboxImages[index]) return;
 		contentArea.insertAdjacentHTML(
 			"beforeend",
 			`
-            <div class="modal-overlay" id="image-lightbox" data-action="manual:closeLightbox()"
-                <div class="lightbox">
-                    <button class="lightbox-close" data-action="closeLightbox"
-                        ${icon("x", 18)}
-                    </button>
-                    <div class="lightbox-image-container">
-                        <img src="${escapeHtml(url)}" alt="${escapeHtml(filename)}" id="lightbox-image">
-                    </div>
-                    <div class="lightbox-metadata">
-                        <div class="lightbox-filename">${escapeHtml(filename)}</div>
-                        <div class="lightbox-details">
-                            ${size ? `<span>Size: ${escapeHtml(size)}</span>` : ""}
-                            ${type ? `<span>Type: ${escapeHtml(type)}</span>` : ""}
-                            ${date ? `<span>Date: ${escapeHtml(date)}</span>` : ""}
-                        </div>
-                        <div class="lightbox-actions">
-                            <button class="btn btn-sm btn-outline" data-action="copyUrl" data-params='{"raw":"${escapeHtml(url)}", this"}"
-                                ${icon("copy", 14)}
-                                Copy URL
-                            </button>
-                        </div>
-                    </div>
-                </div>
+            <div class="modal-overlay" id="image-lightbox" data-action="closeLightbox">
+                <div class="lightbox"></div>
             </div>`,
 		);
+		renderLightboxContent(index);
+	};
+
+	window.navigateLightbox = (direction) => {
+		if (lightboxImages.length === 0) return;
+		const next =
+			(lightboxIndex + direction + lightboxImages.length) %
+			lightboxImages.length;
+		renderLightboxContent(next);
 	};
 
 	window.closeLightbox = () => {
 		document.getElementById("image-lightbox")?.remove();
+		lightboxIndex = -1;
 	};
 
 	// ── Collection Duplication ─────────────────────────────────
 
 	window.duplicateCollection = async (name) => {
-		const newName = prompt(
+		const newName = await showPrompt(
 			`Enter a name for the duplicate of "${name}":`,
 			`${name}-copy`,
+			"Duplicate collection",
 		);
 		if (!newName || newName.trim() === "") return;
 		const trimmed = newName
@@ -7891,7 +8719,7 @@
 		const cardsHtml = presets
 			.map(
 				([key, preset]) => `
-            <div class="preset-card" data-action="loadPreset" data-params='{"raw":"${key}"}'
+            <div class="preset-card" data-action="loadPreset" data-params='{"raw":"${key}"}'>
                 <h4>${escapeHtml(preset.title)}</h4>
                 <p>${escapeHtml(preset.description)}</p>
                 <span class="preset-field-count">${preset.fields.length} fields</span>
@@ -7907,7 +8735,7 @@
                 <div class="modal-content" style="max-width:600px;">
                     <div class="modal-header">
                         <h3>Load Blueprint Preset</h3>
-                        <button class="modal-close" data-action="closePresetModal"×</button>
+                        <button class="modal-close" data-action="closePresetModal">×</button>
                     </div>
                     <div class="preset-grid">
                         ${cardsHtml}
@@ -8034,7 +8862,7 @@
                             <td>
                                 <div class="page-actions">
                                     ${store.can("entry.edit") ? `<a href="#/collections/${escapeHtml(collectionName)}/entries/${escapeHtml(entryId)}" class="btn btn-sm btn-outline">Edit</a>` : ""}
-                                    ${store.can("entry.delete") ? `<button class="btn btn-sm btn-danger" data-action="deleteEntry" data-params='{"raw":"${escapeHtml(collectionName)}","${escapeHtml(entryId)}"}"Delete</button>` : ""}
+                                    ${store.can("entry.delete") ? `<button class="btn btn-sm btn-danger" data-action="deleteEntry" data-params='{"collectionName":"${escapeHtml(collectionName)}","entryId":"${escapeHtml(entryId)}"}'>Delete</button>` : ""}
                                 </div>
                             </td>
                         </tr>`;
@@ -8056,6 +8884,15 @@
 			keys: ["Escape"],
 			action: "Close modal / lightbox",
 			handler: handleEscapeShortcut,
+		},
+		{
+			keys: ["← / →"],
+			action: "Navigate lightbox images",
+			handler: (e) => {
+				if (document.getElementById("image-lightbox")) {
+					window.navigateLightbox(e.key === "ArrowLeft" ? -1 : 1);
+				}
+			},
 		},
 		{
 			keys: ["Ctrl", "Z"],
@@ -8120,7 +8957,7 @@
                 <div class="modal" style="max-width:500px;">
                     <div class="modal-header">
                         <h3>Keyboard Shortcuts</h3>
-                        <button class="modal-close" data-action="closeModal"&times;</button>
+                        <button class="modal-close" data-action="closeModal">&times;</button>
                     </div>
                     <div class="modal-body">
                         <div class="shortcuts-grid">${gridHtml}</div>
@@ -8138,6 +8975,14 @@
 		// Escape
 		else if (e.key === "Escape") {
 			handleEscapeShortcut(e);
+		}
+		// Arrow keys — step through images while the lightbox is open
+		else if (
+			(e.key === "ArrowLeft" || e.key === "ArrowRight") &&
+			document.getElementById("image-lightbox")
+		) {
+			e.preventDefault();
+			window.navigateLightbox(e.key === "ArrowLeft" ? -1 : 1);
 		}
 		// Ctrl+Z (only when not in input)
 		else if (
@@ -8204,13 +9049,15 @@
 		if (!switcher) return;
 
 		const locales = store.get("availableLocales");
-		const currentLocale = store.get("currentLocale");
+		// This switcher controls the admin panel's own display language, not
+		// which content locale is being edited — see store.setUILocale().
+		const uiLocale = store.get("uiLocale");
 		const dropdown = switcher.querySelector(".locale-switcher-dropdown");
 		const codeEl = switcher.querySelector(".locale-switcher-code");
 
 		// Update button code
 		if (codeEl) {
-			codeEl.textContent = currentLocale ? currentLocale.toUpperCase() : "EN";
+			codeEl.textContent = uiLocale ? uiLocale.toUpperCase() : "EN";
 		}
 
 		// Build dropdown
@@ -8221,7 +9068,7 @@
 			btn.setAttribute("role", "option");
 			btn.setAttribute(
 				"aria-selected",
-				locale.code === currentLocale ? "true" : "false",
+				locale.code === uiLocale ? "true" : "false",
 			);
 
 			const dot = document.createElement("span");
@@ -8242,11 +9089,11 @@
 				switcher
 					.querySelector(".locale-switcher-btn")
 					.setAttribute("aria-expanded", "false");
-				// Set locale (async - loads translations and refreshes data)
+				// Set the UI language (async - loads translations and re-applies data-i18n)
 				try {
-					await store.setLocale(newLocale);
+					await store.setUILocale(newLocale);
 				} catch (err) {
-					console.error("Failed to set locale:", err);
+					console.error("Failed to set UI locale:", err);
 				}
 				// Update button text after refresh to prevent race condition
 				const newCodeEl = document.querySelector(".locale-switcher-code");
@@ -8301,7 +9148,7 @@
 			if (isLoggedIn && username) {
 				// Load locales and translations (requires authentication)
 				await store.loadLocales();
-				await store.loadTranslations(store.get("currentLocale"));
+				await store.loadTranslations(store.get("uiLocale"));
 				showApp(username);
 				initGlobalSearch();
 				initLocaleSwitcher();
@@ -8368,6 +9215,73 @@
 
 			okBtn.addEventListener("click", onOk);
 			cancelBtn.addEventListener("click", onCancel);
+
+			// Close on overlay click
+			dialog.addEventListener(
+				"click",
+				(e) => {
+					if (e.target === dialog) onCancel();
+				},
+				{ once: true },
+			);
+		});
+
+	/**
+	 * Show a styled text-input dialog (replaces native prompt()).
+	 * Returns a Promise<string|null> — null when cancelled.
+	 */
+	window.showPrompt = (message, defaultValue = "", title = "Enter a value") =>
+		new Promise((resolve) => {
+			const dialog = document.getElementById("prompt-dialog");
+			const titleEl = document.getElementById("prompt-title");
+			const msgEl = document.getElementById("prompt-message");
+			const inputEl = document.getElementById("prompt-input");
+			const okBtn = document.getElementById("prompt-ok");
+			const cancelBtn = document.getElementById("prompt-cancel");
+			if (!dialog) {
+				resolve(null);
+				return;
+			}
+
+			const triggerEl = document.activeElement;
+
+			titleEl.textContent = title;
+			msgEl.textContent = message;
+			inputEl.value = defaultValue;
+			dialog.classList.remove("is-hidden");
+			inputEl.focus();
+			inputEl.select();
+
+			const cleanup = () => {
+				dialog.classList.add("is-hidden");
+				okBtn.removeEventListener("click", onOk);
+				cancelBtn.removeEventListener("click", onCancel);
+				inputEl.removeEventListener("keydown", onKeydown);
+				triggerEl?.focus();
+			};
+
+			const onOk = () => {
+				const value = inputEl.value;
+				cleanup();
+				resolve(value);
+			};
+			const onCancel = () => {
+				cleanup();
+				resolve(null);
+			};
+			const onKeydown = (e) => {
+				if (e.key === "Enter") {
+					e.preventDefault();
+					onOk();
+				} else if (e.key === "Escape") {
+					e.preventDefault();
+					onCancel();
+				}
+			};
+
+			okBtn.addEventListener("click", onOk);
+			cancelBtn.addEventListener("click", onCancel);
+			inputEl.addEventListener("keydown", onKeydown);
 
 			// Close on overlay click
 			dialog.addEventListener(
@@ -8593,7 +9507,7 @@
                         <strong>Update available!</strong> Version ${escapeHtml(data.latest_version)} is available.
                         <br><small>Current: ${escapeHtml(data.current_version)}</small>
                         <br><br>
-                        <button class="btn btn-primary" data-action="downloadUpdate" data-params='{"raw":"${escapeHtml(data.latest_version)}"}'Download Update</button>
+                        <button class="btn btn-primary" data-action="downloadUpdate" data-params='{"raw":"${escapeHtml(data.latest_version)}"}'>Download Update</button>
                     </div>
                 `;
 			} else {
@@ -8619,7 +9533,7 @@
                 <div class="alert alert-info">
                     Update downloaded. Ready to apply.
                     <br><br>
-                    <button class="btn btn-primary" data-action="applyUpdate" data-params='{"raw":"${escapeHtml(version)}"}'Apply Update</button>
+                    <button class="btn btn-primary" data-action="applyUpdate" data-params='{"raw":"${escapeHtml(version)}"}'>Apply Update</button>
                 </div>
             `;
 		} catch (err) {
@@ -8647,7 +9561,7 @@
                 <div class="alert alert-success">
                     <strong>Update applied successfully!</strong> Version ${escapeHtml(version)} is now installed.
                     <br><br>
-                    <button class="btn btn-primary" data-action="manual:navigateTo" data-url="/updates">Refresh Page</button>
+                    <button class="btn btn-primary" data-action="manual:navigateTo" data-params='{"url":"/updates"}'>Refresh Page</button>
                 </div>
             `;
 		} catch (err) {
@@ -8702,13 +9616,13 @@
                                     ${
 																			isActive
 																				? `
-                                        <button class="btn btn-sm btn-outline" data-action="deactivatePlugin" data-params='{"raw":"${escapeHtml(p.slug)}"}'Deactivate</button>
+                                        <button class="btn btn-sm btn-outline" data-action="deactivatePlugin" data-params='{"raw":"${escapeHtml(p.slug)}"}'>Deactivate</button>
                                     `
 																				: `
-                                        <button class="btn btn-sm btn-primary" data-action="activatePlugin" data-params='{"raw":"${escapeHtml(p.slug)}"}' ${!isCompatible ? "disabled" : ""}Activate</button>
+                                        <button class="btn btn-sm btn-primary" data-action="activatePlugin" data-params='{"raw":"${escapeHtml(p.slug)}"}' ${!isCompatible ? "disabled" : ""}>Activate</button>
                                     `
 																		}
-                                    <button class="btn btn-sm btn-danger" data-action="deletePlugin" data-params='{"raw":"${escapeHtml(p.slug)}", "${escapeHtml(p.name)}"}"Delete</button>
+                                    <button class="btn btn-sm btn-danger" data-action="deletePlugin" data-params='{"slug":"${escapeHtml(p.slug)}","name":"${escapeHtml(p.name)}"}'>Delete</button>
                                 </div>
                             </div>
                             ${p.description ? `<p class="plugin-description">${escapeHtml(p.description)}</p>` : ""}
@@ -8790,7 +9704,7 @@
 					<h3>${i18n.t("page.change_password")}</h3>
 				</div>
 				<div class="card-body">
-					<form id="change-password-form" onsubmit="event.preventDefault(); window.changePassword();">
+					<form id="change-password-form">
 						<div class="form-group">
 							<label for="current-password">${i18n.t("form.current_password")}</label>
 							<input type="password" id="current-password" required autocomplete="current-password">
@@ -8811,6 +9725,15 @@
 				</div>
 			</div>
 		`;
+		// CSP blocks inline onsubmit="" attributes, so this replaces what used
+		// to be onsubmit="event.preventDefault(); window.changePassword();" —
+		// without it, submitting this form silently did nothing.
+		document
+			.getElementById("change-password-form")
+			?.addEventListener("submit", (e) => {
+				e.preventDefault();
+				window.changePassword();
+			});
 	};
 
 	// ── Register Routes ─────────────────────────────────────
@@ -8940,7 +9863,6 @@
 		"addField",
 		"addOption",
 		"addStructureBlock",
-		"aiTranslatePage",
 		"applyUpdate",
 		"browseFiles",
 		"bulkCopyUrls",
@@ -8960,13 +9882,17 @@
 		"closeFilePicker",
 		"closeLightbox",
 		"closeModal",
+		"closePageBlueprintEditor",
 		"closePresetModal",
 		"closeRevisionHistory",
 		"confirmFolderRename",
 		"confirmRename",
 		"copyUrl",
+		"createEntryTranslation",
 		"createEntryTranslationFromEditor",
 		"createFolder",
+		"createPage",
+		"createPageTranslation",
 		"createUser",
 		"deactivatePlugin",
 		"deleteCollection",
@@ -8974,6 +9900,7 @@
 		"deleteFile",
 		"deleteFolder",
 		"deletePage",
+		"deletePageTranslation",
 		"deletePlugin",
 		"deleteTrashItem",
 		"deleteUserConfirm",
@@ -8986,10 +9913,19 @@
 		"filterTranslationMatrix",
 		"loadDashboardPage",
 		"loadPreset",
+		"moveBlock",
+		"moveField",
+		"navigateLightbox",
 		"navigateToFolder",
 		"openBlockImagePicker",
 		"openImageLightbox",
+		"openPageBlueprintEditor",
 		"openPageRevisionHistory",
+		"openRevisionHistory",
+		"pbAddField",
+		"pbMoveField",
+		"pbRemoveField",
+		"pbSaveBlueprint",
 		"quickAddLocale",
 		"removeBlock",
 		"removeField",
@@ -9018,6 +9954,8 @@
 		"switchEntryLocale",
 		"switchPageLocale",
 		"switchPageToLocale",
+		"switchPageToLocaleWithCreate",
+		"switchSettingsTab",
 		"toggleBlockPreview",
 		"toggleQuickCreate",
 		"toggleSidebar",
@@ -9032,6 +9970,64 @@
 			actionRegistry.set(name, window[name]);
 		}
 	});
+
+	// Adapters for data-action-change / data-action-input (see the form-event
+	// delegation near the top): the control element arrives as the trailing
+	// argument; these unwrap .checked/.value for the underlying handlers.
+	registerAction("updateImageFieldPreview", (fieldName, el) => {
+		const preview = document.getElementById(`field-${fieldName}-preview`);
+		if (!preview) return;
+		const img = preview.querySelector("img");
+		const src = imagePreviewSrc(el.value.trim());
+		if (src) {
+			img.src = src;
+			preview.classList.remove("is-hidden");
+		} else {
+			img.removeAttribute("src");
+			preview.classList.add("is-hidden");
+		}
+	});
+
+	// Hide preview thumbnails whose image fails to load (error events don't
+	// bubble, so this needs the capture phase — inline onerror is CSP-blocked).
+	document.addEventListener(
+		"error",
+		(e) => {
+			const img = e.target;
+			if (img.tagName === "IMG" && img.closest(".image-field-preview")) {
+				img.closest(".image-field-preview").classList.add("is-hidden");
+			}
+			if (img.tagName === "IMG" && img.classList.contains("entry-thumb")) {
+				img.classList.add("is-hidden");
+			}
+		},
+		true,
+	);
+
+	registerAction("fileCheckboxChanged", (filename, el) =>
+		toggleFileSelection(filename, el.checked),
+	);
+	registerAction("entryCheckboxChanged", (entryId, el) =>
+		toggleEntrySelection(entryId, el.checked),
+	);
+	registerAction("selectAllEntriesChanged", (el) =>
+		toggleSelectAllEntries(el.checked),
+	);
+	registerAction("entrySortChanged", (collectionName, el) =>
+		sortEntries(collectionName, el.value),
+	);
+	registerAction("filePickerSearchChanged", (el) =>
+		filterFilePicker(el.value),
+	);
+	registerAction("wizardColNameChanged", (el) => {
+		collectionWizardState.name = el.value
+			.trim()
+			.toLowerCase()
+			.replace(/[^a-z0-9_-]/g, "-");
+	});
+	// Plugins is defined in components/plugins.js; resolved lazily so script
+	// load order doesn't matter.
+	registerAction("pluginInstall", (slug) => window.Plugins?.installPlugin(slug));
 
 	if (document.readyState === "loading") {
 		document.addEventListener("DOMContentLoaded", async () => {

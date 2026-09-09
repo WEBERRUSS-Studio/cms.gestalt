@@ -32,9 +32,10 @@ if (!RateLimiter::attempt('user-create', 10, 900)) {
 
 $username = Sanitizer::string($request->post('username', ''), 64);
 $password = $request->post('password', '');
-$role     = in_array($request->post('role', 'user'), ['admin', 'redakteur', 'editor', 'user'], true)
-    ? $request->post('role', 'user')
-    : 'user';
+$role     = Auth::normalizeRole($request->post('role', 'mitarbeiter'));
+if (!in_array($role, Auth::availableRoles(), true)) {
+    $role = 'mitarbeiter';
+}
 $email    = Sanitizer::string($request->post('email', ''), 255);
 
 if ($username === '') {

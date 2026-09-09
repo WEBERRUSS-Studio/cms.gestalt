@@ -48,7 +48,55 @@ if (!function_exists('url')) {
     {
         $base = defined('BASE_URL') ? BASE_URL : '';
         $path = '/' . ltrim($path, '/');
+        // Bereits voll qualifizierte Pfade (z. B. vom Panel gespeicherte
+        // Upload-URLs) nicht doppelt präfixen: /base/x → /base/x, nicht /base/base/x
+        if ($base !== '' && ($path === $base || str_starts_with($path, $base . '/'))) {
+            return $path;
+        }
         return $base . $path;
+    }
+}
+
+if (!function_exists('hasBlocks')) {
+    /**
+     * Whether a blocks field actually contains blocks.
+     *
+     * The panel stores an empty block editor as the string "[]", which is
+     * truthy — templates must not let it suppress the markdown content.
+     */
+    function hasBlocks(mixed $blocks): bool
+    {
+        if (is_array($blocks)) {
+            return $blocks !== [];
+        }
+        if (!is_string($blocks) || trim($blocks) === '') {
+            return false;
+        }
+        $decoded = json_decode($blocks, true);
+        return is_array($decoded) && $decoded !== [];
+    }
+}
+
+if (!function_exists('portableUploadPaths')) {
+    /**
+     * Make stored upload references portable: strip the installation-specific
+     * BASE_URL prefix from /uploads/ paths so content survives moving the
+     * site to another base path. Works recursively on arrays and inside
+     * JSON strings (blocks), since the prefix is a plain substring.
+     */
+    function portableUploadPaths(mixed $value): mixed
+    {
+        $base = defined('BASE_URL') ? BASE_URL : '';
+        if ($base === '') {
+            return $value;
+        }
+        if (is_array($value)) {
+            return array_map('portableUploadPaths', $value);
+        }
+        if (is_string($value)) {
+            return str_replace($base . '/uploads/', '/uploads/', $value);
+        }
+        return $value;
     }
 }
 
@@ -270,11 +318,32 @@ if (!function_exists('formatDate')) {
             return $result !== false ? $result : $date;
         }
 
-        // Fallback when intl is not available
-        setlocale(LC_TIME, $locale);
-        $fmt = $format === 'long' ? '%B %e, %Y' : '%b %e, %Y';
-        $result = strftime($fmt, $timestamp);
-        return $result !== false ? $result : $date;
+        // Fallback when intl is not available (e.g. Alpine without ICU):
+        // self-contained month names — setlocale/strftime localize nothing
+        // on musl and strftime is deprecated since PHP 8.1.
+        $months = [
+            'de' => ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
+                     'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'],
+            'en' => ['January', 'February', 'March', 'April', 'May', 'June',
+                     'July', 'August', 'September', 'October', 'November', 'December'],
+        ];
+        $lang = substr($locale, 0, 2);
+        $day = (int) date('j', $timestamp);
+        $monthIndex = (int) date('n', $timestamp) - 1;
+        $year = date('Y', $timestamp);
+
+        if ($lang === 'de') {
+            if ($format === 'medium') {
+                return date('d.m.Y', $timestamp);
+            }
+            return $day . '. ' . $months['de'][$monthIndex] . ' ' . $year;
+        }
+
+        $monthName = $months[$lang][$monthIndex] ?? $months['en'][$monthIndex];
+        if ($format === 'medium') {
+            return substr($monthName, 0, 3) . ' ' . $day . ', ' . $year;
+        }
+        return $monthName . ' ' . $day . ', ' . $year;
     }
 }
 

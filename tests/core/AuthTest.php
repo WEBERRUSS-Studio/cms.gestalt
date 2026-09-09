@@ -15,14 +15,13 @@ use gestalt\tests\TestCase;
 class AuthTest extends TestCase
 {
     private string $configFile = '';
+    private string $configBackup = '';
     private string $originalBasePath = '';
-    private ?string $originalConfigContent = null;
-    private bool $originalConfigExisted = false;
 
     protected function setUp(): void
     {
         parent::setUp();
-        
+
         // Create config in the project's site/ directory (where Auth expects it)
         $siteDir = dirname(__DIR__, 2) . '/site';
         if (!is_dir($siteDir)) {
@@ -30,35 +29,28 @@ class AuthTest extends TestCase
         }
         $this->configFile = $siteDir . '/config.php';
 
-        // Auth hard-codes the config path, so tests must write the REAL file.
-        // Back it up so tearDown can restore it — a test run must never leave
-        // test users in the production config (security + repo hygiene).
-        $this->originalConfigExisted = file_exists($this->configFile);
-        $this->originalConfigContent = $this->originalConfigExisted
-            ? (file_get_contents($this->configFile) ?: null)
-            : null;
-        
+        // Auth reads the real site/config.php (BASE_PATH is fixed), so these tests
+        // must overwrite it — back up the original and restore it in tearDown,
+        // otherwise a test run destroys the actual login credentials.
+        $this->configBackup = '';
+        if (file_exists($this->configFile)) {
+            $this->configBackup = $this->configFile . '.phpunit-backup';
+            copy($this->configFile, $this->configBackup);
+        }
+
         $this->clearSession();
     }
 
     protected function tearDown(): void
     {
-        $this->restoreConfig();
+        if ($this->configBackup !== '' && file_exists($this->configBackup)) {
+            rename($this->configBackup, $this->configFile);
+        } elseif ($this->configBackup === '' && file_exists($this->configFile)) {
+            // No config existed before this test — remove the one the test created
+            unlink($this->configFile);
+        }
         $this->clearSession();
         parent::tearDown();
-    }
-
-    /**
-     * Restore the original site/config.php written before this test class ran.
-     */
-    private function restoreConfig(): void
-    {
-        if ($this->originalConfigContent !== null) {
-            file_put_contents($this->configFile, $this->originalConfigContent);
-        } elseif (file_exists($this->configFile)) {
-            @unlink($this->configFile);
-        }
-        $this->originalConfigContent = null;
     }
 
     /**
@@ -70,14 +62,27 @@ class AuthTest extends TestCase
         if (!is_dir($siteDir)) {
             mkdir($siteDir, 0755, true);
         }
-        
+
         $phpContent = "<?php\n\nreturn " . var_export([
             'users' => $users,
             'locale' => ['available_locales' => ['en'], 'default' => 'en'],
         ], true) . ";\n";
-        
-        file_put_contents($this->configFile, $phpContent);
-        
+
+        // The web process may have rewritten config.php (users API) leaving it
+        // owned by the web user — then file_put_contents() fails for the CLI
+        // user and 15 tests fail "randomly". Replace the file instead of
+        // overwriting (unlink+write only needs directory write permission),
+        // and fail loudly if even that doesn't work.
+        if (file_exists($this->configFile) && !is_writable($this->configFile)) {
+            @unlink($this->configFile);
+        }
+        if (file_put_contents($this->configFile, $phpContent) === false) {
+            $this->fail(
+                'Cannot write test config at ' . $this->configFile
+                . ' — check file ownership (web-user-owned after panel activity?).'
+            );
+        }
+
         return $this->configFile;
     }
 
@@ -316,11 +321,31 @@ class AuthTest extends TestCase
     {
         $hashedPassword = password_hash('testpassword', PASSWORD_ARGON2ID);
         $this->createTestConfig([
+            ['username' => 'testuser', 'password' => $hashedPassword, 'role' => 'redakteur'],
+        ]);
+
+        Auth::attempt('testuser', 'testpassword');
+        $this->assertEquals('redakteur', Auth::role());
+    }
+
+    public function testRoleNormalizesLegacyRoleNames(): void
+    {
+        $hashedPassword = password_hash('testpassword', PASSWORD_ARGON2ID);
+        $this->createTestConfig([
             ['username' => 'testuser', 'password' => $hashedPassword, 'role' => 'editor'],
         ]);
 
         Auth::attempt('testuser', 'testpassword');
-        $this->assertEquals('editor', Auth::role());
+        // Legacy 'editor' from old configs maps to canonical 'autor'
+        $this->assertEquals('autor', Auth::role());
+    }
+
+    public function testNormalizeRoleMapsLegacyNames(): void
+    {
+        $this->assertSame('autor', Auth::normalizeRole('editor'));
+        $this->assertSame('mitarbeiter', Auth::normalizeRole('user'));
+        $this->assertSame('admin', Auth::normalizeRole('admin'));
+        $this->assertSame('redakteur', Auth::normalizeRole('redakteur'));
     }
 
     public function testHasRoleReturnsTrueForMatchingRole(): void
@@ -339,11 +364,11 @@ class AuthTest extends TestCase
     {
         $hashedPassword = password_hash('testpassword', PASSWORD_ARGON2ID);
         $this->createTestConfig([
-            ['username' => 'testuser', 'password' => $hashedPassword, 'role' => 'editor'],
+            ['username' => 'testuser', 'password' => $hashedPassword, 'role' => 'autor'],
         ]);
 
         Auth::attempt('testuser', 'testpassword');
-        $this->assertTrue(Auth::hasAnyRole(['admin', 'editor', 'user']));
+        $this->assertTrue(Auth::hasAnyRole(['admin', 'autor', 'mitarbeiter']));
         $this->assertFalse(Auth::hasAnyRole(['admin', 'redakteur']));
     }
 
@@ -483,5 +508,26 @@ class AuthTest extends TestCase
         $result = Auth::validatePasswordStrength('StrongPass');
         $this->assertFalse($result['valid']);
         $this->assertStringContainsString('digit', $result['message']);
+    }
+
+    // ========================
+    // Test: getPermissions() — Rollen-Abgrenzung
+    // ========================
+
+    public function testAdminHasPageBlueprintPermission(): void
+    {
+        $this->assertContains('page.blueprint', Auth::getPermissions('admin'));
+    }
+
+    public function testNonAdminRolesCannotEditStructure(): void
+    {
+        // Canonical roles plus legacy names (normalized internally)
+        foreach (['redakteur', 'autor', 'mitarbeiter', 'editor', 'user'] as $role) {
+            $perms = Auth::getPermissions($role);
+            $this->assertNotContains('page.blueprint', $perms, "role: {$role}");
+            $this->assertNotContains('collection.create', $perms, "role: {$role}");
+            $this->assertNotContains('collection.edit', $perms, "role: {$role}");
+            $this->assertNotContains('collection.delete', $perms, "role: {$role}");
+        }
     }
 }

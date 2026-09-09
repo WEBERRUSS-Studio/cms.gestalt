@@ -79,20 +79,26 @@ if ($type === 'entries' && $collection !== null) {
                 ];
             }
 
-            $entryLocale = $entry->locale() ?? $defaultLocale;
-            // T1-2: Use Entry::toArray() for consistent translation data
+            // T1-2: Use ALL translation data from Entry::toArray() for consistency.
+            // Entry::toArray() calls getAvailableLocales() which scans the directory
+            // for ALL locale variant files — a single base entry already knows about
+            // all its translations. Previously only translations[$entryLocale] was
+            // stored, missing non-current locales and causing the translation matrix
+            // to show "—" where the entry list badge showed "●" (translated).
             $entryArray = $entry->toArray();
-            if (isset($entryArray['translations'][$entryLocale])) {
-                $transData = $entryArray['translations'][$entryLocale];
-                $grouped[$baseSlug]['translations'][$entryLocale] = [
-                    'exists' => $transData['exists'] ?? false,
-                    'completion_percent' => $transData['completion_percent'] ?? 0,
-                    'is_outdated' => $transData['is_outdated'] ?? false,
-                    'status' => $transData['status'] ?? 'untranslated',
-                ];
+            foreach ($entryArray['translations'] as $loc => $transData) {
+                if (!isset($grouped[$baseSlug]['translations'][$loc])) {
+                    $grouped[$baseSlug]['translations'][$loc] = [
+                        'exists' => $transData['exists'] ?? false,
+                        'completion_percent' => $transData['completion_percent'] ?? 0,
+                        'is_outdated' => $transData['is_outdated'] ?? false,
+                        'status' => $transData['status'] ?? 'untranslated',
+                    ];
+                }
             }
 
             // Get title from default locale entry
+            $entryLocale = $entry->locale() ?? $defaultLocale;
             if ($entryLocale === $defaultLocale && $grouped[$baseSlug]['title'] === null) {
                 $grouped[$baseSlug]['title'] = $entry->get('title', $entry->slug());
             }

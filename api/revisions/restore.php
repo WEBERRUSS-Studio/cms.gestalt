@@ -26,7 +26,7 @@ if ($request->method() !== 'POST') {
 Csrf::require();
 
 $collectionName = Sanitizer::slug($request->post('collection', ''));
-$slug = Sanitizer::slug($request->post('slug', ''));
+$slug = Sanitizer::entryId($request->post('slug', ''));
 $version = (int) $request->post('version', 0);
 $type = $request->post('type', 'entry');
 
@@ -138,6 +138,9 @@ try {
     }
 
     // Get the specific revision
+
+    // Panel sends the full entry id; revisions are keyed by Entry::slug()
+    $slug = Revision::resolveEntrySlug($collection, $slug);
     $revision = Revision::getVersion($collection, $slug, $version);
 
     if ($revision === null) {

@@ -26,13 +26,13 @@
                     <span>— <?= htmlspecialchars($entry->get('author'), ENT_QUOTES) ?></span>
                 <?php endif; ?>
                 <?php if ($entry->get('readTime', '')): ?>
-                    <span><?= __('read-time', ['n' => htmlspecialchars($entry->get('readTime'), ENT_QUOTES)]) ?></span>
+                    <span>· <?= __('read-time', ['n' => htmlspecialchars($entry->get('readTime'), ENT_QUOTES)]) ?></span>
                 <?php endif; ?>
             </div>
         </header>
 
         <div class="content">
-            <?php if ($entry->get('blocks', '')): ?>
+            <?php if (hasBlocks($entry->get('blocks', ''))): ?>
                 <?= snippet('blocks', ['blocks' => $entry->get('blocks')], true) ?>
             <?php else: ?>
                 <?= Str::markdown($entry->get('content', '')) ?>
@@ -49,6 +49,8 @@
             </div>
         <?php endif; ?>
     </article>
+
+    <?= snippet('entry-pagination', [], true) ?>
 
     <nav class="entry-back">
         <a href="<?= $collection->url() ?>">← <?= __('back-to-news') ?></a>
