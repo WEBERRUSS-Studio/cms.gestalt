@@ -259,7 +259,11 @@ class Sanitizer
                     // Sanitize URL attributes (href, src, action)
                     if (in_array($attrName, ['href', 'src', 'action', 'background'], true)) {
                         $value = trim($attr->value);
-                        $lowerValue = strtolower($value);
+                        // Browsers ignore tab/LF/CR and other control characters in
+                        // URL schemes (e.g. "java\tscript:alert(1)" executes). Strip
+                        // them before the scheme check to prevent control-char bypass.
+                        $normalized = preg_replace('/[\x00-\x20]/', '', $value) ?? $value;
+                        $lowerValue = strtolower($normalized);
 
                         // Block javascript:, vbscript:, and data: URLs
                         if (str_starts_with($lowerValue, 'javascript:') || str_starts_with($lowerValue, 'vbscript:') || str_starts_with($lowerValue, 'data:')) {
@@ -268,17 +272,17 @@ class Sanitizer
                         }
 
                         // Allow mailto: and tel: URLs
-                        if (preg_match('/^(mailto|tel):/i', $value)) {
+                        if (preg_match('/^(mailto|tel):/i', $normalized)) {
                             continue;
                         }
 
                         // Validate URLs
-                        if (filter_var($value, FILTER_VALIDATE_URL) !== false) {
+                        if (filter_var($normalized, FILTER_VALIDATE_URL) !== false) {
                             continue;
                         }
 
                         // Allow relative paths and fragments
-                        if (preg_match('/^\//', $value) || preg_match('/^#/', $value)) {
+                        if (preg_match('/^\//', $normalized) || preg_match('/^#/', $normalized)) {
                             continue;
                         }
                     }

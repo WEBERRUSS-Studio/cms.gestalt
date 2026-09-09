@@ -673,7 +673,39 @@ class Blueprint
      */
     public function validateEntryData(array $data): array
     {
+        // Server-side conditional field validation: strip values for fields
+        // whose 'if' conditions evaluate to false. This prevents clients from
+        // submitting data for conditionally-hidden fields.
+        $data = $this->filterConditionalFields($data);
+
         return $this->validate($data);
+    }
+
+    /**
+     * Filter entry data by removing values for conditionally-hidden fields.
+     *
+     * Fields with an 'if' condition that evaluates to false are stripped
+     * from the data array, preventing clients from bypassing client-side
+     * visibility logic via direct API calls.
+     *
+     * @param array<string, mixed> $data Entry data to filter
+     * @return array<string, mixed> Filtered data with hidden field values removed
+     */
+    public function filterConditionalFields(array $data): array
+    {
+        foreach ($this->fieldConditions as $fieldName => $condition) {
+            if (!isset($data[$fieldName])) {
+                continue;
+            }
+
+            // Evaluate the condition against the current data
+            if (!ConditionEvaluator::evaluate($condition, $data)) {
+                // Field is conditionally hidden — strip its value
+                unset($data[$fieldName]);
+            }
+        }
+
+        return $data;
     }
 
     /**

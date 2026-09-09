@@ -247,4 +247,43 @@ class EntryTest extends TestCase
 
         $this->assertSame('2024-06-15.hello-world.md', $entry->filename());
     }
+
+    // ========================
+    // saveAs() — rename ohne Datenverlust
+    // ========================
+
+    public function testSaveAsRenamesFile(): void
+    {
+        $entryFile = $this->testDir . '/old-slug.md';
+        file_put_contents($entryFile, "---\ntitle: Hello\n---\nContent.");
+
+        $collection = Collection::fromConfig('news', []);
+        $entry = new Entry($this->testDir, 'old-slug.md', $collection);
+
+        $result = $entry->saveAs('new-slug.md');
+
+        $this->assertTrue($result);
+        $this->assertFileDoesNotExist($entryFile, 'Old file must be removed after successful rename');
+        $this->assertFileExists($this->testDir . '/new-slug.md');
+    }
+
+    public function testSaveAsPreservesOldFileWhenSaveFails(): void
+    {
+        $entryFile = $this->testDir . '/my-entry.md';
+        file_put_contents($entryFile, "---\ntitle: Hello\n---\nContent.");
+
+        $collection = Collection::fromConfig('news', []);
+        $entry = new Entry($this->testDir, 'my-entry.md', $collection);
+        $this->assertTrue($entry->exists());
+
+        // Create a directory with the exact target filename: the atomic rename
+        // into it cannot succeed, so save() must fail — and the old file must
+        // survive. (Before the fix, the old file was unlinked BEFORE save.)
+        mkdir($this->testDir . '/blocked-target.md');
+
+        $result = $entry->saveAs('blocked-target.md');
+
+        $this->assertFalse($result, 'saveAs must fail when the target path cannot be written');
+        $this->assertFileExists($entryFile, 'Old entry file must survive a failed saveAs');
+    }
 }

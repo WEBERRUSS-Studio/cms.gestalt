@@ -249,7 +249,8 @@
 			}
 		}
 
-		const splitViewActive = isTranslation && localStorage.getItem("gestalt.splitView") === "true";
+		const splitViewActive =
+			isTranslation && localStorage.getItem("gestalt.splitView") === "true";
 
 		return `
             <div class="editor-container${splitViewActive ? " split-view" : ""}">
@@ -854,7 +855,9 @@
 		// Update header text
 		const headerEl = indicator.querySelector("p strong");
 		if (headerEl) {
-			headerEl.textContent = i18n.t("translation.missing_in", {locale: currentLocale});
+			headerEl.textContent = i18n.t("translation.missing_in", {
+				locale: currentLocale,
+			});
 		}
 	}
 
@@ -879,6 +882,14 @@
 			},
 			{ passive: true },
 		);
+
+		// Prevent form submission (replaces inline onsubmit="return false")
+		document.addEventListener("submit", (e) => {
+			if (e.target.id === "entry-form") {
+				e.preventDefault();
+				return false;
+			}
+		});
 
 		document.addEventListener("click", (e) => {
 			// Handle copy field source buttons

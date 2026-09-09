@@ -40,6 +40,23 @@ All notable changes to this project will be documented in this file.
 
 - **Delete a single translation** ([`panel/js/app.js`](panel/js/app.js), [`panel/js/components/entryEditor.js`](panel/js/components/entryEditor.js), [`core/entries/entry.php`](core/entries/entry.php), [`api/entries/delete.php`](api/entries/delete.php), [`api/pages/delete.php`](api/pages/delete.php), [`panel/js/api.js`](panel/js/api.js), [`panel/js/store.js`](panel/js/store.js)) — Entry and page editors show a "Delete translation" button when a non-default locale is active and its translation exists (requires `entry.delete`/`page.delete` permission). Deletes only the `{slug}.{locale}.md` / `index.{locale}.md` file after a confirm dialog, then switches back to the default locale. Because `Entry::delete()` intentionally removes ALL locale variants (and the regular delete also sends `_locale`), `api/entries/delete.php` gained an explicit `_translationOnly` flag that calls the new `Entry::deleteTranslationFile($locale)` instead; `api/pages/delete.php` gained an analogous locale-only branch. Both paths refuse the default locale, validate against `available_locales`, and dispatch `entry.translation_deleted` / `page.translation_deleted`. Verified end-to-end in the panel (create → delete round-trip for an entry and a page; base files untouched).
 
+#### Added (CI)
+
+- **Gitea Actions CI pipeline** ([`.gitea/workflows/ci.yml`](.gitea/workflows/ci.yml)) — PHPUnit runs on every push to `main` and on pull requests. Jobs run on the self-hosted Gitea Actions runner `pi-cms-runner` (user-level runner for `daniel`, docker executor) via the custom label `php`, which is bound to the dedicated CI image `gestalt/php-ci:8.2`. The `actions/checkout` step is pinned by SHA.
+- **CI Docker image** ([`ci/php-ci.Dockerfile`](ci/php-ci.Dockerfile)) — `php:8.2-cli` plus `zip` and `intl` extensions, `git`, and Composer, so the CI environment matches the production target (PHP 8.2) instead of whatever PHP the host happens to run. `vendor/` (including dev dependencies) is baked into the image at `/opt/cms-vendor` at build time, because the runner host's job containers (docker user-defined bridge networks) cannot complete TLS handshakes to `api.github.com` (where packagist dist archives are downloaded) — image builds run on the default bridge and can. The workflow copies the cache into place before a no-op `composer install`; **rebuild the image whenever `composer.lock` changes**.
+- **Agent memory** ([`.agent-memory/gitea-actions-runner-setup.md`](.agent-memory/gitea-actions-runner-setup.md)) — Runner topology (scopes, labels, containers), SELinux/docker-socket requirements, `git.example.com` DNS workaround, and the GitHub-egress finding for future CI work.
+
+### Fixed
+
+#### Fixed (CI)
+
+- **Pinned `actions/checkout` to a real commit** ([`.gitea/workflows/ci.yml`](.gitea/workflows/ci.yml)) — the first pin referenced a SHA that does not exist in `actions/checkout`, so every job failed at Checkout. Now pinned to v4.2.2 (`11bd7190`), verified via `git rev-parse` against a fresh clone. The CI image also gains Node.js, required to execute JavaScript actions like `actions/checkout` (self-hosted job containers are not GitHub's pre-baked runner images).
+- **Anchored `.gitignore` user-data patterns** — `content/` and `uploads/` now match only the repo-root directories. The bare patterns also matched `tests/core/content/` and `core/content/`, silently hiding new files from git: the i18n test suite `tests/core/content/ContentI18nTest.php` (11 tests) had never been committed because of this and is now tracked.
+
+## [1.2.0] - 2026-09-07
+
+### Added
+
 #### Added (Core)
 
 - **i18n field-level fallback chain** ([`core/content/content.php`](core/content/content.php)) — `Content::get()` now resolves field values through a fallback chain: current locale → default locale file → provided default. New `loadDefaultLocaleFields()` loads the default locale for transparent fallback.
@@ -53,6 +70,11 @@ All notable changes to this project will be documented in this file.
 #### Fixed (Security)
 
 - **Auth, CSRF, rate limiter, sanitizer hardening** — Multiple security improvements across core security modules including session handling, resource permissions, password policies, CSRF token rotation, and input sanitization.
+- **Entry rename data-loss protection** ([`core/entries/entry.php`](core/entries/entry.php)) — `Entry::saveAs()` removed the old file *before* the save succeeded, so a failed write (e.g. disk full) lost the entry. The old file is now deleted only after the new file has been written successfully.
+- **Rate-limit key bypass** ([`api/bootstrap.php`](api/bootstrap.php)) — The global API rate limit was keyed on the full request URI *including* the query string, so every `?q=…` variant received its own unlimited bucket, making the limit trivially bypassable. The query string is now stripped before keying (verified live: 105 requests with unique queries → 429 at the 100th).
+- **Sanitizer DOM-fallback scheme bypass** ([`core/security/sanitizer.php`](core/security/sanitizer.php)) — The HTMLPurifier fallback now strips ASCII control characters and whitespace before the URL-scheme check, closing the `java\tscript:` control-character bypass (browsers ignore such characters in URL schemes).
+- **Cache tag-index race** ([`core/cache/cache.php`](core/cache/cache.php)) — Tag indices are now read-modify-written under an exclusive file lock (`withTagLock`); concurrent writers can no longer drop tag entries (lost update), which previously left stale cache entries until TTL expiry.
+- **Test suite no longer mutates `site/config.php`** ([`tests/core/AuthTest.php`](tests/core/AuthTest.php)) — Auth tests back up the real config in `setUp` and restore it in `tearDown`. Running the test suite can no longer leave test users or re-hashed passwords in the production config.
 
 #### Fixed (API)
 
@@ -579,6 +601,18 @@ All notable changes to this project will be documented in this file.
 - **AI translation service** (`api/entries/ai-translate.php`, `core/translation/TranslationProvider.php`, `core/translation/TranslationService.php`) — Backend service for AI-powered translation of entry fields. Configurable provider (DeepL, OpenAI) via `translation.provider` and `translation.api_key` in `site/config.php`.
 - **DeepL translation provider** (`core/translation/providers/DeepLProvider.php`) — DeepL API integration for neural machine translation. Supports auto-detection and target locale specification.
 - **OpenAI translation provider** (`core/translation/providers/OpenAIProvider.php`) — OpenAI API integration for translation via GPT models. Falls back to DeepL if no OpenAI key is configured.
+
+### Fixed
+
+#### Fixed (Core)
+
+- **RateLimiter 429 response window** ([`core/security/ratelimiter.php`](core/security/ratelimiter.php)) — `handleExceeded()` now reports the correct time window for write endpoints (previously always the read window).
+
+### Maintenance
+
+- **Removed stale `core/security/auth.php.bak`** — outdated backup of the auth module that shipped inside `core/security/`.
+- **PHP 8.5 test deprecations resolved** — removed no-op `ReflectionProperty::setAccessible()` calls (deprecated since PHP 8.5) from `RequestTest` and `EventsTest`. Test suite is now deprecation-free: 967 tests, 0 deprecations.
+- **Regression tests** — new coverage for `saveAs` data-loss protection, concurrent cache tag integrity (multi-process fork race test), DOM-fallback scheme neutralization, and cache tag merge/dedup behavior.
 
 ## [1.1.0] - 2026-05-31
 

@@ -103,8 +103,10 @@ class RateLimiter
      * @param string $endpoint The endpoint that was rate limited.
      * @return never
      */
-    public static function handleExceeded(string $endpoint): void
+    public static function handleExceeded(string $endpoint, bool $isWrite = false): void
     {
+        $window = $isWrite ? self::DEFAULT_WRITE_WINDOW : self::DEFAULT_READ_WINDOW;
+
         http_response_code(429);
         header('Content-Type: application/json');
         echo json_encode([
@@ -112,7 +114,7 @@ class RateLimiter
             'message' => 'Too many requests. Please try again later.',
             'rate_limit' => [
                 'endpoint' => $endpoint,
-                'retry_after' => self::resetTime(self::getClientIp() . ':' . $endpoint, self::DEFAULT_READ_WINDOW),
+                'retry_after' => self::resetTime(self::getClientIp() . ':' . $endpoint, $window),
             ],
         ]);
         exit;

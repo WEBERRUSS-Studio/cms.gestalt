@@ -107,6 +107,9 @@ Headers::reset();
 // Set security headers
 Headers::security();
 
+// Set default Content-Type for all API responses
+header('Content-Type: application/json; charset=utf-8');
+
 // Global error handler for API endpoints: catch PHP errors and convert to JSON
 // This prevents empty responses when display_errors is off and a fatal error occurs.
 set_error_handler(function (int $errno, string $errstr, string $errfile, int $errline) {
@@ -180,8 +183,12 @@ unset($gestaltApiAliases, $alias);
 if (!defined('RATE_LIMITING_DISABLED')) {
     $requestUri = $_SERVER['REQUEST_URI'] ?? '';
     $basePath = defined('BASE_URL') ? BASE_URL : '';
+    // Strip query string BEFORE keying: otherwise every unique query string
+    // (e.g. ?page=1, ?q=abc) gets its own unlimited bucket, making the limit
+    // trivially bypassable.
+    $requestUri = strtok($requestUri, '?#');
     // Sanitize: strip non-safe characters to prevent path manipulation
-    $requestUri = preg_replace('/[^a-zA-Z0-9_\/\.\-\?&=%@]/', '', $requestUri);
+    $requestUri = preg_replace('/[^a-zA-Z0-9_\/\.\-]/', '', $requestUri);
     $path = str_replace($basePath, '', $requestUri);
     // Normalize: collapse multiple slashes, remove trailing slash
     $path = preg_replace('#/+#', '/', $path);
@@ -201,7 +208,7 @@ if (!defined('RATE_LIMITING_DISABLED')) {
         RateLimiter::applyHeaders($rateInfo);
 
         if (!$rateInfo['allowed']) {
-            RateLimiter::handleExceeded($path);
+            RateLimiter::handleExceeded($path, $isWrite);
         }
     }
 }

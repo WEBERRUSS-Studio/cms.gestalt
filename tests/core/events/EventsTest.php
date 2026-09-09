@@ -20,12 +20,10 @@ class EventsTest extends TestCase
         // Clear listeners before each test
         $ref = new \ReflectionClass(Events::class);
         $prop = $ref->getProperty('listeners');
-        $prop->setAccessible(true);
         $prop->setValue(null, []);
 
         // Clear history too
         $histProp = $ref->getProperty('history');
-        $histProp->setAccessible(true);
         $histProp->setValue(null, []);
     }
 

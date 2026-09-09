@@ -186,4 +186,34 @@ class SanitizerTest extends TestCase
         $result = Str::markdown('~~deleted~~');
         $this->assertStringContainsString('<del>deleted</del>', $result);
     }
+
+    // ========================
+    // Test: Sanitizer DOM-Fallback (reflected — HTMLPurifier ist installiert)
+    // ========================
+
+    private function sanitizeWithDomFallback(string $input): string
+    {
+        $method = new \ReflectionMethod(Sanitizer::class, 'htmlDomDocument');
+        return $method->invoke(null, $input);
+    }
+
+    public function testDomFallbackBlocksPlainJavascriptScheme(): void
+    {
+        $result = $this->sanitizeWithDomFallback('<a href="javascript:alert(1)">x</a>');
+        $this->assertStringNotContainsString('javascript:', $result);
+    }
+
+    public function testDomFallbackBlocksControlCharBypassInScheme(): void
+    {
+        // Browsers ignore tab/LF in URL schemes: "java<TAB>script:" executes as
+        // javascript:. Built via concatenation so the control char is unambiguous.
+        $result = $this->sanitizeWithDomFallback('<a href="java' . "\t" . 'script:alert(1)">x</a>');
+        $this->assertStringNotContainsString('alert(1)', $result, 'Tab-prefixed javascript: scheme must be neutralized');
+    }
+
+    public function testDomFallbackBlocksNewlineBypassInScheme(): void
+    {
+        $result = $this->sanitizeWithDomFallback('<a href="java' . "\n" . 'script:alert(1)">x</a>');
+        $this->assertStringNotContainsString('alert(1)', $result, 'Newline-prefixed javascript: scheme must be neutralized');
+    }
 }

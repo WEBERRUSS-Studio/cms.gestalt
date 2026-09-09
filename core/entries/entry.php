@@ -750,6 +750,14 @@ class Entry
             }
         }
 
+        // Server-side conditional field filtering: strip values for fields
+        // whose 'if' conditions evaluate to false. This prevents clients from
+        // saving data for conditionally-hidden fields via direct API calls.
+        if ($this->collection !== null && !empty($data)) {
+            $blueprint = $this->collection->blueprint();
+            $data = $blueprint->filterConditionalFields($data);
+        }
+
         if ($this->collection !== null && $this->collection->revisionsEnabled() && $this->exists) {
             $revision = $this->recordRevision();
             if ($revision === null) {
@@ -784,7 +792,19 @@ class Entry
             }
         }
 
-        $bytes = atomicFilePutContents($filePath, rtrim($output) . "\n", LOCK_EX);
+        // Acquire an exclusive lock on a per-entry lock file to prevent
+        // concurrent saves from overwriting each other (lost update).
+        $lockPath = $filePath . '.lock';
+        $lockHandle = @fopen($lockPath, 'w');
+        if ($lockHandle === false) {
+            // Fallback: proceed without lock (better than failing entirely)
+            $bytes = atomicFilePutContents($filePath, rtrim($output) . "\n", LOCK_EX);
+        } else {
+            flock($lockHandle, LOCK_EX);
+            $bytes = atomicFilePutContents($filePath, rtrim($output) . "\n", LOCK_EX);
+            flock($lockHandle, LOCK_UN);
+            fclose($lockHandle);
+        }
         $result = $bytes !== false;
         if ($result) {
             $this->exists = true;
@@ -798,7 +818,7 @@ class Entry
 
     public function saveAs(string $newFilename, array $data = []): bool|array
     {
-        // Validate BEFORE any destructive file operation to prevent data loss
+        // Validate BEFORE any file operation to prevent data loss
         if (!empty($data)) {
             $validation = $this->validateFields($data);
             if (!$validation['valid']) {
@@ -806,17 +826,24 @@ class Entry
             }
         }
 
-        if ($this->exists) {
-            $oldPath = $this->getFilePath();
-            if (file_exists($oldPath)) {
-                unlink($oldPath);
-            }
-        }
+        // Capture the old path before the filename changes. The old file is only
+        // removed AFTER the new file has been written successfully, so a failed
+        // save (disk full, permissions) can never lose the entry.
+        $oldPath = $this->exists ? $this->getFilePath() : null;
+        $nameChanges = $oldPath !== null && $oldPath !== ($this->directory . '/' . basename($newFilename));
 
         $this->filename = basename($newFilename);
         $this->slug = $this->parseFilename($this->filename)['slug'];
 
-        return $this->save($data, true); // already validated above
+        $result = $this->save($data, true); // already validated above
+
+        if ($nameChanges && $result === true && $oldPath !== null && file_exists($oldPath)) {
+            if (!@unlink($oldPath)) {
+                Log::warning('saveAs: failed to remove old entry file', ['old' => $oldPath]);
+            }
+        }
+
+        return $result;
     }
 
     public function isTrashed(): bool
