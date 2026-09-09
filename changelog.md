@@ -9,8 +9,8 @@ All notable changes to this project will be documented in this file.
 #### Changed (Core)
 
 - **Default admin credentials** (`site/config.php`) — Changed default admin username from `testuser` to `admin` with password `admin123` (argon2id-hashed). Added `password_changed_at` to prevent forced password change prompt on first login.
-- **Agent files consolidated into `agent/`** — Moved `.agent-memory/` → `agent/memory/`, `LEAN-CTX.md` → `agent/`, `docs/agent-knowledge.md` → `agent/`, and one-off agent notes (evaluation, login-*, oracle-advice, phase3-plans, main-tasks) → `agent/notes/`. `AGENTS.md` and `SYSTEM.md` remain at the repo root. Introduced ADR-style design-decision records in `agent/decisions/` (decisions 0001–0003) and retired the `agent/memory/MEMORY.md` index.
-- **Feature-PR workflow** — AGENTS.md now mandates one feature branch per task (`feat/`, `fix/`, `refactor/`, `chore/`, `docs/`) merged into `main-development` via pull request; no direct commits to `main` or `main-development`.
+- **Agent files consolidated into `agent/`** — Moved `.agent-memory/` → `agent/memory/`, `LEAN-CTX.md` → `agent/`, `docs/agent-knowledge.md` → `agent/`, and one-off agent notes (evaluation, login-*, oracle-advice, phase3-plans, main-tasks) → `agent/notes/`. `AGENTS.md` and `SYSTEM.md` remain at the repo root. Introduced ADR-style design-decision records in `agent/decisions/` (decisions 0001–0004) and retired the `agent/memory/MEMORY.md` index.
+- **Feature-PR workflow** — AGENTS.md now mandates one feature branch per task (`feat/`, `fix/`, `refactor/`, `chore/`, `docs/`) merged into `main` via pull request; no direct commits to `main`. `main-development` is deprecated and no longer used (decision 0004 supersedes 0002).
 - **Untracked `.pi-lens/` from git** — pi-lens runtime cache (already gitignored) removed from version control; files stay on disk.
 
 ### Removed

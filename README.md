@@ -863,11 +863,14 @@ The event system dispatches events for content operations, authentication, plugi
 ## Git Workflow
 
 ```bash
-git add -A && git commit -m "feat: <description>"
-git push origin main-development
+git checkout main && git pull origin main
+git checkout -b feat/<topic>
+git add <specific-files>
+git commit -m "feat: <description>"
+git push origin feat/<topic>          # then open a PR → main
 ```
 
-- **Branch**: `main-development`
+- **Branch**: `main` — one feature branch per task, merged via PR (see AGENTS.md §"Git & Commit Rules")
 - **Remote**: `origin` → use git credential helper or `.env` (`GIT_REMOTE_TOKEN`)
 - **Conventional Commits**: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`
 
