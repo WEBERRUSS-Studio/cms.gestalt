@@ -20,6 +20,8 @@ All notable changes to this project will be documented in this file.
 
 #### Fixed (Core)
 
+- **`Locale::stripFromUrl()` TypeError on protocol-relative paths** ([`core/i18n/locale.php`](core/i18n/locale.php)) — URLs with double slashes (e.g. `/cms.gestalt//index.php`) reach the router as `//index.php`; `parse_url()` returns no path component for such protocol-relative input, so `trim(null)` threw a TypeError and the frontend returned a 500. The raw value is now used as fallback. Covered by new `tests/core/i18n/LocaleTest.php`.
+- **Double slashes in the request path broke routing (404)** ([`core/request.php`](core/request.php)) — nginx/FPM normalize `PHP_SELF` but leave `REQUEST_URI` verbatim, so a request to `/cms.gestalt//index.php` left the path as `//index.php` after base-path stripping, which no route matches. Consecutive slashes in the path are now collapsed before routing. Covered by `testRequestCollapsesDoubleSlashesInUri` in `tests/core/RequestTest.php`.
 - **`Entry::get()` field-level i18n fallback** ([`core/entries/entry.php`](core/entries/entry.php)) — Collection entries now resolve missing/blank fields through the same fallback chain (current locale → default-locale file → default) that `Content`/`Page` already had, via new `defaultLocaleFilePath()`, `loadDefaultLocaleFields()`, and `extractFields()` helpers. Previously a blank field in a translation rendered empty on the frontend instead of falling back, unlike Pages. `Entry::toArray()['fields']` (admin edit form) and the blueprint completion calculation deliberately keep reading raw, non-fallback values so the editor still sees genuinely untranslated fields instead of a value silently borrowed from the default locale.
 - **Non-current-locale completion percentage always 0%** ([`core/entries/entry.php`](core/entries/entry.php)) — The per-locale completion calculation in `Entry::toArray()` read translation files as YAML frontmatter (`---\n...\n---`) via an unqualified `YamlParser::parse()` call that resolved to the non-existent `gestalt\YamlParser` (the real class is `gestalt\utils\YamlParser`). Since entry files actually use the `=== field` format, the regex never matched, so this code path — and its latent fatal-error risk — never ran, and completion silently stayed at 0% for every non-active-locale translation. Now parsed with the same `extractFields()` helper used for loading; verified against `content/collections/events/2024-03-15.tech-meetup-berlin.de.md` (0% → 53%, matching the current-locale calculation).
 
@@ -35,6 +37,10 @@ All notable changes to this project will be documented in this file.
 - **Translation filter bar shows live per-status counts** ([`panel/js/app.js`](panel/js/app.js)) — The All/Not translated/Outdated/Complete filter buttons display the number of matching items, and the result counter is localized.
 
 ### Added
+
+#### Added (Docs)
+
+- **Release-readiness audit for the public release** ([`docs/audits/release-readiness-audit-2026-09-09.md`](docs/audits/release-readiness-audit-2026-09-09.md)) — Critical review with role perspectives (security engineer, release manager, platform architect for updates/plugins, DevOps/SRE for maintenance effort, lead developer). Verdict: 🟡 nearly ready; 6 P0 blockers (admin password hashes in git history, update signature verification disabled + unreachable manifest host, missing LICENSE file, README drift, JS test suite not runnable/not in CI, self-attested plugin "verified" flag), plus P1/P2 lists including an operational maintenance estimate (~2–5 h/month without a public plugin marketplace and without unattended self-updates).
 
 #### Added (Panel/API)
 

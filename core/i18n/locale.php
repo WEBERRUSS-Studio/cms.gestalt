@@ -190,7 +190,10 @@ class Locale
      */
     public static function stripFromUrl(string $url): string
     {
-        $parts = explode('/', trim(parse_url($url, PHP_URL_PATH), '/'));
+        // parse_url() liefert für protocol-relative Pfade (z.B. "//index.php")
+        // keinen PATH-Teil — in diesem Fall den rohen Wert verwenden.
+        $path = parse_url($url, PHP_URL_PATH);
+        $parts = explode('/', trim(is_string($path) ? $path : $url, '/'));
         if (!empty($parts[0]) && self::isAvailable($parts[0])) {
             array_shift($parts);
         }

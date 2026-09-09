@@ -145,6 +145,27 @@ class RequestTest extends TestCase
         $this->assertSame('/about', $request->path());
     }
 
+    public function testRequestCollapsesDoubleSlashesInUri(): void
+    {
+        // nginx/FPM normalisieren PHP_SELF (einfacher Schrägstrich),
+        // REQUEST_URI bleibt aber mit Doppelstrich — der Basis-Pfad
+        // strippt dann einen leeren Segment-Teil und der Pfad würde
+        // zu "//index.php" werden. Mehrere Schrägstriche müssen
+        // zu einem zusammengefasst werden.
+        $this->resetRequestSingleton();
+        $this->setServerGlobals([
+            'REQUEST_URI' => '/cms.gestalt//index.php',
+            'PHP_SELF'    => '/cms.gestalt/index.php',
+            'REQUEST_METHOD' => 'GET',
+            'HTTP_HOST'   => 'localhost',
+        ]);
+        unset($_GET['route']);
+
+        $request = Request::create();
+        $this->assertSame('/', $request->path());
+        $this->tearDownGlobals();
+    }
+
     // ========================
     // Hilfsmethoden-Tests
     // ========================

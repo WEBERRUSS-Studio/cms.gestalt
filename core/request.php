@@ -41,6 +41,11 @@ class Request
         $parts = parse_url($this->uri);
         $this->pathInfo = $parts['path'] ?? '/';
         $this->queryString = $parts['query'] ?? '';
+
+        // Consecutive slashes collapse to one (e.g. "/cms.gestalt//index.php").
+        // REQUEST_URI can carry them verbatim while PHP_SELF is already
+        // normalized, which would leave an empty segment in the path.
+        $this->pathInfo = preg_replace('#/+#', '/', $this->pathInfo);
         
         // Strip the base path (subdirectory) from the URI
         // When running in a subdirectory like /00_essay/, we need to detect and remove it
