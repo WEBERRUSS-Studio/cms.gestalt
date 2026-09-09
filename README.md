@@ -5,7 +5,7 @@
 ## Stack
 
 | Component | Technology |
-|-----------|------------|
+| ----------- | ------------ |
 | **PHP** | 8.2+ (Apache or nginx + PHP-FPM) |
 | **Storage** | Markdown + YAML (no database) |
 | **Frontend** | Pure PHP (no Twig/framework) |
@@ -23,7 +23,7 @@
 - **Page Management** — Static pages with hierarchy and customizable homepage slug
 - **Markdown Editor** — Write content in Markdown with live preview (via Marked.js)
 - **Admin Panel** — Vanilla JavaScript SPA with client-side routing, state management, dark mode, and responsive design
-- **Plugin System** — Drop-in plugin discovery, activation/deactivation, settings API, and lifecycle hooks
+- **Plugin System** — Installable plugins via ZIP upload (no marketplace — by decision), activation/deactivation, settings API, and lifecycle hooks
 - **Event System** — Pub/sub dispatcher with priority-based listeners and history tracking
 - **Revision History** — Configurable version retention (default 50), auto-prune, and restore
 - **Trash Management** — Soft-delete with configurable retention period (default 30 days), auto-expiry, and restore
@@ -51,13 +51,13 @@ git clone <your-repo> /var/www/your-site
 cd /var/www/your-site
 ```
 
-2. Make sure the `content/`, `uploads/`, and `.backups/` directories are writable:
+1. Make sure the `content/`, `uploads/`, and `.backups/` directories are writable:
 
 ```bash
 chmod -R 755 content uploads .backups
 ```
 
-3. Create `site/config.php` from the example below and configure your credentials:
+1. Create `site/config.php` from the example below and configure your credentials:
 
 ```php
 <?php
@@ -95,7 +95,7 @@ return [
 ];
 ```
 
-4. Access the admin panel at `/panel/` and login with your credentials.
+1. Access the admin panel at `/panel/` and login with your credentials.
 
 ## Server Configuration
 
@@ -143,7 +143,7 @@ detects the base path automatically — no configuration needed.
 The web server runs **outside** the container:
 
 | URL | Description |
-|-----|-------------|
+| ----- | ------------- |
 | `${DEV_URL}` | Frontend |
 | `${DEV_URL}/panel/` | Admin Panel |
 | `${DEV_URL}/api/` | REST API |
@@ -664,10 +664,12 @@ console.log(data); // { success: true, user: {...} }
 The admin panel is a Single Page Application (SPA) built with vanilla JavaScript. It provides:
 
 ### Dashboard
+
 - Overview of site statistics (pages, entries, files)
 - Quick links to common tasks
 
 ### Pages Management
+
 - View all pages in a table
 - Create new pages with slug and title
 - Edit existing pages with Markdown editor
@@ -675,6 +677,7 @@ The admin panel is a Single Page Application (SPA) built with vanilla JavaScript
 - Auto-generate slug from title, unsaved changes warning
 
 ### Collections & Entries
+
 - Browse collections with entry counts and metadata
 - Visual blueprint editor with drag-and-drop field reordering
 - Entry table with sort controls (date, title, status, modified)
@@ -685,6 +688,7 @@ The admin panel is a Single Page Application (SPA) built with vanilla JavaScript
 - Tag management
 
 ### File Browser
+
 - Card-based grid with thumbnails
 - Drag-and-drop upload with progress indicators
 - Modal file picker (preserves editing context)
@@ -694,32 +698,39 @@ The admin panel is a Single Page Application (SPA) built with vanilla JavaScript
 - Image preview lightbox
 
 ### Site Settings
+
 - View and edit site configuration
 - Manage blueprints
 
 ### Plugins
+
 - List installed plugins with status
 - Activate/deactivate plugins
 - View plugin settings
 - Delete plugins
 
 ### Users (admin only)
+
 - List, create, edit, and delete users
 - Role assignment: admin (everything), redakteur (all content, no structure), autor (create & edit, no delete), mitarbeiter (read-only)
 
 ### Trash
+
 - View trashed entries with expiry dates
 - Restore or permanently delete
 
 ### Updates
+
 - Check for new versions
 - Download and apply updates
 - Automatic backup before updates
 
 ### Global Search
+
 - Search across all entries and pages (Ctrl+K shortcut)
 
 ### Theme
+
 - Three-state theme toggle: auto / light / dark
 - Dark mode with WCAG AA contrast ratios
 - Persisted to localStorage
@@ -749,6 +760,8 @@ The admin panel is a Single Page Application (SPA) built with vanilla JavaScript
 | `atomicFilePutContents(string $filename, string $data): bool|int` | Atomic file write with temp file + rename + LOCK_EX |
 
 ## Plugin System
+
+Plugins are installed via ZIP upload in the admin panel or by copying a plugin directory into `plugins/`. **By project decision (`.agent/decisions/0006`), gestalt operates no plugin marketplace** (maintenance reasons).
 
 Plugins are directories inside `plugins/` with a `plugin.json` manifest:
 
