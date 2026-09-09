@@ -8,8 +8,9 @@ All notable changes to this project will be documented in this file.
 
 #### Added (CI)
 
-- **Gitea Actions CI pipeline** ([`.gitea/workflows/ci.yml`](.gitea/workflows/ci.yml)) — PHPUnit runs on every push to `main` and on pull requests. Jobs run on the self-hosted `pi-dev-runner` (Gitea Actions runner, docker executor) via the custom label `php`, which is bound to the dedicated CI image `gestalt/php-ci:8.2`.
-- **CI Docker image** ([`ci/php-ci.Dockerfile`](ci/php-ci.Dockerfile)) — `php:8.2-cli` plus `zip` and `intl` extensions, `git`, and Composer, so the CI environment matches the production target (PHP 8.2) instead of whatever PHP the host happens to run.
+- **Gitea Actions CI pipeline** ([`.gitea/workflows/ci.yml`](.gitea/workflows/ci.yml)) — PHPUnit runs on every push to `main` and on pull requests. Jobs run on the self-hosted Gitea Actions runner `pi-cms-runner` (user-level runner for `daniel`, docker executor) via the custom label `php`, which is bound to the dedicated CI image `gestalt/php-ci:8.2`. The `actions/checkout` step is pinned by SHA.
+- **CI Docker image** ([`ci/php-ci.Dockerfile`](ci/php-ci.Dockerfile)) — `php:8.2-cli` plus `zip` and `intl` extensions, `git`, and Composer, so the CI environment matches the production target (PHP 8.2) instead of whatever PHP the host happens to run. `vendor/` (including dev dependencies) is baked into the image at `/opt/cms-vendor` at build time, because the runner host's job containers (docker user-defined bridge networks) cannot complete TLS handshakes to `api.github.com` (where packagist dist archives are downloaded) — image builds run on the default bridge and can. The workflow copies the cache into place before a no-op `composer install`; **rebuild the image whenever `composer.lock` changes**.
+- **Agent memory** ([`.agent-memory/gitea-actions-runner-setup.md`](.agent-memory/gitea-actions-runner-setup.md)) — Runner topology (scopes, labels, containers), SELinux/docker-socket requirements, `git.example.com` DNS workaround, and the GitHub-egress finding for future CI work.
 
 ## [1.2.0] - 2026-09-07
 
