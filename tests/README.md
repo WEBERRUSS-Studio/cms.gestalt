@@ -1,0 +1,91 @@
+# Testing
+
+PHPUnit test suite for the cms.gestalt core. Tests live in `tests/` and mirror
+the `core/` directory structure.
+
+## Running the tests
+
+```bash
+# Full suite
+php vendor/bin/phpunit
+
+# Single test file
+php vendor/bin/phpunit tests/core/utils/ArrTest.php
+
+# Single test method
+php vendor/bin/phpunit --filter=testGetSimple
+```
+
+The suite must be green before any commit (Iron Loop: change → test → verify).
+
+## Test framework
+
+- PHPUnit 10.5 or 11.x (`composer.json`: `"phpunit/phpunit": "^10.5 || ^11.0"`).
+  PHP 8.1 installs 10.5, PHP 8.2+ installs 11.x — both are supported.
+- Configuration: `phpunit.xml.dist` (test suite `gestalt`, coverage source scope
+  in the `<source>` element).
+
+## Writing a test
+
+- File: `tests/core/<subdir>/<ClassName>Test.php` — one class per file, name
+  matches the class under test.
+- Namespace: `gestalt\tests\core\<subdir>` (PSR-4 via composer `autoload-dev`;
+  filenames are StudlyCaps, not kebab-case).
+- Base class: extend `gestalt\tests\TestCase` — it creates and tears down a
+  temporary environment (`tests/Support/TestEnvironment.php`) per test.
+- Method names: `testMethodNameDescribesScenario()`.
+- Prefer `assertSame()`, `assertTrue()`, `assertFalse()`.
+
+### Flat-file isolation
+
+Most classes read and write under `CONTENT_DIR` / `SITE_DIR`. In tests these
+point at the real repo, so tests that touch files must use the isolated
+environment instead:
+
+```php
+final class MyFeatureTest extends TestCase
+{
+    public function testSavesEntry(): void
+    {
+        $contentDir = $this->createTestContentDir(); // temp dir with
+        // base structure (collections/, pages/, trash/, revisions/)
+        // ... assert against $contentDir, not CONTENT_DIR
+    }
+}
+```
+
+`TestEnvironment::getBaseDir()` gives the temp root; `tearDown()` removes it
+after every test.
+
+### Sessions and config
+
+- `TestCase::startTestSession()` / `clearSession()` manage the PHP session for
+  Auth-related tests.
+- `TestCase::createTestConfig(array $users)` writes a temporary
+  `site/config.php` into the temp base dir.
+- `tests/bootstrap.php` snapshots the real `site/config.php` at suite start and
+  restores it byte-identical at process exit — individual tests may write the
+  real config, but the suite never leaves it changed.
+- Argon2id costs are reduced in the bootstrap (2 MB / 1 iteration) so hashing
+  tests run fast.
+
+## Coverage
+
+Coverage is NOT enabled by default — a plain `php vendor/bin/phpunit` run needs
+no coverage driver and stays fast. To generate a report, install a driver
+(pcov or xdebug) and pass an explicit flag:
+
+```bash
+php -d pcov.enabled=1 vendor/bin/phpunit \
+    --coverage-clover=coverage/clover.xml \
+    --coverage-html=coverage/html
+```
+
+- CI (Gitea Actions, `.gitea/workflows/ci.yml`) runs a dedicated
+  `phpunit-coverage` job with pcov enabled and uploads the report as the
+  `phpunit-coverage` artifact (Clover XML + HTML).
+- The CI Docker image (`ci/php-ci.Dockerfile`) bakes `vendor/` into
+  `/opt/cms-vendor` and ships pcov (disabled by default). **Rebuild the image
+  whenever `composer.lock` changes:**
+  `docker build -f ci/php-ci.Dockerfile -t gestalt/php-ci:8.2 .`
+- `coverage/` is gitignored.

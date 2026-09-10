@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/10.5/phpunit.xsd"
+         xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/11.5/phpunit.xsd"
          bootstrap="tests/bootstrap.php"
          colors="true">
     <testsuites>
@@ -8,4 +8,17 @@
             <directory>tests</directory>
         </testsuite>
     </testsuites>
+    <!-- Coverage scope: applied whenever a coverage flag is passed on the CLI
+         (see tests/README.md for the exact command). Requires pcov or xdebug.
+         CI generates the report in a dedicated job. -->
+    <source>
+        <include>
+            <directory suffix=".php">core</directory>
+        </include>
+        <exclude>
+            <directory suffix=".php">core/plugins</directory>
+            <file>core/helpers.php</file>
+            <file>core/autoloader.php</file>
+        </exclude>
+    </source>
 </phpunit>
