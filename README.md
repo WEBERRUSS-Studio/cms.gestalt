@@ -1,6 +1,6 @@
 # cms.gestalt — Flat-File Content Management System
 
-**gestalt** is a PHP-based flat-file CMS with no database. All content lives as Markdown files.
+**cms.gestalt** is a PHP-based flat-file CMS with no database. All content lives as Markdown files.
 
 ## Stack
 
@@ -99,7 +99,7 @@ return [
 
 ## Server Configuration
 
-gestalt requires **zero web server configuration**. Upload the folder and it works.
+cms.gestalt requires **zero web server configuration**. Upload the folder and it works.
 
 ### How it works
 
@@ -135,7 +135,7 @@ Works out of the box. Upload via FTP/cPanel file manager.
 
 ### Subdirectory Installation
 
-gestalt works in subdirectories (e.g. `example.com/gestalt/`). The PHP layer
+cms.gestalt works in subdirectories (e.g. `example.com/gestalt/`). The PHP layer
 detects the base path automatically — no configuration needed.
 
 ## Development Environment
@@ -761,7 +761,7 @@ The admin panel is a Single Page Application (SPA) built with vanilla JavaScript
 
 ## Plugin System
 
-Plugins are installed via ZIP upload in the admin panel or by copying a plugin directory into `plugins/`. **By project decision (`.agent/decisions/0006`), gestalt operates no plugin marketplace** (maintenance reasons).
+Plugins are installed via ZIP upload in the admin panel or by copying a plugin directory into `plugins/`. **By project decision (`.agent/decisions/0006`), cms.gestalt operates no plugin marketplace** (maintenance reasons).
 
 Plugins are directories inside `plugins/` with a `plugin.json` manifest:
 
