@@ -6,24 +6,19 @@
 
 === _audience
 
-
 === _blocks
-
 
 === _closing
 
-
 === _difference
-
 
 === _hero
 
-
 === audience_headline
-Who gestalt is for.
+Who cms.gestalt is for.
 
 === audience_intro
-gestalt richtet sich an Menschen und Institutionen, die ihre Inhalte mit Haltung publizieren wollen.
+cms.gestalt richtet sich an Menschen und Institutionen, die ihre Inhalte mit Haltung publizieren wollen.
 
 === audience_items
 [
@@ -56,7 +51,7 @@ The Audience
 Blueprints & Collections.
 
 === blocks_intro
-gestalt kommt mit vorbereiteten Blueprints und Collections — sofort einsetzbar, anpassbar an jedes Projekt.
+cms.gestalt kommt mit vorbereiteten Blueprints und Collections — sofort einsetzbar, anpassbar an jedes Projekt.
 
 === blocks_items
 [
@@ -109,15 +104,15 @@ The Building Blocks
 An invitation.
 
 === closing_text
-gestalt ist Open Source. Eine Einladung an alle, die glauben, dass das Web langsamer, schöner und fokussierter sein kann — und dass Inhalte ihre Werkzeuge überdauern sollten.
+cms.gestalt ist Open Source. Eine Einladung an alle, die glauben, dass das Web langsamer, schöner und fokussierter sein kann — und dass Inhalte ihre Werkzeuge überdauern sollten.
 
 Wenn Sie Fragen zu Form, Inhalt oder Raum haben: wir sind erreichbar.
 
 === contact_email
-hello@gestalt.page
+<hello@gestalt.page>
 
 === difference_headline
-What sets gestalt apart.
+What sets cms.gestalt apart.
 
 === difference_items
 [
@@ -157,7 +152,7 @@ Content that counts.
 About
 
 === hero_text
-gestalt ist ein CMS mit einer Haltung: Inhalte sollen nicht nur verwaltet, sondern erzählt werden. Ein Werkzeug für alle, die publizieren, dokumentieren, gestalten und zeigen wollen — mit Respekt vor Typografie, Form und Sprache.
+cms.gestalt ist ein CMS mit einer Haltung: Inhalte sollen nicht nur verwaltet, sondern erzählt werden. Ein Werkzeug für alle, die publizieren, dokumentieren, gestalten und zeigen wollen — mit Respekt vor Typografie, Form und Sprache.
 
 === slug
 about
@@ -166,4 +161,4 @@ about
 about
 
 === title
-about gestalt
+about cms.gestalt
