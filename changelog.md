@@ -33,6 +33,10 @@ All notable changes to this project will be documented in this file.
 - **Untracked `.pi-lens/` from git** — pi-lens runtime cache (already gitignored) removed from version control; files stay on disk.
 - **No plugin marketplace** (decision 0006) — Product decision for maintenance reasons: gestalt operates no plugin marketplace (neither public nor self-hosted). Supported installation paths: plugins shipped with the release and manual ZIP upload in the admin panel. The existing marketplace endpoints stay in the code but are not operated; follow-up: default `marketplace_enabled: false` + config-key convergence (audit PLG-2). Docs (README, AGENTS.md, feature docs, roadmap) updated accordingly.
 
+#### Changed (Docs)
+
+- **Product name unified to `cms.gestalt`** — All Markdown docs (AGENTS.md, README.md, SYSTEM.md, `.agent/docs/`, `.agent/audits/`, `.agent/research/`, `.agent/tasks/`, `.agent/features/`, `.agent/rules/`, `.agent/notes/`, `.agent/agent-knowledge.md`, `plans/`) now name the product **cms.gestalt** instead of "gestalt CMS" / "Gestalt CMS" / "gestalt-CMS" (58 occurrences across 33 files). URLs, e-mail addresses, code identifiers (namespace `gestalt\`, `GESTALT_VERSION`), file paths, and technical keys (e.g. `gestalt-theme`) are unchanged.
+
 #### Changed (Panel)
 
 - **Translation UI fully internationalized** ([`panel/js/app.js`](panel/js/app.js), [`panel/js/components/entryEditor.js`](panel/js/components/entryEditor.js), [`site/translations/en.json`](site/translations/en.json), [`site/translations/de.json`](site/translations/de.json)) — Translation matrix (headers, cells, badges, tooltips), filter bar, locale tabs, editor status lines, split-view/copy-from-default buttons, empty states, toasts, and confirm dialogs now use `i18n.t()` keys (~38 new `translation.*`/`locale.*` keys in both languages) instead of hardcoded mixed German/English strings.

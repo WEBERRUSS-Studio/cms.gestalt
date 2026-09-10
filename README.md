@@ -1,4 +1,4 @@
-# gestalt CMS — Flat-File Content Management System
+# cms.gestalt — Flat-File Content Management System
 
 **gestalt** is a PHP-based flat-file CMS with no database. All content lives as Markdown files.
 
