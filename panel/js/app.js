@@ -497,7 +497,7 @@
 			metaHtml += `
                         <div class="meta-item">
                             ${icon("table-2", 16)}
-                            <span>${fieldCount} field${fieldCount !== 1 ? "s" : ""}</span>
+                            <span>${fieldCount} field${fieldCount === 1 ? "" : "s"}</span>
                         </div>`;
 			return `
                     <div class="collection-card">
@@ -536,7 +536,7 @@
 			metaHtml += `
                         <div class="meta-item">
                             ${icon("table-2", 16)}
-                            <span>${fieldCount} field${fieldCount !== 1 ? "s" : ""}</span>
+                            <span>${fieldCount} field${fieldCount === 1 ? "" : "s"}</span>
                         </div>`;
 		}
 
@@ -3243,10 +3243,10 @@
 			if (result?.success) {
 				if (!silent) showToast(i18n.t("toast.page_saved"), "success");
 				markClean();
+			} else if (silent) {
+				throw new Error(result?.message || "save failed");
 			} else {
-				if (!silent)
-					showToast(result?.message || i18n.t("toast.save_error"), "error");
-				else throw new Error(result?.message || "save failed");
+				showToast(result?.message || i18n.t("toast.save_error"), "error");
 			}
 		} else {
 			// Existing block editor save — unchanged
@@ -3278,10 +3278,10 @@
 			if (result?.success) {
 				if (!silent) showToast(i18n.t("toast.page_saved"), "success");
 				markClean();
+			} else if (silent) {
+				throw new Error(result?.message || "save failed");
 			} else {
-				if (!silent)
-					showToast(result?.message || i18n.t("toast.save_error"), "error");
-				else throw new Error(result?.message || "save failed");
+				showToast(result?.message || i18n.t("toast.save_error"), "error");
 			}
 		}
 	};
@@ -3421,12 +3421,12 @@
                             <input type="text" id="new-folder-name" placeholder="${i18n.t("folder.name")}" autofocus>
                         </div>
                         ${
-													currentSubdir !== "/"
-														? `<div class="form-field">
+													currentSubdir === "/"
+														? ""
+														: `<div class="form-field">
                             <label>Parent Folder</label>
                             <input type="text" id="create-folder-parent" value="${escapeHtml(currentSubdir)}" readonly>
                         </div>`
-														: ""
 												}
                     </div>
                     <div class="modal-footer">
@@ -4921,9 +4921,9 @@
 	function generateFieldHtml(name, schema, entryData) {
 		// Custom fields live in entryData.fields; well-known fields (title, date…) are at top level
 		let value = entryData
-			? entryData.fields?.[name] !== undefined
-				? entryData.fields[name]
-				: (entryData[name] ?? schema.default ?? "")
+			? entryData.fields?.[name] === undefined
+				? (entryData[name] ?? schema.default ?? "")
+				: entryData.fields[name]
 			: (schema.default ?? "");
 		// Resolve dynamic default keywords for date/time fields. Blueprints use
 		// `default: today` (or `now`), but a literal "today" in a <input type="date">
@@ -4974,8 +4974,8 @@
 				break;
 
 			case "number": {
-				const min = schema.min != null ? `min="${schema.min}"` : "";
-				const max = schema.max != null ? `max="${schema.max}"` : "";
+				const min = schema.min == null ? "" : `min="${schema.min}"`;
+				const max = schema.max == null ? "" : `max="${schema.max}"`;
 				inputHtml = `<input type="number" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${min} ${max} ${ariaInvalid}>`;
 				break;
 			}
@@ -6593,11 +6593,11 @@
                     <div class="config-row">
                         <div class="config-field">
                             <label>Min Value</label>
-                            <input type="text" id="config-min" value="${field.min !== undefined ? field.min : ""}" placeholder="none">
+                            <input type="text" id="config-min" value="${field.min === undefined ? "" : field.min}" placeholder="none">
                         </div>
                         <div class="config-field">
                             <label>Max Value</label>
-                            <input type="text" id="config-max" value="${field.max !== undefined ? field.max : ""}" placeholder="none">
+                            <input type="text" id="config-max" value="${field.max === undefined ? "" : field.max}" placeholder="none">
                         </div>
                     </div>
                     <div class="config-field">
@@ -7069,7 +7069,7 @@
 				default: field.default,
 				placeholder: field.placeholder || null,
 				help: field.help || null,
-				width: field.width !== "100%" ? field.width : null,
+				width: field.width === "100%" ? null : field.width,
 				readonly: field.readonly || null,
 				hidden: field.hidden || null,
 				pattern: field.pattern || null,
@@ -9769,7 +9769,7 @@
                                     <h4 class="plugin-name">${escapeHtml(p.name)}</h4>
                                     <span class="plugin-version">v${escapeHtml(p.version || "1.0.0")}</span>
                                     ${isActive ? '<span class="badge badge-success">Active</span>' : '<span class="badge badge-muted">Inactive</span>'}
-                                    ${!isCompatible ? '<span class="badge badge-warning">Incompatible</span>' : ""}
+                                    ${isCompatible ? "" : '<span class="badge badge-warning">Incompatible</span>'}
                                 </div>
                                 <div class="plugin-actions">
                                     ${
@@ -9778,7 +9778,7 @@
                                         <button class="btn btn-sm btn-outline" data-action="deactivatePlugin" data-params='{"raw":"${escapeHtml(p.slug)}"}'>Deactivate</button>
                                     `
 																				: `
-                                        <button class="btn btn-sm btn-primary" data-action="activatePlugin" data-params='{"raw":"${escapeHtml(p.slug)}"}' ${!isCompatible ? "disabled" : ""}>Activate</button>
+                                        <button class="btn btn-sm btn-primary" data-action="activatePlugin" data-params='{"raw":"${escapeHtml(p.slug)}"}' ${isCompatible ? "" : "disabled"}>Activate</button>
                                     `
 																		}
                                     <button class="btn btn-sm btn-danger" data-action="deletePlugin" data-params='{"slug":"${escapeHtml(p.slug)}","name":"${escapeHtml(p.name)}"}'>Delete</button>
