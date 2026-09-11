@@ -817,6 +817,45 @@ class Store {
 		}
 	}
 
+	// ── API Tokens ──────────────────────────────────────────
+
+	async loadApiTokens() {
+		try {
+			const res = await api.getApiTokens();
+			if (res.success) {
+				this.set("apiTokens", res.tokens || []);
+				return res.tokens || [];
+			}
+		} catch (err) {
+			this.set("error", err.message);
+		}
+		return [];
+	}
+
+	async createApiToken(data) {
+		const res = await api.createApiToken(data);
+		if (res.success) {
+			return { meta: res.token, token: res.plaintext };
+		}
+		throw new Error(res.message || "Failed to create token");
+	}
+
+	async rotateApiToken(tokenId) {
+		const res = await api.rotateApiToken(tokenId);
+		if (res.success) {
+			return { meta: res.token, token: res.plaintext };
+		}
+		throw new Error(res.message || "Failed to rotate token");
+	}
+
+	async revokeApiToken(tokenId) {
+		const res = await api.revokeApiToken(tokenId);
+		if (res.success) {
+			return true;
+		}
+		throw new Error(res.message || "Failed to revoke token");
+	}
+
 	// ── Entries ─────────────────────────────────────────────
 
 	async deleteEntry(collectionName, entryId, translationOnly = false) {

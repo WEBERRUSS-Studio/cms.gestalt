@@ -140,6 +140,7 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
                     <li><a href="#/plugins" class="nav-link" data-route="plugins"><i data-lucide="package" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-plugins">Plugins</span></a></li>
                     <li><a href="#/updates" class="nav-link" data-route="updates"><i data-lucide="refresh-cw" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-updates">Updates</span></a></li>
                     <li><a href="#/users" class="nav-link" data-route="users"><i data-lucide="users" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-users">Users</span></a></li>
+                    <li><a href="#/api-tokens" class="nav-link" data-route="api-tokens"><i data-lucide="key-round" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-api-tokens">API Tokens</span></a></li>
                     <?php endif; ?>
                 </ul>
             </nav>

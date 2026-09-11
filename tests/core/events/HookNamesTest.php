@@ -143,6 +143,25 @@ class HookNamesTest extends TestCase
     }
 
     // ========================
+    // API Token Hooks
+    // ========================
+
+    public function testApiTokenCreatedHook(): void
+    {
+        $this->assertSame('api-token.created', HookNames::API_TOKEN_CREATED);
+    }
+
+    public function testApiTokenRevokedHook(): void
+    {
+        $this->assertSame('api-token.revoked', HookNames::API_TOKEN_REVOKED);
+    }
+
+    public function testApiTokenRotatedHook(): void
+    {
+        $this->assertSame('api-token.rotated', HookNames::API_TOKEN_ROTATED);
+    }
+
+    // ========================
     // all() method
     // ========================
 
@@ -154,13 +173,16 @@ class HookNamesTest extends TestCase
         $this->assertArrayHasKey('BLUEPRINT_FIELD_TYPE_REGISTER', $all);
         $this->assertArrayHasKey('PLUGIN_AFTER_ACTIVATE', $all);
         $this->assertArrayHasKey('CMS_PLUGINS_LOADED', $all);
+        $this->assertArrayHasKey('API_TOKEN_CREATED', $all);
+        $this->assertArrayHasKey('API_TOKEN_REVOKED', $all);
+        $this->assertArrayHasKey('API_TOKEN_ROTATED', $all);
     }
 
     public function testAllReturnsCorrectCount(): void
     {
         $all = HookNames::all();
-        // Should have 20 hook constants
-        $this->assertCount(20, $all);
+        // Should have 23 hook constants (20 + 3 API token hooks)
+        $this->assertCount(23, $all);
     }
 
     // ========================

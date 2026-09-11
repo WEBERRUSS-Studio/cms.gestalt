@@ -10,7 +10,7 @@
 | **Storage** | Markdown + YAML (no database) |
 | **Frontend** | Pure PHP (no Twig/framework) |
 | **Admin Panel** | Vanilla JS SPA (no build step) |
-| **API** | REST endpoints with session auth |
+| **API** | REST endpoints with session auth or stateless API tokens (`X-API-Token` header, or `Authorization: Bearer` where the server forwards it to PHP) |
 
 ## Features
 
@@ -110,6 +110,7 @@ All API endpoints are direct `.php` files — the web server serves them nativel
 /api/pages/              → api/pages/index.php
 /api/collections/        → api/collections/index.php
 /api/entries/bulk-translate → api/entries/bulk-translate.php
+/api/tokens/                → api/tokens/index.php
 ```
 
 No URL rewriting. No router. No server-specific config.

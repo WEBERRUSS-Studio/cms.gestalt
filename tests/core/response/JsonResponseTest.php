@@ -182,6 +182,36 @@ class JsonResponseTest extends TestCase
     }
 
     // ========================
+    // methodNotAllowed()
+    // ========================
+
+    public function testMethodNotAllowed(): void
+    {
+        ob_start();
+        JsonResponse::methodNotAllowed();
+        $output = ob_get_clean();
+
+        $data = json_decode($output, true);
+        $this->assertNotNull($data);
+        $this->assertFalse($data['success']);
+        $this->assertSame('Method not allowed.', $data['message']);
+        $this->assertSame(405, http_response_code());
+    }
+
+    public function testMethodNotAllowedCustomMessage(): void
+    {
+        ob_start();
+        JsonResponse::methodNotAllowed('Only POST is allowed');
+        $output = ob_get_clean();
+
+        $data = json_decode($output, true);
+        $this->assertNotNull($data);
+        $this->assertFalse($data['success']);
+        $this->assertSame('Only POST is allowed', $data['message']);
+        $this->assertSame(405, http_response_code());
+    }
+
+    // ========================
     // serverError()
     // ========================
 

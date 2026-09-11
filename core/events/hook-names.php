@@ -141,6 +141,28 @@ class HookNames
     public const FILE_AFTER_UPLOAD = 'file.afterUpload';
 
     // ========================
+    // API Tokens
+    // ========================
+
+    /**
+     * Dispatched after an API token is created.
+     * Data: ['token' => ApiToken]
+     */
+    public const API_TOKEN_CREATED = 'api-token.created';
+
+    /**
+     * Dispatched after an API token is revoked.
+     * Data: ['token_id' => string]
+     */
+    public const API_TOKEN_REVOKED = 'api-token.revoked';
+
+    /**
+     * Dispatched after an API token is rotated (new secret, same ID).
+     * Data: ['token_id' => string]
+     */
+    public const API_TOKEN_ROTATED = 'api-token.rotated';
+
+    // ========================
     // CMS
     // ========================
 

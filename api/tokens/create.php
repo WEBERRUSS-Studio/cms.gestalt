@@ -1,0 +1,87 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * gestalt - API Tokens Create
+ *
+ * Creates a new API token for the authenticated user.
+ * The plaintext token is returned exactly once — store it safely.
+ *
+ * Body (form or JSON):
+ *   name             string  1-128 chars (display name)
+ *   permissions      array   permission names, or ['*'] for all
+ *   expires_in_days  int?    0/omitted = never expires
+ */
+
+use gestalt\ApiTokenManager;
+use gestalt\Auth;
+use gestalt\Csrf;
+use gestalt\JsonResponse;
+use gestalt\RateLimiter;
+use gestalt\Request;
+use gestalt\Sanitizer;
+
+require_once __DIR__ . '/../bootstrap.php';
+
+header('Content-Type: application/json');
+
+Auth::requirePermission('user.manage');
+
+$request = Request::create();
+if ($request->method() !== 'POST') {
+    JsonResponse::methodNotAllowed();
+    exit;
+}
+
+Csrf::require();
+
+// Rate limit: 10 creations per 60 seconds
+if (!RateLimiter::attempt('token-create', 10, 60)) {
+    http_response_code(429);
+    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
+    exit;
+}
+
+$name = $request->post('name', '');
+if (!is_string($name)) {
+    $name = '';
+}
+$name = trim(Sanitizer::string($name, 128));
+
+if ($name === '') {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'message' => 'Token name is required (1-128 characters).']);
+    exit;
+}
+
+$permissions = $request->post('permissions', ['*']);
+if (is_string($permissions)) {
+    $permissions = array_filter(array_map('trim', explode(',', $permissions)));
+}
+if (!is_array($permissions) || $permissions === []) {
+    $permissions = ['*'];
+}
+
+$expiresInDays = $request->post('expires_in_days', null);
+if ($expiresInDays === '' || $expiresInDays === null) {
+    $expiresInDays = null;
+} else {
+    $expiresInDays = (int) $expiresInDays;
+}
+
+try {
+    $result = ApiTokenManager::create($name, $permissions, $expiresInDays, (string) Auth::username());
+} catch (\InvalidArgumentException $e) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+    exit;
+}
+
+http_response_code(201);
+echo json_encode([
+    'success' => true,
+    'message' => 'API token created. Store the plaintext token now — it will not be shown again.',
+    'token' => $result['token']->toArray(),
+    'plaintext' => $result['plaintext'],
+]);

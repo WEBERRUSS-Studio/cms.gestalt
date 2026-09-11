@@ -497,7 +497,7 @@
 			metaHtml += `
                         <div class="meta-item">
                             ${icon("table-2", 16)}
-                            <span>${fieldCount} field${fieldCount !== 1 ? "s" : ""}</span>
+                            <span>${fieldCount} field${fieldCount === 1 ? "" : "s"}</span>
                         </div>`;
 			return `
                     <div class="collection-card">
@@ -536,7 +536,7 @@
 			metaHtml += `
                         <div class="meta-item">
                             ${icon("table-2", 16)}
-                            <span>${fieldCount} field${fieldCount !== 1 ? "s" : ""}</span>
+                            <span>${fieldCount} field${fieldCount === 1 ? "" : "s"}</span>
                         </div>`;
 		}
 
@@ -695,93 +695,50 @@
 		safeRender(contentArea, html);
 	});
 
-	router.register("/pages", async () => {
-		if (!store.can("page.view")) {
-			pageTitle.textContent = i18n.t("page.access_denied");
-			safeText(contentArea, i18n.t("page.access_denied") + ".", "text-center");
-			return;
-		}
-		setActiveNav("pages");
-		pageTitle.textContent = i18n.t("page.pages");
-		setBreadcrumbs([]);
-		await Promise.all([store.loadPages(), store.loadLocales()]);
-
-		const pages = store.get("pages") || [];
-		const locales = store.get("availableLocales") || [];
-		const showTranslations = locales.length > 1;
-
-		let html = `
-            <div class="page-list-header">
-                <h3 data-i18n="heading.all_pages" data-i18n-params='{"count":${pages.length}}'>${escapeHtml(i18n.t("heading.all_pages", { count: pages.length }))}</h3>
-                <div style="display:flex;gap:.5rem;">
-                    ${store.can("page.create") ? '<button class="btn btn-primary" data-action="showCreatePageModal">New Page</button>' : ""}
-                    ${showTranslations && store.can("page.view") ? `<a href="#/pages/translations" class="btn btn-outline">${escapeHtml(i18n.t("breadcrumb.translations"))}</a>` : ""}
-                </div>
-            </div>
-            <div class="table-scroll-wrapper">
-            <table class="page-table">
-                <thead>
-                    <tr>
-                        <th>Title</th>
-                        <th>Template</th>
-                        ${showTranslations ? "<th>Translations</th>" : ""}
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>`;
-
-		if (pages.length === 0) {
-			const colspan = 3 + (showTranslations ? 1 : 0);
-			html += `<tr><td colspan="${colspan}" class="text-center">No pages found. Create your first page!</td></tr>`;
-		} else {
-			pages.forEach((page) => {
-				const title = page.content?.title || page.title || page.slug;
-				html += `
-                    <tr>
-                        <td>
-                            <a href="#/pages/${page.slug}" class="page-title-link">${escapeHtml(title)}</a>
-                        </td>
-                        <td>${escapeHtml(page.template || "default")}</td>
-                        ${showTranslations ? `<td>${renderPageTranslationsBadges(page, locales)}</td>` : ""}
-                        <td>
-                            <div class="page-actions">
-                                ${store.can("page.edit") ? `<a href="#/pages/${page.slug}" class="btn btn-sm btn-outline">Edit</a>` : ""}
-                                ${
-																	store.can("page.delete")
-																		? `<button class="btn btn-sm btn-danger"
-                                    data-action="deletePage" data-params='{"raw":"${escapeHtml(page.slug)}"}'>Delete</button>`
-																		: ""
-																}
-                            </div>
-                        </td>
-                    </tr>`;
-			});
-		}
-
-		html += `</tbody></table></div>`;
-		safeRender(contentArea, html);
-	});
-
-	function renderPageTranslationsBadges(page, locales) {
-		const translations = page.translations || {};
-		return (
-			'<div class="translation-badges">' +
-			locales
-				.map((locale) => {
-					const trans = translations[locale.code] || {};
-					const exists = trans.exists === true;
-					const title = `${locale.name} (${locale.code})`;
-					return `<span class="translation-badge ${exists ? "translated" : "missing"}" title="${escapeHtml(title)}" data-action="switchPageLocale" data-params='{"raw":"${locale.code}"}'>${exists ? "●" : "○"}</span>`;
-				})
-				.join("") +
-			"</div>"
-		);
+	router.register("/api-tokens", async () => {
+	if (!store.can("user.manage")) {
+		pageTitle.textContent = i18n.t("page.access_denied");
+		safeText(contentArea, i18n.t("page.access_denied") + ".", "text-center");
+		return;
 	}
 
-	window.switchPageLocale = (_slug, targetLocale) => {
-		store.setLocale(targetLocale);
-		router.navigate("/pages");
-	};
+	setActiveNav("api-tokens");
+	pageTitle.textContent = i18n.t("page.api_tokens");
+	setBreadcrumbs([]);
+	contentArea.innerHTML = `
+		<div class="page-header">
+			<h1>${i18n.t("page.api_tokens")}</h1>
+			<button class="btn btn-primary" data-action="showCreateTokenModal">${i18n.t("action.create")}</button>
+		</div>
+		<div id="api-token-list" class="data-list" style="display:none">
+			<table class="data-table">
+				<thead><tr>
+					<th>${i18n.t("token.name")}</th>
+					<th>${i18n.t("token.permissions")}</th>
+					<th>${i18n.t("token.user")}</th>
+					<th>${i18n.t("token.created")}</th>
+					<th>${i18n.t("token.expires")}</th>
+					<th>${i18n.t("table.actions")}</th>
+				</tr></thead>
+				<tbody id="token-tbody"></tbody>
+			</table>
+		</div>`;
+
+	showLoading();
+	try {
+		await store.loadApiTokens();
+	} catch (err) {
+		hideLoading();
+		safeText(
+			contentArea,
+			i18n.t("token.failed_load") + " (" + escapeHtml(err.message) + ")",
+			"text-center"
+		);
+		return;
+	}
+	hideLoading();
+	window.renderTokenTable();
+	});
 
 	router.register("/pages/create", async () => {
 		if (!store.can("page.create")) {
@@ -3286,10 +3243,10 @@
 			if (result?.success) {
 				if (!silent) showToast(i18n.t("toast.page_saved"), "success");
 				markClean();
+			} else if (silent) {
+				throw new Error(result?.message || "save failed");
 			} else {
-				if (!silent)
-					showToast(result?.message || i18n.t("toast.save_error"), "error");
-				else throw new Error(result?.message || "save failed");
+				showToast(result?.message || i18n.t("toast.save_error"), "error");
 			}
 		} else {
 			// Existing block editor save — unchanged
@@ -3321,10 +3278,10 @@
 			if (result?.success) {
 				if (!silent) showToast(i18n.t("toast.page_saved"), "success");
 				markClean();
+			} else if (silent) {
+				throw new Error(result?.message || "save failed");
 			} else {
-				if (!silent)
-					showToast(result?.message || i18n.t("toast.save_error"), "error");
-				else throw new Error(result?.message || "save failed");
+				showToast(result?.message || i18n.t("toast.save_error"), "error");
 			}
 		}
 	};
@@ -3464,12 +3421,12 @@
                             <input type="text" id="new-folder-name" placeholder="${i18n.t("folder.name")}" autofocus>
                         </div>
                         ${
-													currentSubdir !== "/"
-														? `<div class="form-field">
+													currentSubdir === "/"
+														? ""
+														: `<div class="form-field">
                             <label>Parent Folder</label>
                             <input type="text" id="create-folder-parent" value="${escapeHtml(currentSubdir)}" readonly>
                         </div>`
-														: ""
 												}
                     </div>
                     <div class="modal-footer">
@@ -4707,6 +4664,208 @@
 		}
 	};
 
+	// ── API Token Actions ────────────────────────────────────────────────────────
+	window.renderTokenTable = () => {
+	const tokens = store.state.apiTokens || [];
+	const listEl = document.getElementById("api-token-list");
+	const tbody = document.getElementById("token-tbody");
+	if (!listEl || !tbody) return;
+
+	const emptyEl = contentArea.querySelector(".empty-state");
+	if (!tokens.length) {
+		listEl.style.display = "none";
+		tbody.innerHTML = "";
+		if (!emptyEl) {
+		contentArea.insertAdjacentHTML("beforeend", `
+			<div class="empty-state">
+				<h2>${i18n.t("token.no_tokens")}</h2>
+				<p>${i18n.t("token.empty_hint")}</p>
+				<button class="btn btn-primary" data-action="showCreateTokenModal">${i18n.t("action.create")}</button>
+			</div>`);
+		}
+		return;
+	}
+
+	emptyEl?.remove();
+	listEl.style.display = "";
+	tbody.innerHTML = tokens.map((t) => `
+		<tr>
+			<td>
+				<strong>${escapeHtml(t.name)}</strong>
+				<br><small>${escapeHtml(t.id.slice(0, 8))}…</small>
+			</td>
+			<td><span class="badge">${t.permissions.includes("*") ? "*" : escapeHtml(t.permissions.join(", "))}</span></td>
+			<td>${t.user_id ? escapeHtml(t.user_id) : i18n.t("token.any_user")}</td>
+			<td>${new Date(t.created_at * 1000).toLocaleDateString()}</td>
+			<td>${t.expires_at ? new Date(t.expires_at * 1000).toLocaleDateString() : i18n.t("token.expires_never")}</td>
+			<td>
+				<div class="row-actions">
+					<button class="btn btn-outline btn-sm" data-action="rotateTokenConfirm"
+						data-params='${JSON.stringify({ raw: t.id, name: t.name })}'
+						title="${escapeHtml(i18n.t("token.rotate_title"))}">↻ ${i18n.t("token.rotate")}</button>
+					<button class="btn btn-danger btn-sm" data-action="revokeTokenConfirm"
+						data-params='${JSON.stringify({ raw: t.id, name: t.name })}'>${i18n.t("token.revoke")}</button>
+				</div>
+			</td>
+		</tr>`).join("");
+	};
+
+	window.showCreateTokenModal = () => {
+		const existing = document.getElementById("create-token-modal");
+		if (existing) existing.remove();
+
+		contentArea.insertAdjacentHTML("beforeend", `
+			<div class="modal-overlay" id="create-token-modal">
+				<div class="modal modal-lg">
+					<div class="modal-header">
+						<h3>${i18n.t("heading.create_api_token")}</h3>
+						<button class="modal-close" data-action="closeCreateTokenModal">&times;</button>
+					</div>
+					<div class="modal-body">
+						<form id="create-token-form">
+							<div class="form-field">
+								<label>${i18n.t("token.name")} <span class="required">*</span></label>
+								<input type="text" id="token-name" required placeholder="ci-deploy">
+								<small class="hint">${i18n.t("token.name_hint")}</small>
+							</div>
+							<div class="form-field">
+								<label>${i18n.t("token.permissions")}</label>
+								<textarea id="token-permissions" rows="2" placeholder="*">*
+</textarea>
+								<small class="hint">${i18n.t("token.permissions_hint")}</small>
+							</div>
+							<div class="form-row">
+								<div class="form-field">
+									<label>${i18n.t("token.user_id_label")}</label>
+									<input type="text" id="token-user" placeholder="${i18n.t("token.user")}" value="${escapeHtml(window.cms_username || "")}">
+									<small class="hint">${i18n.t("token.user_hint")}</small>
+								</div>
+								<div class="form-field">
+									<label>${i18n.t("token.expires_at_label")}</label>
+									<input type="date" id="token-expires">
+									<small class="hint">${i18n.t("token.expires_hint")}</small>
+								</div>
+							</div>
+						</form>
+					</div>
+					<div class="modal-footer">
+						<button class="btn btn-outline" data-action="closeCreateTokenModal">${i18n.t("action.cancel")}</button>
+						<button class="btn btn-primary" data-action="createApiToken">${i18n.t("action.create")}</button>
+					</div>
+				</div>
+			</div>`);
+	};
+
+	window.closeCreateTokenModal = () => {
+		document.getElementById("create-token-modal")?.remove();
+	};
+
+	window.createApiToken = async () => {
+		const name = document.getElementById("token-name")?.value?.trim();
+		if (!name) {
+			showToast(i18n.t("token.name_required"), "error");
+			return;
+		}
+
+		const permsRaw = document.getElementById("token-permissions")?.value?.trim() || "*";
+		const permissions = permsRaw.split(",").map((p) => p.trim()).filter(Boolean);
+		const userId = document.getElementById("token-user")?.value?.trim() || "";
+		const expiresRaw = document.getElementById("token-expires")?.value;
+		const expiresAt = expiresRaw ? Math.floor(new Date(expiresRaw + "T23:59:59").getTime() / 1000) : null;
+
+		try {
+			const token = await store.createApiToken({
+				name,
+				permissions,
+				user_id: userId,
+				expires_at: expiresAt,
+			});
+
+			window.closeCreateTokenModal();
+			window.showTokenResultModal(token);
+			await store.loadApiTokens();
+			window.renderTokenTable();
+			showToast(i18n.t("toast.api_token_created"), "success");
+		} catch (err) {
+			showToast(err.message, "error");
+		}
+	};
+
+	window.showTokenResultModal = (token, titleKey = "token.result_title") => {
+		const existing = document.getElementById("token-result-modal");
+		if (existing) existing.remove();
+
+		contentArea.insertAdjacentHTML("beforeend", `
+			<div class="modal-overlay" id="token-result-modal">
+				<div class="modal modal-lg">
+					<div class="modal-header">
+						<h3>${i18n.t(titleKey)}</h3>
+						<button class="modal-close" data-action="closeTokenResultModal">&times;</button>
+					</div>
+					<div class="modal-body">
+						<p class="hint">${i18n.t("token.result_hint")}</p>
+						<div class="form-field">
+							<input type="text" id="token-plaintext" readonly value="${token.token}"
+								style="font-family:monospace;font-size:0.85rem">
+						</div>
+						<p><small>${i18n.t("token.usage_example").replace("{token}", token.token).replace("{base}", window.BASE_URL || "")}</small></p>
+					</div>
+					<div class="modal-footer">
+						<button class="btn btn-outline" data-action="copyTokenValue">${i18n.t("action.copy")}</button>
+						<button class="btn btn-primary" data-action="closeTokenResultModal">${i18n.t("action.close")}</button>
+					</div>
+				</div>
+			</div>`);
+	};
+
+	window.closeTokenResultModal = () => {
+		document.getElementById("token-result-modal")?.remove();
+	};
+
+	window.copyTokenValue = async () => {
+		const input = document.getElementById("token-plaintext");
+		if (!input) return;
+		try {
+			await navigator.clipboard.writeText(input.value);
+			showToast(i18n.t("token.copied"), "success");
+		} catch {
+			input.select();
+			showToast(i18n.t("token.copy_failed"), "error");
+		}
+	};
+
+	window.rotateTokenConfirm = async (tokenId, name, _el) => {
+		const confirmed = await showConfirm(
+			i18n.t("confirm.rotate_token").replace("{name}", name)
+		);
+		if (!confirmed) return;
+		try {
+			const token = await store.rotateApiToken(tokenId);
+			window.showTokenResultModal(token, "token.rotated_title");
+			await store.loadApiTokens();
+			window.renderTokenTable();
+			showToast(i18n.t("toast.api_token_rotated"), "success");
+		} catch (err) {
+			showToast(err.message, "error");
+		}
+	};
+
+	window.revokeTokenConfirm = async (tokenId, name, _el) => {
+		const confirmed = await showConfirm(
+			i18n.t("confirm.revoke_token").replace("{name}", name)
+		);
+		if (!confirmed) return;
+		try {
+			await store.revokeApiToken(tokenId);
+			await store.loadApiTokens();
+			window.renderTokenTable();
+			showToast(i18n.t("toast.api_token_revoked"), "success");
+		} catch (err) {
+			showToast(err.message, "error");
+		}
+	};
+
+
 	// ── Markdown Toolbar ─────────────────────────────────────
 
 	window.insertMarkdown = (before, after) => {
@@ -4762,9 +4921,9 @@
 	function generateFieldHtml(name, schema, entryData) {
 		// Custom fields live in entryData.fields; well-known fields (title, date…) are at top level
 		let value = entryData
-			? entryData.fields?.[name] !== undefined
-				? entryData.fields[name]
-				: (entryData[name] ?? schema.default ?? "")
+			? entryData.fields?.[name] === undefined
+				? (entryData[name] ?? schema.default ?? "")
+				: entryData.fields[name]
 			: (schema.default ?? "");
 		// Resolve dynamic default keywords for date/time fields. Blueprints use
 		// `default: today` (or `now`), but a literal "today" in a <input type="date">
@@ -4815,8 +4974,8 @@
 				break;
 
 			case "number": {
-				const min = schema.min != null ? `min="${schema.min}"` : "";
-				const max = schema.max != null ? `max="${schema.max}"` : "";
+				const min = schema.min == null ? "" : `min="${schema.min}"`;
+				const max = schema.max == null ? "" : `max="${schema.max}"`;
 				inputHtml = `<input type="number" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${min} ${max} ${ariaInvalid}>`;
 				break;
 			}
@@ -6434,11 +6593,11 @@
                     <div class="config-row">
                         <div class="config-field">
                             <label>Min Value</label>
-                            <input type="text" id="config-min" value="${field.min !== undefined ? field.min : ""}" placeholder="none">
+                            <input type="text" id="config-min" value="${field.min === undefined ? "" : field.min}" placeholder="none">
                         </div>
                         <div class="config-field">
                             <label>Max Value</label>
-                            <input type="text" id="config-max" value="${field.max !== undefined ? field.max : ""}" placeholder="none">
+                            <input type="text" id="config-max" value="${field.max === undefined ? "" : field.max}" placeholder="none">
                         </div>
                     </div>
                     <div class="config-field">
@@ -6910,7 +7069,7 @@
 				default: field.default,
 				placeholder: field.placeholder || null,
 				help: field.help || null,
-				width: field.width !== "100%" ? field.width : null,
+				width: field.width === "100%" ? null : field.width,
 				readonly: field.readonly || null,
 				hidden: field.hidden || null,
 				pattern: field.pattern || null,
@@ -9610,7 +9769,7 @@
                                     <h4 class="plugin-name">${escapeHtml(p.name)}</h4>
                                     <span class="plugin-version">v${escapeHtml(p.version || "1.0.0")}</span>
                                     ${isActive ? '<span class="badge badge-success">Active</span>' : '<span class="badge badge-muted">Inactive</span>'}
-                                    ${!isCompatible ? '<span class="badge badge-warning">Incompatible</span>' : ""}
+                                    ${isCompatible ? "" : '<span class="badge badge-warning">Incompatible</span>'}
                                 </div>
                                 <div class="plugin-actions">
                                     ${
@@ -9619,7 +9778,7 @@
                                         <button class="btn btn-sm btn-outline" data-action="deactivatePlugin" data-params='{"raw":"${escapeHtml(p.slug)}"}'>Deactivate</button>
                                     `
 																				: `
-                                        <button class="btn btn-sm btn-primary" data-action="activatePlugin" data-params='{"raw":"${escapeHtml(p.slug)}"}' ${!isCompatible ? "disabled" : ""}>Activate</button>
+                                        <button class="btn btn-sm btn-primary" data-action="activatePlugin" data-params='{"raw":"${escapeHtml(p.slug)}"}' ${isCompatible ? "" : "disabled"}>Activate</button>
                                     `
 																		}
                                     <button class="btn btn-sm btn-danger" data-action="deletePlugin" data-params='{"slug":"${escapeHtml(p.slug)}","name":"${escapeHtml(p.name)}"}'>Delete</button>
@@ -9856,7 +10015,7 @@
 	// Auto-register all window functions as dispatchable actions.
 	// This populates the actionRegistry so data-action attributes work.
 	// Only whitelisted actions (not starting with "manual:") are registered.
-	const registeredActions = [
+		const registeredActions = [
 		"activatePlugin",
 		"addBlockAt",
 		"addCustomLocale",
@@ -9877,6 +10036,7 @@
 		"closeCollectionSettings",
 		"closeCollectionWizard",
 		"closeCreateFolderModal",
+		"closeCreateTokenModal",
 		"closeCreateUserModal",
 		"closeEditUserModal",
 		"closeFilePicker",
@@ -9885,9 +10045,12 @@
 		"closePageBlueprintEditor",
 		"closePresetModal",
 		"closeRevisionHistory",
+		"closeTokenResultModal",
 		"confirmFolderRename",
 		"confirmRename",
+		"copyTokenValue",
 		"copyUrl",
+		"createApiToken",
 		"createEntryTranslation",
 		"createEntryTranslationFromEditor",
 		"createFolder",
@@ -9935,6 +10098,8 @@
 		"restorePageRevision",
 		"restoreRevision",
 		"restoreTrashItem",
+		"revokeTokenConfirm",
+		"rotateTokenConfirm",
 		"saveCollectionSettings",
 		"saveSiteSettings",
 		"selectField",
@@ -9947,8 +10112,10 @@
 		"showCollectionSettings",
 		"showCreateCollectionModal",
 		"showCreatePageModal",
+		"showCreateTokenModal",
 		"showCreateUserModal",
 		"showEditUserModal",
+		"showTokenResultModal",
 		"startFolderRename",
 		"startRename",
 		"switchEntryLocale",
