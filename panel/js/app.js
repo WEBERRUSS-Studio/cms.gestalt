@@ -73,9 +73,7 @@
 	 */
 	window.registerAction = (name, handler) => {
 		if (typeof handler !== "function") {
-			console.error(
-				`[app] registerAction: "${name}" handler must be a function`,
-			);
+			console.error(`[app] registerAction: "${name}" handler must be a function`);
 			return;
 		}
 		actionRegistry.set(name, handler);
@@ -299,8 +297,7 @@
 					btn.disabled = false;
 					btn.textContent = i18n.t("sign-in");
 				}
-				loginError.textContent =
-					store.get("error") || i18n.t("error.login_failed");
+				loginError.textContent = store.get("error") || i18n.t("error.login_failed");
 				loginError.classList.remove("is-hidden");
 			}
 		});
@@ -515,10 +512,11 @@
 		const template = col.template ?? null;
 
 		if (lastModified) {
-			const dateStr = new Date(lastModified * 1000).toLocaleDateString(
-				"en-US",
-				{ day: "numeric", month: "short", year: "numeric" },
-			);
+			const dateStr = new Date(lastModified * 1000).toLocaleDateString("en-US", {
+				day: "numeric",
+				month: "short",
+				year: "numeric",
+			});
 			metaHtml += `
                         <div class="meta-item">
                             ${icon("clock", 16)}
@@ -546,35 +544,35 @@
                             <h3><a href="#/collections/${escapeHtml(name)}" class="page-title-link">${escapeHtml(name)}</a></h3>
                             <div class="card-mgmt-actions">
                                 ${
-																	store.can("collection.edit")
-																		? `
+																																	store.can("collection.edit")
+																																		? `
                                 <button class="btn btn-outline btn-icon-action" data-action="showCollectionSettings" data-params='{"raw":"${escapeHtml(name)}"}' title="${escapeHtml(i18n.t("panel.settings"))}">
                                     ${icon("settings", 14)}
                                 </button>
                                 <button class="btn btn-outline btn-icon-action" data-action="duplicateCollection" data-params='{"raw":"${escapeHtml(name)}"}' title="${escapeHtml(i18n.t("action.duplicate"))}">
                                     ${icon("copy", 14)}
                                 </button>`
-																		: ""
-																}
+																																		: ""
+																																}
                                 ${
-																	store.can("collection.delete")
-																		? `<button class="btn btn-danger btn-icon-action" data-action="deleteCollection" data-params='{"raw":"${escapeHtml(name)}"}' title="${escapeHtml(i18n.t("action.delete"))}">
+																																	store.can("collection.delete")
+																																		? `<button class="btn btn-danger btn-icon-action" data-action="deleteCollection" data-params='{"raw":"${escapeHtml(name)}"}' title="${escapeHtml(i18n.t("action.delete"))}">
                                     ${icon("trash-2", 14)}
                                 </button>`
-																		: ""
-																}
+																																		: ""
+																																}
                             </div>
                         </div>
                     		<div class="meta">${metaHtml}</div>
                     		${
-													coverage
-														? `
+																							coverage
+																								? `
                             <div class="translation-coverage-badge ${coverage.coverage_percent === 100 ? "level-complete" : coverage.coverage_percent >= 30 ? "level-warning" : "level-danger"}">
                                 <span class="translation-coverage-icon">🌐</span>
                                 <span class="translation-coverage-text">${escapeHtml(i18n.t("translation.percent_translated", { pct: coverage.coverage_percent }))}</span>
                             </div>`
-														: ""
-												}
+																								: ""
+																						}
                         <div class="actions">
                             <a href="#/collections/${escapeHtml(name)}" class="btn btn-sm btn-outline">${escapeHtml(i18n.t("collection.entries_link"))}</a>
                             ${store.can("entry.create") ? `<a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-sm btn-primary">${escapeHtml(i18n.t("collection.new_entry"))}</a>` : ""}
@@ -696,16 +694,16 @@
 	});
 
 	router.register("/api-tokens", async () => {
-	if (!store.can("user.manage")) {
-		pageTitle.textContent = i18n.t("page.access_denied");
-		safeText(contentArea, i18n.t("page.access_denied") + ".", "text-center");
-		return;
-	}
+		if (!store.can("user.manage")) {
+			pageTitle.textContent = i18n.t("page.access_denied");
+			safeText(contentArea, i18n.t("page.access_denied") + ".", "text-center");
+			return;
+		}
 
-	setActiveNav("api-tokens");
-	pageTitle.textContent = i18n.t("page.api_tokens");
-	setBreadcrumbs([]);
-	contentArea.innerHTML = `
+		setActiveNav("api-tokens");
+		pageTitle.textContent = i18n.t("page.api_tokens");
+		setBreadcrumbs([]);
+		contentArea.innerHTML = `
 		<div class="page-header">
 			<h1>${i18n.t("page.api_tokens")}</h1>
 			<button class="btn btn-primary" data-action="showCreateTokenModal">${i18n.t("action.create")}</button>
@@ -724,20 +722,20 @@
 			</table>
 		</div>`;
 
-	showLoading();
-	try {
-		await store.loadApiTokens();
-	} catch (err) {
+		showLoading();
+		try {
+			await store.loadApiTokens();
+		} catch (err) {
+			hideLoading();
+			safeText(
+				contentArea,
+				i18n.t("token.failed_load") + " (" + escapeHtml(err.message) + ")",
+				"text-center",
+			);
+			return;
+		}
 		hideLoading();
-		safeText(
-			contentArea,
-			i18n.t("token.failed_load") + " (" + escapeHtml(err.message) + ")",
-			"text-center"
-		);
-		return;
-	}
-	hideLoading();
-	window.renderTokenTable();
+		window.renderTokenTable();
 	});
 
 	router.register("/pages/create", async () => {
@@ -799,7 +797,11 @@
 		let defaultPage = null;
 		const defaultLocale = store.get("defaultLocale") || "en";
 		const currentLocale = store.get("currentLocale") || defaultLocale;
-		if (page && currentLocale !== defaultLocale && page.locale === currentLocale) {
+		if (
+			page &&
+			currentLocale !== defaultLocale &&
+			page.locale === currentLocale
+		) {
 			try {
 				const res = await api.getPage(slug, defaultLocale);
 				if (res.success) defaultPage = res.data;
@@ -873,18 +875,18 @@
                 </div>
                 <div style="display:flex;gap:0.5rem;align-items:center;">
                     ${
-											store.can("file.edit") && files.length > 0
-												? `<div class="select-all-wrapper">
+																					store.can("file.edit") && files.length > 0
+																						? `<div class="select-all-wrapper">
                         <input type="checkbox" id="select-all-files">
                         <label for="select-all-files">Select All</label>
                     </div>`
-												: ""
-										}
+																						: ""
+																				}
                     ${
-											store.can("file.create")
-												? `<input type="file" id="file-upload-input" style="display:none;" multiple>`
-												: ""
-										}
+																					store.can("file.create")
+																						? `<input type="file" id="file-upload-input" style="display:none;" multiple>`
+																						: ""
+																				}
                 </div>
             </div>`;
 
@@ -927,9 +929,7 @@
 			// render folders first
 			folders.forEach((folder) => {
 				const folderPath =
-					currentSubdir === "/"
-						? folder.name
-						: currentSubdir + "/" + folder.name;
+					currentSubdir === "/" ? folder.name : currentSubdir + "/" + folder.name;
 				html += `
                     <div class="folder-item" data-folder-name="${escapeHtml(folder.name).toLowerCase()}">
                         <div class="folder-icon" data-action="navigateToFolder" data-params='{"raw":"${escapeHtml(folderPath)}"}' style="cursor:pointer;">
@@ -943,8 +943,8 @@
                             </div>
                         </div>
                         ${
-													store.can("file.edit")
-														? `<div class="folder-actions">
+																									store.can("file.edit")
+																										? `<div class="folder-actions">
                             <button class="btn btn-sm btn-outline btn-rename" data-action="startFolderRename" data-params='{"folderPath":"${escapeHtml(folderPath)}","folderName":"${escapeHtml(folder.name)}"}' title="Rename folder">
                                 ${icon("pencil", 14)}
                             </button>
@@ -952,8 +952,8 @@
                                 ${icon("trash-2", 14)}
                             </button>
                         </div>`
-														: ""
-												}
+																										: ""
+																								}
                     </div>`;
 			});
 
@@ -995,19 +995,19 @@
                                 ${icon("copy", 14)}
                             </button>
                             ${
-															store.can("file.edit")
-																? `<button class="btn-rename btn-icon-min" data-action="startRename" data-params='{"filename":"${escapeHtml(file.filename)}"}' title="Rename">
+																													store.can("file.edit")
+																														? `<button class="btn-rename btn-icon-min" data-action="startRename" data-params='{"filename":"${escapeHtml(file.filename)}"}' title="Rename">
                                 ${icon("pencil", 14)}
                             </button>`
-																: ""
-														}
+																														: ""
+																												}
                             ${
-															store.can("file.delete")
-																? `<button class="btn-icon btn-icon-min btn-danger" data-action="deleteFile" data-params='{"raw":"${escapeHtml(file.filename)}"}' title="Delete">
+																													store.can("file.delete")
+																														? `<button class="btn-icon btn-icon-min btn-danger" data-action="deleteFile" data-params='{"raw":"${escapeHtml(file.filename)}"}' title="Delete">
                                 ${icon("trash-2", 14)}
                             </button>`
-																: ""
-														}
+																														: ""
+																												}
                         </div>
                     </div>`;
 			});
@@ -1110,9 +1110,7 @@
 
 	window.restoreTrashItem = async (collection, slug) => {
 		if (
-			!(await showConfirm(
-				i18n.t("confirm.restore_entry").replace("{slug}", slug),
-			))
+			!(await showConfirm(i18n.t("confirm.restore_entry").replace("{slug}", slug)))
 		)
 			return;
 		store.set("loading", true);
@@ -1133,9 +1131,7 @@
 
 	window.deleteTrashItem = async (collection, slug) => {
 		if (
-			!(await showConfirm(
-				`Permanently delete "${slug}"? This cannot be undone.`,
-			))
+			!(await showConfirm(`Permanently delete "${slug}"? This cannot be undone.`))
 		)
 			return;
 		store.set("loading", true);
@@ -1249,8 +1245,7 @@
 
 		let localesListHtml = "";
 		if (locales.length === 0) {
-			localesListHtml =
-				'<p class="text-muted">No languages configured yet.</p>';
+			localesListHtml = '<p class="text-muted">No languages configured yet.</p>';
 		} else {
 			localesListHtml = locales
 				.map((locale, index) => {
@@ -1284,14 +1279,14 @@
                     <h4>Quick Add Languages</h4>
                     <div class="locale-quick-add-grid">
                         ${availableToAdd
-													.map(
-														(q) => `
+																									.map(
+																										(q) => `
                             <button class="btn btn-sm btn-outline locale-quick-add-btn" data-action="quickAddLocale" data-params='{"code":"${escapeHtml(q.code)}","name":"${escapeHtml(q.name)}"}'>
                                 + ${escapeHtml(q.name)}
                             </button>
                         `,
-													)
-													.join("")}
+																									)
+																									.join("")}
                     </div>
                 </div>`;
 		}
@@ -1551,8 +1546,7 @@
 			} else if (block.type === "callout") {
 				const container = document.getElementById(`block-callout-${id}`);
 				const text = document.getElementById(`block-text-${id}`);
-				if (container?.dataset.variant)
-					block.variant = container.dataset.variant;
+				if (container?.dataset.variant) block.variant = container.dataset.variant;
 				if (text) block.text = text.value;
 			} else if (block.type === "video") {
 				const url = document.getElementById(`block-url-${id}`);
@@ -1647,11 +1641,7 @@
 			if (e.type === "input" && t instanceof HTMLTextAreaElement) {
 				autoGrow(t);
 				if (t.dataset.blockId) {
-					handleSlashCommand(
-						t.dataset.editorKey || editorKey,
-						t.dataset.blockId,
-						e,
-					);
+					handleSlashCommand(t.dataset.editorKey || editorKey, t.dataset.blockId, e);
 				}
 			}
 			_schedulePreviewUpdate(editorKey);
@@ -1737,15 +1727,10 @@
 				}
 				if (b.type === "divider") return "---";
 				if (b.type === "code")
-					return (
-						"```" + (b.language || "") + "\n" + (b.content || "") + "\n```"
-					);
+					return "```" + (b.language || "") + "\n" + (b.content || "") + "\n```";
 				if (b.type === "callout")
 					return (
-						"> **" +
-						(b.variant || "Info").toUpperCase() +
-						"**: " +
-						(b.text || "")
+						"> **" + (b.variant || "Info").toUpperCase() + "**: " + (b.text || "")
 					);
 				if (b.type === "video") return b.url ? `[Video](${b.url})` : "";
 				return b.content || "";
@@ -1849,21 +1834,20 @@
 			const lvl = block.level || 2;
 			const lvlOptions = [2, 3, 4]
 				.map(
-					(n) =>
-						`<option value="${n}" ${lvl === n ? "selected" : ""}>${n}</option>`,
+					(n) => `<option value="${n}" ${lvl === n ? "selected" : ""}>${n}</option>`,
 				)
 				.join("");
 			return `
                 <div class="block-inline-heading-wrap">
                     <div class="block-inline-level-bar" id="lvlpick-${bid}">
                         ${[2, 3, 4]
-													.map(
-														(n) =>
-															`<button type="button"
+																									.map(
+																										(n) =>
+																											`<button type="button"
                                      data-action="setHeadingLevel" data-params='{"bid":"${bid}","level":${n}}'
                                      class="${lvl === n ? "active" : ""}">H${n}</button>`,
-													)
-													.join("")}
+																									)
+																									.join("")}
                     </div>
                     <select id="block-level-${bid}" class="sr-only">${lvlOptions}</select>
                     <input type="text" id="block-text-${bid}"
@@ -2081,21 +2065,21 @@
                         <div class="editor-header-actions">
                             <span class="autosave-status" id="autosave-status"></span>
                             ${
-															page && store.can("page.blueprint")
-																? `<button class="btn btn-outline" data-action="openPageBlueprintEditor" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="Inhaltsfelder dieser Seite verwalten (nur Admin)">
+																													page && store.can("page.blueprint")
+																														? `<button class="btn btn-outline" data-action="openPageBlueprintEditor" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="Inhaltsfelder dieser Seite verwalten (nur Admin)">
                                 ${icon("list-plus", 14)}
                                 Felder
                             </button>`
-																: ""
-														}
+																														: ""
+																												}
                             ${
-															page
-																? `<button class="btn btn-outline" data-action="openPageRevisionHistory" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="Revision History">
+																													page
+																														? `<button class="btn btn-outline" data-action="openPageRevisionHistory" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="Revision History">
                                 ${icon("rotate-ccw", 14)}
                                 History
                             </button>`
-																: ""
-														}
+																														: ""
+																												}
                             ${renderPageDeleteTranslationButton(page)}
                             <button class="btn btn-success" id="save-page-btn">Seite speichern</button>
                         </div>
@@ -2166,13 +2150,13 @@
                                 ${icon("eye", 15)} ${escapeHtml(i18n.t("block.preview"))}
                             </button>
                             ${
-															page
-																? `<button class="btn btn-outline" data-action="openPageRevisionHistory" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="Revision History">
+																													page
+																														? `<button class="btn btn-outline" data-action="openPageRevisionHistory" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="Revision History">
                                 ${icon("rotate-ccw", 14)}
                                 History
                             </button>`
-																: ""
-														}
+																														: ""
+																												}
                             ${renderPageDeleteTranslationButton(page)}
                             <button class="btn btn-success" id="save-page-btn">Seite speichern</button>
                         </div>
@@ -2370,9 +2354,8 @@
 		// confirm first — it copies every field as a starting point and switches
 		// straight into editing it.
 		const localeName =
-			(store.get("availableLocales") || []).find(
-				(l) => l.code === targetLocale,
-			)?.name || targetLocale;
+			(store.get("availableLocales") || []).find((l) => l.code === targetLocale)
+				?.name || targetLocale;
 		if (
 			!(await showConfirm(
 				i18n.t("translation.confirm_create", { name: localeName }),
@@ -2446,9 +2429,7 @@
 			if (res.success) {
 				hideLoading();
 				showToast(i18n.t("toast.translation_created"), "success");
-				router.navigate(
-					"/collections/" + collectionName + "/entries/" + entryId,
-				);
+				router.navigate("/collections/" + collectionName + "/entries/" + entryId);
 			} else {
 				hideLoading();
 				showToast(res.message || "Failed to create translation.", "error");
@@ -2486,13 +2467,13 @@
                 </div>
                 <div class="block-picker-grid">
                     ${BLOCK_TYPES.map(
-											(t) => `
+																					(t) => `
                         <button type="button" class="block-picker-card" data-action="addBlockAt" data-params='{"key":"${escapeHtml(key)}","type":"${t.type}","insertIndex":${insertIndex}}'>
                             <span class="block-picker-icon">${icon(t.icon, 28)}</span>
                             <span class="block-picker-label">${escapeHtml(i18n.t(t.label))}</span>
                             <span class="block-picker-desc">${escapeHtml(i18n.t(t.desc))}</span>
                         </button>`,
-										).join("")}
+																				).join("")}
                 </div>
             </div>`;
 		document.body.appendChild(modal);
@@ -3002,10 +2983,7 @@
 
 	function _schedulePreviewUpdate(editorKey) {
 		clearTimeout(_previewTimers[editorKey]);
-		_previewTimers[editorKey] = setTimeout(
-			() => _updatePreview(editorKey),
-			200,
-		);
+		_previewTimers[editorKey] = setTimeout(() => _updatePreview(editorKey), 200);
 	}
 
 	window.toggleBlockPreview = (editorKey) => {
@@ -3021,9 +2999,7 @@
 	};
 
 	window.setPreviewWidth = (editorKey, width, btn) => {
-		const content = document.getElementById(
-			`block-preview-content-${editorKey}`,
-		);
+		const content = document.getElementById(`block-preview-content-${editorKey}`);
 		if (content) content.style.maxWidth = width === "mobile" ? "375px" : "";
 		btn
 			?.closest(".preview-width-toggles")
@@ -3218,9 +3194,7 @@
 			clearAllFieldErrors(form);
 			const validationErrors = validateForm(form, formSchema);
 			if (Object.keys(validationErrors).length > 0) {
-				for (const [fieldName, errorMessage] of Object.entries(
-					validationErrors,
-				)) {
+				for (const [fieldName, errorMessage] of Object.entries(validationErrors)) {
 					showFieldError(fieldName, errorMessage);
 				}
 				const errorCount = Object.keys(validationErrors).length;
@@ -3288,9 +3262,7 @@
 
 	window.deletePage = async (slug) => {
 		if (
-			!(await showConfirm(
-				i18n.t("confirm.delete_page").replace("{slug}", slug),
-			))
+			!(await showConfirm(i18n.t("confirm.delete_page").replace("{slug}", slug)))
 		)
 			return;
 
@@ -3364,10 +3336,7 @@
 						status.innerHTML = icon("x", 18);
 					}
 				}
-				showToast(
-					`"${file.name}": ${err.message || "Upload failed."}`,
-					"error",
-				);
+				showToast(`"${file.name}": ${err.message || "Upload failed."}`, "error");
 			}
 		}
 
@@ -3421,13 +3390,13 @@
                             <input type="text" id="new-folder-name" placeholder="${i18n.t("folder.name")}" autofocus>
                         </div>
                         ${
-													currentSubdir === "/"
-														? ""
-														: `<div class="form-field">
+																									currentSubdir === "/"
+																										? ""
+																										: `<div class="form-field">
                             <label>Parent Folder</label>
                             <input type="text" id="create-folder-parent" value="${escapeHtml(currentSubdir)}" readonly>
                         </div>`
-												}
+																								}
                     </div>
                     <div class="modal-footer">
                         <button class="btn btn-outline" data-action="closeCreateFolderModal">Cancel</button>
@@ -3695,8 +3664,7 @@
 					? folderPath.substring(0, folderPath.lastIndexOf("/"))
 					: "";
 				router.navigate(
-					"/files" +
-						(parentDir ? `?subdir=${encodeURIComponent(parentDir)}` : ""),
+					"/files" + (parentDir ? `?subdir=${encodeURIComponent(parentDir)}` : ""),
 				);
 			} else {
 				showToast(result?.message || "Failed to rename folder.", "error");
@@ -3728,8 +3696,7 @@
 					? folderPath.substring(0, folderPath.lastIndexOf("/"))
 					: "";
 				router.navigate(
-					"/files" +
-						(parentDir ? `?subdir=${encodeURIComponent(parentDir)}` : ""),
+					"/files" + (parentDir ? `?subdir=${encodeURIComponent(parentDir)}` : ""),
 				);
 			} else {
 				showToast(result?.message || "Failed to delete folder.", "error");
@@ -3751,9 +3718,7 @@
 				window._selectedFiles.push(filename);
 			}
 		} else {
-			window._selectedFiles = window._selectedFiles.filter(
-				(f) => f !== filename,
-			);
+			window._selectedFiles = window._selectedFiles.filter((f) => f !== filename);
 		}
 
 		updateBulkActionBar();
@@ -4171,9 +4136,7 @@
 		const fieldsList =
 			collectionWizardState.fields.length > 0
 				? collectionWizardState.fields
-						.map(
-							(f) => `<li><code>${escapeHtml(f.name)}</code> (${f.type})</li>`,
-						)
+						.map((f) => `<li><code>${escapeHtml(f.name)}</code> (${f.type})</li>`)
 						.join("")
 				: "<li>None (will use defaults)</li>";
 
@@ -4219,9 +4182,7 @@
 			state.step = 2;
 		} else if (state.step === 2) {
 			const templateEl = document.getElementById("wizard-col-template");
-			const entryTemplateEl = document.getElementById(
-				"wizard-col-entry-template",
-			);
+			const entryTemplateEl = document.getElementById("wizard-col-entry-template");
 			state.template = templateEl ? templateEl.value.trim() : "";
 			state.entryTemplate = entryTemplateEl ? entryTemplateEl.value.trim() : "";
 			state.step = 3;
@@ -4363,10 +4324,7 @@
 			closeCollectionWizard();
 
 			if (result?.success) {
-				showToast(
-					`Collection "${state.name}" created successfully.`,
-					"success",
-				);
+				showToast(`Collection "${state.name}" created successfully.`, "success");
 				router.navigate("/collections");
 			} else {
 				showToast(result?.message || "Failed to create collection.", "error");
@@ -4384,9 +4342,7 @@
 
 	window.saveSiteSettings = async () => {
 		const title = document.getElementById("site-title").value.trim();
-		const description = document
-			.getElementById("site-description")
-			.value.trim();
+		const description = document.getElementById("site-description").value.trim();
 
 		showLoading();
 		try {
@@ -4431,9 +4387,7 @@
 
 	window.removeLocale = async (code) => {
 		if (
-			!(await showConfirm(
-				i18n.t("confirm.remove_locale").replace("{code}", code),
-			))
+			!(await showConfirm(i18n.t("confirm.remove_locale").replace("{code}", code)))
 		)
 			return;
 
@@ -4575,8 +4529,7 @@
 
 	window.showEditUserModal = (username, role) => {
 		// Map legacy role names from older configs to the canonical set
-		const normalizedRole =
-			{ editor: "autor", user: "mitarbeiter" }[role] || role;
+		const normalizedRole = { editor: "autor", user: "mitarbeiter" }[role] || role;
 		contentArea.insertAdjacentHTML(
 			"beforeend",
 			`
@@ -4666,29 +4619,34 @@
 
 	// ── API Token Actions ────────────────────────────────────────────────────────
 	window.renderTokenTable = () => {
-	const tokens = store.state.apiTokens || [];
-	const listEl = document.getElementById("api-token-list");
-	const tbody = document.getElementById("token-tbody");
-	if (!listEl || !tbody) return;
+		const tokens = store.state.apiTokens || [];
+		const listEl = document.getElementById("api-token-list");
+		const tbody = document.getElementById("token-tbody");
+		if (!listEl || !tbody) return;
 
-	const emptyEl = contentArea.querySelector(".empty-state");
-	if (!tokens.length) {
-		listEl.style.display = "none";
-		tbody.innerHTML = "";
-		if (!emptyEl) {
-		contentArea.insertAdjacentHTML("beforeend", `
+		const emptyEl = contentArea.querySelector(".empty-state");
+		if (!tokens.length) {
+			listEl.style.display = "none";
+			tbody.innerHTML = "";
+			if (!emptyEl) {
+				contentArea.insertAdjacentHTML(
+					"beforeend",
+					`
 			<div class="empty-state">
 				<h2>${i18n.t("token.no_tokens")}</h2>
 				<p>${i18n.t("token.empty_hint")}</p>
 				<button class="btn btn-primary" data-action="showCreateTokenModal">${i18n.t("action.create")}</button>
-			</div>`);
+			</div>`,
+				);
+			}
+			return;
 		}
-		return;
-	}
 
-	emptyEl?.remove();
-	listEl.style.display = "";
-	tbody.innerHTML = tokens.map((t) => `
+		emptyEl?.remove();
+		listEl.style.display = "";
+		tbody.innerHTML = tokens
+			.map(
+				(t) => `
 		<tr>
 			<td>
 				<strong>${escapeHtml(t.name)}</strong>
@@ -4707,14 +4665,18 @@
 						data-params='${JSON.stringify({ raw: t.id, name: t.name })}'>${i18n.t("token.revoke")}</button>
 				</div>
 			</td>
-		</tr>`).join("");
+		</tr>`,
+			)
+			.join("");
 	};
 
 	window.showCreateTokenModal = () => {
 		const existing = document.getElementById("create-token-modal");
 		if (existing) existing.remove();
 
-		contentArea.insertAdjacentHTML("beforeend", `
+		contentArea.insertAdjacentHTML(
+			"beforeend",
+			`
 			<div class="modal-overlay" id="create-token-modal">
 				<div class="modal modal-lg">
 					<div class="modal-header">
@@ -4753,7 +4715,8 @@
 						<button class="btn btn-primary" data-action="createApiToken">${i18n.t("action.create")}</button>
 					</div>
 				</div>
-			</div>`);
+			</div>`,
+		);
 	};
 
 	window.closeCreateTokenModal = () => {
@@ -4767,11 +4730,17 @@
 			return;
 		}
 
-		const permsRaw = document.getElementById("token-permissions")?.value?.trim() || "*";
-		const permissions = permsRaw.split(",").map((p) => p.trim()).filter(Boolean);
+		const permsRaw =
+			document.getElementById("token-permissions")?.value?.trim() || "*";
+		const permissions = permsRaw
+			.split(",")
+			.map((p) => p.trim())
+			.filter(Boolean);
 		const userId = document.getElementById("token-user")?.value?.trim() || "";
 		const expiresRaw = document.getElementById("token-expires")?.value;
-		const expiresAt = expiresRaw ? Math.floor(new Date(expiresRaw + "T23:59:59").getTime() / 1000) : null;
+		const expiresAt = expiresRaw
+			? Math.floor(new Date(expiresRaw + "T23:59:59").getTime() / 1000)
+			: null;
 
 		try {
 			const token = await store.createApiToken({
@@ -4795,7 +4764,9 @@
 		const existing = document.getElementById("token-result-modal");
 		if (existing) existing.remove();
 
-		contentArea.insertAdjacentHTML("beforeend", `
+		contentArea.insertAdjacentHTML(
+			"beforeend",
+			`
 			<div class="modal-overlay" id="token-result-modal">
 				<div class="modal modal-lg">
 					<div class="modal-header">
@@ -4808,14 +4779,18 @@
 							<input type="text" id="token-plaintext" readonly value="${token.token}"
 								style="font-family:monospace;font-size:0.85rem">
 						</div>
-						<p><small>${i18n.t("token.usage_example").replace("{token}", token.token).replace("{base}", window.BASE_URL || "")}</small></p>
+						<p><small>${i18n
+							.t("token.usage_example")
+							.replace("{token}", token.token)
+							.replace("{base}", window.BASE_URL || "")}</small></p>
 					</div>
 					<div class="modal-footer">
 						<button class="btn btn-outline" data-action="copyTokenValue">${i18n.t("action.copy")}</button>
 						<button class="btn btn-primary" data-action="closeTokenResultModal">${i18n.t("action.close")}</button>
 					</div>
 				</div>
-			</div>`);
+			</div>`,
+		);
 	};
 
 	window.closeTokenResultModal = () => {
@@ -4836,7 +4811,7 @@
 
 	window.rotateTokenConfirm = async (tokenId, name, _el) => {
 		const confirmed = await showConfirm(
-			i18n.t("confirm.rotate_token").replace("{name}", name)
+			i18n.t("confirm.rotate_token").replace("{name}", name),
 		);
 		if (!confirmed) return;
 		try {
@@ -4852,7 +4827,7 @@
 
 	window.revokeTokenConfirm = async (tokenId, name, _el) => {
 		const confirmed = await showConfirm(
-			i18n.t("confirm.revoke_token").replace("{name}", name)
+			i18n.t("confirm.revoke_token").replace("{name}", name),
 		);
 		if (!confirmed) return;
 		try {
@@ -4864,7 +4839,6 @@
 			showToast(err.message, "error");
 		}
 	};
-
 
 	// ── Markdown Toolbar ─────────────────────────────────────
 
@@ -4942,9 +4916,7 @@
 			}
 		}
 		const required = schema.required ? "required" : "";
-		const requiredMark = schema.required
-			? '<span class="required">*</span>'
-			: "";
+		const requiredMark = schema.required ? '<span class="required">*</span>' : "";
 		const placeholder = schema.placeholder
 			? `placeholder="${escapeHtml(schema.placeholder)}"`
 			: "";
@@ -5066,11 +5038,7 @@
 
 			case "blocks": {
 				const blocksRaw =
-					typeof value === "string"
-						? value
-						: value
-							? JSON.stringify(value)
-							: "[]";
+					typeof value === "string" ? value : value ? JSON.stringify(value) : "[]";
 				inputHtml = `
                     <div class="entry-block-editor block-editor-area" data-field="${escapeHtml(name)}">
                         <input type="hidden" name="${escapeHtml(name)}" id="entry-blocks-json-${escapeHtml(name)}" value="${escapeHtml(blocksRaw)}">
@@ -5424,12 +5392,12 @@
                             <div class="page-actions">
                                 ${store.can("entry.edit") ? `<a href="#/collections/${escapeHtml(name)}/entries/${escapeHtml(entryId)}" class="btn btn-sm btn-outline">${escapeHtml(i18n.t("action.edit"))}</a>` : ""}
                                 ${
-																	store.can("entry.create")
-																		? `<button class="btn btn-sm btn-outline btn-duplicate" data-action="duplicateEntry" data-params='{"collectionName":"${escapeHtml(name)}","entryId":"${escapeHtml(entryId)}"}' title="${escapeHtml(i18n.t("action.duplicate"))}">
+																																	store.can("entry.create")
+																																		? `<button class="btn btn-sm btn-outline btn-duplicate" data-action="duplicateEntry" data-params='{"collectionName":"${escapeHtml(name)}","entryId":"${escapeHtml(entryId)}"}' title="${escapeHtml(i18n.t("action.duplicate"))}">
                                     ${icon("copy", 14)}
                                 </button>`
-																		: ""
-																}
+																																		: ""
+																																}
                                 ${store.can("entry.delete") ? `<button class="btn btn-sm btn-danger" data-action="deleteEntry" data-params='{"collectionName":"${escapeHtml(name)}","entryId":"${escapeHtml(entryId)}"}'>${escapeHtml(i18n.t("action.delete"))}</button>` : ""}
                             </div>
                         </td>
@@ -5446,13 +5414,13 @@
                 </div>
                 <div style="display:flex;gap:.5rem;align-items:center;">
                     ${
-											store.can("collection.edit")
-												? `<a href="#/collections/${escapeHtml(name)}/blueprint" class="btn btn-outline">
+																					store.can("collection.edit")
+																						? `<a href="#/collections/${escapeHtml(name)}/blueprint" class="btn btn-outline">
                         ${icon("align-justify", 14)}
                         ${escapeHtml(i18n.t("collection.blueprint_link"))}
                     </a>`
-												: ""
-										}
+																						: ""
+																				}
                     ${locales.length > 1 && store.can("collection.view") ? `<a href="#/collections/${escapeHtml(name)}/translations" class="btn btn-outline">${escapeHtml(i18n.t("translations"))}</a>` : ""}
                     ${store.can("entry.create") ? `<a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-primary">${escapeHtml(i18n.t("collection.new_entry"))}</a>` : ""}
                     <select class="sort-select" id="entry-sort-select" data-action-change="entrySortChanged" data-params='{"raw":"${escapeHtml(name)}"}'>
@@ -5652,20 +5620,12 @@
 					const hasDefaultEntry =
 						store.get("defaultEntry") !== null &&
 						store.get("defaultEntry") !== undefined;
-					if (
-						currentLocale &&
-						currentLocale !== defaultLocale &&
-						hasDefaultEntry
-					) {
+					if (currentLocale && currentLocale !== defaultLocale && hasDefaultEntry) {
 						sourcePanel.style.display = "";
 						// Auto-expand on first load
 						sourcePanel.classList.remove("collapsed");
-						const toggle = sourcePanel.querySelector(
-							".translation-source-toggle",
-						);
-						const fields = sourcePanel.querySelector(
-							".translation-source-fields",
-						);
+						const toggle = sourcePanel.querySelector(".translation-source-toggle");
+						const fields = sourcePanel.querySelector(".translation-source-fields");
 						if (toggle) toggle.textContent = "▼";
 						if (fields) fields.style.display = "";
 					} else {
@@ -5777,10 +5737,10 @@
                 <h4>${escapeHtml(i18n.t("translation.coverage_by_language"))}</h4>
                 <div class="coverage-bars">
                     ${localeCodes
-											.map((code) => {
-												const loc = locales[code];
-												const pct = coverage[code] || 0;
-												return `
+																					.map((code) => {
+																						const loc = locales[code];
+																						const pct = coverage[code] || 0;
+																						return `
                             <div class="coverage-bar-item">
                                 <div class="coverage-bar-label">
                                     <span class="coverage-bar-name">${escapeHtml(loc.name || code)}</span>
@@ -5791,8 +5751,8 @@
                                 </div>
                                 <div class="coverage-bar-pct">${pct}%</div>
                             </div>`;
-											})
-											.join("")}
+																					})
+																					.join("")}
                 </div>
             </div>
 
@@ -5818,73 +5778,73 @@
                     </thead>
                     <tbody>
                         ${
-													items.length === 0
-														? '<tr><td colspan="' +
-															(localeCodes.length + 2) +
-															'" class="text-center">' +
-															escapeHtml(i18n.t("translation.no_items")) +
-															"</td></tr>"
-														: items
-																.map((item) => {
-																	const translations = item.translations || {};
-																	const rowStatus =
-																		item.overall_status || "complete";
-																	return `
+																									items.length === 0
+																										? '<tr><td colspan="' +
+																											(localeCodes.length + 2) +
+																											'" class="text-center">' +
+																											escapeHtml(i18n.t("translation.no_items")) +
+																											"</td></tr>"
+																										: items
+																												.map((item) => {
+																													const translations = item.translations || {};
+																													const rowStatus =
+																														item.overall_status || "complete";
+																													return `
                                 <tr data-status="${escapeHtml(rowStatus)}">
                                     <td class="translation-item-title">
                                         <a href="#/collections/${escapeHtml(collectionName)}/entries/${escapeHtml(item.slug)}">${escapeHtml(item.title || item.slug || "Untitled")}</a>
                                     </td>
                                     ${localeCodes
-																			.map((code) => {
-																				// T1-2: Handle both old boolean and new object format
-																				const trans = translations[code];
-																				const exists =
-																					trans === true ||
-																					(trans && trans.exists === true);
-																				const pct =
-																					typeof trans === "object"
-																						? (trans.completion_percent ?? 0)
-																						: 100;
-																				const isOutdated =
-																					typeof trans === "object" &&
-																					trans.is_outdated === true;
-																				const loc = locales[code];
-																				let badgeClass, inner;
-																				if (isOutdated) {
-																					badgeClass =
-																						"translation-status-badge outdated";
-																					inner = `<span class="translation-checkmark">⚠</span>
+																																					.map((code) => {
+																																						// T1-2: Handle both old boolean and new object format
+																																						const trans = translations[code];
+																																						const exists =
+																																							trans === true ||
+																																							(trans && trans.exists === true);
+																																						const pct =
+																																							typeof trans === "object"
+																																								? (trans.completion_percent ?? 0)
+																																								: 100;
+																																						const isOutdated =
+																																							typeof trans === "object" &&
+																																							trans.is_outdated === true;
+																																						const loc = locales[code];
+																																						let badgeClass, inner;
+																																						if (isOutdated) {
+																																							badgeClass =
+																																								"translation-status-badge outdated";
+																																							inner = `<span class="translation-checkmark">⚠</span>
                                                        <button class="btn btn-xs btn-link" data-action="editExistingTranslation" data-params='{"collectionName":"${escapeHtml(collectionName)}","itemSlug":"${escapeHtml(item.slug)}","code":"${code}"}' title="${escapeHtml(i18n.t("translation.edit_locale", { name: loc.name || code }))} — ${escapeHtml(i18n.t("locale.status_outdated"))}">${escapeHtml(i18n.t("translation.edit"))}</button>`;
-																				} else if (exists && pct === 100) {
-																					badgeClass =
-																						"translation-status-badge exists";
-																					inner = `<span class="translation-checkmark">✓</span>
+																																						} else if (exists && pct === 100) {
+																																							badgeClass =
+																																								"translation-status-badge exists";
+																																							inner = `<span class="translation-checkmark">✓</span>
 										                                                       <button class="btn btn-xs btn-link" data-action="editExistingTranslation" data-params='{"collectionName":"${escapeHtml(collectionName)}","itemSlug":"${escapeHtml(item.slug)}","code":"${code}"}' title="${escapeHtml(i18n.t("translation.edit_locale", { name: loc.name || code }))}">${escapeHtml(i18n.t("translation.edit"))}</button>`;
-																				} else if (exists && pct > 0) {
-																					badgeClass =
-																						"translation-status-badge in-progress";
-																					inner = `<span class="translation-checkmark">◆</span> ${pct}%
+																																						} else if (exists && pct > 0) {
+																																							badgeClass =
+																																								"translation-status-badge in-progress";
+																																							inner = `<span class="translation-checkmark">◆</span> ${pct}%
                                                        <button class="btn btn-xs btn-link" data-action="editExistingTranslation" data-params='{"collectionName":"${escapeHtml(collectionName)}","itemSlug":"${escapeHtml(item.slug)}","code":"${code}"}' title="${escapeHtml(i18n.t("translation.edit_locale", { name: loc.name || code }))}">${escapeHtml(i18n.t("translation.edit"))}</button>`;
-																				} else {
-																					badgeClass =
-																						"translation-status-badge missing";
-																					inner = `<span class="translation-dash">—</span>`;
-																				}
-																				const titleAttr = isOutdated
-																					? `${escapeHtml(loc.name || code)} — ${escapeHtml(i18n.t("locale.status_outdated"))}`
-																					: `${escapeHtml(loc.name || code)} — ${exists ? (pct === 100 ? escapeHtml(i18n.t("locale.status_translated")) : escapeHtml(i18n.t("translation.percent_complete", { pct }))) : escapeHtml(i18n.t("locale.status_missing"))}`;
-																				return `<td class="translation-cell">
+																																						} else {
+																																							badgeClass =
+																																								"translation-status-badge missing";
+																																							inner = `<span class="translation-dash">—</span>`;
+																																						}
+																																						const titleAttr = isOutdated
+																																							? `${escapeHtml(loc.name || code)} — ${escapeHtml(i18n.t("locale.status_outdated"))}`
+																																							: `${escapeHtml(loc.name || code)} — ${exists ? (pct === 100 ? escapeHtml(i18n.t("locale.status_translated")) : escapeHtml(i18n.t("translation.percent_complete", { pct }))) : escapeHtml(i18n.t("locale.status_missing"))}`;
+																																						return `<td class="translation-cell">
                                             <span class="${badgeClass}" title="${titleAttr}">${inner}</span>
                                         </td>`;
-																			})
-																			.join("")}
+																																					})
+																																					.join("")}
                                     <td class="translation-actions">
                                         ${renderQuickCreateButtons(collectionName, item, localeCodes, translations)}
                                     </td>
                                 </tr>`;
-																})
-																.join("")
-												}
+																												})
+																												.join("")
+																								}
                     </tbody>
                 </table>
             </div>`;
@@ -5945,10 +5905,10 @@
                 <h4>${escapeHtml(i18n.t("translation.coverage_by_language"))}</h4>
                 <div class="coverage-bars">
                     ${localeCodes
-											.map((code) => {
-												const loc = locales[code];
-												const pct = coverage[code] || 0;
-												return `
+																					.map((code) => {
+																						const loc = locales[code];
+																						const pct = coverage[code] || 0;
+																						return `
                             <div class="coverage-bar-item">
                                 <div class="coverage-bar-label">
                                     <span class="coverage-bar-name">${escapeHtml(loc.name || code)}</span>
@@ -5959,8 +5919,8 @@
                                 </div>
                                 <div class="coverage-bar-pct">${pct}%</div>
                             </div>`;
-											})
-											.join("")}
+																					})
+																					.join("")}
                 </div>
             </div>
 
@@ -5976,46 +5936,46 @@
                     </thead>
                     <tbody>
                         ${
-													items.length === 0
-														? '<tr><td colspan="' +
-															(localeCodes.length + 2) +
-															'" class="text-center">' +
-															escapeHtml(i18n.t("translation.no_pages")) +
-															"</td></tr>"
-														: items
-																.map((page) => {
-																	const translations = page.translations || {};
-																	return `
+																									items.length === 0
+																										? '<tr><td colspan="' +
+																											(localeCodes.length + 2) +
+																											'" class="text-center">' +
+																											escapeHtml(i18n.t("translation.no_pages")) +
+																											"</td></tr>"
+																										: items
+																												.map((page) => {
+																													const translations = page.translations || {};
+																													return `
                                 <tr>
                                     <td class="translation-item-title">
                                         <a href="#/pages/${escapeHtml(page.slug)}">${escapeHtml(page.title || page.slug || "Untitled")}</a>
                                     </td>
                                     ${localeCodes
-																			.map((code) => {
-																				const exists =
-																					translations[code] === true;
-																				const loc = locales[code];
-																				return `<td class="translation-cell">
+																																					.map((code) => {
+																																						const exists =
+																																							translations[code] === true;
+																																						const loc = locales[code];
+																																						return `<td class="translation-cell">
                                             ${
-																							exists
-																								? `<span class="translation-status-badge exists" title="${escapeHtml(loc.name || code)} — ${escapeHtml(i18n.t("locale.status_translated"))}">
+																																													exists
+																																														? `<span class="translation-status-badge exists" title="${escapeHtml(loc.name || code)} — ${escapeHtml(i18n.t("locale.status_translated"))}">
                                                        <span class="translation-checkmark">✓</span>
                                                        <button class="btn btn-xs btn-link" data-action="editExistingTranslation" data-params='{"collectionName":"pages","itemSlug":"${escapeHtml(page.slug)}","code":"${code}"}' title="${escapeHtml(i18n.t("translation.edit_locale", { name: loc.name || code }))}">${escapeHtml(i18n.t("translation.edit"))}</button>
                                                    </span>`
-																								: `<span class="translation-status-badge missing" title="${escapeHtml(loc.name || code)} — ${escapeHtml(i18n.t("locale.status_missing"))}">
+																																														: `<span class="translation-status-badge missing" title="${escapeHtml(loc.name || code)} — ${escapeHtml(i18n.t("locale.status_missing"))}">
                                                        <span class="translation-dash">—</span>
                                                    </span>`
-																						}
+																																												}
                                         </td>`;
-																			})
-																			.join("")}
+																																					})
+																																					.join("")}
                                     <td class="translation-actions">
                                         ${renderQuickCreateButtons(null, page, localeCodes, translations, "page")}
                                     </td>
                                 </tr>`;
-																})
-																.join("")
-												}
+																												})
+																												.join("")
+																								}
                     </tbody>
                 </table>
             </div>`;
@@ -6029,9 +5989,7 @@
 		if (localeCodes.length === 0) return "";
 		const options = localeCodes
 			.map((code) => {
-				const loc = store
-					.get("availableLocales", [])
-					.find((l) => l.code === code);
+				const loc = store.get("availableLocales", []).find((l) => l.code === code);
 				return `<option value="${code}">${escapeHtml(loc?.name || code)}</option>`;
 			})
 			.join("");
@@ -6057,16 +6015,12 @@
 			// Handle both old boolean and new object format
 			const trans = translations[code];
 			const exists = trans === true || (trans && trans.exists === true);
-			const loc = store
-				.get("availableLocales", [])
-				.find((l) => l.code === code);
+			const loc = store.get("availableLocales", []).find((l) => l.code === code);
 			if (!exists) {
 				// Param key order matters: dispatchAction spreads them as
 				// positional arguments in insertion order.
 				const action =
-					pageType === "page"
-						? "createPageTranslation"
-						: "createEntryTranslation";
+					pageType === "page" ? "createPageTranslation" : "createEntryTranslation";
 				const params =
 					pageType === "page"
 						? { pageSlug: item.slug, targetLocale: code }
@@ -6198,15 +6152,10 @@
 		} else if (result?.message?.includes?.("already exists")) {
 			// Translation already exists - open it for editing
 			showToast(i18n.t("toast.translation_exists_opening"), "info");
-			router.navigate(
-				"/collections/" + collectionName + "/entries/" + entrySlug,
-			);
+			router.navigate("/collections/" + collectionName + "/entries/" + entrySlug);
 			await store.setLocale(targetLocale);
 		} else {
-			showToast(
-				result?.message || i18n.t("translation.create_failed"),
-				"error",
-			);
+			showToast(result?.message || i18n.t("translation.create_failed"), "error");
 		}
 	};
 
@@ -6227,10 +6176,7 @@
 			router.navigate("/pages/" + pageSlug);
 			await store.setLocale(targetLocale);
 		} else {
-			showToast(
-				result?.message || i18n.t("translation.create_failed"),
-				"error",
-			);
+			showToast(result?.message || i18n.t("translation.create_failed"), "error");
 		}
 	};
 
@@ -6488,8 +6434,8 @@
                     <h4>Options</h4>
                     <div class="options-editor" id="options-editor">
                         ${options
-													.map(
-														(opt, i) => `
+																									.map(
+																										(opt, i) => `
                             <div class="option-row">
                                 <input type="text" class="option-value" value="${escapeHtml(opt.value || "")}" placeholder="value" data-index="${i}">
                                 <input type="text" class="option-label" value="${escapeHtml(opt.label || "")}" placeholder="label" data-index="${i}">
@@ -6498,8 +6444,8 @@
                                 </button>
                             </div>
                         `,
-													)
-													.join("")}
+																									)
+																									.join("")}
                     </div>
                     <button class="add-option-btn" data-action="addOption" data-params='{"raw":"${index}"}'>+ Add Option</button>
                 </div>`;
@@ -6528,9 +6474,9 @@
                             <label>Type</label>
                             <select id="config-type">
                                 ${BLUEPRINT_FIELD_TYPES.map(
-																	(t) =>
-																		`<option value="${t.type}" ${field.type === t.type ? "selected" : ""}>${t.label}</option>`,
-																).join("")}
+																																	(t) =>
+																																		`<option value="${t.type}" ${field.type === t.type ? "selected" : ""}>${t.label}</option>`,
+																																).join("")}
                             </select>
                         </div>
                         <div class="config-field">
@@ -6668,15 +6614,15 @@
                     <div class="field-type-category-label">${catLabel}</div>
                     <div class="field-type-grid">
                         ${types
-													.map(
-														(t) => `
+																									.map(
+																										(t) => `
                             <div class="field-type-option" data-action="addField" data-params='{"raw":"${t.type}"}'>
                                 <div class="type-name">${t.label}</div>
                                 <div class="type-desc">${t.desc}</div>
                             </div>
                         `,
-													)
-													.join("")}
+																									)
+																									.join("")}
                     </div>
                 </div>`;
 		}
@@ -6742,8 +6688,7 @@
 		blueprintState.activeFieldIndex = blueprintState.fields.length - 1;
 
 		// Re-render
-		document.getElementById("blueprint-field-list").innerHTML =
-			renderFieldList();
+		document.getElementById("blueprint-field-list").innerHTML = renderFieldList();
 		document.getElementById("blueprint-editor-main").innerHTML =
 			renderFieldConfigPanel(newField, blueprintState.activeFieldIndex);
 		initDragAndDrop();
@@ -6858,8 +6803,7 @@
 		}
 
 		// Re-render sidebar and config panel
-		document.getElementById("blueprint-field-list").innerHTML =
-			renderFieldList();
+		document.getElementById("blueprint-field-list").innerHTML = renderFieldList();
 		document.getElementById("blueprint-editor-main").innerHTML =
 			renderFieldConfigPanel(field, index);
 		initDragAndDrop();
@@ -6876,9 +6820,7 @@
 
 		if (
 			!(await showConfirm(
-				i18n
-					.t("confirm.remove_field")
-					.replace("{name}", field.label || field.name),
+				i18n.t("confirm.remove_field").replace("{name}", field.label || field.name),
 			))
 		)
 			return;
@@ -6891,8 +6833,7 @@
 		}
 
 		// Re-render
-		document.getElementById("blueprint-field-list").innerHTML =
-			renderFieldList();
+		document.getElementById("blueprint-field-list").innerHTML = renderFieldList();
 
 		if (blueprintState.fields.length > 0) {
 			document.getElementById("blueprint-editor-main").innerHTML =
@@ -6999,8 +6940,7 @@
 		}
 
 		// Re-render
-		document.getElementById("blueprint-field-list").innerHTML =
-			renderFieldList();
+		document.getElementById("blueprint-field-list").innerHTML = renderFieldList();
 		if (blueprintState.fields.length > 0) {
 			document.getElementById("blueprint-editor-main").innerHTML =
 				renderFieldConfigPanel(
@@ -7035,8 +6975,7 @@
 			blueprintState.activeFieldIndex = newIndex;
 		}
 
-		document.getElementById("blueprint-field-list").innerHTML =
-			renderFieldList();
+		document.getElementById("blueprint-field-list").innerHTML = renderFieldList();
 		if (blueprintState.fields.length > 0) {
 			document.getElementById("blueprint-editor-main").innerHTML =
 				renderFieldConfigPanel(
@@ -7230,16 +7169,14 @@
 							fieldSchema.min !== undefined &&
 							numValue < fieldSchema.min
 						) {
-							errors[fieldName] =
-								`${fieldLabel} must be at least ${fieldSchema.min}.`;
+							errors[fieldName] = `${fieldLabel} must be at least ${fieldSchema.min}.`;
 						}
 						if (
 							fieldSchema.max !== null &&
 							fieldSchema.max !== undefined &&
 							numValue > fieldSchema.max
 						) {
-							errors[fieldName] =
-								`${fieldLabel} must be at most ${fieldSchema.max}.`;
+							errors[fieldName] = `${fieldLabel} must be at most ${fieldSchema.max}.`;
 						}
 					}
 					break;
@@ -7247,8 +7184,7 @@
 
 				case "select":
 					if (fieldSchema.required && !value) {
-						errors[fieldName] =
-							`Please select a valid option for ${fieldLabel}.`;
+						errors[fieldName] = `Please select a valid option for ${fieldLabel}.`;
 					}
 					break;
 
@@ -7543,9 +7479,7 @@
 			// If there are validation errors, display them and stop
 			if (Object.keys(validationErrors).length > 0) {
 				// Display each field error
-				for (const [fieldName, errorMessage] of Object.entries(
-					validationErrors,
-				)) {
+				for (const [fieldName, errorMessage] of Object.entries(validationErrors)) {
 					showFieldError(fieldName, errorMessage);
 				}
 
@@ -7617,16 +7551,12 @@
 				const availableLocales = store.get("availableLocales") || [];
 				if (entryId && currentLocale !== defaultLocale) {
 					// Translation save — show locale-specific toast
-					const localeObj = availableLocales.find(
-						(l) => l.code === currentLocale,
-					);
+					const localeObj = availableLocales.find((l) => l.code === currentLocale);
 					const localeName = localeObj?.name || currentLocale;
 					showToast(`Translation for ${localeName} saved.`, "success");
 				} else {
 					showToast(
-						entryId
-							? "Entry updated successfully."
-							: "Entry created successfully.",
+						entryId ? "Entry updated successfully." : "Entry created successfully.",
 						"success",
 					);
 				}
@@ -7662,9 +7592,7 @@
 	};
 
 	window.deleteEntry = async (collectionName, entryId) => {
-		if (
-			!(await showConfirm(`Delete entry "${entryId}"? This cannot be undone.`))
-		)
+		if (!(await showConfirm(`Delete entry "${entryId}"? This cannot be undone.`)))
 			return;
 
 		showLoading();
@@ -7861,10 +7789,7 @@
 				// Refresh the page by navigating back to its route
 				router.navigate("/pages/" + pageSlug);
 			} else {
-				showToast(
-					res?.message || i18n.t("toast.failed_restore_revision"),
-					"error",
-				);
+				showToast(res?.message || i18n.t("toast.failed_restore_revision"), "error");
 			}
 		} catch (err) {
 			showToast(i18n.t("toast.failed_restore_revision"), "error");
@@ -7891,9 +7816,7 @@
 				showToast(i18n.t("toast.revision_restored"), "success");
 				closeRevisionHistory();
 				// reload the entry editor
-				router.navigate(
-					"/collections/" + collectionName + "/entries/" + entryId,
-				);
+				router.navigate("/collections/" + collectionName + "/entries/" + entryId);
 			} else {
 				showToast(
 					result?.message || i18n.t("toast.failed_restore_revision"),
@@ -8134,7 +8057,10 @@
 		const nameInput = document.getElementById("pb-new-name");
 		const name = nameInput.value.trim();
 		if (!/^_?[a-zA-Z][a-zA-Z0-9_]*$/.test(name)) {
-			showToast("Ungültiger Feldname (Buchstaben, Ziffern, Unterstriche; muss mit Buchstabe beginnen).", "error");
+			showToast(
+				"Ungültiger Feldname (Buchstaben, Ziffern, Unterstriche; muss mit Buchstabe beginnen).",
+				"error",
+			);
 			return;
 		}
 		if (_pageBpState.order.includes(name)) {
@@ -8188,9 +8114,16 @@
 				await router.refresh();
 			} else {
 				const details = res?.errors
-					? "\n" + Object.entries(res.errors).map(([k, v]) => `${k}: ${v}`).join("\n")
+					? "\n" +
+						Object.entries(res.errors)
+							.map(([k, v]) => `${k}: ${v}`)
+							.join("\n")
 					: "";
-				showToast((res?.message || "Speichern fehlgeschlagen.") + details, "error", 8000);
+				showToast(
+					(res?.message || "Speichern fehlgeschlagen.") + details,
+					"error",
+					8000,
+				);
 			}
 		} finally {
 			hideLoading();
@@ -8260,9 +8193,7 @@
 		const blocks = container.querySelectorAll(".structure-block");
 		const newIndex = blocks.length;
 		// get structure fields from the field definition stored in the container
-		const structureFields = JSON.parse(
-			container.dataset.structureFields || "[]",
-		);
+		const structureFields = JSON.parse(container.dataset.structureFields || "[]");
 		const blockHtml = renderStructureBlock(
 			fieldName,
 			structureFields,
@@ -8292,8 +8223,7 @@
 				const headerSpan = b.querySelector(".structure-block-header span");
 				if (headerSpan) headerSpan.textContent = `Block ${i + 1}`;
 				const removeBtn = b.querySelector(".structure-remove-btn");
-				if (removeBtn)
-					removeBtn.onclick = () => removeStructureBlock(fieldName, i);
+				if (removeBtn) removeBtn.onclick = () => removeStructureBlock(fieldName, i);
 			});
 		}
 	};
@@ -8394,8 +8324,7 @@
 		el.innerHTML = crumbs
 			.map((c, i) => {
 				const isLast = i === crumbs.length - 1;
-				if (isLast)
-					return `<span class="current">${escapeHtml(c.label)}</span>`;
+				if (isLast) return `<span class="current">${escapeHtml(c.label)}</span>`;
 				return `<a href="${escapeHtml(c.href)}">${escapeHtml(c.label)}</a><span class="separator" aria-hidden="true">/</span>`;
 			})
 			.join("");
@@ -8707,15 +8636,15 @@
                 ${icon("x", 18)}
             </button>
             ${
-							hasMultiple
-								? `<button class="lightbox-nav lightbox-prev" data-action="navigateLightbox" data-params='{"raw":-1}' title="Previous (←)">
+													hasMultiple
+														? `<button class="lightbox-nav lightbox-prev" data-action="navigateLightbox" data-params='{"raw":-1}' title="Previous (←)">
                     ${icon("chevron-left", 20)}
                 </button>
                 <button class="lightbox-nav lightbox-next" data-action="navigateLightbox" data-params='{"raw":1}' title="Next (→)">
                     ${icon("chevron-right", 20)}
                 </button>`
-								: ""
-						}
+														: ""
+												}
             <div class="lightbox-image-container">
                 <img src="${escapeHtml(item.url)}" alt="${escapeHtml(item.filename)}" id="lightbox-image">
             </div>
@@ -8751,8 +8680,7 @@
 	window.navigateLightbox = (direction) => {
 		if (lightboxImages.length === 0) return;
 		const next =
-			(lightboxIndex + direction + lightboxImages.length) %
-			lightboxImages.length;
+			(lightboxIndex + direction + lightboxImages.length) % lightboxImages.length;
 		renderLightboxContent(next);
 	};
 
@@ -8956,8 +8884,7 @@
 
 		// update field count in sidebar
 		const countEl = document.querySelector(".blueprint-editor-sidebar h4");
-		if (countEl)
-			countEl.textContent = `Fields (${blueprintState.fields.length})`;
+		if (countEl) countEl.textContent = `Fields (${blueprintState.fields.length})`;
 
 		closePresetModal();
 		showToast(
@@ -9709,8 +9636,7 @@
 			return;
 		const statusEl = document.getElementById("update-status");
 		if (!statusEl) return;
-		statusEl.innerHTML =
-			'<div class="alert alert-info">Applying update...</div>';
+		statusEl.innerHTML = '<div class="alert alert-info">Applying update...</div>';
 		try {
 			const data = await api.postJson(api.path("/api/update/apply.php"), {
 				version,
@@ -9773,14 +9699,14 @@
                                 </div>
                                 <div class="plugin-actions">
                                     ${
-																			isActive
-																				? `
+																																					isActive
+																																						? `
                                         <button class="btn btn-sm btn-outline" data-action="deactivatePlugin" data-params='{"raw":"${escapeHtml(p.slug)}"}'>Deactivate</button>
                                     `
-																				: `
+																																						: `
                                         <button class="btn btn-sm btn-primary" data-action="activatePlugin" data-params='{"raw":"${escapeHtml(p.slug)}"}' ${isCompatible ? "" : "disabled"}>Activate</button>
                                     `
-																		}
+																																				}
                                     <button class="btn btn-sm btn-danger" data-action="deletePlugin" data-params='{"slug":"${escapeHtml(p.slug)}","name":"${escapeHtml(p.name)}"}'>Delete</button>
                                 </div>
                             </div>
@@ -10015,7 +9941,7 @@
 	// Auto-register all window functions as dispatchable actions.
 	// This populates the actionRegistry so data-action attributes work.
 	// Only whitelisted actions (not starting with "manual:") are registered.
-		const registeredActions = [
+	const registeredActions = [
 		"activatePlugin",
 		"addBlockAt",
 		"addCustomLocale",
@@ -10183,9 +10109,7 @@
 	registerAction("entrySortChanged", (collectionName, el) =>
 		sortEntries(collectionName, el.value),
 	);
-	registerAction("filePickerSearchChanged", (el) =>
-		filterFilePicker(el.value),
-	);
+	registerAction("filePickerSearchChanged", (el) => filterFilePicker(el.value));
 	registerAction("wizardColNameChanged", (el) => {
 		collectionWizardState.name = el.value
 			.trim()
