@@ -58,6 +58,11 @@ enum ResponseType: string
     case CONFLICT = 'conflict';
 
     /**
+     * Method not allowed response (405)
+     */
+    case METHOD_NOT_ALLOWED = 'method_not_allowed';
+
+    /**
      * Server error response
      */
     case SERVER_ERROR = 'server_error';
@@ -76,6 +81,7 @@ enum ResponseType: string
             self::FORBIDDEN => 403,
             self::NOT_FOUND => 404,
             self::CONFLICT => 409,
+            self::METHOD_NOT_ALLOWED => 405,
             self::ERROR => 400,
             self::SERVER_ERROR => 500,
         };
@@ -93,6 +99,7 @@ enum ResponseType: string
             self::FORBIDDEN,
             self::NOT_FOUND,
             self::CONFLICT,
+            self::METHOD_NOT_ALLOWED,
             self::SERVER_ERROR => true,
             default => false,
         };

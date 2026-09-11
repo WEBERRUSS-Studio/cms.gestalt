@@ -189,7 +189,8 @@ class ResponseTypeTest extends TestCase
         $this->assertContains('forbidden', $labels);
         $this->assertContains('not_found', $labels);
         $this->assertContains('conflict', $labels);
+        $this->assertContains('method_not_allowed', $labels);
         $this->assertContains('server_error', $labels);
-        $this->assertCount(10, $labels);
+        $this->assertCount(11, $labels);
     }
 }

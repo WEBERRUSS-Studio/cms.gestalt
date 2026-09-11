@@ -14,6 +14,14 @@ declare(strict_types=1);
  *   expires_in_days  int?    0/omitted = never expires
  */
 
+use gestalt\ApiTokenManager;
+use gestalt\Auth;
+use gestalt\Csrf;
+use gestalt\JsonResponse;
+use gestalt\RateLimiter;
+use gestalt\Request;
+use gestalt\Sanitizer;
+
 require_once __DIR__ . '/../bootstrap.php';
 
 header('Content-Type: application/json');

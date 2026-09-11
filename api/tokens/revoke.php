@@ -11,6 +11,13 @@ declare(strict_types=1);
  *   token_id  string  the token ID (tok_...)
  */
 
+use gestalt\ApiTokenManager;
+use gestalt\Auth;
+use gestalt\Csrf;
+use gestalt\JsonResponse;
+use gestalt\RateLimiter;
+use gestalt\Request;
+
 require_once __DIR__ . '/../bootstrap.php';
 
 header('Content-Type: application/json');

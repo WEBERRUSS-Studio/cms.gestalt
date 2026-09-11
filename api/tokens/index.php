@@ -12,6 +12,11 @@ declare(strict_types=1);
  * Csrf::validateRequest().
  */
 
+use gestalt\ApiTokenManager;
+use gestalt\Auth;
+use gestalt\JsonResponse;
+use gestalt\Request;
+
 require_once __DIR__ . '/../bootstrap.php';
 
 header('Content-Type: application/json');

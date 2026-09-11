@@ -91,6 +91,20 @@ class JsonResponse
     }
 
     /**
+     * Send a method-not-allowed response.
+     *
+     * @param string $message Error message.
+     * @param string $allow Comma-separated allowed methods (sets the Allow header).
+     */
+    public static function methodNotAllowed(string $message = 'Method not allowed.', string $allow = ''): void
+    {
+        if ($allow !== '') {
+            header('Allow: ' . $allow);
+        }
+        self::sendJson(ResponseType::METHOD_NOT_ALLOWED, message: $message);
+    }
+
+    /**
      * Send an unauthorized response.
      *
      * @param string $message Error message.
