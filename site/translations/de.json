@@ -83,7 +83,7 @@
     "token.result_title": "Token erstellt",
     "token.rotated_title": "Token erneuert",
     "token.result_hint": "Kopiere diesen Token jetzt — er wird nicht erneut angezeigt.",
-    "token.usage_example": "curl -H \"Authorization: Bearer {token}\" {base}/api/collections",
+    "token.usage_example": "curl -H \"X-API-Token: {token}\" {base}/api/collections",
     "token.user": "Benutzer",
     "token.expires": "Läuft ab",
     "token.any_user": "jeder",

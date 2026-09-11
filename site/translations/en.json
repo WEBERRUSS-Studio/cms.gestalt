@@ -83,7 +83,7 @@
     "token.result_title": "Token created",
     "token.rotated_title": "Token rotated",
     "token.result_hint": "Copy this token now — it will not be shown again.",
-    "token.usage_example": "curl -H \"Authorization: Bearer {token}\" {base}/api/collections",
+    "token.usage_example": "curl -H \"X-API-Token: {token}\" {base}/api/collections",
     "token.user": "User",
     "token.expires": "Expires",
     "token.any_user": "anyone",

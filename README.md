@@ -10,7 +10,7 @@
 | **Storage** | Markdown + YAML (no database) |
 | **Frontend** | Pure PHP (no Twig/framework) |
 | **Admin Panel** | Vanilla JS SPA (no build step) |
-| **API** | REST endpoints with session auth or stateless API tokens (`Authorization: Bearer`) |
+| **API** | REST endpoints with session auth or stateless API tokens (`X-API-Token` header, or `Authorization: Bearer` where the server forwards it to PHP) |
 
 ## Features
 
