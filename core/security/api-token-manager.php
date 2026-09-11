@@ -1,0 +1,380 @@
+<?php
+
+declare(strict_types=1);
+
+namespace gestalt;
+
+/**
+ * gestalt - API Token Manager
+ *
+ * Creates, validates, rotates, and revokes stateless API tokens.
+ *
+ * Storage: JSON file (default: CONTENT_DIR/api_tokens.json), mode 0600.
+ * Tokens are stored as ARGON2ID hashes — the plaintext exists only at
+ * creation/rotation time and is returned to the caller exactly once.
+ *
+ * The manager is deliberately decoupled from Auth: it never calls back
+ * into the Auth class (Auth::apiToken() validates through this class).
+ * Events are dispatched via the Events system (API_TOKEN_* hooks).
+ */
+class ApiTokenManager
+{
+    /** Storage format version */
+    private const STORAGE_VERSION = 1;
+
+    /** Minimum seconds between last_used_at writes (throttle) */
+    private const TOUCH_THROTTLE = 3600;
+
+    /** Maximum token name length */
+    private const MAX_NAME_LENGTH = 128;
+
+    /** Pattern for allowed permission names */
+    private const PERMISSION_PATTERN = '/^[a-z0-9._*]+$/';
+
+    /**
+     * Explicit storage path override (null = default resolution).
+     * Public so tests can point the manager at a temp file.
+     */
+    private static ?string $storagePath = null;
+
+    /**
+     * Set or reset the storage path override.
+     */
+    public static function setStoragePath(?string $path): void
+    {
+        self::$storagePath = $path;
+    }
+
+    /**
+     * Resolve the storage file path.
+     *
+     * Order: explicit override (setStoragePath) → CONTENT_DIR → BASE_PATH.
+     */
+    private static function storagePath(): string
+    {
+        if (self::$storagePath !== null) {
+            return self::$storagePath;
+        }
+        $base = defined('CONTENT_DIR')
+            ? CONTENT_DIR
+            : (defined('BASE_PATH') ? BASE_PATH . '/content' : __DIR__ . '/../../content');
+        return $base . '/api_tokens.json';
+    }
+
+    /**
+     * Create a new API token.
+     *
+     * @param string $name Token name (1-128 chars, for display only)
+     * @param string[] $permissions Permission names, or ['*'] for all
+     * @param int|null $expiresInDays Expiry in days; null/0 = never expires
+     * @param string $userId Username the token is bound to
+     * @return array{token: ApiToken, plaintext: string} The stored token
+     *             (with hash) and the one-time plaintext secret.
+     * @throws \InvalidArgumentException On invalid name/permissions/expiry/user
+     */
+    public static function create(
+        string $name,
+        array $permissions = ['*'],
+        ?int $expiresInDays = null,
+        string $userId = ''
+    ): array {
+        $name = trim($name);
+        self::assertValidName($name);
+        self::assertValidUserId($userId);
+        $permissions = self::normalizePermissions($permissions);
+
+        if ($expiresInDays !== null && $expiresInDays < 0) {
+            throw new \InvalidArgumentException(
+                'Token expiry must be zero, null, or a positive number of days.'
+            );
+        }
+
+        $plaintext = bin2hex(random_bytes(32));
+        $now = time();
+
+        $data = [
+            'id' => uniqid('tok_', true),
+            'name' => $name,
+            'token' => Auth::hash($plaintext),
+            'user_id' => $userId,
+            'permissions' => $permissions,
+            'expires_at' => ($expiresInDays ?? 0) > 0 ? $now + ($expiresInDays * 86400) : 0,
+            'last_used_at' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ];
+
+        $tokens = self::load();
+        $tokens[$data['id']] = $data;
+        self::save($tokens);
+
+        $apiToken = new ApiToken($data);
+        Events::dispatch(HookNames::API_TOKEN_CREATED, $apiToken);
+
+        return ['token' => $apiToken, 'plaintext' => $plaintext];
+    }
+
+    /**
+     * Validate a plaintext token.
+     *
+     * @return ApiToken|null The token, or null if unknown/expired.
+     *             last_used_at is refreshed (throttled: at most one
+     *             file write per hour).
+     */
+    public static function validate(string $token): ?ApiToken
+    {
+        if ($token === '') {
+            return null;
+        }
+
+        $tokens = self::load();
+        $dirty = false;
+
+        foreach ($tokens as $id => $data) {
+            if (!is_string($data['token'] ?? null)) {
+                continue;
+            }
+            if (!password_verify($token, $data['token'])) {
+                continue;
+            }
+
+            $apiToken = new ApiToken($data);
+            if ($apiToken->isExpired()) {
+                return null;
+            }
+
+            // Refresh usage timestamp (throttled)
+            $apiToken->touch();
+            if ($data['last_used_at'] < $apiToken->getLastUsedAt() - self::TOUCH_THROTTLE) {
+                $tokens[$id] = [
+                    'last_used_at' => $apiToken->getLastUsedAt(),
+                    'updated_at' => $apiToken->getUpdatedAt(),
+                ] + $data;
+                $dirty = true;
+            }
+
+            if ($dirty) {
+                self::save($tokens);
+            }
+
+            return $apiToken;
+        }
+
+        return null;
+    }
+
+    /**
+     * Revoke (delete) a token by ID.
+     *
+     * @return bool True if the token existed and was removed.
+     */
+    public static function revoke(string $tokenId): bool
+    {
+        $tokens = self::load();
+        if (!isset($tokens[$tokenId])) {
+            return false;
+        }
+
+        unset($tokens[$tokenId]);
+        self::save($tokens);
+
+        Events::dispatch(HookNames::API_TOKEN_REVOKED, $tokenId);
+        return true;
+    }
+
+    /**
+     * Rotate a token: replace its secret, keep id/name/user/permissions.
+     *
+     * @param string $tokenId ID of the token to rotate
+     * @param string[] $permissions Optional new permissions (default: keep)
+     * @param int|null $expiresInDays Optional new expiry in days (default: keep)
+     * @return array{token: ApiToken, plaintext: string}|null
+     */
+    public static function rotate(
+        string $tokenId,
+        array $permissions = [],
+        ?int $expiresInDays = null
+    ): ?array {
+        $tokens = self::load();
+        if (!isset($tokens[$tokenId])) {
+            return null;
+        }
+
+        $old = $tokens[$tokenId];
+        if ($expiresInDays !== null && $expiresInDays < 0) {
+            throw new \InvalidArgumentException(
+                'Token expiry must be zero, null, or a positive number of days.'
+            );
+        }
+
+        $plaintext = bin2hex(random_bytes(32));
+        $now = time();
+        $newPermissions = $permissions === [] ? $old['permissions'] : self::normalizePermissions($permissions);
+
+        $tokens[$tokenId] = [
+            'name' => $old['name'],
+            'token' => Auth::hash($plaintext),
+            'user_id' => $old['user_id'],
+            'permissions' => $newPermissions,
+            'expires_at' => ($expiresInDays ?? 0) > 0 ? $now + ($expiresInDays * 86400) : ($old['expires_at'] ?? 0),
+            'last_used_at' => 0,
+            'created_at' => $old['created_at'] ?? $now,
+            'updated_at' => $now,
+        ] + ['id' => $tokenId];
+
+        self::save($tokens);
+
+        $apiToken = new ApiToken(['id' => $tokenId] + $tokens[$tokenId]);
+        Events::dispatch(HookNames::API_TOKEN_ROTATED, $tokenId);
+
+        return ['token' => $apiToken, 'plaintext' => $plaintext];
+    }
+
+    /**
+     * Public token list for a user — never includes token hashes.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function getUserTokens(string $userId): array
+    {
+        $tokens = self::load();
+        $result = [];
+
+        foreach ($tokens as $data) {
+            if (($data['user_id'] ?? null) === $userId) {
+                $result[] = (new ApiToken($data))->toArray();
+            }
+        }
+
+        // Newest first
+        usort($result, static fn (array $a, array $b): int => ($b['created_at'] ?? 0) <=> ($a['created_at'] ?? 0));
+
+        return $result;
+    }
+
+    // ── Validation helpers ────────────────────────────────
+
+    private static function assertValidName(string $name): void
+    {
+        $length = function_exists('mb_strlen') ? mb_strlen($name) : strlen($name);
+        if ($length < 1 || $length > self::MAX_NAME_LENGTH) {
+            throw new \InvalidArgumentException(
+                "Token name must be 1-{$length} characters."
+            );
+        }
+    }
+
+    private static function assertValidUserId(string $userId): void
+    {
+        if (trim($userId) === '') {
+            throw new \InvalidArgumentException('Token must be bound to a user.');
+        }
+    }
+
+    /**
+     * Sanitize the permission list: lowercase, dedupe, drop invalid.
+     * Empty result is rejected — a token must grant at least something
+     * explicit (or '*').
+     *
+     * @return string[]
+     */
+    private static function normalizePermissions(array $permissions): array
+    {
+        $clean = [];
+        foreach ($permissions as $permission) {
+            if (!is_string($permission)) {
+                continue;
+            }
+            $permission = strtolower(trim($permission));
+            if ($permission === '') {
+                continue;
+            }
+            if (!preg_match(self::PERMISSION_PATTERN, $permission)) {
+                throw new \InvalidArgumentException(
+                    'Invalid permission name: ' . $permission
+                );
+            }
+            $clean[$permission] = true;
+        }
+
+        $clean = array_keys($clean);
+        if ($clean === []) {
+            throw new \InvalidArgumentException('At least one permission is required.');
+        }
+
+        return $clean;
+    }
+
+    // ── Storage ───────────────────────────────────────────
+
+    /**
+     * @return array<string, array<string, mixed>> id => token data
+     */
+    private static function load(): array
+    {
+        $file = self::storagePath();
+        if (!is_file($file)) {
+            return [];
+        }
+
+        $raw = file_get_contents($file);
+        if ($raw === false || trim($raw) === '') {
+            return [];
+        }
+
+        $data = json_decode($raw, true);
+        if (!is_array($data) || !is_array($data['tokens'] ?? null)) {
+            return [];
+        }
+
+        return $data['tokens'];
+    }
+
+    /**
+     * @param array<string, array<string, mixed>> $tokens
+     */
+    private static function save(array $tokens): void
+    {
+        $file = self::storagePath();
+        $dir = dirname($file);
+        if (!is_dir($dir)) {
+            mkdir($dir, 0750, true);
+        }
+
+        $payload = [
+            'version' => self::STORAGE_VERSION,
+            'tokens' => $tokens,
+        ];
+
+        $content = json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        self::atomicWrite($file, $content);
+    }
+
+    /**
+     * Atomic write with 0600 permissions (file holds token hashes).
+     */
+    private static function atomicWrite(string $file, string $data): void
+    {
+        $tempFile = $file . '.tmp.' . uniqid('', true);
+
+        try {
+            if (file_put_contents($tempFile, $data) === false) {
+                throw new \RuntimeException('Unable to write token store: ' . $tempFile);
+            }
+            if (!chmod($tempFile, 0600)) {
+                // Non-fatal: the hash is not plaintext, but keep it tight
+                @unlink($tempFile);
+                throw new \RuntimeException('Unable to set 0600 permissions on token store.');
+            }
+            if (!rename($tempFile, $file)) {
+                @unlink($tempFile);
+                throw new \RuntimeException('Unable to replace token store: ' . $file);
+            }
+        } catch (\Throwable $e) {
+            if (is_file($tempFile)) {
+                @unlink($tempFile);
+            }
+            throw $e;
+        }
+    }
+}

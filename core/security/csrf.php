@@ -101,6 +101,13 @@ class Csrf
      */
     public static function validateRequest(): bool
     {
+        // Header-based API-token auth is CSRF-immune: a token in a custom
+        // request header cannot be attached by a cross-origin request, so
+        // token-authenticated clients skip CSRF validation entirely.
+        if (Auth::isApiTokenAuth()) {
+            return true;
+        }
+
         $token = $_POST['_csrf_token'] ?? null;
 
         // Also check X-CSRF-Token request header (case-insensitive)

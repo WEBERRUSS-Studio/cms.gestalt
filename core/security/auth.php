@@ -9,6 +9,24 @@ if (!defined('PHP_SESSION_DESTROYED')) {
     define('PHP_SESSION_DESTROYED', 2);
 }
 
+// Runtime defaults for the tunable limits used below. Any bootstrap that
+// defines these constants first keeps its values (guarded, no override).
+if (!defined('SESSION_SAMESITE')) {
+    define('SESSION_SAMESITE', 'Lax');
+}
+if (!defined('SESSION_IDLE_TIMEOUT')) {
+    define('SESSION_IDLE_TIMEOUT', 1800); // 30 minutes
+}
+if (!defined('SESSION_ABSOLUTE_TIMEOUT')) {
+    define('SESSION_ABSOLUTE_TIMEOUT', 86400); // 24 hours
+}
+if (!defined('PASSWORD_MAX_AGE')) {
+    define('PASSWORD_MAX_AGE', 90); // 90 days
+}
+if (!defined('PASSWORD_MIN_LENGTH')) {
+    define('PASSWORD_MIN_LENGTH', 8);
+}
+
 /**
  * gestalt - Authentication
  *
@@ -18,6 +36,12 @@ if (!defined('PHP_SESSION_DESTROYED')) {
 class Auth
 {
     protected static ?array $user = null;
+
+    /**
+     * Per-request cache for API token resolution: ['token' => ?ApiToken].
+     * null = not resolved yet for this request.
+     */
+    protected static ?array $apiTokenCache = null;
     
     /**
      * Expire conflicting session cookies if installed in a subdirectory.
@@ -170,6 +194,18 @@ class Auth
      */
     public static function check(): bool
     {
+        // Stateless API-token auth (CI/headless): a valid token in a request
+        // header authenticates its bound user without a session.
+        $token = self::apiToken();
+        if ($token !== null) {
+            $user = self::userForToken($token);
+            if ($user !== null) {
+                self::$user = $user;
+                return true;
+            }
+            // Token valid but bound user no longer exists — fall through.
+        }
+
         self::startSession();
 
         if (!isset($_SESSION['auth_user'])) {
@@ -230,16 +266,26 @@ class Auth
      */
     public static function user(): ?array
     {
-        self::startSession();
-        
         if (self::$user !== null) {
             return self::$user;
         }
-        
+
+        // Stateless API-token auth (no session involved)
+        $token = self::apiToken();
+        if ($token !== null) {
+            $user = self::userForToken($token);
+            if ($user !== null) {
+                self::$user = $user;
+                return self::$user;
+            }
+        }
+
+        self::startSession();
+
         if (isset($_SESSION['auth_user'])) {
             return $_SESSION['auth_user'];
         }
-        
+
         return null;
     }
 
@@ -250,6 +296,110 @@ class Auth
     {
         $user = self::user();
         return $user['username'] ?? null;
+    }
+
+    /**
+     * Resolve the API token from the current request, if any.
+     *
+     * Sources: X-API-Token header (preferred), Authorization: Bearer <token>.
+     * Resolution is cached for the duration of the request. Returns null when
+     * no header is present or the token is unknown/expired.
+     */
+    public static function apiToken(): ?ApiToken
+    {
+        if (self::$apiTokenCache !== null) {
+            return self::$apiTokenCache['token'];
+        }
+
+        $header = self::tokenHeaderValue();
+        if ($header === null || $header === '') {
+            self::$apiTokenCache = ['token' => null];
+            return null;
+        }
+
+        self::$apiTokenCache = ['token' => ApiTokenManager::validate($header)];
+        return self::$apiTokenCache['token'];
+    }
+
+    /**
+     * True when the current request is authenticated via API token.
+     */
+    public static function isApiTokenAuth(): bool
+    {
+        if (self::apiToken() === null) {
+            return false;
+        }
+
+        // Resolves (and caches) the token user — must work even before any
+        // check()/user() call, e.g. from Csrf::validateRequest().
+        $user = self::user();
+        return $user !== null && ($user['auth'] ?? null) === 'api-token';
+    }
+
+    /**
+     * Read the token from request headers.
+     */
+    protected static function tokenHeaderValue(): ?string
+    {
+        $value = $_SERVER['HTTP_X_API_TOKEN'] ?? null;
+        if (is_string($value)) {
+            $value = trim($value);
+            if ($value !== '') {
+                return $value;
+            }
+        }
+
+        $authorization = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+        if (is_string($authorization) && stripos($authorization, 'Bearer ') === 0) {
+            $value = trim(substr($authorization, 7));
+            if ($value !== '') {
+                return $value;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Build the user array for a valid API token.
+     *
+     * The token is bound to the user's current config entry — if the user
+     * was deleted, the token no longer authenticates (null).
+     *
+     * @return array|null user array with 'auth' => 'api-token'
+     */
+    protected static function userForToken(ApiToken $token): ?array
+    {
+        $configFile = __DIR__ . '/../../site/config.php';
+        if (!is_file($configFile)) {
+            return null;
+        }
+
+        $config = include $configFile;
+        if (!is_array($config)) {
+            return null;
+        }
+
+        foreach ((array) ($config['users'] ?? []) as $storedUser) {
+            if (!is_array($storedUser)) {
+                continue;
+            }
+            if (($storedUser['username'] ?? null) !== $token->getUserId()) {
+                continue;
+            }
+
+            return [
+                'username' => $storedUser['username'],
+                'role' => self::normalizeRole((string) ($storedUser['role'] ?? 'admin')),
+                'logged_in_at' => time(),
+                'last_activity' => time(),
+                // Token auth is never forced into the password-change flow
+                'password_changed_at' => $storedUser['password_changed_at'] ?? time(),
+                'auth' => 'api-token',
+            ];
+        }
+
+        return null;
     }
 
     /**
@@ -407,6 +557,15 @@ class Auth
     public static function hasPermission(string $permission): bool
     {
         $role = self::role();
+
+        // API tokens only exercise the permissions they were issued with —
+        // even for admin-role users (least privilege). A '*' token keeps
+        // the full role permission set.
+        $token = self::apiToken();
+        if ($token !== null && !$token->hasPermission($permission)) {
+            return false;
+        }
+
         $permissions = self::getPermissions($role);
         return in_array($permission, $permissions, true) || $role === 'admin';
     }

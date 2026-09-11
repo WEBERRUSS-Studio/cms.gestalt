@@ -516,6 +516,28 @@ class ApiClient {
 		return this.get(this.path("/api/users/me.php"));
 	}
 
+	// ── API Tokens ───────────────────────────────────────────
+
+	async getApiTokens() {
+		return this.get(this.path("/api/tokens/index.php"));
+	}
+
+	async createApiToken(data) {
+		return this.post(this.path("/api/tokens/create.php"), data);
+	}
+
+	async rotateApiToken(tokenId) {
+		return this.post(this.path("/api/tokens/rotate.php"), {
+			token_id: tokenId,
+		});
+	}
+
+	async revokeApiToken(tokenId) {
+		return this.post(this.path("/api/tokens/revoke.php"), {
+			token_id: tokenId,
+		});
+	}
+
 	// ── Blueprints ───────────────────────────────────────────
 
 	async getBlueprints() {

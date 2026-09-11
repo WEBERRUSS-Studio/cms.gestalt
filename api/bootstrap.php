@@ -144,7 +144,7 @@ set_error_handler(function (int $errno, string $errstr, string $errfile, int $er
 // they run in the global namespace. Create global class aliases so
 // API endpoints can reference gestalt classes without namespace prefix.
 $gestaltApiAliases = [
-   'Arr', 'Auth', 'BackupCleanup', 'Cache', 'Collection', 'ConditionEvaluator', 'Content', 'Csrf',
+   'ApiToken', 'ApiTokenManager', 'Arr', 'Auth', 'BackupCleanup', 'Cache', 'Collection', 'ConditionEvaluator', 'Content', 'Csrf',
    'Entry', 'EntryList', 'Events', 'Field', 'FieldGroupRegistry', 'FieldRegistry', 'File', 'FileUtil',
    'Headers', 'HookNames', 'Html', 'JsonResponse', 'Locale', 'Log', 'Page', 'PageList',
    'PathValidator', 'Plugin', 'PluginManager', 'Preview', 'RateLimiter', 'Request',
