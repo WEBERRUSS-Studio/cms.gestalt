@@ -811,7 +811,10 @@
 		if (page) {
 			renderPageEditor(page, defaultPage);
 		} else {
-			contentArea.innerHTML = `<p class="text-center">${i18n.t("page.not_found")}</p>`;
+			safeRender(
+				contentArea,
+				`<p class="text-center">${i18n.t("page.not_found")}</p>`,
+			);
 		}
 	});
 
@@ -1038,8 +1041,11 @@
 	router.register("/trash", async () => {
 		if (!store.can("file.edit")) {
 			pageTitle.textContent = i18n.t("page.access_denied");
-			contentArea.innerHTML =
-				'<p class="text-center">You do not have permission to access the trash.</p>';
+			safeText(
+				contentArea,
+				"You do not have permission to access the trash.",
+				"text-center",
+			);
 			return;
 		}
 		setActiveNav("trash");
@@ -1102,7 +1108,10 @@
 
 			safeRender(contentArea, html);
 		} catch (err) {
-			contentArea.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_trash", { error: err.message }))}</div>`;
+			safeRender(
+				contentArea,
+				`<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_trash", { error: err.message }))}</div>`,
+			);
 		} finally {
 			store.set("loading", false);
 		}
@@ -1122,7 +1131,7 @@
 			} else {
 				showToast(result?.message || "Failed to restore entry.", "error");
 			}
-		} catch (err) {
+		} catch {
 			showToast(i18n.t("toast.failed_restore"), "error");
 		} finally {
 			store.set("loading", false);
@@ -1143,7 +1152,7 @@
 			} else {
 				showToast(result?.message || "Failed to delete entry.", "error");
 			}
-		} catch (err) {
+		} catch {
 			showToast(i18n.t("toast.failed_delete_entry"), "error");
 		} finally {
 			store.set("loading", false);
@@ -1166,7 +1175,7 @@
 			}
 			showToast(`Deleted ${deleted} item(s) permanently.`, "success");
 			router.navigate("/trash");
-		} catch (err) {
+		} catch {
 			showToast(i18n.t("toast.failed_empty_trash"), "error");
 		} finally {
 			store.set("loading", false);
@@ -1655,7 +1664,7 @@
 		let blocks = [];
 		try {
 			if (rawJson) blocks = JSON.parse(rawJson);
-		} catch (e) {
+		} catch {
 			blocks = [];
 		}
 		const root =
@@ -3669,7 +3678,7 @@
 			} else {
 				showToast(result?.message || "Failed to rename folder.", "error");
 			}
-		} catch (err) {
+		} catch {
 			showToast(i18n.t("toast.failed_rename_folder"), "error");
 		} finally {
 			hideLoading();
@@ -3701,7 +3710,7 @@
 			} else {
 				showToast(result?.message || "Failed to delete folder.", "error");
 			}
-		} catch (err) {
+		} catch {
 			showToast(i18n.t("toast.failed_delete_folder"), "error");
 		} finally {
 			hideLoading();
@@ -3818,7 +3827,7 @@
 				} else {
 					failCount++;
 				}
-			} catch (err) {
+			} catch {
 				failCount++;
 			}
 		}
@@ -3903,7 +3912,7 @@
 				} else {
 					failCount++;
 				}
-			} catch (err) {
+			} catch {
 				failCount++;
 			}
 		}
@@ -3937,7 +3946,7 @@
 				} else {
 					failCount++;
 				}
-			} catch (err) {
+			} catch {
 				failCount++;
 			}
 		}
@@ -3976,7 +3985,7 @@
 				} else {
 					failCount++;
 				}
-			} catch (err) {
+			} catch {
 				failCount++;
 			}
 		}
@@ -5262,7 +5271,7 @@
 					collectionCoverageMap[item.name] = item;
 				}
 			}
-		} catch (err) {
+		} catch {
 			// Non-critical — badge will just not show
 		}
 
@@ -7696,7 +7705,7 @@
                 </div>`;
 
 			contentArea.insertAdjacentHTML("beforeend", html);
-		} catch (err) {
+		} catch {
 			showToast(i18n.t("toast.failed_load_revisions"), "error");
 		} finally {
 			hideLoading();
@@ -7763,7 +7772,7 @@
 				</div>`;
 
 			contentArea.insertAdjacentHTML("beforeend", html);
-		} catch (err) {
+		} catch {
 			showToast(i18n.t("toast.failed_load_page_revisions"), "error");
 		} finally {
 			hideLoading();
@@ -7791,7 +7800,7 @@
 			} else {
 				showToast(res?.message || i18n.t("toast.failed_restore_revision"), "error");
 			}
-		} catch (err) {
+		} catch {
 			showToast(i18n.t("toast.failed_restore_revision"), "error");
 		} finally {
 			hideLoading();
@@ -7823,7 +7832,7 @@
 					"error",
 				);
 			}
-		} catch (err) {
+		} catch {
 			showToast(i18n.t("toast.failed_restore_revision"), "error");
 		} finally {
 			hideLoading();
@@ -8500,7 +8509,7 @@
 				btn.classList.remove("copied");
 				btn.innerHTML = originalHtml;
 			}, 1500);
-		} catch (err) {
+		} catch {
 			// Fallback for older browsers
 			const textarea = document.createElement("textarea");
 			textarea.value = url;
@@ -8714,7 +8723,7 @@
 			} else {
 				showToast(result?.error || "Failed to duplicate collection.", "error");
 			}
-		} catch (err) {
+		} catch {
 			showToast(i18n.t("toast.failed_duplicate_collection"), "error");
 		}
 	};
@@ -9112,11 +9121,14 @@
 		const btn = switcher.querySelector(".locale-switcher-btn");
 		if (btn) {
 			btn.addEventListener("click", (e) => {
+				// A third click must not stay invisible: the old form
+				// toggle("is-hidden", !isOpen) hid the list again on the very first
+				// open attempt, so the switcher could never be opened by clicking.
 				e.stopPropagation();
 				const dropdown = switcher.querySelector(".locale-switcher-dropdown");
-				const isOpen = !dropdown.classList.contains("is-hidden");
-				dropdown.classList.toggle("is-hidden", !isOpen);
-				btn.setAttribute("aria-expanded", String(!isOpen));
+				const wasOpen = !dropdown.classList.contains("is-hidden");
+				dropdown.classList.toggle("is-hidden", wasOpen);
+				btn.setAttribute("aria-expanded", String(!wasOpen));
 			});
 		}
 
@@ -9209,6 +9221,13 @@
 	 * Check for available updates and show a non-intrusive notification.
 	 */
 	async function checkForUpdateNotification() {
+		// /api/update/info.php requires the admin permission. Without this gate
+		// every login of another role ran into a 403 that api.js had already
+		// logged as a console error — before the "silently fail" below could
+		// ever apply.
+		if (!store.can("admin")) {
+			return;
+		}
 		try {
 			const res = await api.get(api.path("/api/update/info.php"));
 			if (res.success && res.data.update_available) {
@@ -9218,7 +9237,7 @@
 					"info",
 				);
 			}
-		} catch (err) {
+		} catch {
 			// Silently fail - update check is not critical
 		}
 	}
@@ -9406,15 +9425,15 @@
 				if (e.key === "ArrowDown") {
 					e.preventDefault();
 					searchResultIndex = Math.min(searchResultIndex + 1, items.length - 1);
-					items.forEach((item, i) =>
-						item.classList.toggle("active", i === searchResultIndex),
-					);
+					for (const [i, item] of items.entries()) {
+						item.classList.toggle("active", i === searchResultIndex);
+					}
 				} else if (e.key === "ArrowUp") {
 					e.preventDefault();
 					searchResultIndex = Math.max(searchResultIndex - 1, -1);
-					items.forEach((item, i) =>
-						item.classList.toggle("active", i === searchResultIndex),
-					);
+					for (const [i, item] of items.entries()) {
+						item.classList.toggle("active", i === searchResultIndex);
+					}
 				} else if (e.key === "Enter" && searchResultIndex >= 0) {
 					e.preventDefault();
 					items[searchResultIndex]?.click();
@@ -9442,7 +9461,7 @@
 					} else {
 						searchResults.classList.add("is-hidden");
 					}
-				} catch (err) {
+				} catch {
 					searchResults.classList.add("is-hidden");
 				}
 			}, 300);
@@ -9478,7 +9497,7 @@
 			.join("");
 
 		// Add click handlers
-		container.querySelectorAll(".search-result-item").forEach((item) => {
+		for (const item of container.querySelectorAll(".search-result-item")) {
 			item.addEventListener("click", () => {
 				const collection = item.dataset.collection;
 				const slug = item.dataset.slug;
@@ -9487,7 +9506,7 @@
 				document.getElementById("global-search").value = "";
 				container.style.display = "none";
 			});
-		});
+		}
 	}
 
 	// ── Mobile Sidebar Toggle ────────────────────────────────
@@ -9637,7 +9656,8 @@
                 ${escapeHtml(migrations.failed || "")} — see the CMS log (.logs/) before restoring the backup.
             </div>`;
 		}
-		if (!Array.isArray(migrations.applied) || migrations.applied.length === 0) return "";
+		if (!Array.isArray(migrations.applied) || migrations.applied.length === 0)
+			return "";
 		return `<div class="alert alert-info">Migrations applied: ${escapeHtml(migrations.applied.join(", "))}</div>`;
 	};
 
@@ -9679,10 +9699,13 @@
 		showLoading();
 
 		try {
-			const data = await api.get(api.path("/api/plugins/index.php"));
-
+			const body = await api.get(api.path("/api/plugins/index.php"));
+			// The API nests its payload under `data`. Reading `body.plugins`
+			// directly left the list permanently empty (“Plugins (0)”), which
+			// made activate/deactivate/uninstall unreachable from the panel.
+			const data = body?.data || body || {};
 			const plugins = data.plugins || [];
-			const cmsVersion = data.cms_version || "unknown";
+			const cmsVersion = data.cms_version || body.cms_version || "unknown";
 
 			let html = `
                 <div class="page-list-header">
@@ -10073,11 +10096,11 @@
 		"wizardNext",
 		"wizardRemoveField",
 	];
-	registeredActions.forEach((name) => {
+	for (const name of registeredActions) {
 		if (typeof window[name] === "function") {
 			actionRegistry.set(name, window[name]);
 		}
-	});
+	}
 
 	// Adapters for data-action-change / data-action-input (see the form-event
 	// delegation near the top): the control element arrives as the trailing
