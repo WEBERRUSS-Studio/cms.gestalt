@@ -3,6 +3,12 @@
     "description": "gestalt — a flat-file CMS",
     "type": "project",
     "license": "MIT",
+    "authors": [
+        {
+            "name": "WEBERRUSS Studio",
+            "email": "mail@weberruss.com"
+        }
+    ],
     "require": {
         "php": ">=8.1"
     },
