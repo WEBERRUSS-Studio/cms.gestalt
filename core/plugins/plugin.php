@@ -79,7 +79,9 @@ class Plugin
     protected array $hookListeners = [];
 
     /**
-     * Whether the plugin is verified (from a trusted source).
+     * Whether the plugin is verified — i.e. listed in the server-side
+     * allowlist (config `plugins.verified`, default: the plugins that ship
+     * with this release). A plugin's own manifest has no say here.
      *
      * @var bool
      */
@@ -100,7 +102,10 @@ class Plugin
         $this->path = rtrim($path, DIRECTORY_SEPARATOR);
         $this->manifest = array_replace(self::DEFAULT_MANIFEST, $manifest);
         $this->activated = $activated;
-        $this->verified = $manifest['verified'] ?? $verified;
+        // Never read $verified from the manifest: a plugin may not declare
+        // itself trusted (audit SEC-3). Only PluginManager assigns it, from the
+        // server-side allowlist that ships with the CMS.
+        $this->verified = $verified;
         $this->dependencies = $manifest['dependencies'] ?? [];
         $this->conflicts = $manifest['conflicts'] ?? [];
         $this->multiUser = $manifest['multi_user'] ?? false;
@@ -551,11 +556,75 @@ class Plugin
     }
 
     /**
-     * Check if the plugin is verified (from a trusted source).
+     * Check if the plugin is on the server-side allowlist.
      */
     public function isVerified(): bool
     {
         return $this->verified;
+    }
+
+    /**
+     * Cheap change detector for the plugin directory: file count, total size
+     * and newest mtime. Use this on hot paths (discovery runs per request);
+     * when it differs from a stored value, confirm with contentHash().
+     */
+    public function contentFingerprint(): string
+    {
+        $files = $this->collectFiles();
+        $size = 0;
+        $newest = 0;
+
+        foreach ($files as $relative) {
+            $absolute = $this->path . DIRECTORY_SEPARATOR . $relative;
+            $size += (int) @filesize($absolute);
+            $newest = max($newest, (int) @filemtime($absolute));
+        }
+
+        return hash('sha256', count($files) . ':' . $size . ':' . $newest);
+    }
+
+    /**
+     * SHA-256 over every file in the plugin directory (paths + contents).
+     * Deterministic: file order is sorted, so a rename changes the hash.
+     */
+    public function contentHash(): string
+    {
+        $material = '';
+
+        foreach ($this->collectFiles() as $relative) {
+            $absolute = $this->path . DIRECTORY_SEPARATOR . $relative;
+            $material .= $relative . chr(0) . (string) @file_get_contents($absolute) . chr(0);
+        }
+
+        return hash('sha256', $material);
+    }
+
+    /**
+     * Relative paths of all files in the plugin directory, sorted.
+     *
+     * @return list<string>
+     */
+    private function collectFiles(): array
+    {
+        if (!is_dir($this->path)) {
+            return [];
+        }
+
+        $prefix = $this->path . DIRECTORY_SEPARATOR;
+        $files = [];
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($this->path, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::LEAVES_ONLY
+        );
+
+        foreach ($iterator as $file) {
+            if ($file->isFile()) {
+                $files[] = str_replace($prefix, '', $file->getPathname());
+            }
+        }
+
+        sort($files);
+        return $files;
     }
 
     /**
@@ -593,6 +662,8 @@ class Plugin
             'url' => $this->url(),
             'multi_user' => $this->multiUser,
             'allowed_roles' => $this->allowedRoles,
+            // 'verified' = listed on the server-side allowlist, never taken
+            // from the plugin's own manifest (audit SEC-3).
             'trust_level' => $this->verified ? 'verified' : 'unverified',
         ];
     }
