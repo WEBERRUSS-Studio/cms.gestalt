@@ -2,10 +2,20 @@
 
 declare(strict_types=1);
 
+use gestalt\Auth;
+use gestalt\Collection;
+use gestalt\Locale;
+use gestalt\QueryParser;
+use gestalt\Request;
+use gestalt\Response;
+use gestalt\Sanitizer;
+
 /**
  * gestalt - API Entries List
  *
  * Returns entries for a given collection.
+ *
+ * `use` statt Bootstrap-Alias: ext-intl belegt den globalen Namen `Locale`.
  */
 
 // Bootstrap gestalt core

@@ -2,10 +2,20 @@
 
 declare(strict_types=1);
 
+use gestalt\Auth;
+use gestalt\Locale;
+use gestalt\Request;
+use gestalt\Response;
+use gestalt\Sanitizer;
+use gestalt\Site;
+
 /**
  * gestalt - API Pages List
  *
  * Returns a list of all pages.
+ *
+ * `use` statt Bootstrap-Alias: ext-intl belegt den globalen Namen `Locale`,
+ * dann wird der Alias übersprungen und der Aufruf landet auf der Internal-Klasse.
  */
 
 // Bootstrap gestalt core
