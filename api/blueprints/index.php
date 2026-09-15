@@ -24,8 +24,8 @@ foreach ($collections as $collection) {
     $bp = $collection->blueprint();
     $blueprints[] = [
         'collection' => $collection->name(),
-        // Collection kennt keinen separaten Titel — name() ist der aus der
-        // Blueprint-Konfiguration gelesene Anzeigename.
+        // A Collection has no separate title: name() is the display name read
+        // from the blueprint configuration.
         'title'      => $collection->name(),
         'fieldCount' => $bp->count(),
         'fields'     => array_keys($bp->fields()),

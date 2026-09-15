@@ -39,8 +39,8 @@ try {
 
     jsonApiSuccess([
         'collection' => $collection->name(),
-        // Collection kennt keinen separaten Titel — name() ist der Anzeigename
-        // aus der Blueprint-Konfiguration (Collection::title() existiert nicht).
+        // A Collection has no separate title: name() is the display name from
+        // the blueprint configuration (Collection::title() does not exist).
         'title'      => $collection->name(),
         'fieldCount' => $bp->count(),
         'fields'     => $bp->fields(),

@@ -4,22 +4,22 @@ declare(strict_types=1);
 
 namespace gestalt\tests\api;
 
-use ReflectionClass;
 use PHPUnit\Framework\TestCase;
+use ReflectionClass;
 
 /**
- * Regressions-Schutz für die Klassen-Aliase aus api/bootstrap.php.
+ * Guard for the class aliases created by api/bootstrap.php.
  *
- * Die Endpunkte laufen im Global-Namespace und greifen ohne `use`-Statement
- * auf `Auth::`, `Locale::` … zu, weil api/bootstrap.php Aliase anlegt. Legt
- * eine PHP-Extension bereits eine globale Klasse mit diesem Namen an
- * (ext-intl liefert `Locale`), wird der Alias übersprungen — und Aufrufe
- * landen auf der Internal-Klasse mit "Call to undefined method".
+ * The endpoints run in the global namespace and reach core classes without a
+ * `use` statement (`Auth::`, `Locale::`, …) because api/bootstrap.php registers
+ * aliases for them. That silently breaks as soon as a PHP extension already
+ * owns the global name: ext-intl ships `Locale`, the alias is skipped, and the
+ * call lands on the internal class.
  *
- * Invariante: Kollidiert ein Alias-Name mit einer internen Klasse, darf ihn
- * kein Endpunkt per Alias benutzen; er muss `use gestalt\<Name>;` schreiben.
- * Genau dieser Fall hat die E2E-Suite 2026-09-15 auf dem Panels-Stack
- * umgehauen (api/pages|collections|entries/index.php, api/locales/ui.php).
+ * Invariant: if an alias name collides with an internal class, no endpoint may
+ * rely on the alias for it — it has to import `gestalt\<Name>` explicitly.
+ * This is exactly what the E2E suite (tests/e2e) hit on 2026-09-15 in
+ * api/pages|collections|entries/index.php and api/locales/ui.php.
  */
 final class ApiGlobalAliasTest extends TestCase
 {
@@ -29,7 +29,7 @@ final class ApiGlobalAliasTest extends TestCase
     public function testAliasNamesCollidingWithInternalClassesAreNeverUsedUnqualified(): void
     {
         $colliding = $this->collidingAliases();
-        $this->assertNotSame([], $colliding, 'Erwartet mindestens einen kollidierenden Alias (Locale via ext-intl) — sonst ist der Test wertlos.');
+        $this->assertNotSame([], $colliding, 'Expected at least one colliding alias (Locale via ext-intl) — otherwise this test proves nothing.');
 
         foreach ($this->endpointFiles() as $file) {
             $source = (string) file_get_contents($file);
@@ -40,14 +40,14 @@ final class ApiGlobalAliasTest extends TestCase
     }
 
     /**
-     * Alias-Namen, die schon vor der Alias-Erzeugung als interne Klasse existieren.
+     * Alias names that already exist as an internal class before aliasing.
      *
      * @return list<string>
      */
     private function collidingAliases(): array
     {
         $source = (string) file_get_contents(self::BOOTSTRAP);
-        $this->assertMatchesRegularExpression('/\$gestaltApiAliases = \[/', $source, 'Alias-Liste in api/bootstrap.php nicht gefunden.');
+        $this->assertMatchesRegularExpression('/\$gestaltApiAliases = \[/', $source, 'Alias list not found in api/bootstrap.php.');
 
         preg_match('/\$gestaltApiAliases = \[(.*?)\];/s', $source, $block);
         preg_match_all("/'([A-Za-z_]+)'/", (string) ($block[1] ?? ''), $names);
@@ -76,9 +76,8 @@ final class ApiGlobalAliasTest extends TestCase
     }
 
     /**
-     * Ein nackter `Locale::`-Aufruf ist nur erlaubt, wenn die Datei die
-     * gestalt-Klasse explizit importiert. Vollständig qualifizierte Aufrufe
-     * (\gestalt\Locale::) sind in Ordnung, \Locale:: (global) ist es nicht.
+     * A bare `Locale::` call is only allowed when the file imports the gestalt
+     * class; fully qualified calls (\gestalt\Locale::) are fine as well.
      */
     private function assertQualifiedUsage(string $source, string $alias, string $file): void
     {
@@ -91,7 +90,7 @@ final class ApiGlobalAliasTest extends TestCase
         $this->assertTrue(
             $hasImport,
             sprintf(
-                '%s: %d nackte „%s::“-Aufrufe ohne „use gestalt\\%s;“. Der Bootstrap-Alias greift nicht, wenn die Extension den globalen Namen bereits belegt.',
+                '%s: %d bare "%s::" calls without "use gestalt\\%s;". The bootstrap alias is not created when an extension already owns that global name.',
                 basename($file),
                 $bareCalls,
                 $alias,

@@ -14,7 +14,8 @@ use gestalt\Sanitizer;
  *
  * Returns a list of all collections with metadata: Entry count, last modified, template info.
  *
- * `use` statt Bootstrap-Alias: ext-intl belegt den globalen Namen `Locale`.
+ * Imported explicitly rather than relying on the api/bootstrap.php alias:
+ * ext-intl already occupies the global name `Locale`.
  */
 
 // Bootstrap gestalt core

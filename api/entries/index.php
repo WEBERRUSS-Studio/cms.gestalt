@@ -9,6 +9,8 @@ use gestalt\QueryParser;
 use gestalt\Request;
 use gestalt\Response;
 use gestalt\Sanitizer;
+use gestalt\Config;
+use gestalt\Entry;
 
 /**
  * gestalt - API Entries List
@@ -107,10 +109,10 @@ if ($query !== '') {
     if ($parsed['term'] !== '') {
         $entries = $entries->filter(function ($entry) use ($parsed) {
             $term = strtolower($parsed['term']);
-            // toArray() statt data(): Entry::data() existiert nicht und läuft
-            // über __call auf die Feldabfrage 'data' — also null, was im
-            // foreach eine Warnung und damit HTTP 500 erzeugt hatte.
-            // Durchsucht werden nur skalar verwertbare Werte (tags & Co. aus).
+            // toArray() rather than data(): Entry::data() does not exist, so
+            // __call turned it into a field lookup returning null, which made
+            // the foreach below warn and the API answer 500. Only scalar
+            // values are searchable (tags and friends are skipped).
             foreach (array_filter($entry->toArray(), 'is_scalar') as $value) {
                 if (stripos((string) $value, $term) !== false) {
                     return true;

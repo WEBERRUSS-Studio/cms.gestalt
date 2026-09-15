@@ -182,10 +182,10 @@ try {
         exit;
     }
 
-    // Fields der Revision zurückschreiben. Entry::update() existiert nicht —
-    // der Aufruf lief über __call als Feldabfrage ins Leere, während die
-    // Antwort „erfolgreich wiederhergestellt" meldete. save() ist der echte
-    // Schreibweg; er validiert und gibt bei Fehlern ein Fehler-Array zurück.
+    // Write the revision's fields back. Entry::update() does not exist — the
+    // call fell through __call into a field lookup and changed nothing, while
+    // the response still reported "restored successfully". save() is the real
+    // write path: it validates and returns an error array when a field is rejected.
     $revisionFields = $revision->fields();
     $saved = $entry->save($revisionFields);
 

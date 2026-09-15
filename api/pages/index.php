@@ -14,8 +14,9 @@ use gestalt\Site;
  *
  * Returns a list of all pages.
  *
- * `use` statt Bootstrap-Alias: ext-intl belegt den globalen Namen `Locale`,
- * dann wird der Alias übersprungen und der Aufruf landet auf der Internal-Klasse.
+ * Imported explicitly rather than relying on the api/bootstrap.php alias:
+ * ext-intl occupies the global name `Locale`, so the alias is skipped and the
+ * call would land on the internal class.
  */
 
 // Bootstrap gestalt core

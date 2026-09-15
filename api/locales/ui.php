@@ -14,8 +14,9 @@ use gestalt\Response;
  * Returns translation strings for the admin panel UI.
  * Loads from site/translations/{locale}.json with fallback support.
  *
- * `use` statt Bootstrap-Alias: ext-intl belegt den globalen Namen `Locale`
- * und hätte hier Locale::detect() auf die Internal-Klasse laufen lassen.
+ * Imported explicitly rather than relying on the api/bootstrap.php alias:
+ * ext-intl occupies the global name `Locale`, which would have sent
+ * Locale::detect() to the internal class.
  */
 
 // Bootstrap gestalt core
