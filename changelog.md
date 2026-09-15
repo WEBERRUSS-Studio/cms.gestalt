@@ -17,6 +17,9 @@ All notable changes to this project will be documented in this file.
 
 #### Added (Docs)
 
+- **ADR 0007 — Update-Manifest-Signatur ist Pflicht, Self-update ist opt-in** ([`.agent/decisions/0007-update-manifest-signing-required.md`](.agent/decisions/0007-update-manifest-signing-required.md)) — Schlüsselhierarchie, Ablageort des Secret Keys, Rotationsfolgen und die verworfenen Alternativen (unsigned erlauben, `enabled` an lassen, Host-Platzhalter). Die Checkliste in [`.agent/features/self-update.md`](.agent/features/self-update.md) ist damit abgearbeitet (offen: Migrations-Hooks, Erreichbarkeit `updates.gestalt.page`).
+
+
 - **`.agent/decisions/`** — New directory for ADR-style design-decision records (decisions 0001–0005); conventions documented in its `README.md`.
 - **Rules materialized in `.agent/rules/`** ([`.agent/rules/README.md`](.agent/rules/README.md)) — The previously referenced-but-never-materialized `.pi/rules/*` set (19 dangling references in AGENTS.md) is now a curated set of 15 real rule files (consolidated: naming+file-structure, robustness+efficiency, content+i18n; aligned with decisions 0004/0006; code-verified claims). AGENTS.md now points to the real files; evaluation and old→new mapping: `.agent/rules/README.md` (revision 2026-09-09).
 - **Release-readiness audit for the public release** ([`.agent/audits/pending/release-readiness-audit-2026-09-09.md`](.agent/audits/pending/release-readiness-audit-2026-09-09.md)) — Critical review with role perspectives (security engineer, release manager, platform architect for updates/plugins, DevOps/SRE for maintenance effort, lead developer). Verdict: 🟡 nearly ready; 6 P0 blockers (admin password hashes in git history, update signature verification disabled + unreachable manifest host, missing LICENSE file, README drift, JS test suite not runnable/not in CI, self-attested plugin "verified" flag), plus P1/P2 lists including an operational maintenance estimate (~2–5 h/month without a public plugin marketplace and without unattended self-updates).
@@ -37,6 +40,9 @@ All notable changes to this project will be documented in this file.
 
 #### Added (Testing)
 
+- **`tests/core/update/UpdateTrustChainTest.php`** — sichert die Self-Update-Vertrauenskette als Regression: der ausgelieferte `CMS_UPDATE_PUBLIC_KEY` ist gesetzt und dekodiert auf 32 Bytes (ed25519), ein mit einem Fremd-Secret-Key signiertes Manifest fällt durch, ohne `update.enabled = true` bleibt die Installation unberührt, und unter `BASE_PATH` liegt keine `*.key` (Secret Keys gehören nicht ins Repo).
+
+
 - **`tests/README.md`** — Testing documentation: running the suite, test conventions (PSR-4 under `tests/`, class/file naming, `TestCase`), flat-file isolation via `TestEnvironment` (per-test temp content dirs), session/config handling in tests, and the coverage command. Closes the last open item of TASK-01 (PHPUnit infrastructure, v1.2).
 - **Coverage job in CI** ([`.gitea/workflows/ci.yml`](.gitea/workflows/ci.yml), [`.github/workflows/ci.yml`](.github/workflows/ci.yml)) — New `phpunit-coverage` job runs the suite with pcov (`php -d pcov.enabled=1`) and uploads a `phpunit-coverage` artifact (Clover XML + HTML) as `coverage/`. Coverage stays disabled in the regular test job, so the gate stays fast and driver-free. First measured baseline: **41.8 % line coverage** of `core/` (2492/5958 statements, 51 files) — the v1.2 target of 70 %+ remains open and is now measurable.
 
@@ -45,6 +51,11 @@ All notable changes to this project will be documented in this file.
 #### Changed (Tooling)
 
 - **`package.json` reduced to what exists** — `jest` is now a real devDependency (`^30.4.2`; before: absent, so the suite only ran through an npx cache), plus `private: true`. Removed generator leftovers that referenced files which do not exist: the webpack `build`/`start`/`watch` scripts (no `webpack.config.js`), `main: dist/bundled.js`, `publish`, `typings`, `homepage`, and the `install` lifecycle script (`npm install && npm audit fix --force` — a self-recursive install hook that also breaks `npm ci`). `npm test` runs Jest, `npm run test:php` runs PHPUnit.
+
+#### Changed (Self-Update)
+
+- **Signaturverifikation ist scharfgeschaltet** ([`core/version.php`](core/version.php)) — `CMS_UPDATE_PUBLIC_KEY` war `null`, damit war die vorhandene ed25519-Prüfung deaktiviert und Manifeste wurden unsigniert akzeptiert (Release-Readiness-Audit §1.3, Blocker #2). Ausgeliefert wird jetzt der öffentliche Schlüssel des am 2026-09-15 erzeugten Schlüsselpaars; der Secret Key liegt außerhalb von Repository und Webroot (`chmod 600`, `.gitignore` ergänzt `*.key`). Fehlende oder ungültige Signatur ⇒ Manifest wird verworfen, einen permissiven Fallback gibt es nicht mehr.
+- **Self-update ist opt-in** ([`core/update/updater.php`](core/update/updater.php), [`site/config.example.php`](site/config.example.php)) — `update.enabled` ist standardmäßig `false`. Ein Update schreibt nur noch, wer es ausdrücklich einschaltet; die Update-*Prüfung* (`checkForUpdates`) und damit „Update verfügbar" im Panel bleiben unabhängig davon erhalten. Begründung und Schlüsselverwaltung: [ADR 0007](.agent/decisions/0007-update-manifest-signing-required.md).
 
 #### Changed (Core)
 
