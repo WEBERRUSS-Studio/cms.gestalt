@@ -16,6 +16,10 @@ module.exports = {
 		"panel/js/i18n.js",
 		"panel/js/theme.js",
 	],
+	// Aspirational gate (v1.2 target). Measured baseline 2026-09-15: 23.86 %
+	// statements / 22 % branches / 31.35 % functions / 23.68 % lines — a
+	// `--coverage` run therefore fails on thresholds while all tests pass.
+	// CI runs Jest without --coverage (see tests/README.md).
 	coverageThreshold: {
 		global: {
 			branches: 70,

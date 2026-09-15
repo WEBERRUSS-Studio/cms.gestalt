@@ -1,29 +1,18 @@
 {
-  "scripts": {
-    "build": "webpack --mode production --config webpack.config.js",
-    "install": "npm install && npm audit fix --force",
-    "start": "webpack serve --mode development --open --devMedium --progress --watch",
-    "test": "phpunit tests",
-    "test-watch": "php vendor/bin/phpunit --test-suites=Core --full-console",
-    "watch": "npm run serve -- --watch --no-open --no-progress"
-  },
-  "description": "Gestalt CMS",
-  "name": "gestalt",
-  "type": "commonjs",
+  "name": "cms.gestalt",
   "version": "0.0.1",
-  "homepage": "http://localhost/gestalt/",
+  "private": true,
+  "description": "cms.gestalt — flat-file CMS; npm holds the panel JavaScript test tooling only",
   "license": "MIT",
-  "main": "dist/bundled.js",
-  "publish": {
-    "fixed": true,
-    "name": "gestalt-admin",
-    "react": false
-  },
-  "typings": {
-    "definition": "ts/index.d.ts",
-    "type": "module"
+  "type": "commonjs",
+  "scripts": {
+    "test": "jest --ci",
+    "test:js": "jest --ci",
+    "test:js:coverage": "jest --coverage",
+    "test:php": "php vendor/bin/phpunit"
   },
   "devDependencies": {
+    "jest": "^30.4.2",
     "jest-environment-jsdom": "^30.4.1"
   }
 }

@@ -89,3 +89,27 @@ php -d pcov.enabled=1 vendor/bin/phpunit \
   whenever `composer.lock` changes:**
   `docker build -f ci/php-ci.Dockerfile -t gestalt/php-ci:8.2 .`
 - `coverage/` is gitignored.
+
+## JavaScript tests (Jest)
+
+The panel is vanilla JS without a build step; Jest + jsdom test the modules that
+carry logic (`panel/js/api.js`, `store.js`, `router.js`, `i18n.js`, `theme.js`).
+
+```bash
+npm ci            # installs jest (devDependency, see package.json)
+npm test          # = npx jest --ci
+npm run test:php  # = php vendor/bin/phpunit
+```
+
+- Config: `jest.config.js` (jsdom environment, `tests/**/*.test.js`, aliases
+  `@api`, `@store`, `@router`, `@i18n`, `@theme` → `panel/js/*.js`).
+- Setup file: `tests/setup.js` (jsdom globals, fetch stub).
+- CI: the `jest` job in `.gitea/workflows/ci.yml` runs `npm ci && npx jest --ci`
+  on the same CI image (it ships Node.js for `actions/checkout`); npm's registry
+  is reachable from the job networks, so nothing needs to be baked.
+- **Coverage caveat:** `jest.config.js` declares a 70 % global threshold, the
+  measured baseline is **23.9 %** (api 42 %, i18n 77 %, router 93 %, store 10 %,
+  theme 0 %). A `--coverage` run therefore fails on thresholds while the tests
+  pass — that is the open v1.2 target, not a broken suite. CI runs Jest
+  **without** `--coverage` so the gate reports test failures, not coverage.
+
