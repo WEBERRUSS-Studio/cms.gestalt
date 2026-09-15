@@ -31,9 +31,16 @@ if (!defined('CMS_UPDATE_MANIFEST_URL')) {
 
 if (!defined('CMS_UPDATE_PUBLIC_KEY')) {
     // ed25519 public key (base64) used to verify manifest.json signatures.
-    // Generate the key pair with bin/generate-update-keys.php and paste the
-    // printed public key here BEFORE publishing the first release. While this
-    // is null, manifests are accepted unsigned (verification is off).
+    // This key is REQUIRED, not optional: with it set, an unsigned or
+    // tampered manifest is rejected outright (Updater::fetchRemoteManifest)
+    // — there is no permissive fallback. Rotating it means re-publishing
+    // every installation's trust anchor, so the secret counterpart is kept
+    // offline (see .agent/decisions/0007-update-manifest-signing-required.md).
+    //
+    // Public half of the pair generated 2026-09-15 with
+    // bin/generate-update-keys.php; the secret key is NOT in this repository
+    // and NOT in any backup that ships with a release. Publish with:
+    //   bin/publish-release.sh <path-to-gestalt-update-signing.key>
     // Override for staging/tests: config update.public_key.
-    define('CMS_UPDATE_PUBLIC_KEY', null);
+    define('CMS_UPDATE_PUBLIC_KEY', 'MeD4yNV9FfxTffLnCKAzz3sVU34Iy/LZ8EJUuqp++nY=');
 }

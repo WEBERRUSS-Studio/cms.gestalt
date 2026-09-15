@@ -42,10 +42,14 @@ return [
     ],
 
     'update' => [
-        // Self-updater kill switch. Set to false on installations that are
-        // deployed via git — note that git checkouts (a .git directory in the
-        // project root) block the self-updater automatically either way.
-        'enabled' => true,
+        // Self-update is opt-in: the updater refuses to touch the installation
+        // unless this is explicitly true. Keep it false when you deploy via
+        // git or a release ZIP you copy yourself (a .git directory blocks the
+        // updater automatically either way). When true, manifests are still
+        // only accepted if they carry a valid ed25519 signature for
+        // CMS_UPDATE_PUBLIC_KEY — an unsigned manifest is always rejected.
+        // Checking for available updates works regardless of this flag.
+        'enabled' => false,
         // Optional overrides for staging/tests (defaults come from
         // core/version.php: CMS_UPDATE_MANIFEST_URL / CMS_UPDATE_PUBLIC_KEY):
         // 'manifest_url' => 'https://updates.gestalt.page/manifest.json',

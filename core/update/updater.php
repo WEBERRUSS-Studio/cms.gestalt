@@ -390,8 +390,12 @@ class Updater
      *    overwritten by the self-updater — release ZIPs contain no .git
      *    directory (bin/build-release.sh uses an explicit include list),
      *    so this only ever triggers on checkouts.
-     * 2. Explicit opt-out via `'update' => ['enabled' => false]` in
-     *    site/config.php.
+     * 2. Self-update is **opt-in**: it applies only when
+     *    `'update' => ['enabled' => true]` is set in site/config.php. The
+     *    default is disabled, because a self-updater that rewrites a live
+     *    site must be a deliberate decision, not a shipped default (see
+     *    .agent/decisions/0007-update-manifest-signing-required.md).
+     *    Checking for updates stays available either way.
      *
      * @param string|null $basePath Override for testing (defaults to BASE_PATH).
      * @param bool|null $enabled Override for testing (defaults to config).
@@ -399,7 +403,7 @@ class Updater
     public function selfUpdateBlockedReason(?string $basePath = null, ?bool $enabled = null): ?string
     {
         $basePath = $basePath ?? (defined('BASE_PATH') ? BASE_PATH : dirname(__DIR__, 2));
-        $enabled = $enabled ?? (bool) config('update.enabled', true);
+        $enabled = $enabled ?? (bool) config('update.enabled', false);
 
         // A worktree's .git is a file ("gitdir: ..."), not a directory —
         // check both so worktree deployments stay blocked as well.
@@ -407,7 +411,7 @@ class Updater
             return 'This installation is a git checkout — update it with "git pull" instead of the self-updater.';
         }
         if (!$enabled) {
-            return 'Self-update is disabled in site/config.php (update.enabled = false).';
+            return 'Self-update is disabled — set update.enabled = true in site/config.php to enable it.';
         }
         return null;
     }

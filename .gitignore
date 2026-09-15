@@ -11,6 +11,8 @@ site/config.php
 
 # Environment overrides
 .env
+# Signing keys must never enter the repository (see bin/generate-update-keys.php)
+*.key
 *.local.php
 
 # Logs
@@ -20,7 +22,8 @@ site/config.php
 core/cache/rate_limits/
 
 # Composer
-/vendor/
+# (no trailing slash: a symlinked vendor/ must stay ignored too)
+/vendor
 
 # OS files
 .DS_Store
