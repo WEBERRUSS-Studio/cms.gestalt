@@ -217,9 +217,9 @@ class PluginPlatform
         $manager = PluginManager::instance();
         $plugins = $manager->getAll();
         foreach ($plugins as $plugin) {
-            if ($plugin->getSlug() === $slug) {
+            if ($plugin->slug() === $slug) {
                 $installed = true;
-                $installedVersion = $plugin->getVersion();
+                $installedVersion = $plugin->version();
                 $remoteVersion = $response['version'] ?? null;
                 if ($remoteVersion !== null && version_compare($installedVersion, $remoteVersion, '<')) {
                     $needsUpdate = true;
@@ -279,7 +279,7 @@ class PluginPlatform
         $manager = PluginManager::instance();
         $existingPlugins = $manager->getAll();
         foreach ($existingPlugins as $plugin) {
-            if ($plugin->getSlug() === $slug) {
+            if ($plugin->slug() === $slug) {
                 return ['success' => false, 'error' => 'Plugin is already installed.'];
             }
         }
@@ -534,7 +534,7 @@ class PluginPlatform
             $response = curl_exec($ch);
             $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
             $error = curl_error($ch);
-            curl_close($ch);
+            // No curl_close(): no-op since PHP 8.0, deprecated since 8.5.
 
             if ($error || $httpCode !== 200) {
                 Log::warning('Marketplace request failed', ['url' => $url, 'code' => $httpCode, 'error' => $error]);
@@ -640,7 +640,6 @@ class PluginPlatform
             $success = curl_exec($ch) !== false;
             $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
             $downloadSize = curl_getinfo($ch, CURLINFO_SIZE_DOWNLOAD);
-            curl_close($ch);
             fclose($fp);
 
             if (!$success || $httpCode !== 200) {
