@@ -889,7 +889,10 @@ git push origin feat/<topic>          # then open a PR → main
 
 ## License
 
-This project is open source and available under the MIT License.
+MIT © [WEBERRUSS Studio](mailto:mail@weberruss.com) — see [LICENSE](LICENSE).
+
+The license text ships in every release ZIP
+(`bin/build-release.sh` copies `LICENSE` into the build stage).
 
 ## Credits
 

@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+#### Added (Licensing)
+
+- **`LICENSE` file** — The repository ships the MIT license text (`Copyright (c) 2026 WEBERRUSS Studio`), which `composer.json` and `package.json` have declared all along without a corresponding file. `bin/build-release.sh` now copies `LICENSE` into the release stage, so every distributed ZIP carries the license terms; the README License section points at the file. `composer.json` gains the matching `authors` entry (WEBERRUSS Studio). Closes release-readiness blocker #3 (missing LICENSE).
+
 #### Added (Docs)
 
 - **`.agent/decisions/`** — New directory for ADR-style design-decision records (decisions 0001–0005); conventions documented in its `README.md`.
