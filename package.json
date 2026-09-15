@@ -9,9 +9,15 @@
     "test": "jest --ci",
     "test:js": "jest --ci",
     "test:js:coverage": "jest --coverage",
-    "test:php": "php vendor/bin/phpunit"
+    "test:php": "php vendor/bin/phpunit",
+    "test:e2e": "playwright test --config tests/e2e/playwright.config.js",
+    "test:e2e:headed": "playwright test --config tests/e2e/playwright.config.js --headed",
+    "test:e2e:debug": "playwright test --config tests/e2e/playwright.config.js --debug",
+    "test:e2e:report": "playwright show-report .e2e/playwright-report",
+    "e2e:recon": "node tests/e2e/tools/recon.js"
   },
   "devDependencies": {
+    "@playwright/test": "^1.63.0",
     "jest": "^30.4.2",
     "jest-environment-jsdom": "^30.4.1"
   }

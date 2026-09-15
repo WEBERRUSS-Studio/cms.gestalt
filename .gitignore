@@ -83,6 +83,10 @@ test-results/
 coverage/
 site/config.php.phpunit-backup
 
+# E2E-Stack: Instanz-Kopie, Sessions, Artifacts (tests/e2e/)
+.e2e/
+playwright-report/
+
 # Session/tooling state
 .auto/
 .opcache_cache/
