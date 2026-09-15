@@ -10,6 +10,11 @@ All notable changes to this project will be documented in this file.
 
 - **`LICENSE` file** — The repository ships the MIT license text (`Copyright (c) 2026 WEBERRUSS Studio`), which `composer.json` and `package.json` have declared all along without a corresponding file. `bin/build-release.sh` now copies `LICENSE` into the release stage, so every distributed ZIP carries the license terms; the README License section points at the file. `composer.json` gains the matching `authors` entry (WEBERRUSS Studio). Closes release-readiness blocker #3 (missing LICENSE).
 
+#### Added (Testing & CI)
+
+- **Jest in CI** ([`.gitea/workflows/ci.yml`](.gitea/workflows/ci.yml)) — a `jest` job runs `npm ci && npx jest --ci` on the existing `php` runner label (the CI image already ships Node.js for `actions/checkout`; registry.npmjs.org is reachable from the job networks, verified 2026-09-15, so no npm cache has to be baked into the image). The 110 panel-JS tests were runnable locally but not part of any gate — release-readiness blocker #6.
+- **`tests/README.md` § „JavaScript tests (Jest)"** — how to run them, config and aliases, the CI job, and the coverage caveat (70 % threshold vs. 23.9 % measured baseline → CI runs without `--coverage`); [`jest.config.js`](jest.config.js) carries the same note at the threshold block.
+
 #### Added (Docs)
 
 - **`.agent/decisions/`** — New directory for ADR-style design-decision records (decisions 0001–0005); conventions documented in its `README.md`.
@@ -36,6 +41,10 @@ All notable changes to this project will be documented in this file.
 - **Coverage job in CI** ([`.gitea/workflows/ci.yml`](.gitea/workflows/ci.yml), [`.github/workflows/ci.yml`](.github/workflows/ci.yml)) — New `phpunit-coverage` job runs the suite with pcov (`php -d pcov.enabled=1`) and uploads a `phpunit-coverage` artifact (Clover XML + HTML) as `coverage/`. Coverage stays disabled in the regular test job, so the gate stays fast and driver-free. First measured baseline: **41.8 % line coverage** of `core/` (2492/5958 statements, 51 files) — the v1.2 target of 70 %+ remains open and is now measurable.
 
 ### Changed
+
+#### Changed (Tooling)
+
+- **`package.json` reduced to what exists** — `jest` is now a real devDependency (`^30.4.2`; before: absent, so the suite only ran through an npx cache), plus `private: true`. Removed generator leftovers that referenced files which do not exist: the webpack `build`/`start`/`watch` scripts (no `webpack.config.js`), `main: dist/bundled.js`, `publish`, `typings`, `homepage`, and the `install` lifecycle script (`npm install && npm audit fix --force` — a self-recursive install hook that also breaks `npm ci`). `npm test` runs Jest, `npm run test:php` runs PHPUnit.
 
 #### Changed (Core)
 
