@@ -77,6 +77,7 @@ docker-compose.override.yml
 # Test artifacts
 .phpunit.result.cache
 test-results/
+coverage/
 site/config.php.phpunit-backup
 
 # Session/tooling state

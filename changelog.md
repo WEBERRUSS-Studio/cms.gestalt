@@ -26,6 +26,11 @@ All notable changes to this project will be documented in this file.
 - **CI Docker image** ([`ci/php-ci.Dockerfile`](ci/php-ci.Dockerfile)) — `php:8.2-cli` plus `zip` and `intl` extensions, `git`, and Composer, so the CI environment matches the production target (PHP 8.2) instead of whatever PHP the host happens to run. `vendor/` (including dev dependencies) is baked into the image at `/opt/cms-vendor` at build time, because the runner host's job containers (docker user-defined bridge networks) cannot complete TLS handshakes to `api.github.com` (where packagist dist archives are downloaded) — image builds run on the default bridge and can. The workflow copies the cache into place before a no-op `composer install`; **rebuild the image whenever `composer.lock` changes**.
 - **Agent memory** ([`.agent/memory/gitea-actions-runner-setup.md`](.agent/memory/gitea-actions-runner-setup.md)) — Runner topology (scopes, labels, containers), SELinux/docker-socket requirements, `git.example.com` DNS workaround, and the GitHub-egress finding for future CI work.
 
+#### Added (Testing)
+
+- **`tests/README.md`** — Testing documentation: running the suite, test conventions (PSR-4 under `tests/`, class/file naming, `TestCase`), flat-file isolation via `TestEnvironment` (per-test temp content dirs), session/config handling in tests, and the coverage command. Closes the last open item of TASK-01 (PHPUnit infrastructure, v1.2).
+- **Coverage job in CI** ([`.gitea/workflows/ci.yml`](.gitea/workflows/ci.yml), [`.github/workflows/ci.yml`](.github/workflows/ci.yml)) — New `phpunit-coverage` job runs the suite with pcov (`php -d pcov.enabled=1`) and uploads a `phpunit-coverage` artifact (Clover XML + HTML) as `coverage/`. Coverage stays disabled in the regular test job, so the gate stays fast and driver-free. First measured baseline: **41.8 % line coverage** of `core/` (2492/5958 statements, 51 files) — the v1.2 target of 70 %+ remains open and is now measurable.
+
 ### Changed
 
 #### Changed (Core)
@@ -73,6 +78,11 @@ All notable changes to this project will be documented in this file.
 
 - **Pinned `actions/checkout` to a real commit** ([`.gitea/workflows/ci.yml`](.gitea/workflows/ci.yml)) — the first pin referenced a SHA that does not exist in `actions/checkout`, so every job failed at Checkout. Now pinned to v4.2.2 (`11bd7190`), verified via `git rev-parse` against a fresh clone. The CI image also gains Node.js, required to execute JavaScript actions like `actions/checkout` (self-hosted job containers are not GitHub's pre-baked runner images).
 - **Anchored `.gitignore` user-data patterns** — `content/` and `uploads/` now match only the repo-root directories. The bare patterns also matched `tests/core/content/` and `core/content/`, silently hiding new files from git: the i18n test suite `tests/core/content/ContentI18nTest.php` (11 tests) had never been committed because of this and is now tracked.
+
+#### Changed (Testing & CI)
+
+- **PHPUnit 10.5 or 11** ([`composer.json`](composer.json), [`composer.lock`](composer.lock)) — `"phpunit/phpunit": "^10.5 || ^11.0"` keeps the PHP 8.1 project floor installable (resolves 10.5) while PHP 8.2+ now resolves PHPUnit 11.x (locked: 11.5.56). A strict `^11.0` pin would have dropped PHP 8.1 support. Full suite green on 11.5.56 without test-code changes (1050 tests). The CI image `gestalt/php-ci:8.2` was rebuilt for the new lock (baked `vendor/`), including **pcov** (installed via `pecl`, disabled by default) in [`ci/php-ci.Dockerfile`](ci/php-ci.Dockerfile).
+- **`phpunit.xml.dist` coverage scope** ([`phpunit.xml.dist`](phpunit.xml.dist)) — Schema updated to 11.5; added a `<source>` element defining the coverage scope (`core/`, excluding `core/plugins`, `helpers.php`, `autoloader.php`). Deliberately no `<coverage>` report block: PHPUnit 11 would enable coverage implicitly on every run and warn "No code coverage driver available" where no driver is installed. Reports are generated explicitly via CLI flags (see `tests/README.md`). `coverage/` is gitignored.
 
 ## [1.2.0] - 2026-09-07
 

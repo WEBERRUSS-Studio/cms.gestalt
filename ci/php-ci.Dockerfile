@@ -16,10 +16,16 @@
 FROM php:8.2-cli
 
 # nodejs: required to run JavaScript actions (e.g. actions/checkout)
+# pcov ships via pecl (not in docker-php-ext-install's catalog) and stays
+# disabled by default (conf.d drop-in) — the coverage job enables it per run
+# with `php -d pcov.enabled=1` (see .gitea/workflows/ci.yml).
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libzip-dev libicu-dev git nodejs npm \
     && rm -rf /var/lib/apt/lists/* \
-    && docker-php-ext-install zip intl
+    && docker-php-ext-install zip intl \
+    && pecl install pcov \
+    && docker-php-ext-enable pcov \
+    && printf 'pcov.enabled=0\n' > "$PHP_INI_DIR/conf.d/99-pcov-disabled.ini"
 
 # Composer 2
 RUN php -r "copy('https://getcomposer.org/installer', '/tmp/composer-setup.php');" \
