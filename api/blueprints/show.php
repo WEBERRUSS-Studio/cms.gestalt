@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+use gestalt\Auth;
+use gestalt\Collection;
+use gestalt\Request;
+use gestalt\Sanitizer;
+
 /**
  * gestalt - API Blueprints Show
  *
@@ -34,7 +39,9 @@ try {
 
     jsonApiSuccess([
         'collection' => $collection->name(),
-        'title'      => $collection->title(),
+        // Collection kennt keinen separaten Titel — name() ist der Anzeigename
+        // aus der Blueprint-Konfiguration (Collection::title() existiert nicht).
+        'title'      => $collection->name(),
         'fieldCount' => $bp->count(),
         'fields'     => $bp->fields(),
         'schema'     => $bp->export(),

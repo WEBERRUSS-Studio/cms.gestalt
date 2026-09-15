@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use gestalt\Auth;
+use gestalt\Collection;
+
 /**
  * gestalt - API Blueprints List
  *
@@ -21,7 +24,9 @@ foreach ($collections as $collection) {
     $bp = $collection->blueprint();
     $blueprints[] = [
         'collection' => $collection->name(),
-        'title'      => $collection->title(),
+        // Collection kennt keinen separaten Titel — name() ist der aus der
+        // Blueprint-Konfiguration gelesene Anzeigename.
+        'title'      => $collection->name(),
         'fieldCount' => $bp->count(),
         'fields'     => array_keys($bp->fields()),
         'schema'     => $bp->export(),

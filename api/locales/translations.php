@@ -2,6 +2,12 @@
 
 declare(strict_types=1);
 
+use gestalt\Auth;
+use gestalt\Collection;
+use gestalt\Request;
+use gestalt\Sanitizer;
+use gestalt\Site;
+
 /**
  * gestalt - API Translation Status
  *
@@ -129,7 +135,10 @@ if ($type === 'entries' && $collection !== null) {
 
         $result['items'][] = [
             'slug' => $slug,
-            'title' => $page->get('title', $slug),
+            // title() ist der dokumentierte Feldzugriff der Page-Klasse.
+            // get() existiert dort nicht und wäre über __call als
+            // Feldabfrage nach 'get' gelandet — Ergebnis war ein leerer Titel.
+            'title' => $page->title() !== '' ? $page->title() : $slug,
             'translations' => array_fill_keys($available, true),
         ];
 

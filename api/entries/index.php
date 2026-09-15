@@ -107,8 +107,11 @@ if ($query !== '') {
     if ($parsed['term'] !== '') {
         $entries = $entries->filter(function ($entry) use ($parsed) {
             $term = strtolower($parsed['term']);
-            $data = $entry->data();
-            foreach ($data as $value) {
+            // toArray() statt data(): Entry::data() existiert nicht und läuft
+            // über __call auf die Feldabfrage 'data' — also null, was im
+            // foreach eine Warnung und damit HTTP 500 erzeugt hatte.
+            // Durchsucht werden nur skalar verwertbare Werte (tags & Co. aus).
+            foreach (array_filter($entry->toArray(), 'is_scalar') as $value) {
                 if (stripos((string) $value, $term) !== false) {
                     return true;
                 }
