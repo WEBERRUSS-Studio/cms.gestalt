@@ -13,6 +13,14 @@ namespace gestalt;
 class PluginManager
 {
     /**
+     * Plugins that ship with this CMS release and are therefore trusted
+     * by default. Extend per site with `plugins.verified` in site/config.php.
+     *
+     * @var list<string>
+     */
+    private const BUNDLED_VERIFIED = ['hello-world'];
+
+    /**
      * Singleton instance.
      *
      * @var self|null
@@ -135,13 +143,104 @@ class PluginManager
             $seenSlugs[$slug] = $pluginPath;
 
             $activated = !empty($settings[$slug]['activated']);
-            $verified = !empty($manifest['verified']) || !empty($settings[$slug]['verified']);
+            // Verified is assigned by the server, never by the plugin: the
+            // manifest's own "verified" key is ignored (audit SEC-3) and only
+            // reported, so a tampered or naive ZIP cannot mark itself trusted.
+            if (array_key_exists('verified', $manifest)) {
+                Log::info('Plugin manifest declares "verified" — ignored, verification is server-side only', [
+                    'slug' => $slug,
+                    'declared' => $manifest['verified'],
+                ]);
+            }
+            $verified = $this->isAllowlisted($slug);
 
             $plugin = new Plugin($slug, $pluginPath, $manifest, $activated, $verified);
             $this->plugins[$slug] = $plugin;
+
+            if ($activated) {
+                $this->warnOnContentDrift($plugin, $settings[$slug] ?? []);
+            }
         }
 
         return $this->plugins;
+    }
+
+    /**
+     * Server-side allowlist of trusted plugins.
+     *
+     * Defaults to the plugins that ship with this CMS release; a site can
+     * extend or replace it in site/config.php (`plugins.verified`). There is
+     * deliberately no path from a plugin's own plugin.json to this list.
+     *
+     * @return list<string>
+     */
+    public function verifiedSlugs(): array
+    {
+        $configured = config('plugins.verified', self::BUNDLED_VERIFIED);
+
+        return array_values(array_filter(
+            is_array($configured) ? $configured : [],
+            static fn($slug): bool => is_string($slug) && $slug !== ''
+        ));
+    }
+
+    /**
+     * Is this slug on the server-side allowlist?
+     */
+    public function isAllowlisted(string $slug): bool
+    {
+        return in_array($slug, $this->verifiedSlugs(), true);
+    }
+
+    /**
+     * Did the plugin's files change since the hash stored in $stored?
+     *
+     * Cheap fingerprint first (discovery runs on every request): the full
+     * content hash is only computed when the fingerprint moved, so the normal
+     * case costs a handful of stat() calls. False when nothing is stored yet
+     * (plugin activated before this baseline existed).
+     *
+     * @param array<string, mixed> $stored Settings entry for this slug.
+     */
+    public function hasContentDrifted(Plugin $plugin, array $stored): bool
+    {
+        $storedHash = isset($stored['content_hash']) && is_string($stored['content_hash'])
+            ? $stored['content_hash']
+            : null;
+
+        if ($storedHash === null) {
+            return false;
+        }
+
+        $storedFingerprint = isset($stored['content_fingerprint']) && is_string($stored['content_fingerprint'])
+            ? $stored['content_fingerprint']
+            : null;
+
+        if ($storedFingerprint !== null && $storedFingerprint === $plugin->contentFingerprint()) {
+            return false;
+        }
+
+        // Fingerprint moved: could be a touch/restore, so confirm by content.
+        return $plugin->contentHash() !== $storedHash;
+    }
+
+    /**
+     * Log when an activated plugin's files changed since activation.
+     *
+     * @param array<string, mixed> $stored Settings entry for this slug.
+     */
+    private function warnOnContentDrift(Plugin $plugin, array $stored): void
+    {
+        if (!$this->hasContentDrifted($plugin, $stored)) {
+            return;
+        }
+
+        Log::warning('Plugin files changed since activation', [
+            'slug' => $plugin->slug(),
+            'path' => $plugin->path(),
+            'expected_hash' => $stored['content_hash'],
+            'actual_hash' => $plugin->contentHash(),
+        ]);
     }
 
     /**
@@ -289,6 +388,10 @@ class PluginManager
         $settings = $this->getSettings();
         $settings[$slug]['activated'] = true;
         $settings[$slug]['activated_at'] = date('c');
+        // Baseline for the drift warning in discover(): an unattended change
+        // to an activated plugin becomes visible in the log (audit SEC-3).
+        $settings[$slug]['content_hash'] = $plugin->contentHash();
+        $settings[$slug]['content_fingerprint'] = $plugin->contentFingerprint();
         $this->saveSettings($settings);
 
         // Dispatch event

@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+#### Added (Plugin Trust)
+
+- **`tests/core/plugins/PluginTrustTest.php`** — 7 Tests auf die Vertrauensgrenze: ein `plugin.json` mit `"verified": true` bleibt unverifiziert, mit dem Release ausgelieferte Plugins stehen auf der Allowlist, `getUnverified()` meldet nur die echten Kandidaten, `contentHash()` ist deterministisch und reagiert auf Inhalte, `hasContentDrifted()` meldet Drift nur gegen eine gespeicherte Baseline.
+
 #### Added (Licensing)
 
 - **`LICENSE` file** — The repository ships the MIT license text (`Copyright (c) 2026 WEBERRUSS Studio`), which `composer.json` and `package.json` have declared all along without a corresponding file. `bin/build-release.sh` now copies `LICENSE` into the release stage, so every distributed ZIP carries the license terms; the README License section points at the file. `composer.json` gains the matching `authors` entry (WEBERRUSS Studio). Closes release-readiness blocker #3 (missing LICENSE).
@@ -47,6 +51,11 @@ All notable changes to this project will be documented in this file.
 - **Coverage job in CI** ([`.gitea/workflows/ci.yml`](.gitea/workflows/ci.yml), [`.github/workflows/ci.yml`](.github/workflows/ci.yml)) — New `phpunit-coverage` job runs the suite with pcov (`php -d pcov.enabled=1`) and uploads a `phpunit-coverage` artifact (Clover XML + HTML) as `coverage/`. Coverage stays disabled in the regular test job, so the gate stays fast and driver-free. First measured baseline: **41.8 % line coverage** of `core/` (2492/5958 statements, 51 files) — the v1.2 target of 70 %+ remains open and is now measurable.
 
 ### Changed
+
+#### Changed (Plugins)
+
+- **„verified" ist nicht mehr selbst attestierbar** ([`core/plugins/plugin-manager.php`](core/plugins/plugin-manager.php), [`core/plugins/plugin.php`](core/plugins/plugin.php)) — `Plugin::__construct()` übernimmt `verified` nicht mehr aus dem Manifest, `PluginManager::discover()` leitet es ausschließlich aus der serverseitigen Allowlist `plugins.verified` ab (Standard: die mit dem Release ausgelieferten Plugins). Ein deklariertes `"verified"` im `plugin.json` wird ignoriert und als `Log::info` vermerkt. Ein Plugin-Upload kann damit keinen Vertrauensstatus mehr erschleichen (Release-Readiness-Audit §1.4, SEC-3).
+- **Drift-Erkennung für aktivierte Plugins** (ebenda) — bei der Aktivierung werden `content_hash` (SHA-256 über alle Dateien des Plugin-Verzeichnisses) und `content_fingerprint` (Anzahl + Größe + neueste mtime) in `plugins/.settings.json` abgelegt; `discover()` prüft erst den Fingerabdruck, rechnet den vollen Hash nur bei Abweichung und loggt dann `Log::warning('Plugin files changed since activation')` mit erwartetem/tatsächlichem Hash. Unbemerkte Änderungen an einem aktiven Plugin sind damit im Log sichtbar. Doku: [`.agent/docs/plugin-security.md`](.agent/docs/plugin-security.md).
 
 #### Changed (Tooling)
 
