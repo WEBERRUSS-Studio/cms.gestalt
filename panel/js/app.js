@@ -9627,6 +9627,20 @@
 		}
 	};
 
+	// Migration outcome of an applied update: the file swap succeeded, but a
+	// post-update migration may have failed — that must not read as "all good".
+	const migrationNotice = (migrations) => {
+		if (!migrations || typeof migrations !== "object") return "";
+		if (migrations.success === false) {
+			return `<div class="alert alert-warning">
+                <strong>Update applied, but a migration failed.</strong>
+                ${escapeHtml(migrations.failed || "")} — see the CMS log (.logs/) before restoring the backup.
+            </div>`;
+		}
+		if (!Array.isArray(migrations.applied) || migrations.applied.length === 0) return "";
+		return `<div class="alert alert-info">Migrations applied: ${escapeHtml(migrations.applied.join(", "))}</div>`;
+	};
+
 	window.applyUpdate = async (version) => {
 		if (
 			!(await showConfirm(
@@ -9645,6 +9659,7 @@
 			statusEl.innerHTML = `
                 <div class="alert alert-success">
                     <strong>Update applied successfully!</strong> Version ${escapeHtml(version)} is now installed.
+                    ${migrationNotice(data.migrations)}
                     <br><br>
                     <button class="btn btn-primary" data-action="manual:navigateTo" data-params='{"url":"/updates"}'>Refresh Page</button>
                 </div>

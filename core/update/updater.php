@@ -546,6 +546,11 @@ class Updater
             return ['success' => false, 'message' => $blocked];
         }
 
+        // Version code before the swap: after the files are replaced the old
+        // number is gone, but the migration chain needs to know where we came
+        // from. (The PHP constants in this request still hold the old values.)
+        $fromCode = Migrator::versionCode(GESTALT_VERSION);
+
         $tempDir = defined('BASE_PATH') ? BASE_PATH . DIRECTORY_SEPARATOR . '.updates' : sys_get_temp_dir();
         $zipPath = $tempDir . DIRECTORY_SEPARATOR . 'update-' . $version . '.zip';
 
@@ -738,13 +743,25 @@ class Updater
         // Clean up downloaded package
         @unlink($zipPath);
 
+        // Phase 4: migrations — everything the file swap could not touch
+        // (content shapes, permissions, generated data). Idempotent, gated on
+        // the version gap and recorded in content/.migrations.json, so a
+        // repeated or partially applied update never runs a step twice.
+        $migrations = (new Migrator())->run($fromCode, Migrator::versionCode($version));
+
         // Dispatch event
         Events::dispatch('update.applied', $version);
 
+        $message = "Update applied successfully ($applied files updated).";
+        if ($migrations['message'] !== '') {
+            $message .= ' ' . $migrations['message'];
+        }
+
         return [
             'success' => true,
-            'message' => "Update applied successfully ($applied files updated).",
+            'message' => $message,
             'backup' => $backupPath,
+            'migrations' => $migrations,
         ];
     }
 
