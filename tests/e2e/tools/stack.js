@@ -1,11 +1,11 @@
 /**
- * Hält den isolierten E2E-Stack zum manuellen Erkunden offen.
+ * Keeps the isolated E2E stack running for manual exploration.
  *
- *   node tests/e2e/tools/stack.js        # bauen + laufen lassen, Strg-C zum Beenden
- *   → http://127.0.0.1:8123/panel/       (Zugangsdaten: tests/e2e/lib/users.js)
+ *   node tests/e2e/tools/stack.js        # build + serve, Ctrl-C to stop
+ *   → http://127.0.0.1:8123/panel/      (credentials: tests/e2e/lib/users.js)
  *
- * Der Server bleibt mit dem Instanzverzeichnis verbunden; E2E_KEEP=1 behält
- * die Kopie nach dem Beenden, sonst wird sie gelöscht.
+ * The server stays bound to the instance directory; E2E_KEEP=1 keeps the copy
+ * after stopping, otherwise it is deleted.
  */
 
 const { build, teardown } = require("../lib/instance");
@@ -18,7 +18,9 @@ const { USERS } = require("../lib/users");
 	const roles = await ensureSessions();
 	console.log(`[stack] ${cfg.BASE_URL}/panel/ — Rollen: ${roles.join(", ")}`);
 	for (const role of roles) {
-		console.log(`[stack]   ${role.padEnd(12)} ${USERS[role].username} / ${USERS[role].password}`);
+		console.log(
+			`[stack]   ${role.padEnd(12)} ${USERS[role].username} / ${USERS[role].password}`,
+		);
 	}
 
 	const stop = () => {

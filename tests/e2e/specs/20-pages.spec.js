@@ -1,0 +1,158 @@
+/**
+ * Usage scenario: pages — open the editor, create, edit, translate, delete.
+ */
+
+const { test, expect } = require("../fixtures");
+const panel = require("../lib/panel");
+const cfg = require("../lib/config");
+
+/** Page shipped with the repo content (content/02.about). */
+const BASE_PAGE = "about";
+
+test.describe("Pages", () => {
+	test("the pages overview is a placeholder route (finding)", async ({
+		page,
+	}) => {
+		await panel.goto(page, "#/pages");
+		// Finding 2026-09-15: of all routes this module registers, #/pages is
+		// the only one without a real implementation — it renders the info
+		// placeholder only. Pages are reachable through #/pages/<slug>, the
+		// translation overview and the global search.
+		await expect(page.locator("#content-area .alert-info")).toBeVisible();
+	});
+
+	test("page editor opens with the page's own fields", async ({ page }) => {
+		await panel.goto(page, `#/pages/${BASE_PAGE}`);
+		await expect(page.locator("#field-title")).toBeVisible();
+		await expect(page.locator("#save-page-btn")).toBeVisible();
+		expect((await page.inputValue("#field-title")).trim()).not.toBe("");
+	});
+
+	test("create page, edit it, verify through the API", async ({
+		page,
+		api,
+		sweep,
+	}) => {
+		const slug = panel.unique("e2e-seite");
+		const created = await api.post("/api/pages/create.php", {
+			slug,
+			title: `E2E page ${slug}`,
+			template: "default",
+		});
+		expect(created.status, JSON.stringify(created.body)).toBeLessThan(400);
+		sweep.push(async () => {
+			await api.del("/api/pages/delete.php", { slug });
+		});
+
+		await panel.goto(page, `#/pages/${slug}`);
+		await page.fill("#field-title", "E2E page renamed");
+		await page.click("#save-page-btn");
+		await panel.waitForToast(page);
+
+		const show = await api.get(`/api/pages/show.php?slug=${slug}`);
+		expect(show.body.data.content.title ?? show.body.data.title).toBe(
+			"E2E page renamed",
+		);
+	});
+
+	test("deleting a page removes it from the list", async ({ api }) => {
+		const slug = panel.unique("e2e-zu-löschen");
+		expect(
+			(
+				await api.post("/api/pages/create.php", {
+					slug,
+					title: "Löschen",
+					template: "default",
+				})
+			).status,
+		).toBeLessThan(400);
+
+		const deleted = await api.del("/api/pages/delete.php", { slug });
+		expect(deleted.body.success, JSON.stringify(deleted.body)).toBe(true);
+
+		const list = await api.get("/api/pages/index.php");
+		expect(list.body.data.pages.map((p) => p.slug)).not.toContain(slug);
+	});
+
+	test("traversal in the slug cannot leave content/", async ({ api, sweep }) => {
+		const traversalSlug = "../../escaped-outside";
+		const res = await api.post("/api/pages/create.php", {
+			slug: traversalSlug,
+			title: "Traversal",
+			template: "default",
+		});
+		sweep.push(async () => {
+			await api.del("/api/pages/delete.php", { slug: traversalSlug });
+		});
+
+		// Expected: rejected, or normalised to a slug inside content/ — but
+		// never a path that escapes it.
+		const list = await api.get("/api/pages/index.php");
+		const slugs = (list.body.data?.pages || []).map((entry) => entry.slug);
+		for (const slug of slugs) {
+			expect(slug).not.toContain("..");
+			expect(slug).not.toContain("/");
+		}
+		expect(res.status, JSON.stringify(res.body)).toBeLessThan(500);
+	});
+
+	test("translation overview lists both locales of the stock", async ({
+		page,
+	}) => {
+		await panel.goto(page, "#/pages/translations");
+		await expect(page.locator("#content-area table")).toBeVisible();
+		const header = await page.locator("#content-area thead").innerText();
+		expect(header).toMatch(/English/i);
+		expect(header).toMatch(/Deutsch/i);
+	});
+
+	test("create the missing translation of a page", async ({ api, sweep }) => {
+		const slug = panel.unique("e2e-uebersetzt");
+		expect(
+			(
+				await api.post("/api/pages/create.php", {
+					slug,
+					title: "English only",
+					template: "default",
+				})
+			).status,
+		).toBeLessThan(400);
+		sweep.push(async () => {
+			await api.del("/api/pages/delete.php", { slug });
+		});
+
+		const translated = await api.post("/api/pages/translate.php", {
+			pageSlug: slug,
+			targetLocale: "de",
+		});
+		expect(translated.body.success, JSON.stringify(translated.body)).toBe(true);
+
+		const de = await api.get(`/api/pages/show.php?slug=${slug}&locale=de`);
+		expect(de.body.success).toBe(true);
+		expect(de.body.data.locale ?? "de").toBe("de");
+	});
+
+	test("unsaved edits do not reach the stored page", async ({ page, api }) => {
+		const slug = panel.unique("e2e-dirty");
+		await api.post("/api/pages/create.php", {
+			slug,
+			title: "Sauber",
+			template: "default",
+		});
+		await panel.goto(page, `#/pages/${slug}`);
+		await page.fill("#field-title", "ungsverlauf");
+		await page.reload({ waitUntil: "domcontentloaded" });
+		await panel.waitReady(page);
+		await expect(page.locator("#field-title")).not.toHaveValue("ungsverlauf");
+
+		const show = await api.get(`/api/pages/show.php?slug=${slug}`);
+		expect(show.body.data.content.title ?? show.body.data.title).toBe("Sauber");
+		await api.del("/api/pages/delete.php", { slug });
+	});
+
+	test("the frontend renders the page route of the stock", async ({ page }) => {
+		const res = await page.request.get(`${cfg.BASE_URL}/about`);
+		expect(res.status()).toBe(200);
+		expect(await res.text()).toContain("<");
+	});
+});

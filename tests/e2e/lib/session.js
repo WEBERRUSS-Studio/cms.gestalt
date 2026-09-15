@@ -1,19 +1,16 @@
 /**
- * Session-Handling abseits des Browsers.
+ * Session handling outside the browser.
  *
- * global-setup legt für jede Rolle eine storageState-Datei an (API-Login),
- * das Recon-Tool nutzt dieselben Funktionen. Ein Login pro Rolle reicht,
- * weil die Login-Sperre pro IP gilt (5 Versuche / 5 min).
+ * global-setup writes one storageState file per role (API login) and the recon
+ * tool uses the same functions. One login per role is enough because the login
+ * throttle is per IP (5 attempts / 5 minutes).
  */
 
 const { request } = require("@playwright/test");
 const cfg = require("./config");
-const { USERS } = require("./users");
+const { USERS, SESSION_ROLES } = require("./users");
 
-/** Rollen, für die die Suite vorab Sessions anlegt. */
-const SESSION_ROLES = ["admin", "redakteur", "autor", "mitarbeiter", "firstlogin"];
-
-/** API-Login; liefert den RequestContext inkl. Session-Cookie. */
+/** API login; returns the RequestContext including the session cookie. */
 async function loginSession(username, password) {
 	const ctx = await request.newContext({ baseURL: cfg.BASE_URL });
 	const token = (await (await ctx.get("/api/csrf-token.php")).json()).token;
@@ -23,12 +20,14 @@ async function loginSession(username, password) {
 	});
 	const body = await res.json().catch(() => null);
 	if (!res.ok() || !body || body.success !== true) {
-		throw new Error(`Login ${username} fehlgeschlagen (${res.status()}): ${JSON.stringify(body)}`);
+		throw new Error(
+			`login failed for ${username} (${res.status()}): ${JSON.stringify(body)}`,
+		);
 	}
 	return ctx;
 }
 
-/** storageState-Datei für eine Rolle schreiben. */
+/** Write the storageState file of one role. */
 async function writeState(role) {
 	const ctx = await loginSession(USERS[role].username, USERS[role].password);
 	await ctx.storageState({ path: cfg.stateFor(role) });
@@ -36,7 +35,7 @@ async function writeState(role) {
 	return cfg.stateFor(role);
 }
 
-/** Sessions für alle benötigten Rollen anlegen. */
+/** Create sessions for every role the suite needs. */
 async function ensureSessions() {
 	for (const role of SESSION_ROLES) {
 		await writeState(role);

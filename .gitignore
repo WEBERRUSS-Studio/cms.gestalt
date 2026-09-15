@@ -83,7 +83,7 @@ test-results/
 coverage/
 site/config.php.phpunit-backup
 
-# E2E-Stack: Instanz-Kopie, Sessions, Artifacts (tests/e2e/)
+# E2E stack: instance copy, sessions, artifacts (tests/e2e/)
 .e2e/
 playwright-report/
 

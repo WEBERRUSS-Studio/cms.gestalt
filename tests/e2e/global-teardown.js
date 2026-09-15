@@ -1,20 +1,20 @@
 /**
- * Global-Teardown: php -S beenden.
+ * Global teardown: stop php -S.
  *
- * Der Prozess wird über die PID-Datei gesucht, weil Playwright Setup und
- * Teardown in verschiedenen Prozessen laufen kann. Mit E2E_KEEP=1 bleibt die
- * Instanz erhalten (manuelle Nacharbeit am Stack).
+ * The process is looked up through the PID file because Playwright may run
+ * setup and teardown in different processes. E2E_KEEP=1 keeps the instance
+ * around for manual follow-up work on the stack.
  */
 
 const fs = require("fs");
 const cfg = require("./lib/config");
 
-/** Beendet einen Prozess sanft, ignoriert "existiert nicht". */
+/** Stops a process gently and ignores does-not-exist. */
 function kill(pid) {
 	try {
 		process.kill(Number(pid), "SIGTERM");
 	} catch {
-		/* bereits weg */
+		/* already gone */
 	}
 }
 

@@ -1,0 +1,160 @@
+/**
+ * Usage scenario: files — list, search, upload, rename, folders.
+ *
+ * Contracts read from the endpoints: delete takes `_filename`, rename takes
+ * `oldName`/`newName`, folders take `name`/`subdir`, folder-delete takes
+ * `path`. Uploaded names get a unique suffix from the server, so assertions
+ * match by prefix instead of by exact filename.
+ */
+
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { test, expect } = require("../fixtures");
+const panel = require("../lib/panel");
+const cfg = require("../lib/config");
+
+const FIXTURE_SVG = cfg.FIXTURE_FILE;
+const FIXTURE_TXT = "e2e-notiz.txt";
+
+/** Rows expose their actions; counting those is the stable way to count rows. */
+function fileRows(page) {
+	return page.locator("#content-area [data-action='deleteFile']");
+}
+
+/** Small SVG on disk so the browser can send it as an upload. */
+function tmpUpload(name = "e2e-hochgeladen.svg") {
+	const file = path.join(os.tmpdir(), name);
+	fs.writeFileSync(
+		file,
+		'<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#0ea5e9"/></svg>',
+	);
+	return file;
+}
+
+test.describe("Files", () => {
+	test("inventory files are listed with name and size", async ({ page }) => {
+		await panel.goto(page, "#/files");
+		await expect(page.locator("#content-area")).toContainText(FIXTURE_SVG);
+		await expect(page.locator("#content-area")).toContainText(FIXTURE_TXT);
+	});
+
+	test("search narrows the list to matching files", async ({ page }) => {
+		await panel.goto(page, "#/files");
+		const before = await fileRows(page).count();
+		await page.fill("#file-search-input", "notiz");
+		await page.waitForFunction(
+			(total) =>
+				document.querySelectorAll("#content-area [data-action='deleteFile']")
+					.length < total,
+			before,
+			{ timeout: 15000 },
+		);
+		expect(await fileRows(page).count()).toBeLessThan(before);
+		await expect(page.locator("#content-area")).toContainText(FIXTURE_TXT);
+	});
+
+	test("upload adds a file and delete removes it again", async ({
+		page,
+		api,
+		sweep,
+	}) => {
+		await panel.goto(page, "#/files");
+		const before = await fileRows(page).count();
+
+		await page.setInputFiles("#file-upload-input", tmpUpload());
+		await panel.waitForToast(page);
+		await expect
+			.poll(async () => fileRows(page).count(), { timeout: 20000 })
+			.toBeGreaterThan(before);
+		await expect(page.locator("#content-area")).toContainText(/e2e-hochgeladen/);
+
+		const listed = await (await page.request.get("/api/files/index.php")).json();
+		const uploaded = listed.data.files.find((f) =>
+			f.filename.startsWith("e2e-hochgeladen"),
+		);
+		expect(uploaded, "upload landed in the file list").toBeTruthy();
+		sweep.push(async () => {
+			await api.post("/api/files/delete.php", { _filename: uploaded.filename });
+		});
+	});
+
+	test("a disallowed file type is rejected by the endpoint", async ({ api }) => {
+		const { status, body } = await api.post("/api/files/upload.php", {
+			files: [{ name: "e2e-schad.php", mimeType: "application/x-httpd-php" }],
+		});
+		expect(status).toBeLessThan(500);
+		expect(body.success, JSON.stringify(body).slice(0, 200)).toBe(false);
+
+		const listed = await api.get("/api/files/index.php");
+		expect(JSON.stringify(listed.body)).not.toContain("e2e-schad.php");
+	});
+
+	test("rename through the inline editor", async ({ page, api, sweep }) => {
+		await panel.goto(page, "#/files");
+		const row = page
+			.locator("#content-area .file-item", { hasText: FIXTURE_TXT })
+			.first();
+		await row.locator('[data-action="startRename"]').click();
+		const input = row.locator("input");
+		await expect(input).toBeVisible();
+		await input.fill("e2e-umbenannt.txt");
+		await page.click('[data-action="confirmRename"]');
+		await panel.waitForToast(page);
+
+		const listed = await api.get("/api/files/index.php");
+		expect(
+			listed.body.data.files.some((f) => f.filename === "e2e-umbenannt.txt"),
+			"renamed file exists",
+		).toBe(true);
+		sweep.push(async () => {
+			await api.post("/api/files/rename.php", {
+				oldName: "e2e-umbenannt.txt",
+				newName: FIXTURE_TXT,
+			});
+		});
+	});
+
+	test("folder can be created and removed", async ({ page, api, sweep }) => {
+		const folder = panel.unique("e2e-ordner");
+		const created = await api.post("/api/files/folders.php", {
+			name: folder,
+			subdir: "",
+		});
+		expect(created.status, JSON.stringify(created.body)).toBeLessThan(400);
+		sweep.push(async () => {
+			await api.post("/api/files/folder-delete.php", {
+				path: folder,
+				recursive: "1",
+			});
+		});
+
+		const listed = await api.get("/api/files/folders.php");
+		expect(JSON.stringify(listed.body)).toContain(folder);
+
+		await panel.goto(page, "#/files");
+		await expect(page.locator("#content-area")).toContainText(folder);
+	});
+});
+
+test.describe("Trash", () => {
+	test("empty trash shows the empty state", async ({ page }) => {
+		await panel.goto(page, "#/trash");
+		const items = await page.locator(".trash-item").count();
+		const empty = await page.locator(".empty-state").count();
+		expect(items === 0 ? empty >= 1 : true).toBe(true);
+	});
+
+	test.fixme("a trashed entry can be restored", async ({ page }) => {
+		// Blocked by the hard-delete finding of 2026-09-15: entries never reach
+		// the trash (see the note in 30-entries.spec.js), so the restore flow
+		// cannot be exercised end to end yet.
+		await panel.goto(page, "#/trash");
+		await expect(page.locator(".trash-item").first()).toBeVisible();
+		await page
+			.locator(".trash-item [data-action='restoreTrashItem']")
+			.first()
+			.click();
+		await panel.waitForToast(page);
+	});
+});

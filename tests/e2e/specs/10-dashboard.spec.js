@@ -1,0 +1,66 @@
+/**
+ * Usage scenario: dashboard as the start view.
+ */
+
+const { test, expect } = require("../fixtures");
+const panel = require("../lib/panel");
+
+test.beforeEach(async ({ page }) => {
+	await panel.goto(page, "#/dashboard");
+});
+
+test.describe("Dashboard", () => {
+	test("counters are numbers and link into the modules", async ({ page }) => {
+		const cards = page.locator(".stat-card-link");
+		await expect(cards).toHaveCount(4);
+
+		const values = await cards.locator(".stat-value").allInnerTexts();
+		for (const value of values) {
+			expect(value.trim(), "counter value is a number").toMatch(/^\d+$/);
+		}
+
+		const hrefs = await cards.evaluateAll((els) =>
+			els.map((el) => el.getAttribute("href")),
+		);
+		expect(hrefs).toEqual(["#/pages", "#/collections", "#/files", "#/trash"]);
+	});
+
+	test("activity list shows entries with user and timestamp", async ({
+		page,
+	}) => {
+		const items = page.locator(".activity-item");
+		await expect(items.first()).toBeVisible();
+		expect(await items.count()).toBeGreaterThan(0);
+
+		const first = items.first();
+		await expect(first.locator(".activity-title")).not.toBeEmpty();
+		await expect(first.locator(".activity-time")).toContainText(
+			/\d{4}-\d{2}-\d{2}/,
+		);
+		await expect(first.locator(".activity-user")).not.toBeEmpty();
+	});
+
+	test("pagination loads the next slice", async ({ page }) => {
+		const pager = page.locator(
+			".dashboard-pagination [data-action='loadDashboardPage']",
+		);
+		if ((await pager.count()) < 2) {
+			test.skip(true, "activity fits on one page — pagination not exercisable");
+		}
+		const before = await page.locator(".activity-item").first().innerText();
+		await pager.last().click();
+		await page.waitForFunction(
+			(previous) =>
+				(document.querySelector(".activity-item")?.innerText || "") !== previous,
+			before,
+			{ timeout: 15000 },
+		);
+		const after = await page.locator(".activity-item").first().innerText();
+		expect(after).not.toBe(before);
+	});
+
+	test("page title and sidebar marker are set", async ({ page }) => {
+		await expect(page.locator("#page-title")).not.toBeEmpty();
+		await expect(panel.navLink(page, "pages")).toBeVisible();
+	});
+});

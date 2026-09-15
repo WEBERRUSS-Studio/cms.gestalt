@@ -1,44 +1,82 @@
 /**
- * Die Testkonten des E2E-Stacks — einzige Quelle der Wahrheit.
+ * The test accounts of the E2E stack — single source of truth.
  *
- * seed.php liest diese Liste als JSON und legt die Passwörter als
- * Argon2id-Hashes in site/config.php der Testinstanz ab. Die Passwörter
- * sind absichtlich stark (PasswordPolicy) und nur lokal gültig.
+ * seed.php reads this list as JSON and stores the passwords as Argon2id hashes
+ * in the instance's site/config.php.
  *
- * forcedChange: ohne password_changed_at → Panel erzwingt Passwortwechsel.
- * stalePassword: password_changed_at älter als PASSWORD_MAX_AGE → derselbe
- *   Zwang, aber über den Ablaufweg.
+ * One account per scenario that changes a password: otherwise the first test
+ * destroys the next one (the change test writes a new password into the
+ * instance, and whoever logs in with the old one afterwards gets
+ * "Invalid credentials").
+ *
+ * forcedChange:  no password_changed_at → the panel forces a password change.
+ * stalePassword: password_changed_at older than PASSWORD_MAX_AGE → same force,
+ *                but through the expiry path.
  */
 
 /** @type {Record<string, {username: string, password: string, role: string, forcedChange?: boolean, stalePassword?: boolean}>} */
 const USERS = {
-	admin: { username: "e2e_admin", password: "E2eAdmin!Passwort1", role: "admin" },
-	redakteur: { username: "e2e_redakteur", password: "E2eRedakteur!Passwort1", role: "redakteur" },
-	autor: { username: "e2e_autor", password: "E2eAutor!Passwort1", role: "autor" },
+	admin: {
+		username: "e2e_admin",
+		password: "E2eAdmin!Passwort1",
+		role: "admin",
+	},
+	redakteur: {
+		username: "e2e_redakteur",
+		password: "E2eRedakteur!Passwort1",
+		role: "redakteur",
+	},
+	autor: {
+		username: "e2e_autor",
+		password: "E2eAutor!Passwort1",
+		role: "autor",
+	},
 	mitarbeiter: {
 		username: "e2e_mitarbeiter",
 		password: "E2eMitarbeiter!Passwort1",
 		role: "mitarbeiter",
 	},
-	// Nur für den Fall "erzwungener Passwortwechsel nach erster Anmeldung".
+
+	// — Forced change after the first login —
+	// own account per scenario, see the header comment.
 	firstlogin: {
-		username: "e2e_erstanmeldung",
+		username: "e2e_wechsel_erfolg",
 		password: "E2eErstanmeldung!1",
 		role: "autor",
 		forcedChange: true,
 	},
-	// Nur für den Fall "Passwort abgelaufen".
+	changeForced: {
+		username: "e2e_wechsel_umgeleitet",
+		password: "E2eErstanmeldung!2",
+		role: "autor",
+		forcedChange: true,
+	},
+	changeMismatch: {
+		username: "e2e_wechsel_bestaetigung",
+		password: "E2eErstanmeldung!3",
+		role: "autor",
+		forcedChange: true,
+	},
+	changeWeak: {
+		username: "e2e_wechsel_schwach",
+		password: "E2eErstanmeldung!4",
+		role: "autor",
+		forcedChange: true,
+	},
+
+	// — Password expired (PASSWORD_MAX_AGE exceeded) —
 	stale: {
 		username: "e2e_abgelaufen",
 		password: "E2eAbgelaufen!Pass1",
 		role: "autor",
 		stalePassword: true,
 	},
-	// Bekannte schwache Passwort-Vorgabe für die Validierungs-Tests.
-	weak: { username: "e2e_schwach", password: "admin123", role: "autor" },
 };
 
-/** Rollen, gegen die das Berechtigungsmatrix-Spec anläuft. */
+/** Roles the permission spec runs against. */
 const PANEL_ROLES = ["admin", "redakteur", "autor", "mitarbeiter"];
 
-module.exports = { USERS, PANEL_ROLES };
+/** Roles global-setup creates a session for up front. */
+const SESSION_ROLES = PANEL_ROLES;
+
+module.exports = { USERS, PANEL_ROLES, SESSION_ROLES };

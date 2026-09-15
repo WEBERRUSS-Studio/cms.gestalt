@@ -1,50 +1,51 @@
 /**
- * E2E-Konfiguration — Pfade, Port, Basis-URL des isolierten Test-Stacks.
+ * E2E configuration — paths, port and base URL of the isolated test stack.
  *
- * Alles über E2E_*-Umgebungsvariablen überschreibbar, damit die Suite
- * parallel zu einer laufenden Entwicklungsumgebung existieren kann.
+ * Everything is overridable through E2E_* environment variables so the suite
+ * can run next to a live development installation.
  */
 
 const path = require("path");
 const os = require("os");
 
-/** Root des Repos (tests/e2e/lib → zwei Ebenen hoch). */
+/** Repo root (two levels above tests/e2e/lib). */
 const REPO_DIR = path.resolve(__dirname, "..", "..", "..");
 
-/** Arbeitsverzeichnis aller E2E-Artefakte (gitignored). */
+/** Working directory for all E2E artifacts (gitignored). */
 const E2E_DIR = process.env.E2E_DIR || path.join(REPO_DIR, ".e2e");
 
 /**
- * Kopie des Repos, gegen die getestet wird — niemals das echte Checkout.
- * Sie liegt außerhalb des Repos, weil fs.cp nicht in ein Unterverzeichnis
- * der eigenen Quelle kopieren darf. Mit E2E_INSTANCE_DIR verschiebbar.
+ * Repo copy the suite tests against — never the real checkout. It lives
+ * outside the repo because fs.cp may not copy into a subdirectory of its own
+ * source. Relocate with E2E_INSTANCE_DIR.
  */
 const INSTANCE_DIR =
-	process.env.E2E_INSTANCE_DIR || path.join(os.tmpdir(), "cms-gestalt-e2e", "instance");
+	process.env.E2E_INSTANCE_DIR ||
+	path.join(os.tmpdir(), "cms-gestalt-e2e", "instance");
 
-/** Ablage der storageState-Dateien (eine pro Rolle). */
+/** Where the storageState files live (one per role). */
 const STATE_DIR = path.join(E2E_DIR, "states");
 
-/** storageState-Datei einer Rolle. */
+/** storageState file of a given role. */
 const stateFor = (role) => path.join(STATE_DIR, `${role}.json`);
 
-/** PID-Datei des php -S Servers (für den Teardown nach einem Absturz). */
+/** PID file of the php -S server (used by teardown after a crash). */
 const pidFile = path.join(E2E_DIR, "php-server.pid");
 
-/** Port des php -S Testserver. */
+/** Port of the php -S test server. */
 const PORT = Number(process.env.E2E_PORT || 8123);
 
-/** Basis-URL des Teststacks. */
+/** Base URL of the test stack. */
 const BASE_URL = process.env.E2E_BASE_URL || `http://127.0.0.1:${PORT}`;
 
-/** Panel-URL innerhalb des Teststacks. */
+/** Panel URL inside the test stack. */
 const PANEL_URL = `${BASE_URL}/panel/`;
 
-/** PHP-Binary und Worker-Anzahl des built-in Servers. */
+/** PHP binary and worker count of the built-in server. */
 const PHP_BIN = process.env.E2E_PHP || "php";
 const PHP_WORKERS = Number(process.env.E2E_PHP_WORKERS || 4);
 
-/** Verzeichnisse, die nicht in die Instanz-Kopie übernommen werden. */
+/** Directories that are never copied into the instance. */
 const COPY_EXCLUDES = [
 	".git",
 	".e2e",
@@ -64,23 +65,28 @@ const COPY_EXCLUDES = [
 ];
 
 /**
- * Einzelne Relativpfade, die nie mitwandern:
- * - content/api_tokens.json: echte Token eines anderenBetriebssystems,
- *   für eine Frischinstallation falsch und vom Testleserrecht ausgeschlossen.
- * - site/config.php: wird von seed.php neu geschrieben.
+ * Individual relative paths that are never copied:
+ * - content/api_tokens.json: real tokens of another installation — wrong for
+ *   a fresh instance and not even readable by the test user.
+ * - site/config.php: seed.php writes it from scratch.
  */
-const COPY_EXCLUDE_PATHS = ["content/api_tokens.json", "site/config.php", "e2e-probe.json"];
+const COPY_EXCLUDE_PATHS = [
+	"content/api_tokens.json",
+	"site/config.php",
+	"e2e-probe.json",
+];
 
-/** Name der Fixture-Datei im Upload-Verzeichnis der Instanz. */
+/** Name of the fixture file in the instance's upload directory. */
 const FIXTURE_FILE = "e2e-faechchen.svg";
 
 /**
- * Identitäts-Marker der Instanz: der Readiness-Check prüft nicht nur "Port
- * antwortet", sondern dass er UNSERE frisch erzeugte Instanz erwischt — ein
- * fremder Server auf demselben Port würde sonst gegen falsche Inhalte testen.
+ * Identity marker of the instance: the readiness check does not settle for "port
+ * answers" only, it verifies that OUR freshly built instance answers — a
+ * foreign server on the same port would otherwise test the wrong content.
  */
 const PROBE_FILE = "e2e-probe.json";
-const PROBE_TOKEN = process.env.E2E_PROBE_TOKEN || require("crypto").randomUUID();
+const PROBE_TOKEN =
+	process.env.E2E_PROBE_TOKEN || require("crypto").randomUUID();
 
 module.exports = {
 	REPO_DIR,

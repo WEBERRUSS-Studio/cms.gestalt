@@ -1,13 +1,13 @@
 /**
- * Recon-Werkzeug — DOM-Struktur je Panel-Route exportieren.
+ * Recon tool — export the DOM structure of each panel route.
  *
- * Kein Test, sondern ein Wartungswerkzeug: es fährt den isolierten Stack an,
+ * Not a test but a maintenance tool: it drives the isolated stack, dumps
  * öffnet jede Route und schreibt eine kompakte Zusammenfassung der
- * interaktiven Elemente nach .e2e/recon.json. Daraus werden die Selektoren
- * der Specs abgeleitet; bei UI-Umbauten einmal neu laufen und diffen.
+ * into .e2e/recon.json. The specs' selectors are derived from it; re-run and
+ * diff after UI changes.
  *
- *   node tests/e2e/tools/recon.js            # baut eine eigene Instanz
- *   E2E_REUSE=1 node tests/e2e/tools/recon.js  # nutzt einen laufenden Stack
+ *   node tests/e2e/tools/recon.js            # builds its own instance
+ *   E2E_REUSE=1 node tests/e2e/tools/recon.js  # reuses a running stack
  */
 
 const fs = require("fs");
@@ -18,7 +18,7 @@ const panel = require("../lib/panel");
 const { build, teardown, resetRateLimits } = require("../lib/instance");
 const { ensureSessions } = require("../lib/session");
 
-/** Routen, deren Ansicht das Recon einsammelt (admin-Sicht). */
+/** Routes whose views recon collects (admin view). */
 const ROUTES = [
 	"/dashboard",
 	"/pages",
@@ -35,10 +35,10 @@ const ROUTES = [
 	"/api-tokens",
 ];
 
-/** Detail-Routen (Editor-Ansichten) — werden aus den Listenansichten abgeleitet. */
+/** Detail routes (editor views) — derived from the list views. */
 const DETAIL_SUFFIXES = ["/entries/new", "/blueprint", "/translations"];
 
-/** aus einer Listen-Route werden Detail-Routen gebaut, aber nur sparsam. */
+//** Detail routes are derived from list routes, but only sparingly. */
 function detailHashes(listLinks) {
 	const collection = listLinks.find((h) => /#\/collections\/[^/]+$/.test(h));
 	const page = listLinks.find((h) => /#\/pages\//.test(h));
@@ -53,7 +53,7 @@ function detailHashes(listLinks) {
 	return out;
 }
 
-/** Kompakte Zusammenfassung eines Containers: ids, Buttons, Felder, Aktionen. */
+/** Compact summary of a container: ids, buttons, fields, actions. */
 const DUMP_EXPRESSION = `(() => {
 	const root = document.getElementById('content-area') || document.body;
 	const pick = (el) => ({
@@ -78,30 +78,33 @@ const DUMP_EXPRESSION = `(() => {
 	};
 })()`;
 
-/** Seiten-Editor und Entry-Editor brauchen einen konkreten Slug/Eintrag. */
+/** Page and entry editors need a concrete slug/entry to open. */
 async function detailLinks(browser) {
 	const { context, page } = await panel.openAs(browser, "admin");
 	await panel.goto(page, "#/collections");
 	const collections = await page.$$eval('a[href*="#/collections/"]', (els) =>
-		Array.from(new Set(els.map((e) => e.getAttribute("href"))))
+		Array.from(new Set(els.map((e) => e.getAttribute("href")))),
 	);
 	await panel.goto(page, "#/pages");
 	const pages = await page.$$eval('a[href*="#/pages/"]', (els) =>
-		Array.from(new Set(els.map((e) => e.getAttribute("href"))))
+		Array.from(new Set(els.map((e) => e.getAttribute("href")))),
 	);
 	await context.close();
 	return detailHashes([...collections, ...pages]);
 }
 
-/** Eine Route anfahren und ihre Struktur abgreifen. */
+/** Open one route and capture its structure. */
 async function dumpRoute(browser, hash) {
 	const { context, page } = await panel.openAs(browser, "admin");
 	const consoleErrors = [];
-	page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
+	page.on(
+		"console",
+		(m) => m.type() === "error" && consoleErrors.push(m.text()),
+	);
 	page.on("pageerror", (e) => consoleErrors.push(`pageerror: ${e.message}`));
 	await panel.goto(page, hash);
-	// Listenansichten füllen sich nach einem zweiten API-Schritt; auf konkrete
-	// Elemente warten die Specs selbst (auto-waiting), hier reicht Settle-Zeit.
+	// List views fill themselves after a second API round-trip; the specs wait
+	// on concrete elements themselves (auto-waiting), so settling is enough here.
 	await page.waitForTimeout(1500);
 	const snapshot = await page.evaluate(DUMP_EXPRESSION);
 	await context.close();
@@ -123,7 +126,9 @@ async function main() {
 		const normalized = hash.startsWith("#") ? hash.slice(1) : hash;
 		const entry = await dumpRoute(browser, normalized);
 		out.routes.push(entry);
-		console.log(`[recon] ${entry.hash} — buttons:${entry.snapshot.buttons.length} inputs:${entry.snapshot.inputs.length} errors:${entry.consoleErrors.length}`);
+		console.log(
+			`[recon] ${entry.hash} — buttons:${entry.snapshot.buttons.length} inputs:${entry.snapshot.inputs.length} errors:${entry.consoleErrors.length}`,
+		);
 	}
 	await browser.close();
 	if (child) {
@@ -132,7 +137,7 @@ async function main() {
 	const target = path.join(cfg.E2E_DIR, "recon.json");
 	fs.mkdirSync(cfg.E2E_DIR, { recursive: true });
 	fs.writeFileSync(target, JSON.stringify(out, null, 1));
-	console.log(`[recon] geschrieben: ${target}`);
+	console.log(`[recon] written: ${target}`);
 }
 
 main().catch((err) => {

@@ -1,59 +1,85 @@
 /**
- * Gemeinsame Fixtures der E2E-Suite.
+ * Shared fixtures of the E2E suite.
  *
- * - `page` startet dank storageState bereits angemeldet als admin
- *   (config: use.storageState). Andere Rollen: openAs(browser, rolle).
- * - `api`   : APIRequestContext mit derselben Admin-Session.
- * - `probe` : Konsole- und Ausnahmenspeicher — jeder Test, bei dem am Ende
- *             etwas darin liegt, fällt durch (Iron Loop: Konsolenfehler sind
- *             Fehler). Ressourcenfehler hinter GET/POST sind ausgenommen,
- *             weil sie in Negativtests erwartbar sind.
- * - Rate-Limits der Instanz werden vor jedem Test zurückgesetzt, damit die
- *   Login-Sperre (5 Versuche / 5 min) kein Test-Artefakt ist.
+ * - `page`  : already signed in as admin through storageState
+ *             (playwright.config). Other roles: openAs(browser, role).
+ * - `probe` : collects console errors and uncaught exceptions — automatic for
+ *             `page`, and attach() adds further pages/contexts. Any test that
+ *             ends with entries fails (Iron Loop: console errors are errors).
+ *             Errors a negative test provokes on purpose are declared through
+ *             allow(/pattern/); network and resource errors are always ignored.
+ * - `api`   : CSRF-aware API helpers on the config's `request` fixture, i.e.
+ *             already carrying the admin session.
+ * - `sweep` : list of clean-up functions run in reverse order after the test
+ *             (flat-file content must not pile up garbage).
+ *
+ * Rate limits of the instance are reset before every test so the login
+ * throttle (5 attempts / 5 minutes per IP) never becomes a test artifact.
  */
 
 const base = require("@playwright/test");
 const { expect } = base;
-const { apiContext } = require("./lib/api");
+const { withToken } = require("./lib/api");
 const { resetRateLimits } = require("./lib/instance");
 
-/** Ressourcen-/Netzwerkfehler, die kein Panel-Bug sind. */
+/** Resource and network errors are not a panel bug. */
 const IGNORED_CONSOLE = [/Failed to load resource/i, /net::ERR_/i];
 
 const test = base.test.extend({
-	/** sammelt Console-Errors und ungefangene Ausnahmen des Tests. */
 	probe: [
 		async ({ page }, use) => {
 			const problems = [];
-			page.on("console", (msg) => {
-				if (msg.type() !== "error") {
-					return;
+			const allowed = [];
+			const record = (text) => {
+				if (!allowed.some((re) => re.test(text))) {
+					problems.push(text);
 				}
-				const text = msg.text();
-				if (!IGNORED_CONSOLE.some((re) => re.test(text))) {
-					problems.push(`console.error: ${text}`);
-				}
-			});
-			page.on("pageerror", (err) => problems.push(`pageerror: ${err.message}`));
-			await use(problems);
+			};
+			const attach = (target) => {
+				target.on("console", (msg) => {
+					if (msg.type() !== "error") {
+						return;
+					}
+					if (!IGNORED_CONSOLE.some((re) => re.test(msg.text()))) {
+						record(`console.error: ${msg.text()}`);
+					}
+				});
+				target.on("pageerror", (err) => record(`pageerror: ${err.message}`));
+				return target;
+			};
+			attach(page);
+			await use({ problems, attach, allow: (re) => allowed.push(re) });
+			expect(
+				problems,
+				`unexpected console errors/exceptions:\n  ${problems.join("\n  ")}`,
+			).toEqual([]);
 		},
 		{ auto: true },
 	],
 
-	/** API-Zugriff mit der Admin-Session (Vorbedingung + Aufräumen). */
-	api: async ({}, use) => {
-		const ctx = await apiContext("admin");
-		await use(ctx);
-		await ctx.dispose();
+	/**
+	 * API access built on the built-in `request` fixture — that one inherits the
+	 * config's baseURL and storageState, so it is already signed in as admin.
+	 */
+	api: async ({ request }, use) => {
+		await use(withToken(request));
+	},
+
+	/**
+	 * Clean-up tasks: a test pushes functions in, they receive the `api` helper
+	 * and run in reverse order after the test.
+	 */
+	sweep: async ({ api }, use) => {
+		const tasks = [];
+		await use(tasks);
+		for (const task of tasks.reverse()) {
+			await task(api).catch(() => null);
+		}
 	},
 });
 
 test.beforeEach(async () => {
 	resetRateLimits();
-});
-
-test.afterEach(async ({ probe }) => {
-	expect(probe, `Unerwartete Konsolenfehler/Ausnahmen:\n${probe.join("\n")}`).toEqual([]);
 });
 
 module.exports = { test, expect, base };

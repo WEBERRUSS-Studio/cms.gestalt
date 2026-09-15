@@ -1,7 +1,7 @@
 /**
- * Global-Setup: isolierten Stack aufbauen und pro Rolle eine Session
- * (storageState) anlegen, damit Tests nicht 50× gegen das Login-Formular
- * laufen — und die Login-Sperre (5 Versuche / 5 min) nicht auslösen.
+ * Global setup: build the isolated stack and store one session (storageState)
+ * per role, so tests do not run the login form 50 times — and do not trip the
+ * login throttle (5 attempts / 5 minutes).
  */
 
 const fs = require("fs");
@@ -12,9 +12,11 @@ const { ensureSessions } = require("./lib/session");
 module.exports = async () => {
 	const { child, seeded } = await build();
 	fs.writeFileSync(cfg.pidFile, String(child.pid));
-	console.log(`[e2e] Instanz: ${seeded} — Server: ${cfg.BASE_URL} (pid ${child.pid})`);
+	console.log(
+		`[e2e] instance: ${seeded} — server: ${cfg.BASE_URL} (pid ${child.pid})`,
+	);
 
 	const roles = await ensureSessions();
 	resetRateLimits();
-	console.log(`[e2e] Sessions angelegt: ${roles.join(", ")}`);
+	console.log(`[e2e] sessions created for: ${roles.join(", ")}`);
 };

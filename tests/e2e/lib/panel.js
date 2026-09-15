@@ -1,48 +1,90 @@
 /**
- * Panel-Helper — die wiederkehrenden Griffe ins Admin-UI.
+ * Panel helpers — the recurring interactions with the admin UI.
  *
- * Selektoren folgen bewusst den stabilen Ankern des Panels: ids
- * (#login-form, #confirm-ok, #global-search), data-Attribute
- * ([data-route], [data-action], [data-i18n]) und Formular-names.
- * CSS-Klassen-only wird nur dort verwendet, wo das Panel keine
- * semantischeren Anker liefert (.toast, .loading-overlay).
+ * Selectors deliberately follow the panel's stable anchors: ids (#login-form,
+ * #confirm-ok, #global-search), data attributes ([data-route], [data-action],
+ * [data-i18n]) and form field names. Bare CSS classes are used only where the
+ * panel offers nothing more semantic (.toast, .loading-overlay).
  */
 
 const cfg = require("./config");
 const { USERS } = require("./users");
 
-/** Pfad zur storageState-Datei einer Rolle. */
+/** Path of a role's storageState file. */
 function stateFile(role) {
 	return cfg.stateFor(role);
 }
 
-/** Browser-Kontext mit gespeicherter Session einer Rolle öffnen. */
+/** Open a browser context carrying a role's stored session. */
 async function openAs(browser, role, options = {}) {
-	const context = await browser.newContext({ storageState: stateFile(role), ...options });
+	const context = await browser.newContext({
+		storageState: stateFile(role),
+		...options,
+	});
 	return { context, page: await context.newPage() };
 }
 
-/** Direkt über das Anmeldeformular einloggen (für Auth-Szenarien). */
+/**
+ * Context WITHOUT a session.
+ *
+ * Important: the suite's `browser` fixture inherits `use.storageState` from the
+ * config, so a bare browser.newContext() would already be signed in as admin.
+ * Testing the login screen or 401/403 means clearing the session explicitly.
+ */
+async function openLoggedOut(browser, options = {}) {
+	const context = await browser.newContext({
+		storageState: { cookies: [], origins: [] },
+		...options,
+	});
+	const page = await context.newPage();
+	await page.goto(cfg.PANEL_URL, { waitUntil: "domcontentloaded" });
+	return { context, page };
+}
+
+/** Log in through the login form itself (for auth scenarios). */
 async function loginViaUi(page, username, password) {
 	await page.fill("#username", username);
 	await page.fill("#password", password);
 	await page.click('button[type="submit"]');
 }
 
-/** Anmeldung mit den hinterlegten Zugangsdaten einer Rolle. */
+/** Log in with a role's stored credentials. */
 async function login(page, role) {
 	const user = USERS[role];
 	await loginViaUi(page, user.username, user.password);
 	return page;
 }
 
-/** Hash-Route anfahren und die fertige Ansicht abwarten. */
+/** Wait until the SPA is active (app view instead of the login screen). */
+async function waitForApp(page) {
+	await page.waitForFunction(
+		() => document.getElementById("app")?.classList.contains("active") === true,
+		null,
+		{ timeout: 15000 },
+	);
+}
+
+/** Wait until the login screen is visible again. */
+async function waitForLoginScreen(page) {
+	await page.waitForFunction(
+		() => {
+			const screen = document.getElementById("login-screen");
+			return !!screen && !screen.classList.contains("is-hidden");
+		},
+		null,
+		{ timeout: 15000 },
+	);
+}
+
+/** Navigate to a hash route and wait for the rendered view. */
 async function goto(page, hash) {
-	await page.goto(`${cfg.PANEL_URL}${hashOf(hash)}`, { waitUntil: "domcontentloaded" });
+	await page.goto(`${cfg.PANEL_URL}${hashOf(hash)}`, {
+		waitUntil: "domcontentloaded",
+	});
 	await waitReady(page);
 }
 
-/** Routen auch ohne führendes # annehmen; /panel/#/site ist die SPA-Form. */
+/** Accepts routes without a leading #; /panel/#/site is the SPA form. */
 function hashOf(hash) {
 	if (hash === "" || hash === "/") {
 		return "";
@@ -50,7 +92,7 @@ function hashOf(hash) {
 	return hash.startsWith("#") ? hash : `#${hash}`;
 }
 
-/** Innerhalb der SPA navigieren (ohne kompletten Neuaufbau). */
+/** Navigate inside the SPA (no full reload). */
 async function navigate(page, hash) {
 	await page.evaluate((h) => {
 		window.location.hash = h;
@@ -58,24 +100,32 @@ async function navigate(page, hash) {
 	await waitReady(page);
 }
 
-/** Warten, bis das Content-Area gefüllt und kein Lade-Overlay aktiv ist. */
+/** Wait until the content area has content and no loading overlay is active. */
 async function waitReady(page) {
-	await page.waitForFunction(() => {
-		const area = document.getElementById("content-area");
-		if (!area || area.textContent.trim() === "") {
-			return false;
-		}
-		const overlay = document.querySelector(".loading-overlay");
-		return !overlay || overlay.classList.contains("is-hidden") || getComputedStyle(overlay).display === "none";
-	}, null, { timeout: 15000 });
+	await page.waitForFunction(
+		() => {
+			const area = document.getElementById("content-area");
+			if (!area || area.textContent.trim() === "") {
+				return false;
+			}
+			const overlay = document.querySelector(".loading-overlay");
+			return (
+				!overlay ||
+				overlay.classList.contains("is-hidden") ||
+				getComputedStyle(overlay).display === "none"
+			);
+		},
+		null,
+		{ timeout: 15000 },
+	);
 }
 
-/** Sidebar-Link einer Route. */
+/** Sidebar link of a route. */
 function navLink(page, route) {
 	return page.locator(`.nav-link[data-route="${route}"]`);
 }
 
-/** Toast-Benachrichtigung (erfolgreich/warnend/Fehler) abwarten. */
+/** Wait for a toast notification (success/warning/error). */
 async function waitForToast(page, text = null, type = null) {
 	const toast = page.locator(".toast").last();
 	await toast.waitFor({ state: "visible", timeout: 10000 });
@@ -92,18 +142,18 @@ async function waitForToast(page, text = null, type = null) {
 async function expectText(locator, text) {
 	const content = (await locator.innerText()).toLowerCase();
 	if (!content.includes(text.toLowerCase())) {
-		throw new Error(`Erwartete Text „${text}“, gefunden: „${content.slice(0, 200)}“`);
+		throw new Error(`expected text "${text}", found "${content.slice(0, 200)}"`);
 	}
 }
 
 async function expectClass(locator, cls) {
 	const attr = (await locator.getAttribute("class")) || "";
 	if (!attr.includes(cls)) {
-		throw new Error(`Erwartete Klasse „${cls}“, gefunden: „${attr}“`);
+		throw new Error(`expected class "${cls}", found "${attr}"`);
 	}
 }
 
-/** Bestätigungsdialog annehmen oder abbrechen. */
+/** Accept or cancel the confirmation dialog. */
 async function confirmDialog(page, accept = true) {
 	const dialog = page.locator("#confirm-dialog");
 	await dialog.waitFor({ state: "visible", timeout: 10000 });
@@ -111,7 +161,7 @@ async function confirmDialog(page, accept = true) {
 	await dialog.waitFor({ state: "hidden", timeout: 10000 });
 }
 
-/** Prompt-Dialog (Namenseingabe) ausfüllen und bestätigen. */
+/** Fill and confirm the prompt dialog (name entry). */
 async function promptDialog(page, value) {
 	const dialog = page.locator("#prompt-dialog");
 	await dialog.waitFor({ state: "visible", timeout: 10000 });
@@ -120,16 +170,20 @@ async function promptDialog(page, value) {
 	await dialog.waitFor({ state: "hidden", timeout: 10000 });
 }
 
-/** Button im Content-Bereich, dessen Text (case-insensitive) passt. */
+/** Button in the content area whose text matches (case-insensitive). */
 function buttonByText(page, text) {
-	return page.locator("#content-area button", { hasText: new RegExp(escapeRegExp(text), "i") }).first();
+	return page
+		.locator("#content-area button", {
+			hasText: new RegExp(escapeRegExp(text), "i"),
+		})
+		.first();
 }
 
 function escapeRegExp(value) {
 	return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/** Eindeutiger Name für Testdaten, damit Läufe nicht kollidieren. */
+/** Unique name for test data, so runs cannot collide. */
 let seq = 0;
 function unique(prefix) {
 	seq += 1;
@@ -139,8 +193,11 @@ function unique(prefix) {
 module.exports = {
 	stateFile,
 	openAs,
+	openLoggedOut,
 	login,
 	loginViaUi,
+	waitForApp,
+	waitForLoginScreen,
 	goto,
 	hashOf,
 	navigate,

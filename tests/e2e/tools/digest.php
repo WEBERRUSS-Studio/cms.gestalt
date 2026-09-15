@@ -3,14 +3,14 @@
 declare(strict_types=1);
 
 /**
- * Liest .e2e/recon.json und gibt einen lesbaren Digest pro Route aus.
- * Aufruf: php tests/e2e/tools/digest.php [route-substring]
+ * Reads .e2e/recon.json and prints a readable digest per route.
+ * Usage: php tests/e2e/tools/digest.php [route-substring]
  */
 $file = dirname(__DIR__, 3) . '/.e2e/recon.json';
 $filter = $argv[1] ?? '';
 
 if (!is_file($file)) {
-    fwrite(STDERR, "recon.json fehlt — erst node tests/e2e/tools/recon.js laufen lassen\n");
+    fwrite(STDERR, "recon.json is missing — run node tests/e2e/tools/recon.js first\n");
     exit(1);
 }
 
@@ -29,7 +29,7 @@ foreach ($data['routes'] as $route) {
     foreach ($s['buttons'] ?? [] as $b) {
         $bits = [];
         if (!empty($b['id'])) { $bits[] = '#' . $b['id']; }
-        if (!empty($b['action'])) { $bits[] = 'action=' . $b['action'] . ($b['params'] ? '(' . $b['params'] . ')' : ''); }
+        if (!empty($b['action'])) { $bits[] = 'action=' . $b['action'] . (($b['params'] ?? '') ? '(' . $b['params'] . ')' : ''); }
         $bits[] = '"' . ($b['text'] ?? '') . '"';
         $buttons[] = implode(' ', $bits);
     }

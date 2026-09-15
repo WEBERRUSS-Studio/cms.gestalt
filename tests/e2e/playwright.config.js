@@ -1,13 +1,12 @@
 /**
- * Playwright-Konfiguration der E2E-Suite.
+ * Playwright configuration of the E2E suite.
  *
- * Ein Worker: cms.gestalt ist ein Flat-File-CMS — parallele Schreibzugriffe
- * auf dieselbe Content-Basis (site/config.php, Index-Cache) wären eine
- * Rennen-Situation, kein Produktverhalten. Tests fahren deshalb sequenziell
- * gegen eine eigene Instanz.
+ * One worker: cms.gestalt is a flat-file CMS — parallel writes against the
+ * same content base (site/config.php, index cache) would be a race condition,
+ * not product behaviour. Tests therefore run sequentially against their own
+ * instance.
  *
- * Bewusst keine retries: ein rotender Test ist ein Bug, kein Konvergenz-
- * problem. verbose-Listing statt HTML-Report, damit CI und Konsole gleich sind.
+ * Deliberately no retries: a flaky test is a bug, not a convergence problem.
  */
 
 const { defineConfig, devices } = require("@playwright/test");
@@ -26,7 +25,10 @@ module.exports = defineConfig({
 
 	reporter: process.env.CI
 		? [["github"], ["dot"]]
-		: [["list"], ["html", { outputFolder: "../.e2e/playwright-report", open: "never" }]],
+		: [
+				["list"],
+				["html", { outputFolder: "../.e2e/playwright-report", open: "never" }],
+			],
 
 	use: {
 		baseURL: cfg.BASE_URL,
@@ -37,8 +39,8 @@ module.exports = defineConfig({
 		actionTimeout: 15_000,
 		navigationTimeout: 30_000,
 		launchOptions: {
-			// Der Container ist die einzige Laufzeitumgebung der Suite; ohne
-			// --no-sandbox startet Chromium dort nicht.
+			// The container is the suite's only runtime environment; without
+			// --no-sandbox Chromium does not start in there without the flag.
 			args: ["--no-sandbox", "--disable-dev-shm-usage"],
 		},
 	},
