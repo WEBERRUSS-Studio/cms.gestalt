@@ -17,7 +17,8 @@ FROM php:8.2-cli
 
 # nodejs: required to run JavaScript actions (e.g. actions/checkout)
 # pcov ships via pecl (not in docker-php-ext-install's catalog) and stays
-# disabled by default — the coverage job enables it via PCOV_ENABLED=1.
+# disabled by default (conf.d drop-in) — the coverage job enables it per run
+# with `php -d pcov.enabled=1` (see .gitea/workflows/ci.yml).
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libzip-dev libicu-dev git nodejs npm \
     && rm -rf /var/lib/apt/lists/* \
