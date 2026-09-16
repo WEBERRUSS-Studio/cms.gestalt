@@ -69,10 +69,22 @@ final class ApiGlobalAliasTest extends TestCase
     private function endpointFiles(): array
     {
         $files = glob(self::API_DIR . '/*.php') ?: [];
-        foreach (glob(self::API_DIR . '/*/*.php') ?: [] as $subDir) {
-            $files = array_merge($files, glob($subDir) ?: []);
+
+        // The previous version globbed api/*/*.php and then called glob() on the
+        // files it received, which yields false — so the guard walked one
+        // directory level only and never looked inside api/pages/ or
+        // api/entries/, where an endpoint can call a class the alias list does
+        // not register.
+        $walker = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator(self::API_DIR, \FilesystemIterator::SKIP_DOTS)
+        );
+        foreach ($walker as $file) {
+            if ($file->isFile() && $file->getExtension() === 'php') {
+                $files[] = $file->getPathname();
+            }
         }
-        return $files;
+
+        return array_values(array_unique($files));
     }
 
     /**
@@ -97,5 +109,135 @@ final class ApiGlobalAliasTest extends TestCase
                 $alias
             )
         );
+    }
+
+    /**
+     * Every core class an endpoint calls without a namespace prefix has to be
+     * resolvable at runtime: api/bootstrap.php registers an alias for it, or the
+     * file imports gestalt\<Name> itself. A name that is neither is a
+     * "Class not found" error as soon as that branch runs — /api/search.php died
+     * on exactly this with QueryParser, and the panel only showed an empty search
+     * dropdown, which is how the E2E suite caught it.
+     */
+    public function testUnqualifiedCoreClassCallsAreAliasedOrImported(): void
+    {
+        $aliases = $this->aliasNames();
+        $coreClasses = $this->coreClassNames();
+        $this->assertNotEmpty($coreClasses, 'No core classes discovered — this test proves nothing.');
+
+        $checked = 0;
+        foreach ($this->endpointFiles() as $file) {
+            $source = (string) file_get_contents($file);
+            $scan = $this->stripInertText($source);
+
+            // Fully qualified calls resolve on their own and must not be read as
+            // a bare one; removing them first keeps the pattern free of
+            // backslash-heavy lookarounds.
+            foreach ($coreClasses as $class) {
+                $scan = str_replace('\\gestalt\\' . $class . '::', '', $scan);
+            }
+
+            preg_match_all('/([A-Z][A-Za-z0-9_]*)::/', $scan, $calls);
+            if ($calls[1] === []) {
+                continue;
+            }
+
+            preg_match_all('/^use\s+gestalt\\\\([A-Za-z0-9_\\\\]+);/m', $source, $imports);
+            $imported = array_map(
+                static function (string $path): string {
+                    $parts = explode('\\', $path);
+
+                    return end($parts);
+                },
+                $imports[1]
+            );
+
+            foreach (array_unique($calls[1]) as $class) {
+                if (!in_array($class, $coreClasses, true)) {
+                    continue;
+                }
+                $checked++;
+                $this->assertTrue(
+                    in_array($class, $aliases, true) || in_array($class, $imported, true),
+                    sprintf(
+                        '%s calls %s:: but api/bootstrap.php registers no alias for it and the file has no "use gestalt\\%s;".',
+                        substr((string) strrpos($file, '/api/'), 5),
+                        $class,
+                        $class
+                    )
+                );
+            }
+        }
+
+        $this->assertGreaterThan(
+            20,
+            $checked,
+            'Only ' . $checked . ' call sites were checked — the scan does not reach the endpoints.'
+        );
+    }
+
+    /**
+     * The names api/bootstrap.php turns into global aliases.
+     *
+     * @return list<string>
+     */
+    private function aliasNames(): array
+    {
+        $source = (string) file_get_contents(self::BOOTSTRAP);
+        preg_match('/\$gestaltApiAliases = \[(.*?)\];/s', $source, $block);
+        preg_match_all("/'([A-Za-z0-9_]+)'/", (string) ($block[1] ?? ''), $names);
+
+        return $names[1];
+    }
+
+    /**
+     * Classes declared in the root gestalt namespace — the ones the alias list
+     * covers. Sub-namespaced classes (gestalt\utils\…) are always reached
+     * through an import, so they are out of scope here.
+     *
+     * @return list<string>
+     */
+    private function coreClassNames(): array
+    {
+        $coreDir = dirname(self::API_DIR) . '/core';
+        $classes = [];
+        $walker = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($coreDir, \FilesystemIterator::SKIP_DOTS)
+        );
+        foreach ($walker as $file) {
+            if (!$file->isFile() || $file->getExtension() !== 'php') {
+                continue;
+            }
+            $source = (string) file_get_contents($file->getPathname());
+            if (!preg_match('/^namespace\s+gestalt\s*;/m', $source)) {
+                continue;
+            }
+            if (preg_match_all('/^(?:final |abstract )?class\s+([A-Z][A-Za-z0-9_]*)/m', $source, $found)) {
+                $classes = array_merge($classes, $found[1]);
+            }
+        }
+        sort($classes);
+
+        return array_values(array_unique($classes));
+    }
+
+    /**
+     * Line comments, block comments and interpolated "#{$…}" spans cannot be
+     * executed. api/pages/blueprint.php carries the phrase
+     * "not Blueprint::export()" in a comment, so without this the guard would
+     * flag prose. String literals are deliberately NOT stripped: an apostrophe
+     * anywhere in a file would pair with the next one and swallow the code in
+     * between, and error text such as 'Blueprint validation failed.' contains no
+     * "::" to match anyway.
+     */
+    private function stripInertText(string $source): string
+    {
+        $stripped = (string) preg_replace('#/\*.*?\*/#s', '', $source);
+        // Deliberately not "#…#" as delimiter: the pattern matches a leading "#",
+        // PHP reads that as the closing delimiter ("Unknown modifier ')'"),
+        // preg_replace() returns null and every file comes back empty.
+        $stripped = (string) preg_replace('/^[ \t]*(\/\/|#).*$/m', '', $stripped);
+
+        return (string) preg_replace('/#\{[^}]*\}/', '', $stripped);
     }
 }

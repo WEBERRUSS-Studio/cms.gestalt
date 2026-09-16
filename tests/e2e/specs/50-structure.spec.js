@@ -96,7 +96,10 @@ test.describe("Blueprints", () => {
 			.toBe(fieldCount + 1);
 
 		const after = await api.get(BLUEPRINT_FIELDS);
-		expect(Object.keys(after.body.data.fields), "the new field is there").toContain(name);
+		expect(
+			Object.keys(after.body.data.fields),
+			"the new field is there",
+		).toContain(name);
 		expect(
 			after.body.data.fields.status?.type,
 			"existing field types survive the save",
@@ -110,13 +113,17 @@ test.describe("Blueprints", () => {
 		).toEqual(["published", "draft"]);
 	});
 
-	test.fixme("form preview renders the blueprint's fields", async ({ page }) => {
-		// Finding: previewing the team blueprint throws
-		// "(schema.options || []).map is not a function" — formSchema hands
-		// select/tag options back as an object map, the preview expects an array.
+	test("form preview renders the blueprint's fields", async ({ page }) => {
+		// Previewing used to throw "(schema.options || []).map is not a
+		// function": formSchema hands select and tag options back as the stored
+		// {value: label} map while every renderer expected the editor's row list.
+		// The options therefore have to show up here, not just the modal.
 		await panel.goto(page, `#/collections/${TEAM}/blueprint`);
 		await page.click("#preview-blueprint-btn");
-		await expect(page.locator("#blueprint-preview-modal")).toBeVisible();
+		const modal = page.locator("#blueprint-preview-modal");
+		await expect(modal).toBeVisible();
+		await expect(modal.locator("select#field-status option")).toHaveCount(2);
+		await expect(modal).toContainText("Veröffentlicht");
 	});
 });
 

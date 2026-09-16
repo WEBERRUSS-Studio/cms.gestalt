@@ -421,6 +421,74 @@ if (!function_exists('atomicFilePutContents')) {
     }
 }
 
+if (!function_exists('withSiteConfigLock')) {
+    /**
+     * Run a read-modify-write of site/config.php under an exclusive lock.
+     *
+     * atomicFilePutContents() makes a single write safe, but the endpoints edit
+     * the file as a document: include it, change one user, write the whole thing
+     * back. Two overlapping requests therefore start from the same config, and
+     * the later rename silently discards the other change — an account created
+     * through the panel disappeared without any error being raised anywhere.
+     *
+     * The mutator receives the config by reference and returns whatever the
+     * caller wants back; returning false means "nothing changed" and leaves the
+     * file untouched.
+     *
+     * @param callable(array&):mixed $mutator    edits the config in place
+     * @param string|null            $configFile override for tests; defaults to SITE_DIR/config.php
+     * @return mixed the mutator's return value, or false when nothing was written
+     */
+    function withSiteConfigLock(callable $mutator, ?string $configFile = null): mixed
+    {
+        if ($configFile === null) {
+            if (!defined('SITE_DIR')) {
+                return false;
+            }
+            $configFile = SITE_DIR . '/config.php';
+        }
+
+        if (!is_file($configFile)) {
+            return false;
+        }
+
+        // A lock file next to the config, not the config itself: the writers
+        // replace the latter by rename, which would move an flock() held on it
+        // out of the picture exactly when the lock matters.
+        $lockHandle = @fopen($configFile . '.lock', 'c');
+        if ($lockHandle !== false) {
+            flock($lockHandle, LOCK_EX);
+        }
+
+        try {
+            // Another process may have renamed the file while this one waited,
+            // so the cached stat has to go before the read.
+            clearstatcache(true, $configFile);
+            $config = include $configFile;
+            if (!is_array($config)) {
+                $config = [];
+            }
+
+            $result = $mutator($config);
+            if ($result === false) {
+                return false;
+            }
+
+            $php = "<?php\n\nreturn " . var_export($config, true) . ";\n";
+            if (atomicFilePutContents($configFile, $php, LOCK_EX) === false) {
+                return false;
+            }
+
+            return $result;
+        } finally {
+            if ($lockHandle !== false) {
+                flock($lockHandle, LOCK_UN);
+                fclose($lockHandle);
+            }
+        }
+    }
+}
+
 if (!function_exists('updater')) {
     /**
      * Get the updater singleton.

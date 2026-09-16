@@ -1,6 +1,11 @@
 <?php
 
 declare(strict_types=1);
+use gestalt\Auth;
+use gestalt\Csrf;
+use gestalt\plugins\PluginPlatform;
+use gestalt\RateLimiter;
+use gestalt\Request;
 
 /**
  * gestalt - API Plugin Install (Marketplace)
@@ -42,7 +47,10 @@ if ($request->method() !== 'POST') {
 Csrf::require();
 
 // Check if marketplace is enabled in config
-$marketplaceEnabled = $GLOBALS['config']['marketplace_enabled'] ?? true;
+// cms.gestalt operates no plugin marketplace (decision 0006), so the endpoints
+// stay in the code but default to off: an installation that never touched the
+// setting must not answer with a catalogue.
+$marketplaceEnabled = $GLOBALS['config']['marketplace_enabled'] ?? false;
 if (!$marketplaceEnabled) {
     http_response_code(503);
     echo json_encode([

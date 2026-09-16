@@ -168,14 +168,12 @@ test.describe("Entries", () => {
 		api,
 		sweep,
 	}) => {
-		// Asserted on the flat-file effect on purpose: the entry list is served
-		// from the collection:entries:<name>:<locale> cache, and nothing in
-		// entry create/update/delete/duplicate invalidates it — Collection::clearCache()
-		// is only called by the trash endpoints. Finding §3.10 in
-		// .agent/notes/handoff-e2e-admin-panel-tests.md.
+		// Asserted on the flat-file effect: the copy has to exist on disk under a
+		// name duplicate.php derives itself, and the entry list is served from the
+		// collection:entries:<name>:<locale> cache, so a row count there proves
+		// less than the file does. (delete.php invalidates that cache since the
+		// soft-delete fix; create/update/duplicate still do not — finding §3.10.)
 		const dir = instancePath("content", "collections", NEWS);
-		const markdown = () => fs.readdirSync(dir).filter((f) => f.endsWith(".md"));
-		const before = new Set(markdown());
 		// Recursive snapshot of the whole content tree: the endpoint reports
 		// success, so if the copy is not in the collection folder the walk shows
 		// where it actually went.
@@ -263,12 +261,13 @@ test.describe("Entries", () => {
 		).toBe(false);
 	});
 
-	test.fixme("a deleted entry shows up in the trash", async ({ page, api }) => {
-		// Finding 2026-09-15: api/entries/delete.php calls Entry::delete()
-		// without the soft-delete argument and Collection::softDeletesEnabled()
-		// is a stub returning false. Collections that declare
-		// `softDeletes: true` in their blueprint are therefore deleted
-		// permanently, while the panel still offers a Trash screen.
+	test("a deleted entry shows up in the trash", async ({ page, api }) => {
+		// Two stubs made this impossible and hid the fact: Collection::
+		// softDeletesEnabled() returned false whatever the blueprint declared, and
+		// Collection::trashed() returned an empty list, so the Trash screen stayed
+		// empty even for entries that were in it. Collections declaring
+		// `softDeletes: true` are recoverable again; products/team (false) still
+		// delete outright.
 		const title = panel.unique("E2E Korb");
 		await createEntry(page, NEWS, title);
 		const entry = await findEntry(page, NEWS, title);
@@ -277,10 +276,12 @@ test.describe("Entries", () => {
 			entryId: entry.id,
 		});
 
+		// The trash row shows TrashedEntry::slug() — the entry id without its
+		// date prefix — because the trash metadata carries no title at all.
 		await panel.goto(page, "#/trash");
 		await expect(
-			page.locator(".trash-item").filter({ hasText: title.slice(0, 18) }),
-		).toBeVisible();
+			page.locator(`.trash-item[data-slug="${entry.id.replace(/^\d{4}-\d{2}-\d{2}\./, "")}"]`),
+		).toBeVisible({ timeout: 15000 });
 	});
 });
 

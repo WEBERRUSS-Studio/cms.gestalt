@@ -88,14 +88,11 @@ class PluginPlatform
     public function search(string $query = '', int $page = 1, int $perPage = 20): array
     {
         if (!$this->isEnabled()) {
-            // Return demo content if not enabled/configured for now
-            return [
-                'success' => true,
-                'plugins' => $this->getDemoPlugins($query),
-                'total' => count($this->getDemoPlugins($query)),
-                'page' => $page,
-                'per_page' => $perPage,
-            ];
+            // An unconfigured marketplace must not answer with a catalogue. It
+            // used to hand back fabricated demo plugins with success: true, so an
+            // installation that operates no marketplace (decision 0006) still
+            // listed "SEO Optimizer" and friends as if they were installable.
+            return ['success' => false, 'error' => 'Plugin platform is not configured or disabled.'];
         }
 
         // Clamp pagination values
@@ -129,50 +126,6 @@ class PluginPlatform
     }
 
     /**
-     * Return a set of demo plugins for development and testing.
-     */
-    private function getDemoPlugins(string $query = ''): array
-    {
-        $demo = [
-            [
-                'slug' => 'seo-optimizer',
-                'name' => 'SEO Optimizer',
-                'version' => '1.0.0',
-                'description' => 'Enhances your site SEO with automatic meta tags and sitemaps.',
-                'author' => 'Gestalt Team',
-                'category' => 'Marketing',
-                'icon' => 'search',
-            ],
-            [
-                'slug' => 'advanced-forms',
-                'name' => 'Advanced Forms',
-                'version' => '2.1.0',
-                'description' => 'Create complex contact forms with validation and email routing.',
-                'author' => 'FormMaster',
-                'category' => 'Utility',
-                'icon' => 'file-text',
-            ],
-            [
-                'slug' => 'image-optimizer',
-                'name' => 'Image Optimizer',
-                'version' => '0.9.5',
-                'description' => 'Automatically compresses images on upload to improve page speed.',
-                'author' => 'Speedy',
-                'category' => 'Performance',
-                'icon' => 'image',
-            ],
-        ];
-
-        if (empty($query)) {
-            return $demo;
-        }
-
-        return array_values(array_filter($demo, fn($p) => 
-            stripos($p['name'], $query) !== false || stripos($p['description'], $query) !== false
-        ));
-    }
-
-    /**
      * Get detailed information for a specific plugin from the marketplace.
      *
      * @param string $slug Plugin slug.
@@ -181,20 +134,7 @@ class PluginPlatform
     public function getPluginInfo(string $slug): array
     {
         if (!$this->isEnabled()) {
-            // Return demo info if not enabled/configured for now
-            $demo = $this->getDemoPlugins();
-            foreach ($demo as $plugin) {
-                if ($plugin['slug'] === $slug) {
-                    return [
-                        'success' => true,
-                        'info' => $plugin,
-                        'installed' => false,
-                        'installed_version' => null,
-                        'needs_update' => false,
-                    ];
-                }
-            }
-            return ['success' => false, 'error' => 'Plugin not found in demo content.'];
+            return ['success' => false, 'error' => 'Plugin platform is not configured or disabled.'];
         }
 
         // Validate slug format (kebab-case)

@@ -66,16 +66,21 @@ test.describe("Plugins", () => {
 		).toHaveCount(0);
 	});
 
-	test.fixme("the marketplace endpoint stays disabled, per decision 0006", async ({
+	test("the marketplace endpoint stays disabled, per decision 0006", async ({
 		api,
 	}) => {
-		// Finding: /api/plugins/marketplace.php answers 200 with a demo catalogue
-		// ({"success":true,"plugins":[{"slug":"seo-optimizer",…}]}) even though
-		// .agent/decisions/0006 states the marketplace endpoints must stay
-		// disabled by default. The panel does not link to it, but the endpoint is
-		// reachable for every admin session.
+		// cms.gestalt operates no marketplace (.agent/decisions/0006). The
+		// endpoints stay in the code but have to refuse unless an operator turns
+		// them on: they used to answer 200 with a fabricated catalogue
+		// ({"success":true,"plugins":[{"slug":"seo-optimizer",…}]}), which looks
+		// exactly like a store that exists.
 		const res = await api.get("/api/plugins/marketplace.php");
+		expect(res.status, JSON.stringify(res.body)).toBe(503);
 		expect(res.body.success, JSON.stringify(res.body)).toBe(false);
+		expect(res.body, "no catalogue may be handed out").not.toHaveProperty("plugins");
+
+		const show = await api.get("/api/plugins/marketplace-show.php?slug=seo-optimizer");
+		expect(show.status, JSON.stringify(show.body)).toBe(503);
 	});
 });
 

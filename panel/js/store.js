@@ -7,9 +7,7 @@ class Store {
 		this.state = {
 			user: null,
 			role:
-				typeof window !== "undefined" && window.cms_role
-					? window.cms_role
-					: "user",
+				typeof window !== "undefined" && window.cms_role ? window.cms_role : "user",
 			theme: "auto",
 			pages: [],
 			currentPage: null,
@@ -551,10 +549,7 @@ class Store {
 		this.update({ loading: true, error: null });
 
 		try {
-			const res = await api.getEntries(
-				collectionName,
-				this.state.currentLocale,
-			);
+			const res = await api.getEntries(collectionName, this.state.currentLocale);
 			if (res.success) {
 				this.update({
 					entries: res.data?.entries || [],
@@ -985,11 +980,7 @@ class Store {
 		this.update({ loading: true, error: null });
 
 		try {
-			const res = await api.restoreRevision(
-				collectionName,
-				entryId,
-				revisionId,
-			);
+			const res = await api.restoreRevision(collectionName, entryId, revisionId);
 			if (res.success) {
 				await this.loadEntry(collectionName, entryId);
 				await this.loadRevisions(collectionName, entryId);
@@ -1165,10 +1156,7 @@ class Store {
 		this.notify();
 
 		// If we have an active route handler, trigger a refresh via router
-		if (
-			typeof router !== "undefined" &&
-			typeof router.refresh === "function"
-		) {
+		if (typeof router !== "undefined" && typeof router.refresh === "function") {
 			await router.refresh();
 		}
 
@@ -1209,11 +1197,7 @@ class Store {
 				return { success: false, message: res.message || "Unknown error" };
 			}
 
-			const res = await api.translateEntry(
-				collectionName,
-				entryId,
-				targetLocale,
-			);
+			const res = await api.translateEntry(collectionName, entryId, targetLocale);
 			if (res.success) {
 				await this.loadCollection(collectionName);
 				this.set("loading", false);

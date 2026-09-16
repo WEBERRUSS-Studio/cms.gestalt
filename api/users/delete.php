@@ -60,46 +60,49 @@ if ($username === $currentUsername) {
 }
 
 try {
-    $config = (include SITE_DIR . '/config.php');
-    $users  = $config['users'] ?? [];
+    // Read-modify-write under a lock — see withSiteConfigLock(): a concurrent
+    // create or update used to be overwritten here without any error surfacing.
+    $saved = withSiteConfigLock(function (array &$config) use ($username) {
+        $users  = $config['users'] ?? [];
 
-    $found = false;
-    $newUsers = [];
-    foreach ($users as $user) {
-        if (($user['username'] ?? '') === $username) {
-            $found = true;
-            continue;
+        $found = false;
+        $newUsers = [];
+        foreach ($users as $user) {
+            if (($user['username'] ?? '') === $username) {
+                $found = true;
+                continue;
+            }
+            $newUsers[] = $user;
         }
-        $newUsers[] = $user;
-    }
 
-    if (!$found) {
-        http_response_code(404);
-        echo json_encode(['success' => false, 'message' => 'User not found.']);
-        exit;
-    }
-
-    // Prevent removing the last admin
-    $adminCount = 0;
-    foreach ($newUsers as $u) {
-        if (($u['role'] ?? 'user') === 'admin') {
-            $adminCount++;
+        if (!$found) {
+            http_response_code(404);
+            echo json_encode(['success' => false, 'message' => 'User not found.']);
+            exit;
         }
-    }
-    if ($adminCount === 0) {
-        http_response_code(400);
-        echo json_encode([
-            'success' => false,
-            'message' => 'Cannot delete the last admin user.',
-        ]);
-        exit;
-    }
 
-    $config['users'] = $newUsers;
+        // Prevent removing the last admin
+        $adminCount = 0;
+        foreach ($newUsers as $u) {
+            if (($u['role'] ?? 'user') === 'admin') {
+                $adminCount++;
+            }
+        }
+        if ($adminCount === 0) {
+            http_response_code(400);
+            echo json_encode([
+                'success' => false,
+                'message' => 'Cannot delete the last admin user.',
+            ]);
+            exit;
+        }
 
-    $phpContent = "<?php\n\nreturn " . var_export($config, true) . ";\n";
+        $config['users'] = $newUsers;
 
-    if (atomicFilePutContents(SITE_DIR . '/config.php', $phpContent) === false) {
+        return true;
+    });
+
+    if ($saved === false) {
         http_response_code(500);
         echo json_encode(['success' => false, 'message' => 'Failed to save configuration.']);
         exit;

@@ -162,16 +162,40 @@ test.describe("Trash", () => {
 		expect(items === 0 ? empty >= 1 : true).toBe(true);
 	});
 
-	test.fixme("a trashed entry can be restored", async ({ page }) => {
-		// Blocked by the hard-delete finding of 2026-09-15: entries never reach
-		// the trash (see the note in 30-entries.spec.js), so the restore flow
-		// cannot be exercised end to end yet.
+	test("a trashed entry can be restored", async ({ page, api }) => {
+		// Self-contained on purpose: relying on whatever an earlier spec happened
+		// to leave in the trash made this depend on file order.
+		const title = panel.unique("E2E Wiederherstellung");
+		const created = await api.post("/api/entries/create.php", {
+			collection: "news",
+			title,
+			status: "draft",
+		});
+		expect(created.body.success, JSON.stringify(created.body)).toBe(true);
+		// jsonApiSuccess() wraps its payload, so the entry arrives under data.data.
+		const entryId = created.body.data?.data?.id;
+		expect(entryId, "the endpoint reports the new entry id").toBeTruthy();
+		const trashSlug = entryId.replace(/^\d{4}-\d{2}-\d{2}\./, "");
+
+		const trashed = await api.del("/api/entries/delete.php", {
+			collection: "news",
+			entryId,
+		});
+		expect(trashed.body.success, JSON.stringify(trashed.body)).toBe(true);
+		expect(trashed.body.data.trashed, "news declares softDeletes").toBe(true);
+
 		await panel.goto(page, "#/trash");
-		await expect(page.locator(".trash-item").first()).toBeVisible();
-		await page
-			.locator(".trash-item [data-action='restoreTrashItem']")
-			.first()
-			.click();
+		const item = page.locator(`.trash-item[data-slug="${trashSlug}"]`);
+		await expect(item).toBeVisible({ timeout: 15000 });
+		// restoreTrashItem asks for confirmation first — the toast only arrives
+		// once that dialog is answered.
+		await item.locator("[data-action='restoreTrashItem']").click();
+		await panel.confirmDialog(page, true);
 		await panel.waitForToast(page);
+
+		// Asserted in the trash, not the entry list: that list is served from a
+		// cache the entry endpoints never invalidate (finding §3.10).
+		await panel.goto(page, "#/trash");
+		await expect(item).toHaveCount(0);
 	});
 });

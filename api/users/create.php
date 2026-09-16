@@ -1,6 +1,11 @@
 <?php
 
 declare(strict_types=1);
+use gestalt\Auth;
+use gestalt\Csrf;
+use gestalt\RateLimiter;
+use gestalt\Request;
+use gestalt\Sanitizer;
 
 /**
  * gestalt - API Users Create
@@ -59,35 +64,45 @@ if ($password === '' || strlen($password) < 4) {
 }
 
 try {
-    $config = (include SITE_DIR . '/config.php');
-    $users  = $config['users'] ?? [];
+    // The whole read-modify-write runs under a lock: config.php is rewritten by
+    // rename, so without one two concurrent requests both start from the same
+    // list and the later write silently drops the other account — the endpoint
+    // then answers "created successfully" for a user that is not there.
+    $conflict = false;
+    $created = withSiteConfigLock(function (array &$config) use ($username, $password, $email, $role, &$conflict) {
+        $users = $config['users'] ?? [];
 
-    // Check unique username
-    foreach ($users as $existing) {
-        if (($existing['username'] ?? '') === $username) {
-            http_response_code(409);
-            echo json_encode([
-                'success' => false,
-                'message' => 'A user with this username already exists.',
-                'errors'  => ['username' => 'Username already taken.'],
-            ]);
-            exit;
+        foreach ($users as $existing) {
+            if (($existing['username'] ?? '') === $username) {
+                $conflict = true;
+
+                return false;   // nothing to write
+            }
         }
+
+        $users[] = [
+            'username' => $username,
+            'password' => Auth::hash($password),
+            'email'    => $email,
+            'role'     => $role,
+            'enabled'  => true,
+        ];
+        $config['users'] = $users;
+
+        return true;
+    });
+
+    if ($conflict) {
+        http_response_code(409);
+        echo json_encode([
+            'success' => false,
+            'message' => 'A user with this username already exists.',
+            'errors'  => ['username' => 'Username already taken.'],
+        ]);
+        exit;
     }
 
-    $users[] = [
-        'username' => $username,
-        'password' => Auth::hash($password),
-        'email'    => $email,
-        'role'     => $role,
-        'enabled'  => true,
-    ];
-
-    $config['users'] = $users;
-
-    $phpContent = "<?php\n\nreturn " . var_export($config, true) . ";\n";
-
-    if (atomicFilePutContents(SITE_DIR . '/config.php', $phpContent) === false) {
+    if ($created === false) {
         http_response_code(500);
         echo json_encode(['success' => false, 'message' => 'Failed to save configuration.']);
         exit;

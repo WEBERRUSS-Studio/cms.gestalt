@@ -342,14 +342,10 @@
 
 	// ── Dashboard ─────────────────────────────────────────────
 
-	// `page` is the requested activity page — read on the next line. A linter
-	// flagged it as unused because it is only ever re-assigned here.
-	function renderDashboard(data, page) {
+	function renderDashboard(data) {
 		const activities = data?.activities || [];
 		const pagination = data?.pagination || {};
 		const stats = data?.stats || {};
-		page = page || 1;
-
 		const totalPages = pagination.total_pages || 1;
 		const currentPage = pagination.current_page || 1;
 
@@ -450,7 +446,7 @@
 		showLoading();
 		try {
 			const res = await api.getActivityLog(page);
-			if (res.success) renderDashboard(res.data, page);
+			if (res.success) renderDashboard(res.data);
 		} catch (err) {
 			console.error("Dashboard error:", err);
 		} finally {
@@ -2870,7 +2866,9 @@
 		let activeIdx = 0;
 		const setActive = (i) => {
 			activeIdx = (i + items.length) % items.length;
-			items.forEach((el, n) => el.classList.toggle("active", n === activeIdx));
+			items.forEach((el, n) => {
+				el.classList.toggle("active", n === activeIdx);
+			});
 			items[activeIdx].scrollIntoView({ block: "nearest" });
 		};
 		setActive(0);
@@ -2946,7 +2944,9 @@
 		btn
 			?.closest(".block-inline-level-bar")
 			?.querySelectorAll("button")
-			?.forEach((b) => b.classList.toggle("active", b === btn));
+			?.forEach((b) => {
+				b.classList.toggle("active", b === btn);
+			});
 		input?.focus();
 		// Trigger preview + autosave
 		const editorKey =
@@ -2969,7 +2969,9 @@
 		btn
 			?.closest(".block-inline-callout-types")
 			?.querySelectorAll("button")
-			?.forEach((b) => b.classList.toggle("active", b === btn));
+			?.forEach((b) => {
+				b.classList.toggle("active", b === btn);
+			});
 		// Trigger preview update
 		const editorKey =
 			container.closest("[data-editor-key]")?.dataset.editorKey || "__page__";
@@ -3015,7 +3017,9 @@
 		btn
 			?.closest(".preview-width-toggles")
 			?.querySelectorAll(".preview-width-btn")
-			?.forEach((b) => b.classList.toggle("active", b === btn));
+			?.forEach((b) => {
+				b.classList.toggle("active", b === btn);
+			});
 	};
 
 	// ── Autosave ──────────────────────────────────────────────────────────────
@@ -4998,8 +5002,7 @@
 			}
 
 			case "select": {
-				const selectOptions = (schema.options || [])
-					.map(
+				const selectOptions = fieldOptionRows(schema.options).map(
 						(opt) =>
 							`<option value="${escapeHtml(opt.value)}" ${value === opt.value ? "selected" : ""}>${escapeHtml(opt.label)}</option>`,
 					)
@@ -5010,8 +5013,7 @@
 
 			case "multiselect": {
 				const multiValues = Array.isArray(value) ? value : [];
-				const multiOptions = (schema.options || [])
-					.map(
+				const multiOptions = fieldOptionRows(schema.options).map(
 						(opt) =>
 							`<option value="${escapeHtml(opt.value)}" ${multiValues.includes(opt.value) ? "selected" : ""}>${escapeHtml(opt.label)}</option>`,
 					)
@@ -6447,7 +6449,7 @@
 		let typeSpecificHtml = "";
 
 		if (["select", "multiselect"].includes(field.type)) {
-			const options = field.options || [];
+			const options = fieldOptionRows(field.options);
 			typeSpecificHtml = `
                 <div class="config-section">
                     <h4>Options</h4>
@@ -7017,6 +7019,31 @@
 	 * Save the blueprint to the server.
 	 */
 
+
+	/**
+	 * The option rows a select-like field renders, whatever shape the blueprint
+	 * stored. A hand-authored _config.yml keeps {value: label} maps while the
+	 * blueprint editor works with {value, label} rows — and every renderer here
+	 * assumed the row form, so previewing a blueprint with select options threw
+	 * "(schema.options || []).map is not a function".
+	 */
+	function fieldOptionRows(options) {
+		if (!options) {
+			return [];
+		}
+		if (Array.isArray(options)) {
+			return options.map((opt) => {
+				const isRow = opt !== null && typeof opt === "object";
+				const value = isRow ? (opt.value ?? "") : String(opt);
+				const label = isRow ? (opt.label ?? opt.value ?? "") : String(opt);
+				return { value, label };
+			});
+		}
+		return Object.entries(options).map(([value, label]) => ({
+			value,
+			label: label ?? value,
+		}));
+	}
 	/**
 	 * Normalize a field's options into the {value: label} map the blueprint
 	 * stores. Accepts the stored map as well as the editor's list of rows;
@@ -7124,7 +7151,7 @@
 				width: field.width || "100%",
 				readonly: false,
 				default: field.default,
-				options: field.options || [],
+				options: fieldOptionRows(field.options),
 			};
 		}
 
@@ -9922,99 +9949,72 @@
 			router.navigate("/dashboard");
 		});
 
-		router.register("/dashboard", async () => {
-			setActiveNav("dashboard");
-			pageTitle.textContent = i18n.t("page.dashboard");
-			setBreadcrumbs([{ label: i18n.t("page.dashboard") }]);
-			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.dashboard_welcome", { username: window.cms_username })}</div>`;
-		});
-
 		router.register("/change-password", window.renderChangePasswordPage);
 
-		router.register("/blueprints", async () => {
-			setActiveNav("blueprints");
-			pageTitle.textContent = i18n.t("page.blueprints");
-			setBreadcrumbs([{ label: i18n.t("page.blueprints") }]);
-			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.blueprints_desc")}</div>`;
-		});
-
-		router.register("/users", async () => {
-			setActiveNav("users");
-			pageTitle.textContent = i18n.t("page.users");
-			setBreadcrumbs([{ label: i18n.t("page.users") }]);
-			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.users_desc")}</div>`;
-		});
-
+		// Pages. Every other entry in this block was a placeholder sitting behind a
+		// real handler registered earlier (so it never ran) — except this one: the
+		// sidebar's "Pages" link led to an informational alert instead of the
+		// site's pages, even though store.loadPages() had the data all along.
 		router.register("/pages", async () => {
+			if (!store.can("page.view")) {
+				pageTitle.textContent = i18n.t("page.access_denied");
+				safeText(contentArea, i18n.t("page.access_denied") + ".", "text-center");
+				return;
+			}
 			setActiveNav("pages");
 			pageTitle.textContent = i18n.t("page.pages");
 			setBreadcrumbs([{ label: i18n.t("page.pages") }]);
-			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.pages_desc")}</div>`;
-		});
+			await store.loadPages();
 
-		router.register("/pages/create", async () => {
-			setActiveNav("pages");
-			pageTitle.textContent = i18n.t("page.create_page");
-			setBreadcrumbs([
-				{ label: i18n.t("page.pages"), url: "#/pages" },
-				{ label: i18n.t("page.create_page") },
-			]);
-			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.create_page_desc")}</div>`;
-		});
+			const pages = store.get("pages") || [];
+			const rows = pages
+				.map((page) => {
+					const title = page.content?.title || page.title || page.slug || "—";
+					const locales = Object.entries(page.translations || {})
+						.filter(([, info]) => info?.exists)
+						.map(([code]) => code);
+					const href = `/pages/${encodeURIComponent(page.slug)}`;
+					return `
+                        <tr>
+                            <td><a href="#${href}">${escapeHtml(title)}</a></td>
+                            <td>${escapeHtml(page.template || "default")}</td>
+                            <td>${escapeHtml(locales.join(", ") || page.locale || "—")}</td>
+                            <td class="text-right">
+                                <button class="btn btn-sm btn-outline" data-action="router.navigate" data-params='{"url":"${href}"}'>${escapeHtml(i18n.t("action.edit"))}</button>
+                            </td>
+                        </tr>`;
+				})
+				.join("");
 
-		router.register("/pages/translations", async () => {
-			setActiveNav("pages");
-			pageTitle.textContent = i18n.t("page.translations");
-			setBreadcrumbs([
-				{ label: i18n.t("page.pages"), url: "#/pages" },
-				{ label: i18n.t("page.translations") },
-			]);
-			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.translations_desc")}</div>`;
-		});
+			const table = `
+                <div class="table-scroll-wrapper">
+                    <table class="page-table">
+                        <thead>
+                            <tr>
+                                <th style="width:40%">${escapeHtml(i18n.t("table.title"))}</th>
+                                <th style="width:160px">${escapeHtml(i18n.t("table.template"))}</th>
+                                <th style="width:160px">${escapeHtml(i18n.t("table.locales"))}</th>
+                                <th class="text-right" style="width:120px">${escapeHtml(i18n.t("table.actions"))}</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rows}</tbody>
+                    </table>
+                </div>`;
 
-		router.register("/pages/:slug", async ({ slug }) => {
-			setActiveNav("pages");
-			pageTitle.textContent = i18n.t("page.edit_page");
-			setBreadcrumbs([
-				{ label: i18n.t("page.pages"), url: "#/pages" },
-				{ label: slug },
-			]);
-			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.edit_page_desc", { slug })}</div>`;
-		});
-
-		router.register("/files", async () => {
-			setActiveNav("files");
-			pageTitle.textContent = i18n.t("page.files");
-			setBreadcrumbs([{ label: i18n.t("page.files") }]);
-			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.files_desc")}</div>`;
-		});
-
-		router.register("/trash", async () => {
-			setActiveNav("trash");
-			pageTitle.textContent = i18n.t("page.trash");
-			setBreadcrumbs([{ label: i18n.t("page.trash") }]);
-			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.trash_desc")}</div>`;
-		});
-
-		router.register("/site", async () => {
-			setActiveNav("site");
-			pageTitle.textContent = i18n.t("page.site_settings");
-			setBreadcrumbs([{ label: i18n.t("page.site_settings") }]);
-			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.site_settings_desc")}</div>`;
-		});
-
-		router.register("/plugins", async () => {
-			setActiveNav("plugins");
-			pageTitle.textContent = i18n.t("page.plugins");
-			setBreadcrumbs([{ label: i18n.t("page.plugins") }]);
-			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.plugins_desc")}</div>`;
-		});
-
-		router.register("/updates", async () => {
-			setActiveNav("updates");
-			pageTitle.textContent = i18n.t("page.updates");
-			setBreadcrumbs([{ label: i18n.t("page.updates") }]);
-			contentArea.innerHTML = `<div class="alert alert-info">${i18n.t("page.updates_desc")}</div>`;
+			safeRender(
+				contentArea,
+				`
+                <div class="page-list-header">
+                    <h3>${escapeHtml(i18n.t("page.pages"))} (${pages.length})</h3>
+                    <button class="btn btn-primary" data-action="router.navigate" data-params='{"url":"/pages/create"}'>${escapeHtml(i18n.t("page.create_page"))}</button>
+                </div>
+                ${
+																										pages.length === 0
+                    ? `<div class="alert alert-info">${escapeHtml(i18n.t("page.pages_desc"))}</div>`
+                    : table
+                }
+            `,
+			);
 		});
 
 		// Initial route is handled after translations load (in init())

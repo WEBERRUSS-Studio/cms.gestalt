@@ -24,11 +24,15 @@ describe("Store", () => {
 	// became three on the next read.
 	test("updateCollectionBlueprint saves through the blueprint endpoint", async () => {
 		global.api.updateBlueprint = jest.fn().mockResolvedValue({ success: true });
-		global.api.updateCollectionBlueprint = jest.fn().mockResolvedValue({ success: true });
+		global.api.updateCollectionBlueprint = jest
+			.fn()
+			.mockResolvedValue({ success: true });
 		global.api.loadCollection = jest.fn().mockResolvedValue([]);
 		store.loadCollection = jest.fn().mockResolvedValue([]);
 
-		await store.updateCollectionBlueprint("team", { fields: { title: { type: "text" } } });
+		await store.updateCollectionBlueprint("team", {
+			fields: { title: { type: "text" } },
+		});
 
 		expect(global.api.updateBlueprint).toHaveBeenCalledWith("team", {
 			fields: { title: { type: "text" } },
@@ -58,9 +62,7 @@ describe("Store", () => {
 
 	test("get returns state value", () => {
 		// Note: role may be 'admin' if window.cms_role is set in setup.js
-		expect(["user", "admin", "redakteur", "editor"]).toContain(
-			store.get("role"),
-		);
+		expect(["user", "admin", "redakteur", "editor"]).toContain(store.get("role"));
 	});
 
 	test("get returns entire state when key is falsy", () => {
