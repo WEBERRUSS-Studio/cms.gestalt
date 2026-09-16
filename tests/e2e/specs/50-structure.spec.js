@@ -61,10 +61,9 @@ test.describe("Blueprints", () => {
 		await page.click("#add-field-btn");
 		await expect(page.locator("#field-type-modal")).toBeVisible();
 		// The modal's first button is the close "×" — pick a type by its label.
-		await page
-			.locator('#field-type-modal .field-type-option', { hasText: /^Text/ })
-			.first()
-			.click();
+		// The option's textContent starts with newlines, so a text filter is
+		// brittle; the type is carried in data-params.
+		await page.click('#field-type-modal .field-type-option[data-params=\'{"raw":"text"}\']');
 
 		const name = panel.unique("e2e_feld");
 		const nameInput = page.locator('input[placeholder="field-name"]').last();

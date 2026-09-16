@@ -9417,7 +9417,9 @@
 			}
 			if (e.key === "Escape" && document.activeElement === searchInput) {
 				searchInput.blur();
-				searchResults.style.display = "none";
+				// class only: an inline display would outlive is-hidden being
+				// removed and hide the dropdown for the rest of the session.
+				searchResults.classList.add("is-hidden");
 			}
 			// Navigate results with arrow keys
 			if (document.activeElement === searchInput) {
@@ -9447,7 +9449,9 @@
 
 			clearTimeout(searchTimeout);
 			if (query.length < 2) {
-				searchResults.style.display = "none";
+				// class only: an inline display would outlive is-hidden being
+				// removed and hide the dropdown for the rest of the session.
+				searchResults.classList.add("is-hidden");
 				return;
 			}
 

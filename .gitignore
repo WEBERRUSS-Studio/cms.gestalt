@@ -93,3 +93,6 @@ playwright-report/
 
 # Playwright E2E run artifacts (tests/e2e/)
 tests/e2e/.e2e-artifacts/
+
+# Local API token store (contains hashes) — never commit
+content/api_tokens.json

@@ -1,10 +1,12 @@
 /**
- * Usage scenario: files — list, search, upload, rename, folders.
+ * Usage scenario: files — list, search, upload, rename, folders, trash.
  *
  * Contracts read from the endpoints: delete takes `_filename`, rename takes
- * `oldName`/`newName`, folders take `name`/`subdir`, folder-delete takes
- * `path`. Uploaded names get a unique suffix from the server, so assertions
- * match by prefix instead of by exact filename.
+ * `oldName`/`newName`, folder create takes `name`/`subdir`, folder delete takes
+ * `path`; folders are listed by /api/files/index.php (folders.php answers GET
+ * with "Method not allowed"). Uploaded names get a unique suffix from the
+ * server, so assertions match by prefix. The file filter hides rows instead of
+ * removing them, so visible rows are counted with `:visible`.
  */
 
 const fs = require("fs");
@@ -17,9 +19,9 @@ const cfg = require("../lib/config");
 const FIXTURE_SVG = cfg.FIXTURE_FILE;
 const FIXTURE_TXT = "e2e-notiz.txt";
 
-/** Rows expose their actions; counting those is the stable way to count rows. */
+/** Rows are .file-item; the action buttons exist once per visible row. */
 function fileRows(page) {
-	return page.locator("#content-area [data-action='deleteFile']");
+	return page.locator("#content-area .file-item:visible");
 }
 
 /** Small SVG on disk so the browser can send it as an upload. */
@@ -43,14 +45,9 @@ test.describe("Files", () => {
 		await panel.goto(page, "#/files");
 		const before = await fileRows(page).count();
 		await page.fill("#file-search-input", "notiz");
-		await page.waitForFunction(
-			(total) =>
-				document.querySelectorAll("#content-area [data-action='deleteFile']")
-					.length < total,
-			before,
-			{ timeout: 15000 },
-		);
-		expect(await fileRows(page).count()).toBeLessThan(before);
+		await expect
+			.poll(async () => fileRows(page).count(), { timeout: 15000 })
+			.toBeLessThan(before);
 		await expect(page.locator("#content-area")).toContainText(FIXTURE_TXT);
 	});
 
@@ -92,11 +89,9 @@ test.describe("Files", () => {
 
 	test("rename through the inline editor", async ({ page, api, sweep }) => {
 		await panel.goto(page, "#/files");
-		const row = page
-			.locator("#content-area .file-item", { hasText: FIXTURE_TXT })
-			.first();
+		const row = page.locator("#content-area .file-item").filter({ hasText: FIXTURE_TXT }).first();
 		await row.locator('[data-action="startRename"]').click();
-		const input = row.locator("input");
+		const input = page.locator(".rename-input");
 		await expect(input).toBeVisible();
 		await input.fill("e2e-umbenannt.txt");
 		await page.click('[data-action="confirmRename"]');
@@ -129,8 +124,8 @@ test.describe("Files", () => {
 			});
 		});
 
-		const listed = await api.get("/api/files/folders.php");
-		expect(JSON.stringify(listed.body)).toContain(folder);
+		const listed = await api.get("/api/files/index.php");
+		expect(JSON.stringify(listed.body), "folder shows up in the listing").toContain(folder);
 
 		await panel.goto(page, "#/files");
 		await expect(page.locator("#content-area")).toContainText(folder);

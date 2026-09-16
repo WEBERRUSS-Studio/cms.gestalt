@@ -1,5 +1,9 @@
 /**
  * Usage scenario: pages — open the editor, create, edit, translate, delete.
+ *
+ * Contract worth knowing: the panel prefixes delete payloads with an underscore
+ * (pages/delete.php reads `_slug`, files/delete.php reads `_filename`), while
+ * create/update take plain field names.
  */
 
 const { test, expect } = require("../fixtures");
@@ -41,7 +45,7 @@ test.describe("Pages", () => {
 		});
 		expect(created.status, JSON.stringify(created.body)).toBeLessThan(400);
 		sweep.push(async () => {
-			await api.del("/api/pages/delete.php", { slug });
+			await api.del("/api/pages/delete.php", { _slug: slug });
 		});
 
 		await panel.goto(page, `#/pages/${slug}`);
@@ -67,7 +71,7 @@ test.describe("Pages", () => {
 			).status,
 		).toBeLessThan(400);
 
-		const deleted = await api.del("/api/pages/delete.php", { slug });
+		const deleted = await api.del("/api/pages/delete.php", { _slug: slug });
 		expect(deleted.body.success, JSON.stringify(deleted.body)).toBe(true);
 
 		const list = await api.get("/api/pages/index.php");
@@ -82,7 +86,7 @@ test.describe("Pages", () => {
 			template: "default",
 		});
 		sweep.push(async () => {
-			await api.del("/api/pages/delete.php", { slug: traversalSlug });
+			await api.del("/api/pages/delete.php", { _slug: traversalSlug });
 		});
 
 		// Expected: rejected, or normalised to a slug inside content/ — but
@@ -118,7 +122,7 @@ test.describe("Pages", () => {
 			).status,
 		).toBeLessThan(400);
 		sweep.push(async () => {
-			await api.del("/api/pages/delete.php", { slug });
+			await api.del("/api/pages/delete.php", { _slug: slug });
 		});
 
 		const translated = await api.post("/api/pages/translate.php", {
@@ -147,7 +151,7 @@ test.describe("Pages", () => {
 
 		const show = await api.get(`/api/pages/show.php?slug=${slug}`);
 		expect(show.body.data.content.title ?? show.body.data.title).toBe("Sauber");
-		await api.del("/api/pages/delete.php", { slug });
+		await api.del("/api/pages/delete.php", { _slug: slug });
 	});
 
 	test("the frontend renders the page route of the stock", async ({ page }) => {

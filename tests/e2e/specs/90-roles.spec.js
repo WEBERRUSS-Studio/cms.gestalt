@@ -1,14 +1,14 @@
 /**
- * Nutzungszenario: Rollen und Rechte im Panelalltag.
+ * Usage scenario: roles and permissions in day-to-day panel work.
  *
- * cms.gestalt kennt vier Rollen (core/security/auth.php):
- *   admin       — alles inkl. Struktur, Einstellungen, Benutzer
- *   redakteur   — volle Content-Kontrolle, keine Struktur
- *   autor       — anlegen und ändern, nichts löschen
- *   mitarbeiter — nur ansehen
+ * cms.gestalt knows four roles (core/security/auth.php):
+ *   admin       — everything, including structure, settings and users
+ *   redakteur   — full control over content, no structure changes
+ *   autor       — creates and edits, never deletes
+ *   mitarbeiter — read only
  *
- * Geprüft wird jeweils: Sidebar, Route, UI-Aktion und — entscheidend — der
- * API-Pfad, denn die UI ist nur die Empfehlung, der Server ist die Grenze.
+ * Checked per role: sidebar, route, and — decisively — the API path, because
+ * the UI is only a recommendation while the server is the boundary.
  */
 
 const { test, expect } = require("../fixtures");
@@ -18,90 +18,53 @@ const cfg = require("../lib/config");
 const { withToken } = require("../lib/api");
 const { PANEL_ROLES } = require("../lib/users");
 
-/** Was welche Rolle in der Sidebar sehen darf. */
+/** Which sidebar entries each role may see. */
 const NAV_MATRIX = {
-	admin: [
-		"pages",
-		"collections",
-		"files",
-		"trash",
-		"blueprints",
-		"site",
-		"plugins",
-		"users",
-		"api-tokens",
-	],
+	admin: ["pages", "collections", "files", "trash", "blueprints", "site", "plugins", "users", "api-tokens"],
 	redakteur: ["pages", "collections", "files", "trash"],
 	autor: ["pages", "collections"],
 	mitarbeiter: ["pages", "collections"],
 };
 
-/** Routes, die eine bestimmte Berechtigung brauchen. */
+/** Routes that require a specific permission. */
 const ROUTE_MATRIX = [
 	{ route: "#/users", permission: "user.manage", allowed: ["admin"] },
 	{ route: "#/site", permission: "site.settings", allowed: ["admin"] },
 	{ route: "#/blueprints", permission: "collection.edit", allowed: ["admin"] },
 	{ route: "#/trash", permission: "file.edit", allowed: ["admin", "redakteur"] },
-	{
-		route: "#/files",
-		permission: "file.view",
-		allowed: ["admin", "redakteur", "autor", "mitarbeiter"],
-	},
+	{ route: "#/files", permission: "file.view", allowed: ["admin", "redakteur", "autor", "mitarbeiter"] },
 ];
 
+const ADMIN_ONLY_LINKS = ["blueprints", "site", "users", "api-tokens", "plugins"];
+
 for (const role of PANEL_ROLES) {
-	test.describe(`Rolle ${role}`, () => {
-		test("Sidebar zeigt genau die erlaubten Bereiche", async ({
-			browser,
-			probe,
-		}) => {
+	test.describe(`Role ${role}`, () => {
+		test("the sidebar shows exactly the allowed sections", async ({ browser, probe }) => {
 			const { context, page } = await panel.openAs(browser, role);
 			probe.attach(page);
 			await panel.goto(page, "#/dashboard");
 			for (const route of NAV_MATRIX[role]) {
-				await expect(
-					panel.navLink(page, route),
-					`Link ${route} sichtbar`,
-				).toBeVisible();
+				await expect(panel.navLink(page, route), `link ${route} visible`).toBeVisible();
 			}
-			for (const hidden of [
-				"blueprints",
-				"site",
-				"users",
-				"api-tokens",
-				"plugins",
-			]) {
+			for (const hidden of ADMIN_ONLY_LINKS) {
 				if (!NAV_MATRIX[role].includes(hidden)) {
-					await expect(
-						panel.navLink(page, hidden),
-						`Link ${hidden} verborgen`,
-					).toHaveCount(0);
+					await expect(panel.navLink(page, hidden), `link ${hidden} hidden`).toHaveCount(0);
 				}
 			}
-			await expect(page.locator(".role-badge")).toContainText(
-				new RegExp(role, "i"),
-			);
+			await expect(page.locator(".role-badge")).toContainText(new RegExp(role, "i"));
 			await context.close();
 		});
 
 		for (const entry of ROUTE_MATRIX) {
-			test(`Route ${entry.route} verhält sich für ${role} korrekt`, async ({
-				browser,
-				probe,
-			}) => {
+			test(`route ${entry.route} behaves for ${role}`, async ({ browser, probe }) => {
 				const { context, page } = await panel.openAs(browser, role);
 				probe.attach(page);
 				await panel.goto(page, entry.route);
-				const denied = await page.locator("#content-area").innerText();
-				const allowed = entry.allowed.includes(role);
-				if (allowed) {
-					expect(denied).not.toMatch(
-						/access denied|keine Berechtigung|not permitted/i,
-					);
+				const body = await page.locator("#content-area").innerText();
+				if (entry.allowed.includes(role)) {
+					expect(body).not.toMatch(/access denied|not permitted|no permission/i);
 				} else {
-					expect(denied, `Zugriff verweigert für ${role}`).toMatch(
-						/denied|permission|Berechtigung|forbidden/i,
-					);
+					expect(body, `access refused for ${role}`).toMatch(/denied|permission|forbidden/i);
 				}
 				await context.close();
 			});
@@ -109,71 +72,23 @@ for (const role of PANEL_ROLES) {
 	});
 }
 
-test.describe("API-Grenzen je Rolle", () => {
+test.describe("API boundaries per role", () => {
 	const cases = [
-		{
-			role: "mitarbeiter",
-			method: "del",
-			url: "/api/entries/delete.php",
-			data: { collection: "news", id: "gibt-nicht" },
-			expected: [401, 403],
-		},
-		{
-			role: "autor",
-			method: "del",
-			url: "/api/entries/delete.php",
-			data: { collection: "news", id: "gibt-nicht" },
-			expected: [401, 403],
-		},
-		{
-			role: "autor",
-			method: "post",
-			url: "/api/collections/create.php",
-			data: { name: "e2e-falsch" },
-			expected: [400, 401, 403, 422],
-		},
-		{
-			role: "redakteur",
-			method: "post",
-			url: "/api/users/create.php",
-			data: {
-				username: "e2e-falsch",
-				password: "E2eFalsch!Passwort1",
-				role: "autor",
-			},
-			expected: [401, 403],
-		},
-		{
-			role: "redakteur",
-			method: "post",
-			url: "/api/site.php",
-			data: { settings: { title: "geht-nicht" } },
-			expected: [401, 403, 405],
-		},
-		{
-			role: "mitarbeiter",
-			method: "post",
-			url: "/api/entries/update.php",
-			data: { collection: "news", id: "x", fields: {} },
-			expected: [401, 403, 400],
-		},
+		{ role: "mitarbeiter", url: "/api/entries/delete.php", data: { collection: "news", _entryId: "does-not-exist" } },
+		{ role: "autor", url: "/api/entries/delete.php", data: { collection: "news", _entryId: "does-not-exist" } },
+		{ role: "autor", url: "/api/collections/create.php", data: { name: "e2e-forbidden" } },
+		{ role: "autor", url: "/api/files/delete.php", data: { _filename: "e2e-faechchen.svg" } },
+		{ role: "redakteur", url: "/api/users/create.php", data: { username: "e2e-forbidden", password: "E2eForbidden!Pass1", role: "autor" } },
+		{ role: "redakteur", url: "/api/site.php", data: { title: "forbidden" } },
+		{ role: "redakteur", url: "/api/collections/create.php", data: { name: "e2e-forbidden" } },
+		{ role: "mitarbeiter", url: "/api/entries/update.php", data: { collection: "news", entryId: "x", fields: {} } },
 	];
 
 	for (const item of cases) {
-		test(`${item.role}: ${item.method.toUpperCase()} ${item.url} wird abgewiesen`, async () => {
-			const ctx = await request.newContext({
-				baseURL: cfg.BASE_URL,
-				storageState: panel.stateFile(item.role),
-			});
-			const api = withToken(ctx);
-			const res =
-				item.method === "del"
-					? await api.del(item.url, item.data)
-					: await api.post(item.url, item.data);
-			expect(
-				item.expected,
-				`${item.method} ${item.url} → ${res.status} ${JSON.stringify(res.body)}`,
-			).toContain(res.status);
+		test(`${item.role} is refused on ${item.url}`, async () => {
+			const ctx = await request.newContext({ baseURL: cfg.BASE_URL, storageState: panel.stateFile(item.role) });
+			const res = await withToken(ctx).post(item.url, item.data);
+			expect([401, 403, 405], `${item.url} -> ${res.status} ${JSON.stringify(res.body)}`).toContain(res.status);
 			await ctx.dispose();
 		});
 	}
