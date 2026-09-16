@@ -1,6 +1,13 @@
 <?php
 
 declare(strict_types=1);
+use gestalt\Auth;
+use gestalt\Collection;
+use gestalt\Csrf;
+use gestalt\JsonResponse;
+use gestalt\RateLimiter;
+use gestalt\Request;
+use gestalt\Sanitizer;
 
 /**
  * gestalt - API Collections Update
@@ -107,26 +114,13 @@ $yaml .= "entryTemplate: " . $yamlEscape($config['entryTemplate']) . "\n";
 // Write blueprint section if blueprint JSON was provided
 if ($blueprint !== null) {
     $yaml .= "\nblueprint:\n";
+    // The field schema goes through the dumper the reader parses with. The loop
+    // that used to sit here wrote each field's properties at four spaces without
+    // ever writing the field name line, and turned option maps into lists — so
+    // saving a blueprint through this endpoint collapsed it (11 fields became 3)
+    // and dropped every option label.
     if (isset($blueprint['fields']) && is_array($blueprint['fields'])) {
-        $yaml .= "  fields:\n";
-        foreach ($blueprint['fields'] as $fieldName => $fieldConfig) {
-            if (is_array($fieldConfig)) {
-                foreach ($fieldConfig as $key => $val) {
-                    if (is_bool($val)) {
-                        $yaml .= "    " . $key . ": " . ($val ? 'true' : 'false') . "\n";
-                    } elseif (is_array($val)) {
-                        $yaml .= "    " . $key . ":\n";
-                        foreach ($val as $arrItem) {
-                            $yaml .= "      - " . $yamlEscape((string)$arrItem) . "\n";
-                        }
-                    } else {
-                        $yaml .= "    " . $key . ": " . $yamlEscape((string)$val) . "\n";
-                    }
-                }
-            } else {
-                $yaml .= "    " . $fieldName . ": " . $yamlEscape((string)$fieldConfig) . "\n";
-            }
-        }
+        $yaml .= \gestalt\utils\YamlParser::dumpBlueprint($blueprint['fields']);
     }
     // Write other blueprint sections (e.g., columns, sections)
     foreach ($blueprint as $sectionName => $sectionValue) {

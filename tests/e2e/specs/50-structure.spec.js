@@ -38,8 +38,7 @@ test.describe("Blueprints", () => {
 		expect(await page.locator(".blueprint-field-card").count()).toBe(fieldCount);
 	});
 
-	// Finding (2026-09-16): saving a blueprint is lossy — see the body.
-	test.fixme("adding a field raises the field count, restoring it lowers it", async ({
+	test("adding a field keeps the other fields, restoring undoes it", async ({
 		page,
 		api,
 		sweep,
@@ -58,14 +57,12 @@ test.describe("Blueprints", () => {
 			expect(restore.body.success, JSON.stringify(restore.body)).toBe(true);
 		});
 
-		// The editor is seeded with all 11 fields (api/collections/show.php and
-		// api/blueprints/show.php agree), but adding one and pressing Save
-		// Blueprint leaves 3 in _fields.yml: eight field definitions are dropped.
-		// Two defects on this path are already fixed — closeModal() only removed
-		// #create-page-modal (the type picker stayed and blocked the editor) and
-		// saveBlueprint() reassigned a const (pageerror, save did nothing). The
-		// loss itself is in the payload/dumper: YamlParser::dumpFields() skips
-		// every field whose config is not an array, which is where this resumes.
+		// Saving a blueprint used to be lossy. The editor posted the schema to
+		// collections/update.php, whose hand-rolled writer emitted each field's
+		// properties without ever writing the field name line, so the eleven
+		// fields collapsed to three and every option map turned into a list. The
+		// editor now goes through blueprints/update.php and the shared dumper, so
+		// the count grows by exactly one and nothing else changes.
 		await panel.goto(page, `#/collections/${TEAM}/blueprint`);
 		await page.click("#add-field-btn");
 		await expect(page.locator("#field-type-modal")).toBeVisible();
@@ -76,10 +73,17 @@ test.describe("Blueprints", () => {
 			'#field-type-modal .field-type-option[data-params=\'{"raw":"text"}\']',
 		);
 
-		const name = panel.unique("e2e_feld");
+		// Field names are validated as /^[a-zA-Z_][a-zA-Z0-9_]*$/ — panel.unique()
+		// separates with hyphens, so they have to become underscores here.
+		const name = panel.unique("e2e_feld").replace(/-/g, "_");
 		const nameInput = page.locator('input[placeholder="field-name"]').last();
 		await expect(nameInput).toBeVisible();
 		await nameInput.fill(name);
+		// The config panel only reaches the editor state through "Update Field";
+		// without it the field keeps the auto-generated name (text, text_1, …).
+		await page
+			.locator('button[data-action="updateField"]', { hasText: /Update Field/ })
+			.click();
 		await page.click("#save-blueprint-btn");
 
 		// The saved schema is the contract, not the toast; polling also absorbs
@@ -89,7 +93,21 @@ test.describe("Blueprints", () => {
 				timeout: 15000,
 				interval: 1000,
 			})
-			.toBeGreaterThan(fieldCount);
+			.toBe(fieldCount + 1);
+
+		const after = await api.get(BLUEPRINT_FIELDS);
+		expect(Object.keys(after.body.data.fields), "the new field is there").toContain(name);
+		expect(
+			after.body.data.fields.status?.type,
+			"existing field types survive the save",
+		).toBe("select");
+		expect(after.body.data.fields.status?.label, "labels survive the save").toBe(
+			"Status",
+		);
+		expect(
+			Object.keys(after.body.data.fields.status?.options ?? {}),
+			"option maps survive as maps, not as a list",
+		).toEqual(["published", "draft"]);
 	});
 
 	test.fixme("form preview renders the blueprint's fields", async ({ page }) => {

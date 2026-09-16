@@ -7016,6 +7016,33 @@
 	/**
 	 * Save the blueprint to the server.
 	 */
+
+	/**
+	 * Normalize a field's options into the {value: label} map the blueprint
+	 * stores. Accepts the stored map as well as the editor's list of rows;
+	 * returns null when there is nothing to store.
+	 */
+	function normalizeFieldOptions(options) {
+		if (!options) {
+			return null;
+		}
+
+		const map = {};
+		if (Array.isArray(options)) {
+			for (const opt of options) {
+				const isRow = opt !== null && typeof opt === "object";
+				const value = isRow ? opt.value : opt;
+				if (value === undefined || value === null || value === "") {
+					continue;
+				}
+				map[value] = (isRow && opt.label) || value;
+			}
+		} else {
+			Object.assign(map, options);
+		}
+
+		return Object.keys(map).length > 0 ? map : null;
+	}
 	async function saveBlueprint(collectionName) {
 		// Build blueprint payload from fields array
 		const fields = {};
@@ -7039,18 +7066,16 @@
 				maxlength: field.maxlength,
 			};
 
-			// Add options for select/multiselect
-			if (
-				["select", "multiselect"].includes(field.type) &&
-				field.options &&
-				field.options.length > 0
-			) {
-				// Convert options to simple key-value for yaml
-				const optionsObj = {};
-				for (const opt of field.options) {
-					optionsObj[opt.value] = opt.label;
+			// Options for select/multiselect. They arrive in two shapes: the
+			// {value: label} map from the stored blueprint and the editor's own
+			// list of rows. The check used to be field.options.length > 0, which is
+			// undefined for a map — so every loaded select field lost its options
+			// (and their labels) the moment the blueprint was saved.
+			if (["select", "multiselect"].includes(field.type)) {
+				const options = normalizeFieldOptions(field.options);
+				if (options) {
+					fieldData.options = options;
 				}
-				fieldData.options = optionsObj;
 			}
 
 			// Remove null values for cleaner output

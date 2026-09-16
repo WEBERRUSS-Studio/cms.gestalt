@@ -111,7 +111,7 @@ class Store {
 	async logout() {
 		try {
 			await api.logout();
-		} catch (_) {}
+		} catch {}
 		this.update({ user: null, currentPage: null });
 		window.location.reload();
 	}
@@ -492,7 +492,10 @@ class Store {
 		this.update({ loading: true, error: null });
 
 		try {
-			const res = await api.updateCollectionBlueprint(name, blueprint);
+			// updateBlueprint is the one that writes _fields.yml; the method this
+			// used to call posted the schema to collections/update.php, whose
+			// writer collapsed the field list.
+			const res = await api.updateBlueprint(name, blueprint);
 			if (res.success) {
 				await this.loadCollection(name);
 				this.set("loading", false);
@@ -603,12 +606,12 @@ class Store {
 		// Try current locale first
 		try {
 			res = await api.getEntry(collectionName, entryId, currentLocale);
-		} catch (e) {
+		} catch {
 			// Network/request error — try default locale
 			if (currentLocale !== defaultLocale) {
 				try {
 					res = await api.getEntry(collectionName, entryId, defaultLocale);
-				} catch (e2) {
+				} catch {
 					// Both locales failed
 				}
 			}
@@ -625,7 +628,7 @@ class Store {
 				if (fallbackRes?.success) {
 					res = fallbackRes;
 				}
-			} catch (e) {
+			} catch {
 				// Fallback also failed
 			}
 		}
@@ -645,7 +648,7 @@ class Store {
 					if (defaultRes.success) {
 						defaultEntry = defaultRes.data?.entry || null;
 					}
-				} catch (e) {
+				} catch {
 					// Default entry might not exist, that's ok
 				}
 			}

@@ -134,6 +134,28 @@ All notable changes to this project will be documented in this file.
 - **Site caches were invalidated under key names that never existed** ([`core/pages/site.php`](core/pages/site.php), [`core/events/bootstrap.php`](core/events/bootstrap.php)) — the children/pages caches are keyed per locale, so `cache()->forget('site:children')` missed all of them; they are tagged now and the `page.*` events go through `Site::clearCache()`.
 - **Test guards for the above** — `tests/core/AtomicWriteTest.php` (an atomic replace behind an unchanged path must be readable immediately), the collection config tests, and eleven E2E scenarios in `tests/e2e/specs/`. The E2E harness also stopped tripping the instance's own limiter: polls run at a one-second interval and rate limits are cleared per navigation, so suite volume never becomes a finding (rate limiting itself is still asserted deliberately in `95-security.spec.js`).
 
+#### Fixed (Blueprint editor destroyed a collection's schema on save)
+
+- **`panel/js/api.js`, `panel/js/store.js`** — the blueprint editor posted the
+  schema to `collections/update.php`, an endpoint that writes collection
+  settings; `blueprints/update.php` (`api.updateBlueprint`) is the one that owns
+  `_fields.yml`. The wrong twin `updateCollectionBlueprint()` is gone and the
+  store calls the right method.
+- **`api/collections/update.php`** — its hand-rolled YAML writer emitted each
+  field's properties at four spaces but never the `field-name:` line, and
+  turned option maps into lists. Saving a blueprint therefore collapsed the
+  `team` collection from 11 fields to 3 and dropped every option label. The
+  schema is now emitted by `YamlParser::dumpBlueprint()`, the same dumper the
+  reader parses with.
+- **`panel/js/app.js`** — `saveBlueprint()` guarded options with
+  `field.options.length > 0`; for the `{value: label}` map that is `undefined`,
+  so loaded select fields lost their options on every save. Both shapes (stored
+  map and editor rows) are normalized now by `normalizeFieldOptions()`.
+- **`tests/core/utils/YamlDumperTest.php`, `tests/store.test.js`,
+  `tests/e2e/specs/50-structure.spec.js`** — the E2E scenario that had been
+  `test.fixme` for this is a real assertion again and now demands the exact
+  count (+1), the surviving field types, labels and option maps.
+
 #### Fixed (Core)
 
 - **`Locale::stripFromUrl()` TypeError on protocol-relative paths** ([`core/i18n/locale.php`](core/i18n/locale.php)) — URLs with double slashes (e.g. `/cms.gestalt//index.php`) reach the router as `//index.php`; `parse_url()` returns no path component for such protocol-relative input, so `trim(null)` threw a TypeError and the frontend returned a 500. The raw value is now used as fallback. Covered by new `tests/core/i18n/LocaleTest.php`.
