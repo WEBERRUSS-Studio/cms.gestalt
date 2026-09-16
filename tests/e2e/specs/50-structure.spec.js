@@ -96,7 +96,10 @@ test.describe("Blueprints", () => {
 			.toBe(fieldCount + 1);
 
 		const after = await api.get(BLUEPRINT_FIELDS);
-		expect(Object.keys(after.body.data.fields), "the new field is there").toContain(name);
+		expect(
+			Object.keys(after.body.data.fields),
+			"the new field is there",
+		).toContain(name);
 		expect(
 			after.body.data.fields.status?.type,
 			"existing field types survive the save",
