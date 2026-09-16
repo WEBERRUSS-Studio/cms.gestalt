@@ -86,7 +86,8 @@ test.describe("Blueprints", () => {
 		// the delay of the atomic write behind the endpoint.
 		await expect
 			.poll(async () => (await api.get(BLUEPRINT_FIELDS)).body.data.fieldCount, {
-				timeout: 15000, interval: 1000,
+				timeout: 15000,
+				interval: 1000,
 			})
 			.toBeGreaterThan(fieldCount);
 	});
@@ -163,7 +164,8 @@ test.describe("Site settings", () => {
 		// of assuming an instantaneous read back.
 		await expect
 			.poll(async () => (await api.get("/api/site.php")).body.data.site.title, {
-				timeout: 10000, interval: 1000,
+				timeout: 10000,
+				interval: 1000,
 			})
 			.toBe("E2E site title");
 	});

@@ -190,7 +190,9 @@ test.describe("Entries", () => {
 		const beforeAll = new Set(walk(instancePath("content")));
 
 		await panel.goto(page, `#/collections/${NEWS}`);
-		await expect(page.locator('[data-action="duplicateEntry"]').first()).toBeVisible();
+		await expect(
+			page.locator('[data-action="duplicateEntry"]').first(),
+		).toBeVisible();
 		await page.locator('[data-action="duplicateEntry"]').first().click();
 		const copyTitle = panel.unique("E2E Kopie");
 		await panel.promptDialog(page, copyTitle);
@@ -204,9 +206,13 @@ test.describe("Entries", () => {
 		// value, so the new file is located by polling for its existence and then
 		// reading the listing once more.
 		await expect
-			.poll(async () => walk(instancePath("content")).some((f) => !beforeAll.has(f)), {
-				timeout: 15000, interval: 1000,
-			})
+			.poll(
+				async () => walk(instancePath("content")).some((f) => !beforeAll.has(f)),
+				{
+					timeout: 15000,
+					interval: 1000,
+				},
+			)
 			.toBe(true);
 		const copyPath = walk(instancePath("content")).find((f) => !beforeAll.has(f));
 		expect(path.dirname(copyPath), `the copy landed in ${copyPath}`).toBe(dir);

@@ -40,18 +40,23 @@ test.describe("Presentation", () => {
 		const before = await page.getAttribute("html", "data-theme");
 		await page.click("#theme-toggle");
 		await page.waitForFunction(
-			(previous) => document.documentElement.getAttribute("data-theme") !== previous,
+			(previous) =>
+				document.documentElement.getAttribute("data-theme") !== previous,
 			before,
 			{ timeout: 10000 },
 		);
-		const stored = await page.evaluate(() => localStorage.getItem("gestalt-theme"));
+		const stored = await page.evaluate(() =>
+			localStorage.getItem("gestalt-theme"),
+		);
 		expect(["light", "dark"]).toContain(stored);
 
 		await page.reload();
 		await expect(page.locator("html")).toHaveAttribute("data-theme", stored);
 	});
 
-	test("the locale switcher offers the available content locales", async ({ page }) => {
+	test("the locale switcher offers the available content locales", async ({
+		page,
+	}) => {
 		await panel.goto(page, "#/dashboard");
 		await page.click(".locale-switcher-btn");
 		const dropdown = page.locator(".locale-switcher-dropdown");
@@ -62,10 +67,16 @@ test.describe("Presentation", () => {
 	test("switching the content locale updates the switcher", async ({ page }) => {
 		await panel.goto(page, "#/dashboard");
 		await page.click(".locale-switcher-btn");
-		const deutsch = page.locator('.locale-switcher-dropdown [role="option"]', { hasText: /Deutsch/i }).first();
+		const deutsch = page
+			.locator('.locale-switcher-dropdown [role="option"]', {
+				hasText: /Deutsch/i,
+			})
+			.first();
 		await expect(deutsch).toBeVisible();
 		await deutsch.click();
-		await expect(page.locator(".locale-switcher-code")).toHaveText(/de/i, { timeout: 15000 });
+		await expect(page.locator(".locale-switcher-code")).toHaveText(/de/i, {
+			timeout: 15000,
+		});
 	});
 });
 
@@ -86,19 +97,28 @@ test.describe("Operation", () => {
 		await page.click('[data-action="showCreateUserModal"]');
 		await expect(page.locator("#create-user-modal")).toBeVisible();
 		await page.keyboard.press("Escape");
-		await expect(page.locator("#create-user-modal")).toBeHidden({ timeout: 10000 });
+		await expect(page.locator("#create-user-modal")).toBeHidden({
+			timeout: 10000,
+		});
 	});
 
 	test("sidebar navigation switches the route", async ({ page }) => {
 		await panel.goto(page, "#/dashboard");
 		await panel.navLink(page, "collections").click();
 		await expect(page).toHaveURL(/#\/collections/);
-		await expect(page.locator('.nav-link[data-route="collections"]')).toHaveClass(/active/);
+		await expect(page.locator('.nav-link[data-route="collections"]')).toHaveClass(
+			/active/,
+		);
 	});
 
-	test("skip link and headings are there for assistive tech", async ({ page }) => {
+	test("skip link and headings are there for assistive tech", async ({
+		page,
+	}) => {
 		await panel.goto(page, "#/dashboard");
-		await expect(page.locator(".skip-link")).toHaveAttribute("href", "#content-area");
+		await expect(page.locator(".skip-link")).toHaveAttribute(
+			"href",
+			"#content-area",
+		);
 		await expect(page.locator("#content-area")).toHaveAttribute("tabindex", "-1");
 		await expect(page.locator("#page-title")).not.toBeEmpty();
 	});

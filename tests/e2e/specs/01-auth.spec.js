@@ -200,7 +200,8 @@ test.describe("Change password", () => {
 			.toBe(401);
 		await expect
 			.poll(async () => loginStatus(USERS.firstlogin.username, next), {
-				timeout: 15000, interval: 1000,
+				timeout: 15000,
+				interval: 1000,
 			})
 			.toBe(200);
 		await context.close();

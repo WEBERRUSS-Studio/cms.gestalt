@@ -68,10 +68,13 @@ test.describe("Files", () => {
 		// old files the panel cannot show them, and the failure is a server-side
 		// one rather than a rendering one.
 		await expect
-			.poll(async () => {
-				const j = await (await page.request.get("/api/files/index.php")).json();
-				return (j.data?.files || []).map((f) => f.filename).join(",");
-			}, { timeout: 15000, interval: 1000 })
+			.poll(
+				async () => {
+					const j = await (await page.request.get("/api/files/index.php")).json();
+					return (j.data?.files || []).map((f) => f.filename).join(",");
+				},
+				{ timeout: 15000, interval: 1000 },
+			)
 			.toContain("e2e-hochgeladen");
 
 		await expect
@@ -79,9 +82,10 @@ test.describe("Files", () => {
 			.toBeGreaterThan(before);
 		await expect(page.locator("#content-area")).toContainText(/e2e-hochgeladen/);
 
-
 		const listed = await (await page.request.get("/api/files/index.php")).json();
-		const uploaded = listed.data.files.find((f) => f.filename.startsWith("e2e-hochgeladen"));
+		const uploaded = listed.data.files.find((f) =>
+			f.filename.startsWith("e2e-hochgeladen"),
+		);
 		expect(uploaded, "upload landed in the file list").toBeTruthy();
 		sweep.push(async () => {
 			await api.post("/api/files/delete.php", { _filename: uploaded.filename });
@@ -101,7 +105,10 @@ test.describe("Files", () => {
 
 	test("rename through the inline editor", async ({ page, api, sweep }) => {
 		await panel.goto(page, "#/files");
-		const row = page.locator("#content-area .file-item").filter({ hasText: FIXTURE_TXT }).first();
+		const row = page
+			.locator("#content-area .file-item")
+			.filter({ hasText: FIXTURE_TXT })
+			.first();
 		await row.locator('[data-action="startRename"]').click();
 		const input = page.locator(".rename-input");
 		await expect(input).toBeVisible();
@@ -137,7 +144,10 @@ test.describe("Files", () => {
 		});
 
 		const listed = await api.get("/api/files/index.php");
-		expect(JSON.stringify(listed.body), "folder shows up in the listing").toContain(folder);
+		expect(
+			JSON.stringify(listed.body),
+			"folder shows up in the listing",
+		).toContain(folder);
 
 		await panel.goto(page, "#/files");
 		await expect(page.locator("#content-area")).toContainText(folder);

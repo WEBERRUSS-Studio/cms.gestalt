@@ -73,9 +73,9 @@ test.describe("Users", () => {
 			.poll(
 				async () =>
 					(
-						await (await api.get("/api/users/index.php")).body.data.users.find(
-							(u) => u.username === username,
-						)
+						await (
+							await api.get("/api/users/index.php")
+						).body.data.users.find((u) => u.username === username)
 					)?.role,
 				{ timeout: 15000, interval: 1000 },
 			)
@@ -156,7 +156,9 @@ test.describe("Users", () => {
 		// the next test trips the instance's rate limiter there.
 		await panel.waitReady(page);
 		const row = page.locator("#content-area tbody tr", { hasText: username });
-		await expect(row, "the new account is listed").toBeVisible({ timeout: 15000 });
+		await expect(row, "the new account is listed").toBeVisible({
+			timeout: 15000,
+		});
 		await row.locator('[data-action="deleteUserConfirm"]').click();
 		await panel.confirmDialog(page, true);
 		await panel.waitForToast(page);
