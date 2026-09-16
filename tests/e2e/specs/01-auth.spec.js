@@ -192,10 +192,16 @@ test.describe("Change password", () => {
 		// the change are therefore polled against the API — which is the boundary
 		// that matters — instead of asserted once through the form.
 		await expect
-			.poll(async () => loginStatus(USERS.firstlogin.username, USERS.firstlogin.password), { timeout: 15000 })
+			.poll(
+				async () =>
+					loginStatus(USERS.firstlogin.username, USERS.firstlogin.password),
+				{ timeout: 15000, interval: 1000 },
+			)
 			.toBe(401);
 		await expect
-			.poll(async () => loginStatus(USERS.firstlogin.username, next), { timeout: 15000 })
+			.poll(async () => loginStatus(USERS.firstlogin.username, next), {
+				timeout: 15000, interval: 1000,
+			})
 			.toBe(200);
 		await context.close();
 	});
@@ -285,7 +291,10 @@ test.describe("Protection mechanisms", () => {
 
 /** Login through the API in a throwaway context; returns the HTTP status. */
 async function loginStatus(username, password) {
-	const probe = await request.newContext({ baseURL: cfg.BASE_URL, storageState: { cookies: [], origins: [] } });
+	const probe = await request.newContext({
+		baseURL: cfg.BASE_URL,
+		storageState: { cookies: [], origins: [] },
+	});
 	const token = (await (await probe.get("/api/csrf-token.php")).json()).token;
 	const res = await probe.post("/api/login.php", {
 		data: { username, password },

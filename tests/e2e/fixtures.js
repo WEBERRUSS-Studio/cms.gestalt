@@ -82,4 +82,11 @@ test.beforeEach(async () => {
 	resetRateLimits();
 });
 
+// A page that is still finishing its boot when a test ends keeps sending
+// requests; those land in the next test and can trip the limiter there. Reset
+// again on the way out so request volume never leaks across tests.
+test.afterEach(async () => {
+	resetRateLimits();
+});
+
 module.exports = { test, expect, base };

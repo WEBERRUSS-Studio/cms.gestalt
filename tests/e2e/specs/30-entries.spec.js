@@ -163,14 +163,31 @@ test.describe("Entries", () => {
 		).toBe("published");
 	});
 
-	test("duplicating an entry creates a second file", async ({ page, api, sweep }) => {
+	test("duplicating an entry creates a second file", async ({
+		page,
+		api,
+		sweep,
+	}) => {
 		// Asserted on the flat-file effect on purpose: the entry list is served
 		// from the collection:entries:<name>:<locale> cache, and nothing in
 		// entry create/update/delete/duplicate invalidates it — Collection::clearCache()
 		// is only called by the trash endpoints. Finding §3.10 in
 		// .agent/notes/handoff-e2e-admin-panel-tests.md.
 		const dir = instancePath("content", "collections", NEWS);
-		const before = fs.readdirSync(dir).filter((f) => f.endsWith(".md")).length;
+		const markdown = () => fs.readdirSync(dir).filter((f) => f.endsWith(".md"));
+		const before = new Set(markdown());
+		// Recursive snapshot of the whole content tree: the endpoint reports
+		// success, so if the copy is not in the collection folder the walk shows
+		// where it actually went.
+		const walk = (root, acc = []) => {
+			for (const item of fs.readdirSync(root, { withFileTypes: true })) {
+				const full = path.join(root, item.name);
+				if (item.isDirectory()) walk(full, acc);
+				else if (item.name.endsWith(".md")) acc.push(full);
+			}
+			return acc;
+		};
+		const beforeAll = new Set(walk(instancePath("content")));
 
 		await panel.goto(page, `#/collections/${NEWS}`);
 		await expect(page.locator('[data-action="duplicateEntry"]').first()).toBeVisible();
@@ -178,22 +195,22 @@ test.describe("Entries", () => {
 		const copyTitle = panel.unique("E2E Kopie");
 		await panel.promptDialog(page, copyTitle);
 		const toast = await panel.waitForToast(page);
-		expect(toast).toMatch(/duplicat|kopiert|entry/i);
+		expect(toast, `toast said: ${toast}`).toMatch(/duplicated as/i);
 
-		const copyFile = await expect
-			.poll(
-				async () =>
-					fs
-						.readdirSync(dir)
-						.filter((f) => f.endsWith(".md"))
-						.find((f) =>
-							fs.readFileSync(path.join(dir, f), "utf8").toLowerCase().includes(copyTitle.toLowerCase()),
-						) ?? null,
-				{ timeout: 15000 },
-			)
-			.not.toBeNull();
-		expect(fs.existsSync(path.join(dir, copyFile)), "the duplicate exists as its own file").toBe(true);
-		expect(fs.readdirSync(dir).filter((f) => f.endsWith(".md")).length).toBeGreaterThan(before);
+		// The copy is identified as the file that appeared rather than by matching
+		// the typed title: duplicate.php derives the slug itself and normalises the
+		// title, so the title is not a stable key.
+		// expect.poll() only answers the assertion — it does not hand back the
+		// value, so the new file is located by polling for its existence and then
+		// reading the listing once more.
+		await expect
+			.poll(async () => walk(instancePath("content")).some((f) => !beforeAll.has(f)), {
+				timeout: 15000, interval: 1000,
+			})
+			.toBe(true);
+		const copyPath = walk(instancePath("content")).find((f) => !beforeAll.has(f));
+		expect(path.dirname(copyPath), `the copy landed in ${copyPath}`).toBe(dir);
+		const copyFile = path.basename(copyPath);
 		sweep.push(async () => {
 			if (!copyFile) {
 				return null;

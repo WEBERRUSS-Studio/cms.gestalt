@@ -13,9 +13,13 @@ const panel = require("../lib/panel");
 test.describe("Plugins", () => {
 	test("the shipped plugin is listed with its version", async ({ page }) => {
 		await panel.goto(page, "#/plugins");
-		await expect(page.locator("#content-area")).toContainText("Hello World", { timeout: 15000 });
+		await expect(page.locator("#content-area")).toContainText("Hello World", {
+			timeout: 15000,
+		});
 		await expect(page.locator("#content-area")).toContainText(/1\.0\.0/);
-		await expect(page.locator("#content-area")).not.toContainText("CMS version unknown");
+		await expect(page.locator("#content-area")).not.toContainText(
+			"CMS version unknown",
+		);
 	});
 
 	test("a plugin can be activated and deactivated", async ({ page, api }) => {
@@ -25,9 +29,14 @@ test.describe("Plugins", () => {
 		await panel.goto(page, "#/plugins");
 		const activate = page.locator('[data-action="activatePlugin"]');
 		const deactivate = page.locator('[data-action="deactivatePlugin"]');
-		await expect(activate.first().or(deactivate.first()).first()).toBeVisible({ timeout: 15000 });
+		await expect(activate.first().or(deactivate.first()).first()).toBeVisible({
+			timeout: 15000,
+		});
 
-		const pairs = (await activate.count()) > 0 ? [activate, deactivate] : [deactivate, activate];
+		const pairs =
+			(await activate.count()) > 0
+				? [activate, deactivate]
+				: [deactivate, activate];
 		const [first, second] = pairs;
 		await first.first().click();
 		await panel.waitForToast(page);
@@ -37,17 +46,29 @@ test.describe("Plugins", () => {
 
 		const list = await api.get("/api/plugins/index.php");
 		expect(list.body.success).toBe(true);
-		expect(list.body.data.plugins.some((plugin) => plugin.name === "Hello World"), "plugin still listed").toBe(true);
+		expect(
+			list.body.data.plugins.some((plugin) => plugin.name === "Hello World"),
+			"plugin still listed",
+		).toBe(true);
 	});
 
-	test("the marketplace stays switched off (decision 0006)", async ({ page }) => {
+	test("the marketplace stays switched off (decision 0006)", async ({
+		page,
+	}) => {
 		await panel.goto(page, "#/plugins");
-		await expect(page.locator("#content-area")).not.toContainText(/marketplace|store|catalog/i);
-		await expect(page.locator("#content-area a")).not.toHaveAttribute(/href/, /marketplace/i);
-
+		await expect(page.locator("#content-area")).not.toContainText(
+			/marketplace|store|catalog/i,
+		);
+		// not.toHaveAttribute on a locator that matches nothing fails as
+		// "element(s) not found" — counting the offending links is the assertion.
+		await expect(
+			page.locator('#content-area a[href*="marketplace"]'),
+		).toHaveCount(0);
 	});
 
-	test.fixme("the marketplace endpoint stays disabled, per decision 0006", async ({ api }) => {
+	test.fixme("the marketplace endpoint stays disabled, per decision 0006", async ({
+		api,
+	}) => {
 		// Finding: /api/plugins/marketplace.php answers 200 with a demo catalogue
 		// ({"success":true,"plugins":[{"slug":"seo-optimizer",…}]}) even though
 		// .agent/decisions/0006 states the marketplace endpoints must stay
@@ -61,7 +82,9 @@ test.describe("Plugins", () => {
 test.describe("Updates", () => {
 	test("the update screen shows the installed version", async ({ page }) => {
 		await panel.goto(page, "#/updates");
-		await expect(page.locator("#content-area")).toContainText(/update|version/i, { timeout: 15000 });
+		await expect(page.locator("#content-area")).toContainText(/update|version/i, {
+			timeout: 15000,
+		});
 	});
 
 	test("self-update is disabled and says so", async ({ api }) => {
@@ -73,7 +96,9 @@ test.describe("Updates", () => {
 		const blocked = await api.post("/api/update/apply.php", { version: "9.9.9" });
 		expect(blocked.status).toBeGreaterThanOrEqual(400);
 		expect(blocked.body.success).toBe(false);
-		expect(JSON.stringify(blocked.body)).toMatch(/not enabled|disabled|blocked|signatur|signature/i);
+		expect(JSON.stringify(blocked.body)).toMatch(
+			/not enabled|disabled|blocked|signatur|signature/i,
+		);
 	});
 
 	test("the update check answers consistently", async ({ api }) => {

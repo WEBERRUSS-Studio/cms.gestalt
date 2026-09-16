@@ -46,7 +46,7 @@ test.describe("Files", () => {
 		const before = await fileRows(page).count();
 		await page.fill("#file-search-input", "notiz");
 		await expect
-			.poll(async () => fileRows(page).count(), { timeout: 15000 })
+			.poll(async () => fileRows(page).count(), { timeout: 15000, interval: 1000 })
 			.toBeLessThan(before);
 		await expect(page.locator("#content-area")).toContainText(FIXTURE_TXT);
 	});
@@ -60,16 +60,28 @@ test.describe("Files", () => {
 		const before = await fileRows(page).count();
 
 		await page.setInputFiles("#file-upload-input", tmpUpload());
-		await panel.waitForToast(page);
+		const toast = await panel.waitForToast(page);
+		expect(toast, `toast said: ${toast}`).toMatch(/uploaded successfully/i);
+
+		// The upload reported success, so the file has to be visible in the list.
+		// Checked against the endpoint first: when the listing itself stays at the
+		// old files the panel cannot show them, and the failure is a server-side
+		// one rather than a rendering one.
 		await expect
-			.poll(async () => fileRows(page).count(), { timeout: 20000 })
+			.poll(async () => {
+				const j = await (await page.request.get("/api/files/index.php")).json();
+				return (j.data?.files || []).map((f) => f.filename).join(",");
+			}, { timeout: 15000, interval: 1000 })
+			.toContain("e2e-hochgeladen");
+
+		await expect
+			.poll(async () => fileRows(page).count(), { timeout: 15000, interval: 1000 })
 			.toBeGreaterThan(before);
 		await expect(page.locator("#content-area")).toContainText(/e2e-hochgeladen/);
 
+
 		const listed = await (await page.request.get("/api/files/index.php")).json();
-		const uploaded = listed.data.files.find((f) =>
-			f.filename.startsWith("e2e-hochgeladen"),
-		);
+		const uploaded = listed.data.files.find((f) => f.filename.startsWith("e2e-hochgeladen"));
 		expect(uploaded, "upload landed in the file list").toBeTruthy();
 		sweep.push(async () => {
 			await api.post("/api/files/delete.php", { _filename: uploaded.filename });

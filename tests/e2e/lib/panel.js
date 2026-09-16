@@ -9,6 +9,7 @@
 
 const cfg = require("./config");
 const { USERS } = require("./users");
+const { resetRateLimits } = require("./instance");
 
 /** Path of a role's storageState file. */
 function stateFile(role) {
@@ -78,6 +79,13 @@ async function waitForLoginScreen(page) {
 
 /** Navigate to a hash route and wait for the rendered view. */
 async function goto(page, hash) {
+	// The suite boots the panel hundreds of times a minute and the instance
+	// allows 100 reads per minute per endpoint, so a plain navigation can trip
+	// the limiter — after which the panel repeats the failed locale fetch and
+	// makes it worse. Clearing the counters before navigating keeps test volume
+	// out of the picture; rate limiting itself is asserted on purpose in
+	// 95-security, which drives the API directly.
+	resetRateLimits();
 	await page.goto(`${cfg.PANEL_URL}${hashOf(hash)}`, {
 		waitUntil: "domcontentloaded",
 	});

@@ -3,13 +3,41 @@
  */
 
 const { test, expect } = require("../fixtures");
+const fs = require("fs");
 const panel = require("../lib/panel");
+const { instancePath } = require("../lib/instance");
 
 test.beforeEach(async ({ page }) => {
 	await panel.goto(page, "#/dashboard");
 });
 
 test.describe("Dashboard", () => {
+	test("a revision file with missing keys does not take the dashboard down", async ({
+		page,
+		sweep,
+	}) => {
+		// Regression: the activity endpoint interpolated $data['version'] and
+		// $data['entrySlug'] without a fallback, so one incomplete revision file
+		// turned every dashboard request into a 500 — the panel looked broken
+		// until the file was removed by hand.
+		const dir = instancePath("content/revisions/e2e_regression/broken-entry");
+		fs.mkdirSync(dir, { recursive: true });
+		const file = `${dir}/1.json`;
+		fs.writeFileSync(
+			file,
+			JSON.stringify({ changeSummary: "no version, no slug" }),
+		);
+		sweep.push(async () => fs.rmSync(dir, { recursive: true, force: true }));
+
+		await panel.goto(page, "#/dashboard");
+		await expect(page.locator("#content-area")).toContainText(
+			/activity|Aktivit/i,
+			{
+				timeout: 15000,
+			},
+		);
+	});
+
 	test("counters are numbers and link into the modules", async ({ page }) => {
 		const cards = page.locator(".stat-card-link");
 		await expect(cards).toHaveCount(4);
