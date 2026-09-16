@@ -1,6 +1,14 @@
 <?php
 
 declare(strict_types=1);
+use gestalt\Auth;
+use gestalt\Collection;
+use gestalt\Csrf;
+use gestalt\Entry;
+use gestalt\Events;
+use gestalt\JsonResponse;
+use gestalt\Request;
+use gestalt\Sanitizer;
 
 /**
  * gestalt - API Entries Duplicate
@@ -138,7 +146,16 @@ if (isset($sourceData['fields']) && is_array($sourceData['fields'])) {
 }
 
 // Create new entry
-$newEntry = $collection->create($newData);
+try {
+    $newEntry = $collection->create($newData);
+} catch (\Throwable $e) {
+    // Collection::create() raises when a copied value fails validation (the news
+    // entries carried categories their blueprint never listed). Report the field
+    // error instead of answering 500 without a reason.
+    http_response_code(400);
+    echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+    exit;
+}
 
 if (!$newEntry) {
     http_response_code(500);

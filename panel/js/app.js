@@ -342,6 +342,8 @@
 
 	// ── Dashboard ─────────────────────────────────────────────
 
+	// `page` is the requested activity page — read on the next line. A linter
+	// flagged it as unused because it is only ever re-assigned here.
 	function renderDashboard(data, page) {
 		const activities = data?.activities || [];
 		const pagination = data?.pagination || {};
@@ -805,7 +807,7 @@
 			try {
 				const res = await api.getPage(slug, defaultLocale);
 				if (res.success) defaultPage = res.data;
-			} catch (_) {}
+			} catch {}
 		}
 
 		if (page) {
@@ -2125,7 +2127,7 @@
 			if (rawBlocks) {
 				try {
 					_blockEditors["__page__"].blocks = JSON.parse(rawBlocks);
-				} catch (e) {}
+				} catch {}
 			}
 			// Migrate legacy plain-content page to a single text block
 			if (_blockEditors["__page__"].blocks.length === 0) {
@@ -3144,7 +3146,15 @@
 	};
 
 	window.closeModal = () => {
-		document.getElementById("create-page-modal")?.remove();
+		// Injected modals live only in the DOM and are dropped on close; the two
+		// dialogs in index.php (#confirm-dialog, #prompt-dialog) are persistent
+		// and hide themselves via .is-hidden, so they must survive this.
+		// Removing only #create-page-modal left the other modals — including the
+		// blueprint field-type picker — on screen after their close button and
+		// after addField() called closeModal(), blocking the editor underneath.
+		document
+			.querySelectorAll(".modal-overlay:not(#confirm-dialog):not(#prompt-dialog)")
+			.forEach((modal) => modal.remove());
 	};
 
 	window.createPage = async () => {
@@ -7010,7 +7020,10 @@
 		// Build blueprint payload from fields array
 		const fields = {};
 		for (const field of blueprintState.fields) {
-			const fieldData = {
+			// let, not const: the value is rebuilt below (strip empty keys), and a
+			// const declaration made that line throw "Assignment to constant
+			// variable" — saving a blueprint silently did nothing.
+			let fieldData = {
 				type: field.type,
 				label: field.label,
 				required: field.required || null,
@@ -7042,7 +7055,7 @@
 
 			// Remove null values for cleaner output
 			fieldData = Object.fromEntries(
-				Object.entries(fieldData).filter(([_, v]) => v !== null),
+				Object.entries(fieldData).filter(([, v]) => v !== null),
 			);
 
 			fields[field.name] = fieldData;
@@ -8197,8 +8210,8 @@
 	window.addStructureBlock = (fieldName, structureId) => {
 		const container = document.getElementById(`${structureId}-blocks`);
 		if (!container) return;
-		const structureField = document.getElementById(structureId);
-		// parse fields from the structure field element
+		// The field schema travels on the container itself (dataset below); the
+		// element lookup that used to sit here was never read.
 		const blocks = container.querySelectorAll(".structure-block");
 		const newIndex = blocks.length;
 		// get structure fields from the field definition stored in the container
@@ -9465,7 +9478,10 @@
 					} else {
 						searchResults.classList.add("is-hidden");
 					}
-				} catch {
+				} catch (err) {
+					// Logged instead of swallowed: while api.search() was missing this
+					// branch hid the dropdown with no trace of a broken feature.
+					console.error("[app] search failed:", err);
 					searchResults.classList.add("is-hidden");
 				}
 			}, 300);

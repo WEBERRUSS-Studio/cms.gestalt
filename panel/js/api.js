@@ -516,6 +516,18 @@ class ApiClient {
 		return this.get(this.path("/api/users/me.php"));
 	}
 
+	// ── Search ───────────────────────────────────────────────
+
+	/**
+	 * Full text search across collection entries.
+	 * The panel's search box called api.search() which did not exist: the call
+	 * threw a TypeError that the input handler swallowed, so the dropdown stayed
+	 * hidden and no request was ever made.
+	 */
+	async search(query) {
+		return this.get(this.path("/api/search.php"), { q: query });
+	}
+
 	// ── API Tokens ───────────────────────────────────────────
 
 	async getApiTokens() {

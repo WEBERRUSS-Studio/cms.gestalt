@@ -1,6 +1,8 @@
 <?php
 
 declare(strict_types=1);
+use gestalt\Auth;
+use gestalt\Request;
 
 /**
  * gestalt - API Activity Log
@@ -26,6 +28,22 @@ $page = max(1, (int) $request->get('page', 1));
 $limit = min(100, max(1, (int) $request->get('limit', 50)));
 $offset = ($page - 1) * $limit;
 
+/**
+ * Read one JSON file into an array without letting a broken file kill the
+ * endpoint. file_get_contents() returns false for a file that disappears
+ * between scandir() and the read, and json_decode() is typed string — under
+ * declare(strict_types=1) that combination raised a TypeError and turned the
+ * dashboard into a 500 for the rest of the session.
+ */
+$readJson = static function (string $path): array {
+    $raw = @file_get_contents($path);
+    if ($raw === false) {
+        return [];
+    }
+    $decoded = json_decode($raw, true);
+    return is_array($decoded) ? $decoded : [];
+};
+
 try {
     $activities = [];
 
@@ -45,16 +63,20 @@ try {
                 foreach (scandir($entryDir) as $file) {
                     if (!str_ends_with($file, '.json')) continue;
                     $filePath = $entryDir . '/' . $file;
-                    $data = json_decode(file_get_contents($filePath), true);
-                    if (!$data) continue;
+                    $data = $readJson($filePath);
+                    if ($data === []) continue;
 
+                    // Older and hand-edited revision files do not have to carry
+                    // every key — the folder name is the fallback slug.
+                    $revVersion = (int) ($data['version'] ?? 0);
+                    $revSlug = (string) ($data['entrySlug'] ?? $entrySlug);
                     $activities[] = [
                         'type' => 'revision',
                         'action' => 'entry.revisionCreated',
-                        'title' => "v{$data['version']} — {$data['entrySlug']}",
-                        'description' => $data['changeSummary'] ?? "Revision {$data['version']} created",
+                        'title' => "v{$revVersion} — {$revSlug}",
+                        'description' => $data['changeSummary'] ?? "Revision {$revVersion} created",
                         'collection' => $data['collectionName'] ?? $collection,
-                        'entry' => $data['entrySlug'] ?? '',
+                        'entry' => $revSlug,
                         'user' => $data['changedBy'] ?? 'unknown',
                         'timestamp' => $data['createdAt'] ?? 0,
                         'timestampFormatted' => isset($data['createdAt']) ? date('Y-m-d H:i', $data['createdAt']) : '',
@@ -75,8 +97,8 @@ try {
             foreach (scandir($collectionDir) as $file) {
                 if (!str_ends_with($file, '.trash.json')) continue;
                 $filePath = $collectionDir . '/' . $file;
-                $data = json_decode(file_get_contents($filePath), true);
-                if (!$data) continue;
+                $data = $readJson($filePath);
+                if ($data === []) continue;
 
                 $activities[] = [
                     'type' => 'trash',

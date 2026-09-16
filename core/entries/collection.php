@@ -350,7 +350,17 @@ class Collection
         }
 
         $entry = new Entry($this->directory, $filename, $this);
-        $entry->save($data);
+        $result = $entry->save($data);
+        if ($result !== true) {
+            // Entry::save() returns a validation array on failure — truthy, but no
+            // file was written. Returning the entry anyway made every caller
+            // (api/entries/duplicate.php among them) report a successful create
+            // for an entry that does not exist.
+            $errors = is_array($result) ? ($result['errors'] ?? []) : [];
+            throw new \Exception(
+                'Entry could not be created: ' . ($errors ? implode('; ', (array) $errors) : 'write failed')
+            );
+        }
         return $entry;
     }
 
