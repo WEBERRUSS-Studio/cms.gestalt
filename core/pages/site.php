@@ -47,7 +47,10 @@ class Site extends Page
 
         if (cache_enabled()) {
             $data = $this->serializePages($children);
-            cache()->set('site:children:' . $locale, $data);
+            // Tagged with "site" so clearCache() can drop every locale variant at
+            // once: the keys carry a locale suffix, and forgetting bare key names
+            // left all of them in place.
+            cache()->setWithTags('site:children:' . $locale, $data, ['site']);
         }
 
         return $children;
@@ -82,7 +85,7 @@ class Site extends Page
 
         if (cache_enabled()) {
             $data = $this->serializePages($all);
-            cache()->set('site:pages:' . $locale, $data);
+            cache()->setWithTags('site:pages:' . $locale, $data, ['site']);
         }
 
         return new PageList($all);
@@ -160,13 +163,19 @@ class Site extends Page
 
     /**
      * Invalidate site-level caches (children list, full page tree).
+     *
+     * Both caches are written per locale, so invalidation runs over the tag
+     * instead of a key list — and it is not conditional on cache_enabled():
+     * forgetting missing entries is free, while gating here would leave stale
+     * entries behind when the flag is toggled between requests.
      */
     public static function clearCache(): void
     {
-        if (cache_enabled()) {
-            cache()->forget('site:children');
-            cache()->forget('site:pages');
-        }
+        cache()->forgetTag('site');
+        // Entries written before the tag existed, and any caller that used the
+        // unsuffixed key.
+        cache()->forget('site:children');
+        cache()->forget('site:pages');
     }
 
     /**

@@ -2,10 +2,21 @@
 
 declare(strict_types=1);
 
+use gestalt\Auth;
+use gestalt\Locale;
+use gestalt\Request;
+use gestalt\Response;
+use gestalt\Sanitizer;
+use gestalt\Site;
+
 /**
  * gestalt - API Pages List
  *
  * Returns a list of all pages.
+ *
+ * Imported explicitly rather than relying on the api/bootstrap.php alias:
+ * ext-intl occupies the global name `Locale`, so the alias is skipped and the
+ * call would land on the internal class.
  */
 
 // Bootstrap gestalt core

@@ -18,6 +18,24 @@ describe("Store", () => {
 
 	// ========================
 	// Test: Initialisierung
+	// Saving a collection blueprint goes through the blueprint endpoint, which
+	// writes _fields.yml. It used to post to collections/update.php, whose
+	// hand-rolled YAML writer dropped the field name lines — eleven fields
+	// became three on the next read.
+	test("updateCollectionBlueprint saves through the blueprint endpoint", async () => {
+		global.api.updateBlueprint = jest.fn().mockResolvedValue({ success: true });
+		global.api.updateCollectionBlueprint = jest.fn().mockResolvedValue({ success: true });
+		global.api.loadCollection = jest.fn().mockResolvedValue([]);
+		store.loadCollection = jest.fn().mockResolvedValue([]);
+
+		await store.updateCollectionBlueprint("team", { fields: { title: { type: "text" } } });
+
+		expect(global.api.updateBlueprint).toHaveBeenCalledWith("team", {
+			fields: { title: { type: "text" } },
+		});
+		expect(global.api.updateCollectionBlueprint).not.toHaveBeenCalled();
+	});
+
 	// ========================
 
 	test("initializes with correct default state", () => {

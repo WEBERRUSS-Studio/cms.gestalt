@@ -2,10 +2,24 @@
 
 declare(strict_types=1);
 
+use gestalt\Auth;
+use gestalt\Collection;
+use gestalt\JsonResponse;
+use gestalt\QueryParser;
+use gestalt\Request;
+use gestalt\Sanitizer;
+use gestalt\Search;
+use gestalt\SearchResults;
+use gestalt\Config;
+
 /**
  * gestalt - API Search
  *
  * Searches across collections with relevance scoring and filtering.
+ *
+ * QueryParser steht nicht in der Alias-Liste von api/bootstrap.php — ohne
+ * dieses use lief der Endpunkt in „Class 'QueryParser' not found" (500),
+ * die Panel-Suche blieb ohne Ergebnis-Dropdown.
  */
 
 // Bootstrap gestalt core

@@ -342,6 +342,8 @@
 
 	// ── Dashboard ─────────────────────────────────────────────
 
+	// `page` is the requested activity page — read on the next line. A linter
+	// flagged it as unused because it is only ever re-assigned here.
 	function renderDashboard(data, page) {
 		const activities = data?.activities || [];
 		const pagination = data?.pagination || {};
@@ -805,13 +807,16 @@
 			try {
 				const res = await api.getPage(slug, defaultLocale);
 				if (res.success) defaultPage = res.data;
-			} catch (_) {}
+			} catch {}
 		}
 
 		if (page) {
 			renderPageEditor(page, defaultPage);
 		} else {
-			contentArea.innerHTML = `<p class="text-center">${i18n.t("page.not_found")}</p>`;
+			safeRender(
+				contentArea,
+				`<p class="text-center">${i18n.t("page.not_found")}</p>`,
+			);
 		}
 	});
 
@@ -1038,8 +1043,11 @@
 	router.register("/trash", async () => {
 		if (!store.can("file.edit")) {
 			pageTitle.textContent = i18n.t("page.access_denied");
-			contentArea.innerHTML =
-				'<p class="text-center">You do not have permission to access the trash.</p>';
+			safeText(
+				contentArea,
+				"You do not have permission to access the trash.",
+				"text-center",
+			);
 			return;
 		}
 		setActiveNav("trash");
@@ -1102,7 +1110,10 @@
 
 			safeRender(contentArea, html);
 		} catch (err) {
-			contentArea.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_trash", { error: err.message }))}</div>`;
+			safeRender(
+				contentArea,
+				`<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_trash", { error: err.message }))}</div>`,
+			);
 		} finally {
 			store.set("loading", false);
 		}
@@ -1122,7 +1133,7 @@
 			} else {
 				showToast(result?.message || "Failed to restore entry.", "error");
 			}
-		} catch (err) {
+		} catch {
 			showToast(i18n.t("toast.failed_restore"), "error");
 		} finally {
 			store.set("loading", false);
@@ -1143,7 +1154,7 @@
 			} else {
 				showToast(result?.message || "Failed to delete entry.", "error");
 			}
-		} catch (err) {
+		} catch {
 			showToast(i18n.t("toast.failed_delete_entry"), "error");
 		} finally {
 			store.set("loading", false);
@@ -1166,7 +1177,7 @@
 			}
 			showToast(`Deleted ${deleted} item(s) permanently.`, "success");
 			router.navigate("/trash");
-		} catch (err) {
+		} catch {
 			showToast(i18n.t("toast.failed_empty_trash"), "error");
 		} finally {
 			store.set("loading", false);
@@ -1655,7 +1666,7 @@
 		let blocks = [];
 		try {
 			if (rawJson) blocks = JSON.parse(rawJson);
-		} catch (e) {
+		} catch {
 			blocks = [];
 		}
 		const root =
@@ -2116,7 +2127,7 @@
 			if (rawBlocks) {
 				try {
 					_blockEditors["__page__"].blocks = JSON.parse(rawBlocks);
-				} catch (e) {}
+				} catch {}
 			}
 			// Migrate legacy plain-content page to a single text block
 			if (_blockEditors["__page__"].blocks.length === 0) {
@@ -3135,7 +3146,15 @@
 	};
 
 	window.closeModal = () => {
-		document.getElementById("create-page-modal")?.remove();
+		// Injected modals live only in the DOM and are dropped on close; the two
+		// dialogs in index.php (#confirm-dialog, #prompt-dialog) are persistent
+		// and hide themselves via .is-hidden, so they must survive this.
+		// Removing only #create-page-modal left the other modals — including the
+		// blueprint field-type picker — on screen after their close button and
+		// after addField() called closeModal(), blocking the editor underneath.
+		document
+			.querySelectorAll(".modal-overlay:not(#confirm-dialog):not(#prompt-dialog)")
+			.forEach((modal) => modal.remove());
 	};
 
 	window.createPage = async () => {
@@ -3669,7 +3688,7 @@
 			} else {
 				showToast(result?.message || "Failed to rename folder.", "error");
 			}
-		} catch (err) {
+		} catch {
 			showToast(i18n.t("toast.failed_rename_folder"), "error");
 		} finally {
 			hideLoading();
@@ -3701,7 +3720,7 @@
 			} else {
 				showToast(result?.message || "Failed to delete folder.", "error");
 			}
-		} catch (err) {
+		} catch {
 			showToast(i18n.t("toast.failed_delete_folder"), "error");
 		} finally {
 			hideLoading();
@@ -3818,7 +3837,7 @@
 				} else {
 					failCount++;
 				}
-			} catch (err) {
+			} catch {
 				failCount++;
 			}
 		}
@@ -3903,7 +3922,7 @@
 				} else {
 					failCount++;
 				}
-			} catch (err) {
+			} catch {
 				failCount++;
 			}
 		}
@@ -3937,7 +3956,7 @@
 				} else {
 					failCount++;
 				}
-			} catch (err) {
+			} catch {
 				failCount++;
 			}
 		}
@@ -3976,7 +3995,7 @@
 				} else {
 					failCount++;
 				}
-			} catch (err) {
+			} catch {
 				failCount++;
 			}
 		}
@@ -5262,7 +5281,7 @@
 					collectionCoverageMap[item.name] = item;
 				}
 			}
-		} catch (err) {
+		} catch {
 			// Non-critical — badge will just not show
 		}
 
@@ -6997,11 +7016,41 @@
 	/**
 	 * Save the blueprint to the server.
 	 */
+
+	/**
+	 * Normalize a field's options into the {value: label} map the blueprint
+	 * stores. Accepts the stored map as well as the editor's list of rows;
+	 * returns null when there is nothing to store.
+	 */
+	function normalizeFieldOptions(options) {
+		if (!options) {
+			return null;
+		}
+
+		const map = {};
+		if (Array.isArray(options)) {
+			for (const opt of options) {
+				const isRow = opt !== null && typeof opt === "object";
+				const value = isRow ? opt.value : opt;
+				if (value === undefined || value === null || value === "") {
+					continue;
+				}
+				map[value] = (isRow && opt.label) || value;
+			}
+		} else {
+			Object.assign(map, options);
+		}
+
+		return Object.keys(map).length > 0 ? map : null;
+	}
 	async function saveBlueprint(collectionName) {
 		// Build blueprint payload from fields array
 		const fields = {};
 		for (const field of blueprintState.fields) {
-			const fieldData = {
+			// let, not const: the value is rebuilt below (strip empty keys), and a
+			// const declaration made that line throw "Assignment to constant
+			// variable" — saving a blueprint silently did nothing.
+			let fieldData = {
 				type: field.type,
 				label: field.label,
 				required: field.required || null,
@@ -7017,23 +7066,21 @@
 				maxlength: field.maxlength,
 			};
 
-			// Add options for select/multiselect
-			if (
-				["select", "multiselect"].includes(field.type) &&
-				field.options &&
-				field.options.length > 0
-			) {
-				// Convert options to simple key-value for yaml
-				const optionsObj = {};
-				for (const opt of field.options) {
-					optionsObj[opt.value] = opt.label;
+			// Options for select/multiselect. They arrive in two shapes: the
+			// {value: label} map from the stored blueprint and the editor's own
+			// list of rows. The check used to be field.options.length > 0, which is
+			// undefined for a map — so every loaded select field lost its options
+			// (and their labels) the moment the blueprint was saved.
+			if (["select", "multiselect"].includes(field.type)) {
+				const options = normalizeFieldOptions(field.options);
+				if (options) {
+					fieldData.options = options;
 				}
-				fieldData.options = optionsObj;
 			}
 
 			// Remove null values for cleaner output
 			fieldData = Object.fromEntries(
-				Object.entries(fieldData).filter(([_, v]) => v !== null),
+				Object.entries(fieldData).filter(([, v]) => v !== null),
 			);
 
 			fields[field.name] = fieldData;
@@ -7696,7 +7743,7 @@
                 </div>`;
 
 			contentArea.insertAdjacentHTML("beforeend", html);
-		} catch (err) {
+		} catch {
 			showToast(i18n.t("toast.failed_load_revisions"), "error");
 		} finally {
 			hideLoading();
@@ -7763,7 +7810,7 @@
 				</div>`;
 
 			contentArea.insertAdjacentHTML("beforeend", html);
-		} catch (err) {
+		} catch {
 			showToast(i18n.t("toast.failed_load_page_revisions"), "error");
 		} finally {
 			hideLoading();
@@ -7791,7 +7838,7 @@
 			} else {
 				showToast(res?.message || i18n.t("toast.failed_restore_revision"), "error");
 			}
-		} catch (err) {
+		} catch {
 			showToast(i18n.t("toast.failed_restore_revision"), "error");
 		} finally {
 			hideLoading();
@@ -7823,7 +7870,7 @@
 					"error",
 				);
 			}
-		} catch (err) {
+		} catch {
 			showToast(i18n.t("toast.failed_restore_revision"), "error");
 		} finally {
 			hideLoading();
@@ -8188,8 +8235,8 @@
 	window.addStructureBlock = (fieldName, structureId) => {
 		const container = document.getElementById(`${structureId}-blocks`);
 		if (!container) return;
-		const structureField = document.getElementById(structureId);
-		// parse fields from the structure field element
+		// The field schema travels on the container itself (dataset below); the
+		// element lookup that used to sit here was never read.
 		const blocks = container.querySelectorAll(".structure-block");
 		const newIndex = blocks.length;
 		// get structure fields from the field definition stored in the container
@@ -8500,7 +8547,7 @@
 				btn.classList.remove("copied");
 				btn.innerHTML = originalHtml;
 			}, 1500);
-		} catch (err) {
+		} catch {
 			// Fallback for older browsers
 			const textarea = document.createElement("textarea");
 			textarea.value = url;
@@ -8714,7 +8761,7 @@
 			} else {
 				showToast(result?.error || "Failed to duplicate collection.", "error");
 			}
-		} catch (err) {
+		} catch {
 			showToast(i18n.t("toast.failed_duplicate_collection"), "error");
 		}
 	};
@@ -9112,11 +9159,14 @@
 		const btn = switcher.querySelector(".locale-switcher-btn");
 		if (btn) {
 			btn.addEventListener("click", (e) => {
+				// A third click must not stay invisible: the old form
+				// toggle("is-hidden", !isOpen) hid the list again on the very first
+				// open attempt, so the switcher could never be opened by clicking.
 				e.stopPropagation();
 				const dropdown = switcher.querySelector(".locale-switcher-dropdown");
-				const isOpen = !dropdown.classList.contains("is-hidden");
-				dropdown.classList.toggle("is-hidden", !isOpen);
-				btn.setAttribute("aria-expanded", String(!isOpen));
+				const wasOpen = !dropdown.classList.contains("is-hidden");
+				dropdown.classList.toggle("is-hidden", wasOpen);
+				btn.setAttribute("aria-expanded", String(!wasOpen));
 			});
 		}
 
@@ -9209,6 +9259,13 @@
 	 * Check for available updates and show a non-intrusive notification.
 	 */
 	async function checkForUpdateNotification() {
+		// /api/update/info.php requires the admin permission. Without this gate
+		// every login of another role ran into a 403 that api.js had already
+		// logged as a console error — before the "silently fail" below could
+		// ever apply.
+		if (!store.can("admin")) {
+			return;
+		}
 		try {
 			const res = await api.get(api.path("/api/update/info.php"));
 			if (res.success && res.data.update_available) {
@@ -9218,7 +9275,7 @@
 					"info",
 				);
 			}
-		} catch (err) {
+		} catch {
 			// Silently fail - update check is not critical
 		}
 	}
@@ -9398,7 +9455,9 @@
 			}
 			if (e.key === "Escape" && document.activeElement === searchInput) {
 				searchInput.blur();
-				searchResults.style.display = "none";
+				// class only: an inline display would outlive is-hidden being
+				// removed and hide the dropdown for the rest of the session.
+				searchResults.classList.add("is-hidden");
 			}
 			// Navigate results with arrow keys
 			if (document.activeElement === searchInput) {
@@ -9406,15 +9465,15 @@
 				if (e.key === "ArrowDown") {
 					e.preventDefault();
 					searchResultIndex = Math.min(searchResultIndex + 1, items.length - 1);
-					items.forEach((item, i) =>
-						item.classList.toggle("active", i === searchResultIndex),
-					);
+					for (const [i, item] of items.entries()) {
+						item.classList.toggle("active", i === searchResultIndex);
+					}
 				} else if (e.key === "ArrowUp") {
 					e.preventDefault();
 					searchResultIndex = Math.max(searchResultIndex - 1, -1);
-					items.forEach((item, i) =>
-						item.classList.toggle("active", i === searchResultIndex),
-					);
+					for (const [i, item] of items.entries()) {
+						item.classList.toggle("active", i === searchResultIndex);
+					}
 				} else if (e.key === "Enter" && searchResultIndex >= 0) {
 					e.preventDefault();
 					items[searchResultIndex]?.click();
@@ -9428,7 +9487,9 @@
 
 			clearTimeout(searchTimeout);
 			if (query.length < 2) {
-				searchResults.style.display = "none";
+				// class only: an inline display would outlive is-hidden being
+				// removed and hide the dropdown for the rest of the session.
+				searchResults.classList.add("is-hidden");
 				return;
 			}
 
@@ -9443,6 +9504,9 @@
 						searchResults.classList.add("is-hidden");
 					}
 				} catch (err) {
+					// Logged instead of swallowed: while api.search() was missing this
+					// branch hid the dropdown with no trace of a broken feature.
+					console.error("[app] search failed:", err);
 					searchResults.classList.add("is-hidden");
 				}
 			}, 300);
@@ -9478,7 +9542,7 @@
 			.join("");
 
 		// Add click handlers
-		container.querySelectorAll(".search-result-item").forEach((item) => {
+		for (const item of container.querySelectorAll(".search-result-item")) {
 			item.addEventListener("click", () => {
 				const collection = item.dataset.collection;
 				const slug = item.dataset.slug;
@@ -9487,7 +9551,7 @@
 				document.getElementById("global-search").value = "";
 				container.style.display = "none";
 			});
-		});
+		}
 	}
 
 	// ── Mobile Sidebar Toggle ────────────────────────────────
@@ -9637,7 +9701,8 @@
                 ${escapeHtml(migrations.failed || "")} — see the CMS log (.logs/) before restoring the backup.
             </div>`;
 		}
-		if (!Array.isArray(migrations.applied) || migrations.applied.length === 0) return "";
+		if (!Array.isArray(migrations.applied) || migrations.applied.length === 0)
+			return "";
 		return `<div class="alert alert-info">Migrations applied: ${escapeHtml(migrations.applied.join(", "))}</div>`;
 	};
 
@@ -9679,10 +9744,13 @@
 		showLoading();
 
 		try {
-			const data = await api.get(api.path("/api/plugins/index.php"));
-
+			const body = await api.get(api.path("/api/plugins/index.php"));
+			// The API nests its payload under `data`. Reading `body.plugins`
+			// directly left the list permanently empty (“Plugins (0)”), which
+			// made activate/deactivate/uninstall unreachable from the panel.
+			const data = body?.data || body || {};
 			const plugins = data.plugins || [];
-			const cmsVersion = data.cms_version || "unknown";
+			const cmsVersion = data.cms_version || body.cms_version || "unknown";
 
 			let html = `
                 <div class="page-list-header">
@@ -10073,11 +10141,11 @@
 		"wizardNext",
 		"wizardRemoveField",
 	];
-	registeredActions.forEach((name) => {
+	for (const name of registeredActions) {
 		if (typeof window[name] === "function") {
 			actionRegistry.set(name, window[name]);
 		}
-	});
+	}
 
 	// Adapters for data-action-change / data-action-input (see the form-event
 	// delegation near the top): the control element arrives as the trailing

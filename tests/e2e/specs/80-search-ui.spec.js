@@ -1,0 +1,131 @@
+/**
+ * Usage scenario: global search, presentation and operation
+ * (theme, content locale, keyboard, sidebar, accessibility).
+ */
+
+const { test, expect } = require("../fixtures");
+const panel = require("../lib/panel");
+
+test.describe("Global search", () => {
+	test("a term lists results and links to the entry", async ({ page }) => {
+		// Search spans collection entries only (Search walks Collection::all(); the
+		// input placeholder says "search entries"), so the term has to come from
+		// an entry, not from page content.
+		await panel.goto(page, "#/dashboard");
+		await page.fill("#global-search", "Ada");
+		await expect(page.locator("#search-results")).toBeVisible({ timeout: 15000 });
+		const results = page.locator("#search-results .search-result-item");
+		await expect(results.first()).toBeVisible();
+		expect(await results.count()).toBeGreaterThan(0);
+	});
+
+	test("clearing the term hides the result dropdown", async ({ page }) => {
+		await panel.goto(page, "#/dashboard");
+		await page.fill("#global-search", "Ada");
+		await expect(page.locator("#search-results")).toBeVisible({ timeout: 15000 });
+		await page.fill("#global-search", "");
+		await expect(page.locator("#search-results")).toBeHidden();
+	});
+
+	test("a term without hits leaves the view usable", async ({ page }) => {
+		await panel.goto(page, "#/dashboard");
+		await page.fill("#global-search", "zz-this-text-does-not-exist-9f3");
+		await expect(page.locator("#content-area")).toBeVisible();
+	});
+});
+
+test.describe("Presentation", () => {
+	test("the theme toggle applies and survives a reload", async ({ page }) => {
+		await panel.goto(page, "#/dashboard");
+		const before = await page.getAttribute("html", "data-theme");
+		await page.click("#theme-toggle");
+		await page.waitForFunction(
+			(previous) =>
+				document.documentElement.getAttribute("data-theme") !== previous,
+			before,
+			{ timeout: 10000 },
+		);
+		const stored = await page.evaluate(() =>
+			localStorage.getItem("gestalt-theme"),
+		);
+		expect(["light", "dark"]).toContain(stored);
+
+		await page.reload();
+		await expect(page.locator("html")).toHaveAttribute("data-theme", stored);
+	});
+
+	test("the locale switcher offers the available content locales", async ({
+		page,
+	}) => {
+		await panel.goto(page, "#/dashboard");
+		await page.click(".locale-switcher-btn");
+		const dropdown = page.locator(".locale-switcher-dropdown");
+		await expect(dropdown).toBeVisible();
+		await expect(dropdown.locator('[role="option"]')).toHaveCount(2);
+	});
+
+	test("switching the content locale updates the switcher", async ({ page }) => {
+		await panel.goto(page, "#/dashboard");
+		await page.click(".locale-switcher-btn");
+		const deutsch = page
+			.locator('.locale-switcher-dropdown [role="option"]', {
+				hasText: /Deutsch/i,
+			})
+			.first();
+		await expect(deutsch).toBeVisible();
+		await deutsch.click();
+		await expect(page.locator(".locale-switcher-code")).toHaveText(/de/i, {
+			timeout: 15000,
+		});
+	});
+});
+
+test.describe("Operation", () => {
+	test("Ctrl+K focuses the search field", async ({ page }) => {
+		await panel.goto(page, "#/dashboard");
+		await page.keyboard.press("Control+k");
+		await expect(page.locator("#global-search")).toBeFocused();
+	});
+
+	test.fixme("Escape closes an open modal", async ({ page }) => {
+		// Finding: handleEscapeShortcut() removes the LAST node matching
+		// ".modal-overlay, .lightbox" — in practice the always-present hidden
+		// #confirm-dialog/#prompt-dialog — so the visible modal stays open and a
+		// shared dialog is destroyed. Fix: filter to visible overlays and hide
+		// rather than remove.
+		await panel.goto(page, "#/users");
+		await page.click('[data-action="showCreateUserModal"]');
+		await expect(page.locator("#create-user-modal")).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(page.locator("#create-user-modal")).toBeHidden({
+			timeout: 10000,
+		});
+	});
+
+	test("sidebar navigation switches the route", async ({ page }) => {
+		await panel.goto(page, "#/dashboard");
+		await panel.navLink(page, "collections").click();
+		await expect(page).toHaveURL(/#\/collections/);
+		await expect(page.locator('.nav-link[data-route="collections"]')).toHaveClass(
+			/active/,
+		);
+	});
+
+	test("skip link and headings are there for assistive tech", async ({
+		page,
+	}) => {
+		await panel.goto(page, "#/dashboard");
+		await expect(page.locator(".skip-link")).toHaveAttribute(
+			"href",
+			"#content-area",
+		);
+		await expect(page.locator("#content-area")).toHaveAttribute("tabindex", "-1");
+		await expect(page.locator("#page-title")).not.toBeEmpty();
+	});
+
+	test("the breadcrumb follows the route", async ({ page }) => {
+		await panel.goto(page, "#/collections/news");
+		await expect(page.locator("#breadcrumbs")).toContainText(/collections/i);
+		await expect(page.locator("#breadcrumbs")).toContainText("news");
+	});
+});

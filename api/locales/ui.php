@@ -2,11 +2,21 @@
 
 declare(strict_types=1);
 
+use gestalt\Auth;
+use gestalt\Locale;
+use gestalt\Log;
+use gestalt\Request;
+use gestalt\Response;
+
 /**
  * gestalt - API UI Translations
  *
  * Returns translation strings for the admin panel UI.
  * Loads from site/translations/{locale}.json with fallback support.
+ *
+ * Imported explicitly rather than relying on the api/bootstrap.php alias:
+ * ext-intl occupies the global name `Locale`, which would have sent
+ * Locale::detect() to the internal class.
  */
 
 // Bootstrap gestalt core

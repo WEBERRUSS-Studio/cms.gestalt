@@ -153,6 +153,25 @@ class YamlParser
      * @param array $fields Map of fieldName => config array.
      * @return string YAML document starting with "fields:".
      */
+    /**
+     * Serialize a field schema as the nested "blueprint:" section of a
+     * collection config.
+     *
+     * The section is emitted by the same dumper the reader parses with: the
+     * hand-rolled writer in api/collections/update.php skipped the field name
+     * line and wrote option maps as lists, so a saved blueprint collapsed from
+     * eleven fields to three.
+     *
+     * @param array<string, array<string, mixed>> $fields Field name => config.
+     * @return string YAML block starting with "blueprint:".
+     */
+    public static function dumpBlueprint(array $fields): string
+    {
+        $nested = preg_replace('/^/m', '  ', self::dumpFields($fields));
+
+        return "blueprint:\n" . $nested;
+    }
+
     public static function dumpFields(array $fields): string
     {
         $yaml = "fields:\n";

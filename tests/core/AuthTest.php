@@ -392,6 +392,31 @@ class AuthTest extends TestCase
         $this->assertFalse(Auth::needsPasswordChange());
     }
 
+    /**
+     * Regression: PASSWORD_MAX_AGE is expressed in DAYS, but the age was
+     * compared in seconds — every password counted as expired 90 seconds after
+     * it had been changed and the panel forced a password change forever.
+     * Found 2026-09-15 by the E2E suite (tests/e2e/).
+     */
+    public function testNeedsPasswordChangeIsFalseHoursAfterChangeButWithinMaxAgeDays(): void
+    {
+        $hashedPassword = password_hash('testpassword', PASSWORD_ARGON2ID);
+        $this->createTestConfig([
+            [
+                'username' => 'testuser',
+                'password' => $hashedPassword,
+                'role' => 'admin',
+                'password_changed_at' => time() - (6 * 3600), // six hours ago
+            ],
+        ]);
+
+        Auth::attempt('testuser', 'testpassword');
+        $this->assertFalse(
+            Auth::needsPasswordChange(),
+            'A password changed within PASSWORD_MAX_AGE days must not force a change.'
+        );
+    }
+
     public function testNeedsPasswordChangeReturnsTrueForOldPassword(): void
     {
         $hashedPassword = password_hash('testpassword', PASSWORD_ARGON2ID);

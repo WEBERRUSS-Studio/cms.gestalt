@@ -1,0 +1,22 @@
+/**
+ * Global setup: build the isolated stack and store one session (storageState)
+ * per role, so tests do not run the login form 50 times — and do not trip the
+ * login throttle (5 attempts / 5 minutes).
+ */
+
+const fs = require("fs");
+const cfg = require("./lib/config");
+const { build, resetRateLimits } = require("./lib/instance");
+const { ensureSessions } = require("./lib/session");
+
+module.exports = async () => {
+	const { child, seeded } = await build();
+	fs.writeFileSync(cfg.pidFile, String(child.pid));
+	console.log(
+		`[e2e] instance: ${seeded} — server: ${cfg.BASE_URL} (pid ${child.pid})`,
+	);
+
+	const roles = await ensureSessions();
+	resetRateLimits();
+	console.log(`[e2e] sessions created for: ${roles.join(", ")}`);
+};

@@ -19,19 +19,22 @@ use gestalt\Log;
 
 Events::on('page.created', function($page) {
     Log::info('page created', ['slug' => $page->slug() ?? $page]);
-    cache()->forget('site:children');
-    cache()->forget('site:pages');
+    // The site caches are keyed per locale; only Site::clearCache() knows how
+    // they are stored, so invalidation goes through it.
+    Site::clearCache();
 });
 
 Events::on('page.updated', function($page) {
     Log::info('page updated', ['slug' => $page->slug() ?? $page]);
     cache()->forget('page:content:' . ($page->slug() ?? ''));
+    // Titles and templates are part of the serialized children/pages entries,
+    // so an update has to drop those too.
+    Site::clearCache();
 });
 
 Events::on('page.deleted', function($slug) {
     Log::info('page deleted', ['slug' => $slug]);
-    cache()->forget('site:children');
-    cache()->forget('site:pages');
+    Site::clearCache();
 });
 
 // -------------------------------------------------------------------

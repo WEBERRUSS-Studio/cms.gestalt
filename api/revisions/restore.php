@@ -2,6 +2,16 @@
 
 declare(strict_types=1);
 
+use gestalt\Auth;
+use gestalt\Collection;
+use gestalt\Csrf;
+use gestalt\Entry;
+use gestalt\Events;
+use gestalt\Request;
+use gestalt\Revision;
+use gestalt\Sanitizer;
+use gestalt\Site;
+
 /**
  * gestalt - API Revisions Restore
  *
@@ -75,7 +85,7 @@ if ($type === 'page') {
         Revision::saveForPage(
             $slug,
             $revisionFields,
-            Auth::getCurrentUser() ?? 'admin',
+            Auth::username() ?? 'admin',
             "restored from version {$version}"
         );
 
@@ -172,26 +182,28 @@ try {
         exit;
     }
 
-    // Get the entry's file path and update with revision data
-    $entryFile = $entry->filePath();
+    // Write the revision's fields back. Entry::update() does not exist — the
+    // call fell through __call into a field lookup and changed nothing, while
+    // the response still reported "restored successfully". save() is the real
+    // write path: it validates and returns an error array when a field is rejected.
     $revisionFields = $revision->fields();
+    $saved = $entry->save($revisionFields);
 
-    // Read existing entry file to preserve frontmatter structure
-    $entryData = $entry->toArray();
-
-    // Merge revision fields into entry data
-    $newData = array_merge($entryData, [
-        'fields' => $revisionFields,
-    ]);
-
-    // Update the entry file with revision content
-    $entry->update($revisionFields);
+    if ($saved !== true) {
+        http_response_code(422);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Revision could not be written back.',
+            'errors' => is_array($saved) ? $saved : null,
+        ]);
+        exit;
+    }
 
     // Create a new Revision for the restore action
     Revision::save(
         $collection,
         $entry,
-        Auth::getCurrentUser() ?? 'admin',
+        Auth::username() ?? 'admin',
         "restored from version {$version}"
     );
 
@@ -200,7 +212,7 @@ try {
         'collection' => $collection->slug(),
         'entry' => $slug,
         'fromVersion' => $version,
-        'by' => Auth::getCurrentUser() ?? 'admin',
+        'by' => Auth::username() ?? 'admin',
     ]);
 
     echo json_encode([

@@ -2,6 +2,13 @@
 
 declare(strict_types=1);
 
+use gestalt\Auth;
+use gestalt\Collection;
+use gestalt\Request;
+use gestalt\Sanitizer;
+use gestalt\Site;
+use gestalt\Entry;
+
 /**
  * gestalt - API Translation Status
  *
@@ -129,7 +136,10 @@ if ($type === 'entries' && $collection !== null) {
 
         $result['items'][] = [
             'slug' => $slug,
-            'title' => $page->get('title', $slug),
+            // title() is the documented field accessor of Page. get() does not
+            // exist there, so __call turned it into a lookup of the field
+            // 'get' — which left every row of the overview with an empty title.
+            'title' => $page->title() !== '' ? $page->title() : $slug,
             'translations' => array_fill_keys($available, true),
         ];
 

@@ -1,0 +1,315 @@
+/**
+ * Usage scenario: sign in, sign out, change password.
+ *
+ * Most of the suite starts already signed in through storageState; this spec
+ * covers the way there — and the protection mechanisms behind it (validation,
+ * CSRF, login throttle, session cookie attributes).
+ *
+ * api.js logs every API error through console.error, which is expected in
+ * negative tests: each test declares that with probe.allow(/pattern/) instead
+ * of loosening the general rule.
+ */
+
+const { test, expect } = require("../fixtures");
+const panel = require("../lib/panel");
+const { USERS } = require("../lib/users");
+const { request } = require("@playwright/test");
+const cfg = require("../lib/config");
+const { resetRateLimits } = require("../lib/instance");
+
+/** Fresh context without a session, with console watching attached. */
+async function anon(browser, probe) {
+	const { context, page } = await panel.openLoggedOut(browser);
+	probe.attach(page);
+	return { context, page };
+}
+
+test.describe("Sign in", () => {
+	test("login screen shows form and submit button", async ({ browser }) => {
+		const { context, page } = await panel.openLoggedOut(browser);
+		await expect(page.locator("#login-screen")).toBeVisible();
+		await expect(page.locator("#login-form #username")).toBeVisible();
+		await expect(page.locator("#login-form #password")).toBeVisible();
+		await expect(page.locator("#login-form button[type=submit]")).toBeVisible();
+		await context.close();
+	});
+
+	test("username and password lead into the panel", async ({
+		browser,
+		probe,
+	}) => {
+		const { context, page } = await anon(browser, probe);
+		await panel.login(page, "redakteur");
+		await panel.waitForApp(page);
+		await expect(page.locator(".sidebar .username")).toHaveText(
+			USERS.redakteur.username,
+		);
+		await expect(page.locator(".role-badge")).toContainText(/redakteur/i);
+		await context.close();
+	});
+
+	test("required fields block submitting", async ({ browser }) => {
+		const { context, page } = await panel.openLoggedOut(browser);
+		await page.click("#login-form button[type=submit]");
+		const invalidFields = await page.evaluate(
+			() =>
+				[
+					document.getElementById("username"),
+					document.getElementById("password"),
+				].filter((el) => !el.checkValidity()).length,
+		);
+		expect(invalidFields).toBe(2);
+		await expect(page.locator("#app")).not.toHaveClass(/active/);
+		await context.close();
+	});
+
+	test("wrong password stays on the login screen", async ({
+		browser,
+		probe,
+	}) => {
+		const { context, page } = await anon(browser, probe);
+		probe.allow(/Invalid credentials/);
+		await panel.loginViaUi(page, USERS.admin.username, "deliberately-wrong-123");
+		await expect(page.locator("#login-error")).toContainText(
+			/credentials|incorrect/i,
+		);
+		await expect(page.locator("#app")).not.toHaveClass(/active/);
+		await context.close();
+	});
+
+	test("unknown user reports the same error (no user enumeration)", async ({
+		browser,
+		probe,
+	}) => {
+		const { context, page } = await anon(browser, probe);
+		probe.allow(/Invalid credentials/);
+		await panel.loginViaUi(page, "user-does-not-exist", "E2eUnknown!Pass1");
+		await expect(page.locator("#login-error")).toContainText(
+			/incorrect|credentials/i,
+		);
+		await context.close();
+	});
+
+	test("too short username returns a validation message", async ({
+		browser,
+		probe,
+	}) => {
+		const { context, page } = await anon(browser, probe);
+		probe.allow(/Validation failed/);
+		const pending = page.waitForResponse((res) =>
+			res.url().endsWith("/api/login.php"),
+		);
+		await panel.loginViaUi(page, "ab", "E2eTooShort!Password1");
+		const body = await (await pending).json();
+		expect(body.success).toBe(false);
+		expect(body.errors?.username).toBeTruthy();
+		await context.close();
+	});
+
+	test("logout ends the session, the API answers 401 afterwards", async ({
+		browser,
+		probe,
+	}) => {
+		const { context, page } = await anon(browser, probe);
+		await panel.login(page, "mitarbeiter");
+		await panel.waitForApp(page);
+		await page.click("#logout-btn");
+		await panel.waitForLoginScreen(page);
+		const after = await context.request.get("/api/pages/index.php");
+		expect(after.status()).toBe(401);
+		await context.close();
+	});
+
+	test("session cookie carries HttpOnly, SameSite=Lax and Path=/", async ({
+		browser,
+	}) => {
+		const { context, page } = await panel.openLoggedOut(browser);
+		await panel.login(page, "admin");
+		await panel.waitForApp(page);
+		const session = (await context.cookies()).find((c) =>
+			/phpsessid/i.test(c.name),
+		);
+		expect(session, "PHPSESSID cookie present").toBeTruthy();
+		expect(session.httpOnly).toBe(true);
+		expect(session.sameSite).toBe("Lax");
+		expect(session.path).toBe("/");
+		await context.close();
+	});
+});
+
+test.describe("Change password", () => {
+	test("account without password_changed_at is redirected to #/change-password", async ({
+		browser,
+		probe,
+	}) => {
+		const { context, page } = await anon(browser, probe);
+		await panel.login(page, "changeForced");
+		await expect(page.locator("#change-password-form")).toBeVisible({
+			timeout: 15000,
+		});
+		expect(page.url()).toContain("#/change-password");
+		await context.close();
+	});
+
+	test("expired password is redirected the same way", async ({
+		browser,
+		probe,
+	}) => {
+		const { context, page } = await anon(browser, probe);
+		await panel.login(page, "stale");
+		await expect(page.locator("#change-password-form")).toBeVisible({
+			timeout: 15000,
+		});
+		await context.close();
+	});
+
+	test("successful change: the new password works, the old one does not", async ({
+		browser,
+		probe,
+	}) => {
+		const { context, page } = await anon(browser, probe);
+		probe.allow(/Invalid credentials/);
+		const next = "E2eNew!Password9";
+		await panel.login(page, "firstlogin");
+		await expect(page.locator("#change-password-form")).toBeVisible({
+			timeout: 15000,
+		});
+		await changePassword(page, USERS.firstlogin.password, next, next);
+
+		const toast = await panel.waitForToast(page);
+		expect(toast, `toast after the change: ${toast}`).toMatch(
+			/changed|geändert|success/i,
+		);
+		await page.waitForFunction(() => location.hash === "#/dashboard", null, {
+			timeout: 15000,
+		});
+
+		await page.click("#logout-btn");
+		await panel.waitForLoginScreen(page);
+
+		// site/config.php is replaced atomically under a new inode, so a worker can
+		// still answer from the previous compiled file for a moment. Both sides of
+		// the change are therefore polled against the API — which is the boundary
+		// that matters — instead of asserted once through the form.
+		await expect
+			.poll(
+				async () =>
+					loginStatus(USERS.firstlogin.username, USERS.firstlogin.password),
+				{ timeout: 15000, interval: 1000 },
+			)
+			.toBe(401);
+		await expect
+			.poll(async () => loginStatus(USERS.firstlogin.username, next), {
+				timeout: 15000,
+				interval: 1000,
+			})
+			.toBe(200);
+		await context.close();
+	});
+
+	test("confirmation has to match the new password", async ({
+		browser,
+		probe,
+	}) => {
+		const { context, page } = await anon(browser, probe);
+		probe.allow(/match|stimmt|überein/i);
+		await panel.login(page, "changeMismatch");
+		await expect(page.locator("#change-password-form")).toBeVisible({
+			timeout: 15000,
+		});
+		await changePassword(
+			page,
+			USERS.changeMismatch.password,
+			"E2eOther!Password1",
+			"E2eMismatch!1",
+		);
+		const toast = await panel.waitForToast(page);
+		expect(toast).toMatch(/match|stimmt|überein/i);
+		await expect(page.locator("#change-password-form")).toBeVisible();
+		await context.close();
+	});
+
+	test("weak new password is rejected", async ({ browser, probe }) => {
+		const { context, page } = await anon(browser, probe);
+		probe.allow(/requirements|Anforderung|strength|weak/i);
+		await panel.login(page, "changeWeak");
+		await expect(page.locator("#change-password-form")).toBeVisible({
+			timeout: 15000,
+		});
+		await changePassword(page, USERS.changeWeak.password, "12345678", "12345678");
+		const toast = await panel.waitForToast(page);
+		expect(toast).toMatch(/requirements|Anforderung|strength|weak/i);
+		await expect(page.locator("#change-password-form")).toBeVisible();
+		await context.close();
+	});
+});
+
+test.describe("Protection mechanisms", () => {
+	test("mutation with an invalid CSRF token is rejected with 419", async ({
+		api,
+	}) => {
+		const { status, body } = await api.post(
+			"/api/pages/create.php",
+			{ slug: "csrf-case", title: "CSRF case" },
+			{ token: "swapped-and-invalid" },
+		);
+		expect(status).toBe(419);
+		expect(body.success).toBe(false);
+	});
+
+	test("five failed attempts, then the login throttle answers 429", async ({
+		browser,
+		probe,
+	}) => {
+		const { context, page } = await anon(browser, probe);
+		probe.allow(/Invalid credentials|Too many login/);
+		let last = null;
+		for (let attempt = 0; attempt < 6; attempt += 1) {
+			const pending = page.waitForResponse((res) =>
+				res.url().endsWith("/api/login.php"),
+			);
+			await panel.loginViaUi(
+				page,
+				USERS.admin.username,
+				`wrong-${attempt}-123456`,
+			);
+			last = await pending;
+		}
+		expect(last.status()).toBe(429);
+		expect((await last.json()).message).toMatch(/too many/i);
+		await context.close();
+	});
+
+	test("without a session the API returns 401 instead of content", async ({
+		browser,
+	}) => {
+		const { context } = await panel.openLoggedOut(browser);
+		const res = await context.request.get("/api/collections/index.php");
+		expect(res.status()).toBe(401);
+		await context.close();
+	});
+});
+
+/** Login through the API in a throwaway context; returns the HTTP status. */
+async function loginStatus(username, password) {
+	const probe = await request.newContext({
+		baseURL: cfg.BASE_URL,
+		storageState: { cookies: [], origins: [] },
+	});
+	const token = (await (await probe.get("/api/csrf-token.php")).json()).token;
+	const res = await probe.post("/api/login.php", {
+		data: { username, password },
+		headers: { "X-CSRF-Token": token },
+	});
+	await probe.dispose();
+	resetRateLimits();
+	return res.status();
+}
+
+/** Fill in and submit the change-password form. */
+async function changePassword(page, current, next, confirm) {
+	await page.fill("#current-password", current);
+	await page.fill("#new-password", next);
+	await page.fill("#confirm-password", confirm);
+	await page.click("#change-password-form button[type=submit]");
+}

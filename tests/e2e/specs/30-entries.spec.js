@@ -1,0 +1,303 @@
+/**
+ * Usage scenario: collections and their entries — the editors' main path.
+ */
+
+const fs = require("fs");
+const path = require("path");
+const { test, expect } = require("../fixtures");
+const panel = require("../lib/panel");
+const { instancePath } = require("../lib/instance");
+
+const NEWS = "news";
+const TEAM = "team";
+
+/** Create an entry over the panel's entry editor. */
+async function createEntry(page, collection, title) {
+	await panel.goto(page, `#/collections/${collection}/entries/new`);
+	await page.fill("#field-title", title);
+	await page.click("#save-entry-btn");
+	return panel.waitForToast(page);
+}
+
+/** Look an entry up through the list endpoint by title. */
+async function findEntry(page, collection, title) {
+	const list = await (
+		await page.request.get(`/api/entries/index.php?collection=${collection}`)
+	).json();
+	return list.data.entries.find((e) => e.title === title);
+}
+
+test.describe("Collections", () => {
+	test("overview shows every collection with its entry count", async ({
+		page,
+	}) => {
+		await panel.goto(page, "#/collections");
+		const settings = page.locator(
+			"#content-area [data-action='showCollectionSettings']",
+		);
+		expect(await settings.count()).toBeGreaterThanOrEqual(5);
+		await expect(page.locator("#content-area")).toContainText(NEWS);
+		await expect(page.locator("#content-area")).toContainText(/entries/i);
+	});
+
+	test("collection view lists entries with title, date and status", async ({
+		page,
+	}) => {
+		await panel.goto(page, `#/collections/${NEWS}`);
+		const rows = page.locator("#content-area tbody tr");
+		await expect(rows.first()).toBeVisible();
+		expect(await rows.count()).toBeGreaterThan(0);
+		await expect(rows.filter({ hasText: "Werkzeug" }).first()).toBeVisible();
+	});
+
+	test("sorting changes the row order", async ({ page }) => {
+		await panel.goto(page, `#/collections/${NEWS}`);
+		const before = await page
+			.locator("#content-area tbody tr")
+			.first()
+			.innerText();
+		await page.selectOption("#entry-sort-select", { index: 1 });
+		await page.waitForFunction(
+			(previous) =>
+				(document.querySelector("#content-area tbody tr")?.innerText || "") !==
+				previous,
+			before,
+			{ timeout: 15000 },
+		);
+		expect(
+			await page.locator("#content-area tbody tr").first().innerText(),
+		).not.toBe(before);
+	});
+
+	test("the list endpoint filters by search term", async ({ api }) => {
+		const { body } = await api.get(
+			`/api/entries/index.php?collection=${NEWS}&q=Werkzeug`,
+		);
+		expect(body.success, JSON.stringify(body).slice(0, 200)).toBe(true);
+		expect(body.data.entries.length).toBeGreaterThan(0);
+		expect(
+			body.data.entries.some((e) => /Werkzeug/i.test(e.title ?? "")),
+			"at least one hit matches",
+		).toBe(true);
+	});
+});
+
+test.describe("Entries", () => {
+	test("create, edit and delete an entry", async ({ page, api, sweep }) => {
+		const title = panel.unique("E2E Beitrag");
+		expect(await createEntry(page, NEWS, title)).toMatch(
+			/created|gespeichert|success/i,
+		);
+
+		const entry = await findEntry(page, NEWS, title);
+		expect(entry, `entry "${title}" is listed`).toBeTruthy();
+		sweep.push(async () => {
+			await api.del("/api/entries/delete.php", {
+				collection: NEWS,
+				entryId: entry.id,
+			});
+		});
+
+		await panel.goto(page, `#/collections/${NEWS}/entries/${entry.id}`);
+		await page.fill("#field-title", `${title} v2`);
+		await page.click("#save-entry-btn");
+		await panel.waitForToast(page);
+
+		const show = await api.get(
+			`/api/entries/show.php?collection=${NEWS}&entryId=${entry.id}`,
+		);
+		expect(show.body.data.entry.fields.title ?? show.body.data.entry.title).toBe(
+			`${title} v2`,
+		);
+	});
+
+	test("the entry editor renders every blueprint field", async ({ page }) => {
+		await panel.goto(page, `#/collections/${TEAM}/entries/new`);
+		for (const id of [
+			"#field-title",
+			"#field-slug",
+			"#field-status",
+			"#field-email",
+			"#field-tags",
+		]) {
+			await expect(page.locator(id), `Feld ${id}`).toBeVisible();
+		}
+	});
+
+	test("the required title field is enforced", async ({ page }) => {
+		await panel.goto(page, `#/collections/${NEWS}/entries/new`);
+		await page.click("#save-entry-btn");
+		const toast = await panel.waitForToast(page);
+		expect(toast).toMatch(/required|erforderlich|valid|error/i);
+		await expect(page.locator("#save-entry-btn")).toBeVisible();
+	});
+
+	test("publishing a draft persists the new status", async ({
+		page,
+		api,
+		sweep,
+	}) => {
+		const title = panel.unique("E2E Status");
+		await createEntry(page, NEWS, title);
+		const entry = await findEntry(page, NEWS, title);
+		expect(entry).toBeTruthy();
+		sweep.push(async () => {
+			await api.del("/api/entries/delete.php", {
+				collection: NEWS,
+				entryId: entry.id,
+			});
+		});
+
+		const published = await api.post("/api/entries/update.php", {
+			collection: NEWS,
+			entryId: entry.id,
+			fields: { status: "published" },
+		});
+		expect(published.body.success, JSON.stringify(published.body)).toBe(true);
+
+		const after = await api.get(
+			`/api/entries/show.php?collection=${NEWS}&entryId=${entry.id}`,
+		);
+		expect(
+			after.body.data.entry.fields.status ?? after.body.data.entry.status,
+		).toBe("published");
+	});
+
+	test("duplicating an entry creates a second file", async ({
+		page,
+		api,
+		sweep,
+	}) => {
+		// Asserted on the flat-file effect on purpose: the entry list is served
+		// from the collection:entries:<name>:<locale> cache, and nothing in
+		// entry create/update/delete/duplicate invalidates it — Collection::clearCache()
+		// is only called by the trash endpoints. Finding §3.10 in
+		// .agent/notes/handoff-e2e-admin-panel-tests.md.
+		const dir = instancePath("content", "collections", NEWS);
+		const markdown = () => fs.readdirSync(dir).filter((f) => f.endsWith(".md"));
+		const before = new Set(markdown());
+		// Recursive snapshot of the whole content tree: the endpoint reports
+		// success, so if the copy is not in the collection folder the walk shows
+		// where it actually went.
+		const walk = (root, acc = []) => {
+			for (const item of fs.readdirSync(root, { withFileTypes: true })) {
+				const full = path.join(root, item.name);
+				if (item.isDirectory()) walk(full, acc);
+				else if (item.name.endsWith(".md")) acc.push(full);
+			}
+			return acc;
+		};
+		const beforeAll = new Set(walk(instancePath("content")));
+
+		await panel.goto(page, `#/collections/${NEWS}`);
+		await expect(
+			page.locator('[data-action="duplicateEntry"]').first(),
+		).toBeVisible();
+		await page.locator('[data-action="duplicateEntry"]').first().click();
+		const copyTitle = panel.unique("E2E Kopie");
+		await panel.promptDialog(page, copyTitle);
+		const toast = await panel.waitForToast(page);
+		expect(toast, `toast said: ${toast}`).toMatch(/duplicated as/i);
+
+		// The copy is identified as the file that appeared rather than by matching
+		// the typed title: duplicate.php derives the slug itself and normalises the
+		// title, so the title is not a stable key.
+		// expect.poll() only answers the assertion — it does not hand back the
+		// value, so the new file is located by polling for its existence and then
+		// reading the listing once more.
+		await expect
+			.poll(
+				async () => walk(instancePath("content")).some((f) => !beforeAll.has(f)),
+				{
+					timeout: 15000,
+					interval: 1000,
+				},
+			)
+			.toBe(true);
+		const copyPath = walk(instancePath("content")).find((f) => !beforeAll.has(f));
+		expect(path.dirname(copyPath), `the copy landed in ${copyPath}`).toBe(dir);
+		const copyFile = path.basename(copyPath);
+		sweep.push(async () => {
+			if (!copyFile) {
+				return null;
+			}
+			return api.del("/api/entries/delete.php", {
+				collection: NEWS,
+				_entryId: copyFile.replace(/\.md$/, ""),
+			});
+		});
+	});
+
+	test("bulk selection offers the bulk actions", async ({ page }) => {
+		await panel.goto(page, `#/collections/${TEAM}`);
+		await page.check("#select-all-entries");
+		await expect(page.locator("#content-area")).toContainText(/selected/i);
+		await expect(
+			page.locator('[data-action="bulkPublishEntries"]'),
+		).toBeVisible();
+		await expect(page.locator('[data-action="bulkDeleteEntries"]')).toBeVisible();
+	});
+
+	test("deleting an entry removes it from the collection", async ({
+		page,
+		api,
+	}) => {
+		const title = panel.unique("E2E Löschfall");
+		await createEntry(page, NEWS, title);
+		const entry = await findEntry(page, NEWS, title);
+		expect(entry).toBeTruthy();
+
+		await panel.goto(page, `#/collections/${NEWS}`);
+		const row = page.locator("#content-area tbody tr", {
+			hasText: title.slice(0, 20),
+		});
+		await expect(row).toBeVisible();
+		await row.locator('[data-action="deleteEntry"]').click();
+		await panel.confirmDialog(page, true);
+		await panel.waitForToast(page);
+
+		const after = await api.get(`/api/entries/index.php?collection=${NEWS}`);
+		expect(
+			after.body.data.entries.some((e) => e.id === entry.id),
+			"gone from the list",
+		).toBe(false);
+	});
+
+	test.fixme("a deleted entry shows up in the trash", async ({ page, api }) => {
+		// Finding 2026-09-15: api/entries/delete.php calls Entry::delete()
+		// without the soft-delete argument and Collection::softDeletesEnabled()
+		// is a stub returning false. Collections that declare
+		// `softDeletes: true` in their blueprint are therefore deleted
+		// permanently, while the panel still offers a Trash screen.
+		const title = panel.unique("E2E Korb");
+		await createEntry(page, NEWS, title);
+		const entry = await findEntry(page, NEWS, title);
+		await api.del("/api/entries/delete.php", {
+			collection: NEWS,
+			entryId: entry.id,
+		});
+
+		await panel.goto(page, "#/trash");
+		await expect(
+			page.locator(".trash-item").filter({ hasText: title.slice(0, 18) }),
+		).toBeVisible();
+	});
+});
+
+test.describe("Entry translations", () => {
+	test("the matrix shows one status per locale", async ({ page }) => {
+		await panel.goto(page, `#/collections/${NEWS}/translations`);
+		await expect(page.locator("#content-area table")).toBeVisible();
+		await expect(
+			page.locator('[data-action="filterTranslationMatrix"]'),
+		).toHaveCount(4, { timeout: 15000 });
+	});
+
+	test("matrix filters are switchable", async ({ page }) => {
+		await panel.goto(page, `#/collections/${NEWS}/translations`);
+		await page.click(
+			'[data-action="filterTranslationMatrix"][data-params=\'{"raw":"untranslated"}\']',
+		);
+		await expect(page.locator("#content-area table")).toBeVisible();
+	});
+});

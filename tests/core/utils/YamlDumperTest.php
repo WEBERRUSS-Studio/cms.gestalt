@@ -93,6 +93,37 @@ class YamlDumperTest extends TestCase
         $this->assertSame('zwei Zeilen', $parsed['fields']['x']['label']);
     }
 
+    /**
+     * A blueprint written through api/collections/update.php must nest under a
+     * "blueprint:" key and keep both the field names and the option maps. The
+     * endpoint used to emit the field properties without ever writing the field
+     * name line, so eleven fields collapsed into three on the next read.
+     */
+    public function testDumpBlueprintNestsAndKeepsOptionMaps(): void
+    {
+        $fields = [
+            'title' => ['type' => 'text', 'label' => 'Titel', 'required' => true],
+            'status' => [
+                'type' => 'select',
+                'label' => 'Status',
+                'options' => ['published' => 'Veröffentlicht', 'draft' => 'Entwurf'],
+                'default' => 'published',
+            ],
+            'tags' => ['type' => 'tags', 'label' => 'Tags'],
+        ];
+
+        $yaml = YamlParser::dumpBlueprint($fields);
+        $this->assertStringStartsWith("blueprint:\n", $yaml);
+
+        $parsed = YamlParser::parse($yaml);
+        $this->assertSame(['title', 'status', 'tags'], array_keys($parsed['blueprint']['fields']));
+        $this->assertSame(
+            ['published' => 'Veröffentlicht', 'draft' => 'Entwurf'],
+            $parsed['blueprint']['fields']['status']['options'],
+        );
+        $this->assertTrue($parsed['blueprint']['fields']['title']['required']);
+    }
+
     public function testRealHomeBlueprintRoundtrip(): void
     {
         $file = BASE_PATH . '/content/01.home/_fields.yml';

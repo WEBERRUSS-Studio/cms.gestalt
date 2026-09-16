@@ -363,7 +363,9 @@ class Updater
             $response = curl_exec($ch);
             $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
             $error = curl_error($ch);
-            curl_close($ch);
+            // No curl_close(): it has had no effect since PHP 8.0 and is deprecated
+            // since 8.5, where the deprecation notice turned into a 500 through the
+            // API error handler. The handle is released when it leaves scope.
 
             if ($error || $httpCode !== 200 || !is_string($response)) {
                 return null;
@@ -488,7 +490,6 @@ class Updater
 
             $success = curl_exec($ch) !== false;
             $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
             fclose($fp);
 
             if (!$success || $httpCode !== 200) {

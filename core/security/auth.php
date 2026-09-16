@@ -870,8 +870,12 @@ class Auth
         }
 
         if ($passwordChangedAt !== null) {
-            $maxAge = defined('PASSWORD_MAX_AGE') ? PASSWORD_MAX_AGE : 90; // 90 days default
-            if ((time() - $passwordChangedAt) > $maxAge) {
+            // PASSWORD_MAX_AGE is defined — and configured — in DAYS, while the
+            // age of a password hash is measured in SECONDS. Comparing the two
+            // directly expired every password 90 seconds after it was changed
+            // and forced a password change forever.
+            $maxAgeDays = (int) (defined('PASSWORD_MAX_AGE') ? PASSWORD_MAX_AGE : 90);
+            if ((time() - (int) $passwordChangedAt) > $maxAgeDays * 86400) {
                 return true;
             }
         }

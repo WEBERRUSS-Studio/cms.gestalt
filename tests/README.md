@@ -113,3 +113,20 @@ npm run test:php  # = php vendor/bin/phpunit
   pass — that is the open v1.2 target, not a broken suite. CI runs Jest
   **without** `--coverage` so the gate reports test failures, not coverage.
 
+## End-to-end tests (Playwright)
+
+The admin panel is also covered by browser-level scenarios in
+[`tests/e2e/`](e2e/README.md) — sign-in and password change, pages, entries,
+files, collections and blueprints, users and API tokens, plugins and updates,
+search and presentation, role boundaries, and the security cases.
+
+```bash
+npx playwright test --config tests/e2e/playwright.config.js
+```
+
+They run against a **throwaway copy** of the repository in
+`$TMPDIR/cms-gestalt-e2e/instance` served by `php -S`, never against the dev
+installation, and sequentially (`workers: 1`) because flat-file writes are not
+concurrency-safe. Playwright is a dev-only dependency. Setup, fixtures, the
+endpoint contracts these tests discovered and the conventions they follow are
+documented in [`tests/e2e/README.md`](e2e/README.md).

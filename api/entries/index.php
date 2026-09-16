@@ -2,10 +2,22 @@
 
 declare(strict_types=1);
 
+use gestalt\Auth;
+use gestalt\Collection;
+use gestalt\Locale;
+use gestalt\QueryParser;
+use gestalt\Request;
+use gestalt\Response;
+use gestalt\Sanitizer;
+use gestalt\Config;
+use gestalt\Entry;
+
 /**
  * gestalt - API Entries List
  *
  * Returns entries for a given collection.
+ *
+ * `use` statt Bootstrap-Alias: ext-intl belegt den globalen Namen `Locale`.
  */
 
 // Bootstrap gestalt core
@@ -97,8 +109,11 @@ if ($query !== '') {
     if ($parsed['term'] !== '') {
         $entries = $entries->filter(function ($entry) use ($parsed) {
             $term = strtolower($parsed['term']);
-            $data = $entry->data();
-            foreach ($data as $value) {
+            // toArray() rather than data(): Entry::data() does not exist, so
+            // __call turned it into a field lookup returning null, which made
+            // the foreach below warn and the API answer 500. Only scalar
+            // values are searchable (tags and friends are skipped).
+            foreach (array_filter($entry->toArray(), 'is_scalar') as $value) {
                 if (stripos((string) $value, $term) !== false) {
                     return true;
                 }

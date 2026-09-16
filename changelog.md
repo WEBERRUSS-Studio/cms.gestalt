@@ -29,7 +29,6 @@ All notable changes to this project will be documented in this file.
 
 - **ADR 0007 — Update-Manifest-Signatur ist Pflicht, Self-update ist opt-in** ([`.agent/decisions/0007-update-manifest-signing-required.md`](.agent/decisions/0007-update-manifest-signing-required.md)) — Schlüsselhierarchie, Ablageort des Secret Keys, Rotationsfolgen und die verworfenen Alternativen (unsigned erlauben, `enabled` an lassen, Host-Platzhalter). Die Checkliste in [`.agent/features/self-update.md`](.agent/features/self-update.md) ist damit abgearbeitet (offen: Migrations-Hooks, Erreichbarkeit `updates.gestalt.page`).
 
-
 - **`.agent/decisions/`** — New directory for ADR-style design-decision records (decisions 0001–0005); conventions documented in its `README.md`.
 - **Rules materialized in `.agent/rules/`** ([`.agent/rules/README.md`](.agent/rules/README.md)) — The previously referenced-but-never-materialized `.pi/rules/*` set (19 dangling references in AGENTS.md) is now a curated set of 15 real rule files (consolidated: naming+file-structure, robustness+efficiency, content+i18n; aligned with decisions 0004/0006; code-verified claims). AGENTS.md now points to the real files; evaluation and old→new mapping: `.agent/rules/README.md` (revision 2026-09-09).
 - **Release-readiness audit for the public release** ([`.agent/audits/pending/release-readiness-audit-2026-09-09.md`](.agent/audits/pending/release-readiness-audit-2026-09-09.md)) — Critical review with role perspectives (security engineer, release manager, platform architect for updates/plugins, DevOps/SRE for maintenance effort, lead developer). Verdict: 🟡 nearly ready; 6 P0 blockers (admin password hashes in git history, update signature verification disabled + unreachable manifest host, missing LICENSE file, README drift, JS test suite not runnable/not in CI, self-attested plugin "verified" flag), plus P1/P2 lists including an operational maintenance estimate (~2–5 h/month without a public plugin marketplace and without unattended self-updates).
@@ -52,9 +51,16 @@ All notable changes to this project will be documented in this file.
 
 - **`tests/core/update/UpdateTrustChainTest.php`** — sichert die Self-Update-Vertrauenskette als Regression: der ausgelieferte `CMS_UPDATE_PUBLIC_KEY` ist gesetzt und dekodiert auf 32 Bytes (ed25519), ein mit einem Fremd-Secret-Key signiertes Manifest fällt durch, ohne `update.enabled = true` bleibt die Installation unberührt, und unter `BASE_PATH` liegt keine `*.key` (Secret Keys gehören nicht ins Repo).
 
-
 - **`tests/README.md`** — Testing documentation: running the suite, test conventions (PSR-4 under `tests/`, class/file naming, `TestCase`), flat-file isolation via `TestEnvironment` (per-test temp content dirs), session/config handling in tests, and the coverage command. Closes the last open item of TASK-01 (PHPUnit infrastructure, v1.2).
 - **Coverage job in CI** ([`.gitea/workflows/ci.yml`](.gitea/workflows/ci.yml), [`.github/workflows/ci.yml`](.github/workflows/ci.yml)) — New `phpunit-coverage` job runs the suite with pcov (`php -d pcov.enabled=1`) and uploads a `phpunit-coverage` artifact (Clover XML + HTML) as `coverage/`. Coverage stays disabled in the regular test job, so the gate stays fast and driver-free. First measured baseline: **41.8 % line coverage** of `core/` (2492/5958 statements, 51 files) — the v1.2 target of 70 %+ remains open and is now measurable.
+
+#### Added (E2E suite)
+
+- **`tests/e2e/` — Playwright end-to-end suite for the admin panel** (11 spec files, 120 scenarios covering sign-in/sign-out and password change, dashboard, pages, collections and entries, files and trash, blueprints and collection wizard, site settings, users, API tokens, plugins, updates, global search, theme/locale/keyboard/a11y, a role matrix for all four roles and a security spec). New devDependency `@playwright/test`; justified against the vanilla-first rule because the panel's logic lives in the browser and jsdom cannot model the session cookie, the single-use CSRF token pool and the resulting fetch chain.
+- **Isolated stack instead of the dev installation** — `tests/e2e/lib/instance.js` copies the repo to `$TMPDIR/cms-gestalt-e2e/instance`, writes its own `site/config.php` through `lib/seed.php` (known accounts per role, self-update and update checks off so the run stays offline) and serves it with `php -S`. The development installation and its content are never touched, because these tests create, rename and delete content. A probe file identifies the instance: a foreign server on the port fails the run instead of silently testing other content.
+- **`tests/e2e/lib/server-router.php`** — Apache look-alike router for `php -S`. The project's own `router.php` delegates every path inside a folder that has an `index.php` to that `index.php`, which under the built-in server answers `api/<folder>/show.php` with the list endpoint; the suite would otherwise test a stack that does not exist in production.
+- **Sessions, contracts and tools** — one API login per role stored as `storageState` (`lib/session.js`), CSRF-aware API helpers (`lib/api.js`, tokens are single use), panel interaction helpers (`lib/panel.js`), fixtures that fail a test on unexpected console errors and reset the login/API rate limits before each test (`fixtures.js`), plus maintenance tools: `tools/stack.js` (keep the stack for manual exploration), `tools/recon.js` + `tools/digest.php` (dump the interactive structure per route, which is where the selectors come from) and `tools/list-missing-imports.php`.
+- **`.agent/notes/handoff-e2e-admin-panel-tests.md`** — state of work, endpoint contracts discovered, harness pitfalls and the nine open findings the suite produced.
 
 ### Changed
 
@@ -99,6 +105,56 @@ All notable changes to this project will be documented in this file.
 - **`.agent/memory/MEMORY.md`** — Removed the central memory index (ADR decision 0003). Memory files themselves are unaffected.
 
 ### Fixed
+
+#### Fixed (E2E findings in Panel/API)
+
+- **Password expiry compared seconds against days** — `Auth::needsPasswordChange()` measured `time() - password_changed_at` against `PASSWORD_MAX_AGE`, which is defined in days (90). Every password counted as expired 90 **seconds** after it was set, so any login after that window was hard-redirected to `#/change-password` and no content screen was reachable. Guarded by a regression test covering the range between 90 seconds and 90 days.
+- **`Locale` collided with ext-intl** — the class aliases of `api/bootstrap.php` are skipped when the global name already exists, and ext-intl ships `Locale`. `Locale::set()` then ran against the internal class: the pages, collections and entries list endpoints answered 500 and the panel rendered empty Pages/Collections lists. Those endpoints now import `gestalt\Locale` explicitly, like `index.php` and `panel/index.php` always did.
+- **Endpoints calling methods that do not exist** — `Collection::title()` in `/api/blueprints/index.php` and `show.php` (the Blueprint module was 500 for every admin), `Entry::data()` in the collection search (null through `__call`, the `foreach` warning became a 500), `Entry::filePath()`/`Entry::update()` and `Auth::getCurrentUser()` in `/api/revisions/restore.php` (that endpoint answered 500 in every branch, and a restore reported success without ever writing), and `Page::get('title')` in `/api/locales/translations.php` (translation overview always showed empty titles).
+- **`/api/search.php` could not find `QueryParser`** — the class is not in the alias list of `api/bootstrap.php`, so the endpoint died with “Class \"QueryParser\" not found” and the panel's global search never showed results. Now imported explicitly.
+- **Plugin list was permanently empty** — the `/plugins` route read `body.plugins` while the API nests its payload under `data`, so the panel always showed “Plugins (0) · CMS version unknown” and activate/deactivate/uninstall were unreachable.
+- **Locale switcher could not be opened** — `dropdown.classList.toggle("is-hidden", !isOpen)` re-hid the list on the first click, so the switcher never appeared. The toggle now follows the previous state.
+- **PHP 8.5 deprecations turned into HTTP 500** — `curl_close()` (without effect since 8.0, deprecated since 8.5) in `core/update/updater.php` and `core/plugins/plugin-platform.php` was escalated by the API error handler, which broke login through the background update check. The no-op calls are gone; `plugin-platform.php` also called `Plugin::getSlug()`/`getVersion()`, which do not exist (`slug()`/`version()`).
+- **Panel rendering: three `innerHTML` assignments replaced** by the project's own `safeRender()`/`safeText()` helpers (trash access-denied, trash load error, page-not-found), and several unused `catch (err)` parameters removed. The remaining occurrences are pre-existing and analysed in [`.agent/notes/e2e-innerhtml-followup.md`](.agent/notes/e2e-innerhtml-followup.md) — `safeRender()` strips `<form>`, so the editor views cannot be migrated mechanically.
+- **Regression guards for this class of bug** — `tests/api/ApiGlobalAliasTest.php` (an alias name occupied by an internal class may never be used unqualified) and `tests/api/ApiEndpointContractTest.php` (instance and static calls in `api/*.php` must exist on their core class; comments ignored, `Entry`/`Page` excluded because `__call` is their documented field accessor).
+- **Documentation language rule made visible** — `AGENTS.md` § Coding Conventions, `.agent/rules/php.md` and `.agent/rules/javascript.md` now state that code comments, Docblocks and developer documentation are English (binding from `SYSTEM.md` § Workflow, but invisible where agents actually read); recorded as a revision in [`.agent/rules/README.md`](.agent/rules/README.md). This session's new files were translated accordingly.
+
+#### Fixed (E2E findings, second pass)
+
+- **A created collection made the whole module unusable** ([`core/entries/collection.php`](core/entries/collection.php)) — `createDirectory()` wrote `entryTemplate:` without a value and the field schema as top-level `title: text` lines; the YAML reader collected the following lines into an **array** for `entryTemplate`, and `entryTemplate(): string` raised a TypeError in every caller — `Collection::all()` included, so the collections list, the dashboard and the activity feed all died. Unusable config values now fall back to the default, and the writer emits `blueprint: fields:` the reader understands. Regression tests: `tests/core/entries/CollectionTest.php`.
+- **Accounts could never be deleted from the panel** ([`api/users/delete.php`](api/users/delete.php)) — `api.delete()` prefixes every field with `_` (as `entries/delete.php` documents), the endpoint only read `username`, so each delete answered “Username is required.” Both spellings are accepted now.
+- **The global search was completely dead** ([`panel/js/api.js`](panel/js/api.js)) — `app.js` called `api.search()`, a method that never existed; the input handler's `catch` re-hid the dropdown, so a keystroke produced neither a request nor a console error. Added `search()` and let the catch log.
+- **Search dropdown stayed hidden after one character** ([`panel/js/app.js`](panel/js/app.js)) — the short-query and Escape branches hid it with an inline `style.display`, while showing it only removed the `.is-hidden` class; the inline rule won for the rest of the session. All hide paths now use the class.
+- **Only one modal could be closed** ([`panel/js/app.js`](panel/js/app.js)) — `closeModal()` removed `#create-page-modal` and nothing else, although twelve injected modals and their `data-action="closeModal"` buttons rely on it. Picking a field type in the blueprint editor therefore left the overlay on screen, blocking the editor. It now removes every injected overlay and leaves the two persistent dialogs of `index.php` alone.
+- **Lists did not refresh after upload or delete** ([`panel/js/router.js`](panel/js/router.js)) — “refresh by navigating to the current route” was a silent no-op: an unchanged hash fires no `hashchange`, and `handleRoute()` skips the route it is already on. The Files view showed “Uploads (2)” next to a completed upload although the endpoint already listed the new file. `navigate()` now re-runs the handler through the new `refresh()`.
+- **Saving a blueprint did nothing at all** ([`panel/js/app.js`](panel/js/app.js)) — `saveBlueprint()` declared `const fieldData` and reassigned it a few lines later, which threw “Assignment to constant variable” on every save.
+- **Duplicating an entry reported success without writing a file** ([`core/entries/collection.php`](core/entries/collection.php)) — `Entry::save()` returns a validation **array** on failure, `Collection::create()` ignored it and returned the entry, so `api/entries/duplicate.php` answered “Entry duplicated” for an entry that does not exist (and its `if (!$newEntry)` permission hint could never fire). A failed save now raises with the field errors — which is what surfaced the next item.
+- **The news blueprint rejected its own content** ([`content/collections/news/_config.yml`](content/collections/news/_config.yml)) — entries carry the categories `Technik`, `Gestaltung`, `Editorial`, `Release`, none of which were options, so editing or duplicating any of them failed validation. The used values are options now.
+- **One incomplete revision file turned the dashboard into a 500** ([`api/activity/index.php`](api/activity/index.php)) — `"v{$data['version']} — {$data['entrySlug']}"` interpolated two unguarded keys while every neighbour used `??`, and `json_decode(file_get_contents())` raises a TypeError under `declare(strict_types=1)` when the file is gone. Both readers are hardened and a `test` in `tests/e2e/specs/10-dashboard.spec.js` plants such a file to prove the dashboard survives.
+- **Site caches were invalidated under key names that never existed** ([`core/pages/site.php`](core/pages/site.php), [`core/events/bootstrap.php`](core/events/bootstrap.php)) — the children/pages caches are keyed per locale, so `cache()->forget('site:children')` missed all of them; they are tagged now and the `page.*` events go through `Site::clearCache()`.
+- **Test guards for the above** — `tests/core/AtomicWriteTest.php` (an atomic replace behind an unchanged path must be readable immediately), the collection config tests, and eleven E2E scenarios in `tests/e2e/specs/`. The E2E harness also stopped tripping the instance's own limiter: polls run at a one-second interval and rate limits are cleared per navigation, so suite volume never becomes a finding (rate limiting itself is still asserted deliberately in `95-security.spec.js`).
+
+#### Fixed (Blueprint editor destroyed a collection's schema on save)
+
+- **`panel/js/api.js`, `panel/js/store.js`** — the blueprint editor posted the
+  schema to `collections/update.php`, an endpoint that writes collection
+  settings; `blueprints/update.php` (`api.updateBlueprint`) is the one that owns
+  `_fields.yml`. The wrong twin `updateCollectionBlueprint()` is gone and the
+  store calls the right method.
+- **`api/collections/update.php`** — its hand-rolled YAML writer emitted each
+  field's properties at four spaces but never the `field-name:` line, and
+  turned option maps into lists. Saving a blueprint therefore collapsed the
+  `team` collection from 11 fields to 3 and dropped every option label. The
+  schema is now emitted by `YamlParser::dumpBlueprint()`, the same dumper the
+  reader parses with.
+- **`panel/js/app.js`** — `saveBlueprint()` guarded options with
+  `field.options.length > 0`; for the `{value: label}` map that is `undefined`,
+  so loaded select fields lost their options on every save. Both shapes (stored
+  map and editor rows) are normalized now by `normalizeFieldOptions()`.
+- **`tests/core/utils/YamlDumperTest.php`, `tests/store.test.js`,
+  `tests/e2e/specs/50-structure.spec.js`** — the E2E scenario that had been
+  `test.fixme` for this is a real assertion again and now demands the exact
+  count (+1), the surviving field types, labels and option maps.
 
 #### Fixed (Core)
 

@@ -1,6 +1,16 @@
 <?php
 
 declare(strict_types=1);
+use gestalt\Auth;
+use gestalt\Collection;
+use gestalt\Config;
+use gestalt\Csrf;
+use gestalt\Events;
+use gestalt\JsonResponse;
+use gestalt\RateLimiter;
+use gestalt\Request;
+use gestalt\Sanitizer;
+use gestalt\Validator;
 
 /**
  * gestalt - API Entries Create
@@ -215,7 +225,15 @@ if ($blueprint) {
     }
 }
 
-$entry = $collection->create($data);
+try {
+    $entry = $collection->create($data);
+} catch (\Throwable $e) {
+    // A rejected field value is the caller's input, not a server fault: without
+    // this the global handler answered 500 "An internal error occurred." and the
+    // editor never learned which field was wrong.
+    JsonResponse::error($e->getMessage(), httpCode: 400);
+    exit;
+}
 if (!$entry) {
     JsonResponse::error('Failed to create entry.', httpCode: 500);
     exit;

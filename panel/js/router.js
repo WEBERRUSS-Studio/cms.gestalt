@@ -26,7 +26,22 @@ class Router {
 	}
 
 	navigate(path) {
-		window.location.hash = path.startsWith("#") ? path : "#" + path;
+		const target = path.startsWith("#") ? path : "#" + path;
+		if (window.location.hash === target) {
+			// Assigning an unchanged hash fires no hashchange, and handleRoute()
+			// skips the route it is already on — so "refresh by navigating to the
+			// view I am in" was a silent no-op. The Files view relied on exactly
+			// that after upload and delete: the endpoint already listed the new
+			// file while the grid kept showing the old one.
+			return this.refresh();
+		}
+		window.location.hash = target;
+	}
+
+	/** Re-run the handler of the current route, bypassing the same-path guard. */
+	async refresh() {
+		this.currentPath = null;
+		await this.handleRoute();
 	}
 
 	getCurrentPath() {

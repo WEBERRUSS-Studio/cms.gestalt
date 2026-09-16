@@ -153,7 +153,7 @@ class ApiClient {
 			let data;
 			try {
 				data = JSON.parse(rawBody);
-			} catch (parseError) {
+			} catch {
 				// If JSON parse fails, the backend returned non-JSON (likely an error page)
 				throw new Error(
 					`Server returned invalid JSON (HTTP ${response.status}): ${rawBody.substring(0, 200)}`,
@@ -346,13 +346,6 @@ class ApiClient {
 		return this.post(this.path("/api/collections/update.php"), data);
 	}
 
-	async updateCollectionBlueprint(name, blueprint) {
-		return this.post(this.path("/api/collections/update.php"), {
-			name,
-			blueprint: JSON.stringify(blueprint),
-		});
-	}
-
 	async deleteCollection(name) {
 		return this.delete(this.path("/api/collections/delete.php"), { name });
 	}
@@ -514,6 +507,18 @@ class ApiClient {
 
 	async getCurrentUser() {
 		return this.get(this.path("/api/users/me.php"));
+	}
+
+	// ── Search ───────────────────────────────────────────────
+
+	/**
+	 * Full text search across collection entries.
+	 * The panel's search box called api.search() which did not exist: the call
+	 * threw a TypeError that the input handler swallowed, so the dropdown stayed
+	 * hidden and no request was ever made.
+	 */
+	async search(query) {
+		return this.get(this.path("/api/search.php"), { q: query });
 	}
 
 	// ── API Tokens ───────────────────────────────────────────

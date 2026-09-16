@@ -29,12 +29,20 @@ blueprint:
     category:
       type: select
       label: Kategorie
+      # Every category used by the shipped entries has to be listed here: the
+      # select is validated against these keys, so an entry carrying a category
+      # that is not an option cannot be saved or duplicated (Blueprint
+      # validateSelect). The four editorial categories were missing.
       options:
         Interview: Interview
         Rezension: Rezension
         Werkschau: Werkschau
         Announcement: Ankündigung
         Essay: Essay
+        Technik: Technik
+        Gestaltung: Gestaltung
+        Editorial: Editorial
+        Release: Release
         Bericht: Bericht
     readTime:
       type: number
