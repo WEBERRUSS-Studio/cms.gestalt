@@ -14,15 +14,20 @@ const cfg = require("../lib/config");
 const BASE_PAGE = "about";
 
 test.describe("Pages", () => {
-	test("the pages overview is a placeholder route (finding)", async ({
-		page,
-	}) => {
+	test("the pages overview lists the site's pages", async ({ page }) => {
+		// #/pages used to render an informational alert: of all the routes the
+		// panel registers it was the only one without a real handler, even though
+		// store.loadPages() had the data. It is a table now, so assert rows.
 		await panel.goto(page, "#/pages");
-		// Finding 2026-09-15: of all routes this module registers, #/pages is
-		// the only one without a real implementation — it renders the info
-		// placeholder only. Pages are reachable through #/pages/<slug>, the
-		// translation overview and the global search.
-		await expect(page.locator("#content-area .alert-info")).toBeVisible();
+		const list = page.locator("#content-area tbody tr");
+		await expect(list.first()).toBeVisible();
+		expect(await list.count(), "every page of the site is listed").toBeGreaterThan(3);
+		await expect(
+			page.locator("#content-area").filter({ hasText: BASE_PAGE }),
+		).toBeVisible();
+
+		await page.locator(`#content-area a[href="#/pages/${BASE_PAGE}"]`).click();
+		await expect(page.locator("#field-title")).toBeVisible();
 	});
 
 	test("page editor opens with the page's own fields", async ({ page }) => {

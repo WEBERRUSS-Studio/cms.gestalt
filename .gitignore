@@ -96,3 +96,6 @@ tests/e2e/.e2e-artifacts/
 
 # Local API token store (contains hashes) — never commit
 content/api_tokens.json
+
+# advisory lock for the site/config.php read-modify-write (withSiteConfigLock)
+site/config.php.lock

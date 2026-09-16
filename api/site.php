@@ -1,6 +1,11 @@
 <?php
 
 declare(strict_types=1);
+use gestalt\Auth;
+use gestalt\Csrf;
+use gestalt\Request;
+use gestalt\Sanitizer;
+use gestalt\Updater;
 
 /**
  * gestalt - API Site Config
@@ -29,27 +34,39 @@ try {
         $description = Sanitizer::string($request->post('description', ''), 500);
         $language = Sanitizer::string($request->post('language', 'en'), 10);
 
-        $config['site']['title'] = $title;
-        $config['site']['description'] = $description;
-        $config['site']['language'] = $language;
+        // Read-modify-write under a lock (withSiteConfigLock): this document
+        // holds the site settings *and* the users, so saving a title used to be
+        // able to drop an account created at the same moment. The config is
+        // re-read inside the lock rather than reusing the one from line 20.
+        $written = withSiteConfigLock(function (array &$config) use ($title, $description, $language) {
+            $config['site']['title'] = $title;
+            $config['site']['description'] = $description;
+            $config['site']['language'] = $language;
 
-        // Write config back as valid PHP
-        $phpContent = "<?php\n\nreturn " . var_export($config, true) . ";\n";
+            return true;
+        });
 
-        if (atomicFilePutContents(SITE_DIR . '/config.php', $phpContent) === false) {
+        if ($written === false) {
             http_response_code(500);
             echo json_encode(['success' => false, 'message' => 'Failed to save site configuration.']);
             exit;
         }
+
+        // Read the document back: $config above is the state from before the
+        // write, so echoing it reported stale values and — for a key the
+        // installation never had, such as site.description — raised
+        // "Undefined array key" and turned a successful save into a 500.
+        $saved = (include SITE_DIR . '/config.php');
+        $site = $saved['site'] ?? [];
 
         echo json_encode([
             'success' => true,
             'message' => 'Site settings saved successfully.',
             'data' => [
                 'site' => [
-                    'title' => $config['site']['title'],
-                    'description' => $config['site']['description'],
-                    'language' => $config['site']['language']
+                    'title' => $site['title'] ?? '',
+                    'description' => $site['description'] ?? '',
+                    'language' => $site['language'] ?? ''
                 ]
             ]
         ]);

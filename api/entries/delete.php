@@ -1,6 +1,15 @@
 <?php
 
 declare(strict_types=1);
+use gestalt\Auth;
+use gestalt\Collection;
+use gestalt\Csrf;
+use gestalt\Entry;
+use gestalt\Events;
+use gestalt\JsonResponse;
+use gestalt\RateLimiter;
+use gestalt\Request;
+use gestalt\Sanitizer;
 
 /**
  * gestalt - API Entries Delete
@@ -104,15 +113,25 @@ if ($translationOnly) {
     exit;
 }
 
-$deleted = $entry->delete();
+// A collection with softDeletes keeps the entry recoverable: Entry::delete()
+// with the flag moves it to the trash instead of removing the file. The flag
+// used to be hardcoded false in Collection, so this always deleted for good.
+$softDelete = $collection->softDeletesEnabled();
+$deleted = $entry->delete($softDelete);
 if (!$deleted) {
     jsonApiError('Failed to delete entry. Check file permissions.', 500);
     exit;
 }
 
+// The entry list is served from collection:entries:<name>:<locale>; without
+// this the panel kept showing an entry that has just been deleted or trashed
+// (the trash endpoints already do this).
+Collection::clearCache($collectionName);
+
 // Dispatch event
 Events::dispatch('entry.deleted', $entry);
 
 jsonApiSuccess([
-    'message' => 'Entry deleted successfully.',
+    'message' => $softDelete ? 'Entry moved to trash.' : 'Entry deleted successfully.',
+    'trashed' => $softDelete,
 ]);

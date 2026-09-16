@@ -311,10 +311,29 @@ class Collection
         return $entries;
     }
 
+    /**
+     * Invalidate the cached entry lists of a collection.
+     *
+     * The keys are written per locale (see ck(): "collection:{type}:{name}:{locale}"),
+     * so forgetting only Locale::current() left every other language serving an
+     * entry that had just been created, updated, deleted or restored — the panel
+     * kept showing a row that no longer exists until another request happened to
+     * run in that locale. The site caches had the same mistake before
+     * Site::clearCache() was tagged.
+     */
     public static function clearCache(string $name): void
     {
-        if (cache_enabled()) {
-            $locale = Locale::current();
+        if (!cache_enabled()) {
+            return;
+        }
+
+        $locales = (array) config('locale.available_locales', ['en']);
+        $current = Locale::current();
+        if (!in_array($current, $locales, true)) {
+            $locales[] = $current;
+        }
+
+        foreach ($locales as $locale) {
             cache()->forget("collection:entries:{$name}:{$locale}");
             cache()->forget("collection:published:{$name}:{$locale}");
         }
@@ -485,11 +504,39 @@ class Collection
         return $collections;
     }
 
-    public function softDeletesEnabled(): bool { return false; }
+    /**
+     * Whether deleting an entry moves it to the trash instead of removing it.
+     *
+     * Declared per collection in _config.yml ("softDeletes: true") and read by
+     * the panel, which offers Trash/Restore for every collection. The method was
+     * a stub returning false, so entries were deleted beyond recovery while the
+     * Trash screen stayed empty — the two halves disagreed silently.
+     */
+    public function softDeletesEnabled(): bool
+    {
+        return (bool) ($this->config['softDeletes'] ?? false);
+    }
 
-    public function trashed(): EntryList { return new EntryList([]); }
+    /**
+     * The entries of this collection that currently sit in the trash.
+     */
+    public function trashed(): EntryList
+    {
+        return new EntryList(TrashedEntry::getAllTrashed($this->name));
+    }
 
-    public function forceDelete(string $slug): bool { return true; }
+    /**
+     * Remove a trashed entry for good.
+     *
+     * @param string $slug Trash filename as the API passes it (extension optional).
+     * @return bool False when nothing with that name is trashed.
+     */
+    public function forceDelete(string $slug): bool
+    {
+        $trashed = TrashedEntry::find($this->name, $slug);
+
+        return $trashed !== null && $trashed->permanentlyDelete();
+    }
 
     /**
      * Whether entry revisions are recorded for this collection.

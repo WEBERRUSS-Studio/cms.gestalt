@@ -1,6 +1,11 @@
 <?php
 
 declare(strict_types=1);
+use gestalt\Auth;
+use gestalt\Csrf;
+use gestalt\RateLimiter;
+use gestalt\Request;
+use gestalt\Sanitizer;
 
 /**
  * gestalt - API Users Update
@@ -50,42 +55,51 @@ if ($username === '') {
 }
 
 try {
-    $config = (include SITE_DIR . '/config.php');
-    $users  = $config['users'] ?? [];
+    // Read-modify-write under a lock — see withSiteConfigLock(). Without it a
+    // concurrent create or delete was silently overwritten.
+    $notFound = false;
+    $saved = withSiteConfigLock(function (array &$config) use ($username, $role, $email, $enabled, $password, &$notFound) {
+        $users = $config['users'] ?? [];
+        $found = false;
+        foreach ($users as &$user) {
+            if (($user['username'] ?? '') === $username) {
+                $found = true;
 
-    $found = false;
-    foreach ($users as &$user) {
-        if (($user['username'] ?? '') === $username) {
-            $found = true;
-
-            if ($role !== null) {
-                $user['role'] = $role;
+                if ($role !== null) {
+                    $user['role'] = $role;
+                }
+                if ($email !== '') {
+                    $user['email'] = $email;
+                }
+                if ($enabled !== null) {
+                    $user['enabled'] = $enabled;
+                }
+                if ($password !== '' && strlen($password) >= 4) {
+                    $user['password'] = Auth::hash($password);
+                }
+                break;
             }
-            if ($email !== '') {
-                $user['email'] = $email;
-            }
-            if ($enabled !== null) {
-                $user['enabled'] = $enabled;
-            }
-            if ($password !== '' && strlen($password) >= 4) {
-                $user['password'] = Auth::hash($password);
-            }
-            break;
         }
-    }
-    unset($user);
+        unset($user);
 
-    if (!$found) {
+        if (!$found) {
+            $notFound = true;
+
+            return false;   // nothing to write
+        }
+
+        $config['users'] = $users;
+
+        return true;
+    });
+
+    if ($notFound) {
         http_response_code(404);
         echo json_encode(['success' => false, 'message' => 'User not found.']);
         exit;
     }
 
-    $config['users'] = $users;
-
-    $phpContent = "<?php\n\nreturn " . var_export($config, true) . ";\n";
-
-    if (atomicFilePutContents(SITE_DIR . '/config.php', $phpContent) === false) {
+    if ($saved === false) {
         http_response_code(500);
         echo json_encode(['success' => false, 'message' => 'Failed to save configuration.']);
         exit;
