@@ -79,7 +79,7 @@ class Collection
         }
         $this->config['name'] = $this->config['name'] ?? ucfirst($this->name);
         $this->config['template'] = $this->config['template'] ?? $this->name;
-        $this->config['entryTemplate'] = $this->config['entryTemplate'] ?? Str::singular($this->name) . '.php';
+        $this->config['entryTemplate'] = $this->entryTemplate();
         $this->config['fields'] = $this->config['fields'] ?? ['title', 'date', 'excerpt', 'content'];
     }
 
@@ -125,9 +125,23 @@ class Collection
     /**
      * Get the entry template for this collection.
      *
+     * The declared string return type is part of the contract: a collection
+     * config can hold an empty value (api/collections/create.php used to write
+     * "entryTemplate:" without one) or, worse, an array — the YAML reader
+     * collects the lines that follow an empty key into one. Both used to raise
+     * a TypeError in every caller, including Collection::all() behind the
+     * panel's collections list. Anything unusable falls back to the default.
+     *
      * @return string Entry template filename.
      */
-    public function entryTemplate(): string { return $this->config['entryTemplate'] ?? Str::singular($this->name) . '.php'; }
+    public function entryTemplate(): string
+    {
+        $entryTemplate = $this->config['entryTemplate'] ?? '';
+        if (!is_string($entryTemplate) || $entryTemplate === '') {
+            return Str::singular($this->name) . '.php';
+        }
+        return $entryTemplate;
+    }
 
     /**
      * Get the collection directory path.
@@ -355,12 +369,31 @@ class Collection
             $yaml = "name: {$this->name()}\n";
             $yaml .= "template: {$this->template()}\n";
             $yaml .= "entryTemplate: {$this->entryTemplate()}\n";
+            // Field schemas belong under blueprint: fields: — that is what
+            // Blueprint reads and what hand-authored collections look like.
+            // Writing them at the top level made the next reader attach them
+            // to the preceding key instead.
+            $yaml .= "blueprint:\n  fields:\n";
             foreach ($fields as $field) {
-                $yaml .= "{$field}: text\n";
+                $yaml .= "    {$field}:\n      type: " . $this->defaultFieldType((string) $field) . "\n";
             }
             atomicFilePutContents($configFile, $yaml);
         }
         return true;
+    }
+
+    /**
+     * Field type a freshly created collection starts a blueprint field with.
+     * Only the input type is chosen here; labels and options are the blueprint
+     * editor's job.
+     */
+    protected function defaultFieldType(string $field): string
+    {
+        return match ($field) {
+            'date' => 'date',
+            'excerpt', 'content' => 'textarea',
+            default => 'text',
+        };
     }
 
     public function delete(): bool

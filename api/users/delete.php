@@ -2,6 +2,12 @@
 
 declare(strict_types=1);
 
+use gestalt\Auth;
+use gestalt\Csrf;
+use gestalt\RateLimiter;
+use gestalt\Request;
+use gestalt\Sanitizer;
+
 /**
  * gestalt - API Users Delete
  *
@@ -30,7 +36,10 @@ if (!RateLimiter::attempt('user-delete', 10, 900)) {
     exit;
 }
 
-$username = Sanitizer::string($request->post('username', ''), 64);
+// The panel's api.delete() helper prefixes every field with "_", so only
+// reading `username` made every delete-from-UI attempt fail with
+// "Username is required.". Accept both spellings, like entries/delete.php.
+$username = Sanitizer::string($request->post('_username', $request->post('username', '')) ?? '', 64);
 
 if ($username === '') {
     http_response_code(400);

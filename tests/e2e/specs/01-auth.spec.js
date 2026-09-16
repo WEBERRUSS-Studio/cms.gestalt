@@ -13,6 +13,9 @@
 const { test, expect } = require("../fixtures");
 const panel = require("../lib/panel");
 const { USERS } = require("../lib/users");
+const { request } = require("@playwright/test");
+const cfg = require("../lib/config");
+const { resetRateLimits } = require("../lib/instance");
 
 /** Fresh context without a session, with console watching attached. */
 async function anon(browser, probe) {
@@ -184,17 +187,16 @@ test.describe("Change password", () => {
 		await page.click("#logout-btn");
 		await panel.waitForLoginScreen(page);
 
-		await panel.loginViaUi(
-			page,
-			USERS.firstlogin.username,
-			USERS.firstlogin.password,
-		);
-		await expect(page.locator("#login-error")).toContainText(
-			/incorrect|credentials/i,
-		);
-
-		await panel.loginViaUi(page, USERS.firstlogin.username, next);
-		await panel.waitForApp(page);
+		// site/config.php is replaced atomically under a new inode, so a worker can
+		// still answer from the previous compiled file for a moment. Both sides of
+		// the change are therefore polled against the API — which is the boundary
+		// that matters — instead of asserted once through the form.
+		await expect
+			.poll(async () => loginStatus(USERS.firstlogin.username, USERS.firstlogin.password), { timeout: 15000 })
+			.toBe(401);
+		await expect
+			.poll(async () => loginStatus(USERS.firstlogin.username, next), { timeout: 15000 })
+			.toBe(200);
 		await context.close();
 	});
 
@@ -280,6 +282,19 @@ test.describe("Protection mechanisms", () => {
 		await context.close();
 	});
 });
+
+/** Login through the API in a throwaway context; returns the HTTP status. */
+async function loginStatus(username, password) {
+	const probe = await request.newContext({ baseURL: cfg.BASE_URL, storageState: { cookies: [], origins: [] } });
+	const token = (await (await probe.get("/api/csrf-token.php")).json()).token;
+	const res = await probe.post("/api/login.php", {
+		data: { username, password },
+		headers: { "X-CSRF-Token": token },
+	});
+	await probe.dispose();
+	resetRateLimits();
+	return res.status();
+}
 
 /** Fill in and submit the change-password form. */
 async function changePassword(page, current, next, confirm) {

@@ -6,6 +6,7 @@ namespace gestalt\tests\core\entries;
 
 use gestalt\Collection;
 use gestalt\Str;
+use gestalt\utils\YamlParser;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -199,5 +200,57 @@ class CollectionTest extends TestCase
     {
         $collection = Collection::fromConfig('revtest-' . uniqid(), ['revisions' => true]);
         $this->assertTrue($collection->revisionsEnabled());
+    }
+
+    // ========================
+    // entryTemplate() — malformed config values
+    // ========================
+
+    /**
+     * Regression: api/collections/create.php wrote "entryTemplate:" with an empty
+     * value, and the YAML reader then returned the following lines as an array
+     * for that key. entryTemplate() declares a string return type, so the type
+     * error killed every caller — including Collection::all() behind the panel's
+     * collections list. A collection created through the wizard therefore broke
+     * the whole module until the directory was removed by hand.
+     */
+    public function testEntryTemplateCoercesANonStringConfigValue(): void
+    {
+        $collection = Collection::fromConfig('events', ['entryTemplate' => ['title' => 'text']]);
+
+        $this->assertIsString($collection->entryTemplate());
+        $this->assertStringEndsWith('.php', $collection->entryTemplate());
+    }
+
+    public function testEntryTemplateFallsBackWhenTheValueIsEmpty(): void
+    {
+        $collection = Collection::fromConfig('events', ['entryTemplate' => '']);
+
+        $this->assertSame('event.php', $collection->entryTemplate());
+    }
+
+    /**
+     * The shape createDirectory() writes must be the shape the reader expects:
+     * a scalar entryTemplate and the field schema nested under
+     * "blueprint: fields:". The old writer emitted an empty entryTemplate and
+     * top-level "title: text" lines, which the reader swallowed as a nested
+     * array for entryTemplate — see the regression above.
+     */
+    public function testNestedBlueprintConfigIsReadable(): void
+    {
+        $yaml = "name: Roundtrip\n"
+            . "template: default\n"
+            . "entryTemplate: roundtrip.php\n"
+            . "blueprint:\n"
+            . "  fields:\n"
+            . "    title:\n"
+            . "      type: text\n"
+            . "    content:\n"
+            . "      type: textarea\n";
+
+        $collection = Collection::fromConfig('roundtrip', YamlParser::parse($yaml));
+
+        $this->assertSame('roundtrip.php', $collection->entryTemplate());
+        $this->assertSame(['title', 'content'], $collection->fields());
     }
 }

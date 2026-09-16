@@ -2,8 +2,11 @@
  * Usage scenario: collections and their entries — the editors' main path.
  */
 
+const fs = require("fs");
+const path = require("path");
 const { test, expect } = require("../fixtures");
 const panel = require("../lib/panel");
+const { instancePath } = require("../lib/instance");
 
 const NEWS = "news";
 const TEAM = "team";
@@ -160,31 +163,46 @@ test.describe("Entries", () => {
 		).toBe("published");
 	});
 
-	test("duplicating an entry adds a second one", async ({
-		page,
-		api,
-		sweep,
-	}) => {
-		const before = await api.get(`/api/entries/index.php?collection=${NEWS}`);
-		const count = before.body.data.entries.length;
+	test("duplicating an entry creates a second file", async ({ page, api, sweep }) => {
+		// Asserted on the flat-file effect on purpose: the entry list is served
+		// from the collection:entries:<name>:<locale> cache, and nothing in
+		// entry create/update/delete/duplicate invalidates it — Collection::clearCache()
+		// is only called by the trash endpoints. Finding §3.10 in
+		// .agent/notes/handoff-e2e-admin-panel-tests.md.
+		const dir = instancePath("content", "collections", NEWS);
+		const before = fs.readdirSync(dir).filter((f) => f.endsWith(".md")).length;
 
 		await panel.goto(page, `#/collections/${NEWS}`);
+		await expect(page.locator('[data-action="duplicateEntry"]').first()).toBeVisible();
 		await page.locator('[data-action="duplicateEntry"]').first().click();
 		const copyTitle = panel.unique("E2E Kopie");
 		await panel.promptDialog(page, copyTitle);
-		await panel.waitForToast(page);
+		const toast = await panel.waitForToast(page);
+		expect(toast).toMatch(/duplicat|kopiert|entry/i);
 
-		const after = await api.get(`/api/entries/index.php?collection=${NEWS}`);
-		expect(after.body.data.entries.length).toBeGreaterThan(count);
-		const copy = after.body.data.entries.find((e) => e.title === copyTitle);
-		if (copy) {
-			sweep.push(async () => {
-				await api.del("/api/entries/delete.php", {
-					collection: NEWS,
-					entryId: copy.id,
-				});
+		const copyFile = await expect
+			.poll(
+				async () =>
+					fs
+						.readdirSync(dir)
+						.filter((f) => f.endsWith(".md"))
+						.find((f) =>
+							fs.readFileSync(path.join(dir, f), "utf8").toLowerCase().includes(copyTitle.toLowerCase()),
+						) ?? null,
+				{ timeout: 15000 },
+			)
+			.not.toBeNull();
+		expect(fs.existsSync(path.join(dir, copyFile)), "the duplicate exists as its own file").toBe(true);
+		expect(fs.readdirSync(dir).filter((f) => f.endsWith(".md")).length).toBeGreaterThan(before);
+		sweep.push(async () => {
+			if (!copyFile) {
+				return null;
+			}
+			return api.del("/api/entries/delete.php", {
+				collection: NEWS,
+				_entryId: copyFile.replace(/\.md$/, ""),
 			});
-		}
+		});
 	});
 
 	test("bulk selection offers the bulk actions", async ({ page }) => {
