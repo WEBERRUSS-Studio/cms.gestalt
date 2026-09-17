@@ -126,6 +126,7 @@ body {
 /* ===================================
    Buttons — wie Backend
    =================================== */
+/* @design cmp.btn */
 .btn {
 	display: inline-flex;
 	align-items: center;
@@ -155,6 +156,7 @@ body {
 	box-shadow: var(--shadow-btn-hover);
 }
 
+/* @design cmp.btn-primary selector:.btn.btn-primary */
 .btn-primary {
 	background: var(--color-primary);
 	color: var(--color-bg);
@@ -167,6 +169,7 @@ body {
 	border-color: var(--color-primary);
 }
 
+/* @design cmp.btn-outline selector:.btn.btn-outline */
 .btn-outline {
 	background: transparent;
 	color: var(--color-text);
@@ -182,6 +185,7 @@ body {
 /* ===================================
    Header & Navigation
    =================================== */
+/* @design mod.site-header */
 .site-header {
 	background: var(--color-bg);
 	border-bottom: 1px solid var(--color-border);
@@ -216,6 +220,7 @@ body {
 	width: auto;
 }
 
+/* @design mod.nav-menu */
 .nav-menu {
 	display: flex;
 	list-style: none;
@@ -315,6 +320,7 @@ body {
 /* ===================================
    Card Grid
    =================================== */
+/* @design mod.card-grid */
 .card-grid {
 	display: grid;
 	grid-template-columns: repeat(3, 1fr);
@@ -354,6 +360,7 @@ body {
 	}
 }
 
+/* @design part.card */
 .collection-card {
 	display: block;
 	text-decoration: none;
@@ -385,6 +392,7 @@ body {
 	opacity: 1;
 }
 
+/* @design part.card-media */
 .card-image {
 	aspect-ratio: 4 / 3;
 	overflow: hidden;
@@ -435,6 +443,7 @@ body {
 	text-transform: uppercase;
 }
 
+/* @design part.card-body */
 .card-body {
 	padding: 0;
 }
@@ -465,6 +474,7 @@ body {
 	margin-bottom: var(--space-12px);
 }
 
+/* @design part.card-meta */
 .card-meta {
 	display: flex;
 	align-items: center;
@@ -473,11 +483,13 @@ body {
 	flex-wrap: wrap;
 }
 
+/* @design part.card-date */
 .card-date {
 	font-size: var(--font-size-sm);
 	color: var(--color-text-light);
 }
 
+/* @design part.card-excerpt */
 .card-excerpt {
 	font-size: var(--font-size-md);
 	color: var(--color-text-light);
@@ -492,6 +504,7 @@ body {
 /* ===================================
    Tags
    =================================== */
+/* @design cmp.tag */
 .tag {
 	display: inline-block;
 	padding: var(--space-2px) var(--space-8px);
@@ -503,12 +516,14 @@ body {
 	white-space: nowrap;
 }
 
+/* @design cmp.tag-type selector:.tag.tag-type */
 .tag-type {
 	background: var(--color-primary);
 	color: var(--color-bg);
 	border-color: var(--color-primary);
 }
 
+/* @design mod.tags-list */
 .tags-list {
 	display: flex;
 	flex-wrap: wrap;
@@ -626,6 +641,7 @@ body {
 	opacity: 0.3;
 }
 
+/* @design mod.entry-single */
 .entry-single {
 	max-width: 720px;
 }
@@ -633,6 +649,7 @@ body {
 /* ===================================
    Entry (Einzelansicht)
    =================================== */
+/* @design mod.entry-header */
 .entry-header {
 	padding: var(--space-40px) 0 var(--space-32px);
 	border-bottom: 1px solid var(--color-border);
@@ -717,6 +734,7 @@ body {
 	max-width: 720px;
 }
 
+/* @design mod.entry-features */
 .entry-features {
 	margin-top: var(--space-32px);
 	max-width: 720px;
@@ -922,6 +940,7 @@ body {
 	margin: var(--space-16px) 0 var(--space-8px);
 }
 
+/* @design mod.block-text */
 .block-text {
 	margin-bottom: var(--space-24px);
 }
@@ -1224,6 +1243,7 @@ body {
 /* ===================================
    Footer
    =================================== */
+/* @design mod.site-footer */
 .site-footer {
 	padding: var(--space-48px) 0 var(--space-32px);
 	margin-top: var(--space-48px);
@@ -1231,6 +1251,7 @@ body {
 	font-size: var(--font-size-sm);
 }
 
+/* @design mod.footer-inner */
 .footer-inner {
 	display: flex;
 	gap: var(--space-48px);
@@ -1238,6 +1259,7 @@ body {
 	flex-wrap: wrap;
 }
 
+/* @design part.footer-brand */
 .footer-brand {
 	flex: 1;
 	min-width: 200px;
@@ -1256,6 +1278,7 @@ body {
 	line-height: 1.6;
 }
 
+/* @design part.footer-links */
 .footer-links {
 	display: flex;
 	gap: var(--space-48px);
@@ -2409,6 +2432,7 @@ body {
 
 /* Raster: Inhalt beginnt linksbündig am Logo (Container-Kante),
    Lesebreite wird pro Textblock begrenzt — nicht per Zentrierung. */
+/* @design mod.essay-hero */
 .essay-hero {
 	padding: var(--space-96px) var(--space-24px) var(--space-64px);
 	border-bottom: 1px solid var(--color-border);
@@ -2431,6 +2455,7 @@ body {
 	max-width: 100%;
 }
 
+/* @design mod.essay-section */
 .essay-section {
 	padding: var(--space-80px) var(--space-24px);
 	border-bottom: 1px solid var(--color-border-subtle);
@@ -2453,6 +2478,7 @@ body {
 	margin-bottom: var(--space-48px);
 }
 
+/* @design mod.essay-body */
 .essay-body {
 	max-width: 720px;
 }
@@ -2468,12 +2494,14 @@ body {
 	margin-bottom: 0;
 }
 
+/* @design mod.essay-principles */
 .essay-principles {
 	display: grid;
 	grid-template-columns: repeat(3, 1fr);
 	gap: var(--space-48px);
 }
 
+/* @design part.essay-principle */
 .essay-principle {
 	border-top: 1px solid var(--color-border);
 	padding-top: var(--space-24px);
@@ -2509,6 +2537,7 @@ body {
 	margin-bottom: 0;
 }
 
+/* @design mod.essay-closing */
 .essay-closing {
 	padding: var(--space-96px) var(--space-24px) var(--space-128px);
 }
@@ -2581,6 +2610,7 @@ body {
 /* ===================================
    Locale Switcher
    =================================== */
+/* @design mod.locale-switcher */
 .locale-switcher {
 	display: flex;
 	border: 1px solid var(--color-border-subtle);
@@ -2599,6 +2629,7 @@ body {
 	display: none;
 }
 
+/* @design part.locale-btn */
 .locale-btn {
 	padding: var(--space-2px) var(--space-8px);
 	font-size: var(--font-size-sm);
@@ -3184,12 +3215,14 @@ select:focus-visible {
 }
 
 /* Funktionen — Karten wie Panel-Stat-Cards */
+/* @design mod.feature-grid */
 .feature-grid {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
 	gap: var(--space-16px);
 }
 
+/* @design part.feature-card */
 .feature-card {
 	border: 1px solid var(--color-border);
 	border-radius: var(--radius-default);
@@ -3265,12 +3298,14 @@ select:focus-visible {
 }
 
 /* Entry-Fakten — Zeilen wie Panel-Listen (Events, About, Produktseite) */
+/* @design mod.entry-facts */
 .entry-facts {
 	margin-top: var(--space-48px);
 	max-width: 720px;
 	border-top: 1px solid var(--color-border);
 }
 
+/* @design part.entry-fact */
 .entry-fact {
 	display: grid;
 	grid-template-columns: 200px 1fr;
