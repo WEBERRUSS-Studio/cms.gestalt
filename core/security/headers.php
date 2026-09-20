@@ -152,7 +152,13 @@ class Headers
      * @param string $nonce The nonce to embed in script-src and style-src
      * @return string The complete CSP policy string
      */
-    private static function buildCspPolicy(string $nonce): string
+    /**
+     * Build the effective Content-Security-Policy string for this build.
+     *
+     * Public for introspection/tests; the header itself is emitted via
+     * self::security().
+     */
+    public static function buildCspPolicy(string $nonce): string
     {
         // If a custom policy is defined, use it (backwards compatibility)
         if (defined('HEADERS_CSP_POLICY')) {
@@ -169,7 +175,9 @@ class Headers
         // of those was silently blocked, so 'unsafe-inline' alone is used instead.
         $policy .= "style-src 'self' 'unsafe-inline' fonts.googleapis.com; ";
         $policy .= "img-src 'self' data:; ";
-        $policy .= "font-src 'self' fonts.gstatic.com; ";
+        // data: is required for inline icon fonts (e.g. swiper-icons ships its
+        // font as a data: URI); data: carries no exfiltratable origin.
+        $policy .= "font-src 'self' fonts.gstatic.com data:; ";
         $policy .= "connect-src 'self'; ";
         $policy .= "frame-ancestors 'self'; ";
         $policy .= "object-src 'none'; ";
