@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Security
+
+- **Erzwungener Passwortwechsel jetzt server-seitig durchgesetzt** (`core/security/auth.php`, `api/bootstrap.php`, `panel/js/api.js`): Das Gate `window.cms_needs_password_change` war rein client-seitig — die API akzeptierte jede Mutation, solange ein erzwungener Passwortwechsel ausstand (Deep-Links, stale Tabs, direkte API-Calls umgingen es). Neu: Der API-Bootstrap beantwortet alle POST/PUT/PATCH/DELETE mit `403 { code: 'force_password_change' }`, solange `Auth::needsPasswordChange()` greift; Allowlist (basename-Match, kein Pfad-Fragment-Slip-through): `change-password.php`, `logout.php`, `csrf-token.php`; GET bleibt erreichbar (Panel-Render). Das Panel routet bei diesem Code auf `#/change-password`. Reiner Klassifizierer `Auth::blocksRequestForPendingPasswordChange()` ist direkt testbar.
+- **Neu:** `tests/core/security/ForcePasswordChangeGateTest.php` — 15 Tests: Block-/Allow-Matrix über alle Verbs, Unkown-Path-Schutz (`change-password-evil.php` wird geblockt).
+
+
 ### Fixed
 
 - **Logging darf niemals Requests brechen** (`core/log/log.php`, `api/bootstrap.php`): Eine nicht schreibbare `.logs` (DAC/SELinux-Guard auf gehärteten Hosts) löste in `file_put_contents()` eine PHP-Warning aus, die der API-Error-Handler pauschal in HTTP 500 `A server error occurred.` münzte — jedes loggende API-Endpunkt (inkl. Login) starb, das Panel blieb scheinbar ohne JS/CSS zurück (Incident 2026-09-20, weberruss.studio-Host). Fixes: `Log` write/Dir-Anlage mit `@`-Suppression + silentem Fallback (`$result === false` bleibt das Fehlersignal); Error-Handler-Stufenpolitik: nur `E_USER_ERROR`/`E_RECOVERABLE_ERROR` beantworten 500, `E_WARNING`/`E_NOTICE`/`E_DEPRECATED` werden geloggt und schlucken (`return true`).

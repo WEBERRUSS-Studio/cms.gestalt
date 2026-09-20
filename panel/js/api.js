@@ -187,6 +187,17 @@ class ApiClient {
 				throw new Error("Unauthorized");
 			}
 
+			// Server-side gate of a pending forced password change (403): route to
+			// the change screen instead of surfacing a generic error toast. The UI
+			// gate on load is a nicety — this catches every mutation attempted
+			// before/without it (deep links, stale tabs, direct API use).
+			if (response.status === 403 && data && data.code === "force_password_change") {
+				if (!(window.location.hash || "").startsWith("#/change-password")) {
+					router.navigate("/change-password");
+				}
+				throw new Error(data.message || "Password change required");
+			}
+
 			if (!response.ok) {
 				throw new Error(data.message || "Request failed");
 			}
