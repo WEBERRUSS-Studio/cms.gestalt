@@ -59,7 +59,9 @@ class Log
             self::$logDir = defined('BASE_PATH') ? BASE_PATH . '/.logs' : __DIR__ . '/../../.logs';
         }
         if (!is_dir(self::$logDir)) {
-            mkdir(self::$logDir, 0750, true);
+            // @-suppressed by intent: a failing mkdir must never surface as a
+            // PHP warning — API endpoints turn warnings into HTTP 500.
+            @mkdir(self::$logDir, 0750, true);
         }
         return self::$logDir;
     }
@@ -128,13 +130,18 @@ class Log
             $directory = dirname($logFile);
 
             if (!is_dir($directory)) {
-                mkdir($directory, 0750, true);
+                @mkdir($directory, 0750, true);
             }
 
             $contextString = !empty($context) ? ' ' . json_encode($context, JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR) : '';
             $logEntry = sprintf('[%s] [%s] %s%s' . PHP_EOL, date('Y-m-d H:i:s'), $levelName, $message, $contextString);
 
-            $result = file_put_contents($logFile, $logEntry, FILE_APPEND | LOCK_EX);
+            // @-suppressed by intent: an unwritable log file (DAC/SELinux on
+            // hardened hosts) must not emit a PHP warning — the API error
+            // handler converts warnings into HTTP 500 and used to brick every
+            // logging request (panel incident 2026-09-20). $result === false
+            // below remains the failure signal.
+            $result = @file_put_contents($logFile, $logEntry, FILE_APPEND | LOCK_EX);
             if ($result === false) {
                 // Silent fallback — log failure without exposing internal paths
                 error_log('[gestalt] Failed to write to log file.');

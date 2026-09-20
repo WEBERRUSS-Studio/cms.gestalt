@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Logging darf niemals Requests brechen** (`core/log/log.php`, `api/bootstrap.php`): Eine nicht schreibbare `.logs` (DAC/SELinux-Guard auf gehärteten Hosts) löste in `file_put_contents()` eine PHP-Warning aus, die der API-Error-Handler pauschal in HTTP 500 `A server error occurred.` münzte — jedes loggende API-Endpunkt (inkl. Login) starb, das Panel blieb scheinbar ohne JS/CSS zurück (Incident 2026-09-20, weberruss.studio-Host). Fixes: `Log` write/Dir-Anlage mit `@`-Suppression + silentem Fallback (`$result === false` bleibt das Fehlersignal); Error-Handler-Stufenpolitik: nur `E_USER_ERROR`/`E_RECOVERABLE_ERROR` beantworten 500, `E_WARNING`/`E_NOTICE`/`E_DEPRECATED` werden geloggt und schlucken (`return true`).
+- **Neu:** `tests/core/log/LogWriteTest.php` — 3 Tests: Happy Path, nicht anlegbares Log-Verzeichnis, read-only Log-Datei; jeweils: keine PHP-Fehler im Response-Pfad, kein Wurf.
+
+
 ### Added
 
 #### Added (Plugin Trust)
