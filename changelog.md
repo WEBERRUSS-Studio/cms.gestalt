@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **CSP `font-src` erlaubt jetzt `data:`-Fonts** (`core/security/headers.php`): Self-hostete Icon-Fonts werden als `data:application/font-woff` ausgeliefert (u. a. swiper-icons) — ohne `data:` blockierte die Richtlinie jedes Slider-Icon (weberruss.studio, 2026-09-20). `data:` trägt keine Exfiltrations-Origin; die Direktive bleibt für alles andere bei `'self'` + fonts.gstatic.com. `buildCspPolicy()` für Introspection/Tests public gemacht.
+- **Neu:** `tests/core/security/CspPolicyTest.php` — 2 Tests: `data:` in `font-src`, `script-src` bleibt Nonce-only (kein Regressionsslot für `unsafe-inline`).
+
+
 ### Security
 
 - **Erzwungener Passwortwechsel jetzt server-seitig durchgesetzt** (`core/security/auth.php`, `api/bootstrap.php`, `panel/js/api.js`): Das Gate `window.cms_needs_password_change` war rein client-seitig — die API akzeptierte jede Mutation, solange ein erzwungener Passwortwechsel ausstand (Deep-Links, stale Tabs, direkte API-Calls umgingen es). Neu: Der API-Bootstrap beantwortet alle POST/PUT/PATCH/DELETE mit `403 { code: 'force_password_change' }`, solange `Auth::needsPasswordChange()` greift; Allowlist (basename-Match, kein Pfad-Fragment-Slip-through): `change-password.php`, `logout.php`, `csrf-token.php`; GET bleibt erreichbar (Panel-Render). Das Panel routet bei diesem Code auf `#/change-password`. Reiner Klassifizierer `Auth::blocksRequestForPendingPasswordChange()` ist direkt testbar.
