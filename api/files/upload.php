@@ -8,6 +8,21 @@ declare(strict_types=1);
  * Handles file uploads with MIME type validation and path security.
  */
 
+// api/bootstrap.php aliases these core classes into the global namespace at
+// runtime; importing them names the very same classes, so static analysis can
+// resolve them too.
+use gestalt\Auth;
+use gestalt\Csrf;
+use gestalt\Events;
+use gestalt\File;
+use gestalt\HookNames;
+use gestalt\JsonResponse;
+use gestalt\PluginManager;
+use gestalt\RateLimiter;
+use gestalt\Request;
+use gestalt\Sanitizer;
+use gestalt\Str;
+
 // Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
@@ -161,6 +176,13 @@ if (move_uploaded_file($file['tmp_name'], $uploadDir . '/' . $newFilename)) {
     if ($fileObj->isImage()) {
         $fileObj->generateThumbnail();
     }
+
+    // Let plugins build derived artefacts (e.g. responsive WebP variants) from
+    // the untouched original. A failing listener is contained in Events.
+    PluginManager::instance()->dispatchEvent(HookNames::FILE_AFTER_UPLOAD, [
+        'file' => $fileObj,
+        'originalName' => $file['name'],
+    ]);
 
     echo json_encode([
         'success' => true,

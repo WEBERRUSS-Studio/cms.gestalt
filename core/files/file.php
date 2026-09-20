@@ -194,6 +194,13 @@ class File
     public function delete(): bool
     {
         try {
+            // Give plugins the chance to remove derived artefacts (converted and
+            // resized variants) while the original is still on disk.
+            Events::dispatch(HookNames::FILE_BEFORE_DELETE, [
+                'file' => $this,
+                'path' => $this->path(),
+            ]);
+
             if (file_exists($this->path())) {
                 @unlink($this->path());
             }

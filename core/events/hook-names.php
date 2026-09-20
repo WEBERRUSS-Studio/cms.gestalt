@@ -140,6 +140,47 @@ class HookNames
      */
     public const FILE_AFTER_UPLOAD = 'file.afterUpload';
 
+    /**
+     * Dispatched before an uploaded file is deleted.
+     * Listeners may clean up derived artefacts (crops, converted variants).
+     * Data: ['file' => File, 'path' => string]
+     */
+    public const FILE_BEFORE_DELETE = 'file.beforeDelete';
+
+    /**
+     * Dispatched after an uploaded file was renamed.
+     * Data: ['oldPath' => string, 'newPath' => string, 'oldName' => string, 'newName' => string]
+     */
+    public const FILE_AFTER_RENAME = 'file.afterRename';
+
+    /**
+     * Dispatched after an upload folder was renamed.
+     * Data: ['oldPath' => string, 'newPath' => string] (relative to UPLOADS_DIR)
+     */
+    public const FILE_FOLDER_RENAMED = 'file.folderRenamed';
+
+    /**
+     * Dispatched after an upload folder was deleted.
+     * Data: ['path' => string] (relative to UPLOADS_DIR)
+     */
+    public const FILE_FOLDER_DELETED = 'file.folderDeleted';
+
+    // ========================
+    // Rendered output (filters)
+    // ========================
+
+    /**
+     * Filter applied to Markdown-rendered HTML before it is returned.
+     * Value: string HTML. Data: ['entry' => mixed, 'field' => string]
+     */
+    public const CONTENT_MARKDOWN = 'content.markdown';
+
+    /**
+     * Filter applied to a full HTML response body before it is sent.
+     * Value: string HTML. Data: ['status' => int]
+     */
+    public const PAGE_HTML = 'page.html';
+
     // ========================
     // API Tokens
     // ========================

@@ -84,6 +84,26 @@ class Str
      */
     public static function markdown(string $content): string
     {
+        // Generic extension point: plugins may rewrite the rendered HTML
+        // (e.g. turn <img> tags into responsive <picture> sources). A listener
+        // failure is logged and the rendered output is kept as-is.
+        $html = self::renderMarkdown($content);
+
+        return (string) PluginManager::instance()->filterEvent(
+            HookNames::CONTENT_MARKDOWN,
+            $html,
+            ['source' => 'Str::markdown']
+        );
+    }
+
+    /**
+     * Render Markdown to HTML without applying the content.markdown filter.
+     *
+     * @param string $content Raw Markdown content.
+     * @return string HTML output.
+     */
+    private static function renderMarkdown(string $content): string
+    {
         $lines = explode("\n", trim($content));
         $p = [];
         $c = '';

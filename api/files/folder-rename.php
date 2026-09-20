@@ -8,6 +8,12 @@ declare(strict_types=1);
  * Rename a folder in the uploads directory.
  */
 
+use gestalt\Auth;
+use gestalt\Csrf;
+use gestalt\HookNames;
+use gestalt\PluginManager;
+use gestalt\Request;
+
 // Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
@@ -94,6 +100,12 @@ try {
         echo json_encode(['success' => false, 'message' => 'failed to rename folder.']);
         exit;
     }
+
+    // Derived artefacts stored outside the folder must follow it.
+    PluginManager::instance()->dispatchEvent(HookNames::FILE_FOLDER_RENAMED, [
+        'oldPath' => $oldPath,
+        'newPath' => $newPath,
+    ]);
 
     echo json_encode([
         'success' => true,

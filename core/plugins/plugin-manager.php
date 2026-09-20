@@ -548,6 +548,145 @@ class PluginManager
     }
 
     /**
+     * Manifest hook files already registered in this process, to keep
+     * dispatchEvent() idempotent.
+     *
+     * @var array<string, true>
+     */
+    private static array $manifestHooksLoaded = [];
+
+    /**
+     * Dispatch an event to activated plugins and return the listener results.
+     *
+     * The API endpoints are served directly by nginx/Apache, so unlike the
+     * frontend they never run loadActivated(). This is the lazy entry point
+     * they use: for the requested event it requires the manifest hook files of
+     * every activated plugin (the bootstrap `index.php` stays unloaded — the
+     * plugin author decided via plugin.json which files belong to which event)
+     * and then dispatches through the normal Events dispatcher.
+     *
+     * Costs are bounded to the event actually requested: one settings read plus
+     * the hook files that declare a listener for it.
+     *
+     * @param string $event   Event name, e.g. HookNames::FILE_AFTER_UPLOAD.
+     * @param mixed  $data    Payload passed to the listeners.
+     * @return array<int, mixed> Listener results (same shape as Events::dispatch).
+     */
+    public function dispatchEvent(string $event, mixed $data = null): array
+    {
+        $this->loadManifestHooksForEvent($event);
+
+        return Events::dispatch($event, $data);
+    }
+
+    /**
+     * Apply filter listeners for a value, loading manifest hooks on demand.
+     *
+     * A throwing listener is logged and skipped: one broken plugin must not
+     * take down the rendered output of the whole site.
+     *
+     * @param string $event Event name (a filter event, e.g. HookNames::CONTENT_MARKDOWN).
+     * @param mixed  $value Value to be filtered.
+     * @param mixed  $data  Optional context passed to the listeners.
+     * @return mixed The filtered value, or $value when no listener modified it.
+     */
+    public function filterEvent(string $event, mixed $value, mixed $data = null): mixed
+    {
+        $this->loadManifestHooksForEvent($event);
+
+        if (Events::getListeners($event) === []) {
+            return $value;
+        }
+
+        try {
+            return Events::filterApply($event, $value, $data);
+        } catch (\Throwable $e) {
+            Log::error('Plugin filter failed, keeping unfiltered value', [
+                'event' => $event,
+                'error' => $e->getMessage(),
+            ]);
+
+            return $value;
+        }
+    }
+
+    /**
+     * Require the manifest hook files of activated plugins that listen to an
+     * event, once per process.
+     *
+     * @param string $event Event name.
+     * @return void
+     */
+    private function loadManifestHooksForEvent(string $event): void
+    {
+        $settings = $this->getSettings();
+
+        foreach ($this->getAll() as $slug => $plugin) {
+            if (empty($settings[$slug]['activated'])) {
+                continue;
+            }
+
+            $hookFile = $plugin->hooks()[$event] ?? null;
+            if (!is_string($hookFile) || $hookFile === '') {
+                continue;
+            }
+
+            $key = $slug . '|' . $event;
+            if (isset(self::$manifestHooksLoaded[$key])) {
+                continue;
+            }
+            self::$manifestHooksLoaded[$key] = true;
+
+            $this->requireHookFile($plugin, $event, $hookFile);
+        }
+    }
+
+    /**
+     * Load a single hook file and register its callback with the event system.
+     *
+     * @param Plugin $plugin   Plugin owning the hook file.
+     * @param string $event    Event name from the manifest.
+     * @param string $hookFile Path relative to the plugin directory.
+     * @return void
+     */
+    private function requireHookFile(Plugin $plugin, string $event, string $hookFile): void
+    {
+        $fullPath = $plugin->path() . DIRECTORY_SEPARATOR . $hookFile;
+
+        if (!is_file($fullPath)) {
+            Log::warning('Plugin hook file not found', [
+                'plugin' => $plugin->slug(),
+                'event' => $event,
+                'file' => $fullPath,
+            ]);
+            return;
+        }
+
+        try {
+            $callback = require $fullPath;
+        } catch (\Throwable $e) {
+            Log::error('Failed to load plugin hook', [
+                'plugin' => $plugin->slug(),
+                'event' => $event,
+                'error' => $e->getMessage(),
+            ]);
+            return;
+        }
+
+        if (!is_callable($callback)) {
+            Log::warning('Plugin hook does not return a callable', [
+                'plugin' => $plugin->slug(),
+                'event' => $event,
+                'file' => $fullPath,
+            ]);
+            return;
+        }
+
+        Events::on($event, $callback);
+        $plugin->registerHookListener($event, $callback, $hookFile);
+    }
+
+    /**
      * Update plugin settings.
      *
      * @param string $slug Plugin slug.

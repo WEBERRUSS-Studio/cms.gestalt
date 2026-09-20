@@ -8,6 +8,14 @@ declare(strict_types=1);
  * Renames an uploaded file with pathvalidator security checks.
  */
 
+use gestalt\Auth;
+use gestalt\Csrf;
+use gestalt\HookNames;
+use gestalt\PathValidator;
+use gestalt\PluginManager;
+use gestalt\Request;
+use gestalt\Sanitizer;
+
 // Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
@@ -87,6 +95,14 @@ try {
 
     // Rename file
     if (rename($oldPath, $newPath)) {
+        // Re-key derived artefacts that are stored under the old basename.
+        PluginManager::instance()->dispatchEvent(HookNames::FILE_AFTER_RENAME, [
+            'oldPath' => $oldPath,
+            'newPath' => $newPath,
+            'oldName' => $safeOldName,
+            'newName' => $safeNewName,
+        ]);
+
         echo json_encode([
             'success' => true,
             'message' => 'file renamed successfully.',

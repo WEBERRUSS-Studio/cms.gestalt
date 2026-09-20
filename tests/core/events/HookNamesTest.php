@@ -176,13 +176,23 @@ class HookNamesTest extends TestCase
         $this->assertArrayHasKey('API_TOKEN_CREATED', $all);
         $this->assertArrayHasKey('API_TOKEN_REVOKED', $all);
         $this->assertArrayHasKey('API_TOKEN_ROTATED', $all);
+        $this->assertArrayHasKey('FILE_AFTER_UPLOAD', $all);
+        $this->assertArrayHasKey('FILE_BEFORE_DELETE', $all);
+        $this->assertArrayHasKey('FILE_AFTER_RENAME', $all);
+        $this->assertArrayHasKey('FILE_FOLDER_RENAMED', $all);
+        $this->assertArrayHasKey('FILE_FOLDER_DELETED', $all);
+        $this->assertArrayHasKey('CONTENT_MARKDOWN', $all);
+        $this->assertArrayHasKey('PAGE_HTML', $all);
     }
 
     public function testAllReturnsCorrectCount(): void
     {
         $all = HookNames::all();
-        // Should have 23 hook constants (20 + 3 API token hooks)
-        $this->assertCount(23, $all);
+        // 20 base hooks + 3 API token hooks + 6 added for the file lifecycle
+        // (upload, delete, rename, folder rename/delete) and the two content
+        // output filters (rendered Markdown, rendered page) that plugins extend
+        // without the core knowing who is listening.
+        $this->assertCount(29, $all);
     }
 
     // ========================

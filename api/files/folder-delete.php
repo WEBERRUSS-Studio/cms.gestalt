@@ -8,6 +8,15 @@ declare(strict_types=1);
  * Delete a folder from the uploads directory.
  */
 
+// api/bootstrap.php aliases these core classes into the global namespace at
+// runtime; importing them names the very same classes, so static analysis can
+// resolve them too.
+use gestalt\Auth;
+use gestalt\Csrf;
+use gestalt\HookNames;
+use gestalt\PluginManager;
+use gestalt\Request;
+
 // Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
@@ -92,6 +101,11 @@ try {
         echo json_encode(['success' => false, 'message' => 'failed to delete folder.']);
         exit;
     }
+
+    // Derived artefacts of the deleted files live outside the folder tree.
+    PluginManager::instance()->dispatchEvent(HookNames::FILE_FOLDER_DELETED, [
+        'path' => $folderPath,
+    ]);
 
     echo json_encode([
         'success' => true,

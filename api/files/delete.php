@@ -8,6 +8,19 @@ declare(strict_types=1);
  * Deletes an uploaded file with pathvalidator security checks.
  */
 
+// api/bootstrap.php aliases these core classes into the global namespace at
+// runtime; importing them names the very same classes, so static analysis can
+// resolve them too.
+use gestalt\Auth;
+use gestalt\Csrf;
+use gestalt\File;
+use gestalt\HookNames;
+use gestalt\JsonResponse;
+use gestalt\PathValidator;
+use gestalt\PluginManager;
+use gestalt\RateLimiter;
+use gestalt\Request;
+
 // Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
@@ -57,6 +70,12 @@ if (!file_exists($filePath)) {
     echo json_encode(['success' => false, 'message' => 'file not found.']);
     exit;
 }
+
+// Derived artefacts (converted/resized variants) go with the original.
+PluginManager::instance()->dispatchEvent(HookNames::FILE_BEFORE_DELETE, [
+    'file' => new File(dirname($filePath), basename($filePath)),
+    'path' => $safeFilename,
+]);
 
 if (unlink($filePath)) {
     echo json_encode([
