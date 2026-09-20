@@ -107,6 +107,23 @@ Headers::reset();
 // Set security headers
 Headers::security();
 
+// Enforce a pending forced password change server-side — the panel UI alone
+// must not be the gate. Anonymous requests short-circuit (needsPasswordChange
+// is false without a session user), so login stays reachable.
+if (Auth::needsPasswordChange()
+    && Auth::blocksRequestForPendingPasswordChange(
+        (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'),
+        (string) ($_SERVER['SCRIPT_NAME'] ?? '')
+    )) {
+    http_response_code(403);
+    echo json_encode([
+        'success' => false,
+        'code' => 'force_password_change',
+        'message' => 'A password change is required before performing this action.',
+    ]);
+    exit;
+}
+
 // Set default Content-Type for all API responses
 header('Content-Type: application/json; charset=utf-8');
 

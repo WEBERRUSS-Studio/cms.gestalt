@@ -828,10 +828,34 @@ class Auth
     }
 
     /**
+     * Request gate while a forced password change is pending (server-side).
+     *
+     * Pure classifier — it only judges the given request facts; the API
+     * bootstrap enforces it with 403. State-changing verbs are blocked until
+     * the password has actually been changed; the panel must keep rendering
+     * (GET) and the escape routes of the flow (change password, logout, CSRF
+     * token refresh) must stay reachable. Matching is on the script's
+     * basename, so a path like /api/pages/change-password-evil.php cannot
+     * slip through the allowlist.
+     *
+     * @param string $method HTTP request method.
+     * @param string $scriptName Request SCRIPT_NAME, e.g. /api/pages/update.php.
+     */
+    public static function blocksRequestForPendingPasswordChange(string $method, string $scriptName): bool
+    {
+        if (!in_array(strtoupper($method), ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
+            return false;
+        }
+        $allowlist = ['change-password.php', 'logout.php', 'csrf-token.php'];
+        return !in_array(basename($scriptName), $allowlist, true);
+    }
+
+    /**
      * Check if the current user needs to change their password.
      *
      * Returns true if:
      * - The user has never changed their password after initial login
+     * - The user was flagged via forcePasswordChange()
      * - The password was set more than PASSWORD_MAX_AGE days ago
      *
      * @return bool True if password change is required.
