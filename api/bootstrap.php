@@ -126,6 +126,16 @@ set_error_handler(function (int $errno, string $errstr, string $errfile, int $er
     // Log the error to server logs
     error_log("[$levelName] $errstr in $errfile on line $errline");
 
+    // Severity policy: only user-level/recoverable errors may abort the
+    // request with a 500. Warnings, notices and deprecations are logged and
+    // swallowed — an incidental warning (e.g. a momentary IO hiccup in the
+    // logging layer) must never replace a healthy response. Historically an
+    // unwritable .logs turned its E_WARNING into "A server error occurred."
+    // on every request that logged, breaking the whole panel (2026-09-20).
+    if ($errno !== E_USER_ERROR && $errno !== E_RECOVERABLE_ERROR) {
+        return true;
+    }
+
     // Only send JSON response if headers haven't been sent yet
     if (!headers_sent()) {
         header('Content-Type: application/json', true, 500);
