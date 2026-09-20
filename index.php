@@ -67,6 +67,18 @@ if (session_status() === PHP_SESSION_NONE) {
 
     $sameSite = defined('SESSION_SAMESITE') ? SESSION_SAMESITE : 'Lax';
 
+    // Ensure the session save path is usable. Dev servers can inherit a
+    // TMPDIR (e.g. from a sandboxed shell) that no longer exists; a broken
+    // save path makes sessions non-persistent, which breaks CSRF token
+    // validation across requests.
+    $savePath = (string) ini_get('session.save_path');
+    if ($savePath === '' || !is_dir($savePath) || !is_writable($savePath)) {
+        $fallback = sys_get_temp_dir();
+        if ($fallback !== '' && is_dir($fallback) && is_writable($fallback)) {
+            ini_set('session.save_path', $fallback);
+        }
+    }
+
     // Session cookie path MUST always be '/' so that panel, API, and frontend
     // all share the same session. Using sub-paths (e.g. '/gestalt-dev') causes
     // the browser to send different cookies to different endpoints, breaking
