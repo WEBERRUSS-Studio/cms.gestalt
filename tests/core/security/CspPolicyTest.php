@@ -26,7 +26,7 @@ final class CspPolicyTest extends TestCase
             $policy,
             'font-src must include data: (inline icon fonts), got: ' . $policy
         );
-        $this->assertMatchesRegularExpression('/font-src[^;]*'"'"'self'"'"'/ ', $policy);
+        $this->assertMatchesRegularExpression('/font-src[^;]*\x27self\x27/', $policy);
     }
 
     public function testScriptSrcStillUsesNonceOnly(): void
