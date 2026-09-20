@@ -77,9 +77,13 @@ test.describe("Plugins", () => {
 		const res = await api.get("/api/plugins/marketplace.php");
 		expect(res.status, JSON.stringify(res.body)).toBe(503);
 		expect(res.body.success, JSON.stringify(res.body)).toBe(false);
-		expect(res.body, "no catalogue may be handed out").not.toHaveProperty("plugins");
+		expect(res.body, "no catalogue may be handed out").not.toHaveProperty(
+			"plugins",
+		);
 
-		const show = await api.get("/api/plugins/marketplace-show.php?slug=seo-optimizer");
+		const show = await api.get(
+			"/api/plugins/marketplace-show.php?slug=seo-optimizer",
+		);
 		expect(show.status, JSON.stringify(show.body)).toBe(503);
 	});
 });

@@ -280,7 +280,9 @@ test.describe("Entries", () => {
 		// date prefix — because the trash metadata carries no title at all.
 		await panel.goto(page, "#/trash");
 		await expect(
-			page.locator(`.trash-item[data-slug="${entry.id.replace(/^\d{4}-\d{2}-\d{2}\./, "")}"]`),
+			page.locator(
+				`.trash-item[data-slug="${entry.id.replace(/^\d{4}-\d{2}-\d{2}\./, "")}"]`,
+			),
 		).toBeVisible({ timeout: 15000 });
 	});
 });

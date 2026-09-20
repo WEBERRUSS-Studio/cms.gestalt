@@ -21,7 +21,10 @@ test.describe("Pages", () => {
 		await panel.goto(page, "#/pages");
 		const list = page.locator("#content-area tbody tr");
 		await expect(list.first()).toBeVisible();
-		expect(await list.count(), "every page of the site is listed").toBeGreaterThan(3);
+		expect(
+			await list.count(),
+			"every page of the site is listed",
+		).toBeGreaterThan(3);
 		await expect(
 			page.locator("#content-area").filter({ hasText: BASE_PAGE }),
 		).toBeVisible();
