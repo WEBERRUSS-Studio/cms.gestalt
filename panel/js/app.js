@@ -9808,6 +9808,7 @@
                                     ${isCompatible ? "" : '<span class="badge badge-warning">Incompatible</span>'}
                                 </div>
                                 <div class="plugin-actions">
+                                    ${p.panel_url ? `<a class="btn btn-sm btn-outline" href="${window.BASE_URL}/${escapeHtml(p.panel_url)}">Settings</a>` : ""}
                                     ${
 																																					isActive
 																																						? `
