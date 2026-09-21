@@ -170,6 +170,38 @@ class Events
     }
 
     /**
+     * Apply every filter to a value, in priority order (chain semantics).
+     *
+     * Unlike filterApply() — where the first non-null result wins and the
+     * rest of the chain is skipped — every listener runs here and a non-null
+     * return replaces the carried value. This is the composition plugins
+     * need for page-level rewrites: several of them append to the same HTML
+     * (meta tags from one, assets from another), and first-non-null would
+     * silently starve every plugin after the first one that returns. Null
+     * still means "no change", so core fallbacks that compare explicitly
+     * keep working.
+     *
+     * @param string $event Event name.
+     * @param mixed $value The value to filter.
+     * @param mixed $data Optional additional data to pass to listeners.
+     * @return mixed The filtered value.
+     */
+    public static function filterChain(string $event, mixed $value, mixed $data = null): mixed
+    {
+        $listeners = self::$listeners[$event] ?? [];
+        usort($listeners, fn($a, $b) => $a['priority'] - $b['priority']);
+
+        foreach ($listeners as $item) {
+            $result = call_user_func($item['listener'], $value, $data);
+            if ($result !== null) {
+                $value = $result;
+            }
+        }
+
+        return $value;
+    }
+
+    /**
      * Get all registered listeners for an event.
      *
      * Useful for debugging and introspection.

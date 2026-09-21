@@ -80,6 +80,35 @@ class EventsTest extends TestCase
         $this->assertSame('xA', $result);
     }
 
+    public function testFilterChainAppliesEveryListenerInOrder(): void
+    {
+        Events::filter('test.chain', fn($v) => $v . 'A', 1);
+        Events::filter('test.chain', fn($v) => $v . 'B', 2);
+        Events::filter('test.chain', fn($v) => $v . 'C', 3);
+
+        $result = Events::filterChain('test.chain', 'x');
+
+        $this->assertSame('xABC', $result);
+    }
+
+    public function testFilterChainSkipsNullsAndKeepsCarriedValue(): void
+    {
+        Events::filter('test.chain2', fn($v) => $v . 'A', 1);
+        Events::filter('test.chain2', fn() => null, 2);
+        Events::filter('test.chain2', fn($v) => $v . 'C', 3);
+
+        $result = Events::filterChain('test.chain2', 'x');
+
+        $this->assertSame('xAC', $result);
+    }
+
+    public function testFilterChainReturnsOriginalWhenNobodyModifies(): void
+    {
+        Events::filter('test.chain3', fn() => null, 1);
+
+        $this->assertSame('original', Events::filterChain('test.chain3', 'original'));
+    }
+
     public function testFilterReturnsOriginalWhenNoFilterModifies(): void
     {
         Events::filter('test.filter', fn($v) => null, 1);
