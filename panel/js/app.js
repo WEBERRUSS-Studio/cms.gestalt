@@ -8977,16 +8977,33 @@
 
 	function openPresetModal() {
 		const presets = Object.entries(BLUEPRINT_PRESETS);
+		// Recognisability: show what a preset actually brings — chips per field
+		// with the type icon, existing names marked instead of silently skipped.
+		const existingNames = blueprintState.fields.map((f) => f.name);
+		const iconFor = (type) => {
+			const def = BLUEPRINT_FIELD_TYPES.find((t) => t.type === type);
+			return def ? icon(def.icon, 14) : "";
+		};
 		const cardsHtml = presets
-			.map(
-				([key, preset]) => `
+			.map(([key, preset]) => {
+				const chips = preset.fields
+					.map((f) => {
+						const dup = existingNames.includes(f.name);
+						return `<span class="preset-chip${dup ? " is-dup" : ""}" title="${escapeHtml(f.name)}">${iconFor(f.type)}${escapeHtml(f.label || f.name)}${dup ? " ✓" : ""}</span>`;
+					})
+					.join("");
+				const dupCount = preset.fields.filter((f) => existingNames.includes(f.name)).length;
+				const summary = dupCount > 0
+					? `${preset.fields.length - dupCount} new · ${dupCount} already there`
+					: `${preset.fields.length} fields`;
+				return `
             <div class="preset-card" data-action="loadPreset" data-params='{"raw":"${key}"}'>
                 <h4>${escapeHtml(preset.title)}</h4>
                 <p>${escapeHtml(preset.description)}</p>
-                <span class="preset-field-count">${preset.fields.length} fields</span>
-            </div>
-        `,
-			)
+                <div class="preset-chips">${chips}</div>
+                <span class="preset-field-count">${summary}</span>
+            </div>`;
+			})
 			.join("");
 
 		document.body.insertAdjacentHTML(
@@ -9005,6 +9022,12 @@
             </div>
         `,
 		);
+		// Parity with the other pickers: Esc and click-outside dismiss it.
+		wireEscClose();
+		const overlay = document.getElementById("preset-modal");
+		overlay?.addEventListener("click", (e) => {
+			if (e.target === overlay) closePresetModal();
+		});
 	}
 
 	window.closePresetModal = () => {
