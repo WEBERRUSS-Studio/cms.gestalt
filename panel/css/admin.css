@@ -3155,6 +3155,39 @@ body {
 	color: var(--color-white);
 }
 
+/* blueprint preset cards: show what gets loaded, mark what already exists */
+.preset-card {
+	cursor: pointer;
+}
+
+.preset-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-4px);
+	margin: var(--space-8px) 0;
+}
+
+.preset-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-4px);
+	padding: 0 var(--space-8px);
+	border-radius: 999px;
+	background: var(--color-bg-light, #f2f2f2);
+	font-size: var(--font-size-xs, 0.72rem);
+	line-height: 20px;
+	color: var(--color-text, #333);
+}
+
+.preset-chip svg {
+	flex-shrink: 0;
+}
+
+.preset-chip.is-dup {
+	text-decoration: line-through;
+	opacity: 0.55;
+}
+
 /* the block picker reuses .field-type-search — give it breathing room */
 .block-picker-filter {
 	padding: 0 var(--space-24px);
