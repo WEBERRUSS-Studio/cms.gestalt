@@ -5683,7 +5683,19 @@
 			{ label: name, href: `/collections/${name}` },
 			{ label: "Blueprint" },
 		]);
-		await store.loadCollection(name);
+		// loadCollection reports failure by returning null (it keeps the error
+		// in the store) — not by throwing; a missing collection used to render
+		// as a confident "0 fields" editor. It now says what happened.
+		const loaded = await store.loadCollection(name);
+		if (!loaded) {
+			contentArea.innerHTML = `
+                <div class="blueprint-load-error">
+                    <h3>Collection \u201c${escapeHtml(name)}\u201d could not be loaded</h3>
+                    <p>${escapeHtml(String(store.get("error") || "It may have been renamed or deleted."))}</p>
+                    <a href="#/collections" class="btn btn-outline">\u2190 Back to collections</a>
+                </div>`;
+			return;
+		}
 
 		const blueprint = store.get("collectionBlueprint") || {};
 		// export() returns a flat field object { fieldName: { type, label, ... }, ... }
@@ -6224,81 +6236,94 @@
 			label: "Text",
 			desc: "single-line text input",
 			category: "basic",
+			icon: "type",
 		},
 		{
 			type: "textarea",
 			label: "Textarea",
 			desc: "multi-line text input",
 			category: "basic",
+			icon: "align-left",
 		},
 		{
 			type: "number",
 			label: "Number",
 			desc: "numeric input",
 			category: "basic",
+			icon: "hash",
 		},
 		{
 			type: "email",
 			label: "Email",
 			desc: "email address input",
 			category: "basic",
+			icon: "mail",
 		},
-		{ type: "url", label: "URL", desc: "web address input", category: "basic" },
-		{ type: "date", label: "Date", desc: "date picker", category: "basic" },
-		{ type: "time", label: "Time", desc: "time picker", category: "basic" },
+		{ type: "url", label: "URL", desc: "web address input", category: "basic", icon: "link" },
+		{ type: "date", label: "Date", desc: "date picker", category: "basic", icon: "calendar" },
+		{ type: "time", label: "Time", desc: "time picker", category: "basic", icon: "clock" },
 		{
 			type: "checkbox",
 			label: "Checkbox",
 			desc: "yes/no toggle",
 			category: "choice",
+			icon: "square-check",
 		},
 		{
 			type: "select",
 			label: "Select",
 			desc: "dropdown with options",
 			category: "choice",
+			icon: "list",
 		},
 		{
 			type: "multiselect",
 			label: "Multi-Select",
 			desc: "multiple choices",
 			category: "choice",
+			icon: "list-checks",
 		},
 		{
 			type: "tags",
 			label: "Tags",
 			desc: "comma-separated tags",
 			category: "choice",
+			icon: "tags",
 		},
 		{
 			type: "file",
 			label: "File",
 			desc: "file upload field",
 			category: "media",
+			icon: "upload",
 		},
 		{
 			type: "image",
 			label: "Image",
 			desc: "image upload field",
 			category: "media",
+			icon: "image",
 		},
 		{
 			type: "markdown",
 			label: "Markdown",
 			desc: "markdown editor",
 			category: "advanced",
+			icon: "pen-line",
 		},
 		{
 			type: "structure",
 			label: "Structure",
 			desc: "repeatable blocks",
 			category: "advanced",
+			icon: "rows-3",
 		},
 		{
 			type: "section",
 			label: "Section",
 			desc: "field grouping header",
 			category: "advanced",
+			icon: "layout-template",
 		},
 	];
 
@@ -6395,7 +6420,10 @@
                  data-action="selectField" data-params='{"raw":"${index}"}'>
                 ${icon("grip-vertical", 18, { class: "drag-handle" })}
                 ${isSection ? icon("panel-top", 14, { class: "section-icon" }) : ""}
-                <span class="field-label-text">${escapeHtml(field.label || field.name)}</span>
+        				<span class="field-label-wrap">
+                    <span class="field-label-text">${escapeHtml(field.label || field.name)}${field.required ? '<span class="field-required" title="Required">*</span>' : ""}</span>
+                    ${field.name && field.label && field.name !== field.label ? `<span class="field-name-text">${escapeHtml(field.name)}</span>` : ""}
+                </span>
                 <span class="field-type-badge">${escapeHtml(field.type)}</span>
                 <div class="field-reorder-controls">
                     <button type="button" class="field-move-up" data-action="moveField" data-params='{"index":${index},"direction":-1}' title="Move up" aria-label="Move ${escapeHtml(field.label || field.name)} up" ${index === 0 ? "disabled" : ""}>
@@ -6616,7 +6644,7 @@
 	};
 
 	/**
-	 * Show the field type selector modal.
+	 * Show the field type selector modal — searchable, icon-led, Esc-closeable.
 	 */
 	function showFieldTypeSelector() {
 		const categories = {
@@ -6630,21 +6658,20 @@
 		for (const [cat, catLabel] of Object.entries(categories)) {
 			const types = BLUEPRINT_FIELD_TYPES.filter((t) => t.category === cat);
 			if (types.length === 0) continue;
+			const cards = types
+				.map(
+					(t) => `
+                            <div class="field-type-option" data-search="${escapeHtml((t.label + " " + t.desc + " " + t.type).toLowerCase())}" data-action="addField" data-params='{"raw":"${t.type}"}'>
+                                <div class="type-icon">${icon(t.icon || "type", 18)}</div>
+                                <div class="type-name">${escapeHtml(t.label)}</div>
+                                <div class="type-desc">${escapeHtml(t.desc)}</div>
+                            </div>`,
+				)
+				.join("");
 			gridHtml += `
                 <div class="field-type-category">
-                    <div class="field-type-category-label">${catLabel}</div>
-                    <div class="field-type-grid">
-                        ${types
-																									.map(
-																										(t) => `
-                            <div class="field-type-option" data-action="addField" data-params='{"raw":"${t.type}"}'>
-                                <div class="type-name">${t.label}</div>
-                                <div class="type-desc">${t.desc}</div>
-                            </div>
-                        `,
-																									)
-																									.join("")}
-                    </div>
+                    <div class="field-type-category-label">${escapeHtml(catLabel)}</div>
+                    <div class="field-type-grid">${cards}</div>
                 </div>`;
 		}
 
@@ -6652,17 +6679,68 @@
 			"beforeend",
 			`
             <div class="modal-overlay" id="field-type-modal">
-                <div class="modal" style="max-width:600px;">
+                <div class="modal" style="max-width:640px;">
                     <div class="modal-header">
                         <h3>Add Field</h3>
-                        <button class="modal-close" data-action="closeModal">&times;</button>
+                        <button class="modal-close" data-action="closeModal" aria-label="Close">&times;</button>
                     </div>
                     <div class="modal-body">
+                        <input type="search" id="field-type-search" class="field-type-search" placeholder="Filter field types\u2026" autocomplete="off">
                         ${gridHtml}
+                        <p class="field-type-no-match" hidden>No field type matches that filter.</p>
                     </div>
                 </div>
             </div>`,
 		);
+
+		initFieldTypeSearch();
+		wireEscClose();
+	}
+
+	/**
+	 * Filter the type grid as the user types; a category hides when empty,
+	 * and the modal tells the truth when nothing matches at all.
+	 */
+	function initFieldTypeSearch() {
+		const input = document.getElementById("field-type-search");
+		const modal = document.getElementById("field-type-modal");
+		if (!input || !modal) return;
+
+		input.addEventListener("input", () => {
+			const q = input.value.trim().toLowerCase();
+			let hits = 0;
+			modal.querySelectorAll(".field-type-option").forEach((opt) => {
+				const on = q === "" || (opt.dataset.search || "").includes(q);
+				opt.hidden = !on;
+				if (on) hits++;
+			});
+			modal.querySelectorAll(".field-type-category").forEach((cat) => {
+				cat.hidden = cat.querySelectorAll(".field-type-option:not([hidden])").length === 0;
+			});
+			const none = modal.querySelector(".field-type-no-match");
+			if (none) none.hidden = hits !== 0;
+		});
+		input.focus();
+	}
+
+	/**
+	 * Esc closes the topmost injected modal — the gesture every dialog user
+	 * expects. The persistent #confirm-dialog/#prompt-dialog from index.php
+	 * hide themselves and are left alone. Wired once, ever.
+	 */
+	let escCloseWired = false;
+	function wireEscClose() {
+		if (escCloseWired) return;
+		escCloseWired = true;
+
+		document.addEventListener("keydown", (e) => {
+			if (e.key !== "Escape") return;
+			const open = [...document.querySelectorAll(".modal-overlay")].filter(
+				(m) => !m.classList.contains("is-hidden") && m.id !== "confirm-dialog" && m.id !== "prompt-dialog",
+			);
+			if (open.length === 0) return;
+			open[open.length - 1].remove();
+		});
 	}
 
 	/**
