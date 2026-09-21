@@ -172,7 +172,7 @@ set_error_handler(function (int $errno, string $errstr, string $errfile, int $er
 // API endpoints can reference gestalt classes without namespace prefix.
 $gestaltApiAliases = [
    'ApiToken', 'ApiTokenManager', 'Arr', 'Auth', 'BackupCleanup', 'Cache', 'Collection', 'ConditionEvaluator', 'Content', 'Csrf',
-   'Entry', 'EntryList', 'Events', 'Field', 'FieldGroupRegistry', 'FieldRegistry', 'File', 'FileUtil',
+   'Entry', 'EntryList', 'Events', 'Field', 'FieldGroupRegistry', 'FieldRegistry', 'File', 'FileUtil', 'FileUsage',
    'Headers', 'HookNames', 'Html', 'JsonResponse', 'Locale', 'Log', 'Page', 'PageList',
    'PathValidator', 'Plugin', 'PluginManager', 'Preview', 'RateLimiter', 'Request',
    'Response', 'ResponseType', 'Revision', 'Router', 'Sanitizer', 'Search', 'SearchResults',

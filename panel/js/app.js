@@ -894,6 +894,12 @@
 		// folder breadcrumb navigation
 		html += `<div class="folder-breadcrumb">${breadcrumbHtml}</div>`;
 
+		// usage filter: orphan = uploaded, referenced by nothing any more
+		html += `
+			<div class="usage-toolbar">
+				<label class="usage-filter"><input type="checkbox" id="orphans-only"> Orphans only <span class="usage-filter-count" id="orphans-count"></span></label>
+			</div>`;
+
 		// drag-and-drop zone
 		if (files.length === 0 && folders.length === 0) {
 			html += `
@@ -989,9 +995,13 @@
                             <div class="file-meta">
                                 <span class="file-type-badge ${escapeHtml(fileType)}">${escapeHtml(fileType)}</span>
                                 <span>${escapeHtml(file.sizeHuman || "")}</span>
+                                <span class="usage-badge" data-usage-badge="${escapeHtml(file.filename)}" title="Where this file is used"></span>
                             </div>
                         </div>
                         <div class="file-actions">
+                            <button class="btn-icon-min" data-action="showFileUsage" data-params='{"file":"${escapeHtml(file.filename)}"}' title="Where is this file used?">
+                                ${icon("link", 14)}
+                            </button>
                             <button class="btn-copy btn-icon-min" data-action="copyUrl" data-params='{"url":"${escapeHtml(fileUrl)}"}' title="Copy URL">
                                 ${icon("copy", 14)}
                             </button>
@@ -1032,7 +1042,96 @@
 
 		// attach drag-and-drop handlers
 		initFileDragAndDrop();
+		decorateFileUsage();
 	});
+
+	// ── File usage (badges, orphan filter, "used by") ──────────────
+	//
+	// One index request decorates the whole grid; details are per-click.
+	// The scan lives server-side (core FileUsage) — the panel just shows it.
+	let _usageIndex = null;
+
+	async function fetchUsageIndex() {
+		if (_usageIndex) return _usageIndex;
+		try {
+			const res = await api.get(api.path("/api/files/usage-index.php"));
+			if (res?.success) _usageIndex = res.counts || {};
+		} catch (_) {
+			_usageIndex = null;
+		}
+		return _usageIndex;
+	}
+
+	function applyOrphanFilter() {
+		const only = document.getElementById("orphans-only")?.checked;
+		document.querySelectorAll(".file-item").forEach((item) => {
+			const badge = item.querySelector("[data-usage-badge]");
+			const orphan = badge && badge.classList.contains("is-orphan");
+			item.style.display = !only || orphan ? "" : "none";
+		});
+	}
+
+	async function decorateFileUsage() {
+		const counts = await fetchUsageIndex();
+		if (!counts) return;
+		let orphans = 0;
+		document.querySelectorAll("[data-usage-badge]").forEach((badge) => {
+			const n = counts[badge.dataset.usageBadge];
+			if (n === undefined) return;
+			if (n === 0) {
+				badge.textContent = "orphan";
+				badge.classList.add("is-orphan");
+				orphans++;
+			} else {
+				badge.textContent = n + "×";
+				badge.classList.add("is-used");
+			}
+		});
+		const countEl = document.getElementById("orphans-count");
+		if (countEl) countEl.textContent = orphans > 0 ? `(${orphans})` : "";
+		applyOrphanFilter();
+	}
+
+	document.addEventListener("change", (e) => {
+		if (e.target && e.target.id === "orphans-only") applyOrphanFilter();
+	});
+
+	/** Route a content path to the panel view that shows it. */
+	function usageHref(path) {
+		const m = path.match(/^collections\/([^/]+)\/(.+)\.md$/);
+		if (m) return `#/collections/${m[1]}/entries/${m[2].replace(/\.(de|en|fr)$/, "")}`;
+		if (/^pages\//.test(path)) return "#/pages";
+		return "";
+	}
+
+	// Registry dispatch spreads params: {file} arrives as the plain string.
+	window.showFileUsage = async (file) => {
+		if (!file || typeof file !== "string") return;
+		const res = await api.get(api.path(`/api/files/usage.php?file=${encodeURIComponent(file)}`));
+		const usages = (res && res.usages) || [];
+		const rows = usages.length
+			? usages
+					.map((u) => {
+						const href = usageHref(u.path);
+						const label = u.title || u.path.split("/").pop();
+						return `<li>${href ? `<a href="${href}">${escapeHtml(label)}</a>` : escapeHtml(label)}<span class="usage-row-path">${escapeHtml(u.path)}</span></li>`;
+					})
+					.join("")
+				: '<li class="usage-none">Not referenced by any page or entry — safe to delete.</li>';
+		document.body.insertAdjacentHTML(
+			"beforeend",
+			`<div class="modal-overlay" id="file-usage-modal">
+				<div class="modal" style="max-width:520px;">
+					<div class="modal-header">
+						<h3>Used by — ${escapeHtml(file)}</h3>
+						<button type="button" class="modal-close" data-action="closeModal">✕</button>
+					</div>
+					<div class="modal-body"><ul class="usage-list">${rows}</ul></div>
+				</div>
+			</div>`,
+		);
+		wireEscClose();
+	};
 
 	// ── Trash Route ──────────────────────────────────────────
 
@@ -10213,6 +10312,7 @@
 		"moveField",
 		"navigateLightbox",
 		"navigateToFolder",
+		"showFileUsage",
 		"openBlockImagePicker",
 		"openImageLightbox",
 		"openPageBlueprintEditor",
