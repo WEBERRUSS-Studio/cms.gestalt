@@ -4,8 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **File lifecycle events + content/page filters for plugins** (`core/events/hook-names.php`, `core/plugins/plugin-manager.php`, `core/files/file.php`, `core/response.php`, `core/utils/str.php`, `api/files/*`): new hook names `FILE_BEFORE_DELETE`, `FILE_AFTER_RENAME`, `FILE_FOLDER_RENAMED`, `FILE_FOLDER_DELETED`, `CONTENT_MARKDOWN`, `PAGE_HTML`; manifest hooks dispatch lazily so plugins may subscribe to events the core only fires when a feature is used; `Str::markdown()` applies `CONTENT_MARKDOWN`, `Response::html()` applies `PAGE_HTML`.
+- **Plugins can offer a settings page** (`api/plugins/index.php`): a plugin shipping `plugins/<slug>/panel.php` (a real file on disk — nginx constraint) is advertised via `panel_url` in the plugins API; the core stays generic and only links to the page.
+
 ### Fixed
 
+- **Plugins API: `panel_url` resolved `api/plugins/…` instead of the CMS root** (`api/plugins/index.php`): `dirname(__DIR__)` was off one level, so a plugin shipping `plugins/<slug>/panel.php` never got the Settings button its card advertises.
 - **CSP `font-src` erlaubt jetzt `data:`-Fonts** (`core/security/headers.php`): Self-hostete Icon-Fonts werden als `data:application/font-woff` ausgeliefert (u. a. swiper-icons) — ohne `data:` blockierte die Richtlinie jedes Slider-Icon (weberruss.studio, 2026-09-20). `data:` trägt keine Exfiltrations-Origin; die Direktive bleibt für alles andere bei `'self'` + fonts.gstatic.com. `buildCspPolicy()` für Introspection/Tests public gemacht.
 - **Neu:** `tests/core/security/CspPolicyTest.php` — 2 Tests: `data:` in `font-src`, `script-src` bleibt Nonce-only (kein Regressionsslot für `unsafe-inline`).
 
