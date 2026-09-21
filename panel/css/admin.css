@@ -3201,6 +3201,14 @@ body {
 	border: 1px solid var(--color-border);
 	border-radius: var(--space-4px);
 	font: inherit;
+	/* UA default is a white box — glaring in dark mode */
+	background: var(--color-bg);
+	color: var(--color-text);
+}
+
+.field-type-search::placeholder {
+	color: var(--color-text-muted, #888);
+	opacity: 1;
 }
 
 .field-type-search:focus {
