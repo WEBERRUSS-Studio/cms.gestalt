@@ -378,6 +378,8 @@
   "user.new_password_placeholder": "Neues Passwort",
   "user.save_changes": "Änderungen speichern",
   "block.empty_state": "Noch keine Blöcke — klicken zum Hinzufügen.",
+  "block.filter_placeholder": "Blöcke filtern…",
+  "block.no_match": "Kein Blocktyp entspricht diesem Filter.",
   "block.add_block": "Block hinzufügen",
   "block.add_block_btn": "Block einfügen",
   "block.drag_sort": "Ziehen zum Sortieren",

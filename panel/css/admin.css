@@ -3155,6 +3155,11 @@ body {
 	color: var(--color-white);
 }
 
+/* the block picker reuses .field-type-search — give it breathing room */
+.block-picker-filter {
+	padding: 0 var(--space-24px);
+}
+
 .field-type-search {
 	display: block;
 	width: 100%;

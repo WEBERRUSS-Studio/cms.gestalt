@@ -1442,7 +1442,7 @@
 		{
 			type: "heading",
 			label: "block.heading",
-			icon: "heading-1",
+			icon: "heading-2", // the picker offers H2–H4; the H1 glyph promised more
 			desc: "block.heading_desc",
 		},
 		{
@@ -1582,7 +1582,7 @@
                 </button>
                 <div class="block-card block-inline" data-block-id="${id}" data-editor-key="${k}" id="block-card-${id}">
                     <div class="block-card-gutter">
-                        <span class="block-drag-handle" title="${escapeHtml(i18n.t("block.drag_sort"))}">⠿</span>
+                        <span class="block-drag-handle" title="${escapeHtml(i18n.t("block.drag_sort"))}">${icon("grip-vertical", 14)}</span>
                     </div>
                     <div class="block-card-inner">
                         <div class="block-card-body block-inline-body">
@@ -2472,6 +2472,10 @@
                     <h3>${escapeHtml(i18n.t("block.add_block"))}</h3>
                     <button type="button" class="modal-close" data-action="closeBlockPicker">✕</button>
                 </div>
+                <div class="block-picker-filter">
+                    <input type="search" id="block-picker-search" class="field-type-search" placeholder="${escapeHtml(i18n.t("block.filter_placeholder"))}" autocomplete="off">
+                    <p class="field-type-no-match" hidden>${escapeHtml(i18n.t("block.no_match"))}</p>
+                </div>
                 <div class="block-picker-grid">
                     ${BLOCK_TYPES.map(
 																					(t) => `
@@ -2493,7 +2497,25 @@
 			if (e.key === "Escape") closeBlockPicker();
 		};
 		document.addEventListener("keydown", window._blockPickerEscHandler);
-		modal.querySelector(".block-picker-card")?.focus();
+		// Same filter UX the blueprint type picker got: eight cards scan fine,
+		// but typing "cal" beats reading them all.
+		const filter = modal.querySelector("#block-picker-search");
+		if (filter) {
+			filter.addEventListener("input", () => {
+				const q = filter.value.trim().toLowerCase();
+				let hits = 0;
+				modal.querySelectorAll(".block-picker-card").forEach((card) => {
+					const on = q === "" || card.textContent.toLowerCase().includes(q);
+					card.hidden = !on;
+					if (on) hits++;
+				});
+				const none = modal.querySelector(".field-type-no-match");
+				if (none) none.hidden = hits !== 0;
+			});
+			filter.focus();
+		} else {
+			modal.querySelector(".block-picker-card")?.focus();
+		}
 	};
 
 	window.closeBlockPicker = () => {
