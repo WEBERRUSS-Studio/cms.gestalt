@@ -874,7 +874,7 @@
                     ${icon("search", 18, { class: "search-icon" })}
                     <input type="text" id="file-search-input" placeholder="Search files...">
                 </div>
-                <div style="display:flex;gap:0.5rem;align-items:center;">
+                <div style="display:flex;gap:var(--space-8px);align-items:center;">
                     ${
 																					store.can("file.edit") && files.length > 0
 																						? `<div class="select-all-wrapper">
@@ -4148,9 +4148,9 @@
 
 		return `
             <h4>Step 3: Add Fields</h4>
-            <p style="font-size:0.85rem;color:var(--color-text-light);margin-bottom:1rem;">Click field types to add them to your collection. You can always add more later in the blueprint editor.</p>
+            <p style="font-size:0.85rem;color:var(--color-text-light);margin-bottom:var(--space-16px);">Click field types to add them to your collection. You can always add more later in the blueprint editor.</p>
             ${fieldsHtml}
-            <div class="field-type-grid" style="margin-top:1rem;">
+            <div class="field-type-grid" style="margin-top:var(--space-16px);">
                 ${typesGridHtml}
             </div>`;
 	}
@@ -4180,7 +4180,7 @@
                 </div>
                 <div class="review-row">
                     <strong>Fields (${collectionWizardState.fields.length}):</strong>
-                    <ul style="margin-top:0.25rem;padding-left:1.25rem;">${fieldsList}</ul>
+                    <ul style="margin-top:var(--space-4px);padding-left:var(--space-20px);">${fieldsList}</ul>
                 </div>
             </div>`;
 	}
@@ -5431,9 +5431,9 @@
             <div class="page-list-header">
                 <div>
                     <button class="btn btn-outline" data-action="router.navigate" data-params='{"url":"/collections"}'>${escapeHtml(i18n.t("collection.back_to_collections"))}</button>
-                    <h3 style="display:inline;margin-left:1rem;">${escapeHtml(collection.name || name)}</h3>
+                    <h3 style="display:inline;margin-left:var(--space-16px);">${escapeHtml(collection.name || name)}</h3>
                 </div>
-                <div style="display:flex;gap:.5rem;align-items:center;">
+                <div style="display:flex;gap:var(--space-8px);align-items:center;">
                     ${
 																					store.can("collection.edit")
 																						? `<a href="#/collections/${escapeHtml(name)}/blueprint" class="btn btn-outline">
@@ -5758,9 +5758,9 @@
             <div class="page-list-header">
                 <div>
                     <button class="btn btn-outline" data-action="router.navigate" data-params='{"url":"/collections/${encodeURIComponent(collectionName)}"}'>${escapeHtml(i18n.t("collection.back_to", { name: collection.name || collectionName }))}</button>
-                    <h3 style="display:inline;margin-left:1rem;">${escapeHtml(i18n.t("translation.overview_title", { name: collection.name || collectionName }))}</h3>
+                    <h3 style="display:inline;margin-left:var(--space-16px);">${escapeHtml(i18n.t("translation.overview_title", { name: collection.name || collectionName }))}</h3>
                 </div>
-                <div style="display:flex;gap:.5rem;align-items:center;">
+                <div style="display:flex;gap:var(--space-8px);align-items:center;">
                     ${renderBulkCreateDropdown(localeCodes, "entry")}
                 </div>
             </div>
@@ -5926,9 +5926,9 @@
             <div class="page-list-header">
                 <div>
                     <button class="btn btn-outline" data-action="router.navigate" data-params='{"url":"/pages"}'>${escapeHtml(i18n.t("collection.back_to", { name: i18n.t("panel.pages") }))}</button>
-                    <h3 style="display:inline;margin-left:1rem;">${escapeHtml(i18n.t("translation.overview_title", { name: i18n.t("panel.pages") }))}</h3>
+                    <h3 style="display:inline;margin-left:var(--space-16px);">${escapeHtml(i18n.t("translation.overview_title", { name: i18n.t("panel.pages") }))}</h3>
                 </div>
-                <div style="display:flex;gap:.5rem;align-items:center;">
+                <div style="display:flex;gap:var(--space-8px);align-items:center;">
                     ${renderBulkCreateDropdown(localeCodes, "page")}
                 </div>
             </div>
@@ -6352,9 +6352,9 @@
             <div class="page-list-header">
                 <div>
                     <button class="btn btn-outline" data-action="router.navigate" data-params='{"url":"/collections/${encodeURIComponent(collectionName)}"}'>← Back to ${escapeHtml(collectionName)}</button>
-                    <h3 style="display:inline;margin-left:1rem;">Blueprint Editor</h3>
+                    <h3 style="display:inline;margin-left:var(--space-16px);">Blueprint Editor</h3>
                 </div>
-                <div style="display:flex;gap:.5rem;">
+                <div style="display:flex;gap:var(--space-8px);">
                     <button class="btn btn-outline" id="load-preset-btn">Load Preset</button>
                     <button class="btn btn-outline" id="preview-blueprint-btn">Preview Form</button>
                     <button class="btn btn-success" id="save-blueprint-btn">Save Blueprint</button>
@@ -6401,7 +6401,7 @@
 	 */
 	function renderFieldList() {
 		if (blueprintState.fields.length === 0) {
-			return '<p style="font-size:0.82rem;color:var(--color-text-light);padding:0.5rem;">No fields yet. Click "Add Field" to start.</p>';
+			return '<p style="font-size:0.82rem;color:var(--color-text-light);padding:var(--space-8px);">No fields yet. Click "Add Field" to start.</p>';
 		}
 
 		let currentSection = null;
@@ -6467,7 +6467,7 @@
                         <textarea id="config-help" rows="2" placeholder="optional section description">${escapeHtml(field.help || "")}</textarea>
                     </div>
                 </div>
-                <div style="display:flex;gap:0.5rem;justify-content:flex-end;margin-top:1.5rem;">
+                <div style="display:flex;gap:var(--space-8px);justify-content:flex-end;margin-top:var(--space-24px);">
                     <button class="btn btn-primary" data-action="updateField" data-params='{"raw":"${index}"}'>Update Section</button>
                 </div>
             </div>`;
@@ -6607,7 +6607,7 @@
 
                 ${typeSpecificHtml}
 
-                <div style="display:flex;gap:0.5rem;justify-content:flex-end;margin-top:1.5rem;">
+                <div style="display:flex;gap:var(--space-8px);justify-content:flex-end;margin-top:var(--space-24px);">
                     <button class="btn btn-primary" data-action="updateField" data-params='{"raw":"${index}"}'>Update Field</button>
                 </div>
             </div>`;
@@ -8039,7 +8039,7 @@
                             <input type="text" id="file-picker-search-input" placeholder="Search files..." data-action-input="filePickerSearchChanged">
                         </div>
                         <div class="file-picker-grid" id="file-picker-grid">
-                            ${gridHtml || '<p style="padding:1rem;color:var(--color-text-light);">No files available.</p>'}
+                            ${gridHtml || '<p style="padding:var(--space-16px);color:var(--color-text-light);">No files available.</p>'}
                         </div>
                     </div>
                 </div>
