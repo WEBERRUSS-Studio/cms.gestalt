@@ -599,7 +599,10 @@ class PluginManager
         }
 
         try {
-            return Events::filterApply($event, $value, $data);
+            // Chain, not first-non-null: several plugins may rewrite the
+            // same value (meta here, assets there) — skipping the rest of
+            // the chain after the first rewrite silently starves them.
+            return Events::filterChain($event, $value, $data);
         } catch (\Throwable $e) {
             Log::error('Plugin filter failed, keeping unfiltered value', [
                 'event' => $event,
