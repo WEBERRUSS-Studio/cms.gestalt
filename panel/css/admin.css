@@ -36,10 +36,14 @@
 :root {
 	color-scheme: light dark;
 
-	/* Spacing Tokens (4px linear scale) */
+	/* Spacing Tokens — the panel's distance system.
+	   Ladder: 4 8 12 16 20 24 32 40 48 64 96 128 160 192.
+	   padding/margin/gap use these, never raw px; 1px hairlines (optical
+	   border correction) and negative offsets stay literal by design.
+	   --space-2px is the pre-ladder hairline token, kept for icon nudging.
+	   Removed 2026-10: --space-6px (off-ladder; its 10 usages snapped to 8px). */
 	--space-2px: 2px;
 	--space-4px: 4px;
-	--space-6px: 6px;
 	--space-8px: 8px;
 	--space-12px: 12px;
 	--space-16px: 16px;
@@ -48,6 +52,11 @@
 	--space-32px: 32px;
 	--space-40px: 40px;
 	--space-48px: 48px;
+	--space-64px: 64px;
+	--space-96px: 96px;
+	--space-128px: 128px;
+	--space-160px: 160px;
+	--space-192px: 192px;
 
 	/* Radius Tokens */
 	--radius-default: 6px;
@@ -593,7 +602,7 @@ body {
 .sidebar-nav li a {
 	display: flex;
 	align-items: center;
-	gap: 4px;
+	gap: var(--space-4px);
 	padding: var(--space-8px) var(--space-16px);
 	color: var(--color-text);
 	text-decoration: none;
@@ -617,7 +626,7 @@ body {
 	background: var(--color-primary);
 	color: var(--color-white);
 	font-weight: var(--font-weight);
-	margin: 0 var(--space-6px);
+	margin: 0 var(--space-8px);
 	padding: var(--space-8px) var(--space-12px);
 	border-radius: var(--radius-default);
 }
@@ -675,7 +684,7 @@ body {
 	border-radius: 10px;
 	display: flex;
 	align-items: center;
-	padding: 2px;
+	padding: var(--space-2px);
 	transition: background 0.2s ease;
 }
 
@@ -706,8 +715,8 @@ body {
 .locale-switcher-btn {
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
-	padding: 6px 10px;
+	gap: var(--space-8px);
+	padding: var(--space-8px) var(--space-12px);
 	background: transparent;
 	border: 1px solid var(--color-border);
 	border-radius: var(--radius-sm);
@@ -751,9 +760,9 @@ body {
 .locale-switcher-dropdown button {
 	display: flex;
 	align-items: center;
-	gap: 8px;
+	gap: var(--space-8px);
 	width: 100%;
-	padding: 8px 12px;
+	padding: var(--space-8px) var(--space-12px);
 	background: transparent;
 	border: none;
 	text-align: left;
@@ -900,7 +909,7 @@ body {
 }
 
 .search-result-meta span {
-	margin-right: 8px;
+	margin-right: var(--space-8px);
 }
 
 .search-empty {
@@ -2352,7 +2361,7 @@ body {
 	padding: var(--space-12px);
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-6px);
+	gap: var(--space-8px);
 }
 
 .file-item .file-name {
@@ -4668,7 +4677,7 @@ body {
 .validation-field {
 	display: flex;
 	flex-direction: column;
-	gap: 4px;
+	gap: var(--space-4px);
 }
 
 .validation-field label {
@@ -6544,7 +6553,7 @@ body {
 
 .block-inline-callout-types {
 	display: flex;
-	gap: 2px;
+	gap: var(--space-2px);
 }
 
 .block-inline-callout-types button {
@@ -7302,7 +7311,7 @@ h3 {
 	transition:
 		color 0.2s,
 		border-color 0.2s;
-	margin-bottom: -2px;
+	margin-bottom: var(--space-2px);
 }
 
 .settings-tab:hover {
@@ -7366,8 +7375,8 @@ h3 {
 .locale-drag-handle {
 	display: flex;
 	flex-direction: column;
-	gap: 3px;
-	padding: 8px 6px;
+	gap: var(--space-4px);
+	padding: var(--space-8px) var(--space-8px);
 	cursor: grab;
 	color: var(--color-muted, #999);
 	user-select: none;
@@ -7519,7 +7528,7 @@ h3 {
 .locale-tab {
 	display: inline-flex;
 	align-items: center;
-	gap: var(--space-6px);
+	gap: var(--space-8px);
 	padding: var(--space-8px) var(--space-12px);
 	font-family: var(--font-family);
 	font-size: var(--font-size-sm);
@@ -7674,7 +7683,7 @@ h3 {
 	align-items: center;
 	justify-content: center;
 	font-size: 12px;
-	padding: var(--space-4px) var(--space-6px);
+	padding: var(--space-4px) var(--space-8px);
 	border-radius: var(--radius-sm);
 	cursor: pointer;
 	transition: all 0.15s ease;
@@ -7724,7 +7733,7 @@ h3 {
 	}
 
 	.locale-tab {
-		padding: var(--space-6px) var(--space-8px);
+		padding: var(--space-8px) var(--space-8px);
 		font-size: var(--font-size-xs);
 	}
 }
@@ -7848,8 +7857,8 @@ h3 {
 .translation-status-badge.exists {
 	color: var(--color-success);
 	background: rgba(34, 197, 94, 0.1);
-	gap: 4px;
-	padding: 2px 8px;
+	gap: var(--space-4px);
+	padding: var(--space-2px) var(--space-8px);
 	border-radius: 4px;
 	width: auto;
 	font-size: var(--font-size-xs);
@@ -7872,8 +7881,8 @@ h3 {
 .translation-status-badge.outdated {
 	color: var(--color-warning, #b45309);
 	background: rgba(245, 158, 11, 0.12);
-	gap: 4px;
-	padding: 2px 8px;
+	gap: var(--space-4px);
+	padding: var(--space-2px) var(--space-8px);
 	border-radius: 4px;
 	width: auto;
 	font-size: var(--font-size-xs);
@@ -7891,7 +7900,7 @@ h3 {
 }
 
 .translation-status-badge .btn-xs {
-	padding: 1px 6px;
+	padding: 1px var(--space-8px);
 	font-size: 10px;
 	line-height: 1.4;
 	border: 1px solid var(--color-border);
@@ -7912,8 +7921,8 @@ h3 {
    Progress" section below, which adds level-danger/level-warning modifiers. */
 
 .missing-fields-indicator {
-	margin: 8px 0 16px 0;
-	padding: 10px 14px;
+	margin: var(--space-8px) 0 var(--space-16px) 0;
+	padding: var(--space-12px) var(--space-16px);
 	background: rgba(245, 158, 11, 0.08);
 	border: 1px solid rgba(245, 158, 11, 0.2);
 	border-radius: var(--radius-default);
@@ -7923,7 +7932,7 @@ h3 {
 .missing-fields-header {
 	display: flex;
 	align-items: center;
-	gap: 8px;
+	gap: var(--space-8px);
 	flex-wrap: wrap;
 }
 
@@ -7939,13 +7948,13 @@ h3 {
 .missing-fields-list {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 4px;
-	margin-top: 6px;
+	gap: var(--space-4px);
+	margin-top: var(--space-8px);
 }
 
 .missing-field-tag {
 	display: inline-block;
-	padding: 2px 8px;
+	padding: var(--space-2px) var(--space-8px);
 	background: rgba(245, 158, 11, 0.12);
 	color: var(--color-warning);
 	border: 1px solid rgba(245, 158, 11, 0.2);
@@ -7954,13 +7963,13 @@ h3 {
 }
 
 .translation-progress {
-	margin-top: 4px;
+	margin-top: var(--space-4px);
 }
 
 .translation-progress-text {
 	font-size: 11px;
 	color: var(--color-muted);
-	margin-bottom: 2px;
+	margin-bottom: var(--space-2px);
 }
 
 .translation-actions {
@@ -7994,7 +8003,7 @@ h3 {
 .quick-create-menu button {
 	display: block;
 	width: 100%;
-	padding: var(--space-6px) var(--space-8px);
+	padding: var(--space-8px) var(--space-8px);
 	background: none;
 	border: none;
 	text-align: left;
@@ -8048,7 +8057,7 @@ h3 {
 	transform: translateX(-50%);
 	background: var(--color-danger, #ef4444);
 	color: white;
-	padding: 2px 6px;
+	padding: var(--space-2px) var(--space-8px);
 	border-radius: 3px;
 	font-size: 10px;
 	white-space: nowrap;
@@ -8186,7 +8195,7 @@ h3 {
 .translation-filter-bar {
 	display: flex;
 	align-items: center;
-	gap: var(--space-6px);
+	gap: var(--space-8px);
 	padding: var(--space-8px) 0;
 	margin-bottom: var(--space-8px);
 	flex-wrap: wrap;
@@ -8200,7 +8209,7 @@ h3 {
 }
 
 .translation-filter-btn {
-	padding: 3px 10px;
+	padding: var(--space-4px) var(--space-12px);
 	font-size: var(--font-size-xs);
 	border-radius: var(--radius-sm);
 	border: 1px solid var(--color-border);
@@ -8301,7 +8310,7 @@ h3 {
 	font-family: "Martian Mono", monospace;
 	color: var(--color-text, #1f2937);
 	background: var(--color-bg-secondary, #f3f4f6);
-	padding: 2px 6px;
+	padding: var(--space-2px) var(--space-8px);
 	border-radius: 3px;
 	font-size: 12px;
 }
@@ -8645,7 +8654,7 @@ h3 {
 
 	.field-source {
 		background: var(--color-bg-secondary, #f9fafb);
-		padding: var(--space-6px) var(--space-8px);
+		padding: var(--space-8px) var(--space-8px);
 		border-radius: var(--radius-sm, 4px);
 		border-left: 3px solid var(--color-primary, #000000);
 	}
@@ -8689,8 +8698,8 @@ h3 {
 .translation-coverage-badge {
 	display: flex;
 	align-items: center;
-	gap: var(--space-6px);
-	padding: var(--space-6px) var(--space-10px);
+	gap: var(--space-8px);
+	padding: var(--space-8px) var(--space-12px); /* was var(--space-10px) — never defined */
 	margin-top: var(--space-8px);
 	border-radius: var(--radius-sm, 4px);
 	font-size: var(--font-size-xs, 12px);
