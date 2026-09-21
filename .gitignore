@@ -99,3 +99,6 @@ content/api_tokens.json
 
 # advisory lock for the site/config.php read-modify-write (withSiteConfigLock)
 site/config.php.lock
+
+# Penpot sync scratch: pipeline scripts, captured state, exports (regenerable, may hold session cookies)
+.penpot-sync/

@@ -5123,7 +5123,8 @@
 			}
 
 			case "select": {
-				const selectOptions = fieldOptionRows(schema.options).map(
+				const selectOptions = fieldOptionRows(schema.options)
+					.map(
 						(opt) =>
 							`<option value="${escapeHtml(opt.value)}" ${value === opt.value ? "selected" : ""}>${escapeHtml(opt.label)}</option>`,
 					)
@@ -5134,7 +5135,8 @@
 
 			case "multiselect": {
 				const multiValues = Array.isArray(value) ? value : [];
-				const multiOptions = fieldOptionRows(schema.options).map(
+				const multiOptions = fieldOptionRows(schema.options)
+					.map(
 						(opt) =>
 							`<option value="${escapeHtml(opt.value)}" ${multiValues.includes(opt.value) ? "selected" : ""}>${escapeHtml(opt.label)}</option>`,
 					)
@@ -7217,7 +7219,6 @@
 	/**
 	 * Save the blueprint to the server.
 	 */
-
 
 	/**
 	 * The option rows a select-like field renders, whatever shape the blueprint
@@ -10232,10 +10233,10 @@
                     <button class="btn btn-primary" data-action="router.navigate" data-params='{"url":"/pages/create"}'>${escapeHtml(i18n.t("page.create_page"))}</button>
                 </div>
                 ${
-																										pages.length === 0
-                    ? `<div class="alert alert-info">${escapeHtml(i18n.t("page.pages_desc"))}</div>`
-                    : table
-                }
+																	pages.length === 0
+																		? `<div class="alert alert-info">${escapeHtml(i18n.t("page.pages_desc"))}</div>`
+																		: table
+																}
             `,
 			);
 		});
