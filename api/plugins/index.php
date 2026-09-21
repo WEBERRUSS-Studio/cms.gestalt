@@ -41,6 +41,10 @@ $data = [];
 foreach ($plugins as $plugin) {
     $pluginData = $plugin->toArray();
     $pluginData['user_rating'] = $rater->getRating($plugin->slug());
+    // A plugin may offer a settings page (plugins/<slug>/panel.php, a real
+    // file on disk — nginx constraint). The panel renders a link when set.
+    $panelFile = dirname(__DIR__) . '/plugins/' . $plugin->slug() . '/panel.php';
+    $pluginData['panel_url'] = is_file($panelFile) ? 'plugins/' . $plugin->slug() . '/panel.php' : null;
     $data[] = $pluginData;
 }
 
