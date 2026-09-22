@@ -5,6 +5,8 @@ declare(strict_types=1);
 require_once __DIR__ . '/../bootstrap.php';
 
 Auth::require();
+// Plugin uploads write executable code into plugins/ — admin only (audit 2026-09-22, P1-2).
+Auth::requirePermission('admin');
 Csrf::validate();
 
 if (!isset($_FILES['plugin'])) {
