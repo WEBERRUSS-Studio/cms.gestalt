@@ -237,10 +237,14 @@ class Events
     /**
      * Remove a specific listener from an event.
      *
+     * Public API: plugins that register listeners at activation must be
+     * able to unregister them at deactivation — otherwise a long-lived
+     * process keeps firing a "deactivated" plugin's code.
+     *
      * @param string $event Event name.
      * @param callable $listener The listener to remove.
      */
-    protected static function removeListener(string $event, callable $listener): void
+    public static function removeListener(string $event, callable $listener): void
     {
         if (!isset(self::$listeners[$event])) return;
         self::$listeners[$event] = array_filter(

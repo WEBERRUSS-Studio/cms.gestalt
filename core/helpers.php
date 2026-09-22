@@ -126,7 +126,11 @@ if (!function_exists('config')) {
     }
 }
 
-if (!function_exists('log')) {
+// NOTE: this helper used to be called log() — impossible: PHP ships a
+// builtin log(float) math function, so function_exists('log') is always
+// true and the helper below was never defined (plugins that called
+// log('info', …) hit the math function with a TypeError).
+if (!function_exists('logger')) {
     /**
      * Write a log entry at the specified severity level.
      *
@@ -134,7 +138,7 @@ if (!function_exists('log')) {
      * @param string $message The log message.
      * @param array<string, mixed> $context Optional contextual data.
      */
-    function log(string $level, string $message, array $context = []): void
+    function logger(string $level, string $message, array $context = []): void
     {
         $allowedLevels = ['emergency', 'alert', 'critical', 'error', 'warning', 'notice', 'info', 'debug'];
         $level = strtolower($level);

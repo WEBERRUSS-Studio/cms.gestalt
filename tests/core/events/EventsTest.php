@@ -208,4 +208,40 @@ class EventsTest extends TestCase
         $this->assertSame('test.history', $history[0]['event']);
         $this->assertSame('hello', $history[0]['data']);
     }
+
+    // ========================
+    // removeListener() — lifecycle contract
+    // ========================
+
+    public function testRemoveListenerDetachesExactlyThatListener(): void
+    {
+        $kept = 0;
+        $removed = 0;
+        $keep = function () use (&$kept) { $kept++; };
+        $drop = function () use (&$removed) { $removed++; };
+
+        Events::on('test.remove', $keep, 5);
+        Events::on('test.remove', $drop, 1);
+        Events::removeListener('test.remove', $drop);
+
+        Events::dispatch('test.remove');
+
+        $this->assertSame(1, $kept, 'other listeners must survive');
+        $this->assertSame(0, $removed, 'the removed listener still fired');
+    }
+
+    public function testActivateDeactivateCycleStopsTheListener(): void
+    {
+        // The hello-world contract: whatever activate registers, deactivate
+        // unregisters — after deactivation a dispatch must reach nobody.
+        $hits = 0;
+        $listener = function () use (&$hits) { $hits++; };
+
+        Events::on('page.rendered', $listener, 1);
+        Events::dispatch('page.rendered');
+        Events::removeListener('page.rendered', $listener);
+        Events::dispatch('page.rendered');
+
+        $this->assertSame(1, $hits);
+    }
 }
