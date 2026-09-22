@@ -746,7 +746,7 @@ The admin panel is a Single Page Application (SPA) built with vanilla JavaScript
 | `asset($path)`        | Generate a URL for a static asset              |
 | `snippet($name)`      | Render a template snippet                      |
 | `e($value)`           | Escape a string for HTML output (delegates to `gestalt\Html::e()`) |
-| `log($level, $msg)`   | Write a log entry                              |
+| `logger($level, $msg)` | Write a log entry (the name cannot be `log()`: PHP builtin collision) |                              |
 | `event($name, $data)` | Dispatch an event                              |
 | `cache()`             | Get the cache singleton                        |
 | `cache_enabled()`     | Check if caching is enabled                    |

@@ -28,7 +28,9 @@ class Plugin
         'description' => '',
         'author' => '',
         'website' => '',
-        'minimum_cms_version' => '1.0.0',
+        // Minimum version is intentionally NOT defaulted here: the key must
+        // stay absent so minimumCmsVersion() can distinguish "canonical"
+        // from "legacy alias only" instead of shadowing both with 1.0.0.
         'activation_hook' => 'activate',
         'deactivation_hook' => 'deactivate',
         'uninstall_hook' => 'uninstall',
@@ -237,10 +239,17 @@ class Plugin
 
     /**
      * Get the minimum required CMS version.
+     *
+     * Canonical manifest field is "gestalt_min_version" — the one the
+     * install-time ManifestValidator enforces. "minimum_cms_version" is a
+     * legacy alias, still honoured for already-published plugins; the
+     * canonical field wins when both exist.
      */
     public function minimumCmsVersion(): string
     {
-        return $this->manifest['minimum_cms_version'] ?? '1.0.0';
+        return $this->manifest['gestalt_min_version']
+            ?? $this->manifest['minimum_cms_version']
+            ?? '1.0.0';
     }
 
     /**
