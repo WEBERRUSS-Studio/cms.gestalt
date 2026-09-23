@@ -110,6 +110,11 @@ $yamlEscape = function(string $value): string {
 $yaml = "name: " . $yamlEscape($config['name']) . "\n";
 $yaml .= "template: " . $yamlEscape($config['template']) . "\n";
 $yaml .= "entryTemplate: " . $yamlEscape($config['entryTemplate']) . "\n";
+// Preserve the blueprint type: a globals singleton must stay globals after
+// a blueprint/config edit (the YAML is rebuilt from scratch below).
+if ($collection->isGlobals()) {
+    $yaml .= "type: globals\n";
+}
 
 // Write blueprint section if blueprint JSON was provided
 if ($blueprint !== null) {

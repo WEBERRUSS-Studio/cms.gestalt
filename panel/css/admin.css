@@ -9367,3 +9367,35 @@ h3 {
 .structure-block-content .form-field > textarea {
 	min-height: 4rem;
 }
+
+/* ── Globals (singleton collections) in Site Settings ──────────── */
+.globals-list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-8px, 8px);
+}
+.globals-item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-12px, 12px);
+	padding: var(--space-8px, 8px) var(--space-12px, 12px);
+	border: 1px solid var(--color-border, #e5e7eb);
+	border-radius: 6px;
+	background: var(--color-surface, #fff);
+}
+.globals-item-info {
+	display: flex;
+	align-items: center;
+	gap: var(--space-8px, 8px);
+	min-width: 0;
+}
+.globals-item-badge {
+	font-size: 0.72rem;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	color: var(--color-muted, #6b7280);
+	border: 1px solid var(--color-border, #e5e7eb);
+	border-radius: 999px;
+	padding: 0.1rem 0.5rem;
+}

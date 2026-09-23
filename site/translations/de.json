@@ -1,6 +1,12 @@
 {
   "panel.title": "Gestalt CMS",
   "settings.system": "System",
+  "settings.globals": "Globals",
+  "settings.globals_desc": "Singleton-Collections",
+  "globals.none": "Noch keine Globals-Collections. Lege eine unter Collections an und setze den Typ auf globals.",
+  "globals.singleton": "Singleton",
+  "globals.singleton_notice": "Das ist ein Globals-Singleton. Es kann nicht aus der Liste angelegt werden - bearbeite es unter Einstellungen.",
+  "globals.edit_in_settings": "In Einstellungen bearbeiten",
   "cache.clear_desc": "Seiten-Cache",
   "cache.clear_text": "Leert den Cache gerenderten Seiten. Gecachte Seiten werden beim nächsten Request neu erstellt.",
   "cache.clear_btn": "Seiten-Cache leeren",

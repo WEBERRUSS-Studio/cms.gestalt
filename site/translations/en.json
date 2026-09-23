@@ -1,6 +1,12 @@
 {
   "panel.title": "Gestalt CMS",
   "settings.system": "System",
+  "settings.globals": "Globals",
+  "settings.globals_desc": "Singleton collections",
+  "globals.none": "No globals collections yet. Create one under Collections and set its type to globals.",
+  "globals.singleton": "singleton",
+  "globals.singleton_notice": "This is a globals singleton. It cannot be created from the list - edit it under Site Settings.",
+  "globals.edit_in_settings": "Edit in Settings",
   "cache.clear_desc": "Page cache",
   "cache.clear_text": "Flush the rendered page cache. Cached pages are regenerated on the next request.",
   "cache.clear_btn": "Clear page cache",

@@ -54,6 +54,9 @@ $title    = Sanitizer::string($request->post('title', ''), 255);
 $template = Sanitizer::string($request->post('template', ''), 50);
 $entryTemplate = Sanitizer::string($request->post('entryTemplate', ''), 50);
 $fields   = $request->post('fields', ['title', 'date', 'excerpt', 'content']);
+// Blueprint type: "collection" (default) or "globals" (singleton).
+$type   = Sanitizer::string($request->post('type', ''), 16);
+$type   = $type === 'globals' ? 'globals' : 'collection';
 
 if ($name === '') {
     http_response_code(400);
@@ -92,18 +95,28 @@ if (is_string($fields)) {
 }
 
 // Create the collection
-$collection->setConfig([
+$collectionConfig = [
     'name' => $title ?: ucfirst($name),
     'template' => $template ?: $name,
     'entryTemplate' => $entryTemplate ?: '',
     'fields' => $fields,
-]);
+];
+if ($type === 'globals') {
+    $collectionConfig['type'] = 'globals';
+}
+$collection->setConfig($collectionConfig);
 
 $success = $collection->createDirectory();
 if (!$success) {
     http_response_code(500);
     echo json_encode(['success' => false, 'message' => 'Failed to create collection directory. Check file permissions.']);
     exit;
+}
+
+// A globals collection is a singleton: create the one entry up front so the
+// panel's singleton editor works immediately.
+if ($type === 'globals') {
+    $collection->ensureSingleton();
 }
 
 // Invalidate cache for all locale variants
