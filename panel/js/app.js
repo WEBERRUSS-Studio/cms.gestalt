@@ -9149,13 +9149,18 @@
 			"beforeend",
 			`
             <div class="modal-overlay preset-modal" id="preset-modal">
-                <div class="modal-content" style="max-width:600px;">
+                <div class="modal" role="dialog" aria-modal="true" aria-label="Load Blueprint Preset" tabindex="-1">
                     <div class="modal-header">
                         <h3>Load Blueprint Preset</h3>
-                        <button class="modal-close" data-action="closePresetModal">×</button>
+                        <button class="modal-close" data-action="closePresetModal" aria-label="${i18n.t("action.close")}">×</button>
                     </div>
-                    <div class="preset-grid">
-                        ${cardsHtml}
+                    <div class="modal-body">
+                        <div class="preset-grid">
+                            ${cardsHtml}
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-outline" data-action="closePresetModal">${i18n.t("action.cancel")}</button>
                     </div>
                 </div>
             </div>
@@ -9167,11 +9172,51 @@
 		overlay?.addEventListener("click", (e) => {
 			if (e.target === overlay) closePresetModal();
 		});
+		// E5: Fokus-Falle + Scroll-Sperre, waehrend der Picker offen ist.
+		activatePresetModalA11y();
 	}
 
 	window.closePresetModal = () => {
+		deactivatePresetModalA11y();
 		document.getElementById("preset-modal")?.remove();
 	};
+
+	// E5: minimale Barrierefreiheit fuer den Preset-Picker — Fokus in der
+	// Box halten (Tab-Ring), Scroll am Body sperren, Fokus beim Schliessen
+	// zur urspruenglichen Taste zurueckgeben.
+	let presetLastFocus = null;
+	function presetFocusables() {
+		const modal = document.getElementById("preset-modal");
+		if (!modal) return [];
+		return [...modal.querySelectorAll("button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])")].filter((el) => !el.disabled);
+	}
+	function trapPresetFocus(e) {
+		if (e.key !== "Tab") return;
+		const f = presetFocusables();
+		if (!f.length) return;
+		const first = f[0];
+		const last = f[f.length - 1];
+		if (e.shiftKey && document.activeElement === first) {
+			e.preventDefault();
+			last.focus();
+		} else if (!e.shiftKey && document.activeElement === last) {
+			e.preventDefault();
+			first.focus();
+		}
+	}
+	function activatePresetModalA11y() {
+		presetLastFocus = document.activeElement;
+		document.body.style.overflow = "hidden";
+		document.addEventListener("keydown", trapPresetFocus);
+		const first = presetFocusables()[0];
+		(first || document.getElementById("preset-modal"))?.focus();
+	}
+	function deactivatePresetModalA11y() {
+		document.removeEventListener("keydown", trapPresetFocus);
+		document.body.style.overflow = "";
+		if (presetLastFocus && document.contains(presetLastFocus)) presetLastFocus.focus();
+		presetLastFocus = null;
+	}
 
 	window.loadPreset = async (presetKey) => {
 		const preset = BLUEPRINT_PRESETS[presetKey];
