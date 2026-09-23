@@ -5601,10 +5601,6 @@ display: none;
 		flex-basis: 100%;
 		justify-content: flex-end;
 	}
-
-	.pf-grid {
-		grid-template-columns: 1fr;
-	}
 }
 
 /* ===================================
@@ -8647,6 +8643,12 @@ h3 {
 	.locale-tab {
 		padding: var(--space-8px) var(--space-8px);
 		font-size: var(--font-size-xs);
+	}
+
+	/* After the .pf-* base rules on purpose: same specificity, so the
+       later rule must live below them or the base wins. */
+	.pf-grid {
+		grid-template-columns: 1fr;
 	}
 }
 
