@@ -845,21 +845,40 @@ body {
 	line-height: 1;
 }
 
-/* Larger headings — Geist Medium (self-hosted, weight 500). */
-.login-box h1,
-.top-bar h2,
-.page-list-header h3,
-.plugins-header .header-text h3,
-.update-header h3,
-.dashboard-activity h3,
-.modal-header h3,
-.confirm-modal h3,
-.empty-state h3,
-.pf-title,
-.plugin-name {
+/* Grosse Ueberschriften - Geist Medium (self-hosted, weight 500).
+   Zwei Ebenen, beide Geist 500: Seiten-Titel (heading-m) und Sektions-/Karten-
+   Ueberschriften (heading-s). Das `body`-Praefix sichert den Cascade-Sieg ueber
+   die spezifischen font-weight-Regeln (0,1,2 > 0,1,1) - keine Mischfaelle:
+   Font, Gewicht und Tracking sind pro Ebene identisch, die Ebene wird ueber die
+   Grosse (heading-m vs. heading-s) getrennt. */
+body .login-box h1,
+body .top-bar h2,
+body .page-list-header h3,
+body .plugins-header .header-text h3,
+body .update-header h3,
+body .dashboard-activity h3,
+body .modal-header h3,
+body .confirm-modal h3,
+body .empty-state h3,
+body .pf-title,
+body .plugin-name,
+body .plugin-title-group h4,
+body .field-config-panel h3,
+body .wizard-content h4,
+body .form-section-header h3,
+body .collection-card h3,
+body .collection-card .card-header h3,
+body .translation-dashboard h2,
+body .translation-dashboard h3 {
 	font-family: var(--font-heading);
 	font-weight: 500;
 	letter-spacing: -0.01em;
+}
+
+/* Sektions-Header ohne explizites font-size (Page-List-Header) auf die Leiter
+   ruesten (heading-s), statt Browser-Default (1.17em = 18.72px). */
+body .page-list-header h3 {
+	font-size: var(--font-size-heading-s);
 }
 
 .top-bar-search {
@@ -2199,6 +2218,7 @@ body {
 }
 
 .collection-card h3 {
+	font-size: var(--font-size-heading-s);
 	margin-bottom: var(--space-8px);
 	display: flex;
 	align-items: center;
@@ -3772,7 +3792,7 @@ body {
 	}
 
 	.page-list-header h3 {
-		font-size: var(--font-size-heading-m);
+		font-size: var(--font-size-heading-s);
 	}
 
 	.page-list-header .btn {
