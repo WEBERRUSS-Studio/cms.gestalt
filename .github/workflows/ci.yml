@@ -23,7 +23,7 @@ jobs:
           ERRORS=0
           while IFS= read -r file; do
             php -l "$file" > /dev/null || ERRORS=1
-          done < <(find api core site index.php \
+          done < <(find api core panel site tests index.php \
             router.php router-entry.php -name '*.php' -type f 2>/dev/null)
           exit $ERRORS
 

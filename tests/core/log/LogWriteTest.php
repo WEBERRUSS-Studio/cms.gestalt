@@ -40,8 +40,8 @@ class TestableLog extends Log
 
 final class LogWriteTest extends TestCase
 {
-    /** @var string */
-    private string $tmp;
+    /** Log dir for this test; empty while setUp skipped the test (root). */
+    private string $tmp = '';
 
     /** @var list<int> captured error numbers */
     private array $errors = [];
@@ -59,7 +59,9 @@ final class LogWriteTest extends TestCase
     protected function tearDown(): void
     {
         TestableLog::pointAt(null);
-        $this->removeTree($this->tmp);
+        if ($this->tmp !== '') {
+            $this->removeTree($this->tmp);
+        }
     }
 
     private function removeTree(string $dir): void
