@@ -10147,18 +10147,21 @@
 					const settingsUrl = hasSettings
 						? `${window.BASE_URL || ""}/${p.panel_url}?fragment=1`
 						: "";
-					// Meta line: author, license and CMS requirement each render
-					// independently — one missing must not hide the others.
+					// Meta (Autor, Lizenz, CMS-Min-Versions) ist keine sichtbare
+					// Kartenzeile mehr (E3: weniger Rauschen). Der Inhalt bleibt als
+					// Hover-Tooltip auf dem Plugin-Namen erhalten - kein
+					// Informationsverlust. Jeder Teil rendert eigenstaendig.
 					const metaBits = [];
 					if (p.author) metaBits.push(`By ${escapeHtml(p.author)}`);
 					if (p.license) metaBits.push(escapeHtml(p.license));
 					if (p.minimum_cms_version) metaBits.push(`Requires CMS v${escapeHtml(p.minimum_cms_version)}`);
+					const metaTitle = metaBits.length ? ` title="${escapeHtml(metaBits.join(" • "))}"` : "";
 					html += `
                         <div class="plugin-card ${isActive ? "plugin-active" : ""} ${hasSettings ? "has-settings" : ""}" data-plugin="${escapeHtml(p.slug)}">
                             <div class="plugin-header">
                                 <button type="button" class="plugin-toggle" data-action="togglePluginSettings" data-params='{"raw":"${escapeHtml(p.slug)}"}' aria-expanded="false">
                                     <span class="plugin-info">
-                                        <h4 class="plugin-name">${escapeHtml(p.name)}</h4>
+                                        <h4 class="plugin-name"${metaTitle}>${escapeHtml(p.name)}</h4>
                                         <span class="plugin-version">v${escapeHtml(p.version || "1.0.0")}</span>
                                         ${isActive ? '<span class="badge badge-success">Active</span>' : '<span class="badge badge-muted">Inactive</span>'}
                                         ${isCompatible ? "" : '<span class="badge badge-warning">Incompatible</span>'}
@@ -10179,7 +10182,6 @@
                                 </div>
                             </div>
                             ${p.description ? `<p class="plugin-description">${escapeHtml(p.description)}</p>` : ""}
-                            ${metaBits.length ? `<div class="plugin-meta">${metaBits.join(" • ")}</div>` : ""}
                             ${hasSettings ? `<div class="plugin-settings" data-settings-url="${escapeHtml(settingsUrl)}" hidden></div>` : ""}
                         </div>
                     `;

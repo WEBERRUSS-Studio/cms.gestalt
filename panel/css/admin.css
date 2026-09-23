@@ -7206,6 +7206,9 @@ body .page-list-header h3 {
 	border-radius: var(--radius-default);
 	background: var(--color-bg);
 	transition: border-color 0.15s;
+	/* E3: Card-Minimum - auch Karten ohne Beschreibung bleiben lesbar und
+	   stoessig (kein Collapsen auf Header-Hoehe). */
+	min-height: var(--space-96px);
 }
 
 .plugin-card.plugin-active {
