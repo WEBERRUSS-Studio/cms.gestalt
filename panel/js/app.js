@@ -1056,7 +1056,7 @@
 		try {
 			const res = await api.get(api.path("/api/files/usage-index.php"));
 			if (res?.success) _usageIndex = res.counts || {};
-		} catch (_) {
+		} catch {
 			_usageIndex = null;
 		}
 		return _usageIndex;
@@ -1291,26 +1291,53 @@
 		setBreadcrumbs([]);
 		await Promise.all([store.loadSiteConfig(), store.loadLocales()]);
 
-		// Render tab bar
-		contentArea.innerHTML = `
-            <div class="settings-tabs">
-                <button class="settings-tab active" data-tab="general" data-action="switchSettingsTab" data-params='{"raw":"general"}'>General</button>
-                <button class="settings-tab" data-tab="languages" data-action="switchSettingsTab" data-params='{"raw":"languages"}'>Languages</button>
-            </div>
-            <div id="settings-tab-content"></div>`;
+		// Card layout — same look & expand behaviour as the plugin cards.
+		// Content is rendered inline (no fragment fetch, unlike plugins).
+		const config = store.get("siteConfig") || {};
+		const site = config.site || {};
+		const locales = store.get("availableLocales") || [];
 
-		// Load default tab
+		contentArea.innerHTML = `
+            <div class="plugin-card has-settings is-open" data-plugin="settings-general">
+                <div class="plugin-header">
+                    <button type="button" class="plugin-toggle" data-action="switchSettingsTab" data-params='{"raw":"general"}' aria-expanded="true">
+                        <span class="plugin-info">
+                            <h4 class="plugin-name">General</h4>
+                            <span class="plugin-version">${escapeHtml(site.title || "Untitled site")}</span>
+                        </span>
+                        <i data-lucide="chevron-down" class="plugin-chevron" width="16" height="16" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <div class="plugin-settings" id="settings-slot-general"></div>
+            </div>
+            <div class="plugin-card has-settings" data-plugin="settings-languages">
+                <div class="plugin-header">
+                    <button type="button" class="plugin-toggle" data-action="switchSettingsTab" data-params='{"raw":"languages"}' aria-expanded="false">
+                        <span class="plugin-info">
+                            <h4 class="plugin-name">Languages</h4>
+                            <span class="plugin-version">${locales.length} configured</span>
+                        </span>
+                        <i data-lucide="chevron-down" class="plugin-chevron" width="16" height="16" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <div class="plugin-settings" id="settings-slot-languages" hidden></div>
+            </div>`;
+
+		// Render card contents
 		renderGeneralSettingsTab();
+		renderLanguagesSettingsTab();
+		lucide.createIcons();
+		bindPluginCardToggles();
 	});
 
 	function renderGeneralSettingsTab() {
 		const config = store.get("siteConfig") || {};
 		const site = config.site || {};
+		const slot = document.getElementById("settings-slot-general");
+		if (!slot) return;
 
-		document.getElementById("settings-tab-content").innerHTML = `
-            <div class="editor-container">
-                <div class="editor-header"><h3 data-i18n="heading.general_settings">General Settings</h3></div>
-                <div class="editor-fields">
+		slot.innerHTML = `
+            <div class="editor-fields">
                     <div class="editor-field">
                         <label for="site-title">Site Title</label>
                         <input type="text" id="site-title" value="${escapeHtml(site.title || "")}">
@@ -1320,8 +1347,7 @@
                         <textarea id="site-description" rows="3">${escapeHtml(site.description || "")}</textarea>
                     </div>
                     <button class="btn btn-primary" data-action="saveSiteSettings">Save Settings</button>
-                </div>
-            </div>`;
+                </div>`;
 	}
 
 	function renderLanguagesSettingsTab() {
@@ -1397,10 +1423,11 @@
                 </div>`;
 		}
 
-		document.getElementById("settings-tab-content").innerHTML = `
-            <div class="editor-container">
-                <div class="editor-header"><h3>Languages</h3></div>
-                <div class="locale-settings">
+		const localeSlot = document.getElementById("settings-slot-languages");
+		if (!localeSlot) return;
+
+		localeSlot.innerHTML = `
+            <div class="locale-settings">
                     <p class="text-muted">Configure the languages available on your site. The language at the top is the default. Drag to reorder.</p>
 
                     <div class="locale-list" id="locale-drag-list">
@@ -1417,8 +1444,7 @@
                             <button class="btn btn-primary" data-action="addCustomLocale">Add</button>
                         </div>
                     </div>
-                </div>
-            </div>`;
+			</div>`;
 
 		// Initialize drag and drop after DOM is ready
 		setTimeout(initLocaleDragDrop, 50);
@@ -1514,16 +1540,19 @@
 		).element;
 	}
 
-	window.switchSettingsTab = (tabName) => {
-		// Update tab buttons
-		document.querySelectorAll(".settings-tab").forEach((btn) => {
-			btn.classList.toggle("active", btn.dataset.tab === tabName);
-		});
-
-		if (tabName === "general") {
-			renderGeneralSettingsTab();
-		} else if (tabName === "languages") {
-			renderLanguagesSettingsTab();
+	window.switchSettingsTab = (tabName, el) => {
+		// Card layout: "switching a tab" expands (or collapses) its card.
+		const card =
+			el?.closest(".plugin-card") ||
+			contentArea.querySelector(`.plugin-card[data-plugin="settings-${tabName}"]`);
+		if (!card) return;
+		togglePluginCard(card);
+		if (card.classList.contains("is-open")) {
+			if (tabName === "general") {
+				renderGeneralSettingsTab();
+			} else if (tabName === "languages") {
+				renderLanguagesSettingsTab();
+			}
 		}
 	};
 
@@ -8507,7 +8536,9 @@
 	function escapeHtml(str) {
 		const div = document.createElement("div");
 		div.textContent = String(str ?? "");
-		return div.innerHTML.replace(/"/g, "&quot;");
+		// Escape " and ' too: values land in double- AND single-quoted
+		// attributes (data-params='{"slug':…}'), and textContent only covers & < >.
+		return div.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 	}
 
 	// Expose globally for component scripts (entryEditor.js)
@@ -9987,6 +10018,97 @@
 	// =====================
 	// Plugins Page
 	// =====================
+	// ── Plugins: expandable settings cards ────────────────────────────
+	// A plugin card with a settings page expands on click and embeds the
+	// plugin's own settings UI (?fragment=1). Plugin scripts are re-injected
+	// with the panel's CSP nonce. Shared look: .pf-* in admin.css.
+
+	function getPanelNonce() {
+		// Chrome hides the nonce content attribute from getAttribute() once it has
+		// been used ("nonce hiding") — the IDL property still exposes it. Read the
+		// property first, fall back to the attribute for other engines.
+		const el = document.querySelector("script[nonce]");
+		return el?.nonce || el?.getAttribute("nonce") || "";
+	}
+
+	async function loadPluginSettings(container, url) {
+		if (container.dataset.loaded === "1") return;
+		const res = await fetch(url, { credentials: "same-origin" });
+		if (!res.ok) throw new Error("HTTP " + res.status);
+		const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+		const style = doc.querySelector("style");
+		const scripts = Array.from(doc.body.querySelectorAll("script"));
+		doc.body.querySelectorAll("style, script").forEach((n) => n.remove());
+		container.innerHTML = "";
+		if (style) container.appendChild(style.cloneNode(true));
+		container.appendChild(document.importNode(doc.body, true));
+		const nonce = getPanelNonce();
+		for (const s of scripts) {
+			const el = document.createElement("script");
+			if (nonce) el.setAttribute("nonce", nonce);
+			el.textContent = s.textContent;
+			container.appendChild(el);
+		}
+		container.dataset.loaded = "1";
+	}
+
+	function togglePluginCard(card) {
+		const slot = card?.querySelector(".plugin-settings");
+		const btn = card?.querySelector(".plugin-toggle");
+		if (!slot) return;
+		const open = card.classList.toggle("is-open");
+		btn?.setAttribute("aria-expanded", String(open));
+		slot.hidden = !open;
+		// Cards without a settingsUrl render their content inline (settings page).
+		if (open && slot.dataset.settingsUrl && slot.dataset.loaded !== "1") {
+			slot.innerHTML = '<div class="pf-loading">Loading settings…</div>';
+			loadPluginSettings(slot, slot.dataset.settingsUrl)
+				.catch((err) => {
+					slot.innerHTML = `<div class="alert alert-error">${escapeHtml("Settings could not be loaded: " + err.message)}</div>`;
+				})
+				.then(() => lucide.createIcons());
+		}
+	}
+
+	function bindPluginCardToggles() {
+		const interactive =
+			"button, a, input, select, textarea, label, form, summary, pre, code, [data-action]";
+		contentArea.querySelectorAll(".plugin-card.has-settings").forEach((card) => {
+			card.addEventListener("click", (e) => {
+				if (e.target.closest(interactive)) return;
+				// Clicks inside the settings body work on settings, never toggle
+				if (e.target.closest(".plugin-settings")) return;
+				togglePluginCard(card);
+			});
+		});
+	}
+
+	window.registerAction("togglePluginSettings", (_slug, el) => {
+		togglePluginCard(el?.closest(".plugin-card"));
+	});
+
+	// A plugin that saved its settings in place tells the panel to refresh
+	// the embedded fragment (current values, status boxes, masked inputs).
+	document.addEventListener("panel:settings-saved", async (e) => {
+		const slug = e?.detail?.plugin;
+		if (!slug) return;
+		const card = contentArea.querySelector(
+			`.plugin-card[data-plugin="${CSS.escape(slug)}"]`,
+		);
+		const slot = card?.querySelector(".plugin-settings");
+		if (!card?.classList.contains("is-open") || !slot) return;
+		// Only plugin fragments reload themselves; inline cards (Settings page)
+		// have no settingsUrl and must not be replaced by a fetch("undefined").
+		if (!slot.dataset.settingsUrl) return;
+		slot.dataset.loaded = "0";
+		slot.innerHTML = '<div class="pf-loading">Reloading settings…</div>';
+		try {
+			await loadPluginSettings(slot, slot.dataset.settingsUrl);
+		} catch (err) {
+			slot.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+		}
+	});
+
 	router.register("/plugins", async () => {
 		setActiveNav("plugins");
 		pageTitle.textContent = i18n.t("page.plugins");
@@ -10021,17 +10143,29 @@
 				plugins.forEach((p) => {
 					const isActive = p.active;
 					const isCompatible = p.compatible !== false;
+					const hasSettings = Boolean(p.panel_url);
+					const settingsUrl = hasSettings
+						? `${window.BASE_URL || ""}/${p.panel_url}?fragment=1`
+						: "";
+					// Meta line: author, license and CMS requirement each render
+					// independently — one missing must not hide the others.
+					const metaBits = [];
+					if (p.author) metaBits.push(`By ${escapeHtml(p.author)}`);
+					if (p.license) metaBits.push(escapeHtml(p.license));
+					if (p.minimum_cms_version) metaBits.push(`Requires CMS v${escapeHtml(p.minimum_cms_version)}`);
 					html += `
-                        <div class="plugin-card ${isActive ? "plugin-active" : ""}">
+                        <div class="plugin-card ${isActive ? "plugin-active" : ""} ${hasSettings ? "has-settings" : ""}" data-plugin="${escapeHtml(p.slug)}">
                             <div class="plugin-header">
-                                <div class="plugin-info">
-                                    <h4 class="plugin-name">${escapeHtml(p.name)}</h4>
-                                    <span class="plugin-version">v${escapeHtml(p.version || "1.0.0")}</span>
-                                    ${isActive ? '<span class="badge badge-success">Active</span>' : '<span class="badge badge-muted">Inactive</span>'}
-                                    ${isCompatible ? "" : '<span class="badge badge-warning">Incompatible</span>'}
-                                </div>
+                                <button type="button" class="plugin-toggle" data-action="togglePluginSettings" data-params='{"raw":"${escapeHtml(p.slug)}"}' aria-expanded="false">
+                                    <span class="plugin-info">
+                                        <h4 class="plugin-name">${escapeHtml(p.name)}</h4>
+                                        <span class="plugin-version">v${escapeHtml(p.version || "1.0.0")}</span>
+                                        ${isActive ? '<span class="badge badge-success">Active</span>' : '<span class="badge badge-muted">Inactive</span>'}
+                                        ${isCompatible ? "" : '<span class="badge badge-warning">Incompatible</span>'}
+                                    </span>
+                                    ${hasSettings ? '<i data-lucide="chevron-down" class="plugin-chevron" width="16" height="16" aria-hidden="true"></i>' : ""}
+                                </button>
                                 <div class="plugin-actions">
-                                    ${p.panel_url ? `<a class="btn btn-sm btn-outline" href="${window.BASE_URL}/${escapeHtml(p.panel_url)}">Settings</a>` : ""}
                                     ${
 																																					isActive
 																																						? `
@@ -10045,13 +10179,16 @@
                                 </div>
                             </div>
                             ${p.description ? `<p class="plugin-description">${escapeHtml(p.description)}</p>` : ""}
-                            ${p.author ? `<div class="plugin-meta">By ${escapeHtml(p.author)}${p.min_cms_version ? " • Requires CMS v" + escapeHtml(p.min_cms_version) : ""}</div>` : ""}
+                            ${metaBits.length ? `<div class="plugin-meta">${metaBits.join(" • ")}</div>` : ""}
+                            ${hasSettings ? `<div class="plugin-settings" data-settings-url="${escapeHtml(settingsUrl)}" hidden></div>` : ""}
                         </div>
                     `;
 				});
 			}
 
 			safeRender(contentArea, html);
+			lucide.createIcons();
+			bindPluginCardToggles();
 		} catch (err) {
 			contentArea.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_plugins", { error: err.message }))}</div>`;
 		} finally {

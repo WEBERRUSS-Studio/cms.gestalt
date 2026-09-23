@@ -9,6 +9,10 @@ declare(strict_types=1);
  * GET /api/plugins
  */
 
+use gestalt\Auth;
+use gestalt\PluginManager;
+use gestalt\RateLimiter;
+
 // Rate limiting constants for plugin endpoints
 define('PLUGIN_INDEX_MAX_ATTEMPTS', 30);
 define('PLUGIN_INDEX_WINDOW', 900); // 15 minutes in seconds
@@ -45,6 +49,9 @@ foreach ($plugins as $plugin) {
     // file on disk — nginx constraint). The panel renders a link when set.
     $panelFile = dirname(__DIR__, 2) . '/plugins/' . $plugin->slug() . '/panel.php';
     $pluginData['panel_url'] = is_file($panelFile) ? 'plugins/' . $plugin->slug() . '/panel.php' : null;
+    // License is declared in the plugin manifest (plugin.json) — surfaced for
+    // the card meta line next to the author.
+    $pluginData['license'] = (string) ($plugin->manifest()['license'] ?? '');
     $data[] = $pluginData;
 }
 
