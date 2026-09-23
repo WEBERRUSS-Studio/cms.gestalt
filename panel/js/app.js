@@ -442,10 +442,15 @@
 		safeRender(contentArea, html);
 	}
 
+	// The dashboard shows a compact "recent activity" window (not the full log);
+	// older entries stay reachable via the pagination below. Capping the page
+	// size keeps the activity list from dominating the quick-action cards above.
+	const DASHBOARD_ACTIVITY_LIMIT = 12;
+
 	window.loadDashboardPage = async (page) => {
 		showLoading();
 		try {
-			const res = await api.getActivityLog(page);
+			const res = await api.getActivityLog(page, DASHBOARD_ACTIVITY_LIMIT);
 			if (res.success) renderDashboard(res.data);
 		} catch (err) {
 			console.error("Dashboard error:", err);
@@ -596,7 +601,7 @@
 		setActiveNav("dashboard");
 		showLoading();
 		try {
-			const res = await api.getActivityLog();
+			const res = await api.getActivityLog(1, DASHBOARD_ACTIVITY_LIMIT);
 			if (res.success) {
 				renderDashboard(res.data);
 			}
