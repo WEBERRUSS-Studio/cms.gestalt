@@ -1592,12 +1592,12 @@ display: none;
 	display: flex;
 	flex-direction: column;
 	transition:
-		transform 0.2s,
 		box-shadow 0.2s;
 }
 
+/* UI/UX-Regel: Panel-Karten heben im Hover NICHT an — nur Schatten.
+   (Kein translateY; das Karten-Layout bleibt pixelstabil.) */
 .plugin-card:hover {
-	transform: translateY(-4px);
 	box-shadow: var(--shadow-md);
 }
 
@@ -1737,12 +1737,11 @@ display: none;
 		display: flex;
 		flex-direction: column;
 		transition:
-			transform 0.2s,
 			box-shadow 0.2s;
 	}
 
+	/* UI/UX-Regel: Panel-Karten heben im Hover NICHT an — nur Schatten. */
 	.plugin-card:hover {
-		transform: translateY(-4px);
 		box-shadow: var(--shadow-md);
 	}
 
