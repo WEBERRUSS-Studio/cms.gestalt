@@ -6962,11 +6962,24 @@
 
 		document.addEventListener("keydown", (e) => {
 			if (e.key !== "Escape") return;
+			// A confirm/prompt on top owns the interaction; leave the modal
+			// underneath it untouched (prevents re-triggering its Esc guard).
+			if (document.querySelector("#confirm-dialog:not(.is-hidden), #prompt-dialog:not(.is-hidden)")) return;
 			const open = [...document.querySelectorAll(".modal-overlay")].filter(
 				(m) => !m.classList.contains("is-hidden") && m.id !== "confirm-dialog" && m.id !== "prompt-dialog",
 			);
 			if (open.length === 0) return;
-			open[open.length - 1].remove();
+			const top = open[open.length - 1];
+			// Guarded modals run their close action so they can confirm first.
+			const guardAction = top.dataset.escGuard;
+			if (guardAction) {
+				const handler = actionRegistry.get(guardAction);
+				if (typeof handler === "function") {
+			handler();
+			return;
+				}
+			}
+			top.remove();
 		});
 	}
 
@@ -8349,6 +8362,7 @@
             </div>`;
 			})
 			.join("");
+		pbUpdateDirtyIndicator();
 	}
 
 	function pbCollectFromDom() {
@@ -8374,8 +8388,27 @@
 		});
 	}
 
+	function pbIsDirty() {
+		if (!_pageBpState) return false;
+		pbCollectFromDom();
+		const current = JSON.stringify({
+			order: _pageBpState.order,
+			configs: _pageBpState.configs,
+		});
+		return current !== _pageBpState.initial;
+	}
+
+	function pbUpdateDirtyIndicator() {
+		const el = document.getElementById("pb-dirty-indicator");
+		if (!el) return;
+		const dirty = pbIsDirty();
+		el.textContent = dirty ? i18n.t("pb.unsaved") : "";
+		el.classList.toggle("is-dirty", dirty);
+	}
+
 	window.openPageBlueprintEditor = async (slug) => {
 		showLoading();
+		wireEscClose();
 		try {
 			const res = await api.getPageBlueprint(slug);
 			if (!res?.success) {
@@ -8388,16 +8421,18 @@
 				order: Object.keys(fields),
 				configs: fields,
 				allowedTypes: res.data?.allowedTypes || ["text", "textarea", "markdown"],
+				// Baseline for the unsaved-changes check (compared by pbIsDirty).
+				initial: JSON.stringify({ order: Object.keys(fields), configs: fields }),
 			};
 
 			contentArea.insertAdjacentHTML(
 				"beforeend",
 				`
-            <div class="modal-overlay" id="page-blueprint-modal">
-                <div class="modal" style="max-width:760px;">
+            <div class="modal-overlay" id="page-blueprint-modal" data-esc-guard="closePageBlueprintEditor">
+                <div class="modal page-bp-modal" role="dialog" aria-modal="true" aria-label="Inhaltsfelder">
                     <div class="modal-header">
                         <h3>Inhaltsfelder — ${escapeHtml(slug)}</h3>
-                        <button type="button" class="modal-close" data-action="closePageBlueprintEditor">×</button>
+                        <button type="button" class="modal-close" data-action="closePageBlueprintEditor" title="Schließen">×</button>
                     </div>
                     <div class="modal-body">
                         <p class="help-text">Struktur dieser Seite (nur Admin). Optionen komplexer Felder (z.&nbsp;B. Selects) bleiben erhalten und sind weiterhin über <code>_fields.yml</code> pflegbar.</p>
@@ -8410,6 +8445,7 @@
                         </div>
                     </div>
                     <div class="modal-footer">
+                        <span id="pb-dirty-indicator" class="pb-dirty-indicator" aria-live="polite"></span>
                         <button type="button" class="btn btn-outline" data-action="closePageBlueprintEditor">Abbrechen</button>
                         <button type="button" class="btn btn-success" data-action="pbSaveBlueprint">Felder speichern</button>
                     </div>
@@ -8420,12 +8456,30 @@
 				.map((t) => `<option value="${t}">${t}</option>`)
 				.join("");
 			pbRender();
+			// Typing into an existing field marks the blueprint dirty; the
+			// indicator re-computes against the loaded snapshot on every change.
+			const fieldList = document.getElementById("pb-field-list");
+			if (fieldList) {
+				const markTouched = () => pbUpdateDirtyIndicator();
+				fieldList.addEventListener("input", markTouched);
+				fieldList.addEventListener("change", markTouched);
+			}
+			pbUpdateDirtyIndicator();
 		} finally {
 			hideLoading();
 		}
 	};
 
-	window.closePageBlueprintEditor = () => {
+	window.closePageBlueprintEditor = async () => {
+		// Guard unattended escape (X / Esc): confirm before discarding changes.
+		// dispatchAction passes the clicked element as first arg; ignore it.
+		if (pbIsDirty()) {
+			const discard = await showConfirm(
+				i18n.t("confirm.discard_unsaved"),
+				i18n.t("confirm.discard_title"),
+			);
+			if (!discard) return; // keep editing
+		}
 		document.getElementById("page-blueprint-modal")?.remove();
 		_pageBpState = null;
 	};
@@ -8487,6 +8541,11 @@
 		try {
 			const res = await api.updatePageBlueprint(_pageBpState.slug, fields);
 			if (res?.success) {
+				// Saved state becomes the new baseline; closing now is clean.
+				_pageBpState.initial = JSON.stringify({
+					order: _pageBpState.order,
+					configs: _pageBpState.configs,
+				});
 				showToast("Felder gespeichert.", "success");
 				closePageBlueprintEditor();
 				await router.refresh();
