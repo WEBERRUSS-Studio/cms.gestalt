@@ -136,7 +136,7 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
                     <?php if ($userRole === 'admin'): ?>
                     <li class="nav-group-label" data-i18n="nav-group-admin">Admin</li>
                     <li><a href="#/blueprints" class="nav-link" data-route="blueprints"><i data-lucide="clipboard-edit" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-blueprints">Blueprints</span></a></li>
-                    <li><a href="#/site" class="nav-link" data-route="site"><i data-lucide="cog" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-site-settings">Site Settings</span></a></li>
+                    <li><a href="#/site" class="nav-link" data-route="site"><i data-lucide="cog" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-site-settings">Settings</span></a></li>
                     <li><a href="#/plugins" class="nav-link" data-route="plugins"><i data-lucide="package" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-plugins">Plugins</span></a></li>
                     <li><a href="#/updates" class="nav-link" data-route="updates"><i data-lucide="refresh-cw" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-updates">Updates</span></a></li>
                     <li><a href="#/users" class="nav-link" data-route="users"><i data-lucide="users" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-users">Users</span></a></li>

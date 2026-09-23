@@ -24,6 +24,16 @@
 		U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+/* Geist Medium — locally hosted (vercel/geist-font, weight 500).
+   Used for the panel's larger headings via --font-heading. */
+@font-face {
+	font-family: "Geist";
+	font-style: normal;
+	font-weight: 500;
+	font-display: swap;
+	src: url("../fonts/Geist-Medium.woff2") format("woff2");
+}
+
 /* Reset & Base */
 *,
 *::before,
@@ -130,6 +140,7 @@
 	--font-weight: 300;
 	--font-family: "Martian Mono", monospace;
 	--font-mono: "Martian Mono", monospace;
+	--font-heading: "Geist", "Martian Mono", monospace;
 }
 
 /* Light mode — manual override (overrides system dark preference) */
@@ -827,6 +838,23 @@ body {
 	font-size: var(--font-size-lg);
 	font-weight: var(--font-weight);
 	line-height: 1;
+}
+
+/* Larger headings — Geist Medium (self-hosted, weight 500). */
+.login-box h1,
+.top-bar h2,
+.page-list-header h3,
+.plugins-header .header-text h3,
+.update-header h3,
+.dashboard-activity h3,
+.modal-header h3,
+.confirm-modal h3,
+.empty-state h3,
+.pf-title,
+.plugin-name {
+	font-family: var(--font-heading);
+	font-weight: 500;
+	letter-spacing: -0.01em;
 }
 
 .top-bar-search {
@@ -7147,8 +7175,8 @@ body {
  * Plugins Page
  * ===================== */
 .plugin-card {
-	padding: var(--space-8px) var(--space-12px);
-	margin-bottom: 1rem;
+	padding: var(--space-12px) var(--space-16px);
+	margin-bottom: var(--space-12px);
 	border: 1px solid var(--color-border);
 	border-radius: var(--radius-default);
 	background: var(--color-bg);
@@ -7160,12 +7188,18 @@ body {
 	border-left: 3px solid var(--color-text);
 }
 
+/* The whole card is a toggle for its settings — only cards that actually
+   have a settings page get the affordance. */
+.plugin-card.has-settings {
+	cursor: pointer;
+}
+
 .plugin-header {
 	display: flex;
 	justify-content: space-between;
 	align-items: flex-start;
 	gap: 1rem;
-	margin-bottom: 0.5rem;
+	margin-bottom: var(--space-8px);
 }
 
 .plugin-info {
@@ -7173,6 +7207,37 @@ body {
 	align-items: center;
 	gap: 0.75rem;
 	flex-wrap: wrap;
+}
+
+/* Header toggle: name/version/badges are a button so keyboard users get it
+   for free; the chevron signals expandability. */
+.plugin-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-8px);
+	background: none;
+	border: 0;
+	padding: 0;
+	margin: 0;
+	font: inherit;
+	color: inherit;
+	text-align: left;
+	cursor: pointer;
+	border-radius: var(--radius-sm);
+}
+
+.plugin-card.has-settings:not(.is-open) .plugin-name:hover {
+	text-decoration: underline;
+}
+
+.plugin-chevron {
+	color: var(--color-text-muted);
+	flex-shrink: 0;
+	transition: transform 0.15s ease;
+}
+
+.plugin-card.is-open .plugin-chevron {
+	transform: rotate(180deg);
 }
 
 .plugin-name {
@@ -7189,7 +7254,8 @@ body {
 .plugin-description {
 	color: var(--color-text-secondary);
 	font-size: var(--font-size-sm);
-	margin: 0.5rem 0;
+	margin: 0 0 var(--space-8px);
+	line-height: 1.5;
 }
 
 .plugin-meta {
@@ -7199,8 +7265,322 @@ body {
 
 .plugin-actions {
 	display: flex;
-	gap: 0.5rem;
+	gap: var(--space-8px);
 	flex-shrink: 0;
+}
+
+/* ── Embedded plugin settings (the expanded card area) ──
+   One shared design for every plugin settings page, on panel tokens, so
+   light/dark follow the theme automatically. */
+.plugin-settings {
+	margin-top: var(--space-12px);
+	padding-top: var(--space-16px);
+	border-top: 1px solid var(--color-border-subtle);
+	max-width: 720px;
+}
+
+.plugin-settings[hidden] {
+	display: none;
+}
+
+.plugin-settings .pf-loading {
+	color: var(--color-text-muted);
+	font-size: var(--font-size-sm);
+	padding: var(--space-8px) 0;
+}
+
+.pf-wrap {
+	font-size: var(--font-size-sm);
+}
+
+/* Standalone mode (direct URL): center like every other panel page. */
+.pf-standalone .pf-wrap {
+	max-width: 720px;
+	margin: var(--space-32px) auto;
+	padding: 0 var(--space-16px);
+}
+
+/* Wide variant (schema-driven settings with more columns, e.g. seo, image-variants). */
+.pf-standalone .pf-wrap.pf-wrap-wide {
+	max-width: 900px;
+}
+
+/* Same intent in fragment mode: the card body caps at 720px otherwise. */
+.plugin-settings:has(.pf-wrap-wide) {
+	max-width: 900px;
+}
+
+.pf-title {
+	font-size: var(--font-size-lg);
+	margin: 0 0 var(--space-4px);
+	line-height: 1.2;
+}
+
+.plugin-settings .pf-title {
+	font-size: var(--font-size-base);
+	margin-bottom: var(--space-8px);
+}
+
+.pf-sub {
+	color: var(--color-text-muted);
+	margin: 0 0 var(--space-16px);
+	line-height: 1.5;
+}
+
+.pf-sub code,
+.pf-doc code {
+	background: var(--color-bg-secondary);
+	padding: 0 var(--space-4px);
+	border-radius: var(--radius-sm);
+	font-size: var(--font-size-xs);
+}
+
+/* Status strip (read-only facts, e.g. seo/iv status) */
+.pf-status {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-8px) var(--space-24px);
+	padding: var(--space-12px) var(--space-16px);
+	border: 1px solid var(--color-border-subtle);
+	border-radius: var(--radius-default);
+	background: var(--color-bg-secondary);
+	margin: 0 0 var(--space-16px);
+}
+
+.pf-status > div {
+	min-width: 120px;
+}
+
+.pf-status dt {
+	font-size: var(--font-size-xs);
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--color-text-muted);
+}
+
+.pf-status dd {
+	margin: var(--space-2px) 0 0;
+	font-weight: 500;
+}
+
+.pf-status .pf-note-inline {
+	font-weight: 400;
+	font-size: var(--font-size-xs);
+	color: var(--color-warning);
+}
+
+.pf-status .pf-status-full {
+	width: 100%;
+	min-width: 0;
+}
+
+.pf-status .pf-status-full .pf-note {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	color: var(--color-warning);
+	font-size: var(--font-size-xs);
+	line-height: 1.4;
+}
+
+/* Fields */
+.pf-field {
+	display: block;
+	margin-bottom: var(--space-12px);
+}
+
+.pf-field > span {
+	display: block;
+	font-weight: 500;
+	margin-bottom: var(--space-4px);
+}
+
+.pf-field input:not([type="checkbox"]):not([type="radio"]),
+.pf-field select,
+.pf-field textarea,
+.pf-number input[type="number"] {
+	width: 100%;
+	max-width: 360px;
+	padding: var(--space-8px) var(--space-12px);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
+	font-size: var(--font-size-sm);
+	font-family: inherit;
+	background: var(--color-bg);
+	color: var(--color-text);
+	transition: border-color 0.2s;
+}
+
+.pf-field input:focus,
+.pf-field select:focus,
+.pf-field textarea:focus,
+.pf-number input[type="number"]:focus {
+	border-color: var(--color-primary);
+	outline: 1px solid var(--color-primary);
+	outline-offset: 1px;
+}
+
+.pf-number input[type="number"] {
+	width: 120px;
+}
+
+.pf-help {
+	display: block;
+	color: var(--color-text-muted);
+	font-size: var(--font-size-xs);
+	margin-top: var(--space-4px);
+	line-height: 1.4;
+}
+
+.pf-row {
+	display: flex;
+	gap: var(--space-24px);
+	flex-wrap: wrap;
+}
+
+.pf-row .pf-field {
+	flex: 1;
+	min-width: 160px;
+}
+
+.pf-checks {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-12px) var(--space-24px);
+	margin-bottom: var(--space-12px);
+}
+
+.pf-checks label {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-8px);
+	font-weight: 500;
+	cursor: pointer;
+}
+
+.pf-checks input[type="checkbox"] {
+	width: 16px;
+	height: 16px;
+}
+
+/* Schema-driven controls (toggle / choice / number / group) */
+.pf-toggle {
+	display: flex;
+	align-items: baseline;
+	gap: var(--space-8px);
+	margin: var(--space-8px) 0;
+	cursor: pointer;
+	flex-wrap: wrap;
+}
+
+.pf-toggle input[type="checkbox"] {
+	width: 16px;
+	height: 16px;
+	align-self: center;
+}
+
+.pf-toggle-label,
+.pf-choice-label {
+	font-weight: 500;
+}
+
+.pf-choice {
+	display: flex;
+	align-items: baseline;
+	gap: var(--space-8px);
+	margin: var(--space-8px) 0;
+	cursor: pointer;
+	flex-wrap: wrap;
+}
+
+.pf-choice input {
+	width: 16px;
+	height: 16px;
+}
+
+.pf-choice .pf-help {
+	flex-basis: 100%;
+	margin-top: 0;
+}
+
+.pf-number {
+	display: flex;
+	align-items: baseline;
+	gap: var(--space-12px);
+	margin: var(--space-8px) 0;
+	flex-wrap: wrap;
+}
+
+.pf-group {
+	border: 0;
+	padding: 0;
+	margin: var(--space-12px) 0;
+	min-width: 0;
+}
+
+.pf-group legend {
+	font-weight: 500;
+	padding: 0;
+	margin-bottom: var(--space-4px);
+}
+
+/* Sections */
+.pf-section {
+	border: 1px solid var(--color-border-subtle);
+	border-radius: var(--radius-default);
+	padding: var(--space-12px) var(--space-16px);
+	margin-bottom: var(--space-12px);
+}
+
+.pf-section h3 {
+	margin: 0 0 var(--space-8px);
+	font-size: var(--font-size-sm);
+	font-weight: 500;
+}
+
+.pf-section summary {
+	cursor: pointer;
+	font-weight: 500;
+}
+
+/* Actions + feedback (messages reuse the panel's alert styles) */
+.pf-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-8px);
+	margin-top: var(--space-16px);
+}
+
+.plugin-settings .alert {
+	margin-top: var(--space-12px);
+	margin-bottom: 0;
+}
+
+/* Dashed info boxes (live status readouts, usage docs) */
+.pf-note,
+.pf-doc {
+	margin-top: var(--space-16px);
+	padding: var(--space-12px) var(--space-16px);
+	border: 1px dashed var(--color-border-subtle);
+	border-radius: var(--radius-md);
+	color: var(--color-text-muted);
+	line-height: 1.5;
+}
+
+.pf-note pre,
+.pf-doc pre {
+	margin: var(--space-8px) 0 0;
+	overflow-x: auto;
+}
+
+/* Disabled-plugin notice */
+.pf-disabled-note {
+	padding: var(--space-8px) var(--space-12px);
+	border-radius: var(--radius-default);
+	margin-bottom: var(--space-12px);
+	background: var(--color-warning-bg);
+	color: var(--color-warning);
+	border: 1px solid var(--color-warning);
 }
 
 /* =====================
