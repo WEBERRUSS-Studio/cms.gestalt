@@ -90,6 +90,7 @@
   "token.rotate_title": "Erneuern (erzeugt einen neuen Wert, der alte funktioniert sofort nicht mehr)",
   "token.failed_load": "API-Tokens konnten nicht geladen werden",
   "token.empty_hint": "Erstelle einen API-Token, um die REST API ohne Browser-Sitzung zu nutzen.",
+  "token.intro": "API-Tokens erlauben Skripten und Diensten, die REST-API ohne Browser-Sitzung aufzurufen. Erstellen Sie einen Token mit den nötigen Rechten; Sie können ihn jederzeit rotieren oder widerrufen, und er kann nach Zeitplan ablaufen.",
   "token.user_id_label": "Benutzer-ID",
   "token.expires_at_label": "Ablaufdatum",
   "token.name_hint": "Eine kurze Bezeichnung (z. B. „ci-deploy“, „backup-job“).",

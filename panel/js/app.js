@@ -701,12 +701,21 @@
 		setActiveNav("api-tokens");
 		pageTitle.textContent = i18n.t("page.api_tokens");
 		setBreadcrumbs([]);
+		// E4: gleiche Struktur wie uebrige Listen (page-list-header mit Geist-h3
+		// + ein Create-Button), dazu Einleitung und ein Leerzustand im selben
+		// data-list-Container wie die Tabelle (kein drittes Layout, kein
+		// doppelter Primary-Button).
 		contentArea.innerHTML = `
-		<div class="page-header">
-			<h1>${i18n.t("page.api_tokens")}</h1>
+		<div class="page-list-header">
+			<h3 id="token-list-header">${escapeHtml(i18n.t("heading.all_api_tokens", { count: 0 }))}</h3>
 			<button class="btn btn-primary" data-action="showCreateTokenModal">${i18n.t("action.create")}</button>
 		</div>
+		<p class="page-intro">${escapeHtml(i18n.t("token.intro"))}</p>
 		<div id="api-token-list" class="data-list" style="display:none">
+			<div id="token-empty" class="empty-state" style="display:none">
+				<h2>${i18n.t("token.no_tokens")}</h2>
+				<p>${i18n.t("token.empty_hint")}</p>
+			</div>
 			<table class="data-table">
 				<thead><tr>
 					<th>${i18n.t("token.name")}</th>
@@ -4797,26 +4806,25 @@
 		const tbody = document.getElementById("token-tbody");
 		if (!listEl || !tbody) return;
 
-		const emptyEl = contentArea.querySelector(".empty-state");
+		// Zähler in der Sektions-Ueberschrift an die geladenen Tokens anpassen.
+		const header = document.getElementById("token-list-header");
+		if (header) header.textContent = i18n.t("heading.all_api_tokens", { count: tokens.length });
+
+		// Leerzustand und Tabelle teilen sich den data-list-Container (E4):
+		// genau einer ist sichtbar, gleiches Aussenmass.
+		const table = listEl.querySelector("table");
+		const emptyEl = document.getElementById("token-empty");
+		listEl.style.display = "";
+
 		if (!tokens.length) {
-			listEl.style.display = "none";
+			if (table) table.style.display = "none";
+			if (emptyEl) emptyEl.style.display = "";
 			tbody.innerHTML = "";
-			if (!emptyEl) {
-				contentArea.insertAdjacentHTML(
-					"beforeend",
-					`
-			<div class="empty-state">
-				<h2>${i18n.t("token.no_tokens")}</h2>
-				<p>${i18n.t("token.empty_hint")}</p>
-				<button class="btn btn-primary" data-action="showCreateTokenModal">${i18n.t("action.create")}</button>
-			</div>`,
-				);
-			}
 			return;
 		}
 
-		emptyEl?.remove();
-		listEl.style.display = "";
+		if (table) table.style.display = "";
+		if (emptyEl) emptyEl.style.display = "none";
 		tbody.innerHTML = tokens
 			.map(
 				(t) => `
