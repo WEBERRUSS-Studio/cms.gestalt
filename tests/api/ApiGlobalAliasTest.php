@@ -23,8 +23,9 @@ use ReflectionClass;
  */
 final class ApiGlobalAliasTest extends TestCase
 {
-    private const string BOOTSTRAP = __DIR__ . '/../../api/bootstrap.php';
-    private const string API_DIR = __DIR__ . '/../../api';
+    /* Typed class constants need PHP 8.3; this project supports PHP 8.1+. */
+    private const BOOTSTRAP = __DIR__ . '/../../api/bootstrap.php';
+    private const API_DIR = __DIR__ . '/../../api';
 
     public function testAliasNamesCollidingWithInternalClassesAreNeverUsedUnqualified(): void
     {
