@@ -302,6 +302,33 @@ class File
             $newHeight = (int) ceil($origHeight * $ratio);
         }
 
+        // GD is optional: some servers ship PHP without it (hardened
+        // containers) or with a partial build that lacks whole format
+        // delegates (e.g. GD without JPEG support: imagepng() present,
+        // imagejpeg() missing). Every function this method touches is checked
+        // up front - a missing one is a fatal "undefined function" error that
+        // would otherwise abort the whole upload before any plugin hook runs.
+        // When GD is incomplete the thumbnail is skipped; the original file is
+        // still stored and served, and derived variants can still be built via
+        // a CLI back-end.
+        $gdFunctions = [
+            'imagecreatefromjpeg',
+            'imagecreatefrompng',
+            'imagecreatefromgif',
+            'imagecreatefromwebp',
+            'imagecreatetruecolor',
+            'imagealphablending',
+            'imagesavealpha',
+            'imagecopyresampled',
+            'imagejpeg',
+            'imagedestroy',
+        ];
+        foreach ($gdFunctions as $gdFunction) {
+            if (!function_exists($gdFunction)) {
+                return false;
+            }
+        }
+
         // create source image resource based on type
         $source = null;
         switch ($imageSize[2]) {
