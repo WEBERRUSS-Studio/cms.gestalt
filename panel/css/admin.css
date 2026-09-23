@@ -5240,9 +5240,12 @@ display: none;
    that had broken icon-only sidebar.
    =================================== */
 @media (max-width: 768px) {
-	/* ── Sidebar: Full-screen overlay on mobile ── */
+	/* ── Sidebar: Slide-in overlay on mobile ──
+	   E16: 100 % Breite machte das Dim-Overlay unsichtbar (Sidebar == Viewport),
+	   damit war "Tap ausserhalb" als Schliess-Aktion unentdeckbar. 85 vw / max.
+	   320 px laisst den Overlay-Schatten sichtbar bleiben. */
 	.sidebar {
-		width: 100% !important;
+		width: min(85vw, 320px) !important;
 		height: 100vh;
 		transform: translateX(-100%);
 		display: flex !important;
@@ -5251,6 +5254,7 @@ display: none;
 
 	.sidebar.open {
 		transform: translateX(0);
+		box-shadow: 0 0 48px rgba(0, 0, 0, 0.35);
 	}
 
 	/* Ensure all sidebar content is visible when open (overrides earlier hide rules) */
@@ -5286,6 +5290,12 @@ display: none;
 
 	.top-bar h2 {
 		font-size: var(--font-size-heading-m);
+		/* E16: Titel durfte umbrechen ("Site Settings" = 2 Zeilen, Top-Bar
+		   waechst). Jetzt ellipsis — die Top-Bar bleibt 56 px hoch. */
+		min-width: 0;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
 	.top-bar-search {
@@ -5328,6 +5338,10 @@ display: none;
 	.table-scroll-wrapper {
 		overflow-x: auto;
 		-webkit-overflow-scrolling: touch;
+		/* E16: duenner Scrollbalken als Swipe-Affordance (Desktop-Mobil/Tab).
+		   Touch-Handys verbergen Scrollbalken ohnehin. */
+		scrollbar-width: thin;
+		scrollbar-color: var(--color-border) transparent;
 	}
 
 	/* Override the earlier block-display table transformation
@@ -5472,10 +5486,47 @@ display: none;
 		flex-direction: column !important;
 	}
 
+	/* E16: Das Chip-Row-Experiment (<=900 px) drueckte die Feld-Liste auf
+	   188 px (neben dem Add-Field-Button); die 231 px-Karten ragten
+	   sichtbar aus der Karte heraus. Gestoepftes Stack-Layout zurueck:
+	   Sidebar als Spalte, Liste volle Breite mit eigener Scroll-Hohe. */
 	.blueprint-editor-sidebar {
 		border-right: none !important;
 		border-bottom: 1px solid var(--color-border);
-		max-height: 200px;
+		flex-direction: column;
+		max-height: none;
+	}
+
+	.blueprint-field-list {
+		width: 100%;
+		max-height: 50vh;
+		overflow-y: auto;
+	}
+
+	.blueprint-field-card {
+		width: 100%;
+		flex-wrap: nowrap;
+	}
+
+	/* Touch-Targets: Hover existiert nicht — Reorder-Pfeile und Entfernen
+	   waren mit opacity 0 unsichtbar, aber mit 89 px Hoehe Platzfresser.
+	   Horizontale Pfeile (statt 89 px Spalte) + sichtbar. */
+	.blueprint-field-card .field-reorder-controls {
+		flex-direction: row;
+		gap: var(--space-4px);
+		opacity: 1;
+	}
+
+	.blueprint-field-card .field-reorder-controls button {
+		min-height: 32px;
+	}
+
+	.blueprint-field-card .remove-field-btn {
+		opacity: 1;
+	}
+
+	.add-field-btn {
+		width: 100%;
 	}
 
 	/* ── Dashboard Stats ── */
@@ -5505,6 +5556,40 @@ display: none;
 	.toast {
 		font-size: var(--font-size-ios-input) !important;
 	}
+
+	/* E16: Editor-Kopf (Back + Autosave + Felder + History + Save) war
+	   722 px breit — die Aktionsspalte ragte bis an den Viewport-Rand,
+	   "Felder" wurde gekappt (gemessen bei 390 px). Ueberschlagen lassen:
+	   Aktionen rutschen auf die zweite Zeile statt ueber den Rand. */
+	.editor-header {
+		flex-wrap: wrap;
+		gap: var(--space-8px);
+	}
+
+	.editor-header-actions {
+		flex-wrap: wrap;
+	}
+
+	.autosave-status {
+		min-width: 0;
+		width: auto;
+	}
+}
+
+/* E16: Plugin-Karte — die Aktions-Reihe (Activate/Deactivate + Delete)
+   passt neben Namen/Version nicht mehr (gemessen: 38 px Dokument-Overflow
+   bei 390 px, "Delete" am Rand gekappt). Auf die zweite Zeile statt
+   ueber den Karten-Rand. */
+@media (max-width: 600px) {
+	.plugin-header {
+		flex-wrap: wrap;
+		gap: var(--space-8px);
+	}
+
+	.plugin-actions {
+		flex-basis: 100%;
+		justify-content: flex-end;
+	}
 }
 
 /* ===================================
@@ -5517,9 +5602,55 @@ display: none;
 		grid-template-columns: 1fr !important;
 	}
 
-	/* ── Dashboard: Single column ── */
+	/* ── Dashboard: 2x2 Raster mit kompakten Karten ──
+	   E16: 4 Karten in Einer-Spalte = ~800 px tote Hoehe; 2x2 haelt die
+	   Schnellaktionen in einem Blick. */
 	.dashboard-stats {
-		grid-template-columns: 1fr !important;
+		grid-template-columns: repeat(2, 1fr) !important;
+	}
+
+	.stat-card {
+		padding: var(--space-12px) var(--space-8px);
+	}
+
+	.stat-value {
+		font-size: var(--font-size-heading-s);
+	}
+
+	/* ── Tables: ohne Quer-Scroll unterkommen ──
+	   E16: min-width 600 px + gekappte Status/Action-Spalten ohne Hinweis.
+	   <=480: Datum-Spalte aus der Entry-Tabelle ausblenden, Padding dicker
+	   — Checkbox, Titel, Status (bzw. Username, Role, Actions) passen
+	   in 390 px. */
+	.page-table,
+	.entry-table {
+		min-width: 0 !important;
+	}
+
+	.page-table th,
+	.page-table td,
+	.entry-table th,
+	.entry-table td {
+		padding: var(--space-8px) !important;
+	}
+
+	.entry-table th:nth-child(3),
+	.entry-table td:nth-child(3) {
+		/* !important: der 768-Block setzt table-cell !important auf alle
+		   Zellen — ohne den Sieg bleibt die Spalte sichtbar. */
+		display: none !important;
+	}
+
+	/* ── Files-Header: Suchfeld bekommt die eigene Zeile ──
+	   E16: zwischen Titel und "Select All" staempfte das Suchfeld auf
+	   ~70 px (Platzhalter abgeschnitten). */
+	.file-search {
+		order: 3;
+		flex-basis: 100%;
+		max-width: none;
+	}
+	.file-search input {
+		min-height: 44px;
 	}
 
 	/* ── Collection Card Actions ── */
