@@ -1330,11 +1330,24 @@
                     </button>
                 </div>
                 <div class="plugin-settings" id="settings-slot-languages" hidden></div>
+            </div>
+            <div class="plugin-card has-settings" data-plugin="settings-system">
+                <div class="plugin-header">
+                    <button type="button" class="plugin-toggle" data-action="switchSettingsTab" data-params='{"raw":"system"}' aria-expanded="false">
+                        <span class="plugin-info">
+                            <h4 class="plugin-name">${i18n.t("settings.system")}</h4>
+                            <span class="plugin-version">${i18n.t("cache.clear_desc")}</span>
+                        </span>
+                        <i data-lucide="chevron-down" class="plugin-chevron" width="16" height="16" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <div class="plugin-settings" id="settings-slot-system" hidden></div>
             </div>`;
 
 		// Render card contents
 		renderGeneralSettingsTab();
 		renderLanguagesSettingsTab();
+		renderSystemSettingsTab();
 		lucide.createIcons();
 		bindPluginCardToggles();
 	});
@@ -1355,8 +1368,26 @@
                         <label for="site-description">Description</label>
                         <textarea id="site-description" rows="3">${escapeHtml(site.description || "")}</textarea>
                     </div>
-                    <button class="btn btn-primary" data-action="saveSiteSettings">Save Settings</button>
+				<button class="btn btn-primary" data-action="saveSiteSettings">Save Settings</button>
                 </div>`;
+	}
+
+	// E13: System-Tab — Seiten-Cache leeren (Button nur bei cache.clear).
+	function renderSystemSettingsTab() {
+		const slot = document.getElementById("settings-slot-system");
+		if (!slot) return;
+		if (!store.can("cache.clear")) {
+			slot.innerHTML = `<p class="cache-desc">${i18n.t("cache.no_permission")}</p>`;
+			return;
+		}
+		slot.innerHTML = `
+            <div class="editor-fields">
+                <p class="cache-desc">${i18n.t("cache.clear_text")}</p>
+                <div class="cache-action-row">
+                    <button class="btn btn-danger" data-action="clearPageCache">${i18n.t("cache.clear_btn")}</button>
+                    <span id="cache-status" class="cache-status" role="status"></span>
+                </div>
+            </div>`;
 	}
 
 	function renderLanguagesSettingsTab() {
@@ -1561,7 +1592,43 @@
 				renderGeneralSettingsTab();
 			} else if (tabName === "languages") {
 				renderLanguagesSettingsTab();
+			} else if (tabName === "system") {
+				renderSystemSettingsTab();
 			}
+		}
+	};
+
+	// E13: Seiten-Cache leeren. Nur bei cache.clear, mit Bestaetigung und
+	// Erfolgs-/Fehlermeldung (inline + Toast).
+	window.clearPageCache = async () => {
+		if (!store.can("cache.clear")) return;
+		const ok = await showConfirm(i18n.t("cache.confirm"), i18n.t("cache.confirm_title"));
+		if (!ok) return;
+		const status = document.getElementById("cache-status");
+		const set = (text, cls) => {
+			if (status) {
+				status.textContent = text;
+				status.className = "cache-status " + cls;
+			}
+		};
+		set(i18n.t("cache.clearing"), "busy");
+		try {
+			const body = new FormData();
+			body.append("_action", "flush");
+			const res = await api.request(api.path("/api/cache.php"), {
+				method: "POST",
+				body,
+			});
+			if (res?.success) {
+				set(i18n.t("cache.cleared"), "ok");
+				showToast(i18n.t("cache.cleared"), "success");
+			} else {
+				set(i18n.t("cache.clear_failed"), "err");
+				showToast(res?.message || i18n.t("cache.clear_failed"), "error");
+			}
+		} catch (err) {
+			set(i18n.t("cache.clear_failed"), "err");
+			showToast(err?.message || i18n.t("cache.clear_failed"), "error");
 		}
 	};
 
@@ -10457,6 +10524,7 @@
 		"bulkUnpublishEntries",
 		"cancelLoading",
 		"cancelRename",
+		"clearPageCache",
 		"closeBlockPicker",
 		"closeCollectionSettings",
 		"closeCollectionWizard",
