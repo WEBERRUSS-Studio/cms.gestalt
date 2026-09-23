@@ -12,6 +12,7 @@
   "cache.no_permission": "You do not have permission to clear the page cache.",
   "confirm.discard_unsaved": "You have unsaved changes. Discard them?",
   "confirm.discard_title": "Unsaved changes",
+  "confirm.type_to_confirm": "Type \"{name}\" to confirm deletion.",
   "pb.unsaved": "Unsaved changes",
   "panel.login": "Login",
   "panel.logout": "Logout",

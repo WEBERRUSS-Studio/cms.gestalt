@@ -227,6 +227,23 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
         </div>
     </div>
 
+    <!-- Type-to-Confirm Dialog (destructive: must type the name) -->
+    <div id="typeconfirm-dialog" class="modal-overlay is-hidden">
+        <div class="modal confirm-modal typeconfirm-modal" role="dialog" aria-modal="true" aria-labelledby="typeconfirm-title">
+            <div class="confirm-icon" id="typeconfirm-icon">
+                <i data-lucide="alert-triangle" width="48" height="48"></i>
+            </div>
+            <h3 id="typeconfirm-title">Type to confirm</h3>
+            <p id="typeconfirm-message" class="confirm-message"></p>
+            <label id="typeconfirm-hint" class="typeconfirm-hint" for="typeconfirm-input"></label>
+            <input type="text" id="typeconfirm-input" class="prompt-input" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <div class="confirm-actions">
+                <button class="btn btn-outline" id="typeconfirm-cancel">Cancel</button>
+                <button class="btn btn-danger" id="typeconfirm-ok" disabled>Delete</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Scripts -->
     <script nonce="<?= $nonce ?>">
         // Expose server-side state to JS before any script loads.

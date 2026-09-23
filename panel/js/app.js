@@ -8967,8 +8967,12 @@
 	// ── Collection Actions ─────────────────────────────────────
 
 	window.deleteCollection = async (name) => {
+		// Destructive: require typing the exact name to confirm. Applies to
+		// both collections and blueprints (a blueprint IS a collection) so an
+		// accidental click cannot delete a whole collection.
 		if (
-			!(await showConfirm(
+			!(await showTypeConfirm(
+				name,
 				`Delete collection "${name}" and all its entries? This cannot be undone.`,
 			))
 		)
@@ -9901,6 +9905,81 @@
 			inputEl.addEventListener("keydown", onKeydown);
 
 			// Close on overlay click
+			dialog.addEventListener(
+				"click",
+				(e) => {
+					if (e.target === dialog) onCancel();
+				},
+				{ once: true },
+			);
+		});
+
+	/**
+	 * Destructive "type the name to confirm" dialog. Used for deleting
+	 * collections and blueprints: the delete button stays disabled until the
+	 * user has typed the exact name, so an accidental click cannot delete.
+	 * Returns a Promise<boolean> -- true only when the name matched.
+	 */
+	window.showTypeConfirm = (name, message, title = "Type to confirm") =>
+		new Promise((resolve) => {
+			const dialog = document.getElementById("typeconfirm-dialog");
+			if (!dialog) {
+				resolve(false);
+				return;
+			}
+			const titleEl = document.getElementById("typeconfirm-title");
+			const msgEl = document.getElementById("typeconfirm-message");
+			const hintEl = document.getElementById("typeconfirm-hint");
+			const inputEl = document.getElementById("typeconfirm-input");
+			const okBtn = document.getElementById("typeconfirm-ok");
+			const cancelBtn = document.getElementById("typeconfirm-cancel");
+
+			const triggerEl = document.activeElement;
+
+			titleEl.textContent = title;
+			msgEl.textContent = message;
+			hintEl.textContent = i18n.t("confirm.type_to_confirm", { name });
+			inputEl.value = "";
+			okBtn.disabled = true;
+			dialog.classList.remove("is-hidden");
+			inputEl.focus();
+
+			const cleanup = () => {
+				dialog.classList.add("is-hidden");
+				okBtn.removeEventListener("click", onOk);
+				cancelBtn.removeEventListener("click", onCancel);
+				inputEl.removeEventListener("input", onInput);
+				inputEl.removeEventListener("keydown", onKeydown);
+				triggerEl?.focus();
+			};
+
+			const onOk = () => {
+				if (inputEl.value !== name) return; // guard: button is disabled too
+				cleanup();
+				resolve(true);
+			};
+			const onCancel = () => {
+				cleanup();
+				resolve(false);
+			};
+			const onInput = () => {
+				okBtn.disabled = inputEl.value !== name;
+			};
+			const onKeydown = (e) => {
+				if (e.key === "Enter") {
+					e.preventDefault();
+					onOk(); // no-op while the name has not been typed
+				} else if (e.key === "Escape") {
+					e.preventDefault();
+					onCancel();
+				}
+			};
+
+			okBtn.addEventListener("click", onOk);
+			cancelBtn.addEventListener("click", onCancel);
+			inputEl.addEventListener("input", onInput);
+			inputEl.addEventListener("keydown", onKeydown);
+
 			dialog.addEventListener(
 				"click",
 				(e) => {
