@@ -496,7 +496,18 @@
                         </div>`;
 			return `
                     <div class="collection-card">
-                        <h3><a href="#/collections/${escapeHtml(name)}/blueprint" class="page-title-link">${escapeHtml(name)}</a></h3>
+                        <div class="card-header">
+                            <h3><a href="#/collections/${escapeHtml(name)}/blueprint" class="page-title-link">${escapeHtml(name)}</a></h3>
+                            <div class="card-mgmt-actions">
+                                ${
+												store.can("collection.delete")
+												? `<button class="btn btn-danger btn-icon-action" data-action="deleteCollection" data-params='{"raw":"${escapeHtml(name)}"}' title="${escapeHtml(i18n.t("action.delete"))}">
+                                    ${icon("trash-2", 14)}
+                                </button>`
+												: ""
+											}
+                            </div>
+                        </div>
                         <div class="meta">${metaHtml}</div>
                         <div class="actions">
                             <a href="#/collections/${escapeHtml(name)}/blueprint" class="btn btn-sm btn-primary">Edit Blueprint</a>
@@ -8968,7 +8979,10 @@
 			const result = await store.deleteCollection(name);
 			if (result?.success) {
 				showToast(`Collection "${name}" deleted.`, "success");
-				router.navigate("/collections");
+				// Stay on the Blueprints page when deleting from there; otherwise
+				// fall back to the Collections list.
+				const onBlueprints = (window.location.hash || "").indexOf("/blueprints") !== -1;
+				router.navigate(onBlueprints ? "/blueprints" : "/collections");
 			} else {
 				showToast(result?.message || "Failed to delete collection.", "error");
 			}
