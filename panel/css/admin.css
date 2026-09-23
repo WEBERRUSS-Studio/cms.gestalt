@@ -681,19 +681,16 @@ body {
 	width: 48px;
 	height: 28px;
 	padding: 0;
-	border: 1px solid var(--color-border);
+	/* Kein Border/Outline um den Switch — der Track (Pill + Thumb) ist
+	   das sichtbare Element; ein Rahmen drumherum sah aus wie ein
+	   gekaderter Button statt einem Switch. Keyboard-Focus bleibt
+	   ueber :focus-visible (outline). */
+	border: none;
 	border-radius: 14px;
 	background: transparent;
 	cursor: pointer;
 	position: relative;
 	flex-shrink: 0;
-	transition:
-		border-color 0.2s ease,
-		background 0.2s ease;
-}
-
-.theme-toggle-switch:hover {
-	border-color: var(--color-primary);
 }
 
 .theme-toggle-switch:focus-visible {
@@ -722,9 +719,10 @@ body {
 	transform: translateX(0);
 }
 
-/* Dark mode - thumb slides to right */
+/* Dark mode - thumb slides to right. Travel = track-inner - thumb =
+   40px - 4px - 16px = 20px (nicht 24 — sonst 2px ueber die Kante). */
 .theme-toggle-switch[aria-checked="true"] .theme-toggle-thumb {
-	transform: translateX(24px);
+	transform: translateX(20px);
 }
 
 .theme-toggle-switch[aria-checked="true"] .theme-toggle-track {
@@ -5302,21 +5300,26 @@ display: none;
 		display: none; /* Hide search on mobile to save space */
 	}
 
-	.top-bar-actions .btn,
-	.top-bar-actions .theme-toggle-switch {
+	.top-bar-actions .btn {
 		min-height: 44px;
 		padding: 0 var(--space-12px);
 		font-size: var(--font-size-base);
 	}
 
+	/* Theme-Toggle: der Button ist reine Touch-Flaeche (44px), kein
+	   gepaddingtes Box. Vorher fraessen 12px+12px Padding die Breite, der
+	   Track (flex-Kind ohne shrink-Schutz) schrumpfte von 44 auf 26 px
+	   und der 20-px-Thumb sah aus wie ein schwarzer Klumpen statt Switch. */
 	.top-bar-actions .theme-toggle-switch {
 		width: 52px;
-		height: 32px;
+		height: 44px;
+		padding: 0;
 	}
 
 	.theme-toggle-track {
 		width: 44px;
 		height: 24px;
+		flex-shrink: 0;
 	}
 
 	.theme-toggle-thumb {
@@ -5325,7 +5328,8 @@ display: none;
 	}
 
 	.theme-toggle-switch[aria-checked="true"] .theme-toggle-thumb {
-		transform: translateX(24px);
+		/* Travel = 44 - 2*2 - 20 = 20px */
+		transform: translateX(20px);
 	}
 
 	/* ── Content Area ── */
