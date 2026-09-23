@@ -1386,6 +1386,19 @@ display: none;
 	margin-bottom: var(--space-24px);
 }
 
+/* Type-to-confirm dialog (destructive deletes: type the name) */
+.typeconfirm-hint {
+	display: block;
+	margin-bottom: var(--space-8px);
+	font-size: var(--font-size-base);
+	font-weight: 600;
+	color: var(--color-danger);
+}
+.typeconfirm-modal .btn-danger:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
 /* ===================================
    Utility Classes
    =================================== */

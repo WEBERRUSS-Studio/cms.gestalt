@@ -12,6 +12,7 @@
   "cache.no_permission": "Keine Berechtigung, den Seiten-Cache zu leeren.",
   "confirm.discard_unsaved": "Du hast ungespeicherte Änderungen. Verwerfen?",
   "confirm.discard_title": "Ungespeicherte Änderungen",
+  "confirm.type_to_confirm": "Gib \"{name}\" ein, um das Löschen zu bestätigen.",
   "pb.unsaved": "Ungespeicherte Änderungen",
   "panel.login": "Anmelden",
   "panel.logout": "Abmelden",
