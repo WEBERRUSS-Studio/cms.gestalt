@@ -864,6 +864,7 @@ body .plugin-title-group h4,
 body .field-config-panel h3,
 body .wizard-content h4,
 body .form-section-header h3,
+body .pf-section h3,
 body .collection-card h3,
 body .collection-card .card-header h3,
 body .translation-dashboard h2,
@@ -5600,6 +5601,10 @@ display: none;
 		flex-basis: 100%;
 		justify-content: flex-end;
 	}
+
+	.pf-grid {
+		grid-template-columns: 1fr;
+	}
 }
 
 /* ===================================
@@ -7633,6 +7638,15 @@ der Confirm-Dialog bleibt die eigentliche Sicherung. */
 	padding: var(--space-8px) 0;
 }
 
+/* Embedded fragments must not repeat the card's identity: the plugin
+   card already carries name, version, badge and description (the
+   plugin.json description is the single description source). Standalone
+   pages (direct URL access) keep title and sub. */
+.plugin-settings .pf-title,
+.plugin-settings .pf-sub {
+	display: none;
+}
+
 .pf-wrap {
 	font-size: var(--font-size-base);
 }
@@ -7787,6 +7801,26 @@ der Confirm-Dialog bleibt die eigentliche Sicherung. */
 	min-width: 160px;
 }
 
+/* Two-column grid for compact fields (label + control per cell).
+   Inputs fill the cell — the 360px cap of full-width fields does not
+   apply inside the grid. */
+.pf-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--space-12px) var(--space-24px);
+	margin-bottom: var(--space-12px);
+}
+
+.pf-grid > .pf-field {
+	margin-bottom: 0;
+}
+
+.pf-grid .pf-field input:not([type="checkbox"]):not([type="radio"]),
+.pf-grid .pf-field select,
+.pf-grid .pf-field textarea {
+	max-width: 100%;
+}
+
 .pf-checks {
 	display: flex;
 	flex-wrap: wrap;
@@ -7876,9 +7910,11 @@ der Confirm-Dialog bleibt die eigentliche Sicherung. */
 	margin-bottom: var(--space-12px);
 }
 
+/* One step above field labels (13px): plugin name 18 → section 15 →
+   label 13, so grouping is readable at a glance. */
 .pf-section h3 {
 	margin: 0 0 var(--space-8px);
-	font-size: var(--font-size-base);
+	font-size: var(--font-size-lg);
 	font-weight: 500;
 }
 
@@ -7895,8 +7931,30 @@ der Confirm-Dialog bleibt die eigentliche Sicherung. */
 	margin-top: var(--space-16px);
 }
 
-.plugin-settings .alert {
+/* Maintenance actions (batch / prune / purge) are separated from the
+   save flow: a destructive operation is never one click away from
+   "Save settings". */
+.pf-maintenance {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-8px);
 	margin-top: var(--space-12px);
+	padding-top: var(--space-12px);
+	border-top: 1px dashed var(--color-border-subtle);
+}
+
+.pf-maintenance-label {
+	font-size: var(--font-size-xs);
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--color-text-muted);
+	margin-right: var(--space-4px);
+}
+
+.plugin-settings .alert {
+	margin-top: var(--space-8px);
 	margin-bottom: 0;
 }
 
