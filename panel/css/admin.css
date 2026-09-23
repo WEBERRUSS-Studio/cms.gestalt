@@ -1436,12 +1436,20 @@ display: none;
 }
 
 /* @design part.panel-stat-card */
+/* Quick-action cards: roomy padding + a top accent line make them read as
+ * actionable destinations (the dashboard's primary navigation), not passive
+ * stat chips - balancing the visual weight against the activity list. */
 .stat-card {
 	background: var(--color-white);
 	border: 1px solid var(--color-border);
+	border-top: 3px solid var(--color-border);
 	border-radius: var(--radius-default);
-	padding: var(--space-8px) var(--space-12px);
+	padding: var(--space-16px) var(--space-12px);
 	text-align: center;
+}
+
+.stat-card:hover {
+	border-top-color: var(--color-primary);
 }
 
 .stat-icon {
@@ -3320,6 +3328,7 @@ display: none;
 }
 
 .usage-badge.is-used {
+	background: var(--color-success-bg, #f0f9f2);
 	color: var(--color-success, #2e7d32);
 }
 
@@ -5748,9 +5757,20 @@ display: none;
 		background 0.15s;
 }
 
+/* The empty state is the primary "add your first block" CTA - the icon leads
+ * it in the accent color so it reads as clickable, not just a placeholder. */
+.block-empty-state > svg {
+	color: var(--color-primary);
+	opacity: 0.75;
+}
+
 .block-empty-state:hover {
 	border-color: var(--color-primary);
 	background: color-mix(in srgb, var(--color-primary) 4%, transparent);
+}
+
+.block-empty-state:hover > svg {
+	opacity: 1;
 }
 
 /* ── Block Wrapper (holds insert slot + card) ── */
