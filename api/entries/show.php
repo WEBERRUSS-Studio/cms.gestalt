@@ -96,6 +96,14 @@ if (!$entry && $locale !== null) {
 }
 
 if (!$entry) {
+    // Globals singleton: auto-create it on first access so the panel's
+    // singleton editor works even if the entry file does not exist yet.
+    if ($collection->isGlobals()) {
+        $entry = $collection->ensureSingleton();
+    }
+}
+
+if (!$entry) {
     jsonApiError('Entry not found.', 404);
     exit;
 }

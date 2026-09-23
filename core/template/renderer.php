@@ -246,3 +246,38 @@ function page_render(Page $page, array $data = []): string
 {
     return render()->render($page, $data);
 }
+
+/**
+ * Read a globals (singleton) collection field, cached.
+ *
+ *   globals('contact')                 -> the whole field set (array)
+ *   globals('contact', 'address')      -> one field value
+ *   globals('contact', 'address', 'x') -> $default when the collection/field is
+ *                                         missing
+ *
+ * Never throws: a missing globals collection, a missing field, or any error
+ * returns $default, so a page cannot break over a missing contact address.
+ * A non-globals collection also yields $default (globals() is only for
+ * type: globals collections).
+ *
+ * @param string      $collection The globals collection name (slug).
+ * @param string|null $field      A single field name, or null for the whole set.
+ * @param mixed       $default    Returned when the collection/field is missing.
+ * @return mixed The field value(s) or $default.
+ */
+function globals(string $collection, ?string $field = null, mixed $default = null): mixed
+{
+    try {
+        $col = Collection::findByName($collection);
+        if ($col === null || !$col->isGlobals()) {
+            return $default;
+        }
+        $entry = $col->ensureSingleton();
+        if ($field === null) {
+            return $entry->toArray();
+        }
+        return $entry->get($field, $default);
+    } catch (\Throwable $e) {
+        return $default;
+    }
+}

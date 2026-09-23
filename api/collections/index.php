@@ -95,6 +95,11 @@ foreach ($collections as $collection) {
     $collectionData['template'] = $collection->template();
     $collectionData['entryTemplate'] = $collection->entryTemplate();
 
+    // Blueprint type (collection | globals) — lets the panel hide "New entry"
+    // for globals singletons and surface them under Site Settings.
+    $collectionData['type'] = $collection->type();
+    $collectionData['isGlobals'] = $collection->isGlobals();
+
     $data[] = $collectionData;
 }
 

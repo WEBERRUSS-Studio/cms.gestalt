@@ -584,7 +584,7 @@
 																						}
                         <div class="actions">
                             <a href="#/collections/${escapeHtml(name)}" class="btn btn-sm btn-outline">${escapeHtml(i18n.t("collection.entries_link"))}</a>
-                            ${store.can("entry.create") ? `<a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-sm btn-primary">${escapeHtml(i18n.t("collection.new_entry"))}</a>` : ""}
+                            ${store.can("entry.create") && !col.isGlobals ? `<a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-sm btn-primary">${escapeHtml(i18n.t("collection.new_entry"))}</a>` : ""}
                         </div>
                     </div>`;
 	}
@@ -1309,7 +1309,7 @@
 		setActiveNav("site");
 		pageTitle.textContent = i18n.t("page.settings");
 		setBreadcrumbs([]);
-		await Promise.all([store.loadSiteConfig(), store.loadLocales()]);
+		await Promise.all([store.loadSiteConfig(), store.loadLocales(), store.loadCollections()]);
 
 		// Card layout — same look & expand behaviour as the plugin cards.
 		// Content is rendered inline (no fragment fetch, unlike plugins).
@@ -1353,15 +1353,54 @@
                     </button>
                 </div>
                 <div class="plugin-settings" id="settings-slot-system" hidden></div>
+            </div>
+            <div class="plugin-card has-settings" data-plugin="settings-globals">
+                <div class="plugin-header">
+                    <button type="button" class="plugin-toggle" data-action="switchSettingsTab" data-params='{"raw":"globals"}' aria-expanded="false">
+                        <span class="plugin-info">
+                            <h4 class="plugin-name">${escapeHtml(i18n.t("settings.globals"))}</h4>
+                            <span class="plugin-version">${escapeHtml(i18n.t("settings.globals_desc"))}</span>
+                        </span>
+                        <i data-lucide="chevron-down" class="plugin-chevron" width="16" height="16" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <div class="plugin-settings" id="settings-slot-globals" hidden></div>
             </div>`;
 
 		// Render card contents
 		renderGeneralSettingsTab();
 		renderLanguagesSettingsTab();
 		renderSystemSettingsTab();
+		renderGlobalsSettingsTab();
 		lucide.createIcons();
 		bindPluginCardToggles();
 	});
+
+	function renderGlobalsSettingsTab() {
+		const slot = document.getElementById("settings-slot-globals");
+		if (!slot) return;
+		const collections = store.get("collections") || [];
+		const globalsCollections = collections.filter((c) => c.isGlobals);
+		if (globalsCollections.length === 0) {
+			slot.innerHTML = `<p class="text-muted">${escapeHtml(i18n.t("globals.none"))}</p>`;
+			return;
+		}
+		slot.innerHTML = `
+			<div class="globals-list">
+				${globalsCollections
+					.map(
+						(col) => `
+						<div class="globals-item">
+							<div class="globals-item-info">
+								<strong>${escapeHtml(col.name)}</strong>
+								<span class="globals-item-badge">${escapeHtml(i18n.t("globals.singleton"))}</span>
+							</div>
+							<a href="#/collections/${escapeHtml(col.name)}/entries/globals" class="btn btn-sm btn-outline">${escapeHtml(i18n.t("action.edit"))}</a>
+						</div>`
+					)
+					.join("")}
+				</div>`;
+		}
 
 	function renderGeneralSettingsTab() {
 		const config = store.get("siteConfig") || {};
@@ -5681,7 +5720,7 @@
 																						: ""
 																				}
                     ${locales.length > 1 && store.can("collection.view") ? `<a href="#/collections/${escapeHtml(name)}/translations" class="btn btn-outline">${escapeHtml(i18n.t("translations"))}</a>` : ""}
-                    ${store.can("entry.create") ? `<a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-primary">${escapeHtml(i18n.t("collection.new_entry"))}</a>` : ""}
+                    ${store.can("entry.create") && !collection.isGlobals ? `<a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-primary">${escapeHtml(i18n.t("collection.new_entry"))}</a>` : ""}
                     <select class="sort-select" id="entry-sort-select" data-action-change="entrySortChanged" data-params='{"raw":"${escapeHtml(name)}"}'>
                         <option value="date-desc">${escapeHtml(i18n.t("entry.sort.date_desc"))}</option>
                         <option value="date-asc">${escapeHtml(i18n.t("entry.sort.date_asc"))}</option>
@@ -5733,6 +5772,18 @@
 			{ label: "New Entry" },
 		]);
 		await store.loadCollection(name);
+
+		// A globals collection is a singleton: it cannot be created from the
+		// list. Its single entry is edited under Site Settings -> Globals.
+		const _newEntryCol = store.get("currentCollection");
+		if (_newEntryCol && _newEntryCol.isGlobals) {
+			contentArea.innerHTML = `
+				<div class="empty-state">
+					<p>${escapeHtml(i18n.t("globals.singleton_notice"))}</p>
+					<a href="#/site" class="btn btn-primary">${escapeHtml(i18n.t("globals.edit_in_settings"))}</a>
+				</div>`;
+			return;
+		}
 
 		const formSchema = store.get("collectionFormSchema") || {};
 		contentArea.innerHTML = TranslationUX.renderEntryForm(

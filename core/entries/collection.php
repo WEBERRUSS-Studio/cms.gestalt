@@ -116,6 +116,27 @@ class Collection
     public function name(): string { return $this->config['name'] ?? ucfirst($this->name); }
 
     /**
+     * Get the collection type.
+     *
+     * A collection is a normal multi-entry collection (default) or a
+     * "globals" singleton that holds one page-wide value set (footer, contact,
+     * header meta). The type lives in _config.yml ("type: globals") and only
+     * changes the panel surface + cardinality (exactly one entry), not the
+     * storage -- a globals collection reuses entries, revisions, permissions
+     * and the file usage index of a regular collection.
+     *
+     * @return string "collection" (default) or "globals".
+     */
+    public function type(): string
+    {
+        $type = $this->config['type'] ?? 'collection';
+        return $type === 'globals' ? 'globals' : 'collection';
+    }
+
+    /** @return bool True when this is a globals singleton collection. */
+    public function isGlobals(): bool { return $this->type() === 'globals'; }
+
+    /**
      * Get the collection template.
      *
      * @return string Template name.
@@ -380,10 +401,44 @@ class Collection
                 'Entry could not be created: ' . ($errors ? implode('; ', (array) $errors) : 'write failed')
             );
         }
-        return $entry;
-    }
+		return $entry;
+	}
 
-    public function exists(): bool { return is_dir($this->directory); }
+	/**
+	 * Ensure the globals singleton entry exists and return it.
+	 *
+	 * A globals collection has exactly one entry (the singleton). When none
+	 * exists yet (freshly created globals collection), create it idempotently
+	 * with a stable filename so the panel can edit it in place. For a normal
+	 * collection this throws -- use create() there.
+	 *
+	 * @return Entry The singleton entry.
+	 */
+	public function ensureSingleton(): Entry
+	{
+		if (!$this->isGlobals()) {
+			throw new \LogicException('ensureSingleton() is only for globals collections.');
+		}
+		$entries = $this->entries();
+		if ($entries->count() >= 1) {
+			return $entries->first();
+		}
+		if (!is_dir($this->directory)) {
+			$this->createDirectory();
+		}
+		$filename = 'globals.md';
+		$entry = new Entry($this->directory, $filename, $this);
+		$result = $entry->save(['title' => $this->name()]);
+		if ($result !== true) {
+			$errors = is_array($result) ? ($result['errors'] ?? []) : [];
+			throw new \Exception(
+				'Globals singleton could not be created: ' . implode('; ', (array) $errors)
+			);
+		}
+		return $entry;
+	}
+
+	public function exists(): bool { return is_dir($this->directory); }
 
     public function createDirectory(): bool
     {
@@ -398,6 +453,9 @@ class Collection
             $yaml = "name: {$this->name()}\n";
             $yaml .= "template: {$this->template()}\n";
             $yaml .= "entryTemplate: {$this->entryTemplate()}\n";
+            if ($this->isGlobals()) {
+                $yaml .= "type: globals\n";
+            }
             // Field schemas belong under blueprint: fields: — that is what
             // Blueprint reads and what hand-authored collections look like.
             // Writing them at the top level made the next reader attach them
@@ -464,6 +522,8 @@ class Collection
             'entryTemplate' => $this->entryTemplate(),
             'fields' => $this->fields(),
             'slug' => $this->slug(),
+            'type' => $this->type(),
+            'isGlobals' => $this->isGlobals(),
         ];
     }
 

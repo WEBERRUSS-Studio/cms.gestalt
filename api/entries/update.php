@@ -262,6 +262,14 @@ if ($slug !== null && trim($slug) !== '' && trim($slug) !== $currentSlug) {
 // Dispatch event
 Events::dispatch('entry.updated', $entry);
 
+// A globals singleton can be read on ANY page via globals(); after a save,
+// flush the whole cache so the frontpage shows the new values without a
+// manual cache clear. (A normal entry only needs its own cache invalidated,
+// which Entry::save() already does.)
+if ($collection !== null && $collection->isGlobals()) {
+    cache()->flush();
+}
+
 jsonApiSuccess([
     'message' => 'Entry updated successfully.',
     'data' => $entry->toArray(),
