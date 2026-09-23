@@ -90,6 +90,7 @@
   "token.rotate_title": "Rotate (generates a new value; the old one stops working immediately)",
   "token.failed_load": "Failed to load API tokens",
   "token.empty_hint": "Create an API token to access the REST API without a browser session.",
+  "token.intro": "API tokens let scripts and services call the REST API without a browser session. Create one with the permissions it needs; you can rotate or revoke it at any time, and it can expire on a schedule.",
   "token.user_id_label": "User ID",
   "token.expires_at_label": "Expires At",
   "token.name_hint": "A short identifier (e.g. \"ci-deploy\", \"backup-job\").",
