@@ -1012,6 +1012,33 @@ body .page-list-header h3 {
 	max-width: 720px;
 }
 
+/* E13: System-Tab — Cache-Action mit Status */
+.cache-desc {
+	color: var(--color-text-secondary);
+	font-size: var(--font-size-base);
+	line-height: 1.5;
+	max-width: 640px;
+}
+.cache-action-row {
+	display: flex;
+	align-items: center;
+	gap: var(--space-12px);
+	flex-wrap: wrap;
+}
+.cache-status {
+	font-size: var(--font-size-base);
+	min-height: 1em;
+}
+.cache-status.busy {
+	color: var(--color-text-muted);
+}
+.cache-status.ok {
+	color: var(--color-success);
+}
+.cache-status.err {
+	color: var(--color-danger);
+}
+
 .table-scroll-wrapper {
 	border: 1px solid var(--color-border);
 	border-radius: var(--radius-default);
