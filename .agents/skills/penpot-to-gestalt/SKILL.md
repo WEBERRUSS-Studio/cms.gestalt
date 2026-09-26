@@ -65,10 +65,29 @@ by name — `penpot.page`/`penpot.pages` are unreliable). The board's size
 
 Read exact values over the Penpot MCP, per shape:
 
-- **Geometry**: `x`, `y`, `w`, `h` — gaps are **edge-to-edge** between shapes.
-- **Typography**: font, size, weight, letter-spacing, line-height. Watch for
-  discrepancies between the stated line-height and the **rendered line-box
-  height** (shape `h` / line count) — the rendered box wins.
+- **Coordinate model (measured, not assumed)**: `sh.x`/`sh.y` are **absolute canvas
+  coordinates**; `sh.boardX`/`sh.boardY` are relative to the **parent board**, not the
+  board root. Board-relative position = `sh.x − root.x` / `sh.y − root.y` (for a
+  root-level child the two coincide — verify with one before walking the tree).
+  A walk that mixes the two produces silently wrong positions for nested shapes.
+- **Ghost/draft shapes**: boards contain leftovers — hidden duplicate text shapes at
+  wrong positions, shapes floating outside the board frame, orphan wrapper boards.
+  Filter by `visible`/`hidden` **and** frame bounds (0…boardW, 0…boardH), and
+  cross-check against the board PNG render: **what is visible in the render wins**.
+  Check occlusion via `parentIndex` (higher = painted later/on top): text fully
+  covered by an image is not page content — exclude it and name it in the audit.
+- **Geometry**: `x`, `y`, `w`, `h` (board-relative, see above) — gaps are
+  **edge-to-edge** between shapes.
+- **Typography**: font, size, weight, letter-spacing, line-height.
+  `penpot.generateStyle([shapeObject])` gives the exact **per-paragraph** values
+  (it takes shape *objects*, not ids). Watch for discrepancies between the stated
+  line-height and the **rendered line-box height** (shape `h` / line count) — the
+  rendered box wins (a stated `line-height: 1.2` on one paragraph can be a style
+  artifact when the box height proves a uniform pitch).
+- **Text overflow**: Penpot text is **not clipped** to its shape box. A 78 px box at
+  26 px can render 5 lines (130 px). Count the rendered lines (ink rows in the
+  board PNG), not the nominal box — HTML's auto height reproduces the overflow
+  naturally.
 - **Text**: `characters` is the rendered text. Penpot does **not** parse
   Markdown — literal `*stars*` in a board are markup to be honored in content.
 - **Icons**: match child geometry to a known icon set (Feather/Lucide 24-grid)
@@ -76,6 +95,15 @@ Read exact values over the Penpot MCP, per shape:
 - **Ink analysis** (when an export PNG is available): line pitch, paragraph
   jumps, per-line ink width — this is the ground truth for line breaks and
   effective glyph advance.
+- **Image assets**: `export` mode `fill` returns the raw image behind an image fill
+  (≤ 2000 px, as a temp attachment — recover the bytes from the session transcript
+  JSONL if they must reach disk). **Transparency is flattened to white** in the
+  export: when the design shows the board background through the image, detect the
+  content bbox with a dark-pixel scan and crop. A 16:9 image inside a square cell is
+  a **center crop**: pre-crop the asset to the board's exact window (cell size ×
+  image scale, centered), so `object-fit: cover` becomes a 1:1 mapping. (SVG export
+  of text shapes returns empty in the current build — use PNG + ink analysis for
+  glyph geometry instead.)
 
 Rules:
 
@@ -139,9 +167,12 @@ Additional implementation conventions:
 - Render the live site (dev server) at **1280 / 1440 / 1920 / 390**.
 - Pixel-diff the 1440 render against the board reference PNG
   (target **score ≥ 97**).
-- **Text-heavy pages**: rasterizer differences (Penpot export vs. browser
-  FreeType) can cap the raw score well below 97 even with perfect geometry. In
-  that case **prove geometric equivalence** instead and document it:
+- **Text- or image-heavy pages**: rasterizer differences (Penpot export vs.
+  browser FreeType) and asset downscaling (the board renders full-resolution
+  originals; the site serves ≤ 2000 px exports) can cap the raw score well
+  below 97 even with perfect geometry. In that case **prove geometric
+  equivalence** instead and document it (decompose the residual into its
+  sources — downscale, AA, live values — instead of chasing the number):
   - vertical chain: first/last ink row of every block (± 2 px),
   - line breaks: per-paragraph line counts identical,
   - line widths: ink width of a full line identical,
@@ -171,11 +202,15 @@ Additional implementation conventions:
 
 When the board and the browser render the same text differently:
 
-1. **Line breaks differ** → measure the effective glyph advance from a full
-   line in both images (`advance = (ink_width + gaps × ls) / chars`), then
-   calibrate `letter-spacing` so the browser reproduces the board's line
-   breaks. Document the board advance, the browser advance, and the calibrated
-   ls in the audit.
+1. **Line breaks differ** → the target is two-fold: (a) the **line count per
+   paragraph** equals the board's (board shape `h` ÷ line pitch is the hard
+   fact — per-line ink counts from a downscaled export are unreliable), and
+   (b) within that, the **ink width of the longest line** matches the board's.
+   Binary-search `letter-spacing` over (a) first — it is the coarse constraint —
+   then pick the value that best matches (b). Penpot's font builds advance
+   narrower than Google Fonts, so the calibrated ls is usually more negative
+   than the nominal one. Document the board advance, the browser advance, the
+   calibrated ls, and the resulting line counts in the audit.
 2. **Vertical drift accumulates** → recompute the chain from rendered line-box
    heights (board shape `h` / lines), fix the block whose box height differs
    (line-height), then re-measure — one block at a time, top to bottom.
