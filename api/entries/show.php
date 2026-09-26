@@ -23,6 +23,10 @@ $locale = $request->get('locale', null);
 // or slug (just the slug part, e.g. "my-entry") for backward compatibility
 $entryId = validateEntryId($request->get('entryId', $request->post('entryId', '')) ?? '');
 $slug    = validateEntryId($request->get('slug', $request->post('slug', '')) ?? '');
+// validateEntryId() returns null for empty/invalid input — normalize to ''
+// so the `!== ''` guards below behave as intended (null !== '' is true).
+$entryId = $entryId ?? '';
+$slug = $slug ?? '';
 
 // Validate locale if provided
 if ($locale !== null) {

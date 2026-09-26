@@ -428,7 +428,11 @@ class Collection
 		}
 		$filename = 'globals.md';
 		$entry = new Entry($this->directory, $filename, $this);
-		$result = $entry->save(['title' => $this->name()]);
+		// Skip validation: the singleton is created as an empty draft shell.
+		// Required fields are filled in via the panel form and enforced on
+		// save (Entry::save validates there) — validating here would make the
+		// first open of a globals collection with required fields impossible.
+		$result = $entry->save(['title' => $this->name()], true);
 		if ($result !== true) {
 			$errors = is_array($result) ? ($result['errors'] ?? []) : [];
 			throw new \Exception(

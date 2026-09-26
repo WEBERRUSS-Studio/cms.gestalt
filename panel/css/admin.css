@@ -9522,34 +9522,78 @@ h3 {
 	min-height: 4rem;
 }
 
-/* ── Globals (singleton collections) in Site Settings ──────────── */
-.globals-list {
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-8px, 8px);
+/* ── Globals page (singleton collections + parts overview) ─────── */
+/* Card body: the form sits directly below the card header. */
+.globals-card-body {
+	padding: var(--space-16px) 0 0;
 }
-.globals-item {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--space-12px, 12px);
-	padding: var(--space-8px, 8px) var(--space-12px, 12px);
-	border: 1px solid var(--color-border, #e5e7eb);
-	border-radius: 6px;
-	background: var(--color-surface, #fff);
+
+/* The shared form-grid carries its own 16px padding — inside the card
+   body that would double up, so the grid flushes with the card edges. */
+.globals-card-body .form-grid {
+	padding: 0;
 }
-.globals-item-info {
+
+.globals-form-actions {
 	display: flex;
 	align-items: center;
-	gap: var(--space-8px, 8px);
-	min-width: 0;
+	gap: var(--space-8px);
+	margin-top: var(--space-16px);
 }
-.globals-item-badge {
-	font-size: 0.72rem;
+
+.globals-save-status {
+	font-size: var(--font-size-base);
+}
+.globals-save-status.ok {
+	color: var(--color-success);
+}
+.globals-save-status.err {
+	color: var(--color-danger);
+}
+.globals-save-status.busy {
+	color: var(--color-text-muted);
+}
+
+/* Parts overview (read-only, admin-only) */
+.globals-parts {
+	margin-top: var(--space-24px);
+	max-width: 720px;
+}
+.globals-parts-title {
+	font-family: var(--font-heading);
+	font-size: var(--font-size-heading-s);
+	font-weight: 500;
+	margin: 0 0 var(--space-4px);
+}
+.globals-parts .text-muted {
+	margin: 0 0 var(--space-12px);
+}
+.parts-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: var(--font-size-base);
+}
+.parts-table th,
+.parts-table td {
+	text-align: left;
+	padding: var(--space-8px) var(--space-12px);
+	border-bottom: 1px solid var(--color-border-subtle);
+}
+.parts-table th {
+	font-size: var(--font-size-xs);
 	text-transform: uppercase;
 	letter-spacing: 0.03em;
-	color: var(--color-muted, #6b7280);
-	border: 1px solid var(--color-border, #e5e7eb);
-	border-radius: 999px;
-	padding: 0.1rem 0.5rem;
+	color: var(--color-text-muted);
+}
+.parts-name {
+	font-weight: 500;
+}
+.parts-file {
+	font-family: var(--font-mono);
+	font-size: var(--font-size-sm);
+	color: var(--color-text-muted);
+}
+.parts-used {
+	font-family: var(--font-mono);
+	font-size: var(--font-size-sm);
 }

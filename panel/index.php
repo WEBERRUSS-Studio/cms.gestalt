@@ -129,6 +129,7 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
                     <li class="nav-group-label" data-i18n="nav-group-content">Content</li>
                     <li><a href="#/pages" class="nav-link" data-route="pages"><i data-lucide="file-text" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-pages">Pages</span></a></li>
                     <li><a href="#/collections" class="nav-link" data-route="collections"><i data-lucide="layers" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-collections">Collections</span></a></li>
+                    <li><a href="#/globals" class="nav-link" data-route="globals"><i data-lucide="globe" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-globals">Globals</span></a></li>
                     <?php if (in_array($userRole, ['admin', 'redakteur'])): ?>
                     <li><a href="#/files" class="nav-link" data-route="files"><i data-lucide="folder-open" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-files">Files</span></a></li>
                     <li><a href="#/trash" class="nav-link" data-route="trash"><i data-lucide="trash-2" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-trash">Trash</span></a></li>

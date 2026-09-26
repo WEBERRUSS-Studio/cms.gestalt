@@ -54,7 +54,10 @@ class GlobalsTest extends TestCase
 
     private function writeConfig(string $extra = ''): void
     {
-        $yaml = "name: {$this->name}\ntype: globals\nblueprint:\n  fields:\n    footer_note: {type: text}\n";
+        // Block-style field definitions: the core YamlParser does not support
+        // flow mappings ({type: text}) — they are kept as raw strings and the
+        // field definition is silently lost.
+        $yaml = "name: {$this->name}\ntype: globals\nblueprint:\n  fields:\n    footer_note:\n      type: text\n";
         if ($extra !== '') {
             $yaml .= $extra;
         }
@@ -109,6 +112,33 @@ class GlobalsTest extends TestCase
         $this->assertNotNull($c);
         $this->expectException(\LogicException::class);
         $c->ensureSingleton();
+    }
+
+    public function testEnsureSingletonWithRequiredFields(): void
+    {
+        // A globals collection whose blueprint declares required fields must
+        // still create its singleton as an empty draft shell — the first open
+        // of the panel form fills the fields in, and Entry::save enforces them
+        // on save. (Before: required validation at creation made the singleton
+        // impossible to create, breaking the globals page for required fields.)
+        $yaml = "name: {$this->name}\ntype: globals\nblueprint:\n  fields:\n    phone:\n      type: text\n      required: true\n    email:\n      type: email\n      required: true\n";
+        file_put_contents($this->dir . '/_config.yml', $yaml);
+        $c = Collection::findByName($this->name);
+        $this->assertNotNull($c);
+        $this->assertTrue($c->isGlobals());
+
+        $e = $c->ensureSingleton();
+        $this->assertFileExists($this->dir . '/globals.md');
+        $this->assertSame($this->name, $e->get('title'));
+
+        // Saving an incomplete entry (required fields missing) is still rejected.
+        $result = $e->save(['phone' => '123']);
+        $this->assertIsArray($result);
+        $this->assertFalse($result['valid']);
+
+        // Saving a complete entry passes validation.
+        $result = $e->save(['phone' => '123', 'email' => 'a@b.c']);
+        $this->assertTrue($result);
     }
 
     // ── globals() helper ──────────────────────────────────────

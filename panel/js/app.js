@@ -1359,53 +1359,15 @@
                 </div>
                 <div class="plugin-settings" id="settings-slot-system" hidden></div>
             </div>
-            <div class="plugin-card has-settings" data-plugin="settings-globals">
-                <div class="plugin-header">
-                    <button type="button" class="plugin-toggle" data-action="switchSettingsTab" data-params='{"raw":"globals"}' aria-expanded="false">
-                        <span class="plugin-info">
-                            <h4 class="plugin-name">${escapeHtml(i18n.t("settings.globals"))}</h4>
-                            <span class="plugin-version">${escapeHtml(i18n.t("settings.globals_desc"))}</span>
-                        </span>
-                        <i data-lucide="chevron-down" class="plugin-chevron" width="16" height="16" aria-hidden="true"></i>
-                    </button>
-                </div>
-                <div class="plugin-settings" id="settings-slot-globals" hidden></div>
-            </div>`;
+`;
 
 		// Render card contents
 		renderGeneralSettingsTab();
 		renderLanguagesSettingsTab();
 		renderSystemSettingsTab();
-		renderGlobalsSettingsTab();
 		lucide.createIcons();
 		bindPluginCardToggles();
 	});
-
-	function renderGlobalsSettingsTab() {
-		const slot = document.getElementById("settings-slot-globals");
-		if (!slot) return;
-		const collections = store.get("collections") || [];
-		const globalsCollections = collections.filter((c) => c.isGlobals);
-		if (globalsCollections.length === 0) {
-			slot.innerHTML = `<p class="text-muted">${escapeHtml(i18n.t("globals.none"))}</p>`;
-			return;
-		}
-		slot.innerHTML = `
-			<div class="globals-list">
-				${globalsCollections
-					.map(
-						(col) => `
-						<div class="globals-item">
-							<div class="globals-item-info">
-								<strong>${escapeHtml(col.name)}</strong>
-								<span class="globals-item-badge">${escapeHtml(i18n.t("globals.singleton"))}</span>
-							</div>
-							<a href="#/collections/${escapeHtml(col.name)}/entries/globals" class="btn btn-sm btn-outline">${escapeHtml(i18n.t("action.edit"))}</a>
-						</div>`
-					)
-					.join("")}
-				</div>`;
-		}
 
 	function renderGeneralSettingsTab() {
 		const config = store.get("siteConfig") || {};
@@ -1544,6 +1506,226 @@
 		// Initialize drag and drop after DOM is ready
 		setTimeout(initLocaleDragDrop, 50);
 	}
+
+	// ── Globals area (E20) ─────────────────────────────────────
+	// Global data (singleton collections) as cards with inline forms, plus a
+	// read-only parts overview (admin-only). Replaces the old "Globals" tab
+	// in Site Settings (spec: globals-area.md).
+
+	function renderGlobalsFields(formSchema, entryData) {
+		if (!formSchema || Object.keys(formSchema).length === 0) return "";
+		let html = "";
+		let openGrid = false;
+		const closeGrid = () => {
+			if (openGrid) {
+				html += "</div>";
+				openGrid = false;
+			}
+		};
+		for (const [name, schema] of Object.entries(formSchema)) {
+			if (schema.type === "section") {
+				closeGrid();
+				html += `
+					<div class="form-section">
+						<div class="form-section-header">
+							<h3>${escapeHtml(schema.label || name)}</h3>
+							${schema.help ? `<p class="form-section-description">${escapeHtml(schema.help)}</p>` : ""}
+						</div>
+						<div class="form-section-fields form-grid">
+				`;
+			} else {
+				if (!openGrid) {
+					html += `<div class="form-grid">`;
+					openGrid = true;
+				}
+				html += generateFieldHtml(name, schema, entryData);
+			}
+		}
+		closeGrid();
+		return html;
+	}
+
+	async function loadGlobalsCard(name) {
+		const slot = document.getElementById(`globals-slot-${name}`);
+		if (!slot) return;
+		try {
+			const res = await api.getCollection(name);
+			const data = res?.data || res || {};
+			const formSchema = data.formSchema || {};
+			let entry = (data.entries || [])[0] || null;
+			if (!entry) {
+				// Fresh globals collection: the singleton does not exist yet.
+				// The entry show endpoint creates it idempotently (ensureSingleton).
+				const entryRes = await api.getEntry(name, "globals");
+				entry = entryRes?.data?.entry || null;
+			}
+			if (!entry) {
+				slot.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("globals.no_entry"))}</div>`;
+				return;
+			}
+			const entryId = entry.id || entry.slug || "globals";
+			slot.innerHTML = `
+				<form class="globals-form" onsubmit="return false">
+					${renderGlobalsFields(formSchema, entry)}
+					<div class="globals-form-actions">
+						<button type="button" class="btn btn-primary" data-action="saveGlobalsCard" data-params='{"name":"${escapeHtml(name)}","entryId":"${escapeHtml(entryId)}"}'>
+							${escapeHtml(i18n.t("action.save"))}
+						</button>
+						<span class="globals-save-status" role="status"></span>
+					</div>
+				</form>`;
+			lucide.createIcons();
+		} catch (err) {
+			slot.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+		}
+	}
+
+	async function loadGlobalsParts() {
+		const slot = document.getElementById("globals-parts-slot");
+		if (!slot) return;
+		try {
+			const res = await api.getParts();
+			const parts = res?.data?.parts || [];
+			if (!parts.length) {
+				slot.innerHTML = `<p class="text-muted">${escapeHtml(i18n.t("globals.parts_none"))}</p>`;
+				return;
+			}
+			slot.innerHTML = `
+				<table class="parts-table">
+					<thead>
+						<tr>
+							<th>${escapeHtml(i18n.t("globals.part_name"))}</th>
+							<th>${escapeHtml(i18n.t("globals.part_file"))}</th>
+							<th>${escapeHtml(i18n.t("globals.part_used_by"))}</th>
+						</tr>
+					</thead>
+					<tbody>
+						${parts
+							.map(
+								(p) => `
+								<tr>
+									<td class="parts-name">${escapeHtml(p.name)}</td>
+									<td class="parts-file">${escapeHtml(p.file)}</td>
+									<td>${
+										p.usedBy && p.usedBy.length
+											? p.usedBy
+													.map((t) => `<code class="parts-used">${escapeHtml(t)}</code>`)
+													.join(" ")
+											: `<span class="text-muted">${escapeHtml(i18n.t("globals.part_unused"))}</span>`
+									}</td>
+								</tr>`
+							)
+							.join("")}
+					</tbody>
+				</table>`;
+		} catch (err) {
+			slot.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+		}
+	}
+
+	window.registerAction("toggleGlobalsCard", (_name, el) => {
+		togglePluginCard(el?.closest(".plugin-card"));
+	});
+
+	window.registerAction("saveGlobalsCard", async (name, entryId, el) => {
+		if (!name || !entryId) return;
+		const card = el?.closest(".plugin-card");
+		const status = card?.querySelector(".globals-save-status");
+		const setStatus = (text, cls) => {
+			if (status) {
+				status.textContent = text;
+				status.className = "globals-save-status " + cls;
+			}
+		};
+		if (!store.can("entry.edit")) {
+			setStatus(i18n.t("page.access_denied"), "err");
+			return;
+		}
+		setStatus(i18n.t("globals.saving"), "busy");
+		const form = card?.querySelector(".globals-form");
+		const data = {};
+		if (form) {
+			for (const control of form.querySelectorAll("input, textarea, select")) {
+				if (!control.name) continue;
+				if (control.type === "checkbox") {
+					data[control.name] = control.checked ? "1" : "0";
+					continue;
+				}
+				data[control.name] = control.value;
+			}
+		}
+		try {
+			const res = await api.updateEntry(name, entryId, data);
+			if (res?.success) {
+				setStatus(i18n.t("globals.saved"), "ok");
+				showToast(i18n.t("globals.saved"), "success");
+			} else {
+				setStatus(res?.message || i18n.t("globals.save_failed"), "err");
+			}
+		} catch (err) {
+			setStatus(err.message || i18n.t("globals.save_failed"), "err");
+		}
+	});
+
+	router.register("/globals", async () => {
+		if (!store.can("collection.view")) {
+			pageTitle.textContent = i18n.t("page.access_denied");
+			contentArea.innerHTML =
+				'<p class="text-center">You do not have permission to access globals.</p>';
+			return;
+		}
+		setActiveNav("globals");
+		pageTitle.textContent = i18n.t("page.globals");
+		setBreadcrumbs([]);
+		await store.loadCollections();
+
+		const globalsCollections = (store.get("collections") || []).filter(
+			(c) => c.isGlobals,
+		);
+		const cardsHtml = globalsCollections.length
+			? globalsCollections
+					.map(
+						(col, index) => `
+						<div class="plugin-card has-settings${index === 0 ? " is-open" : ""}" data-plugin="globals-${escapeHtml(col.name)}">
+							<div class="plugin-header">
+								<button type="button" class="plugin-toggle" data-action="toggleGlobalsCard" data-params='{"raw":"${escapeHtml(col.name)}"}' aria-expanded="${index === 0}">
+									<span class="plugin-info">
+										<h4 class="plugin-name">${escapeHtml(col.name)}</h4>
+										<span class="plugin-version">${escapeHtml(i18n.t("globals.singleton"))}</span>
+									</span>
+									<i data-lucide="chevron-down" class="plugin-chevron" width="16" height="16" aria-hidden="true"></i>
+								</button>
+							</div>
+							<div class="plugin-settings globals-card-body" id="globals-slot-${escapeHtml(col.name)}"${index === 0 ? "" : " hidden"}>
+								<div class="pf-loading">${escapeHtml(i18n.t("globals.loading"))}</div>
+							</div>
+						</div>`
+						)
+					.join("")
+			: `<div class="empty-state"><p>${escapeHtml(i18n.t("globals.none"))}</p></div>`;
+
+		const partsHtml = store.can("admin")
+			? `
+			<section class="globals-parts">
+				<h3 class="globals-parts-title">${escapeHtml(i18n.t("globals.parts"))}</h3>
+				<p class="text-muted">${escapeHtml(i18n.t("globals.parts_desc"))}</p>
+				<div id="globals-parts-slot">
+					<div class="pf-loading">${escapeHtml(i18n.t("globals.loading"))}</div>
+				</div>
+			</section>`
+			: "";
+
+		contentArea.innerHTML = cardsHtml + partsHtml;
+		lucide.createIcons();
+		bindPluginCardToggles();
+
+		for (const col of globalsCollections) {
+			loadGlobalsCard(col.name);
+		}
+		if (store.can("admin")) {
+			loadGlobalsParts();
+		}
+	});
 
 	function initLocaleDragDrop() {
 		const list = document.getElementById("locale-drag-list");
@@ -5779,13 +5961,13 @@
 		await store.loadCollection(name);
 
 		// A globals collection is a singleton: it cannot be created from the
-		// list. Its single entry is edited under Site Settings -> Globals.
+		// list. Its single entry is edited under Globals.
 		const _newEntryCol = store.get("currentCollection");
 		if (_newEntryCol && _newEntryCol.isGlobals) {
 			contentArea.innerHTML = `
 				<div class="empty-state">
 					<p>${escapeHtml(i18n.t("globals.singleton_notice"))}</p>
-					<a href="#/site" class="btn btn-primary">${escapeHtml(i18n.t("globals.edit_in_settings"))}</a>
+					<a href="#/globals" class="btn btn-primary">${escapeHtml(i18n.t("globals.edit_in_globals"))}</a>
 				</div>`;
 			return;
 		}
