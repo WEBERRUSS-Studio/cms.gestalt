@@ -368,6 +368,12 @@ class ApiClient {
 		});
 	}
 
+	// ── Parts ──────────────────────────────────────────────
+
+	async getParts() {
+		return this.get(this.path("/api/parts/index.php"));
+	}
+
 	// ── Entries ──────────────────────────────────────────────
 
 	async getEntries(collectionName, locale) {
