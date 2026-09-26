@@ -20,8 +20,8 @@ use gestalt\Updater;
  * Global helper functions for gestalt.
  */
 
-if (!function_exists('snippet')) {
-    function snippet(string $name, array $data = [], bool $return = true): string|false
+if (!function_exists('part')) {
+    function part(string $name, array $data = [], bool $return = true): string|false
     {
         static $renderer;
 
@@ -34,7 +34,7 @@ if (!function_exists('snippet')) {
             $scope[$k] = $v;
         }
 
-        return $renderer->snippet($name, $scope, $return);
+        return $renderer->part($name, $scope, $return);
     }
 }
 

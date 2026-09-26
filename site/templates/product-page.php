@@ -1,6 +1,6 @@
 <?php use gestalt\Str; ?>
-<?php echo snippet('head', [], true) ?>
-<?php echo snippet('header', [], true) ?>
+<?php echo part('head', [], true) ?>
+<?php echo part('header', [], true) ?>
 
 <main id="main-content">
 
@@ -16,7 +16,7 @@
     <!-- Das Panel -->
     <?php if ($page->panel_headline() || $page->panel_text()): ?>
     <section class="essay-section container">
-        <?= snippet('essay-section-head', [
+        <?= part('essay-section-head', [
             'label' => $page->panel_label(),
             'headline' => $page->panel_headline(),
             'body' => $page->panel_text(),
@@ -69,7 +69,7 @@
     ?>
     <?php if ($page->features_headline() || $featuresItems): ?>
     <section class="essay-section container">
-        <?= snippet('essay-section-head', [
+        <?= part('essay-section-head', [
             'label' => $page->features_label(),
             'headline' => $page->features_headline(),
             'body' => $page->features_intro(),
@@ -100,7 +100,7 @@
     ?>
     <?php if ($page->foundation_headline() || $page->foundation_text()): ?>
     <section class="essay-section container">
-        <?= snippet('essay-section-head', [
+        <?= part('essay-section-head', [
             'label' => $page->foundation_label(),
             'headline' => $page->foundation_headline(),
             'body' => $page->foundation_text(),
@@ -140,7 +140,7 @@
     ?>
     <?php if ($page->rhythm_headline() || $stepsItems): ?>
     <section class="essay-section container">
-        <?= snippet('essay-section-head', [
+        <?= part('essay-section-head', [
             'label' => $page->rhythm_label(),
             'headline' => $page->rhythm_headline(),
             'body' => '',
@@ -181,6 +181,6 @@
 
 </main>
 
-<?php echo snippet('footer', [], true) ?>
+<?php echo part('footer', [], true) ?>
 </body>
 </html>

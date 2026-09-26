@@ -41,8 +41,8 @@ if (!defined('CONTENT_REVISIONS_DIR')) {
 if (!defined('SITE_TEMPLATES_DIR')) {
     define('SITE_TEMPLATES_DIR', SITE_DIR . '/templates');
 }
-if (!defined('SITE_SNIPPETS_DIR')) {
-    define('SITE_SNIPPETS_DIR', SITE_DIR . '/snippets');
+if (!defined('SITE_PARTS_DIR')) {
+    define('SITE_PARTS_DIR', SITE_DIR . '/parts');
 }
 
 // Load gestalt autoloader (handles lowercase filenames with PSR-4 namespaces)
