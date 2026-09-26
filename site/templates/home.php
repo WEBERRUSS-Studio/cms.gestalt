@@ -1,6 +1,6 @@
 <?php use gestalt\Str; ?>
-<?php echo snippet('head', [], true) ?>
-<?php echo snippet('header', [], true) ?>
+<?php echo part('head', [], true) ?>
+<?php echo part('header', [], true) ?>
 
 <main id="main-content">
 
@@ -90,6 +90,6 @@
 
 </main>
 
-<?php echo snippet('footer', [], true) ?>
+<?php echo part('footer', [], true) ?>
 </body>
 </html>

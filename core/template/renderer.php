@@ -7,24 +7,24 @@ namespace gestalt;
 /**
  * gestalt - Template renderer
  *
- * PHP-based template rendering with snippet support.
+ * PHP-based template rendering with part support.
  */
 
 class Renderer
 {
     protected string $templateDir;
-    protected string $snippetDir;
+    protected string $partsDir;
     protected array $data = [];
     protected static ?array $currentScope = null;
 
     public function __construct()
     {
         $this->templateDir = defined('SITE_TEMPLATES_DIR') ? SITE_TEMPLATES_DIR : __DIR__ . '/../../site/templates';
-        $this->snippetDir = defined('SITE_SNIPPETS_DIR') ? SITE_SNIPPETS_DIR : __DIR__ . '/../../site/snippets';
+        $this->partsDir = defined('SITE_PARTS_DIR') ? SITE_PARTS_DIR : __DIR__ . '/../../site/parts';
     }
 
     /**
-     * Set the current template scope for use in snippets
+     * Set the current template scope for use in parts
      */
     public static function setScope(array $scope): void
     {
@@ -165,18 +165,20 @@ class Renderer
     }
 
     /**
-     * Render a snippet/partial
+     * Render a part/partial
      */
-    public function snippet(string $name, array $data = [], bool $return = true): string|false
+    public function part(string $name, array $data = [], bool $return = true): string|false
     {
+        // Echo mode ($return=false): output is emitted by require, no string
+        // payload is returned — '' keeps the string|false contract.
         $name = basename($name);
-        $snippetFile = $this->snippetDir . '/' . $name . '.php';
+        $partFile = $this->partsDir . '/' . $name . '.php';
 
-        if (!file_exists($snippetFile)) {
+        if (!file_exists($partFile)) {
             return false;
         }
 
-        // Merge current template scope with snippet-specific data
+        // Merge current template scope with part-specific data
         $scope = self::getScope();
         $scope = array_merge($scope, $data);
 
@@ -189,12 +191,12 @@ class Renderer
 
         if ($return) {
             ob_start();
-            require $snippetFile;
+            require $partFile;
             return ob_get_clean();
         }
 
-        require $snippetFile;
-        return true;
+        require $partFile;
+        return '';
     }
 
     /**
@@ -213,7 +215,7 @@ class Renderer
         ]);
         
         ob_start();
-        // Safely expose data variables to layout scope (same pattern as render() and snippet())
+        // Safely expose data variables to layout scope (same pattern as render() and part())
         $content = $defaultData['content'] ?? '';
         foreach ($defaultData as $key => $value) {
             if (preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $key)) {

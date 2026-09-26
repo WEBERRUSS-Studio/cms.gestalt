@@ -129,13 +129,13 @@ class Field
     }
 
     /**
-     * Get a snippet/plate partial
+     * Get a part/plate partial
      */
-    public function snippet(string $name, array $data = [], bool $return = true): string|false
+    public function part(string $name, array $data = [], bool $return = true): string|false
     {
-        $snippetPath = __DIR__ . '/../../site/snippets/' . basename($name) . '.php';
+        $partPath = __DIR__ . '/../../site/parts/' . basename($name) . '.php';
         
-        if (!file_exists($snippetPath)) {
+        if (!file_exists($partPath)) {
             return false;
         }
 
@@ -148,11 +148,11 @@ class Field
 
         if ($return) {
             ob_start();
-            require $snippetPath;
+            require $partPath;
             return ob_get_clean();
         }
         
-        require $snippetPath;
-        return true;
+        require $partPath;
+        return '';
     }
 }

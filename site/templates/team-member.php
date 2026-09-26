@@ -1,6 +1,6 @@
 <?php use gestalt\Str; ?>
-<?php echo snippet('head', [], true) ?>
-<?php echo snippet('header', [], true) ?>
+<?php echo part('head', [], true) ?>
+<?php echo part('header', [], true) ?>
 
 <main id="main-content" class="container">
     <nav class="breadcrumb">
@@ -48,7 +48,7 @@
 
         <div class="content">
             <?php if (hasBlocks($entry->get('blocks', ''))): ?>
-                <?= snippet('blocks', ['blocks' => $entry->get('blocks')], true) ?>
+                <?= part('blocks', ['blocks' => $entry->get('blocks')], true) ?>
             <?php else: ?>
                 <?= Str::markdown($entry->get('content')) ?>
             <?php endif; ?>
@@ -71,6 +71,6 @@
     </div>
 </main>
 
-<?php echo snippet('footer', [], true) ?>
+<?php echo part('footer', [], true) ?>
 </body>
 </html>
