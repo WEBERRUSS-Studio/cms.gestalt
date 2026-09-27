@@ -1,6 +1,6 @@
 <?php use gestalt\Str; ?>
-<?php echo part('head', [], true) ?>
-<?php echo part('header', [], true) ?>
+<?php echo component('head', [], true) ?>
+<?php echo component('header', [], true) ?>
 
 <main id="main-content">
 
@@ -20,7 +20,7 @@
     ?>
     <?php if ($page->audience_headline() || $audienceItems): ?>
     <section class="essay-section container">
-        <?= part('essay-section-head', [
+        <?= component('essay-section-head', [
             'label' => $page->audience_label(),
             'headline' => $page->audience_headline(),
             'body' => $page->audience_intro(),
@@ -49,7 +49,7 @@
     ?>
     <?php if ($page->blocks_headline() || $blocksItems): ?>
     <section class="essay-section container">
-        <?= part('essay-section-head', [
+        <?= component('essay-section-head', [
             'label' => $page->blocks_label(),
             'headline' => $page->blocks_headline(),
             'body' => $page->blocks_intro(),
@@ -83,7 +83,7 @@
     ?>
     <?php if ($page->difference_headline() || $diffItems): ?>
     <section class="essay-section container">
-        <?= part('essay-section-head', [
+        <?= component('essay-section-head', [
             'label' => $page->difference_label(),
             'headline' => $page->difference_headline(),
             'body' => '',
@@ -125,6 +125,6 @@
 
 </main>
 
-<?php echo part('footer', [], true) ?>
+<?php echo component('footer', [], true) ?>
 </body>
 </html>

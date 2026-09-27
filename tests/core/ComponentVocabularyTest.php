@@ -7,46 +7,59 @@ namespace gestalt\tests\core;
 use PHPUnit\Framework\TestCase;
 
 /**
- * E19 tripwire — the "parts" vocabulary is closed (Decision 0003):
- * no snippet calls anywhere in code + tests, no site/snippets/ directory,
- * and the parts API exists with its admin gate. This test keeps the hard
- * rename from drifting back into an alias.
+ * Tripwire — the "components" vocabulary is closed (Decision 0003,
+ * Fassung 3): no snippet calls, no legacy part-helper calls, no
+ * site/snippets/ or site/parts/ directories anywhere in code + tests,
+ * and the components
+ * API exists with its admin gate. This test keeps the hard renames from
+ * drifting back into an alias.
  */
-final class PartVocabularyTest extends TestCase
+final class ComponentVocabularyTest extends TestCase
 {
     public function testNoSnippetCallsAnywhere(): void
     {
         $root = dirname(__DIR__, 2);
         $hits = [];
-        $this->scanForSnippet($root, $hits);
+        $this->scanForCalls($root, '/\bsnippet\s*\(/', $hits);
 
         $this->assertSame([], $hits, 'snippet calls must be gone: ' . implode(', ', $hits));
     }
 
-    public function testNoSnippetsDirectory(): void
+    public function testNoPartCallsAnywhere(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $hits = [];
+        $this->scanForCalls($root, '/\bpart\s*\(/', $hits);
+
+        $this->assertSame([], $hits, 'part calls must be gone: ' . implode(', ', $hits));
+    }
+
+    public function testNoLegacyDirectories(): void
     {
         $root = dirname(__DIR__, 2);
         $this->assertDirectoryDoesNotExist($root . '/site/snippets');
+        $this->assertDirectoryDoesNotExist($root . '/site/parts');
+        $this->assertDirectoryExists($root . '/site/components');
     }
 
-    public function testPartsApiExistsWithAdminGate(): void
+    public function testComponentsApiExistsWithAdminGate(): void
     {
         $root = dirname(__DIR__, 2);
-        $file = $root . '/api/parts/index.php';
+        $file = $root . '/api/components/index.php';
 
         $this->assertFileExists($file);
         $source = (string) file_get_contents($file);
         $this->assertMatchesRegularExpression(
             '/Auth::requirePermission\(\s*[\'"]admin[\'"]\s*\)/',
             $source,
-            'parts API must be admin-only'
+            'components API must be admin-only'
         );
     }
 
     /**
      * @param list<string> $hits
      */
-    private function scanForSnippet(string $dir, array &$hits): void
+    private function scanForCalls(string $dir, string $pattern, array &$hits): void
     {
         $iterator = new \RecursiveIteratorIterator(
             new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS)
@@ -63,7 +76,7 @@ final class PartVocabularyTest extends TestCase
             $content = (string) file_get_contents($path);
             // Strict scan: zero occurrences of the old call, in code, tests
             // and strings alike (acceptance: 0 in the repo).
-            if (preg_match('/\bsnippet\s*\(/', $content)) {
+            if (preg_match($pattern, $content)) {
                 $hits[] = str_replace($dir . '/', '', $path);
             }
         }

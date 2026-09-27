@@ -370,8 +370,8 @@ class ApiClient {
 
 	// ── Parts ──────────────────────────────────────────────
 
-	async getParts() {
-		return this.get(this.path("/api/parts/index.php"));
+	async getComponents() {
+		return this.get(this.path("/api/components/index.php"));
 	}
 
 	// ── Entries ──────────────────────────────────────────────

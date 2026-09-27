@@ -129,13 +129,13 @@ class Field
     }
 
     /**
-     * Get a part/plate partial
+     * Get a component partial
      */
-    public function part(string $name, array $data = [], bool $return = true): string|false
+    public function component(string $name, array $data = [], bool $return = true): string|false
     {
-        $partPath = __DIR__ . '/../../site/parts/' . basename($name) . '.php';
+        $componentPath = __DIR__ . '/../../site/components/' . basename($name) . '.php';
         
-        if (!file_exists($partPath)) {
+        if (!file_exists($componentPath)) {
             return false;
         }
 
@@ -148,11 +148,11 @@ class Field
 
         if ($return) {
             ob_start();
-            require $partPath;
+            require $componentPath;
             return ob_get_clean();
         }
         
-        require $partPath;
+        require $componentPath;
         return '';
     }
 }

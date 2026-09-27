@@ -1,6 +1,6 @@
 <?php use gestalt\Str; ?>
-<?php echo part('head', [], true) ?>
-<?php echo part('header', [], true) ?>
+<?php echo component('head', [], true) ?>
+<?php echo component('header', [], true) ?>
 
 <main class="container">
 
@@ -33,7 +33,7 @@
 
         <div class="content">
             <?php if (hasBlocks($entry->get('blocks', ''))): ?>
-                <?= part('blocks', ['blocks' => $entry->get('blocks')], true) ?>
+                <?= component('blocks', ['blocks' => $entry->get('blocks')], true) ?>
             <?php else: ?>
                 <?= Str::markdown($entry->get('content', '')) ?>
             <?php endif; ?>
@@ -50,13 +50,13 @@
         <?php endif; ?>
     </article>
 
-    <?= part('entry-pagination', [], true) ?>
+    <?= component('entry-pagination', [], true) ?>
 
     <nav class="entry-back">
         <a href="<?= $collection->url() ?>">← <?= __('back-to-news') ?></a>
     </nav>
 </main>
 
-<?php echo part('footer', [], true) ?>
+<?php echo component('footer', [], true) ?>
 </body>
 </html>

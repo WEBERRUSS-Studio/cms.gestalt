@@ -84,8 +84,8 @@ if (!defined('CONTENT_REVISIONS_DIR')) {
 if (!defined('SITE_TEMPLATES_DIR')) {
     define('SITE_TEMPLATES_DIR', SITE_DIR . '/templates');
 }
-if (!defined('SITE_PARTS_DIR')) {
-    define('SITE_PARTS_DIR', SITE_DIR . '/parts');
+if (!defined('SITE_COMPONENTS_DIR')) {
+    define('SITE_COMPONENTS_DIR', SITE_DIR . '/components');
 }
 
 // Load autoloader and helpers BEFORE any class method calls

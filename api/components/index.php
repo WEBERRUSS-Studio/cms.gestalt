@@ -6,13 +6,13 @@ use gestalt\Auth;
 use gestalt\Response;
 
 /**
- * gestalt - API Parts List
+ * gestalt - API Components List
  *
- * Lists all parts (site/parts/*.php) with metadata and the templates that
- * include each one (usage scan over site/templates/).
+ * Lists all components (site/components/*.php) with metadata and the
+ * templates that include each one (usage scan over site/templates/).
  *
  * Pure GET, read-only — no CSRF token required. Admin-only: the panel's
- * parts overview is an admin feature.
+ * components overview is an admin feature.
  */
 
 // Bootstrap gestalt core
@@ -20,51 +20,51 @@ require_once __DIR__ . '/../bootstrap.php';
 
 header('Content-Type: application/json');
 
-// Admin-only (panel parts overview is admin-only)
+// Admin-only (panel components overview is admin-only)
 Auth::requirePermission('admin');
 
-$partsDir = defined('SITE_PARTS_DIR') ? SITE_PARTS_DIR : dirname(__DIR__) . '/site/parts';
+$componentsDir = defined('SITE_COMPONENTS_DIR') ? SITE_COMPONENTS_DIR : dirname(__DIR__) . '/site/components';
 $templatesDir = defined('SITE_TEMPLATES_DIR') ? SITE_TEMPLATES_DIR : dirname(__DIR__) . '/site/templates';
 
-$parts = [];
+$components = [];
 
-if (is_dir($partsDir)) {
-    $files = glob($partsDir . '/*.php') ?: [];
+if (is_dir($componentsDir)) {
+    $files = glob($componentsDir . '/*.php') ?: [];
     sort($files);
 
     foreach ($files as $file) {
         $name = basename($file, '.php');
-        $parts[] = [
+        $components[] = [
             'name' => $name,
-            'file' => 'site/parts/' . $name . '.php',
+            'file' => 'site/components/' . $name . '.php',
             'size' => (int) filesize($file),
             'lastModified' => (int) filemtime($file),
         ];
     }
 }
 
-// Usage scan: which templates call part('name' …
+// Usage scan: which templates call component('name' …
 $templateFiles = is_dir($templatesDir) ? (glob($templatesDir . '/*.php') ?: []) : [];
 sort($templateFiles);
 
-foreach ($parts as &$part) {
+foreach ($components as &$component) {
     $usedBy = [];
-    $pattern = '/\bpart\s*\(\s*[\'"]' . preg_quote($part['name'], '/') . '[\'"]/';
+    $pattern = '/\bcomponent\s*\(\s*[\'"]' . preg_quote($component['name'], '/') . '[\'"]/';
     foreach ($templateFiles as $templateFile) {
         $content = file_get_contents($templateFile);
         if ($content !== false && preg_match($pattern, $content)) {
             $usedBy[] = basename($templateFile, '.php');
         }
     }
-    $part['usedBy'] = $usedBy;
+    $component['usedBy'] = $usedBy;
 }
-unset($part);
+unset($component);
 
 $responseData = [
     'success' => true,
     'data' => [
-        'parts' => $parts,
-        'count' => count($parts),
+        'components' => $components,
+        'count' => count($components),
     ],
 ];
 

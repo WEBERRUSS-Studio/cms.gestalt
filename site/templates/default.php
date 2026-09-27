@@ -1,6 +1,6 @@
 <?php use gestalt\Str; ?>
-<?php echo part('head', [], true) ?>
-<?php echo part('header', [], true) ?>
+<?php echo component('head', [], true) ?>
+<?php echo component('header', [], true) ?>
 
 <main class="container">
     <article class="page-content">
@@ -13,7 +13,7 @@
         <div class="content">
             <?php $blocksJson = $page->content('blocks'); ?>
             <?php if (hasBlocks($blocksJson)): ?>
-                <?= part('blocks', ['blocks' => $blocksJson], true) ?>
+                <?= component('blocks', ['blocks' => $blocksJson], true) ?>
             <?php else: ?>
                 <?= Str::markdown($page->content('content')) ?>
             <?php endif; ?>
@@ -21,6 +21,6 @@
     </article>
 </main>
 
-<?php echo part('footer', [], true) ?>
+<?php echo component('footer', [], true) ?>
 </body>
 </html>
