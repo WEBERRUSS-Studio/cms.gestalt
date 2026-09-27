@@ -522,6 +522,9 @@ class Collection
     {
         return [
             'name' => $this->name,
+            // Display name from the collection config (name: ...) — the
+            // panel shows it as the collection/globals card heading.
+            'displayName' => $this->name(),
             'template' => $this->template(),
             'entryTemplate' => $this->entryTemplate(),
             'fields' => $this->fields(),

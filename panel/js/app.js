@@ -1719,7 +1719,7 @@
 							<header class="globals-card-header">
 								<button type="button" class="globals-card-toggle" data-action="toggleGlobalsCard" data-params='{"raw":"${escapeHtml(col.name)}"}' aria-expanded="${index === 0}" aria-controls="globals-slot-${escapeHtml(col.name)}">
 									<span class="globals-card-id">
-										<h3 class="globals-card-name">${escapeHtml(col.name)}</h3>
+										<h3 class="globals-card-name">${escapeHtml(col.displayName || col.name)}</h3>
 										<span class="globals-badge">${escapeHtml(i18n.t("globals.singleton"))}</span>
 									</span>
 									<i data-lucide="chevron-down" class="globals-chevron" width="16" height="16" aria-hidden="true"></i>
