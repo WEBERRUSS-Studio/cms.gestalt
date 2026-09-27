@@ -1509,7 +1509,7 @@
 
 	// ── Globals area (E20, iterated E23) ─────────────────────
 	// Global data (singleton collections) as full-width data cards with
-	// inline forms, plus a read-only parts overview (admin-only). Roles:
+	// inline forms, plus a read-only components overview (admin-only). Roles:
 	// every authenticated role opens the page (collection.view); roles
 	// without entry.edit get a read-only form (E23). Spec: globals-area.md.
 
@@ -1600,38 +1600,38 @@
 		}
 	}
 
-	async function loadGlobalsParts() {
-		const slot = document.getElementById("globals-parts-slot");
+	async function loadGlobalComponents() {
+		const slot = document.getElementById("globals-components-slot");
 		if (!slot) return;
 		try {
-			const res = await api.getParts();
-			const parts = res?.data?.parts || [];
-			if (!parts.length) {
-				slot.innerHTML = `<p class="text-muted">${escapeHtml(i18n.t("globals.parts_none"))}</p>`;
+			const res = await api.getComponents();
+			const components = res?.data?.components || [];
+			if (!components.length) {
+				slot.innerHTML = `<p class="text-muted">${escapeHtml(i18n.t("globals.components_none"))}</p>`;
 				return;
 			}
 			slot.innerHTML = `
-				<table class="parts-table">
+				<table class="components-table">
 					<thead>
 						<tr>
-							<th>${escapeHtml(i18n.t("globals.part_name"))}</th>
-							<th>${escapeHtml(i18n.t("globals.part_file"))}</th>
-							<th>${escapeHtml(i18n.t("globals.part_used_by"))}</th>
+								<th>${escapeHtml(i18n.t("globals.component_name"))}</th>
+								<th>${escapeHtml(i18n.t("globals.component_file"))}</th>
+								<th>${escapeHtml(i18n.t("globals.component_used_by"))}</th>
 						</tr>
 					</thead>
 					<tbody>
-						${parts
+						${components
 							.map(
 								(p) => `
 								<tr>
-									<td class="parts-name">${escapeHtml(p.name)}</td>
-									<td class="parts-file">${escapeHtml(p.file)}</td>
+									<td class="components-name">${escapeHtml(p.name)}</td>
+									<td class="components-file">${escapeHtml(p.file)}</td>
 									<td>${
 										p.usedBy && p.usedBy.length
 											? p.usedBy
-													.map((t) => `<code class="parts-used">${escapeHtml(t)}</code>`)
+													.map((t) => `<code class="components-used">${escapeHtml(t)}</code>`)
 													.join(" ")
-											: `<span class="text-muted">${escapeHtml(i18n.t("globals.part_unused"))}</span>`
+											: `<span class="text-muted">${escapeHtml(i18n.t("globals.component_unused"))}</span>`
 									}</td>
 								</tr>`
 							)
@@ -1733,25 +1733,25 @@
 					.join("")
 			: `<div class="empty-state"><p>${escapeHtml(i18n.t("globals.none"))}</p></div>`;
 
-		const partsHtml = store.can("admin")
+		const componentsHtml = store.can("admin")
 			? `
-			<section class="globals-parts">
-				<h3 class="globals-parts-title">${escapeHtml(i18n.t("globals.parts"))}</h3>
-				<p class="globals-parts-desc">${escapeHtml(i18n.t("globals.parts_desc"))}</p>
-				<div id="globals-parts-slot">
+			<section class="globals-components">
+				<h3 class="globals-components-title">${escapeHtml(i18n.t("globals.components"))}</h3>
+				<p class="globals-components-desc">${escapeHtml(i18n.t("globals.components_desc"))}</p>
+				<div id="globals-components-slot">
 					<div class="pf-loading">${escapeHtml(i18n.t("globals.loading"))}</div>
 				</div>
 			</section>`
 			: "";
 
-		contentArea.innerHTML = cardsHtml + partsHtml;
+		contentArea.innerHTML = cardsHtml + componentsHtml;
 		lucide.createIcons();
 
 		for (const col of globalsCollections) {
 			loadGlobalsCard(col.name, editable);
 		}
 		if (store.can("admin")) {
-			loadGlobalsParts();
+			loadGlobalComponents();
 		}
 	});
 

@@ -179,7 +179,7 @@ class PathValidator
                     continue; // Skip empty and current-dir references
                 }
                 if ($part === '..') {
-                    // Remove last safe part (parent traversal prevention)
+                    // Remove last safe segment (parent traversal prevention)
                     array_pop($safeParts);
                     continue;
                 }
@@ -312,7 +312,7 @@ class PathValidator
             return ['valid' => false, 'message' => 'Hidden files are not allowed.'];
         }
 
-        // Check that no filename part (split by dot) is longer than 50 characters
+        // Check that no filename segment (split by dot) is longer than 50 characters
         $parts = explode('.', $filename);
         foreach ($parts as $part) {
             if (strlen($part) > 50) {

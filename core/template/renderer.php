@@ -13,18 +13,18 @@ namespace gestalt;
 class Renderer
 {
     protected string $templateDir;
-    protected string $partsDir;
+    protected string $componentsDir;
     protected array $data = [];
     protected static ?array $currentScope = null;
 
     public function __construct()
     {
         $this->templateDir = defined('SITE_TEMPLATES_DIR') ? SITE_TEMPLATES_DIR : __DIR__ . '/../../site/templates';
-        $this->partsDir = defined('SITE_PARTS_DIR') ? SITE_PARTS_DIR : __DIR__ . '/../../site/parts';
+        $this->componentsDir = defined('SITE_COMPONENTS_DIR') ? SITE_COMPONENTS_DIR : __DIR__ . '/../../site/components';
     }
 
     /**
-     * Set the current template scope for use in parts
+     * Set the current template scope for use in components
      */
     public static function setScope(array $scope): void
     {
@@ -188,20 +188,20 @@ class Renderer
     }
 
     /**
-     * Render a part/partial
+     * Render a component
      */
-    public function part(string $name, array $data = [], bool $return = true): string|false
+    public function component(string $name, array $data = [], bool $return = true): string|false
     {
         // Echo mode ($return=false): output is emitted by require, no string
         // payload is returned — '' keeps the string|false contract.
         $name = basename($name);
-        $partFile = $this->partsDir . '/' . $name . '.php';
+        $componentFile = $this->componentsDir . '/' . $name . '.php';
 
-        if (!file_exists($partFile)) {
+        if (!file_exists($componentFile)) {
             return false;
         }
 
-        // Merge current template scope with part-specific data
+        // Merge current template scope with component-specific data
         $scope = self::getScope();
         $scope = array_merge($scope, $data);
 
@@ -214,11 +214,11 @@ class Renderer
 
         if ($return) {
             ob_start();
-            require $partFile;
+            require $componentFile;
             return ob_get_clean();
         }
 
-        require $partFile;
+        require $componentFile;
         return '';
     }
 
@@ -238,7 +238,7 @@ class Renderer
         ]);
         
         ob_start();
-        // Safely expose data variables to layout scope (same pattern as render() and part())
+        // Safely expose data variables to layout scope (same pattern as render() and component())
         $content = $defaultData['content'] ?? '';
         foreach ($defaultData as $key => $value) {
             if (preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $key)) {

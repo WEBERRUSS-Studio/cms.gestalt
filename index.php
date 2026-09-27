@@ -42,8 +42,8 @@ if (!defined('CONTENT_REVISIONS_DIR')) {
 if (!defined('SITE_TEMPLATES_DIR')) {
     define('SITE_TEMPLATES_DIR', SITE_DIR . '/templates');
 }
-if (!defined('SITE_PARTS_DIR')) {
-    define('SITE_PARTS_DIR', SITE_DIR . '/parts');
+if (!defined('SITE_COMPONENTS_DIR')) {
+    define('SITE_COMPONENTS_DIR', SITE_DIR . '/components');
 }
 
 // Detect the URL base directory (e.g. '/cms-latest' when running in a subdirectory)

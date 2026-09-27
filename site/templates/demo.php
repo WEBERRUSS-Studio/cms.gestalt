@@ -1,6 +1,6 @@
 <?php use gestalt\Str; ?>
-<?php echo part('head', [], true) ?>
-<?php echo part('header', [], true) ?>
+<?php echo component('head', [], true) ?>
+<?php echo component('header', [], true) ?>
 
 <main id="main-content">
 
@@ -20,7 +20,7 @@
     ?>
     <?php if ($page->exhibits_headline() || $exhibitsItems): ?>
     <section class="essay-section container">
-        <?= part('essay-section-head', [
+        <?= component('essay-section-head', [
             'label' => $page->exhibits_label(),
             'headline' => $page->exhibits_headline(),
             'body' => '',
@@ -49,7 +49,7 @@
     ?>
     <?php if ($page->making_headline() || $makingItems): ?>
     <section class="essay-section container">
-        <?= part('essay-section-head', [
+        <?= component('essay-section-head', [
             'label' => $page->making_label(),
             'headline' => $page->making_headline(),
             'body' => '',
@@ -89,6 +89,6 @@
 
 </main>
 
-<?php echo part('footer', [], true) ?>
+<?php echo component('footer', [], true) ?>
 </body>
 </html>
