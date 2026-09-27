@@ -2537,27 +2537,35 @@
 			contentArea.innerHTML = `
                 <div class="editor-container">
                     <div class="editor-header">
-                        <button class="btn btn-outline" data-action="router.navigate" data-params='{"url":"/pages"}'>← Zurück</button>
+                        <button class="btn btn-outline" data-action="router.navigate" data-params='{"url":"/pages"}'>${i18n.t("page.back")}</button>
                         <div class="editor-header-actions">
                             <span class="autosave-status" id="autosave-status"></span>
                             ${
 																													page && store.can("page.blueprint")
-																														? `<button class="btn btn-outline" data-action="openPageBlueprintEditor" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="Inhaltsfelder dieser Seite verwalten (nur Admin)">
+																														? `<button class="btn btn-outline" data-action="openPageBlueprintEditor" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="${i18n.t("page.fields_title")}">
                                 ${icon("list-plus", 14)}
-                                Felder
+                                ${i18n.t("page.fields")}
                             </button>`
 																														: ""
 																												}
                             ${
 																													page
-																														? `<button class="btn btn-outline" data-action="openPageRevisionHistory" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="Revision History">
+																														? `<button class="btn btn-outline" data-action="openPageRevisionHistory" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="${i18n.t("page.history")}"
                                 ${icon("rotate-ccw", 14)}
-                                History
+                                ${i18n.t("page.history")}
                             </button>`
 																														: ""
 																												}
-                            ${renderPageDeleteTranslationButton(page)}
-                            <button class="btn btn-success" id="save-page-btn">Seite speichern</button>
+                            ${
+																			page && store.can("page.delete")
+																				? `<button class="btn btn-outline btn-danger" data-action="deletePage" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="${escapeHtml(i18n.t("page.delete"))}">
+                                ${icon("trash-2", 14)}
+                                ${i18n.t("page.delete")}
+                            </button>`
+																				: ""
+																		}
+${renderPageDeleteTranslationButton(page)}
+                            <button class="btn btn-success" id="save-page-btn">${i18n.t("page.save_now")}</button>
                         </div>
                     </div>
                     ${page ? renderPageLocaleTabs(page) : ""}
@@ -2619,7 +2627,7 @@
 			contentArea.innerHTML = `
                 <div class="editor-container block-page-editor">
                     <div class="editor-header">
-                        <button class="btn btn-outline" data-action="router.navigate" data-params='{"url":"/pages"}'>← Zurück</button>
+                        <button class="btn btn-outline" data-action="router.navigate" data-params='{"url":"/pages"}'>${i18n.t("page.back")}</button>
                         <div class="editor-header-actions">
                             <span class="autosave-status autosave-idle" id="autosave-status"></span>
                             <button type="button" class="btn btn-outline btn-preview-toggle" id="preview-toggle-btn-__page__" data-action="toggleBlockPreview" data-params='{"raw":"__page__"}'>
@@ -2627,14 +2635,22 @@
                             </button>
                             ${
 																													page
-																														? `<button class="btn btn-outline" data-action="openPageRevisionHistory" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="Revision History">
+																														? `<button class="btn btn-outline" data-action="openPageRevisionHistory" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="${i18n.t("page.history")}"
                                 ${icon("rotate-ccw", 14)}
-                                History
+                                ${i18n.t("page.history")}
                             </button>`
 																														: ""
 																												}
-                            ${renderPageDeleteTranslationButton(page)}
-                            <button class="btn btn-success" id="save-page-btn">Seite speichern</button>
+                            ${
+																			page && store.can("page.delete")
+																				? `<button class="btn btn-outline btn-danger" data-action="deletePage" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="${escapeHtml(i18n.t("page.delete"))}">
+                                ${icon("trash-2", 14)}
+                                ${i18n.t("page.delete")}
+                            </button>`
+																				: ""
+																		}
+${renderPageDeleteTranslationButton(page)}
+                            <button class="btn btn-success" id="save-page-btn">${i18n.t("page.save_now")}</button>
                         </div>
                     </div>
                     ${page ? renderPageLocaleTabs(page) : ""}
@@ -2645,11 +2661,11 @@
                             <input type="text" id="page-slug" value="${escapeHtml(slug)}" ${page ? "readonly" : ""} placeholder="${i18n.t("page.slug_placeholder")}">
                         </div>
                         <div class="editor-field">
-                            <label for="field-title">Titel</label>
+                            <label for="field-title">${i18n.t("page.title_field")}</label>
                             <input type="text" id="field-title" value="${escapeHtml(title)}" placeholder="${i18n.t("page.title_placeholder")}">
                         </div>
                         <div class="editor-field">
-                            <label for="field-subtitle">Untertitel</label>
+                            <label for="field-subtitle">${i18n.t("page.subtitle_field")}</label>
                             <input type="text" id="field-subtitle" value="${escapeHtml(subtitle)}" placeholder="${i18n.t("page.subtitle_placeholder")}">
                         </div>
                         <div class="editor-field">
@@ -3600,12 +3616,12 @@
             <div class="modal-overlay" id="create-page-modal">
                 <div class="modal">
                     <div class="modal-header">
-                        <h3>Create New Page</h3>
+                        <h3>${i18n.t("page.create_modal")}</h3>
                         <button class="modal-close" data-action="closeModal">&times;</button>
                     </div>
                     <div class="modal-body">
                         <div class="editor-field">
-                            <label for="new-page-slug">Slug (required)</label>
+                            <label for="new-page-slug">${i18n.t("page.slug_label")}</label>
                             <input type="text" id="new-page-slug" placeholder="${i18n.t("page.slug_placeholder")}">
                         </div>
                         <div class="editor-field">
@@ -3776,12 +3792,17 @@
 
 	window.deletePage = async (slug) => {
 		if (
-			!(await showConfirm(i18n.t("confirm.delete_page").replace("{slug}", slug)))
+			!(await showTypeConfirm(
+				slug,
+				i18n.t("confirm.delete_page").replace("{slug}", slug),
+				i18n.t("page.delete_confirm_title")
+			))
 		)
 			return;
 
 		const result = await store.deletePage(slug);
 		if (result?.success) {
+			showToast(i18n.t("toast.page_deleted").replace("{slug}", slug), "success");
 			router.navigate("/pages");
 		} else {
 			showToast(result?.message || "Failed to delete page.", "error");
@@ -8154,7 +8175,7 @@
 				// Show a summary toast
 				const errorCount = Object.keys(validationErrors).length;
 				showToast(
-					`Please fix ${errorCount} validation error${errorCount > 1 ? "s" : ""} before saving.`,
+					i18n.t("page.validation_error").replace("{count}", errorCount),
 					"error",
 					5000,
 				);
@@ -8322,7 +8343,7 @@
                 <div class="modal-overlay" id="revision-history-modal" data-action="closeRevisionHistory">
                     <div class="modal" style="max-width:650px;max-height:80vh;overflow-y:auto;">
                         <div class="modal-header">
-                            <h3>Revision History</h3>
+                            <h3>${i18n.t("page.history")}</h3>
                             <button class="modal-close" data-action="closeRevisionHistory">
                                 ${icon("x", 18)}
                             </button>
@@ -8389,7 +8410,7 @@
 				<div class="modal-overlay" id="revision-history-modal" data-action="closeRevisionHistory">
 					<div class="modal" style="max-width:650px;max-height:80vh;overflow-y:auto;">
 						<div class="modal-header">
-							<h3>Revision History — ${escapeHtml(pageSlug)}</h3>
+							<h3>${i18n.t("page.history")} — ${escapeHtml(pageSlug)}</h3>
 							<button class="modal-close" data-action="closeRevisionHistory">
 								${icon("x", 18)}
 							</button>
@@ -10875,13 +10896,16 @@
 						.filter(([, info]) => info?.exists)
 						.map(([code]) => code);
 					const href = `/pages/${encodeURIComponent(page.slug)}`;
+						const effective = page.effectiveTemplate || page.template || "default";
+						const drift = Boolean(page.template) && page.template !== effective;
 					return `
                         <tr>
                             <td><a href="#${href}">${escapeHtml(title)}</a></td>
-                            <td>${escapeHtml(page.template || "default")}</td>
+                            <td title="${drift ? escapeHtml(i18n.t("page.effective_template_tip", { field: page.template, effective })) : ""}">${escapeHtml(effective)}${drift ? '<span class="template-drift">·</span>' : ""}</td>
                             <td>${escapeHtml(locales.join(", ") || page.locale || "—")}</td>
                             <td class="text-right">
                                 <button class="btn btn-sm btn-outline" data-action="router.navigate" data-params='{"url":"${href}"}'>${escapeHtml(i18n.t("action.edit"))}</button>
+                                ${store.can("page.delete") ? `<button class="btn btn-sm btn-danger" data-action="deletePage" data-params='{"raw":"${encodeURIComponent(page.slug)}"}' title="${escapeHtml(i18n.t("page.delete"))}">${icon("trash-2", 14)}</button>` : ""}
                             </td>
                         </tr>`;
 				})
@@ -10895,7 +10919,7 @@
                                 <th style="width:40%">${escapeHtml(i18n.t("table.title"))}</th>
                                 <th style="width:160px">${escapeHtml(i18n.t("table.template"))}</th>
                                 <th style="width:160px">${escapeHtml(i18n.t("table.locales"))}</th>
-                                <th class="text-right" style="width:120px">${escapeHtml(i18n.t("table.actions"))}</th>
+                                <th class="text-right" style="width:150px">${escapeHtml(i18n.t("table.actions"))}</th>
                             </tr>
                         </thead>
                         <tbody>${rows}</tbody>

@@ -1057,6 +1057,12 @@ display: none;
 	overflow: hidden;
 }
 
+.template-drift {
+	margin-left: 4px;
+	color: var(--color-danger);
+	font-weight: 600;
+}
+
 /* @design mod.panel-table selector:.page-table */
 .page-table,
 .entry-table {

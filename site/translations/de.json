@@ -661,5 +661,18 @@
   "page.plugins_desc": "Plugins-Inhalte werden hier angezeigt.",
   "page.updates_desc": "Updates-Inhalte werden hier angezeigt.",
   "table.template": "Template",
-  "table.locales": "Sprachen"
+  "table.locales": "Sprachen",
+  "page.save_now": "Jetzt speichern",
+  "page.title_field": "Titel",
+  "page.subtitle_field": "Untertitel",
+  "page.fields": "Felder",
+  "page.fields_title": "Inhaltsfelder dieser Seite verwalten (nur Admin)",
+  "page.history": "Historie",
+  "page.delete": "Löschen",
+  "page.delete_confirm_title": "Slug der Seite eingeben, um zu bestätigen",
+  "page.create_modal": "Neue Seite erstellen",
+  "page.slug_label": "Slug (Pflichtfeld)",
+  "page.validation_error": "Bitte korrigiere {count} Validierungsfehler, bevor du speicherst.",
+  "page.effective_template_tip": "Frontmatter sagt \"{field}\" — gerendert wird \"{effective}\".",
+  "toast.page_deleted": "Seite \"{slug}\" gelöscht."
 }

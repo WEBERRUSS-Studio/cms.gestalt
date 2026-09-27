@@ -661,5 +661,18 @@
   "page.plugins_desc": "Plugins content will be displayed here.",
   "page.updates_desc": "Updates content will be displayed here.",
   "table.template": "Template",
-  "table.locales": "Locales"
+  "table.locales": "Locales",
+  "page.save_now": "Save now",
+  "page.title_field": "Title",
+  "page.subtitle_field": "Subtitle",
+  "page.fields": "Fields",
+  "page.fields_title": "Manage the content fields of this page (admin only)",
+  "page.history": "History",
+  "page.delete": "Delete",
+  "page.delete_confirm_title": "Type the page slug to confirm",
+  "page.create_modal": "Create New Page",
+  "page.slug_label": "Slug (required)",
+  "page.validation_error": "Please fix {count} validation error(s) before saving.",
+  "page.effective_template_tip": "Frontmatter says \"{field}\" — the rendered template is \"{effective}\".",
+  "toast.page_deleted": "Page \"{slug}\" deleted."
 }

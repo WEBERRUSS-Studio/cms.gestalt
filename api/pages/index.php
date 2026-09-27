@@ -53,10 +53,26 @@ if ($locale !== null) {
 $site = new Site();
 $pages = $site->pages($locale);
 
+// Expose the EFFECTIVE template (slug > frontmatter field > default) so the
+// panel can distinguish a stale frontmatter field from what actually renders
+// (mirrors core/template/renderer.php findTemplate priority).
+$templateDir = defined('SITE_TEMPLATES_DIR') ? SITE_TEMPLATES_DIR : __DIR__ . '/../site/templates';
+$pageData = array_map(function ($page) use ($templateDir) {
+    if (is_array($page) && isset($page['slug'])) {
+        $page['effectiveTemplate'] = \gestalt\Renderer::resolveTemplateName(
+            (string) $page['slug'],
+            isset($page['template']) ? (string) $page['template'] : null,
+            $templateDir
+        );
+    }
+
+    return $page;
+}, $pages->toArrayData());
+
 $responseData = [
     'success' => true,
     'data' => [
-        'pages' => $pages->toArrayData(),
+        'pages' => $pageData,
         'pagination' => $pages->paginationMeta(100)
     ]
 ];
