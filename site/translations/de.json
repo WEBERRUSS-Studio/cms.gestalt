@@ -10,6 +10,7 @@
   "globals.saved": "Gespeichert",
   "globals.save_failed": "Speichern fehlgeschlagen",
   "globals.no_entry": "Kein Singleton-Eintrag gefunden.",
+  "globals.readonly": "Nur Lesezugriff: Deine Rolle kann Globals nicht bearbeiten.",
   "globals.parts": "Parts",
   "globals.parts_desc": "Wiederverwendbare Site-Parts und die Templates, die sie verwenden.",
   "globals.parts_none": "Noch keine Parts in site/parts/.",

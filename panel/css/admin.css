@@ -9523,22 +9523,131 @@ h3 {
 }
 
 /* ── Globals page (singleton collections + parts overview) ─────── */
-/* Card body: the form sits directly below the card header. */
-.globals-card-body {
-	padding: var(--space-16px) 0 0;
+/* Data cards (E23): each globals collection is a full-width card with its
+   own header, badge and stacked sections — a data card, not a plugin card. */
+.globals-card {
+	border: 1px solid var(--color-border-subtle);
+	border-radius: var(--radius-md);
+	background: var(--color-bg);
+	margin-bottom: var(--space-24px);
 }
 
-/* The shared form-grid carries its own 16px padding — inside the card
-   body that would double up, so the grid flushes with the card edges. */
-.globals-card-body .form-grid {
+/* Header: full-width toggle button, name + badge left, chevron right. */
+.globals-card-header {
 	padding: 0;
 }
+.globals-card-toggle {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-8px);
+	width: 100%;
+	padding: var(--space-16px) var(--space-20px);
+	background: none;
+	border: 0;
+	font: inherit;
+	color: inherit;
+	text-align: left;
+	cursor: pointer;
+	border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+.globals-card.is-open .globals-card-toggle {
+	border-bottom: 1px solid var(--color-border-subtle);
+}
+.globals-card-id {
+	display: flex;
+	align-items: center;
+	gap: var(--space-8px);
+	min-width: 0;
+}
+.globals-card-name {
+	margin: 0;
+	font-family: var(--font-heading);
+	font-size: var(--font-size-heading-s);
+	font-weight: 500;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+/* Role badge: this card is a singleton, not a collection list. */
+.globals-badge {
+	flex-shrink: 0;
+	padding: 2px var(--space-8px);
+	border-radius: var(--radius-sm);
+	background: var(--color-bg-secondary);
+	color: var(--color-text-muted);
+	font-size: var(--font-size-xs);
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+}
+.globals-chevron {
+	color: var(--color-text-muted);
+	flex-shrink: 0;
+	transition: transform 0.15s ease;
+}
+.globals-card.is-open .globals-chevron {
+	transform: rotate(180deg);
+}
+.globals-card-body {
+	padding: var(--space-16px) var(--space-20px) var(--space-20px);
+}
+.globals-card-body[hidden] {
+	display: none;
+}
+.globals-card-body .pf-loading {
+	color: var(--color-text-muted);
+	font-size: var(--font-size-base);
+	padding: var(--space-8px) 0;
+}
 
+/* Sections stack full width (E23): title + 2-column fields, no nested frames. */
+.globals-section {
+	margin-bottom: var(--space-16px);
+}
+.globals-section + .globals-fields,
+.globals-fields + .globals-section {
+	border-top: 1px solid var(--color-border-subtle);
+	padding-top: var(--space-16px);
+}
+.globals-section-title {
+	margin: 0 0 var(--space-12px);
+	font-family: var(--font-heading);
+	font-size: var(--font-size-lg);
+	font-weight: 500;
+	color: var(--color-text);
+}
+.globals-section-help {
+	margin: 0 0 var(--space-12px);
+	font-size: var(--font-size-base);
+	color: var(--color-text-light);
+}
+/* Two columns, fields fill their cell; one column on small screens. */
+.globals-fields {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: var(--space-16px);
+}
+.globals-fields .form-field {
+	width: 100%;
+	max-width: none;
+}
+
+/* One column on small screens — must come after the base .globals-fields
+   rule (equal specificity, later rule wins). */
+@media (max-width: 768px) {
+	.globals-fields {
+		grid-template-columns: 1fr;
+	}
+}
+
+/* Actions bar: full width under all sections, Save bottom-left (E23). */
 .globals-form-actions {
 	display: flex;
 	align-items: center;
 	gap: var(--space-8px);
 	margin-top: var(--space-16px);
+	padding-top: var(--space-16px);
+	border-top: 1px solid var(--color-border-subtle);
 }
 
 .globals-save-status {
@@ -9554,10 +9663,18 @@ h3 {
 	color: var(--color-text-muted);
 }
 
-/* Parts overview (read-only, admin-only) */
+/* Read-only role: no save button, disabled controls, note explains why. */
+.globals-readonly-note {
+	margin: var(--space-16px) 0 0;
+	padding-top: var(--space-16px);
+	border-top: 1px solid var(--color-border-subtle);
+	font-size: var(--font-size-base);
+	color: var(--color-text-muted);
+}
+
+/* Parts overview: its own full-width section under the cards (E23). */
 .globals-parts {
-	margin-top: var(--space-24px);
-	max-width: 720px;
+	margin-top: var(--space-32px);
 }
 .globals-parts-title {
 	font-family: var(--font-heading);
@@ -9565,8 +9682,10 @@ h3 {
 	font-weight: 500;
 	margin: 0 0 var(--space-4px);
 }
-.globals-parts .text-muted {
+.globals-parts-desc {
 	margin: 0 0 var(--space-12px);
+	font-size: var(--font-size-base);
+	color: var(--color-text-muted);
 }
 .parts-table {
 	width: 100%;
