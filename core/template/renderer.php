@@ -165,6 +165,29 @@ class Renderer
     }
 
     /**
+     * Resolve the template NAME that would be rendered for a page,
+     * mirroring findTemplate priority (slug > template field > default).
+     *
+     * Used by the API so the panel can display the EFFECTIVE template
+     * instead of the (possibly stale) frontmatter field.
+     */
+    public static function resolveTemplateName(string $slug, ?string $template, string $templateDir): string
+    {
+        $candidates = array_filter(
+            [$slug, $template, 'default'],
+            static fn ($name): bool => $name !== null && $name !== ''
+        );
+
+        foreach ($candidates as $name) {
+            if (file_exists($templateDir . '/' . $name . '.php')) {
+                return $name;
+            }
+        }
+
+        return 'default';
+    }
+
+    /**
      * Render a part/partial
      */
     public function part(string $name, array $data = [], bool $return = true): string|false
