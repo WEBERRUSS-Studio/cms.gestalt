@@ -1507,45 +1507,56 @@
 		setTimeout(initLocaleDragDrop, 50);
 	}
 
-	// ── Globals area (E20) ─────────────────────────────────────
-	// Global data (singleton collections) as cards with inline forms, plus a
-	// read-only parts overview (admin-only). Replaces the old "Globals" tab
-	// in Site Settings (spec: globals-area.md).
+	// ── Globals area (E20, iterated E23) ─────────────────────
+	// Global data (singleton collections) as full-width data cards with
+	// inline forms, plus a read-only parts overview (admin-only). Roles:
+	// every authenticated role opens the page (collection.view); roles
+	// without entry.edit get a read-only form (E23). Spec: globals-area.md.
 
 	function renderGlobalsFields(formSchema, entryData) {
 		if (!formSchema || Object.keys(formSchema).length === 0) return "";
 		let html = "";
-		let openGrid = false;
-		const closeGrid = () => {
-			if (openGrid) {
+		let openFields = false;
+		let openSection = false;
+		const closeFields = () => {
+			if (openFields) {
 				html += "</div>";
-				openGrid = false;
+				openFields = false;
+			}
+		};
+		const closeSection = () => {
+			closeFields();
+			if (openSection) {
+				html += "</div>";
+				openSection = false;
 			}
 		};
 		for (const [name, schema] of Object.entries(formSchema)) {
 			if (schema.type === "section") {
-				closeGrid();
+				// Close the previous section (and its fields grid) before
+				// opening the next one — sections must stack, never nest.
+				closeSection();
 				html += `
-					<div class="form-section">
-						<div class="form-section-header">
-							<h3>${escapeHtml(schema.label || name)}</h3>
-							${schema.help ? `<p class="form-section-description">${escapeHtml(schema.help)}</p>` : ""}
-						</div>
-						<div class="form-section-fields form-grid">
+					<div class="globals-section">
+						<h3 class="globals-section-title">${escapeHtml(schema.label || name)}</h3>
+						${schema.help ? `<p class="globals-section-help">${escapeHtml(schema.help)}</p>` : ""}
+						<div class="globals-fields">
 				`;
+				openFields = true;
+				openSection = true;
 			} else {
-				if (!openGrid) {
-					html += `<div class="form-grid">`;
-					openGrid = true;
+				if (!openFields) {
+					html += `<div class="globals-fields">`;
+					openFields = true;
 				}
 				html += generateFieldHtml(name, schema, entryData);
 			}
 		}
-		closeGrid();
+		closeSection();
 		return html;
 	}
 
-	async function loadGlobalsCard(name) {
+	async function loadGlobalsCard(name, editable) {
 		const slot = document.getElementById(`globals-slot-${name}`);
 		if (!slot) return;
 		try {
@@ -1567,13 +1578,22 @@
 			slot.innerHTML = `
 				<form class="globals-form" onsubmit="return false">
 					${renderGlobalsFields(formSchema, entry)}
-					<div class="globals-form-actions">
-						<button type="button" class="btn btn-primary" data-action="saveGlobalsCard" data-params='{"name":"${escapeHtml(name)}","entryId":"${escapeHtml(entryId)}"}'>
-							${escapeHtml(i18n.t("action.save"))}
-						</button>
-						<span class="globals-save-status" role="status"></span>
-					</div>
+					${
+						editable
+							? `<div class="globals-form-actions">
+								<button type="button" class="btn btn-primary" data-action="saveGlobalsCard" data-params='{"name":"${escapeHtml(name)}","entryId":"${escapeHtml(entryId)}"}'>
+									${escapeHtml(i18n.t("action.save"))}
+								</button>
+								<span class="globals-save-status" role="status"></span>
+							</div>`
+							: `<p class="globals-readonly-note">${escapeHtml(i18n.t("globals.readonly"))}</p>`
+					}
 				</form>`;
+			if (!editable) {
+				slot.querySelectorAll("input, select, textarea").forEach((el) => {
+					el.disabled = true;
+				});
+			}
 			lucide.createIcons();
 		} catch (err) {
 			slot.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
@@ -1624,12 +1644,18 @@
 	}
 
 	window.registerAction("toggleGlobalsCard", (_name, el) => {
-		togglePluginCard(el?.closest(".plugin-card"));
+		const card = el?.closest(".globals-card");
+		const slot = card?.querySelector(".globals-card-body");
+		const btn = card?.querySelector(".globals-card-toggle");
+		if (!card || !slot) return;
+		const open = card.classList.toggle("is-open");
+		btn?.setAttribute("aria-expanded", String(open));
+		slot.hidden = !open;
 	});
 
 	window.registerAction("saveGlobalsCard", async (name, entryId, el) => {
 		if (!name || !entryId) return;
-		const card = el?.closest(".plugin-card");
+		const card = el?.closest(".globals-card");
 		const status = card?.querySelector(".globals-save-status");
 		const setStatus = (text, cls) => {
 			if (status) {
@@ -1679,6 +1705,9 @@
 		setBreadcrumbs([]);
 		await store.loadCollections();
 
+		// Roles (E23): all authenticated roles reach this page (collection.view);
+		// only roles with entry.edit get the save flow, the rest read-only.
+		const editable = store.can("entry.edit");
 		const globalsCollections = (store.get("collections") || []).filter(
 			(c) => c.isGlobals,
 		);
@@ -1686,20 +1715,20 @@
 			? globalsCollections
 					.map(
 						(col, index) => `
-						<div class="plugin-card has-settings${index === 0 ? " is-open" : ""}" data-plugin="globals-${escapeHtml(col.name)}">
-							<div class="plugin-header">
-								<button type="button" class="plugin-toggle" data-action="toggleGlobalsCard" data-params='{"raw":"${escapeHtml(col.name)}"}' aria-expanded="${index === 0}">
-									<span class="plugin-info">
-										<h4 class="plugin-name">${escapeHtml(col.name)}</h4>
-										<span class="plugin-version">${escapeHtml(i18n.t("globals.singleton"))}</span>
+						<section class="globals-card${index === 0 ? " is-open" : ""}" data-globals="${escapeHtml(col.name)}">
+							<header class="globals-card-header">
+								<button type="button" class="globals-card-toggle" data-action="toggleGlobalsCard" data-params='{"raw":"${escapeHtml(col.name)}"}' aria-expanded="${index === 0}" aria-controls="globals-slot-${escapeHtml(col.name)}">
+									<span class="globals-card-id">
+										<h3 class="globals-card-name">${escapeHtml(col.name)}</h3>
+										<span class="globals-badge">${escapeHtml(i18n.t("globals.singleton"))}</span>
 									</span>
-									<i data-lucide="chevron-down" class="plugin-chevron" width="16" height="16" aria-hidden="true"></i>
+									<i data-lucide="chevron-down" class="globals-chevron" width="16" height="16" aria-hidden="true"></i>
 								</button>
-							</div>
-							<div class="plugin-settings globals-card-body" id="globals-slot-${escapeHtml(col.name)}"${index === 0 ? "" : " hidden"}>
+							</header>
+							<div class="globals-card-body" id="globals-slot-${escapeHtml(col.name)}"${index === 0 ? "" : " hidden"}>
 								<div class="pf-loading">${escapeHtml(i18n.t("globals.loading"))}</div>
 							</div>
-						</div>`
+						</section>`
 						)
 					.join("")
 			: `<div class="empty-state"><p>${escapeHtml(i18n.t("globals.none"))}</p></div>`;
@@ -1708,7 +1737,7 @@
 			? `
 			<section class="globals-parts">
 				<h3 class="globals-parts-title">${escapeHtml(i18n.t("globals.parts"))}</h3>
-				<p class="text-muted">${escapeHtml(i18n.t("globals.parts_desc"))}</p>
+				<p class="globals-parts-desc">${escapeHtml(i18n.t("globals.parts_desc"))}</p>
 				<div id="globals-parts-slot">
 					<div class="pf-loading">${escapeHtml(i18n.t("globals.loading"))}</div>
 				</div>
@@ -1717,10 +1746,9 @@
 
 		contentArea.innerHTML = cardsHtml + partsHtml;
 		lucide.createIcons();
-		bindPluginCardToggles();
 
 		for (const col of globalsCollections) {
-			loadGlobalsCard(col.name);
+			loadGlobalsCard(col.name, editable);
 		}
 		if (store.can("admin")) {
 			loadGlobalsParts();

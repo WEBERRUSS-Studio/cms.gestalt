@@ -10,6 +10,7 @@
   "globals.saved": "Saved",
   "globals.save_failed": "Save failed",
   "globals.no_entry": "No singleton entry found.",
+  "globals.readonly": "Read-only: your role cannot edit globals.",
   "globals.parts": "Parts",
   "globals.parts_desc": "Reusable site parts and the templates that use them.",
   "globals.parts_none": "No parts in site/parts/ yet.",
