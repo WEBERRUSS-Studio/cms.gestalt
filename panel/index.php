@@ -17,14 +17,19 @@ use gestalt\Locale;
 if (!defined('BASE_PATH')) {
     define('BASE_PATH', dirname(__DIR__));
 }
-// Calculate the panel's base URL from REQUEST_URI.
-// We want to strip 'index.php' and any trailing slash to get the directory path.
+// Calculate the panel's base URL from REQUEST_URI (fallback only).
+// Emitted URLs are RELATIVE (decision 0005 pattern): reverse proxies may
+// prepend the site subpath to the backend URI, so an absolute base derived
+// here can be doubled and would 404 every asset (the "unstyled panel"
+// defect). The document URL always ends in the panel directory, so
+// relative asset/action URLs resolve correctly at any entry path.
+// This block stays only to define BASE_URL for the url() helper, which
+// core/plugin code may still call during the panel request.
 $requestUri = explode('?', $_SERVER['REQUEST_URI'] ?? '/panel/')[0];
 $panelBaseUrl = preg_replace('/\/index\.php$/', '', $requestUri);
 $panelBaseUrl = rtrim($panelBaseUrl, '/');
 
 // $projectBaseUrl is the project root (strip '/panel' from panel URL).
-// Used for API calls and links to the frontend site.
 $projectBaseUrl = str_replace('/panel', '', $panelBaseUrl);
 // Ensure BASE_URL is defined for the url() helper.
 // When panel/index.php is served directly (file exists → no mod_rewrite),
@@ -78,8 +83,9 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="<?= htmlspecialchars($csrfToken, ENT_QUOTES | ENT_HTML5) ?>">
+    <meta name="robots" content="noindex, nofollow">
     <title>Admin Panel - gestalt</title>
-    <link rel="stylesheet" href="<?= htmlspecialchars($panelBaseUrl . '/css/admin.css?v=' . filemtime(__DIR__ . '/css/admin.css'), ENT_QUOTES | ENT_HTML5) ?>">
+    <link rel="stylesheet" href="css/admin.css?v=<?= filemtime(__DIR__ . '/css/admin.css') ?>">
     <!-- FOUC prevention: sync data-theme from localStorage before paint -->
     <script nonce="<?= $nonce ?>">(function(){var t=localStorage.getItem('gestalt-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);})();</script>
 </head>
@@ -89,11 +95,11 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
         <div class="login-container">
             <div class="login-box">
                 <div class="login-logo">
-                    <img src="<?= htmlspecialchars($panelBaseUrl . '/assets/gestalt.svg', ENT_QUOTES | ENT_HTML5) ?>" alt="gestalt" />
+                    <img src="assets/gestalt.svg" alt="gestalt" />
                 </div>
                     <p class="subtitle" data-i18n="login-subtitle">Sign in to manage your content</p>
 
-                <form id="login-form" action="<?= htmlspecialchars(url('api/login'), ENT_QUOTES | ENT_HTML5) ?>" method="POST">
+                <form id="login-form" action="../api/login" method="POST">
                     <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES | ENT_HTML5) ?>">
                     <div class="form-group">
                         <label for="username" data-i18n="login-username">Username</label>
@@ -120,7 +126,7 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
         <aside class="sidebar">
             <div class="sidebar-header">
                 <a href="#/dashboard" class="logo">
-                    <img src="<?= htmlspecialchars($panelBaseUrl . '/assets/gestalt.svg', ENT_QUOTES | ENT_HTML5) ?>" alt="gestalt" />
+                    <img src="assets/gestalt.svg" alt="gestalt" />
                 </a>
             </div>
 
@@ -186,7 +192,7 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
                             <span class="theme-toggle-thumb"></span>
                         </span>
                     </button>
-                    <a href="<?= htmlspecialchars(url(''), ENT_QUOTES | ENT_HTML5) ?>" target="_blank" class="btn btn-sm btn-outline" data-i18n="nav-view-site">View Site</a>
+                    <a href="../" target="_blank" class="btn btn-sm btn-outline" data-i18n="nav-view-site">View Site</a>
                 </div>
             </header>
 
@@ -248,7 +254,16 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
     <!-- Scripts -->
     <script nonce="<?= $nonce ?>">
         // Expose server-side state to JS before any script loads.
-        window.BASE_URL              = <?= json_encode($projectBaseUrl) ?>;
+        // BASE_URL is derived in the BROWSER from the real client path:
+        // proxies may rewrite the backend URI (subpath prepended), so a
+        // PHP-derived base can be wrong, while location.pathname is always
+        // what the user's browser sees. The document URL always ends in
+        // /panel(/index.php)? - strip that suffix to get the project root.
+        window.BASE_URL              = (function () {
+            var p = window.location.pathname.replace(/\/+$/, "");
+            p = p.replace(/\/panel(?:\/index\.php)?$/, "");
+            return p;
+        })();
         window.cms_is_logged_in      = <?= Auth::check() ? 'true' : 'false' ?>;
         window.cms_username          = <?= json_encode($username) ?>;
         window.cms_role              = <?= json_encode($userRole) ?>;
@@ -256,13 +271,13 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
         // Permissions from PHP (single source of truth) — replaces duplicate JS permission definitions
         window.cms_permissions       = <?= json_encode(Auth::getPermissions($userRole)) ?>;
     </script>
-    <script nonce="<?= $nonce ?>" src="<?= htmlspecialchars($panelBaseUrl . '/assets/lucide.min.js?v=' . filemtime(__DIR__ . '/assets/lucide.min.js'), ENT_QUOTES | ENT_HTML5) ?>"></script>
-    <script nonce="<?= $nonce ?>" src="<?= htmlspecialchars($panelBaseUrl . '/js/marked.min.js?v=' . filemtime(__DIR__ . '/js/marked.min.js'), ENT_QUOTES | ENT_HTML5) ?>"></script>
+    <script nonce="<?= $nonce ?>" src="assets/lucide.min.js?v=<?= filemtime(__DIR__ . '/assets/lucide.min.js') ?>"></script>
+    <script nonce="<?= $nonce ?>" src="js/marked.min.js?v=<?= filemtime(__DIR__ . '/js/marked.min.js') ?>"></script>
     <?php foreach (['api', 'i18n', 'store', 'router', 'icons', 'theme', 'app'] as $js): ?>
-    <script nonce="<?= $nonce ?>" src="<?= htmlspecialchars($panelBaseUrl . '/js/' . $js . '.js?v=' . filemtime(__DIR__ . '/js/' . $js . '.js'), ENT_QUOTES | ENT_HTML5) ?>"></script>
+    <script nonce="<?= $nonce ?>" src="js/<?= $js ?>.js?v=<?= filemtime(__DIR__ . '/js/' . $js . '.js') ?>"></script>
     <?php endforeach; ?>
     <?php foreach (glob(__DIR__ . '/js/components/*.js') as $component): ?>
-    <script nonce="<?= $nonce ?>" src="<?= htmlspecialchars($panelBaseUrl . '/js/components/' . basename($component) . '?v=' . filemtime($component), ENT_QUOTES | ENT_HTML5) ?>"></script>
+    <script nonce="<?= $nonce ?>" src="js/components/<?= basename($component) ?>?v=<?= filemtime($component) ?>"></script>
     <?php endforeach; ?>
 </body>
 </html>
