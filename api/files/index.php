@@ -121,7 +121,7 @@ if (is_dir($uploadDir)) {
                 'extension' => $extension,
                 'modified' => $file->getMTime(),
                 'modifiedHuman' => date('Y-m-d H:i', $file->getMTime()),
-                'url' => (defined('BASE_URL') ? BASE_URL : '') . '/uploads/' . ($subdir ? $subdir . '/' : '') . $file->getFilename(),
+                'url' => \gestalt\FileUrls::portable($subdir, $file->getFilename()),
                 'type' => $type,
                 'isImage' => $isImage,
             ];
@@ -129,7 +129,7 @@ if (is_dir($uploadDir)) {
             // Add thumbnail info for images
             if ($isImage) {
                 $baseName = pathinfo($file->getFilename(), PATHINFO_FILENAME);
-                $thumbUrl = (defined('BASE_URL') ? BASE_URL : '') . '/uploads/' . ($subdir ? $subdir . '/' : '') . $baseName . '_thumb.jpg';
+                $thumbUrl = \gestalt\FileUrls::portable($subdir, $baseName . '_thumb.jpg');
                 $thumbPath = $uploadDir . $baseName . '_thumb.jpg';
                 $fileData['thumbnailUrl'] = $thumbUrl;
                 $fileData['hasThumbnail'] = file_exists($thumbPath);
