@@ -9149,7 +9149,9 @@ h3 {
 .plugin-filter-btn.active {
 	background: var(--color-primary);
 	border-color: var(--color-primary);
-	color: #fff;
+	/* Token statt #fff: Dark invertiert die Palette (primary weiss,
+	   --color-white dunkel) — ein Hardcode wäere hier weiss auf weiss. */
+	color: var(--color-white);
 }
 
 .translation-filter-btn[data-filter="outdated"].active {
