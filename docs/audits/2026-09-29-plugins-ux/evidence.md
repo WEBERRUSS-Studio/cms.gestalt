@@ -1,4 +1,4 @@
-# 2026-09-29 — Plugins-Seite: Senior-UX-Evaluation + Iteration (E20)
+# 2026-09-29 — Plugins-Seite: Senior-UX-Evaluation + Iteration (E23)
 
 **Repo:** cms.gestalt, Branch `feat/panel-plugins-ux` (enthält den noch ungemergten
 E17-Branch `feat/panel-settings-structure`, `d263de8` + `6ee5ede`)
