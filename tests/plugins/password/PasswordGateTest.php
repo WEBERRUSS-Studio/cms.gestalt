@@ -8,8 +8,8 @@ declare(strict_types=1);
  * The engine is pure enough to test through its own seam: config goes in via
  * useConfigForTests(), the gate decision via evaluate() with an explicit
  * session bag, and persistence against a temp plugin directory. No HTTP, no
- * site content, no router — the arming matrix, expiry, redirect
- * sanitization and the settings sanitizer are all decided from these inputs.
+ * site content, no router — the arming matrix, expiry, base-path
+ * derivation and the settings sanitizer are all decided from these inputs.
  */
 
 use PasswordGate\Gate;
@@ -48,6 +48,7 @@ class PasswordGateTest extends \PHPUnit\Framework\TestCase
 
     protected function tearDown(): void
     {
+        unset($_SERVER['PHP_SELF']);
         if ($this->tmpDir !== null && is_dir($this->tmpDir)) {
             foreach ((array) glob($this->tmpDir . '/*') as $file) {
                 @unlink($file);
@@ -151,34 +152,40 @@ class PasswordGateTest extends \PHPUnit\Framework\TestCase
         );
     }
 
-    // ── Redirect safety ────────────────────────────────────────────────────
+    // ── Base path ──────────────────────────────────────────────────────────
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('nextProvider')]
-    public function testSanitizeNext(string $target, string $expected): void
+    #[\PHPUnit\Framework\Attributes\DataProvider('basePathProvider')]
+    public function testBasePathFromPluginScriptPath(string $phpSelf, string $expected): void
     {
-        $this->assertSame($expected, Gate::sanitizeNext($target));
+        $_SERVER['PHP_SELF'] = $phpSelf;
+
+        $this->assertSame($expected, Gate::basePath());
     }
 
     /**
      * @return array<string, array{0: string, 1: string}>
      */
-    public static function nextProvider(): array
+    public static function basePathProvider(): array
     {
         return [
-            'root' => ['/', '/'],
-            'simple path' => ['/about', '/about'],
-            'deep path' => ['/work/2026/some-page', '/work/2026/some-page'],
-            'with query' => ['/search?q=hello', '/search?q=hello'],
-            'encoded utf8' => ['/seite/%C3%A4rger', '/seite/%C3%A4rger'],
-            'empty becomes root' => ['', '/'],
-            'protocol-relative rejected' => ['//evil.example', '/'],
-            'protocol rejected' => ['https://evil.example/x', '/'],
-            'backslash rejected' => ['/\\evil.example', '/'],
-            'space rejected' => ['/a b', '/'],
-            'control char rejected' => ["/a\x01b", '/'],
-            'relative rejected' => ['about', '/'],
-            'second level double slash stays on site' => ['/a//b', '/a//b'],
+            'subpath login' => ['/weberruss.studio/www/plugins/password/login.php', '/weberruss.studio/www'],
+            'subpath api' => ['/weberruss.studio/www/plugins/password/api.php', '/weberruss.studio/www'],
+            'deep subpath' => ['/mysite/plugins/password/api.php', '/mysite'],
+            'root deployment' => ['/plugins/password/login.php', ''],
         ];
+    }
+
+    public function testBasePathFallsBackToConstantWithoutMarker(): void
+    {
+        // BASE_URL may be defined by other tests in the same process
+        // (constants persist) — assert the contract, not a fixed value.
+        $expected = defined('BASE_URL') ? (string) BASE_URL : '';
+
+        $_SERVER['PHP_SELF'] = '/index.php/about';
+        $this->assertSame($expected, Gate::basePath());
+
+        unset($_SERVER['PHP_SELF']);
+        $this->assertSame($expected, Gate::basePath());
     }
 
     // ── Settings sanitizer ─────────────────────────────────────────────────
@@ -307,12 +314,11 @@ class PasswordGateTest extends \PHPUnit\Framework\TestCase
     public function testChallengePageRendersFormAndEscapes(): void
     {
         $config = pg_test_config(['session_minutes' => 720]);
-        $malicious = '/about"><script>alert(1)</script>';
-        $html = Gate::challengeHtml($config, $malicious, false, 'csrf-token-123');
+        $html = Gate::challengeHtml($config, false, 'csrf-token-123');
 
         $this->assertStringContainsString('/plugins/password/login.php', $html);
         $this->assertStringContainsString('value="csrf-token-123"', $html);
-        $this->assertStringContainsString('value="/about&quot;&gt;&lt;script&gt;', $html);
+        $this->assertStringNotContainsString('name="next"', $html);
         $this->assertStringNotContainsString('Wrong password', $html);
         $this->assertStringContainsString('12 hours', $html);
     }
@@ -321,15 +327,15 @@ class PasswordGateTest extends \PHPUnit\Framework\TestCase
     {
         $config = pg_test_config();
 
-        $this->assertStringContainsString('Wrong password — try again.', Gate::challengeHtml($config, '/', true));
-        $this->assertStringNotContainsString('Wrong password', Gate::challengeHtml($config, '/', false));
+        $this->assertStringContainsString('Wrong password — try again.', Gate::challengeHtml($config, true));
+        $this->assertStringNotContainsString('Wrong password', Gate::challengeHtml($config, false));
     }
 
     public function testChallengePageUnlockTimeFormatting(): void
     {
-        $this->assertStringContainsString('45 minutes', Gate::challengeHtml(pg_test_config(['session_minutes' => 45]), '/', false));
-        $this->assertStringContainsString('1 hour', Gate::challengeHtml(pg_test_config(['session_minutes' => 60]), '/', false));
-        $this->assertStringContainsString('30 days', Gate::challengeHtml(pg_test_config(['session_minutes' => 43200]), '/', false));
+        $this->assertStringContainsString('45 minutes', Gate::challengeHtml(pg_test_config(['session_minutes' => 45]), false));
+        $this->assertStringContainsString('1 hour', Gate::challengeHtml(pg_test_config(['session_minutes' => 60]), false));
+        $this->assertStringContainsString('30 days', Gate::challengeHtml(pg_test_config(['session_minutes' => 43200]), false));
     }
 
     // ── Session mechanics (real session, CLI-safe) ─────────────────────────
