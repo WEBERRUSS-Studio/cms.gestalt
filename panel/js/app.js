@@ -10442,10 +10442,10 @@ ${renderPageDeleteTranslationButton(page)}
 		try {
 			showLoading();
 			await api.post(api.path("/api/plugins/activate.php"), { slug });
-			showToast(`Plugin "${slug}" activated`, "success");
+			showToast(i18n.t("plugin.activated", { slug }), "success");
 			router.navigate("#/plugins");
 		} catch (err) {
-			showToast(err.message || "Failed to activate plugin", "error");
+			showToast(err.message || i18n.t("plugin.activate_failed"), "error");
 		} finally {
 			hideLoading();
 		}
@@ -10455,10 +10455,10 @@ ${renderPageDeleteTranslationButton(page)}
 		try {
 			showLoading();
 			await api.post(api.path("/api/plugins/deactivate.php"), { slug });
-			showToast(`Plugin "${slug}" deactivated`, "success");
+			showToast(i18n.t("plugin.deactivated", { slug }), "success");
 			router.navigate("#/plugins");
 		} catch (err) {
-			showToast(err.message || "Failed to deactivate plugin", "error");
+			showToast(err.message || i18n.t("plugin.deactivate_failed"), "error");
 		} finally {
 			hideLoading();
 		}
@@ -10466,18 +10466,16 @@ ${renderPageDeleteTranslationButton(page)}
 
 	window.deletePlugin = async (slug, name) => {
 		if (
-			!(await showConfirm(
-				`Are you sure you want to delete "${name}"? This will remove all plugin files.`,
-			))
+			!(await showConfirm(i18n.t("plugin.delete_confirm", { name })))
 		)
 			return;
 		try {
 			showLoading();
 			await api.post(api.path("/api/plugins/delete.php"), { slug });
-			showToast(`Plugin "${name}" deleted`, "success");
+			showToast(i18n.t("plugin.deleted", { name }), "success");
 			router.navigate("#/plugins");
 		} catch (err) {
-			showToast(err.message || "Failed to delete plugin", "error");
+			showToast(err.message || i18n.t("plugin.delete_failed"), "error");
 		} finally {
 			hideLoading();
 		}
@@ -10648,6 +10646,23 @@ ${renderPageDeleteTranslationButton(page)}
 		togglePluginCard(el?.closest(".plugin-card"));
 	});
 
+	function filterPluginCards(filter) {
+		const cards = contentArea.querySelectorAll(".plugin-card");
+		let visible = 0;
+		cards.forEach((card) => {
+			const state = card.dataset.state || "active";
+			const show = filter === "all" || state === filter;
+			card.style.display = show ? "" : "none";
+			if (show) visible++;
+		});
+		document.querySelectorAll(".plugin-filter-btn").forEach((btn) => {
+			btn.classList.toggle("active", btn.dataset.filter === filter);
+		});
+		const empty = document.getElementById("plugin-filter-empty");
+		if (empty) empty.hidden = visible > 0;
+	}
+	window.filterPluginCards = filterPluginCards;
+
 	// A plugin that saved its settings in place tells the panel to refresh
 	// the embedded fragment (current values, status boxes, masked inputs).
 	document.addEventListener("panel:settings-saved", async (e) => {
@@ -10685,14 +10700,40 @@ ${renderPageDeleteTranslationButton(page)}
 			const plugins = data.plugins || [];
 			const cmsVersion = data.cms_version || body.cms_version || "unknown";
 
+			// Alphabetical by name: the list is scanned by name, not by
+			// install order. Case-insensitive, locale-aware.
+			const sorted = [...plugins].sort((a, b) =>
+				String(a.name || a.slug || "").localeCompare(
+					String(b.name || b.slug || ""),
+					undefined,
+					{ sensitivity: "base" },
+				),
+			);
+			const activeCount = sorted.filter((p) => p.active).length;
+			const inactiveCount = sorted.length - activeCount;
+
+			const filterChip = (filter, label, count) => `
+                <button class="btn btn-sm plugin-filter-btn${filter === "all" ? " active" : ""}" data-filter="${filter}" data-action="filterPluginCards" data-params='{"raw":"${filter}"}'>${escapeHtml(label)} (${count})</button>
+            `;
+
 			let html = `
                 <div class="page-list-header">
-                    <h3>Plugins (${plugins.length})</h3>
-                    <span class="text-muted">CMS version ${cmsVersion}</span>
+                    <h3>${escapeHtml(i18n.t("plugin.count", { count: sorted.length }))}</h3>
+                    <span class="text-muted">${escapeHtml(i18n.t("plugin.count_active", { count: activeCount }))} · ${escapeHtml(i18n.t("plugin.count_inactive", { count: inactiveCount }))}</span>
+                    <span class="text-muted">CMS ${escapeHtml(cmsVersion)}</span>
+                </div>
+                <div class="plugin-filter-row" role="group">
+                    ${filterChip("all", i18n.t("plugin.filter_all"), sorted.length)}
+                    ${filterChip("active", i18n.t("plugin.filter_active"), activeCount)}
+                    ${filterChip("inactive", i18n.t("plugin.filter_inactive"), inactiveCount)}
+                </div>
+                <div id="plugin-filter-empty" class="empty-state" hidden>
+                    ${icon("package", 48)}
+                    <p>${escapeHtml(i18n.t("plugin.filter_empty"))}</p>
                 </div>
             `;
 
-			if (plugins.length === 0) {
+			if (sorted.length === 0) {
 				html += `
                     <div class="empty-state">
                         ${icon("layers", 48)}
@@ -10701,7 +10742,7 @@ ${renderPageDeleteTranslationButton(page)}
                     </div>
                 `;
 			} else {
-				plugins.forEach((p) => {
+				sorted.forEach((p) => {
 					const isActive = p.active;
 					const isCompatible = p.compatible !== false;
 					const hasSettings = Boolean(p.panel_url);
@@ -10717,29 +10758,36 @@ ${renderPageDeleteTranslationButton(page)}
 					if (p.license) metaBits.push(escapeHtml(p.license));
 					if (p.minimum_cms_version) metaBits.push(`Requires CMS v${escapeHtml(p.minimum_cms_version)}`);
 					const metaTitle = metaBits.length ? ` title="${escapeHtml(metaBits.join(" • "))}"` : "";
+					// Status als Pill mit Punkt: beim Scannen zuerst erkennbar,
+					// nicht erst beim Lesen des Badge-Texts.
+					const statusPill = isActive
+						? `<span class="plugin-status plugin-status-active"><span class="plugin-status-dot" aria-hidden="true"></span>${escapeHtml(i18n.t("plugin.status_active"))}</span>`
+						: `<span class="plugin-status plugin-status-inactive">${escapeHtml(i18n.t("plugin.status_inactive"))}</span>`;
+					// Delete ist destruktiv und lauert nicht in der Primaerreihe:
+					// nur als Icon-Button, Confirm-Dialog bleibt (siehe deletePlugin).
 					html += `
-                        <div class="plugin-card ${isActive ? "plugin-active" : ""} ${hasSettings ? "has-settings" : ""}" data-plugin="${escapeHtml(p.slug)}">
+                        <div class="plugin-card ${isActive ? "plugin-active" : "plugin-inactive"} ${hasSettings ? "has-settings" : ""}" data-plugin="${escapeHtml(p.slug)}" data-state="${isActive ? "active" : "inactive"}">
                             <div class="plugin-header">
                                 <button type="button" class="plugin-toggle" data-action="togglePluginSettings" data-params='{"raw":"${escapeHtml(p.slug)}"}' aria-expanded="false">
                                     <span class="plugin-info">
                                         <h4 class="plugin-name"${metaTitle}>${escapeHtml(p.name)}</h4>
                                         <span class="plugin-version">v${escapeHtml(p.version || "1.0.0")}</span>
-                                        ${isActive ? '<span class="badge badge-success">Active</span>' : '<span class="badge badge-muted">Inactive</span>'}
-                                        ${isCompatible ? "" : '<span class="badge badge-warning">Incompatible</span>'}
+                                        ${statusPill}
+                                        ${isCompatible ? "" : `<span class="plugin-status plugin-status-warn">${escapeHtml(i18n.t("plugin.status_incompatible"))}</span>`}
                                     </span>
-                                    ${hasSettings ? '<i data-lucide="chevron-down" class="plugin-chevron" width="16" height="16" aria-hidden="true"></i>' : ""}
+                                    ${hasSettings ? `<span class="plugin-settings-hint">${escapeHtml(i18n.t("plugin.settings_label"))}<i data-lucide="chevron-down" class="plugin-chevron" width="16" height="16" aria-hidden="true"></i></span>` : ""}
                                 </button>
                                 <div class="plugin-actions">
                                     ${
-																																					isActive
-																																						? `
-                                        <button class="btn btn-sm btn-outline" data-action="deactivatePlugin" data-params='{"raw":"${escapeHtml(p.slug)}"}'>Deactivate</button>
+																			isActive
+																				? `
+                                        <button class="btn btn-sm btn-outline" data-action="deactivatePlugin" data-params='{"raw":"${escapeHtml(p.slug)}"}'>${escapeHtml(i18n.t("plugin.action_deactivate"))}</button>
                                     `
-																																						: `
-                                        <button class="btn btn-sm btn-primary" data-action="activatePlugin" data-params='{"raw":"${escapeHtml(p.slug)}"}' ${isCompatible ? "" : "disabled"}>Activate</button>
+																				: `
+                                        <button class="btn btn-sm btn-primary" data-action="activatePlugin" data-params='{"raw":"${escapeHtml(p.slug)}"}' ${isCompatible ? "" : "disabled"}>${escapeHtml(i18n.t("plugin.action_activate"))}</button>
                                     `
-																																				}
-                                    <button class="btn btn-sm btn-danger" data-action="deletePlugin" data-params='{"slug":"${escapeHtml(p.slug)}","name":"${escapeHtml(p.name)}"}'>Delete</button>
+																		}
+                                    <button class="btn btn-sm btn-outline plugin-delete-btn" data-action="deletePlugin" data-params='{"slug":"${escapeHtml(p.slug)}","name":"${escapeHtml(p.name)}"}' aria-label="${escapeHtml(i18n.t("plugin.delete_aria", { name: p.name }))}" title="${escapeHtml(i18n.t("plugin.action_delete"))}"><i data-lucide="trash-2" width="16" height="16" aria-hidden="true"></i></button>
                                 </div>
                             </div>
                             ${p.description ? `<p class="plugin-description">${escapeHtml(p.description)}</p>` : ""}
@@ -11010,6 +11058,7 @@ ${renderPageDeleteTranslationButton(page)}
 		"duplicateEntry",
 		"editExistingTranslation",
 		"emptyTrashAll",
+		"filterPluginCards",
 		"filterTranslationMatrix",
 		"loadDashboardPage",
 		"loadPreset",

@@ -864,6 +864,7 @@ body .plugin-title-group h4,
 body .field-config-panel h3,
 body .wizard-content h4,
 body .form-section-header h3,
+body .pf-section h3,
 body .collection-card h3,
 body .collection-card .card-header h3,
 body .translation-dashboard h2,
@@ -7515,6 +7516,10 @@ display: none;
 	font-size: var(--font-size-base);
 	margin: 0 0 var(--space-8px);
 	line-height: 1.5;
+	/* Lesemass: Description nicht ueber die volle Kartenbreite laufen lassen
+	   (7 Karten × 3-4 Zeilen Fluss = schwer scannbar). 720px = gleiches Mass
+	   wie .plugin-settings. */
+	max-width: 720px;
 }
 
 .plugin-meta {
@@ -7526,6 +7531,87 @@ display: none;
 	display: flex;
 	gap: var(--space-8px);
 	flex-shrink: 0;
+}
+
+/* ── Filterchips (Alle/Aktiv/Inaktiv) ──
+   Gleiche Formalsprache wie .translation-filter-btn (btn btn-sm + Chip),
+   damit Filter im ganzen Panel gleich aussehen und bedienbar sind. */
+.plugin-filter-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-8px);
+	margin-bottom: var(--space-16px);
+}
+
+/* .empty-state hat display:flex (L5070) — das ueberschreibt das hidden-
+   Attribut (gleiche Klasse von Fehlern wie .plugin-settings[hidden]). */
+.empty-state[hidden] {
+	display: none;
+}
+
+/* ── Status-Pill: Zustand beim Scannen erkennbar, nicht erst beim Lesen.
+   Aktiv = Success-Pill mit Punkt, Inaktiv = gedämpfte Neutral-Pill. */
+.plugin-status {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-4px);
+	padding: 0 var(--space-8px);
+	border-radius: 999px;
+	font-size: var(--font-size-xs);
+	line-height: 18px;
+	white-space: nowrap;
+}
+
+.plugin-status-active {
+	background: var(--color-success-bg);
+	color: var(--color-success);
+}
+
+.plugin-status-dot {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: var(--color-success);
+	flex-shrink: 0;
+}
+
+.plugin-status-inactive {
+	background: var(--color-bg-secondary);
+	color: var(--color-text-muted);
+}
+
+.plugin-status-warn {
+	background: var(--color-warning-bg);
+	color: var(--color-warning);
+}
+
+/* Inaktive Karten treten typografisch zurück — der Rahmen bleibt. Die
+   Palette ist streng S/W (alle Text-Tokens #000), deshalb Dezenz über
+   opacity wie bei .preset-chip.is-dup (0.55) — nicht über Farbe. */
+.plugin-card.plugin-inactive .plugin-name,
+.plugin-card.plugin-inactive .plugin-version {
+	opacity: 0.55;
+}
+
+/* Settings-Affordance: Chevron allein war zu leise — Label + Chevron
+   sagt explizit, dass die Karte Einstellungen aufklappt. */
+.plugin-settings-hint {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-4px);
+	margin-left: var(--space-8px);
+	font-size: var(--font-size-xs);
+	color: var(--color-text-muted);
+}
+
+/* Delete als Icon-Button: destruktive Aktion aus der Primaerreihe
+	herausgenommen. Gefahr signalisiert erst im Hover (Danger-Kontur) —
+
+der Confirm-Dialog bleibt die eigentliche Sicherung. */
+.plugin-delete-btn:hover {
+	color: var(--color-danger);
+	border-color: var(--color-danger);
+	background: var(--color-white);
 }
 
 /* ── Embedded plugin settings (the expanded card area) ──
@@ -7546,6 +7632,15 @@ display: none;
 	color: var(--color-text-muted);
 	font-size: var(--font-size-base);
 	padding: var(--space-8px) 0;
+}
+
+/* Embedded fragments must not repeat the card's identity: the plugin
+   card already carries name, version, badge and description (the
+   plugin.json description is the single description source). Standalone
+   pages (direct URL access) keep title and sub. */
+.plugin-settings .pf-title,
+.plugin-settings .pf-sub {
+	display: none;
 }
 
 .pf-wrap {
@@ -7702,6 +7797,26 @@ display: none;
 	min-width: 160px;
 }
 
+/* Two-column grid for compact fields (label + control per cell).
+   Inputs fill the cell — the 360px cap of full-width fields does not
+   apply inside the grid. */
+.pf-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--space-12px) var(--space-24px);
+	margin-bottom: var(--space-12px);
+}
+
+.pf-grid > .pf-field {
+	margin-bottom: 0;
+}
+
+.pf-grid .pf-field input:not([type="checkbox"]):not([type="radio"]),
+.pf-grid .pf-field select,
+.pf-grid .pf-field textarea {
+	max-width: 100%;
+}
+
 .pf-checks {
 	display: flex;
 	flex-wrap: wrap;
@@ -7791,9 +7906,11 @@ display: none;
 	margin-bottom: var(--space-12px);
 }
 
+/* One step above field labels (13px): plugin name 18 → section 15 →
+   label 13, so grouping is readable at a glance. */
 .pf-section h3 {
 	margin: 0 0 var(--space-8px);
-	font-size: var(--font-size-base);
+	font-size: var(--font-size-lg);
 	font-weight: 500;
 }
 
@@ -7810,8 +7927,30 @@ display: none;
 	margin-top: var(--space-16px);
 }
 
-.plugin-settings .alert {
+/* Maintenance actions (batch / prune / purge) are separated from the
+   save flow: a destructive operation is never one click away from
+   "Save settings". */
+.pf-maintenance {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-8px);
 	margin-top: var(--space-12px);
+	padding-top: var(--space-12px);
+	border-top: 1px dashed var(--color-border-subtle);
+}
+
+.pf-maintenance-label {
+	font-size: var(--font-size-xs);
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--color-text-muted);
+	margin-right: var(--space-4px);
+}
+
+.plugin-settings .alert {
+	margin-top: var(--space-8px);
 	margin-bottom: 0;
 }
 
@@ -8505,6 +8644,12 @@ h3 {
 		padding: var(--space-8px) var(--space-8px);
 		font-size: var(--font-size-xs);
 	}
+
+	/* After the .pf-* base rules on purpose: same specificity, so the
+       later rule must live below them or the base wins. */
+	.pf-grid {
+		grid-template-columns: 1fr;
+	}
 }
 
 /* ── Translation Overview Page ─────────────────────────────── */
@@ -8980,7 +9125,10 @@ h3 {
 	margin-right: var(--space-4px);
 }
 
-.translation-filter-btn {
+/* Filter-Chip-Formalsprache: von der Übersetzungs-Matrix geteilt
+   (.translation-filter-btn + .plugin-filter-btn auf der Plugins-Seite). */
+.translation-filter-btn,
+.plugin-filter-btn {
 	padding: var(--space-4px) var(--space-12px);
 	font-size: var(--font-size-xs);
 	border-radius: var(--radius-sm);
@@ -8991,15 +9139,19 @@ h3 {
 	transition: all 0.15s ease;
 }
 
-.translation-filter-btn:hover {
+.translation-filter-btn:hover,
+.plugin-filter-btn:hover {
 	border-color: var(--color-primary);
 	color: var(--color-primary);
 }
 
-.translation-filter-btn.active {
+.translation-filter-btn.active,
+.plugin-filter-btn.active {
 	background: var(--color-primary);
 	border-color: var(--color-primary);
-	color: #fff;
+	/* Token statt #fff: Dark invertiert die Palette (primary weiss,
+	   --color-white dunkel) — ein Hardcode wäere hier weiss auf weiss. */
+	color: var(--color-white);
 }
 
 .translation-filter-btn[data-filter="outdated"].active {

@@ -1,0 +1,18 @@
+{
+  "context": "Preview-Install (Kopie des Snapshots + feat/panel-plugins-ux panel/js/app.js, panel/css/admin.css, site/translations/*.json), light, 1440px, Playwright computed styles",
+  "filterRow": {"display": "flex", "gap": "8px", "marginBottom": "16px"},
+  "chip": {"padding": "4px 12px", "fontSize": "11px", "radius": "4px", "pattern": "identisch zu .translation-filter-btn (shared selector)"},
+  "chipActiveLight": {"bg": "rgb(0,0,0)", "color": "rgb(255,255,255)"},
+  "chipActiveDark": {"bg": "rgb(255,255,255)", "color": "rgb(42,42,42)", "note": "Fix: color var(--color-white) statt #fff (war weiss auf weiss in dark, auch bei .translation-filter-btn)"},
+  "statusPill": {"padding": "0 8px", "lineHeight": "18px", "fontSize": "11px", "radius": "999px"},
+  "statusActive": {"bg": "#f0f9f2", "color": "#1b7a3d", "dot": "6x6 #1b7a3d"},
+  "deleteIconButton": {"w": 42, "h": 34, "ariaLabel": true, "confirm": "showConfirm bleibt"},
+  "settingsHint": {"fontSize": "11px", "gap": "4px", "position": "im Toggle-Button hinter Status-Pill"},
+  "description": {"maxWidth": "720px", "fontSize": "13px", "lineHeight": "19.5px"},
+  "inactiveCard": {"nameOpacity": "0.55", "versionOpacity": "0.55", "mechanism": "opacity (B/W-Palette hat keine Grau-Text-Tokens; Praezedenz .preset-chip.is-dup)"},
+  "activeCard": {"borderLeft": "3px solid #000"},
+  "order": ["Hello World", "Image Variants", "OpenWeather", "Password Gate", "SEO", "Server Stats", "Slideshow"],
+  "header": "Plugins (7) · 6 active · 1 inactive · CMS 1.2.0",
+  "mobile390": {"cardOverflows": 0, "bodyOverflow": false, "actionsWidth": 324, "cardWidth": 358},
+  "fragmentE17": {"pfSectionH3": "15px Geist 500", "pfGrid": "2 Spalten (421px + 421px)", "pfTitleInFragment": "absent (Dedupe-Regel)"}
+}
