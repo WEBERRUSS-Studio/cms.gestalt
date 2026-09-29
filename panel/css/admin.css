@@ -7515,6 +7515,10 @@ display: none;
 	font-size: var(--font-size-base);
 	margin: 0 0 var(--space-8px);
 	line-height: 1.5;
+	/* Lesemass: Description nicht ueber die volle Kartenbreite laufen lassen
+	   (7 Karten × 3-4 Zeilen Fluss = schwer scannbar). 720px = gleiches Mass
+	   wie .plugin-settings. */
+	max-width: 720px;
 }
 
 .plugin-meta {
@@ -7526,6 +7530,87 @@ display: none;
 	display: flex;
 	gap: var(--space-8px);
 	flex-shrink: 0;
+}
+
+/* ── Filterchips (Alle/Aktiv/Inaktiv) ──
+   Gleiche Formalsprache wie .translation-filter-btn (btn btn-sm + Chip),
+   damit Filter im ganzen Panel gleich aussehen und bedienbar sind. */
+.plugin-filter-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-8px);
+	margin-bottom: var(--space-16px);
+}
+
+/* .empty-state hat display:flex (L5070) — das ueberschreibt das hidden-
+   Attribut (gleiche Klasse von Fehlern wie .plugin-settings[hidden]). */
+.empty-state[hidden] {
+	display: none;
+}
+
+/* ── Status-Pill: Zustand beim Scannen erkennbar, nicht erst beim Lesen.
+   Aktiv = Success-Pill mit Punkt, Inaktiv = gedämpfte Neutral-Pill. */
+.plugin-status {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-4px);
+	padding: 0 var(--space-8px);
+	border-radius: 999px;
+	font-size: var(--font-size-xs);
+	line-height: 18px;
+	white-space: nowrap;
+}
+
+.plugin-status-active {
+	background: var(--color-success-bg);
+	color: var(--color-success);
+}
+
+.plugin-status-dot {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: var(--color-success);
+	flex-shrink: 0;
+}
+
+.plugin-status-inactive {
+	background: var(--color-bg-secondary);
+	color: var(--color-text-muted);
+}
+
+.plugin-status-warn {
+	background: var(--color-warning-bg);
+	color: var(--color-warning);
+}
+
+/* Inaktive Karten treten typografisch zurück — der Rahmen bleibt. Die
+   Palette ist streng S/W (alle Text-Tokens #000), deshalb Dezenz über
+   opacity wie bei .preset-chip.is-dup (0.55) — nicht über Farbe. */
+.plugin-card.plugin-inactive .plugin-name,
+.plugin-card.plugin-inactive .plugin-version {
+	opacity: 0.55;
+}
+
+/* Settings-Affordance: Chevron allein war zu leise — Label + Chevron
+   sagt explizit, dass die Karte Einstellungen aufklappt. */
+.plugin-settings-hint {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-4px);
+	margin-left: var(--space-8px);
+	font-size: var(--font-size-xs);
+	color: var(--color-text-muted);
+}
+
+/* Delete als Icon-Button: destruktive Aktion aus der Primaerreihe
+	herausgenommen. Gefahr signalisiert erst im Hover (Danger-Kontur) —
+
+der Confirm-Dialog bleibt die eigentliche Sicherung. */
+.plugin-delete-btn:hover {
+	color: var(--color-danger);
+	border-color: var(--color-danger);
+	background: var(--color-white);
 }
 
 /* ── Embedded plugin settings (the expanded card area) ──
@@ -8980,7 +9065,10 @@ h3 {
 	margin-right: var(--space-4px);
 }
 
-.translation-filter-btn {
+/* Filter-Chip-Formalsprache: von der Übersetzungs-Matrix geteilt
+   (.translation-filter-btn + .plugin-filter-btn auf der Plugins-Seite). */
+.translation-filter-btn,
+.plugin-filter-btn {
 	padding: var(--space-4px) var(--space-12px);
 	font-size: var(--font-size-xs);
 	border-radius: var(--radius-sm);
@@ -8991,12 +9079,14 @@ h3 {
 	transition: all 0.15s ease;
 }
 
-.translation-filter-btn:hover {
+.translation-filter-btn:hover,
+.plugin-filter-btn:hover {
 	border-color: var(--color-primary);
 	color: var(--color-primary);
 }
 
-.translation-filter-btn.active {
+.translation-filter-btn.active,
+.plugin-filter-btn.active {
 	background: var(--color-primary);
 	border-color: var(--color-primary);
 	color: #fff;
