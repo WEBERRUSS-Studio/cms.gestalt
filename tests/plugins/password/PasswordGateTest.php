@@ -394,6 +394,49 @@ class PasswordGateTest extends \PHPUnit\Framework\TestCase
         $this->assertStringContainsString('30 days', Gate::challengeHtml(pg_test_config(['session_minutes' => 43200]), false));
     }
 
+    /**
+     * The challenge page speaks the panel's design language — these values
+     * are the panel's own tokens from panel/css/admin.css, not a private
+     * style sheet. If the panel changes its language, this page must follow.
+     */
+    public function testChallengePageUsesPanelDesignLanguage(): void
+    {
+        $config = pg_test_config();
+        $html = Gate::challengeHtml($config, false);
+
+        // E1 type ladder (base 13px, floor 11px) + panel weights/families
+        $this->assertStringContainsString('--font-size-base: 13px', $html);
+        $this->assertStringContainsString('--font-size-xs: 11px', $html);
+        $this->assertStringContainsString('--font-size-heading-m: 22px', $html);
+        $this->assertStringContainsString('--font-weight: 300', $html);
+        $this->assertStringContainsString('font-weight: 500; letter-spacing: -0.01em', $html);
+
+        // The panel's strict B&W light palette + dark grays
+        $this->assertStringContainsString('--color-bg: #ffffff', $html);
+        $this->assertStringContainsString('--color-error: #c0392b', $html);
+        $this->assertStringContainsString('--color-bg: #1a1a1a', $html);
+        $this->assertStringContainsString('--color-error: #f87171', $html);
+
+        // The panel's login-box recipe: 1px border-dark, 8px radius, 400px
+        $this->assertStringContainsString('max-width: 400px', $html);
+        $this->assertStringContainsString('border-radius: var(--space-8px)', $html);
+
+        // Same-origin panel typefaces — no external requests, ever
+        $this->assertStringContainsString('panel/fonts/MartianMono-Light-latin.woff2', $html);
+        $this->assertStringContainsString('panel/fonts/Geist-Medium.woff2', $html);
+        $this->assertStringContainsString('font-display: swap', $html);
+        $this->assertStringNotContainsString('fonts.googleapis.com', $html);
+        $this->assertStringNotContainsString('unpkg.com', $html);
+
+        // The panel's touch + motion guards
+        $this->assertStringContainsString('min-height: 44px', $html);
+        $this->assertStringContainsString('prefers-reduced-motion', $html);
+
+        // The old private style is gone: no 2px borders, no uppercase labels
+        $this->assertStringNotContainsString('border: 2px', $html);
+        $this->assertStringNotContainsString('text-transform: uppercase', $html);
+    }
+
     // ── Session mechanics (real session, CLI-safe) ─────────────────────────
 
     public function testSessionRoundTripAndInvalidation(): void
