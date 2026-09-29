@@ -4317,8 +4317,10 @@ ${renderPageDeleteTranslationButton(page)}
 
 	window.bulkCopyUrls = () => {
 		const selected = window._selectedFiles || [];
-		const baseUrl = window.location.origin + window.location.pathname;
-		const urls = selected.map((f) => baseUrl + "uploads/" + f).join("\n");
+		// Project root as seen by the browser (window.BASE_URL is derived from
+		// location.pathname in the panel bootstrap — proxy-proof, decision 0005).
+		const baseUrl = window.location.origin + (window.BASE_URL || "");
+		const urls = selected.map((f) => baseUrl + "/uploads/" + f).join("\n");
 
 		navigator.clipboard
 			.writeText(urls)
