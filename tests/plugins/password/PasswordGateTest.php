@@ -49,6 +49,7 @@ class PasswordGateTest extends \PHPUnit\Framework\TestCase
     protected function tearDown(): void
     {
         unset($_SERVER['PHP_SELF']);
+        unset($_SERVER['REQUEST_URI']);
         if ($this->tmpDir !== null && is_dir($this->tmpDir)) {
             foreach ((array) glob($this->tmpDir . '/*') as $file) {
                 @unlink($file);
@@ -188,6 +189,61 @@ class PasswordGateTest extends \PHPUnit\Framework\TestCase
         $this->assertSame($expected, Gate::basePath());
     }
 
+    // ── Login action (client-relative, proxy-proof) ──────────────────────
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('loginActionProvider')]
+    public function testLoginActionIsClientRelative(string $phpSelf, string $requestUri, string $expected): void
+    {
+        $_SERVER['PHP_SELF'] = $phpSelf;
+        $_SERVER['REQUEST_URI'] = $requestUri;
+
+        $this->assertSame($expected, Gate::loginAction());
+    }
+
+    /**
+     * The same relative result must hold for the client no matter how long
+     * the backend subpath is — a common prefix never changes the relative
+     * path between two URLs.
+     *
+     * @return array<string, array{0: string, 1: string, 2: string}>
+     */
+    public static function loginActionProvider(): array
+    {
+        return [
+            'subpath, root document' =>
+                ['/weberruss.studio/www/index.php', '/weberruss.studio/www/', 'plugins/password/login.php'],
+            'subpath, root file document' =>
+                ['/weberruss.studio/www/about.php', '/weberruss.studio/www/about', 'plugins/password/login.php'],
+            'subpath, root file with query + fragment' =>
+                ['/weberruss.studio/www/index.php', '/weberruss.studio/www/about?x=1#top', 'plugins/password/login.php'],
+            'subpath, deep file document (front controller)' =>
+                ['/weberruss.studio/www/index.php', '/weberruss.studio/www/foo/bar', '../plugins/password/login.php'],
+            'subpath, deep dir document' =>
+                ['/weberruss.studio/www/index.php', '/weberruss.studio/www/foo/', '../plugins/password/login.php'],
+            'subpath, three-level document' =>
+                ['/weberruss.studio/www/index.php', '/weberruss.studio/www/a/b/c', '../../plugins/password/login.php'],
+            'shorter subpath, same document' =>
+                ['/site/index.php', '/site/foo/bar', '../plugins/password/login.php'],
+            'domain root, root document' =>
+                ['/index.php', '/', 'plugins/password/login.php'],
+            'domain root, file document' =>
+                ['/about.php', '/about', 'plugins/password/login.php'],
+            'missing server vars fall back to flat action' =>
+                ['', '', 'plugins/password/login.php'],
+        ];
+    }
+
+    public function testChallengeFormUsesClientRelativeAction(): void
+    {
+        $_SERVER['PHP_SELF'] = '/weberruss.studio/www/index.php';
+        $_SERVER['REQUEST_URI'] = '/weberruss.studio/www/about';
+
+        $html = Gate::challengeHtml(pg_test_config(), false);
+
+        $this->assertStringContainsString('action="plugins/password/login.php"', $html);
+        $this->assertStringNotContainsString('/weberruss.studio/www/plugins', $html);
+    }
+
     // ── Settings sanitizer ─────────────────────────────────────────────────
 
     public function testApplyFormStoresFreshHashAndKeepsOthers(): void
@@ -316,7 +372,7 @@ class PasswordGateTest extends \PHPUnit\Framework\TestCase
         $config = pg_test_config(['session_minutes' => 720]);
         $html = Gate::challengeHtml($config, false, 'csrf-token-123');
 
-        $this->assertStringContainsString('/plugins/password/login.php', $html);
+        $this->assertStringContainsString('plugins/password/login.php', $html);
         $this->assertStringContainsString('value="csrf-token-123"', $html);
         $this->assertStringNotContainsString('name="next"', $html);
         $this->assertStringNotContainsString('Wrong password', $html);
