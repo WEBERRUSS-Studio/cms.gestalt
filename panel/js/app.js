@@ -996,12 +996,15 @@
 				const thumbUrl = file.thumbnailUrl || null;
 				const hasThumb = file.hasThumbnail || false;
 				const fileUrl = file.url;
+				// Display URLs resolve against the panel's proxy-proof base;
+				// copyUrl and field insertion keep the portable file.url.
+				const fileSrc = fileDisplaySrc(fileUrl);
 
 				let thumbnailHtml = "";
 				if (thumbUrl && hasThumb) {
-					thumbnailHtml = `<img src="${escapeHtml(thumbUrl)}" alt="${escapeHtml(file.filename)}" loading="lazy">`;
+					thumbnailHtml = `<img src="${escapeHtml(fileDisplaySrc(thumbUrl))}" alt="${escapeHtml(file.filename)}" loading="lazy">`;
 				} else if (fileType === "image") {
-					thumbnailHtml = `<img src="${escapeHtml(fileUrl)}" alt="${escapeHtml(file.filename)}" loading="lazy">`;
+					thumbnailHtml = `<img src="${escapeHtml(fileSrc)}" alt="${escapeHtml(file.filename)}" loading="lazy">`;
 				} else {
 					thumbnailHtml = `<div class="file-icon">${getFileIcon(ext)}</div>`;
 				}
@@ -5413,6 +5416,22 @@ ${renderPageDeleteTranslationButton(page)}
 	 * @returns {string} HTML for the form field
 	 */
 	/**
+	 * Panel-safe display src for an uploads reference from the files API.
+	 * The API returns portable root-absolute paths ('/uploads/x.jpg'), which
+	 * only resolve when the install lives at the web root. Behind the
+	 * production proxy the project root is a subpath, so route the reference
+	 * through window.BASE_URL (derived proxy-proof from location.pathname,
+	 * decision 0005). Legacy BASE_URL-prefixed values and external URLs pass
+	 * through unchanged — the /uploads/ segment marks the portable part.
+	 */
+	function fileDisplaySrc(url) {
+		if (!url || typeof url !== "string") return url;
+		const uploadsAt = url.indexOf("/uploads/");
+		if (uploadsAt === -1) return url;
+		return (window.BASE_URL || "") + url.slice(uploadsAt);
+	}
+
+	/**
 	 * Resolve an image field value (URL, absolute path, or bare filename)
 	 * to a displayable src for preview thumbnails.
 	 */
@@ -8541,12 +8560,15 @@ ${renderPageDeleteTranslationButton(page)}
 			const thumbUrl = file.thumbnailUrl || null;
 			const hasThumb = file.hasThumbnail || false;
 			const fileUrl = file.url;
+			// Display through the proxy-proof base; selection stores the
+			// portable reference in the field.
+			const fileSrc = fileDisplaySrc(fileUrl);
 
 			let thumbnailHtml = "";
 			if (thumbUrl && hasThumb) {
-				thumbnailHtml = `<img src="${escapeHtml(thumbUrl)}" alt="${escapeHtml(file.filename)}" loading="lazy">`;
+				thumbnailHtml = `<img src="${escapeHtml(fileDisplaySrc(thumbUrl))}" alt="${escapeHtml(file.filename)}" loading="lazy">`;
 			} else if (fileType === "image") {
-				thumbnailHtml = `<img src="${escapeHtml(fileUrl)}" alt="${escapeHtml(file.filename)}" loading="lazy">`;
+				thumbnailHtml = `<img src="${escapeHtml(fileSrc)}" alt="${escapeHtml(file.filename)}" loading="lazy">`;
 			} else {
 				thumbnailHtml = `<div class="file-icon">${getFileIcon(ext)}</div>`;
 			}
@@ -9392,7 +9414,7 @@ ${renderPageDeleteTranslationButton(page)}
 														: ""
 												}
             <div class="lightbox-image-container">
-                <img src="${escapeHtml(item.url)}" alt="${escapeHtml(item.filename)}" id="lightbox-image">
+                <img src="${escapeHtml(fileDisplaySrc(item.url))}" alt="${escapeHtml(item.filename)}" id="lightbox-image">
             </div>
             <div class="lightbox-metadata">
                 <div class="lightbox-filename">${escapeHtml(item.filename)}</div>

@@ -192,7 +192,7 @@ if (move_uploaded_file($file['tmp_name'], $uploadDir . '/' . $newFilename)) {
             'originalName' => $file['name'],
             'size' => $file['size'],
             'mimeType' => $file['type'],
-            'url' => (defined('BASE_URL') ? BASE_URL : '') . '/uploads/' . ($subdir ? $subdir . '/' : '') . $newFilename
+            'url' => \gestalt\FileUrls::portable($subdir, $newFilename)
         ]
     ]);
 } else {
