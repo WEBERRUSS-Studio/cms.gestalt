@@ -1,0 +1,359 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Unit tests for the password gate engine.
+ *
+ * The engine is pure enough to test through its own seam: config goes in via
+ * useConfigForTests(), the gate decision via evaluate() with an explicit
+ * session bag, and persistence against a temp plugin directory. No HTTP, no
+ * site content, no router — the arming matrix, expiry, redirect
+ * sanitization and the settings sanitizer are all decided from these inputs.
+ */
+
+use PasswordGate\Gate;
+
+require_once __DIR__ . '/../../../plugins/password/lib/bootstrap.php';
+
+// One shared hash for the whole suite: Argon2id salts are random, so every
+// call to Auth::hash() would produce a different hash and "same password"
+// tests would compare different strings.
+if (!defined('PG_TEST_HASH')) {
+    define('PG_TEST_HASH', \gestalt\Auth::hash('gate-secret'));
+}
+
+/**
+ * @return array<string, mixed>
+ */
+function pg_test_config(array $overrides = []): array
+{
+    return array_replace_recursive(
+        password_gate_defaults(),
+        [
+            'password_hash' => \PG_TEST_HASH,
+        ],
+        $overrides
+    );
+}
+
+class PasswordGateTest extends \PHPUnit\Framework\TestCase
+{
+    private ?string $tmpDir = null;
+
+    protected function setUp(): void
+    {
+        Gate::reset();
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->tmpDir !== null && is_dir($this->tmpDir)) {
+            foreach ((array) glob($this->tmpDir . '/*') as $file) {
+                @unlink($file);
+            }
+            @rmdir($this->tmpDir);
+        }
+        Gate::reset();
+    }
+
+    // ── Config ─────────────────────────────────────────────────────────────
+
+    public function testDefaults(): void
+    {
+        $defaults = password_gate_defaults();
+
+        $this->assertTrue($defaults['enabled']);
+        $this->assertSame('', $defaults['password_hash']);
+        $this->assertSame(720, $defaults['session_minutes']);
+    }
+
+    public function testConfigOverrideIsReturnedVerbatim(): void
+    {
+        $config = pg_test_config(['enabled' => false]);
+        Gate::useConfigForTests($config);
+
+        $this->assertSame($config, Gate::config());
+    }
+
+    public function testFileConfigPersistsAndReadsBack(): void
+    {
+        $this->tmpDir = sys_get_temp_dir() . '/pg-config-' . uniqid();
+        mkdir($this->tmpDir);
+
+        Gate::boot($this->tmpDir);
+        Gate::useConfigForTests(null); // read through defaults + file + site config
+
+        $this->assertSame([], Gate::fileConfig());
+
+        $saved = Gate::saveConfig(['enabled' => false, 'password_hash' => 'x', 'session_minutes' => 60]);
+        $this->assertTrue($saved['ok']);
+
+        $fileConfig = Gate::fileConfig();
+        $this->assertFalse($fileConfig['enabled']);
+        $this->assertSame('x', $fileConfig['password_hash']);
+        $this->assertSame(60, $fileConfig['session_minutes']);
+    }
+
+    // ── Arming ─────────────────────────────────────────────────────────────
+
+    public function testArmedOnlyWhenEnabledAndPasswordSet(): void
+    {
+        $hash = pg_test_config()['password_hash'];
+
+        $this->assertTrue(Gate::isArmed(pg_test_config()));
+        $this->assertFalse(Gate::isArmed(pg_test_config(['enabled' => false])), 'disabled gate is not armed');
+        $this->assertFalse(Gate::isArmed(pg_test_config(['password_hash' => ''])), 'no hash is not armed');
+        $this->assertFalse(Gate::isArmed(pg_test_config(['enabled' => false, 'password_hash' => ''])));
+    }
+
+    // ── Gate decision ──────────────────────────────────────────────────────
+
+    public function testGateOffWinsOverAnySession(): void
+    {
+        $hash = pg_test_config()['password_hash'];
+        $session = [Gate::SESSION_KEY => ['hash' => $hash, 'exp' => time() + 3600]];
+
+        $this->assertSame('open', Gate::evaluate(pg_test_config(['enabled' => false]), $session));
+        $this->assertSame('open', Gate::evaluate(pg_test_config(['password_hash' => '']), $session));
+    }
+
+    public function testAuthedWhenHashAndExpiryMatch(): void
+    {
+        $hash = pg_test_config()['password_hash'];
+        $session = [Gate::SESSION_KEY => ['hash' => $hash, 'exp' => time() + 3600]];
+
+        $this->assertSame('authed', Gate::evaluate(pg_test_config(), $session));
+    }
+
+    public function testChallengeVariants(): void
+    {
+        $config = pg_test_config();
+        $hash = $config['password_hash'];
+
+        $this->assertSame('challenge', Gate::evaluate($config, []), 'no session at all');
+        $this->assertSame('challenge', Gate::evaluate($config, [Gate::SESSION_KEY => 'bogus']), 'bag is not an array');
+
+        $this->assertSame(
+            'challenge',
+            Gate::evaluate($config, [Gate::SESSION_KEY => ['hash' => $hash, 'exp' => time() - 1]]),
+            'expired is a challenge'
+        );
+        $this->assertSame(
+            'challenge',
+            Gate::evaluate($config, [Gate::SESSION_KEY => ['hash' => $hash . '-other', 'exp' => time() + 3600]]),
+            'a changed password logs every visitor out'
+        );
+        $this->assertSame(
+            'challenge',
+            Gate::evaluate($config, [Gate::SESSION_KEY => ['hash' => $hash, 'exp' => 'soon']]),
+            'non-integer expiry is a challenge'
+        );
+    }
+
+    // ── Redirect safety ────────────────────────────────────────────────────
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('nextProvider')]
+    public function testSanitizeNext(string $target, string $expected): void
+    {
+        $this->assertSame($expected, Gate::sanitizeNext($target));
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function nextProvider(): array
+    {
+        return [
+            'root' => ['/', '/'],
+            'simple path' => ['/about', '/about'],
+            'deep path' => ['/work/2026/some-page', '/work/2026/some-page'],
+            'with query' => ['/search?q=hello', '/search?q=hello'],
+            'encoded utf8' => ['/seite/%C3%A4rger', '/seite/%C3%A4rger'],
+            'empty becomes root' => ['', '/'],
+            'protocol-relative rejected' => ['//evil.example', '/'],
+            'protocol rejected' => ['https://evil.example/x', '/'],
+            'backslash rejected' => ['/\\evil.example', '/'],
+            'space rejected' => ['/a b', '/'],
+            'control char rejected' => ["/a\x01b", '/'],
+            'relative rejected' => ['about', '/'],
+            'second level double slash stays on site' => ['/a//b', '/a//b'],
+        ];
+    }
+
+    // ── Settings sanitizer ─────────────────────────────────────────────────
+
+    public function testApplyFormStoresFreshHashAndKeepsOthers(): void
+    {
+        $current = pg_test_config();
+        [$clean, $errors] = password_gate_apply_form(['password' => 'brand-new-secret'], $current);
+
+        $this->assertSame([], $errors);
+        $this->assertNotSame($current['password_hash'], $clean['password_hash']);
+        $this->assertStringStartsWith('$argon2id$', $clean['password_hash']);
+        $this->assertTrue(password_verify('brand-new-secret', $clean['password_hash']));
+        $this->assertFalse(password_verify('gate-secret', $clean['password_hash']));
+        // untouched keys survive
+        $this->assertSame($current['enabled'], $clean['enabled']);
+        $this->assertSame($current['session_minutes'], $clean['session_minutes']);
+    }
+
+    public function testApplyFormKeepsCurrentPasswordWhenEmpty(): void
+    {
+        $current = pg_test_config();
+        [$clean, $errors] = password_gate_apply_form(['password' => ''], $current);
+
+        $this->assertSame([], $errors);
+        $this->assertSame($current['password_hash'], $clean['password_hash']);
+    }
+
+    public function testApplyFormRejectsOversizedPassword(): void
+    {
+        [, $errors] = password_gate_apply_form(['password' => str_repeat('a', Gate::MAX_PASSWORD_LENGTH + 1)], pg_test_config());
+
+        $this->assertCount(1, $errors);
+        $this->assertStringContainsString('too long', $errors[0]);
+    }
+
+    public function testApplyFormAcceptsMaxLengthPassword(): void
+    {
+        [$clean, $errors] = password_gate_apply_form(['password' => str_repeat('a', Gate::MAX_PASSWORD_LENGTH)], pg_test_config());
+
+        $this->assertSame([], $errors);
+        $this->assertTrue(password_verify(str_repeat('a', Gate::MAX_PASSWORD_LENGTH), $clean['password_hash']));
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('sessionMinutesProvider')]
+    public function testApplyFormSessionMinutesBoundaries($raw, bool $expectedOk): void
+    {
+        [, $errors] = password_gate_apply_form(['session_minutes' => $raw], pg_test_config());
+
+        $this->assertSame(!$expectedOk, $errors !== [], "minutes=" . var_export($raw, true));
+    }
+
+    /**
+     * @return array<string, array{0: mixed, 1: bool}>
+     */
+    public static function sessionMinutesProvider(): array
+    {
+        return [
+            'below minimum' => [14, false],
+            'at minimum' => [15, true],
+            'middle' => [720, true],
+            'at maximum' => [Gate::MAX_SESSION_MINUTES, true],
+            'above maximum' => [Gate::MAX_SESSION_MINUTES + 1, false],
+            'garbage becomes zero' => ['abc', false],
+        ];
+    }
+
+    public function testApplyFormEnabledCoercion(): void
+    {
+        foreach ([['1', true], [1, true], [true, true]] as [$raw, $expected]) {
+            [$clean] = password_gate_apply_form(['enabled' => $raw], pg_test_config());
+            $this->assertTrue($clean['enabled'], "raw=" . var_export($raw, true));
+        }
+        foreach ([['0', false], [0, false], [false, false], ['off', true]] as [$raw, $expected]) {
+            [$clean] = password_gate_apply_form(['enabled' => $raw], pg_test_config());
+            $this->assertSame($expected, $clean['enabled'], "raw=" . var_export($raw, true));
+        }
+    }
+
+    public function testUpdateConfigPersistsAndReportsChanged(): void
+    {
+        $this->tmpDir = sys_get_temp_dir() . '/pg-update-' . uniqid();
+        mkdir($this->tmpDir);
+        file_put_contents(
+            $this->tmpDir . '/config.json',
+            json_encode(pg_test_config())
+        );
+
+        Gate::boot($this->tmpDir);
+        Gate::useConfigForTests(null);
+        $before = Gate::config();
+
+        $result = Gate::updateConfig(['session_minutes' => '45', 'enabled' => '1']);
+
+        $this->assertTrue($result['ok']);
+        $this->assertTrue($result['config']['enabled']);
+        $this->assertSame(45, $result['config']['session_minutes']);
+        $this->assertContains('session_minutes', $result['changed']);
+        $this->assertNotContains('password_hash', $result['changed']);
+        $this->assertSame(45, (int) Gate::fileConfig()['session_minutes']);
+
+        // the hash round-tripped untouched through the persist
+        $this->assertSame($before['password_hash'], Gate::fileConfig()['password_hash']);
+    }
+
+    public function testUpdateConfigRejectsBadInputWithoutWriting(): void
+    {
+        $this->tmpDir = sys_get_temp_dir() . '/pg-reject-' . uniqid();
+        mkdir($this->tmpDir);
+        $original = json_encode(pg_test_config());
+        file_put_contents($this->tmpDir . '/config.json', $original);
+
+        Gate::boot($this->tmpDir);
+        Gate::useConfigForTests(null);
+
+        $result = Gate::updateConfig(['session_minutes' => '3']);
+
+        $this->assertFalse($result['ok']);
+        $this->assertCount(1, $result['errors']);
+        $this->assertSame([], $result['changed']);
+        $this->assertSame($original, file_get_contents($this->tmpDir . '/config.json'), 'rejected input must not touch the file');
+    }
+
+    // ── Challenge page ─────────────────────────────────────────────────────
+
+    public function testChallengePageRendersFormAndEscapes(): void
+    {
+        $config = pg_test_config(['session_minutes' => 720]);
+        $malicious = '/about"><script>alert(1)</script>';
+        $html = Gate::challengeHtml($config, $malicious, false, 'csrf-token-123');
+
+        $this->assertStringContainsString('/plugins/password/login.php', $html);
+        $this->assertStringContainsString('value="csrf-token-123"', $html);
+        $this->assertStringContainsString('value="/about&quot;&gt;&lt;script&gt;', $html);
+        $this->assertStringNotContainsString('Wrong password', $html);
+        $this->assertStringContainsString('12 hours', $html);
+    }
+
+    public function testChallengePageShowsErrorOnlyOnFlag(): void
+    {
+        $config = pg_test_config();
+
+        $this->assertStringContainsString('Wrong password — try again.', Gate::challengeHtml($config, '/', true));
+        $this->assertStringNotContainsString('Wrong password', Gate::challengeHtml($config, '/', false));
+    }
+
+    public function testChallengePageUnlockTimeFormatting(): void
+    {
+        $this->assertStringContainsString('45 minutes', Gate::challengeHtml(pg_test_config(['session_minutes' => 45]), '/', false));
+        $this->assertStringContainsString('1 hour', Gate::challengeHtml(pg_test_config(['session_minutes' => 60]), '/', false));
+        $this->assertStringContainsString('30 days', Gate::challengeHtml(pg_test_config(['session_minutes' => 43200]), '/', false));
+    }
+
+    // ── Session mechanics (real session, CLI-safe) ─────────────────────────
+
+    public function testSessionRoundTripAndInvalidation(): void
+    {
+        if (session_status() !== \PHP_SESSION_NONE) {
+            session_abort();
+        }
+        session_name('pg_test_session');
+        session_id('pg' . bin2hex(random_bytes(8)));
+        session_start();
+
+        $config = pg_test_config();
+        $this->assertSame('challenge', Gate::evaluate($config, $_SESSION));
+
+        Gate::markAuthenticated($config);
+        $this->assertSame('authed', Gate::evaluate($config, $_SESSION));
+        $this->assertTrue(Gate::sessionAuthed($config));
+
+        Gate::invalidate();
+        $this->assertSame('challenge', Gate::evaluate($config, $_SESSION));
+        $this->assertFalse(Gate::sessionAuthed($config));
+
+        session_write_close();
+    }
+}
