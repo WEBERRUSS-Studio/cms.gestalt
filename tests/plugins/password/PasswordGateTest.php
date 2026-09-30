@@ -51,9 +51,10 @@ class PasswordGateTest extends \PHPUnit\Framework\TestCase
         unset($_SERVER['PHP_SELF']);
         unset($_SERVER['REQUEST_URI']);
         if ($this->tmpDir !== null && is_dir($this->tmpDir)) {
-            foreach ((array) glob($this->tmpDir . '/*') as $file) {
+            foreach ((array) glob($this->tmpDir . '/{*,*/*}') as $file) {
                 @unlink($file);
             }
+            @rmdir($this->tmpDir . '/runtime');
             @rmdir($this->tmpDir);
         }
         Gate::reset();
@@ -78,23 +79,53 @@ class PasswordGateTest extends \PHPUnit\Framework\TestCase
         $this->assertSame($config, Gate::config());
     }
 
-    public function testFileConfigPersistsAndReadsBack(): void
+    public function testRuntimeConfigPersistsAndReadsBack(): void
     {
         $this->tmpDir = sys_get_temp_dir() . '/pg-config-' . uniqid();
         mkdir($this->tmpDir);
 
         Gate::boot($this->tmpDir);
-        Gate::useConfigForTests(null); // read through defaults + file + site config
+        Gate::useConfigForTests(null); // read through defaults + file + runtime + site config
 
-        $this->assertSame([], Gate::fileConfig());
+        $this->assertSame([], Gate::runtimeConfig());
 
         $saved = Gate::saveConfig(['enabled' => false, 'password_hash' => 'x', 'session_minutes' => 60]);
         $this->assertTrue($saved['ok']);
 
-        $fileConfig = Gate::fileConfig();
-        $this->assertFalse($fileConfig['enabled']);
-        $this->assertSame('x', $fileConfig['password_hash']);
-        $this->assertSame(60, $fileConfig['session_minutes']);
+        $runtime = Gate::runtimeConfig();
+        $this->assertFalse($runtime['enabled']);
+        $this->assertSame('x', $runtime['password_hash']);
+        $this->assertSame(60, $runtime['session_minutes']);
+        $this->assertFalse(
+            is_file($this->tmpDir . '/config.json'),
+            'a save must never write into the committed config.json'
+        );
+    }
+
+    public function testRuntimeStateWinsOverTheCommittedFile(): void
+    {
+        $this->tmpDir = sys_get_temp_dir() . '/pg-runtime-' . uniqid();
+        mkdir($this->tmpDir);
+        mkdir($this->tmpDir . '/runtime');
+        file_put_contents(
+            $this->tmpDir . '/config.json',
+            json_encode(pg_test_config(['session_minutes' => 60]))
+        );
+        file_put_contents(
+            $this->tmpDir . '/runtime/config.json',
+            json_encode(['session_minutes' => 90])
+        );
+
+        Gate::boot($this->tmpDir);
+        Gate::useConfigForTests(null);
+
+        $this->assertSame(60, Gate::fileConfig()['session_minutes']);
+        $this->assertSame(90, Gate::runtimeConfig()['session_minutes']);
+        $this->assertSame(
+            90,
+            Gate::config()['session_minutes'],
+            'machine-local state wins over the committed file'
+        );
     }
 
     // ── Arming ─────────────────────────────────────────────────────────────
@@ -341,10 +372,18 @@ class PasswordGateTest extends \PHPUnit\Framework\TestCase
         $this->assertSame(45, $result['config']['session_minutes']);
         $this->assertContains('session_minutes', $result['changed']);
         $this->assertNotContains('password_hash', $result['changed']);
-        $this->assertSame(45, (int) Gate::fileConfig()['session_minutes']);
+        $this->assertSame(45, (int) Gate::runtimeConfig()['session_minutes']);
+
+        // the committed file keeps its committed content: persisted state is
+        // machine-local, so a save must not touch the tracked file
+        $this->assertSame(
+            json_encode(pg_test_config()),
+            file_get_contents($this->tmpDir . '/config.json'),
+            'a save must not rewrite the committed config.json'
+        );
 
         // the hash round-tripped untouched through the persist
-        $this->assertSame($before['password_hash'], Gate::fileConfig()['password_hash']);
+        $this->assertSame($before['password_hash'], Gate::runtimeConfig()['password_hash']);
     }
 
     public function testUpdateConfigRejectsBadInputWithoutWriting(): void
@@ -363,6 +402,10 @@ class PasswordGateTest extends \PHPUnit\Framework\TestCase
         $this->assertCount(1, $result['errors']);
         $this->assertSame([], $result['changed']);
         $this->assertSame($original, file_get_contents($this->tmpDir . '/config.json'), 'rejected input must not touch the file');
+        $this->assertFalse(
+            is_file($this->tmpDir . '/runtime/config.json'),
+            'rejected input must not write runtime state either'
+        );
     }
 
     // ── Challenge page ─────────────────────────────────────────────────────

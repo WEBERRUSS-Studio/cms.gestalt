@@ -80,6 +80,7 @@ docker-compose.override.yml
 # Per-install plugin state (activation flags, per-user overrides) — never commit
 plugins/.settings.json
 .data/
+plugins/*/runtime/
 
 # Test artifacts
 .phpunit.result.cache
