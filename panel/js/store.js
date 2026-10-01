@@ -278,13 +278,13 @@ class Store {
 		}
 	}
 
-	async deleteFile(filename) {
+	async deleteFile(filename, subdir = "") {
 		this.update({ loading: true, error: null });
 
 		try {
-			const res = await api.deleteFile(filename);
+			const res = await api.deleteFile(filename, subdir);
 			if (res.success) {
-				await this.loadFiles();
+				await this.loadFiles(subdir);
 				this.set("loading", false);
 				return res;
 			}
@@ -296,13 +296,13 @@ class Store {
 		}
 	}
 
-	async renameFile(oldName, newName) {
+	async renameFile(oldName, newName, subdir = "") {
 		this.update({ loading: true, error: null });
 
 		try {
-			const res = await api.renameFile(oldName, newName);
+			const res = await api.renameFile(oldName, newName, subdir);
 			if (res.success) {
-				await this.loadFiles();
+				await this.loadFiles(subdir);
 				this.set("loading", false);
 				return res;
 			}

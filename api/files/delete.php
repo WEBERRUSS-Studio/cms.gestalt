@@ -20,6 +20,7 @@ use gestalt\PathValidator;
 use gestalt\PluginManager;
 use gestalt\RateLimiter;
 use gestalt\Request;
+use gestalt\Sanitizer;
 
 // Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
@@ -58,8 +59,12 @@ if (!$fileCheck['valid']) {
 }
 $safeFilename = $fileCheck['sanitizedFilename'];
 
+// Optional subdirectory: files may live in uploads/<subdir>/, the panel
+// sends the directory it is currently viewing.
+$subdir = trim(Sanitizer::string($request->post('_subdir', ''), 255), '/');
+
 // Use pathvalidator for full path validation
-$pathCheck = PathValidator::safeFilePath(UPLOADS_DIR, $safeFilename);
+$pathCheck = PathValidator::safeSubdirPath(UPLOADS_DIR, $subdir, $safeFilename);
 if (!$pathCheck['valid']) {
     throw new \Exception($pathCheck['message']);
 }
