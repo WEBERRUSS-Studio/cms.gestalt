@@ -68,6 +68,42 @@ the core process in `AGENTS.md`. Design implementation is frontend work.
 
 ## Workflow
 
+### 0. Penpot-MCP: Daten schrittweise abfragen (Kontextschutz)
+
+**Regel: Wenn du Daten über den Penpot-MCP-Server abfragst, fordere Daten
+schrittweise an. Analysiere erst die Struktur (z. B. Seiten-Liste), bevor du
+tiefere JSON-Objekte abrufst.**
+
+Warum: ein Aufruf, der den ganzen Board-Baum auf einmal zurückgibt, bläst den
+Kontext auf (Formen × Fills × Strokes × Shadows × Typografie × Kinder) und
+verdrängt den Rest der Aufgabe. Der Schaden ist dann nicht die Messung, sondern
+der verlorene Kontext — und die Antwort ist ein Abbruch, nicht ein Ungenauigkeits-
+Problem. Ein 200-Formen-Dump ist außerdem ärmer als eine gezielte Messung: er
+enthält Ghost-Shapes, die man erst im zweiten Schritt wegfiltert.
+
+Stufen — jede Stufe ist billig und liefert die Selektoren für die nächste:
+
+1. **Seiten** — Seitenliste: Name + id.
+2. **Boards** — Boards der Ziel-Seite: Name + id + `w`/`h` (nur diese vier Felder).
+3. **Direkte Kinder** — Top-Level-Gruppen des Boards: Name + bbox + Kind + `visible`.
+4. **Absteigen** — nur die Gruppe, die du gerade brauchst, eine Ebene tiefer.
+5. **Blattwerte** — erst jetzt Fills, Strokes, Shadows, Radien, Typografie: pro
+   Form bzw. pro Form-Gruppe, nie für den ganzen Baum.
+
+Praxis im `execute_code`-Tool:
+
+- **Projizieren statt zurückgeben:** `map`/`filter` auf die benötigten Felder,
+  bevor etwas zurückgegeben wird. Nie das Shape-Objekt selbst serialisieren —
+  `JSON.stringify(shape)` zieht den ganzen Subtree mit.
+- **Aggregieren in JS**, nicht im Kopf: Anzahl, Min/Max, Gruppierung
+  (`shapes.length`, `Math.round(sh.x)`, `Object.keys(byName)`).
+- **In Chargen arbeiten** (~20 Formen pro Aufruf) und Zwischenstände als kompakte
+  Tabelle ausgeben: eine Zeile pro Form, Spalten = x · y · w · h · Typ.
+- **Was man nur *sehen* will, ist ein Export-PNG** + Ink-Analyse — ein Bild kostet
+  weniger Präzision als ein Formen-Dump und zeigt Ghost-/Draft-Shapes sofort.
+- **Ergebnisse zwischenparken**, nicht im Gedächtnis halten: Messwerte in eine
+  lokale Tabelle/JSON-Datei schreiben und daraus weiterarbeiten.
+
 ### 1. Identify the SOT board
 
 The board lives on the **DRAFT** page of the Penpot file (board names like
