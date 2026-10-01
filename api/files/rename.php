@@ -62,14 +62,17 @@ try {
     }
     $safeNewName = $newCheck['sanitizedFilename'];
 
-    // Build safe paths
-    $oldPathCheck = PathValidator::safeFilePath(UPLOADS_DIR, $safeOldName);
+    // Build safe paths — inside the optional subdirectory the panel is
+    // currently viewing (old and new name always stay in the same folder).
+    $subdir = trim(Sanitizer::string($request->post('subdir', ''), 255), '/');
+
+    $oldPathCheck = PathValidator::safeSubdirPath(UPLOADS_DIR, $subdir, $safeOldName);
     if (!$oldPathCheck['valid']) {
         throw new \Exception($oldPathCheck['message']);
     }
     $oldPath = $oldPathCheck['path'];
 
-    $newPathCheck = PathValidator::safeFilePath(UPLOADS_DIR, $safeNewName);
+    $newPathCheck = PathValidator::safeSubdirPath(UPLOADS_DIR, $subdir, $safeNewName);
     if (!$newPathCheck['valid']) {
         throw new \Exception($newPathCheck['message']);
     }

@@ -415,4 +415,53 @@ class PathValidator
             'path'  => $fullPath,
         ];
     }
+
+    /**
+     * Get a safe file path INSIDE a subdirectory of the base directory.
+     *
+     * Files live in uploads/<subdir>/, but file endpoints resolve names
+     * against the uploads root — the panel sends the current subdir along
+     * and this validator makes sure it cannot escape the base directory
+     * (same character rules as the listing endpoint, realpath containment
+     * for the resolved target).
+     *
+     * @param string $baseDir The base directory (e.g. UPLOADS_DIR).
+     * @param string $subdir  Optional subdirectory relative to $baseDir.
+     * @param string $filename The filename (basename only).
+     * @return array{valid: bool, message?: string, path?: string, subdir?: string}
+     */
+    public static function safeSubdirPath(string $baseDir, string $subdir, string $filename): array
+    {
+        $subdir = trim($subdir, '/');
+        if ($subdir !== '' && !preg_match('/^[a-zA-Z0-9_-]+(\\/[a-zA-Z0-9_-]+)*$/', $subdir)) {
+            return ['valid' => false, 'message' => 'Invalid directory name.'];
+        }
+
+        $fileCheck = self::validateFilename($filename);
+        if (!$fileCheck['valid']) {
+            return $fileCheck;
+        }
+        $safeFile = $fileCheck['sanitizedFilename'];
+
+        $resolvedBase = realpath($baseDir);
+        if ($resolvedBase === false) {
+            return ['valid' => false, 'message' => 'Base directory could not be resolved.'];
+        }
+
+        $target = $subdir === '' ? $resolvedBase : $resolvedBase . '/' . $subdir;
+        $realTarget = realpath($target);
+        if (
+            $realTarget === false
+            || ($realTarget !== $resolvedBase
+                && strpos($realTarget, $resolvedBase . DIRECTORY_SEPARATOR) !== 0)
+        ) {
+            return ['valid' => false, 'message' => 'Directory is outside the allowed root.'];
+        }
+
+        return [
+            'valid' => true,
+            'path'  => rtrim($realTarget, '/\\') . '/' . $safeFile,
+            'subdir' => $subdir,
+        ];
+    }
 }

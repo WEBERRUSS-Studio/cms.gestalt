@@ -49,19 +49,31 @@ class Router {
 	}
 
 	async handleRoute() {
-		const path = this.getCurrentPath();
+		const raw = this.getCurrentPath();
 
-		if (path === this.currentPath) {
+		if (raw === this.currentPath) {
 			return;
 		}
 
-		this.currentPath = path;
+		this.currentPath = raw;
+
+		// A route path may carry a query string (e.g. "/files?subdir=work") —
+		// it takes part in the "did the route change" check above, but the
+		// regexes are matched against the bare path only. Query values are
+		// merged into the params object: "/files?subdir=work" reaches the
+		// "/files" handler as { subdir: "work" }.
+		const qIndex = raw.indexOf("?");
+		const path = qIndex === -1 ? raw : raw.slice(0, qIndex);
+		const query = qIndex === -1 ? "" : raw.slice(qIndex + 1);
 
 		for (const route of this.routes) {
 			const match = path.match(route.regex);
 			if (match) {
 				try {
-					await route.handler(match.groups || {});
+					await route.handler({
+						...(match.groups || {}),
+						...Object.fromEntries(new URLSearchParams(query)),
+					});
 					// Move focus to content area for keyboard/screen-reader users
 					const contentArea = document.getElementById("content-area");
 					if (
