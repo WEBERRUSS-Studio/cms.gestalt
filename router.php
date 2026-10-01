@@ -12,7 +12,7 @@ $uri = $_SERVER['DOCUMENT_ROOT'] . $url;
 // Serve static files directly (only if file exists and is in the same directory as index.php)
 if (is_file($uri)) {
     $ext = strtolower(pathinfo($uri, PATHINFO_EXTENSION));
-    $staticExts = ['css','js','png','jpg','jpeg','gif','svg','ico','webp','woff','woff2','ttf','map','html','xml','json','txt','woff2'];
+    $staticExts = ['css','js','png','jpg','jpeg','gif','svg','ico','webp','avif','woff','woff2','ttf','map','html','xml','json','txt'];
     if (in_array($ext, $staticExts, true)) {
         return false;
     }

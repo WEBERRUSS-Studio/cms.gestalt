@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **Dev router cannot serve AVIF** (`router.php`): `$staticExts` listed `webp` but not `avif`, so every `.avif` file — including the derivative ladder the image-variants plugin generates — was handed to `index.php` and answered 404 under `php -S`. Measured against the weberruss.studio snapshot: `site/assets/studio/studio-virtual-1440w.avif` (126 490 B on disk) → **404**, its `.webp` sibling → 200; with `avif` in the list all four AVIF test files return **200** with their exact byte counts and `/studio` still renders 200. Any host that runs this router silently loses AVIF for clients that prefer it. The list also carried `woff2` twice — the duplicate is gone.
+
 - **Panel „Files“ view: images resolve proxy-proof** (`core/files/file-urls.php`, `api/files/index.php`, `api/files/upload.php`, `panel/js/app.js`): the files API emitted BASE_URL-prefixed upload URLs, which the browser doubled behind the production proxy (`https://weberruss.studio/weberruss.studio/www/uploads/…` → 401) — the Files grid, media picker and lightbox showed no images in production while dev (where BASE_URL equals the real URL path) looked fine. The API now returns portable root-absolute references (`/uploads/…`, symmetric with `portableUploadPaths()`) via the new `FileUrls::portable()`, and the panel routes display references through `window.BASE_URL` (derived proxy-proof from `location.pathname`, Decision 0005) at the grid, picker and lightbox; copy-URL and field insertion keep the portable reference. Covered by `FileUrlsTest` (3).
 
 ### Added
