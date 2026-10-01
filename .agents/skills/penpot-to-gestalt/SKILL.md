@@ -6,7 +6,10 @@ description: >-
   (never estimated), content flows through fields/variables instead of hardcoded
   values, CSS uses design tokens where they exist, and the result is verified by
   rendering + pixel-diff against the board export. Use when a Penpot board should
-  become a new template, collection, snippet or page in this repository.
+  become a new template, collection, component or page in this repository.
+  Structure decisions (page vs. collection vs. globals, blueprint, field types,
+  link fields) are owned by the gestalt-template skill; this skill owns measured
+  design values, the spacing ladder and the proof.
 ---
 
 # Penpot → gestalt: Design Implementation
@@ -15,11 +18,19 @@ Turn a Penpot board into working CMS code in `cms.gestalt`, with Penpot as the
 single source of truth (SOT). This skill standardizes the whole pipeline:
 spec extraction → architecture mapping → implementation → measurement → docs.
 
+> **Verifiziert gegen:** Core `eedaf77` (main, 2026-10-01) · Site-Snapshot
+> `weberruss.studio@4937094`. Das ist ein Drift-Marker: ohne ihn gilt der Skill
+> als potenziell alt (Nachweis eines solchen Drifts:
+> `.agent/audits/2026-10-01-skill-drift-penpot-to-gestalt.md`).
+> **Struktur-Ebene** (Seite vs. Collection vs. globals, Blueprint, Feldtypen,
+> Link-Felder, i18n) gehört zu [`gestalt-template`](../gestalt-template/SKILL.md)
+> und wird hier nicht dupliziert — Querverweis statt Kopie.
+
 ## When to use
 
 - A Penpot board represents a new **detail page type** (e.g. an essay/entry page).
 - A board represents a **collection list page** or a new site section.
-- A component in the board should become a shared **snippet**.
+- A component in the board should become a shared **component (Part)**.
 - An existing template must be re-aligned to an updated board (SOT drift).
 
 Do **not** use this for core engine changes (routing, panel, API) — those follow
@@ -30,8 +41,8 @@ the core process in `AGENTS.md`. Design implementation is frontend work.
 | Phase | Role | Output |
 | --- | --- | --- |
 | 1. Spec | **Spec reader** | Measured board values (geometry, typography, gaps) — never estimates |
-| 2. Mapping | **CMS architect** | Which design element maps to which CMS construct (field / block / snippet / template / CSS) |
-| 3. Build | **Frontend engineer** | Templates, snippets, CSS — variables over hardcoded values |
+| 2. Mapping | **CMS architect** | Which design element maps to which CMS construct (field / block / component / template / CSS) |
+| 3. Build | **Frontend engineer** | Templates, components, CSS — variables over hardcoded values, spacing on the ladder |
 | 4. Proof | **QA measurer** | Rendered diff vs. board, console state, audit doc |
 
 ## cms.gestalt architecture map — what goes where
@@ -44,10 +55,13 @@ the core process in `AGENTS.md`. Design implementation is frontend work.
 | Collection config | `content/collections/<name>/_config.yml` — field definitions + `entryTemplate:` |
 | Entry files | `content/collections/<name>/<slug>.md` — flat `=== field` sections (not YAML frontmatter); `slug` derives from the filename; `status: draft` hides an entry |
 | Templates | `site/templates/*.php` — one per page/entry type |
-| Shared parts | `site/snippets/*.php` — rendered via `snippet('name', $data, true)`, which merges `$data` into the template scope; **components are snippets with scope variables, templates are the wrong abstraction for reusable parts** |
-| Asset URLs | `url('path')` — root-relative, `BASE_URL`-aware. **Every** `<link>`/`<img>`/`<script>` goes through `url()`; a relative path silently breaks on nested routes (`/collection/slug` + `site/css/x.css` → 404) |
-| Content rendering | `Str::markdown()` (`core/utils/str.php`) — headings, lists, bold/italic/strike/code/links/images; **no blockquote support** (core change territory) |
-| Blocks | `site/snippets/blocks.php`: `snippet('blocks', ['blocks' => $json])` renders `heading` / `text` / `image` / `quote` / `code` / `divider`; `hasBlocks($blocks)` guards the markdown fallback (the panel stores an empty editor as `"[]"`, which is truthy) |
+| Shared parts | `site/components/*.php` — rendered via `component('name', $data, true)` (`SITE_COMPONENTS_DIR`). The renderer scope carries page/site/locale only: **template locals are not inherited**, so every value a part needs arrives in `$data`. **Components are parts with scope variables; a template is the wrong abstraction for a reusable part** (E19/E25 renamed snippet → part → component) |
+| Page blueprint | `content/<page>/_fields.yml` — `fields:` map; panel editor `api/pages/blueprint.php` (permission `page.blueprint`, restricted type subset) |
+| Collection blueprint | `content/collections/<name>/_config.yml` — `blueprint: fields:` + `template:` + `entryTemplate:`; `_fields.yml` wins when both exist |
+| Globals | `content/collections/<name>/_config.yml` with `type: globals` — read with `globals($col, $field, $default)` (never throws) |
+| Asset URLs | **Core/generic:** `url('path')` / `asset('path')` — root-relative, `BASE_URL`-aware; **every** `<link>`/`<img>`/`<script>` goes through it (a relative path silently 404s on nested routes: `/collection/slug` + `site/css/x.css`). **Site snapshot (weberruss.studio):** `studio_url()` / `studio_asset()` — **relative**, Decision 0005 (the prod proxy maps `/weberruss.studio/*` → `/www/*` and would double a root-relative path). Never both systems in one repo |
+| Content rendering | `Str::markdown()` (`core/utils/str.php`) — headings, `- ` lists, bold/italic/strike/code/links/images; **no blockquote, no tables, no nested lists** (core change territory). Fires the `content.markdown` hook (plugin entry point, e.g. image derivatives) |
+| Blocks | `site/components/blocks.php`: `component('blocks', ['blocks' => $json])` renders `heading` / `text` / `image` / `quote` / `code` / `divider`; `hasBlocks($blocks)` guards the markdown fallback (the panel stores an empty editor as `"[]"`, which is truthy) |
 | CSS | Single design system: `style.css` + `site/**/*.css`; tokens on `:root`; dark mode via `html.dark` + inverted tokens |
 | Docs | `docs/features/` (spec + acceptance), `docs/audits/` (measured is-state), `docs/decisions/`, `docs/process/` — docs in German (umlauts allowed) |
 | Code comments | **English, ASCII only** (new rule; existing German comments stay until the file is touched again) |
@@ -119,9 +133,11 @@ Rules:
 For every board element, decide the CMS construct (in this order of preference):
 
 1. **Entry/page field** — the text varies per entry (title, lead, byline, date).
-2. **Block** — ordered, mixed content (text/quote/image) → `blocks` JSON field
-   + `blocks` snippet (covers what `Str::markdown` cannot, e.g. pull quotes).
-3. **Snippet** — a repeated structural unit (header, footer, meta row).
+2. **Block** — ordered, mixed content (text/quote/image) → `blocks` field
+   + `component('blocks', …)` (covers what `Str::markdown` cannot: pull quotes,
+   tables, nested lists).
+3. **Component (Part)** — a repeated structural unit (header, footer, meta row,
+   tile row) in `site/components/`, rendered with `component($name, $data)`.
 4. **Template** — the page skeleton that composes the above.
 5. **CSS** — everything that is pure presentation.
 
@@ -140,13 +156,16 @@ Binding rule for this repository:
   numbers.
 - **CSS uses design tokens where a matching token exists**
   (`--t-display`, `--t-mono*`, `--gutter`, `--f-display`, …).
+- **Numbers are variables first, literals last** — see § Spacing-Ladder.
 - **SOT literals are allowed only where no token fits** (a measured gap, a
   board-specific letter-spacing, a calibrated value). Every such literal carries
   an inline comment with the measured value and its derivation, e.g.
   `/* SOT: meta end 428 -> author 451 = 23 */`.
-- Shared structural values live in **snippet scope variables** (the
-  `footer-studio` / `header-studio` pattern): the snippet has design defaults,
-  the template overrides.
+- Shared structural values live in **component scope variables** (the
+  `footer-studio` / `header-studio` pattern): the component has measured design
+  defaults, the template overrides them through `$data`. A component that reads a
+  globals/page field must have that field in the blueprint — a code fallback is a
+  design value, never a substitute for a field (case `f_legal`).
 
 Additional implementation conventions:
 
@@ -157,10 +176,16 @@ Additional implementation conventions:
   browsers and the verification renders cache aggressively; render URLs get a
   cache-busting query (`?r=N`) for the same reason.
 - **Live endpoints**: when a template serves a relative-path probe/endpoint
-  (e.g. `window.STATS_LAT_PROBE`), emit it through `url()` so nested routes
-  cannot 404 it.
+  (e.g. `window.STATS_LAT_PROBE`), emit it through the URL function of the repo
+  (`url()` in core, `studio_url()` in the site snapshot) so nested routes cannot
+  404 it.
+- **Links are fields**: every visible link in the board (footer social,
+  imprint/privacy, CTA, card target) is a `url` field per target or a `structure`
+  list of `{label, url}`, rendered through the repo's href policy
+  (`studio_href()` in the site snapshot, `Sanitizer::url()` in core). Field
+  shapes and the full rule: `gestalt-template` § 1.3.
 - **Escape everything** rendered from content; keep per-template helper
-  definitions behind a `function_exists` guard (snippets share scope).
+  definitions behind a `function_exists` guard (components share scope).
 
 ### 5. Verify — measure, don't guess
 
@@ -180,6 +205,8 @@ Additional implementation conventions:
   - a 2× crop of an identical line shows the same glyphs.
 - Assert computed styles (`measure-dom`) for the tokenized values.
 - Check every section grows at 1280/1440/1920; no horizontal overflow at 390.
+- **Prove editability**: open the page/collection in the panel, change every new
+  field once, re-render. A field that does not change the render is not a field.
 - **Console must be clean** (the COOP notice of the http dev URL is known and
   acceptable).
 - Regression: re-render any shared component you touched (e.g. the frontpage
@@ -197,6 +224,57 @@ Additional implementation conventions:
   same commit. Conventional message (`feat:` / `fix:` / `style:` …).
 - Content files under `content/` are server-managed (git-ignored in the site
   snapshot) — they live on disk and are verified by rendering, not by git.
+- **Lernschleife (Decision 0011):** gemessene Werte → Audit; offene Fäden →
+  `.agent/notes/`; bindende Regel → `.agent/decisions/` + `.agent/rules/`;
+  bewiesener Skill-Fehler → **dieser Skill im selben Commit** (und der
+  Drift-Marker oben wird aktualisiert).
+
+## Spacing-Ladder: Variablen vor Literalen, optische Korrekturen einzeln
+
+Die Reihenfolge der Entscheidungen für **jeden** gemessenen Zahlenwert:
+
+1. **Token vorhanden?** → Token verwenden (`--gutter`, `--media-inset`,
+   `--t-*`, `--f-*`). Kein neuer Wert, wenn ein passender existiert.
+2. **Kein passender Token, aber ein Raster-Wert?** → **Ladder**:
+   `4 · 6 · 8 · 12 · 16 · 20 · 24 · 32 · 40 · 48 …` (4/8-Grundrast, 6 und 12 als
+   Feinrast für Dichte und Typo-Abstände). Ein gemessener 23-px-Abstand wird auf
+   den Ladder-Wert gebracht **und die Abweichung im Audit benannt** — still
+   umbiegen ist nicht erlaubt, ebenso wenig das Übernehmen einer krummen 23 px,
+   wenn 24 px gemeint war.
+3. **Muster über mehrere Stellen?** → **Variable** (Token oder Scope-Variable),
+   nicht zehn einzelne Literale. Ein wiederkehrender Abstand, der kein Core-Token
+   ist, wird benannt (`--quote-gap`, `--meta-gap`, `$metaGap`) und an einer
+   Stelle definiert.
+4. **Individueller Fall?** → Literal mit Beleg-Kommentar (`/* SOT: … */`).
+   Erlaubt, aber der Variable vorgeschlagen — ein Literal ohne Beleg ist ein
+   Schätzwert.
+
+### Optische Korrekturen (negative Margins im Board)
+
+Ein im Board mit negativem Margin definiertes Objekt (`margin-left: -4px`,
+`margin-top: -2px`, ein Icon, das 2 px in eine Linie ragt, ein Kreis, der
+bündig zu Textkante steht) ist **keine Abstandsangabe**, sondern eine
+**optische Korrektur**: Sie gleicht Glyph-Vorschub, Outline-Stärke oder
+Icon-Optik aus. Behandlung:
+
+- **Niemals in das Raster einfügen** (ein `-4px` wird nicht zu `4px` in der
+  anderen Richtung, und nicht Teil einer `gap`-Kette). Negative Margins gehören
+  nicht zu Abständen, die Reihenfolge `gap`/`padding` bleibt sauber.
+- **Einzeln umgesetzt** — bezogen auf das, was korrigiert wird: `margin-left:
+  -4px` auf dem Icon, `transform: translateX(-2px)` auf dem Glyph, ein
+  `padding`-Abzug nur auf der betroffenen Seite, oder ein eigener
+  Korrektur-Wert am Element.
+- **Muster erkannt?** Wenn dieselbe Korrektur an mehreren Stellen auftritt
+  (z. B. alle Icon-Labels ragen 4 px in ihre Zeile), wird sie zur **Variablen**
+  (`--optical-icon-bleed: -4px`) und an einer Stelle definiert — dann mit
+  Kommentar, was sie korrigiert und wo gemessen.
+- **Sonderfall:** eine Korrektur, die nur an einem einzigen Element Sinn hat
+  (optischer Ausgleich eines bestimmten Glyphs), darf hart kodiert bleiben —
+  mit Belegkommentar und Messwert. **Variable bleibt trotzdem die erste Wahl.**
+- **Nachweis:** optische Korrekturen werden im Audit als eigene Zeile geführt
+  (Element, Board-Messwert, Korrektur, Begründung). Ein negativer Margin, der
+  ohne Begründung im CSS landet, ist ein Indiz dafür, dass er für einen echten
+  Abstand gehalten wurde.
 
 ## Calibration playbook (measured, not guessed)
 
@@ -225,6 +303,9 @@ When the board and the browser render the same text differently:
 - [ ] SOT board named (file, page, board, dimensions); reference PNG on disk.
 - [ ] Every value measured (geometry, typography, gaps) — table in the audit.
 - [ ] Content fully variable-driven (fields / named variables, no literals in markup).
+- [ ] Every number is a token, a ladder value, a named variable or a literal with
+      a measured-value comment; optical corrections (negative margins) are handled
+      individually and listed in the audit — never folded into the spacing ladder.
 - [ ] CSS tokenized where tokens exist; every literal carries a measured-value comment.
 - [ ] Screenshot diff ≥ 97 **or** geometric-equivalence proof (text-heavy page), documented.
 - [ ] Responsive: 1280 / 1440 / 1920 / 390 measured; sections grow; no overflow.
