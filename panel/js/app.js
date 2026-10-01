@@ -841,7 +841,7 @@
 		}
 	});
 
-	router.register("/files", async () => {
+	router.register("/files", async (params = {}) => {
 		if (!store.can("file.view")) {
 			pageTitle.textContent = i18n.t("page.access_denied");
 			contentArea.innerHTML =
@@ -851,7 +851,9 @@
 		setActiveNav("files");
 		pageTitle.textContent = i18n.t("page.files");
 		setBreadcrumbs([]);
-		await store.loadFiles();
+		// subdir arrives as a query param ("/files?subdir=work") from folder
+		// navigation; a plain "/files" always resets to the root listing.
+		await store.loadFiles(params.subdir || "");
 
 		const files = store.get("files") || [];
 		const folders = store.get("folders") || [];
@@ -876,10 +878,10 @@
 		// build breadcrumb path segments
 		let breadcrumbHtml = "";
 		if (currentSubdir === "/") {
-			breadcrumbHtml = '<span class="breadcrumb-item">Uploads</span>';
+			breadcrumbHtml = `<span class="breadcrumb-item">${escapeHtml(i18n.t("files.root_label"))}</span>`;
 		} else {
 			const parts = currentSubdir.split("/");
-			breadcrumbHtml = `<a href="#" class="breadcrumb-item" data-action="navigateToFolder" data-params='{"path":""}'>Uploads</a>`;
+			breadcrumbHtml = `<a href="#" class="breadcrumb-item" data-action="navigateToFolder" data-params='{"path":""}'>${escapeHtml(i18n.t("files.root_label"))}</a>`;
 			let pathSoFar = "";
 			for (let i = 0; i < parts.length; i++) {
 				pathSoFar += (pathSoFar ? "/" : "") + parts[i];
@@ -892,27 +894,38 @@
 			}
 		}
 
+		// The heading counts everything in the current directory (files and
+		// folders) — "(2)" next to three visible cards reads as a bug.
+		const headingCount = files.length + folders.length;
+
 		let html = `
             <div class="file-browser-header">
-                <h3 data-i18n="heading.uploads" data-i18n-params='{"count":${files.length}}'>${escapeHtml(i18n.t("heading.uploads", { count: files.length }))}</h3>
+                <h3 data-i18n="heading.uploads" data-i18n-params='{"count":${headingCount}}'>${escapeHtml(i18n.t("heading.uploads", { count: headingCount }))}</h3>
                 <div class="file-search">
                     ${icon("search", 18, { class: "search-icon" })}
-                    <input type="text" id="file-search-input" placeholder="Search files...">
+                    <input type="text" id="file-search-input" data-i18n-attr="placeholder:files.search_placeholder" placeholder="${escapeHtml(i18n.t("files.search_placeholder"))}">
                 </div>
                 <div style="display:flex;gap:var(--space-8px);align-items:center;">
                     ${
-																					store.can("file.edit") && files.length > 0
-																						? `<div class="select-all-wrapper">
-                        <input type="checkbox" id="select-all-files">
-                        <label for="select-all-files">Select All</label>
-                    </div>`
-																						: ""
-																				}
+						store.can("file.create")
+							? `<button class="btn btn-sm btn-outline" data-action="showCreateFolderModal" title="${escapeHtml(i18n.t("folder.create"))}">
+                        ${icon("folder-plus", 16)}${escapeHtml(i18n.t("folder.create"))}
+                    </button>`
+							: ""
+						}
                     ${
-																					store.can("file.create")
-																						? `<input type="file" id="file-upload-input" style="display:none;" multiple>`
-																						: ""
-																				}
+						store.can("file.edit") && files.length > 0
+							? `<div class="select-all-wrapper">
+                        <input type="checkbox" id="select-all-files">
+                        <label for="select-all-files">${escapeHtml(i18n.t("bulk.select_all"))}</label>
+                    </div>`
+							: ""
+						}
+                    ${
+						store.can("file.create")
+							? `<input type="file" id="file-upload-input" style="display:none;" multiple>`
+							: ""
+						}
                 </div>
             </div>`;
 
@@ -922,22 +935,25 @@
 		// usage filter: orphan = uploaded, referenced by nothing any more
 		html += `
 			<div class="usage-toolbar">
-				<label class="usage-filter"><input type="checkbox" id="orphans-only"> Orphans only <span class="usage-filter-count" id="orphans-count"></span></label>
+				<label class="usage-filter"><input type="checkbox" id="orphans-only"> ${escapeHtml(i18n.t("files.orphans_only"))} <span class="usage-filter-count" id="orphans-count"></span></label>
 			</div>`;
 
-		// drag-and-drop zone
-		if (files.length === 0 && folders.length === 0) {
-			html += `
+		// drag-and-drop zone — only with upload permission: for read-only
+		// roles a dropzone is a dead affordance (click and drop do nothing).
+		if (store.can("file.create")) {
+			if (files.length === 0 && folders.length === 0) {
+				html += `
                 <div class="drop-zone" id="file-drop-zone" data-action="manual:triggerFileUpload">
                     ${icon("upload", 24)}
-                    <p>Drop files here or click to upload</p>
+                    <p>${escapeHtml(i18n.t("upload.drop_files"))}</p>
                 </div>`;
-		} else {
-			html += `
+			} else {
+				html += `
                 <div class="drop-zone drop-zone--compact" id="file-drop-zone" data-action="manual:triggerFileUpload">
                     ${icon("upload", 20)}
-                    <p>Drop files here to upload</p>
+                    <p>${escapeHtml(i18n.t("upload.drop_files_compact"))}</p>
                 </div>`;
+			}
 		}
 
 		// upload progress container
@@ -970,17 +986,17 @@
                         <div class="file-info" data-action="navigateToFolder" data-params='{"raw":"${escapeHtml(folderPath)}"}' style="cursor:pointer;">
                             <div class="file-name">${escapeHtml(folder.name)}</div>
                             <div class="file-meta">
-                                <span class="folder-badge">folder</span>
+                                <span class="folder-badge">${escapeHtml(i18n.t("files.folder_badge"))}</span>
                                 <span>${escapeHtml(folder.modifiedHuman || "")}</span>
                             </div>
                         </div>
                         ${
 																									store.can("file.edit")
 																										? `<div class="folder-actions">
-                            <button class="btn btn-sm btn-outline btn-rename" data-action="startFolderRename" data-params='{"folderPath":"${escapeHtml(folderPath)}","folderName":"${escapeHtml(folder.name)}"}' title="Rename folder">
+                            <button class="btn btn-sm btn-outline btn-rename" data-action="startFolderRename" data-params='{"folderPath":"${escapeHtml(folderPath)}","folderName":"${escapeHtml(folder.name)}"}' title="${escapeHtml(i18n.t("folder.rename_title"))}">
                                 ${icon("pencil", 14)}
                             </button>
-                            <button class="btn btn-sm btn-danger" data-action="deleteFolder" data-params='{"folderPath":"${escapeHtml(folderPath)}"}' title="Delete folder">
+                            <button class="btn btn-sm btn-danger" data-action="deleteFolder" data-params='{"folderPath":"${escapeHtml(folderPath)}"}' title="${escapeHtml(i18n.t("folder.delete_title"))}">
                                 ${icon("trash-2", 14)}
                             </button>
                         </div>`
@@ -1023,26 +1039,26 @@
                             <div class="file-meta">
                                 <span class="file-type-badge ${escapeHtml(fileType)}">${escapeHtml(fileType)}</span>
                                 <span>${escapeHtml(file.sizeHuman || "")}</span>
-                                <span class="usage-badge" data-usage-badge="${escapeHtml(file.filename)}" title="Where this file is used"></span>
+                                <span class="usage-badge" data-usage-badge="${escapeHtml(file.filename)}" title="${escapeHtml(i18n.t("files.usage_title"))}"></span>
                             </div>
                         </div>
                         <div class="file-actions">
-                            <button class="btn-icon-min" data-action="showFileUsage" data-params='{"file":"${escapeHtml(file.filename)}"}' title="Where is this file used?">
+                            <button class="btn-icon-min" data-action="showFileUsage" data-params='{"file":"${escapeHtml(file.filename)}"}' title="${escapeHtml(i18n.t("files.usage_title"))}">
                                 ${icon("link", 14)}
                             </button>
-                            <button class="btn-copy btn-icon-min" data-action="copyUrl" data-params='{"url":"${escapeHtml(fileUrl)}"}' title="Copy URL">
+                            <button class="btn-copy btn-icon-min" data-action="copyUrl" data-params='{"url":"${escapeHtml(fileUrl)}"}' title="${escapeHtml(i18n.t("files.copy_url"))}">
                                 ${icon("copy", 14)}
                             </button>
                             ${
 																													store.can("file.edit")
-																														? `<button class="btn-rename btn-icon-min" data-action="startRename" data-params='{"filename":"${escapeHtml(file.filename)}"}' title="Rename">
+																														? `<button class="btn-rename btn-icon-min" data-action="startRename" data-params='{"filename":"${escapeHtml(file.filename)}"}' title="${escapeHtml(i18n.t("files.rename_title"))}">
                                 ${icon("pencil", 14)}
                             </button>`
 																														: ""
 																												}
                             ${
 																													store.can("file.delete")
-																														? `<button class="btn-icon btn-icon-min btn-danger" data-action="deleteFile" data-params='{"raw":"${escapeHtml(file.filename)}"}' title="Delete">
+																														? `<button class="btn-icon btn-icon-min btn-danger" data-action="deleteFile" data-params='{"raw":"${escapeHtml(file.filename)}"}' title="${escapeHtml(i18n.t("action.delete"))}">
                                 ${icon("trash-2", 14)}
                             </button>`
 																														: ""
@@ -1053,19 +1069,16 @@
 			html += "</div>";
 		}
 
+		// Feedback when search/filters hide everything — an empty grid with
+		// no word about why reads as "my files are gone".
+		html += `<div class="files-filter-empty" id="files-filter-empty" hidden>${escapeHtml(i18n.t("files.no_results"))}</div>`;
+
 		safeRender(contentArea, html);
 
 		// attach search handler
 		const searchInput = document.getElementById("file-search-input");
 		if (searchInput) {
-			searchInput.addEventListener("input", function () {
-				const query = this.value.toLowerCase().trim();
-				const items = document.querySelectorAll(".file-item");
-				items.forEach((item) => {
-					const name = item.dataset.filename || "";
-					item.style.display = name.includes(query) ? "" : "none";
-				});
-			});
+			searchInput.addEventListener("input", applyFileFilters);
 		}
 
 		// attach drag-and-drop handlers
@@ -1078,36 +1091,72 @@
 	// One index request decorates the whole grid; details are per-click.
 	// The scan lives server-side (core FileUsage) — the panel just shows it.
 	let _usageIndex = null;
+	let _usageIndexAt = 0;
+	const USAGE_INDEX_TTL = 30_000; // ms — file mutations invalidate it anyway
 
 	async function fetchUsageIndex() {
-		if (_usageIndex) return _usageIndex;
+		if (_usageIndex && Date.now() - _usageIndexAt < USAGE_INDEX_TTL) {
+			return _usageIndex;
+		}
+		_usageIndex = null;
 		try {
 			const res = await api.get(api.path("/api/files/usage-index.php"));
-			if (res?.success) _usageIndex = res.counts || {};
+			if (res?.success) {
+				_usageIndex = res.counts || {};
+				_usageIndexAt = Date.now();
+			}
 		} catch {
 			_usageIndex = null;
 		}
 		return _usageIndex;
 	}
 
-	function applyOrphanFilter() {
+	/** Drop the cached usage index after any file mutation. */
+	window.invalidateFileUsage = () => {
+		_usageIndex = null;
+		_usageIndexAt = 0;
+	};
+
+	/**
+	 * One filter pass for the Files grid: search text and the orphan filter
+	 * COMPOSE (AND) instead of overwriting each other's display values, and
+	 * the "nothing visible" state gets its own feedback row.
+	 */
+	function applyFileFilters() {
+		const query =
+			(document.getElementById("file-search-input")?.value || "")
+				.toLowerCase()
+				.trim();
 		const only = document.getElementById("orphans-only")?.checked;
-		document.querySelectorAll(".file-item").forEach((item) => {
+		const items = document.querySelectorAll(".file-item");
+		let visible = 0;
+		items.forEach((item) => {
+			const name = item.dataset.filename || "";
+			const matchesSearch = !query || name.includes(query);
 			const badge = item.querySelector("[data-usage-badge]");
-			const orphan = badge && badge.classList.contains("is-orphan");
-			item.style.display = !only || orphan ? "" : "none";
+			const orphan = !!badge?.classList.contains("is-orphan");
+			const show = matchesSearch && (!only || orphan);
+			item.style.display = show ? "" : "none";
+			if (show) visible++;
 		});
+		const emptyEl = document.getElementById("files-filter-empty");
+		if (emptyEl) emptyEl.hidden = visible > 0 || items.length === 0;
 	}
 
 	async function decorateFileUsage() {
 		const counts = await fetchUsageIndex();
-		if (!counts) return;
+		if (!counts) {
+			// Without the index the filter would hide everything silently —
+			// only offer it while its data is actually there.
+			document.querySelector(".usage-toolbar")?.remove();
+			return;
+		}
 		let orphans = 0;
 		document.querySelectorAll("[data-usage-badge]").forEach((badge) => {
 			const n = counts[badge.dataset.usageBadge];
 			if (n === undefined) return;
 			if (n === 0) {
-				badge.textContent = "orphan";
+				badge.textContent = i18n.t("files.orphan_badge");
 				badge.classList.add("is-orphan");
 				orphans++;
 			} else {
@@ -1117,11 +1166,11 @@
 		});
 		const countEl = document.getElementById("orphans-count");
 		if (countEl) countEl.textContent = orphans > 0 ? `(${orphans})` : "";
-		applyOrphanFilter();
+		applyFileFilters();
 	}
 
 	document.addEventListener("change", (e) => {
-		if (e.target && e.target.id === "orphans-only") applyOrphanFilter();
+		if (e.target && e.target.id === "orphans-only") applyFileFilters();
 	});
 
 	/** Route a content path to the panel view that shows it. */
@@ -1145,13 +1194,13 @@
 						return `<li>${href ? `<a href="${href}">${escapeHtml(label)}</a>` : escapeHtml(label)}<span class="usage-row-path">${escapeHtml(u.path)}</span></li>`;
 					})
 					.join("")
-				: '<li class="usage-none">Not referenced by any page or entry — safe to delete.</li>';
+				: `<li class="usage-none">${escapeHtml(i18n.t("files.usage_none"))}</li>`;
 		document.body.insertAdjacentHTML(
 			"beforeend",
 			`<div class="modal-overlay" id="file-usage-modal">
 				<div class="modal" style="max-width:520px;">
 					<div class="modal-header">
-						<h3>Used by — ${escapeHtml(file)}</h3>
+						<h3>${escapeHtml(i18n.t("files.used_by", { filename: file }))}</h3>
 						<button type="button" class="modal-close" data-action="closeModal">✕</button>
 					</div>
 					<div class="modal-body"><ul class="usage-list">${rows}</ul></div>
@@ -3841,7 +3890,11 @@ ${renderPageDeleteTranslationButton(page)}
 			}
 
 			try {
-				const result = await store.uploadFile(file);
+				const subdir = store.get("currentSubdir") || "/";
+				const result = await store.uploadFile(
+					file,
+					subdir === "/" ? "" : subdir,
+				);
 				if (result?.success) {
 					if (progressContainer) {
 						const fill = document.getElementById(`${progressId}-fill`);
@@ -3878,9 +3931,11 @@ ${renderPageDeleteTranslationButton(page)}
 			}
 		}
 
-		// reload files after all uploads
-		await store.loadFiles();
-		router.navigate("/files");
+		// reload files in the folder the user uploaded into
+		const subdir = store.get("currentSubdir");
+		await store.loadFiles(subdir === "/" ? "" : subdir);
+		window.invalidateFileUsage();
+		router.navigate(filesRoutePath(subdir));
 	};
 
 	window.deleteFile = async (filename) => {
@@ -3892,11 +3947,14 @@ ${renderPageDeleteTranslationButton(page)}
 			return;
 
 		showLoading();
+		const subdirRaw = store.get("currentSubdir");
+		const subdir = subdirRaw === "/" ? "" : subdirRaw;
 		try {
-			const result = await store.deleteFile(filename);
+			const result = await store.deleteFile(filename, subdir);
 			if (result?.success) {
-				showToast(`"${filename}" deleted.`, "success");
-				router.navigate("/files");
+				window.invalidateFileUsage();
+				showToast(i18n.t("toast.file_deleted"), "success");
+				router.navigate(filesRoutePath(subdir));
 			} else {
 				showToast(result?.message || "Failed to delete file.", "error");
 			}
@@ -3907,8 +3965,19 @@ ${renderPageDeleteTranslationButton(page)}
 
 	// ── Folder Navigation ─────────────────────────────────────
 
+	/**
+	 * Route to the Files view at a given uploads subdir. The subdir rides as
+	 * a query param — router.handleRoute() merges query values into the route
+	 * params (a second navigate() argument would be silently dropped).
+	 */
+	function filesRoutePath(subdir) {
+		return subdir && subdir !== "/"
+			? `/files?subdir=${encodeURIComponent(subdir)}`
+			: "/files";
+	}
+
 	window.navigateToFolder = (subdir) => {
-		router.navigate("/files", { subdir: subdir });
+		router.navigate(filesRoutePath(subdir));
 	};
 
 	window.showCreateFolderModal = () => {
@@ -3919,13 +3988,13 @@ ${renderPageDeleteTranslationButton(page)}
             <div class="modal-overlay" id="create-folder-modal">
                 <div class="modal" style="max-width:400px;">
                     <div class="modal-header">
-                        <h3>Create New Folder</h3>
-                        <button class="modal-close" data-action="closeCreateFolderModal">&times;</button>
+                        <h3>${escapeHtml(i18n.t("heading.create_folder"))}</h3>
+                        <button class="modal-close" data-action="closeCreateFolderModal" title="${escapeHtml(i18n.t("action.cancel"))}">&times;</button>
                     </div>
                     <div class="modal-body">
                         <div class="form-field">
-                            <label>Folder Name</label>
-                            <input type="text" id="new-folder-name" placeholder="${i18n.t("folder.name")}" autofocus>
+                            <label>${escapeHtml(i18n.t("folder.name"))}</label>
+                            <input type="text" id="new-folder-name" placeholder="${escapeHtml(i18n.t("folder.name"))}" autofocus>
                         </div>
                         ${
 																									currentSubdir === "/"
@@ -3937,8 +4006,8 @@ ${renderPageDeleteTranslationButton(page)}
 																								}
                     </div>
                     <div class="modal-footer">
-                        <button class="btn btn-outline" data-action="closeCreateFolderModal">Cancel</button>
-                        <button class="btn btn-primary" data-action="createFolder">Create Folder</button>
+                        <button class="btn btn-outline" data-action="closeCreateFolderModal">${escapeHtml(i18n.t("action.cancel"))}</button>
+                        <button class="btn btn-primary" data-action="createFolder">${escapeHtml(i18n.t("folder.create_btn"))}</button>
                     </div>
                 </div>
             </div>`,
@@ -3966,11 +4035,11 @@ ${renderPageDeleteTranslationButton(page)}
 		try {
 			const result = await store.createFolder(name, subdir);
 			if (result?.success) {
-				showToast(`Folder "${name}" created successfully.`, "success");
+				showToast(i18n.t("toast.folder_created"), "success");
 				closeCreateFolderModal();
-				router.navigate("/files", { subdir: subdir });
+				router.navigate(filesRoutePath(subdir));
 			} else {
-				showToast(result?.message || "Failed to create folder.", "error");
+				showToast(result?.message || i18n.t("toast.folder_create_failed"), "error");
 			}
 		} finally {
 			hideLoading();
@@ -4118,11 +4187,14 @@ ${renderPageDeleteTranslationButton(page)}
 		}
 
 		showLoading();
+		const subdirRaw = store.get("currentSubdir");
+		const subdir = subdirRaw === "/" ? "" : subdirRaw;
 		try {
-			const result = await store.renameFile(originalName, newName);
+			const result = await store.renameFile(originalName, newName, subdir);
 			if (result?.success) {
-				showToast(`Renamed to "${newName}".`, "success");
-				router.navigate("/files");
+				window.invalidateFileUsage();
+				showToast(i18n.t("toast.file_renamed", { filename: newName }), "success");
+				router.navigate(filesRoutePath(subdir));
 			} else {
 				showToast(result?.message || "Rename failed.", "error");
 				cancelRename(originalName);
@@ -4133,7 +4205,7 @@ ${renderPageDeleteTranslationButton(page)}
 	};
 
 	window.cancelRename = (_filename) => {
-		router.navigate("/files");
+		router.navigate(filesRoutePath(store.get("currentSubdir")));
 	};
 
 	// ── Folder Operations ──────────────────────────────────────
@@ -4179,7 +4251,10 @@ ${renderPageDeleteTranslationButton(page)}
 			e.preventDefault();
 			confirmFolderRename(folderPath);
 		} else if (e.key === "Escape") {
-			router.navigate("/files");
+			const parentDir = folderPath.includes("/")
+				? folderPath.substring(0, folderPath.lastIndexOf("/"))
+				: "";
+			router.navigate(filesRoutePath(parentDir));
 		}
 	};
 
@@ -4197,7 +4272,8 @@ ${renderPageDeleteTranslationButton(page)}
 		try {
 			const result = await store.renameFolder(folderPath, newName);
 			if (result?.success) {
-				showToast(`Folder renamed to "${newName}".`, "success");
+				window.invalidateFileUsage();
+				showToast(i18n.t("toast.folder_renamed", { name: newName }), "success");
 				const parentDir = folderPath.includes("/")
 					? folderPath.substring(0, folderPath.lastIndexOf("/"))
 					: "";
@@ -4220,7 +4296,7 @@ ${renderPageDeleteTranslationButton(page)}
 			: folderPath;
 		if (
 			!(await showConfirm(
-				`Delete folder "${folderName}" and all its contents? This cannot be undone.`,
+				i18n.t("confirm.delete_folder_contents", { name: folderName }),
 			))
 		)
 			return;
@@ -4229,7 +4305,8 @@ ${renderPageDeleteTranslationButton(page)}
 		try {
 			const result = await store.deleteFolder(folderPath, true);
 			if (result?.success) {
-				showToast(`Folder "${folderName}" deleted.`, "success");
+				window.invalidateFileUsage();
+				showToast(i18n.t("toast.folder_deleted"), "success");
 				const parentDir = folderPath.includes("/")
 					? folderPath.substring(0, folderPath.lastIndexOf("/"))
 					: "";
@@ -4265,6 +4342,13 @@ ${renderPageDeleteTranslationButton(page)}
 	window.toggleSelectAllFiles = (checked) => {
 		const checkboxes = document.querySelectorAll(".file-checkbox");
 		checkboxes.forEach((cb) => {
+			// Hidden cards (search/orphan filter) must never join the selection —
+			// bulk-deleting something the user cannot see is a trap.
+			const item = cb.closest(".file-item");
+			if (item && item.style.display === "none") {
+				cb.checked = false;
+				return;
+			}
 			cb.checked = checked;
 			const filename = cb.dataset.filename;
 			if (checked) {
@@ -4288,10 +4372,10 @@ ${renderPageDeleteTranslationButton(page)}
 				fileBar.innerHTML = "";
 				return;
 			}
-			let fileActionsHtml = `<span class="bulk-count">${selectedFiles.length} selected</span>`;
-			fileActionsHtml += `<button data-action="bulkCopyUrls">Copy URLs</button>`;
+			let fileActionsHtml = `<span class="bulk-count">${escapeHtml(i18n.t("bulk.selected", { count: selectedFiles.length }))}</span>`;
+			fileActionsHtml += `<button data-action="bulkCopyUrls">${escapeHtml(i18n.t("bulk.copy_urls"))}</button>`;
 			if (store.can("file.delete")) {
-				fileActionsHtml += `<button class="bulk-danger" data-action="bulkDeleteFiles">Delete Selected</button>`;
+				fileActionsHtml += `<button class="bulk-danger" data-action="bulkDeleteFiles">${escapeHtml(i18n.t("bulk.delete_selected"))}</button>`;
 			}
 			fileBar.innerHTML = fileActionsHtml;
 		}
@@ -4339,11 +4423,8 @@ ${renderPageDeleteTranslationButton(page)}
 		const selected = window._selectedFiles || [];
 		if (selected.length === 0) return;
 
-		if (
-			!(await showConfirm(
-				`Delete ${selected.length} file(s)? This cannot be undone.`,
-			))
-		)
+		const subdir = store.get("currentSubdir");
+		if (!(await showConfirm(i18n.t("confirm.delete_files", { count: selected.length }))))
 			return;
 
 		showLoading();
@@ -4364,11 +4445,15 @@ ${renderPageDeleteTranslationButton(page)}
 		}
 
 		hideLoading();
+		window.invalidateFileUsage();
 		showToast(
-			`${successCount} file(s) deleted.${failCount > 0 ? ` ${failCount} failed.` : ""}`,
+			i18n.t("toast.files_deleted", { count: successCount }) +
+				(failCount > 0
+					? ` ${i18n.t("files.bulk_failed", { count: failCount })}`
+					: ""),
 			successCount > 0 ? "success" : "error",
 		);
-		router.navigate("/files");
+		router.navigate(filesRoutePath(subdir));
 	};
 
 	window.clearBulkSelection = () => {
@@ -10085,6 +10170,12 @@ ${renderPageDeleteTranslationButton(page)}
 				initGlobalSearch();
 				initLocaleSwitcher();
 				checkForUpdateNotification();
+				// Window-level drop guard: dropping a file OUTSIDE the Files
+				// dropzone must never make the browser navigate away from the
+				// panel (the default drop action opens the file, replacing the
+				// whole SPA). The dropzone's own handlers stopPropagation().
+				window.addEventListener("dragover", (e) => e.preventDefault());
+				window.addEventListener("drop", (e) => e.preventDefault());
 				// Handle initial route AFTER translations load so i18n.t() works
 				router.handleRoute();
 			} else {
@@ -11120,6 +11211,7 @@ ${renderPageDeleteTranslationButton(page)}
 		"showBlockPickerAt",
 		"showCollectionSettings",
 		"showCreateCollectionModal",
+		"showCreateFolderModal",
 		"showCreatePageModal",
 		"showCreateTokenModal",
 		"showCreateUserModal",

@@ -304,12 +304,16 @@ class ApiClient {
 		return this.upload(this.path("/api/files/upload.php"), file, { subdir });
 	}
 
-	async deleteFile(filename) {
-		return this.delete(this.path("/api/files/delete.php"), { filename });
+	async deleteFile(filename, subdir = "") {
+		return this.delete(this.path("/api/files/delete.php"), { filename, subdir });
 	}
 
-	async renameFile(oldName, newName) {
-		return this.post(this.path("/api/files/rename.php"), { oldName, newName });
+	async renameFile(oldName, newName, subdir = "") {
+		return this.post(this.path("/api/files/rename.php"), {
+			oldName,
+			newName,
+			subdir,
+		});
 	}
 
 	async createFolder(name, subdir = "") {

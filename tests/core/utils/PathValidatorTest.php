@@ -527,4 +527,49 @@ class PathValidatorTest extends TestCase
         // Should be valid since /tmp is in allowed roots
         $this->assertTrue($result['valid']);
     }
+
+    // ========================
+    // PathValidator::safeSubdirPath()
+    // ========================
+
+    public function testSafeSubdirPathResolvesInsideSubdir(): void
+    {
+        mkdir($this->tempDir . '/case-studies');
+        file_put_contents($this->tempDir . '/case-studies/a.png', 'x');
+
+        $result = PathValidator::safeSubdirPath($this->tempDir, 'case-studies', 'a.png');
+        $this->assertTrue($result['valid']);
+        $this->assertStringContainsString('case-studies' . DIRECTORY_SEPARATOR . 'a.png', $result['path']);
+    }
+
+    public function testSafeSubdirPathEmptySubdirEqualsBase(): void
+    {
+        file_put_contents($this->tempDir . '/a.txt', 'x');
+
+        $result = PathValidator::safeSubdirPath($this->tempDir, '', 'a.txt');
+        $this->assertTrue($result['valid'], 'the base directory itself must stay valid (subdir omitted)');
+    }
+
+    public function testSafeSubdirPathRejectsTraversal(): void
+    {
+        mkdir($this->tempDir . '/sub');
+        file_put_contents($this->tempDir . '/a.txt', 'x');
+
+        $result = PathValidator::safeSubdirPath($this->tempDir, '../', 'a.txt');
+        $this->assertFalse($result['valid']);
+    }
+
+    public function testSafeSubdirPathRejectsFilenameWithSlash(): void
+    {
+        mkdir($this->tempDir . '/sub');
+
+        $result = PathValidator::safeSubdirPath($this->tempDir, 'sub', 'no/slash.png');
+        $this->assertFalse($result['valid']);
+    }
+
+    public function testSafeSubdirPathRejectsNonexistentSubdir(): void
+    {
+        $result = PathValidator::safeSubdirPath($this->tempDir, 'does-not-exist', 'a.png');
+        $this->assertFalse($result['valid']);
+    }
 }
