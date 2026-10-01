@@ -103,6 +103,11 @@ Praxis im `execute_code`-Tool:
   weniger Präzision als ein Formen-Dump und zeigt Ghost-/Draft-Shapes sofort.
 - **Ergebnisse zwischenparken**, nicht im Gedächtnis halten: Messwerte in eine
   lokale Tabelle/JSON-Datei schreiben und daraus weiterarbeiten.
+- **Struktur-Tools sind keine Blatt-Tools:** ein `list_boards`-artiger Aufruf gibt
+  bei diesem File ~700 Formen zurück (Boards **und** deren ganze Kinder-Bäume) —
+  das ist ein Baum-Dump, keine Strukturstufe. Für Stufe 1/2 eine projizierte
+  `execute_code`-Abfrage verwenden (`topLevel === true`, Felder `name`/`id`/`w`/`h`);
+  das Wrapper-Tool nur, wenn wirklich die volle Inventur gebraucht wird.
 
 ### 1. Identify the SOT board
 
