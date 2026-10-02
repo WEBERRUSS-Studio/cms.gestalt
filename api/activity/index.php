@@ -48,7 +48,7 @@ try {
     $activities = [];
 
     // 1. Collect revision activity
-    $revisionDir = BASE_PATH . '/content/revisions';
+    $revisionDir = CONTENT_REVISIONS_DIR;
     if (is_dir($revisionDir)) {
         foreach (scandir($revisionDir) as $collection) {
             if ($collection === '.' || $collection === '..') continue;
@@ -87,7 +87,7 @@ try {
     }
 
     // 2. Collect trash activity (metadata is in .trash.json files alongside trashed .md)
-    $trashDir = BASE_PATH . '/content/trash';
+    $trashDir = CONTENT_TRASH_DIR;
     if (is_dir($trashDir)) {
         foreach (scandir($trashDir) as $collection) {
             if ($collection === '.' || $collection === '..') continue;
@@ -118,7 +118,7 @@ try {
     }
 
     // 3. Collect page modification activity (skip collections/ subdir and hidden dirs)
-    $pagesDir = BASE_PATH . '/content';
+    $pagesDir = CONTENT_DIR;
     if (is_dir($pagesDir)) {
         foreach (scandir($pagesDir) as $pageDir) {
             if ($pageDir === '.' || $pageDir === '..' || $pageDir === 'collections' || str_starts_with($pageDir, '.')) continue;
@@ -159,7 +159,7 @@ try {
     ];
 
     // Count pages (directories with index.md directly in content/, skip hidden and collections/)
-    $contentDir = BASE_PATH . '/content';
+    $contentDir = CONTENT_DIR;
     if (is_dir($contentDir)) {
         foreach (scandir($contentDir) as $item) {
             if ($item === '.' || $item === '..' || str_starts_with($item, '.') || $item === 'collections') continue;
@@ -170,7 +170,7 @@ try {
     }
 
     // Count collections and entries (collections live in content/collections/<name>/)
-    $collectionsDir = BASE_PATH . '/content/collections';
+    $collectionsDir = CONTENT_COLLECTIONS_DIR;
     if (is_dir($collectionsDir)) {
         foreach (scandir($collectionsDir) as $colName) {
             if ($colName === '.' || $colName === '..') continue;
@@ -197,7 +197,7 @@ try {
     }
 
     // Count trash items (soft-deleted .md files stored in content/trash/<collection>/)
-    $trashDir = BASE_PATH . '/content/trash';
+    $trashDir = CONTENT_TRASH_DIR;
     if (is_dir($trashDir)) {
         foreach (scandir($trashDir) as $collection) {
             if ($collection === '.' || $collection === '..') continue;
