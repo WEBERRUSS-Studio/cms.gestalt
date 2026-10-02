@@ -66,6 +66,9 @@ if (!defined('CONTENT_DIR')) {
 if (!defined('SITE_DIR')) {
     define('SITE_DIR', BASE_PATH . '/site');
 }
+if (!defined('PANEL_DIR')) {
+    define('PANEL_DIR', BASE_PATH . '/panel');
+}
 if (!defined('UPLOADS_DIR')) {
     define('UPLOADS_DIR', BASE_PATH . '/uploads');
 }
@@ -92,6 +95,11 @@ if (!defined('SITE_COMPONENTS_DIR')) {
 require_once BASE_PATH . '/core/autoloader.php';
 require_once BASE_PATH . '/core/version.php';
 require_once BASE_PATH . '/core/helpers.php';
+
+// Every core API endpoint answers the admin panel, so it reads the panel
+// catalog. Plugin endpoints that render front-end markup (a gate login page)
+// ask for keys that are present in both catalogs.
+\gestalt\Translator::setScope(\gestalt\Translator::SCOPE_PANEL);
 
 // Debug mode: read from site config so production stays silent by default
 if (!defined('DEBUG')) {

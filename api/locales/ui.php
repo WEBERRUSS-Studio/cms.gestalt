@@ -12,7 +12,9 @@ use gestalt\Response;
  * gestalt - API UI Translations
  *
  * Returns translation strings for the admin panel UI.
- * Loads from site/translations/{locale}.json with fallback support.
+ * Loads from panel/translations/{locale}.json with fallback support - the panel
+ * catalog is the panel's own table, so the browser is not shipped the site copy
+ * it never renders (and the site is not shipped the admin vocabulary).
  *
  * Imported explicitly rather than relying on the api/bootstrap.php alias:
  * ext-intl occupies the global name `Locale`, which would have sent
@@ -46,7 +48,7 @@ try {
 
     // Load translations for requested locale
     $translations = [];
-    $translationFile = SITE_DIR . '/translations/' . $locale . '.json';
+    $translationFile = PANEL_DIR . '/translations/' . $locale . '.json';
     
     if (file_exists($translationFile)) {
         $content = file_get_contents($translationFile);
@@ -60,7 +62,7 @@ try {
     $fallbackTranslations = [];
     $fallbackFullTranslations = [];
     if ($locale !== $fallbackLocale) {
-        $fallbackFile = SITE_DIR . '/translations/' . $fallbackLocale . '.json';
+        $fallbackFile = PANEL_DIR . '/translations/' . $fallbackLocale . '.json';
         if (file_exists($fallbackFile)) {
             $content = file_get_contents($fallbackFile);
             $decoded = json_decode($content, true);
@@ -89,7 +91,10 @@ try {
 
     // Calculate version based on the latest modification time of any translation file
     $version = 0;
-    $files = glob(SITE_DIR . '/translations/*.json');
+    $files = array_merge(
+        glob(SITE_DIR . '/translations/*.json') ?: [],
+        glob(PANEL_DIR . '/translations/*.json') ?: []
+    );
     foreach ($files as $file) {
         $mtime = filemtime($file);
         if ($mtime > $version) {

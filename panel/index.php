@@ -44,6 +44,9 @@ if (!defined('CONTENT_DIR')) {
 if (!defined('SITE_DIR')) {
     define('SITE_DIR', BASE_PATH . '/site');
 }
+if (!defined('PANEL_DIR')) {
+    define('PANEL_DIR', BASE_PATH . '/panel');
+}
 if (!defined('UPLOADS_DIR')) {
     define('UPLOADS_DIR', BASE_PATH . '/uploads');
 }
@@ -54,6 +57,10 @@ if (!defined('MEDIA_DIR')) {
 // Load autoloader and helpers BEFORE any class method calls
 require_once BASE_PATH . '/core/autoloader.php';
 require_once BASE_PATH . '/core/helpers.php';
+
+// The panel reads the panel catalog - the same table the panel JS is served
+// from (api/locales/ui.php), so a string is defined once for both halves.
+\gestalt\Translator::setScope(\gestalt\Translator::SCOPE_PANEL);
 
 // Security headers for admin panel (CSP with nonces, HSTS, X-Frame-Options, etc.)
 // CSP now uses per-request nonces instead of 'unsafe-inline' for script-src.
