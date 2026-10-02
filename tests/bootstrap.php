@@ -23,6 +23,9 @@ if (!defined('CONTENT_DIR')) {
 if (!defined('SITE_DIR')) {
     define('SITE_DIR', BASE_PATH . '/site');
 }
+if (!defined('PANEL_DIR')) {
+    define('PANEL_DIR', BASE_PATH . '/panel');
+}
 if (!defined('UPLOADS_DIR')) {
     define('UPLOADS_DIR', BASE_PATH . '/uploads');
 }

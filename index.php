@@ -24,6 +24,9 @@ if (!defined('CONTENT_DIR')) {
 if (!defined('SITE_DIR')) {
     define('SITE_DIR', BASE_PATH . '/site');
 }
+if (!defined('PANEL_DIR')) {
+    define('PANEL_DIR', BASE_PATH . '/panel');
+}
 if (!defined('UPLOADS_DIR')) {
     define('UPLOADS_DIR', BASE_PATH . '/uploads');
 }
@@ -101,6 +104,10 @@ require_once BASE_PATH . '/core/autoloader.php';
 
 // Load global helper functions
 require_once BASE_PATH . '/core/helpers.php';
+
+// A site request reads the site catalog. The panel catalog exists beside it and
+// is not loaded here: it holds 629 admin UI strings, the site catalog 104.
+\gestalt\Translator::setScope(\gestalt\Translator::SCOPE_SITE);
 
 // Initialize the locale system with site configuration
 $localeConfig = is_file(SITE_DIR . '/config.php') ? (include SITE_DIR . '/config.php') : [];

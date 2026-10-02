@@ -37,29 +37,14 @@ try {
     }
 
     // Load source translations (reference)
-    $sourceFile = SITE_DIR . '/translations/' . $sourceLocale . '.json';
-    $sourceTranslations = [];
-    
-    if (file_exists($sourceFile)) {
-        $content = file_get_contents($sourceFile);
-        $decoded = json_decode($content, true);
-        if (is_array($decoded)) {
-            $sourceTranslations = $decoded;
-        }
-    }
+    // Coverage is reported over BOTH catalogs: the panel maintains its own UI
+    // strings and the site maintains its own; a locale that covers only one of
+    // them is not complete.
+    $sourceTranslations = \gestalt\Translator::readLocaleCatalogs($sourceLocale);
 
     // If target specified, compare against it
     if ($targetLocale !== null && in_array($targetLocale, $availableLocales)) {
-        $targetFile = SITE_DIR . '/translations/' . $targetLocale . '.json';
-        $targetTranslations = [];
-        
-        if (file_exists($targetFile)) {
-            $content = file_get_contents($targetFile);
-            $decoded = json_decode($content, true);
-            if (is_array($decoded)) {
-                $targetTranslations = $decoded;
-            }
-        }
+        $targetTranslations = \gestalt\Translator::readLocaleCatalogs($targetLocale);
 
         // Find missing keys in target
         $missingKeys = [];
