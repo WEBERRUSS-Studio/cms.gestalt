@@ -54,6 +54,7 @@ config/local.yaml
 /cache/
 /logs/
 /tmp/
+/tests/tmp/
 *.tmp
 
 # CMS-spezifisch

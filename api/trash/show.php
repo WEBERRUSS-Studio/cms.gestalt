@@ -87,7 +87,7 @@ try {
     ];
 
     // Try to load the actual entry content if it exists in trash
-    $trashDir = BASE_PATH . '/content/trash/' . $collectionName;
+    $trashDir = CONTENT_TRASH_DIR . '/' . $collectionName;
     $entryFilePath = $trashDir . '/' . $found->filename();
     if (file_exists($entryFilePath)) {
         $rawContent = file_get_contents($entryFilePath);

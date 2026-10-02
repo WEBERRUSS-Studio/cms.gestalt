@@ -38,9 +38,19 @@ The suite must be green before any commit (Iron Loop: change → test → verify
 
 ### Flat-file isolation
 
-Most classes read and write under `CONTENT_DIR` / `SITE_DIR`. In tests these
-point at the real repo, so tests that touch files must use the isolated
-environment instead:
+Content runs in a scratch copy: `tests/bootstrap.php` rebuilds `content/` under
+`tests/tmp/content/` at every run and points `CONTENT_DIR` (and with it
+`CONTENT_COLLECTIONS_DIR`, `CONTENT_TRASH_DIR`, `CONTENT_REVISIONS_DIR`) at it.
+Tests read the real content as it was when the run started, and every write —
+entries, revisions, trash, `api_tokens.json` — lands in the copy, which is
+removed at process exit. `TESTS_KEEP_TMP=1` keeps it for inspection.
+`tests/core/ContentIsolationTest.php` guards this: it performs a real entry save
+with a revision and asserts the versioned `content/` tree is byte-identical
+afterwards. Reason: before this guard a plain `phpunit` run left four revision
+files in `content/` (Decision 0014).
+
+`SITE_DIR` still points at the real repo. Tests that need their own base dir
+(uploads, a written `site/config.php`) use the isolated environment instead:
 
 ```php
 final class MyFeatureTest extends TestCase
@@ -66,6 +76,10 @@ after every test.
 - `tests/bootstrap.php` snapshots the real `site/config.php` at suite start and
   restores it byte-identical at process exit — individual tests may write the
   real config, but the suite never leaves it changed.
+- Production code must not build a content path from `BASE_PATH`: only the entry
+  points that *define* `CONTENT_DIR` may name it. `ContentIsolationTest` scans
+  `api/`, `core/`, `panel/`, `site/` for `BASE_PATH . '/content` and fails on
+  any other file — a hardcoded path silently bypasses the scratch copy.
 - Argon2id costs are reduced in the bootstrap (2 MB / 1 iteration) so hashing
   tests run fast.
 
