@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- **Panel selects share one mint surface** (`panel/css/admin.css`): every form `<select>` in the panel (`.form-group`, `.form-field`, `.editor-field`, `.config-field`, `.pf-field`, `.pb-field-row`, `.pb-add-row`, `.sort-select`) now takes its surface from the new `--color-select-bg` / `--color-select-text` tokens instead of the per-component `--color-bg` / `--color-white` — the studio mint `#c6ffd5` with dark ink, in **both** themes (a light accent keeps dark ink, the same rule the site applies to the capacity badge and the nav pill). One consolidated block instead of eight per-component backgrounds. Measured over the real `admin.css` in a harness (8 select contexts, light + dark): background `rgb(198,255,213)`, color `rgb(0,0,0)`, contrast **18.67:1**; `.block-inline-lang-select` stays transparent because its own class outranks the shared rule.
+
 ### Fixed
 
 - **Dev router cannot serve AVIF** (`router.php`): `$staticExts` listed `webp` but not `avif`, so every `.avif` file — including the derivative ladder the image-variants plugin generates — was handed to `index.php` and answered 404 under `php -S`. Measured against the weberruss.studio snapshot: `site/assets/studio/studio-virtual-1440w.avif` (126 490 B on disk) → **404**, its `.webp` sibling → 200; with `avif` in the list all four AVIF test files return **200** with their exact byte counts and `/studio` still renders 200. Any host that runs this router silently loses AVIF for clients that prefer it. The list also carried `woff2` twice — the duplicate is gone.
