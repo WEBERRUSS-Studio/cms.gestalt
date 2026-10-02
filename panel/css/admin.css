@@ -140,6 +140,11 @@
 	--color-bg-light: #f5f5f5;
 	--color-bg-hover: #e8e8e8;
 	--color-muted: #000000;
+	/* Select surface (C1). Mint is a light accent in both themes, so the ink
+	   stays dark in both — same rule as the site's capacity badge and nav pill.
+	   Deliberately not overridden in the dark blocks. */
+	--color-select-bg: #c6ffd5;
+	--color-select-text: #000000;
 	--sidebar-width: 260px;
 	--topbar-height: 64px;
 	--font-weight: 300;
@@ -9952,4 +9957,30 @@ h3 {
 .components-used {
 	font-family: var(--font-mono);
 	font-size: var(--font-size-sm);
+}
+
+/* ============================================================
+   Select controls — mint surface, dark ink (C1, 2026-10-03)
+   Every form select in the panel shares one surface: the studio mint with
+   dark ink, in both themes. The component rules above keep geometry, border
+   and focus behaviour — only the surface and the ink are re-mapped onto the
+   tokens, in one place instead of per component.
+   .block-inline-lang-select stays transparent (its own class outranks this).
+   ============================================================ */
+select,
+.form-group select,
+.form-field select,
+.editor-field select,
+.config-field select,
+.pf-field select,
+.pb-field-row select,
+.pb-add-row select,
+.sort-select {
+	background-color: var(--color-select-bg);
+	color: var(--color-select-text);
+}
+
+select option {
+	background: var(--color-select-bg);
+	color: var(--color-select-text);
 }
