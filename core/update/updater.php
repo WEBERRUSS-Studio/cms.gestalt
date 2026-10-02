@@ -24,6 +24,9 @@ class Updater
      */
     private const CACHE_KEY = 'update_manifest';
 
+    /** How far above an installation a tracking repository may sit and still count. */
+    private const GIT_ROOT_MAX_HOPS = 4;
+
     /**
      * Cache TTL in seconds (5 minutes).
      */
@@ -391,7 +394,11 @@ class Updater
      * 1. Git checkouts (development, git-based deploys) must never be
      *    overwritten by the self-updater — release ZIPs contain no .git
      *    directory (bin/build-release.sh uses an explicit include list),
-     *    so this only ever triggers on checkouts.
+     *    so this only ever triggers on checkouts. A checkout counts whether
+     *    `.git` sits **on** the installation or on a directory above it that
+     *    tracks it: a project that ships the core as a committed subdirectory
+     *    (weberruss.studio/www) is a git-based deploy, and a self-updater
+     *    there would overwrite files the repository owns.
      * 2. Self-update is **opt-in**: it applies only when
      *    `'update' => ['enabled' => true]` is set in site/config.php. The
      *    default is disabled, because a self-updater that rewrites a live
@@ -407,14 +414,48 @@ class Updater
         $basePath = $basePath ?? (defined('BASE_PATH') ? BASE_PATH : dirname(__DIR__, 2));
         $enabled = $enabled ?? (bool) config('update.enabled', false);
 
-        // A worktree's .git is a file ("gitdir: ..."), not a directory —
-        // check both so worktree deployments stay blocked as well.
-        if (is_dir($basePath . '/.git') || is_file($basePath . '/.git')) {
-            return 'This installation is a git checkout — update it with "git pull" instead of the self-updater.';
+        $gitRoot = $this->gitRootOf($basePath);
+        if ($gitRoot !== null) {
+            $own = rtrim((string) realpath($basePath), '/');
+            $where = $gitRoot === $own ? '' : ' (tracked by the repository at ' . $gitRoot . ')';
+
+            return 'This installation is a git checkout' . $where
+                . ' — update it with "git pull" instead of the self-updater.';
         }
         if (!$enabled) {
             return 'Self-update is disabled — set update.enabled = true in site/config.php to enable it.';
         }
+        return null;
+    }
+
+    /**
+     * The repository that tracks this installation, or null when nothing above
+     * it is a git working tree.
+     *
+     * A worktree's .git is a file ("gitdir: ..."), not a directory — both forms
+     * count. The walk is bounded (self::GIT_ROOT_MAX_HOPS above the installation)
+     * on purpose: it answers "is this directory under version control", not
+     * "does this machine have a repository somewhere".
+     */
+    private function gitRootOf(string $basePath): ?string
+    {
+        $dir = realpath($basePath);
+        if ($dir === false) {
+            return null;
+        }
+
+        for ($hop = 0; $hop <= self::GIT_ROOT_MAX_HOPS; $hop++) {
+            if (is_dir($dir . '/.git') || is_file($dir . '/.git')) {
+                return $dir;
+            }
+
+            $parent = dirname($dir);
+            if ($parent === $dir) {
+                break; // filesystem root
+            }
+            $dir = $parent;
+        }
+
         return null;
     }
 
