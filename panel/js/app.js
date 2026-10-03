@@ -8673,17 +8673,68 @@ ${renderPageDeleteTranslationButton(page)}
 	/**
 	 * Open a modal file picker for selecting files to populate form fields.
 	 *
-	 * The list is filtered by the target field's accept declaration: an
-	 * image field never offers a pdf, and a field that declares image/png
-	 * never offers a webp.
+	 * Two rules shape the list (task E30):
+	 *
+	 * 1. It is filtered by the target field's accept declaration: an image
+	 *    field never offers a pdf, and a field that declares image/png never
+	 *    offers a webp.
+	 * 2. It reaches the whole uploads tree, not just its top level. The studio
+	 *    originals live in uploads/studio/ (B12) — a picker that could not walk
+	 *    into a folder could not reach the frontpage assets at all. Folders are
+	 *    navigable, and the path bar says which directory is listed.
 	 */
 	async function openFilePickerModal() {
-		await store.loadFiles();
+		window._filePickerDir = "";
+		const body = await renderFilePickerBody();
+
+		contentArea.insertAdjacentHTML(
+			"beforeend",
+			`
+            <div class="modal-overlay" id="file-picker-modal">
+                <div class="modal file-picker-modal">
+                    <div class="modal-header">
+                        <h3>${escapeHtml(i18n.t("file.picker_title"))}</h3>
+                        <button class="modal-close" data-action="closeFilePicker">&times;</button>
+                    </div>
+                    <div class="modal-body" id="file-picker-body">
+                        ${body}
+                    </div>
+                </div>
+            </div>`,
+		);
+	}
+
+	/**
+	 * The picker body for the current directory: path bar, search, folders,
+	 * files. Rendered on open and on every folder change, so navigation never
+	 * rebuilds the modal.
+	 */
+	async function renderFilePickerBody() {
+		const dir = window._filePickerDir || "";
+		await store.loadFiles(dir);
 		const allFiles = store.get("files") || [];
+		const folders = store.get("folders") || [];
 		const accept = window._fileInputAccept || "";
 		const files = accept ? allFiles.filter((f) => acceptAllows(accept, f.filename)) : allFiles;
 
 		let gridHtml = "";
+
+		// Folders first, and never filtered away: a folder can hold a matching
+		// file even when its own name does not match anything.
+		folders.forEach((folder) => {
+			const childDir = dir ? `${dir}/${folder.name}` : folder.name;
+			gridHtml += `
+                <div class="file-item file-folder-item" data-action="openFilePickerDir" data-params='{"dir":"${escapeHtml(childDir)}"}'>
+                    <div class="file-thumbnail"><div class="file-icon">${icon("folder", 22)}</div></div>
+                    <div class="file-info">
+                        <div class="file-name" title="${escapeHtml(folder.name)}">${escapeHtml(folder.name)}</div>
+                        <div class="file-meta">
+                            <span class="file-type-badge folder">${escapeHtml(i18n.t("file.picker_folder"))}</span>
+                        </div>
+                    </div>
+                </div>`;
+		});
+
 		files.forEach((file) => {
 			const ext = (file.extension || "").toLowerCase();
 			const fileType = getFileTypeCategory(ext);
@@ -8716,28 +8767,67 @@ ${renderPageDeleteTranslationButton(page)}
                 </div>`;
 		});
 
-		contentArea.insertAdjacentHTML(
-			"beforeend",
-			`
-            <div class="modal-overlay" id="file-picker-modal">
-                <div class="modal file-picker-modal">
-                    <div class="modal-header">
-                        <h3>Select File</h3>
-                        <button class="modal-close" data-action="closeFilePicker">&times;</button>
-                    </div>
-                    <div class="modal-body">
-						${accept ? `<p class="file-picker-filter">${escapeHtml(i18n.t("file.picker_filter"))} ${escapeHtml(accept)}</p>` : ""}
+		const emptyMessage = accept
+			? escapeHtml(i18n.t("file.picker_none_match"))
+			: escapeHtml(i18n.t("file.picker_none"));
+
+		return `
+			${accept ? `<p class="file-picker-filter">${escapeHtml(i18n.t("file.picker_filter"))} ${escapeHtml(accept)}</p>` : ""}
+			${renderFilePickerPath(dir)}
                         <div class="file-picker-search">
-                            <input type="text" id="file-picker-search-input" placeholder="Search files..." data-action-input="filePickerSearchChanged">
+                            <input type="text" id="file-picker-search-input" placeholder="${escapeHtml(i18n.t("files.search_placeholder"))}" data-action-input="filePickerSearchChanged">
                         </div>
                         <div class="file-picker-grid" id="file-picker-grid">
-                            ${gridHtml || `<p style="padding:var(--space-16px);color:var(--color-text-light);">${accept ? escapeHtml(i18n.t("file.picker_none_match")) : escapeHtml(i18n.t("file.picker_none"))}</p>`}
-                        </div>
-                    </div>
-                </div>
-            </div>`,
-		);
+                            ${gridHtml || `<p style="padding:var(--space-16px);color:var(--color-text-light);">${emptyMessage}</p>`}
+                        </div>`;
 	}
+
+	/**
+	 * Path bar of the picker: uploads root plus the current subdirectory,
+	 * every segment clickable. The label of the root comes from the API
+	 * (files.root_label), not from a hard-coded path.
+	 */
+	function renderFilePickerPath(dir) {
+		const rootLabel = i18n.t("files.root_label");
+		const segments = dir ? dir.split("/").filter(Boolean) : [];
+
+		let html = `<nav class="file-picker-path" aria-label="${escapeHtml(i18n.t("file.picker_path"))}">`;
+		html += `<button type="button" class="file-picker-path-segment" data-action="openFilePickerDir" data-params='{"dir":""}'>${escapeHtml(rootLabel)}</button>`;
+
+		let acc = "";
+		segments.forEach((segment, index) => {
+			acc = acc ? `${acc}/${segment}` : segment;
+			html += `<span class="file-picker-path-separator" aria-hidden="true">/</span>`;
+			if (index === segments.length - 1) {
+				html += `<span class="file-picker-path-segment is-current" aria-current="true">${escapeHtml(segment)}</span>`;
+			} else {
+				html += `<button type="button" class="file-picker-path-segment" data-action="openFilePickerDir" data-params='{"dir":"${escapeHtml(acc)}"}'>${escapeHtml(segment)}</button>`;
+			}
+		});
+
+		return html + "</nav>";
+	}
+
+	/**
+	 * Navigate the picker into a subdirectory.
+	 *
+	 * The directory is rebuilt from folder names the API itself returned, and
+	 * it is checked against the same shape the API accepts before it is sent —
+	 * the containment decision stays on the server (api/files/index.php
+	 * validates the shape and that the resolved path stays inside uploads).
+	 */
+	window.openFilePickerDir = async (dir) => {
+		const candidate = String(dir || "").replace(/^\/|\/$/g, "");
+		if (candidate !== "" && !/^[a-zA-Z0-9_-]+(\/[a-zA-Z0-9_-]+)*$/.test(candidate)) {
+			return;
+		}
+
+		window._filePickerDir = candidate;
+		const body = document.getElementById("file-picker-body");
+		if (!body) return;
+
+		body.innerHTML = await renderFilePickerBody();
+	};
 
 	window.closeFilePicker = () => {
 		document.getElementById("file-picker-modal")?.remove();
@@ -11396,6 +11486,7 @@ ${renderPageDeleteTranslationButton(page)}
 		sortEntries(collectionName, el.value),
 	);
 	registerAction("filePickerSearchChanged", (el) => filterFilePicker(el.value));
+	registerAction("openFilePickerDir", (dir) => openFilePickerDir(dir));
 	registerAction("wizardColNameChanged", (el) => {
 		collectionWizardState.name = el.value
 			.trim()
