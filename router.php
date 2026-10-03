@@ -7,9 +7,37 @@
  */
 
 /**
+ * Collapse "." and ".." segments lexically - no filesystem access, no symlink
+ * resolution.
+ *
+ * Containment has to be decided on the *request path*, not on what the
+ * filesystem resolves it to: a deployment that symlinks uploads/ out of the
+ * served tree is normal (and nginx/apache serve it), while `realpath()` would
+ * report such a file as "outside the document root" and refuse it. Measured
+ * 2026-10-03 in a worktree whose uploads/.image-variants was a symlink: every
+ * `%40slot` rung answered 404 again - the same symptom this fix was for.
+ */
+function router_normalize_path(string $path): string
+{
+    $segments = [];
+    foreach (explode('/', $path) as $segment) {
+        if ($segment === '' || $segment === '.') {
+            continue;
+        }
+        if ($segment === '..') {
+            array_pop($segments);
+            continue;
+        }
+        $segments[] = $segment;
+    }
+
+    return DIRECTORY_SEPARATOR . implode(DIRECTORY_SEPARATOR, $segments);
+}
+
+/**
  * Resolve a request path to a static file the server may serve, or null.
  *
- * Two things this has to get right, both measured in the live stack:
+ * Three things this has to get right, all measured in the live stack:
  *
  * 1. `parse_url(..., PHP_URL_PATH)` does **not** decode percent-encoding, and
  *    derivative URLs are encoded per segment (image-variants names its slot
@@ -17,18 +45,24 @@
  *    asks the filesystem for a file named `%40slot` — the real file exists and
  *    still answers 404. So the decoded path is checked as well.
  * 2. Decoding also unlocks `%2e%2e` traversal, and the extension list contains
- *    readable types (`.txt`, `.json`, `.xml`, `.html`). A resolved path is
- *    therefore only served when it stays inside the document root.
+ *    readable types (`.txt`, `.json`, `.xml`, `.html`). A candidate is therefore
+ *    only served when its normalized path stays inside the document root.
+ * 3. That containment is lexical on purpose (see router_normalize_path): it
+ *    blocks `..` in both encodings and still serves symlinked asset trees.
  *
- * @return string|null absolute path of the file to serve, null if none
+ * @return string|null path of the file to serve, null if none
  */
 function router_static_file(string $documentRoot, string $urlPath): ?string
 {
     /** Extensions the built-in server may answer directly. */
     static $extensions = ['css','js','png','jpg','jpeg','gif','svg','ico','webp','avif','woff','woff2','ttf','map','html','xml','json','txt'];
 
-    $root = realpath($documentRoot);
-    if ($root === false || $urlPath === '' || $urlPath[0] !== '/') {
+    if ($urlPath === '' || $urlPath[0] !== '/') {
+        return null;
+    }
+
+    $root = rtrim(router_normalize_path($documentRoot), DIRECTORY_SEPARATOR);
+    if ($root === DIRECTORY_SEPARATOR) {
         return null;
     }
 
@@ -43,14 +77,16 @@ function router_static_file(string $documentRoot, string $urlPath): ?string
         if (!in_array($ext, $extensions, true)) {
             continue;
         }
-        if (!is_file($candidate)) {
+
+        $normalized = router_normalize_path($candidate);
+        if ($normalized !== DIRECTORY_SEPARATOR && strpos($normalized, $root . DIRECTORY_SEPARATOR) !== 0) {
             continue;
         }
-        $resolved = realpath($candidate);
-        if ($resolved === false || strpos($resolved, $root . DIRECTORY_SEPARATOR) !== 0) {
+        if (!is_file($normalized)) {
             continue;
         }
-        return $resolved;
+
+        return $normalized;
     }
 
     return null;
