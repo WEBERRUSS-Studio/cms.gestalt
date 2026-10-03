@@ -4,8 +4,21 @@ Options -Indexes
 # Set default charset
 AddDefaultCharset UTF-8
 
-# Frontend SPA fallback: route non-existent files to index.php
+# Derived media: everything under a dot-directory inside uploads/
+# (uploads/.image-variants/, uploads/.thumbs/). These files are not uploads -
+# they are generated from an upload, and the generator rewrites them at the SAME
+# path when the source changes (it skips only while the recorded source
+# fingerprint still matches). A year of "immutable" on a path that is rewritten
+# is a stale image the visitor never asks for again.
+#
+# Measured 2026-10-03: touching uploads/studio/case-ryoku.png moved its
+# fingerprint 4386336-1790926759 -> 4386336-1791040267 and rewrote
+# uploads/.image-variants/studio/@case-ryoku/1440w.avif in place. Same URL.
 RewriteEngine On
+RewriteCond %{REQUEST_URI} (^|/)uploads/\.
+RewriteRule ^ - [ENV=DERIVED_MEDIA:1]
+
+# Frontend SPA fallback: route non-existent files to index.php
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^(.*)$ index.php [QSA,L]
@@ -33,18 +46,24 @@ RewriteRule ^\.backups/ - [F,L]
 # serves the old file to every visitor after an update - the failure is silent.
 # So: the body may be stored, but every visit revalidates. An unchanged file
 # costs a 304 (headers only), a changed file is never stale.
-<IfModule mod_expires.c>
-    ExpiresActive On
-    ExpiresByType image/jpeg "access plus 1 year"
-    ExpiresByType image/png "access plus 1 year"
-    ExpiresByType image/gif "access plus 1 year"
-    ExpiresByType image/webp "access plus 1 year"
-    ExpiresByType image/avif "access plus 1 year"
-    ExpiresByType image/svg+xml "access plus 1 year"
-    ExpiresByType text/css "access plus 0 seconds"
-    ExpiresByType application/javascript "access plus 0 seconds"
-    ExpiresByType application/json "access plus 0 seconds"
-</IfModule>
+#
+# Derived media is neither: it lives under a dot-directory inside uploads/
+# (uploads/.image-variants/, uploads/.thumbs/), is generated from an upload, and
+# the generator rewrites it at the SAME path when the source changes - it skips
+# only while the recorded source fingerprint still matches. Immutable on a path
+# that is rewritten is a stale image the visitor never asks for again.
+# Measured 2026-10-03: touching uploads/studio/case-ryoku.png moved its
+# fingerprint 4386336-1790926759 -> 4386336-1791040267 and rewrote
+# uploads/.image-variants/studio/@case-ryoku/1440w.avif in place. Same URL.
+#
+# mod_expires is deliberately NOT used here, although an earlier version of this
+# file had an Expires block. Measured on the live stack with mod_expires loaded:
+# the module adds its own Cache-Control next to the one below, so a response
+# carried two Cache-Control headers - "public, max-age=31536000, immutable" and
+# "max-age=31536000" - and for derived media an Expires of "one year" next to a
+# Cache-Control of "revalidate". Two modules writing the same header is not a
+# belt and a brace, it is two answers to one question. Cache-Control alone
+# decides, and it is the header every current client reads.
 
 <IfModule mod_headers.c>
     # Expires alone is not enough: a response that carries Cache-Control is
@@ -53,13 +72,23 @@ RewriteRule ^\.backups/ - [F,L]
     # "Header always set Cache-Control no-store"). Unset first, then set - without
     # the unset the response carries two Cache-Control headers, and a response whose
     # caching directives contradict each other is not a cached response.
-    <FilesMatch "\.(css|js|mjs|json)$">
+    <FilesMatch "\.(css|js|mjs|json|woff|woff2|ttf|otf)$">
         Header always unset Cache-Control
         Header always set Cache-Control "public, max-age=0, must-revalidate"
     </FilesMatch>
     <FilesMatch "\.(png|jpg|jpeg|gif|webp|avif|svg|ico)$">
         Header always unset Cache-Control
-        Header always set Cache-Control "public, max-age=31536000, immutable"
+        # Both rules live inside the same FilesMatch on purpose. A Header
+        # directive outside a FilesMatch section does not reliably override a
+        # directive inside it - measured 2026-10-03: an env-conditional override
+        # placed after the section lost to the value inside it, on a request where
+        # the env var was verifiably set (diagnostic header proved it). Inside one
+        # section the order is the order written.
+        #
+        # Default for media: revalidate. Overridden to immutable only when the
+        # request is NOT derived media (see the DERIVED_MEDIA rewrite above).
+        Header always set Cache-Control "public, max-age=0, must-revalidate"
+        Header always set Cache-Control "public, max-age=31536000, immutable" env=!DERIVED_MEDIA
     </FilesMatch>
 </IfModule>
 
