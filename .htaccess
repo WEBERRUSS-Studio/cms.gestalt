@@ -19,6 +19,20 @@ RewriteCond %{REQUEST_URI} (^|/)uploads/\.
 RewriteRule ^ - [ENV=DERIVED_MEDIA:1]
 
 # Frontend SPA fallback: route non-existent files to index.php
+#
+# A missing media file therefore does NOT get a 200 with an HTML body, as an
+# earlier audit of this task claimed before it was measured: the front controller
+# answers it with the site's own 404 page and a 404 status. Measured 2026-10-03 on
+# the live stack, both with and without an explicit "missing media -> 404"
+# RewriteRule in this file:
+#
+#   /uploads/.image-variants/studio/@does-not-exist/1440w.avif  404  1 016 B  UTF-8
+#   /uploads/studio/nope.png                                    404  1 016 B  UTF-8
+#   /site/css/missing.css                                       404  1 016 B  UTF-8
+#
+# The explicit rule was tried and removed: it produced Apache's own 404 (236 B,
+# iso-8859-1) instead - correct status, worse page. The front controller already
+# answers honestly; a second mechanism for the same answer is not a fix.
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^(.*)$ index.php [QSA,L]
@@ -75,6 +89,10 @@ RewriteRule ^\.backups/ - [F,L]
     <FilesMatch "\.(css|js|mjs|json|woff|woff2|ttf|otf)$">
         Header always unset Cache-Control
         Header always set Cache-Control "public, max-age=0, must-revalidate"
+        # Error responses are not the asset: FilesMatch keys on the file NAME, so
+        # a missing .css would otherwise carry the caching rule of an existing one.
+        # Inside the section, not after it - see the note in the media section.
+        Header always set Cache-Control "no-store" expr=%{REQUEST_STATUS}>=400
     </FilesMatch>
     <FilesMatch "\.(png|jpg|jpeg|gif|webp|avif|svg|ico)$">
         Header always unset Cache-Control
@@ -89,6 +107,11 @@ RewriteRule ^\.backups/ - [F,L]
         # request is NOT derived media (see the DERIVED_MEDIA rewrite above).
         Header always set Cache-Control "public, max-age=0, must-revalidate"
         Header always set Cache-Control "public, max-age=31536000, immutable" env=!DERIVED_MEDIA
+        # Error responses are not the asset: a missing .avif would otherwise carry
+        # "immutable" - a promise to never ask again about a file that could be
+        # generated a second later. Inside the section, not after it: measured on
+        # this same file, the same rule placed after the section did not apply.
+        Header always set Cache-Control "no-store" expr=%{REQUEST_STATUS}>=400
     </FilesMatch>
 </IfModule>
 

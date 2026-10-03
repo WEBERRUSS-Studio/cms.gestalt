@@ -323,6 +323,91 @@ class HtaccessSyntaxTest extends TestCase
         }
     }
 
+    // ---------------------------------------------------------------
+    // An error response is not the asset
+    // ---------------------------------------------------------------
+
+    /**
+     * FilesMatch keys on the file NAME. A request for a real media file that
+     * answers 403 or 500 therefore matches the caching rule of a healthy one.
+     * Measured on the live stack with a 000-mode .png:
+     *
+     *   without the rule below   403  Cache-Control: public, max-age=31536000, immutable
+     *   with the rule below      403  Cache-Control: no-store
+     *
+     * "immutable" on a refusal is a promise to never ask again about a file that
+     * was merely unreadable for one moment.
+     */
+    public function testErrorResponsesDoNotInheritTheCachingRuleOfTheFileName(): void
+    {
+        $file = dirname(__DIR__, 2) . '/.htaccess';
+
+        foreach (['\.(css|js', '\.(png|jpg'] as $section) {
+            $body = $this->filesMatchSection($file, $section);
+
+            $this->assertNotSame('', $body, "caching section {$section} is missing");
+            $this->assertStringContainsString(
+                'Header always set Cache-Control "no-store" expr=%{REQUEST_STATUS}>=400',
+                $body,
+                "the caching section {$section} must clear Cache-Control on error statuses",
+            );
+        }
+    }
+
+    /**
+     * The rule must sit INSIDE the section. Measured twice on this same file, in
+     * both directions: a Header directive placed after a FilesMatch section does
+     * not override a directive inside it - not the env-conditional one (derived
+     * media kept "immutable" while the env var was verifiably set), and not the
+     * status-conditional one (a 403 on a .png kept "immutable" until the rule
+     * moved inside the section).
+     *
+     * filesMatchSection() stops at </FilesMatch>, so a rule placed after the
+     * section is invisible to it by construction.
+     */
+    public function testErrorRuleSitsInsideEachCachingSection(): void
+    {
+        $file = dirname(__DIR__, 2) . '/.htaccess';
+        $htaccess = (string) file_get_contents($file);
+
+        $this->assertSame(
+            2,
+            substr_count($htaccess, 'expr=%{REQUEST_STATUS}>=400'),
+            'the error-status rule must appear once per caching section',
+        );
+
+        foreach (['\.(css|js', '\.(png|jpg'] as $section) {
+            $this->assertStringContainsString(
+                'expr=%{REQUEST_STATUS}>=400',
+                $this->filesMatchSection($file, $section),
+                "the error-status rule must be inside {$section}, not after it",
+            );
+        }
+    }
+
+    /**
+     * A missing media file is answered by the front controller with the site's own
+     * 404 page - measured, not assumed. An explicit "missing media -> 404" rule
+     * was tried and removed: it produced Apache's 404 (236 B, iso-8859-1) instead
+     * of the site's (1 016 B, UTF-8). Correct status, worse page.
+     */
+    public function testMissingMediaIsLeftToTheFrontController(): void
+    {
+        $htaccess = (string) file_get_contents(dirname(__DIR__, 2) . '/.htaccess');
+
+        $this->assertStringNotContainsString(
+            'R=404',
+            $htaccess,
+            'no second 404 mechanism beside the front controller',
+        );
+
+        $this->assertStringContainsString(
+            "RewriteCond %{REQUEST_FILENAME} !-f\nRewriteCond %{REQUEST_FILENAME} !-d\nRewriteRule ^(.*)$ index.php [QSA,L]",
+            $htaccess,
+            'the SPA fallback must stay the single fallback for unmatched paths',
+        );
+    }
+
     /**
      * The nginx reference must keep the same three-way split, including the
      * derived-media location winning over the uploads location.
