@@ -309,6 +309,73 @@ class PluginManager
     }
 
     /**
+     * True while the manager loads a plugin bootstrap in order to call a
+     * lifecycle hook (activate / deactivate / uninstall).
+     *
+     * A bootstrap is a plain PHP file: whatever it runs at top level runs in
+     * the request that is switching the plugin on or off. A whole-site gate
+     * answers 401 and exits - loaded this way it hijacks its own activation:
+     * the panel request dies inside the plugin and the new activation state is
+     * never written, so the gate can never be armed again once a password
+     * exists. Plugins with request-time behaviour must consult this flag and
+     * stay inert during a lifecycle load.
+     *
+     * @see self::callLifecycleHook()
+     */
+    private static bool $lifecycleBootstrap = false;
+
+    /**
+     * Is the current moment a lifecycle load of a plugin bootstrap?
+     */
+    public static function inLifecycleBootstrap(): bool
+    {
+        return self::$lifecycleBootstrap;
+    }
+
+    /**
+     * Load a plugin bootstrap and call one lifecycle hook, with the lifecycle
+     * guard set around both.
+     *
+     * The bootstrap is loaded here on purpose. API endpoints never run
+     * loadActivated(), so without this require the hook function does not exist
+     * and the hook is silently skipped - a deactivation then leaves no trace in
+     * the log (measured 2026-10-03 on weberruss.studio: switching the password
+     * gate off produced no plugin log entry at all).
+     *
+     * @param Plugin $plugin
+     * @param string $hook       Function name to call after the load.
+     * @param string $failureLog Log message prefix for a throwing hook.
+     * @return bool Whether the hook was called.
+     */
+    private function callLifecycleHook(Plugin $plugin, string $hook, string $failureLog): bool
+    {
+        $bootstrapFile = $plugin->path() . DIRECTORY_SEPARATOR . 'index.php';
+
+        if (!is_file($bootstrapFile)) {
+            return false;
+        }
+
+        self::$lifecycleBootstrap = true;
+
+        try {
+            require_once $bootstrapFile;
+
+            if (!function_exists($hook)) {
+                return false;
+            }
+
+            $hook();
+
+            return true;
+        } catch (\Exception $e) {
+            Log::warning($failureLog . ' ' . $plugin->slug(), ['error' => $e->getMessage()]);
+            return false;
+        } finally {
+            self::$lifecycleBootstrap = false;
+        }
+    }
+
+    /**
      * Activate a plugin.
      *
      * @param string $slug Plugin slug.
@@ -356,25 +423,40 @@ class PluginManager
             ];
         }
 
-        // Load the plugin bootstrap file to make hook functions available
+        // Load the plugin bootstrap to make hook functions available, then call
+        // the activation hook - both inside the lifecycle guard, so a bootstrap
+        // with request-time behaviour knows it is not serving a page.
+        //
+        // The activation hook runs BEFORE marking as activated: if it fails, no
+        // activation state is persisted and the plugin stays inactive next request.
         $bootstrapFile = $plugin->path() . DIRECTORY_SEPARATOR . 'index.php';
-        if (is_file($bootstrapFile)) {
-            try {
-                require_once $bootstrapFile;
-            } catch (\Exception $e) {
-                return ['success' => false, 'message' => 'Error loading plugin: ' . $e->getMessage()];
-            }
-        }
-
-        // Call activation hook BEFORE marking as activated.
-        // If the hook fails, we do NOT persist activation state, so the plugin remains inactive on next request.
         $hook = $plugin->activationHook();
-        if (is_file($bootstrapFile) && function_exists($hook)) {
+
+        if (is_file($bootstrapFile)) {
+            $failure = null;
+            self::$lifecycleBootstrap = true;
+
             try {
-                $hook();
-            } catch (\Exception $e) {
-                Log::error('Activation hook failed for ' . $slug, ['error' => $e->getMessage()]);
-                return ['success' => false, 'message' => 'Activation hook failed: ' . $e->getMessage()];
+                try {
+                    require_once $bootstrapFile;
+                } catch (\Exception $e) {
+                    $failure = ['success' => false, 'message' => 'Error loading plugin: ' . $e->getMessage()];
+                }
+
+                if ($failure === null && function_exists($hook)) {
+                    try {
+                        $hook();
+                    } catch (\Exception $e) {
+                        Log::error('Activation hook failed for ' . $slug, ['error' => $e->getMessage()]);
+                        $failure = ['success' => false, 'message' => 'Activation hook failed: ' . $e->getMessage()];
+                    }
+                }
+            } finally {
+                self::$lifecycleBootstrap = false;
+            }
+
+            if ($failure !== null) {
+                return $failure;
             }
         }
 
@@ -439,17 +521,9 @@ class PluginManager
             }
         }
 
-        // Call deactivation hook if defined
-        $hook = $plugin->deactivationHook();
-        $bootstrapFile = $plugin->path() . DIRECTORY_SEPARATOR . 'index.php';
-        if (is_file($bootstrapFile) && function_exists($hook)) {
-            try {
-                $hook();
-            } catch (\Exception $e) {
-                // Log but don't fail deactivation
-                Log::warning('Deactivation hook failed for ' . $slug, ['error' => $e->getMessage()]);
-            }
-        }
+        // Call deactivation hook if defined (bootstrap loaded under the lifecycle
+        // guard - see callLifecycleHook()).
+        $this->callLifecycleHook($plugin, $plugin->deactivationHook(), 'Deactivation hook failed for');
 
         // Unregister plugin hooks
         $this->unregisterPluginHooks($plugin);
@@ -488,16 +562,9 @@ class PluginManager
             $this->deactivate($slug);
         }
 
-        // Call uninstall hook if defined
-        $hook = $plugin->uninstallHook();
-        $bootstrapFile = $plugin->path() . DIRECTORY_SEPARATOR . 'index.php';
-        if (is_file($bootstrapFile) && function_exists($hook)) {
-            try {
-                $hook();
-            } catch (\Exception $e) {
-                Log::warning('Uninstall hook failed for ' . $slug, ['error' => $e->getMessage()]);
-            }
-        }
+        // Call uninstall hook if defined (bootstrap loaded under the lifecycle
+        // guard - see callLifecycleHook()).
+        $this->callLifecycleHook($plugin, $plugin->uninstallHook(), 'Uninstall hook failed for');
 
         // Remove settings
         $settings = $this->getSettings();
