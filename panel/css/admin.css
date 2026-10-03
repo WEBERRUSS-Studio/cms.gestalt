@@ -4224,6 +4224,59 @@ display: none;
 	border-radius: var(--space-4px);
 }
 
+/* Which directory the list shows, every segment clickable (task E30). */
+.file-picker-path {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-4px);
+	margin: 0 0 var(--space-12px);
+}
+
+.file-picker-path-segment {
+	appearance: none;
+	border: 1px solid transparent;
+	background: none;
+	padding: var(--space-4px) var(--space-8px);
+	border-radius: var(--space-4px);
+	font-family: var(--font-family);
+	font-size: var(--font-size-small);
+	color: var(--color-text-light);
+	cursor: pointer;
+}
+
+.file-picker-path-segment:hover {
+	border-color: var(--color-border);
+	color: var(--color-text);
+}
+
+.file-picker-path-segment:focus-visible {
+	outline: 2px solid var(--color-primary);
+	outline-offset: 2px;
+}
+
+.file-picker-path-segment.is-current {
+	color: var(--color-text);
+	font-weight: 600;
+	background: var(--color-bg-secondary);
+	border-color: var(--color-border);
+}
+
+.file-picker-path-separator {
+	color: var(--color-text-light);
+}
+
+/* A folder is a navigation target, not a selection: it reads as a tile with
+   the same box as a file so the grid stays one rhythm. */
+.file-picker-grid .file-folder-item .file-icon {
+	font-size: 22px;
+}
+
+.file-type-badge.folder {
+	background: var(--color-bg-secondary);
+	color: var(--color-text-light);
+}
+
 .file-picker-grid {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
