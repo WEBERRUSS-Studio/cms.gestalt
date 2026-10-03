@@ -195,6 +195,10 @@ class Blueprint
             'maxlength'   => $config['maxlength'] ?? null,
             'readonly'    => (bool) ($config['readonly'] ?? false),
             'hidden'      => (bool) ($config['hidden'] ?? false),
+            // Accept is a blueprint declaration ("image/*", "image/png,.pdf").
+            // It used to be dropped here, so only the type-derived default ever
+            // reached the form (task E29).
+            'accept'      => trim((string) ($config['accept'] ?? '')),
             'input'       => $typeDefaults['input'],
         ];
     }
@@ -487,7 +491,9 @@ class Blueprint
             'select' => $this->validateSelect($label, $value, $field, $errors),
             'multiselect' => $this->validateMultiSelect($label, $value, $field, $errors),
             'date'  => $this->validateDateType($label, $value, $errors),
-            'image' => $this->validateImageType($label, $value, $errors),
+            'image' => $this->validateImageType($label, $value, $errors, $field),
+            'file'  => $this->validateFileType($label, $value, $errors, $field),
+            'tel'   => $this->validateTelType($label, $value, $errors),
             'markdown' => null, /* No max length for markdown */
             'tags'    => null, /* Tags are stored as array or comma-string — no type constraint */
             'blocks'  => null, /* Blocks are stored as JSON string or array — no type constraint */
@@ -532,8 +538,12 @@ class Blueprint
 
     /**
      * Validate an image field value (must be a valid filename or URL).
+     *
+     * When the field declares `accept`, the value must also match it: the
+     * attribute used to be decorative — it was written onto the input and
+     * nothing checked it on save (task E29).
      */
-    protected function validateImageType(string $label, mixed $value, array &$errors): void
+    protected function validateImageType(string $label, mixed $value, array &$errors, array $field = []): void
     {
         if (!is_string($value) || $value === '') {
             return;
@@ -544,6 +554,150 @@ class Blueprint
 
         if (!$isUrl && !$isFilename) {
             $errors[] = "{$label} must be a valid image URL or filename.";
+            return;
+        }
+
+        $accept = trim((string) ($field['accept'] ?? ''));
+        if ($accept !== '' && !$this->acceptAllows($accept, $value, 'image')) {
+            $errors[] = "{$label} must match the accepted types: {$accept}.";
+        }
+    }
+
+    /**
+     * Validate a file field value. A file field has no family of its own, so
+     * only an explicit `accept` constrains it.
+     */
+    protected function validateFileType(string $label, mixed $value, array &$errors, array $field = []): void
+    {
+        if (!is_string($value) || trim($value) === '') {
+            return;
+        }
+
+        $accept = trim((string) ($field['accept'] ?? ''));
+        if ($accept !== '' && !$this->acceptAllows($accept, $value, '')) {
+            $errors[] = "{$label} must match the accepted types: {$accept}.";
+        }
+    }
+
+    /**
+     * Extension vocabulary behind an `accept` declaration.
+     *
+     * @var array<string, list<string>>
+     */
+    private const ACCEPT_MEDIA_EXTENSIONS = [
+        'image' => ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'avif', 'bmp', 'tif', 'tiff'],
+        'video' => ['mp4', 'webm', 'mov', 'm4v', 'ogv', 'avi'],
+        'audio' => ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac'],
+    ];
+
+    /**
+     * Subtypes that arrive as `image/png` and friends.
+     *
+     * @var array<string, list<string>>
+     */
+    private const ACCEPT_SUBTYPE_EXTENSIONS = [
+        'jpeg' => ['jpg', 'jpeg'],
+        'jpg'  => ['jpg', 'jpeg'],
+        'png'  => ['png'],
+        'gif'  => ['gif'],
+        'webp' => ['webp'],
+        'avif' => ['avif'],
+        'svg'  => ['svg'],
+        'pdf'  => ['pdf'],
+    ];
+
+    /**
+     * Does a value satisfy an `accept` declaration?
+     *
+     * The declaration uses the HTML accept vocabulary: media ranges
+     * ("image/*"), concrete subtypes ("image/png", "application/pdf"), file
+     * extensions (".png", ".jpg") or a comma separated union of them.
+     *
+     * @param string $accept The accept declaration as written in the blueprint.
+     * @param mixed  $value  Filename, path or URL.
+     * @param string $family Fallback family when the declaration is only a
+     *                       bare media range with no usable extension: 'image'
+     *                       for image fields, '' when there is no fallback.
+     * @return bool
+     */
+    protected function acceptAllows(string $accept, mixed $value, string $family = ''): bool
+    {
+        if (!is_string($value) || trim($value) === '') {
+            return true;
+        }
+
+        // A URL can carry a query string; the extension lives in the path part.
+        $path = parse_url($value, PHP_URL_PATH);
+        $subject = is_string($path) && $path !== '' ? $path : $value;
+        $extension = strtolower(pathinfo($subject, PATHINFO_EXTENSION));
+
+        foreach (array_map('trim', explode(',', $accept)) as $rule) {
+            if ($rule === '') {
+                continue;
+            }
+
+            // ".png" style rule.
+            if (str_starts_with($rule, '.')) {
+                if ($extension !== strtolower(ltrim($rule, '.'))) {
+                    continue;
+                }
+                return true;
+            }
+
+            if (!str_contains($rule, '/')) {
+                continue;
+            }
+
+            [$mediaType, $subtype] = explode('/', $rule, 2);
+            $mediaType = strtolower($mediaType);
+            $subtype = strtolower($subtype);
+
+            if ($subtype === '*') {
+                if ($extension !== '') {
+                    $allowed = self::ACCEPT_MEDIA_EXTENSIONS[$mediaType] ?? [];
+                    if (in_array($extension, $allowed, true)) {
+                        return true;
+                    }
+                    continue;
+                }
+                // No extension to compare against: fall back to the field family.
+                if ($family !== '' && $family === $mediaType) {
+                    return true;
+                }
+                continue;
+            }
+
+            $allowed = self::ACCEPT_SUBTYPE_EXTENSIONS[$subtype] ?? [];
+            if ($allowed !== [] && in_array($extension, $allowed, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Validate a telephone field value.
+     *
+     * Deliberately permissive about formatting (national styles differ) but
+     * not about content: digits with spaces, hyphens, parentheses and a
+     * leading plus, 5 to 20 digits.
+     */
+    protected function validateTelType(string $label, mixed $value, array &$errors): void
+    {
+        if (!is_string($value) || trim($value) === '') {
+            return;
+        }
+
+        $value = trim($value);
+        if (!preg_match('/^\+?[0-9 ()\/\-]{5,30}$/', $value)) {
+            $errors[] = "{$label} must be a phone number: digits with spaces, hyphens, parentheses or a leading +.";
+            return;
+        }
+
+        $digits = preg_replace('/\D/', '', $value) ?? '';
+        if (strlen($digits) < 5 || strlen($digits) > 20) {
+            $errors[] = "{$label} must hold between 5 and 20 digits.";
         }
     }
 
@@ -851,8 +1005,9 @@ class Blueprint
                 'email' => $schema[$name]['inputmode'] = 'email',
                 'url'   => $schema[$name]['inputmode'] = 'url',
                 'markdown' => $schema[$name]['editor'] = 'markdown',
-                'image' => $schema[$name]['accept'] = 'image/*',
-                'file' => $schema[$name]['accept'] = '*/*',
+                // A declared accept wins over the type default.
+                'image' => $schema[$name]['accept'] = $field['accept'] !== '' ? $field['accept'] : 'image/*',
+                'file' => $schema[$name]['accept'] = $field['accept'] !== '' ? $field['accept'] : '*/*',
                 'blocks' => $schema[$name]['type'] = 'blocks',
                 default   => null,
             };

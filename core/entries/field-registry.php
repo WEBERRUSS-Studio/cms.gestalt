@@ -48,6 +48,7 @@ class FieldRegistry
         'tags'        => ['default' => [], 'input' => 'tags'],
         'file'        => ['default' => '', 'input' => 'file'],
         'image'       => ['default' => '', 'input' => 'file'],
+        'tel'         => ['default' => '', 'input' => 'tel'],
         'structure'   => ['default' => [], 'input' => 'structure'],
         'markdown'    => ['default' => '', 'input' => 'textarea'],
         'blocks'      => ['default' => '[]', 'input' => 'blocks'],

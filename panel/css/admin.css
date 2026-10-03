@@ -4212,6 +4212,18 @@ display: none;
 	max-width: 800px;
 }
 
+/* Names the accept declaration the list was filtered by, so the redactor can
+   see why a file is missing (task E29). */
+.file-picker-filter {
+	margin: 0 0 var(--space-8px);
+	padding: var(--space-8px) var(--space-12px);
+	font-size: var(--font-size-small);
+	color: var(--color-text-light);
+	background: var(--color-bg-secondary);
+	border: 1px solid var(--color-border);
+	border-radius: var(--space-4px);
+}
+
 .file-picker-grid {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
