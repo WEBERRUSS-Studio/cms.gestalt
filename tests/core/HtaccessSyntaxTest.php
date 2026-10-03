@@ -216,8 +216,192 @@ class HtaccessSyntaxTest extends TestCase
         // upload.php gives every file a unique suffix, so a media URL that exists
         // never changes content. That is what makes a year defensible here and not
         // defensible for css/js.
-        $this->assertMatchesRegularExpression('/ExpiresByType image\/png "access plus 1 year"/', $htaccess);
-        $this->assertMatchesRegularExpression('/max-age=31536000/', $htaccess);
-        $this->assertMatchesRegularExpression('/max-age=31536000/', $nginx);
+        $this->assertMatchesRegularExpression('/max-age=31536000, immutable/', $htaccess);
+        $this->assertMatchesRegularExpression('/max-age=31536000, immutable/', $nginx);
+    }
+
+    /**
+     * Derived media must not inherit the immutable rule.
+     *
+     * uploads/.image-variants/ and uploads/.thumbs/ are generated from an upload
+     * and rewritten at the SAME path when the source changes - the generator skips
+     * only while the recorded source fingerprint still matches. Immutable on a
+     * path that is rewritten is a stale image the visitor never asks for again.
+     *
+     * Measured 2026-10-03: touching uploads/studio/case-ryoku.png moved its
+     * fingerprint 4386336-1790926759 -> 4386336-1791040267 and rewrote
+     * uploads/.image-variants/studio/@case-ryoku/1440w.avif in place. Same URL.
+     */
+    public function testDerivedMediaIsMarkedAndRevalidatedNotImmutable(): void
+    {
+        $file = dirname(__DIR__, 2) . '/.htaccess';
+        $htaccess = (string) file_get_contents($file);
+
+        $conditions = array_values(array_filter(
+            $this->lines($file),
+            static fn (string $line): bool => str_starts_with($line, 'RewriteCond') && str_contains($line, 'uploads/')
+        ));
+
+        $this->assertNotSame([], $conditions, 'a RewriteCond must recognise a dot-directory under uploads');
+        $this->assertStringContainsString(
+            'uploads/\\.',
+            $conditions[0],
+            'the condition must match a dot-directory (uploads/.image-variants/), not any directory'
+        );
+        $this->assertStringContainsString(
+            'ENV=DERIVED_MEDIA:1',
+            $htaccess,
+            'the recognition has to reach the header rules as an environment flag'
+        );
+
+        // The immutable rule must be the exception, not the default: a request that
+        // is not derived media gets it.
+        $this->assertMatchesRegularExpression(
+            '/Header always set Cache-Control "public, max-age=31536000, immutable" env=!DERIVED_MEDIA/',
+            $htaccess,
+            'immutable may apply only when DERIVED_MEDIA is not set'
+        );
+
+        // Both rules have to sit in the SAME FilesMatch section. Measured on the
+        // live stack: an env-conditional override placed outside the section lost
+        // to the value inside it, on a request where the env var was verifiably
+        // set. A rule that depends on section ordering it does not have is a rule
+        // that works by accident.
+        $section = $this->filesMatchSection($file, 'png|jpg|jpeg|gif|webp|avif|svg|ico');
+        $this->assertNotSame('', $section, 'the media FilesMatch section must exist');
+        $this->assertStringContainsString('max-age=0, must-revalidate', $section);
+        $this->assertStringContainsString('env=!DERIVED_MEDIA', $section);
+    }
+
+    /**
+     * Every static type the product serves must be named by a caching rule.
+     *
+     * The failure this catches: woff2 was absent from both FilesMatch lists. It
+     * inherited the host's "no-store", so every visit re-downloaded both font
+     * files (52 956 bytes) while css and js were cached. A type that is simply not
+     * listed does not fail loudly - it silently gets whatever the server defaults
+     * to, which is exactly the kind of decision nobody made on purpose.
+     */
+    public function testEveryServedStaticTypeIsCoveredByACachingRule(): void
+    {
+        $file = dirname(__DIR__, 2) . '/.htaccess';
+        $covered = $this->filesMatchExtensions($file);
+
+        $served = [
+            'css', 'js', 'mjs', 'json',
+            'png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'svg', 'ico',
+            'woff', 'woff2', 'ttf', 'otf',
+        ];
+
+        $missing = array_values(array_diff($served, $covered));
+
+        $this->assertSame(
+            [],
+            $missing,
+            'these types are served by the product but named by no caching rule, so they '
+            . "inherit the server default:\n" . implode(', ', $missing)
+        );
+    }
+
+    /**
+     * mod_expires must not write caching headers alongside mod_headers.
+     *
+     * Measured on the live stack with mod_expires loaded and an Expires block in
+     * this file: every media response carried TWO Cache-Control headers -
+     * "public, max-age=31536000, immutable" from mod_headers and "max-age=31536000"
+     * from mod_expires - and derived media carried an Expires of one year next to a
+     * Cache-Control of revalidate. Two modules writing one header is not a belt and
+     * a brace, it is two answers to one question.
+     */
+    public function testOnlyOneModuleWritesTheCachingHeader(): void
+    {
+        $file = dirname(__DIR__, 2) . '/.htaccess';
+
+        foreach ($this->lines($file) as $line) {
+            $this->assertStringNotContainsString('ExpiresActive', $line, 'mod_expires must not be enabled here');
+            $this->assertStringNotContainsString('ExpiresByType', $line, 'mod_expires must not set lifetimes here');
+        }
+    }
+
+    /**
+     * The nginx reference must keep the same three-way split, including the
+     * derived-media location winning over the uploads location.
+     *
+     * nginx chooses the longest matching prefix, so "^~ /uploads/." beats
+     * "^~ /uploads/" for every derived file. Written the other way round the
+     * derived rule would never be reached - and that is invisible in the config.
+     */
+    public function testNginxReferenceCarriesTheDerivedMediaLocation(): void
+    {
+        $nginx = (string) file_get_contents(dirname(__DIR__, 2) . '/nginx.conf');
+
+        $derived = strpos($nginx, 'location ^~ /uploads/.');
+        $uploads = strpos($nginx, 'location ^~ /uploads/ {');
+
+        $this->assertNotFalse($derived, 'the nginx reference needs a derived-media location');
+        $this->assertNotFalse($uploads, 'the nginx reference needs the uploads location');
+
+        preg_match('/location \^~ \/uploads\/\. \{[^}]*\}/s', $nginx, $block);
+        $this->assertNotFalse($derived, 'derived media location found');
+        $this->assertStringContainsString('max-age=0, must-revalidate', $block[0] ?? '');
+        $this->assertStringNotContainsString('immutable', $block[0] ?? '', 'derived media may not be immutable');
+
+        // Fonts must be named, not left to the server default.
+        $this->assertMatchesRegularExpression('/location ~\* \\\.\(css\|js\|mjs\|json\|woff2\?\)\$/', $nginx);
+    }
+
+    /**
+     * The body of one FilesMatch section, found by a substring of its pattern.
+     *
+     * Line-based on purpose: the pattern carries escaped characters, and a regex
+     * that has to reproduce those escapes is a test that fails on its own helper
+     * instead of on the configuration.
+     */
+    private function filesMatchSection(string $file, string $patternSubstring): string
+    {
+        $lines = preg_split('/\r?\n/', (string) file_get_contents($file)) ?: [];
+        $body = [];
+        $in = false;
+
+        foreach ($lines as $line) {
+            $trimmed = trim($line);
+            if (!$in && str_starts_with($trimmed, '<FilesMatch') && str_contains($trimmed, $patternSubstring)) {
+                $in = true;
+                continue;
+            }
+            if ($in && $trimmed === '</FilesMatch>') {
+                break;
+            }
+            if ($in) {
+                $body[] = $trimmed;
+            }
+        }
+
+        return implode("\n", $body);
+    }
+
+    /**
+     * Every extension named by a FilesMatch pattern in the file.
+     *
+     * @return list<string>
+     */
+    private function filesMatchExtensions(string $file): array
+    {
+        preg_match_all('/<FilesMatch "\\\\?\.\(([^)]+)\)\$">/', (string) file_get_contents($file), $matches);
+
+        $extensions = [];
+        foreach ($matches[1] ?? [] as $alternatives) {
+            foreach (explode('|', $alternatives) as $alternative) {
+                // "woff2?" means woff or woff2.
+                if (str_ends_with($alternative, '?')) {
+                    $extensions[] = rtrim($alternative, '?');
+                    $extensions[] = rtrim($alternative, '?') . '2';
+                    continue;
+                }
+                $extensions[] = $alternative;
+            }
+        }
+
+        return array_values(array_unique($extensions));
     }
 }
