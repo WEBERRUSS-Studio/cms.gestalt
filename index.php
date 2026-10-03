@@ -24,6 +24,11 @@ if (!defined('CONTENT_DIR')) {
 if (!defined('SITE_DIR')) {
     define('SITE_DIR', BASE_PATH . '/site');
 }
+// The site config has one address (Decision 0016). Readers and writers use
+// site_config_file(); the test suite redefines the constant to a scratch copy.
+if (!defined('SITE_CONFIG_FILE')) {
+    define('SITE_CONFIG_FILE', SITE_DIR . '/config.php');
+}
 if (!defined('PANEL_DIR')) {
     define('PANEL_DIR', BASE_PATH . '/panel');
 }

@@ -425,6 +425,31 @@ if (!function_exists('atomicFilePutContents')) {
     }
 }
 
+if (!function_exists('site_config_file')) {
+    /**
+     * The one address of the local site configuration.
+     *
+     * SITE_CONFIG_FILE is defined by every entry point that defines SITE_DIR,
+     * and the test suite defines it as a scratch copy: a test must never write
+     * the file that carries the real login credentials (Decision 0016). Every
+     * reader and writer of the config goes through here — a hand-built
+     * SITE_DIR/BASE_PATH . '/config.php' silently bypasses that scratch copy.
+     *
+     * Auth::configFile() repeats the same resolution so core/security never
+     * depends on this file being loaded.
+     */
+    function site_config_file(): string
+    {
+        if (defined('SITE_CONFIG_FILE')) {
+            return SITE_CONFIG_FILE;
+        }
+        if (defined('SITE_DIR')) {
+            return SITE_DIR . '/config.php';
+        }
+        return __DIR__ . '/../site/config.php';
+    }
+}
+
 if (!function_exists('withSiteConfigLock')) {
     /**
      * Run a read-modify-write of site/config.php under an exclusive lock.
@@ -440,16 +465,13 @@ if (!function_exists('withSiteConfigLock')) {
      * file untouched.
      *
      * @param callable(array&):mixed $mutator    edits the config in place
-     * @param string|null            $configFile override for tests; defaults to SITE_DIR/config.php
+     * @param string|null            $configFile override for tests; defaults to site_config_file()
      * @return mixed the mutator's return value, or false when nothing was written
      */
     function withSiteConfigLock(callable $mutator, ?string $configFile = null): mixed
     {
         if ($configFile === null) {
-            if (!defined('SITE_DIR')) {
-                return false;
-            }
-            $configFile = SITE_DIR . '/config.php';
+            $configFile = site_config_file();
         }
 
         if (!is_file($configFile)) {
