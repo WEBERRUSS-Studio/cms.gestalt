@@ -3173,6 +3173,8 @@ ${renderPageDeleteTranslationButton(page)}
 
 	window.openBlockImagePicker = async (blockId) => {
 		window._blockImageTarget = blockId;
+		// A block image is an image: the picker must not offer a pdf.
+		window._fileInputAccept = "image/*";
 		await openFilePickerModal();
 	};
 
@@ -4637,7 +4639,7 @@ ${renderPageDeleteTranslationButton(page)}
 		};
 
 		const fieldTypes = [
-			{ type: "text", label: "block.text", desc: "block.text_desc" },
+			{ type: "text", label: "field.text", desc: "field.text_desc" },
 			{
 				type: "textarea",
 				label: "field.textarea",
@@ -4645,21 +4647,35 @@ ${renderPageDeleteTranslationButton(page)}
 			},
 			{ type: "number", label: "field.number", desc: "field.number_desc" },
 			{ type: "email", label: "field.email", desc: "field.email_desc" },
+			{ type: "tel", label: "field.tel", desc: "field.tel_desc" },
 			{ type: "url", label: "field.url", desc: "field.url_desc" },
 			{ type: "date", label: "field.date", desc: "field.date_desc" },
+			{ type: "time", label: "field.time", desc: "field.time_desc" },
 			{
 				type: "checkbox",
 				label: "field.checkbox",
 				desc: "field.checkbox_desc",
 			},
 			{ type: "select", label: "field.select", desc: "field.select_desc" },
+			{
+				type: "multiselect",
+				label: "field.multiselect",
+				desc: "field.multiselect_desc",
+			},
 			{ type: "tags", label: "field.tags", desc: "field.tags_desc" },
-			{ type: "image", label: "block.image", desc: "block.image_desc" },
+			{ type: "image", label: "field.image", desc: "field.image_desc" },
+			{ type: "file", label: "field.file", desc: "field.file_desc" },
 			{
 				type: "markdown",
 				label: "field.markdown",
 				desc: "field.markdown_desc",
 			},
+			{
+				type: "structure",
+				label: "field.structure",
+				desc: "field.structure_desc",
+			},
+			{ type: "blocks", label: "field.blocks", desc: "field.blocks_desc" },
 		];
 
 		contentArea.insertAdjacentHTML(
@@ -4742,8 +4758,8 @@ ${renderPageDeleteTranslationButton(page)}
 			.map(
 				(t) => `
             <div class="field-type-option" data-action="wizardAddField" data-params='{"raw":"${t.type}"}'>
-                <div class="type-name">${t.label}</div>
-                <div class="type-desc">${t.desc}</div>
+                <div class="type-name">${escapeHtml(i18n.t(t.label))}</div>
+                <div class="type-desc">${escapeHtml(i18n.t(t.desc))}</div>
             </div>`,
 			)
 			.join("");
@@ -4843,7 +4859,7 @@ ${renderPageDeleteTranslationButton(page)}
 
 		// Render current step
 		const fieldTypes = [
-			{ type: "text", label: "block.text", desc: "block.text_desc" },
+			{ type: "text", label: "field.text", desc: "field.text_desc" },
 			{
 				type: "textarea",
 				label: "field.textarea",
@@ -4851,21 +4867,35 @@ ${renderPageDeleteTranslationButton(page)}
 			},
 			{ type: "number", label: "field.number", desc: "field.number_desc" },
 			{ type: "email", label: "field.email", desc: "field.email_desc" },
+			{ type: "tel", label: "field.tel", desc: "field.tel_desc" },
 			{ type: "url", label: "field.url", desc: "field.url_desc" },
 			{ type: "date", label: "field.date", desc: "field.date_desc" },
+			{ type: "time", label: "field.time", desc: "field.time_desc" },
 			{
 				type: "checkbox",
 				label: "field.checkbox",
 				desc: "field.checkbox_desc",
 			},
 			{ type: "select", label: "field.select", desc: "field.select_desc" },
+			{
+				type: "multiselect",
+				label: "field.multiselect",
+				desc: "field.multiselect_desc",
+			},
 			{ type: "tags", label: "field.tags", desc: "field.tags_desc" },
-			{ type: "image", label: "block.image", desc: "block.image_desc" },
+			{ type: "image", label: "field.image", desc: "field.image_desc" },
+			{ type: "file", label: "field.file", desc: "field.file_desc" },
 			{
 				type: "markdown",
 				label: "field.markdown",
 				desc: "field.markdown_desc",
 			},
+			{
+				type: "structure",
+				label: "field.structure",
+				desc: "field.structure_desc",
+			},
+			{ type: "blocks", label: "field.blocks", desc: "field.blocks_desc" },
 		];
 
 		switch (collectionWizardState.step) {
@@ -5598,6 +5628,10 @@ ${renderPageDeleteTranslationButton(page)}
 
 			case "url":
 				inputHtml = `<input type="url" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${ariaInvalid}>`;
+				break;
+
+			case "tel":
+				inputHtml = `<input type="tel" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${maxlength} ${ariaInvalid} inputmode="tel">`;
 				break;
 
 			case "date":
@@ -8628,15 +8662,26 @@ ${renderPageDeleteTranslationButton(page)}
 	window.browseFiles = (fieldName) => {
 		// Store the target field so file selection can populate it
 		window._fileInputTarget = fieldName;
+		// The picker must offer what saving will accept. The rendered input
+		// carries the field's accept (formSchema emits it), so read it from
+		// there instead of re-deriving it from the type.
+		const input = document.getElementById(`field-${fieldName}`);
+		window._fileInputAccept = (input && input.getAttribute("accept")) || "";
 		openFilePickerModal();
 	};
 
 	/**
 	 * Open a modal file picker for selecting files to populate form fields.
+	 *
+	 * The list is filtered by the target field's accept declaration: an
+	 * image field never offers a pdf, and a field that declares image/png
+	 * never offers a webp.
 	 */
 	async function openFilePickerModal() {
 		await store.loadFiles();
-		const files = store.get("files") || [];
+		const allFiles = store.get("files") || [];
+		const accept = window._fileInputAccept || "";
+		const files = accept ? allFiles.filter((f) => acceptAllows(accept, f.filename)) : allFiles;
 
 		let gridHtml = "";
 		files.forEach((file) => {
@@ -8681,11 +8726,12 @@ ${renderPageDeleteTranslationButton(page)}
                         <button class="modal-close" data-action="closeFilePicker">&times;</button>
                     </div>
                     <div class="modal-body">
+						${accept ? `<p class="file-picker-filter">${escapeHtml(i18n.t("file.picker_filter"))} ${escapeHtml(accept)}</p>` : ""}
                         <div class="file-picker-search">
                             <input type="text" id="file-picker-search-input" placeholder="Search files..." data-action-input="filePickerSearchChanged">
                         </div>
                         <div class="file-picker-grid" id="file-picker-grid">
-                            ${gridHtml || '<p style="padding:var(--space-16px);color:var(--color-text-light);">No files available.</p>'}
+                            ${gridHtml || `<p style="padding:var(--space-16px);color:var(--color-text-light);">${accept ? escapeHtml(i18n.t("file.picker_none_match")) : escapeHtml(i18n.t("file.picker_none"))}</p>`}
                         </div>
                     </div>
                 </div>
@@ -8727,6 +8773,17 @@ ${renderPageDeleteTranslationButton(page)}
 		}
 		const input = document.getElementById(`field-${fieldName}`);
 		if (input) {
+			// Defence in depth: the list is already filtered, but a selection
+			// that does not satisfy the field's accept is refused here as well.
+			const accept = input.getAttribute("accept") || "";
+			if (!acceptAllows(accept, filename)) {
+				showToast(
+					i18n.t("file.picker_reject") + " (" + accept + ")",
+					"error",
+					3000
+				);
+				return;
+			}
 			input.value = url;
 			// Programmatic value changes don't fire input events — dispatch one
 			// so the delegated preview handler (updateImageFieldPreview) runs.
@@ -9144,6 +9201,60 @@ ${renderPageDeleteTranslationButton(page)}
 			if (extensions.includes(extLower)) return category;
 		}
 		return "other";
+	}
+
+	/**
+	 * Extension vocabulary behind an accept declaration — the same table the
+	 * core uses in Blueprint::acceptAllows(), kept in sync on purpose so the
+	 * picker offers exactly what saving will accept (task E29).
+	 */
+	const ACCEPT_MEDIA_EXTENSIONS = {
+		image: ["jpg", "jpeg", "png", "gif", "webp", "svg", "avif", "bmp", "tif", "tiff"],
+		video: ["mp4", "webm", "mov", "m4v", "ogv", "avi"],
+		audio: ["mp3", "wav", "ogg", "m4a", "flac", "aac"],
+	};
+
+	const ACCEPT_SUBTYPE_EXTENSIONS = {
+		jpeg: ["jpg", "jpeg"],
+		jpg: ["jpg", "jpeg"],
+		png: ["png"],
+		gif: ["gif"],
+		webp: ["webp"],
+		avif: ["avif"],
+		svg: ["svg"],
+		pdf: ["pdf"],
+	};
+
+	/**
+	 * Does a filename satisfy an accept declaration?
+	 *
+	 * Declaration vocabulary is the HTML accept attribute: "image/*",
+	 * "image/png", "application/pdf", ".png", or a comma separated union.
+	 * An empty declaration accepts everything.
+	 */
+	function acceptAllows(accept, filename) {
+		const declaration = (accept || "").trim();
+		if (!declaration) return true;
+
+		const dot = (filename || "").lastIndexOf(".");
+		const ext = dot === -1 ? "" : filename.slice(dot + 1).toLowerCase();
+
+		return declaration
+			.split(",")
+			.map((rule) => rule.trim())
+			.filter(Boolean)
+			.some((rule) => {
+				if (rule.startsWith(".")) return ext === rule.slice(1).toLowerCase();
+				if (!rule.includes("/")) return false;
+
+				const [mediaType, subtype] = rule.split("/", 2);
+				if (subtype === "*") {
+					const allowed = ACCEPT_MEDIA_EXTENSIONS[mediaType] || [];
+					return ext !== "" && allowed.includes(ext);
+				}
+				const allowed = ACCEPT_SUBTYPE_EXTENSIONS[subtype] || [];
+				return allowed.includes(ext);
+			});
 	}
 
 	function setActiveNav(route) {
