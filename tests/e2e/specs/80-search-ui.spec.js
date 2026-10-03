@@ -5,6 +5,7 @@
 
 const { test, expect } = require("../fixtures");
 const panel = require("../lib/panel");
+const { SEARCH_TERM } = require("../lib/content");
 
 test.describe("Global search", () => {
 	test("a term lists results and links to the entry", async ({ page }) => {
@@ -12,7 +13,7 @@ test.describe("Global search", () => {
 		// input placeholder says "search entries"), so the term has to come from
 		// an entry, not from page content.
 		await panel.goto(page, "#/dashboard");
-		await page.fill("#global-search", "Ada");
+		await page.fill("#global-search", SEARCH_TERM);
 		await expect(page.locator("#search-results")).toBeVisible({ timeout: 15000 });
 		const results = page.locator("#search-results .search-result-item");
 		await expect(results.first()).toBeVisible();
@@ -21,7 +22,7 @@ test.describe("Global search", () => {
 
 	test("clearing the term hides the result dropdown", async ({ page }) => {
 		await panel.goto(page, "#/dashboard");
-		await page.fill("#global-search", "Ada");
+		await page.fill("#global-search", SEARCH_TERM);
 		await expect(page.locator("#search-results")).toBeVisible({ timeout: 15000 });
 		await page.fill("#global-search", "");
 		await expect(page.locator("#search-results")).toBeHidden();

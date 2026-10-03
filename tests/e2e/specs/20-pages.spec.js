@@ -9,9 +9,17 @@
 const { test, expect } = require("../fixtures");
 const panel = require("../lib/panel");
 const cfg = require("../lib/config");
+const { SEED_PAGES } = require("../lib/content");
 
 /** Page shipped with the repo content (content/02.about). */
 const BASE_PAGE = "about";
+
+/**
+ * Page directories the repo tracks (content/ is gitignored; these two are the
+ * shipped skeleton). Together with the seeded pages this is what #/pages must
+ * list — an absolute number here would be a guess about the content tree.
+ */
+const SHIPPED_PAGES = ["home", "about"];
 
 test.describe("Pages", () => {
 	test("the pages overview lists the site's pages", async ({ page }) => {
@@ -24,10 +32,18 @@ test.describe("Pages", () => {
 		expect(
 			await list.count(),
 			"every page of the site is listed",
-		).toBeGreaterThan(3);
+		).toBeGreaterThanOrEqual(SEED_PAGES.length + SHIPPED_PAGES.length);
 		await expect(
 			page.locator("#content-area").filter({ hasText: BASE_PAGE }),
 		).toBeVisible();
+
+		// Each seeded page is a row and opens its own editor.
+		for (const seeded of SEED_PAGES) {
+			await expect(
+				page.locator(`#content-area a[href="#/pages/${seeded.slug}"]`),
+				`seeded page ${seeded.slug} is listed`,
+			).toBeVisible();
+		}
 
 		await page.locator(`#content-area a[href="#/pages/${BASE_PAGE}"]`).click();
 		await expect(page.locator("#field-title")).toBeVisible();

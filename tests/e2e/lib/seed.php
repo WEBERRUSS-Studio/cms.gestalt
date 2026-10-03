@@ -6,26 +6,44 @@ declare(strict_types=1);
  * E2E seed — writes the site/config.php of the isolated instance.
  *
  * Called from tests/e2e/lib/instance.js:
- *   php tests/e2e/lib/seed.php <instanceDir> <usersJson>
+ *   php tests/e2e/lib/seed.php <instanceDir> <usersJson> <localesJson>
  *
  * usersJson points at a JSON file in the shape
  *   { "<key>": { "username": "...", "password": "...", "role": "...",
  *                "forcedChange"?: true, "stalePassword"?: true }, ... }
  * (source: tests/e2e/lib/users.js — nothing is duplicated here).
  *
+ * localesJson is the array of content locales the instance must run with
+ * (source: tests/e2e/lib/config.js LOCALES). It is written into
+ * locale.available_locales so a spec that asserts on the configured locales
+ * and the configuration the instance runs on come from one list.
+ *
  * It is written into the copy of the repo so the instance matches a real
  * installation file for file.
  */
 
-$usage = "Usage: php seed.php <instanceDir> <usersJson>\n";
+$usage = "Usage: php seed.php <instanceDir> <usersJson> <localesJson>\n";
 
 $instanceDir = rtrim((string) ($argv[1] ?? ''), '/');
 $usersJson = (string) ($argv[2] ?? '');
+$localesJson = (string) ($argv[3] ?? '');
 
 if ($instanceDir === '' || !is_dir($instanceDir) || $usersJson === '' || !is_file($usersJson)) {
     fwrite(STDERR, $usage);
     exit(1);
 }
+
+if ($localesJson === '' || !is_file($localesJson)) {
+    fwrite(STDERR, $usage);
+    exit(1);
+}
+
+$locales = json_decode((string) file_get_contents($localesJson), true);
+if (!is_array($locales) || $locales === []) {
+    fwrite(STDERR, "seed: locales JSON is empty or invalid\n");
+    exit(1);
+}
+$locales = array_values(array_map('strval', $locales));
 
 $users = json_decode((string) file_get_contents($usersJson), true);
 if (!is_array($users) || $users === []) {
@@ -45,6 +63,21 @@ if (!is_file($configFile) && !is_file($templateFile)) {
 // deliberately replaced, never extended.
 if (is_file($configFile)) {
     unlink($configFile);
+}
+
+/**
+ * Plugin activation state is gitignored too (plugins/.settings.json), so a copy
+ * made from a development checkout inherits whatever that installation has
+ * switched on. A gate plugin activated there answers every frontend route with
+ * 401, and a spec that fetches /about reads that as a frontend bug.
+ *
+ * The instance starts as "freshly installed": nothing activated. PluginManager::
+ * getSettings() returns [] when the file is absent, which is exactly the state
+ * the plugins spec asserts on ("the bundled hello-world plugin ships inactive").
+ */
+$pluginSettings = $instanceDir . '/plugins/.settings.json';
+if (is_file($pluginSettings)) {
+    unlink($pluginSettings);
 }
 
 /**
@@ -88,6 +121,10 @@ $config = is_file($configFile) ? require $configFile : (array) require $template
 
 $config['site']['title'] = 'gestalt E2E';
 $config['site']['debug'] = true;
+
+// The locales the instance runs with, from config.js LOCALES — see the header.
+$config['locale']['available_locales'] = $locales;
+$config['locale']['default'] = $locales[0];
 
 // The E2E tests run offline: no background update check on login, no
 // self-update, no marketplace lookups.

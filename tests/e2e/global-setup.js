@@ -8,6 +8,7 @@ const fs = require("fs");
 const cfg = require("./lib/config");
 const { build, resetRateLimits } = require("./lib/instance");
 const { ensureSessions } = require("./lib/session");
+const { seedContent } = require("./lib/content");
 
 module.exports = async () => {
 	const { child, seeded } = await build();
@@ -17,6 +18,11 @@ module.exports = async () => {
 	);
 
 	const roles = await ensureSessions();
+	// Content after sessions: the seed goes through the panel's own endpoints,
+	// which need the admin session. See lib/content.js for why.
+	const content = await seedContent("admin");
 	resetRateLimits();
-	console.log(`[e2e] sessions created for: ${roles.join(", ")}`);
+	console.log(
+		`[e2e] sessions created for: ${roles.join(", ")} — seed content: ${content.pages} pages, ${content.entries} entries`,
+	);
 };
