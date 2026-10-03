@@ -41,7 +41,7 @@ class Application
     protected function __construct()
     {
         // Load config
-        $configFile = defined('SITE_DIR') ? SITE_DIR . '/config.php' : __DIR__ . '/../site/config.php';
+        $configFile = site_config_file();
         if (file_exists($configFile)) {
             $this->config = include $configFile;
         }

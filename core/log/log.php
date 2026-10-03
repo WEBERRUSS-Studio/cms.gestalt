@@ -74,7 +74,7 @@ class Log
     protected static function getMinLevel(): int
     {
         if (self::$minLevel === null) {
-            $configFile = defined('SITE_DIR') ? SITE_DIR . '/config.php' : __DIR__ . '/../../site/config.php';
+            $configFile = site_config_file();
             if (file_exists($configFile)) {
                 $config = include $configFile;
                 self::$minLevel = $config['log']['level'] ?? self::INFO;

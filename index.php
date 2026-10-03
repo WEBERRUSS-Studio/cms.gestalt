@@ -115,7 +115,7 @@ require_once BASE_PATH . '/core/helpers.php';
 \gestalt\Translator::setScope(\gestalt\Translator::SCOPE_SITE);
 
 // Initialize the locale system with site configuration
-$localeConfig = is_file(SITE_DIR . '/config.php') ? (include SITE_DIR . '/config.php') : [];
+$localeConfig = is_file(site_config_file()) ? (include site_config_file()) : [];
 Locale::init($localeConfig['locale'] ?? []);
 
 // Load version constants
@@ -138,7 +138,7 @@ Headers::security();
 
 // Configure error reporting based on site/config.php debug flag
 if (!defined('DEBUG')) {
-    $cfg = file_exists(BASE_PATH . '/site/config.php') ? (include BASE_PATH . '/site/config.php') : [];
+    $cfg = file_exists(site_config_file()) ? (include site_config_file()) : [];
     define('DEBUG', is_array($cfg) && !empty($cfg['site']['debug']));
     unset($cfg);
 }

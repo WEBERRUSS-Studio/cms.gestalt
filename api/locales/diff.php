@@ -27,7 +27,7 @@ try {
     $targetLocale = $request->get('target', null);
     
     // Load configuration
-    $config = (include SITE_DIR . '/config.php');
+    $config = (include site_config_file());
     $availableLocales = $config['locale']['available_locales'] ?? ['en'];
     $defaultLocale = $config['locale']['default_locale'] ?? 'en';
 

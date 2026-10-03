@@ -217,8 +217,8 @@ function cleanupPluginBackups(): void
     $maxCount = 10;
     $maxAgeDays = 30;
 
-    if (defined('SITE_DIR') && file_exists(SITE_DIR . '/config.php')) {
-        $siteConfig = include SITE_DIR . '/config.php';
+    if (is_file(site_config_file())) {
+        $siteConfig = include site_config_file();
         if (is_array($siteConfig) && isset($siteConfig['backup_retention'])) {
             $maxCount = (int) ($siteConfig['backup_retention']['max_count'] ?? 10);
             $maxAgeDays = (int) ($siteConfig['backup_retention']['max_age_days'] ?? 30);

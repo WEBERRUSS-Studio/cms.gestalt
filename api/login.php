@@ -68,8 +68,8 @@ if ($isAuthenticated) {
     $checkInterval = 21600; // Default: 6 hours
 
     // Load config for update notification settings
-    if (defined('SITE_DIR') && file_exists(SITE_DIR . '/config.php')) {
-        $siteConfig = include SITE_DIR . '/config.php';
+    if (is_file(site_config_file())) {
+        $siteConfig = include site_config_file();
         if (is_array($siteConfig)) {
             if (!($siteConfig['update_notifications'] ?? true)) {
                 $checkInterval = 0;

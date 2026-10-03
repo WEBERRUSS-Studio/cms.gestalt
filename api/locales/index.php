@@ -20,7 +20,7 @@ header('Pragma: no-cache');
 Auth::requirePermission('page.view');
 
 try {
-    $config = (include SITE_DIR . '/config.php');
+    $config = (include site_config_file());
 
     // Handle POST - update locale configuration
     $request = Request::create();
@@ -76,7 +76,7 @@ try {
         if ($result['success']) {
             // Write config back as valid PHP using atomic write
             $phpContent = "<?php\n\nreturn " . var_export($config, true) . ";\n";
-            if (atomicFilePutContents(SITE_DIR . '/config.php', $phpContent) === false) {
+            if (atomicFilePutContents(site_config_file(), $phpContent) === false) {
                 http_response_code(500);
                 echo json_encode([
                     'success' => false,

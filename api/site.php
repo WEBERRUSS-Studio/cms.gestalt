@@ -22,7 +22,7 @@ header('Content-Type: application/json');
 Auth::require();
 
 try {
-    $config = (include SITE_DIR . '/config.php');
+    $config = (include site_config_file());
 
     // Handle POST - update site settings (Admin only)
     $request = Request::create();
@@ -56,7 +56,7 @@ try {
         // write, so echoing it reported stale values and — for a key the
         // installation never had, such as site.description — raised
         // "Undefined array key" and turned a successful save into a 500.
-        $saved = (include SITE_DIR . '/config.php');
+        $saved = (include site_config_file());
         $site = $saved['site'] ?? [];
 
         echo json_encode([

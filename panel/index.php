@@ -79,7 +79,7 @@ error_log("[DEBUG] Before Auth::startSession, session_status=" . session_status(
 Auth::startSession();
 
 // Initialize locale system for panel access
-$panelLocaleConfig = is_file(SITE_DIR . '/config.php') ? (include SITE_DIR . '/config.php') : [];
+$panelLocaleConfig = is_file(site_config_file()) ? (include site_config_file()) : [];
 Locale::init($panelLocaleConfig['locale'] ?? []);
 
 // Generate CSRF token (requires gestalt\Csrf)

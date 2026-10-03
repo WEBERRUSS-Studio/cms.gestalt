@@ -21,8 +21,8 @@ try {
     // Load site config for update notification settings
     $updateNotifications = true;
     $checkInterval = 21600; // Default: 6 hours
-    if (defined('SITE_DIR') && file_exists(SITE_DIR . '/config.php')) {
-        $siteConfig = include SITE_DIR . '/config.php';
+    if (is_file(site_config_file())) {
+        $siteConfig = include site_config_file();
         if (is_array($siteConfig)) {
             $updateNotifications = $siteConfig['update_notifications'] ?? true;
             $checkInterval = (int) ($siteConfig['update_check_interval'] ?? 21600);

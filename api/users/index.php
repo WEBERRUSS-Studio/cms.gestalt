@@ -14,7 +14,7 @@ header('Content-Type: application/json');
 
 Auth::requirePermission('user.manage');
 
-$config = (include SITE_DIR . '/config.php');
+$config = (include site_config_file());
 $users = $config['users'] ?? [];
 
 $safeUsers = [];
