@@ -21,20 +21,61 @@ RewriteRule ^\.cache/ - [F,L]
 RewriteRule ^\.logs/ - [F,L]
 RewriteRule ^\.backups/ - [F,L]
 
-# Cache control for static assets
+# Cache control for static assets.
+#
+# Uploaded media keeps a long lifetime: upload.php gives every file a unique
+# suffix, so a media URL that exists never changes content - re-downloading it is
+# pure waste, and revalidating it is pure latency.
+#
+# The product's own code (css/js/json) is the opposite: it changes with every
+# release, and the shipped templates reference it with a hand-maintained ?v=
+# stamp. A one-month max-age behind a stamp somebody has to remember to bump
+# serves the old file to every visitor after an update - the failure is silent.
+# So: the body may be stored, but every visit revalidates. An unchanged file
+# costs a 304 (headers only), a changed file is never stale.
 <IfModule mod_expires.c>
     ExpiresActive On
     ExpiresByType image/jpeg "access plus 1 year"
     ExpiresByType image/png "access plus 1 year"
     ExpiresByType image/gif "access plus 1 year"
     ExpiresByType image/webp "access plus 1 year"
+    ExpiresByType image/avif "access plus 1 year"
     ExpiresByType image/svg+xml "access plus 1 year"
-    ExpiresByType text/css "access plus 1 month"
-    ExpiresByType application/javascript "access plus 1 month"
+    ExpiresByType text/css "access plus 0 seconds"
+    ExpiresByType application/javascript "access plus 0 seconds"
+    ExpiresByType application/json "access plus 0 seconds"
 </IfModule>
 
-# Gzip compression
+<IfModule mod_headers.c>
+    # Expires alone is not enough: a response that carries Cache-Control is
+    # governed by Cache-Control, and a server in front may add its own (this
+    # project is commonly served behind a vhost that declares
+    # "Header always set Cache-Control no-store"). Unset first, then set - without
+    # the unset the response carries two Cache-Control headers, and a response whose
+    # caching directives contradict each other is not a cached response.
+    <FilesMatch "\.(css|js|mjs|json)$">
+        Header always unset Cache-Control
+        Header always set Cache-Control "public, max-age=0, must-revalidate"
+    </FilesMatch>
+    <FilesMatch "\.(png|jpg|jpeg|gif|webp|avif|svg|ico)$">
+        Header always unset Cache-Control
+        Header always set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+</IfModule>
+
+# Gzip compression.
+#
+# The block used to declare AddOutputFilterByType across two lines. .htaccess has
+# no line continuation, so the second line was parsed as a directive of its own -
+# Apache answered every request in this directory with 500. It stayed silent for
+# as long as mod_deflate was not loaded in the stack; the moment the module was
+# enabled, the site broke.
+#
+# Already-compressed types are deliberately absent: measured on the running site,
+# deflating woff2 costs +41 / +47 bytes and an avif +28 bytes.
 <IfModule mod_deflate.c>
-    AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css
-                                application/javascript application/json
+    AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css text/javascript application/javascript application/json image/svg+xml
+    # DeflateCompressionLevel is not allowed in .htaccess (Apache answers "not
+    # allowed here"); the module default of 6 applies, which is what the host
+    # vhost configures explicitly as well.
 </IfModule>
