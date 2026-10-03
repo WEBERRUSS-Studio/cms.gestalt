@@ -80,6 +80,15 @@ const COPY_EXCLUDE_PATHS = [
 const FIXTURE_FILE = "e2e-faechchen.svg";
 
 /**
+ * Content locales of the instance.
+ *
+ * Single source: instance.js hands this list to tests/e2e/lib/seed.php, which
+ * writes it into the instance's site/config.php. A spec that asserts on the
+ * configured locales reads it here, so the seed and the assertion cannot drift.
+ */
+const LOCALES = ["en", "de"];
+
+/**
  * Identity marker of the instance: the readiness check does not settle for "port
  * answers" only, it verifies that OUR freshly built instance answers — a
  * foreign server on the same port would otherwise test the wrong content.
@@ -96,6 +105,7 @@ module.exports = {
 	stateFor,
 	pidFile,
 	FIXTURE_FILE,
+	LOCALES,
 	PORT,
 	BASE_URL,
 	PANEL_URL,

@@ -9,6 +9,7 @@
 
 const { test, expect } = require("../fixtures");
 const panel = require("../lib/panel");
+const cfg = require("../lib/config");
 
 const TEAM = "team";
 const BLUEPRINT_FIELDS = `/api/blueprints/show.php?collection=${TEAM}`;
@@ -196,12 +197,32 @@ test.describe("Site settings", () => {
 	});
 
 	test("the languages tab shows the configured locales", async ({ page }) => {
+		// The settings view is a card layout since E13: switching a tab expands its
+		// card and renders into that card's slot. `#settings-tab-content` was the id
+		// of the earlier tab panel and no longer exists in panel/js/app.js — the
+		// assertion followed the DOM that is actually rendered.
 		await panel.goto(page, "#/site");
 		await page.click(
 			'[data-action="switchSettingsTab"][data-params=\'{"raw":"languages"}\']',
 		);
-		await expect(page.locator("#settings-tab-content")).toContainText(
-			/English|Deutsch/i,
-		);
+
+		const slot = page.locator("#settings-slot-languages");
+		await expect(slot).toBeVisible({ timeout: 15000 });
+
+		const items = slot.locator(".locale-item");
+		await expect(items.first()).toBeVisible();
+		expect(
+			await items.count(),
+			"every configured locale is a row",
+		).toBeGreaterThanOrEqual(2);
+
+		// The configured codes come from site/config.php (locale.available_locales).
+		for (const code of cfg.LOCALES) {
+			await expect(slot.locator(`.locale-item[data-locale="${code}"]`)).toBeVisible();
+		}
+
+		// The first locale is the default, and it is the one that cannot be removed.
+		await expect(items.first()).toContainText(/default/i);
+		await expect(items.first().locator('[data-action="removeLocale"]')).toHaveCount(0);
 	});
 });

@@ -36,14 +36,17 @@ async function copyRepo() {
 
 /**
  * Writes the instance's site/config.php through seed.php.
- * The account list is handed over as JSON — one source of truth.
+ * The account list and the content locales are handed over as JSON — one
+ * source of truth each (tests/e2e/lib/users.js, config.LOCALES).
  */
 function seedInstance() {
 	const usersFile = path.join(cfg.E2E_DIR, "users.json");
 	fs.writeFileSync(usersFile, JSON.stringify(USERS));
+	const localesFile = path.join(cfg.E2E_DIR, "locales.json");
+	fs.writeFileSync(localesFile, JSON.stringify(cfg.LOCALES));
 	const res = spawnSync(
 		cfg.PHP_BIN,
-		[path.join(__dirname, "seed.php"), cfg.INSTANCE_DIR, usersFile],
+		[path.join(__dirname, "seed.php"), cfg.INSTANCE_DIR, usersFile, localesFile],
 		{
 			encoding: "utf8",
 		},

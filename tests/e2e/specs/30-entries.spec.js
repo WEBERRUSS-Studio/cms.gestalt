@@ -7,9 +7,18 @@ const path = require("path");
 const { test, expect } = require("../fixtures");
 const panel = require("../lib/panel");
 const { instancePath } = require("../lib/instance");
+const { SEED_ENTRIES } = require("../lib/content");
 
 const NEWS = "news";
 const TEAM = "team";
+
+/**
+ * Titles the E2E instance is seeded with (tests/e2e/lib/content.js). Read from
+ * the seed rather than repeated here: the spec and the seed must agree, and a
+ * rename should have one place to change.
+ */
+const newsSeed = SEED_ENTRIES.filter((e) => e.collection === NEWS);
+const teamSeed = SEED_ENTRIES.filter((e) => e.collection === TEAM);
 
 /** Create an entry over the panel's entry editor. */
 async function createEntry(page, collection, title) {
@@ -47,7 +56,9 @@ test.describe("Collections", () => {
 		const rows = page.locator("#content-area tbody tr");
 		await expect(rows.first()).toBeVisible();
 		expect(await rows.count()).toBeGreaterThan(0);
-		await expect(rows.filter({ hasText: "Werkzeug" }).first()).toBeVisible();
+		await expect(
+			rows.filter({ hasText: newsSeed[0].fragment }).first(),
+		).toBeVisible();
 	});
 
 	test("sorting changes the row order", async ({ page }) => {
@@ -71,12 +82,14 @@ test.describe("Collections", () => {
 
 	test("the list endpoint filters by search term", async ({ api }) => {
 		const { body } = await api.get(
-			`/api/entries/index.php?collection=${NEWS}&q=Werkzeug`,
+			`/api/entries/index.php?collection=${NEWS}&q=${encodeURIComponent(newsSeed[0].fragment)}`,
 		);
 		expect(body.success, JSON.stringify(body).slice(0, 200)).toBe(true);
 		expect(body.data.entries.length).toBeGreaterThan(0);
 		expect(
-			body.data.entries.some((e) => /Werkzeug/i.test(e.title ?? "")),
+			body.data.entries.some((e) =>
+				new RegExp(newsSeed[0].fragment, "i").test(e.title ?? ""),
+			),
 			"at least one hit matches",
 		).toBe(true);
 	});
@@ -228,6 +241,10 @@ test.describe("Entries", () => {
 
 	test("bulk selection offers the bulk actions", async ({ page }) => {
 		await panel.goto(page, `#/collections/${TEAM}`);
+		// The seeded team entries have to be there before select-all means anything.
+		await expect(
+			page.locator("#content-area tbody tr").filter({ hasText: teamSeed[0].fragment }).first(),
+		).toBeVisible();
 		await page.check("#select-all-entries");
 		await expect(page.locator("#content-area")).toContainText(/selected/i);
 		await expect(
