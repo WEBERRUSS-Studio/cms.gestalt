@@ -6,16 +6,67 @@
  * Usage: php -S 0.0.0.0:8080 -t . router.php
  */
 
-$url = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
-$uri = $_SERVER['DOCUMENT_ROOT'] . $url;
+/**
+ * Resolve a request path to a static file the server may serve, or null.
+ *
+ * Two things this has to get right, both measured in the live stack:
+ *
+ * 1. `parse_url(..., PHP_URL_PATH)` does **not** decode percent-encoding, and
+ *    derivative URLs are encoded per segment (image-variants names its slot
+ *    directories `@slot`, which arrives as `%40slot`). Checking the raw path
+ *    asks the filesystem for a file named `%40slot` — the real file exists and
+ *    still answers 404. So the decoded path is checked as well.
+ * 2. Decoding also unlocks `%2e%2e` traversal, and the extension list contains
+ *    readable types (`.txt`, `.json`, `.xml`, `.html`). A resolved path is
+ *    therefore only served when it stays inside the document root.
+ *
+ * @return string|null absolute path of the file to serve, null if none
+ */
+function router_static_file(string $documentRoot, string $urlPath): ?string
+{
+    /** Extensions the built-in server may answer directly. */
+    static $extensions = ['css','js','png','jpg','jpeg','gif','svg','ico','webp','avif','woff','woff2','ttf','map','html','xml','json','txt'];
+
+    $root = realpath($documentRoot);
+    if ($root === false || $urlPath === '' || $urlPath[0] !== '/') {
+        return null;
+    }
+
+    $candidates = [$documentRoot . $urlPath];
+    $decoded = urldecode($urlPath);
+    if ($decoded !== $urlPath) {
+        $candidates[] = $documentRoot . $decoded;
+    }
+
+    foreach ($candidates as $candidate) {
+        $ext = strtolower(pathinfo($candidate, PATHINFO_EXTENSION));
+        if (!in_array($ext, $extensions, true)) {
+            continue;
+        }
+        if (!is_file($candidate)) {
+            continue;
+        }
+        $resolved = realpath($candidate);
+        if ($resolved === false || strpos($resolved, $root . DIRECTORY_SEPARATOR) !== 0) {
+            continue;
+        }
+        return $resolved;
+    }
+
+    return null;
+}
+
+// Included (e.g. by the test suite) instead of run as the server router: the
+// decision function above is the whole point, the request handling is not.
+if (PHP_SAPI !== 'cli-server') {
+    return;
+}
+
+$url = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 
 // Serve static files directly (only if file exists and is in the same directory as index.php)
-if (is_file($uri)) {
-    $ext = strtolower(pathinfo($uri, PATHINFO_EXTENSION));
-    $staticExts = ['css','js','png','jpg','jpeg','gif','svg','ico','webp','avif','woff','woff2','ttf','map','html','xml','json','txt'];
-    if (in_array($ext, $staticExts, true)) {
-        return false;
-    }
+if (router_static_file((string) $_SERVER['DOCUMENT_ROOT'], (string) $url) !== null) {
+    return false;
 }
 
 // Find index.php by traversing up from the requested path

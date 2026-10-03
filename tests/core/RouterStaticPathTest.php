@@ -1,0 +1,155 @@
+<?php
+
+declare(strict_types=1);
+
+namespace gestalt\tests\core;
+
+use gestalt\tests\TestCase;
+
+/**
+ * The dev-server router must find a file it is actually asked for.
+ *
+ * Measured in the weberruss.studio snapshot (2026-10-03, task D93): the image
+ * variants plugin names its derivative directories `@slot` and builds their
+ * URLs with rawurlencode(), so a request arrives as
+ * `/uploads/.image-variants/studio/%40case-ryoku/2560w.avif`.
+ * `parse_url(..., PHP_URL_PATH)` does not decode percent-encoding, and the old
+ * check asked the filesystem for a file literally named `%40slot`:
+ *
+ *   uploads/.image-variants/studio/%40case-ryoku/2560w.avif  -> 404
+ *   same file on disk: 567 931 bytes, and unkodiert requested -> 200
+ *
+ * Consequence measured on the page: all five case cards had naturalWidth 0.
+ * nginx decodes, so production was unaffected — the local measurement stack was
+ * the one that could not see its own images.
+ *
+ * Decoding is the fix, and decoding is also the risk: `%2e%2e` becomes `..`, and
+ * the extension list contains readable types (.txt, .json, .xml, .html). These
+ * tests hold both halves — the encoded file is served, a path that leaves the
+ * document root is not.
+ */
+final class RouterStaticPathTest extends TestCase
+{
+    /** @var string scratch document root */
+    private string $docRoot;
+
+    public static function setUpBeforeClass(): void
+    {
+        // The shipped router is a server script; under the cli SAPI it defines
+        // its decision function and stops there (guarded inside the file).
+        require_once BASE_PATH . '/router.php';
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->docRoot = $this->env->getBaseDir() . '/web';
+        foreach ([
+            '/uploads/.image-variants/studio/@case-ryoku',
+            '/site/css',
+            '/site/assets',
+            '/content/01.home',
+            '/secret',
+        ] as $dir) {
+            mkdir($this->docRoot . $dir, 0755, true);
+        }
+        file_put_contents($this->docRoot . '/uploads/.image-variants/studio/@case-ryoku/2560w.avif', 'avif');
+        file_put_contents($this->docRoot . '/site/css/studio.css', 'css');
+        file_put_contents($this->docRoot . '/content/01.home/index.md', 'md');
+        file_put_contents($this->docRoot . '/index.php', '<?php');
+        file_put_contents($this->docRoot . '/secret/token.txt', 'secret');
+        // A file outside the document root that a traversal attempt could reach.
+        file_put_contents(dirname($this->docRoot) . '/outside.txt', 'outside');
+    }
+
+    private function served(string $urlPath): ?string
+    {
+        return router_static_file($this->docRoot, $urlPath);
+    }
+
+    public function testPlainStaticFileIsServed(): void
+    {
+        $resolved = $this->served('/site/css/studio.css');
+        $this->assertNotNull($resolved, 'a plain existing css file must be served');
+        $this->assertStringEndsWith('/site/css/studio.css', $resolved);
+    }
+
+    public function testPercentEncodedSlotDirectoryIsServed(): void
+    {
+        // The C7 bug: this exact shape answered 404 while the file was on disk.
+        $resolved = $this->served('/uploads/.image-variants/studio/%40case-ryoku/2560w.avif');
+        $this->assertNotNull($resolved, 'a percent-encoded path must be resolved against the decoded file name');
+        $this->assertStringEndsWith('/@case-ryoku/2560w.avif', $resolved);
+    }
+
+    public function testEncodedSpaceIsServed(): void
+    {
+        file_put_contents($this->docRoot . '/site/assets/my cover.png', 'png');
+        $this->assertNotNull($this->served('/site/assets/my%20cover.png'));
+    }
+
+    public function testEncodedPathWithoutAFileIsNotServed(): void
+    {
+        $this->assertNull($this->served('/uploads/.image-variants/studio/%40missing/2560w.avif'));
+    }
+
+    public function testDoubleEncodedPathIsNotServed(): void
+    {
+        // One decode yields "%40case-ryoku", which is not a file name on disk.
+        $this->assertNull($this->served('/uploads/.image-variants/studio/%2540case-ryoku/2560w.avif'));
+    }
+
+    public function testExtensionsOutsideTheListAreNotServed(): void
+    {
+        $this->assertNull($this->served('/content/01.home/index.md'), 'markdown is not a static type');
+        $this->assertNull($this->served('/index.php'), 'php is executed by the router, never served raw');
+    }
+
+    public function testTraversalThroughEncodingStaysInsideTheDocumentRoot(): void
+    {
+        $this->assertNull($this->served('/%2e%2e/outside.txt'), '%2e%2e must not leave the document root');
+        $this->assertNull($this->served('/../outside.txt'), 'a literal traversal must not leave it either');
+    }
+
+    public function testStaticFileInsideTheDocumentRootKeepsItsOldContract(): void
+    {
+        // Serving any allowed-extension file inside the root is what the shim
+        // always did (robots.txt, sitemap.xml). The guard added here is only
+        // about not leaving the root — narrowing it further would break the
+        // legitimate types the list carries.
+        file_put_contents($this->docRoot . '/robots.txt', 'User-agent: *');
+        $this->assertNotNull($this->served('/robots.txt'));
+    }
+
+    public function testPathThatIsNotAbsoluteIsNotServed(): void
+    {
+        $this->assertNull($this->served('site/css/studio.css'));
+        $this->assertNull($this->served(''));
+    }
+
+    public function testRouterFileRunsNoRequestHandlingOutsideTheServerSapi(): void
+    {
+        $php = PHP_BINARY ?: 'php';
+        $descriptors = [[ 'pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']];
+        $proc = proc_open(escapeshellarg($php) . ' ' . escapeshellarg(BASE_PATH . '/router.php'), $descriptors, $pipes);
+        $this->assertIsResource($proc);
+        fclose($pipes[0]);
+        $stdout = stream_get_contents($pipes[1]);
+        $stderr = stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $code = proc_close($proc);
+
+        $this->assertSame(0, $code, 'router.php run under cli must exit cleanly, got: ' . $stdout . $stderr);
+        $this->assertSame('', $stdout, 'it must not route a request or emit anything');
+        $this->assertSame('', $stderr, 'it must not warn about missing server variables');
+    }
+
+    public function testDecisionFunctionLivesInTheShippedRouterFile(): void
+    {
+        $source = file_get_contents(BASE_PATH . '/router.php');
+        $this->assertNotFalse($source);
+        $this->assertStringContainsString('urldecode(', $source, 'the decode is the fix — a later edit must not drop it');
+        $this->assertStringContainsString('realpath(', $source, 'the containment guard belongs to the decode');
+    }
+}
