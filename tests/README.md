@@ -49,8 +49,10 @@ with a revision and asserts the versioned `content/` tree is byte-identical
 afterwards. Reason: before this guard a plain `phpunit` run left four revision
 files in `content/` (Decision 0014).
 
-`SITE_DIR` still points at the real repo. Tests that need their own base dir
-(uploads, a written `site/config.php`) use the isolated environment instead:
+`SITE_DIR` still points at the real repo, **except** the site config: that file
+holds the installation's login credentials and runs in a copy too (Decision 0016,
+see the next section). Tests that need their own base dir (uploads) use the
+isolated environment instead:
 
 ```php
 final class MyFeatureTest extends TestCase
@@ -71,11 +73,23 @@ after every test.
 
 - `TestCase::startTestSession()` / `clearSession()` manage the PHP session for
   Auth-related tests.
-- `TestCase::createTestConfig(array $users)` writes a temporary
-  `site/config.php` into the temp base dir.
-- `tests/bootstrap.php` snapshots the real `site/config.php` at suite start and
-  restores it byte-identical at process exit — individual tests may write the
-  real config, but the suite never leaves it changed.
+- `TestCase::createTestConfig(array $users)` writes the config the run tests
+  against — `SITE_CONFIG_FILE`, the scratch copy — through
+  `Support\SiteConfigFixture`, which marks the file as a test artifact.
+- `tests/bootstrap.php` copies `site/config.php` to `tests/tmp/site/config.php`
+  and points `SITE_CONFIG_FILE` at it, rebuilt per run, removed at process exit
+  (`TESTS_KEEP_TMP=1` keeps it). A test has no reason to name
+  `site/config.php` itself: an interrupted Auth run once replaced the real file
+  with its fixture and killed that installation's login (Decision 0016).
+- Production code resolves the config through `site_config_file()`
+  (`core/helpers.php`) or `Auth::configFile()` — never a hand-built
+  `SITE_DIR`/`BASE_PATH`/`__DIR__` path. `SiteConfigIsolationTest` scans `api/`,
+  `core/`, `panel/`, `plugins/`, `site/` and `index.php` and fails on any other
+  file; a hardcoded path silently bypasses the scratch copy.
+- `tests/bootstrap.php` still snapshots the real `site/config.php` as a last-line
+  guard, but it never restores a **test artifact** (marker `gestalt test config`):
+  restoring an artifact is how the second run overwrote the last copy of the real
+  config.
 - Production code must not build a content path from `BASE_PATH`: only the entry
   points that *define* `CONTENT_DIR` may name it. `ContentIsolationTest` scans
   `api/`, `core/`, `panel/`, `site/` for `BASE_PATH . '/content` and fails on

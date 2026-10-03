@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace gestalt\tests;
 
 use PHPUnit\Framework\TestCase as PHPUnitTestCase;
+use gestalt\tests\Support\SiteConfigFixture;
 use gestalt\tests\Support\TestEnvironment;
 
 abstract class TestCase extends PHPUnitTestCase
@@ -41,21 +42,14 @@ abstract class TestCase extends PHPUnitTestCase
     }
 
     /**
-     * Erstellt eine temporäre site/config.php für Auth-Tests.
+     * Erstellt die site/config.php, gegen die der Lauf testet.
+     *
+     * SITE_CONFIG_FILE zeigt in den Kratzbaum der Suite (tests/bootstrap.php) —
+     * die Datei mit den echten Login-Daten ist kein Testziel (Decision 0016).
      */
     protected function createTestConfig(array $users = []): string
     {
-        $configFile = $this->env->getBaseDir() . '/site/config.php';
-        @mkdir(dirname($configFile), 0755, true);
-        
-        $phpContent = "<?php\n\nreturn " . var_export([
-            'users' => $users,
-            'locale' => ['available_locales' => ['en'], 'default' => 'en'],
-        ], true) . ";\n";
-        
-        file_put_contents($configFile, $phpContent);
-        
-        return $configFile;
+        return SiteConfigFixture::write(SITE_CONFIG_FILE, $users);
     }
 
     /**

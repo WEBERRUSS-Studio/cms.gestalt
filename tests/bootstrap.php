@@ -133,6 +133,57 @@ if (!defined('SITE_COMPONENTS_DIR')) {
     define('SITE_COMPONENTS_DIR', SITE_DIR . '/components');
 }
 
+// ── The site config runs in a scratch copy ─────────────────────────────
+// site/config.php holds the login credentials of this installation. Auth read it
+// at a path fixed to core/security/, so testing Auth meant overwriting that file
+// and restoring it afterwards — and an interrupted Auth run destroyed a live
+// admin account (weberruss.studio, 2026-10-03; Decision 0016). Restoring heals
+// the result, not the cause: a SIGKILL skips the process end, and the next run
+// then treats the leftover test file as the "original" and destroys the last copy.
+//
+// SITE_CONFIG_FILE therefore points at tests/tmp/site/config.php, a copy of the
+// real file rebuilt at every run: tests read the config as it was when the run
+// started, every write lands in the copy, and the real file is never a target.
+// Set TESTS_KEEP_TMP=1 to keep the scratch copy for inspection.
+(function (): void {
+    $real = SITE_DIR . '/config.php';
+    $scratch = TESTS_DIR . '/tmp/site/config.php';
+    $marker = \gestalt\tests\Support\SiteConfigFixture::MARKER_PREFIX;
+
+    if (is_file($real) && str_contains((string) file_get_contents($real), $marker)) {
+        fwrite(STDERR, "FEHLER: {$real} ist ein Test-Artefakt — die echte Site-Config wurde schon einmal überschrieben.\n");
+        fwrite(STDERR, "        Wiederherstellen aus einer Sicherung (bin/backup.sh sichert site/config.php), dann erneut testen.\n");
+    }
+
+    if (!@mkdir(dirname($scratch), 0777, true) && !is_dir(dirname($scratch))) {
+        define('SITE_CONFIG_FILE', $real);
+        fwrite(STDERR, "FEHLER: Test-Scratch " . dirname($scratch) . " konnte nicht angelegt werden — Tests laufen gegen die echte site/config.php.\n");
+        return;
+    }
+
+    if (is_file($real)) {
+        @copy($real, $scratch);
+    }
+
+    define('SITE_CONFIG_FILE', $scratch);
+
+    // Same rule as the content scratch: a shutdown handler belongs to the process
+    // that registered it, never to a forked child.
+    $ownerPid = getmypid();
+
+    register_shutdown_function(function () use ($scratch, $ownerPid): void {
+        if (getmypid() !== $ownerPid) {
+            return;
+        }
+        if (getenv('TESTS_KEEP_TMP')) {
+            fwrite(STDERR, "Hinweis: Test-Site-Config-Scratch bleibt erhalten unter {$scratch} (TESTS_KEEP_TMP).\n");
+            return;
+        }
+        @unlink($scratch);
+        @rmdir(dirname($scratch));
+    });
+})();
+
 // Load gestalt autoloader (handles lowercase filenames with PSR-4 namespaces)
 require_once BASE_PATH . '/core/autoloader.php';
 
@@ -154,12 +205,13 @@ if (!defined('PASSWORD_ARGON2ID_THREADS')) {
 // Test classes are loaded via composer autoload-dev (PSR-4: gestalt\tests\ -> tests/)
 // with StudlyCaps filenames matching class names for PHPUnit 10 compatibility.
 
-// ── Globale Sicherung von site/config.php ────────────────────────────────
-// Einzelne Tests (Auth, Users, Site-Settings) schreiben die echte Config und
-// haben ihre Restores in der Vergangenheit mehrfach verloren (Admin-Hash
-// überschrieben, Suite-Abbrüche). Die Suite sichert die Datei deshalb hier
-// zentral und stellt sie am Prozessende byte-identisch wieder her — egal,
-// was einzelne Tests tun oder ob sie crashen.
+// ── Letzte Sicherung der echten site/config.php ──────────────────────
+// Die Suite schreibt die echte Config nicht mehr: SITE_CONFIG_FILE zeigt auf den
+// Kratzbaum oben. Dieser Guard ist die Restversicherung fuer den Fall, dass ein
+// Test die Konstante umgeht (handgebauter Pfad) — er heilt das Ergebnis und ist
+// kein Ersatz fuer die Isolation, weil ein SIGKILL das Prozessende ueberspringt.
+// Gefunden am 2026-10-03: ein abgebrochener Auth-Lauf hatte in weberruss.studio
+// die echte Config mit dem Admin-Hash ersetzt (Decision 0016).
 (function (): void {
     $configFile = SITE_DIR . '/config.php';
     if (!is_file($configFile)) {
@@ -172,13 +224,25 @@ if (!defined('PASSWORD_ARGON2ID_THREADS')) {
         return;
     }
 
-    register_shutdown_function(function () use ($configFile, $original): void {
+    // Ein Test-Artefakt ist kein Original: es wiederherzustellen wuerde den
+    // Schaden nur zementieren (genau so ist der zweite Lauf ueber den ersten
+    // druebergelaufen). Der Start-Check oben hat bereits gemeldet.
+    if (str_contains($original, \gestalt\tests\Support\SiteConfigFixture::MARKER_PREFIX)) {
+        return;
+    }
+
+    $ownerPid = getmypid();
+
+    register_shutdown_function(function () use ($configFile, $original, $ownerPid): void {
+        if (getmypid() !== $ownerPid) {
+            return; // Shutdown-Handler gehoeren dem Prozess, der sie registriert hat
+        }
         $current = is_file($configFile) ? file_get_contents($configFile) : false;
         if ($current === $original) {
-            return; // unverändert — nichts zu tun
+            return; // unveraendert — nichts zu tun
         }
-        // Direktes Überschreiben statt unlink+write: Tests können die Datei
-        // web-user-owned hinterlassen haben; Verzeichnis-Schreibrecht genügt.
+        // Direktes Ueberschreiben statt unlink+write: Tests koennen die Datei
+        // web-user-owned hinterlassen haben; Verzeichnis-Schreibrecht genuegt.
         if (@file_put_contents($configFile, $original) === false) {
             @unlink($configFile);
             if (file_put_contents($configFile, $original) === false) {
@@ -186,6 +250,6 @@ if (!defined('PASSWORD_ARGON2ID_THREADS')) {
                 return;
             }
         }
-        fwrite(STDERR, "Hinweis: site/config.php wurde von Tests verändert und automatisch wiederhergestellt.\n");
+        fwrite(STDERR, "FEHLER: ein Test hat die echte site/config.php geschrieben, obwohl SITE_CONFIG_FILE auf den Kratzbaum zeigt — dieser Pfad ist ein Bug (Decision 0016). Datei wurde zurueckgesetzt.\n");
     });
 })();
