@@ -49,10 +49,21 @@ class TestEnvironment
 
     private function removeDir(string $dir): void
     {
+        // is_dir() follows symlinks: a link to a directory would be walked into
+        // and then rmdir'ed, which fails ("Not a directory"). Links are removed
+        // as links.
+        if (is_link($dir)) {
+            unlink($dir);
+            return;
+        }
         if (!is_dir($dir)) return;
         $files = array_diff(scandir($dir), ['.', '..']);
         foreach ($files as $file) {
             $path = $dir . DIRECTORY_SEPARATOR . $file;
+            if (is_link($path)) {
+                unlink($path);
+                continue;
+            }
             is_dir($path) ? $this->removeDir($path) : unlink($path);
         }
         rmdir($dir);

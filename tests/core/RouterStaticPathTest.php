@@ -111,6 +111,42 @@ final class RouterStaticPathTest extends TestCase
         $this->assertNull($this->served('/../outside.txt'), 'a literal traversal must not leave it either');
     }
 
+    public function testDotSegmentsInsideTheRootAreNormalised(): void
+    {
+        $resolved = $this->served('/site/./css/../css/studio.css');
+        $this->assertNotNull($resolved, 'a detour inside the root is the same file');
+        $this->assertStringEndsWith('/site/css/studio.css', $resolved);
+    }
+
+    public function testNormaliserCollapsesSegments(): void
+    {
+        $this->assertSame('/a/c', router_normalize_path('/a/b/../c'));
+        $this->assertSame('/a/c', router_normalize_path('/a/./b/../c/'));
+        $this->assertSame('/etc/passwd', router_normalize_path('/a/../../etc/passwd'));
+        $this->assertSame('/', router_normalize_path('/'));
+    }
+
+    public function testSymlinkedAssetTreeInsideTheRootIsServed(): void
+    {
+        // Containment is lexical, so a symlink inside the served tree keeps
+        // working - the deployment pattern (uploads/ symlinked out of the doc
+        // root) that realpath containment broke, measured in a worktree.
+        symlink($this->docRoot . '/site/css', $this->docRoot . '/linked');
+        $resolved = $this->served('/linked/studio.css');
+        $this->assertNotNull($resolved, 'a symlink inside the document root must still be served');
+        $this->assertStringEndsWith('/linked/studio.css', $resolved);
+    }
+
+    public function testContainmentIsLexicalNotFilesystemResolved(): void
+    {
+        // Named trade-off: a symlink that points out of the document root is
+        // served, exactly like nginx/apache serve it. The router guards the
+        // URL, not the filesystem - the extension list is the real limit here.
+        symlink(dirname($this->docRoot) . '/outside.txt', $this->docRoot . '/escape.txt');
+        $this->assertNotNull($this->served('/escape.txt'));
+        $this->assertStringContainsString('/escape.txt', $this->served('/escape.txt'));
+    }
+
     public function testStaticFileInsideTheDocumentRootKeepsItsOldContract(): void
     {
         // Serving any allowed-extension file inside the root is what the shim
@@ -150,6 +186,7 @@ final class RouterStaticPathTest extends TestCase
         $source = file_get_contents(BASE_PATH . '/router.php');
         $this->assertNotFalse($source);
         $this->assertStringContainsString('urldecode(', $source, 'the decode is the fix — a later edit must not drop it');
-        $this->assertStringContainsString('realpath(', $source, 'the containment guard belongs to the decode');
+        $this->assertStringContainsString('router_normalize_path(', $source, 'containment is lexical — realpath() would refuse symlinked asset trees');
+        $this->assertStringNotContainsString('realpath($', $source, 'no realpath call: it resolves symlinks and that broke served derivatives');
     }
 }
