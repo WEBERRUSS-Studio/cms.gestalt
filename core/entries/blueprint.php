@@ -501,6 +501,7 @@ class Blueprint
             'markdown' => null, /* No max length for markdown */
             'tags'    => null, /* Tags are stored as array or comma-string — no type constraint */
             'blocks'  => null, /* Blocks are stored as JSON string or array — no type constraint */
+            'structure' => $this->validateStructureType($label, $value, $field, $errors),
             default   => $this->validateDefaultType($label, $name, $value, $errors),
         };
 
@@ -702,6 +703,44 @@ class Blueprint
         $digits = preg_replace('/\D/', '', $value) ?? '';
         if (strlen($digits) < 5 || strlen($digits) > 20) {
             $errors[] = "{$label} must hold between 5 and 20 digits.";
+        }
+    }
+
+    /**
+     * Validate a structure field: a list of blocks, each block an object of the
+     * declared sub-fields (E32).
+     *
+     * Before this branch existed, structure fell through to validateDefaultType
+     * and every real value was rejected - "Social Media (Label + Link) must be a
+     * string." - so a filled block could never be saved at all.
+     */
+    protected function validateStructureType(string $label, mixed $value, array $field, array &$errors): void
+    {
+        if ($value === null || $value === '' || $value === []) {
+            return;
+        }
+
+        if (!is_array($value)) {
+            $errors[] = "{$label} must be a list of blocks.";
+            return;
+        }
+
+        $subFields = $field['fields'] ?? [];
+        foreach ($value as $index => $block) {
+            if (!is_array($block)) {
+                $errors[] = "{$label} block " . ($index + 1) . " must be a block of fields.";
+                continue;
+            }
+            foreach ($subFields as $subName => $subField) {
+                if (empty($subField['required'])) {
+                    continue;
+                }
+                $subValue = $block[$subName] ?? null;
+                if ($subValue === null || (is_string($subValue) && trim($subValue) === '')) {
+                    $subLabel = $subField['label'] ?? $subName;
+                    $errors[] = "{$label} block " . ($index + 1) . ": {$subLabel} is required.";
+                }
+            }
         }
     }
 

@@ -605,6 +605,17 @@ class Entry
                 // Return parsed array for tags fields so the admin input renders correctly
                 if ($fieldConfig['type'] === 'tags') {
                     $data['fields'][$fieldName] = $this->tags();
+                } elseif ($fieldConfig['type'] === 'structure') {
+                    // E32: a structure field is array-valued by contract. It is
+                    // stored as JSON text; handing the editor a string means it
+                    // renders zero blocks and a later save writes what it read.
+                    $raw = $this->fields[$fieldName] ?? $this->fields[strtolower($fieldName)] ?? null;
+                    if (is_string($raw) && $raw !== '') {
+                        $decoded = json_decode($raw, true);
+                        $data['fields'][$fieldName] = is_array($decoded) ? $decoded : $raw;
+                    } else {
+                        $data['fields'][$fieldName] = $raw;
+                    }
                 } else {
                     $data['fields'][$fieldName] = $this->fields[$fieldName] ?? $this->fields[strtolower($fieldName)] ?? null;
                 }
@@ -735,6 +746,28 @@ class Entry
         }
     }
 
+    /**
+     * Serialize one field value for the entry file (E32).
+     *
+     * A flat list of scalars (tags) is stored comma-joined, as it always was.
+     * Anything nested - the blocks of a structure field - cannot survive a
+     * join: implode(', ', [...]) on arrays of arrays produced "Array, Array"
+     * and the content was gone while the save reported success. Nested values
+     * are stored as JSON, which toArray() decodes back on read.
+     */
+    protected function encodeFieldValue(mixed $value): string
+    {
+        if (!is_array($value)) {
+            return (string) $value;
+        }
+        foreach ($value as $item) {
+            if (is_array($item) || is_object($item)) {
+                return json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            }
+        }
+        return implode(', ', array_map(static fn($v) => is_scalar($v) ? (string) $v : '', $value));
+    }
+
     public function save(array $data = [], bool $skipValidation = false): bool|array
     {
         // Ensure a stable identity exists for i18n stability
@@ -776,7 +809,7 @@ class Entry
 
         $output = '';
         foreach ($this->fields as $key => $value) {
-            $output .= '=== ' . $key . "\n" . (is_array($value) ? implode(', ', $value) : $value) . "\n\n";
+            $output .= '=== ' . $key . "\n" . $this->encodeFieldValue($value) . "\n\n";
         }
 
         $filePath = $this->getFilePath();
