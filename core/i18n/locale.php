@@ -113,11 +113,23 @@ class Locale
     /**
      * Detect locale from the session.
      *
-     * @return string|null The stored locale, or null if not set.
+     * The stored value is only honoured when it is an available locale. URL and
+     * browser detection both check availability; the session step did not, so a
+     * session written while a locale existed kept winning after that locale was
+     * removed from the configuration. Since E36 made this value the source of the
+     * panel UI language, such a stale entry would ask the translations endpoint for
+     * a catalog that does not exist.
+     *
+     * @return string|null The stored locale, or null if not set or not available.
      */
     public static function detectFromSession(): ?string
     {
-        return $_SESSION['locale'] ?? null;
+        $stored = $_SESSION['locale'] ?? null;
+        if (!is_string($stored) || $stored === '') {
+            return null;
+        }
+
+        return self::isAvailable($stored) ? $stored : null;
     }
 
     /**

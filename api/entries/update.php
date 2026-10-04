@@ -87,7 +87,7 @@ if ($status !== null) $validationData['status'] = $status;
 if (!empty($validationData)) {
     $fieldValidator = new Validator($validationData, $validationRules);
     if ($fieldValidator->fails()) {
-        jsonApiError('Validation failed.', 400, $fieldValidator->errors());
+        jsonApiError('Validation failed.', 400, $fieldValidator->errors(), normalizeFieldErrors($fieldValidator->errors()));
         exit;
     }
 }
@@ -166,7 +166,23 @@ foreach ($_POST as $key => $value) {
     }
     if (is_array($value)) {
         $data[$key] = $value;
-    } else {
+        continue;
+    }
+    // E32: a structure field is array-valued by definition. The panel transport
+    // (FormData) can only carry strings, so such a field arrives as JSON and is
+    // decoded back here. Before this, the value reached the entry as the text
+    // "[object Object]" - the save said "Saved" and the blocks were gone.
+    $fieldType = $blueprintFields[$key]['type'] ?? null;
+    if ($fieldType === 'structure' && is_string($value) && $value !== '') {
+        $decoded = json_decode($value, true);
+        if (!is_array($decoded)) {
+            jsonApiError('Validation failed.', 400);
+            exit;
+        }
+        $data[$key] = $decoded;
+        continue;
+    }
+    {
         $value = trim($value);
         if (preg_match('/\b(html|content|body|markdown|richtext)\b/i', $key)) {
             $data[$key] = Sanitizer::html($value);
@@ -199,7 +215,7 @@ if (!empty($data)) {
         $validationData = array_merge($existingFields, $data);
         $validationResult = $blueprint->validate($validationData);
         if (!$validationResult['valid']) {
-            jsonApiError('Validation failed.', 400, $validationResult['errors']);
+            jsonApiError('Validation failed.', 400, $validationResult['errors'], normalizeFieldErrors($validationResult['fieldErrors'] ?? []));
             exit;
         }
     }
@@ -240,7 +256,7 @@ if ($slug !== null && trim($slug) !== '' && trim($slug) !== $currentSlug) {
     $success = $entry->saveAs($newFilename, $data);
     if (is_array($success)) {
         // Validation error returned before file was touched — no data loss
-        jsonApiError('Validation failed.', 422, $success['errors'] ?? []);
+        jsonApiError('Validation failed.', 422, $success['errors'] ?? [], normalizeFieldErrors($success['errors'] ?? []));
         exit;
     }
     if (!$success) {
@@ -250,7 +266,7 @@ if ($slug !== null && trim($slug) !== '' && trim($slug) !== $currentSlug) {
 } else {
     $result = $entry->save($data, true); // blueprint already validated above
     if (is_array($result)) {
-        jsonApiError('Validation failed.', 422, $result['errors'] ?? []);
+        jsonApiError('Validation failed.', 422, $result['errors'] ?? [], normalizeFieldErrors($result['errors'] ?? []));
         exit;
     }
     if (!$result) {

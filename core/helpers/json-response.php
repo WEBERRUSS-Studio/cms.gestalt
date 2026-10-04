@@ -20,7 +20,7 @@ class JsonResponse
      * @param string $message Optional message.
      * @param array|null $errors Optional error details.
      */
-    private static function sendJson(ResponseType $type, mixed $data = null, string $message = '', ?array $errors = null, int $overrideStatus = 0): void
+    private static function sendJson(ResponseType $type, mixed $data = null, string $message = '', ?array $errors = null, int $overrideStatus = 0, ?array $fieldErrors = null): void
     {
         $status = $overrideStatus > 0 ? $overrideStatus : $type->statusCode();
 
@@ -31,6 +31,9 @@ class JsonResponse
         if ($message !== '') $response['message'] = $message;
         if ($data !== null) $response['data'] = $data;
         if ($errors !== null) $response['errors'] = $errors;
+        // E34: field-keyed validation errors (field => list of messages) - the flat
+        // list cannot be mapped back to a control, this can.
+        if ($fieldErrors !== null && $fieldErrors !== []) $response['fieldErrors'] = $fieldErrors;
 
         echo json_encode($response, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
@@ -64,10 +67,11 @@ class JsonResponse
      *
      * @param array $errors Validation errors.
      * @param string $message Optional message.
+     * @param array|null $fieldErrors Optional field-keyed map (field => list of messages).
      */
-    public static function validationFailure(array $errors, string $message = 'Validation failed.'): void
+    public static function validationFailure(array $errors, string $message = 'Validation failed.', ?array $fieldErrors = null): void
     {
-        self::sendJson(ResponseType::VALIDATION_ERROR, message: $message, errors: $errors);
+        self::sendJson(ResponseType::VALIDATION_ERROR, message: $message, errors: $errors, fieldErrors: $fieldErrors);
     }
 
     /**

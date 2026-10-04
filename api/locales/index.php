@@ -108,6 +108,14 @@ try {
     // First locale in the array is the default
     $defaultLocale = !empty($availableLocales) ? $availableLocales[0] : 'en';
 
+    // The locale this user actually gets: URL prefix -> session -> browser -> default.
+    // `handleSetLocale` writes the session, and api/locales/ui.php honours it when no
+    // ?locale= is sent - but the panel boot always sent its own ?locale=, so this
+    // answer existed and was never asked for (E36). It is part of the payload now so
+    // the boot has one authoritative value instead of a client-side guess.
+    \gestalt\Locale::init($config['locale'] ?? []);
+    $detectedLocale = \gestalt\Locale::detect();
+
     $locales = [];
     foreach ($availableLocales as $index => $locale) {
         $locales[] = [
@@ -122,6 +130,7 @@ try {
         'data' => [
             'locales' => $locales,
             'default_locale' => $defaultLocale,
+            'locale' => $detectedLocale,
         ]
     ]);
 

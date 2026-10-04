@@ -46,7 +46,7 @@ class SiteConfigFixture
 
         $config = array_merge([
             'users' => $users,
-            'locale' => ['available_locales' => ['en'], 'default' => 'en'],
+            'locale' => ['available_locales' => ['en'], 'default_locale' => 'en'],
         ], $extra);
 
         $php = "<?php\n\n// " . self::MARKER . "\n\nreturn " . var_export($config, true) . ";\n";

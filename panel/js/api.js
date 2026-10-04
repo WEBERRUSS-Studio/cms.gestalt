@@ -52,7 +52,15 @@ class ApiClient {
 		const formData = new FormData();
 
 		Object.keys(data).forEach((key) => {
-			formData.append(key, data[key]);
+			// E32: FormData.append() stringifies whatever it is given. An array of
+			// structure blocks arrived at the API as the literal "[object Object]"
+			// and was stored as text - the save reported success and the data was
+			// gone. Non-scalars travel as JSON and are decoded by the endpoint.
+			const value = data[key];
+			formData.append(
+				key,
+				value !== null && typeof value === "object" ? JSON.stringify(value) : value,
+			);
 		});
 
 		return this.request(endpoint, {
@@ -199,7 +207,13 @@ class ApiClient {
 			}
 
 			if (!response.ok) {
-				throw new Error(data.message || "Request failed");
+				// E34: the caller needs the field-keyed map, not only the sentence. A
+				// validation failure that names no field cannot be acted on in a form.
+				const failure = new Error(data.message || "Request failed");
+				failure.status = response.status;
+				failure.errors = data && data.errors ? data.errors : null;
+				failure.fieldErrors = data && data.fieldErrors ? data.fieldErrors : null;
+				throw failure;
 			}
 
 			return data;

@@ -132,7 +132,7 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
 
     <!-- Main App -->
     <div id="app" class="screen<?= Auth::check() ? ' active' : ' is-hidden' ?>">
-        <a href="#content-area" class="skip-link">Skip to main content</a>
+        <a href="#content-area" class="skip-link" data-i18n="a11y.skip_to_content">Skip to main content</a>
         <!-- Sidebar -->
         <aside class="sidebar">
             <div class="sidebar-header">
@@ -180,7 +180,7 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
                 <button class="hamburger-btn" id="hamburger-btn" aria-label="Toggle navigation" data-action="toggleSidebar">
                     <i data-lucide="menu" width="24" height="24"></i>
                 </button>
-                <h2 id="page-title" data-i18n="nav-pages">Pages</h2>
+                <h2 id="page-title">Pages</h2>
                 <div class="top-bar-search">
                     <div class="search-input-wrapper">
                         <i data-lucide="search" class="search-icon" width="16" height="16"></i>
@@ -226,8 +226,8 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
             <h3 id="confirm-title">Are you sure?</h3>
             <p id="confirm-message" class="confirm-message"></p>
             <div class="confirm-actions">
-                <button class="btn btn-outline" id="confirm-cancel">Cancel</button>
-                <button class="btn btn-danger" id="confirm-ok">Confirm</button>
+                <button class="btn btn-outline" id="confirm-cancel" data-i18n="action.cancel">Cancel</button>
+                <button class="btn btn-danger" id="confirm-ok" data-i18n="action.confirm">Confirm</button>
             </div>
         </div>
     </div>
@@ -239,8 +239,8 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
             <p id="prompt-message" class="confirm-message"></p>
             <input type="text" id="prompt-input" class="prompt-input">
             <div class="confirm-actions">
-                <button class="btn btn-outline" id="prompt-cancel">Cancel</button>
-                <button class="btn btn-primary" id="prompt-ok">OK</button>
+                <button class="btn btn-outline" id="prompt-cancel" data-i18n="action.cancel">Cancel</button>
+                <button class="btn btn-primary" id="prompt-ok" data-i18n="action.ok">OK</button>
             </div>
         </div>
     </div>
@@ -256,8 +256,8 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
             <label id="typeconfirm-hint" class="typeconfirm-hint" for="typeconfirm-input"></label>
             <input type="text" id="typeconfirm-input" class="prompt-input" autocomplete="off" autocapitalize="off" spellcheck="false">
             <div class="confirm-actions">
-                <button class="btn btn-outline" id="typeconfirm-cancel">Cancel</button>
-                <button class="btn btn-danger" id="typeconfirm-ok" disabled>Delete</button>
+                <button class="btn btn-outline" id="typeconfirm-cancel" data-i18n="action.cancel">Cancel</button>
+                <button class="btn btn-danger" id="typeconfirm-ok" disabled data-i18n="action.delete">Delete</button>
             </div>
         </div>
     </div>

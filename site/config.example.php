@@ -28,7 +28,11 @@ return [
 
     'locale' => [
         'available_locales' => ['en', 'de'],
-        'default' => 'en',
+        // Canonical key: core and the locales API read `locale.default_locale`.
+        // The first entry of `available_locales` is kept in sync with it by the
+        // panel (api/locales/index.php). `default` is accepted as a legacy
+        // spelling only (core/application.php::normalizeLocaleConfig).
+        'default_locale' => 'en',
         'display_names' => [
             'en' => 'English',
             'de' => 'Deutsch',

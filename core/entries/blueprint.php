@@ -200,6 +200,10 @@ class Blueprint
             // reached the form (task E29).
             'accept'      => trim((string) ($config['accept'] ?? '')),
             'input'       => $typeDefaults['input'],
+            // Sub-fields of a container type (structure). They used to be
+            // dropped here entirely, so no form ever saw them - the blueprint
+            // declared them, the API never delivered them.
+            'fields'      => is_array($config['fields'] ?? null) ? $config['fields'] : [],
         ];
     }
 
@@ -467,6 +471,11 @@ class Blueprint
         return [
             'valid'  => empty($normalized),
             'errors' => $normalized,
+            // E34: the flat list is a message for a human - a required error carries the
+            // label ("Telefon is required."), a type error carries the field name
+            // ("phone: must be…"). Neither maps back to a control. The keyed map is
+            // what a client needs in order to mark the field that failed.
+            'fieldErrors' => normalizeFieldErrors($errors),
         ];
     }
 
@@ -497,6 +506,7 @@ class Blueprint
             'markdown' => null, /* No max length for markdown */
             'tags'    => null, /* Tags are stored as array or comma-string — no type constraint */
             'blocks'  => null, /* Blocks are stored as JSON string or array — no type constraint */
+            'structure' => $this->validateStructureType($label, $value, $field, $errors),
             default   => $this->validateDefaultType($label, $name, $value, $errors),
         };
 
@@ -698,6 +708,44 @@ class Blueprint
         $digits = preg_replace('/\D/', '', $value) ?? '';
         if (strlen($digits) < 5 || strlen($digits) > 20) {
             $errors[] = "{$label} must hold between 5 and 20 digits.";
+        }
+    }
+
+    /**
+     * Validate a structure field: a list of blocks, each block an object of the
+     * declared sub-fields (E32).
+     *
+     * Before this branch existed, structure fell through to validateDefaultType
+     * and every real value was rejected - "Social Media (Label + Link) must be a
+     * string." - so a filled block could never be saved at all.
+     */
+    protected function validateStructureType(string $label, mixed $value, array $field, array &$errors): void
+    {
+        if ($value === null || $value === '' || $value === []) {
+            return;
+        }
+
+        if (!is_array($value)) {
+            $errors[] = "{$label} must be a list of blocks.";
+            return;
+        }
+
+        $subFields = $field['fields'] ?? [];
+        foreach ($value as $index => $block) {
+            if (!is_array($block)) {
+                $errors[] = "{$label} block " . ($index + 1) . " must be a block of fields.";
+                continue;
+            }
+            foreach ($subFields as $subName => $subField) {
+                if (empty($subField['required'])) {
+                    continue;
+                }
+                $subValue = $block[$subName] ?? null;
+                if ($subValue === null || (is_string($subValue) && trim($subValue) === '')) {
+                    $subLabel = $subField['label'] ?? $subName;
+                    $errors[] = "{$label} block " . ($index + 1) . ": {$subLabel} is required.";
+                }
+            }
         }
     }
 
@@ -1009,6 +1057,11 @@ class Blueprint
                 'image' => $schema[$name]['accept'] = $field['accept'] !== '' ? $field['accept'] : 'image/*',
                 'file' => $schema[$name]['accept'] = $field['accept'] !== '' ? $field['accept'] : '*/*',
                 'blocks' => $schema[$name]['type'] = 'blocks',
+                // A structure field is a container: without its sub-fields the
+                // form renders an empty block list and the data behind it is
+                // uneditable (measured in E31: both footer structure fields
+                // arrived as data-structure-fields="[]", 0 blocks).
+                'structure' => $schema[$name]['fields'] = $this->structureSubSchema($field),
                 default   => null,
             };
 
@@ -1022,6 +1075,43 @@ class Blueprint
         }
 
         return $schema;
+    }
+
+    /**
+     * Sub-field schema of a structure field, as a JSON list.
+     *
+     * The panel iterates structureFields.forEach(), so the payload must be a
+     * list and every entry must carry name/type/label - an associative array
+     * would encode as a JSON object and the loop would not run.
+     *
+     * @param array $field Field definition (already normalized)
+     * @return array List of sub-field schemas
+     */
+    private function structureSubSchema(array $field): array
+    {
+        $out = [];
+        foreach ($field['fields'] ?? [] as $subName => $subConfig) {
+            if (!is_array($subConfig)) {
+                // `sub: text` shorthand - a bare type name.
+                $subConfig = ['type' => (string) $subConfig];
+            }
+            $def = $this->makeFieldDefinition((string) $subName, $subConfig);
+            $entry = [
+                'name'        => (string) $subName,
+                'type'        => $def['input'],
+                'fieldType'   => $def['type'],
+                'label'       => $def['label'],
+                'required'    => $def['required'],
+                'placeholder' => $def['placeholder'],
+                'help'        => $def['help'],
+                'default'     => $def['default'],
+            ];
+            if ($def['type'] === 'select' || $def['type'] === 'multiselect') {
+                $entry['options'] = $this->formatOptions($def['options']);
+            }
+            $out[] = $entry;
+        }
+        return $out;
     }
 
     /**

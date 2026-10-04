@@ -1944,7 +1944,13 @@ display: none;
 .form-field label {
 	display: block;
 	margin-bottom: var(--space-8px);
-	font-weight: var(--font-weight);
+	/* E31: the label had no size of its own and inherited the 16 px body - it
+	   out-shouted the section heading it sits under (15 px) and the value it
+	   labels (14 px). Measured on two routes (Globals and page editor), all
+	   labels 16/300 against inputs 14/300. On the ladder now: base 13 px, and
+	   500 so it still reads as a name rather than as body copy. */
+	font-size: var(--font-size-base);
+	font-weight: 500;
 	color: var(--color-text);
 }
 
@@ -2309,6 +2315,17 @@ display: none;
 .form-field.field-error select:focus {
 	border-color: var(--color-danger);
 	box-shadow: 0 0 0 3px rgba(192, 57, 43, 0.1);
+}
+
+/* E34: a structure field is a group, not a control — its error is marked on the
+   container so the block list itself shows what the API rejected. */
+.structure-field.field-error {
+	border-color: var(--color-danger);
+	border-width: 2px;
+}
+
+.structure-field.field-error > .field-error-message {
+	margin: 0 var(--space-8px) var(--space-8px);
 }
 
 /* Collection card grid */
@@ -4334,10 +4351,12 @@ display: none;
 	justify-content: space-between;
 	padding: var(--space-8px) var(--space-12px);
 	background: var(--color-bg);
-	cursor: grab;
+	/* No cursor: grab here. Reorder is real (move up / move down buttons); a grab
+	   cursor promised a drag that never existed and read as a broken control. */
 	user-select: none;
 }
 
+.structure-block-header .structure-block-title,
 .structure-block-header .block-title {
 	font-size: var(--font-size-base);
 	font-weight: var(--font-weight);
@@ -4348,18 +4367,31 @@ display: none;
 	gap: var(--space-4px);
 }
 
+.structure-move-btn,
 .structure-remove-btn {
 	background: none;
 	border: none;
 	color: var(--color-muted);
 	cursor: pointer;
 	padding: var(--space-4px);
+	min-width: var(--space-24px);
+	min-height: var(--space-24px);
 	display: flex;
 	align-items: center;
+	justify-content: center;
 }
 
+.structure-move-btn:hover:not(:disabled),
 .structure-remove-btn:hover {
 	color: var(--color-text);
+}
+
+/* A move button that cannot move is shown as disabled instead of silently doing
+   nothing — the first block has no up, the last has no down. Same treatment the
+   blueprint editor's field-reorder controls use. */
+.structure-move-btn:disabled {
+	opacity: 0.3;
+	cursor: default;
 }
 
 .structure-block-content {
@@ -10033,12 +10065,17 @@ h3 {
 	width: 100%;
 	border-collapse: collapse;
 	font-size: var(--font-size-base);
+	/* E31: at 390 px the table measured 435 px wide (the File column's min-content)
+	   and pushed the whole page sideways by 61 px. A fixed layout keeps the table
+	   at its container and lets the long paths wrap inside the cell. */
+	table-layout: fixed;
 }
 .components-table th,
 .components-table td {
 	text-align: left;
 	padding: var(--space-8px) var(--space-12px);
 	border-bottom: 1px solid var(--color-border-subtle);
+	overflow-wrap: break-word;
 }
 .components-table th {
 	font-size: var(--font-size-xs);

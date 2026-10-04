@@ -95,6 +95,13 @@ class CatalogSplitTest extends TestCase
             if (preg_match_all("/\bt\s*\(\s*'([a-z0-9][a-z0-9._-]*)'/", $src, $m)) {
                 $keys = array_merge($keys, $m[1]);
             }
+            // Markup attributes: data-i18n="key" and data-i18n-attr="attr:key".
+            // E38 made these resolve after every render, so a key that exists only as
+            // an attribute and not in the catalog no longer keeps its English fallback -
+            // it renders the raw key in the DOM (measured: heading.trash_empty_desc).
+            if (preg_match_all('/data-i18n(?:-attr)?="(?:[a-zA-Z-]+:)?([a-z0-9][a-z0-9._-]*)"/', $src, $m)) {
+                $keys = array_merge($keys, $m[1]);
+            }
 
             $rel = substr($file, strlen($root) + 1);
             $target = str_starts_with($rel, 'panel/') ? 'panel' : 'other';

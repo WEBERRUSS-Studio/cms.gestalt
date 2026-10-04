@@ -357,35 +357,35 @@
                             ${icon("file-text", 24)}
                         </div>
                         <div class="stat-value">${stats.pages ?? "—"}</div>
-                        <div class="stat-label">Pages</div>
+                        <div class="stat-label">${escapeHtml(i18n.t("page.pages"))}</div>
                     </a>
                     <a href="#/collections" class="stat-card stat-card-link">
                         <div class="stat-icon" style="color: var(--color-info, #0ea5e9);">
                             ${icon("align-justify", 24)}
                         </div>
                         <div class="stat-value">${stats.entries ?? "—"}</div>
-                        <div class="stat-label">Entries</div>
+                        <div class="stat-label">${escapeHtml(i18n.t("collection.entries_link"))}</div>
                     </a>
                     <a href="#/files" class="stat-card stat-card-link">
                         <div class="stat-icon" style="color: var(--color-success);">
                             ${icon("monitor", 24)}
                         </div>
                         <div class="stat-value">${stats.files ?? "—"}</div>
-                        <div class="stat-label">Files</div>
+                        <div class="stat-label">${escapeHtml(i18n.t("page.files"))}</div>
                     </a>
                     <a href="#/trash" class="stat-card stat-card-link">
                         <div class="stat-icon" style="color: var(--color-warning);">
                             ${icon("trash-2", 24)}
                         </div>
                         <div class="stat-value">${stats.trash ?? "—"}</div>
-                        <div class="stat-label">In Trash</div>
+                        <div class="stat-label">${escapeHtml(i18n.t("stat.in_trash"))}</div>
                     </a>
                 </div>
 
                 <div class="dashboard-activity">
                     <div class="dashboard-activity-header">
                         <h3 data-i18n="heading.recent_activity">Recent Activity</h3>
-                        ${totalPages > 1 ? `<span class="activity-page-info">Page ${currentPage} / ${totalPages}</span>` : ""}
+                        ${totalPages > 1 ? `<span class="activity-page-info">${escapeHtml(i18n.t("dashboard.page_info", { current: currentPage, total: totalPages }))}</span>` : ""}
                     </div>`;
 
 		if (activities.length === 0) {
@@ -488,7 +488,7 @@
                         <div class="meta-item">
                             ${icon("file-text", 16)}
                             <span class="badge">${entryCount}</span>
-                            <span>${entryCount === 1 ? "entry" : "entries"}</span>
+                            <span>${escapeHtml(i18n.t(entryCount === 1 ? "collection.entry_singular" : "collection.entry_plural"))}</span>
                         </div>`;
 		}
 
@@ -497,7 +497,7 @@
 			metaHtml += `
                         <div class="meta-item">
                             ${icon("table-2", 16)}
-                            <span>${fieldCount} field${fieldCount === 1 ? "" : "s"}</span>
+                            <span>${escapeHtml(i18n.t(fieldCount === 1 ? "field.count_one" : "field.count_many", { count: fieldCount }))}</span>
                         </div>`;
 			return `
                     <div class="collection-card">
@@ -515,8 +515,8 @@
                         </div>
                         <div class="meta">${metaHtml}</div>
                         <div class="actions">
-                            <a href="#/collections/${escapeHtml(name)}/blueprint" class="btn btn-sm btn-primary">Edit Blueprint</a>
-                            <a href="#/collections/${escapeHtml(name)}" class="btn btn-sm btn-outline">View Entries</a>
+                            <a href="#/collections/${escapeHtml(name)}/blueprint" class="btn btn-sm btn-primary">${escapeHtml(i18n.t("blueprint.edit"))}</a>
+                            <a href="#/collections/${escapeHtml(name)}" class="btn btn-sm btn-outline">${escapeHtml(i18n.t("collection.view_entries"))}</a>
                         </div>
                     </div>`;
 		}
@@ -548,7 +548,7 @@
 			metaHtml += `
                         <div class="meta-item">
                             ${icon("table-2", 16)}
-                            <span>${fieldCount} field${fieldCount === 1 ? "" : "s"}</span>
+                            <span>${escapeHtml(i18n.t(fieldCount === 1 ? "field.count_one" : "field.count_many", { count: fieldCount }))}</span>
                         </div>`;
 		}
 
@@ -669,21 +669,21 @@
 		let html = `
             <div class="page-list-header">
                 <h3 data-i18n="heading.all_users" data-i18n-params='{"count":${users.length}}'>${escapeHtml(i18n.t("heading.all_users", { count: users.length }))}</h3>
-                <button class="btn btn-primary" data-action="showCreateUserModal">New User</button>
+                <button class="btn btn-primary" data-action="showCreateUserModal">${escapeHtml(i18n.t("users.new"))}</button>
             </div>
             <div class="table-scroll-wrapper">
             <table class="page-table">
                 <thead>
                     <tr>
-                        <th>Username</th>
-                        <th>Role</th>
-                        <th>Actions</th>
+                        <th>${escapeHtml(i18n.t("login.username"))}</th>
+                        <th>${escapeHtml(i18n.t("table.role"))}</th>
+                        <th>${escapeHtml(i18n.t("table.actions"))}</th>
                     </tr>
                 </thead>
                 <tbody>`;
 
 		if (users.length === 0) {
-			html += `<tr><td colspan="3" class="text-center">No users found. Create your first user!</td></tr>`;
+			html += `<tr><td colspan="3" class="text-center">${escapeHtml(i18n.t("users.none"))}</td></tr>`;
 		} else {
 			users.forEach((user) => {
 				const username = user.username || user;
@@ -695,8 +695,8 @@
                         <td>${roleBadge}</td>
                         <td>
                             <div class="page-actions">
-                                <button class="btn btn-sm btn-outline" data-action="showEditUserModal" data-params='{"username":"${escapeHtml(username)}","role":"${escapeHtml(role)}"}'>Edit</button>
-                                <button class="btn btn-sm btn-danger" data-action="deleteUserConfirm" data-params='{"raw":"${escapeHtml(username)}"}'>Delete</button>
+                                <button class="btn btn-sm btn-outline" data-action="showEditUserModal" data-params='{"username":"${escapeHtml(username)}","role":"${escapeHtml(role)}"}'>${escapeHtml(i18n.t("action.edit"))}</button>
+                                <button class="btn btn-sm btn-danger" data-action="deleteUserConfirm" data-params='{"raw":"${escapeHtml(username)}"}'>${escapeHtml(i18n.t("action.delete"))}</button>
                             </div>
                         </td>
                     </tr>`;
@@ -1037,7 +1037,7 @@
                         <div class="file-info">
                             <div class="file-name" title="${escapeHtml(file.filename)}">${escapeHtml(file.filename)}</div>
                             <div class="file-meta">
-                                <span class="file-type-badge ${escapeHtml(fileType)}">${escapeHtml(fileType)}</span>
+                                <span class="file-type-badge ${escapeHtml(fileType)}">${escapeHtml(fileTypeLabel(fileType))}</span>
                                 <span>${escapeHtml(file.sizeHuman || "")}</span>
                                 <span class="usage-badge" data-usage-badge="${escapeHtml(file.filename)}" title="${escapeHtml(i18n.t("files.usage_title"))}"></span>
                             </div>
@@ -1272,7 +1272,7 @@
                             </div>
                             <div class="trash-item-actions">
                                 <button class="btn btn-sm btn-outline btn-restore" data-action="restoreTrashItem" data-params='{"collection":"${escapeHtml(collection)}","slug":"${escapeHtml(item.slug || "")}"}'>Restore</button>
-                                <button class="btn btn-sm btn-danger btn-delete-permanent" data-action="deleteTrashItem" data-params='{"collection":"${escapeHtml(collection)}","slug":"${escapeHtml(item.slug || "")}"}'>Delete</button>
+                                <button class="btn btn-sm btn-danger btn-delete-permanent" data-action="deleteTrashItem" data-params='{"collection":"${escapeHtml(collection)}","slug":"${escapeHtml(item.slug || "")}"}'>${escapeHtml(i18n.t("action.delete"))}</button>
                             </div>
                         </div>`;
 				});
@@ -1379,7 +1379,7 @@
                 <div class="plugin-header">
                     <button type="button" class="plugin-toggle" data-action="switchSettingsTab" data-params='{"raw":"general"}' aria-expanded="true">
                         <span class="plugin-info">
-                            <h4 class="plugin-name">General</h4>
+                            <h4 class="plugin-name">${escapeHtml(i18n.t("settings.general"))}</h4>
                             <span class="plugin-version">${escapeHtml(site.title || "Untitled site")}</span>
                         </span>
                         <i data-lucide="chevron-down" class="plugin-chevron" width="16" height="16" aria-hidden="true"></i>
@@ -1391,8 +1391,8 @@
                 <div class="plugin-header">
                     <button type="button" class="plugin-toggle" data-action="switchSettingsTab" data-params='{"raw":"languages"}' aria-expanded="false">
                         <span class="plugin-info">
-                            <h4 class="plugin-name">Languages</h4>
-                            <span class="plugin-version">${locales.length} configured</span>
+                            <h4 class="plugin-name">${escapeHtml(i18n.t("heading.languages"))}</h4>
+                            <span class="plugin-version">${escapeHtml(i18n.t("locale.configured", { count: locales.length }))}</span>
                         </span>
                         <i data-lucide="chevron-down" class="plugin-chevron" width="16" height="16" aria-hidden="true"></i>
                     </button>
@@ -1430,14 +1430,14 @@
 		slot.innerHTML = `
             <div class="editor-fields">
                     <div class="editor-field">
-                        <label for="site-title">Site Title</label>
+                        <label for="site-title">${escapeHtml(i18n.t("settings.site_title"))}</label>
                         <input type="text" id="site-title" value="${escapeHtml(site.title || "")}">
                     </div>
                     <div class="editor-field">
-                        <label for="site-description">Description</label>
+                        <label for="site-description">${escapeHtml(i18n.t("settings.description"))}</label>
                         <textarea id="site-description" rows="3">${escapeHtml(site.description || "")}</textarea>
                     </div>
-				<button class="btn btn-primary" data-action="saveSiteSettings">Save Settings</button>
+				<button class="btn btn-primary" data-action="saveSiteSettings">${escapeHtml(i18n.t("settings.save"))}</button>
                 </div>`;
 	}
 
@@ -1517,7 +1517,7 @@
 		if (availableToAdd.length > 0) {
 			quickAddHtml = `
                 <div class="locale-quick-add">
-                    <h4>Quick Add Languages</h4>
+                    <h4>${escapeHtml(i18n.t("locale.quick_add"))}</h4>
                     <div class="locale-quick-add-grid">
                         ${availableToAdd
 																									.map(
@@ -1546,7 +1546,7 @@
                     ${quickAddHtml}
 
                     <div class="locale-custom-add">
-                        <h4>Add Custom Language</h4>
+                        <h4>${escapeHtml(i18n.t("locale.custom_add"))}</h4>
                         <div class="locale-custom-add-form">
                             <input type="text" id="custom-locale-code" placeholder="${i18n.t("locale.placeholder_code")}" class="form-input" maxlength="10">
                             <input type="text" id="custom-locale-name" placeholder="${i18n.t("locale.placeholder_name")}" class="form-input" maxlength="50">
@@ -1615,6 +1615,9 @@
 			const res = await api.getCollection(name);
 			const data = res?.data || res || {};
 			const formSchema = data.formSchema || {};
+			// E34: the save handler validates against this schema. Without it the form
+			// had no client-side check at all and a rejected save named no field.
+			_globalsFormSchemas[name] = formSchema;
 			let entry = (data.entries || [])[0] || null;
 			if (!entry) {
 				// Fresh globals collection: the singleton does not exist yet.
@@ -1705,6 +1708,97 @@
 		slot.hidden = !open;
 	});
 
+	/**
+	 * Form data of a globals form, with structure fields reassembled.
+	 *
+	 * A structure control is named `field[index].sub`. Sent as-is it arrives as
+	 * one flat key and the entry validation rejects the whole save (measured in
+	 * E31: adding a Social block ended in "Validation failed."). The API expects
+	 * an array of objects, so the brackets are folded back here. Blocks whose
+	 * values are all empty are dropped - an empty row is not data.
+	 */
+
+	// E34: the schema the globals form was rendered with, kept per collection so the
+	// save can validate against the same rules the controls were built from.
+	const _globalsFormSchemas = {};
+
+	/**
+	 * Mark the field a validation error belongs to, and jump to the first one.
+	 *
+	 * Plain controls go through showFieldError (the entry editor's path: .field-error on
+	 * the .form-field, aria-invalid on the control, a role=alert message). A structure
+	 * field has no control named after it - its errors are keyed by the field name and
+	 * the widget is a group container - so those mark the container instead.
+	 *
+	 * @param {HTMLFormElement|null} form
+	 * @param {Object<string, string|Array<string>>} errorsByName
+	 * @returns {number} how many fields were marked
+	 */
+	function markGlobalsFieldErrors(form, errorsByName) {
+		if (!form || !errorsByName) return 0;
+		let count = 0;
+		for (const [fieldName, raw] of Object.entries(errorsByName)) {
+			const message = String(Array.isArray(raw) ? raw[0] : raw);
+			const control = form.querySelector(
+				`[name="${CSS.escape(fieldName)}"], [name="${CSS.escape(fieldName)}[]"]`,
+			);
+			if (control && control.closest(".form-field")) {
+				showFieldError(fieldName, message);
+				count++;
+				continue;
+			}
+			const group = form.querySelector(`.structure-field[data-field-name="${CSS.escape(fieldName)}"]`);
+			if (group) {
+				group.classList.add("field-error");
+				group.setAttribute("aria-invalid", "true");
+				let errorEl = group.querySelector(":scope > .field-error-message");
+				if (!errorEl) {
+					errorEl = document.createElement("div");
+					errorEl.className = "field-error-message";
+					errorEl.setAttribute("role", "alert");
+					errorEl.setAttribute("aria-live", "polite");
+					group.appendChild(errorEl);
+				}
+				errorEl.textContent = message;
+				count++;
+			}
+		}
+		const firstErrorField = form.querySelector(
+			".form-field.field-error input, .form-field.field-error textarea, .form-field.field-error select, .structure-field.field-error",
+		);
+		if (firstErrorField) firstErrorField.focus();
+		return count;
+	}
+
+	function collectGlobalsFormData(form) {
+		const data = {};
+		if (!form) return data;
+		for (const control of form.querySelectorAll("input, textarea, select")) {
+			if (!control.name) continue;
+			if (control.type === "checkbox") {
+				data[control.name] = control.checked ? "1" : "0";
+				continue;
+			}
+			const structure = control.name.match(/^([a-z0-9_]+)\[(\d+)\]\.([a-z0-9_]+)$/i);
+			if (structure) {
+				const [, field, index, sub] = structure;
+				const i = Number(index);
+				data[field] = data[field] || [];
+				data[field][i] = data[field][i] || {};
+				data[field][i][sub] = control.value;
+				continue;
+			}
+			data[control.name] = control.value;
+		}
+		for (const [key, value] of Object.entries(data)) {
+			if (!Array.isArray(value)) continue;
+			data[key] = value.filter((block) =>
+				block && Object.values(block).some((v) => String(v ?? "").trim() !== "")
+			);
+		}
+		return data;
+	}
+
 	window.registerAction("saveGlobalsCard", async (name, entryId, el) => {
 		if (!name || !entryId) return;
 		const card = el?.closest(".globals-card");
@@ -1719,19 +1813,23 @@
 			setStatus(i18n.t("page.access_denied"), "err");
 			return;
 		}
-		setStatus(i18n.t("globals.saving"), "busy");
 		const form = card?.querySelector(".globals-form");
-		const data = {};
-		if (form) {
-			for (const control of form.querySelectorAll("input, textarea, select")) {
-				if (!control.name) continue;
-				if (control.type === "checkbox") {
-					data[control.name] = control.checked ? "1" : "0";
-					continue;
-				}
-				data[control.name] = control.value;
-			}
+
+		// E34: the entry editor validates before submitting and marks the field that
+		// failed (validateForm -> showFieldError -> focus). The globals form did
+		// neither: a rejected save surfaced only "Validation failed." — in a 16-field
+		// form across 4 sections that is not an answer.
+		clearAllFieldErrors(form);
+		const localErrors = validateForm(form, _globalsFormSchemas[name] || {});
+		if (Object.keys(localErrors).length > 0) {
+			const count = markGlobalsFieldErrors(form, localErrors);
+			setStatus(i18n.t("page.validation_error", { count }), "err");
+			showToast(i18n.t("page.validation_error", { count }), "error", 5000);
+			return;
 		}
+
+		setStatus(i18n.t("globals.saving"), "busy");
+		const data = collectGlobalsFormData(form);
 		try {
 			const res = await api.updateEntry(name, entryId, data);
 			if (res?.success) {
@@ -1741,6 +1839,15 @@
 				setStatus(res?.message || i18n.t("globals.save_failed"), "err");
 			}
 		} catch (err) {
+			// A server-side rule the client cannot see (blueprint type rules, structure
+			// sub-fields) still has to name its field: the API answers with a keyed map.
+			const serverErrors = err?.fieldErrors;
+			if (serverErrors && Object.keys(serverErrors).length > 0) {
+				const count = markGlobalsFieldErrors(form, serverErrors);
+				setStatus(i18n.t("page.validation_error", { count }), "err");
+				showToast(i18n.t("page.validation_error", { count }), "error", 5000);
+				return;
+			}
 			setStatus(err.message || i18n.t("globals.save_failed"), "err");
 		}
 	});
@@ -3679,7 +3786,7 @@ ${renderPageDeleteTranslationButton(page)}
                             <input type="text" id="new-page-slug" placeholder="${i18n.t("page.slug_placeholder")}">
                         </div>
                         <div class="editor-field">
-                            <label for="new-page-title">Title</label>
+                            <label for="new-page-title">${escapeHtml(i18n.t("field.title_label"))}</label>
                             <input type="text" id="new-page-title" placeholder="${i18n.t("page.title_placeholder")}">
                         </div>
                     </div>
@@ -4797,7 +4904,7 @@ ${renderPageDeleteTranslationButton(page)}
                     <strong>Entry Template:</strong> ${escapeHtml(collectionWizardState.entryTemplate || "(default)")}
                 </div>
                 <div class="review-row">
-                    <strong>Fields (${collectionWizardState.fields.length}):</strong>
+                    <strong>${escapeHtml(i18n.t("blueprint.fields_heading", { count: collectionWizardState.fields.length }))}:</strong>
                     <ul style="margin-top:var(--space-4px);padding-left:var(--space-20px);">${fieldsList}</ul>
                 </div>
             </div>`;
@@ -5608,45 +5715,45 @@ ${renderPageDeleteTranslationButton(page)}
 				return "";
 
 			case "text":
-				inputHtml = `<input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${maxlength} ${ariaInvalid}>`;
+				inputHtml = `<input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${maxlength} ${ariaInvalid}${ariaDescribedby}>`;
 				break;
 
 			case "textarea":
-				inputHtml = `<textarea name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" rows="4" ${required} ${placeholder} ${readonly} ${maxlength} ${ariaInvalid}>${escapeHtml(value)}</textarea>`;
+				inputHtml = `<textarea name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" rows="4" ${required} ${placeholder} ${readonly} ${maxlength} ${ariaInvalid}${ariaDescribedby}>${escapeHtml(value)}</textarea>`;
 				break;
 
 			case "number": {
 				const min = schema.min == null ? "" : `min="${schema.min}"`;
 				const max = schema.max == null ? "" : `max="${schema.max}"`;
-				inputHtml = `<input type="number" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${min} ${max} ${ariaInvalid}>`;
+				inputHtml = `<input type="number" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${min} ${max} ${ariaInvalid}${ariaDescribedby}>`;
 				break;
 			}
 
 			case "email":
-				inputHtml = `<input type="email" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${ariaInvalid}>`;
+				inputHtml = `<input type="email" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${ariaInvalid}${ariaDescribedby}>`;
 				break;
 
 			case "url":
-				inputHtml = `<input type="url" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${ariaInvalid}>`;
+				inputHtml = `<input type="url" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${ariaInvalid}${ariaDescribedby}>`;
 				break;
 
 			case "tel":
-				inputHtml = `<input type="tel" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${maxlength} ${ariaInvalid} inputmode="tel">`;
+				inputHtml = `<input type="tel" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${maxlength} ${ariaInvalid}${ariaDescribedby} inputmode="tel">`;
 				break;
 
 			case "date":
-				inputHtml = `<input type="date" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${readonly} ${ariaInvalid}>`;
+				inputHtml = `<input type="date" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${readonly} ${ariaInvalid}${ariaDescribedby}>`;
 				break;
 
 			case "time":
-				inputHtml = `<input type="time" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${readonly} ${ariaInvalid}>`;
+				inputHtml = `<input type="time" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${readonly} ${ariaInvalid}${ariaDescribedby}>`;
 				break;
 
 			case "checkbox": {
 				const checked = value ? "checked" : "";
 				inputHtml = `
                     <div class="checkbox-wrapper">
-                        <input type="checkbox" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" ${checked} ${ariaInvalid}>
+                        <input type="checkbox" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" ${checked} ${ariaInvalid}${ariaDescribedby}>
                         <label for="field-${escapeHtml(name)}">${escapeHtml(schema.label)}</label>
                     </div>`;
 				break;
@@ -5659,7 +5766,7 @@ ${renderPageDeleteTranslationButton(page)}
 							`<option value="${escapeHtml(opt.value)}" ${value === opt.value ? "selected" : ""}>${escapeHtml(opt.label)}</option>`,
 					)
 					.join("");
-				inputHtml = `<select name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" ${required} ${readonly} ${ariaInvalid}>${selectOptions}</select>`;
+				inputHtml = `<select name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" ${required} ${readonly} ${ariaInvalid}${ariaDescribedby}>${selectOptions}</select>`;
 				break;
 			}
 
@@ -5671,13 +5778,13 @@ ${renderPageDeleteTranslationButton(page)}
 							`<option value="${escapeHtml(opt.value)}" ${multiValues.includes(opt.value) ? "selected" : ""}>${escapeHtml(opt.label)}</option>`,
 					)
 					.join("");
-				inputHtml = `<select name="${escapeHtml(name)}[]" id="field-${escapeHtml(name)}" multiple ${readonly} ${ariaInvalid}>${multiOptions}</select>`;
+				inputHtml = `<select name="${escapeHtml(name)}[]" id="field-${escapeHtml(name)}" multiple ${readonly} ${ariaInvalid}${ariaDescribedby}>${multiOptions}</select>`;
 				break;
 			}
 
 			case "tags": {
 				const tagsValue = Array.isArray(value) ? value.join(", ") : value || "";
-				inputHtml = `<input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" class="tags-input" value="${escapeHtml(tagsValue)}" ${placeholder || 'placeholder="tag1, tag2, tag3"'} ${readonly} ${ariaInvalid}>`;
+				inputHtml = `<input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" class="tags-input" value="${escapeHtml(tagsValue)}" ${placeholder || 'placeholder="tag1, tag2, tag3"'} ${readonly} ${ariaInvalid}${ariaDescribedby}>`;
 				break;
 			}
 
@@ -5700,21 +5807,21 @@ ${renderPageDeleteTranslationButton(page)}
 					: "";
 				inputHtml = `
                     <div class="file-input-wrapper">
-                        <input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" class="file-input" value="${escapeHtml(value)}" ${placeholder || 'placeholder="URL or filename"'} ${readonly} ${acceptAttr} ${ariaInvalid}${isImage ? ` data-action-input="updateImageFieldPreview" data-params='{"raw":"${escapeHtml(name)}"}'` : ""}>
+                        <input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" class="file-input" value="${escapeHtml(value)}" ${placeholder || 'placeholder="URL or filename"'} ${readonly} ${acceptAttr} ${ariaInvalid}${ariaDescribedby}${isImage ? ` data-action-input="updateImageFieldPreview" data-params='{"raw":"${escapeHtml(name)}"}'` : ""}>
                         <button type="button" class="btn btn-sm btn-outline" data-action="browseFiles" data-params='{"raw":"${escapeHtml(name)}"}'>Browse</button>
                     </div>${previewHtml}`;
 				break;
 			}
 
 			case "markdown":
-				inputHtml = `<textarea name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" class="markdown-editor" rows="8" ${required} ${placeholder || 'placeholder="Write content in Markdown..."'} ${readonly} ${ariaInvalid}>${escapeHtml(value)}</textarea>`;
+				inputHtml = `<textarea name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" class="markdown-editor" rows="8" ${required} ${placeholder || 'placeholder="Write content in Markdown..."'} ${readonly} ${ariaInvalid}${ariaDescribedby}>${escapeHtml(value)}</textarea>`;
 				break;
 
 			case "blocks": {
 				const blocksRaw =
 					typeof value === "string" ? value : value ? JSON.stringify(value) : "[]";
 				inputHtml = `
-                    <div class="entry-block-editor block-editor-area" data-field="${escapeHtml(name)}">
+                    <div class="entry-block-editor block-editor-area" data-field="${escapeHtml(name)}"${ariaDescribedby}>
                         <input type="hidden" name="${escapeHtml(name)}" id="entry-blocks-json-${escapeHtml(name)}" value="${escapeHtml(blocksRaw)}">
                         <div class="block-list" id="entry-block-list-${escapeHtml(name)}"></div>
                     </div>`;
@@ -5727,30 +5834,26 @@ ${renderPageDeleteTranslationButton(page)}
 				const structureId = `structure-${name}`;
 				const fieldsJson = escapeHtml(JSON.stringify(structureFields));
 				inputHtml = `
-                    <div class="structure-field" id="${structureId}" data-field-name="${escapeHtml(name)}">
+                    <div class="structure-field" id="${structureId}" data-field-name="${escapeHtml(name)}"${ariaDescribedby}>
                         <div class="structure-blocks" id="${structureId}-blocks" data-structure-fields="${fieldsJson}">
-                            ${structureValue.map((block, i) => renderStructureBlock(name, structureFields, block, i)).join("")}
+                            ${structureValue.map((block, i) => renderStructureBlock(name, structureFields, block, i, structureValue.length)).join("")}
                         </div>
                         <button type="button" class="structure-add-btn" data-action="addStructureBlock" data-params='{"fieldName":"${escapeHtml(name)}","structureId":"${structureId}"}'>
-                            + Add Block
+                            ${escapeHtml(i18n.t("structure.add_block"))}
                         </button>
                     </div>`;
 				break;
 			}
 
 			default:
-				inputHtml = `<input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${ariaInvalid}>`;
+				inputHtml = `<input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${ariaInvalid}${ariaDescribedby}>`;
 		}
 
-		// Inject aria-describedby into input HTML
-		let enhancedInput = inputHtml;
-		if (schema.help && ariaDescribedby) {
-			// Insert aria-describedby before the closing '>' of the first tag
-			enhancedInput = enhancedInput.replace(
-				/^<([a-zA-Z0-9_-]+)/,
-				"$1" + ariaDescribedby,
-			);
-		}
+		// E33: aria-describedby is part of each control template. It used to be spliced
+		// in afterwards with /^<([a-zA-Z0-9_-]+)/ -> "$1" + ariaDescribedby, which drops
+		// the leading "<": every field with help text rendered its control as literal
+		// text (no input element at all) and could not be filled.
+		const enhancedInput = inputHtml;
 		// T2-4: Resolve locale-specific label
 		const currentLocale = store.get("currentLocale") || "en";
 		const localeLabelKey = "label_" + currentLocale;
@@ -6458,10 +6561,10 @@ ${renderPageDeleteTranslationButton(page)}
             <!-- Filter Bar -->
             <div class="translation-filter-bar" id="trans-filter-bar">
                 <span class="translation-filter-label">${escapeHtml(i18n.t("translation.filter_label"))}</span>
-                <button class="btn btn-sm translation-filter-btn active" data-filter="all" data-action="filterTranslationMatrix" data-params='{"raw":"all"}'>${escapeHtml(i18n.t("translation.filter_all"))} (${items.length})</button>
-                <button class="btn btn-sm translation-filter-btn" data-filter="untranslated" data-action="filterTranslationMatrix" data-params='{"raw":"untranslated"}'>${escapeHtml(i18n.t("locale.status_missing"))} (${statusCounts.untranslated})</button>
-                <button class="btn btn-sm translation-filter-btn" data-filter="outdated" data-action="filterTranslationMatrix" data-params='{"raw":"outdated"}'>${escapeHtml(i18n.t("locale.status_outdated"))} (${statusCounts.outdated})</button>
-                <button class="btn btn-sm translation-filter-btn" data-filter="complete" data-action="filterTranslationMatrix" data-params='{"raw":"complete"}'>${escapeHtml(i18n.t("translation.filter_complete"))} (${statusCounts.complete})</button>
+                <button class="btn btn-sm translation-filter-btn active" data-filter="all" data-action="filterTranslationMatrix" data-params='{"raw":"all"}'>${escapeHtml(i18n.t("translation.filter_all_count", { count: items.length }))}</button>
+                <button class="btn btn-sm translation-filter-btn" data-filter="untranslated" data-action="filterTranslationMatrix" data-params='{"raw":"untranslated"}'>${escapeHtml(i18n.t("translation.filter_untranslated_count", { count: statusCounts.untranslated }))}</button>
+                <button class="btn btn-sm translation-filter-btn" data-filter="outdated" data-action="filterTranslationMatrix" data-params='{"raw":"outdated"}'>${escapeHtml(i18n.t("translation.filter_outdated_count", { count: statusCounts.outdated }))}</button>
+                <button class="btn btn-sm translation-filter-btn" data-filter="complete" data-action="filterTranslationMatrix" data-params='{"raw":"complete"}'>${escapeHtml(i18n.t("translation.filter_complete_count", { count: statusCounts.complete }))}</button>
                 <span class="translation-filter-count" id="trans-filter-count"></span>
             </div>
 <!-- Translation Matrix -->
@@ -7027,7 +7130,7 @@ ${renderPageDeleteTranslationButton(page)}
             </div>
             <div class="blueprint-editor">
                 <div class="blueprint-editor-sidebar">
-                    <h4>Fields (${fields.length})</h4>
+                    <h4>${escapeHtml(i18n.t("blueprint.fields_heading", { count: fields.length }))}</h4>
                     <div class="blueprint-field-list" id="blueprint-field-list" aria-live="polite">
                         ${renderFieldList()}
                     </div>
@@ -7128,8 +7231,8 @@ ${renderPageDeleteTranslationButton(page)}
                         </div>
                     </div>
                     <div class="config-field">
-                        <label>Description</label>
-                        <textarea id="config-help" rows="2" placeholder="optional section description">${escapeHtml(field.help || "")}</textarea>
+                        <label>${escapeHtml(i18n.t("settings.description"))}</label>
+                        <textarea id="config-help" rows="2" placeholder="${escapeHtml(i18n.t("field.help_placeholder"))}">${escapeHtml(field.help || "")}</textarea>
                     </div>
                 </div>
                 <div style="display:flex;gap:var(--space-8px);justify-content:flex-end;margin-top:var(--space-24px);">
@@ -7473,7 +7576,7 @@ ${renderPageDeleteTranslationButton(page)}
 		// Update field count in sidebar
 		const sidebarH4 = document.querySelector(".blueprint-editor-sidebar h4");
 		if (sidebarH4)
-			sidebarH4.textContent = `Fields (${blueprintState.fields.length})`;
+			sidebarH4.textContent = i18n.t("blueprint.fields_heading", { count: blueprintState.fields.length });
 	};
 
 	/**
@@ -7628,7 +7731,7 @@ ${renderPageDeleteTranslationButton(page)}
 		// Update field count
 		const sidebarH4 = document.querySelector(".blueprint-editor-sidebar h4");
 		if (sidebarH4)
-			sidebarH4.textContent = `Fields (${blueprintState.fields.length})`;
+			sidebarH4.textContent = i18n.t("blueprint.fields_heading", { count: blueprintState.fields.length });
 
 		showToast(`Field "${field.label || field.name}" removed.`, "success", 2000);
 	};
@@ -8281,6 +8384,13 @@ ${renderPageDeleteTranslationButton(page)}
 				clearFieldError(field.name);
 			}
 		});
+		// E34: structure errors are marked on the group container (there is no control
+		// named after the field), so they need clearing on the same place.
+		form.querySelectorAll(".structure-field.field-error").forEach((group) => {
+			group.classList.remove("field-error");
+			group.removeAttribute("aria-invalid");
+			group.querySelectorAll(":scope > .field-error-message").forEach((el) => el.remove());
+		});
 	}
 
 	window.saveEntry = async (collectionName, entryId) => {
@@ -8760,7 +8870,7 @@ ${renderPageDeleteTranslationButton(page)}
                     <div class="file-info">
                         <div class="file-name" title="${escapeHtml(file.filename)}">${escapeHtml(file.filename)}</div>
                         <div class="file-meta">
-                            <span class="file-type-badge ${escapeHtml(fileType)}">${escapeHtml(fileType)}</span>
+                            <span class="file-type-badge ${escapeHtml(fileType)}">${escapeHtml(fileTypeLabel(fileType))}</span>
                             <span>${escapeHtml(file.sizeHuman || "")}</span>
                         </div>
                     </div>
@@ -9135,10 +9245,106 @@ ${renderPageDeleteTranslationButton(page)}
 
 	// ── Structure Field Helpers ──────────────────────────────
 
-	function renderStructureBlock(fieldName, structureFields, blockData, index) {
+	function structureBlockTitle(fieldEl, block, index) {
+		// The header describes the block: the first sub-field value carries the
+		// meaning ("1 · Instagram"), the ordinal carries the position. An empty
+		// block still needs a name, so it falls back to the plain label.
+		const first = firstSubfieldName(fieldEl);
+		const control = first
+			? block.querySelector(`[name$="].${first}"]`)
+			: block.querySelector("input, textarea, select");
+		const value = control ? String(control.value ?? "").trim() : "";
+		if (value) return `${index + 1} \u00b7 ${value}`;
+		return `${i18n.t("structure.block_label")} ${index + 1}`;
+	}
+
+	function firstSubfieldName(fieldEl) {
+		try {
+			const fields = JSON.parse(
+				(fieldEl.querySelector(".structure-blocks") || {}).dataset
+					?.structureFields || "[]",
+			);
+			return fields[0] ? fields[0].name : "";
+		} catch {
+			return "";
+		}
+	}
+
+	// Re-index everything that encodes a block's position: the data-index, the
+	// header, the move/remove params, and the control names. The name carries the
+	// slot that collectGlobalsFormData folds by, so renumbering the header without
+	// the names leaves the transport out of order — and a later add then reuses a
+	// name that is already in the DOM.
+	function refreshStructureChrome(fieldName) {
+		const fieldEl = document.querySelector(
+			`[data-field-name="${escapeHtml(fieldName)}"]`,
+		);
+		if (!fieldEl) return;
+		const blocks = [...fieldEl.querySelectorAll(".structure-block")];
+		blocks.forEach((block, i) => {
+			block.dataset.index = i;
+			const title = block.querySelector(".structure-block-title");
+			if (title) title.textContent = structureBlockTitle(fieldEl, block, i);
+			const moveUp = block.querySelector(".structure-move-up");
+			if (moveUp) {
+				moveUp.disabled = i === 0;
+				moveUp.dataset.params = JSON.stringify({
+					fieldName,
+					blockIndex: i,
+					direction: "up",
+				});
+			}
+			const moveDown = block.querySelector(".structure-move-down");
+			if (moveDown) {
+				moveDown.disabled = i === blocks.length - 1;
+				moveDown.dataset.params = JSON.stringify({
+					fieldName,
+					blockIndex: i,
+					direction: "down",
+				});
+			}
+			const removeBtn = block.querySelector(".structure-remove-btn");
+			if (removeBtn) {
+				removeBtn.dataset.params = JSON.stringify({
+					fieldName,
+					blockIndex: i,
+				});
+			}
+			block
+				.querySelectorAll("input, textarea, select")
+				.forEach((control) => {
+					if (!control.name) return;
+					control.name = control.name.replace(/\[\d+\]/, `[${i}]`);
+				});
+		});
+	}
+
+	// Title without a DOM lookup — used while the block markup is still a string.
+	function structureBlockTitleForData(structureFields, blockData, index) {
+		const first = structureFields[0];
+		const value = first ? String(blockData[first.name] ?? "").trim() : "";
+		if (value) return `${index + 1} \u00b7 ${value}`;
+		return `${i18n.t("structure.block_label")} ${index + 1}`;
+	}
+
+	function renderStructureBlock(
+		fieldName,
+		structureFields,
+		blockData,
+		index,
+		total,
+	) {
+		const count = Number.isInteger(total) ? total : index + 1;
 		let fieldsHtml = "";
-		structureFields.forEach((field) => {
+		structureFields.forEach((field, fieldIndex) => {
 			const val = blockData[field.name] || "";
+			// The first sub-field titles the block, so its edits must refresh the
+			// header. The attribute sits on the wrapper: input events bubble and the
+			// delegation resolves them with closest() — no markup splicing.
+			const syncAttr =
+				fieldIndex === 0
+					? ` data-action-input="updateStructureBlockTitle" data-params='{"raw":"${escapeHtml(fieldName)}"}'`
+					: "";
 			let inputHtml = "";
 			switch (field.type) {
 				case "textarea":
@@ -9162,13 +9368,21 @@ ${renderPageDeleteTranslationButton(page)}
 					break;
 				default:
 					inputHtml = `<input type="text" name="${escapeHtml(fieldName)}[${index}].${escapeHtml(field.name)}" value="${escapeHtml(val)}" placeholder="${escapeHtml(field.label || field.name)}">`;
-			}
-			fieldsHtml += `<div class="structure-field-item"><label>${escapeHtml(field.label || field.name)}</label>${inputHtml}</div>`;
+				}
+			fieldsHtml += `<div class="structure-field-item"${syncAttr}><label>${escapeHtml(field.label || field.name)}</label>${inputHtml}</div>`;
 		});
+		// Same control pattern the blueprint editor already uses for field reorder
+		// (.field-reorder-controls): chevron buttons, disabled at the ends.
+		const moveUp = `<button type="button" class="structure-move-btn structure-move-up" data-action="moveStructureBlock" data-params='{"fieldName":"${escapeHtml(fieldName)}","blockIndex":${index},"direction":"up"}' title="${escapeHtml(i18n.t("structure.move_up"))}" aria-label="${escapeHtml(i18n.t("structure.move_up"))}"${index === 0 ? " disabled" : ""}>${icon("chevron-up", 16)}</button>`;
+		const moveDown = `<button type="button" class="structure-move-btn structure-move-down" data-action="moveStructureBlock" data-params='{"fieldName":"${escapeHtml(fieldName)}","blockIndex":${index},"direction":"down"}' title="${escapeHtml(i18n.t("structure.move_down"))}" aria-label="${escapeHtml(i18n.t("structure.move_down"))}"${index === count - 1 ? " disabled" : ""}>${icon("chevron-down", 16)}</button>`;
 		return `<div class="structure-block" data-index="${index}">
             <div class="structure-block-header">
-                <span>Block ${index + 1}</span>
-                <button type="button" class="structure-remove-btn" data-action="removeStructureBlock" data-params='{"fieldName":"${escapeHtml(fieldName)}","blockIndex":${index}}' title="remove block">×</button>
+                <span class="structure-block-title">${escapeHtml(structureBlockTitleForData(structureFields, blockData, index))}</span>
+                <div class="block-actions">
+                    ${moveUp}
+                    ${moveDown}
+                    <button type="button" class="structure-remove-btn" data-action="removeStructureBlock" data-params='{"fieldName":"${escapeHtml(fieldName)}","blockIndex":${index}}' title="${escapeHtml(i18n.t("structure.remove_block"))}" aria-label="${escapeHtml(i18n.t("structure.remove_block"))}">\u00d7</button>
+                </div>
             </div>
             <div class="structure-block-content">
                 ${fieldsHtml}
@@ -9192,6 +9406,9 @@ ${renderPageDeleteTranslationButton(page)}
 			newIndex,
 		);
 		container.insertAdjacentHTML("beforeend", blockHtml);
+		// The new block changes the count, so the last block's move-down and the
+		// titles are re-derived from the DOM instead of patched by hand.
+		refreshStructureChrome(fieldName);
 		// scroll to new block
 		const newBlock = container.lastElementChild;
 		newBlock.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -9205,17 +9422,54 @@ ${renderPageDeleteTranslationButton(page)}
 		const block = container.querySelector(
 			`.structure-block[data-index="${blockIndex}"]`,
 		);
-		if (block) {
-			block.remove();
-			// re-index remaining blocks
-			const blocks = container.querySelectorAll(".structure-block");
-			blocks.forEach((b, i) => {
-				b.dataset.index = i;
-				const headerSpan = b.querySelector(".structure-block-header span");
-				if (headerSpan) headerSpan.textContent = `Block ${i + 1}`;
-				const removeBtn = b.querySelector(".structure-remove-btn");
-				if (removeBtn) removeBtn.onclick = () => removeStructureBlock(fieldName, i);
-			});
+		if (!block) return;
+		block.remove();
+		// One re-index path for everything positional. The previous version set an
+		// inline onclick here *and* left data-params on the button: the document
+		// click delegation also fires, so one click removed two blocks.
+		refreshStructureChrome(fieldName);
+	};
+
+	window.moveStructureBlock = (fieldName, blockIndex, direction) => {
+		const container = document.querySelector(
+			`[data-field-name="${escapeHtml(fieldName)}"] .structure-blocks`,
+		);
+		if (!container) return;
+		const blocks = [...container.querySelectorAll(".structure-block")];
+		const target = Number(blockIndex) + (direction === "up" ? -1 : 1);
+		if (target < 0 || target >= blocks.length) return;
+		// The blocks are identical containers; only their content differs. Swapping
+		// the values keeps every control in its name-slot, so the order the user sees
+		// is the order the transport folds.
+		const a = [...blocks[Number(blockIndex)].querySelectorAll("input, textarea, select")];
+		const b = [...blocks[target].querySelectorAll("input, textarea, select")];
+		a.forEach((control, i) => {
+			const other = b[i];
+			if (!other) return;
+			if (control.type === "checkbox") {
+				const t = control.checked;
+				control.checked = other.checked;
+				other.checked = t;
+			} else {
+				const t = control.value;
+				control.value = other.value;
+				other.value = t;
+			}
+		});
+		refreshStructureChrome(fieldName);
+	};
+
+	window.updateStructureBlockTitle = (fieldName, el) => {
+		const block = el.closest(".structure-block");
+		const fieldEl = el.closest(".structure-field");
+		if (!block || !fieldEl) return;
+		const title = block.querySelector(".structure-block-title");
+		if (title) {
+			title.textContent = structureBlockTitle(
+				fieldEl,
+				block,
+				Number(block.dataset.index || 0),
+			);
 		}
 	};
 
@@ -9291,6 +9545,17 @@ ${renderPageDeleteTranslationButton(page)}
 			if (extensions.includes(extLower)) return category;
 		}
 		return "other";
+	}
+
+	/**
+	 * Badge label for a file-type category. The category itself stays the CSS hook
+	 * (`file-type-badge image`); only the label the user reads is translated.
+	 * Unknown categories fall back to the generic key instead of rendering a raw one.
+	 */
+	function fileTypeLabel(category) {
+		const key = `file.type_${category}`;
+		const value = i18n.t(key);
+		return value === key ? i18n.t("file.type_other") : value;
 	}
 
 	/**
@@ -9629,8 +9894,8 @@ ${renderPageDeleteTranslationButton(page)}
                         </div>
                     </div>
                     <div class="modal-footer">
-                        <button class="btn btn-outline" data-action="closeCollectionSettings">Cancel</button>
-                        <button class="btn btn-primary" data-action="saveCollectionSettings" data-params='{"raw":"${escapeHtml(name)}"}'>Save Settings</button>
+                        <button class="btn btn-outline" data-action="closeCollectionSettings">${escapeHtml(i18n.t("action.cancel"))}</button>
+                        <button class="btn btn-primary" data-action="saveCollectionSettings" data-params='{"raw":"${escapeHtml(name)}"}'>${escapeHtml(i18n.t("settings.save"))}</button>
                     </div>
                 </div>
             </div>`,
@@ -10006,7 +10271,7 @@ ${renderPageDeleteTranslationButton(page)}
 
 		// update field count in sidebar
 		const countEl = document.querySelector(".blueprint-editor-sidebar h4");
-		if (countEl) countEl.textContent = `Fields (${blueprintState.fields.length})`;
+		if (countEl) countEl.textContent = i18n.t("blueprint.fields_heading", { count: blueprintState.fields.length });
 
 		closePresetModal();
 		showToast(
@@ -10069,8 +10334,8 @@ ${renderPageDeleteTranslationButton(page)}
                             <td><span class="entry-status ${escapeHtml(status)}">${escapeHtml(status)}</span></td>
                             <td>
                                 <div class="page-actions">
-                                    ${store.can("entry.edit") ? `<a href="#/collections/${escapeHtml(collectionName)}/entries/${escapeHtml(entryId)}" class="btn btn-sm btn-outline">Edit</a>` : ""}
-                                    ${store.can("entry.delete") ? `<button class="btn btn-sm btn-danger" data-action="deleteEntry" data-params='{"collectionName":"${escapeHtml(collectionName)}","entryId":"${escapeHtml(entryId)}"}'>Delete</button>` : ""}
+                                    ${store.can("entry.edit") ? `<a href="#/collections/${escapeHtml(collectionName)}/entries/${escapeHtml(entryId)}" class="btn btn-sm btn-outline">${escapeHtml(i18n.t("action.edit"))}</a>` : ""}
+                                    ${store.can("entry.delete") ? `<button class="btn btn-sm btn-danger" data-action="deleteEntry" data-params='{"collectionName":"${escapeHtml(collectionName)}","entryId":"${escapeHtml(entryId)}"}'>${escapeHtml(i18n.t("action.delete"))}</button>` : ""}
                                 </div>
                             </td>
                         </tr>`;
@@ -10401,8 +10666,11 @@ ${renderPageDeleteTranslationButton(page)}
 	/**
 	 * Show a styled confirmation dialog (replaces native confirm()).
 	 * Returns a Promise<boolean>.
+	 *
+	 * The default title goes through i18n: the static text in panel/index.php is
+	 * only the pre-boot fallback, this assignment is what the user actually reads.
 	 */
-	window.showConfirm = (message, title = "Are you sure?") =>
+	window.showConfirm = (message, title = i18n.t("confirm-title")) =>
 		new Promise((resolve) => {
 			const dialog = document.getElementById("confirm-dialog");
 			const titleEl = document.getElementById("confirm-title");
@@ -10454,7 +10722,7 @@ ${renderPageDeleteTranslationButton(page)}
 	 * Show a styled text-input dialog (replaces native prompt()).
 	 * Returns a Promise<string|null> — null when cancelled.
 	 */
-	window.showPrompt = (message, defaultValue = "", title = "Enter a value") =>
+	window.showPrompt = (message, defaultValue = "", title = i18n.t("prompt.title")) =>
 		new Promise((resolve) => {
 			const dialog = document.getElementById("prompt-dialog");
 			const titleEl = document.getElementById("prompt-title");
@@ -10523,7 +10791,7 @@ ${renderPageDeleteTranslationButton(page)}
 	 * user has typed the exact name, so an accidental click cannot delete.
 	 * Returns a Promise<boolean> -- true only when the name matched.
 	 */
-	window.showTypeConfirm = (name, message, title = "Type to confirm") =>
+	window.showTypeConfirm = (name, message, title = i18n.t("confirm.type_to_confirm_title")) =>
 		new Promise((resolve) => {
 			const dialog = document.getElementById("typeconfirm-dialog");
 			if (!dialog) {
@@ -11026,8 +11294,12 @@ ${renderPageDeleteTranslationButton(page)}
 			const activeCount = sorted.filter((p) => p.active).length;
 			const inactiveCount = sorted.length - activeCount;
 
-			const filterChip = (filter, label, count) => `
-                <button class="btn btn-sm plugin-filter-btn${filter === "all" ? " active" : ""}" data-filter="${filter}" data-action="filterPluginCards" data-params='{"raw":"${filter}"}'>${escapeHtml(label)} (${count})</button>
+			// The chip label and its count are one catalog value ("Alle (2)"), not a
+			// translated label with a number glued on: a glued number makes every visible
+			// count invisible to a translation audit (E40). The key is passed as a literal
+			// so the catalog guard can still see the reference.
+			const filterChip = (filter, key, count) => `
+                <button class="btn btn-sm plugin-filter-btn${filter === "all" ? " active" : ""}" data-filter="${filter}" data-action="filterPluginCards" data-params='{"raw":"${filter}"}'>${escapeHtml(i18n.t(key, { count }))}</button>
             `;
 
 			let html = `
@@ -11037,9 +11309,9 @@ ${renderPageDeleteTranslationButton(page)}
                     <span class="text-muted">CMS ${escapeHtml(cmsVersion)}</span>
                 </div>
                 <div class="plugin-filter-row" role="group">
-                    ${filterChip("all", i18n.t("plugin.filter_all"), sorted.length)}
-                    ${filterChip("active", i18n.t("plugin.filter_active"), activeCount)}
-                    ${filterChip("inactive", i18n.t("plugin.filter_inactive"), inactiveCount)}
+                    ${filterChip("all", "plugin.filter_all_count", sorted.length)}
+                    ${filterChip("active", "plugin.filter_active_count", activeCount)}
+                    ${filterChip("inactive", "plugin.filter_inactive_count", inactiveCount)}
                 </div>
                 <div id="plugin-filter-empty" class="empty-state" hidden>
                     ${icon("package", 48)}
@@ -11294,7 +11566,7 @@ ${renderPageDeleteTranslationButton(page)}
 				contentArea,
 				`
                 <div class="page-list-header">
-                    <h3>${escapeHtml(i18n.t("page.pages"))} (${pages.length})</h3>
+                    <h3>${escapeHtml(i18n.t("heading.all_pages", { count: pages.length }))}</h3>
                     <button class="btn btn-primary" data-action="router.navigate" data-params='{"url":"/pages/create"}'>${escapeHtml(i18n.t("page.create_page"))}</button>
                 </div>
                 ${
@@ -11396,6 +11668,8 @@ ${renderPageDeleteTranslationButton(page)}
 		"removeLocale",
 		"removeOption",
 		"removeStructureBlock",
+		"moveStructureBlock",
+		"updateStructureBlockTitle",
 		"restorePageRevision",
 		"restoreRevision",
 		"restoreTrashItem",

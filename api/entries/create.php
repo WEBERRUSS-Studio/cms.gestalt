@@ -220,7 +220,11 @@ if ($blueprint) {
         exit;
     }
     if (!$validationResult['valid']) {
-        JsonResponse::validationFailure($validationResult['errors'] ?? ['general' => 'Validation failed.']);
+        JsonResponse::validationFailure(
+            $validationResult['errors'] ?? ['general' => 'Validation failed.'],
+            'Validation failed.',
+            normalizeFieldErrors($validationResult['fieldErrors'] ?? [])
+        );
         exit;
     }
 }
