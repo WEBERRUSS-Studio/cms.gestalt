@@ -64,8 +64,11 @@ class E2eSeedTest extends TestCase
 
         $this->assertSame(['en', 'de'], $config['locale']['available_locales']);
         // The first locale of the list is the default — a spec that asserts on
-        // the default locale and the seed must not disagree.
-        $this->assertSame('en', $config['locale']['default']);
+        // the default locale and the seed must not disagree. Asserted on the
+        // canonical key: the seed used to write `locale.default`, which nothing
+        // in core reads (E37), so this assertion was pinning the inert spelling.
+        $this->assertSame('en', $config['locale']['default_locale']);
+        $this->assertArrayNotHasKey('default', $config['locale'], 'the seed must not write the legacy spelling again');
     }
 
     public function testSeedReplacesALocallyInheritedConfig(): void
