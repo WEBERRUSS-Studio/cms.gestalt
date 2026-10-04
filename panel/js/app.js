@@ -5836,10 +5836,10 @@ ${renderPageDeleteTranslationButton(page)}
 				inputHtml = `
                     <div class="structure-field" id="${structureId}" data-field-name="${escapeHtml(name)}"${ariaDescribedby}>
                         <div class="structure-blocks" id="${structureId}-blocks" data-structure-fields="${fieldsJson}">
-                            ${structureValue.map((block, i) => renderStructureBlock(name, structureFields, block, i)).join("")}
+                            ${structureValue.map((block, i) => renderStructureBlock(name, structureFields, block, i, structureValue.length)).join("")}
                         </div>
                         <button type="button" class="structure-add-btn" data-action="addStructureBlock" data-params='{"fieldName":"${escapeHtml(name)}","structureId":"${structureId}"}'>
-                            + Add Block
+                            ${escapeHtml(i18n.t("structure.add_block"))}
                         </button>
                     </div>`;
 				break;
@@ -9245,10 +9245,106 @@ ${renderPageDeleteTranslationButton(page)}
 
 	// ── Structure Field Helpers ──────────────────────────────
 
-	function renderStructureBlock(fieldName, structureFields, blockData, index) {
+	function structureBlockTitle(fieldEl, block, index) {
+		// The header describes the block: the first sub-field value carries the
+		// meaning ("1 · Instagram"), the ordinal carries the position. An empty
+		// block still needs a name, so it falls back to the plain label.
+		const first = firstSubfieldName(fieldEl);
+		const control = first
+			? block.querySelector(`[name$="].${first}"]`)
+			: block.querySelector("input, textarea, select");
+		const value = control ? String(control.value ?? "").trim() : "";
+		if (value) return `${index + 1} \u00b7 ${value}`;
+		return `${i18n.t("structure.block_label")} ${index + 1}`;
+	}
+
+	function firstSubfieldName(fieldEl) {
+		try {
+			const fields = JSON.parse(
+				(fieldEl.querySelector(".structure-blocks") || {}).dataset
+					?.structureFields || "[]",
+			);
+			return fields[0] ? fields[0].name : "";
+		} catch {
+			return "";
+		}
+	}
+
+	// Re-index everything that encodes a block's position: the data-index, the
+	// header, the move/remove params, and the control names. The name carries the
+	// slot that collectGlobalsFormData folds by, so renumbering the header without
+	// the names leaves the transport out of order — and a later add then reuses a
+	// name that is already in the DOM.
+	function refreshStructureChrome(fieldName) {
+		const fieldEl = document.querySelector(
+			`[data-field-name="${escapeHtml(fieldName)}"]`,
+		);
+		if (!fieldEl) return;
+		const blocks = [...fieldEl.querySelectorAll(".structure-block")];
+		blocks.forEach((block, i) => {
+			block.dataset.index = i;
+			const title = block.querySelector(".structure-block-title");
+			if (title) title.textContent = structureBlockTitle(fieldEl, block, i);
+			const moveUp = block.querySelector(".structure-move-up");
+			if (moveUp) {
+				moveUp.disabled = i === 0;
+				moveUp.dataset.params = JSON.stringify({
+					fieldName,
+					blockIndex: i,
+					direction: "up",
+				});
+			}
+			const moveDown = block.querySelector(".structure-move-down");
+			if (moveDown) {
+				moveDown.disabled = i === blocks.length - 1;
+				moveDown.dataset.params = JSON.stringify({
+					fieldName,
+					blockIndex: i,
+					direction: "down",
+				});
+			}
+			const removeBtn = block.querySelector(".structure-remove-btn");
+			if (removeBtn) {
+				removeBtn.dataset.params = JSON.stringify({
+					fieldName,
+					blockIndex: i,
+				});
+			}
+			block
+				.querySelectorAll("input, textarea, select")
+				.forEach((control) => {
+					if (!control.name) return;
+					control.name = control.name.replace(/\[\d+\]/, `[${i}]`);
+				});
+		});
+	}
+
+	// Title without a DOM lookup — used while the block markup is still a string.
+	function structureBlockTitleForData(structureFields, blockData, index) {
+		const first = structureFields[0];
+		const value = first ? String(blockData[first.name] ?? "").trim() : "";
+		if (value) return `${index + 1} \u00b7 ${value}`;
+		return `${i18n.t("structure.block_label")} ${index + 1}`;
+	}
+
+	function renderStructureBlock(
+		fieldName,
+		structureFields,
+		blockData,
+		index,
+		total,
+	) {
+		const count = Number.isInteger(total) ? total : index + 1;
 		let fieldsHtml = "";
-		structureFields.forEach((field) => {
+		structureFields.forEach((field, fieldIndex) => {
 			const val = blockData[field.name] || "";
+			// The first sub-field titles the block, so its edits must refresh the
+			// header. The attribute sits on the wrapper: input events bubble and the
+			// delegation resolves them with closest() — no markup splicing.
+			const syncAttr =
+				fieldIndex === 0
+					? ` data-action-input="updateStructureBlockTitle" data-params='{"raw":"${escapeHtml(fieldName)}"}'`
+					: "";
 			let inputHtml = "";
 			switch (field.type) {
 				case "textarea":
@@ -9272,13 +9368,21 @@ ${renderPageDeleteTranslationButton(page)}
 					break;
 				default:
 					inputHtml = `<input type="text" name="${escapeHtml(fieldName)}[${index}].${escapeHtml(field.name)}" value="${escapeHtml(val)}" placeholder="${escapeHtml(field.label || field.name)}">`;
-			}
-			fieldsHtml += `<div class="structure-field-item"><label>${escapeHtml(field.label || field.name)}</label>${inputHtml}</div>`;
+				}
+			fieldsHtml += `<div class="structure-field-item"${syncAttr}><label>${escapeHtml(field.label || field.name)}</label>${inputHtml}</div>`;
 		});
+		// Same control pattern the blueprint editor already uses for field reorder
+		// (.field-reorder-controls): chevron buttons, disabled at the ends.
+		const moveUp = `<button type="button" class="structure-move-btn structure-move-up" data-action="moveStructureBlock" data-params='{"fieldName":"${escapeHtml(fieldName)}","blockIndex":${index},"direction":"up"}' title="${escapeHtml(i18n.t("structure.move_up"))}" aria-label="${escapeHtml(i18n.t("structure.move_up"))}"${index === 0 ? " disabled" : ""}>${icon("chevron-up", 16)}</button>`;
+		const moveDown = `<button type="button" class="structure-move-btn structure-move-down" data-action="moveStructureBlock" data-params='{"fieldName":"${escapeHtml(fieldName)}","blockIndex":${index},"direction":"down"}' title="${escapeHtml(i18n.t("structure.move_down"))}" aria-label="${escapeHtml(i18n.t("structure.move_down"))}"${index === count - 1 ? " disabled" : ""}>${icon("chevron-down", 16)}</button>`;
 		return `<div class="structure-block" data-index="${index}">
             <div class="structure-block-header">
-                <span>Block ${index + 1}</span>
-                <button type="button" class="structure-remove-btn" data-action="removeStructureBlock" data-params='{"fieldName":"${escapeHtml(fieldName)}","blockIndex":${index}}' title="remove block">×</button>
+                <span class="structure-block-title">${escapeHtml(structureBlockTitleForData(structureFields, blockData, index))}</span>
+                <div class="block-actions">
+                    ${moveUp}
+                    ${moveDown}
+                    <button type="button" class="structure-remove-btn" data-action="removeStructureBlock" data-params='{"fieldName":"${escapeHtml(fieldName)}","blockIndex":${index}}' title="${escapeHtml(i18n.t("structure.remove_block"))}" aria-label="${escapeHtml(i18n.t("structure.remove_block"))}">\u00d7</button>
+                </div>
             </div>
             <div class="structure-block-content">
                 ${fieldsHtml}
@@ -9302,6 +9406,9 @@ ${renderPageDeleteTranslationButton(page)}
 			newIndex,
 		);
 		container.insertAdjacentHTML("beforeend", blockHtml);
+		// The new block changes the count, so the last block's move-down and the
+		// titles are re-derived from the DOM instead of patched by hand.
+		refreshStructureChrome(fieldName);
 		// scroll to new block
 		const newBlock = container.lastElementChild;
 		newBlock.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -9315,17 +9422,54 @@ ${renderPageDeleteTranslationButton(page)}
 		const block = container.querySelector(
 			`.structure-block[data-index="${blockIndex}"]`,
 		);
-		if (block) {
-			block.remove();
-			// re-index remaining blocks
-			const blocks = container.querySelectorAll(".structure-block");
-			blocks.forEach((b, i) => {
-				b.dataset.index = i;
-				const headerSpan = b.querySelector(".structure-block-header span");
-				if (headerSpan) headerSpan.textContent = `Block ${i + 1}`;
-				const removeBtn = b.querySelector(".structure-remove-btn");
-				if (removeBtn) removeBtn.onclick = () => removeStructureBlock(fieldName, i);
-			});
+		if (!block) return;
+		block.remove();
+		// One re-index path for everything positional. The previous version set an
+		// inline onclick here *and* left data-params on the button: the document
+		// click delegation also fires, so one click removed two blocks.
+		refreshStructureChrome(fieldName);
+	};
+
+	window.moveStructureBlock = (fieldName, blockIndex, direction) => {
+		const container = document.querySelector(
+			`[data-field-name="${escapeHtml(fieldName)}"] .structure-blocks`,
+		);
+		if (!container) return;
+		const blocks = [...container.querySelectorAll(".structure-block")];
+		const target = Number(blockIndex) + (direction === "up" ? -1 : 1);
+		if (target < 0 || target >= blocks.length) return;
+		// The blocks are identical containers; only their content differs. Swapping
+		// the values keeps every control in its name-slot, so the order the user sees
+		// is the order the transport folds.
+		const a = [...blocks[Number(blockIndex)].querySelectorAll("input, textarea, select")];
+		const b = [...blocks[target].querySelectorAll("input, textarea, select")];
+		a.forEach((control, i) => {
+			const other = b[i];
+			if (!other) return;
+			if (control.type === "checkbox") {
+				const t = control.checked;
+				control.checked = other.checked;
+				other.checked = t;
+			} else {
+				const t = control.value;
+				control.value = other.value;
+				other.value = t;
+			}
+		});
+		refreshStructureChrome(fieldName);
+	};
+
+	window.updateStructureBlockTitle = (fieldName, el) => {
+		const block = el.closest(".structure-block");
+		const fieldEl = el.closest(".structure-field");
+		if (!block || !fieldEl) return;
+		const title = block.querySelector(".structure-block-title");
+		if (title) {
+			title.textContent = structureBlockTitle(
+				fieldEl,
+				block,
+				Number(block.dataset.index || 0),
+			);
 		}
 	};
 
@@ -11506,6 +11650,8 @@ ${renderPageDeleteTranslationButton(page)}
 		"removeLocale",
 		"removeOption",
 		"removeStructureBlock",
+		"moveStructureBlock",
+		"updateStructureBlockTitle",
 		"restorePageRevision",
 		"restoreRevision",
 		"restoreTrashItem",
