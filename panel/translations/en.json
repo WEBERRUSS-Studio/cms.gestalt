@@ -650,5 +650,10 @@
     "folder.delete_title": "Delete folder",
     "toast.file_renamed": "Renamed to \"{filename}\".",
     "toast.folder_renamed": "Folder renamed to \"{name}\".",
-    "toast.folder_create_failed": "Failed to create folder."
+    "toast.folder_create_failed": "Failed to create folder.",
+    "structure.add_block": "+ Add Block",
+    "structure.block_label": "Block",
+    "structure.remove_block": "remove block",
+    "structure.move_up": "move block up",
+    "structure.move_down": "move block down"
 }

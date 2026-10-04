@@ -4351,10 +4351,12 @@ display: none;
 	justify-content: space-between;
 	padding: var(--space-8px) var(--space-12px);
 	background: var(--color-bg);
-	cursor: grab;
+	/* No cursor: grab here. Reorder is real (move up / move down buttons); a grab
+	   cursor promised a drag that never existed and read as a broken control. */
 	user-select: none;
 }
 
+.structure-block-header .structure-block-title,
 .structure-block-header .block-title {
 	font-size: var(--font-size-base);
 	font-weight: var(--font-weight);
@@ -4365,18 +4367,31 @@ display: none;
 	gap: var(--space-4px);
 }
 
+.structure-move-btn,
 .structure-remove-btn {
 	background: none;
 	border: none;
 	color: var(--color-muted);
 	cursor: pointer;
 	padding: var(--space-4px);
+	min-width: var(--space-24px);
+	min-height: var(--space-24px);
 	display: flex;
 	align-items: center;
+	justify-content: center;
 }
 
+.structure-move-btn:hover:not(:disabled),
 .structure-remove-btn:hover {
 	color: var(--color-text);
+}
+
+/* A move button that cannot move is shown as disabled instead of silently doing
+   nothing — the first block has no up, the last has no down. Same treatment the
+   blueprint editor's field-reorder controls use. */
+.structure-move-btn:disabled {
+	opacity: 0.3;
+	cursor: default;
 }
 
 .structure-block-content {

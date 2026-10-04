@@ -650,5 +650,10 @@
     "folder.delete_title": "Ordner löschen",
     "toast.file_renamed": "Umbenannt in \"{filename}\".",
     "toast.folder_renamed": "Ordner umbenannt in \"{name}\".",
-    "toast.folder_create_failed": "Ordner konnte nicht erstellt werden."
+    "toast.folder_create_failed": "Ordner konnte nicht erstellt werden.",
+    "structure.add_block": "+ Block hinzufügen",
+    "structure.block_label": "Block",
+    "structure.remove_block": "Block entfernen",
+    "structure.move_up": "Block nach oben",
+    "structure.move_down": "Block nach unten"
 }
