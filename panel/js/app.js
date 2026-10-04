@@ -1705,6 +1705,44 @@
 		slot.hidden = !open;
 	});
 
+	/**
+	 * Form data of a globals form, with structure fields reassembled.
+	 *
+	 * A structure control is named `field[index].sub`. Sent as-is it arrives as
+	 * one flat key and the entry validation rejects the whole save (measured in
+	 * E31: adding a Social block ended in "Validation failed."). The API expects
+	 * an array of objects, so the brackets are folded back here. Blocks whose
+	 * values are all empty are dropped - an empty row is not data.
+	 */
+	function collectGlobalsFormData(form) {
+		const data = {};
+		if (!form) return data;
+		for (const control of form.querySelectorAll("input, textarea, select")) {
+			if (!control.name) continue;
+			if (control.type === "checkbox") {
+				data[control.name] = control.checked ? "1" : "0";
+				continue;
+			}
+			const structure = control.name.match(/^([a-z0-9_]+)\[(\d+)\]\.([a-z0-9_]+)$/i);
+			if (structure) {
+				const [, field, index, sub] = structure;
+				const i = Number(index);
+				data[field] = data[field] || [];
+				data[field][i] = data[field][i] || {};
+				data[field][i][sub] = control.value;
+				continue;
+			}
+			data[control.name] = control.value;
+		}
+		for (const [key, value] of Object.entries(data)) {
+			if (!Array.isArray(value)) continue;
+			data[key] = value.filter((block) =>
+				block && Object.values(block).some((v) => String(v ?? "").trim() !== "")
+			);
+		}
+		return data;
+	}
+
 	window.registerAction("saveGlobalsCard", async (name, entryId, el) => {
 		if (!name || !entryId) return;
 		const card = el?.closest(".globals-card");
@@ -1721,17 +1759,7 @@
 		}
 		setStatus(i18n.t("globals.saving"), "busy");
 		const form = card?.querySelector(".globals-form");
-		const data = {};
-		if (form) {
-			for (const control of form.querySelectorAll("input, textarea, select")) {
-				if (!control.name) continue;
-				if (control.type === "checkbox") {
-					data[control.name] = control.checked ? "1" : "0";
-					continue;
-				}
-				data[control.name] = control.value;
-			}
-		}
+		const data = collectGlobalsFormData(form);
 		try {
 			const res = await api.updateEntry(name, entryId, data);
 			if (res?.success) {
