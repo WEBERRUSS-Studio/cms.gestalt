@@ -357,35 +357,35 @@
                             ${icon("file-text", 24)}
                         </div>
                         <div class="stat-value">${stats.pages ?? "—"}</div>
-                        <div class="stat-label">Pages</div>
+                        <div class="stat-label">${escapeHtml(i18n.t("page.pages"))}</div>
                     </a>
                     <a href="#/collections" class="stat-card stat-card-link">
                         <div class="stat-icon" style="color: var(--color-info, #0ea5e9);">
                             ${icon("align-justify", 24)}
                         </div>
                         <div class="stat-value">${stats.entries ?? "—"}</div>
-                        <div class="stat-label">Entries</div>
+                        <div class="stat-label">${escapeHtml(i18n.t("collection.entries_link"))}</div>
                     </a>
                     <a href="#/files" class="stat-card stat-card-link">
                         <div class="stat-icon" style="color: var(--color-success);">
                             ${icon("monitor", 24)}
                         </div>
                         <div class="stat-value">${stats.files ?? "—"}</div>
-                        <div class="stat-label">Files</div>
+                        <div class="stat-label">${escapeHtml(i18n.t("page.files"))}</div>
                     </a>
                     <a href="#/trash" class="stat-card stat-card-link">
                         <div class="stat-icon" style="color: var(--color-warning);">
                             ${icon("trash-2", 24)}
                         </div>
                         <div class="stat-value">${stats.trash ?? "—"}</div>
-                        <div class="stat-label">In Trash</div>
+                        <div class="stat-label">${escapeHtml(i18n.t("stat.in_trash"))}</div>
                     </a>
                 </div>
 
                 <div class="dashboard-activity">
                     <div class="dashboard-activity-header">
                         <h3 data-i18n="heading.recent_activity">Recent Activity</h3>
-                        ${totalPages > 1 ? `<span class="activity-page-info">Page ${currentPage} / ${totalPages}</span>` : ""}
+                        ${totalPages > 1 ? `<span class="activity-page-info">${escapeHtml(i18n.t("dashboard.page_info", { current: currentPage, total: totalPages }))}</span>` : ""}
                     </div>`;
 
 		if (activities.length === 0) {
@@ -488,7 +488,7 @@
                         <div class="meta-item">
                             ${icon("file-text", 16)}
                             <span class="badge">${entryCount}</span>
-                            <span>${entryCount === 1 ? "entry" : "entries"}</span>
+                            <span>${escapeHtml(i18n.t(entryCount === 1 ? "collection.entry_singular" : "collection.entry_plural"))}</span>
                         </div>`;
 		}
 
@@ -675,15 +675,15 @@
             <table class="page-table">
                 <thead>
                     <tr>
-                        <th>Username</th>
-                        <th>Role</th>
-                        <th>Actions</th>
+                        <th>${escapeHtml(i18n.t("login.username"))}</th>
+                        <th>${escapeHtml(i18n.t("table.role"))}</th>
+                        <th>${escapeHtml(i18n.t("table.actions"))}</th>
                     </tr>
                 </thead>
                 <tbody>`;
 
 		if (users.length === 0) {
-			html += `<tr><td colspan="3" class="text-center">No users found. Create your first user!</td></tr>`;
+			html += `<tr><td colspan="3" class="text-center">${escapeHtml(i18n.t("users.none"))}</td></tr>`;
 		} else {
 			users.forEach((user) => {
 				const username = user.username || user;
@@ -695,8 +695,8 @@
                         <td>${roleBadge}</td>
                         <td>
                             <div class="page-actions">
-                                <button class="btn btn-sm btn-outline" data-action="showEditUserModal" data-params='{"username":"${escapeHtml(username)}","role":"${escapeHtml(role)}"}'>Edit</button>
-                                <button class="btn btn-sm btn-danger" data-action="deleteUserConfirm" data-params='{"raw":"${escapeHtml(username)}"}'>Delete</button>
+                                <button class="btn btn-sm btn-outline" data-action="showEditUserModal" data-params='{"username":"${escapeHtml(username)}","role":"${escapeHtml(role)}"}'>${escapeHtml(i18n.t("action.edit"))}</button>
+                                <button class="btn btn-sm btn-danger" data-action="deleteUserConfirm" data-params='{"raw":"${escapeHtml(username)}"}'>${escapeHtml(i18n.t("action.delete"))}</button>
                             </div>
                         </td>
                     </tr>`;
@@ -1037,7 +1037,7 @@
                         <div class="file-info">
                             <div class="file-name" title="${escapeHtml(file.filename)}">${escapeHtml(file.filename)}</div>
                             <div class="file-meta">
-                                <span class="file-type-badge ${escapeHtml(fileType)}">${escapeHtml(fileType)}</span>
+                                <span class="file-type-badge ${escapeHtml(fileType)}">${escapeHtml(fileTypeLabel(fileType))}</span>
                                 <span>${escapeHtml(file.sizeHuman || "")}</span>
                                 <span class="usage-badge" data-usage-badge="${escapeHtml(file.filename)}" title="${escapeHtml(i18n.t("files.usage_title"))}"></span>
                             </div>
@@ -1272,7 +1272,7 @@
                             </div>
                             <div class="trash-item-actions">
                                 <button class="btn btn-sm btn-outline btn-restore" data-action="restoreTrashItem" data-params='{"collection":"${escapeHtml(collection)}","slug":"${escapeHtml(item.slug || "")}"}'>Restore</button>
-                                <button class="btn btn-sm btn-danger btn-delete-permanent" data-action="deleteTrashItem" data-params='{"collection":"${escapeHtml(collection)}","slug":"${escapeHtml(item.slug || "")}"}'>Delete</button>
+                                <button class="btn btn-sm btn-danger btn-delete-permanent" data-action="deleteTrashItem" data-params='{"collection":"${escapeHtml(collection)}","slug":"${escapeHtml(item.slug || "")}"}'>${escapeHtml(i18n.t("action.delete"))}</button>
                             </div>
                         </div>`;
 				});
@@ -1391,8 +1391,8 @@
                 <div class="plugin-header">
                     <button type="button" class="plugin-toggle" data-action="switchSettingsTab" data-params='{"raw":"languages"}' aria-expanded="false">
                         <span class="plugin-info">
-                            <h4 class="plugin-name">Languages</h4>
-                            <span class="plugin-version">${locales.length} configured</span>
+                            <h4 class="plugin-name">${escapeHtml(i18n.t("heading.languages"))}</h4>
+                            <span class="plugin-version">${escapeHtml(i18n.t("locale.configured", { count: locales.length }))}</span>
                         </span>
                         <i data-lucide="chevron-down" class="plugin-chevron" width="16" height="16" aria-hidden="true"></i>
                     </button>
@@ -1517,7 +1517,7 @@
 		if (availableToAdd.length > 0) {
 			quickAddHtml = `
                 <div class="locale-quick-add">
-                    <h4>Quick Add Languages</h4>
+                    <h4>${escapeHtml(i18n.t("locale.quick_add"))}</h4>
                     <div class="locale-quick-add-grid">
                         ${availableToAdd
 																									.map(
@@ -1546,7 +1546,7 @@
                     ${quickAddHtml}
 
                     <div class="locale-custom-add">
-                        <h4>Add Custom Language</h4>
+                        <h4>${escapeHtml(i18n.t("locale.custom_add"))}</h4>
                         <div class="locale-custom-add-form">
                             <input type="text" id="custom-locale-code" placeholder="${i18n.t("locale.placeholder_code")}" class="form-input" maxlength="10">
                             <input type="text" id="custom-locale-name" placeholder="${i18n.t("locale.placeholder_name")}" class="form-input" maxlength="50">
@@ -3786,7 +3786,7 @@ ${renderPageDeleteTranslationButton(page)}
                             <input type="text" id="new-page-slug" placeholder="${i18n.t("page.slug_placeholder")}">
                         </div>
                         <div class="editor-field">
-                            <label for="new-page-title">Title</label>
+                            <label for="new-page-title">${escapeHtml(i18n.t("field.title_label"))}</label>
                             <input type="text" id="new-page-title" placeholder="${i18n.t("page.title_placeholder")}">
                         </div>
                     </div>
@@ -8870,7 +8870,7 @@ ${renderPageDeleteTranslationButton(page)}
                     <div class="file-info">
                         <div class="file-name" title="${escapeHtml(file.filename)}">${escapeHtml(file.filename)}</div>
                         <div class="file-meta">
-                            <span class="file-type-badge ${escapeHtml(fileType)}">${escapeHtml(fileType)}</span>
+                            <span class="file-type-badge ${escapeHtml(fileType)}">${escapeHtml(fileTypeLabel(fileType))}</span>
                             <span>${escapeHtml(file.sizeHuman || "")}</span>
                         </div>
                     </div>
@@ -9545,6 +9545,17 @@ ${renderPageDeleteTranslationButton(page)}
 			if (extensions.includes(extLower)) return category;
 		}
 		return "other";
+	}
+
+	/**
+	 * Badge label for a file-type category. The category itself stays the CSS hook
+	 * (`file-type-badge image`); only the label the user reads is translated.
+	 * Unknown categories fall back to the generic key instead of rendering a raw one.
+	 */
+	function fileTypeLabel(category) {
+		const key = `file.type_${category}`;
+		const value = i18n.t(key);
+		return value === key ? i18n.t("file.type_other") : value;
 	}
 
 	/**
@@ -10323,8 +10334,8 @@ ${renderPageDeleteTranslationButton(page)}
                             <td><span class="entry-status ${escapeHtml(status)}">${escapeHtml(status)}</span></td>
                             <td>
                                 <div class="page-actions">
-                                    ${store.can("entry.edit") ? `<a href="#/collections/${escapeHtml(collectionName)}/entries/${escapeHtml(entryId)}" class="btn btn-sm btn-outline">Edit</a>` : ""}
-                                    ${store.can("entry.delete") ? `<button class="btn btn-sm btn-danger" data-action="deleteEntry" data-params='{"collectionName":"${escapeHtml(collectionName)}","entryId":"${escapeHtml(entryId)}"}'>Delete</button>` : ""}
+                                    ${store.can("entry.edit") ? `<a href="#/collections/${escapeHtml(collectionName)}/entries/${escapeHtml(entryId)}" class="btn btn-sm btn-outline">${escapeHtml(i18n.t("action.edit"))}</a>` : ""}
+                                    ${store.can("entry.delete") ? `<button class="btn btn-sm btn-danger" data-action="deleteEntry" data-params='{"collectionName":"${escapeHtml(collectionName)}","entryId":"${escapeHtml(entryId)}"}'>${escapeHtml(i18n.t("action.delete"))}</button>` : ""}
                                 </div>
                             </td>
                         </tr>`;
