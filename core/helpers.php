@@ -556,19 +556,47 @@ if (!function_exists('jsonApiError')) {
      * @param array $errors Additional error details.
      * @return never
      */
-    function jsonApiError(string $message, int $statusCode = 400, array $errors = []): never
+    function jsonApiError(string $message, int $statusCode = 400, array $errors = [], array $fieldErrors = []): never
     {
-        jsonApiResponse([
+        $payload = [
             'success' => false,
             'message' => $message,
             'errors' => $errors,
-        ], $statusCode);
+        ];
+        // E34: a field-keyed map, present only when one exists - payloads stay
+        // byte-identical for every caller that does not pass it.
+        if ($fieldErrors !== []) {
+            $payload['fieldErrors'] = $fieldErrors;
+        }
+        jsonApiResponse($payload, $statusCode);
     }
 }
 
 // ========================
 // Input Validation Helpers
 // ========================
+
+if (!function_exists('normalizeFieldErrors')) {
+    /**
+     * Normalize a field-keyed error map to { field: [message, …] }.
+     *
+     * E34: one shape for every endpoint. Some producers store one message per field,
+     * others a list; a client should never have to guess which one arrived.
+     *
+     * @param array<string, string|list<string>> $keyed
+     * @return array<string, list<string>>
+     */
+    function normalizeFieldErrors(array $keyed): array
+    {
+        $out = [];
+        foreach ($keyed as $field => $messages) {
+            $out[$field] = is_array($messages)
+                ? array_values(array_map('strval', $messages))
+                : [(string) $messages];
+        }
+        return $out;
+    }
+}
 
 if (!function_exists('validateEntryId')) {
     /**

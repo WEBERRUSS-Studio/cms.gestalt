@@ -2317,6 +2317,17 @@ display: none;
 	box-shadow: 0 0 0 3px rgba(192, 57, 43, 0.1);
 }
 
+/* E34: a structure field is a group, not a control — its error is marked on the
+   container so the block list itself shows what the API rejected. */
+.structure-field.field-error {
+	border-color: var(--color-danger);
+	border-width: 2px;
+}
+
+.structure-field.field-error > .field-error-message {
+	margin: 0 var(--space-8px) var(--space-8px);
+}
+
 /* Collection card grid */
 .collection-grid {
 	display: grid;

@@ -87,7 +87,7 @@ if ($status !== null) $validationData['status'] = $status;
 if (!empty($validationData)) {
     $fieldValidator = new Validator($validationData, $validationRules);
     if ($fieldValidator->fails()) {
-        jsonApiError('Validation failed.', 400, $fieldValidator->errors());
+        jsonApiError('Validation failed.', 400, $fieldValidator->errors(), normalizeFieldErrors($fieldValidator->errors()));
         exit;
     }
 }
@@ -215,7 +215,7 @@ if (!empty($data)) {
         $validationData = array_merge($existingFields, $data);
         $validationResult = $blueprint->validate($validationData);
         if (!$validationResult['valid']) {
-            jsonApiError('Validation failed.', 400, $validationResult['errors']);
+            jsonApiError('Validation failed.', 400, $validationResult['errors'], normalizeFieldErrors($validationResult['fieldErrors'] ?? []));
             exit;
         }
     }
@@ -256,7 +256,7 @@ if ($slug !== null && trim($slug) !== '' && trim($slug) !== $currentSlug) {
     $success = $entry->saveAs($newFilename, $data);
     if (is_array($success)) {
         // Validation error returned before file was touched — no data loss
-        jsonApiError('Validation failed.', 422, $success['errors'] ?? []);
+        jsonApiError('Validation failed.', 422, $success['errors'] ?? [], normalizeFieldErrors($success['errors'] ?? []));
         exit;
     }
     if (!$success) {
@@ -266,7 +266,7 @@ if ($slug !== null && trim($slug) !== '' && trim($slug) !== $currentSlug) {
 } else {
     $result = $entry->save($data, true); // blueprint already validated above
     if (is_array($result)) {
-        jsonApiError('Validation failed.', 422, $result['errors'] ?? []);
+        jsonApiError('Validation failed.', 422, $result['errors'] ?? [], normalizeFieldErrors($result['errors'] ?? []));
         exit;
     }
     if (!$result) {

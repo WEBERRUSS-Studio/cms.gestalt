@@ -471,6 +471,11 @@ class Blueprint
         return [
             'valid'  => empty($normalized),
             'errors' => $normalized,
+            // E34: the flat list is a message for a human - a required error carries the
+            // label ("Telefon is required."), a type error carries the field name
+            // ("phone: must be…"). Neither maps back to a control. The keyed map is
+            // what a client needs in order to mark the field that failed.
+            'fieldErrors' => normalizeFieldErrors($errors),
         ];
     }
 
