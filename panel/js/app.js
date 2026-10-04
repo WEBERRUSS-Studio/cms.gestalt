@@ -497,7 +497,7 @@
 			metaHtml += `
                         <div class="meta-item">
                             ${icon("table-2", 16)}
-                            <span>${fieldCount} field${fieldCount === 1 ? "" : "s"}</span>
+                            <span>${escapeHtml(i18n.t(fieldCount === 1 ? "field.count_one" : "field.count_many", { count: fieldCount }))}</span>
                         </div>`;
 			return `
                     <div class="collection-card">
@@ -515,8 +515,8 @@
                         </div>
                         <div class="meta">${metaHtml}</div>
                         <div class="actions">
-                            <a href="#/collections/${escapeHtml(name)}/blueprint" class="btn btn-sm btn-primary">Edit Blueprint</a>
-                            <a href="#/collections/${escapeHtml(name)}" class="btn btn-sm btn-outline">View Entries</a>
+                            <a href="#/collections/${escapeHtml(name)}/blueprint" class="btn btn-sm btn-primary">${escapeHtml(i18n.t("blueprint.edit"))}</a>
+                            <a href="#/collections/${escapeHtml(name)}" class="btn btn-sm btn-outline">${escapeHtml(i18n.t("collection.view_entries"))}</a>
                         </div>
                     </div>`;
 		}
@@ -548,7 +548,7 @@
 			metaHtml += `
                         <div class="meta-item">
                             ${icon("table-2", 16)}
-                            <span>${fieldCount} field${fieldCount === 1 ? "" : "s"}</span>
+                            <span>${escapeHtml(i18n.t(fieldCount === 1 ? "field.count_one" : "field.count_many", { count: fieldCount }))}</span>
                         </div>`;
 		}
 
@@ -669,7 +669,7 @@
 		let html = `
             <div class="page-list-header">
                 <h3 data-i18n="heading.all_users" data-i18n-params='{"count":${users.length}}'>${escapeHtml(i18n.t("heading.all_users", { count: users.length }))}</h3>
-                <button class="btn btn-primary" data-action="showCreateUserModal">New User</button>
+                <button class="btn btn-primary" data-action="showCreateUserModal">${escapeHtml(i18n.t("users.new"))}</button>
             </div>
             <div class="table-scroll-wrapper">
             <table class="page-table">
@@ -1379,7 +1379,7 @@
                 <div class="plugin-header">
                     <button type="button" class="plugin-toggle" data-action="switchSettingsTab" data-params='{"raw":"general"}' aria-expanded="true">
                         <span class="plugin-info">
-                            <h4 class="plugin-name">General</h4>
+                            <h4 class="plugin-name">${escapeHtml(i18n.t("settings.general"))}</h4>
                             <span class="plugin-version">${escapeHtml(site.title || "Untitled site")}</span>
                         </span>
                         <i data-lucide="chevron-down" class="plugin-chevron" width="16" height="16" aria-hidden="true"></i>
@@ -1430,14 +1430,14 @@
 		slot.innerHTML = `
             <div class="editor-fields">
                     <div class="editor-field">
-                        <label for="site-title">Site Title</label>
+                        <label for="site-title">${escapeHtml(i18n.t("settings.site_title"))}</label>
                         <input type="text" id="site-title" value="${escapeHtml(site.title || "")}">
                     </div>
                     <div class="editor-field">
-                        <label for="site-description">Description</label>
+                        <label for="site-description">${escapeHtml(i18n.t("settings.description"))}</label>
                         <textarea id="site-description" rows="3">${escapeHtml(site.description || "")}</textarea>
                     </div>
-				<button class="btn btn-primary" data-action="saveSiteSettings">Save Settings</button>
+				<button class="btn btn-primary" data-action="saveSiteSettings">${escapeHtml(i18n.t("settings.save"))}</button>
                 </div>`;
 	}
 
@@ -4904,7 +4904,7 @@ ${renderPageDeleteTranslationButton(page)}
                     <strong>Entry Template:</strong> ${escapeHtml(collectionWizardState.entryTemplate || "(default)")}
                 </div>
                 <div class="review-row">
-                    <strong>Fields (${collectionWizardState.fields.length}):</strong>
+                    <strong>${escapeHtml(i18n.t("blueprint.fields_heading", { count: collectionWizardState.fields.length }))}:</strong>
                     <ul style="margin-top:var(--space-4px);padding-left:var(--space-20px);">${fieldsList}</ul>
                 </div>
             </div>`;
@@ -6561,10 +6561,10 @@ ${renderPageDeleteTranslationButton(page)}
             <!-- Filter Bar -->
             <div class="translation-filter-bar" id="trans-filter-bar">
                 <span class="translation-filter-label">${escapeHtml(i18n.t("translation.filter_label"))}</span>
-                <button class="btn btn-sm translation-filter-btn active" data-filter="all" data-action="filterTranslationMatrix" data-params='{"raw":"all"}'>${escapeHtml(i18n.t("translation.filter_all"))} (${items.length})</button>
-                <button class="btn btn-sm translation-filter-btn" data-filter="untranslated" data-action="filterTranslationMatrix" data-params='{"raw":"untranslated"}'>${escapeHtml(i18n.t("locale.status_missing"))} (${statusCounts.untranslated})</button>
-                <button class="btn btn-sm translation-filter-btn" data-filter="outdated" data-action="filterTranslationMatrix" data-params='{"raw":"outdated"}'>${escapeHtml(i18n.t("locale.status_outdated"))} (${statusCounts.outdated})</button>
-                <button class="btn btn-sm translation-filter-btn" data-filter="complete" data-action="filterTranslationMatrix" data-params='{"raw":"complete"}'>${escapeHtml(i18n.t("translation.filter_complete"))} (${statusCounts.complete})</button>
+                <button class="btn btn-sm translation-filter-btn active" data-filter="all" data-action="filterTranslationMatrix" data-params='{"raw":"all"}'>${escapeHtml(i18n.t("translation.filter_all_count", { count: items.length }))}</button>
+                <button class="btn btn-sm translation-filter-btn" data-filter="untranslated" data-action="filterTranslationMatrix" data-params='{"raw":"untranslated"}'>${escapeHtml(i18n.t("translation.filter_untranslated_count", { count: statusCounts.untranslated }))}</button>
+                <button class="btn btn-sm translation-filter-btn" data-filter="outdated" data-action="filterTranslationMatrix" data-params='{"raw":"outdated"}'>${escapeHtml(i18n.t("translation.filter_outdated_count", { count: statusCounts.outdated }))}</button>
+                <button class="btn btn-sm translation-filter-btn" data-filter="complete" data-action="filterTranslationMatrix" data-params='{"raw":"complete"}'>${escapeHtml(i18n.t("translation.filter_complete_count", { count: statusCounts.complete }))}</button>
                 <span class="translation-filter-count" id="trans-filter-count"></span>
             </div>
 <!-- Translation Matrix -->
@@ -7130,7 +7130,7 @@ ${renderPageDeleteTranslationButton(page)}
             </div>
             <div class="blueprint-editor">
                 <div class="blueprint-editor-sidebar">
-                    <h4>Fields (${fields.length})</h4>
+                    <h4>${escapeHtml(i18n.t("blueprint.fields_heading", { count: fields.length }))}</h4>
                     <div class="blueprint-field-list" id="blueprint-field-list" aria-live="polite">
                         ${renderFieldList()}
                     </div>
@@ -7231,8 +7231,8 @@ ${renderPageDeleteTranslationButton(page)}
                         </div>
                     </div>
                     <div class="config-field">
-                        <label>Description</label>
-                        <textarea id="config-help" rows="2" placeholder="optional section description">${escapeHtml(field.help || "")}</textarea>
+                        <label>${escapeHtml(i18n.t("settings.description"))}</label>
+                        <textarea id="config-help" rows="2" placeholder="${escapeHtml(i18n.t("field.help_placeholder"))}">${escapeHtml(field.help || "")}</textarea>
                     </div>
                 </div>
                 <div style="display:flex;gap:var(--space-8px);justify-content:flex-end;margin-top:var(--space-24px);">
@@ -7576,7 +7576,7 @@ ${renderPageDeleteTranslationButton(page)}
 		// Update field count in sidebar
 		const sidebarH4 = document.querySelector(".blueprint-editor-sidebar h4");
 		if (sidebarH4)
-			sidebarH4.textContent = `Fields (${blueprintState.fields.length})`;
+			sidebarH4.textContent = i18n.t("blueprint.fields_heading", { count: blueprintState.fields.length });
 	};
 
 	/**
@@ -7731,7 +7731,7 @@ ${renderPageDeleteTranslationButton(page)}
 		// Update field count
 		const sidebarH4 = document.querySelector(".blueprint-editor-sidebar h4");
 		if (sidebarH4)
-			sidebarH4.textContent = `Fields (${blueprintState.fields.length})`;
+			sidebarH4.textContent = i18n.t("blueprint.fields_heading", { count: blueprintState.fields.length });
 
 		showToast(`Field "${field.label || field.name}" removed.`, "success", 2000);
 	};
@@ -9894,8 +9894,8 @@ ${renderPageDeleteTranslationButton(page)}
                         </div>
                     </div>
                     <div class="modal-footer">
-                        <button class="btn btn-outline" data-action="closeCollectionSettings">Cancel</button>
-                        <button class="btn btn-primary" data-action="saveCollectionSettings" data-params='{"raw":"${escapeHtml(name)}"}'>Save Settings</button>
+                        <button class="btn btn-outline" data-action="closeCollectionSettings">${escapeHtml(i18n.t("action.cancel"))}</button>
+                        <button class="btn btn-primary" data-action="saveCollectionSettings" data-params='{"raw":"${escapeHtml(name)}"}'>${escapeHtml(i18n.t("settings.save"))}</button>
                     </div>
                 </div>
             </div>`,
@@ -10271,7 +10271,7 @@ ${renderPageDeleteTranslationButton(page)}
 
 		// update field count in sidebar
 		const countEl = document.querySelector(".blueprint-editor-sidebar h4");
-		if (countEl) countEl.textContent = `Fields (${blueprintState.fields.length})`;
+		if (countEl) countEl.textContent = i18n.t("blueprint.fields_heading", { count: blueprintState.fields.length });
 
 		closePresetModal();
 		showToast(
@@ -11294,8 +11294,12 @@ ${renderPageDeleteTranslationButton(page)}
 			const activeCount = sorted.filter((p) => p.active).length;
 			const inactiveCount = sorted.length - activeCount;
 
-			const filterChip = (filter, label, count) => `
-                <button class="btn btn-sm plugin-filter-btn${filter === "all" ? " active" : ""}" data-filter="${filter}" data-action="filterPluginCards" data-params='{"raw":"${filter}"}'>${escapeHtml(label)} (${count})</button>
+			// The chip label and its count are one catalog value ("Alle (2)"), not a
+			// translated label with a number glued on: a glued number makes every visible
+			// count invisible to a translation audit (E40). The key is passed as a literal
+			// so the catalog guard can still see the reference.
+			const filterChip = (filter, key, count) => `
+                <button class="btn btn-sm plugin-filter-btn${filter === "all" ? " active" : ""}" data-filter="${filter}" data-action="filterPluginCards" data-params='{"raw":"${filter}"}'>${escapeHtml(i18n.t(key, { count }))}</button>
             `;
 
 			let html = `
@@ -11305,9 +11309,9 @@ ${renderPageDeleteTranslationButton(page)}
                     <span class="text-muted">CMS ${escapeHtml(cmsVersion)}</span>
                 </div>
                 <div class="plugin-filter-row" role="group">
-                    ${filterChip("all", i18n.t("plugin.filter_all"), sorted.length)}
-                    ${filterChip("active", i18n.t("plugin.filter_active"), activeCount)}
-                    ${filterChip("inactive", i18n.t("plugin.filter_inactive"), inactiveCount)}
+                    ${filterChip("all", "plugin.filter_all_count", sorted.length)}
+                    ${filterChip("active", "plugin.filter_active_count", activeCount)}
+                    ${filterChip("inactive", "plugin.filter_inactive_count", inactiveCount)}
                 </div>
                 <div id="plugin-filter-empty" class="empty-state" hidden>
                     ${icon("package", 48)}
@@ -11562,7 +11566,7 @@ ${renderPageDeleteTranslationButton(page)}
 				contentArea,
 				`
                 <div class="page-list-header">
-                    <h3>${escapeHtml(i18n.t("page.pages"))} (${pages.length})</h3>
+                    <h3>${escapeHtml(i18n.t("heading.all_pages", { count: pages.length }))}</h3>
                     <button class="btn btn-primary" data-action="router.navigate" data-params='{"url":"/pages/create"}'>${escapeHtml(i18n.t("page.create_page"))}</button>
                 </div>
                 ${

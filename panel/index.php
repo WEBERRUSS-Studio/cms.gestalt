@@ -128,7 +128,7 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
 
     <!-- Main App -->
     <div id="app" class="screen<?= Auth::check() ? ' active' : ' is-hidden' ?>">
-        <a href="#content-area" class="skip-link">Skip to main content</a>
+        <a href="#content-area" class="skip-link" data-i18n="a11y.skip_to_content">Skip to main content</a>
         <!-- Sidebar -->
         <aside class="sidebar">
             <div class="sidebar-header">
