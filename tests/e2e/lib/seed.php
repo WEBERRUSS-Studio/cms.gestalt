@@ -124,7 +124,7 @@ $config['site']['debug'] = true;
 
 // The locales the instance runs with, from config.js LOCALES — see the header.
 $config['locale']['available_locales'] = $locales;
-$config['locale']['default'] = $locales[0];
+$config['locale']['default_locale'] = $locales[0];
 
 // The E2E tests run offline: no background update check on login, no
 // self-update, no marketplace lookups.

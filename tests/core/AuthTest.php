@@ -65,7 +65,7 @@ class AuthTest extends TestCase
 
         $phpContent = "<?php\n\nreturn " . var_export([
             'users' => $users,
-            'locale' => ['available_locales' => ['en'], 'default' => 'en'],
+            'locale' => ['available_locales' => ['en'], 'default_locale' => 'en'],
         ], true) . ";\n";
 
         // The web process may have rewritten config.php (users API) leaving it

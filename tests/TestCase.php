@@ -50,7 +50,7 @@ abstract class TestCase extends PHPUnitTestCase
         
         $phpContent = "<?php\n\nreturn " . var_export([
             'users' => $users,
-            'locale' => ['available_locales' => ['en'], 'default' => 'en'],
+            'locale' => ['available_locales' => ['en'], 'default_locale' => 'en'],
         ], true) . ";\n";
         
         file_put_contents($configFile, $phpContent);

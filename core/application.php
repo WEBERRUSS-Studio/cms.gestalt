@@ -45,6 +45,39 @@ class Application
         if (file_exists($configFile)) {
             $this->config = include $configFile;
         }
+        $this->config = $this->normalizeLocaleConfig(is_array($this->config) ? $this->config : []);
+    }
+
+    /**
+     * Resolve the legacy spelling of the default-locale key.
+     *
+     * The canonical key is `locale.default_locale`: every reader in core and the
+     * locales API uses it (core/pages/page.php, core/entries/entry.php,
+     * api/locales/index.php ...). `locale.default` was written by
+     * site/config.example.php and by the test fixtures, and nothing read it - a
+     * site could set a default locale with no effect at all (E37).
+     *
+     * The legacy key is accepted, never preferred: when both spellings exist,
+     * `default_locale` wins, because that is the one the panel writes.
+     * Nothing is removed from the loaded config, so a config file keeps its own
+     * content when it is rewritten.
+     *
+     * @param array<string, mixed> $config
+     * @return array<string, mixed>
+     */
+    private function normalizeLocaleConfig(array $config): array
+    {
+        if (!isset($config['locale']) || !is_array($config['locale'])) {
+            return $config;
+        }
+        $locale = $config['locale'];
+        $canonical = $locale['default_locale'] ?? null;
+        $legacy = $locale['default'] ?? null;
+        if ((!is_string($canonical) || $canonical === '') && is_string($legacy) && $legacy !== '') {
+            $locale['default_locale'] = $legacy;
+        }
+        $config['locale'] = $locale;
+        return $config;
     }
 
     /**
