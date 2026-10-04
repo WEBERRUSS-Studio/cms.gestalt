@@ -1020,12 +1020,19 @@ class Store {
 				}
 				// Restore the admin UI's own display language independently —
 				// separate localStorage key, never tied to the content locale above.
+				// Precedence (E36): an explicit local choice wins; otherwise ask the
+				// server, which answers from the session the panel itself writes in
+				// setUILocale() -> api.setLocale(). Before this, the boot fell straight
+				// to default_locale and the session preference was written but never
+				// read — a language switch did not survive another browser.
 				const savedUILocale = localStorage.getItem("gestalt.uiLocale");
 				if (
 					savedUILocale &&
 					(data.locales || []).some((l) => l.code === savedUILocale)
 				) {
 					this.set("uiLocale", savedUILocale);
+				} else if (data.locale && (data.locales || []).some((l) => l.code === data.locale)) {
+					this.set("uiLocale", data.locale);
 				} else {
 					this.set("uiLocale", data.default_locale || "en");
 				}

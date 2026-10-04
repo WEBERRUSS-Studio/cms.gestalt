@@ -108,3 +108,7 @@ site/config.php.lock
 
 # Penpot sync scratch: pipeline scripts, captured state, exports (regenerable, may hold session cookies)
 .penpot-sync/
+
+# Local measurement harness: seeded site/config.php (password hash), php -S instances,
+# screenshots taken against them. Regenerable, and it holds credentials — never commit.
+.local-harness/
