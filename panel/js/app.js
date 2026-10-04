@@ -10655,8 +10655,11 @@ ${renderPageDeleteTranslationButton(page)}
 	/**
 	 * Show a styled confirmation dialog (replaces native confirm()).
 	 * Returns a Promise<boolean>.
+	 *
+	 * The default title goes through i18n: the static text in panel/index.php is
+	 * only the pre-boot fallback, this assignment is what the user actually reads.
 	 */
-	window.showConfirm = (message, title = "Are you sure?") =>
+	window.showConfirm = (message, title = i18n.t("confirm-title")) =>
 		new Promise((resolve) => {
 			const dialog = document.getElementById("confirm-dialog");
 			const titleEl = document.getElementById("confirm-title");
@@ -10708,7 +10711,7 @@ ${renderPageDeleteTranslationButton(page)}
 	 * Show a styled text-input dialog (replaces native prompt()).
 	 * Returns a Promise<string|null> — null when cancelled.
 	 */
-	window.showPrompt = (message, defaultValue = "", title = "Enter a value") =>
+	window.showPrompt = (message, defaultValue = "", title = i18n.t("prompt.title")) =>
 		new Promise((resolve) => {
 			const dialog = document.getElementById("prompt-dialog");
 			const titleEl = document.getElementById("prompt-title");
@@ -10777,7 +10780,7 @@ ${renderPageDeleteTranslationButton(page)}
 	 * user has typed the exact name, so an accidental click cannot delete.
 	 * Returns a Promise<boolean> -- true only when the name matched.
 	 */
-	window.showTypeConfirm = (name, message, title = "Type to confirm") =>
+	window.showTypeConfirm = (name, message, title = i18n.t("confirm.type_to_confirm_title")) =>
 		new Promise((resolve) => {
 			const dialog = document.getElementById("typeconfirm-dialog");
 			if (!dialog) {
