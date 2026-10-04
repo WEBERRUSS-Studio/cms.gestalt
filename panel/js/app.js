@@ -5636,45 +5636,45 @@ ${renderPageDeleteTranslationButton(page)}
 				return "";
 
 			case "text":
-				inputHtml = `<input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${maxlength} ${ariaInvalid}>`;
+				inputHtml = `<input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${maxlength} ${ariaInvalid}${ariaDescribedby}>`;
 				break;
 
 			case "textarea":
-				inputHtml = `<textarea name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" rows="4" ${required} ${placeholder} ${readonly} ${maxlength} ${ariaInvalid}>${escapeHtml(value)}</textarea>`;
+				inputHtml = `<textarea name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" rows="4" ${required} ${placeholder} ${readonly} ${maxlength} ${ariaInvalid}${ariaDescribedby}>${escapeHtml(value)}</textarea>`;
 				break;
 
 			case "number": {
 				const min = schema.min == null ? "" : `min="${schema.min}"`;
 				const max = schema.max == null ? "" : `max="${schema.max}"`;
-				inputHtml = `<input type="number" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${min} ${max} ${ariaInvalid}>`;
+				inputHtml = `<input type="number" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${min} ${max} ${ariaInvalid}${ariaDescribedby}>`;
 				break;
 			}
 
 			case "email":
-				inputHtml = `<input type="email" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${ariaInvalid}>`;
+				inputHtml = `<input type="email" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${ariaInvalid}${ariaDescribedby}>`;
 				break;
 
 			case "url":
-				inputHtml = `<input type="url" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${ariaInvalid}>`;
+				inputHtml = `<input type="url" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${ariaInvalid}${ariaDescribedby}>`;
 				break;
 
 			case "tel":
-				inputHtml = `<input type="tel" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${maxlength} ${ariaInvalid} inputmode="tel">`;
+				inputHtml = `<input type="tel" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${maxlength} ${ariaInvalid}${ariaDescribedby} inputmode="tel">`;
 				break;
 
 			case "date":
-				inputHtml = `<input type="date" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${readonly} ${ariaInvalid}>`;
+				inputHtml = `<input type="date" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${readonly} ${ariaInvalid}${ariaDescribedby}>`;
 				break;
 
 			case "time":
-				inputHtml = `<input type="time" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${readonly} ${ariaInvalid}>`;
+				inputHtml = `<input type="time" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${readonly} ${ariaInvalid}${ariaDescribedby}>`;
 				break;
 
 			case "checkbox": {
 				const checked = value ? "checked" : "";
 				inputHtml = `
                     <div class="checkbox-wrapper">
-                        <input type="checkbox" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" ${checked} ${ariaInvalid}>
+                        <input type="checkbox" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" ${checked} ${ariaInvalid}${ariaDescribedby}>
                         <label for="field-${escapeHtml(name)}">${escapeHtml(schema.label)}</label>
                     </div>`;
 				break;
@@ -5687,7 +5687,7 @@ ${renderPageDeleteTranslationButton(page)}
 							`<option value="${escapeHtml(opt.value)}" ${value === opt.value ? "selected" : ""}>${escapeHtml(opt.label)}</option>`,
 					)
 					.join("");
-				inputHtml = `<select name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" ${required} ${readonly} ${ariaInvalid}>${selectOptions}</select>`;
+				inputHtml = `<select name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" ${required} ${readonly} ${ariaInvalid}${ariaDescribedby}>${selectOptions}</select>`;
 				break;
 			}
 
@@ -5699,13 +5699,13 @@ ${renderPageDeleteTranslationButton(page)}
 							`<option value="${escapeHtml(opt.value)}" ${multiValues.includes(opt.value) ? "selected" : ""}>${escapeHtml(opt.label)}</option>`,
 					)
 					.join("");
-				inputHtml = `<select name="${escapeHtml(name)}[]" id="field-${escapeHtml(name)}" multiple ${readonly} ${ariaInvalid}>${multiOptions}</select>`;
+				inputHtml = `<select name="${escapeHtml(name)}[]" id="field-${escapeHtml(name)}" multiple ${readonly} ${ariaInvalid}${ariaDescribedby}>${multiOptions}</select>`;
 				break;
 			}
 
 			case "tags": {
 				const tagsValue = Array.isArray(value) ? value.join(", ") : value || "";
-				inputHtml = `<input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" class="tags-input" value="${escapeHtml(tagsValue)}" ${placeholder || 'placeholder="tag1, tag2, tag3"'} ${readonly} ${ariaInvalid}>`;
+				inputHtml = `<input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" class="tags-input" value="${escapeHtml(tagsValue)}" ${placeholder || 'placeholder="tag1, tag2, tag3"'} ${readonly} ${ariaInvalid}${ariaDescribedby}>`;
 				break;
 			}
 
@@ -5728,21 +5728,21 @@ ${renderPageDeleteTranslationButton(page)}
 					: "";
 				inputHtml = `
                     <div class="file-input-wrapper">
-                        <input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" class="file-input" value="${escapeHtml(value)}" ${placeholder || 'placeholder="URL or filename"'} ${readonly} ${acceptAttr} ${ariaInvalid}${isImage ? ` data-action-input="updateImageFieldPreview" data-params='{"raw":"${escapeHtml(name)}"}'` : ""}>
+                        <input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" class="file-input" value="${escapeHtml(value)}" ${placeholder || 'placeholder="URL or filename"'} ${readonly} ${acceptAttr} ${ariaInvalid}${ariaDescribedby}${isImage ? ` data-action-input="updateImageFieldPreview" data-params='{"raw":"${escapeHtml(name)}"}'` : ""}>
                         <button type="button" class="btn btn-sm btn-outline" data-action="browseFiles" data-params='{"raw":"${escapeHtml(name)}"}'>Browse</button>
                     </div>${previewHtml}`;
 				break;
 			}
 
 			case "markdown":
-				inputHtml = `<textarea name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" class="markdown-editor" rows="8" ${required} ${placeholder || 'placeholder="Write content in Markdown..."'} ${readonly} ${ariaInvalid}>${escapeHtml(value)}</textarea>`;
+				inputHtml = `<textarea name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" class="markdown-editor" rows="8" ${required} ${placeholder || 'placeholder="Write content in Markdown..."'} ${readonly} ${ariaInvalid}${ariaDescribedby}>${escapeHtml(value)}</textarea>`;
 				break;
 
 			case "blocks": {
 				const blocksRaw =
 					typeof value === "string" ? value : value ? JSON.stringify(value) : "[]";
 				inputHtml = `
-                    <div class="entry-block-editor block-editor-area" data-field="${escapeHtml(name)}">
+                    <div class="entry-block-editor block-editor-area" data-field="${escapeHtml(name)}"${ariaDescribedby}>
                         <input type="hidden" name="${escapeHtml(name)}" id="entry-blocks-json-${escapeHtml(name)}" value="${escapeHtml(blocksRaw)}">
                         <div class="block-list" id="entry-block-list-${escapeHtml(name)}"></div>
                     </div>`;
@@ -5755,7 +5755,7 @@ ${renderPageDeleteTranslationButton(page)}
 				const structureId = `structure-${name}`;
 				const fieldsJson = escapeHtml(JSON.stringify(structureFields));
 				inputHtml = `
-                    <div class="structure-field" id="${structureId}" data-field-name="${escapeHtml(name)}">
+                    <div class="structure-field" id="${structureId}" data-field-name="${escapeHtml(name)}"${ariaDescribedby}>
                         <div class="structure-blocks" id="${structureId}-blocks" data-structure-fields="${fieldsJson}">
                             ${structureValue.map((block, i) => renderStructureBlock(name, structureFields, block, i)).join("")}
                         </div>
@@ -5767,18 +5767,14 @@ ${renderPageDeleteTranslationButton(page)}
 			}
 
 			default:
-				inputHtml = `<input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${ariaInvalid}>`;
+				inputHtml = `<input type="text" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${placeholder} ${readonly} ${ariaInvalid}${ariaDescribedby}>`;
 		}
 
-		// Inject aria-describedby into input HTML
-		let enhancedInput = inputHtml;
-		if (schema.help && ariaDescribedby) {
-			// Insert aria-describedby before the closing '>' of the first tag
-			enhancedInput = enhancedInput.replace(
-				/^<([a-zA-Z0-9_-]+)/,
-				"$1" + ariaDescribedby,
-			);
-		}
+		// E33: aria-describedby is part of each control template. It used to be spliced
+		// in afterwards with /^<([a-zA-Z0-9_-]+)/ -> "$1" + ariaDescribedby, which drops
+		// the leading "<": every field with help text rendered its control as literal
+		// text (no input element at all) and could not be filled.
+		const enhancedInput = inputHtml;
 		// T2-4: Resolve locale-specific label
 		const currentLocale = store.get("currentLocale") || "en";
 		const localeLabelKey = "label_" + currentLocale;
