@@ -74,6 +74,14 @@ class Router {
 						...(match.groups || {}),
 						...Object.fromEntries(new URLSearchParams(query)),
 					});
+					// The view has just been rendered. i18n.applyDataI18n() used to run
+					// only at init() and on a locale switch, so every [data-i18n] element a
+					// route handler built kept the English text it was written with
+					// (measured: heading.recent_activity, heading.trash_empty). This is the
+					// single place where views render, so this is where translations apply.
+					if (typeof window.i18n !== "undefined") {
+						window.i18n.applyDataI18n();
+					}
 					// Move focus to content area for keyboard/screen-reader users
 					const contentArea = document.getElementById("content-area");
 					if (
