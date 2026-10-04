@@ -1944,7 +1944,13 @@ display: none;
 .form-field label {
 	display: block;
 	margin-bottom: var(--space-8px);
-	font-weight: var(--font-weight);
+	/* E31: the label had no size of its own and inherited the 16 px body - it
+	   out-shouted the section heading it sits under (15 px) and the value it
+	   labels (14 px). Measured on two routes (Globals and page editor), all
+	   labels 16/300 against inputs 14/300. On the ladder now: base 13 px, and
+	   500 so it still reads as a name rather than as body copy. */
+	font-size: var(--font-size-base);
+	font-weight: 500;
 	color: var(--color-text);
 }
 
@@ -10033,12 +10039,17 @@ h3 {
 	width: 100%;
 	border-collapse: collapse;
 	font-size: var(--font-size-base);
+	/* E31: at 390 px the table measured 435 px wide (the File column's min-content)
+	   and pushed the whole page sideways by 61 px. A fixed layout keeps the table
+	   at its container and lets the long paths wrap inside the cell. */
+	table-layout: fixed;
 }
 .components-table th,
 .components-table td {
 	text-align: left;
 	padding: var(--space-8px) var(--space-12px);
 	border-bottom: 1px solid var(--color-border-subtle);
+	overflow-wrap: break-word;
 }
 .components-table th {
 	font-size: var(--font-size-xs);
