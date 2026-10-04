@@ -207,7 +207,13 @@ class ApiClient {
 			}
 
 			if (!response.ok) {
-				throw new Error(data.message || "Request failed");
+				// E34: the caller needs the field-keyed map, not only the sentence. A
+				// validation failure that names no field cannot be acted on in a form.
+				const failure = new Error(data.message || "Request failed");
+				failure.status = response.status;
+				failure.errors = data && data.errors ? data.errors : null;
+				failure.fieldErrors = data && data.fieldErrors ? data.fieldErrors : null;
+				throw failure;
 			}
 
 			return data;

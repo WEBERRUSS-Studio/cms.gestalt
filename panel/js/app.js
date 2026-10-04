@@ -1615,6 +1615,9 @@
 			const res = await api.getCollection(name);
 			const data = res?.data || res || {};
 			const formSchema = data.formSchema || {};
+			// E34: the save handler validates against this schema. Without it the form
+			// had no client-side check at all and a rejected save named no field.
+			_globalsFormSchemas[name] = formSchema;
 			let entry = (data.entries || [])[0] || null;
 			if (!entry) {
 				// Fresh globals collection: the singleton does not exist yet.
@@ -1714,6 +1717,59 @@
 	 * an array of objects, so the brackets are folded back here. Blocks whose
 	 * values are all empty are dropped - an empty row is not data.
 	 */
+
+	// E34: the schema the globals form was rendered with, kept per collection so the
+	// save can validate against the same rules the controls were built from.
+	const _globalsFormSchemas = {};
+
+	/**
+	 * Mark the field a validation error belongs to, and jump to the first one.
+	 *
+	 * Plain controls go through showFieldError (the entry editor's path: .field-error on
+	 * the .form-field, aria-invalid on the control, a role=alert message). A structure
+	 * field has no control named after it - its errors are keyed by the field name and
+	 * the widget is a group container - so those mark the container instead.
+	 *
+	 * @param {HTMLFormElement|null} form
+	 * @param {Object<string, string|Array<string>>} errorsByName
+	 * @returns {number} how many fields were marked
+	 */
+	function markGlobalsFieldErrors(form, errorsByName) {
+		if (!form || !errorsByName) return 0;
+		let count = 0;
+		for (const [fieldName, raw] of Object.entries(errorsByName)) {
+			const message = String(Array.isArray(raw) ? raw[0] : raw);
+			const control = form.querySelector(
+				`[name="${CSS.escape(fieldName)}"], [name="${CSS.escape(fieldName)}[]"]`,
+			);
+			if (control && control.closest(".form-field")) {
+				showFieldError(fieldName, message);
+				count++;
+				continue;
+			}
+			const group = form.querySelector(`.structure-field[data-field-name="${CSS.escape(fieldName)}"]`);
+			if (group) {
+				group.classList.add("field-error");
+				group.setAttribute("aria-invalid", "true");
+				let errorEl = group.querySelector(":scope > .field-error-message");
+				if (!errorEl) {
+					errorEl = document.createElement("div");
+					errorEl.className = "field-error-message";
+					errorEl.setAttribute("role", "alert");
+					errorEl.setAttribute("aria-live", "polite");
+					group.appendChild(errorEl);
+				}
+				errorEl.textContent = message;
+				count++;
+			}
+		}
+		const firstErrorField = form.querySelector(
+			".form-field.field-error input, .form-field.field-error textarea, .form-field.field-error select, .structure-field.field-error",
+		);
+		if (firstErrorField) firstErrorField.focus();
+		return count;
+	}
+
 	function collectGlobalsFormData(form) {
 		const data = {};
 		if (!form) return data;
@@ -1757,8 +1813,22 @@
 			setStatus(i18n.t("page.access_denied"), "err");
 			return;
 		}
-		setStatus(i18n.t("globals.saving"), "busy");
 		const form = card?.querySelector(".globals-form");
+
+		// E34: the entry editor validates before submitting and marks the field that
+		// failed (validateForm -> showFieldError -> focus). The globals form did
+		// neither: a rejected save surfaced only "Validation failed." — in a 16-field
+		// form across 4 sections that is not an answer.
+		clearAllFieldErrors(form);
+		const localErrors = validateForm(form, _globalsFormSchemas[name] || {});
+		if (Object.keys(localErrors).length > 0) {
+			const count = markGlobalsFieldErrors(form, localErrors);
+			setStatus(i18n.t("page.validation_error", { count }), "err");
+			showToast(i18n.t("page.validation_error", { count }), "error", 5000);
+			return;
+		}
+
+		setStatus(i18n.t("globals.saving"), "busy");
 		const data = collectGlobalsFormData(form);
 		try {
 			const res = await api.updateEntry(name, entryId, data);
@@ -1769,6 +1839,15 @@
 				setStatus(res?.message || i18n.t("globals.save_failed"), "err");
 			}
 		} catch (err) {
+			// A server-side rule the client cannot see (blueprint type rules, structure
+			// sub-fields) still has to name its field: the API answers with a keyed map.
+			const serverErrors = err?.fieldErrors;
+			if (serverErrors && Object.keys(serverErrors).length > 0) {
+				const count = markGlobalsFieldErrors(form, serverErrors);
+				setStatus(i18n.t("page.validation_error", { count }), "err");
+				showToast(i18n.t("page.validation_error", { count }), "error", 5000);
+				return;
+			}
 			setStatus(err.message || i18n.t("globals.save_failed"), "err");
 		}
 	});
@@ -8304,6 +8383,13 @@ ${renderPageDeleteTranslationButton(page)}
 			if (field) {
 				clearFieldError(field.name);
 			}
+		});
+		// E34: structure errors are marked on the group container (there is no control
+		// named after the field), so they need clearing on the same place.
+		form.querySelectorAll(".structure-field.field-error").forEach((group) => {
+			group.classList.remove("field-error");
+			group.removeAttribute("aria-invalid");
+			group.querySelectorAll(":scope > .field-error-message").forEach((el) => el.remove());
 		});
 	}
 
