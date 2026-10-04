@@ -42,6 +42,30 @@ class Auth
      * null = not resolved yet for this request.
      */
     protected static ?array $apiTokenCache = null;
+
+    /**
+     * The one address of the local site configuration.
+     *
+     * Production resolves it from SITE_CONFIG_FILE, which every entry point
+     * defines next to SITE_DIR. The constant exists because the test suite runs
+     * against a scratch copy (tests/bootstrap.php): Auth used to read the config
+     * at a path fixed to core/security/, so the only way to test it was to
+     * overwrite the file that carries the real login credentials — and an
+     * interrupted Auth run destroyed a live admin account (Decision 0016).
+     *
+     * Same resolution as site_config_file() in core/helpers.php, kept here so
+     * Auth never depends on the helpers being loaded.
+     */
+    public static function configFile(): string
+    {
+        if (defined('SITE_CONFIG_FILE')) {
+            return SITE_CONFIG_FILE;
+        }
+        if (defined('SITE_DIR')) {
+            return SITE_DIR . '/config.php';
+        }
+        return __DIR__ . '/../../site/config.php';
+    }
     
     /**
      * Expire conflicting session cookies if installed in a subdirectory.
@@ -138,7 +162,7 @@ class Auth
         self::startSession();
         
         // Get stored credentials
-        $configFile = __DIR__ . '/../../site/config.php';
+        $configFile = self::configFile();
         
         if (!file_exists($configFile)) {
             return false;
@@ -370,7 +394,7 @@ class Auth
      */
     protected static function userForToken(ApiToken $token): ?array
     {
-        $configFile = __DIR__ . '/../../site/config.php';
+        $configFile = self::configFile();
         if (!is_file($configFile)) {
             return null;
         }
@@ -659,7 +683,7 @@ class Auth
      */
     public static function migratePasswordToArgon2id(string $username, string $password): bool
     {
-        $configFile = __DIR__ . '/../../site/config.php';
+        $configFile = self::configFile();
         if (!file_exists($configFile)) {
             return false;
         }
@@ -728,7 +752,7 @@ class Auth
             return [];
         }
 
-        $configFile = __DIR__ . '/../../site/config.php';
+        $configFile = self::configFile();
         if (!file_exists($configFile)) {
             return [];
         }
@@ -876,7 +900,7 @@ class Auth
         $passwordChangedAt = $user['password_changed_at'] ?? null;
         if ($passwordChangedAt === null) {
             // User has never explicitly changed their password — check if they're using a default
-            $configFile = __DIR__ . '/../../site/config.php';
+            $configFile = self::configFile();
             if (file_exists($configFile)) {
                 $config = include $configFile;
                 $users = $config['users'] ?? [];
@@ -936,7 +960,7 @@ class Auth
         }
 
         // Validate current password
-        $configFile = __DIR__ . '/../../site/config.php';
+        $configFile = self::configFile();
         if (!file_exists($configFile)) {
             return ['success' => false, 'message' => 'Configuration error.'];
         }

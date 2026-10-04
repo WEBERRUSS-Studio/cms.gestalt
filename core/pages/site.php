@@ -232,9 +232,7 @@ class Site extends Page
 
     public function config(): array
     {
-        $configFile = defined('SITE_DIR')
-            ? SITE_DIR . '/config.php'
-            : __DIR__ . '/../../site/config.php';
+        $configFile = site_config_file();
 
         if (file_exists($configFile)) {
             return include $configFile;

@@ -7,6 +7,7 @@ namespace gestalt\tests\core\security;
 use gestalt\ApiTokenManager;
 use gestalt\Auth;
 use gestalt\Csrf;
+use gestalt\tests\Support\SiteConfigFixture;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -16,24 +17,17 @@ use PHPUnit\Framework\TestCase;
  * Permission-Scoping (Token-Liste überschneidet die Rolle),
  * Token-User-Entfernung und CSRF-Entschärfung bei Token-Auth.
  *
- * Folgt dem Backup/Restore-Muster aus AuthTest: die echte
- * site/config.php wird gesichert und wiederhergestellt.
+ * Die Config des Laufs ist der Kratzbaum der Suite (SITE_CONFIG_FILE) — die
+ * echte site/config.php mit den Login-Daten wird nicht berührt (Decision 0016).
  */
 class AuthApiTokenTest extends TestCase
 {
     private string $configFile;
-    private string $configBackup;
     private string $storageFile;
 
     protected function setUp(): void
     {
-        // NOTE: this test lives one level deeper than AuthTest
-        // (tests/core/security/ vs tests/core/) — go up THREE levels.
-        $this->configFile = dirname(__DIR__, 3) . '/site/config.php';
-        $this->configBackup = $this->configFile . '.phpunit-backup';
-        if (file_exists($this->configFile)) {
-            copy($this->configFile, $this->configBackup);
-        }
+        $this->configFile = SITE_CONFIG_FILE;
 
         $baseDir = sys_get_temp_dir() . '/gestalt-auth-token-' . uniqid();
         mkdir($baseDir, 0750, true);
@@ -46,12 +40,6 @@ class AuthApiTokenTest extends TestCase
 
     protected function tearDown(): void
     {
-        if (file_exists($this->configBackup)) {
-            rename($this->configBackup, $this->configFile);
-        } elseif (!file_exists($this->configBackup) && file_exists($this->configFile)) {
-            unlink($this->configFile);
-        }
-
         ApiTokenManager::setStoragePath(null);
         $this->clearAuthState();
         $this->clearServerHeaders();
@@ -70,14 +58,7 @@ class AuthApiTokenTest extends TestCase
 
     private function writeConfig(array $users): void
     {
-        $php = "<?php return array('users' => array(\n";
-        foreach ($users as $u) {
-            $php .= "  array('username' => " . var_export($u['username'], true)
-                . ", 'password' => " . var_export($u['password'], true)
-                . ", 'role' => " . var_export($u['role'], true) . "),\n";
-        }
-        $php .= "));";
-        file_put_contents($this->configFile, $php);
+        SiteConfigFixture::write($this->configFile, $users);
     }
 
     private function createToken(array $permissions = ['*'], string $userId = 'admin'): string

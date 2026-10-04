@@ -106,17 +106,20 @@ final class LocaleConfigKeyTest extends TestCase
     public function testExampleConfigAndFixturesWriteTheCanonicalKey(): void
     {
         $root = dirname(__DIR__, 2);
+        // tests/TestCase.php and tests/core/AuthTest.php used to be listed here. Since
+        // Decision 0016 they write no config at all — both delegate to
+        // tests/Support/SiteConfigFixture.php, which is the single writer and therefore
+        // the file this assertion has to read.
         $targets = [
             'site/config.example.php',
-            'tests/TestCase.php',
-            'tests/core/AuthTest.php',
+            'tests/Support/SiteConfigFixture.php',
             'tests/e2e/lib/seed.php',
         ];
         foreach ($targets as $relative) {
             $source = (string) file_get_contents($root . '/' . $relative);
             self::assertStringContainsString('default_locale', $source, "{$relative} must write the canonical key");
             self::assertDoesNotMatchRegularExpression(
-                '/[\'"]locale[\'"]\s*\]\s*\[\s*[\'"]default[\'"]|\[\'locale\'\]\s*=>\s*\[[^\]]*[\'"]default[\'"]\s*=>/s',
+                '/\'locale\'\s*=>\s*\[[^\]]*?\'default\'\s*=>/s',
                 $source,
                 "{$relative} must not write the inert 'default' key inside the locale block"
             );
@@ -220,5 +223,22 @@ final class LocaleConfigKeyTest extends TestCase
             }
         }
         return $out;
+    }
+
+    /**
+     * Decision 0016: a test never names the real site config. The two files that used to
+     * write one must now delegate, so a future test cannot reintroduce the defect.
+     */
+    public function testTestsNeverWriteTheRealSiteConfig(): void
+    {
+        $root = dirname(__DIR__, 2);
+        foreach (['tests/TestCase.php', 'tests/core/AuthTest.php'] as $relative) {
+            $source = (string) file_get_contents($root . '/' . $relative);
+            self::assertStringNotContainsString(
+                "/site/config.php",
+                $source,
+                "{$relative} must not name the real site config — write through tests/Support/SiteConfigFixture.php"
+            );
+        }
     }
 }

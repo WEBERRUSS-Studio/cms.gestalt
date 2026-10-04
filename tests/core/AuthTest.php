@@ -14,76 +14,21 @@ use gestalt\tests\TestCase;
  */
 class AuthTest extends TestCase
 {
+    /** Die Config des Laufs — der Kratzbaum, nie site/config.php (Decision 0016). */
     private string $configFile = '';
-    private string $configBackup = '';
-    private string $originalBasePath = '';
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        // Create config in the project's site/ directory (where Auth expects it)
-        $siteDir = dirname(__DIR__, 2) . '/site';
-        if (!is_dir($siteDir)) {
-            mkdir($siteDir, 0755, true);
-        }
-        $this->configFile = $siteDir . '/config.php';
-
-        // Auth reads the real site/config.php (BASE_PATH is fixed), so these tests
-        // must overwrite it — back up the original and restore it in tearDown,
-        // otherwise a test run destroys the actual login credentials.
-        $this->configBackup = '';
-        if (file_exists($this->configFile)) {
-            $this->configBackup = $this->configFile . '.phpunit-backup';
-            copy($this->configFile, $this->configBackup);
-        }
-
+        $this->configFile = SITE_CONFIG_FILE;
         $this->clearSession();
     }
 
     protected function tearDown(): void
     {
-        if ($this->configBackup !== '' && file_exists($this->configBackup)) {
-            rename($this->configBackup, $this->configFile);
-        } elseif ($this->configBackup === '' && file_exists($this->configFile)) {
-            // No config existed before this test — remove the one the test created
-            unlink($this->configFile);
-        }
         $this->clearSession();
         parent::tearDown();
-    }
-
-    /**
-     * Erstellt eine site/config.php für Auth-Tests.
-     */
-    protected function createTestConfig(array $users = []): string
-    {
-        $siteDir = dirname(__DIR__, 2) . '/site';
-        if (!is_dir($siteDir)) {
-            mkdir($siteDir, 0755, true);
-        }
-
-        $phpContent = "<?php\n\nreturn " . var_export([
-            'users' => $users,
-            'locale' => ['available_locales' => ['en'], 'default_locale' => 'en'],
-        ], true) . ";\n";
-
-        // The web process may have rewritten config.php (users API) leaving it
-        // owned by the web user — then file_put_contents() fails for the CLI
-        // user and 15 tests fail "randomly". Replace the file instead of
-        // overwriting (unlink+write only needs directory write permission),
-        // and fail loudly if even that doesn't work.
-        if (file_exists($this->configFile) && !is_writable($this->configFile)) {
-            @unlink($this->configFile);
-        }
-        if (file_put_contents($this->configFile, $phpContent) === false) {
-            $this->fail(
-                'Cannot write test config at ' . $this->configFile
-                . ' — check file ownership (web-user-owned after panel activity?).'
-            );
-        }
-
-        return $this->configFile;
     }
 
     // ========================

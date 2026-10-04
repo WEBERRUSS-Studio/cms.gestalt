@@ -51,7 +51,7 @@ if (!isset($_FILES['file']) || $_FILES['file']['error'] !== UPLOAD_ERR_OK) {
 }
 
 $file = $_FILES['file'];
-$config = (include SITE_DIR . '/config.php')['upload'] ?? [];
+$config = (include site_config_file())['upload'] ?? [];
 $allowedExtensions = $config['allowedExtensions'] ?? ['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp', 'pdf'];
 $maxFileSize = $config['maxFileSize'] ?? 10485760; // 10MB
 

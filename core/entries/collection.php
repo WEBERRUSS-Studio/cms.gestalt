@@ -86,7 +86,7 @@ class Collection
     protected function getSiteCollections(): array
     {
         if ($this->siteConfig === null) {
-            $configFile = SITE_DIR . '/config.php';
+            $configFile = site_config_file();
             $this->siteConfig = file_exists($configFile) ? include $configFile : [];
         }
         return $this->siteConfig['collections'] ?? [];
@@ -548,7 +548,7 @@ class Collection
                 }
             }
         }
-        $configFile = SITE_DIR . '/config.php';
+        $configFile = site_config_file();
         if (file_exists($configFile)) {
             try {
                 $siteConfig = include $configFile;
