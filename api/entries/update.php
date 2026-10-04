@@ -166,7 +166,23 @@ foreach ($_POST as $key => $value) {
     }
     if (is_array($value)) {
         $data[$key] = $value;
-    } else {
+        continue;
+    }
+    // E32: a structure field is array-valued by definition. The panel transport
+    // (FormData) can only carry strings, so such a field arrives as JSON and is
+    // decoded back here. Before this, the value reached the entry as the text
+    // "[object Object]" - the save said "Saved" and the blocks were gone.
+    $fieldType = $blueprintFields[$key]['type'] ?? null;
+    if ($fieldType === 'structure' && is_string($value) && $value !== '') {
+        $decoded = json_decode($value, true);
+        if (!is_array($decoded)) {
+            jsonApiError('Validation failed.', 400);
+            exit;
+        }
+        $data[$key] = $decoded;
+        continue;
+    }
+    {
         $value = trim($value);
         if (preg_match('/\b(html|content|body|markdown|richtext)\b/i', $key)) {
             $data[$key] = Sanitizer::html($value);

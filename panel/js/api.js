@@ -52,7 +52,15 @@ class ApiClient {
 		const formData = new FormData();
 
 		Object.keys(data).forEach((key) => {
-			formData.append(key, data[key]);
+			// E32: FormData.append() stringifies whatever it is given. An array of
+			// structure blocks arrived at the API as the literal "[object Object]"
+			// and was stored as text - the save reported success and the data was
+			// gone. Non-scalars travel as JSON and are decoded by the endpoint.
+			const value = data[key];
+			formData.append(
+				key,
+				value !== null && typeof value === "object" ? JSON.stringify(value) : value,
+			);
 		});
 
 		return this.request(endpoint, {
