@@ -84,13 +84,23 @@ if (!defined('TESTS_DIR')) {
 
     define('CONTENT_DIR', $scratch);
 
+    // C14: the runtime cache gets the same isolation as content/ and site/config.php. A cache
+    // key names a collection and a file, never their root ('entry:cases:ryoku.md:en'), so a suite
+    // that shared the live BASE_PATH/.cache wrote fixture entries - and fixture entry-lists
+    // carrying absolute tests/tmp/... directories - into the store the live site reads. Measured
+    // consequence there: frontpage cards rendered without copy and with an empty cover file name.
+    // The suite cache lives under tests/tmp/ and is removed with the run.
+    $cacheScratch = TESTS_DIR . '/tmp/.cache';
+    define('CACHE_DIR', $cacheScratch);
+    $remove($cacheScratch);
+
     // Forked children inherit this shutdown handler (CacheTest forks eight of
     // them). A child must not tear down the tree its parent is still reading —
     // and eight siblings deleting the same directories raced each other into an
     // uncaught RecursiveDirectoryIterator failure, which exited the child 255.
     $ownerPid = getmypid();
 
-    register_shutdown_function(function () use ($scratch, $remove, $ownerPid): void {
+    register_shutdown_function(function () use ($scratch, $cacheScratch, $remove, $ownerPid): void {
         if (getmypid() !== $ownerPid) {
             return;
         }
@@ -100,6 +110,7 @@ if (!defined('TESTS_DIR')) {
         }
         try {
             $remove($scratch);
+            $remove($cacheScratch);
         } catch (\Throwable $error) {
             fwrite(STDERR, "Hinweis: Test-Content-Scratch {$scratch} konnte nicht vollstaendig entfernt werden: {$error->getMessage()}\n");
         }

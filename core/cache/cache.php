@@ -31,16 +31,65 @@ class Cache
     protected int $defaultTtl;
 
     /**
+     * Identity of the content root this cache instance belongs to.
+     *
+     * Why this exists: the key grammar of the content caches names a collection and a file,
+     * not the directory they live in - 'entry:<collection>:<file>:<locale>',
+     * 'collection:entries:<name>:<locale>', 'page:content:<slug>'. Two roots therefore mint the
+     * same key: a test fixture copy under tests/tmp/ and the real content/, or one checkout seen
+     * through two mount paths. Whichever process wrote first decides what the other one reads -
+     * an entry list whose 'directory' points into the fixture, or an entry whose 'mtime' is the
+     * fixture's. The live render then resolves entries to a path that does not exist and renders
+     * empty fields (measured: frontpage cards without copy and with an empty cover file name).
+     * Namespacing the file name by the root makes a cross-root collision impossible while the
+     * keys themselves - and every forget() call that builds one - stay unchanged.
+     */
+    protected string $rootKey;
+
+    /**
      * Constructor.
      *
-     * @param string|null $cacheDir Directory for cache files. Defaults to BASE_PATH/.cache
+     * @param string|null $cacheDir Directory for cache files. Defaults to the CACHE_DIR constant,
+     *                              falling back to BASE_PATH/.cache (CACHE_DIR is the single
+     *                              address: the test bootstrap points it at tests/tmp/.cache so a
+     *                              suite run can never write into the live runtime cache).
      * @param int $defaultTtl Default time-to-live in seconds.
+     * @param string|null $rootKey Root identity override (tests). Defaults to CONTENT_DIR,
+     *                             falling back to BASE_PATH.
      */
-    public function __construct(?string $cacheDir = null, int $defaultTtl = 3600)
+    public function __construct(?string $cacheDir = null, int $defaultTtl = 3600, ?string $rootKey = null)
     {
-        $this->cacheDir = $cacheDir ?? (defined('BASE_PATH') ? BASE_PATH : __DIR__ . '/../../') . '/.cache';
+        $base = defined('BASE_PATH') ? BASE_PATH : __DIR__ . '/../../';
+        $this->cacheDir = $cacheDir ?? (defined('CACHE_DIR') ? CACHE_DIR : $base . '/.cache');
         $this->defaultTtl = $defaultTtl;
+        $this->rootKey = self::resolveRootKey($rootKey, $base);
         $this->ensureCacheDir();
+    }
+
+    /**
+     * Resolve the root identity used to namespace cache file names.
+     */
+    protected static function resolveRootKey(?string $root, string $fallbackBase): string
+    {
+        $root = $root ?? (defined('CONTENT_DIR') ? CONTENT_DIR : $fallbackBase);
+        $real = @realpath((string) $root);
+        return md5($real !== false ? $real : (string) $root);
+    }
+
+    /**
+     * Directory this cache instance writes to.
+     */
+    public function getCacheDir(): string
+    {
+        return $this->cacheDir;
+    }
+
+    /**
+     * Root identity this cache instance namespaces its file names with.
+     */
+    public function getRootKey(): string
+    {
+        return $this->rootKey;
     }
 
     /**
@@ -68,10 +117,26 @@ class Cache
 
     /**
      * Get the cache file path for a given key.
+     *
+     * The file name is derived from root + key, not from the key alone: two roots sharing one
+     * cache directory must not share one entry (see $rootKey).
      */
     protected function getCacheFile(string $key): string
     {
-        return $this->cacheDir . '/' . md5($key) . '.cache';
+        return $this->cacheDir . '/' . md5($this->rootKey . '|' . $key) . '.cache';
+    }
+
+    /**
+     * Tag index file of one tag, namespaced by the same root identity.
+     *
+     * The root is a separate path segment (not folded into the hash) because removeKeyFromTags()
+     * has to find THIS root's indices by globbing - a shared glob over every index in the
+     * directory would let one root delete a key out of another root's index, and an index that
+     * empties that way is unlinked: the other root silently loses its ability to invalidate.
+     */
+    protected function getTagFile(string $tag): string
+    {
+        return $this->cacheDir . '/tags_' . $this->rootKey . '_' . md5($tag) . '.json';
     }
 
     /**
@@ -308,7 +373,7 @@ class Cache
      */
     protected function addTag(string $tag, string $key): void
     {
-        $tagFile = $this->cacheDir . '/tags_' . md5($tag) . '.json';
+        $tagFile = $this->getTagFile($tag);
         $this->withTagLock($tagFile, function (array $keys) use ($key): array {
             if (in_array($key, $keys, true)) {
                 return $keys;
@@ -373,7 +438,7 @@ class Cache
      */
     protected function removeKeyFromTags(string $key): void
     {
-        foreach (glob($this->cacheDir . '/tags_*.json') as $tagFile) {
+        foreach (glob($this->cacheDir . '/tags_' . $this->rootKey . '_*.json') ?: [] as $tagFile) {
             $this->withTagLock($tagFile, function (array $keys) use ($key): array {
                 return array_values(array_filter($keys, fn ($k) => $k !== $key));
             });
@@ -395,7 +460,7 @@ class Cache
      */
     public function forgetTag(string $tag): int
     {
-        $tagFile = $this->cacheDir . '/tags_' . md5($tag) . '.json';
+        $tagFile = $this->getTagFile($tag);
         if (!file_exists($tagFile)) {
             return 0;
         }

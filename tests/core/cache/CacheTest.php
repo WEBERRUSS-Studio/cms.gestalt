@@ -40,9 +40,14 @@ class CacheTest extends TestCase
         @rmdir($dir);
     }
 
-    private function tagFile(string $tag): string
+    /**
+     * Tag index file as the Cache itself derives it: namespaced by the root identity, not by
+     * the tag alone (C14). Mirroring the implementation here is deliberate - if the derivation
+     * changes without this helper, the assertions below read a file that does not exist.
+     */
+    private function tagFile(Cache $cache, string $tag): string
     {
-        return $this->cacheDir . '/tags_' . md5($tag) . '.json';
+        return $this->cacheDir . '/tags_' . $cache->getRootKey() . '_' . md5($tag) . '.json';
     }
 
     public function testSetWithTagsAndForgetTag(): void
@@ -72,7 +77,7 @@ class CacheTest extends TestCase
         $method->invoke($cache, 'news', 'key-b');
         $method->invoke($cache, 'news', 'key-a'); // duplicate — must not double up
 
-        $keys = json_decode(file_get_contents($this->tagFile('news')) ?: '[]', true);
+        $keys = json_decode(file_get_contents($this->tagFile($cache, 'news')) ?: '[]', true);
 
         $this->assertSame(['key-a', 'key-b'], $keys);
     }
@@ -120,7 +125,7 @@ class CacheTest extends TestCase
             $this->assertSame(0, pcntl_wexitstatus($status), "child {$pid} exited non-zero");
         }
 
-        $keys = json_decode(file_get_contents($this->tagFile('news')) ?: '[]', true);
+        $keys = json_decode(file_get_contents($this->tagFile($cache, 'news')) ?: '[]', true);
         $expected = $workers * $keysPerWorker + 1; // + seed
 
         $this->assertCount($expected, array_unique($keys), 'concurrent tag writers must not lose keys');
