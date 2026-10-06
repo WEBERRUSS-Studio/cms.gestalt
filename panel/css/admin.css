@@ -7815,7 +7815,11 @@ display: none;
 	display: inline-flex;
 	align-items: center;
 	gap: var(--space-4px);
-	margin-left: var(--space-8px);
+	/* No margin here (E43): .plugin-toggle is the flex container that owns the
+	   spacing between its children and already declares gap: var(--space-8px).
+	   A margin-left on this child added a second 8 px, so the toggle measured
+	   381.67 px where the design draws 8 px once (367 at the board's own font
+	   binaries). Measured 2026-10-06 in the live panel and in the E18 harness. */
 	font-size: var(--font-size-xs);
 	color: var(--color-text-muted);
 }
