@@ -100,6 +100,9 @@
 	--radius-sm: 4px;
 	--radius-md: 8px;
 	--radius-lg: 12px;
+	/* Form-control radius (E41): the radius every select in the panel carries.
+	   Sits between md (8) and lg (12); named for the control, not the number. */
+	--radius-field: 10px;
 
 	/* Shadow Tokens */
 	--shadow-sm: 2px 2px 0 0 rgba(0, 0, 0, 0.15);
@@ -10119,6 +10122,33 @@ select,
 .sort-select {
 	background-color: var(--color-select-bg);
 	color: var(--color-select-text);
+}
+
+/* ============================================================
+   Select controls — one radius, from the radius vocabulary (E41, 2026-10-06)
+   Measured before: no select carried 10px, and no 10px radius token existed.
+   The panel fed its select radius from the SPACING vocabulary —
+   .form-group / .editor-field / .form-field select = var(--space-8px),
+   .config-field select and .sort-select = var(--space-4px),
+   .pf-field select = var(--radius-md), and .pb-field-row / .pb-add-row select
+   had no radius rule at all (UA default).
+   Now every select shares one radius in one place, the same way C1 maps the
+   surface: same selector list as the block above, so each entry outranks the
+   component rule it re-maps. Inputs and textareas are untouched — the request
+   names the select, and the acceptance forbids unrelated changes.
+   .block-inline-lang-select keeps its own class (borderless, transparent):
+   the bare `select` entry gives it a radius it never shows.
+   ============================================================ */
+select,
+.form-group select,
+.form-field select,
+.editor-field select,
+.config-field select,
+.pf-field select,
+.pb-field-row select,
+.pb-add-row select,
+.sort-select {
+	border-radius: var(--radius-field);
 }
 
 select option {
