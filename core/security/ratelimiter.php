@@ -22,6 +22,11 @@ class RateLimiter
     private const DEFAULT_WRITE_WINDOW = 60;
 
     /**
+     * Directory maintenance (C18): at most one sweep per this many seconds.
+     */
+    private const CLEANUP_MIN_INTERVAL = 300;
+
+    /**
      * Rate limiter statistics.
      */
     private static array $stats = [
@@ -65,6 +70,11 @@ class RateLimiter
         } else {
             self::$stats['blocked']++;
         }
+
+        // The rate_limits directory must not grow monotonically: cleanup() is
+        // correct but had no production caller, so every key ever rate-limited
+        // left a file behind forever (C18).
+        self::maybeCleanup();
 
         $result = [
             'allowed' => $allowed,
@@ -230,6 +240,43 @@ class RateLimiter
         }
 
         return $data['timestamps'];
+    }
+
+    /**
+     * Run cleanup() from a trigger that survives the request.
+     *
+     * A counter cannot live in a static: PHP resets statics per request and
+     * production calls check() once per request, so a modulo threshold is never
+     * reached (measured: 100 requests, zero sweeps). The marker file's mtime is
+     * the persistent clock. LOCK_NB means a concurrent process is already
+     * sweeping, so the per-request cost is one fopen + flock + stat.
+     *
+     * A file whose mtime is older than the largest window in use can hold no
+     * live entry, so that age is the sweep's cut-off.
+     */
+    private static function maybeCleanup(): void
+    {
+        self::initRateLimitDir();
+
+        $marker = self::$rateLimitDir . '/.cleanup';
+        $handle = @fopen($marker, 'c');
+        if ($handle === false) {
+            return; // maintenance is best-effort: never fail a request over it
+        }
+
+        if (!flock($handle, LOCK_EX | LOCK_NB)) {
+            fclose($handle);
+            return;
+        }
+
+        clearstatcache(true, $marker);
+        if (time() - (int) @filemtime($marker) >= self::CLEANUP_MIN_INTERVAL) {
+            self::cleanup(Config::RATE_LIMIT_API_WINDOW);
+            @touch($marker);
+        }
+
+        flock($handle, LOCK_UN);
+        fclose($handle);
     }
 
     /**

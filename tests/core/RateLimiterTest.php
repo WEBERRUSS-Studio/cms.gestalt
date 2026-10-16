@@ -205,4 +205,62 @@ class RateLimiterTest extends TestCase
         $this->assertGreaterThan(0, $removed);
         $this->assertFileDoesNotExist($testFile);
     }
+
+    // ========================
+    // Test: C18 — rate limit files get removed
+    // ========================
+
+    public function testASingleRequestSweepsExpiredFilesAfterTheInterval(): void
+    {
+        // C18: cleanup() had no production caller, so expired files accumulated
+        // forever. The trigger has to survive the request: PHP resets statics
+        // per request, and production calls check() once per request - only a
+        // persistent marker can fire the sweep.
+        $dir = $this->rateLimitDir();
+        $stale = $dir . '/c18-stale.json';
+        $fresh = $dir . '/c18-fresh.json';
+
+        file_put_contents($stale, json_encode(['timestamps' => [time() - 1000]]));
+        touch($stale, time() - 1000); // older than the largest window in use
+        file_put_contents($fresh, json_encode(['timestamps' => [time()]]));
+        touch($this->cleanupMarker(), time() - 1000); // last sweep long ago
+
+        RateLimiter::check('test.c18_sweep'); // ONE call, like one request
+
+        $this->assertFileDoesNotExist($stale, 'expired file must be removed by the sweep');
+        $this->assertFileExists($fresh, 'a file with live entries must survive the sweep');
+    }
+
+    public function testTheSweepDoesNotRunInsideTheInterval(): void
+    {
+        // The sweep is a directory scan, so the marker interval bounds its cost.
+        $stale = $this->rateLimitFile('c18-stale-interval');
+        file_put_contents($stale, json_encode(['timestamps' => [time() - 1000]]));
+        touch($stale, time() - 1000);
+        file_put_contents($this->cleanupMarker(), ''); // fresh marker: mtime = now
+
+        RateLimiter::check('test.c18_interval');
+
+        $this->assertFileExists($stale, 'a fresh marker must not sweep');
+    }
+
+    private function cleanupMarker(): string
+    {
+        return $this->rateLimitDir() . '/.cleanup';
+    }
+
+    private function rateLimitDir(): string
+    {
+        $dir = dirname(__DIR__, 2) . '/core/cache/rate_limits';
+        if (!is_dir($dir)) {
+            mkdir($dir, 0770, true);
+        }
+
+        return $dir;
+    }
+
+    private function rateLimitFile(string $name): string
+    {
+        return $this->rateLimitDir() . '/' . $name . '.json';
+    }
 }

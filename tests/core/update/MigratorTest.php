@@ -189,6 +189,23 @@ class MigratorTest extends TestCase
         $this->assertArrayHasKey('applied_at', $data['applied']['10200_to_10201-first-step']);
     }
 
+    public function testRecordLeavesNoTempFileBehind(): void
+    {
+        // C19: the status write goes through a temp file + rename. The temp
+        // file must land in the target's own directory (same filesystem, so
+        // the rename stays atomic) and nothing may be left behind.
+        $this->writeMigration('10200_to_10201-first-step');
+        (new Migrator($this->migrations, $this->status, $this->base))->run(10200, 10201);
+
+        $this->assertFileExists($this->status);
+        $leftovers = array_values(array_diff(
+            glob($this->base . '/content/*') ?: [],
+            [$this->status]
+        ));
+
+        $this->assertSame([], $leftovers, 'no temp files may remain next to the status file: ' . implode(', ', $leftovers));
+    }
+
     // ========================
     // The migration shipped with this release
     // ========================

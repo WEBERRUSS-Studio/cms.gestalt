@@ -218,7 +218,13 @@ class Migrator
             @mkdir($dir, 0755, true);
         }
 
-        $temp = $this->statusFile . '.tmp.' . uniqid();
+        // tempnam() in the target's own directory keeps the rename on one
+        // filesystem and the name unpredictable (C19).
+        $temp = tempnam($dir, '.migrations.');
+        if ($temp === false) {
+            Log::error('Could not write migration status', ['migration' => $name, 'file' => $this->statusFile]);
+            return;
+        }
         if (@file_put_contents($temp, $json) === false || !@rename($temp, $this->statusFile)) {
             @unlink($temp);
             Log::error('Could not write migration status', ['migration' => $name, 'file' => $this->statusFile]);

@@ -2,6 +2,13 @@
 
 declare(strict_types=1);
 
+use gestalt\Auth;
+use gestalt\Cache;
+use gestalt\Csrf;
+use gestalt\Request;
+use gestalt\Sanitizer;
+use gestalt\Validator;
+
 /**
  * gestalt - API Locales
  *
@@ -20,8 +27,6 @@ header('Pragma: no-cache');
 Auth::requirePermission('page.view');
 
 try {
-    $config = (include site_config_file());
-
     // Handle POST - update locale configuration
     $request = Request::create();
     if ($request->method() === 'POST') {
@@ -30,6 +35,7 @@ try {
         // Setting the UI locale is a per-user preference — only requires page.view
         if ($action === 'set') {
             Csrf::require();
+            $config = (include site_config_file());
             $result = handleSetLocale($config, $request);
             http_response_code($result['status'] ?? 200);
             echo json_encode($result);
@@ -40,51 +46,72 @@ try {
         Auth::requirePermission('site.settings');
         Csrf::require();
 
-        switch ($action) {
-            case 'add':
-                $result = handleAddLocale($config, $request);
-                break;
+        // C20 (the read-modify-write race C17 closed for the auth writers):
+        // the config used to be read at the top of this file and the whole
+        // document written back here — a user created by a concurrent request
+        // in between was silently discarded. withSiteConfigLock() holds the
+        // <config>.lock across read, edit and write; a mutator returning
+        // false tells it to leave the file untouched.
+        $result = null;
+        $written = withSiteConfigLock(function (array &$config) use ($action, $request, &$result): mixed {
+            switch ($action) {
+                case 'add':
+                    $result = handleAddLocale($config, $request);
+                    break;
 
-            case 'remove':
-                $result = handleRemoveLocale($config, $request);
-                break;
+                case 'remove':
+                    $result = handleRemoveLocale($config, $request);
+                    break;
 
-            case 'set-default':
-                $result = handleSetDefaultLocale($config, $request);
-                break;
+                case 'set-default':
+                    $result = handleSetDefaultLocale($config, $request);
+                    break;
 
-            case 'set-fallback':
-                $result = handleSetFallbackLocale($config, $request);
-                break;
+                case 'set-fallback':
+                    $result = handleSetFallbackLocale($config, $request);
+                    break;
 
-            case 'reorder':
-                $result = handleReorderLocales($config, $request);
-                break;
+                case 'reorder':
+                    $result = handleReorderLocales($config, $request);
+                    break;
 
-            case 'update-all':
-                $result = handleUpdateAllLocales($config, $request);
-                break;
+                case 'update-all':
+                    $result = handleUpdateAllLocales($config, $request);
+                    break;
 
-            default:
-                http_response_code(400);
-                $result = [
-                    'success' => false,
-                    'message' => 'Invalid action. Must be: add, remove, set-default, set-fallback, update-all, set.'
-                ];
+                default:
+                    // status 400 lives in the result: the http_response_code()
+                    // call below is the only one that decides the response.
+                    $result = [
+                        'success' => false,
+                        'message' => 'Invalid action. Must be: add, remove, set-default, set-fallback, update-all, set.',
+                        'status' => 400
+                    ];
+            }
+
+            return $result['success'] ? $result : false;
+        });
+
+        if ($result === null) {
+            // withSiteConfigLock ran no mutator — the config file is gone.
+            http_response_code(500);
+            echo json_encode([
+                'success' => false,
+                'message' => 'Failed to save locale configuration.'
+            ]);
+            exit;
+        }
+
+        if ($result['success'] && $written === false) {
+            http_response_code(500);
+            echo json_encode([
+                'success' => false,
+                'message' => 'Failed to save locale configuration.'
+            ]);
+            exit;
         }
 
         if ($result['success']) {
-            // Write config back as valid PHP using atomic write
-            $phpContent = "<?php\n\nreturn " . var_export($config, true) . ";\n";
-            if (atomicFilePutContents(site_config_file(), $phpContent) === false) {
-                http_response_code(500);
-                echo json_encode([
-                    'success' => false,
-                    'message' => 'Failed to save locale configuration.'
-                ]);
-                exit;
-            }
-
             // Invalidate cache after config write to prevent stale data
             try {
                 Cache::instance()->flush();
@@ -92,7 +119,8 @@ try {
                 // Cache flush failure is non-fatal
             }
 
-            // Reload locale configuration
+            // Reload locale configuration from the freshly written file
+            $config = (include site_config_file());
             \gestalt\Locale::init($config['locale'] ?? []);
         }
 
@@ -102,6 +130,7 @@ try {
     }
 
     // GET - return locale configuration
+    $config = (include site_config_file());
     $availableLocales = $config['locale']['available_locales'] ?? ['en'];
     $displayNames = $config['locale']['display_names'] ?? [];
 
