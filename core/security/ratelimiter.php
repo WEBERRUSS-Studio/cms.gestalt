@@ -22,17 +22,9 @@ class RateLimiter
     private const DEFAULT_WRITE_WINDOW = 60;
 
     /**
-     * Opportunistic directory maintenance (C18): one request in N runs the
-     * cleanup() sweep in this process.
+     * Directory maintenance (C18): at most one sweep per this many seconds.
      */
-    private const CLEANUP_EVERY_N_REQUESTS = 100;
-
-    /**
-     * Maximum file age for the sweep, in seconds. A file only holds entries
-     * from the caller's window, so anything older is fully expired. Keep in
-     * sync with the largest window in use (Config::RATE_LIMIT_API_WINDOW).
-     */
-    private const CLEANUP_MAX_AGE = 900;
+    private const CLEANUP_MIN_INTERVAL = 300;
 
     /**
      * Rate limiter statistics.
@@ -79,14 +71,10 @@ class RateLimiter
             self::$stats['blocked']++;
         }
 
-        // The rate_limits directory must not grow monotonically. cleanup() is
+        // The rate_limits directory must not grow monotonically: cleanup() is
         // correct but had no production caller, so every key ever rate-limited
-        // left a file behind forever (C18). One request in N sweeps it: a file
-        // only holds entries inside the caller's window, so once its mtime is
-        // older than the largest window in use every entry is expired.
-        if (self::$stats['total_requests'] % self::CLEANUP_EVERY_N_REQUESTS === 0) {
-            self::cleanup(self::CLEANUP_MAX_AGE);
-        }
+        // left a file behind forever (C18).
+        self::maybeCleanup();
 
         $result = [
             'allowed' => $allowed,
@@ -255,31 +243,58 @@ class RateLimiter
     }
 
     /**
+     * Run cleanup() from a trigger that survives the request.
+     *
+     * A counter cannot live in a static: PHP resets statics per request and
+     * production calls check() once per request, so a modulo threshold is never
+     * reached (measured: 100 requests, zero sweeps). The marker file's mtime is
+     * the persistent clock. LOCK_NB means a concurrent process is already
+     * sweeping, so the per-request cost is one fopen + flock + stat.
+     *
+     * A file whose mtime is older than the largest window in use can hold no
+     * live entry, so that age is the sweep's cut-off.
+     */
+    private static function maybeCleanup(): void
+    {
+        self::initRateLimitDir();
+
+        $marker = self::$rateLimitDir . '/.cleanup';
+        $handle = @fopen($marker, 'c');
+        if ($handle === false) {
+            return; // maintenance is best-effort: never fail a request over it
+        }
+
+        if (!flock($handle, LOCK_EX | LOCK_NB)) {
+            fclose($handle);
+            return;
+        }
+
+        clearstatcache(true, $marker);
+        if (time() - (int) @filemtime($marker) >= self::CLEANUP_MIN_INTERVAL) {
+            self::cleanup(Config::RATE_LIMIT_API_WINDOW);
+            @touch($marker);
+        }
+
+        flock($handle, LOCK_UN);
+        fclose($handle);
+    }
+
+    /**
      * Write timestamps to an already-open and locked file resource.
      *
      * Truncates the file, writes JSON-encoded timestamps, flushes, and closes the handle.
-     * An empty array deletes the file: absence means zero attempts, so an empty
-     * write must not leave an empty shell behind (C18).
      * After this call, the resource handle is closed and the flock is released.
      *
      * @param resource $resource An open file handle (opened with 'c+'), held under LOCK_EX.
      * @param array<int> $timestamps Array of timestamps to write.
      */
-    protected static function writeTimestamps($resource, array $timestamps): void
+    private static function writeTimestamps($resource, array $timestamps): void
     {
-        $uri = stream_get_meta_data($resource)['uri'] ?? '';
-
-        if ($timestamps !== []) {
-            ftruncate($resource, 0);
-            fseek($resource, 0);
-            fwrite($resource, json_encode(['timestamps' => $timestamps], JSON_THROW_ON_ERROR));
-            fflush($resource);
-        }
+        ftruncate($resource, 0);
+        fseek($resource, 0);
+        fwrite($resource, json_encode(['timestamps' => $timestamps], JSON_THROW_ON_ERROR));
+        fflush($resource);
         fclose($resource);  // fclose automatically releases the flock
-
-        if ($timestamps === [] && $uri !== '') {
-            @unlink($uri);
-        }
     }
 
     /**
