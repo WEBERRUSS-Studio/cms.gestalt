@@ -160,6 +160,33 @@ class AuthTest extends TestCase
         $this->assertFalse(Auth::needsRehash($hash));
     }
 
+    public function testNeedsRehashReturnsFalseForArgon2IdWithStrongerParameters(): void
+    {
+        // Stored hash is STRONGER than the reduced test configuration.
+        $strongHash = password_hash('testpassword', PASSWORD_ARGON2ID, [
+            'memory_cost' => 65536,
+            'time_cost' => 4,
+            'threads' => 1,
+        ]);
+        $this->assertFalse(
+            Auth::needsRehash($strongHash),
+            'parameters meeting or exceeding the configured ones must not trigger a downgrade rehash'
+        );
+    }
+
+    public function testNeedsRehashReturnsTrueForArgon2IdWithWeakerParameters(): void
+    {
+        $weakHash = password_hash('testpassword', PASSWORD_ARGON2ID, [
+            'memory_cost' => 1024,
+            'time_cost' => 1,
+            'threads' => 1,
+        ]);
+        $this->assertTrue(
+            Auth::needsRehash($weakHash),
+            'parameters below the configured ones must still be upgraded on login'
+        );
+    }
+
     public function testNeedsRehashReturnsTrueForOldBcrypt(): void
     {
         $oldHash = password_hash('testpassword', PASSWORD_BCRYPT, ['cost' => 10]);

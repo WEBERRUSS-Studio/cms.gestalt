@@ -669,6 +669,21 @@ class Auth
             'time_cost' => defined('PASSWORD_ARGON2ID_TIME_COST') ? constant('PASSWORD_ARGON2ID_TIME_COST') : 4,
             'threads' => defined('PASSWORD_ARGON2ID_THREADS') ? constant('PASSWORD_ARGON2ID_THREADS') : 1,
         ];
+
+        // password_needs_rehash() reports true whenever ANY parameter differs,
+        // even when the stored hash is stronger than the configured one. A
+        // login migration must never downgrade parameters (it would rehash on
+        // every login whenever the configured values are weaker), so a hash
+        // whose parameters meet or exceed the configured ones is already fine.
+        if (preg_match('/^\$argon2id\$v=\d+\$m=(\d+),t=(\d+),p=(\d+)\$/', $hash, $matches) === 1) {
+            if ((int)$matches[1] >= $options['memory_cost']
+                && (int)$matches[2] >= $options['time_cost']
+                && (int)$matches[3] >= $options['threads']
+            ) {
+                return false;
+            }
+        }
+
         return password_needs_rehash($hash, PASSWORD_ARGON2ID, $options);
     }
 
@@ -688,48 +703,43 @@ class Auth
             return false;
         }
 
-        $config = include $configFile;
-        $users = $config['users'] ?? [];
-        $targetIndex = null;
-
-        foreach ($users as $index => $u) {
-            if ($u['username'] === $username) {
-                $targetIndex = $index;
-                break;
-            }
-        }
-
-        if ($targetIndex === null) {
-            return false;
-        }
-
-        $oldHash = $users[$targetIndex]['password'];
-
-        // Only migrate if the hash actually needs it
-        if (!self::needsRehash($oldHash)) {
-            return false;
-        }
-
-        // Hash with ARGON2ID and save
-        $newHash = self::hash($password);
-        $users[$targetIndex]['password'] = $newHash;
-
-        // Preserve password_changed_at if it exists
-        if (isset($users[$targetIndex]['password_changed_at'])) {
-            $users[$targetIndex]['password_changed_at'] = time();
-        }
-
+        // Read-modify-write under a lock — see withSiteConfigLock(). Without it
+        // a concurrent user create/update started from the same config and the
+        // later rename silently discarded the other change.
         try {
-            $phpContent = "<?php\n\nreturn " . var_export($config, true) . ";\n";
-            if (!self::atomicFilePutContents($configFile, $phpContent)) {
+            $written = withSiteConfigLock(function (array &$config) use ($username, $password) {
+                $users = $config['users'] ?? [];
+                foreach ($users as $index => $u) {
+                    if (($u['username'] ?? '') !== $username) {
+                        continue;
+                    }
+
+                    // Re-check under the lock: the hash may have been migrated
+                    // or replaced by a concurrent request while we waited.
+                    if (!self::needsRehash($u['password']) || !password_verify($password, $u['password'])) {
+                        return false;
+                    }
+
+                    $users[$index]['password'] = self::hash($password);
+
+                    // Preserve password_changed_at if it exists
+                    if (isset($users[$index]['password_changed_at'])) {
+                        $users[$index]['password_changed_at'] = time();
+                    }
+
+                    $config['users'] = $users;
+
+                    return true;
+                }
+
                 return false;
-            }
+            }, $configFile);
         } catch (\Throwable $e) {
             Log::error('Password migration failed', ['username' => $username, 'error' => $e->getMessage()]);
             return false;
         }
 
-        return true;
+        return $written !== false;
     }
 
     /**
@@ -995,16 +1005,40 @@ class Auth
         $newPasswordChangedAt = time();
         $targetUsername = $storedUser['username'];
 
-        // Update config file
-        $config['users'] = array_map(function ($u) use ($targetUsername, $newHash, $newPasswordChangedAt) {
-            if ($u['username'] === $targetUsername) {
-                $u['password'] = $newHash;
-                $u['password_changed_at'] = $newPasswordChangedAt;
-            }
-            return $u;
-        }, $config['users']);
+        // Read-modify-write under a lock — see withSiteConfigLock(). Without it
+        // a concurrent user create/update started from the same config and the
+        // later rename silently discarded the other change.
+        $stale = false;
+        $written = withSiteConfigLock(function (array &$config) use ($targetUsername, $newHash, $newPasswordChangedAt, $currentPassword, &$stale) {
+            $users = $config['users'] ?? [];
+            foreach ($users as $index => $u) {
+                if (($u['username'] ?? '') !== $targetUsername) {
+                    continue;
+                }
 
-        if (!self::atomicFilePutContents($configFile, "<?php\n\nreturn " . var_export($config, true) . ";\n")) {
+                // Re-verify under the lock: if a concurrent request changed the
+                // password while we validated, writing would roll it back.
+                if (!password_verify($currentPassword, $u['password'])) {
+                    $stale = true;
+
+                    return false;
+                }
+
+                $users[$index]['password'] = $newHash;
+                $users[$index]['password_changed_at'] = $newPasswordChangedAt;
+                $config['users'] = $users;
+
+                return true;
+            }
+
+            return false;
+        }, $configFile);
+
+        if ($stale) {
+            return ['success' => false, 'message' => 'Current password is incorrect.', 'errors' => ['currentPassword' => 'Current password is incorrect.']];
+        }
+
+        if ($written === false) {
             return ['success' => false, 'message' => 'Failed to save password.'];
         }
 
@@ -1055,36 +1089,6 @@ class Auth
         return ['valid' => true];
     }
 
-    /**
-     * Write file contents atomically.
-     *
-     * Writes to a temp file in the same directory, then renames.
-     * This prevents partial/corrupt files on crash.
-     */
-    private static function atomicFilePutContents(string $file, string $data): bool
-    {
-        $tempFile = $file . '.tmp.' . uniqid();
-
-        try {
-            if (file_put_contents($tempFile, $data) === false) {
-                return false;
-            }
-
-            if (!rename($tempFile, $file)) {
-                if (file_exists($tempFile)) {
-                    unlink($tempFile);
-                }
-                return false;
-            }
-
-            return true;
-        } catch (\Throwable $e) {
-            if (file_exists($tempFile)) {
-                unlink($tempFile);
-            }
-            throw $e;
-        }
-    }
 }
 
 // Global helper function
