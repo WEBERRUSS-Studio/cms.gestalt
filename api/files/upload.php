@@ -40,6 +40,19 @@ if ($request->method() !== 'POST') {
 // Validate CSRF token
 Csrf::require();
 
+// Rate limit: 20 uploads per 60 seconds. C22: this runs before any request work.
+// It used to be the last check in the file, so an over-limit request had already
+// been read by finfo over the whole upload and (for .svg) parsed, sanitized and
+// rewritten — the limit protected the disk write and not the CPU. It stays behind
+// auth + CSRF so an off-site request cannot empty a real editor's bucket.
+// What PHP has already done by this point is accept the bytes (SAPI level, see
+// upload_max_filesize / the server's body limit); what stops here is the work.
+if (!RateLimiter::attempt('file-upload', 20, 60)) {
+    http_response_code(429);
+    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
+    exit;
+}
+
 if (!isset($_FILES['file']) || $_FILES['file']['error'] !== UPLOAD_ERR_OK) {
     http_response_code(400);
     echo json_encode([
@@ -138,13 +151,6 @@ if ($extension === 'svg') {
 
     // Overwrite the temp file with sanitized content before saving
     file_put_contents($file['tmp_name'], $sanitizedSvg);
-}
-
-// Rate limit: 20 uploads per 60 seconds
-if (!RateLimiter::attempt('file-upload', 20, 60)) {
-    http_response_code(429);
-    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
-    exit;
 }
 
 // Create upload subdirectory if specified - validate to prevent directory traversal
