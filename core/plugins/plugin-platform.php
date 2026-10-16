@@ -284,7 +284,13 @@ class PluginPlatform
             @mkdir($tempDir, 0755, true);
         }
 
-        $stagingDir = $tempDir . DIRECTORY_SEPARATOR . 'plugin-install-' . uniqid();
+        // tempnam() names are unpredictable — a local user could pre-create a
+        // guessable uniqid() directory and redirect the extraction (C19).
+        $stagingDir = tempnam($tempDir, 'plugin-install-');
+        if ($stagingDir === false) {
+            return ['success' => false, 'error' => 'Failed to create temporary directory.'];
+        }
+        @unlink($stagingDir);
         if (!@mkdir($stagingDir, 0755, true)) {
             return ['success' => false, 'error' => 'Failed to create temporary directory.'];
         }
@@ -562,7 +568,10 @@ class PluginPlatform
             @mkdir($tempDir, 0755, true);
         }
 
-        $zipPath = $tempDir . DIRECTORY_SEPARATOR . 'plugin-download-' . uniqid() . '.zip';
+        $zipPath = tempnam($tempDir, 'plugin-download-');
+        if ($zipPath === false) {
+            return false;
+        }
 
         if (function_exists('curl_init')) {
             $ch = curl_init($url);

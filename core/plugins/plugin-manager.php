@@ -838,8 +838,14 @@ class PluginManager
             return;
         }
 
-        // Atomic write: temp file + rename
-        $tempFile = $this->settingsFile . '.tmp.' . uniqid();
+        // Atomic write: temp file + rename. tempnam() in the target's own
+        // directory keeps the rename on one filesystem and the name
+        // unpredictable (C19).
+        $tempFile = tempnam($this->pluginsDir, '.settings.');
+        if ($tempFile === false) {
+            Log::error('Failed to create temporary settings file.');
+            return;
+        }
 
         if (file_put_contents($tempFile, $content) === false) {
             Log::error('Failed to write plugin settings to temporary file.');
