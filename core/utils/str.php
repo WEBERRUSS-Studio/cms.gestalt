@@ -143,35 +143,50 @@ class Str
      */
     private static function parseInlineMarkdown(string $text): string
     {
+        // Escape raw HTML up front so untrusted content (e.g. <script> from
+        // the editor role) can never reach the output as live markup. The
+        // callbacks below therefore decode their captures before processing
+        // and re-escape the result.
+        $text = htmlspecialchars($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $text = preg_replace('/\*\*(.+?)\*\*/', '<strong>$1</strong>', $text);
         $text = preg_replace('/__(.+?)__/', '<strong>$1</strong>', $text);
         $text = preg_replace('/\*(.+?)\*/', '<em>$1</em>', $text);
         $text = preg_replace('/_(.+?)_/', '<em>$1</em>', $text);
         $text = preg_replace('/~~(.+?)~~/', '<del>$1</del>', $text);
-        $text = preg_replace_callback('/`(.+?)`/', fn($m) => '<code>' . htmlspecialchars($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8') . '</code>', $text);
+        // Content is already escaped by the htmlspecialchars() above
+        $text = preg_replace_callback('/`(.+?)`/', fn($m) => '<code>' . $m[1] . '</code>', $text);
         // Images BEFORE links so ![Alt](src) is not parsed as a link
         $text = preg_replace_callback('/!\[(.+?)\]\((.+?)\)/', function($m) {
-            $src = trim($m[2]);
-            // Block dangerous URL schemes
-            if (stripos($src, 'javascript:') === 0 || stripos($src, 'data:text/html') === 0) {
-                return htmlspecialchars($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $alt = htmlspecialchars_decode($m[1], ENT_QUOTES);
+            $src = trim(htmlspecialchars_decode($m[2], ENT_QUOTES));
+            // Block dangerous URL schemes. Decided on the WHATWG-normalized
+            // form (ASCII control chars removed): URL parsers delete tab/
+            // newline before parsing, so "java\tscript:" would otherwise
+            // slip through (C16).
+            $norm = preg_replace('/[\x00-\x1F\x7F]/', '', $src);
+            if (stripos($norm, 'javascript:') === 0 || stripos($norm, 'data:text/html') === 0) {
+                return htmlspecialchars($alt, ENT_QUOTES | ENT_HTML5, 'UTF-8');
             }
             // Prepend BASE_URL to root-relative image paths (starting with /)
             if (strlen($src) > 0 && $src[0] === '/' && defined('BASE_URL') && BASE_URL !== '') {
                 $src = BASE_URL . $src;
             }
-            return '<img src="'.htmlspecialchars($src, ENT_QUOTES | ENT_HTML5, 'UTF-8').'" alt="'.htmlspecialchars($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8').'">';
+            return '<img src="'.htmlspecialchars($src, ENT_QUOTES | ENT_HTML5, 'UTF-8').'" alt="'.htmlspecialchars($alt, ENT_QUOTES | ENT_HTML5, 'UTF-8').'">';
         }, $text);
         $text = preg_replace_callback('/\[(.+?)\]\((.+?)\)/', function($m) {
-            $href = trim($m[2]);
-            if (stripos($href, 'javascript:') === 0 || stripos($href, 'data:text/html') === 0) {
-                return htmlspecialchars($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $label = htmlspecialchars_decode($m[1], ENT_QUOTES);
+            $href = trim(htmlspecialchars_decode($m[2], ENT_QUOTES));
+            // C16: decide the scheme on the control-char-stripped form (see the
+            // image callback above); the emitted href keeps the original bytes.
+            $norm = preg_replace('/[\x00-\x1F\x7F]/', '', $href);
+            if (stripos($norm, 'javascript:') === 0 || stripos($norm, 'data:text/html') === 0) {
+                return htmlspecialchars($label, ENT_QUOTES | ENT_HTML5, 'UTF-8');
             }
             // Prepend BASE_URL to root-relative links (starting with /)
             if (strlen($href) > 0 && $href[0] === '/' && defined('BASE_URL') && BASE_URL !== '') {
                 $href = BASE_URL . $href;
             }
-            return '<a href="'.htmlspecialchars($href, ENT_QUOTES | ENT_HTML5, 'UTF-8').'">'.htmlspecialchars($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8').'</a>';
+            return '<a href="'.htmlspecialchars($href, ENT_QUOTES | ENT_HTML5, 'UTF-8').'">'.htmlspecialchars($label, ENT_QUOTES | ENT_HTML5, 'UTF-8').'</a>';
         }, $text);
         return $text;
     }

@@ -107,6 +107,72 @@ class SanitizerTest extends TestCase
         $this->assertStringContainsString('alt', $result);
     }
 
+    // C16: raw HTML in base text must be escaped (stored XSS)
+
+    public function testMarkdownEscapesRawHtmlInParagraph(): void
+    {
+        $result = Str::markdown('<script>alert(1)</script>');
+        $this->assertStringNotContainsString('<script>', $result);
+        $this->assertStringContainsString('&lt;script&gt;', $result);
+    }
+
+    public function testMarkdownEscapesRawHtmlInHeading(): void
+    {
+        $result = Str::markdown('# <img src=x onerror=alert(1)>');
+        $this->assertStringNotContainsString('<img src=x', $result);
+        $this->assertStringContainsString('<h1>', $result);
+    }
+
+    public function testMarkdownEscapesRawHtmlInListItems(): void
+    {
+        $result = Str::markdown('- <svg/onload=alert(1)>');
+        $this->assertStringNotContainsString('<svg', $result);
+        $this->assertStringContainsString('&lt;svg', $result);
+    }
+
+    public function testMarkdownEscapesAngleBracketsInPlainText(): void
+    {
+        $result = Str::markdown('a < b and c > d');
+        $this->assertStringContainsString('a &lt; b and c &gt; d', $result);
+    }
+
+    public function testMarkdownEscapesHtmlInBoldAndItalic(): void
+    {
+        $result = Str::markdown('**<script>alert(1)</script>** and *<b>x</b>*');
+        $this->assertStringNotContainsString('<script>', $result);
+        $this->assertStringContainsString('<strong>&lt;script&gt;alert(1)&lt;/script&gt;</strong>', $result);
+        $this->assertStringContainsString('<em>&lt;b&gt;x&lt;/b&gt;</em>', $result);
+    }
+
+    public function testMarkdownLinkKeepsQueryParamsWithoutDoubleEscaping(): void
+    {
+        $result = Str::markdown('[Link](https://example.com/?a=1&b=2)');
+        $this->assertStringContainsString('href="https://example.com/?a=1&amp;b=2"', $result);
+        $this->assertStringNotContainsString('&amp;amp;', $result);
+    }
+
+    public function testMarkdownBlocksControlCharBypassInLinkScheme(): void
+    {
+        // C16: WHATWG URL parsers delete ASCII tab/newline before parsing, so
+        // "jav\tascript:x" must be treated as "javascript:x". (A newline inside
+        // the URL is already neutralized structurally: the line-based renderer
+        // splits it into two inert lines. The tab is the live vector and the
+        // one the scheme check has to catch.)
+        $result = Str::markdown("[x](jav\tascript:x)");
+        $this->assertStringNotContainsString('javascript:x', $result);
+        $this->assertStringNotContainsString('href=', $result);
+    }
+
+    public function testMarkdownBlocksEntityEncodedLinkScheme(): void
+    {
+        // C16: the up-front escape re-encodes the author's & so the browser's
+        // single decode leaves the inert literal "&#106;avascript:x" (no valid
+        // scheme), never a live "javascript:" URL.
+        $result = Str::markdown('[x](&#106;avascript:x)');
+        $this->assertStringNotContainsString('javascript:x', $result);
+        $this->assertStringContainsString('href="&amp;#106;avascript:x"', $result);
+    }
+
     public function testMarkdownPreservesHeadings(): void
     {
         $result = Str::markdown('# Heading 1');
