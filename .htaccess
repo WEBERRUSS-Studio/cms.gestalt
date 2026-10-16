@@ -43,6 +43,18 @@ RewriteRule ^(.*)$ index.php [QSA,L]
 </FilesMatch>
 
 # Protect content, cache, logs, backups from direct access
+#
+# The repository directory comes first, and it was missing (2026-10-16 audit of the
+# weberruss.studio stack, closed as C23). Measured on the live stack with a docroot-level
+# guard installed above this file: GET /cms.gestalt/.git/refs/heads/main answered 200 41 B and
+# GET /cms.gestalt/.git/objects/pack/pack-1ceba15….pack answered **200 75 719 101 B** — the whole
+# history of the project downloadable — while checkouts WITHOUT their own .htaccess answered 404
+# at the same depth. Reason: a guard in the parent .htaccess is not final here. This directory
+# carries its own rules, so its own set decides the response, and it has no .git rule at all.
+# A rule that has to be written by every host is not a protection, so the guard lives in the
+# product. It also restores parity with the shipped nginx reference, which already denies every
+# dot path (nginx.conf: `location /\. { deny all; }`) — the two files disagreed about .git.
+RewriteRule ^\.git/ - [F,L]
 RewriteRule ^content/ - [F,L]
 RewriteRule ^\.cache/ - [F,L]
 RewriteRule ^\.logs/ - [F,L]
