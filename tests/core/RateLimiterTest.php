@@ -12,6 +12,20 @@ use PHPUnit\Framework\TestCase;
  *
  * Testet Rate-Limiting, Logging und Statistiken.
  */
+class TestableRateLimiter extends RateLimiter
+{
+    /**
+     * Test hook for the protected writeTimestamps() (C18).
+     *
+     * @param resource $resource
+     * @param array<int> $timestamps
+     */
+    public static function write($resource, array $timestamps): void
+    {
+        self::writeTimestamps($resource, $timestamps);
+    }
+}
+
 class RateLimiterTest extends TestCase
 {
     protected function setUp(): void
@@ -204,5 +218,71 @@ class RateLimiterTest extends TestCase
         
         $this->assertGreaterThan(0, $removed);
         $this->assertFileDoesNotExist($testFile);
+    }
+
+    // ========================
+    // Test: C18 — rate limit files get removed
+    // ========================
+
+    public function testEmptyWriteRemovesTheFile(): void
+    {
+        // A rate limit file exists only to hold live timestamps: absence means
+        // zero attempts, so writing an empty list must delete the file instead
+        // of leaving an empty shell behind.
+        $file = $this->rateLimitFile('c18-empty-write');
+        file_put_contents($file, json_encode(['timestamps' => [time()]]));
+
+        $resource = fopen($file, 'c+');
+        $this->assertNotFalse($resource);
+        TestableRateLimiter::write($resource, []);
+
+        $this->assertFileDoesNotExist($file);
+    }
+
+    public function testWriteStillPersistsTimestamps(): void
+    {
+        $file = $this->rateLimitFile('c18-normal-write');
+
+        $resource = fopen($file, 'c+');
+        $this->assertNotFalse($resource);
+        TestableRateLimiter::write($resource, [time(), time() + 1]);
+
+        $data = json_decode((string) file_get_contents($file), true);
+        $this->assertSame([time(), time() + 1], $data['timestamps']);
+    }
+
+    public function testEveryHundredthRequestSweepsExpiredFiles(): void
+    {
+        // cleanup() had no production caller, so expired files accumulated
+        // forever (C18): one request in N must run the sweep on its own.
+        $dir = $this->rateLimitDir();
+        $stale = $dir . '/c18-stale.json';
+        $fresh = $dir . '/c18-fresh.json';
+
+        file_put_contents($stale, json_encode(['timestamps' => [time() - 1000]]));
+        touch($stale, time() - 1000); // older than the sweep's max age
+        file_put_contents($fresh, json_encode(['timestamps' => [time()]]));
+
+        for ($i = 0; $i < 100; $i++) {
+            RateLimiter::check('test.c18_sweep');
+        }
+
+        $this->assertFileDoesNotExist($stale, 'expired file must be removed by the opportunistic sweep');
+        $this->assertFileExists($fresh, 'a file with live entries must survive the sweep');
+    }
+
+    private function rateLimitDir(): string
+    {
+        $dir = dirname(__DIR__, 2) . '/core/cache/rate_limits';
+        if (!is_dir($dir)) {
+            mkdir($dir, 0770, true);
+        }
+
+        return $dir;
+    }
+
+    private function rateLimitFile(string $name): string
+    {
+        return $this->rateLimitDir() . '/' . $name . '.json';
     }
 }

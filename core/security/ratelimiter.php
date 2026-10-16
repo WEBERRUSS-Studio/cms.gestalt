@@ -22,6 +22,19 @@ class RateLimiter
     private const DEFAULT_WRITE_WINDOW = 60;
 
     /**
+     * Opportunistic directory maintenance (C18): one request in N runs the
+     * cleanup() sweep in this process.
+     */
+    private const CLEANUP_EVERY_N_REQUESTS = 100;
+
+    /**
+     * Maximum file age for the sweep, in seconds. A file only holds entries
+     * from the caller's window, so anything older is fully expired. Keep in
+     * sync with the largest window in use (Config::RATE_LIMIT_API_WINDOW).
+     */
+    private const CLEANUP_MAX_AGE = 900;
+
+    /**
      * Rate limiter statistics.
      */
     private static array $stats = [
@@ -64,6 +77,15 @@ class RateLimiter
             self::$stats['allowed']++;
         } else {
             self::$stats['blocked']++;
+        }
+
+        // The rate_limits directory must not grow monotonically. cleanup() is
+        // correct but had no production caller, so every key ever rate-limited
+        // left a file behind forever (C18). One request in N sweeps it: a file
+        // only holds entries inside the caller's window, so once its mtime is
+        // older than the largest window in use every entry is expired.
+        if (self::$stats['total_requests'] % self::CLEANUP_EVERY_N_REQUESTS === 0) {
+            self::cleanup(self::CLEANUP_MAX_AGE);
         }
 
         $result = [
@@ -236,18 +258,28 @@ class RateLimiter
      * Write timestamps to an already-open and locked file resource.
      *
      * Truncates the file, writes JSON-encoded timestamps, flushes, and closes the handle.
+     * An empty array deletes the file: absence means zero attempts, so an empty
+     * write must not leave an empty shell behind (C18).
      * After this call, the resource handle is closed and the flock is released.
      *
      * @param resource $resource An open file handle (opened with 'c+'), held under LOCK_EX.
      * @param array<int> $timestamps Array of timestamps to write.
      */
-    private static function writeTimestamps($resource, array $timestamps): void
+    protected static function writeTimestamps($resource, array $timestamps): void
     {
-        ftruncate($resource, 0);
-        fseek($resource, 0);
-        fwrite($resource, json_encode(['timestamps' => $timestamps], JSON_THROW_ON_ERROR));
-        fflush($resource);
+        $uri = stream_get_meta_data($resource)['uri'] ?? '';
+
+        if ($timestamps !== []) {
+            ftruncate($resource, 0);
+            fseek($resource, 0);
+            fwrite($resource, json_encode(['timestamps' => $timestamps], JSON_THROW_ON_ERROR));
+            fflush($resource);
+        }
         fclose($resource);  // fclose automatically releases the flock
+
+        if ($timestamps === [] && $uri !== '') {
+            @unlink($uri);
+        }
     }
 
     /**
