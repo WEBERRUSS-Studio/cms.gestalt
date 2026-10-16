@@ -409,6 +409,45 @@ class HtaccessSyntaxTest extends TestCase
     }
 
     /**
+     * The Apache file must deny the repository directory, like the nginx reference does.
+     *
+     * Measured 2026-10-16 on the live stack (weberruss.studio O16): with a guard installed in
+     * the docroot above this file, a checkout that carries its own .htaccess still served its
+     * repository — GET /.git/refs/heads/main answered 200 41 B and the 75 719 101 B pack
+     * answered 200 — because a parent-directory rewrite is not final when the directory has its
+     * own rule set. Checkouts without their own .htaccess answered 404 at the same depth, which
+     * is what made the leak look closed. The nginx reference never had this hole: it denies
+     * every dot path.
+     */
+    public function testTheGitDirectoryIsDeniedAndBothConfigsAgreeOnIt(): void
+    {
+        $file = dirname(__DIR__, 2) . '/.htaccess';
+
+        $rules = array_values(array_filter(
+            $this->lines($file),
+            static fn (string $line): bool => str_starts_with($line, 'RewriteRule')
+                && str_contains($line, '\\.git')
+        ));
+
+        $this->assertNotSame([], $rules, '.htaccess must carry a rule for the .git directory');
+        $this->assertMatchesRegularExpression(
+            '/^RewriteRule \^\\\\\.git\/\s+-\s+\[F(,L)?\]$/',
+            $rules[0],
+            'the .git rule must forbid the request (F) rather than route it to the front controller'
+        );
+
+        // The nginx reference already denies dot paths; the two files must not disagree.
+        $nginx = (string) file_get_contents(dirname(__DIR__, 2) . '/nginx.conf');
+        $dotBlock = strpos($nginx, 'location ~ /\\.');
+        $this->assertNotFalse($dotBlock, 'the nginx reference must carry the dot-path location');
+        $this->assertStringContainsString(
+            'deny all;',
+            substr($nginx, $dotBlock, 120),
+            'the nginx reference must keep denying every dot path'
+        );
+    }
+
+    /**
      * The nginx reference must keep the same three-way split, including the
      * derived-media location winning over the uploads location.
      *
