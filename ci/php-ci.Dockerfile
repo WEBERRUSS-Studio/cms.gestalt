@@ -4,6 +4,8 @@
 #   docker build -f ci/php-ci.Dockerfile -t gestalt/php-ci:8.2 .
 #
 # Used by the Gitea runner label:  php:docker://gestalt/php-ci:8.2
+# After a rebuild of this tag the runner picks it up on the next job — no
+# runner config change. Keep the tag: the label refers to it by name.
 #
 # vendor/ is BAKED INTO THE IMAGE at /opt/cms-vendor on purpose:
 #  - this host's job containers (docker user-defined bridges) cannot complete
@@ -13,14 +15,30 @@
 #    so a pre-existing vendor dir there would be shadowed — the workflow
 #    copies /opt/cms-vendor into place instead (see .gitea/workflows/ci.yml).
 # Rebuild this image when composer.lock changes.
+# Node 22 LTS, copied from the official image rather than taken from apt.
+# The base image's apt nodejs is v20.19.2: EOL since 2026-04, and not what the
+# developers run (the dev host runs v22.22.3). Measured 2026-10-16 with this
+# repo's own package-lock (jsdom 26.1.0, identical in both): the panel Jest
+# suites pass on v22 and two of them cannot even start on v20
+# (TypeError in jsdom's HTMLCollection-impl via the window named-property path)
+# — that is why the CI `Jest (panel JS)` job was red on every run since at
+# least run 253 while `npm test` was green on every dev machine. A gate that
+# tests an environment nobody uses reports the environment, not the code.
+# `npm`/`npx` come along via symlinks (the workflow calls `npx jest --ci`).
+FROM node:22-bookworm AS node22
+
 FROM php:8.2-cli
 
-# nodejs: required to run JavaScript actions (e.g. actions/checkout)
+COPY --from=node22 /usr/local/bin/node /usr/local/bin/node
+COPY --from=node22 /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -sf /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -sf /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+
 # pcov ships via pecl (not in docker-php-ext-install's catalog) and stays
 # disabled by default (conf.d drop-in) — the coverage job enables it per run
 # with `php -d pcov.enabled=1` (see .gitea/workflows/ci.yml).
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libzip-dev libicu-dev git nodejs npm \
+    && apt-get install -y --no-install-recommends libzip-dev libicu-dev git \
     && rm -rf /var/lib/apt/lists/* \
     && docker-php-ext-install zip intl \
     && pecl install pcov \
