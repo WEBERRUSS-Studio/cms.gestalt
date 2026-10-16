@@ -151,6 +151,28 @@ class SanitizerTest extends TestCase
         $this->assertStringNotContainsString('&amp;amp;', $result);
     }
 
+    public function testMarkdownBlocksControlCharBypassInLinkScheme(): void
+    {
+        // C16: WHATWG URL parsers delete ASCII tab/newline before parsing, so
+        // "jav\tascript:x" must be treated as "javascript:x". (A newline inside
+        // the URL is already neutralized structurally: the line-based renderer
+        // splits it into two inert lines. The tab is the live vector and the
+        // one the scheme check has to catch.)
+        $result = Str::markdown("[x](jav\tascript:x)");
+        $this->assertStringNotContainsString('javascript:x', $result);
+        $this->assertStringNotContainsString('href=', $result);
+    }
+
+    public function testMarkdownBlocksEntityEncodedLinkScheme(): void
+    {
+        // C16: the up-front escape re-encodes the author's & so the browser's
+        // single decode leaves the inert literal "&#106;avascript:x" (no valid
+        // scheme), never a live "javascript:" URL.
+        $result = Str::markdown('[x](&#106;avascript:x)');
+        $this->assertStringNotContainsString('javascript:x', $result);
+        $this->assertStringContainsString('href="&amp;#106;avascript:x"', $result);
+    }
+
     public function testMarkdownPreservesHeadings(): void
     {
         $result = Str::markdown('# Heading 1');

@@ -159,8 +159,12 @@ class Str
         $text = preg_replace_callback('/!\[(.+?)\]\((.+?)\)/', function($m) {
             $alt = htmlspecialchars_decode($m[1], ENT_QUOTES);
             $src = trim(htmlspecialchars_decode($m[2], ENT_QUOTES));
-            // Block dangerous URL schemes
-            if (stripos($src, 'javascript:') === 0 || stripos($src, 'data:text/html') === 0) {
+            // Block dangerous URL schemes. Decided on the WHATWG-normalized
+            // form (ASCII control chars removed): URL parsers delete tab/
+            // newline before parsing, so "java\tscript:" would otherwise
+            // slip through (C16).
+            $norm = preg_replace('/[\x00-\x1F\x7F]/', '', $src);
+            if (stripos($norm, 'javascript:') === 0 || stripos($norm, 'data:text/html') === 0) {
                 return htmlspecialchars($alt, ENT_QUOTES | ENT_HTML5, 'UTF-8');
             }
             // Prepend BASE_URL to root-relative image paths (starting with /)
@@ -172,7 +176,10 @@ class Str
         $text = preg_replace_callback('/\[(.+?)\]\((.+?)\)/', function($m) {
             $label = htmlspecialchars_decode($m[1], ENT_QUOTES);
             $href = trim(htmlspecialchars_decode($m[2], ENT_QUOTES));
-            if (stripos($href, 'javascript:') === 0 || stripos($href, 'data:text/html') === 0) {
+            // C16: decide the scheme on the control-char-stripped form (see the
+            // image callback above); the emitted href keeps the original bytes.
+            $norm = preg_replace('/[\x00-\x1F\x7F]/', '', $href);
+            if (stripos($norm, 'javascript:') === 0 || stripos($norm, 'data:text/html') === 0) {
                 return htmlspecialchars($label, ENT_QUOTES | ENT_HTML5, 'UTF-8');
             }
             // Prepend BASE_URL to root-relative links (starting with /)
