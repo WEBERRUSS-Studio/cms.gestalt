@@ -182,17 +182,25 @@ final class BackupScriptTest extends TestCase
         mkdir(dirname($statusFile), 0755, true);
         file_put_contents($statusFile, json_encode(['status' => 'ok', 'detail' => 'previous run', 'archive' => '/old.tar.gz']));
 
-        $readonly = $this->dir . '/readonly';
-        mkdir($readonly, 0500, true);
+        // The target has to be un-creatable for EVERY uid. The fixture here used
+        // to be a 0500 directory, and that is root-blind: measured 2026-10-16 in
+        // the CI image (gestalt/php-ci:8.2) with the test's own app fixture —
+        // uid 0: exit 0 and the status file still "ok" (root writes through the
+        // mode, the guard is never reached); uid 1000: exit 1 with "cannot create
+        // backup target". That is why the core CI job was red on this assertion
+        // from run 253 to 262 while the same suite was green on the dev host.
+        // A regular file where the script wants a directory fails `mkdir -p` with
+        // ENOTDIR for every uid, and it reaches the same guard.
+        $blocked = $this->dir . '/blocked';
+        file_put_contents($blocked, 'not a directory');
 
         exec(sprintf(
             'bash %s %s 2>&1',
             escapeshellarg($this->dir . '/app/bin/backup.sh'),
-            escapeshellarg($readonly)
+            escapeshellarg($blocked)
         ), $out, $exit);
-        chmod($readonly, 0700);
 
-        $this->assertNotSame(0, $exit, 'a read-only backup target must not report success');
+        $this->assertNotSame(0, $exit, 'an un-creatable backup target must not report success');
 
         $status = json_decode((string) file_get_contents($statusFile), true);
         $this->assertSame('failed', $status['status'], 'the status file still reports the previous run as healthy');
