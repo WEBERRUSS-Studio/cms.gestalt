@@ -107,6 +107,50 @@ class SanitizerTest extends TestCase
         $this->assertStringContainsString('alt', $result);
     }
 
+    // C16: raw HTML in base text must be escaped (stored XSS)
+
+    public function testMarkdownEscapesRawHtmlInParagraph(): void
+    {
+        $result = Str::markdown('<script>alert(1)</script>');
+        $this->assertStringNotContainsString('<script>', $result);
+        $this->assertStringContainsString('&lt;script&gt;', $result);
+    }
+
+    public function testMarkdownEscapesRawHtmlInHeading(): void
+    {
+        $result = Str::markdown('# <img src=x onerror=alert(1)>');
+        $this->assertStringNotContainsString('<img src=x', $result);
+        $this->assertStringContainsString('<h1>', $result);
+    }
+
+    public function testMarkdownEscapesRawHtmlInListItems(): void
+    {
+        $result = Str::markdown('- <svg/onload=alert(1)>');
+        $this->assertStringNotContainsString('<svg', $result);
+        $this->assertStringContainsString('&lt;svg', $result);
+    }
+
+    public function testMarkdownEscapesAngleBracketsInPlainText(): void
+    {
+        $result = Str::markdown('a < b and c > d');
+        $this->assertStringContainsString('a &lt; b and c &gt; d', $result);
+    }
+
+    public function testMarkdownEscapesHtmlInBoldAndItalic(): void
+    {
+        $result = Str::markdown('**<script>alert(1)</script>** and *<b>x</b>*');
+        $this->assertStringNotContainsString('<script>', $result);
+        $this->assertStringContainsString('<strong>&lt;script&gt;alert(1)&lt;/script&gt;</strong>', $result);
+        $this->assertStringContainsString('<em>&lt;b&gt;x&lt;/b&gt;</em>', $result);
+    }
+
+    public function testMarkdownLinkKeepsQueryParamsWithoutDoubleEscaping(): void
+    {
+        $result = Str::markdown('[Link](https://example.com/?a=1&b=2)');
+        $this->assertStringContainsString('href="https://example.com/?a=1&amp;b=2"', $result);
+        $this->assertStringNotContainsString('&amp;amp;', $result);
+    }
+
     public function testMarkdownPreservesHeadings(): void
     {
         $result = Str::markdown('# Heading 1');
