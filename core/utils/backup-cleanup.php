@@ -18,12 +18,35 @@ class BackupCleanup
      */
     private const BACKUP_NAME_PATTERN = '/^[a-zA-Z0-9_-]+_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}$/';
 
+    /** Suffix that separates a type from its timestamp inside a backup name. */
+    private const TYPE_SUFFIX_PATTERN = '/_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}$/';
+
+    /**
+     * C21: a backup that is being removed is first renamed to
+     * '{name}.removing-{unix}-{seq}'. While a tree carries a backup name it looks
+     * like a restore point; a delete that fails halfway must therefore never sit
+     * under one. The marker is not a backup name, so it is neither counted nor
+     * matched, and a later run sweeps it.
+     */
+    private const MARKER_PATTERN = '/\.removing-[\d-]+$/';
+
+    /** Sequences marker names inside one second so two removals cannot collide. */
+    private static int $markerSeq = 0;
+
     /**
      * Clean up old backups in a directory based on retention policy.
      *
-     * Backups are sorted by modification time (oldest first). They are removed
-     * when their count exceeds maxCount OR their age exceeds maxAgeDays.
-     * The newest backup is always preserved (at least one remains).
+     * C21 — the contract, measured in tests/core/utils/BackupCleanupTest.php:
+     *  - `maxCount` counts **per type** (the name before '_YYYY-MM-DD_HH-MM-SS',
+     *    e.g. one type per plugin in api/plugins/delete.php). A global count let a
+     *    busy plugin's churn delete another plugin's last restore point.
+     *  - The newest backup **of every type** is always preserved, so an age sweep
+     *    can never wipe a type entirely.
+     *  - A backup is moved to a removal marker before any byte of it is deleted.
+     *    If the delete then fails, the remainder sits at the marker (reported, and
+     *    retried by a later run) — never half-deleted under the backup's own name.
+     *    If the move itself fails, nothing was touched and the backup stays listed
+     *    as kept.
      *
      * @param string $directory Path to the backup directory.
      * @param int $maxCount Maximum number of backups to retain per type.
@@ -37,7 +60,7 @@ class BackupCleanup
     ): array {
         $deleted = [];
         $kept = [];
-        $errors = [];
+        $errors = self::sweepRemovalMarkers($directory);
 
         // Validate directory
         if (!is_dir($directory)) {
@@ -48,40 +71,17 @@ class BackupCleanup
         $backups = self::getBackupDirectories($directory);
 
         if (empty($backups)) {
-            return ['deleted' => $deleted, 'kept' => $kept, 'errors' => []];
+            return ['deleted' => $deleted, 'kept' => $kept, 'errors' => $errors];
         }
 
-        // Sort by modification time, oldest first
-        usort($backups, function (array $a, array $b): int {
-            return $a['mtime'] <=> $b['mtime'];
-        });
-
-        // Calculate cutoff timestamp for max age
-        $cutoffTimestamp = time() - ($maxAgeDays * 86400);
-
-        // Always keep at least the newest backup (last in sorted array)
-        $newestIndex = count($backups) - 1;
-
-        foreach ($backups as $index => $backup) {
-            $isTooOld = $backup['mtime'] < $cutoffTimestamp;
-            $isOverCount = count($backups) > $maxCount && $index < $newestIndex;
-
-            // Skip the newest backup — always preserve at least one
-            if ($index === $newestIndex) {
-                $kept[] = $backup['path'];
-                continue;
-            }
-
-            if ($isTooOld || $isOverCount) {
-                $result = self::removeBackup($backup['path']);
-                if ($result) {
-                    $deleted[] = $backup['path'];
-                } else {
-                    $errors[] = "Failed to delete: {$backup['path']}";
-                }
-            } else {
-                $kept[] = $backup['path'];
-            }
+        // C21: retention is per type, so the ordering and the "always keep the
+        // newest" rule are applied inside each type, not across the directory.
+        $byType = [];
+        foreach ($backups as $backup) {
+            $byType[self::backupType($backup['name'])][] = $backup;
+        }
+        foreach ($byType as $typeBackups) {
+            self::retainType($typeBackups, $maxCount, $maxAgeDays, $deleted, $kept, $errors);
         }
 
         return [
@@ -89,6 +89,117 @@ class BackupCleanup
             'kept' => $kept,
             'errors' => $errors,
         ];
+    }
+
+    /**
+     * Apply the retention policy to one backup type (oldest first): everything too
+     * old or beyond `maxCount` is retired, except the newest one of the type.
+     *
+     * @param array<int, array{name: string, path: string, mtime: int}> $typeBackups
+     * @param array<int, string> $deleted
+     * @param array<int, string> $kept
+     * @param array<int, string> $errors
+     */
+    private static function retainType(
+        array $typeBackups,
+        int $maxCount,
+        int $maxAgeDays,
+        array &$deleted,
+        array &$kept,
+        array &$errors
+    ): void {
+        usort($typeBackups, function (array $a, array $b): int {
+            return $a['mtime'] <=> $b['mtime'];
+        });
+
+        $cutoffTimestamp = time() - ($maxAgeDays * 86400);
+        $newestIndex = count($typeBackups) - 1;
+
+        foreach ($typeBackups as $index => $backup) {
+            // Always keep the newest backup of this type.
+            if ($index === $newestIndex) {
+                $kept[] = $backup['path'];
+                continue;
+            }
+
+            $isTooOld = $backup['mtime'] < $cutoffTimestamp;
+            // Keep the newest `maxCount` of this type: everything older than the
+            // (count - maxCount) boundary is beyond the retention count.
+            $isOverCount = count($typeBackups) > $maxCount && $index < count($typeBackups) - $maxCount;
+
+            if ($isTooOld || $isOverCount) {
+                self::retireBackup($backup['path'], $deleted, $kept, $errors);
+            } else {
+                $kept[] = $backup['path'];
+            }
+        }
+    }
+
+    /**
+     * C21: move the backup out of the backup namespace first, then delete.
+     *
+     * @param array<int, string> $deleted
+     * @param array<int, string> $kept
+     * @param array<int, string> $errors
+     */
+    private static function retireBackup(string $path, array &$deleted, array &$kept, array &$errors): void
+    {
+        self::$markerSeq++;
+        $marker = $path . '.removing-' . time() . '-' . self::$markerSeq;
+
+        if (!@rename($path, $marker)) {
+            // Nothing was touched: the backup is still whole, so it is reported as kept.
+            $kept[] = $path;
+            $errors[] = "Failed to move to a removal marker: {$path}";
+            return;
+        }
+
+        if (self::removeBackup($marker)) {
+            $deleted[] = $path;
+            return;
+        }
+
+        // The name no longer claims to be a backup; the remainder is reported so a
+        // later run (or an operator) can finish or recover it.
+        $errors[] = "Incomplete removal, remainder at {$marker}";
+    }
+
+    /**
+     * Retry the removal markers an earlier run left behind, so a blocked delete
+     * cannot accumulate silently in the backup directory.
+     *
+     * @return array<int, string> Errors for markers that are still undeletable.
+     */
+    private static function sweepRemovalMarkers(string $directory): array
+    {
+        if (!is_dir($directory)) {
+            return [];
+        }
+
+        $errors = [];
+        foreach (scandir($directory) ?: [] as $item) {
+            if ($item === '.' || $item === '..' || !preg_match(self::MARKER_PATTERN, $item)) {
+                continue;
+            }
+            $path = $directory . DIRECTORY_SEPARATOR . $item;
+            if (!is_dir($path)) {
+                continue;
+            }
+            if (!self::removeBackup($path)) {
+                $errors[] = "Removal marker still undeletable: {$item}";
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
+     * The type of a backup name: everything before the timestamp suffix. A type
+     * may itself contain underscores ('site_config' -> 'site_config').
+     */
+    private static function backupType(string $name): string
+    {
+        return (string) preg_replace(self::TYPE_SUFFIX_PATTERN, '', $name);
     }
 
     /**
