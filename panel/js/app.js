@@ -3196,13 +3196,16 @@ ${renderPageDeleteTranslationButton(page)}
 
 	window.showBlockMenu = (key, id, btn) => {
 		document.querySelectorAll(".block-context-menu").forEach((m) => m.remove());
+		const state = _blockEditors[key];
+		if (!state) return;
+		const index = state.blocks.findIndex((block) => block.id === id);
 		const menu = document.createElement("div");
 		menu.className = "block-context-menu";
 		menu.innerHTML = `
-            <button type="button" data-action="moveBlock" data-params='{"key":"${escapeHtml(key)}","id":"${escapeHtml(id)}","dir":-1}'>
+            <button type="button" data-action="moveBlock" data-params='{"key":"${escapeHtml(key)}","id":"${escapeHtml(id)}","dir":-1}'${index <= 0 ? " disabled" : ""}>
                 ${icon("arrow-up", 14)} ${escapeHtml(i18n.t("block.move_up"))}
             </button>
-            <button type="button" data-action="moveBlock" data-params='{"key":"${escapeHtml(key)}","id":"${escapeHtml(id)}","dir":1}'>
+            <button type="button" data-action="moveBlock" data-params='{"key":"${escapeHtml(key)}","id":"${escapeHtml(id)}","dir":1}'${index < 0 || index >= state.blocks.length - 1 ? " disabled" : ""}>
                 ${icon("arrow-down", 14)} ${escapeHtml(i18n.t("block.move_down"))}
             </button>
             <hr class="block-menu-divider">
