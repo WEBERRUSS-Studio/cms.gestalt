@@ -5,6 +5,10 @@ const source = fs.readFileSync(
   path.join(__dirname, '..', 'panel', 'js', 'app.js'),
   'utf8',
 );
+const styles = fs.readFileSync(
+  path.join(__dirname, '..', 'panel', 'css', 'admin.css'),
+  'utf8',
+);
 
 function blockMenuHandler(state) {
   const start = source.indexOf('window.showBlockMenu =');
@@ -29,6 +33,13 @@ describe('block reorder menu', () => {
     document.body.innerHTML = '';
     document.querySelectorAll = (selector) => document.body.querySelectorAll(selector);
     document.createElement = Document.prototype.createElement.bind(document);
+  });
+
+  test('floating actions keep an 8px inset and 4px gap', () => {
+    const rule = styles.match(/\.block-inline-actions\s*\{([^}]*)\}/)?.[1];
+    expect(rule).toMatch(/top:\s*var\(--space-8px\)/);
+    expect(rule).toMatch(/right:\s*var\(--space-8px\)/);
+    expect(rule).toMatch(/gap:\s*var\(--space-4px\)/);
   });
 
   test.each([

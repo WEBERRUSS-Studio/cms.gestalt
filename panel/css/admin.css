@@ -6828,11 +6828,11 @@ display: none;
 /* ── Floating Actions Overlay (type chip + kebab) ── */
 .block-inline-actions {
 	position: absolute;
-	top: 0.25rem;
-	right: 0.25rem;
+	top: var(--space-8px);
+	right: var(--space-8px);
 	display: flex;
 	align-items: center;
-	gap: 0.15rem;
+	gap: var(--space-4px);
 	opacity: 0;
 	pointer-events: none;
 	transition: opacity 0.1s;
