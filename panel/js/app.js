@@ -3106,15 +3106,16 @@ ${renderPageDeleteTranslationButton(page)}
 
 	window.showBlockPickerAt = (key, insertIndex) => {
 		window._blockPickerTarget = { key, insertIndex };
+		window._blockPickerOpener = document.activeElement;
 		document.getElementById("block-picker-modal")?.remove();
 		const modal = document.createElement("div");
 		modal.id = "block-picker-modal";
 		modal.className = "modal-overlay";
 		modal.innerHTML = `
-            <div class="modal block-picker-dialog" role="dialog" aria-label="${escapeHtml(i18n.t("block.add_block"))}">
+            <div class="modal block-picker-dialog" role="dialog" aria-modal="true" aria-label="${escapeHtml(i18n.t("block.add_block"))}">
                 <div class="modal-header">
                     <h3>${escapeHtml(i18n.t("block.add_block"))}</h3>
-                    <button type="button" class="modal-close" data-action="closeBlockPicker">✕</button>
+                    <button type="button" class="modal-close" data-action="closeBlockPicker" aria-label="${escapeHtml(i18n.t("modal.close"))}">✕</button>
                 </div>
                 <div class="block-picker-filter">
                     <input type="search" id="block-picker-search" class="field-type-search" placeholder="${escapeHtml(i18n.t("block.filter_placeholder"))}" autocomplete="off">
@@ -3138,7 +3139,21 @@ ${renderPageDeleteTranslationButton(page)}
 		// Escape must work no matter where focus sits (the opener button lives
 		// outside the modal), so listen on document, not the modal.
 		window._blockPickerEscHandler = (e) => {
-			if (e.key === "Escape") closeBlockPicker();
+			if (e.key === "Escape") {
+				closeBlockPicker();
+				return;
+			}
+			if (e.key !== "Tab") return;
+			const focusable = [...modal.querySelectorAll("button:not([disabled]):not([hidden]), input:not([disabled]):not([hidden])")];
+			const first = focusable[0];
+			const last = focusable[focusable.length - 1];
+			if (e.shiftKey && document.activeElement === first) {
+				e.preventDefault();
+				last.focus();
+			} else if (!e.shiftKey && document.activeElement === last) {
+				e.preventDefault();
+				first.focus();
+			}
 		};
 		document.addEventListener("keydown", window._blockPickerEscHandler);
 		// Same filter UX the blueprint type picker got: eight cards scan fine,
@@ -3169,6 +3184,8 @@ ${renderPageDeleteTranslationButton(page)}
 			document.removeEventListener("keydown", window._blockPickerEscHandler);
 			window._blockPickerEscHandler = null;
 		}
+		if (window._blockPickerOpener?.isConnected) window._blockPickerOpener.focus();
+		window._blockPickerOpener = null;
 	};
 
 	window.addBlockAt = (key, type, insertIndex) => {
