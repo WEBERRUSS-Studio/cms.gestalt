@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed (Panel)
+
+- Block reorder actions now disable movement past the first/last block, and the floating type/actions controls have an 8px card inset with a 4px gap to avoid crowding the edge.
+
 ### Fixed
 
 - **The CI image stopped shipping an EOL Node** (`ci/php-ci.Dockerfile`, C25): the image took Node from apt (`nodejs npm` on the PHP base image), which is **v20.19.2** — EOL since 2026-04, and not what anyone developing here runs (the dev host is **v22.22.3**). The consequence was a permanently red gate: the `Jest (panel JS)` job failed on every run since at least run 253 with two panel suites that *cannot even start* — `TypeError: Cannot read properties of undefined (reading '_version')` inside jsdom's `HTMLCollection-impl` via the window named-property path — while `npm test` was green on every dev machine. Measured with this repo's own `package-lock` (jsdom **26.1.0** identical in both): in the old image (Node v20.19.2) **2 suites fail, 209 tests pass**; in the rebuilt image (Node v22.23.3) **13 suites / 227 tests pass** — same checkout, same `node_modules` mounted read-only, only the image's Node differs. The Node major is now pinned by copying `/usr/local/bin/node` + `/usr/local/lib/node_modules` from `node:22-bookworm` (npm/npx by symlink, the workflow calls `npx jest --ci`), so the base image's apt channel cannot move it under us. Rebuild: `docker build -f ci/php-ci.Dockerfile -t gestalt/php-ci:8.2 .` — the runner refers to the tag by name, so the next job after a rebuild uses it with no runner config change.
