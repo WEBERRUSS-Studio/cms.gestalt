@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Changed (Panel)
 
 - Block reorder actions now disable movement past the first/last block, and the floating type/actions controls have an 8px card inset with a 4px gap to avoid crowding the edge.
+- The block type picker now traps keyboard focus, exposes dialog/close semantics to assistive technology, and returns focus to its opener when dismissed.
 
 ### Fixed
 
