@@ -2,7 +2,7 @@
  * Usage scenario: plugins and updates.
  *
  * Plugin installation runs through the ZIP upload only (decision
- * .agent/decisions/0006 — no marketplace is operated). The marketplace endpoint
+ * .agents/decisions/0006 — no marketplace is operated). The marketplace endpoint
  * stays in the code but must not answer with a catalogue: it either rejects the
  * call or reports success=false, and the panel must not link to it.
  */
@@ -69,7 +69,7 @@ test.describe("Plugins", () => {
 	test("the marketplace endpoint stays disabled, per decision 0006", async ({
 		api,
 	}) => {
-		// cms.gestalt operates no marketplace (.agent/decisions/0006). The
+		// cms.gestalt operates no marketplace (.agents/decisions/0006). The
 		// endpoints stay in the code but have to refuse unless an operator turns
 		// them on: they used to answer 200 with a fabricated catalogue
 		// ({"success":true,"plugins":[{"slug":"seo-optimizer",…}]}), which looks

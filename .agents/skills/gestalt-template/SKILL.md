@@ -8,7 +8,7 @@ description: >-
   policy, and routes behavior that is not content to a plugin (Decision 0010).
   Every step is written for an LLM with no repo history: roles per phase,
   decision gates, verified facts with a freshness marker, Definition of Done,
-  and learning-loop write-backs into .agent/. Use when creating or reworking a
+  and learning-loop write-backs into .agents/. Use when creating or reworking a
   page template, entry template, blueprint/field set, footer/nav/header part, or
   any "how does this content become editable" question. Design values come from
   the penpot-to-gestalt skill; plugin mechanics come from gestalt-plugin.
@@ -49,7 +49,7 @@ Plugin-Mechanik ist [`gestalt-plugin`](../gestalt-plugin/SKILL.md).
 | Änderung | Repo |
 | --- | --- |
 | Templates, CSS, JS, Assets, Seiteninhalt, Design | **Site-Repo** (`<site>/www/`) |
-| Panel, Core-Engine, API, generische Plugins, `.agent/`, Skills | **Core-Master** `cms.gestalt` (Branch → PR → `main`) |
+| Panel, Core-Engine, API, generische Plugins, `.agents/`, Skills | **Core-Master** `cms.gestalt` (Branch → PR → `main`) |
 
 Frontend niemals in `cms.gestalt`, Core niemals im Site-Snapshot
 (`weberruss.studio/AGENTS.md` § Repo Split, `www/AGENTS.md`). Ein Skill, der
@@ -292,9 +292,9 @@ steht er mit Beleg (Board, Form, x/y/h) im Audit.
 
 | Erkenntnis aus diesem Task | Schicht |
 | --- | --- |
-| gemessene Werte, Vorfälle, Umgebung | `docs/audits/` (Site) bzw. `.agent/memory/` (Core) |
-| offene Fäden, Plan | `.agent/notes/` |
-| bindende Regel (z. B. „Link-Feld-Regel", „gelesenes Feld muss im Blueprint sein") | `.agent/decisions/NNNN-….md` + `.agent/rules/` |
+| gemessene Werte, Vorfälle, Umgebung | `docs/audits/` (Site) bzw. `.agents/memory/` (Core) |
+| offene Fäden, Plan | `.agents/notes/` |
+| bindende Regel (z. B. „Link-Feld-Regel", „gelesenes Feld muss im Blueprint sein") | `.agents/decisions/NNNN-….md` + `.agents/rules/` |
 | Workflow, den du zum zweiten Mal fährst | **dieser Skill** (erweitern, nicht forken) |
 | Tripwire für eine Regel, die nicht verletzt werden darf | Test (`tests/…`), der die Verletzung hörbar macht |
 
@@ -312,7 +312,7 @@ steht er mit Beleg (Board, Form, x/y/h) im Audit.
 4. **Nicht duplizieren.** Design-Wert-Regeln bleiben in `penpot-to-gestalt`,
    Plugin-Mechanik in `gestalt-plugin`. Querverweis statt Kopie — Kopien altern
    asynchron (genau der Mechanismus des dokumentierten Drifts,
-   `.agent/audits/2026-10-01-skill-drift-penpot-to-gestalt.md`).
+   `.agents/audits/2026-10-01-skill-drift-penpot-to-gestalt.md`).
 
 ## Anti-Pattern (aus dem Audit 2026-10-01, alle real beobachtet)
 
@@ -355,11 +355,11 @@ steht er mit Beleg (Board, Form, x/y/h) im Audit.
 
 - Workflow Design-Werte: `.agents/skills/penpot-to-gestalt/SKILL.md`
 - Workflow Plugins: `.agents/skills/gestalt-plugin/SKILL.md`
-- Bindendes Gesetz Template-Code-frei: `.agent/decisions/0010-plugins-template-code-free.md`
-- Lernschleife/Skills als Verteilungseinheit: `.agent/decisions/0011-agentic-cms-learning-loop.md`
-- Blueprints (Core-Doku): `.agent/features/blueprints.md`
-- Prime Directive: `.agent/rules/00-prime-directive.md` · PHP: `.agent/rules/php.md` · Security: `.agent/rules/security.md`
-- Drift-Nachweis dieses Skills: `.agent/audits/2026-10-01-skill-drift-penpot-to-gestalt.md`
+- Bindendes Gesetz Template-Code-frei: `.agents/decisions/0010-plugins-template-code-free.md`
+- Lernschleife/Skills als Verteilungseinheit: `.agents/decisions/0011-agentic-cms-learning-loop.md`
+- Blueprints (Core-Doku): `.agents/features/blueprints.md`
+- Prime Directive: `.agents/rules/00-prime-directive.md` · PHP: `.agents/rules/php.md` · Security: `.agents/rules/security.md`
+- Drift-Nachweis dieses Skills: `.agents/audits/2026-10-01-skill-drift-penpot-to-gestalt.md`
 - Code-Wahrheit: `core/entries/field-registry.php`, `core/entries/blueprint.php`,
   `core/pages/page.php`, `core/template/renderer.php`, `core/helpers.php`,
   `core/utils/str.php`, `api/pages/blueprint.php`

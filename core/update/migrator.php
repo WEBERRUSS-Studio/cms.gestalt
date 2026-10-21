@@ -12,7 +12,7 @@ namespace gestalt;
  * that is what migrations do. They run from Updater::applyUpdate() after the
  * atomic swap, never by hand.
  *
- * Convention (see .agent/docs/migrations.md):
+ * Convention (see .agents/docs/migrations.md):
  *   core/migrations/<from>_to_<to>-<slug>.php
  *   e.g. 10200_to_10201-harden-api-tokens.php
  * The file returns a callable taking the CMS base path:
