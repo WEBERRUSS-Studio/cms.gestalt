@@ -1,0 +1,207 @@
+# v1.3 — Developer Platform: Task-Index
+
+> **Voraussetzung:** v1.2 Testing-Baseline (70% Abdeckung, alle P0 behoben) — ⚠️ noch nicht erfüllt (v1.2 TASK-01/-05/-07 offen)
+> **Erstellt:** 2026-07-10 | **Deadline:** 2026-12-01 (14 Wochen)
+> **Status:** 2 ✅ / 7 🟡 In Progress / 7 🔵 Open | **Fortschritt:** ~35%
+> **Letzte Verifikation:** 2026-09-10 (codebase-analyzer)
+
+---
+
+## Task-Übersicht
+
+### 🔴 Kritisch (P0) — Foundation für Plugin-Ökosystem
+
+| ID | Task | Geschätzt | Abhängigkeiten | Status |
+| ---- | ------ | ----------- | ---------------- | -------- |
+| [TASK-01](./TASK-01-field-type-registry.md) | Field Type Registry | 3 Tage | — | 🟡 In Progress |
+| [TASK-02](./TASK-02-events-hooks.md) | Events/Hooks Formalisierung | 4 Tage | — | 🟡 In Progress |
+| [TASK-03](./TASK-03-cli-tool.md) | CLI Tool | 5 Tage | TASK-01 | 🔵 Open |
+| [TASK-04](./TASK-04-api-tokens.md) | API-Tokens | 3 Tage | TASK-02 | 🔵 Open |
+
+### 🟠 Mittel (P1) — Extensibility & DX
+
+| ID | Task | Geschätzt | Abhängigkeiten | Status |
+| ---- | ------ | ----------- | ---------------- | -------- |
+| [TASK-05](./TASK-05-field-group-registry.md) | Global Field Group Registry | 2 Tage | TASK-01 | ✅ Completed |
+| [TASK-06](./TASK-06-conditional-field-visibility.md) | Conditional Field Visibility | 3 Tage | TASK-01, TASK-05 | 🟡 In Progress |
+| [TASK-07](./TASK-07-webhooks.md) | Webhooks | 3 Tage | TASK-02 | 🔵 Open |
+| [TASK-08](./TASK-08-unified-locale-detection.md) | Unified Locale Detection API | 2 Tage | — | 🟡 In Progress |
+| [TASK-09](./TASK-09-translation-status-api.md) | Translation Status API | 2 Tage | TASK-08 | ✅ Completed |
+| [TASK-10](./TASK-10-field-level-fallback.md) | Field-Level Language Fallback | 2 Tage | TASK-08, TASK-09 | 🟡 In Progress |
+
+### 🟡 Niedrig (P2) — Plugin-Ökosystem & Tools
+
+| ID | Task | Geschätzt | Abhängigkeiten | Status |
+| ---- | ------ | ----------- | ---------------- | -------- |
+| [TASK-11](./TASK-11-plugin-generator.md) | Plugin Generator im Panel | 4 Tage | TASK-01, TASK-02 | 🔵 Open |
+| [TASK-12](./TASK-12-plugin-dependencies.md) | Plugin-Abhängigkeiten | 3 Tage | TASK-11 | 🟡 In Progress |
+| [TASK-13](./TASK-13-plugin-settings-ui.md) | Plugin-Einstellungen-UI | 3 Tage | TASK-11 | 🟡 In Progress |
+| [TASK-14](./TASK-14-theme-system-plugin.md) | Theme-System als Plugin | 4 Tage | TASK-11 | 🔵 Open |
+| [TASK-15](./TASK-15-blueprint-docs.md) | Blueprint-Dokumentation auto-generieren | 2 Tage | — | 🔵 Open |
+| [TASK-16](./TASK-16-migration-import.md) | Content-Migration Import | 5 Tage | TASK-03 | 🔵 Open |
+
+---
+
+## Verifikation 2026-09-10 (codebase-analyzer)
+
+| Urteil | Tasks | Offene Lücken |
+| -------- | ------- | --------------- |
+| ✅ Completed (2) | 05 (Field Group Registry), 09 (Translation Status API) | TASK-05: keine mitgelieferten Beispiel-Gruppen in `site/fields/` · TASK-09: keine dedizierte `TranslationStatus`-Klasse / PHP-Tests |
+| 🟡 In Progress (7) | 01, 02, 06, 08, 10, 12, 13 | TASK-01: FieldInterface/FieldBase + `loadFromPlugins()` · TASK-02: HookNames im Core nicht gefeuert, `filterApply()` ungenutzt · TASK-06: Panel wertet `if:` nicht aus · TASK-08: keine Strategie-API (LocaleDetector) · TASK-10: kein `fallback:`-Blueprint-Config · TASK-12: kein Auto-Install, kein Dependency-UI · TASK-13: keine Panel-Settings-UI |
+| 🔵 Open (7) | 03 (CLI), 04 (API-Tokens), 07 (Webhooks), 11 (Plugin Generator), 14 (Theme-System), 15 (Blueprint-Docs), 16 (Migration Import) | komplett nicht begonnen |
+
+---
+
+## Abhängigkeitsgraph
+
+```
+TASK-01 (Field Type Registry) ───────────────────────────────────────────┐
+    │                                                                     │
+    ├→ TASK-03 (CLI Tool) ────────────────────────────────────────────────┤
+    │                                                                     │
+    ├→ TASK-05 (Field Group Registry) ────────────────────────────────────┤
+    │   │                                                                 │
+    │   └→ TASK-06 (Conditional Field Visibility) ────────────────────────┤
+    │                                                                     │
+    └→ TASK-11 (Plugin Generator) ────────────────────────────────────────┤
+        │                                                                 │
+        ├→ TASK-12 (Plugin Dependencies) ────────────────────────────────┤
+        │                                                                 │
+        └→ TASK-13 (Plugin Settings UI) ────────────────────────────────┤
+            │                                                             │
+            └→ TASK-14 (Theme System) ──────────────────────────────────┤
+                                                                        │
+TASK-02 (Events/Hooks) ─────────────────────────────────────────────────┤
+    │                                                                     │
+    ├→ TASK-04 (API-Tokens) ────────────────────────────────────────────┤
+    │                                                                     │
+    └→ TASK-07 (Webhooks) ──────────────────────────────────────────────┤
+        │                                                                 │
+        └→ TASK-16 (Migration Import) ──────────────────────────────────┤
+                                                                        │
+TASK-08 (Locale Detection) ─────────────────────────────────────────────┤
+    │                                                                     │
+    ├→ TASK-09 (Translation Status API) ────────────────────────────────┤
+    │   │                                                                 │
+    │   └→ TASK-10 (Field-Level Fallback) ──────────────────────────────┘
+    │                                                                     │
+TASK-15 (Blueprint Docs) ───────────────────────────────────────────────┘
+    │
+    ▼
+v1.3 Release (Developer Platform)
+```
+
+---
+
+## Parallelisierbare Tasks
+
+| Gruppe | Tasks | Begründung |
+| -------- | ------- | ------------ |
+| **A** | TASK-01, TASK-02, TASK-08, TASK-15 | Keine gegenseitigen Abhängigkeiten |
+| **B** | TASK-03, TASK-04, TASK-05, TASK-06, TASK-07, TASK-09, TASK-10 | Teilweise parallelisierbar |
+| **C** | TASK-11, TASK-12, TASK-13, TASK-14, TASK-16 | Plugin-Ökosystem (sequentiell) |
+
+---
+
+## Weekly Plan (14 Wochen)
+
+### Woche 1–3: Foundation
+
+| Woche | Fokus | Tasks |
+| ------- | ------- | ------- |
+| W1 | Field Type Registry + Events/Hooks | TASK-01, TASK-02 |
+| W2 | Field Type Registry + Events/Hooks | TASK-01, TASK-02 |
+| W3 | Field Type Registry + CLI Tool | TASK-01, TASK-03 |
+
+### Woche 4–6: Extensibility
+
+| Woche | Fokus | Tasks |
+| ------- | ------- | ------- |
+| W4 | API-Tokens + Webhooks + Field Groups | TASK-04, TASK-07, TASK-05 |
+| W5 | Conditional Visibility + Locale Detection | TASK-06, TASK-08 |
+| W6 | Translation Status + Field Fallback | TASK-09, TASK-10 |
+
+### Woche 7–9: Plugin-Ökosystem
+
+| Woche | Fokus | Tasks |
+| ------- | ------- | ------- |
+| W7 | Plugin Generator | TASK-11 |
+| W8 | Plugin Generator + Dependencies | TASK-11, TASK-12 |
+| W9 | Plugin Settings UI + Theme System | TASK-13, TASK-14 |
+
+### Woche 10–12: Tools & Integration
+
+| Woche | Fokus | Tasks |
+| ------- | ------- | ------- |
+| W10 | Blueprint Docs + Migration Import | TASK-15, TASK-16 |
+| W11 | Integration-Tests | Alle Tasks |
+| W12 | QA-Review + Bugfixing | Alle Tasks |
+
+### Woche 13–14: Release-Ready
+
+| Woche | Fokus | Tasks |
+|-------|-------|-------|
+| W13 | Documentation + Migration Guide | Alle Tasks |
+| W14 | Release-Prep + Changelog | Alle Tasks |
+
+---
+
+## Acceptance Criteria für v1.3 Release
+
+### Foundation
+
+- [ ] Field Type Registry: Plugins können eigene Feldtypen registrieren
+- [ ] Events/Hooks: before/after/filter Hooks mit HookNames-Konstanten
+- [ ] CLI Tool: init, make:collection, make:plugin, make:field
+- [ ] API-Tokens: stateless API-Keys neben Session-Auth
+
+### Extensibility
+
+- [ ] Field Group Registry: Wiederverwendbare Feld-Gruppen
+- [ ] Conditional Field Visibility: if:-Bedingungen in Blueprints
+- [ ] Webhooks: URL-Registrierung für Entry-Events
+- [ ] Unified Locale Detection: Eine Detektions-Kette überall
+- [ ] Translation Status API: Fehlende Übersetzungen detecten
+- [ ] Field-Level Fallback: Default-Locale für fehlende Übersetzungen
+
+### Plugin-Ökosystem
+
+- [ ] Plugin Generator: Dateistruktur im Panel erstellen
+- [ ] Plugin-Abhängigkeiten: Requirements + Auto-Install
+- [ ] Plugin-Einstellungen-UI: Settings-Seiten im Panel
+- [ ] Theme-System als Plugin: Installierbare Themes
+
+### Developer Experience
+
+- [ ] Blueprint-Dokumentation auto-generieren
+- [ ] Content-Migration Import: WordPress, Contentful
+
+---
+
+## Definition of Done für v1.3
+
+- [ ] Alle P0-Tasks abgeschlossen
+- [ ] Alle P1-Tasks abgeschlossen
+- [ ] P2-Tasks: mindestens 50% abgeschlossen
+- [ ] Testabdeckung: 75%+
+- [ ] CI-Pipeline grün
+- [ ] Dokumentation aktualisiert
+- [ ] Migration Guide geschrieben
+- [ ] Changelog erstellt
+- [ ] Plugin-Entwickler-Dokumentation
+
+---
+
+## Quick Stats
+
+| Metric | Wert |
+| -------- | ------ |
+| Gesamt-Tasks | 16 |
+| P0 (Kritisch) | 4 |
+| P1 (Mittel) | 6 |
+| P2 (Niedrig) | 6 |
+| Gesamtgeschätzt | ~52 Tage |
+| Parallelisierbar | Ja (3 Entwickler) |
+| Kritischer Pfad | TASK-01 → TASK-03 (~8 Tage) |
+| Minimale Zeit (3 Entwickler) | ~10 Wochen |
+| Fortschritt | ~35% (verifiziert 2026-09-10) |

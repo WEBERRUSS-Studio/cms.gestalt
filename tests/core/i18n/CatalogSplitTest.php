@@ -65,7 +65,7 @@ class CatalogSplitTest extends TestCase
                 return;
             }
             foreach (scandir($dir) ?: [] as $entry) {
-                if ($entry === '.' || $entry === '..' || in_array($entry, ['node_modules', 'vendor', '.git', 'runtime', '.agent'], true)) {
+                if ($entry === '.' || $entry === '..' || in_array($entry, ['node_modules', 'vendor', '.git', 'runtime', '.agents'], true)) {
                     continue;
                 }
                 $path = $dir . '/' . $entry;
