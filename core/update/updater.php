@@ -403,7 +403,7 @@ class Updater
      *    `'update' => ['enabled' => true]` is set in site/config.php. The
      *    default is disabled, because a self-updater that rewrites a live
      *    site must be a deliberate decision, not a shipped default (see
-     *    .agent/decisions/0007-update-manifest-signing-required.md).
+     *    .agents/decisions/0007-update-manifest-signing-required.md).
      *    Checking for updates stays available either way.
      *
      * @param string|null $basePath Override for testing (defaults to BASE_PATH).

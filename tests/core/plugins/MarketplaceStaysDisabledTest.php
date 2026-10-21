@@ -8,7 +8,7 @@ use gestalt\plugins\PluginPlatform;
 use PHPUnit\Framework\TestCase;
 
 /**
- * cms.gestalt operates no plugin marketplace (decision 0006, .agent/decisions/
+ * cms.gestalt operates no plugin marketplace (decision 0006, .agents/decisions/
  * 0006-*.md). The endpoints stay in the code, so the only thing standing between
  * an installation and a marketplace answer is the "not configured" branch — and
  * that branch used to invent content: PluginPlatform::search() returned

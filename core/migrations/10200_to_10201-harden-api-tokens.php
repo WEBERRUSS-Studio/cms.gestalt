@@ -14,7 +14,7 @@ use gestalt\Log;
  * Rechte nach und ist idempotent: korrekte Rechte sind ein No-op.
  *
  * Vorlage für alle Migrationen — Konvention und Regeln:
- * .agent/docs/migrations.md
+ * .agents/docs/migrations.md
  */
 
 return function (string $basePath): void {

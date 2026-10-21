@@ -1,0 +1,16 @@
+# Robustness & Efficiency
+
+## Robustness
+
+- **Iron Loop (Runtime):** laut fehlern, nie leise halbschreiben. **Alle Datei-Writer atomar** (Temp-File + Rename, `FileUtil`) — ein abgebrochener Write darf kein Content-File beschädigen.
+- **Error Handling:** try/catch an API-Grenzen → strukturierte JSON-Fehlerantwort; Kontext in `.logs/YYYY-MM.log`. Keine ungefangenen Exceptions an den User.
+- **Config-Killswitches** für alle externen/wahlpflichtigen Features: `update.enabled`, `marketplace_enabled`, `cache.enabled`.
+
+## Efficiency
+
+- **Cache:** Runtime-Cache in `.cache/` (MD5-namige Dateien); Flush via `POST /api/cache.php` (Permission `cache.clear`). Cache-Invalidation gehört zum **Write-Path**, nicht zum Read-Path.
+- **Lazy Loading:** Entries/Pages auf Anfrage laden (siehe `tests/core/entries/EntryListLazyTest.php`).
+- **Minimale Allokation:** Flat-File = Disk-IO ist der Engpass. Keine kompletten Collections laden für Einzel-Lookups; Request-Path schlank halten.
+- Caching-Regeln gelten für Panel und Frontend gleich — kein Doppel-Load derselben Daten im selben Request.
+
+**Ehemals:** `.pi/rules/20-robustness.md` + `.pi/rules/50-efficiency.md`

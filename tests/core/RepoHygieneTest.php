@@ -17,7 +17,7 @@ use PHPUnit\Framework\TestCase;
  * though the tip tree was cleaned up again. The session was already invalid
  * (`/api/pages/index.php` answers 401 with the cookie, the panel renders the
  * login form), so it was revoked rather than rewritten: see
- * `.agent/decisions/0008-penpot-sync-workdir-never-committed.md`.
+ * `.agents/decisions/0008-penpot-sync-workdir-never-committed.md`.
  *
  * Scans the *tracked* tree (`git ls-files`), never the working directory —
  * ignored pipeline scratch outside git is the intended state.

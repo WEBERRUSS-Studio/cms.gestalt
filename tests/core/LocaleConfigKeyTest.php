@@ -10,7 +10,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * Tests for the default-locale config key (E37).
  *
- * The defect, measured (docs/audits/2026-10-04-e37-locale-config-key.md):
+ * The defect, measured (.agents/audits/2026-10-04-e37-locale-config-key.md):
  *
  *   config shape                              config('locale.default_locale')
  *   ---------------------------------------------------------------------

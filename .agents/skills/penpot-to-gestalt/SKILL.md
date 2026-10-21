@@ -21,7 +21,7 @@ spec extraction → architecture mapping → implementation → measurement → 
 > **Verifiziert gegen:** Core `eedaf77` (main, 2026-10-01) · Site-Snapshot
 > `weberruss.studio@4937094`. Das ist ein Drift-Marker: ohne ihn gilt der Skill
 > als potenziell alt (Nachweis eines solchen Drifts:
-> `.agent/audits/2026-10-01-skill-drift-penpot-to-gestalt.md`).
+> `.agents/audits/2026-10-01-skill-drift-penpot-to-gestalt.md`).
 > **Struktur-Ebene** (Seite vs. Collection vs. globals, Blueprint, Feldtypen,
 > Link-Felder, i18n) gehört zu [`gestalt-template`](../gestalt-template/SKILL.md)
 > und wird hier nicht dupliziert — Querverweis statt Kopie.
@@ -266,7 +266,7 @@ Additional implementation conventions:
 - Content files under `content/` are server-managed (git-ignored in the site
   snapshot) — they live on disk and are verified by rendering, not by git.
 - **Lernschleife (Decision 0011):** gemessene Werte → Audit; offene Fäden →
-  `.agent/notes/`; bindende Regel → `.agent/decisions/` + `.agent/rules/`;
+  `.agents/notes/`; bindende Regel → `.agents/decisions/` + `.agents/rules/`;
   bewiesener Skill-Fehler → **dieser Skill im selben Commit** (und der
   Drift-Marker oben wird aktualisiert).
 
