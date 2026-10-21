@@ -343,7 +343,7 @@ gestalt/
 │   └── hello-world/              # Example plugin
 ├── .backups/                     # Update backup archives
 ├── plans/                        # Development plans & documentation
-├── .agent/                       # Agent & project knowledge (memory, decisions, docs, features, tasks)
+├── .agents/                       # Agent & project knowledge (memory, decisions, docs, features, tasks)
 ├── tests/                        # PHPUnit test suite
 └── phpunit.xml.dist              # PHPUnit configuration
 ```
@@ -762,7 +762,7 @@ The admin panel is a Single Page Application (SPA) built with vanilla JavaScript
 
 ## Plugin System
 
-Plugins are installed via ZIP upload in the admin panel or by copying a plugin directory into `plugins/`. **By project decision (`.agent/decisions/0006`), cms.gestalt operates no plugin marketplace** (maintenance reasons).
+Plugins are installed via ZIP upload in the admin panel or by copying a plugin directory into `plugins/`. **By project decision (`.agents/decisions/0006`), cms.gestalt operates no plugin marketplace** (maintenance reasons).
 
 Plugins are directories inside `plugins/` with a `plugin.json` manifest:
 

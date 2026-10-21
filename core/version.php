@@ -35,7 +35,7 @@ if (!defined('CMS_UPDATE_PUBLIC_KEY')) {
     // tampered manifest is rejected outright (Updater::fetchRemoteManifest)
     // — there is no permissive fallback. Rotating it means re-publishing
     // every installation's trust anchor, so the secret counterpart is kept
-    // offline (see .agent/decisions/0007-update-manifest-signing-required.md).
+    // offline (see .agents/decisions/0007-update-manifest-signing-required.md).
     //
     // Public half of the pair generated 2026-09-15 with
     // bin/generate-update-keys.php; the secret key is NOT in this repository
