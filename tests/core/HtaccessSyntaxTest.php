@@ -448,6 +448,57 @@ class HtaccessSyntaxTest extends TestCase
     }
 
     /**
+     * PHP under site/ must be refused by the product, in both shipped configs.
+     *
+     * Measured 2026-10-22 on the live Apache stack of weberruss.studio (its task O23):
+     *
+     *   GET /site/urls.php             200    0 B
+     *   GET /site/templates/studio.php 200  281 B   PHP fatal "Undefined constant BASE_PATH"
+     *                                                in /var/www/html/…/site/templates/studio.php:160
+     *   GET /site/components/head.php  200   … B   PHP warning + fatal, same shape
+     *
+     * The files were reachable and executed: the answer names the absolute path inside the
+     * container and a line number. Only the *name* config.php was covered, by the FilesMatch
+     * block. The nginx reference refused the whole directory (`location ^~ /site/`), so the two
+     * files disagreed about the same directory in opposite directions — that reference would also
+     * take away the css/js the shipped frontpage loads from site/css and site/js.
+     *
+     * The rule is therefore scoped to `.php`, and this test keeps both halves: the Apache rule
+     * must forbid (not route to the front controller) and must stay scoped to PHP, and the nginx
+     * reference must keep refusing the directory.
+     */
+    public function testSitePhpIsDeniedAndBothConfigsRefuseIt(): void
+    {
+        $file = dirname(__DIR__, 2) . '/.htaccess';
+
+        $rules = array_values(array_filter(
+            $this->lines($file),
+            static fn (string $line): bool => str_starts_with($line, 'RewriteRule')
+                && str_contains($line, 'site/')
+        ));
+
+        $this->assertNotSame([], $rules, '.htaccess must carry a rule for PHP files under site/');
+        $this->assertMatchesRegularExpression(
+            '/^RewriteRule \^site\/[a-zA-Z0-9.*\\\\+?\-]+\.php\$\s+-\s+\[F(,L)?\]$/',
+            $rules[0],
+            'the site rule must forbid the request (F) rather than route it to the front controller'
+        );
+
+        // The directory also holds css/js the frontpage loads by URL. A rule without the .php
+        // anchor would 403 the product's own assets — the opposite failure of the one above.
+        $this->assertStringContainsString(
+            '.php',
+            $rules[0],
+            'the site rule may only refuse PHP, not the whole directory'
+        );
+
+        $nginx = (string) file_get_contents(dirname(__DIR__, 2) . '/nginx.conf');
+        $siteBlock = strpos($nginx, 'location ^~ /site/');
+        $this->assertNotFalse($siteBlock, 'the nginx reference must carry the /site/ location');
+        $this->assertStringContainsString('deny all;', substr($nginx, $siteBlock, 120));
+    }
+
+    /**
      * The nginx reference must keep the same three-way split, including the
      * derived-media location winning over the uploads location.
      *

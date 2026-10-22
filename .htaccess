@@ -60,6 +60,34 @@ RewriteRule ^\.cache/ - [F,L]
 RewriteRule ^\.logs/ - [F,L]
 RewriteRule ^\.backups/ - [F,L]
 
+# Site internals are PHP, and none of them is an endpoint.
+#
+# The FilesMatch above denies the *name* config.php; everything else under site/
+# (templates, components, the url helpers) was reachable and **executed**. Measured
+# 2026-10-22 on the live Apache stack of weberruss.studio, docroot one level above
+# the app root, before this rule:
+#
+#   GET /site/urls.php             200    0 B   (a helpers file, no output)
+#   GET /site/templates/studio.php 200  281 B   PHP fatal: Undefined constant "BASE_PATH"
+#                                                in /var/www/html/…/site/templates/studio.php:160
+#   GET /site/components/head.php  200  … B     PHP warning + fatal, same shape
+#
+# So the response is not just a status code: it confirms that the file is PHP, names
+# the absolute path inside the container, and prints a line number. That is a map of
+# the installation handed to anybody who asks.
+#
+# The nginx reference never had this hole — it refuses the whole directory
+# (nginx.conf: `location ^~ /site/ { deny all; return 404; }`), which is broader than
+# this rule and would also take away the product's own css/js under site/. The two
+# files disagreed about the same directory in opposite directions; the shared refusal
+# is the PHP part, and it is asserted by tests/core/HtaccessSyntaxTest.php. Same class
+# as the .git finding above (O16 / C23): a directory the product considers internal
+# must be refused by the product, not by every host.
+#
+# Not "^site/" alone: the directory also holds css/js/translations that the frontpage
+# loads by URL, and the shipped templates reference them with relative paths.
+RewriteRule ^site/.*\.php$ - [F,L]
+
 # Cache control for static assets.
 #
 # Uploaded media keeps a long lifetime: upload.php gives every file a unique
