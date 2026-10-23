@@ -18,7 +18,7 @@ Turn a Penpot board into working CMS code in `cms.gestalt`, with Penpot as the
 single source of truth (SOT). This skill standardizes the whole pipeline:
 spec extraction → architecture mapping → implementation → measurement → docs.
 
-> **Verifiziert gegen:** Core `561928d` (main, 2026-10-23) · Site-Snapshot
+> **Verifiziert gegen:** Core `02adcf2` (main, 2026-10-23) · Site-Snapshot
 > `weberruss.studio` (D178, Site PR #400). Das ist ein Drift-Marker: ohne ihn gilt
 > der Skill als potenziell alt (Nachweis eines solchen Drifts:
 > `.agents/audits/2026-10-01-skill-drift-penpot-to-gestalt.md`). Die Abschnitte
@@ -312,6 +312,8 @@ board as fact:**
 | "an instance knows its component" | `instance.componentId` is **null** even when the link is intact; only `instance.component()` resolves it (to a `LibraryVariantComponent`, not a `LibraryComponent`). Prove the link, never infer it from the name. |
 | "apply the typography token and the shape is bound" | `applyToken(shape, ['typography'])` and `token.applyToShapes([shape])` **write the resolved values and record no binding** (three call variants tried, same token id). Bindings made in the Penpot UI do read back. **Property-level binds persist**: `fontSize`, `fontWeight`, `fontFamilies`, `letterSpacing`, `fill`. |
 | "line-height only needs the right token" | There is **no line-height `TokenProperty`** in this API: a line-height is either a literal on the shape or bound through the UI. Ask *why* a design value is unbound before calling it a design decision — the mechanical cause can be a missing property, not a deliberate choice. |
+| "a number is a number" | Style values on text shapes read back as **strings** (`typeof fontSize === 'string'`, `lineHeight === '0.9'`). A numeric filter — `t.fontSize === 28` — silently matches **nothing** and looks like the bindings were lost. Compare `String(t.fontSize) === '28'`, or normalize when collecting (measured 2026-10-23 at revn 12220 while reading the same board back: the same 8 shapes gave `count28: 0` with a numeric filter and 8 with a string filter). |
+| "a binding is a binding" | The read-back shape differs by origin: a UI-made typography bind appears as `tokens.typography = '<token>'`, a plugin-made property bind as `tokens.fontSize` / `tokens.fontFamilies` / `tokens.fontWeight` / `tokens.letterSpacing`. A gate that checks one key misses the other half of the bound shapes — count the role by **resolved value** and report both keys. |
 | "swap the shape, and the board is done" | A variant instance is usually **not the size of the copy it replaces** (footer 390 x 557 -> 390 x 573). After the swap, re-read the deepest child bottom and `board.resize()` — otherwise the board silently clips the new content (13.4 px hung off the artboard). |
 
 **Recipe (this order, every step measured):**
