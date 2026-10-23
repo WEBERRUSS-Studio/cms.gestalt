@@ -18,10 +18,13 @@ Turn a Penpot board into working CMS code in `cms.gestalt`, with Penpot as the
 single source of truth (SOT). This skill standardizes the whole pipeline:
 spec extraction → architecture mapping → implementation → measurement → docs.
 
-> **Verifiziert gegen:** Core `eedaf77` (main, 2026-10-01) · Site-Snapshot
-> `weberruss.studio@4937094`. Das ist ein Drift-Marker: ohne ihn gilt der Skill
-> als potenziell alt (Nachweis eines solchen Drifts:
-> `.agents/audits/2026-10-01-skill-drift-penpot-to-gestalt.md`).
+> **Verifiziert gegen:** Core `561928d` (main, 2026-10-23) · Site-Snapshot
+> `weberruss.studio` (D178, Site PR #400). Das ist ein Drift-Marker: ohne ihn gilt
+> der Skill als potenziell alt (Nachweis eines solchen Drifts:
+> `.agents/audits/2026-10-01-skill-drift-penpot-to-gestalt.md`). Die Abschnitte
+> »Writing back into the board« und die zwei korrigierten Regeln (Audit-Sprache,
+> `?v=`-Stamps) sind gemessen an
+> `weberruss.studio/docs/audits/2026-10-23-d178-frontpage-mobile-board-iteration.md`.
 > **Struktur-Ebene** (Seite vs. Collection vs. globals, Blueprint, Feldtypen,
 > Link-Felder, i18n) gehört zu [`gestalt-template`](../gestalt-template/SKILL.md)
 > und wird hier nicht dupliziert — Querverweis statt Kopie.
@@ -166,8 +169,10 @@ Rules:
   become a *readability max-width* on text, never a fixed width or `max-width`
   on a section or card row.
 - Export the board as a reference PNG for the diff. (The Penpot REST export API
-  may 404 behind the MCP proxy — get the reference from the MCP `export_shape`
-  tool or the browser cache entry of a previous export.)
+  may 404 behind the MCP proxy — get the reference from the MCP export tool
+  (`penpot_export`, `mode: shape` for the board as it looks, `mode: fill` for the
+  raw image behind an image fill) or the browser cache entry of a previous
+  export.)
 
 ### 3. Map design → CMS constructs
 
@@ -213,9 +218,15 @@ Additional implementation conventions:
 - **Fluid full width**: sections stretch with the viewport, inset by the
   gutter; `1fr`/percentage tracks for rows; readability caps only on display
   copy. Never introduce a centered page column.
-- **Asset discipline**: bump the CSS version (`?v=`) on every CSS change —
-  browsers and the verification renders cache aggressively; render URLs get a
-  cache-busting query (`?r=N`) for the same reason.
+- **Asset discipline**: caching is a project decision, not a habit. Measured
+  2026-10-23: this repository ships **no `?v=` stamps** (`grep '?v=' site/**/*.php`
+  finds only a YouTube-watch regex), and the studio deployment serves css/js with
+  `max-age=0, must-revalidate` and revalidates on every visit, so a stamp there is
+  dead weight the moment the file changes (task D177, Site PR #376 —
+  `weberruss.studio/docs/process/deploy-paths.md` § 1). **Verify against the
+  project's own headers before adding or bumping a stamp.** The verification
+  renders still need a cache-busting query (`?r=N`) because the render harness
+  caches.
 - **Live endpoints**: when a template serves a relative-path probe/endpoint
   (e.g. `window.STATS_LAT_PROBE`), emit it through the URL function of the repo
   (`url()` in core, `studio_url()` in the site snapshot) so nested routes cannot
@@ -255,7 +266,10 @@ Additional implementation conventions:
 
 ### 6. Document + commit
 
-- **Audit doc** `docs/audits/YYYY-MM-DD-<topic>.md` (German): role, user value,
+- **Audit doc** `docs/audits/YYYY-MM-DD-<topic>.md` — in the language the project's
+  documentation rule requires (core writes German; the studio snapshot mandates
+  English: `www/.agents/decisions/0008-english-only-documentation.md`,
+  `weberruss.studio/docs/decisions/0012-english-documentation.md`): role, user value,
   SOT board + reference, measured-values table, calibrations with their
   derivation, diff score + decomposition, **named discrepancies and decisions**
   (never silently deviate), responsive + console evidence.
@@ -269,6 +283,60 @@ Additional implementation conventions:
   `.agents/notes/`; bindende Regel → `.agents/decisions/` + `.agents/rules/`;
   bewiesener Skill-Fehler → **dieser Skill im selben Commit** (und der
   Drift-Marker oben wird aktualisiert).
+
+## Writing back into the board (board iteration, parity passes)
+
+Everything above reads a board and writes code. The reverse act — bringing a board
+**in the file** up to the standard of another board in the same file (a breakpoint
+board to its desktop SOT, a pasted group to a library component, a role to its
+token) — is a workflow of its own, and it is the act that produced every API fact
+below. Measured 2026-10-23 in file `WEBERRUSS Studio`, page `DRAFT`, **revn 11909 ->
+12041**; evidence
+`weberruss.studio/docs/audits/2026-10-23-d178-frontpage-mobile-board-iteration.md`.
+
+**Gate before any write.** `penpot_file_guard` (asserts file **and** page — the
+plugin follows whatever file the Penpot UI has open), then `penpot_status_guard`
+with the planned writes: an **approved** board can change through a component or a
+token nobody wrote to. A project's `penpot-sync.config.json` may declare
+`readOnly: true` / `direction: pull` — that governs the **sync**, not an explicitly
+requested design act; say so in the audit and record `revn` before and after.
+
+**The measured plugin API (build 2.19). Each row replaces a belief that was on the
+board as fact:**
+
+| Belief held before | Measured |
+| --- | --- |
+| "board copy is not readable through the plugin — read it from `shape.name`" | `shape.characters` **reads and writes**: 53 text shapes read, 4 written and read back. `shape.text` and `shape.duplicate()` are still missing in this build. |
+| names as a copy source | Shape **names on this file are stale** — they carry text from unrelated shapes. A name-based read returns fiction: read `characters`, never the name. |
+| "take the mobile variant from the library list" | `penpot.library.local.components` returns **one record per variant group** (11 records for 39 members), so a breakpoint member is invisible there. Walk the container: `penpotUtils.findShapes(s => s.isVariantContainer && s.isVariantContainer())` -> `.variants.variantComponents()` -> select on `variantProps` -> `.instance()`. |
+| "an instance knows its component" | `instance.componentId` is **null** even when the link is intact; only `instance.component()` resolves it (to a `LibraryVariantComponent`, not a `LibraryComponent`). Prove the link, never infer it from the name. |
+| "apply the typography token and the shape is bound" | `applyToken(shape, ['typography'])` and `token.applyToShapes([shape])` **write the resolved values and record no binding** (three call variants tried, same token id). Bindings made in the Penpot UI do read back. **Property-level binds persist**: `fontSize`, `fontWeight`, `fontFamilies`, `letterSpacing`, `fill`. |
+| "line-height only needs the right token" | There is **no line-height `TokenProperty`** in this API: a line-height is either a literal on the shape or bound through the UI. Ask *why* a design value is unbound before calling it a design decision — the mechanical cause can be a missing property, not a deliberate choice. |
+| "swap the shape, and the board is done" | A variant instance is usually **not the size of the copy it replaces** (footer 390 x 557 -> 390 x 573). After the swap, re-read the deepest child bottom and `board.resize()` — otherwise the board silently clips the new content (13.4 px hung off the artboard). |
+
+**Recipe (this order, every step measured):**
+
+1. Guard: file + page + status.
+2. Read **both** boards at the same level (top-level children, bbox, `hidden`) before
+   descending, and export both (`penpot_export`) as the visual reference.
+3. Inventory text and binds on the target board (`findShapes(s => s.type === 'text')`
+   -> `characters`, `fontSize`, `tokens`) and diff them against the SOT board: copy,
+   roles, sizes. Shape counts per text are a fast lie-detector (11 texts where the
+   component has 14 means a pasted copy).
+4. Ask the library first (`penpot_component_inventory`): if the element already carries
+   a breakpoint axis with a full cross product, the correct mobile geometry is the
+   **variant**, never a redraw of the copy. A pasted copy is how a board drifts from
+   the library silently.
+5. Instance the variant, place it in the copy's slot, remove the copy, **re-fit the
+   board**.
+6. Write copy through `characters`, then re-flow the text box to its extent
+   (`h = lines x line-height`) so the card does not keep a stale height.
+7. Bind at the **property** level. If the role has no token, open the token task —
+   do not invent a rung, and never average the board and the code.
+8. Read back: export the unit and the board, then measure the **rendered site** at that
+   breakpoint (computed styles + boxes) and put both columns in the audit table. A
+   divergence that stays (a value the code states differently) is **named**, not
+   smoothed over.
 
 ## Spacing-Ladder: Variablen vor Literalen, optische Korrekturen einzeln
 
@@ -352,5 +420,8 @@ When the board and the browser render the same text differently:
 - [ ] Responsive: 1280 / 1440 / 1920 / 390 measured; sections grow; no overflow.
 - [ ] Console clean (known COOP notice excepted).
 - [ ] Shared components regression-checked.
+- [ ] Board writes, if any: guarded (file/page/status), named with `revn` before and
+      after, read back from an export, and paired with a site measurement at the
+      board's breakpoint.
 - [ ] Audit doc written (named discrepancies included); `tasks.md` updated.
 - [ ] One task = one commit = one push; sha recorded in `tasks.md`.
