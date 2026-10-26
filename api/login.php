@@ -43,8 +43,11 @@ if ($validator->fails()) {
     exit;
 }
 
-// Rate limiting - prevent brute force attacks
-$rateKey = 'login:' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+// Rate limiting - prevent brute force attacks. The key is the address the
+// request is attributed to (C37): REMOTE_ADDR, or the client behind a declared
+// proxy — keying by REMOTE_ADDR alone puts every visitor behind one proxy into
+// one bucket, so the first five failed attempts anywhere lock out everyone.
+$rateKey = 'login:' . RateLimiter::clientIp();
 if (!RateLimiter::attempt($rateKey, 5, 300)) {
     http_response_code(429);
     echo json_encode([

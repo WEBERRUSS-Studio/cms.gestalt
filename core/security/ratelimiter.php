@@ -47,7 +47,7 @@ class RateLimiter
     {
         self::$stats['total_requests']++;
 
-        $ip = self::getClientIp();
+        $ip = self::clientIp();
         $key = $ip . ':' . $endpoint;
 
         // Determine rate limit based on endpoint type
@@ -124,43 +124,131 @@ class RateLimiter
             'message' => 'Too many requests. Please try again later.',
             'rate_limit' => [
                 'endpoint' => $endpoint,
-                'retry_after' => self::resetTime(self::getClientIp() . ':' . $endpoint, $window),
+                'retry_after' => self::resetTime(self::clientIp() . ':' . $endpoint, $window),
             ],
         ]);
         exit;
     }
 
     /**
-     * Get the current client IP address.
+     * The address this request should be attributed to - the one door every
+     * rate-limit key in the product goes through.
      *
-     * Only trusts proxy headers when TRUSTED_PROXY is explicitly enabled.
-     * By default, uses REMOTE_ADDR to prevent IP spoofing via X-Forwarded-For.
+     * Default: REMOTE_ADDR, the peer of the PHP process. `X-Forwarded-For` is
+     * believed only when that peer is a proxy the site declared in
+     * `site/config.php` -> `security.trusted_proxies` (a list of addresses or
+     * CIDRs; empty = never believed). Then the chain is walked RIGHT to LEFT and
+     * the first entry that is not itself a declared proxy is the client: a proxy
+     * can only lie about hops to the left of itself, so the entry it appends is
+     * the only one worth reading, and everything after it is either another
+     * proxy we run or the client.
      *
-     * @return string The client IP address.
+     * Why not the previous shape (C37, 2026-10-26): with the boolean
+     * `TRUSTED_PROXY` defined, the code took the **leftmost** X-Forwarded-For
+     * entry - the one entry the client always controls - so the flag did not
+     * enable correct attribution, it let any request pick its own bucket and
+     * walk past the limit. Without the flag (the shipped state) every visitor
+     * behind one proxy shared a single bucket, because REMOTE_ADDR is the proxy:
+     * the login limit (`api/login.php`, 5 per 300 s) and the password gate
+     * (10 per 60 s) then lock out the whole site after a handful of attempts by
+     * unrelated people. The same shape in the presence relay
+     * (`ops/presence-ws-rs/src/main.rs`) already walks right to left.
+     *
+     * @return string The client address.
      */
-    private static function getClientIp(): string
+    public static function clientIp(): string
     {
-        // Only trust proxy headers when explicitly configured
-        // Otherwise attackers can spoof their IP via X-Forwarded-For headers
-        $trustProxy = defined('TRUSTED_PROXY') && TRUSTED_PROXY;
+        $remote = (string) ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
+        $trusted = self::trustedProxies();
 
-        if ($trustProxy) {
-            $headers = [
-                'HTTP_CF_CONNECTING_IP',    // Cloudflare
-                'HTTP_X_REAL_IP',           // Nginx
-                'HTTP_X_FORWARDED_FOR',     // Load balancer/proxy
-            ];
+        if ($trusted === [] || !self::ipInList($remote, $trusted)) {
+            return $remote;
+        }
 
-            foreach ($headers as $header) {
-                if (!empty($_SERVER[$header])) {
-                    // X-Forwarded-For can contain multiple IPs, take the first one
-                    $ips = explode(',', $_SERVER[$header]);
-                    return trim($ips[0]);
-                }
+        foreach (array_reverse(array_map('trim', explode(',', (string) ($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '')))) as $hop) {
+            if ($hop === '' || filter_var($hop, FILTER_VALIDATE_IP) === false) {
+                continue;   // not an address: a junk hop is not a client either
+            }
+            if (!self::ipInList($hop, $trusted)) {
+                return $hop;
             }
         }
 
-        return $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+        // Every hop is a proxy we declared: the peer is the honest answer.
+        return $remote;
+    }
+
+    /**
+     * Declared proxies from `security.trusted_proxies` (site config).
+     * A comma-separated string is accepted too, so one line in config works.
+     *
+     * @return list<string> addresses/CIDRs; empty means XFF is never believed
+     */
+    private static function trustedProxies(): array
+    {
+        $raw = function_exists('config') ? config('security.trusted_proxies', []) : [];
+        if (is_string($raw)) {
+            $raw = explode(',', $raw);
+        }
+        if (!is_array($raw)) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($raw as $entry) {
+            $entry = trim((string) $entry);
+            if ($entry !== '') {
+                $out[] = $entry;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Address match against a list of bare addresses and CIDRs, v4 and v6.
+     * No extension, no string-prefix tricks ("10.0.0.1" must not match
+     * "10.0.0.10").
+     */
+    private static function ipInList(string $ip, array $list): bool
+    {
+        $bin = inet_pton($ip);
+        if ($bin === false) {
+            return false;
+        }
+
+        foreach ($list as $entry) {
+            if (!str_contains($entry, '/')) {
+                $one = inet_pton($entry);
+                if ($one !== false && $one === $bin) {
+                    return true;
+                }
+                continue;
+            }
+
+            [$net, $bits] = explode('/', $entry, 2);
+            $netBin = inet_pton($net);
+            if ($netBin === false || strlen($netBin) !== strlen($bin)) {
+                continue;   // family mismatch: a v4 range never matches a v6 peer
+            }
+            $bits = (int) $bits;
+            if ($bits < 0 || $bits > strlen($netBin) * 8) {
+                continue;
+            }
+            $bytes = intdiv($bits, 8);
+            if ($bytes > 0 && substr($netBin, 0, $bytes) !== substr($bin, 0, $bytes)) {
+                continue;
+            }
+            $rest = $bits % 8;
+            if ($rest === 0) {
+                return true;
+            }
+            $mask = (0xFF << (8 - $rest)) & 0xFF;
+            if ((ord($netBin[$bytes]) & $mask) === (ord($bin[$bytes]) & $mask)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
