@@ -333,7 +333,11 @@ class Request
      */
     public function ip(): ?string
     {
-        return $_SERVER['REMOTE_ADDR'] ?? null;
+        // C37: one answer to "which client is this" in the product — the rate
+        // limiter's, so a log line and a rate-limit bucket can never name two
+        // different addresses for the same request. The null for a context
+        // without a peer (CLI, tests) stays: "no peer" is not "a peer".
+        return isset($_SERVER['REMOTE_ADDR']) ? RateLimiter::clientIp() : null;
     }
 
     /**
