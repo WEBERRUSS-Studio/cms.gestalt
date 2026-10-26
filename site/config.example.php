@@ -60,6 +60,22 @@ return [
         // 'public_key' => 'base64-ed25519-public-key',
     ],
 
+    'security' => [
+        // Which peers may speak for the client through `X-Forwarded-For`
+        // (RateLimiter::clientIp()). Empty — the default — means the header is
+        // never believed and REMOTE_ADDR is the client.
+        //
+        // Set it when PHP sits behind a proxy you operate, e.g. an nginx in the
+        // same docker network and a public hop in front of it:
+        //   'trusted_proxies' => ['172.16.0.0/12', '10.0.0.0/8'],
+        // Without it, every visitor behind that proxy shares ONE rate-limit
+        // bucket (login: 5 per 300 s) — one person's retries lock out the whole
+        // site. With a range that is too wide (a public network), any client can
+        // pick its own bucket by sending the header. Only addresses you control
+        // belong here; the chain is read right to left, skipping these.
+        'trusted_proxies' => [],
+    ],
+
     'cache' => [
         'enabled' => true,
         'ttl' => 3600,
