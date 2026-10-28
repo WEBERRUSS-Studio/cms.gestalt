@@ -1,9 +1,9 @@
 # CI image for gestalt — based on official PHP CLI, plus what the test suite needs.
 #
 # Build (context = repo root, so composer.json/lock are available):
-#   docker build -f ci/php-ci.Dockerfile -t gestalt/php-ci:8.2 .
+#   docker build -f ci/php-ci.Dockerfile -t gestalt/php-ci:8.4 .
 #
-# Used by the Gitea runner label:  php:docker://gestalt/php-ci:8.2
+# Used by the Gitea runner label: ci-php:docker://gestalt/php-ci:8.4
 # After a rebuild of this tag the runner picks it up on the next job — no
 # runner config change. Keep the tag: the label refers to it by name.
 #
@@ -27,7 +27,7 @@
 # `npm`/`npx` come along via symlinks (the workflow calls `npx jest --ci`).
 FROM node:22-bookworm AS node22
 
-FROM php:8.2-cli
+FROM php:8.4-cli
 
 COPY --from=node22 /usr/local/bin/node /usr/local/bin/node
 COPY --from=node22 /usr/local/lib/node_modules /usr/local/lib/node_modules
