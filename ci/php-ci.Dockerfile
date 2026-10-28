@@ -1,9 +1,21 @@
 # CI image for gestalt — based on official PHP CLI, plus what the test suite needs.
 #
 # Build (context = repo root, so composer.json/lock are available):
-#   docker build -f ci/php-ci.Dockerfile -t gestalt/php-ci:8.4 .
+#   docker build -f ci/php-ci.Dockerfile --build-arg PHP_VERSION=8.4 -t gestalt/php-ci:8.4 .
+#   docker build -f ci/php-ci.Dockerfile --build-arg PHP_VERSION=8.3 -t gestalt/php-ci:8.3 .
 #
-# Used by the Gitea runner label: ci-php:docker://gestalt/php-ci:8.4
+# Used by the Gitea runner labels:
+#   ci-php:docker://gestalt/php-ci:8.4       ordinary PHP checks (current baseline)
+#   ci-php-site:docker://gestalt/php-ci:8.3  weberruss.studio — production parity
+# One Dockerfile per PHP line on purpose: a second file would be a second
+# definition of the same toolchain, which is how the EOL-Node gate (see below)
+# stayed red-for-the-wrong-reason in one copy while the other was fixed.
+# The site gate pins 8.3 because the live site runs PHP 8.3.33 (nginx
+# `x-powered-by`, measured 2026-10-03 in weberruss.studio
+# docs/audits/2026-10-03-d94-page-performance.md) — the rule below about
+# testing an environment nobody uses applies to a live deployment too.
+# After a rebuild of a tag the runner picks it up on the next job — no
+# runner config change. Keep the tags: the labels refer to them by name.
 # After a rebuild of this tag the runner picks it up on the next job — no
 # runner config change. Keep the tag: the label refers to it by name.
 #
@@ -25,9 +37,11 @@
 # least run 253 while `npm test` was green on every dev machine. A gate that
 # tests an environment nobody uses reports the environment, not the code.
 # `npm`/`npx` come along via symlinks (the workflow calls `npx jest --ci`).
+# Global scope: an ARG used by a FROM must precede the first FROM.
+ARG PHP_VERSION=8.4
 FROM node:22-bookworm AS node22
 
-FROM php:8.4-cli
+FROM php:${PHP_VERSION}-cli
 
 COPY --from=node22 /usr/local/bin/node /usr/local/bin/node
 COPY --from=node22 /usr/local/lib/node_modules /usr/local/lib/node_modules
