@@ -115,7 +115,7 @@ php -d pcov.enabled=1 vendor/bin/phpunit \
 - The CI Docker image (`ci/php-ci.Dockerfile`) bakes `vendor/` into
   `/opt/cms-vendor` and ships pcov (disabled by default). **Rebuild the image
   whenever `composer.lock` changes:**
-  `docker build -f ci/php-ci.Dockerfile -t gestalt/php-ci:8.2 .`
+  `docker build -f ci/php-ci.Dockerfile -t gestalt/php-ci:8.4 .`
 - `coverage/` is gitignored.
 
 ## JavaScript tests (Jest)
