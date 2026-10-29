@@ -396,71 +396,187 @@ class Sanitizer
         return preg_match('/^[0-9]/', $sanitized) ? '_' . $sanitized : $sanitized;
     }
 
+    /** The SVG element namespace. Elements of any other namespace are not SVG. */
+    private const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
+
+    /** Attribute namespaces an SVG may use: itself, xlink, xml, and the xmlns declarations. */
+    private const SVG_ATTRIBUTE_NAMESPACES = [
+        'http://www.w3.org/2000/svg',
+        'http://www.w3.org/1999/xlink',
+        'http://www.w3.org/XML/1998/namespace',
+        'http://www.w3.org/2000/xmlns/',
+    ];
+
+    /**
+     * Elements that draw. Everything else is removed with its subtree — that is
+     * the whole rule, which is why the list is an allowlist and not a denylist:
+     * a denylist has to name every executable element that exists (script,
+     * handler, foreignObject, the SMIL animation set, audio, video, ...) and any
+     * element nobody thought of survives it.
+     */
+    private const SVG_ALLOWED_ELEMENTS = [
+        'svg', 'g', 'defs', 'symbol', 'use', 'switch', 'a', 'view', 'title', 'desc', 'metadata',
+        'path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'image', 'text', 'tspan',
+        'textPath', 'textArea', 'tref', 'altGlyph', 'altGlyphDef', 'altGlyphItem', 'glyphRef',
+        'clipPath', 'mask', 'pattern', 'marker', 'style',
+        'linearGradient', 'radialGradient', 'stop',
+        'filter', 'feBlend', 'feColorMatrix', 'feComponentTransfer', 'feFuncA', 'feFuncB', 'feFuncG',
+        'feFuncR', 'feComposite', 'feConvolveMatrix', 'feDiffuseLighting', 'feDisplacementMap',
+        'feDistantLight', 'feDropShadow', 'feFlood', 'feGaussianBlur', 'feImage', 'feMerge',
+        'feMergeNode', 'feMorphology', 'feOffset', 'fePointLight', 'feSpecularLighting', 'feSpotLight',
+        'feTile', 'feTurbulence',
+        'font', 'glyph', 'missing-glyph', 'hkern', 'vkern', 'font-face', 'font-face-src',
+        'font-face-uri', 'font-face-format', 'font-face-name',
+    ];
+
+    /** Attributes that carry a URL. */
+    private const SVG_URI_ATTRIBUTES = ['href', 'src'];
+
     /**
      * Sanitize an SVG file to prevent XSS attacks.
      *
-     * Strips dangerous elements and attributes from SVG content:
-     * - <script> tags
-     * - Event handler attributes (on*)
-     * - <foreignObject> (can embed HTML/JS)
-     * - <style> tags with CSS expressions
-     * - <iframe>, <object>, <embed> tags
+     * The SVG is parsed and rebuilt from the DOM: only known graphic elements
+     * remain, event-handler attributes and URL attributes with an executable
+     * scheme are dropped, and anything that is not well-formed XML is rejected.
      *
      * @param string $svg The raw SVG content.
      * @return string|null The sanitized SVG, or null if the content is invalid/dangerous.
      */
     public static function sanitizeSvg(string $svg): ?string
     {
-        // Must start with <svg tag
-        if (!preg_match('/^\s*<svg[\s>]/i', $svg)) {
+        // loadXML() throws on an empty source rather than reporting a parse error.
+        if ($svg === '') {
             return null;
         }
 
-        // Remove <script> tags and their content
-        $svg = preg_replace('/<script\b[^>]*>.*?<\/script>/is', '', $svg);
-        if ($svg === null) return null;
-
-        // Remove <foreignObject> tags and their content (can embed HTML/JS)
-        $svg = preg_replace('/<foreignObject\b[^>]*>.*?<\/foreignObject>/is', '', $svg);
-        if ($svg === null) return null;
-
-        // Remove <iframe>, <object>, <embed> tags
-        $svg = preg_replace('/<(iframe|object|embed)\b[^>]*>.*?<\/\1>/is', '', $svg);
-        if ($svg === null) return null;
-        $svg = preg_replace('/<(iframe|object|embed)\b[^>]*\/>/is', '', $svg);
-        if ($svg === null) return null;
-
-        // Remove <style> tags that contain dangerous CSS expressions
-        $svg = preg_replace_callback('/<style\b[^>]*>(.*?)<\/style>/is', function ($matches) {
-            $styleContent = $matches[1];
-            // Remove expressions like expression(), url(javascript:), etc.
-            $styleContent = preg_replace('/expression\s*\(/i', '', $styleContent);
-            $styleContent = preg_replace('/url\s*\(\s*[\'"]?javascript\s*:/i', '', $styleContent);
-            $styleContent = preg_replace('/url\s*\(\s*[\'"]?vbscript\s*:/i', '', $styleContent);
-            return '<style>' . $styleContent . '</style>';
-        }, $svg);
-        if ($svg === null) return null;
-
-        // Remove all event handler attributes (onclick, onerror, onload, etc.)
-        // This handles both single and double quotes, and unquoted values
-        $svg = preg_replace('/\s+on[a-zA-Z]+\s*=\s*(?:"[^"]*"|' . "'[^']*'" . '|[^\s>]*)/i', '', $svg);
-        if ($svg === null) return null;
-
-        // Remove javascript: and vbscript: URIs from href, src, xlink:href attributes
-        $svg = preg_replace('/((?:href|src|xlink:href)\s*=)\s*["\']?\s*javascript\s*:/i', '$1"#"', $svg);
-        if ($svg === null) return null;
-        $svg = preg_replace('/((?:href|src|xlink:href)\s*=)\s*["\']?\s*vbscript\s*:/i', '$1"#"', $svg);
-        if ($svg === null) return null;
-
-        // Remove xlink namespace that could be abused for XSS in older SVG
-        $svg = preg_replace('/\s+xlink\:href\s*=/', ' xlink:href=', $svg);
-        if ($svg === null) return null;
-
-        // Validate that the result still looks like a valid SVG
-        if (!preg_match('/<svg\b/i', $svg)) {
+        // Entity declarations are the XXE / entity-expansion entry point.
+        if (stripos($svg, '<!ENTITY') !== false) {
             return null;
         }
 
-        return $svg;
+        $dom = new \DOMDocument();
+        $previous = libxml_use_internal_errors(true);
+        $parsed = $dom->loadXML($svg, LIBXML_NONET | LIBXML_COMPACT);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+
+        // Malformed markup is rejected, not rewritten. An unterminated <script>
+        // is precisely what a text-based cleaner cannot see: the browser closes the
+        // element at the end of the file and runs the content.
+        if ($parsed === false) {
+            return null;
+        }
+
+        // The root element decides, not the leading bytes: a prolog, a comment or
+        // an SVG DTD before <svg> is normal in an exporter's output (the old byte
+        // gate rejected them and with them every Inkscape/Illustrator upload).
+        $root = $dom->documentElement;
+        if ($root === null || strtolower($root->localName) !== 'svg') {
+            return null;
+        }
+
+        // Anything beside the root is not drawn: prolog, comment, doctype, and a
+        // stylesheet instruction would make the browser fetch what we never read.
+        foreach (iterator_to_array($dom->childNodes) as $node) {
+            if ($node !== $root && !($node instanceof \DOMElement)) {
+                $dom->removeChild($node);
+            }
+        }
+
+        self::sanitizeSvgAttributes($root);
+        self::sanitizeSvgElement($root);
+
+        $xml = $dom->saveXML();
+        if ($xml === false) {
+            return null;
+        }
+
+        // Store the root element onwards, without the prolog saveXML() adds — the
+        // shape the endpoint always stored, so the file survives an re-upload.
+        $start = strpos($xml, '<' . $root->nodeName);
+        return $start === false ? null : substr($xml, $start);
+    }
+
+    /**
+     * Remove disallowed elements from an SVG subtree, depth-first.
+     */
+    private static function sanitizeSvgElement(\DOMElement $element): void
+    {
+        $children = [];
+        foreach ($element->childNodes as $child) {
+            if ($child instanceof \DOMElement) {
+                $children[] = $child;
+            }
+        }
+
+        foreach ($children as $child) {
+            $namespace = $child->namespaceURI;
+            $isSvgNamespace = $namespace === null || $namespace === self::SVG_NAMESPACE;
+
+            if (!$isSvgNamespace || !in_array($child->localName, self::SVG_ALLOWED_ELEMENTS, true)) {
+                $element->removeChild($child);
+                continue;
+            }
+
+            self::sanitizeSvgAttributes($child);
+            if ($child->localName === 'style') {
+                self::sanitizeSvgStyleText($child);
+            }
+            self::sanitizeSvgElement($child);
+        }
+    }
+
+    /**
+     * Drop event-handler attributes, foreign-namespace attributes, and URL
+     * attributes whose scheme can execute or load a document.
+     */
+    private static function sanitizeSvgAttributes(\DOMElement $element): void
+    {
+        $remove = [];
+
+        foreach ($element->attributes as $attribute) {
+            $namespace = $attribute->namespaceURI;
+            $name = strtolower($attribute->localName);
+
+            if ($namespace !== null && !in_array($namespace, self::SVG_ATTRIBUTE_NAMESPACES, true)) {
+                $remove[] = $attribute->nodeName;
+                continue;
+            }
+
+            if (str_starts_with($name, 'on')) {
+                $remove[] = $attribute->nodeName;
+                continue;
+            }
+
+            if (in_array($name, self::SVG_URI_ATTRIBUTES, true)) {
+                // The URL parser drops control characters and whitespace before it
+                // reads the scheme, so "java\tscript:" is javascript: to the browser.
+                $value = (string) preg_replace('/[\x00-\x20]+/', '', (string) $attribute->nodeValue);
+                if (preg_match('/^(?!https?:|data:image\/)[a-z][a-z0-9+.-]*:/i', $value)) {
+                    $remove[] = $attribute->nodeName;
+                }
+            }
+        }
+
+        foreach ($remove as $name) {
+            $element->removeAttribute($name);
+        }
+    }
+
+    /**
+     * Strip the CSS constructs that turn a stylesheet into script or a fetch.
+     */
+    private static function sanitizeSvgStyleText(\DOMElement $style): void
+    {
+        foreach ($style->childNodes as $child) {
+            if (!($child instanceof \DOMText)) {
+                continue;
+            }
+            $child->nodeValue = preg_replace(
+                ['/expression\s*\(/i', '/@import\b/i', '/url\s*\(\s*[\'"]?\s*(?:javascript|vbscript)\s*:/i'],
+                '',
+                (string) $child->nodeValue
+            );
+        }
     }
 }
