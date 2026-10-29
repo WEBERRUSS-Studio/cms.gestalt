@@ -89,6 +89,152 @@ class SanitizerTest extends TestCase
         $this->assertNull($result);
     }
 
+    // Defect (measured 2026-10-29 on main@262e71f): every element-removal rule
+    // needed a CLOSING tag, so a script element without one survived and was
+    // written to uploads/, which the server serves inline with no CSP. The rule
+    // is structural now: the SVG is parsed, only graphic elements remain.
+
+    public function testSanitizeSvgRejectsUnclosedScriptElement(): void
+    {
+        $result = Sanitizer::sanitizeSvg('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</svg>');
+        // Not well-formed XML: rejected outright, never written to disk.
+        $this->assertNull($result);
+    }
+
+    public function testSanitizeSvgRejectsScriptElementWithoutClosingAngle(): void
+    {
+        $result = Sanitizer::sanitizeSvg(
+            '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)<!--</svg>--></svg>'
+        );
+        $this->assertNull($result);
+    }
+
+    public function testSanitizeSvgRemovesSelfClosingScriptElement(): void
+    {
+        // Well-formed, needs no closing tag: SVG 1.1 loads the external script.
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">'
+             . '<script xlink:href="https://evil.example/x.js"/></svg>';
+        $result = Sanitizer::sanitizeSvg($svg);
+        $this->assertNotNull($result);
+        $this->assertStringNotContainsString('script', $result);
+        $this->assertStringNotContainsString('evil.example', $result);
+    }
+
+    public function testSanitizeSvgRemovesXmlEventsHandlerElement(): void
+    {
+        // <handler> carries inline script through the XML Events namespace.
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg">'
+             . '<handler xmlns:ev="http://www.w3.org/2001/xml-events" event="load">alert(1)</handler></svg>';
+        $result = Sanitizer::sanitizeSvg($svg);
+        $this->assertNotNull($result);
+        $this->assertStringNotContainsString('handler', $result);
+        $this->assertStringNotContainsString('alert', $result);
+    }
+
+    public function testSanitizeSvgRemovesSmilAnimationEventInjection(): void
+    {
+        // SMIL writes the event handler at render time, so no static on* regex
+        // ever sees it in the file.
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg"><circle cx="5" cy="5" r="4">'
+             . '<set attributeName="onload" to="alert(1)"/></circle></svg>';
+        $result = Sanitizer::sanitizeSvg($svg);
+        $this->assertNotNull($result);
+        $this->assertStringNotContainsString('onload', $result);
+        $this->assertStringNotContainsString('<set', $result);
+    }
+
+    public function testSanitizeSvgRejectsEntityDeclarations(): void
+    {
+        // Entity declarations are the XXE / entity-expansion entry point.
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg">'
+             . '<!DOCTYPE svg [<!ENTITY x "injected">]><text>&x;</text></svg>';
+        $this->assertNull(Sanitizer::sanitizeSvg($svg));
+    }
+
+    public function testSanitizeSvgKeepsDataImageAndExternalLink(): void
+    {
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">'
+             . '<image xlink:href="data:image/png;base64,AAA=" width="4" height="4"/>'
+             . '<a href="https://example.com">go</a></svg>';
+        $result = Sanitizer::sanitizeSvg($svg);
+        $this->assertNotNull($result);
+        $this->assertStringContainsString('data:image/png;base64,AAA=', $result);
+        $this->assertStringContainsString('https://example.com', $result);
+    }
+
+    public function testSanitizeSvgAcceptsExporterPrologAndDtd(): void
+    {
+        // What an exporter writes (prolog, comment, SVG DTD) is not a threat, and
+        // the old byte gate rejected it — every Inkscape upload with it.
+        $svg = '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
+             . '<!-- Created with Inkscape -->' . "\n"
+             . '<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" '
+             . '"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">' . "\n"
+             . '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0L1 1"/></svg>';
+        $result = Sanitizer::sanitizeSvg($svg);
+        $this->assertNotNull($result);
+        $this->assertStringStartsWith('<svg', $result);
+        $this->assertStringNotContainsString('DOCTYPE', $result);
+        $this->assertStringNotContainsString('Inkscape', $result);
+        $this->assertStringContainsString('<path', $result);
+        // The stored file must pass the sanitizer again (upload of a download).
+        $this->assertSame($result, Sanitizer::sanitizeSvg($result));
+    }
+
+    public function testSanitizeSvgRejectsPathologicallyNestedMarkup(): void
+    {
+        // The DOM walk recurses, so a nested bomb is the one shape that could
+        // bring the process down. libxml refuses it first (measured: loadXML fails
+        // from about 2 000 levels), which pins that it stays a rejection, not a 500.
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg">'
+             . str_repeat('<g>', 20000) . '<rect width="1" height="1"/>'
+             . str_repeat('</g>', 20000) . '</svg>';
+        $this->assertNull(Sanitizer::sanitizeSvg($svg));
+    }
+
+    public function testSanitizeSvgRejectsXmlThatIsNotAnSvg(): void
+    {
+        $this->assertNull(Sanitizer::sanitizeSvg('<?xml version="1.0"?><html><body>x</body></html>'));
+    }
+
+    public function testSanitizeSvgPreservesRealWorldDesignSvg(): void
+    {
+        // The allowlist must not cost designers their exports: every element a
+        // Penpot/Figma SVG uses stays in place.
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+             . 'viewBox="0 0 100 100" width="100" height="100">'
+             . '<title>T</title><desc>D</desc>'
+             . '<defs><linearGradient id="g"><stop offset="0" stop-color="#fff"/></linearGradient>'
+             . '<clipPath id="c"><rect width="10" height="10"/></clipPath>'
+             . '<mask id="m"><rect width="10" height="10"/></mask>'
+             . '<marker id="k"><path d="M0 0"/></marker>'
+             . '<pattern id="p"><circle r="1"/></pattern>'
+             . '<filter id="f"><feGaussianBlur stdDeviation="1"/><feOffset dx="1"/>'
+             . '<feFlood flood-color="#000"/><feComposite operator="over"/><feMerge><feMergeNode/></feMerge></filter>'
+             . '<symbol id="s"><use xlink:href="#s"/></symbol></defs>'
+             . '<g clip-path="url(#c)" filter="url(#f)">'
+             . '<rect width="10" height="10" fill="url(#g)"/><circle r="1"/><ellipse rx="1" ry="1"/>'
+             . '<line x1="0" y1="0" x2="1" y2="1"/><polyline points="0,0 1,1"/><polygon points="0,0 1,1"/>'
+             . '<path d="M0 0L1 1" stroke-dasharray="2 2"/>'
+             . '<text x="0" y="0"><tspan>a</tspan><textPath href="#p">b</textPath></text>'
+             . '<switch><text>fallback</text></switch>'
+             . '<foreignObject width="1" height="1"><div/></foreignObject>'
+             . '</g></svg>';
+        $result = Sanitizer::sanitizeSvg($svg);
+        $this->assertNotNull($result);
+        foreach (['title', 'desc', 'defs', 'linearGradient', 'stop', 'clipPath', 'mask', 'marker', 'pattern',
+                  'filter', 'feGaussianBlur', 'feOffset', 'feFlood', 'feComposite', 'feMerge', 'feMergeNode',
+                  'symbol', 'use', 'g', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'path',
+                  'text', 'tspan', 'textPath', 'switch'] as $element) {
+            $this->assertStringContainsString('<' . $element, $result, $element . ' must survive');
+        }
+        $this->assertStringContainsString('url(#g)', $result);
+        $this->assertStringContainsString('stroke-dasharray="2 2"', $result);
+        // foreignObject is the HTML/JS embedding vector — subtree gone.
+        $this->assertStringNotContainsString('foreignObject', $result);
+        $this->assertStringNotContainsString('<div', $result);
+    }
+
     // ========================
     // Test: Str::markdown() XSS protection
     // ========================
