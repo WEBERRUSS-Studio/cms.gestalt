@@ -220,6 +220,35 @@ class ApiTokenManagerTest extends TestCase
         $this->assertSame([], ApiTokenManager::getUserTokens('nobody'));
     }
 
+    /**
+     * The panel's transport (panel/js/api.js, E32) posts every non-scalar as a
+     * JSON string in FormData, so a permission list reaches the endpoint as
+     * '["page.view"]'. Decoding it is what made the token modal work again -
+     * since d3db1ff (2026-10-04) every creation answered "Invalid permission
+     * name", the default '*' included.
+     */
+    public function testParsePermissionsDecodesThePanelJsonTransport(): void
+    {
+        $this->assertSame(['page.view'], ApiTokenManager::parsePermissions('["page.view"]'));
+        $this->assertSame(['*'], ApiTokenManager::parsePermissions('["*"]'));
+    }
+
+    public function testParsePermissionsKeepsThePlainFormAndJsonBodyShapes(): void
+    {
+        // JSON body (curl, API clients): already an array.
+        $this->assertSame(['page.view', 'page.edit'], ApiTokenManager::parsePermissions(['page.view', 'page.edit']));
+        // Plain form post / curl -d: comma separated string.
+        $this->assertSame(['page.view', 'page.edit'], ApiTokenManager::parsePermissions('page.view, page.edit'));
+        $this->assertSame(['*'], ApiTokenManager::parsePermissions('*'));
+    }
+
+    public function testParsePermissionsOfNothingIsAnEmptyList(): void
+    {
+        $this->assertSame([], ApiTokenManager::parsePermissions(''));
+        $this->assertSame([], ApiTokenManager::parsePermissions(null));
+        $this->assertSame([], ApiTokenManager::parsePermissions([]));
+    }
+
     public function testCreateAndRotateDispatchEvents(): void
     {
         $dispatched = [];
