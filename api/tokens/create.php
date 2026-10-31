@@ -55,11 +55,11 @@ if ($name === '') {
     exit;
 }
 
-$permissions = $request->post('permissions', ['*']);
-if (is_string($permissions)) {
-    $permissions = array_filter(array_map('trim', explode(',', $permissions)));
-}
-if (!is_array($permissions) || $permissions === []) {
+// The permission list arrives as an array (JSON body) or as a JSON string
+// (the panel's FormData transport, panel/js/api.js E32). Parsing it here is
+// what makes the token modal work at all - see ApiTokenManager::parsePermissions().
+$permissions = ApiTokenManager::parsePermissions($request->post('permissions', ['*']));
+if ($permissions === []) {
     $permissions = ['*'];
 }
 
