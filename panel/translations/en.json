@@ -622,6 +622,7 @@
     "plugin.status_inactive": "Inactive",
     "plugin.status_incompatible": "Incompatible",
     "plugin.settings_label": "Settings",
+    "plugin.more_label": "More",
     "plugin.action_activate": "Activate",
     "plugin.action_deactivate": "Deactivate",
     "plugin.action_delete": "Delete",
