@@ -1,0 +1,137 @@
+<?php
+
+declare(strict_types=1);
+
+namespace gestalt\tests\api;
+
+use PHPUnit\Framework\TestCase;
+
+/**
+ * C41 — an uncaught Throwable must leave a trace, not only an answer.
+ *
+ * api/bootstrap.php turns every uncaught Error/Throwable into
+ * 500 {"success":false,"message":"An internal error occurred."} and called
+ * error_log() **only in its headers_sent() branch**. The normal case is headers
+ * NOT sent, so the handler answered and stayed silent. Measured in the
+ * weberruss.studio snapshot (docs/audits/2026-10-30-b29-rss-panel-500.md § 3):
+ * one plugin settings door answered 500 for eight commits with an empty
+ * `.logs/`, and the cause was only reachable by flipping `site.debug` on — a
+ * production-no-touch decision, not a debugging step. The error handler and the
+ * shutdown handler in the same file already log unconditionally; this handler
+ * was the outlier.
+ *
+ * The severity policy stays intact: with DEBUG off the body keeps the generic
+ * message, and the detail (message + file + line) goes to the log only.
+ */
+final class UncaughtThrowableLogsTest extends TestCase
+{
+    private const BOOTSTRAP = __DIR__ . '/../../api/bootstrap.php';
+
+    /** Canary message: it must appear in the log line and never in the body. */
+    private const CANARY = 'c41-uncaught-canary-8f2a';
+
+    /** Scratch instance for the subprocess run, removed in tearDown. */
+    private string $scratch = '';
+
+    protected function tearDown(): void
+    {
+        if ($this->scratch !== '' && is_dir($this->scratch)) {
+            foreach (glob($this->scratch . '/*') ?: [] as $file) {
+                @unlink((string) $file);
+            }
+            @rmdir($this->scratch);
+        }
+        parent::tearDown();
+    }
+
+    /**
+     * The pin for the defect itself: the log call may not hide in the
+     * headers_sent() else-branch (the C22 source-order tripwire pattern).
+     */
+    public function testTheHandlerLogsBeforeItAnswers(): void
+    {
+        $handler = $this->handlerExpression();
+
+        $logAt = strpos($handler, 'error_log(');
+        $this->assertNotFalse($logAt, 'the exception handler must log at all');
+
+        $guardAt = strpos($handler, 'headers_sent(');
+        $this->assertNotFalse($guardAt, 'the handler must keep its headers_sent() guard');
+        $this->assertLessThan(
+            $guardAt,
+            $logAt,
+            'the log must sit before the headers_sent() guard, not in its else-branch: '
+                . 'headers-not-sent is the normal case and was the silent one (C41)'
+        );
+    }
+
+    public function testTheGenericBodyStillStaysGeneric(): void
+    {
+        // Logging must not become disclosure: the detail moves to the log, the
+        // non-debug body keeps its generic message.
+        $this->assertStringContainsString("'An internal error occurred.'", $this->handlerExpression());
+    }
+
+    /**
+     * Behaviour, not shape: run the shipped handler in a child PHP process with
+     * an uncaught Throwable and read what both sinks got — stdout (the answer)
+     * and the error log (the trace).
+     */
+    public function testAnUncaughtThrowableLogsMessageFileAndLineAndStillAnswers(): void
+    {
+        $this->scratch = sys_get_temp_dir() . '/c41-' . bin2hex(random_bytes(6));
+        mkdir($this->scratch, 0777, true);
+        $log = $this->scratch . '/error.log';
+        $fixture = $this->scratch . '/endpoint.php';
+
+        // ob_start() keeps headers unsent in the child, which is the branch the
+        // defect lived in. DEBUG is not defined, which is the production state.
+        file_put_contents($fixture, implode("\n", [
+            '<?php',
+            '// The handler api/bootstrap.php ships, taken from that file verbatim.',
+            "ini_set('error_log', " . var_export($log, true) . ');',
+            'ob_start();',
+            'set_exception_handler(' . $this->handlerExpression() . ');',
+            'throw new \RuntimeException(' . var_export(self::CANARY, true) . ');',
+        ]));
+
+        $body = (string) shell_exec(
+            escapeshellarg(PHP_BINARY) . ' -d display_errors=0 ' . escapeshellarg($fixture) . ' 2>/dev/null'
+        );
+        $trace = is_file($log) ? (string) file_get_contents($log) : '';
+
+        // 1. the trace exists and names message, file and line
+        $this->assertStringContainsString('[UNCAUGHT EXCEPTION]', $trace, 'an uncaught Throwable left no log line (C41)');
+        $this->assertStringContainsString(self::CANARY, $trace, 'the log line must carry the message');
+        $this->assertStringContainsString('endpoint.php on line', $trace, 'the log line must carry file and line');
+
+        // 2. the answer is unchanged, and it does not leak the message
+        $this->assertStringContainsString('An internal error occurred.', $body, 'the handler must still answer the generic 500 body');
+        $this->assertStringNotContainsString(self::CANARY, $body, 'the message must stay out of a non-debug response');
+    }
+
+    /**
+     * The `set_exception_handler(...)` callback expression, verbatim from
+     * api/bootstrap.php, so the tests above run against the shipped handler
+     * rather than against a copy of it.
+     */
+    private function handlerExpression(): string
+    {
+        $source = (string) file_get_contents(self::BOOTSTRAP);
+        $open = 'set_exception_handler(';
+        $this->assertSame(1, substr_count($source, $open), 'expected exactly one exception handler in api/bootstrap.php');
+
+        $start = (int) strpos($source, $open) + strlen($open);
+        $rest = substr($source, $start);
+        // The handler is the last statement of the file; its own closing "});"
+        // sits at column 0, every line of its body is indented. The "}" of that
+        // closing belongs to the expression, the ");" is added by the caller.
+        $end = strpos($rest, "\n});");
+        $this->assertNotFalse($end, 'the exception handler does not close in the shape this test reads');
+
+        $expr = rtrim((string) substr($rest, 0, $end + 2));
+        $this->assertStringEndsWith('}', $expr, 'the extracted handler must be one complete closure');
+
+        return $expr;
+    }
+}
