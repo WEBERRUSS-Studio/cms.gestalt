@@ -4,6 +4,7 @@
 
 - **Iron Loop (Runtime):** laut fehlern, nie leise halbschreiben. **Alle Datei-Writer atomar** (Temp-File + Rename, `FileUtil`) — ein abgebrochener Write darf kein Content-File beschädigen.
 - **Error Handling:** try/catch an API-Grenzen → strukturierte JSON-Fehlerantwort; Kontext in `.logs/YYYY-MM.log`. Keine ungefangenen Exceptions an den User.
+- **Log before answering, in every branch:** a global handler logs message + file + line *before* it answers, whether or not headers were sent. A generic 500 that leaves no line in `.logs/` is a defect, not a clean error response — the caller is protected from the detail, but then nobody is (C41: one door stayed closed for eight commits because the log call sat in the `headers_sent()` else-branch; pinned by `tests/api/UncaughtThrowableLogsTest.php`).
 - **Config-Killswitches** für alle externen/wahlpflichtigen Features: `update.enabled`, `marketplace_enabled`, `cache.enabled`.
 
 ## Efficiency
