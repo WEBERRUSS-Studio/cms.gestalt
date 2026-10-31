@@ -284,7 +284,7 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
     </script>
     <script nonce="<?= $nonce ?>" src="assets/lucide.min.js?v=<?= filemtime(__DIR__ . '/assets/lucide.min.js') ?>"></script>
     <script nonce="<?= $nonce ?>" src="js/marked.min.js?v=<?= filemtime(__DIR__ . '/js/marked.min.js') ?>"></script>
-    <?php foreach (['api', 'i18n', 'store', 'router', 'icons', 'theme', 'app'] as $js): ?>
+    <?php foreach (['csrf', 'api', 'i18n', 'store', 'router', 'icons', 'theme', 'app'] as $js): ?>
     <script nonce="<?= $nonce ?>" src="js/<?= $js ?>.js?v=<?= filemtime(__DIR__ . '/js/' . $js . '.js') ?>"></script>
     <?php endforeach; ?>
     <?php foreach (glob(__DIR__ . '/js/components/*.js') as $component): ?>

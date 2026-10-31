@@ -400,3 +400,90 @@ describe("ApiClient", () => {
 		expect(formDataEntries.some(([k]) => k === "entryId")).toBe(true);
 	});
 });
+
+// ========================
+// Test: CSRF token hand-out (C40)
+//
+// Csrf::require() answers every write with the next token in X-CSRF-Token, so the
+// client adopts it instead of burning a refresh round trip, and a 419 replays with
+// the token that answer carried. weberruss.studio board rows T24 + B27 measured
+// what a page pays when it has to re-implement this itself.
+// ========================
+
+function http(status, { token = null, body = { success: true } } = {}) {
+	return {
+		ok: status >= 200 && status < 300,
+		status,
+		headers: { get: (name) => (name === "X-CSRF-Token" ? token : null) },
+		text: () => Promise.resolve(JSON.stringify(body)),
+	};
+}
+
+describe("with the core token hand-out (C40)", () => {
+	let handout;
+	let meta;
+
+	beforeEach(() => {
+		handout = new ApiClient();
+		meta = { content: "t1" };
+		global.document.querySelector = jest.fn((selector) =>
+			selector === 'meta[name="csrf-token"]' ? meta : null,
+		);
+		global.fetch.mockReset();
+	});
+
+	test("setCsrfToken stores in the meta tag and ignores an empty answer", () => {
+		handout.setCsrfToken("t2");
+		expect(meta.content).toBe("t2");
+		handout.setCsrfToken("");
+		expect(meta.content).toBe("t2");
+	});
+
+	test("a mutation adopts the token the answer carries and skips the refresh call", async () => {
+		global.fetch.mockResolvedValueOnce(http(200, { token: "t2" }));
+
+		await handout.post("/api/test", { title: "x" });
+
+		expect(meta.content).toBe("t2");
+		expect(global.fetch).toHaveBeenCalledTimes(1);
+	});
+
+	test("the next mutation sends the adopted token", async () => {
+		global.fetch
+			.mockResolvedValueOnce(http(200, { token: "t2" }))
+			.mockResolvedValueOnce(http(200, { token: "t3" }));
+
+		await handout.post("/api/test", { title: "x" });
+		await handout.post("/api/test", { title: "y" });
+
+		expect(global.fetch.mock.calls[1][1].headers["X-CSRF-Token"]).toBe("t2");
+	});
+
+	test("a 419 replays once with the token that answer carried, without the refresh endpoint", async () => {
+		global.fetch
+			.mockResolvedValueOnce(http(419, { token: "t2", body: { success: false } }))
+			.mockResolvedValueOnce(http(200, { token: "t3" }));
+
+		await handout.post("/api/test", { title: "x" });
+
+		expect(global.fetch).toHaveBeenCalledTimes(2);
+		expect(global.fetch.mock.calls[0][0]).not.toContain("/api/csrf-token.php");
+		expect(global.fetch.mock.calls[1][0]).not.toContain("/api/csrf-token.php");
+		expect(global.fetch.mock.calls[1][1].headers["X-CSRF-Token"]).toBe("t2");
+	});
+
+	test("an endpoint that carries no token still falls back to the refresh endpoint", async () => {
+		global.fetch
+			.mockResolvedValueOnce(http(200))
+			.mockResolvedValueOnce({
+				ok: true,
+				status: 200,
+				json: () => Promise.resolve({ success: true, token: "t2" }),
+			});
+
+		await handout.post("/api/test", { title: "x" });
+
+		expect(global.fetch).toHaveBeenCalledTimes(2);
+		expect(global.fetch.mock.calls[1][0]).toContain("/api/csrf-token.php");
+	});
+});
