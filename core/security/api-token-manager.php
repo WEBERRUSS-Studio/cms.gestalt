@@ -254,6 +254,38 @@ class ApiTokenManager
 
     // ── Validation helpers ────────────────────────────────
 
+    /**
+     * Normalize permission input from any transport into a name list.
+     *
+     * Three shapes reach an endpoint: a real array (JSON body), a JSON array
+     * string (the panel's transport - panel/js/api.js E32 stringifies every
+     * non-scalar into FormData, so the token modal posts '["page.view"]'), and
+     * a comma-separated string (plain form post, curl). A string that is not
+     * valid JSON falls back to the comma form, so a single `page.view` keeps
+     * working. Decoding the JSON shape is the house pattern for array-valued
+     * fields (api/locales/index.php, api/entries/update.php).
+     *
+     * @return array<int, mixed>
+     */
+    public static function parsePermissions(mixed $input): array
+    {
+        if (is_array($input)) {
+            return array_values($input);
+        }
+        if (!is_string($input) || trim($input) === '') {
+            return [];
+        }
+        $decoded = json_decode($input, true);
+        if (is_array($decoded)) {
+            return array_values($decoded);
+        }
+
+        return array_values(array_filter(
+            array_map('trim', explode(',', $input)),
+            static fn (string $permission): bool => $permission !== ''
+        ));
+    }
+
     private static function assertValidName(string $name): void
     {
         $length = function_exists('mb_strlen') ? mb_strlen($name) : strlen($name);
