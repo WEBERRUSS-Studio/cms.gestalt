@@ -178,6 +178,12 @@ class Headers
         // data: is required for inline icon fonts (e.g. swiper-icons ships its
         // font as a data: URI); data: carries no exfiltratable origin.
         $policy .= "font-src 'self' fonts.gstatic.com data:; ";
+        // blob: is required for media the page builds itself in memory: MSE (the
+        // only path to HLS in Chrome/Firefox) hands the <video> a blob: URL, and
+        // with no media-src that falls back to default-src 'self' and is refused
+        // (weberruss.studio C32). blob: names no network origin and no
+        // exfiltration target - only objects this origin created.
+        $policy .= "media-src 'self' blob:; ";
         $policy .= "connect-src 'self'; ";
         $policy .= "frame-ancestors 'self'; ";
         $policy .= "object-src 'none'; ";
