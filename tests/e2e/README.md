@@ -44,6 +44,14 @@ role accounts, deterministic passwords) and seeds fixture content, then serves
 that copy with `php -S` through `tests/e2e/lib/server-router.php`. **The dev
 installation is never touched** — no test can lose real content.
 
+The copy carries **the checkout's own content**, so `lib/content.js` seeds the
+pages and collections the specs read (creating a missing collection through
+`/api/collections/create.php` + `/api/blueprints/update.php`). A spec that
+names a demo page or collection instead runs only in this repository and dies
+in a project checkout — measured in `weberruss.studio`, where the global setup
+failed on `team` and no spec ran at all (C31/O52, note
+`.agents/notes/e2e-seed-owns-its-fixture-content.md`).
+
 - `server-router.php` mimics Apache: every URL maps to a real `.php` file. The
   project's own `router.php` cannot be used here because it delegates any path
   inside a folder that has an `index.php` to that file, which would answer
