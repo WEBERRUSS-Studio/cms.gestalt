@@ -7668,8 +7668,10 @@ display: none;
 }
 
 /* The whole card is a toggle for its settings — only cards that actually
-   have a settings page get the affordance. */
-.plugin-card.has-settings {
+   have a settings page get the affordance. has-more (C35) is the card that
+   opens for its own full description instead. */
+.plugin-card.has-settings,
+.plugin-card.has-more {
 	cursor: pointer;
 }
 
@@ -7739,6 +7741,28 @@ display: none;
 	   (7 Karten × 3-4 Zeilen Fluss = schwer scannbar). 720px = gleiches Mass
 	   wie .plugin-settings. */
 	max-width: 720px;
+}
+
+/* C35: collapsed cards show the one-sentence teaser only. Measured 2026-10-31
+   (panel 1440px, 720px measure, line-height 19.5px): the descriptions shipped
+   here run 145-286 characters = 3-4 rendered lines per card, eleven cards = 38
+   description lines, so the list could not be scanned. The full text
+   (.plugin-description-more, the text after the first sentence) appears when
+   the card is open; the 2-line clamp is the ceiling for a first sentence that
+   runs longer than two lines. Only a card that can open clamps — a card with no
+   toggle must stay fully readable (same house clamp as
+   .blueprint-field-card .field-label-text). */
+.plugin-card.has-settings:not(.is-open) .plugin-description,
+.plugin-card.has-more:not(.is-open) .plugin-description {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow: hidden;
+}
+
+.plugin-card.has-settings:not(.is-open) .plugin-description-more,
+.plugin-card.has-more:not(.is-open) .plugin-description-more {
+	display: none;
 }
 
 .plugin-meta {

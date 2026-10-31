@@ -11216,12 +11216,14 @@ ${renderPageDeleteTranslationButton(page)}
 	function togglePluginCard(card) {
 		const slot = card?.querySelector(".plugin-settings");
 		const btn = card?.querySelector(".plugin-toggle");
-		if (!slot) return;
+		// C35: a card can also open for its own full description - such a card has
+		// no settings slot, so only the open class and the aria state are needed.
+		if (!card) return;
 		const open = card.classList.toggle("is-open");
 		btn?.setAttribute("aria-expanded", String(open));
-		slot.hidden = !open;
+		if (slot) slot.hidden = !open;
 		// Cards without a settingsUrl render their content inline (settings page).
-		if (open && slot.dataset.settingsUrl && slot.dataset.loaded !== "1") {
+		if (open && slot?.dataset.settingsUrl && slot.dataset.loaded !== "1") {
 			slot.innerHTML = '<div class="pf-loading">Loading settings…</div>';
 			loadPluginSettings(slot, slot.dataset.settingsUrl)
 				.catch((err) => {
@@ -11234,7 +11236,9 @@ ${renderPageDeleteTranslationButton(page)}
 	function bindPluginCardToggles() {
 		const interactive =
 			"button, a, input, select, textarea, label, form, summary, pre, code, [data-action]";
-		contentArea.querySelectorAll(".plugin-card.has-settings").forEach((card) => {
+		contentArea
+			.querySelectorAll(".plugin-card.has-settings, .plugin-card.has-more")
+			.forEach((card) => {
 			card.addEventListener("click", (e) => {
 				if (e.target.closest(interactive)) return;
 				// Clicks inside the settings body work on settings, never toggle
@@ -11286,6 +11290,31 @@ ${renderPageDeleteTranslationButton(page)}
 			slot.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
 		}
 	});
+
+	/**
+	 * C35: split a plugin description into the one-sentence teaser the collapsed
+	 * card shows and the rest that only the open card shows.
+	 *
+	 * Measured 2026-10-31 (panel at 1440 px, 720 px reading measure, line-height
+	 * 19.5 px): the descriptions this installation ships run 145-286 characters,
+	 * which renders as 3-4 lines per card; eleven cards made 38 description lines,
+	 * so the list could not be scanned. The sentence boundary keeps the teaser
+	 * readable, the 2-line clamp in admin.css is the ceiling for a first sentence
+	 * that runs longer.
+	 *
+	 * A sentence ends at . ! ? followed by whitespace or end of string, so
+	 * "api.php" and "RSS 2.0" stay inside the sentence.
+	 *
+	 * shortcut: an abbreviation that ends on a period ("e.g. ") ends the teaser
+	 * early. No shipped description uses one (measured: all 13 teaser strings are
+	 * whole sentences); add an abbreviation guard if one ever does.
+	 */
+	function pluginDescriptionParts(description) {
+		const text = String(description || "").trim();
+		const match = text.match(/^(.*?[.!?])(?=\s|$)/);
+		if (!match) return { teaser: text, rest: "" };
+		return { teaser: match[1], rest: text.slice(match[1].length).trim() };
+	}
 
 	router.register("/plugins", async () => {
 		setActiveNav("plugins");
@@ -11352,6 +11381,11 @@ ${renderPageDeleteTranslationButton(page)}
 					const isActive = p.active;
 					const isCompatible = p.compatible !== false;
 					const hasSettings = Boolean(p.panel_url);
+					// C35: a card whose description holds more than its first sentence
+					// opens for the full text - even without a settings page, so nothing
+					// that gets clamped becomes unreachable.
+					const descriptionParts = pluginDescriptionParts(p.description);
+					const hasMore = Boolean(descriptionParts.rest);
 					const settingsUrl = hasSettings
 						? `${window.BASE_URL || ""}/${p.panel_url}?fragment=1`
 						: "";
@@ -11372,7 +11406,7 @@ ${renderPageDeleteTranslationButton(page)}
 					// Delete ist destruktiv und lauert nicht in der Primaerreihe:
 					// nur als Icon-Button, Confirm-Dialog bleibt (siehe deletePlugin).
 					html += `
-                        <div class="plugin-card ${isActive ? "plugin-active" : "plugin-inactive"} ${hasSettings ? "has-settings" : ""}" data-plugin="${escapeHtml(p.slug)}" data-state="${isActive ? "active" : "inactive"}">
+                        <div class="plugin-card ${isActive ? "plugin-active" : "plugin-inactive"} ${hasSettings ? "has-settings" : ""}${hasMore ? " has-more" : ""}" data-plugin="${escapeHtml(p.slug)}" data-state="${isActive ? "active" : "inactive"}">
                             <div class="plugin-header">
                                 <button type="button" class="plugin-toggle" data-action="togglePluginSettings" data-params='{"raw":"${escapeHtml(p.slug)}"}' aria-expanded="false">
                                     <span class="plugin-info">
@@ -11381,7 +11415,7 @@ ${renderPageDeleteTranslationButton(page)}
                                         ${statusPill}
                                         ${isCompatible ? "" : `<span class="plugin-status plugin-status-warn">${escapeHtml(i18n.t("plugin.status_incompatible"))}</span>`}
                                     </span>
-                                    ${hasSettings ? `<span class="plugin-settings-hint">${escapeHtml(i18n.t("plugin.settings_label"))}<i data-lucide="chevron-down" class="plugin-chevron" width="16" height="16" aria-hidden="true"></i></span>` : ""}
+                                    ${hasSettings || hasMore ? `<span class="plugin-settings-hint">${escapeHtml(i18n.t(hasSettings ? "plugin.settings_label" : "plugin.more_label"))}<i data-lucide="chevron-down" class="plugin-chevron" width="16" height="16" aria-hidden="true"></i></span>` : ""}
                                 </button>
                                 <div class="plugin-actions">
                                     ${
@@ -11396,7 +11430,7 @@ ${renderPageDeleteTranslationButton(page)}
                                     <button class="btn btn-sm btn-outline plugin-delete-btn" data-action="deletePlugin" data-params='{"slug":"${escapeHtml(p.slug)}","name":"${escapeHtml(p.name)}"}' aria-label="${escapeHtml(i18n.t("plugin.delete_aria", { name: p.name }))}" title="${escapeHtml(i18n.t("plugin.action_delete"))}"><i data-lucide="trash-2" width="16" height="16" aria-hidden="true"></i></button>
                                 </div>
                             </div>
-                            ${p.description ? `<p class="plugin-description">${escapeHtml(p.description)}</p>` : ""}
+                            ${p.description ? `<p class="plugin-description">${escapeHtml(descriptionParts.teaser)}${hasMore ? `<span class="plugin-description-more"> ${escapeHtml(descriptionParts.rest)}</span>` : ""}</p>` : ""}
                             ${hasSettings ? `<div class="plugin-settings" data-settings-url="${escapeHtml(settingsUrl)}" hidden></div>` : ""}
                         </div>
                     `;
