@@ -19,7 +19,11 @@
 const { test, expect } = require("../fixtures");
 const panel = require("../lib/panel");
 
-/** The collection whose blueprint declares an image field (events). */
+/**
+ * The collection whose blueprint declares an image field. The seed creates it
+ * when the instance's content does not carry it (SEED_COLLECTIONS in
+ * ../lib/content.js), so this spec runs in a project checkout too.
+ */
 const COLLECTION = "events";
 
 function pickerItems(page) {

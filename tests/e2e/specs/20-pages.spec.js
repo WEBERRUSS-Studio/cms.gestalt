@@ -11,15 +11,13 @@ const panel = require("../lib/panel");
 const cfg = require("../lib/config");
 const { SEED_PAGES } = require("../lib/content");
 
-/** Page shipped with the repo content (content/02.about). */
-const BASE_PAGE = "about";
-
 /**
- * Page directories the repo tracks (content/ is gitignored; these two are the
- * shipped skeleton). Together with the seeded pages this is what #/pages must
- * list — an absolute number here would be a guess about the content tree.
+ * The page the editor tests work on. It comes from the seed, not from the
+ * engine's demo skeleton: a project checkout carries its own pages (measured:
+ * the weberruss.studio instance has 01.home/02.services/03.studio/04.live and
+ * no `about`, so this spec failed there for a reason that was not the panel's).
  */
-const SHIPPED_PAGES = ["home", "about"];
+const BASE_PAGE = SEED_PAGES[0].slug;
 
 test.describe("Pages", () => {
 	test("the pages overview lists the site's pages", async ({ page }) => {
@@ -29,13 +27,12 @@ test.describe("Pages", () => {
 		await panel.goto(page, "#/pages");
 		const list = page.locator("#content-area tbody tr");
 		await expect(list.first()).toBeVisible();
+		// The seeded pages are the only pages the suite can count on — how many
+		// pages a project ships is the project's own decision.
 		expect(
 			await list.count(),
-			"every page of the site is listed",
-		).toBeGreaterThanOrEqual(SEED_PAGES.length + SHIPPED_PAGES.length);
-		await expect(
-			page.locator("#content-area").filter({ hasText: BASE_PAGE }),
-		).toBeVisible();
+			"every seeded page is a row",
+		).toBeGreaterThanOrEqual(SEED_PAGES.length);
 
 		// Each seeded page is a row and opens its own editor.
 		for (const seeded of SEED_PAGES) {
@@ -178,8 +175,8 @@ test.describe("Pages", () => {
 		await api.del("/api/pages/delete.php", { _slug: slug });
 	});
 
-	test("the frontend renders the page route of the stock", async ({ page }) => {
-		const res = await page.request.get(`${cfg.BASE_URL}/about`);
+	test("the frontend renders the page route of a seeded page", async ({ page }) => {
+		const res = await page.request.get(`${cfg.BASE_URL}/${BASE_PAGE}`);
 		expect(res.status()).toBe(200);
 		expect(await res.text()).toContain("<");
 	});

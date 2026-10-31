@@ -460,6 +460,13 @@ class Collection
             if ($this->isGlobals()) {
                 $yaml .= "type: globals\n";
             }
+            // The trash behavior is declared in this file (softDeletesEnabled()
+            // reads it), so a collection created with it declared must keep it.
+            // Without this line the wizard/endpoint could only ever create a
+            // collection that deletes entries beyond recovery.
+            if (!empty($this->config['softDeletes'])) {
+                $yaml .= "softDeletes: true\n";
+            }
             // Field schemas belong under blueprint: fields: — that is what
             // Blueprint reads and what hand-authored collections look like.
             // Writing them at the top level made the next reader attach them

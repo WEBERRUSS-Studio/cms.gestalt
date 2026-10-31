@@ -23,6 +23,6 @@ module.exports = async () => {
 	const content = await seedContent("admin");
 	resetRateLimits();
 	console.log(
-		`[e2e] sessions created for: ${roles.join(", ")} — seed content: ${content.pages} pages, ${content.entries} entries`,
+		`[e2e] sessions created for: ${roles.join(", ")} — seed content: ${content.collections.length} collections (${content.collections.join(", ") || "none created"}), ${content.pages} pages, ${content.entries} entries`,
 	);
 };
