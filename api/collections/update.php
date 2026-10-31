@@ -68,111 +68,52 @@ if (!$collection) {
     exit;
 }
 
-// Update config
-$config = [
-    'name' => $title ?: $collection->name(),
-    'template' => $template ?: $collection->template(),
-    'entryTemplate' => $entryTemplate ?: $collection->entryTemplate(),
-];
+// The config the file holds is the base of this write (C44). What sat here
+// built the file from the six keys this endpoint knows, so one click on Save in
+// the panel's Collection Settings modal rewrote _config.yml from scratch. On
+// the shipped news collection that measured 1513 B -> 196 B: the 12-field
+// blueprint (its labels, types, select options, required flags) collapsed into a
+// bare name list, and `softDeletes: true` and `revisions: false` were gone.
+// softDeletes is not cosmetics — with it gone the next delete stops going to the
+// trash, and the entry file is beyond recovery. Only keys this request carries
+// are replaced; everything else the collection declares is carried over.
+$config = $collection->fileConfig();
+$config['name'] = $title ?: ($config['name'] ?? $collection->name());
+$config['template'] = $template ?: ($config['template'] ?? $collection->template());
+$config['entryTemplate'] = $entryTemplate ?: ($config['entryTemplate'] ?? $collection->entryTemplate());
 
 if (is_array($fields)) {
     $config['fields'] = $fields;
 } elseif (is_string($fields)) {
     $config['fields'] = array_filter(array_map('trim', explode(',', $fields)));
-} else {
-    $config['fields'] = $collection->fields();
+}
+
+// The trash flag is a managed value: create.php takes it since C31, and this
+// endpoint now sets it when the request declares it instead of losing it when
+// the request does not mention it.
+if ($request->post('softDeletes', null) !== null) {
+    $config['softDeletes'] = filter_var($request->post('softDeletes', false), FILTER_VALIDATE_BOOLEAN);
 }
 
 // Handle blueprint JSON for structured field schemas
-$blueprint = null;
 if ($blueprintJson !== null && is_string($blueprintJson) && trim($blueprintJson) !== '') {
     $decoded = json_decode($blueprintJson, true);
     if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
-        $blueprint = $decoded;
+        $config['blueprint'] = $decoded;
     }
 }
 
-// Write config file with proper YAML escaping
-/**
- * Escape a value for safe inclusion in YAML output.
- * Escapes backslashes, single quotes, and wraps multi-line values.
- * @param string $value
- * @return string
- */
-$yamlEscape = function(string $value): string {
-    $value = str_replace(['\\', "'"], ['\\\\', "\\'"], $value);
-    if (preg_match('/[\n\r]/', $value)) {
-        return "'" . $value . "'"; // Quote multi-line values
-    }
-    return $value;
-};
-
-$yaml = "name: " . $yamlEscape($config['name']) . "\n";
-$yaml .= "template: " . $yamlEscape($config['template']) . "\n";
-$yaml .= "entryTemplate: " . $yamlEscape($config['entryTemplate']) . "\n";
-// Preserve the blueprint type: a globals singleton must stay globals after
-// a blueprint/config edit (the YAML is rebuilt from scratch below).
+// A globals collection has to stay globals: the flag is what makes it the
+// singleton, and this file is rewritten here.
 if ($collection->isGlobals()) {
-    $yaml .= "type: globals\n";
+    $config['type'] = 'globals';
 }
 
-// Write blueprint section if blueprint JSON was provided
-if ($blueprint !== null) {
-    $yaml .= "\nblueprint:\n";
-    // The field schema goes through the dumper the reader parses with. The loop
-    // that used to sit here wrote each field's properties at four spaces without
-    // ever writing the field name line, and turned option maps into lists — so
-    // saving a blueprint through this endpoint collapsed it (11 fields became 3)
-    // and dropped every option label.
-    if (isset($blueprint['fields']) && is_array($blueprint['fields'])) {
-        $yaml .= \gestalt\utils\YamlParser::dumpBlueprint($blueprint['fields']);
-    }
-    // Write other blueprint sections (e.g., columns, sections)
-    foreach ($blueprint as $sectionName => $sectionValue) {
-        if ($sectionName === 'fields') continue;
-        if (is_array($sectionValue)) {
-            $yaml .= "  " . $sectionName . ":\n";
-            foreach ($sectionValue as $key => $val) {
-                if (is_array($val)) {
-                    $yaml .= "    " . $key . ":\n";
-                    foreach ($val as $subKey => $subVal) {
-                        if (is_array($subVal)) {
-                            $yaml .= "      " . $subKey . ":\n";
-                            foreach ($subVal as $deepKey => $deepVal) {
-                                $yaml .= "        " . $deepKey . ": " . $yamlEscape((string)$deepVal) . "\n";
-                            }
-                        } elseif (is_bool($subVal)) {
-                            $yaml .= "    " . $key . ": " . ($subVal ? 'true' : 'false') . "\n";
-                        } else {
-                            $yaml .= "    " . $key . ": " . $yamlEscape((string)$val) . "\n";
-                        }
-                    }
-                } elseif (is_bool($val)) {
-                    $yaml .= "    " . $key . ": " . ($val ? 'true' : 'false') . "\n";
-                } else {
-                    $yaml .= "    " . $key . ": " . $yamlEscape((string)$val) . "\n";
-                }
-            }
-        }
-    }
-} else {
-    // Fallback to simple fields list format
-    $yaml .= "fields:\n";
-    foreach ($config['fields'] as $field) {
-        if (is_array($field)) {
-            $yaml .= "  - name: " . $yamlEscape($field['name']) . "\n";
-            $yaml .= "    type: " . $yamlEscape($field['type']) . "\n";
-            if (isset($field['config']) && is_array($field['config'])) {
-                $yaml .= "    config:\n";
-                foreach ($field['config'] as $key => $val) {
-                    $yaml .= "      " . $key . ": " . $yamlEscape((string)$val) . "\n";
-                }
-            }
-        } else {
-            $yaml .= "  - " . $yamlEscape((string)$field) . "\n";
-        }
-    }
-}
+// The dumper is the pair of the parser that reads this file back, so the config
+// survives the round trip with every key it declares. The writer this replaces
+// escaped values by hand and re-emitted nested sections at fixed indents that
+// parse() then misread.
+$yaml = \gestalt\utils\YamlParser::dumpConfig($config);
 
 if (!is_dir($collection->directory())) {
     mkdir($collection->directory(), 0755, true);
