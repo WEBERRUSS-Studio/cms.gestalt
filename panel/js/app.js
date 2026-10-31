@@ -525,6 +525,17 @@
 		const lastModified = col.lastModified ?? null;
 		const template = col.template ?? null;
 
+		// The directory exists but its _config.yml does not (C45). The card would
+		// otherwise show the fallback schema (4 fields, no trash, never globals)
+		// as if the collection had declared it. Repairing it is a save in the
+		// collection settings or a create under the same name.
+		if (col.configMissing) {
+			metaHtml += `
+                        <div class="meta-item">
+                            <span class="badge badge-config-missing">${escapeHtml(i18n.t("collection.config_missing"))}</span>
+                        </div>`;
+		}
+
 		if (lastModified) {
 			const dateStr = new Date(lastModified * 1000).toLocaleDateString("en-US", {
 				day: "numeric",

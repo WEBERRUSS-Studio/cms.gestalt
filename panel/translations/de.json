@@ -9,6 +9,7 @@
     "blueprint.edit": "Blueprint bearbeiten",
     "blueprint.fields_heading": "Felder ({count})",
     "collection.view_entries": "Einträge ansehen",
+    "collection.config_missing": "Keine _config.yml",
     "a11y.skip_to_content": "Zum Hauptinhalt springen",
     "field.count_one": "{count} Feld",
     "field.count_many": "{count} Felder",

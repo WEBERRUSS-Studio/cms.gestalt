@@ -271,11 +271,16 @@ class Router
         $templateName = $collection->template();
         $slug = $collection->slug();
 
+        // No default.php: that template is a PAGE template and reads $page, which
+        // this scope never sets. Measured for a collection with no template file
+        // (a half-installed collection names its template after the directory,
+        // C45): "Undefined variable $page" plus the fatal "Call to a member
+        // function title() on null", delivered as HTTP 200 with a broken body.
+        // A missing collection template is a 404, not a half-rendered page.
         $templates = [
             SITE_TEMPLATES_DIR . '/' . $templateName . '.php',
             SITE_TEMPLATES_DIR . '/' . $slug . '.php',
             SITE_TEMPLATES_DIR . '/collection.php',
-            SITE_TEMPLATES_DIR . '/default.php',
         ];
 
         $templateFile = null;
@@ -333,10 +338,10 @@ class Router
         // Remove .php extension if present for template lookup
         $templateName = str_replace('.php', '', $templateName);
 
+        // Same rule as renderCollection(): default.php cannot render an entry.
         $templates = [
             SITE_TEMPLATES_DIR . '/' . $templateName . '.php',
             SITE_TEMPLATES_DIR . '/entry.php',
-            SITE_TEMPLATES_DIR . '/default.php',
         ];
 
         $templateFile = null;
