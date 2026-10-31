@@ -60,13 +60,8 @@ if (!in_array($tokenId, $ownIds, true)) {
     exit;
 }
 
-$permissions = $request->post('permissions', []);
-if (is_string($permissions)) {
-    $permissions = array_filter(array_map('trim', explode(',', $permissions)));
-}
-if (!is_array($permissions)) {
-    $permissions = [];
-}
+// Same transport shapes as create.php: array, JSON string, or comma string.
+$permissions = ApiTokenManager::parsePermissions($request->post('permissions', []));
 
 $expiresInDays = $request->post('expires_in_days', null);
 if ($expiresInDays === '' || $expiresInDays === null) {
