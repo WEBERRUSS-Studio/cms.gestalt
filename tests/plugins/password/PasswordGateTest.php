@@ -50,6 +50,7 @@ class PasswordGateTest extends \PHPUnit\Framework\TestCase
     {
         unset($_SERVER['PHP_SELF']);
         unset($_SERVER['REQUEST_URI']);
+        unset($_SERVER['SCRIPT_FILENAME']);
         if ($this->tmpDir !== null && is_dir($this->tmpDir)) {
             foreach ((array) glob($this->tmpDir . '/{*,*/*}') as $file) {
                 @unlink($file);
@@ -126,6 +127,75 @@ class PasswordGateTest extends \PHPUnit\Framework\TestCase
             Gate::config()['session_minutes'],
             'machine-local state wins over the committed file'
         );
+    }
+
+    // ── Endpoints outside the gate (public_paths) ──────────────────────
+
+    public function testPublicEndpointsAreReadFromTheConfigList(): void
+    {
+        $config = pg_test_config(['public_paths' => [
+            'server-stats/api.php',
+            'live-stream/api.php',
+            'rss/sub/feed.php',
+            ' server-stats/api.php ', // duplicate after trim
+        ]]);
+
+        $this->assertSame(
+            ['server-stats/api.php', 'live-stream/api.php', 'rss/sub/feed.php'],
+            Gate::publicPaths($config)
+        );
+        $this->assertSame([], Gate::refusedPaths($config));
+        $this->assertTrue(Gate::isPublicPath($config, 'server-stats/api.php'));
+        $this->assertFalse(Gate::isPublicPath($config, 'server-stats/lib.php'), 'a named path exempts that path only');
+        $this->assertFalse(Gate::isPublicPath($config, ''), 'a page request has no endpoint and is never exempt');
+    }
+
+    public function testMalformedListEntriesAreRefusedAndNamed(): void
+    {
+        $config = pg_test_config(['public_paths' => [
+            '../index.php',       // out of the plugins tree
+            '/index.php',         // absolute
+            'index.php',          // the site entry point, not an endpoint
+            'probe/api.php.txt',  // not a .php endpoint
+            '',                   // empty
+            '*',                  // no wildcards
+            42,                   // not a string
+        ]]);
+
+        $this->assertSame([], Gate::publicPaths($config), 'nothing in this list may be honoured');
+        $this->assertSame(['../index.php', '/index.php', 'index.php', 'probe/api.php.txt', '', '*', 'int'], Gate::refusedPaths($config));
+    }
+
+    public function testAListThatIsNotAListIsRefused(): void
+    {
+        $this->assertSame([], Gate::publicPaths(pg_test_config(['public_paths' => 'probe/api.php'])));
+        $this->assertSame(['the value is not a list'], Gate::refusedPaths(pg_test_config(['public_paths' => 'probe/api.php'])));
+        $this->assertSame([], Gate::publicPaths(pg_test_config()));
+    }
+
+    public function testEntryEndpointIsTheExecutedFileRelativeToPlugins(): void
+    {
+        $plugins = realpath(dirname(__DIR__, 3) . '/plugins');
+        $this->assertNotFalse($plugins, 'the repository must have a plugins/ directory');
+
+        $_SERVER['SCRIPT_FILENAME'] = $plugins . '/password/login.php';
+        $this->assertSame('password/login.php', Gate::entryPath());
+
+        // A page entry point is not an endpoint: the list can never open it.
+        $_SERVER['SCRIPT_FILENAME'] = dirname($plugins) . '/index.php';
+        $this->assertSame('', Gate::entryPath());
+
+        // The dot-dot trick is resolved before the prefix test, so it cannot
+        // name its way in or out of the plugins tree.
+        $_SERVER['SCRIPT_FILENAME'] = $plugins . '/password/../../index.php';
+        $this->assertSame('', Gate::entryPath());
+        $_SERVER['SCRIPT_FILENAME'] = $plugins . '/password/../../../etc/passwd';
+        $this->assertSame('', Gate::entryPath());
+
+        $_SERVER['SCRIPT_FILENAME'] = $plugins . '/gone/never-written.php';
+        $this->assertSame('', Gate::entryPath(), 'a file that is not there answers no exemption');
+        unset($_SERVER['SCRIPT_FILENAME']);
+        $this->assertSame('', Gate::entryPath(), 'no server fact, no endpoint');
     }
 
     // ── Arming ─────────────────────────────────────────────────────────────
@@ -405,6 +475,38 @@ class PasswordGateTest extends \PHPUnit\Framework\TestCase
         $this->assertFalse(
             is_file($this->tmpDir . '/runtime/config.json'),
             'rejected input must not write runtime state either'
+        );
+    }
+
+    public function testASaveNeverPersistsTheDeployTimeEndpointList(): void
+    {
+        $this->tmpDir = sys_get_temp_dir() . '/pg-public-save-' . uniqid();
+        mkdir($this->tmpDir);
+        file_put_contents(
+            $this->tmpDir . '/config.json',
+            json_encode(pg_test_config(['public_paths' => ['server-stats/api.php']]))
+        );
+
+        Gate::boot($this->tmpDir);
+        Gate::useConfigForTests(null);
+
+        $result = Gate::updateConfig(['session_minutes' => '45']);
+        $this->assertTrue($result['ok']);
+
+        /*
+         * The list is deploy-time state: runtime/config.json merges AFTER the
+         * tracked config.json, so a save that carried it would freeze it, and a
+         * later change to the tracked list would have no effect on this install.
+         */
+        $this->assertArrayNotHasKey(
+            Gate::PUBLIC_PATHS_KEY,
+            Gate::runtimeConfig(),
+            'a settings save must not copy the exemption list into machine-local state'
+        );
+        $this->assertSame(
+            ['server-stats/api.php'],
+            Gate::publicPaths(Gate::config()),
+            'the tracked list keeps deciding after a save'
         );
     }
 
