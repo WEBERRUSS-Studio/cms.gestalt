@@ -29,6 +29,41 @@ final class CspPolicyTest extends TestCase
         $this->assertMatchesRegularExpression('/font-src[^;]*\x27self\x27/', $policy);
     }
 
+    /**
+     * media-src must allow blob: - Media Source Extensions hand the <video> a
+     * blob: URL, and that is the only path to HLS in Chrome and Firefox (Safari
+     * plays the same-origin playlist natively). With no media-src the directive
+     * falls back to default-src 'self', which refuses blob:, so the livestream
+     * player sat at video.error.code 4 with every playlist request 200
+     * (weberruss.studio C32, docs/audits/2026-10-24-live-stream-stack.md section 5).
+     */
+    public function testMediaSrcAllowsBlobForMsePlayback(): void
+    {
+        $policy = Headers::buildCspPolicy('testnonce');
+        $this->assertMatchesRegularExpression(
+            '/media-src\s+[^;]*\bblob:[^;]*;/',
+            $policy,
+            'media-src must include blob: (MSE/hls.js playback), got: ' . $policy
+        );
+        $this->assertMatchesRegularExpression('/media-src[^;]*\x27self\x27/', $policy);
+    }
+
+    /**
+     * blob: lets a page play media it built itself; it must not open a network
+     * origin. The directive stays closed for everything else, so a stream can
+     * only arrive from this origin (or from a blob this origin made).
+     */
+    public function testMediaSrcGrantsNoNetworkOrigin(): void
+    {
+        preg_match('/media-src([^;]*);/', Headers::buildCspPolicy('testnonce'), $m);
+        $this->assertNotEmpty($m, 'policy must carry a media-src directive');
+        $this->assertDoesNotMatchRegularExpression(
+            '#https?://|\*|[a-z0-9-]+\.[a-z]{2,}#i',
+            $m[1],
+            'media-src must not name a foreign origin, got:' . $m[1]
+        );
+    }
+
     public function testScriptSrcStillUsesNonceOnly(): void
     {
         $policy = Headers::buildCspPolicy('abc123');
