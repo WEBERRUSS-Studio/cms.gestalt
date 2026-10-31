@@ -810,7 +810,17 @@ class PluginManager
             return [];
         }
 
-        $content = file_get_contents($this->settingsFile);
+        // C39: the read below yields false for an unreadable file, and
+        // decoding a bool throws under strict types - one SELinux-labelled
+        // settings file moved into the served tree took down every page and
+        // every endpoint. Read "cannot read" as "nothing activated", the same
+        // shape as the userStateFile read in getUserState().
+        $content = @file_get_contents($this->settingsFile);
+        if ($content === false) {
+            Log::error('Failed to read plugin settings file - treating every plugin as not activated: ' . $this->settingsFile);
+            return [];
+        }
+
         $settings = json_decode($content, true);
 
         return is_array($settings) ? $settings : [];
