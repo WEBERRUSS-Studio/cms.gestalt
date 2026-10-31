@@ -615,12 +615,32 @@ class PluginManager
     }
 
     /**
-     * Manifest hook files already registered in this process, to keep
-     * dispatchEvent() idempotent.
+     * Manifest hook listeners already registered in this process, keyed
+     * "slug|event", so one event never carries the same plugin's listener twice -
+     * whether it is reached through dispatchEvent() twice or through activate()
+     * (which registers every manifest hook eagerly) plus an event.
      *
      * @var array<string, true>
      */
     private static array $manifestHooksLoaded = [];
+
+    /**
+     * Manifest hook files already read in this process: real path => what the file
+     * returned. The value of a hook file IS its return value, so a file named by
+     * several events is read once and its callback is reused.
+     *
+     * C34, measured on the unpatched loader (core 18db008): with one file mapped to
+     * two events it ran twice per request; a hook loaded by activate() was
+     * registered twice, so that plugin's filter ran twice per request; and a hook
+     * file that declares a function died with `Cannot redeclare` - a compile-time
+     * fatal that the loader's catch (\Throwable) cannot catch, so the request ended
+     * with exit 255 and no log line. require_once on its own is the wrong fix: it
+     * answers bool(true) for a file it already included, so the second event would
+     * silently get no listener (measured).
+     *
+     * @var array<string, mixed>
+     */
+    private static array $manifestHookFiles = [];
 
     /**
      * Dispatch an event to activated plugins and return the listener results.
@@ -701,18 +721,17 @@ class PluginManager
                 continue;
             }
 
-            $key = $slug . '|' . $event;
-            if (isset(self::$manifestHooksLoaded[$key])) {
-                continue;
-            }
-            self::$manifestHooksLoaded[$key] = true;
-
             $this->requireHookFile($plugin, $event, $hookFile);
         }
     }
 
     /**
      * Load a single hook file and register its callback with the event system.
+     *
+     * Idempotent per (plugin, event), and the file itself is read at most once per
+     * process - see self::$manifestHookFiles for the measurement that made this
+     * necessary. Both entry points (the lazy event path and activate()) go through
+     * here, so neither can load a hook file behind the other's back.
      *
      * @param Plugin $plugin   Plugin owning the hook file.
      * @param string $event    Event name from the manifest.
@@ -721,6 +740,12 @@ class PluginManager
      */
     private function requireHookFile(Plugin $plugin, string $event, string $hookFile): void
     {
+        $key = $plugin->slug() . '|' . $event;
+        if (isset(self::$manifestHooksLoaded[$key])) {
+            return;
+        }
+        self::$manifestHooksLoaded[$key] = true;
+
         $fullPath = $plugin->path() . DIRECTORY_SEPARATOR . $hookFile;
 
         if (!is_file($fullPath)) {
@@ -733,7 +758,7 @@ class PluginManager
         }
 
         try {
-            $callback = require $fullPath;
+            $callback = self::loadHookFile($fullPath);
         } catch (\Throwable $e) {
             Log::error('Failed to load plugin hook', [
                 'plugin' => $plugin->slug(),
@@ -754,6 +779,29 @@ class PluginManager
 
         Events::on($event, $callback);
         $plugin->registerHookListener($event, $callback, $hookFile);
+    }
+
+    /**
+     * Read a manifest hook file at most once per process and keep what it returned.
+     *
+     * require_once answers bool(true) for a file that was already included, so the
+     * return value of the first read is cached and reused (C34).
+     *
+     * @param string $fullPath Absolute path of the hook file.
+     * @return mixed The value the file returned on its first read.
+     */
+    private static function loadHookFile(string $fullPath): mixed
+    {
+        $fileKey = realpath($fullPath) ?: $fullPath;
+
+        if (array_key_exists($fileKey, self::$manifestHookFiles)) {
+            return self::$manifestHookFiles[$fileKey];
+        }
+
+        $callback = require_once $fullPath;
+        self::$manifestHookFiles[$fileKey] = $callback;
+
+        return $callback;
     }
 
     /**
@@ -906,57 +954,18 @@ class PluginManager
     /**
      * Register plugin hooks from manifest.
      *
-     * Scans the plugin's hooks directory, loads each hook file,
-     * and registers the callback with the Events system.
+     * Called by activate(): every hook file the manifest names is loaded and its
+     * callback registered. The shared loader keeps this idempotent against the
+     * lazy event path, which may reach the same file later in the same request.
      *
      * @param Plugin $plugin The plugin to register hooks for.
      * @return void
      */
     private function registerPluginHooks(Plugin $plugin): void
     {
-        $hooks = $plugin->hooks();
-
-        if (empty($hooks)) {
-            return;
-        }
-
-        foreach ($hooks as $event => $hookFile) {
-            $fullPath = $plugin->path() . DIRECTORY_SEPARATOR . $hookFile;
-
-            if (!is_file($fullPath)) {
-                Log::warning('Plugin hook file not found', [
-                    'plugin' => $plugin->slug(),
-                    'event' => $event,
-                    'file' => $fullPath,
-                ]);
-                continue;
-            }
-
-            try {
-                // Load the hook file and extract the callback
-                $callback = require $fullPath;
-
-                if (!is_callable($callback)) {
-                    Log::warning('Plugin hook does not return a callable', [
-                        'plugin' => $plugin->slug(),
-                        'event' => $event,
-                        'file' => $fullPath,
-                    ]);
-                    continue;
-                }
-
-                // Register with Events system
-                Events::on($event, $callback);
-
-                // Store listener reference for cleanup
-                $plugin->registerHookListener($event, $callback, $hookFile);
-            } catch (\Exception $e) {
-                Log::error('Failed to load plugin hook', [
-                    'plugin' => $plugin->slug(),
-                    'event' => $event,
-                    'file' => $fullPath,
-                    'error' => $e->getMessage(),
-                ]);
+        foreach ($plugin->hooks() as $event => $hookFile) {
+            if (is_string($hookFile) && $hookFile !== '') {
+                $this->requireHookFile($plugin, (string) $event, $hookFile);
             }
         }
     }
