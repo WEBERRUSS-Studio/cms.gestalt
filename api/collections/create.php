@@ -80,7 +80,13 @@ if ($name === '') {
 
 $collection = new Collection($name);
 
-if ($collection->exists()) {
+// A directory whose _config.yml is missing is not an existing collection, it is
+// a half-installed one (C45). Refusing it by name left that state unrepairable
+// through the panel: measured 409 "A collection with this name already exists."
+// while the collection kept the 4-field fallback blueprint, no trash and, for a
+// globals collection, no singleton. Writing the config is what createDirectory()
+// does when the file is absent, so completing the collection needs no new path.
+if ($collection->exists() && !$collection->hasMissingConfig()) {
     http_response_code(409);
     echo json_encode([
         'success' => false,

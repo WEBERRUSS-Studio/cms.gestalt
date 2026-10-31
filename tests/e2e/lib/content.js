@@ -167,10 +167,21 @@ const SEARCH_TERM = SEED_ENTRIES.find((e) => e.fragment === "Ada").fragment;
  * @returns {Promise<string[]>} the collections this run created
  */
 async function seedCollections(api) {
+	// "Exists" means "exists with its own _config.yml" (C45). A directory without
+	// that file is listed as a collection, but its schema is the 4-field
+	// fallback: creating an entry in it answers 400 with
+	// {"date": ["The date format is invalid."]} (the fallback date is a text field
+	// without `default: today`) and its deletes bypass the trash. Skipping it by
+	// name handed exactly that phantom to the entry and trash specs — measured in
+	// the engine repo: 6 failed / 123 passed. A half-installed collection has no
+	// blueprint of its own to protect, so the seed completes it here; the C31
+	// rule (a project's own collection keeps its schema) still holds.
 	const existing = new Set(
 		(
 			(await api.get("/api/collections/index.php")).body?.data?.collections || []
-		).map((c) => c.name),
+		)
+			.filter((c) => !c.configMissing)
+			.map((c) => c.name),
 	);
 
 	const created = [];

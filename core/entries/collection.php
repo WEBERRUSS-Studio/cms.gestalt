@@ -464,6 +464,39 @@ class Collection
 
 	public function exists(): bool { return is_dir($this->directory); }
 
+	/**
+	 * The directory is there, its `_config.yml` is not: a half-installed
+	 * collection (C45).
+	 *
+	 * Such a directory stays a collection and stays listed — dropping it from
+	 * Collection::all() would make content that exists on disk unreachable in the
+	 * panel and on the frontend. What is lost is the contract that file carries,
+	 * and it was lost silently. Measured on the E2E stack with `news/_config.yml`
+	 * deleted and its entries kept (1 513 B file, 12 declared fields):
+	 *
+	 *   - the blueprint falls back to title/date/excerpt/content: 12 fields -> 4.
+	 *     Every value in a field the fallback does not declare stops being
+	 *     returned by the API and disappears from the entry editor; the file on
+	 *     disk keeps it, only every reader loses it.
+	 *   - the fallback `date` is a plain text field without `default: today`, so
+	 *     the panel's own form can no longer create an entry there: 400 with
+	 *     {"date": ["The date format is invalid."]} or "The date is required.".
+	 *   - `type: globals` becomes "collection": the singleton rule and the Site
+	 *     Settings surface are gone.
+	 *   - `softDeletes` becomes false: a delete unlinks the file instead of
+	 *     moving it to content/trash/ — beyond recovery.
+	 *   - entryTemplate falls back to <name>.php (news-item.php -> news.php).
+	 *
+	 * Nothing logged and no field said so, so an unconfigured collection looked
+	 * exactly like a configured one. This method names the state: the panel
+	 * surfaces it, api/collections/create.php can complete the collection, and a
+	 * caller that needs the schema (the E2E seed) stops guessing from the name.
+	 */
+	public function hasMissingConfig(): bool
+	{
+		return is_dir($this->directory) && !file_exists($this->directory . '/_config.yml');
+	}
+
     public function createDirectory(): bool
     {
         if (!is_dir($this->directory)) {
@@ -558,6 +591,10 @@ class Collection
             'slug' => $this->slug(),
             'type' => $this->type(),
             'isGlobals' => $this->isGlobals(),
+            // Directory there, _config.yml not (C45). Callers need to see it:
+            // without this the fallback values above read as if the collection
+            // had declared them.
+            'configMissing' => $this->hasMissingConfig(),
         ];
     }
 
