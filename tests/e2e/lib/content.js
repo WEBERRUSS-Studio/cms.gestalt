@@ -15,6 +15,14 @@
  * Specs read the names from here. A literal "Werkzeug" in a spec and a literal
  * in a seed file are two places that must agree by accident; one list makes
  * them agree by construction.
+ *
+ * The seed owns the collections it writes into (C31). A project checkout is not
+ * the demo installation: its content carries its own collections, and seeding
+ * `team` into a site that has none died with `404 "Collection not found."` in
+ * the global setup — before the first spec ran (measured in the
+ * weberruss.studio snapshot, whose collections are `cases`/`contact`/`news`/
+ * `thoughts`). In the engine repo the same line only worked because the demo
+ * `_config.yml` of `team`/`news` happens to be committed.
  */
 
 const { apiContext } = require("./api");
@@ -23,6 +31,74 @@ const { apiContext } = require("./api");
 const SEED_PAGES = [
 	{ slug: "impressum", title: "Impressum", template: "default" },
 	{ slug: "kontakt", title: "Kontakt", template: "default" },
+];
+
+/**
+ * Collections the seed writes into. A missing one is created through
+ * `/api/collections/create.php`, its fields through `/api/blueprints/update.php`
+ * — the panel's own endpoints, so the fixture cannot drift from the format the
+ * panel writes.
+ *
+ * The field set is what the specs read, not a copy of the demo blueprint:
+ * `#field-email`/`#field-tags` in 30-entries, and the `status` select with its
+ * option labels in 50-structure. Declaring it here is what lets the same suite
+ * run against a project's content: an existing collection keeps the project's
+ * own blueprint, a created one gets this shape.
+ */
+const SEED_COLLECTIONS = [
+	{
+		name: "news",
+		title: "Journal",
+		// The trash specs (30-entries, 40-files) delete an entry and look for it
+		// again — that only works in a collection declaring softDeletes.
+		softDeletes: true,
+		fields: {
+			title: { type: "text", label: "Titel", required: true },
+			slug: { type: "text", label: "Slug" },
+			date: { type: "date", label: "Datum", default: "today" },
+			status: {
+				type: "select",
+				label: "Status",
+				default: "published",
+				options: { published: "Veröffentlicht", draft: "Entwurf" },
+			},
+			excerpt: { type: "textarea", label: "Kurzbeschreibung", rows: 3 },
+			content: { type: "markdown", label: "Inhalt (Markdown)" },
+		},
+	},
+	{
+		// The file-picker spec (45-file-picker) opens the entry editor of a
+		// collection whose blueprint declares an image field.
+		name: "events",
+		title: "Events",
+		fields: {
+			title: { type: "text", label: "Titel", required: true },
+			slug: { type: "text", label: "Slug" },
+			date: { type: "date", label: "Datum", default: "today" },
+			location: { type: "text", label: "Ort" },
+			image: { type: "image", label: "Titelbild", accept: "image/*" },
+			excerpt: { type: "textarea", label: "Kurzbeschreibung", rows: 3 },
+			content: { type: "markdown", label: "Inhalt (Markdown)" },
+		},
+	},
+	{
+		name: "team",
+		title: "Team",
+		fields: {
+			title: { type: "text", label: "Name", required: true },
+			slug: { type: "text", label: "Slug" },
+			status: {
+				type: "select",
+				label: "Status",
+				default: "published",
+				options: { published: "Veröffentlicht", draft: "Entwurf" },
+			},
+			role: { type: "text", label: "Rolle / Berufsbezeichnung" },
+			email: { type: "email", label: "E-Mail" },
+			tags: { type: "tags", label: "Skills / Tags" },
+			content: { type: "markdown", label: "Biografie (Markdown)" },
+		},
+	},
 ];
 
 /**
@@ -83,8 +159,58 @@ const SEARCH_TERM = SEED_ENTRIES.find((e) => e.fragment === "Ada").fragment;
  * @param {string} role role whose session creates the content
  * @returns {Promise<{pages: number, entries: number}>}
  */
+/**
+ * Create every seeded collection the instance does not have, and give it the
+ * seeded field set. Idempotent: an existing collection is left as it is.
+ *
+ * @param {object} api CSRF-aware API helper of the seeding role
+ * @returns {Promise<string[]>} the collections this run created
+ */
+async function seedCollections(api) {
+	const existing = new Set(
+		(
+			(await api.get("/api/collections/index.php")).body?.data?.collections || []
+		).map((c) => c.name),
+	);
+
+	const created = [];
+	for (const collection of SEED_COLLECTIONS) {
+		if (existing.has(collection.name)) continue;
+
+		const res = await api.post("/api/collections/create.php", {
+			name: collection.name,
+			title: collection.title,
+			template: collection.name,
+			softDeletes: collection.softDeletes === true,
+		});
+		if (res.status >= 400) {
+			throw new Error(
+				`seed collection ${collection.name}: ${res.status} ${JSON.stringify(res.body)}`,
+			);
+		}
+
+		// create.php only takes a flat field list; the typed schema the entry
+		// editor renders lives in the blueprint, so it goes in right after.
+		const blueprint = await api.post("/api/blueprints/update.php", {
+			collection: collection.name,
+			blueprint: JSON.stringify({ fields: collection.fields }),
+		});
+		if (blueprint.status >= 400) {
+			throw new Error(
+				`seed blueprint ${collection.name}: ${blueprint.status} ${JSON.stringify(blueprint.body)}`,
+			);
+		}
+		created.push(collection.name);
+	}
+	return created;
+}
+
 async function seedContent(role = "admin") {
 	const api = await apiContext(role);
+
+	// Collections before entries: an entry cannot be created into a collection
+	// the instance does not have (C31).
+	const collections = await seedCollections(api);
 
 	const existingPages = new Set(
 		((await api.get("/api/pages/index.php")).body?.data?.pages || []).map((p) => p.slug),
@@ -125,7 +251,14 @@ async function seedContent(role = "admin") {
 		entries++;
 	}
 
-	return { pages, entries };
+	return { collections, pages, entries };
 }
 
-module.exports = { SEED_PAGES, SEED_ENTRIES, SEARCH_TERM, seedContent };
+module.exports = {
+	SEED_PAGES,
+	SEED_COLLECTIONS,
+	SEED_ENTRIES,
+	SEARCH_TERM,
+	seedCollections,
+	seedContent,
+};
