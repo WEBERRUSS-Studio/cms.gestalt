@@ -168,11 +168,23 @@ class ApiClient {
 				);
 			}
 
+			// C40: core's CSRF gate hands the next token back in X-CSRF-Token
+			// (Csrf::require() in core/security/csrf.php). Adopting it here is what makes the
+			// single-use token invisible to every caller, and it costs no round trip.
+			const issued = response.headers?.get("X-CSRF-Token") || "";
+			if (issued) {
+				this.setCsrfToken(issued);
+			}
+
 			// Handle CSRF token expired (419) - refresh token and retry once.
 			// Must run before the generic !response.ok throw below, since 419
 			// is not `ok` and would otherwise always short-circuit into it.
 			if (response.status === 419 && !options._csrfRetried) {
-				await this.refreshCsrfToken();
+				// A core endpoint hands the replay token in the 419 answer itself (adopted
+				// above); only an answer without one needs the separate refresh round trip.
+				if (!issued) {
+					await this.refreshCsrfToken();
+				}
 				return this.request(url, { ...options, _csrfRetried: true });
 			}
 
@@ -183,8 +195,9 @@ class ApiClient {
 			// 419 (handled above) leaves the token unconsumed. Proactively refresh so
 			// the NEXT mutating request uses a valid token instead of always failing
 			// its first attempt with 419 and leaning on the retry path (which made
-			// every save after the first flaky). Refresh before any throw below.
-			if (method !== "GET" && response.status !== 419) {
+			// every save after the first flaky). Refresh before any throw below, and only
+			// when the answer carried no token — with C40 it is already current.
+			if (method !== "GET" && !issued && response.status !== 419) {
 				await this.refreshCsrfToken();
 			}
 
@@ -232,6 +245,20 @@ class ApiClient {
 	}
 
 	/**
+	 * Store a token the server handed out.
+	 *
+	 * The meta tag is the panel's single token store: api.js and the plugin settings
+	 * fragments (panelCsrf, panel/js/csrf.js) both read it, so neither can hold a
+	 * token the other does not know about.
+	 */
+	setCsrfToken(token) {
+		const meta = document.querySelector('meta[name="csrf-token"]');
+		if (meta && token) {
+			meta.content = token;
+		}
+	}
+
+	/**
 	 * Refresh the CSRF token from the server.
 	 * Called automatically when a 419 response is received.
 	 */
@@ -244,10 +271,7 @@ class ApiClient {
 			});
 			const data = await response.json();
 			if (data.token) {
-				const meta = document.querySelector('meta[name="csrf-token"]');
-				if (meta) {
-					meta.content = data.token;
-				}
+				this.setCsrfToken(data.token);
 				return true;
 			}
 		} catch (error) {

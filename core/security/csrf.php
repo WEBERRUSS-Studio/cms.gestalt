@@ -126,24 +126,54 @@ class Csrf
     }
 
     /**
-     * Require CSRF validation, throw exception if invalid
+     * Require CSRF validation; answer 419 when the token did not validate.
+     *
+     * C40: every answer carries the token the NEXT request must use in
+     * `X-CSRF-Token`. Tokens are single-use (validate() removes the one that
+     * validated), so a client that posts a token itself - the panel API client and a
+     * plugin settings page - could otherwise write exactly once per page render, and
+     * would have to re-implement this hand-out plus the 419 replay on its own.
+     * weberruss.studio measured nine settings doors that had (board row B27,
+     * docs/audits/2026-10-30-b27-plugin-settings-token-lifecycle.md).
+     *
+     * The hand-out runs AFTER validation, deliberately: token() returns the newest
+     * member of the pool, which is the very token this request just spent when it is
+     * read before validate(). It sits outside the branch so both answers carry it -
+     * the 419 is the one a client replays from.
      */
     public static function require(): void
     {
-        if (!self::validateRequest()) {
+        $validated = self::validateRequest();
+
+        self::handOutToken();
+
+        if (!$validated) {
             // 419 (not 403) so the frontend's CSRF-expiry retry logic (which
             // only triggers on 419) can refresh the token and retry automatically.
             http_response_code(419);
             header('Content-Type: application/json');
-            
+
             echo json_encode([
                 'success' => false,
                 'message' => 'CSRF token validation failed.',
                 'errors' => ['_csrf_token' => 'The CSRF token is invalid or missing.']
             ]);
-            
+
             exit;
         }
+    }
+
+    /**
+     * Emit the token the next request of this session must carry.
+     *
+     * @return string The token put on the response
+     */
+    public static function handOutToken(): string
+    {
+        $next = self::token();
+        header('X-CSRF-Token: ' . $next);
+
+        return $next;
     }
 }
 
