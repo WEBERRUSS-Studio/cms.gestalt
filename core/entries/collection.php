@@ -17,6 +17,9 @@ class Collection
     protected string $name;
     protected string $directory;
     protected array $config = [];
+    /** Config as this collection's own `_config.yml` holds it — before site-config
+     *  merge, `_fields.yml` injection and defaults. See fileConfig(). */
+    protected array $fileConfig = [];
     protected ?array $siteConfig = null;
 
     public function __construct(string $name)
@@ -51,6 +54,7 @@ class Collection
                 $parsed = $this->parseYaml($raw);
                 if (is_array($parsed)) {
                     $this->config = $parsed;
+                    $this->fileConfig = $parsed;
                 }
             } else {
                 Log::warning('Cannot read collection config file', ['file' => $configFile]);
@@ -199,6 +203,22 @@ class Collection
     }
 
     public function get(string $key, mixed $default = null): mixed { return $this->config[$key] ?? $default; }
+
+    /**
+     * The config of this collection's own `_config.yml`, unmerged.
+     *
+     * config() is what the application reads; it carries the site-config
+     * overrides, the `_fields.yml` blueprint and the injected defaults on top of
+     * the file. Writing that back would bake another layer's decisions into this
+     * file. A writer that updates the collection config needs the file's own
+     * keys as its base — api/collections/update.php used a hand-picked list of
+     * six keys instead and silently dropped the rest (C44: `softDeletes` went,
+     * and with it the recoverability of every later delete).
+     */
+    public function fileConfig(): array
+    {
+        return $this->fileConfig;
+    }
 
     public function entries(): EntryList
     {

@@ -167,38 +167,63 @@ class YamlParser
      */
     public static function dumpBlueprint(array $fields): string
     {
-        $nested = preg_replace('/^/m', '  ', self::dumpFields($fields));
-
-        return "blueprint:\n" . $nested;
+        return self::dumpConfig(['blueprint' => ['fields' => $fields]]);
     }
 
     public static function dumpFields(array $fields): string
     {
-        $yaml = "fields:\n";
-        foreach ($fields as $fieldName => $fieldConfig) {
-            if (!is_array($fieldConfig)) {
-                continue;
+        // Only field maps have a representation in this dialect; a scalar under
+        // a field name has never had one and stays skipped.
+        return self::dumpConfig(['fields' => array_filter($fields, 'is_array')]);
+    }
+
+    /**
+     * Serialize a whole config array (a collection's `_config.yml`, a site
+     * config section) as YAML.
+     *
+     * This is the writer that pairs with parse(): a config read from a file and
+     * written again must come back identical, keys and all. api/collections/
+     * update.php hand-rolled its own writer instead and only ever emitted the
+     * keys it knew, so saving collection settings dropped everything the
+     * collection declared beyond them — `softDeletes` among them, which turns
+     * every later delete into an unrecoverable one (C44).
+     *
+     * Limit: comments are not in the parsed config (parse() skips them), so a
+     * dump of a parsed file does not carry them. Values and keys survive; the
+     * file's own annotations do not.
+     */
+    public static function dumpConfig(array $config): string
+    {
+        return self::dumpNode($config, 0);
+    }
+
+    /**
+     * Emit one node of the dialect parse() reads: mappings, lists, scalars.
+     * $level is the nesting level parse() derives from the indent (2 spaces).
+     */
+    private static function dumpNode(array $node, int $level): string
+    {
+        $pad = str_repeat('  ', $level);
+        $yaml = '';
+
+        if (array_is_list($node)) {
+            foreach ($node as $item) {
+                // parse() reads a list block as scalars only; a map inside a
+                // list item is emitted structurally, but only this dialect's
+                // shapes survive the round trip.
+                $yaml .= is_array($item)
+                    ? $pad . "-\n" . self::dumpNode($item, $level + 1)
+                    : $pad . '- ' . self::dumpScalar($item) . "\n";
             }
-            $yaml .= "  {$fieldName}:\n";
-            foreach ($fieldConfig as $key => $val) {
-                if (is_bool($val)) {
-                    $yaml .= "    {$key}: " . ($val ? 'true' : 'false') . "\n";
-                } elseif (is_array($val)) {
-                    $yaml .= "    {$key}:\n";
-                    foreach ($val as $arrKey => $arrVal) {
-                        if (is_int($arrKey)) {
-                            $yaml .= "      - " . self::dumpScalar($arrVal) . "\n";
-                        } else {
-                            $yaml .= "      {$arrKey}: " . self::dumpScalar($arrVal) . "\n";
-                        }
-                    }
-                } elseif ($val === null) {
-                    $yaml .= "    {$key}: null\n";
-                } else {
-                    $yaml .= "    {$key}: " . self::dumpScalar($val) . "\n";
-                }
-            }
+            return $yaml;
         }
+
+        foreach ($node as $key => $value) {
+            $yaml .= is_array($value)
+                ? $pad . $key . ":\n" . self::dumpNode($value, $level + 1)
+                : $pad . $key . ': ' . self::dumpScalar($value) . "\n";
+        }
+
         return $yaml;
     }
 

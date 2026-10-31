@@ -7,6 +7,8 @@
  * /api/collections/create.php.
  */
 
+const fs = require("fs");
+const path = require("path");
 const { test, expect } = require("../fixtures");
 const panel = require("../lib/panel");
 const cfg = require("../lib/config");
@@ -224,5 +226,112 @@ test.describe("Site settings", () => {
 		// The first locale is the default, and it is the one that cannot be removed.
 		await expect(items.first()).toContainText(/default/i);
 		await expect(items.first().locator('[data-action="removeLocale"]')).toHaveCount(0);
+	});
+});
+
+test.describe("Collection settings", () => {
+	test("saving the settings keeps everything the collection declares", async ({
+		page,
+		api,
+		sweep,
+	}) => {
+		// The modal sends title, template and entryTemplate only. The endpoint used
+		// to answer by rebuilding _config.yml from the six keys its own code knows,
+		// so one click on Save deleted everything the collection declared beyond
+		// them. Measured on the shipped news config before the fix: 1513 B became
+		// 196 B, the 12-field blueprint (labels, types, option maps, required flags)
+		// collapsed into a bare name list, and `softDeletes: true` and
+		// `revisions: false` were gone. Losing softDeletes is data loss: the entry
+		// deleted afterwards is gone from disk instead of going to the trash, and no
+		// later setting can bring it back (C44).
+		//
+		// The fixture authors its own collection file, because "a project's own
+		// _config.yml" is the state under test and no panel dialog produces it.
+		const name = "e2e-c44";
+		const dir = path.join(cfg.INSTANCE_DIR, "content", "collections", name);
+		const file = path.join(dir, "_config.yml");
+
+		await api.del("/api/collections/delete.php", { name });
+		sweep.push(async (api) => {
+			await api.del("/api/collections/delete.php", { name });
+		});
+		const created = await api.post("/api/collections/create.php", {
+			name,
+			title: "E2E C44",
+			template: name,
+			softDeletes: true,
+		});
+		expect(created.status, JSON.stringify(created.body)).toBe(201);
+
+		fs.writeFileSync(
+			file,
+			[
+				"name: E2E C44",
+				`template: ${name}`,
+				"entryTemplate: e2e-c44.php",
+				"softDeletes: true",
+				"revisions: false",
+				// A key core does not know: a consuming project declares its own, and
+				// a writer has no right to discard what it does not understand.
+				"c44custom: kept",
+				"blueprint:",
+				"  fields:",
+				"    title:",
+				"      type: text",
+				"      label: Titel",
+				"      required: true",
+				"    status:",
+				"      type: select",
+				"      label: Status",
+				"      options:",
+				"        published: Veröffentlicht",
+				"        draft: Entwurf",
+				"",
+			].join("\n"),
+		);
+
+		await panel.goto(page, "#/collections");
+		const gear = page.locator(
+			`[data-action="showCollectionSettings"][data-params='{"raw":"${name}"}']`,
+		);
+		await expect(gear).toBeVisible({ timeout: 15000 });
+		await gear.click();
+		await expect(page.locator("#collection-settings-modal")).toBeVisible();
+		// The Save press is the defect's trigger, so the test does what the user
+		// does: change nothing and save.
+		await page.click('[data-action="saveCollectionSettings"]');
+		await panel.waitForToast(page);
+
+		const after = fs.readFileSync(file, "utf8");
+		expect(after, "the trash flag survives the settings save").toContain(
+			"softDeletes: true",
+		);
+		expect(after, "a deliberate false stays false").toContain("revisions: false");
+		expect(after, "a key core does not know survives").toContain("c44custom: kept");
+		expect(after, "the inline blueprint survives").toContain(
+			"        published: Veröffentlicht",
+		);
+
+		// The consequence, measured on the entry: the delete goes to the trash, so
+		// the entry is recoverable (30-entries proves the trash screen shows it).
+		const entry = await api.post("/api/entries/create.php", {
+			collection: name,
+			title: panel.unique("E2E C44 entry"),
+			date: "2026-10-31",
+			status: "published",
+			content: "recoverable",
+		});
+		expect(entry.status, JSON.stringify(entry.body)).toBe(201);
+		const id = entry.body.data.data.id;
+
+		const removed = await api.del("/api/entries/delete.php", {
+			collection: name,
+			entryId: id,
+		});
+		expect(removed.status, JSON.stringify(removed.body)).toBe(200);
+		expect(
+			removed.body.data.trashed,
+			"a collection that declares softDeletes still soft-deletes after its settings were saved",
+			).toBe(true);
 	});
 });
