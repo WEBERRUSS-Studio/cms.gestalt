@@ -973,21 +973,30 @@ class PluginManager
     /**
      * Unregister plugin hooks.
      *
-     * Clears all hook listeners registered by the plugin.
-     * Note: Events system does not support removing individual listeners,
-     * so we clear the plugin's internal listener registry.
+     * Detaches every listener requireHookFile() registered for this plugin from
+     * the dispatcher, and releases the loader's (plugin, event) guard. Only the
+     * Plugin's own registry used to be cleared, so the listener stayed in the
+     * process-global Events::$listeners and a deactivated plugin kept serving
+     * every hook of the current request - and the guard then blocked the new
+     * registration, so a deactivate + activate round-trip in one request ran the
+     * OLD callback (C46, see PluginHookUnregisterTest).
+     *
+     * A plugin that registers listeners itself in its bootstrap is still its own
+     * business: only what the manager registered is detached here.
      *
      * @param Plugin $plugin The plugin to unregister hooks for.
      * @return void
      */
     private function unregisterPluginHooks(Plugin $plugin): void
     {
-        // Clear the plugin's internal listener registry
-        $plugin->clearHookListeners();
+        foreach ($plugin->getAllHookListeners() as $event => $listeners) {
+            foreach ($listeners as $listener) {
+                Events::removeListener($event, $listener);
+            }
+            unset(self::$manifestHooksLoaded[$plugin->slug() . '|' . $event]);
+        }
 
-        // Note: The Events system does not support removing individual listeners.
-        // To fully unregister, the plugin should implement its own cleanup mechanism
-        // in the deactivation hook.
+        $plugin->clearHookListeners();
     }
 
     /**
