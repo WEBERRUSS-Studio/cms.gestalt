@@ -100,6 +100,12 @@ $collectionConfig = [
     'template' => $template ?: $name,
     'entryTemplate' => $entryTemplate ?: '',
     'fields' => $fields,
+    // Trash behavior lives in _config.yml and is read by
+    // Collection::softDeletesEnabled(). Declaring it here is the only way a
+    // collection created through the API can be recoverable — before, every
+    // created collection deleted entries beyond recovery whatever its caller
+    // intended (found by the E2E fixture, C31).
+    'softDeletes' => filter_var($request->post('softDeletes', false), FILTER_VALIDATE_BOOLEAN),
 ];
 if ($type === 'globals') {
     $collectionConfig['type'] = 'globals';
