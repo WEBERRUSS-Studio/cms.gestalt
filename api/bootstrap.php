@@ -277,6 +277,15 @@ register_shutdown_function(function () {
 set_exception_handler(function (\Throwable $e) {
     $debug = defined('DEBUG') && DEBUG;
 
+    // Log before answering, in BOTH cases. The headers-not-sent branch is the
+    // normal one, and it used to be the silent one: an uncaught Throwable
+    // answered the generic 500 and left no trace anywhere, so the cause was
+    // only reachable by flipping site.debug on (C41 - measured in the
+    // weberruss.studio snapshot, where one such door stayed closed for eight
+    // commits with an empty .logs/). The error handler and the shutdown handler
+    // above already log unconditionally; this is the same policy.
+    error_log("[UNCAUGHT EXCEPTION] {$e->getMessage()} in {$e->getFile()} on line {$e->getLine()}");
+
     if (!headers_sent()) {
         header('Content-Type: application/json', true, 500);
         echo json_encode([
@@ -284,7 +293,5 @@ set_exception_handler(function (\Throwable $e) {
             'message' => $debug ? $e->getMessage() : 'An internal error occurred.',
             'error' => $debug ? $e->getMessage() : null,
         ]);
-    } else {
-        error_log("[UNCAUGHT EXCEPTION] {$e->getMessage()} in {$e->getFile()} on line {$e->getLine()}");
     }
 });
