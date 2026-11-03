@@ -15,9 +15,15 @@ const path = require("path");
 const { test, expect } = require("../fixtures");
 const panel = require("../lib/panel");
 const cfg = require("../lib/config");
+const { instancePath } = require("../lib/instance");
 
 const FIXTURE_SVG = cfg.FIXTURE_FILE;
 const FIXTURE_TXT = "e2e-notiz.txt";
+
+/** File names in the instance's uploads directory - the disk side of an upload. */
+function uploadFiles() {
+	return fs.readdirSync(instancePath("uploads")).sort();
+}
 
 /** Rows are .file-item; the action buttons exist once per visible row. */
 function fileRows(page) {
@@ -101,6 +107,41 @@ test.describe("Files", () => {
 
 		const listed = await api.get("/api/files/index.php");
 		expect(JSON.stringify(listed.body)).not.toContain("e2e-schad.php");
+	});
+
+	test("an executable svg is refused over HTTP and nothing is written to disk", async ({
+		api,
+		request,
+	}) => {
+		// The payload of SanitizerTest::testSanitizeSvgRejectsUnclosedScriptElement,
+		// sent through the door the panel uses. The sanitizer's rejection alone does
+		// not protect an installation: what protects it is the endpoint refusing the
+		// upload and writing nothing, `uploads/` being served inline.
+		const before = uploadFiles();
+		const res = await request.post("/api/files/upload.php", {
+			headers: { "X-CSRF-Token": await api.token() },
+			multipart: {
+				file: {
+					name: "e2e-c49-script.svg",
+					mimeType: "image/svg+xml",
+					buffer: Buffer.from(
+						'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</svg>',
+						"utf8",
+					),
+				},
+			},
+		});
+		const body = await res.json().catch(() => null);
+		expect(res.status(), JSON.stringify(body)).toBe(400);
+		expect(body?.success, JSON.stringify(body)).toBe(false);
+
+		// Refused means refused on disk: no new file in the uploads directory, and
+		// the endpoint's own listing never names the payload.
+		expect(uploadFiles(), "uploads/ changed although the endpoint refused").toEqual(
+			before,
+		);
+		const listed = await api.get("/api/files/index.php");
+		expect(JSON.stringify(listed.body)).not.toContain("e2e-c49-script");
 	});
 
 	test("rename through the inline editor", async ({ page, api, sweep }) => {
