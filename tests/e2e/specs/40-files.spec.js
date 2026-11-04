@@ -204,11 +204,74 @@ test.describe("Files", () => {
 			for (const re of c.forbidden) {
 				expect(bytes, `stored as: ${bytes}`).not.toMatch(re);
 			}
+			// C51: the shrink above must be visible in the response too. `data.size`
+			// used to be `$_FILES['size']`, read before the sanitizer rewrote the temp
+			// file, so these three answered 137/131/126 B for 85/42/76 B on disk.
+			expect(
+				body.data.size,
+				`response size ${body.data.size} against ${Buffer.byteLength(bytes)} B on disk`,
+			).toBe(Buffer.byteLength(bytes));
 			sweep.push(async (api) => {
 				await api.post("/api/files/delete.php", { _filename: stored[0] });
 			});
 		});
 	}
+
+	test("the upload response names the stored file, not the client's numbers (C51)", async ({
+		api,
+		request,
+		sweep,
+	}) => {
+		// The other half of the C50 measurement: the response block emitted
+		// `$_FILES` values, so `size` was the pre-sanitization byte count and
+		// `mimeType` whatever the client declared. The type is declared wrong here
+		// on purpose, and the payload is one byte shorter than what the sanitizer
+		// writes (it normalizes with a trailing newline), so the drift is pinned in
+		// the direction the strip cases cannot show.
+		const svg =
+			'<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><circle cx="2" cy="2" r="1"/></svg>';
+		const before = uploadFiles();
+		const res = await request.post("/api/files/upload.php", {
+			headers: { "X-CSRF-Token": await api.token() },
+			multipart: {
+				file: {
+					name: "e2e-c51-honest.svg",
+					mimeType: "text/plain",
+					buffer: Buffer.from(svg, "utf8"),
+				},
+			},
+		});
+		const body = await res.json().catch(() => null);
+		expect(res.status(), JSON.stringify(body)).toBe(200);
+		expect(body?.success, JSON.stringify(body)).toBe(true);
+
+		const stored = uploadFiles().filter((f) => !before.includes(f));
+		expect(stored, "uploads/ gained exactly one file").toHaveLength(1);
+		const onDisk = fs.readFileSync(instancePath("uploads", stored[0]));
+		expect(onDisk.length, "the sanitizer must normalize, not pass through").toBeGreaterThan(
+			Buffer.byteLength(svg),
+		);
+		expect(
+			body.data.size,
+			`response size ${body.data.size} against ${onDisk.length} B on disk (client sent ${Buffer.byteLength(svg)} B)`,
+		).toBe(onDisk.length);
+		expect(
+			body.data.mimeType,
+			`the response named the declared type: ${JSON.stringify(body.data)}`,
+		).toBe("image/svg+xml");
+
+		// The URL the response itself names serves exactly those bytes.
+		const served = await request.get(body.data.url);
+		expect(served.status()).toBe(200);
+		expect(
+			(await served.body()).length,
+			"served bytes against stored bytes",
+		).toBe(onDisk.length);
+
+		sweep.push(async (api) => {
+			await api.post("/api/files/delete.php", { _filename: stored[0] });
+		});
+	});
 
 	test("rename through the inline editor", async ({ page, api, sweep }) => {
 		await panel.goto(page, "#/files");

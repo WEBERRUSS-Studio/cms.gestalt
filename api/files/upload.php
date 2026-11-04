@@ -196,8 +196,14 @@ if (move_uploaded_file($file['tmp_name'], $uploadDir . '/' . $newFilename)) {
         'data' => [
             'filename' => $newFilename,
             'originalName' => $file['name'],
-            'size' => $file['size'],
-            'mimeType' => $file['type'],
+            // C51: read from the stored file. `$file['size']` is the byte count PHP
+            // recorded on arrival - for an .svg the sanitizer rewrote the temp file
+            // above, so that number describes bytes that no longer exist - and
+            // `$file['type']` is whatever the client declared. `File::size()` and
+            // `File::mimeType()` stat/sniff the path the URL below points at, which
+            // is what `/api/files/index.php` already reports.
+            'size' => $fileObj->size(),
+            'mimeType' => $fileObj->mimeType(),
             'url' => \gestalt\FileUrls::portable($subdir, $newFilename)
         ]
     ]);
