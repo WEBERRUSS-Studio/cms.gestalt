@@ -20,6 +20,36 @@ const { instancePath } = require("../lib/instance");
 const FIXTURE_SVG = cfg.FIXTURE_FILE;
 const FIXTURE_TXT = "e2e-notiz.txt";
 
+/**
+ * Payload classes the sanitizer **strips** instead of rejecting - the inputs of
+ * `SanitizerTest::testSanitizeSvgRemovesSelfClosingScriptElement`,
+ * `…RemovesXmlEventsHandlerElement` and `…RemovesSmilAnimationEventInjection`.
+ * None of them returns `null`, so `api/files/upload.php` answers 200 and writes
+ * the sanitizer's result into `uploads/` - a directory served inline. The C49
+ * case pins the refusal leg; these pin the strip-and-store leg, which only the
+ * bytes on disk can decide.
+ */
+const STRIP_CASES = [
+	{
+		file: "e2e-c50-selfclosing",
+		title: "a self-closing external script svg is stored without the script element",
+		svg: '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><script xlink:href="https://evil.example/x.js"/></svg>',
+		forbidden: [/script/i, /evil\.example/],
+	},
+	{
+		file: "e2e-c50-handler",
+		title: "an xml-events handler svg is stored without the handler element",
+		svg: '<svg xmlns="http://www.w3.org/2000/svg"><handler xmlns:ev="http://www.w3.org/2001/xml-events" event="load">alert(1)</handler></svg>',
+		forbidden: [/handler/i, /alert/],
+	},
+	{
+		file: "e2e-c50-smil",
+		title: "a SMIL set-onload svg is stored without the set element",
+		svg: '<svg xmlns="http://www.w3.org/2000/svg"><circle cx="5" cy="5" r="4"><set attributeName="onload" to="alert(1)"/></circle></svg>',
+		forbidden: [/onload/i, /<set/],
+	},
+];
+
 /** File names in the instance's uploads directory - the disk side of an upload. */
 function uploadFiles() {
 	return fs.readdirSync(instancePath("uploads")).sort();
@@ -143,6 +173,42 @@ test.describe("Files", () => {
 		const listed = await api.get("/api/files/index.php");
 		expect(JSON.stringify(listed.body)).not.toContain("e2e-c49-script");
 	});
+
+	for (const c of STRIP_CASES) {
+		test(`${c.title} (C50)`, async ({ api, request, sweep }) => {
+			const before = uploadFiles();
+			const res = await request.post("/api/files/upload.php", {
+				headers: { "X-CSRF-Token": await api.token() },
+				multipart: {
+					file: {
+						name: `${c.file}.svg`,
+						mimeType: "image/svg+xml",
+						buffer: Buffer.from(c.svg, "utf8"),
+					},
+				},
+			});
+			const body = await res.json().catch(() => null);
+
+			// This class is not refused: the door answers 200, so nothing but the
+			// stored bytes stands between the payload and an inline view.
+			expect(res.status(), JSON.stringify(body)).toBe(200);
+			expect(body?.success, JSON.stringify(body)).toBe(true);
+
+			const stored = uploadFiles().filter((f) => !before.includes(f));
+			expect(stored, "uploads/ gained exactly one file").toHaveLength(1);
+			const bytes = fs.readFileSync(instancePath("uploads", stored[0]), "utf8");
+			expect(
+				Buffer.byteLength(bytes),
+				`stored as: ${bytes}`,
+			).toBeLessThan(Buffer.byteLength(c.svg));
+			for (const re of c.forbidden) {
+				expect(bytes, `stored as: ${bytes}`).not.toMatch(re);
+			}
+			sweep.push(async (api) => {
+				await api.post("/api/files/delete.php", { _filename: stored[0] });
+			});
+		});
+	}
 
 	test("rename through the inline editor", async ({ page, api, sweep }) => {
 		await panel.goto(page, "#/files");
