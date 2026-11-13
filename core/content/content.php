@@ -17,6 +17,15 @@ class Content
     protected string $directory;
     protected ?string $locale = null;
     protected array $fields = [];
+
+    /**
+     * Fields this instance changed since it was loaded. save() applies exactly
+     * these to the file as it is on disk now, so a concurrent save of another
+     * field is not reverted (C55).
+     *
+     * @var array<string,true>
+     */
+    protected array $dirty = [];
     protected bool $exists = false;
 
     /**
@@ -381,6 +390,7 @@ class Content
     public function set(string $name, mixed $value): self
     {
         $this->fields[$name] = $value;
+        $this->dirty[$name] = true;
         return $this;
     }
 
@@ -423,20 +433,7 @@ class Content
             $this->set('___id', bin2hex(random_bytes(16)));
         }
 
-        // Update field-level i18n hashes for change tracking
-        $this->set('___i18n_hashes', json_encode($this->generateI18nHashes()));
-
         $contentFile = $this->getContentFilePath();
-
-        ksort($this->fields); // Ensure consistent ordering
-        
-        $output = '';
-        foreach ($this->fields as $key => $value) {
-            if (is_array($value)) {
-                $value = implode(', ', $value);
-            }
-            $output .= '=== ' . $key . "\n" . $value . "\n\n";
-        }
 
         $dir = dirname($contentFile);
         if (!is_dir($dir)) {
@@ -445,7 +442,81 @@ class Content
             }
         }
 
-        return atomicFilePutContents($contentFile, rtrim($output) . "\n", LOCK_EX) !== false;
+        // Read-modify-write under this content file's one lock (C55): re-read
+        // what is on disk now, apply only the fields this instance changed, and
+        // recompute the i18n hashes from that merged set. This path is what a
+        // Page::save() writes through, and it had no lock at all: a save that
+        // carried the field set of an older copy wrote all of it back and
+        // reverted whatever a concurrent writer had changed in between.
+        return withContentWriteLock($contentFile, function () use ($contentFile) {
+            $onDisk = $this->fieldsOnDisk($contentFile);
+
+            // A target that does not exist yet - first save, the first locale copy -
+            // has nothing to merge onto: the whole loaded field set IS the new file.
+            $merged = $onDisk === [] ? $this->fields : $onDisk;
+            foreach ($this->dirty as $name => $wasSet) {
+                if (array_key_exists($name, $this->fields)) {
+                    // Fields are read back lowercased (parseContentFile).
+                    $merged[strtolower($name)] = $this->fields[$name];
+                }
+            }
+
+            // The identity belongs to the file, not to whichever writer is
+            // second: two first saves of a new file must not mint two ids.
+            if (isset($onDisk['___id'])) {
+                $merged['___id'] = $onDisk['___id'];
+            }
+
+            $this->fields = $merged;
+            // Field-level i18n hashes, computed from what is actually written.
+            $this->set('___i18n_hashes', json_encode($this->generateI18nHashes()));
+
+            ksort($this->fields); // Ensure consistent ordering
+
+            $written = atomicFilePutContents($contentFile, rtrim($this->renderFields()) . "\n");
+            if ($written !== false) {
+                // What this call changed is on disk now; the next save must not
+                // push those same values over a later edit by someone else.
+                $this->dirty = [];
+                $this->exists = true;
+
+                return true;
+            }
+
+            return false;
+        });
+    }
+
+    /**
+     * The file's fields as they are on disk at this moment.
+     *
+     * @return array<string,string> [] for a file that does not exist yet.
+     */
+    protected function fieldsOnDisk(string $filePath): array
+    {
+        // A writer that waited on the lock must not see the previous stat cache.
+        clearstatcache(true, $filePath);
+        $raw = @file_get_contents($filePath);
+
+        return $raw === false ? [] : parseBlockFields($raw);
+    }
+
+    /**
+     * Render the '=== field' block format of the current field set.
+     *
+     * @return string File body without the final newline.
+     */
+    protected function renderFields(): string
+    {
+        $output = '';
+        foreach ($this->fields as $key => $value) {
+            if (is_array($value)) {
+                $value = implode(', ', $value);
+            }
+            $output .= '=== ' . $key . "\n" . $value . "\n\n";
+        }
+
+        return $output;
     }
 
     public function delete(): bool

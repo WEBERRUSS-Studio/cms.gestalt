@@ -21,6 +21,15 @@ class Entry
     protected bool $exists = false;
 
     /**
+     * Fields this instance changed since it was loaded. save() applies exactly
+     * these to the file as it is on disk now, so a concurrent save of another
+     * field is not reverted (C55). Fields that were only loaded are not dirty.
+     *
+     * @var array<string,true>
+     */
+    protected array $dirty = [];
+
+    /**
      * Cached fields from the default-locale file, used for field-level fallback.
      * Null until first fallback access.
      */
@@ -444,6 +453,7 @@ class Entry
     public function set(string $name, mixed $value): self
     {
         $this->fields[$name] = $value;
+        $this->dirty[$name] = true;
         return $this;
     }
 
@@ -801,15 +811,7 @@ class Entry
 
         foreach ($data as $key => $value) {
             $this->fields[$key] = $value;
-        }
-
-        if (!isset($this->fields['status'])) {
-            $this->fields['status'] = 'published';
-        }
-
-        $output = '';
-        foreach ($this->fields as $key => $value) {
-            $output .= '=== ' . $key . "\n" . $this->encodeFieldValue($value) . "\n\n";
+            $this->dirty[$key] = true;
         }
 
         $filePath = $this->getFilePath();
@@ -825,21 +827,46 @@ class Entry
             }
         }
 
-        // Acquire an exclusive lock on a per-entry lock file to prevent
-        // concurrent saves from overwriting each other (lost update).
-        $lockPath = $filePath . '.lock';
-        $lockHandle = @fopen($lockPath, 'w');
-        if ($lockHandle === false) {
-            // Fallback: proceed without lock (better than failing entirely)
-            $bytes = atomicFilePutContents($filePath, rtrim($output) . "\n", LOCK_EX);
-        } else {
-            flock($lockHandle, LOCK_EX);
-            $bytes = atomicFilePutContents($filePath, rtrim($output) . "\n", LOCK_EX);
-            flock($lockHandle, LOCK_UN);
-            fclose($lockHandle);
-        }
+        // Read-modify-write under one lock (C55). The file is re-read HERE, at
+        // the moment of the write, and only what this instance changed is
+        // applied. Before this, a save carried the field set of a copy loaded
+        // earlier and wrote all of it back - so a concurrent save of a
+        // different field was reverted, with a success response. The lock that
+        // wrapped only the write serialised torn files, never concurrent edits.
+        $bytes = withContentWriteLock($filePath, function () use ($filePath) {
+            $onDisk = $this->fieldsOnDisk($filePath);
+
+            // A target that does not exist yet - first save, rename, duplicate, the first
+            // locale copy - has nothing to merge onto: the whole loaded field set IS
+            // the new file, exactly as before this change (saveAs depends on it).
+            $merged = $onDisk === [] ? $this->fields : $onDisk;
+            foreach ($this->dirty as $name => $wasSet) {
+                if (array_key_exists($name, $this->fields)) {
+                    // The format lowercases every field name on read
+                    // (parseContentFile), so the merged key follows suit.
+                    $merged[strtolower($name)] = $this->fields[$name];
+                }
+            }
+
+            // The identity belongs to the file, not to whichever writer is
+            // second: two first saves of a new entry must not mint two ids.
+            if (isset($onDisk['___id'])) {
+                $merged['___id'] = $onDisk['___id'];
+            }
+
+            if (!isset($merged['status'])) {
+                $merged['status'] = 'published';
+            }
+
+            $this->fields = $merged;
+
+            return atomicFilePutContents($filePath, rtrim($this->renderFields($merged)) . "\n");
+        });
         $result = $bytes !== false;
         if ($result) {
+            // What this call changed is on disk now; a later save of the same
+            // instance must not push it over a newer edit by someone else (C55).
+            $this->dirty = [];
             $this->exists = true;
             if (cache_enabled()) {
                 $this->invalidateCache();
@@ -847,6 +874,37 @@ class Entry
         }
 
         return $result;
+    }
+
+    /**
+     * The entry's fields as they are on disk at this moment.
+     *
+     * @param string $filePath The entry file.
+     * @return array<string,string> [] for a file that does not exist yet.
+     */
+    protected function fieldsOnDisk(string $filePath): array
+    {
+        // A writer that waited on the lock must not see the previous stat cache.
+        clearstatcache(true, $filePath);
+        $raw = @file_get_contents($filePath);
+
+        return $raw === false ? [] : parseBlockFields($raw);
+    }
+
+    /**
+     * Render the '=== field' block format.
+     *
+     * @param array<string,mixed> $fields Field name => value.
+     * @return string File body without the final newline.
+     */
+    protected function renderFields(array $fields): string
+    {
+        $output = '';
+        foreach ($fields as $key => $value) {
+            $output .= '=== ' . $key . "\n" . $this->encodeFieldValue($value) . "\n\n";
+        }
+
+        return $output;
     }
 
     public function saveAs(string $newFilename, array $data = []): bool|array
