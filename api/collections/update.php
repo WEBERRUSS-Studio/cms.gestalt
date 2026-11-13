@@ -126,7 +126,7 @@ try {
     $configFile = $collection->directory() . '/_config.yml';
     
     // Use the atomic helper with exclusive lock
-    if (atomicFilePutContents($configFile, $yaml, LOCK_EX) === false) {
+    if (atomicFilePutContents($configFile, $yaml) === false) {
         throw new \RuntimeException('Failed to write configuration file.');
     }
 
