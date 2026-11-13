@@ -357,14 +357,18 @@ if (!function_exists('atomicFilePutContents')) {
      *
      * Writes to a temporary file in the same directory, then atomically
      * renames it to the target filename to prevent partial writes.
-     * Supports LOCK_EX via flock() on the temp file before writing.
+     * There is deliberately no lock flag: a lock taken on the temporary file
+     * this function is about to rename excludes nobody - no other process ever
+     * opens that path, and rename() is not blocked by a lock on the destination.
+     * A caller that must serialise a read-modify-write wraps it in
+     * withContentWriteLock(); the rename here guarantees only that no partial
+     * file is ever visible.
      *
      * @param string $filename The target file path.
      * @param string $data The data to write.
-     * @param int $flags Optional flags (LOCK_EX supported).
      * @return int|false Number of bytes written, or false on failure.
      */
-    function atomicFilePutContents(string $filename, string $data, int $flags = 0): int|false
+    function atomicFilePutContents(string $filename, string $data): int|false
     {
         $dir = dirname($filename);
         if (!is_dir($dir)) {
@@ -386,25 +390,14 @@ if (!function_exists('atomicFilePutContents')) {
             return false;
         }
 
-        // Apply LOCK_EX if requested
-        if ($flags & LOCK_EX) {
-            flock($handle, LOCK_EX);
-        }
-
         $bytes = @fwrite($handle, $data);
         if ($bytes === false) {
-            @flock($handle, LOCK_UN);
             fclose($handle);
             @unlink($tmpFile);
             return false;
         }
 
         fflush($handle);
-
-        if ($flags & LOCK_EX) {
-            @flock($handle, LOCK_UN);
-        }
-
         fclose($handle);
 
         // Atomic rename to target
@@ -422,6 +415,72 @@ if (!function_exists('atomicFilePutContents')) {
         @chmod($filename, 0664);
 
         return $bytes;
+    }
+}
+
+if (!function_exists('parseBlockFields')) {
+    /**
+     * Read one content file's '=== field' blocks into a field array.
+     *
+     * The grammar Entry::parseContentFile() and Content::parseContentFile()
+     * read. A writer that has to merge onto what is on disk needs those fields
+     * without touching an object's already-loaded state, so the read lives here
+     * once.
+     *
+     * @param string $raw The file contents.
+     * @return array<string,string> Field name => trimmed value, names lowercased as on disk.
+     */
+    function parseBlockFields(string $raw): array
+    {
+        $fields = [];
+        if (preg_match_all('/^===\s+(\w+)\s*\n(.*?)(?=\n*===\s+\w+|\z)/ms', $raw, $matches, PREG_SET_ORDER)) {
+            foreach ($matches as $match) {
+                $name = strtolower($match[1]);
+                if ($name !== '') {
+                    $fields[$name] = trim($match[2]);
+                }
+            }
+        }
+
+        return $fields;
+    }
+}
+
+if (!function_exists('withContentWriteLock')) {
+    /**
+     * Run $mutator while holding the one write lock of a content file.
+     *
+     * Same reasoning as withSiteConfigLock(): the lock is a sidecar, never the
+     * content file itself, because the writers replace that file by rename() -
+     * an flock() held on it moves out of the picture exactly when the lock
+     * matters. The sidecar keeps the '*.md.lock' name a project's .gitignore
+     * already carries.
+     *
+     * The whole read-modify-write belongs in here. A lock around only the write
+     * serialises torn files, not concurrent edits - that narrower lock is what
+     * let a second save revert the first writer's field (C55).
+     *
+     * @param string $targetFile The content file being written.
+     * @param callable $mutator Runs under the lock; its return value is returned.
+     * @return mixed Whatever the mutator returns (false = write failed).
+     */
+    function withContentWriteLock(string $targetFile, callable $mutator): mixed
+    {
+        $handle = @fopen($targetFile . '.lock', 'c');
+        if ($handle === false) {
+            // Unwriteable sidecar: proceed without serialisation rather than
+            // refuse the save - named in the log, not silent.
+            error_log('[gestalt] content write lock unavailable: ' . $targetFile . '.lock');
+            return $mutator();
+        }
+
+        flock($handle, LOCK_EX);
+        try {
+            return $mutator();
+        } finally {
+            flock($handle, LOCK_UN);
+            fclose($handle);
+        }
     }
 }
 
@@ -501,7 +560,7 @@ if (!function_exists('withSiteConfigLock')) {
             }
 
             $php = "<?php\n\nreturn " . var_export($config, true) . ";\n";
-            if (atomicFilePutContents($configFile, $php, LOCK_EX) === false) {
+            if (atomicFilePutContents($configFile, $php) === false) {
                 return false;
             }
 

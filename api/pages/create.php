@@ -105,7 +105,7 @@ $fieldsYaml = "fields:\n"
     . "  title:\n    type: text\n    required: true\n"
     . "  content:\n    type: textarea\n"
     . "  template:\n    type: select\n    default: '{$quotedTemplate}'\n";
-atomicFilePutContents($contentDir . '/_fields.yml', $fieldsYaml, LOCK_EX);
+atomicFilePutContents($contentDir . '/_fields.yml', $fieldsYaml);
 
 // Dispatch event
 Events::dispatch('page.created', $newPage);

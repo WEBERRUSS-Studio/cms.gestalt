@@ -382,7 +382,7 @@ class File
 
     public function write(string $data): int|false
     {
-        return atomicFilePutContents($this->path(), $data, LOCK_EX);
+        return atomicFilePutContents($this->path(), $data);
     }
 
 
