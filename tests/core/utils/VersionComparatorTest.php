@@ -124,6 +124,18 @@ class VersionComparatorTest extends TestCase
         $this->assertFalse(VersionComparator::satisfies('1.1.9', '>=1.2.0 <2.0.0'));
     }
 
+    public function testCommaSeparatedCompoundConstraint(): void
+    {
+        // The shape a release platform writes in minimum_requirements. The
+        // whitespace-only split never split this string, so the compound branch
+        // handed the same string back to itself and recursed until the process
+        // died — a fatal, not a false (found 2026-11-26 by the update channel).
+        $this->assertTrue(VersionComparator::satisfies('8.2.0', '>=8.1.0,<8.5.0'));
+        $this->assertFalse(VersionComparator::satisfies('8.5.0', '>=8.1.0,<8.5.0'));
+        $this->assertFalse(VersionComparator::satisfies('8.0.9', '>=8.1.0,<8.5.0'));
+        $this->assertTrue(VersionComparator::satisfies('1.5.0', '>=1.2.0, <2.0.0'));
+    }
+
     // ========================
     // Range Check
     // ========================
