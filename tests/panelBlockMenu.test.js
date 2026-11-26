@@ -35,11 +35,55 @@ describe('block reorder menu', () => {
     document.createElement = Document.prototype.createElement.bind(document);
   });
 
-  test('floating actions keep an 8px inset and 4px gap', () => {
+  // The actions used to be an absolutely positioned overlay (top/right 8px).
+  // Measured in the live panel, that overlay covered the first line of every
+  // text block: the chip + kebab row started at x=958 while the textarea ran
+  // to x=1018 — 60px of the field hidden — because the 40px .block-inline-body
+  // right padding was narrower than the overlay it reserved room for.
+  // The invariant that matters is not the inset, it is that the actions never
+  // sit on top of the field: they are a static column that reserves its width.
+  test('actions are a static column, never an overlay over the field', () => {
     const rule = styles.match(/\.block-inline-actions\s*\{([^}]*)\}/)?.[1];
-    expect(rule).toMatch(/top:\s*var\(--space-8px\)/);
-    expect(rule).toMatch(/right:\s*var\(--space-8px\)/);
+    expect(rule).toMatch(/position:\s*static/);
+    expect(rule).not.toMatch(/position:\s*absolute/);
+    expect(rule).toMatch(/width:\s*var\(--space-28px\)/);
+    expect(rule).toMatch(/flex-shrink:\s*0/);
     expect(rule).toMatch(/gap:\s*var\(--space-4px\)/);
+  });
+
+  test('the card body no longer reserves overlay-width padding', () => {
+    const rule = styles.match(/\.block-inline-body\s*\{([^}]*)\}/)?.[1];
+    // 2.5rem (40px) was the overlay reservation; the column now reserves its
+    // own width, so the body must not eat 40px of writing space on the right.
+    expect(rule).not.toMatch(/padding:[^;]*2\.5rem/);
+  });
+
+  // Both cases were measured in the live panel, not inferred: the entry form's
+  // generic field styling reached into the block editor and restated fields that
+  // carry meaning here. A test on the rendered result would need the whole
+  // editor; these assert the two declarations that carry the fix.
+  test('alt text keeps the caption layout but not its italic voice', () => {
+    // The alt field shared `.block-inline-caption` (designed for image/video
+    // captions, italic by design), so a description of the image was rendered
+    // as if it were styled content — measured computed font-style: italic.
+    const markup = source.match(
+      /<input id="block-alt-\$\{bid\}" type="text"\s*\n\s*class="([^"]+)"/,
+    );
+    expect(markup?.[1]).toContain('block-inline-alt');
+    const rule = styles.match(
+      /\.block-inline-caption\.block-inline-alt\s*\{([^}]*)\}/,
+    )?.[1];
+    expect(rule).toMatch(/font-style:\s*normal/);
+  });
+
+  test('the code language picker is not typed as an uppercase micro-label', () => {
+    // Inherited from the select token block: letter-spacing 0.44px +
+    // text-transform uppercase, which rendered "php" as a spaced-out "PH P".
+    const rule = styles.match(
+      /\.block-card \.block-inline-lang-select\s*\{([^}]*)\}/,
+    )?.[1];
+    expect(rule).toMatch(/letter-spacing:\s*normal/);
+    expect(rule).toMatch(/text-transform:\s*none/);
   });
 
   test.each([

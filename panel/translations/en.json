@@ -697,5 +697,13 @@
     "structure.block_label": "Block",
     "structure.remove_block": "remove block",
     "structure.move_up": "move block up",
-    "structure.move_down": "move block down"
+    "structure.move_down": "move block down",
+    "block.heading_level": "Heading level",
+    "block.callout_variant": "Callout variant",
+    "block.add_after": "Add a block after this one",
+    "block.remove_block": "Remove block",
+    "block.duplicate_block": "Duplicate block",
+    "block.move_up_block": "Move up",
+    "block.move_down_block": "Move down",
+    "confirm.blocks_overwrite_content": "The blocks replace the text in the “Inhalt (Markdown)” field on save. The Markdown field currently holds text that is not in the blocks. Overwrite it?"
 }

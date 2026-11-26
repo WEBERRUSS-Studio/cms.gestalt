@@ -37,12 +37,21 @@ if (empty($blockList)) {
         </div>
 
     <?php elseif ($type === 'image'): ?>
-        <?php if (!empty($block['src'])): ?>
-            <?php
-            // Externe URLs unverändert; lokale (base-relative) Pfade über url()
-            // auflösen — url() dedupliziert bereits präfixte Alt-Werte.
-            $blockSrc = preg_match('#^(https?:)?//#', $block['src']) ? $block['src'] : url($block['src']);
-            ?>
+        <?php
+        // External URLs unchanged; local (base-relative) paths resolved via
+        // url() — url() dedupes already-prefixed legacy values.
+        // Scheme-bearing URLs restricted to http/https: anything else
+        // (javascript:, data:, vbscript:) renders nothing.
+        $blockSrc = Str::safeUrl($block['src'] ?? '');
+        if ($blockSrc !== '') {
+            if (preg_match('#^(https?:)?//#', $blockSrc)) {
+                $blockSrc = $blockSrc; // absolute URL, unchanged
+            } else {
+                $blockSrc = url($blockSrc);
+            }
+        }
+        ?>
+        <?php if ($blockSrc !== ''): ?>
             <figure class="block-image">
                 <img src="<?= htmlspecialchars($blockSrc, ENT_QUOTES) ?>"
                      alt="<?= htmlspecialchars($block['alt'] ?? '', ENT_QUOTES) ?>">
@@ -86,9 +95,10 @@ if (empty($blockList)) {
         </div>
 
     <?php elseif ($type === 'video'): ?>
-        <?php if (!empty($block['url'])): ?>
+        <?php $safeUrl = Str::safeUrl($block['url'] ?? ''); ?>
+        <?php if ($safeUrl !== ''): ?>
             <?php
-            $url = $block['url'];
+            $url = $safeUrl;
             $embedUrl = null;
             // YouTube
             if (preg_match('/(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/', $url, $m)) {

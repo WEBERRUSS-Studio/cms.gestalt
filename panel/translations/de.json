@@ -697,5 +697,13 @@
     "structure.block_label": "Block",
     "structure.remove_block": "Block entfernen",
     "structure.move_up": "Block nach oben",
-    "structure.move_down": "Block nach unten"
+    "structure.move_down": "Block nach unten",
+    "block.heading_level": "Überschriften-Stufe",
+    "block.callout_variant": "Callout-Variante",
+    "block.add_after": "Block dahinter einfügen",
+    "block.remove_block": "Block entfernen",
+    "block.duplicate_block": "Block duplizieren",
+    "block.move_up_block": "Nach oben verschieben",
+    "block.move_down_block": "Nach unten verschieben",
+    "confirm.blocks_overwrite_content": "Die Blöcke ersetzen beim Speichern den Text im Feld „Inhalt (Markdown)“. Das Markdown-Feld enthält Text, der nicht in den Blöcken steht. Überschreiben?"
 }
