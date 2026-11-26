@@ -248,13 +248,19 @@ class PlatformClient
         $data = is_array($data) ? $data : null;
 
         if ($status < 200 || $status >= 300) {
-            // A denial is reported without echoing the platform body: a 404 on
-            // this API is deliberately indistinguishable from "does not exist".
+            // The platform names its own refusal in one short sentence (API.md:
+            // `error.message`, or the problem+json `detail` its handlers emit).
+            // Showing it is what makes "HTTP 401" diagnosable from the panel;
+            // it is public text and capped, so a body is never echoed.
+            $reason = self::failureReason($data);
+
             return [
                 'ok' => false,
                 'status' => $status,
                 'data' => null,
-                'error' => 'The update platform answered HTTP ' . $status . '.',
+                'error' => $reason === ''
+                    ? 'The update platform answered HTTP ' . $status . '.'
+                    : 'The update platform answered HTTP ' . $status . ': ' . $reason . '.',
             ];
         }
 
@@ -263,6 +269,27 @@ class PlatformClient
         }
 
         return ['ok' => true, 'status' => $status, 'data' => $data, 'error' => null];
+    }
+
+    /**
+     * The platform's own sentence for a refusal, from either error shape it
+     * answers with. Empty when the body carries none (or is not JSON at all).
+     */
+    private static function failureReason(?array $data): string
+    {
+        if ($data === null) {
+            return '';
+        }
+
+        $reason = $data['error']['message'] ?? $data['detail'] ?? $data['message'] ?? null;
+
+        if (!is_string($reason)) {
+            return '';
+        }
+
+        $reason = trim(preg_replace('/\s+/', ' ', $reason) ?? '');
+
+        return $reason === '' ? '' : substr($reason, 0, 180);
     }
 
     /**
