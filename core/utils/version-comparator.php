@@ -137,6 +137,123 @@ class VersionComparator
     }
 
     /**
+     * Compare two versions with full SemVer 2.0 precedence (spec §11), which
+     * compare() does not implement.
+     *
+     * compare() is numeric-only: it reads "1.3.0-beta.1" as "1.3.0", which is
+     * acceptable for a plugin dependency constraint and wrong for an update
+     * channel — there a pre-release has to sort below the version it precedes
+     * and above the version it came from, or a beta installation can never be
+     * promoted to the release it was testing.
+     *
+     * Build metadata is ignored for precedence, per the spec. A version this
+     * parser cannot read sorts lowest, so it is never offered as an update.
+     *
+     * @return int -1 if $a < $b, 0 if they are equivalent, 1 if $a > $b
+     */
+    public static function compareSemVer(string $a, string $b): int
+    {
+        $partsA = self::parseSemVer($a);
+        $partsB = self::parseSemVer($b);
+
+        if ($partsA === null && $partsB === null) {
+            return 0;
+        }
+
+        if ($partsA === null) {
+            return -1;
+        }
+
+        if ($partsB === null) {
+            return 1;
+        }
+
+        foreach (['major', 'minor', 'patch'] as $segment) {
+            if ($partsA[$segment] !== $partsB[$segment]) {
+                return $partsA[$segment] < $partsB[$segment] ? -1 : 1;
+            }
+        }
+
+        return self::comparePrecedence($partsA['prerelease'], $partsB['prerelease']);
+    }
+
+    /**
+     * Parse a version into numeric core segments and its pre-release string.
+     *
+     * @return array{major: int, minor: int, patch: int, prerelease: string}|null
+     */
+    private static function parseSemVer(string $version): ?array
+    {
+        $pattern = '/^v?(0|[1-9]\d*)(?:\.(0|[1-9]\d*))?(?:\.(0|[1-9]\d*))?'
+            . '(?:-([0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*))?(?:\+[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?$/';
+
+        if (preg_match($pattern, trim($version), $m) !== 1) {
+            return null;
+        }
+
+        return [
+            'major' => (int) $m[1],
+            'minor' => (int) ($m[2] ?? 0),
+            'patch' => (int) ($m[3] ?? 0),
+            'prerelease' => $m[4] ?? '',
+        ];
+    }
+
+    /** A pre-release has lower precedence than the same version without one. */
+    private static function comparePrecedence(string $preA, string $preB): int
+    {
+        if ($preA === '' && $preB === '') {
+            return 0;
+        }
+
+        if ($preA === '') {
+            return 1;
+        }
+
+        if ($preB === '') {
+            return -1;
+        }
+
+        return self::comparePreRelease($preA, $preB);
+    }
+
+    /** Dot-separated pre-release identifiers, compared one by one. */
+    private static function comparePreRelease(string $preA, string $preB): int
+    {
+        $identifiersA = explode('.', $preA);
+        $identifiersB = explode('.', $preB);
+        $shared = min(count($identifiersA), count($identifiersB));
+
+        for ($i = 0; $i < $shared; $i++) {
+            $comparison = self::compareIdentifier($identifiersA[$i], $identifiersB[$i]);
+
+            if ($comparison !== 0) {
+                return $comparison;
+            }
+        }
+
+        // All shared identifiers are equal: the larger set has the higher rank.
+        return $identifiersA === $identifiersB ? 0 : (count($identifiersA) <=> count($identifiersB));
+    }
+
+    /** Numeric identifiers rank below alphanumeric ones; each kind sorts internally. */
+    private static function compareIdentifier(string $a, string $b): int
+    {
+        $numericA = ctype_digit($a);
+        $numericB = ctype_digit($b);
+
+        if ($numericA && $numericB) {
+            return (int) $a <=> (int) $b;
+        }
+
+        if ($numericA !== $numericB) {
+            return $numericA ? -1 : 1;
+        }
+
+        return strcmp($a, $b) <=> 0;
+    }
+
+    /**
      * Get the numeric version code for a version string.
      *
      * Format: MAJOR * 10000 + MINOR * 100 + PATCH
