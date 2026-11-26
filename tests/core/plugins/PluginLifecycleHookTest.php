@@ -47,7 +47,10 @@ final class PluginLifecycleHookTest extends \PHPUnit\Framework\TestCase
             'name' => 'Recorder',
             'slug' => $this->slug,
             'version' => '1.0.0',
-            'minimum_cms_version' => '1.0.0',
+            // Legacy alias on purpose — it keeps that path exercised. The value
+            // must stay <= the core (0.x line, Decision 0023), or activation is
+            // refused before the lifecycle hooks under test can run.
+            'minimum_cms_version' => '0.1.0',
         ], JSON_PRETTY_PRINT));
 
         file_put_contents($this->pluginsDir . '/' . $this->slug . '/index.php', $this->recorderBootstrap());

@@ -240,16 +240,23 @@ class Plugin
     /**
      * Get the minimum required CMS version.
      *
-     * Canonical manifest field is "gestalt_min_version" — the one the
-     * install-time ManifestValidator enforces. "minimum_cms_version" is a
-     * legacy alias, still honoured for already-published plugins; the
-     * canonical field wins when both exist.
+     * Canonical manifest field is "gestalt_min_version". The field is optional —
+     * the install-time ManifestValidator checks its format only when it is present
+     * — and the fallback below is what "absent" means. "minimum_cms_version" is a
+     * legacy alias, still honoured for already-published plugins; the canonical
+     * field wins when both exist.
      */
     public function minimumCmsVersion(): string
     {
+        // The fallback must not sit above the product's own line. A floor of 1.0.0
+        // while the core is 0.1.0 made every manifest that omits the optional field
+        // fail activation — the opposite of optional, and invisible while
+        // isCompatible() had the undefined-constant branch. Decision 0023 made 0.1.0
+        // the first public release, so that is the version an undeclared minimum
+        // should mean.
         return $this->manifest['gestalt_min_version']
             ?? $this->manifest['minimum_cms_version']
-            ?? '1.0.0';
+            ?? '0.1.0';
     }
 
     /**

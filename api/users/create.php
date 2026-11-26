@@ -53,12 +53,27 @@ if ($username === '') {
     exit;
 }
 
-if ($password === '' || strlen($password) < 4) {
+// The same strength requirements the change-password form enforces
+// (Auth::validatePasswordStrength): min length, one uppercase, one lowercase,
+// one digit. The user-create modal is an admin door — a weak password here
+// is a weak first credential, not a convenience.
+if ($password === '') {
     http_response_code(400);
     echo json_encode([
         'success' => false,
-        'message' => 'Password must be at least 4 characters.',
-        'errors'  => ['password' => 'Password too short.'],
+        'message' => 'Password is required.',
+        'errors'  => ['password' => 'Password is required.'],
+    ]);
+    exit;
+}
+
+$passwordCheck = Auth::validatePasswordStrength($password);
+if (!$passwordCheck['valid']) {
+    http_response_code(400);
+    echo json_encode([
+        'success' => false,
+        'message' => 'Password does not meet requirements.',
+        'errors'  => ['password' => $passwordCheck['message']],
     ]);
     exit;
 }
