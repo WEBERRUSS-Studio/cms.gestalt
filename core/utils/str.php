@@ -69,6 +69,37 @@ class Str
     }
 
     /**
+     * Validate a URL for href/src use.
+     *
+     * Scheme-bearing URLs are only allowed for http/https/mailto. Protocol-
+     * relative and relative paths carry no scheme and are allowed. Anything
+     * else (javascript:, data:, vbscript:, file:, …) is rejected.
+     *
+     * The scheme is decided on the WHATWG-normalized form (ASCII control
+     * chars removed): URL parsers delete tab/newline before parsing, so
+     * "java\tscript:" would otherwise slip through.
+     *
+     * @param string $url The candidate URL.
+     * @return string The URL if safe, else "".
+     */
+    public static function safeUrl(string $url): string
+    {
+        $url = trim($url);
+        if ($url === '') {
+            return '';
+        }
+        $norm = preg_replace('/[\x00-\x1F\x7F]/', '', $url);
+        if (preg_match('/^([a-z][a-z0-9+.-]*):/i', $norm, $m)) {
+            $scheme = strtolower($m[1]);
+            if (in_array($scheme, ['http', 'https', 'mailto'], true)) {
+                return $url;
+            }
+            return '';
+        }
+        return $url;
+    }
+
+    /**
      * Parse a subset of Markdown into HTML with XSS protection.
      *
      * Supports headings, horizontal rules, lists, paragraphs, and
@@ -107,31 +138,45 @@ class Str
         $lines = explode("\n", trim($content));
         $p = [];
         $c = '';
+        $listItems = [];
+
+        $flushPara = function () use (&$p, &$c) {
+            if ($c !== '') { $p[] = '<p>'.trim($c).'</p>'; $c = ''; }
+        };
+        $flushList = function () use (&$p, &$listItems) {
+            if ($listItems !== []) { $p[] = '<ul>'.implode("\n", $listItems).'</ul>'; $listItems = []; }
+        };
+
         foreach ($lines as $line) {
             $line = trim($line);
             if ($line === '') {
-                if ($c !== '') { $p[] = '<p>'.trim($c).'</p>'; $c = ''; }
+                $flushPara();
+                $flushList();
             } else {
                 if (preg_match('/^#{1,6}\s+(.*)$/', $line, $m)) {
-                    if ($c) { $p[] = '<p>'.$c.'</p>'; $c = ''; }
+                    $flushPara();
+                    $flushList();
                     $level = strlen(preg_replace('/^(#{1,6})\s+.*/', '$1', $line));
                     $p[] = "<h{$level}>".self::parseInlineMarkdown($m[1])."</h{$level}>";
                     continue;
                 }
                 if (preg_match('/^(---|\*\*\*|___)$/', $line)) {
-                    if ($c) { $p[] = '<p>'.$c.'</p>'; $c = ''; }
+                    $flushPara();
+                    $flushList();
                     $p[] = '<hr>';
                     continue;
                 }
                 if (preg_match('/^\-\s+(.*)$/', $line, $m)) {
-                    if ($c) { $p[] = '<p>'.$c.'</p>'; $c = ''; }
-                    $p[] = '<li>'.self::parseInlineMarkdown($m[1]).'</li>';
+                    $flushPara();
+                    $listItems[] = '<li>'.self::parseInlineMarkdown($m[1]).'</li>';
                     continue;
                 }
+                $flushList();
                 $c .= self::parseInlineMarkdown($line) . ' ';
             }
         }
-        if ($c !== '') { $p[] = '<p>'.trim($c).'</p>'; }
+        $flushPara();
+        $flushList();
         return implode("\n", $p);
     }
 
