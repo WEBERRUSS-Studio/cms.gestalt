@@ -4,6 +4,13 @@
 > **Erstellt:** 2026-07-10 | **Deadline:** 2026-12-01 (14 Wochen)
 > **Status:** 2 ✅ / 7 🟡 In Progress / 7 🔵 Open | **Fortschritt:** ~35%
 > **Letzte Verifikation:** 2026-09-10 (codebase-analyzer)
+>
+> **Nummern-Hinweis (2026-11-26):** `v1.3` ist ein internes Arbeits-Label, keine veröffentlichte
+> Versionsnummer — das Projekt war nie öffentlich released (kein Tag, kein signiertes Manifest),
+> und das erste öffentliche Release ist `0.1.0` mit dem **aktuellen Stand**, also ohne diese
+> Board-Reihen. Decision [0023](../../decisions/0023-first-public-release-is-0-1-0.md)
+> (Nummer) und [0024](../../decisions/0024-0-1-0-ships-the-current-tree.md) (Scope): diese
+> Reihen gehen als `0.2.0+` raus. Der Ordnername bleibt, er ist kein Release-Versprechen.
 
 ---
 

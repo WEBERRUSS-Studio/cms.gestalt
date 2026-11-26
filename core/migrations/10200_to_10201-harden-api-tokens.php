@@ -15,6 +15,14 @@ use gestalt\Log;
  *
  * Vorlage für alle Migrationen — Konvention und Regeln:
  * .agents/docs/migrations.md
+ *
+ * Notiert 2026-11-26 (Decision 0023, superseding 0022): this migration's window
+ * (10200 → 10201) is unreachable under the 0.x line (0.1.0 = code 100), and the
+ * date to settle it now has a name — the publish of v0.1.0, which IS the first
+ * public release. Kept until then as the reference implementation of a migration:
+ * a fresh 0.1.0 install runs no migration anyway (from == to), and current code
+ * already chmods api_tokens.json to 0600 on every write, so deleting it later
+ * loses no protection. Re-point it (100 → next code) or delete it at that act.
  */
 
 return function (string $basePath): void {
