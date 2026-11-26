@@ -58,6 +58,10 @@ function buildGenerateFieldHtml() {
 		"imagePreviewSrc",
 		"renderStructureBlock",
 		"store",
+		// The blocks widget renders its preview toggle with a translated label
+		// and a lucide icon, so generateFieldHtml depends on these as well.
+		"i18n",
+		"icon",
 		`return ${fnSource};`,
 	);
 	return factory(
@@ -75,6 +79,8 @@ function buildGenerateFieldHtml() {
 		(name, fields, block, index) =>
 			`<div class="structure-block" data-index="${index}"><span>Block ${index + 1}</span></div>`,
 		{ get: () => "en" },
+		{ t: (key) => key },
+		(name, size) => `<svg data-icon="${name}" width="${size}" height="${size}"></svg>`,
 	);
 }
 

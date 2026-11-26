@@ -6119,14 +6119,25 @@ display: none;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
+	justify-content: center;
 	gap: 0.75rem;
+	width: 100%;
 	padding: 3rem 1rem;
 	color: var(--color-text-light);
 	border: 2px dashed var(--color-border);
 	border-radius: var(--radius-md);
+	background: transparent;
+	cursor: pointer;
+	text-align: center;
+	font: inherit;
 	transition:
 		border-color 0.15s,
 		background 0.15s;
+}
+
+.block-empty-state p {
+	margin: 0;
+	font-size: var(--font-size-sm);
 }
 
 /* The empty state is the primary "add your first block" CTA - the icon leads
@@ -6837,22 +6848,29 @@ display: none;
 	opacity: 0.35;
 }
 
-/* ── Floating Actions Overlay (type chip + kebab) ── */
+/* ── Inline Actions Column (type chip + kebab) ──
+ * Static column on the right of the card body — the old absolute overlay
+ * covered the first line of text because the 40px gutter was narrower than
+ * the chip + kebab row. The chip is icon-only (its label is sr-only) so the
+ * column stays ~34px wide and never overlaps content. */
 .block-inline-actions {
-	position: absolute;
-	top: var(--space-8px);
-	right: var(--space-8px);
+	position: static;
+	flex-shrink: 0;
 	display: flex;
+	flex-direction: column;
 	align-items: center;
+	justify-content: flex-start;
 	gap: var(--space-4px);
+	padding: var(--space-8px) var(--space-4px) 0 0;
+	width: var(--space-28px);
 	opacity: 0;
 	pointer-events: none;
-	transition: opacity 0.1s;
-	z-index: 20;
+	transition: opacity 0.12s;
 }
 
 .block-card.block-inline:hover .block-inline-actions,
-.block-card.block-inline:focus-within .block-inline-actions {
+.block-card.block-inline:focus-within .block-inline-actions,
+.block-card.block-inline:focus .block-inline-actions {
 	opacity: 1;
 	pointer-events: auto;
 }
@@ -6860,13 +6878,14 @@ display: none;
 .block-type-chip {
 	display: inline-flex;
 	align-items: center;
+	justify-content: center;
 	gap: 0.2rem;
 	font-size: var(--font-size-xs);
 	font-weight: 600;
 	text-transform: uppercase;
 	letter-spacing: 0.05em;
-	padding: 0.1rem 0.35rem;
-	border-radius: 3px;
+	padding: var(--space-4px) var(--space-6px);
+	border-radius: var(--radius-sm);
 	white-space: nowrap;
 	background: var(--color-bg);
 	border: 1px solid var(--color-border);
@@ -6876,7 +6895,7 @@ display: none;
 
 /* Override flex from .block-card-body */
 .block-inline-body {
-	padding: 0.5rem 2.5rem 0.5rem 0; /* right room for actions overlay */
+	padding: 0.5rem 0.25rem 0.5rem 0; /* actions column on the right */
 	display: block;
 	gap: 0;
 }
@@ -7053,6 +7072,13 @@ display: none;
 
 .block-inline-caption::placeholder {
 	opacity: 0.6;
+}
+
+/* Alt text reuses the caption's layout but not its voice: the value describes
+   the image, it is never rendered as content, so italic would misrepresent
+   what the field does. (The site renders <img alt> as nothing at all.) */
+.block-inline-caption.block-inline-alt {
+	font-style: normal;
 }
 
 /* ── Image Block ── */
@@ -7422,6 +7448,18 @@ display: none;
 	max-width: 640px;
 	margin: 0 auto;
 	transition: max-width 0.2s;
+}
+
+/* Inline (entry) preview: collapses below the block list — not a sticky
+   side-by-side pane. Same look and content, different chrome. */
+.block-preview-pane--inline {
+	position: static;
+	max-height: 480px;
+	margin-top: var(--space-8px);
+}
+
+.block-preview-pane--inline .block-preview-scroll {
+	padding: 1rem 1.25rem;
 }
 
 .preview-empty-state {
@@ -10190,4 +10228,88 @@ select,
 select option {
 	background: var(--color-select-bg);
 	color: var(--color-select-text);
+}
+
+/* ============================================================
+   Block editor fields — inside the entry form the designed
+   inline treatment never applied (measured 2026-11-26).
+   The entry form wraps every field in .form-field, whose
+   generic control rule (specificity 0,1,1: border,
+   var(--color-bg), 12px padding, radius) and the token-level
+   `select, .form-field select …` block outrank the block
+   editor's own classes (0,1,0). Computed result in a news
+   entry: every inline block field rendered as a boxed form
+   input — 1px solid border, white background, 12px padding —
+   and the code language select came out as a full-width
+   #c6ffd5 bar, so the same feature looked like two different
+   editors (the page editor has no .form-field ancestor and
+   showed the intended borderless design).
+   Scoping the editor's own selectors under .block-card lifts
+   them to 0,2,0 so the design applies in both editors.
+   ============================================================ */
+.block-card .block-inline-textarea,
+.block-card .block-inline-code-textarea {
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	width: 100%;
+	font-size: var(--font-size-md);
+	font-family: inherit;
+}
+
+.block-card .block-inline-textarea {
+	padding: 0;
+}
+
+.block-card .block-inline-code-textarea {
+	padding: 0.75rem 1rem;
+	font-family: var(--font-mono, monospace);
+	font-size: var(--font-size-base);
+}
+
+.block-card input.block-inline-heading {
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	padding: 0;
+}
+
+.block-card input.block-inline-cite {
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	padding: 0;
+}
+
+.block-card input.block-inline-caption {
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	padding: 0.25rem 0;
+}
+
+.block-card input.block-inline-url-input {
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	padding: 0;
+}
+
+/* The language picker is a quiet header control, not a form field:
+   `.form-field select` gave it the #c6ffd5 select-surface token and
+   100% width. `.block-inline-lang-select` already declares the
+   transparent treatment — this only lifts it above the token block. */
+.block-card .block-inline-lang-select {
+	width: auto;
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	padding: 0;
+	font-size: var(--font-size-xs);
+	color: var(--color-text-muted);
+	/* The token block styles a select as an uppercase micro-label
+	   (letter-spacing 0.44px, text-transform uppercase). The value here is a
+	   language id the author reads — "php", not a spaced-out "P H P". */
+	letter-spacing: normal;
+	text-transform: none;
 }
