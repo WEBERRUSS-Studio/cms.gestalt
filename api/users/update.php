@@ -38,6 +38,22 @@ if (!RateLimiter::attempt('user-update', 10, 900)) {
 $username = Sanitizer::string($request->post('username', ''), 64);
 $password = $request->post('password', '');
 $role     = Auth::normalizeRole($request->post('role', ''));
+
+// A password change must meet the same strength requirements the change-password
+// form enforces (Auth::validatePasswordStrength). An empty password means
+// "no change" and stays legal; a non-empty one must pass like a fresh set.
+if ($password !== '') {
+    $passwordCheck = Auth::validatePasswordStrength($password);
+    if (!$passwordCheck['valid']) {
+        http_response_code(400);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Password does not meet requirements.',
+            'errors'  => ['password' => $passwordCheck['message']],
+        ]);
+        exit;
+    }
+}
 if (!in_array($role, Auth::availableRoles(), true)) {
     $role = null; // keep the user's current role
 }
@@ -74,7 +90,7 @@ try {
                 if ($enabled !== null) {
                     $user['enabled'] = $enabled;
                 }
-                if ($password !== '' && strlen($password) >= 4) {
+                if ($password !== '') {
                     $user['password'] = Auth::hash($password);
                 }
                 break;

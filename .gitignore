@@ -39,9 +39,6 @@ desktop.ini
 .project
 .settings/
 
-# Composer
-composer.lock
-
 # Node.js
 /node_modules/
 

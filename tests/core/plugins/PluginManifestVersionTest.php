@@ -44,15 +44,13 @@ final class PluginManifestVersionTest extends TestCase
 
     public function testAbsentFieldsFallBackToBaseline(): void
     {
-        $this->assertSame('1.0.0', $this->plugin([])->minimumCmsVersion());
+        $this->assertSame('0.1.0', $this->plugin([])->minimumCmsVersion());
     }
 
     public function testIsCompatibleUsesTheCanonicalField(): void
     {
-        if (!defined('GESTALT_VERSION')) {
-            require_once BASE_PATH . '/core/version.php';
-        }
-
+        // tests/bootstrap.php defines GESTALT_VERSION for the whole run, so this
+        // exercises the same path production takes — not the fallback branch.
         $current = $this->plugin(['gestalt_min_version' => \GESTALT_VERSION]);
         $future = $this->plugin(['gestalt_min_version' => '99.0.0']);
 

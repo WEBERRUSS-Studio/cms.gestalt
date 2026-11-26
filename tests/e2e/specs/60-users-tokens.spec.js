@@ -86,7 +86,7 @@ test.describe("Users", () => {
 		page,
 		probe,
 	}) => {
-		probe.allow(/at least 4 characters/);
+		probe.allow(/does not meet requirements/);
 		const username = panel.unique("e2e_kurz");
 		await panel.goto(page, "#/users");
 		await page.click('[data-action="showCreateUserModal"]');
@@ -99,18 +99,57 @@ test.describe("Users", () => {
 		expect(toast).toMatch(/short|too short|invalid|error/i);
 	});
 
-	test.fixme("the password policy of the change form also applies to user create", async ({
+	test("the password policy of the change form also applies to user create", async ({
 		api,
+		sweep,
 	}) => {
-		// Finding: api/users/create.php only checks strlen($password) >= 4, while
-		// Auth::validatePasswordStrength() (used by change-password) requires 8+
-		// with upper, lower and digit. "12345678" is accepted for a new account.
+		// 12345678 is 8+ chars but carries no upper/lower letter: refused by the
+		// shared strength check that change-password uses.
 		const res = await api.post("/api/users/create.php", {
 			username: panel.unique("e2e_schwach"),
 			password: "12345678",
 			role: "autor",
 		});
 		expect(res.body.success, JSON.stringify(res.body)).toBe(false);
+
+		// The same check guards the update path: a non-empty password that fails
+		// strength is refused, the account keeps its stored password.
+		const username = panel.unique("e2e_update_schwach");
+		sweep.push(async () => {
+			await api.post("/api/users/delete.php", { username });
+		});
+		const created = await api.post("/api/users/create.php", {
+			username,
+			password: "E2eStarg!Passwort1",
+			role: "autor",
+		});
+		expect(created.body.success, JSON.stringify(created.body)).toBe(true);
+
+		// The create rewrites site/config.php atomically; poll until the read
+		// side sees the new inode before mutating the account (same pattern as
+		// the account lifecycle test above).
+		await expect
+			.poll(
+				async () =>
+					(await api.get("/api/users/index.php")).body.data.users.some(
+						(u) => u.username === username,
+					),
+				{ timeout: 15000, interval: 500 },
+			)
+			.toBe(true);
+
+		const weak = await api.post("/api/users/update.php", {
+			username,
+			password: "12345678",
+		});
+		expect(weak.body.success, JSON.stringify(weak.body)).toBe(false);
+
+		// A strong password still updates (the clean path, not only the refusal).
+		const strong = await api.post("/api/users/update.php", {
+			username,
+			password: "E2eNeues!Passwort1",
+		});
+		expect(strong.body.success, JSON.stringify(strong.body)).toBe(true);
 	});
 
 	test("an account can be deleted after the confirm dialog", async ({
