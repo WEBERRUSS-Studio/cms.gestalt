@@ -41,17 +41,22 @@ class VersionComparator
             return true;
         }
 
-        // Handle compound constraints (e.g., ">=1.0.0 <2.0.0")
-        // Only treat as compound if there are multiple operators
-        $operatorCount = preg_match_all('/(>=|<=|>|<|=|\^|~)\s*\d/', $constraint);
-        if ($operatorCount > 1) {
-            $parts = preg_split('/\s+(?=(>=|<=|>|<|=|\^|~)\s*\d)/', $constraint);
-            foreach ($parts as $part) {
-                if (!self::satisfies($version, trim($part))) {
-                    return false;
+        // Handle compound constraints (e.g., ">=1.0.0 <2.0.0" or ">=8.1,<8.5").
+        // The split must always produce shorter strings: with a comma separator the
+        // whitespace look-ahead split nothing, and handing the same string back to
+        // this method recursed until the process died (measured 2026-11-26 with
+        // ">=8.1.0,<8.5" — the shape minimum_requirements publishes).
+        if (preg_match_all('/(>=|<=|>|<|=|\^|~)\s*\d/', $constraint) > 1) {
+            $parts = preg_split('/[,\s]+(?=(?:>=|<=|>|<|=|\^|~)\s*\d)/', $constraint, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+            if (count($parts) > 1) {
+                foreach ($parts as $part) {
+                    if (!self::satisfies($version, trim($part))) {
+                        return false;
+                    }
                 }
+                return true;
             }
-            return true;
         }
 
         // Parse operator and version (allow spaces around operator)

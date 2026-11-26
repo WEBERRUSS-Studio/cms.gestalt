@@ -257,14 +257,16 @@ class UpdateChannel
     /**
      * Pad a bare constraint version to three segments: the platform writes
      * ">=8.1", VersionComparator compares three-segment tuples.
+     *
+     * Exactly one constraint part arrives here (requirementSatisfied splits the
+     * list), so one padded version per call is the whole job — and it must end
+     * in a digit: ">=8.1." does not parse as anything.
      */
     private static function normalize(string $constraint): string
     {
         return (string) preg_replace_callback(
-            '/(\d+)(?:\.(\d+))?(\.\d+)?/',
-            static function (array $m): string {
-                return $m[1] . '.' . ($m[2] ?? '0') . '.' . ltrim(($m[3] ?? ''), '.');
-            },
+            '/\b(\d+)(?:\.(\d+))?(?:\.(\d+))?\b/',
+            static fn (array $m): string => $m[1] . '.' . ($m[2] ?? '0') . '.' . ($m[3] ?? '0'),
             $constraint,
             1
         );
