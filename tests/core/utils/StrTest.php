@@ -555,4 +555,74 @@ class StrTest extends TestCase
         $result = Str::markdown('[text](/about)');
         $this->assertStringContainsString('href="' . $baseUrl . '/about"', $result);
     }
+
+    // ========================
+    // Str::markdown() — List markup is well-formed
+    // ========================
+
+    public function testMarkdownWrapsListItemsInOneUl(): void
+    {
+        // Consecutive "- " lines used to emit bare <li> siblings — invalid
+        // markup that browsers repair with an implicit <ul>.
+        $result = Str::markdown("- a\n- b\n- c");
+        $this->assertSame(1, substr_count($result, '<ul>'));
+        $this->assertSame(1, substr_count($result, '</ul>'));
+        $this->assertMatchesRegularExpression('/<ul>.*<\/ul>/s', $result);
+    }
+
+    public function testMarkdownSeparatesTwoListRuns(): void
+    {
+        $result = Str::markdown("- a\n- b\n\ntext\n\n- c");
+        $this->assertSame(2, substr_count($result, '<ul>'));
+        $this->assertSame(2, substr_count($result, '</ul>'));
+        $this->assertStringContainsString('<p>text</p>', $result);
+    }
+
+    public function testMarkdownClosesListBeforeHeading(): void
+    {
+        $result = Str::markdown("- a\n## Head");
+        $this->assertMatchesRegularExpression('/<ul>.*<\/ul>\s*<h2>Head<\/h2>/s', $result);
+    }
+
+    // ========================
+    // Str::safeUrl()
+    // ========================
+
+    public function testSafeUrlAllowsHttpHttpsMailto(): void
+    {
+        $this->assertSame('https://example.com/a', Str::safeUrl('https://example.com/a'));
+        $this->assertSame('http://example.com', Str::safeUrl('http://example.com'));
+        $this->assertSame('mailto:a@b.c', Str::safeUrl('mailto:a@b.c'));
+    }
+
+    public function testSafeUrlAllowsProtocolRelativeAndRelativePaths(): void
+    {
+        $this->assertSame('//cdn.example.com/x', Str::safeUrl('//cdn.example.com/x'));
+        $this->assertSame('/uploads/a.png', Str::safeUrl('/uploads/a.png'));
+        $this->assertSame('a.png', Str::safeUrl('a.png'));
+        $this->assertSame('#top', Str::safeUrl('#top'));
+    }
+
+    public function testSafeUrlRejectsOtherSchemes(): void
+    {
+        $this->assertSame('', Str::safeUrl('javascript:alert(1)'));
+        $this->assertSame('', Str::safeUrl('JavaScript:alert(1)'));
+        $this->assertSame('', Str::safeUrl('data:text/html,<script>'));
+        $this->assertSame('', Str::safeUrl('vbscript:msgbox(1)'));
+        $this->assertSame('', Str::safeUrl('file:///etc/passwd'));
+        $this->assertSame('', Str::safeUrl('ftp://example.com'));
+    }
+
+    public function testSafeUrlRejectsControlCharObfuscatedSchemes(): void
+    {
+        // URL parsers delete ASCII control characters before parsing.
+        $this->assertSame('', Str::safeUrl("java\tscript:alert(1)"));
+        $this->assertSame('', Str::safeUrl("java\nscript:alert(1)"));
+    }
+
+    public function testSafeUrlRejectsEmptyAndWhitespace(): void
+    {
+        $this->assertSame('', Str::safeUrl(''));
+        $this->assertSame('', Str::safeUrl('   '));
+    }
 }
