@@ -106,7 +106,7 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
         <div class="login-container">
             <div class="login-box">
                 <div class="login-logo">
-                    <img src="assets/gestalt.svg" alt="gestalt" />
+                    <span class="login-logo-mark" role="img" aria-label="gestalt"></span>
                 </div>
                     <p class="subtitle" data-i18n="login-subtitle">Sign in to manage your content</p>
 
@@ -136,8 +136,8 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
         <!-- Sidebar -->
         <aside class="sidebar">
             <div class="sidebar-header">
-                <a href="#/dashboard" class="logo">
-                    <img src="assets/gestalt.svg" alt="gestalt" />
+                <a href="#/dashboard" class="logo" aria-label="gestalt">
+                    <span class="logo-mark" aria-hidden="true"></span>
                 </a>
             </div>
 
@@ -180,7 +180,12 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
                 <button class="hamburger-btn" id="hamburger-btn" aria-label="Toggle navigation" data-action="toggleSidebar">
                     <i data-lucide="menu" width="24" height="24"></i>
                 </button>
-                <h2 id="page-title">Pages</h2>
+                <div class="top-bar-title">
+                    <h2 id="page-title">Pages</h2>
+                    <!-- Breadcrumbs live under the page title (designer, 2026-11-26):
+                         as a strip above the content they only repeated it. -->
+                    <nav class="breadcrumbs" id="breadcrumbs" aria-label="Breadcrumb" hidden></nav>
+                </div>
                 <div class="top-bar-search">
                     <div class="search-input-wrapper">
                         <i data-lucide="search" class="search-icon" width="16" height="16"></i>
@@ -206,9 +211,6 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
                     <a href="../" target="_blank" class="btn btn-sm btn-outline" data-i18n="nav-view-site">View Site</a>
                 </div>
             </header>
-
-            <!-- Breadcrumbs -->
-            <nav class="breadcrumbs" id="breadcrumbs" aria-label="Breadcrumb" hidden></nav>
 
             <!-- content Area -->
             <div id="content-area" class="content-area" tabindex="-1">

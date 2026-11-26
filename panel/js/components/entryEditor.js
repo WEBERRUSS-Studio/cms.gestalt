@@ -61,16 +61,9 @@
 
 		const closeSection = () => {
 			if (currentSection) {
-				formFieldsHtml += `
-                <div class="form-section">
-                    <div class="form-section-header">
-                        <h3>${escapeHtml(currentSection.label || currentSection.name)}</h3>
-                        ${currentSection.help ? `<p class="form-section-description">${escapeHtml(currentSection.help)}</p>` : ""}
-                    </div>
-                    <div class="form-section-fields form-grid">
-                        ${sectionFieldsHtml}
-                    </div>
-                </div>`;
+				// renderSectionHtml is exposed by app.js (loaded first) — same
+				// collapsible section structure as the page editor.
+				formFieldsHtml += renderSectionHtml(currentSection, sectionFieldsHtml);
 				sectionFieldsHtml = "";
 				currentSection = null;
 			}
