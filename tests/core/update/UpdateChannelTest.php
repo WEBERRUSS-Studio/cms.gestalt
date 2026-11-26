@@ -27,7 +27,7 @@ class UpdateChannelTest extends TestCase
     /**
      * @param array<int, array<string, mixed>> $releases
      */
-    private function channel(string $currentVersion, string $channel, array $releases, array $environment = null): UpdateChannel
+    private function channel(string $currentVersion, string $channel, array $releases, ?array $environment = null): UpdateChannel
     {
         $client = new CachedClient($releases);
 
