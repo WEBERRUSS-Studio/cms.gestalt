@@ -4,6 +4,13 @@
 > **Erstellt:** 2026-07-10 | **Deadline:** 2026-09-01 (8 Wochen) — **überzogen**
 > **Status:** 10 ✅ / 5 🟡 Partial | **Fortschritt:** ~98%
 > **Letzte Verifikation:** 2026-09-15 (PR #57 — **1055 PHPUnit** + **110 Jest** Tests grün; TASK-07 damit Infrastruktur ✅, Abdeckung weiter 🟡)
+>
+> **Nummern-Hinweis (2026-11-26):** `v1.2` ist ein internes Arbeits-Label, keine veröffentlichte
+> Versionsnummer — das Projekt war nie öffentlich released (Decision
+> [0023](../../decisions/0023-first-public-release-is-0-1-0.md)). Der Inhalt dieses Boards ist
+> Produktionsreife und **steckt im ersten öffentlichen Release `0.1.0`** (Decision
+> [0024](../../decisions/0024-0-1-0-ships-the-current-tree.md): `0.1.0` = aktueller Stand); die
+> Zahlen darunter (`1.0.0`/`1.1.0`/`1.2.0` im Changelog) waren interne Buchhaltung, keine Releases.
 
 ---
 

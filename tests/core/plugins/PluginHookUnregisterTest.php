@@ -143,7 +143,10 @@ class PluginHookUnregisterTest extends \PHPUnit\Framework\TestCase
             'name' => 'Hook Off',
             'slug' => $this->slug,
             'version' => '1.0.0',
-            'gestalt_min_version' => '1.0.0',
+            // Must stay <= the core, or activation is refused before the hook under
+            // test ever runs. The core is on the 0.x line (Decision 0023); a 1.x
+            // minimum here only passes while isCompatible() is in its fail-open branch.
+            'gestalt_min_version' => '0.1.0',
             'hooks' => [$this->event => 'hooks/probe.php'],
         ], JSON_PRETTY_PRINT));
 
