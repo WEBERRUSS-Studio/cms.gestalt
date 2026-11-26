@@ -2,7 +2,7 @@
 
 - **Status:** Accepted — die Invarianten gelten weiter; der Mechanismus (statisches
   Manifest + `manifest.json.sig`) wurde durch
-  [0022](0022-update-channel-is-the-release-platform.md) ersetzt (Signatur über das
+  [0027](0027-update-channel-is-the-release-platform.md) ersetzt (Signatur über das
   Artefakt, Quelle `releases.weberruss.studio`). Die hier genannten Skripte
   `bin/sign-manifest.php` und `bin/publish-release.sh` existieren nicht mehr.
 - **Date:** 2026-09-15

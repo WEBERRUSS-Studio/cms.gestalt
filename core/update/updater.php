@@ -1067,24 +1067,36 @@ class Updater
      * User-owned files must never be overwritten by an update package, as they
      * contain content, uploads, and live configuration that would cause data loss.
      *
+     * Public on purpose: this is the one predicate that says what belongs to an
+     * installation rather than to the software, and the release build is supposed
+     * to agree with it — a package that carries installation state does not just
+     * waste bytes, it replaces the live install's state on every update.
+     *
      * @param string $filename Normalized filename from the ZIP archive.
      * @return bool True if the file is user-owned and should be skipped.
      */
-    private function isUserOwnedFile(string $filename): bool
+    public function isUserOwnedFile(string $filename): bool
     {
         // Normalize to forward slashes for consistent checking
         $normalized = str_replace('\\', '/', $filename);
+
+        // One tracked file inside a protected tree. uploads/.htaccess is the guard
+        // that refuses script execution in a web-served directory: it ships with
+        // the release, and a hardened version of it has to be able to reach
+        // installs by update — protecting a customer's media must not also protect
+        // the file that keeps that media from becoming code.
+        if ($normalized === 'uploads/.htaccess') {
+            return false;
+        }
 
         // Protected directories - user content that must never be overwritten
         $protectedPrefixes = [
             'content/',
             'uploads/',
-            // plugins/ is where an installation's plugins live, and
-            // plugins/*/runtime/ holds machine-local state: the key that arms a
-            // plugin's endpoint gate lives there. A release artifact never
-            // carries either (.agents/decisions/0022), and an apply refuses it
-            // if one ever does.
-            'plugins/',
+            // runtime state of this installation, never release content
+            '.cache/',
+            '.logs/',
+            'core/cache/',
         ];
 
         foreach ($protectedPrefixes as $prefix) {
@@ -1101,6 +1113,18 @@ class Updater
 
         foreach ($protectedFiles as $protectedFile) {
             if ($normalized === $protectedFile) {
+                return true;
+            }
+        }
+
+        // One installation's plugin state: which plugins it activated, and each
+        // plugin's merged runtime config — for the password gate that file holds
+        // its password_hash. Measured 2026-11-26, the first 0.1.0 build shipped
+        // exactly these two paths: an update from such a package would have
+        // rewritten every install's gate with the build host's hash, silently,
+        // with the manifest signature and the package hash both checking out.
+        foreach (['plugins/.settings.json', 'plugins/*/runtime/*'] as $pattern) {
+            if (fnmatch($pattern, $normalized)) {
                 return true;
             }
         }

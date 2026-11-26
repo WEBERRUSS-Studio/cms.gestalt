@@ -10,17 +10,27 @@ declare(strict_types=1);
  */
 
 if (!defined('GESTALT_VERSION')) {
-    define('GESTALT_VERSION', '1.2.0');
+    // 0.1.0 is the FIRST PUBLIC RELEASE — the number this tree is being finished
+    // for, not a way-station and not a placeholder. It is not published yet
+    // (no tag, no signed manifest), so changelog.md keeps its section under
+    // [Unreleased] until the publish act (bin/publish-release.sh + git tag v0.1.0)
+    // converts that heading and sets CMS_RELEASE_DATE below. 1.0.0 is an ordinary
+    // later version reached by normal semver steps, not a reserved milestone.
+    // Decision 0023 (.agents/decisions/0023-first-public-release-is-0-1-0.md,
+    // superseding 0022 — which had made 1.0.0 the first published number).
+    define('GESTALT_VERSION', '0.1.0');
 }
 
 if (!defined('GESTALT_VERSION_CODE')) {
     // Version code format: MAJOR * 10000 + MINOR * 100 + PATCH
-    // e.g. 1.2.0 = 1*10000 + 2*100 + 0 = 10200
-    define('GESTALT_VERSION_CODE', 10200);
+    // e.g. 0.1.0 = 0*10000 + 1*100 + 0 = 100
+    define('GESTALT_VERSION_CODE', 100);
 }
 
 if (!defined('CMS_RELEASE_DATE')) {
-    define('CMS_RELEASE_DATE', '2026-09-07');
+    // The day this number was set on the build — NOT a publish date: 0.1.0 is
+    // unreleased. The publish act sets it to the release day (release-process step 1).
+    define('CMS_RELEASE_DATE', '2026-11-25');
 }
 
 if (!defined('CMS_UPDATE_PLATFORM_URL')) {
@@ -47,7 +57,7 @@ if (!defined('CMS_UPDATE_TRUSTED_KEYS')) {
     //
     // EMPTY MEANS NO UPDATE IS EVER APPLIED. That is deliberate: a missing
     // anchor fails closed, it does not fall back to trusting the download
-    // (.agents/decisions/0007 and 0022). Populate it when the product's first
+    // (.agents/decisions/0007 and 0027). Populate it when the product's first
     // release is published:
     //
     //   1. generate a key pair — bin/generate-update-keys.php
