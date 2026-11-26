@@ -104,6 +104,17 @@
 	   Sits between md (8) and lg (12); named for the control, not the number. */
 	--radius-field: 10px;
 
+	/* Forms — the width every stacked form lives inside (section areas AND
+	   stand-alone fields, one measure). E.g. the entry editor. */
+	--form-max-width: 1200px;
+
+	/* Focus ring — one ring for every focus indicator (designer, 2026-11-26).
+	   Neutral gray, flush with the element (outline-offset 0). Before this each
+	   component drew its own: 1px/2px/4px black at offset -2px/0/1px/2px. */
+	--color-focus: #cccccc;
+	--focus-ring: 3px solid var(--color-focus);
+	--focus-ring-offset: 0;
+
 	/* Shadow Tokens */
 	--shadow-sm: 2px 2px 0 0 rgba(0, 0, 0, 0.15);
 	--shadow-md: 4px 4px 0 0 rgba(0, 0, 0, 0.2);
@@ -166,7 +177,10 @@
 	--color-border-subtle: #e0e0e0;
 	--color-overlay: rgba(0, 0, 0, 0.5);
 	--color-overlay-light: rgba(255, 255, 255, 0.8);
-	--color-focus-ring: 0 0 0 3px rgba(99, 102, 241, 0.1);
+	/* Field focus glow — a box-shadow, not a colour. Renamed 2026-11-26 from
+	   --color-focus-ring: the old name read as the panel's focus ring, which is
+	   now --focus-ring (a real outline). Value deliberately unchanged. */
+	--shadow-field-glow: 0 0 0 3px rgba(99, 102, 241, 0.1);
 	--color-bg-light: #f5f5f5;
 	--color-bg-hover: #e8e8e8;
 	--color-muted: #000000;
@@ -275,7 +289,7 @@
 		--color-border-subtle: #444444;
 		--color-overlay: rgba(0, 0, 0, 0.7);
 		--color-overlay-light: rgba(0, 0, 0, 0.7);
-		--color-focus-ring: 0 0 0 3px rgba(99, 102, 241, 0.25);
+		--shadow-field-glow: 0 0 0 3px rgba(99, 102, 241, 0.25);
 		--shadow-popover: 0 4px 12px rgba(0, 0, 0, 0.3);
 		--shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.5);
 		--color-bg-light: #2a2a2a;
@@ -328,7 +342,7 @@
 	--color-border-subtle: #444444;
 	--color-overlay: rgba(0, 0, 0, 0.7);
 	--color-overlay-light: rgba(0, 0, 0, 0.7);
-	--color-focus-ring: 0 0 0 3px rgba(99, 102, 241, 0.25);
+	--shadow-field-glow: 0 0 0 3px rgba(99, 102, 241, 0.25);
 	--shadow-popover: 0 4px 12px rgba(0, 0, 0, 0.3);
 	--shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.5);
 	--color-bg-light: #2a2a2a;
@@ -431,9 +445,22 @@ p {
 	margin-bottom: var(--space-24px);
 }
 
-.login-logo img {
+/* The wordmark is a CSS mask on var(--color-text), not an <img>: an <img>
+   loads the SVG opaque, so no CSS colour can reach it and dark mode left it
+   #000 on #2a2a2a. A masked box inherits the text colour, so the two themes
+   cannot drift apart. The accessible name lives on the element — the <img>
+   is gone. */
+.login-logo-mark,
+.sidebar-header .logo-mark {
+	display: inline-block;
+	background: var(--color-text);
+	-webkit-mask: url("../assets/gestalt.svg") no-repeat center / contain;
+	mask: url("../assets/gestalt.svg") no-repeat center / contain;
+}
+
+.login-logo-mark {
 	height: 32px;
-	width: auto;
+	aspect-ratio: 81.28 / 24;
 }
 
 /* ===================================
@@ -470,8 +497,8 @@ p {
 .form-group input:focus-visible,
 .form-group textarea:focus-visible,
 .form-group select:focus-visible {
-	outline: 1px solid var(--color-primary);
-	outline-offset: 1px;
+	outline: var(--focus-ring);
+	outline-offset: var(--focus-ring-offset);
 }
 
 /* ===================================
@@ -625,7 +652,6 @@ body {
 	flex-direction: column;
 	flex-shrink: 0;
 	z-index: 1;
-	border-right: 1px solid var(--color-border);
 }
 
 .sidebar-header {
@@ -637,9 +663,10 @@ body {
 	text-decoration: none;
 }
 
-.sidebar-header .logo img {
+.sidebar-header .logo-mark {
+	display: inline-block;
 	height: 24px;
-	width: auto;
+	aspect-ratio: 81.28 / 24;
 }
 
 .sidebar-nav {
@@ -737,8 +764,8 @@ body {
 }
 
 .theme-toggle-switch:focus-visible {
-	outline: 2px solid var(--color-primary);
-	outline-offset: 2px;
+	outline: var(--focus-ring);
+	outline-offset: var(--focus-ring-offset);
 }
 
 .theme-toggle-track {
@@ -799,8 +826,8 @@ body {
 }
 
 .locale-switcher-btn:focus-visible {
-	outline: 2px solid var(--color-primary);
-	outline-offset: 2px;
+	outline: var(--focus-ring);
+	outline-offset: var(--focus-ring-offset);
 }
 
 .locale-switcher-code {
@@ -870,7 +897,6 @@ body {
 .top-bar {
 	height: var(--topbar-height);
 	background: var(--color-white);
-	border-bottom: 1px solid var(--color-border);
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -878,6 +904,22 @@ body {
 	position: sticky;
 	top: 0;
 	z-index: 50;
+}
+
+/* Content scrolling under the sticky top bar fades out instead of being cut
+   off by its edge (designer, 2026-11-26). The band hangs below the bar, so it
+   follows it while stuck and needs no scroll listener. It starts at the bar's
+   OWN surface token: #ffffff in light (the requested white fade), #2a2a2a in
+   dark — a literal white would leave a light smear over the dark panel. */
+.top-bar::after {
+	content: "";
+	position: absolute;
+	top: 100%;
+	left: 0;
+	right: 0;
+	height: var(--space-24px);
+	background: linear-gradient(to bottom, var(--color-white), transparent);
+	pointer-events: none;
 }
 
 .top-bar h2 {
@@ -906,7 +948,7 @@ body .plugin-name,
 body .plugin-title-group h4,
 body .field-config-panel h3,
 body .wizard-content h4,
-body .form-section-header h3,
+body .form-section-header,
 body .pf-section h3,
 body .collection-card h3,
 body .collection-card .card-header h3,
@@ -1030,7 +1072,7 @@ body .page-list-header h3 {
 }
 
 .content-area {
-	padding: var(--space-24px);
+	padding: var(--space-16px);
 }
 
 /* ===================================
@@ -1143,10 +1185,6 @@ display: none;
 	font-weight: var(--font-weight);
 }
 
-.page-title-link:hover {
-	text-decoration: underline;
-}
-
 .page-actions {
 	display: flex;
 	gap: var(--space-4px);
@@ -1173,7 +1211,6 @@ display: none;
 
 .editor-fields {
 	padding: var(--space-16px);
-	border-bottom: 1px solid var(--color-border);
 }
 
 .editor-field {
@@ -1946,6 +1983,7 @@ display: none;
 
 .form-field label {
 	display: block;
+	margin-top: var(--space-12px);
 	margin-bottom: var(--space-8px);
 	/* E31: the label had no size of its own and inherited the 16 px body - it
 	   out-shouted the section heading it sits under (15 px) and the value it
@@ -1995,8 +2033,8 @@ display: none;
 .form-field input:focus-visible,
 .form-field textarea:focus-visible,
 .form-field select:focus-visible {
-	outline: 2px solid var(--color-primary);
-	outline-offset: 1px;
+	outline: var(--focus-ring);
+	outline-offset: var(--focus-ring-offset);
 }
 
 .form-field input[type="checkbox"] {
@@ -2029,19 +2067,19 @@ display: none;
 	grid-column: 1 / -1;
 }
 
-/* Stacked editor layout: fields below each other with readable line lengths.
-   Simple inputs are capped so lines stay scannable; long-form editors
-   (markdown, blocks, structure) get more room. */
+/* Stacked layout: every control shares ONE 1200px measure — section areas
+   and stand-alone fields, one cap (PANELUI-05/07). */
 .form-stack {
 	display: flex;
 	flex-direction: column;
 	gap: var(--space-16px);
-	padding: var(--space-16px);
+	padding: var(--space-24px);
+	max-width: var(--form-max-width);
 }
 
 .form-stack .form-field,
 .form-stack .editor-field {
-	max-width: 720px;
+	max-width: 100%;
 	width: 100%;
 }
 
@@ -2052,17 +2090,6 @@ display: none;
 	flex-direction: column;
 	gap: var(--space-16px);
 	padding: var(--space-16px);
-}
-
-.form-stack .form-field:has(.markdown-editor),
-.form-stack .form-field:has(.structure-field),
-.form-stack .form-field:has(textarea) {
-	max-width: 960px; 
-}
-
-/* Block editor keeps extra room for its split-preview mode */
-.form-stack .form-field:has(.block-editor-area) {
-	max-width: 1200px;
 }
 
 /* Image/file field preview thumbnail below the input */
@@ -2331,10 +2358,13 @@ display: none;
 	margin: 0 var(--space-8px) var(--space-8px);
 }
 
-/* Collection card grid */
+/* Collection + blueprint card grid. One measure for both: the two card kinds
+   are emitted by the same renderCollectionCard(), so sharing the rule is what
+   keeps their proportions identical (designer, 2026-11-26: collections get the
+   blueprint measure; the gutter stays at the value it always had). */
 .collection-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(220px, 360px));
+	grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
 	gap: var(--space-16px);
 }
 
@@ -2343,6 +2373,14 @@ display: none;
 	background: var(--color-white);
 	border: 1px solid var(--color-border);
 	border-radius: var(--radius-default);
+	/* Column so the action row can pin to the bottom of the taller card
+	   (otherwise a card with one meta line and one with three start their
+	   buttons at different heights and a row looks ragged). */
+	display: flex;
+	flex-direction: column;
+	min-height: 168px;
+	/* Padding stays at the value the shipped panel uses (weberruss.studio, 2026-11-26):
+	   the designer asked for wider/taller cards, not for a thicker inner margin. */
 	padding: var(--space-8px) var(--space-12px);
 	transition:
 		transform 0.2s,
@@ -2474,7 +2512,9 @@ display: none;
 .collection-card .actions {
 	display: flex;
 	align-items: center;
+	flex-wrap: wrap;
 	gap: var(--space-8px);
+	margin-top: auto;
 }
 
 .collection-card .btn-icon-action {
@@ -2517,11 +2557,11 @@ display: none;
 
 .file-search input:focus {
 	border-color: var(--color-primary);
-	box-shadow: var(--color-focus-ring);
+	box-shadow: var(--shadow-field-glow);
 }
 .file-search input:focus-visible {
-	outline: 2px solid var(--color-primary);
-	outline-offset: 1px;
+	outline: var(--focus-ring);
+	outline-offset: var(--focus-ring-offset);
 }
 
 .file-search .search-icon {
@@ -3246,8 +3286,8 @@ display: none;
 .config-field input:focus-visible,
 .config-field select:focus-visible,
 .config-field textarea:focus-visible {
-	outline: 2px solid var(--color-primary);
-	outline-offset: 1px;
+	outline: var(--focus-ring);
+	outline-offset: var(--focus-ring-offset);
 }
 
 .config-field textarea {
@@ -3512,8 +3552,8 @@ display: none;
 }
 
 .field-type-search:focus {
-	outline: 2px solid var(--color-primary);
-	outline-offset: 0;
+	outline: var(--focus-ring);
+	outline-offset: var(--focus-ring-offset);
 }
 
 .field-type-no-match {
@@ -3897,8 +3937,8 @@ display: none;
 	border-color: var(--color-primary);
 }
 .sort-select:focus-visible {
-	outline: 2px solid var(--color-primary);
-	outline-offset: 1px;
+	outline: var(--focus-ring);
+	outline-offset: var(--focus-ring-offset);
 }
 
 /* ===================================
@@ -4283,8 +4323,8 @@ display: none;
 }
 
 .file-picker-path-segment:focus-visible {
-	outline: 2px solid var(--color-primary);
-	outline-offset: 2px;
+	outline: var(--focus-ring);
+	outline-offset: var(--focus-ring-offset);
 }
 
 .file-picker-path-segment.is-current {
@@ -4350,11 +4390,14 @@ display: none;
 }
 
 .structure-blocks {
-	padding: var(--space-8px);
+	/* Designer 2026-11-26: the wrapper's own padding goes. Literal 0, not
+	   var(--space-0px) — that token does not exist, and a var() to an
+	   undefined custom property makes the declaration invalid at computed-value
+	   time, which is a silent trap rather than a visible error. */
+	padding: 0;
 }
 
 .structure-block {
-	border: 1px solid var(--color-border);
 	border-radius: var(--space-4px);
 	margin-bottom: var(--space-8px);
 	overflow: hidden;
@@ -4364,7 +4407,7 @@ display: none;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	padding: var(--space-8px) var(--space-12px);
+	padding: var(--space-8px) var(--space-12px) 0 var(--space-12px);
 	background: var(--color-bg);
 	/* No cursor: grab here. Reorder is real (move up / move down buttons); a grab
 	   cursor promised a drag that never existed and read as a broken control. */
@@ -4410,7 +4453,7 @@ display: none;
 }
 
 .structure-block-content {
-	padding: var(--space-12px);
+	padding: var(--space-12px) var(--space-24px) var(--space-16px) var(--space-12px);
 }
 
 .structure-block-content .form-field {
@@ -4423,8 +4466,14 @@ display: none;
 
 .structure-add-btn {
 	display: block;
-	width: 100%;
-	padding: var(--space-8px);
+	/* Measured, not assumed: at width: 100% the 12 px side margins sit on top of
+	   the full width and the button overhangs its row by 12 px at the right; at
+	   width: auto it shrinks to its label (196 px of a 1064 px row). 100% minus
+	   both margins is the row asked for. Token maths, so the pair stays correct
+	   if either value moves. */
+	width: calc(100% - (var(--space-12px) * 2));
+	padding: var(--space-16px);
+	margin: var(--space-12px);
 	background: var(--color-bg);
 	border: 1px dashed var(--color-border);
 	border-radius: var(--space-4px);
@@ -4432,7 +4481,8 @@ display: none;
 	cursor: pointer;
 	font-size: var(--font-size-base);
 	font-family: var(--font-family);
-	margin-top: var(--space-8px);
+	/* No trailing margin-top: it used to be var(--space-8px), and sitting after the
+	   margin shorthand above it silently overrode the 12 px top the designer asked for. */
 }
 
 .structure-add-btn:hover {
@@ -4881,27 +4931,85 @@ display: none;
 .form-section {
 	border: 1px solid var(--color-border);
 	border-radius: var(--space-8px);
-	margin-bottom: var(--space-24px);
+	margin-bottom: var(--space-16px);
 	overflow: hidden;
 }
 
+/* Accordion sections (PANELUI-06). The header is an <h3> wrapping the real
+   <button> — a heading keeps the "this is a group of fields" semantics, the
+   button is the toggle target (keyboard-native). The description sits inside
+   the button as phrasing content. */
 .form-section-header {
-	padding: var(--space-16px) var(--space-20px);
+	display: block;
+	margin: 0;
+	padding: 0;
 	background: var(--color-bg-light);
 	border-bottom: 1px solid var(--color-border);
+	font: inherit;
+	color: inherit;
 }
 
-.form-section-header h3 {
-	margin: 0 0 var(--space-4px);
+.form-section-toggle {
+	display: flex;
+	flex-direction: row;
+	justify-content: space-between;
+	align-items: center;
+	gap: var(--space-8px);
+	width: 100%;
+	padding: var(--space-12px) var(--space-16px);
+	background: transparent;
+	border: 0;
+	cursor: pointer;
+	user-select: none;
+	text-align: left;
+	font: inherit;
+	color: inherit;
+}
+
+.form-section-toggle:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: var(--focus-ring-offset);
+}
+
+.form-section-text {
+	display: block;
+	flex: 1;
+	min-width: 0;
+}
+
+.form-section-title {
+	display: block;
 	font-size: var(--font-size-heading-s);
-	font-weight: var(--font-weight);
+	line-height: 1.3;
 	color: var(--color-text);
 }
 
 .form-section-description {
-	margin: 0;
+	display: block;
+	margin-top: var(--space-4px);
 	font-size: var(--font-size-base);
+	line-height: 1.4;
 	color: var(--color-text-light);
+}
+
+.form-section-chevron {
+	flex-shrink: 0;
+	display: inline-flex;
+	align-items: center;
+	color: var(--color-text-light);
+	transition: transform 0.2s ease;
+}
+
+.form-section.is-collapsed .form-section-header {
+	border-bottom: 0;
+}
+
+.form-section.is-collapsed .form-section-fields {
+	display: none;
+}
+
+.form-section.is-collapsed .form-section-chevron {
+	transform: rotate(-90deg);
 }
 
 .form-section-fields {
@@ -5187,39 +5295,6 @@ display: none;
 	font-size: var(--font-size-base);
 }
 
-/* ===================================
-   Form Sections (Field Grouping)
-   =================================== */
-
-.form-section {
-	border: 1px solid var(--color-border);
-	border-radius: var(--space-8px);
-	margin-bottom: var(--space-16px);
-	overflow: hidden;
-}
-
-.form-section-header {
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	padding: var(--space-12px) var(--space-16px);
-	background: var(--color-bg-light);
-	cursor: pointer;
-	user-select: none;
-}
-
-.form-section-header h3 {
-	font-size: var(--font-size-heading-s);
-	font-weight: var(--font-weight);
-}
-
-.form-section-body {
-	padding: var(--space-16px);
-}
-
-.form-section-body.collapsed {
-	display: none;
-}
 
 /* ===================================
    Global Search
@@ -5961,12 +6036,30 @@ display: none;
    Breadcrumbs
    =================================== */
 /* @design mod.panel-breadcrumbs */
+/* The title block in the top bar: page title, and directly under it the
+   breadcrumb (moved here from the strip above the content area, which read as
+   a duplicate of the title). No own padding/background — it is a subtitle line
+   now, not a band. display stays default (block) so the [hidden] attribute
+   keeps hiding it when a route sets no crumbs. */
+.top-bar-title {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2px);
+	min-width: 0;
+}
+
 .breadcrumbs {
-	padding: 0.75rem 2rem;
-	font-size: var(--font-size-base);
+	font-size: var(--font-size-sm);
 	color: var(--color-text-light);
-	border-bottom: 1px solid var(--color-border);
-	background: var(--color-bg);
+	/* Long crumb trails must not push the top bar's search/actions out. */
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.breadcrumbs .separator {
+	padding: 0 var(--space-4px);
 }
 
 .breadcrumbs a {
@@ -5992,8 +6085,8 @@ display: none;
    Accessibility - Focus Styles
    =================================== */
 :focus-visible {
-	outline: 2px solid var(--color-primary);
-	outline-offset: 2px;
+	outline: var(--focus-ring);
+	outline-offset: var(--focus-ring-offset);
 }
 
 /* Skip to content link */
@@ -6666,8 +6759,8 @@ display: none;
 }
 
 .block-picker-card:focus-visible {
-	outline: 2px solid var(--color-primary);
-	outline-offset: 1px;
+	outline: var(--focus-ring);
+	outline-offset: var(--focus-ring-offset);
 }
 
 .block-picker-icon {
@@ -8067,8 +8160,8 @@ der Confirm-Dialog bleibt die eigentliche Sicherung. */
 .pf-field textarea:focus,
 .pf-number input[type="number"]:focus {
 	border-color: var(--color-primary);
-	outline: 1px solid var(--color-primary);
-	outline-offset: 1px;
+	outline: var(--focus-ring);
+	outline-offset: var(--focus-ring-offset);
 }
 
 .pf-number input[type="number"] {
@@ -8712,7 +8805,9 @@ h3 {
 	display: flex;
 	align-items: center;
 	gap: var(--space-12px);
-	padding: var(--space-16px);
+	/* 24px left/right (designer, 2026-11-26) so the tabs share the measure of
+	   the form below them; the vertical rhythm stays at 16px. */
+	padding: var(--space-16px) var(--space-24px);
 	border-bottom: 1px solid var(--color-border);
 	margin-bottom: var(--space-16px);
 }

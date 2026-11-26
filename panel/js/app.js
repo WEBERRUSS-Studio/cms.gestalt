@@ -481,6 +481,8 @@
 		const entryCount = col.entryCount ?? null;
 		const mode = options.mode || "collection";
 		const coverage = options.coverage || null;
+		const fieldCount = mode === "blueprint" ? Object.keys(blueprint).length || 0 : (blueprint.fieldCount || 0);
+		const fieldCountKey = fieldCount === 1 ? "field.count_one" : "field.count_many";
 
 		let metaHtml = "";
 		if (entryCount !== null) {
@@ -488,40 +490,41 @@
                         <div class="meta-item">
                             ${icon("file-text", 16)}
                             <span class="badge">${entryCount}</span>
-                            <span>${escapeHtml(i18n.t(entryCount === 1 ? "collection.entry_singular" : "collection.entry_plural"))}</span>
+                            <span data-i18n="${entryCount === 1 ? "collection.entry_singular" : "collection.entry_plural"}">${escapeHtml(i18n.t(entryCount === 1 ? "collection.entry_singular" : "collection.entry_plural"))}</span>
+                        </div>`;
+		}
+
+		if (fieldCount > 0) {
+			metaHtml += `
+                        <div class="meta-item">
+                            ${icon("table-2", 16)}
+                            <span data-i18n="${fieldCountKey}" data-i18n-params='{"count":${fieldCount}}'>${escapeHtml(i18n.t(fieldCountKey, { count: fieldCount }))}</span>
                         </div>`;
 		}
 
 		if (mode === "blueprint") {
-			const fieldCount = Object.keys(blueprint).length || 0;
-			metaHtml += `
-                        <div class="meta-item">
-                            ${icon("table-2", 16)}
-                            <span>${escapeHtml(i18n.t(fieldCount === 1 ? "field.count_one" : "field.count_many", { count: fieldCount }))}</span>
-                        </div>`;
 			return `
                     <div class="collection-card">
                         <div class="card-header">
                             <h3><a href="#/collections/${escapeHtml(name)}/blueprint" class="page-title-link">${escapeHtml(name)}</a></h3>
                             <div class="card-mgmt-actions">
                                 ${
-												store.can("collection.delete")
-												? `<button class="btn btn-danger btn-icon-action" data-action="deleteCollection" data-params='{"raw":"${escapeHtml(name)}"}' title="${escapeHtml(i18n.t("action.delete"))}">
+										store.can("collection.delete")
+										? `<button class="btn btn-danger btn-icon-action" data-action="deleteCollection" data-params='{"raw":"${escapeHtml(name)}"}' title="${escapeHtml(i18n.t("action.delete"))}" data-i18n-attr="title:action.delete">
                                     ${icon("trash-2", 14)}
                                 </button>`
-												: ""
-											}
+										: ""
+									}
                             </div>
                         </div>
                         <div class="meta">${metaHtml}</div>
                         <div class="actions">
-                            <a href="#/collections/${escapeHtml(name)}/blueprint" class="btn btn-sm btn-primary">${escapeHtml(i18n.t("blueprint.edit"))}</a>
-                            <a href="#/collections/${escapeHtml(name)}" class="btn btn-sm btn-outline">${escapeHtml(i18n.t("collection.view_entries"))}</a>
+                            <a href="#/collections/${escapeHtml(name)}/blueprint" class="btn btn-sm btn-primary" data-i18n="blueprint.edit">${escapeHtml(i18n.t("blueprint.edit"))}</a>
+                            <a href="#/collections/${escapeHtml(name)}" class="btn btn-sm btn-outline" data-i18n="collection.view_entries">${escapeHtml(i18n.t("collection.view_entries"))}</a>
                         </div>
                     </div>`;
 		}
 
-		const fieldCount = blueprint.fieldCount || 0;
 		const lastModified = col.lastModified ?? null;
 		const template = col.template ?? null;
 
@@ -555,14 +558,6 @@
                             <span class="template-badge">${escapeHtml(template)}</span>
                         </div>`;
 		}
-		if (fieldCount > 0) {
-			metaHtml += `
-                        <div class="meta-item">
-                            ${icon("table-2", 16)}
-                            <span>${escapeHtml(i18n.t(fieldCount === 1 ? "field.count_one" : "field.count_many", { count: fieldCount }))}</span>
-                        </div>`;
-		}
-
 		return `
                     <div class="collection-card">
                         <div class="card-header">
@@ -571,21 +566,21 @@
                                 ${
 																																	store.can("collection.edit")
 																																		? `
-                                <button class="btn btn-outline btn-icon-action" data-action="showCollectionSettings" data-params='{"raw":"${escapeHtml(name)}"}' title="${escapeHtml(i18n.t("panel.settings"))}">
+                                <button class="btn btn-outline btn-icon-action" data-action="showCollectionSettings" data-params='{"raw":"${escapeHtml(name)}"}' title="${escapeHtml(i18n.t("panel.settings"))}" data-i18n-attr="title:panel.settings">
                                     ${icon("settings", 14)}
                                 </button>
-                                <button class="btn btn-outline btn-icon-action" data-action="duplicateCollection" data-params='{"raw":"${escapeHtml(name)}"}' title="${escapeHtml(i18n.t("action.duplicate"))}">
+                                <button class="btn btn-outline btn-icon-action" data-action="duplicateCollection" data-params='{"raw":"${escapeHtml(name)}"}' title="${escapeHtml(i18n.t("action.duplicate"))}" data-i18n-attr="title:action.duplicate">
                                     ${icon("copy", 14)}
                                 </button>`
 																																		: ""
 																																}
                                 ${
-																																	store.can("collection.delete")
-																																		? `<button class="btn btn-danger btn-icon-action" data-action="deleteCollection" data-params='{"raw":"${escapeHtml(name)}"}' title="${escapeHtml(i18n.t("action.delete"))}">
+										store.can("collection.delete")
+										? `<button class="btn btn-danger btn-icon-action" data-action="deleteCollection" data-params='{"raw":"${escapeHtml(name)}"}' title="${escapeHtml(i18n.t("action.delete"))}" data-i18n-attr="title:action.delete">
                                     ${icon("trash-2", 14)}
                                 </button>`
-																																		: ""
-																																}
+										: ""
+									}
                             </div>
                         </div>
                     		<div class="meta">${metaHtml}</div>
@@ -594,13 +589,13 @@
 																								? `
                             <div class="translation-coverage-badge ${coverage.coverage_percent === 100 ? "level-complete" : coverage.coverage_percent >= 30 ? "level-warning" : "level-danger"}">
                                 <span class="translation-coverage-icon">🌐</span>
-                                <span class="translation-coverage-text">${escapeHtml(i18n.t("translation.percent_translated", { pct: coverage.coverage_percent }))}</span>
+                                <span class="translation-coverage-text" data-i18n="translation.percent_translated" data-i18n-params='{"pct":${coverage.coverage_percent}}'>${escapeHtml(i18n.t("translation.percent_translated", { pct: coverage.coverage_percent }))}</span>
                             </div>`
 																								: ""
 																						}
                         <div class="actions">
-                            <a href="#/collections/${escapeHtml(name)}" class="btn btn-sm btn-outline">${escapeHtml(i18n.t("collection.entries_link"))}</a>
-                            ${store.can("entry.create") && !col.isGlobals ? `<a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-sm btn-primary">${escapeHtml(i18n.t("collection.new_entry"))}</a>` : ""}
+                            <a href="#/collections/${escapeHtml(name)}" class="btn btn-sm btn-outline" data-i18n="collection.entries_link">${escapeHtml(i18n.t("collection.entries_link"))}</a>
+                            ${store.can("entry.create") && !col.isGlobals ? `<a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-sm btn-primary" data-i18n="collection.new_entry">${escapeHtml(i18n.t("collection.new_entry"))}</a>` : ""}
                         </div>
                     </div>`;
 	}
@@ -2916,6 +2911,12 @@ ${renderPageDeleteTranslationButton(page)}
 			// Blueprint pages can contain blocks fields — without this they
 			// render as an empty box (entries do the same call in their routes).
 			initAllEntryBlockFields();
+			// Collapsible sections (PANELUI-06): scope by page so each page
+			// keeps its own open/closed state across visits.
+			window.FormSections?.enhance(
+				document.getElementById("entry-form"),
+				`page:${page?.slug || "new"}`,
+			);
 		} else {
 			// Existing hardcoded block editor — unchanged
 			_blockEditors["__page__"] = _makeBlockState("block-list");
@@ -6118,6 +6119,32 @@ ${renderPageDeleteTranslationButton(page)}
 	 * Works for both Entry data shape (data.fields[name]) and Page data shape (data[name]).
 	 * The generateFieldHtml() function checks entryData.fields?.[name] first, then falls back to entryData[name], so pages with a flat data object work correctly via the fallback path.
 	 */
+	/**
+	 * Render a collapsible form section (PANELUI-06). The header is an <h3>
+	 * wrapping a real <button> — the heading keeps the "group of fields"
+	 * semantics, the button is the accessible toggle target. Open/closed state
+	 * and aria-controls ids are wired after render by window.FormSections.
+	 * Shared with the entry editor (exposed as window.renderSectionHtml).
+	 */
+	function renderSectionHtml(sectionSchema, fieldsHtml) {
+		const title = sectionSchema.label || sectionSchema.name;
+		return `
+    <div class="form-section" data-section="${escapeHtml(title)}">
+        <h3 class="form-section-header">
+            <button type="button" class="form-section-toggle" aria-expanded="true">
+                <span class="form-section-text">
+                    <span class="form-section-title">${escapeHtml(title)}</span>
+                    ${sectionSchema.help ? `<span class="form-section-description">${escapeHtml(sectionSchema.help)}</span>` : ""}
+                </span>
+                <span class="form-section-chevron">${icon("chevron-down", 16)}</span>
+            </button>
+        </h3>
+        <div class="form-section-fields form-grid">
+            ${fieldsHtml}
+        </div>
+    </div>`;
+	}
+
 	function generateFieldsHtml(formSchema, data) {
 		if (!formSchema || Object.keys(formSchema).length === 0) {
 			return "";
@@ -6130,16 +6157,7 @@ ${renderPageDeleteTranslationButton(page)}
 
 		const closeSection = () => {
 			if (currentSection) {
-				formFieldsHtml += `
-                <div class="form-section">
-                    <div class="form-section-header">
-                        <h3>${escapeHtml(currentSection.label || currentSection.name)}</h3>
-                        ${currentSection.help ? `<p class="form-section-description">${escapeHtml(currentSection.help)}</p>` : ""}
-                    </div>
-                    <div class="form-section-fields form-grid">
-                        ${sectionFieldsHtml}
-                    </div>
-                </div>`;
+				formFieldsHtml += renderSectionHtml(currentSection, sectionFieldsHtml);
 				sectionFieldsHtml = "";
 				currentSection = null;
 			}
@@ -6199,16 +6217,7 @@ ${renderPageDeleteTranslationButton(page)}
 			if (currentSection) {
 				["main", "sidebar"].forEach((bucket) => {
 					if (!sectionFields[bucket]) return;
-					const html = `
-                    <div class="form-section">
-                        <div class="form-section-header">
-                            <h3>${escapeHtml(currentSection.label || currentSection.name)}</h3>
-                            ${currentSection.help ? `<p class="form-section-description">${escapeHtml(currentSection.help)}</p>` : ""}
-                        </div>
-                        <div class="form-section-fields form-grid">
-                            ${sectionFields[bucket]}
-                        </div>
-                    </div>`;
+					const html = renderSectionHtml(currentSection, sectionFields[bucket]);
 					if (bucket === "main") mainHtml += html;
 					else sidebarHtml += html;
 				});
@@ -6245,6 +6254,7 @@ ${renderPageDeleteTranslationButton(page)}
 	window.generateFieldHtml = generateFieldHtml;
 	window.generateFieldsHtml = generateFieldsHtml;
 	window.generateFieldsHtmlSplit = generateFieldsHtmlSplit;
+	window.renderSectionHtml = renderSectionHtml;
 
 	// ── Collection Routes ────────────────────────────────────
 
@@ -6519,6 +6529,10 @@ ${renderPageDeleteTranslationButton(page)}
 			"",
 		);
 		initAllEntryBlockFields();
+		window.FormSections?.enhance(
+			document.getElementById("entry-form"),
+			`entry:${name}:new`,
+		);
 
 		// Slug auto-generation from title field
 		_slugManuallyEdited = false;
@@ -6593,6 +6607,10 @@ ${renderPageDeleteTranslationButton(page)}
 					entryId,
 				);
 				initAllEntryBlockFields();
+				window.FormSections?.enhance(
+					document.getElementById("entry-form"),
+					`entry:${name}:${entryId}`,
+				);
 
 				// Slug auto-generation from title field.
 				// For an EXISTING entry the slug is already established and drives the
@@ -8268,8 +8286,10 @@ ${renderPageDeleteTranslationButton(page)}
 			"",
 		);
 
-		contentArea.insertAdjacentHTML(
-			"beforeend",
+		// Parsed through DOMParser (the safeRender pattern) and appended node
+		// by node instead of insertAdjacentHTML — every dynamic value has
+		// already passed escapeHtml in renderEntryForm.
+		const modalDoc = new DOMParser().parseFromString(
 			`
             <div class="modal-overlay" id="blueprint-preview-modal">
                 <div class="modal" style="max-width:700px;">
@@ -8277,11 +8297,25 @@ ${renderPageDeleteTranslationButton(page)}
                         <h3>Form Preview</h3>
                         <button class="modal-close" data-action="closeModal">&times;</button>
                     </div>
-                    <div class="modal-body" style="max-height:70vh;overflow-y:auto;">
+						<div class="modal-body" style="max-height:70vh;overflow-y:auto;">
                         ${formHtml}
                     </div>
                 </div>
             </div>`,
+			"text/html",
+		);
+		// Snapshot the list first: `body.childNodes` is LIVE, and appending a node
+		// moves it out of the source, so iterating it directly steps over every
+		// second node (measured: 5 top-level nodes -> 2 silently left behind). Today
+		// this template parses to a single node, so the bug is latent, not visible —
+		// it would start eating markup the moment a second top-level node is added.
+		[...modalDoc.body.childNodes].forEach((node) => contentArea.appendChild(node));
+		// The preview form is a separate DOM node from any editor — enhance it
+		// under its own scope so the modal sections default to expanded and do
+		// not share state with a real editor form.
+		window.FormSections?.enhance(
+			document.getElementById("blueprint-preview-modal"),
+			`preview:${collectionName}`,
 		);
 	}
 
@@ -9888,22 +9922,43 @@ ${renderPageDeleteTranslationButton(page)}
 		});
 	}
 
+	// Breadcrumb hrefs are panel routes ("/pages", "/collections/news") and the
+	// panel router is hash-based. A root-absolute href leaves the panel in a
+	// subdirectory install: /gestalt-dev/panel/ + /pages hits the site root.
+	function panelHref(href) {
+		const raw = String(href || "");
+		return raw.startsWith("/") ? `#${raw}` : raw;
+	}
+
 	window.setBreadcrumbs = function setBreadcrumbs(crumbs) {
 		const el = document.getElementById("breadcrumbs");
 		if (!el) return;
+		el.textContent = "";
 		if (!crumbs || crumbs.length === 0) {
-			el.innerHTML = "";
 			el.hidden = true;
 			return;
 		}
 		el.hidden = false;
-		el.innerHTML = crumbs
-			.map((c, i) => {
-				const isLast = i === crumbs.length - 1;
-				if (isLast) return `<span class="current">${escapeHtml(c.label)}</span>`;
-				return `<a href="${escapeHtml(c.href)}">${escapeHtml(c.label)}</a><span class="separator" aria-hidden="true">/</span>`;
-			})
-			.join("");
+		// Built with the DOM API, not an HTML string: labels and hrefs are then
+		// inert by construction, so no escaping step can be forgotten here.
+		crumbs.forEach((crumb, i) => {
+			if (i === crumbs.length - 1) {
+				const current = document.createElement("span");
+				current.className = "current";
+				current.textContent = crumb.label;
+				el.appendChild(current);
+				return;
+			}
+			const link = document.createElement("a");
+			link.href = panelHref(crumb.href);
+			link.textContent = crumb.label;
+			el.appendChild(link);
+			const separator = document.createElement("span");
+			separator.className = "separator";
+			separator.setAttribute("aria-hidden", "true");
+			separator.textContent = "/";
+			el.appendChild(separator);
+		});
 	};
 
 	/**
@@ -11834,7 +11889,7 @@ ${renderPageDeleteTranslationButton(page)}
 						const drift = Boolean(page.template) && page.template !== effective;
 					return `
                         <tr>
-                            <td><a href="#${href}">${escapeHtml(title)}</a></td>
+                            <td><a href="#${href}" class="page-title-link">${escapeHtml(title)}</a></td>
                             <td title="${drift ? escapeHtml(i18n.t("page.effective_template_tip", { field: page.template, effective })) : ""}">${escapeHtml(effective)}${drift ? '<span class="template-drift">·</span>' : ""}</td>
                             <td>${escapeHtml(locales.join(", ") || page.locale || "—")}</td>
                             <td class="text-right">
