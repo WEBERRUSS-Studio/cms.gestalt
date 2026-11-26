@@ -2211,7 +2211,7 @@
             <div class="block-wrapper" data-block-id="${id}" data-editor-key="${k}">
                 <button type="button" class="block-between-add" data-action="showBlockPickerAt" data-params='{"key":"${k}","insertIndex":${index}}' title="${escapeHtml(i18n.t("block.add_block_btn"))}" aria-label="${escapeHtml(i18n.t("block.add_after"))}">
                     <span class="block-between-line"></span>
-                    <span class="block-between-plus">+</span>
+                    <span class="block-between-plus">${icon("plus", 14)}</span>
                     <span class="block-between-line"></span>
                 </button>
                 <div class="block-card block-inline" data-block-id="${id}" data-editor-key="${k}" id="block-card-${id}">
@@ -2225,7 +2225,7 @@
                     </div>
                     <div class="block-inline-actions">
                         <span class="block-type-chip block-type-${block.type}" title="${escapeHtml(i18n.t(typeInfo.label))}">${icon(typeInfo.icon, 13)}<span class="sr-only">${escapeHtml(i18n.t(typeInfo.label))}</span></span>
-                        <button type="button" class="block-kebab-btn" data-action="showBlockMenu" data-params='{"key":"${k}","id":"${id}"}' title="${escapeHtml(i18n.t("block.options"))}" aria-haspopup="menu" aria-label="${escapeHtml(i18n.t("block.options"))}">⋯</button>
+                        <button type="button" class="block-kebab-btn" data-action="showBlockMenu" data-params='{"key":"${k}","id":"${id}"}' title="${escapeHtml(i18n.t("block.options"))}" aria-haspopup="menu" aria-label="${escapeHtml(i18n.t("block.options"))}">${icon("more-horizontal", 16)}</button>
                     </div>
                 </div>
             </div>`;
@@ -3284,34 +3284,95 @@ ${renderPageDeleteTranslationButton(page)}
 		}, 40);
 	};
 
+	// icons.js returns an SVG string; importing it into the document gives a
+	// real node, so a block UI built with DOM methods can still use Lucide.
+	function _blockSvgIcon(name, size) {
+		const parsed = new DOMParser().parseFromString(icon(name, size), "image/svg+xml")
+			.documentElement;
+		return parsed && parsed.tagName.toLowerCase() === "svg"
+			? document.importNode(parsed, true)
+			: null;
+	}
+
+	// The picker is built with DOM methods rather than an HTML string: its copy
+	// is translated and its data-params carry an editor key, and textContent +
+	// JSON.stringify keep both out of the HTML parser entirely.
+	function _blockPickerCard(key, insertIndex, type) {
+		const btn = document.createElement("button");
+		btn.type = "button";
+		btn.className = "block-picker-card";
+		btn.dataset.action = "addBlockAt";
+		btn.dataset.params = JSON.stringify({ key, type: type.type, insertIndex });
+		const glyph = document.createElement("span");
+		glyph.className = "block-picker-icon";
+		const svg = _blockSvgIcon(type.icon, 28);
+		if (svg) glyph.appendChild(svg);
+		const label = document.createElement("span");
+		label.className = "block-picker-label";
+		label.textContent = i18n.t(type.label);
+		const desc = document.createElement("span");
+		desc.className = "block-picker-desc";
+		desc.textContent = i18n.t(type.desc);
+		btn.append(glyph, label, desc);
+		return btn;
+	}
+
+	function _blockPickerBody(key, insertIndex) {
+		const search = document.createElement("input");
+		search.type = "search";
+		search.id = "block-picker-search";
+		search.className = "field-type-search";
+		search.placeholder = i18n.t("block.filter_placeholder");
+		search.autocomplete = "off";
+		const none = document.createElement("p");
+		none.className = "field-type-no-match";
+		none.hidden = true;
+		none.textContent = i18n.t("block.no_match");
+		const filter = document.createElement("div");
+		filter.className = "block-picker-filter";
+		filter.append(search, none);
+		const grid = document.createElement("div");
+		grid.className = "block-picker-grid";
+		grid.append(...BLOCK_TYPES.map((t) => _blockPickerCard(key, insertIndex, t)));
+		const body = document.createElement("div");
+		body.className = "modal-body";
+		body.append(filter, grid);
+		return body;
+	}
+
+	function _blockPickerHeader() {
+		const close = document.createElement("button");
+		close.type = "button";
+		close.className = "modal-close";
+		close.dataset.action = "closeBlockPicker";
+		close.setAttribute("aria-label", i18n.t("modal.close"));
+		const glyph = _blockSvgIcon("x", 18);
+		if (glyph) close.appendChild(glyph);
+		const title = document.createElement("h3");
+		title.textContent = i18n.t("block.add_block");
+		const header = document.createElement("div");
+		header.className = "modal-header";
+		header.append(title, close);
+		return header;
+	}
+
+	// insertIndex only ever comes from an array length or index, but the value
+	// is read back out of a data-params JSON string, so it is normalised here.
 	window.showBlockPickerAt = (key, insertIndex) => {
-		window._blockPickerTarget = { key, insertIndex };
+		const idx = Number.isFinite(Number(insertIndex)) ? Number(insertIndex) : 0;
+		window._blockPickerTarget = { key, insertIndex: idx };
 		window._blockPickerOpener = document.activeElement;
 		document.getElementById("block-picker-modal")?.remove();
 		const modal = document.createElement("div");
 		modal.id = "block-picker-modal";
 		modal.className = "modal-overlay";
-		modal.innerHTML = `
-            <div class="modal block-picker-dialog" role="dialog" aria-modal="true" aria-label="${escapeHtml(i18n.t("block.add_block"))}">
-                <div class="modal-header">
-                    <h3>${escapeHtml(i18n.t("block.add_block"))}</h3>
-                    <button type="button" class="modal-close" data-action="closeBlockPicker" aria-label="${escapeHtml(i18n.t("modal.close"))}">✕</button>
-                </div>
-                <div class="block-picker-filter">
-                    <input type="search" id="block-picker-search" class="field-type-search" placeholder="${escapeHtml(i18n.t("block.filter_placeholder"))}" autocomplete="off">
-                    <p class="field-type-no-match" hidden>${escapeHtml(i18n.t("block.no_match"))}</p>
-                </div>
-                <div class="block-picker-grid">
-                    ${BLOCK_TYPES.map(
-																					(t) => `
-                        <button type="button" class="block-picker-card" data-action="addBlockAt" data-params='{"key":"${escapeHtml(key)}","type":"${t.type}","insertIndex":${insertIndex}}'>
-                            <span class="block-picker-icon">${icon(t.icon, 28)}</span>
-                            <span class="block-picker-label">${escapeHtml(i18n.t(t.label))}</span>
-                            <span class="block-picker-desc">${escapeHtml(i18n.t(t.desc))}</span>
-                        </button>`,
-																				).join("")}
-                </div>
-            </div>`;
+		const dialog = document.createElement("div");
+		dialog.className = "modal block-picker-dialog";
+		dialog.setAttribute("role", "dialog");
+		dialog.setAttribute("aria-modal", "true");
+		dialog.setAttribute("aria-label", i18n.t("block.add_block"));
+		dialog.append(_blockPickerHeader(), _blockPickerBody(key, idx));
+		modal.append(dialog);
 		document.body.appendChild(modal);
 		modal.addEventListener("click", (e) => {
 			if (e.target === modal) closeBlockPicker();
