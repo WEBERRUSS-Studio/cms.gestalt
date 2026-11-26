@@ -132,7 +132,8 @@ function startServer() {
 		"-d",
 		"realpath_cache_ttl=0",
 		"-S",
-		`127.0.0.1:${cfg.PORT}`,
+		// cfg.HOST, not loopback: see the HOST block in lib/config.js.
+		`${cfg.HOST}:${cfg.PORT}`,
 		"-t",
 		cfg.INSTANCE_DIR,
 		// Not the project's router.php: that one delegates api/<folder>/show.php
