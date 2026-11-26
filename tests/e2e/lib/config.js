@@ -35,8 +35,19 @@ const pidFile = path.join(E2E_DIR, "php-server.pid");
 /** Port of the php -S test server. */
 const PORT = Number(process.env.E2E_PORT || 8123);
 
+/**
+ * Interface the php -S server binds to, and the host the specs and the human
+ * open it under. Loopback is the default — CI needs no listener anyone else
+ * can reach. `E2E_HOST=LAN-HOST` (the host's WireGuard address) also serves
+ * the stack to a browser on the LAN, which is how a panel change gets looked
+ * at rather than only measured; the address has to exist on this machine,
+ * `ip -4 -o addr` shows whether it does. Binding a stack whose seed users
+ * have known passwords is a network exposure, so it is opt-in per run.
+ */
+const HOST = process.env.E2E_HOST || "127.0.0.1";
+
 /** Base URL of the test stack. */
-const BASE_URL = process.env.E2E_BASE_URL || `http://127.0.0.1:${PORT}`;
+const BASE_URL = process.env.E2E_BASE_URL || `http://${HOST}:${PORT}`;
 
 /** Panel URL inside the test stack. */
 const PANEL_URL = `${BASE_URL}/panel/`;
@@ -107,6 +118,7 @@ module.exports = {
 	FIXTURE_FILE,
 	LOCALES,
 	PORT,
+	HOST,
 	BASE_URL,
 	PANEL_URL,
 	PHP_BIN,
