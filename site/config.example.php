@@ -49,15 +49,27 @@ return [
         // Self-update is opt-in: the updater refuses to touch the installation
         // unless this is explicitly true. Keep it false when you deploy via
         // git or a release ZIP you copy yourself (a .git directory blocks the
-        // updater automatically either way). When true, manifests are still
-        // only accepted if they carry a valid ed25519 signature for
-        // CMS_UPDATE_PUBLIC_KEY — an unsigned manifest is always rejected.
-        // Checking for available updates works regardless of this flag.
+        // updater automatically either way). Checking for available updates
+        // works regardless of this flag.
         'enabled' => false,
-        // Optional overrides for staging/tests (defaults come from
-        // core/version.php: CMS_UPDATE_MANIFEST_URL / CMS_UPDATE_PUBLIC_KEY):
-        // 'manifest_url' => 'https://updates.gestalt.page/manifest.json',
-        // 'public_key' => 'base64-ed25519-public-key',
+
+        // Which release channel this installation reads. 'stable' is the only
+        // sensible value in production; 'beta' sees pre-releases early as well.
+        // The channel of a release is fixed when it is published (tag v1.3.0 →
+        // stable, v1.3.0-beta.1 → beta) — an installation chooses the list, it
+        // never promotes a release between channels.
+        'channel' => 'stable',
+
+        // Optional overrides (defaults come from core/version.php:
+        // CMS_UPDATE_PLATFORM_URL / CMS_UPDATE_PRODUCT_SLUG / CMS_UPDATE_TRUSTED_KEYS):
+        // 'platform_url' => 'https://releases.weberruss.studio',
+        // 'product'      => 'cms-gestalt',
+        // 'trusted_keys' => ['ws-2026-05' => 'base64-ed25519-public-key'],
+        //
+        // A license key makes the platform authorize this installation per
+        // license (private releases, entitlement channels). Public releases
+        // need none — without a key the check and the download run anonymously.
+        // 'license_key'  => 'wls_…',
     ],
 
     'security' => [
