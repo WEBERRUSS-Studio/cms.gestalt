@@ -3528,9 +3528,10 @@ display: none;
 	opacity: 0.55;
 }
 
-/* the block picker reuses .field-type-search — give it breathing room */
+/* The picker's filter and grid live in a .modal-body, which already carries
+   the panel's modal padding; this rule only spaces the two apart. */
 .block-picker-filter {
-	padding: 0 var(--space-24px);
+	margin-bottom: var(--space-16px);
 }
 
 .field-type-search {
@@ -6217,7 +6218,7 @@ display: none;
 	width: 100%;
 	padding: 3rem 1rem;
 	color: var(--color-text-light);
-	border: 2px dashed var(--color-border);
+	border: 1px dashed var(--color-border);
 	border-radius: var(--radius-md);
 	background: transparent;
 	cursor: pointer;
@@ -6726,8 +6727,7 @@ display: none;
 .block-picker-grid {
 	display: grid;
 	grid-template-columns: repeat(3, 1fr);
-	gap: 0.5rem;
-	padding: 0.25rem 0 0;
+	gap: var(--space-8px);
 }
 
 @media (max-width: 480px) {
@@ -7181,7 +7181,7 @@ display: none;
 	align-items: center;
 	gap: 0.5rem;
 	padding: 2rem 1rem;
-	border: 2px dashed var(--color-border);
+	border: 1px dashed var(--color-border);
 	border-radius: var(--radius-sm);
 	color: var(--color-text-muted);
 	font-size: var(--font-size-base);
