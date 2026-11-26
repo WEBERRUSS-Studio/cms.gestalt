@@ -55,10 +55,12 @@ describe("E40: the literals that had no key are gone from the markup", () => {
 
 	test("the field count is a key with singular and plural form, both sites", () => {
 		expect(app).not.toContain('field${fieldCount === 1 ? "" : "s"}');
-		const sites = app.match(/i18n\.t\(fieldCount === 1 \? "field\.count_one" : "field\.count_many"/g) || [];
-		if (sites.length !== 2) {
-			throw new Error(`expected the field-count key at both meta sites, found ${sites.length}`);
-		}
+		// PANELUI-02b: both card variants share one meta site, so the key is
+		// selected once per card and the count span carries data-i18n, which is
+		// what makes a locale switch re-label it without a re-render.
+		expect(app).toContain('fieldCount === 1 ? "field.count_one" : "field.count_many"');
+		expect(app).toContain('i18n.t(fieldCountKey, { count: fieldCount })');
+		expect(app).toContain('data-i18n="${fieldCountKey}" data-i18n-params');
 	});
 
 	test("the blueprint sidebar heading is a key at all five sites", () => {
