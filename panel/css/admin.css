@@ -4132,8 +4132,11 @@ display: none;
    Phase 2: Drag-and-Drop Upload Zone
    =================================== */
 
+/* One weight for every dashed affordance in the panel: 1px, the same hairline
+ * the block editor's placeholders draw (.block-empty-state). This was 4px, which
+ * read as a heavy fence — and --color-border is black in the light theme. */
 .drop-zone {
-	border: var(--space-4px) dashed var(--color-border);
+	border: 1px dashed var(--color-border);
 	border-radius: var(--space-8px);
 	padding: var(--space-48px) var(--space-32px);
 	text-align: center;
@@ -4163,8 +4166,8 @@ display: none;
 	align-items: center;
 	justify-content: center;
 	gap: var(--space-8px);
-	/* Override base .drop-zone border with a subtler dashed style */
-	border: var(--space-2px) dashed var(--color-border-subtle);
+	/* Override base .drop-zone border: same hairline, subtler colour. */
+	border: 1px dashed var(--color-border-subtle);
 	border-radius: var(--radius-md);
 	background: var(--color-bg-secondary);
 	transition:
@@ -4708,6 +4711,20 @@ display: none;
 .breadcrumb-current {
 	color: var(--color-text);
 	font-weight: var(--font-weight);
+}
+
+/* How many entries the folder you are in holds, in parentheses behind its name.
+ * It used to sit on the heading, which repeated the folder's own word. Tabular so
+ * the number does not jump between folders; stepped back so the folder name stays
+ * the thing you read. The step back is an opacity, not a text token, on purpose:
+ * --color-text, --color-text-light, --color-text-muted and --color-muted are all
+ * the same value in this theme (#000000 light, #e0e0e0 dark — measured
+ * 2026-11-27), so no "muted" token can carry it. */
+.breadcrumb-count {
+	margin-left: var(--space-4px);
+	font-weight: normal;
+	font-variant-numeric: tabular-nums;
+	opacity: 0.65;
 }
 
 .breadcrumb-sep {
@@ -6199,8 +6216,15 @@ display: none;
 	align-items: center;
 }
 
+/* The blocks field gets the same framed look as the other panel surfaces: a
+ * hairline border on the --radius-md corner, so the list of blocks reads as one
+ * object instead of loose cards on the form. The inner padding is what keeps the
+ * first card and the "add block" button off the frame. */
 .block-editor-area {
 	margin-top: var(--space-16px);
+	padding: var(--space-16px);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
 }
 
 .block-list {
@@ -7433,8 +7457,12 @@ display: none;
 }
 
 /* ── Preview Toggle Button ── */
+/* Hidden on purpose (2026-11-27, operator decision: "erstmal ausblenden"). The
+ * markup, window.toggleBlockPreview() and the preview pane stay untouched — this
+ * one property is the whole switch, both block editors (page header and entry
+ * field) follow it. To bring the preview back: display: inline-flex. */
 .btn-preview-toggle {
-	display: inline-flex;
+	display: none;
 	align-items: center;
 	gap: 0.4rem;
 }
