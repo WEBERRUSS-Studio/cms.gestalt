@@ -881,10 +881,18 @@
 				date: f.date || "",
 			}));
 
+		// The count covers everything in the current directory (files and
+		// folders) — "(2)" next to three visible cards reads as a bug. It hangs on
+		// the current breadcrumb item now: the heading said "Uploads" and the
+		// breadcrumb root said "Uploads", so the number doubled a word instead of
+		// saying something. The heading keeps it for screen readers (sr-only).
+		const headingCount = files.length + folders.length;
+		const countHtml = `<span class="breadcrumb-count">(${headingCount})</span>`;
+
 		// build breadcrumb path segments
 		let breadcrumbHtml = "";
 		if (currentSubdir === "/") {
-			breadcrumbHtml = `<span class="breadcrumb-item">${escapeHtml(i18n.t("files.root_label"))}</span>`;
+			breadcrumbHtml = `<span class="breadcrumb-item">${escapeHtml(i18n.t("files.root_label"))}${countHtml}</span>`;
 		} else {
 			const parts = currentSubdir.split("/");
 			breadcrumbHtml = `<a href="#" class="breadcrumb-item" data-action="navigateToFolder" data-params='{"path":""}'>${escapeHtml(i18n.t("files.root_label"))}</a>`;
@@ -893,20 +901,16 @@
 				pathSoFar += (pathSoFar ? "/" : "") + parts[i];
 				const isLast = i === parts.length - 1;
 				if (isLast) {
-					breadcrumbHtml += `<span class="breadcrumb-sep">›</span><span class="breadcrumb-item breadcrumb-current">${escapeHtml(parts[i])}</span>`;
+					breadcrumbHtml += `<span class="breadcrumb-sep">›</span><span class="breadcrumb-item breadcrumb-current">${escapeHtml(parts[i])}${countHtml}</span>`;
 				} else {
 					breadcrumbHtml += `<span class="breadcrumb-sep">›</span><a href="#" class="breadcrumb-item" data-action="navigateToFolder" data-params='{"path":"${escapeHtml(pathSoFar)}"}'>${escapeHtml(parts[i])}</a>`;
 				}
 			}
 		}
 
-		// The heading counts everything in the current directory (files and
-		// folders) — "(2)" next to three visible cards reads as a bug.
-		const headingCount = files.length + folders.length;
-
 		let html = `
             <div class="file-browser-header">
-                <h3 data-i18n="heading.uploads" data-i18n-params='{"count":${headingCount}}'>${escapeHtml(i18n.t("heading.uploads", { count: headingCount }))}</h3>
+                <h3 class="sr-only" data-i18n="heading.uploads" data-i18n-params='{"count":${headingCount}}'>${escapeHtml(i18n.t("heading.uploads", { count: headingCount }))}</h3>
                 <div class="file-search">
                     ${icon("search", 18, { class: "search-icon" })}
                     <input type="text" id="file-search-input" data-i18n-attr="placeholder:files.search_placeholder" placeholder="${escapeHtml(i18n.t("files.search_placeholder"))}">
