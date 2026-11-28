@@ -572,4 +572,61 @@ class PathValidatorTest extends TestCase
         $result = PathValidator::safeSubdirPath($this->tempDir, 'does-not-exist', 'a.png');
         $this->assertFalse($result['valid']);
     }
+
+    // ========================
+    // PathValidator::isInsideRoot()
+    // ========================
+
+    /**
+     * A bare prefix test (strpos($path, $root) === 0) also accepts a SIBLING
+     * directory whose name merely starts with the root name. With root
+     * <tmp>/uploads the path <tmp>/uploads-backup passes it, and the four
+     * api/files endpoints that used that test could then delete, rename or
+     * create a directory outside uploads (security audit 2026-11-28, finding 3).
+     */
+    public function testIsInsideRootRejectsSiblingDirectorySharingTheRootName(): void
+    {
+        $root = $this->tempDir . '/uploads';
+        mkdir($root . '/fotos', 0777, true);
+        mkdir($root . '-backup/fotos', 0777, true);
+
+        $this->assertFalse(
+            PathValidator::isInsideRoot((string) realpath($root . '-backup'), (string) realpath($root)),
+            'a sibling of uploads is not inside uploads'
+        );
+        $this->assertFalse(
+            PathValidator::isInsideRoot((string) realpath($root . '-backup/fotos'), (string) realpath($root)),
+            'a directory below such a sibling is not inside uploads either'
+        );
+    }
+
+    public function testIsInsideRootAcceptsTheRootItselfAndItsChildren(): void
+    {
+        $root = $this->tempDir . '/uploads';
+        mkdir($root . '/fotos', 0777, true);
+
+        $this->assertTrue(PathValidator::isInsideRoot((string) realpath($root), (string) realpath($root)));
+        $this->assertTrue(PathValidator::isInsideRoot((string) realpath($root . '/fotos'), (string) realpath($root)));
+    }
+
+    public function testIsInsideRootComparesResolvedPathsOnly(): void
+    {
+        // The caller resolves first (realpath) — the helper never re-resolves,
+        // so a symlink pointing outside the root stays outside.
+        $root = $this->tempDir . '/uploads';
+        $outside = $this->tempDir . '/outside';
+        mkdir($root, 0777, true);
+        mkdir($outside, 0777, true);
+
+        $this->assertFalse(PathValidator::isInsideRoot($root . '/../outside', $root));
+    }
+
+    public function testIsInsideRootRejectsAnEmptyRoot(): void
+    {
+        // realpath() returns false when the root does not exist — a fresh
+        // install has no uploads/ at all. A caller that casts that to string
+        // would otherwise let EVERY path count as inside.
+        $this->assertFalse(PathValidator::isInsideRoot('/var/www/uploads/x', ''));
+        $this->assertFalse(PathValidator::isInsideRoot('', '/var/www/uploads'));
+    }
 }

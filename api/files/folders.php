@@ -8,6 +8,15 @@ declare(strict_types=1);
  * Create a new folder in the uploads directory.
  */
 
+// api/bootstrap.php aliases these core classes into the global namespace at
+// runtime; importing them names the very same classes, so static analysis can
+// resolve them too.
+use gestalt\Auth;
+use gestalt\Csrf;
+use gestalt\PathValidator;
+use gestalt\Request;
+use gestalt\Sanitizer;
+
 // Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
@@ -61,15 +70,22 @@ try {
             echo json_encode(['success' => false, 'message' => 'parent directory not found.']);
             exit;
         }
-        // Ensure resolved path is within uploads
+        // Ensure resolved path is within uploads. The separator matters: a bare
+        // prefix also matched a sibling such as "uploads-backup", so this
+        // endpoint created directories outside uploads (security audit
+        // 2026-11-28, finding 3).
         $realTargetDir = realpath($targetDir);
-        if ($realTargetDir === false || strpos($realTargetDir, $realUploadDir) !== 0) {
+        if ($realUploadDir === false || $realTargetDir === false
+            || !PathValidator::isInsideRoot($realTargetDir, $realUploadDir)) {
             http_response_code(403);
             echo json_encode(['success' => false, 'message' => 'access denied.']);
             exit;
         }
+        // Create inside the VERIFIED path, not the unresolved one: a symlink in
+        // uploads would otherwise send the new folder elsewhere.
+        $targetDir = $realTargetDir;
     } else {
-        $targetDir = UPLOADS_DIR;
+        $targetDir = realpath(UPLOADS_DIR) ?: UPLOADS_DIR;
     }
 
     $newFolder = $targetDir . '/' . $name;
