@@ -155,16 +155,15 @@ class Auth
     }
 
     /**
-     * Hash used only so the login miss path pays for a verification — see
-     * attempt() and verifyAgainstTimingHash().
-     *
-     * Generated per process rather than shipped as a literal: a filled credential
-     * must not exist in the codebase (ReleaseArtifactTest::
-     * testNoShippedConfigCarriesAFilledSecret rejected exactly that), and
-     * generating it also keeps the parameters equal to whatever this installation
-     * issues, so the cost really does match.
+     * Plaintext behind the login-miss cost pad — see verifyAgainstTimingHash().
+     * It is not a credential: no user record holds it, and knowing it unlocks
+     * nothing. It is shipped as text rather than as a hash literal because a
+     * filled credential must not exist in the codebase (ReleaseArtifactTest::
+     * testNoShippedConfigCarriesAFilledSecret refuses exactly that look), and
+     * because generating it once keeps its parameters equal to whatever this
+     * installation issues, which is what makes the cost match.
      */
-    private static ?string $timingHash = null;
+    private const TIMING_PAD_PLAINTEXT = 'gestalt-login-cost-pad-not-a-credential';
 
     /**
      * Authenticate a user
@@ -221,8 +220,9 @@ class Auth
         if (!$usernameMatched) {
             // Cost parity: a username that is not stored must still pay for one
             // password verification. Without it an unknown username answered in
-            // ~1 ms against ~240 ms for a known one, so the response time told
-            // the caller whether the username exists (measured in
+            // ~150 ms against ~157 ms for a known one — the request overhead
+            // alone, so the response time told the caller whether the username
+            // exists (measured on a live route 2026-11-28, and pinned by
             // AuthTest::testAttemptCostsTheSameForAnUnknownUserAsForAWrongPassword).
             // The RateLimiter throttles how often that can be asked; it does not
             // hide the answer.
@@ -234,9 +234,9 @@ class Auth
     }
 
     /**
-     * Verify against the fixed timing hash — a no-op for the outcome, the cost
-     * is the point. Skipped only where ARGON2ID is unavailable, because then no
-     * stored hash could be ARGON2ID either.
+     * Pay one verification on the login-miss path — a no-op for the outcome, the
+     * cost is the point. Skipped only where ARGON2ID is unavailable, because then
+     * no stored hash could be ARGON2ID either.
      */
     private static function verifyAgainstTimingHash(string $password): void
     {
@@ -244,13 +244,72 @@ class Auth
             return;
         }
 
-        if (self::$timingHash === null) {
-            // Once per process: the hash generation is the same order of work as
-            // the verification it enables, and every later miss reuses it.
-            self::$timingHash = self::hash('timing-equalization-placeholder-not-a-secret');
+        password_verify($password, self::timingPadHash());
+    }
+
+    /**
+     * The pad hash, kept in the cache dir so it is made once per installation
+     * instead of once per request.
+     *
+     * That distinction is the whole finding. The first version held the pad in a
+     * static and commented "once per process" — but PHP userland statics live per
+     * REQUEST, not per process, so every miss paid hash + verify. Measured on a
+     * live route at production parameters (4 attempts, api/login.php):
+     *
+     *   wrong password    151.9 ms, 161.4 ms
+     *   unknown username  294.7 ms, 292.0 ms      ratio 1.87
+     *
+     * i.e. the pad made the enumeration signal *larger* than the bug it was
+     * closing — still readable, only mirrored. A cost pad must be cheaper to
+     * obtain than the verification it buys.
+     *
+     * Regenerated when the stored pad does not meet this installation's
+     * parameters (Auth::needsRehash), so a foreign or weaker file cannot sit here
+     * and make the miss path cheap again. Writing is best effort: if the cache dir
+     * is not writable, this request pays the generation too, and the next one
+     * after it — a probe is never failed over cache posture.
+     */
+    private static function timingPadHash(): string
+    {
+        $file = self::timingPadFile();
+
+        if (is_file($file) && is_readable($file)) {
+            $hash = trim((string) @file_get_contents($file));
+            if ($hash !== '' && !self::needsRehash($hash)) {
+                self::tightenPadMode($file);
+
+                return $hash;
+            }
         }
 
-        password_verify($password, self::$timingHash);
+        $hash = self::hash(self::TIMING_PAD_PLAINTEXT);
+
+        $dir = dirname($file);
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0750, true);
+        }
+        if (@file_put_contents($file, $hash) !== false) {
+            @chmod($file, 0600);
+        }
+
+        return $hash;
+    }
+
+    private static function timingPadFile(): string
+    {
+        $dir = defined('CACHE_DIR') ? CACHE_DIR : BASE_PATH . '/.cache';
+
+        return $dir . '/login-timing.hash';
+    }
+
+    /** Same posture as the preview key: mode set on write, and pulled in on read. */
+    private static function tightenPadMode(string $file): void
+    {
+        clearstatcache(true, $file);
+        $mode = @fileperms($file);
+        if ($mode !== false && ($mode & 0777) !== 0600) {
+            @chmod($file, 0600);
+        }
     }
 
     /**
@@ -682,12 +741,22 @@ class Auth
      */
     public static function hash(string $password, array $options = []): string
     {
-        $defaultOptions = [
+        return password_hash($password, PASSWORD_ARGON2ID, array_merge(self::hashOptions(), $options));
+    }
+
+    /**
+     * This installation's Argon2id parameters — one source, because the cost of a
+     * verification is a security property here (the login-miss pad has to match
+     * what a real verify costs, and needsRehash() has to compare against the same
+     * numbers hash() wrote).
+     */
+    public static function hashOptions(): array
+    {
+        return [
             'memory_cost' => defined('PASSWORD_ARGON2ID_MEMORY_COST') ? constant('PASSWORD_ARGON2ID_MEMORY_COST') : 65536,
             'time_cost' => defined('PASSWORD_ARGON2ID_TIME_COST') ? constant('PASSWORD_ARGON2ID_TIME_COST') : 4,
             'threads' => defined('PASSWORD_ARGON2ID_THREADS') ? constant('PASSWORD_ARGON2ID_THREADS') : 1,
         ];
-        return password_hash($password, PASSWORD_ARGON2ID, array_merge($defaultOptions, $options));
     }
 
     /**
@@ -710,11 +779,7 @@ class Auth
         }
 
         // For ARGON2ID or other algorithms, check if rehash is needed
-        $options = [
-            'memory_cost' => defined('PASSWORD_ARGON2ID_MEMORY_COST') ? constant('PASSWORD_ARGON2ID_MEMORY_COST') : 65536,
-            'time_cost' => defined('PASSWORD_ARGON2ID_TIME_COST') ? constant('PASSWORD_ARGON2ID_TIME_COST') : 4,
-            'threads' => defined('PASSWORD_ARGON2ID_THREADS') ? constant('PASSWORD_ARGON2ID_THREADS') : 1,
-        ];
+        $options = self::hashOptions();
 
         // password_needs_rehash() reports true whenever ANY parameter differs,
         // even when the stored hash is stronger than the configured one. A

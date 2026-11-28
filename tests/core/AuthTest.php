@@ -111,8 +111,8 @@ class AuthTest extends TestCase
         $unknownUserMs = (microtime(true) - $start) * 1000;
 
         // The unfixed miss path did no verification at all: it answered in well
-        // under a tenth of the known-user path. The fixed one pays a hash plus a
-        // verification, so it lands at or above the known-user cost.
+        // under a tenth of the known-user path. The fixed one pays one
+        // verification of a stored pad, so it lands at the known-user cost.
         $this->assertGreaterThan(
             0.0,
             $knownUserMs,
@@ -174,6 +174,140 @@ class AuthTest extends TestCase
             $source,
             'attempt() must verify against the timing hash when no username matched'
         );
+    }
+
+    /**
+     * The pad itself must not be per-request work. Measured 2026-11-28 on a live
+     * route at production parameters, with the first version of this fix (hash
+     * generated on the miss path, held in a static):
+     *
+     *   wrong password    151.9 ms / 161.4 ms
+     *   unknown username  294.7 ms / 292.0 ms      ratio 1.87
+     *
+     * PHP userland statics live per REQUEST, not per process, so every miss paid
+     * hash + verify: the "fix" left a *larger* enumeration signal than the bug —
+     * still distinguishable, only mirrored. A pad that has to be produced for
+     * every probe is an amplifier wearing a pad's clothes. The hash therefore
+     * lives in the cache dir and is reused across requests.
+     */
+    public function testTheTimingPadHashIsReusedRatherThanRegenerated(): void
+    {
+        $this->createTestConfig([
+            ['username' => 'testuser', 'password' => Auth::hash('testpassword'), 'role' => 'admin'],
+        ]);
+
+        $file = $this->timingPadFile();
+        if (is_file($file)) {
+            unlink($file);
+        }
+
+        $this->assertFalse(Auth::attempt('this-user-does-not-exist', 'wrongpassword'));
+        $this->assertFileExists($file, 'the pad must outlive the request that created it');
+
+        $first = trim((string) file_get_contents($file));
+        $this->assertSame(
+            'argon2id',
+            password_get_info($first)['algoName'],
+            'the pad must be a hash of the class this installation issues'
+        );
+
+        clearstatcache();
+        $made = filemtime($file);
+        $this->assertNotFalse($made);
+        touch($file, $made - 600);
+        clearstatcache();
+
+        $this->assertFalse(Auth::attempt('this-user-does-not-exist', 'wrongpassword'));
+
+        clearstatcache();
+        $this->assertSame(
+            $made - 600,
+            filemtime($file),
+            'a second miss replaced the pad file — the pad would be per-request work again'
+        );
+        $this->assertSame($first, trim((string) file_get_contents($file)));
+    }
+
+    /**
+     * The pad is a cost, so a pad cheaper than this install's real hashes is a
+     * hole: the miss path would be cheap again. A weak or foreign hash in the
+     * cache is replaced on the next use.
+     */
+    public function testATimingPadBelowTheInstallParametersIsReplaced(): void
+    {
+        $this->createTestConfig([
+            ['username' => 'testuser', 'password' => Auth::hash('testpassword'), 'role' => 'admin'],
+        ]);
+
+        $file = $this->timingPadFile();
+        if (is_file($file)) {
+            unlink($file);
+        }
+
+        $weak = password_hash('weak-pad', PASSWORD_BCRYPT, ['cost' => 4]);
+        $dir = dirname($file);
+        if (!is_dir($dir)) {
+            mkdir($dir, 0750, true);
+        }
+        file_put_contents($file, $weak);
+
+        $this->assertFalse(Auth::attempt('this-user-does-not-exist', 'wrongpassword'));
+
+        clearstatcache();
+        $this->assertNotSame(
+            $weak,
+            trim((string) file_get_contents($file)),
+            'a bcrypt-cost-4 pad must not stay in place — it makes the miss path cheap again'
+        );
+        $this->assertSame(
+            'argon2id',
+            password_get_info(trim((string) file_get_contents($file)))['algoName']
+        );
+    }
+
+    /**
+     * Same posture as the preview key (finding 9): the file sits in a directory
+     * inside the document root, so its own mode is the protection, not the
+     * server deny rule.
+     */
+    public function testTheTimingPadFileIsOwnerOnly(): void
+    {
+        $this->createTestConfig([
+            ['username' => 'testuser', 'password' => Auth::hash('testpassword'), 'role' => 'admin'],
+        ]);
+
+        $file = $this->timingPadFile();
+        if (is_file($file)) {
+            unlink($file);
+        }
+
+        Auth::attempt('this-user-does-not-exist', 'wrongpassword');
+
+        clearstatcache();
+        $this->assertFileExists($file);
+        $this->assertSame(0600, fileperms($file) & 0777, 'the pad file must not be group/world readable');
+    }
+
+    /**
+     * The pad changes WHAT a miss costs, never what it grants: naming a user that
+     * does not exist must not authenticate, not even with a password that is valid
+     * for somebody else.
+     */
+    public function testAnUnknownUsernameNeverAuthenticatesEvenWithAValidPassword(): void
+    {
+        $this->createTestConfig([
+            ['username' => 'testuser', 'password' => Auth::hash('testpassword'), 'role' => 'admin'],
+        ]);
+
+        $this->startTestSession();
+
+        $this->assertFalse(Auth::attempt('someone-else', 'testpassword'));
+        $this->assertArrayNotHasKey('auth_user', $_SESSION ?? []);
+    }
+
+    private function timingPadFile(): string
+    {
+        return (defined('CACHE_DIR') ? CACHE_DIR : BASE_PATH . '/.cache') . '/login-timing.hash';
     }
 
     // ========================
