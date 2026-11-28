@@ -256,4 +256,36 @@ final class RouterStaticPathTest extends TestCase
         $this->assertNull($this->named('/../outside.php'));
         $this->assertNull($this->named('/%2e%2e/outside.php'));
     }
+
+    public function testAScriptOutsideTheApiTreeIsNotHandedToTheServer(): void
+    {
+        // Handing back *every* existing .php would be broader than the bug.
+        // The app exposes .php URLs in one place: the API. The frontend is
+        // /<slug> through the front controller, the panel is /panel/ - both
+        // already reach index.php by the up-traversal, unchanged. So a request
+        // for an internal script must stay on the old path instead of being
+        // executed, the way the shipped nginx deny rules and .htaccess keep
+        // core/, site/ and bin/ from being executed at all. A worktree route is
+        // bound to the LAN address by rule (.agents/memory/
+        // serve-the-verification-stack-on-the-lan-address.md), so "only the dev
+        // server" is not a reason to be loose here.
+        mkdir($this->docRoot . '/core/update', 0755, true);
+        mkdir($this->docRoot . '/bin', 0755, true);
+        file_put_contents($this->docRoot . '/core/update/runner.php', '<?php');
+        file_put_contents($this->docRoot . '/bin/sign-manifest.php', '<?php');
+        file_put_contents($this->docRoot . '/site/config.php', '<?php');
+
+        $this->assertNull(
+            $this->named('/core/update/runner.php'),
+            'an internal core script must not become executable just because a request names it'
+        );
+        $this->assertNull(
+            $this->named('/bin/sign-manifest.php'),
+            'a signing helper must not be reachable over HTTP in the harness'
+        );
+        $this->assertNull(
+            $this->named('/site/config.php'),
+            'the config must not be executed as a page'
+        );
+    }
 }
