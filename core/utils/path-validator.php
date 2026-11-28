@@ -417,6 +417,46 @@ class PathValidator
     }
 
     /**
+     * Is a resolved absolute path inside a resolved root directory?
+     *
+     * A bare prefix test — strpos($path, $root) !== 0 — also accepts a SIBLING
+     * directory whose name merely starts with the root name: with root
+     * <docroot>/uploads the path <docroot>/uploads-backup passes it, which is
+     * how the file endpoints reached directories outside uploads
+     * (security audit 2026-11-28, finding 3). The separator is the whole fix.
+     *
+     * Both arguments must already be resolved (realpath): this helper never
+     * re-resolves, so a symlink is judged at its target. An empty argument is
+     * never inside — realpath() returns false for a root that does not exist
+     * (a fresh install has no uploads/), and casting that to string must not
+     * make every path look contained.
+     *
+     * @param string $resolvedPath Absolute, already-resolved path.
+     * @param string $resolvedRoot Absolute, already-resolved root directory.
+     */
+    public static function isInsideRoot(string $resolvedPath, string $resolvedRoot): bool
+    {
+        if ($resolvedPath === '' || $resolvedRoot === '') {
+            return false;
+        }
+
+        // Fail closed on an unresolved path. A caller that skipped realpath()
+        // would otherwise hear "inside" for "$root/../outside" — the prefix
+        // test cannot tell that the path walks back out. A name may contain
+        // dots ("v1.2"), only a ".." SEGMENT means a walk-out.
+        if (in_array('..', preg_split('#[/\\\\]+#', $resolvedPath) ?: [], true)
+            || in_array('..', preg_split('#[/\\\\]+#', $resolvedRoot) ?: [], true)) {
+            return false;
+        }
+
+        if ($resolvedPath === $resolvedRoot) {
+            return true;
+        }
+
+        return strpos($resolvedPath, rtrim($resolvedRoot, '/\\') . DIRECTORY_SEPARATOR) === 0;
+    }
+
+    /**
      * Get a safe file path INSIDE a subdirectory of the base directory.
      *
      * Files live in uploads/<subdir>/, but file endpoints resolve names
@@ -450,11 +490,7 @@ class PathValidator
 
         $target = $subdir === '' ? $resolvedBase : $resolvedBase . '/' . $subdir;
         $realTarget = realpath($target);
-        if (
-            $realTarget === false
-            || ($realTarget !== $resolvedBase
-                && strpos($realTarget, $resolvedBase . DIRECTORY_SEPARATOR) !== 0)
-        ) {
+        if ($realTarget === false || !self::isInsideRoot($realTarget, $resolvedBase)) {
             return ['valid' => false, 'message' => 'Directory is outside the allowed root.'];
         }
 
