@@ -64,6 +64,59 @@ class UpdateTrustChainTest extends TestCase
         );
     }
 
+    /**
+     * Audit 2026-11-28 (finding 6): the whole signature check sat inside
+     * `if (!empty($publicKey))`. A build whose shipped constant was emptied and
+     * whose site/config.php carries `'update.public_key' => ''` therefore used
+     * the manifest unverified — and the manifest names the ZIP that gets
+     * installed into the document root. Key resolution is now a rule with one
+     * outcome: a key, or no manifest.
+     */
+    public function testTheConfiguredKeyWinsOverTheShippedConstant(): void
+    {
+        $this->assertSame(
+            'a fork signing its own releases',
+            Updater::manifestPublicKey('a fork signing its own releases'),
+            'a deployment with its own signing key must be able to name it'
+        );
+    }
+
+    public function testWithoutAConfiguredKeyTheShippedConstantIsUsed(): void
+    {
+        $this->assertSame((string) CMS_UPDATE_PUBLIC_KEY, Updater::manifestPublicKey(null));
+    }
+
+    public function testAnEmptyConfiguredKeyFallsBackToTheShippedKeyInsteadOfDisablingVerification(): void
+    {
+        $this->assertSame((string) CMS_UPDATE_PUBLIC_KEY, Updater::manifestPublicKey(''));
+        $this->assertSame((string) CMS_UPDATE_PUBLIC_KEY, Updater::manifestPublicKey('   '));
+    }
+
+    /**
+     * Source-of-record guard — same technique as
+     * tests/api/UploadsPathContainmentTest.php. The null case (no shipped key,
+     * no configured key) is a build-time state this checkout cannot produce, so
+     * what can be pinned is the shape: verification is unconditional.
+     */
+    public function testVerificationIsNeverSkippedBecauseNoKeyWasConfigured(): void
+    {
+        // Comments stripped: this guard is about the code shape, and the fix
+        // message explaining the old shape quotes it.
+        $source = (string) php_strip_whitespace(BASE_PATH . '/core/update/updater.php');
+        $this->assertNotSame('', $source, 'the updater source must be readable and valid PHP');
+
+        $this->assertStringNotContainsString(
+            'if (!empty($publicKey))',
+            $source,
+            'verification wrapped in a key-presence test is the fail-open shape this fix removed'
+        );
+        $this->assertStringContainsString(
+            'self::manifestPublicKey(',
+            $source,
+            'fetchRemoteManifest() must resolve the key through manifestPublicKey() and refuse without one'
+        );
+    }
+
     public function testManifestSignedWithForeignKeyIsRejected(): void
     {
         if (!function_exists('sodium_crypto_sign_keypair')) {
