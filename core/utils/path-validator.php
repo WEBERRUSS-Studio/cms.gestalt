@@ -21,6 +21,13 @@ class PathValidator
     protected static array $allowedRoots = [];
 
     /**
+     * Whether init() has run. Distinguishes "no roots configured" from "never
+     * configured", so the first check can install the defaults instead of
+     * treating an unset registry as unlimited.
+     */
+    protected static bool $initialized = false;
+
+    /**
      * Initialize the pathvalidator with allowed root directories.
      *
      * @param string|string[] $roots One or more allowed base paths.
@@ -41,6 +48,33 @@ class PathValidator
                 self::$allowedRoots[] = rtrim($resolved, '/\\') . DIRECTORY_SEPARATOR;
             }
         }
+
+        self::$initialized = true;
+    }
+
+    /**
+     * The registered roots, defaulting to the install itself.
+     *
+     * Fail-closed by construction: an unconfigured validator is confined to
+     * BASE_PATH/UPLOADS_DIR, and if not even those exist (no BASE_PATH defined,
+     * or the configured roots are all missing) there is no root and every path is
+     * refused. It used to return true for any path that passed the pattern checks
+     * — "backward compatibility" for a class nothing calls (security audit
+     * 2026-11-28, finding 12).
+     *
+     * @return array<int, string>
+     */
+    protected static function roots(): array
+    {
+        if (!self::$initialized) {
+            if (defined('BASE_PATH')) {
+                self::init();
+            } else {
+                self::$initialized = true;
+            }
+        }
+
+        return self::$allowedRoots;
     }
 
     /**
@@ -49,7 +83,7 @@ class PathValidator
      * Checks the path against:
      * - Directory traversal patterns
      * - Null byte injection
-     * - Allowed root directories (if init() was called)
+     * - Allowed root directories — BASE_PATH/UPLOADS_DIR unless init() named others
      * - realpath resolution to prevent symlink attacks
      *
      * @param string $path The path to validate.
@@ -214,23 +248,23 @@ class PathValidator
                 $resolvedRoot = rtrim($allowedRoot, '/\\');
             }
 
-            return str_starts_with($resolvedPath, $resolvedRoot . DIRECTORY_SEPARATOR)
-                || $resolvedPath === $resolvedRoot;
+            // isInsideRoot(): segment-boundary comparison, and an empty root
+            // (realpath('') fails, the fallback is '') refuses instead of letting
+            // every absolute path look inside it.
+            return self::isInsideRoot($resolvedPath, $resolvedRoot);
         }
 
-        // Check against all registered allowed roots
-        if (empty(self::$allowedRoots)) {
-            // If no roots are registered, allow any path that passes pattern checks
-            // This maintains backward compatibility
-            return true;
+        // Check against the registered roots (default: the install itself).
+        $roots = self::roots();
+        if ($roots === []) {
+            // Nothing is allowed, because nothing was allowed: refusing is the
+            // only answer that does not turn a missing configuration into an
+            // open path.
+            return false;
         }
 
-        foreach (self::$allowedRoots as $root) {
-            // Remove trailing separator for comparison
-            $rootClean = rtrim($root, '/\\');
-            if (str_starts_with($resolvedPath, $root) ||
-                str_starts_with($resolvedPath, $rootClean . DIRECTORY_SEPARATOR) ||
-                $resolvedPath === $rootClean) {
+        foreach ($roots as $root) {
+            if (self::isInsideRoot($resolvedPath, rtrim($root, '/\\'))) {
                 return true;
             }
         }
