@@ -219,11 +219,14 @@ class Auth
         
         if (!$usernameMatched) {
             // Cost parity: a username that is not stored must still pay for one
-            // password verification. Without it an unknown username answered in
-            // ~150 ms against ~157 ms for a known one — the request overhead
-            // alone, so the response time told the caller whether the username
-            // exists (measured on a live route 2026-11-28, and pinned by
-            // AuthTest::testAttemptCostsTheSameForAnUnknownUserAsForAWrongPassword).
+            // password verification. Measured live at production Argon2 parameters
+            // before this existed: unknown username 5.8 ms / 5.1 ms against wrong
+            // password 190.3 ms / 179.1 ms — ratio 0.03, so the response time
+            // announced whether the username exists. After the pad, warm: 136.2 ms
+            // / 138.3 ms against 136.8 ms / 134.3 ms — ratio 0.99. Pinned by
+            // AuthTest::testTheLoginMissPathPaysATimingVerification (always runs)
+            // and ...CostsTheSameForAnUnknownUser... (self-skips at the suite's
+            // cheap parameters, where logging swamps the difference).
             // The RateLimiter throttles how often that can be asked; it does not
             // hide the answer.
             self::verifyAgainstTimingHash($password);
