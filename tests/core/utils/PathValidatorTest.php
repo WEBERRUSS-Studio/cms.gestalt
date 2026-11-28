@@ -519,10 +519,27 @@ class PathValidatorTest extends TestCase
     public function testInitWithNonExistentDir(): void
     {
         PathValidator::init(['/nonexistent/directory']);
-        // Should not throw, just empty allowed roots
-        $result = PathValidator::validate('test.txt');
-        // Without registered roots, it falls back to pattern checks
-        $this->assertIsArray($result);
+        // Should not throw: an unresolvable root simply yields no root.
+
+        // What "no root" means since db1ce10 — and it is not "everything is
+        // allowed". isInAllowedRoots() refuses when there is no root, and
+        // validate() still has its own BASE_PATH confinement branch for callers
+        // that pass no explicit $allowedRoot, so a path inside the install stays
+        // valid while a path outside it is refused. Before the fix the empty
+        // root list meant the opposite: any path that passed the pattern checks
+        // was valid, /etc/passwd included.
+        $inside = PathValidator::validate('core/version.php');
+        $this->assertIsArray($inside);
+        $this->assertTrue(
+            $inside['valid'],
+            'no resolvable root set must not invalidate the install itself — validate() confines to BASE_PATH'
+        );
+
+        $outside = PathValidator::validate('/etc/passwd');
+        $this->assertFalse(
+            $outside['valid'],
+            'a configured-but-unresolvable root set must still refuse a path outside the install'
+        );
     }
 
     public function testInitWithMultipleRoots(): void
