@@ -92,6 +92,52 @@ function router_static_file(string $documentRoot, string $urlPath): ?string
     return null;
 }
 
+/**
+ * Resolve a request that names an endpoint script the server must execute, or null.
+ *
+ * Without this, the up-traversal below finds the *directory's* index.php for a
+ * request like /api/pages/show.php and runs that instead. Measured 2026-11-28 on
+ * a worktree route under `php -S <addr> router.php`:
+ *
+ *   GET /api/pages/show.php?slug=about            -> the api/pages/index.php listing
+ *   GET /api/pages/zzz-no-such-file.php           -> the api/pages/index.php listing
+ *
+ * So the endpoint that was asked for never ran — its authentication and resource
+ * checks were skipped — and the answer looked like an ordinary API response. The
+ * harness the release process boots ("php -S … router.php", then call API routes)
+ * was verifying endpoints that were never executed. Production is unaffected:
+ * nginx maps the URL to the file (`try_files $uri` + the `\.php$` location).
+ *
+ * Returning false for such a request hands it back to the built-in server, which
+ * executes the named script — the same mapping nginx performs.
+ */
+function router_named_script(string $documentRoot, string $urlPath): ?string
+{
+    if ($urlPath === '' || $urlPath[0] !== '/') {
+        return null;
+    }
+
+    // Only a script the server can execute. Everything else keeps the existing
+    // decision path (static types are router_static_file()'s business).
+    if (strtolower(substr($urlPath, -4)) !== '.php') {
+        return null;
+    }
+
+    $root = rtrim(router_normalize_path($documentRoot), DIRECTORY_SEPARATOR);
+    if ($root === DIRECTORY_SEPARATOR) {
+        return null;
+    }
+
+    // Lexical containment, the same rule as router_static_file(): a
+    // percent-encoded `..` must not nominate a script outside the served tree.
+    $normalized = router_normalize_path($documentRoot . $urlPath);
+    if ($normalized === DIRECTORY_SEPARATOR || strpos($normalized, $root . DIRECTORY_SEPARATOR) !== 0) {
+        return null;
+    }
+
+    return is_file($normalized) ? $normalized : null;
+}
+
 // Included (e.g. by the test suite) instead of run as the server router: the
 // decision function above is the whole point, the request handling is not.
 if (PHP_SAPI !== 'cli-server') {
@@ -102,6 +148,13 @@ $url = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 
 // Serve static files directly (only if file exists and is in the same directory as index.php)
 if (router_static_file((string) $_SERVER['DOCUMENT_ROOT'], (string) $url) !== null) {
+    return false;
+}
+
+// A request that names an endpoint file must run that file. Returning false lets
+// the server execute it; falling through would route it to the nearest
+// directory's index.php and run an endpoint nobody asked for.
+if (router_named_script((string) $_SERVER['DOCUMENT_ROOT'], (string) $url) !== null) {
     return false;
 }
 
