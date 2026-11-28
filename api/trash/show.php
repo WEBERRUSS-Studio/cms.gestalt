@@ -47,6 +47,8 @@ if ($slug === '') {
 }
 
 try {
+    Auth::requireResourcePermission('collection', $collectionName);
+
     $collection = Collection::findByName($collectionName);
     if (!$collection) {
         http_response_code(404);

@@ -43,6 +43,8 @@ if (!is_array($items)) {
     exit;
 }
 
+Auth::requireResourcePermission('collection', $collectionName);
+
 $collection = Collection::findByName($collectionName);
 if (!$collection) {
     echo json_encode(['success' => false, 'message' => 'Collection not found.']);

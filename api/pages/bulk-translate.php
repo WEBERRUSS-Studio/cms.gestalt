@@ -79,6 +79,12 @@ foreach ($pageSlugsRaw as $slug) {
     }
 }
 
+// Every page in the batch must be one this user may write: the single
+// `page.create` role check says nothing about WHICH pages (finding 5).
+foreach ($pageSlugs as $bulkPageSlug) {
+    Auth::requireResourcePermission('page', (string) $bulkPageSlug);
+}
+
 if (empty($pageSlugs)) {
     http_response_code(400);
     echo json_encode([

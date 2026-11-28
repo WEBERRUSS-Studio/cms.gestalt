@@ -42,6 +42,8 @@ if ($locale !== null) {
 }
 
 $site = new Site();
+Auth::requireResourcePermission('page', $slug);
+
 $page = $site->find($slug);
 
 // If locale is provided and page exists, try to load locale-specific version
