@@ -26,6 +26,30 @@ return [
         ],
     ],
 
+    // Optional: WHICH collections/pages a non-admin role may touch. The role map
+    // (core/security/auth.php) already decides WHAT an action is — `entry.edit`,
+    // `page.edit`, … — this block narrows it to named resources. Three states:
+    //   · key absent (default)  no resource restriction; the role permission
+    //                           decides, so `redakteur`/`autor` edit entries in
+    //                           every collection, as the role ladder promises.
+    //   · a block for a user    strict: only the listed names are open, and a
+    //                           resource type the block does not name is closed.
+    //   · an empty block        that user may touch no named resource at all.
+    // Admins are never narrowed. Listing a name under a type means read AND
+    // write for that resource, bounded by the user's role permissions.
+    //
+    // 'resource_permissions' => [
+    //     'users' => [
+    //         'redakteur' => [
+    //             'collection' => ['news', 'events'],
+    //             'page' => ['*'],
+    //         ],
+    //         'autor' => [
+    //             'collection' => ['news'],
+    //         ],
+    //     ],
+    // ],
+
     'locale' => [
         'available_locales' => ['en', 'de'],
         // Canonical key: core and the locales API read `locale.default_locale`.

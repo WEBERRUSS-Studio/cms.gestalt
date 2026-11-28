@@ -74,10 +74,33 @@ class AuthTest extends TestCase
      */
     public function testAttemptCostsTheSameForAnUnknownUserAsForAWrongPassword(): void
     {
-        $hashedPassword = password_hash('testpassword', PASSWORD_ARGON2ID);
+        // Auth::hash(), not password_hash(): the product stores hashes it made
+        // itself, and the suite runs Argon2 cheap (tests/bootstrap.php sets
+        // m=2048,t=1). Comparing a raw password_hash() fixture against the
+        // miss-path hash compares two different parameter sets and measures
+        // nothing about the product. Both sides of the comparison are therefore
+        // made the way the product makes them, and the assertion is relative to
+        // the known-user cost measured in the same run.
+        $hashedPassword = Auth::hash('testpassword');
         $this->createTestConfig([
             ['username' => 'testuser', 'password' => $hashedPassword, 'role' => 'admin'],
         ]);
+
+        $costProbe = password_get_info(Auth::hash('cost-probe'));
+        $memoryCost = (int) ($costProbe['options']['memory_cost'] ?? 0);
+        if ($memoryCost < 65536) {
+            // tests/bootstrap.php deliberately runs Argon2 cheap (m=2048, t=1 —
+            // about 1.5 ms), and at that scale the config read plus the
+            // Log::warning() write inside attempt() cost as much as a
+            // verification, so no timing assertion can tell the two paths apart.
+            // The source tripwire below is what protects this in CI; this
+            // measurement becomes real as soon as the constants are production
+            // ones (php vendor/bin/phpunit without them, or a live install).
+            $this->markTestSkipped(sprintf(
+                'the suite hashes at m=%d — cost parity is only measurable at production parameters',
+                $memoryCost
+            ));
+        }
 
         $start = microtime(true);
         $this->assertFalse(Auth::attempt('testuser', 'wrongpassword'));
@@ -87,17 +110,16 @@ class AuthTest extends TestCase
         $this->assertFalse(Auth::attempt('this-user-does-not-exist', 'wrongpassword'));
         $unknownUserMs = (microtime(true) - $start) * 1000;
 
-        if ($knownUserMs < 10.0) {
-            $this->markTestSkipped(sprintf(
-                'Argon2id verification took %.1f ms here — too fast to measure cost parity',
-                $knownUserMs
-            ));
-        }
-
-        // A 10x margin is deliberate: the unfixed path costs ~1 ms against a
-        // ~100 ms verification, so a real CI run cannot flip this assertion.
+        // The unfixed miss path did no verification at all: it answered in well
+        // under a tenth of the known-user path. The fixed one pays a hash plus a
+        // verification, so it lands at or above the known-user cost.
+        $this->assertGreaterThan(
+            0.0,
+            $knownUserMs,
+            'the known-user path must have done real work for this comparison to mean anything'
+        );
         $this->assertGreaterThanOrEqual(
-            $knownUserMs / 10,
+            $knownUserMs / 3,
             $unknownUserMs,
             sprintf(
                 'unknown user answered in %.1f ms, known user in %.1f ms — the miss path must pay a verification',
@@ -135,6 +157,23 @@ class AuthTest extends TestCase
         $this->assertArrayHasKey('auth_user', $_SESSION);
         $this->assertEquals('testuser', $_SESSION['auth_user']['username']);
         $this->assertEquals('admin', $_SESSION['auth_user']['role']);
+    }
+
+    /**
+     * The always-running half of the cost-parity guard: the miss path must reach
+     * the timing verification. Source-of-record, like
+     * tests/api/ResourcePermissionGateTest.php — cheap Argon2 parameters make the
+     * timing measurement worthless in CI, so this is what a regression trips on.
+     */
+    public function testTheLoginMissPathPaysATimingVerification(): void
+    {
+        $source = (string) php_strip_whitespace(BASE_PATH . '/core/security/auth.php');
+
+        $this->assertMatchesRegularExpression(
+            '/if \(!\$usernameMatched\) \{[^}]*verifyAgainstTimingHash\(\$password\)/',
+            $source,
+            'attempt() must verify against the timing hash when no username matched'
+        );
     }
 
     // ========================

@@ -155,15 +155,16 @@ class Auth
     }
 
     /**
-     * Fixed ARGON2ID hash for the login miss path (see attempt()).
+     * Hash used only so the login miss path pays for a verification — see
+     * attempt() and verifyAgainstTimingHash().
      *
-     * Not a credential: its plaintext is a throwaway placeholder and is never
-     * used. Its only job is that verifying against it costs what verifying a
-     * real hash costs, so the parameters match the hashes this CMS issues
-     * (m=65536, t=4, p=1).
+     * Generated per process rather than shipped as a literal: a filled credential
+     * must not exist in the codebase (ReleaseArtifactTest::
+     * testNoShippedConfigCarriesAFilledSecret rejected exactly that), and
+     * generating it also keeps the parameters equal to whatever this installation
+     * issues, so the cost really does match.
      */
-    private const TIMING_HASH =
-        '$argon2id$v=19$m=65536,t=4,p=1$wy9CF/SW1diC1wcltfi4Tg$pFc16i/lp64TpFnfFk2cqdteUEAbqoQ8w65qzK/uE7A';
+    private static ?string $timingHash = null;
 
     /**
      * Authenticate a user
@@ -243,7 +244,13 @@ class Auth
             return;
         }
 
-        password_verify($password, self::TIMING_HASH);
+        if (self::$timingHash === null) {
+            // Once per process: the hash generation is the same order of work as
+            // the verification it enables, and every later miss reuses it.
+            self::$timingHash = self::hash('timing-equalization-placeholder-not-a-secret');
+        }
+
+        password_verify($password, self::$timingHash);
     }
 
     /**
@@ -782,15 +789,55 @@ class Auth
     }
 
     /**
-     * Get resource permissions for a user.
+     * The site configuration, read from disk (this layer answers permission
+     * questions outside the booted application, so it does not use config()).
      *
-     * Returns an array of allowed resources per type (e.g., collections, pages).
-     * Admin users get '*' (all resources) by default.
-     *
-     * @param string|null $username Username to get permissions for (defaults to current user).
-     * @return array<string, array<string>> Resource permissions keyed by resource type.
+     * @return array<string,mixed>
      */
-    public static function getResourcePermissions(?string $username = null): array
+    private static function resourceConfig(): array
+    {
+        $configFile = self::configFile();
+        if (!file_exists($configFile)) {
+            return [];
+        }
+
+        $config = include $configFile;
+
+        return is_array($config) ? $config : [];
+    }
+
+    /**
+     * Role of a user as configured — not as the session remembers it.
+     */
+    private static function roleOfUser(?string $username): ?string
+    {
+        if ($username === null || $username === '') {
+            return null;
+        }
+
+        foreach ((self::resourceConfig()['users'] ?? []) as $storedUser) {
+            if (is_array($storedUser) && ($storedUser['username'] ?? '') === $username) {
+                return (string) ($storedUser['role'] ?? 'user');
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The resource block in force for a user.
+     *
+     * Three states, and the difference between the last two is the whole point:
+     *  - `['*' => ['*']]`  admin: never restricted by resource.
+     *  - an array          the operator restricted this user; only what is
+     *                      listed is allowed (an empty array restricts to none).
+     *  - null              no block configured for this user — the role
+     *                      permission decided the action and there is nothing
+     *                      further to check.
+     *
+     * @return array<string,array<string>>|null
+     */
+    private static function effectiveResourceBlock(?string $username = null): ?array
     {
         if ($username === null) {
             $user = self::user();
@@ -798,24 +845,32 @@ class Auth
         }
 
         if ($username === null) {
-            return [];
+            return null;
         }
 
-        $configFile = self::configFile();
-        if (!file_exists($configFile)) {
-            return [];
-        }
-
-        $config = include $configFile;
-        $resourceConfig = $config['resource_permissions']['users'][$username] ?? [];
-
-        // Admin users get unrestricted access to all resources
-        $userRole = $config['users'][array_search($username, array_column($config['users'] ?? [], 'username'), true)]['role'] ?? 'user';
-        if ($userRole === 'admin') {
+        if (self::roleOfUser($username) === 'admin') {
             return ['*' => ['*']];
         }
 
-        return $resourceConfig;
+        $block = self::resourceConfig()['resource_permissions']['users'][$username] ?? null;
+
+        return is_array($block) ? $block : null;
+    }
+
+    /**
+     * Get resource permissions for a user.
+     *
+     * Allowed resources per type (e.g. collection, page). Admin users get '*' for
+     * every resource. A user with no configured block gets [] — that does not
+     * mean "denied", it means "not restricted by resource"; see
+     * hasResourcePermission().
+     *
+     * @param string|null $username Username to get permissions for (defaults to current user).
+     * @return array<string, array<string>> Resource permissions keyed by resource type.
+     */
+    public static function getResourcePermissions(?string $username = null): array
+    {
+        return self::effectiveResourceBlock($username) ?? [];
     }
 
     /**
@@ -827,26 +882,33 @@ class Auth
      */
     public static function hasResourcePermission(string $resourceType, string $resourceName): bool
     {
-        $permissions = self::getResourcePermissions();
+        $block = self::effectiveResourceBlock();
 
-        // Admin check: if user has wildcard access to all resources
-        if (isset($permissions['*']) && in_array('*', $permissions['*'], true)) {
+        // No block for this user: the role permission (requirePermission) already
+        // decided this action. Treating "not configured" as "denied" made every
+        // non-admin fail every named-resource call — redakteur and autor could not
+        // write a single entry although `entry.edit` is theirs and the panel shows
+        // them the buttons (audit 2026-11-28, finding 5; measured: the live
+        // site/config.php has no resource_permissions block at all).
+        if ($block === null) {
             return true;
         }
 
-        // Check specific resource type
-        if (isset($permissions[$resourceType])) {
-            $allowedResources = $permissions[$resourceType];
-            // Wildcard means all resources of this type
-            if (in_array('*', $allowedResources, true)) {
-                return true;
-            }
-            return in_array($resourceName, $allowedResources, true);
+        // Admin check: wildcard access to all resources.
+        if (isset($block['*']) && in_array('*', (array) $block['*'], true)) {
+            return true;
         }
 
-        // If no resource permissions are configured for this user, deny access
-        // (principle of least privilege)
-        return false;
+        // A configured block restricts: a type it does not name stays closed.
+        if (!isset($block[$resourceType]) || !is_array($block[$resourceType])) {
+            return false;
+        }
+
+        $allowedResources = $block[$resourceType];
+
+        // Wildcard means all resources of this type.
+        return in_array('*', $allowedResources, true)
+            || in_array($resourceName, $allowedResources, true);
     }
 
     /**
@@ -878,16 +940,22 @@ class Auth
      */
     public static function filterAccessibleResources(string $resourceType, array $allResources): array
     {
-        $permissions = self::getResourcePermissions();
+        $block = self::effectiveResourceBlock();
 
-        // Admin gets all resources
-        if (isset($permissions['*']) && in_array('*', $permissions['*'], true)) {
+        // Nothing configured for this user — nothing to filter (same rule as
+        // hasResourcePermission(); filtering here would hide every collection
+        // from the editors the role ladder is meant to serve).
+        if ($block === null) {
             return $allResources;
         }
 
-        // Check specific resource type
-        if (isset($permissions[$resourceType])) {
-            $allowedResources = $permissions[$resourceType];
+        // Admin gets all resources.
+        if (isset($block['*']) && in_array('*', (array) $block['*'], true)) {
+            return $allResources;
+        }
+
+        if (isset($block[$resourceType]) && is_array($block[$resourceType])) {
+            $allowedResources = $block[$resourceType];
             // Wildcard means all resources of this type
             if (in_array('*', $allowedResources, true)) {
                 return $allResources;
@@ -896,7 +964,7 @@ class Auth
             return array_values(array_intersect($allResources, $allowedResources));
         }
 
-        // No permissions configured — return empty (principle of least privilege)
+        // A configured block that does not name this type leaves none of it open.
         return [];
     }
 
