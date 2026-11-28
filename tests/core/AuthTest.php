@@ -65,6 +65,48 @@ class AuthTest extends TestCase
         $this->assertFalse($result);
     }
 
+    /**
+     * Audit 2026-11-28 (finding 10): attempt() verified a password only when the
+     * username matched a stored user. An unknown username therefore returned in
+     * about a millisecond while a known one cost a full Argon2id verification
+     * (~100 ms at m=65536,t=4,p=1) — response time answers "does this username
+     * exist", which is the enumeration RateLimiter only throttles, never hides.
+     */
+    public function testAttemptCostsTheSameForAnUnknownUserAsForAWrongPassword(): void
+    {
+        $hashedPassword = password_hash('testpassword', PASSWORD_ARGON2ID);
+        $this->createTestConfig([
+            ['username' => 'testuser', 'password' => $hashedPassword, 'role' => 'admin'],
+        ]);
+
+        $start = microtime(true);
+        $this->assertFalse(Auth::attempt('testuser', 'wrongpassword'));
+        $knownUserMs = (microtime(true) - $start) * 1000;
+
+        $start = microtime(true);
+        $this->assertFalse(Auth::attempt('this-user-does-not-exist', 'wrongpassword'));
+        $unknownUserMs = (microtime(true) - $start) * 1000;
+
+        if ($knownUserMs < 10.0) {
+            $this->markTestSkipped(sprintf(
+                'Argon2id verification took %.1f ms here — too fast to measure cost parity',
+                $knownUserMs
+            ));
+        }
+
+        // A 10x margin is deliberate: the unfixed path costs ~1 ms against a
+        // ~100 ms verification, so a real CI run cannot flip this assertion.
+        $this->assertGreaterThanOrEqual(
+            $knownUserMs / 10,
+            $unknownUserMs,
+            sprintf(
+                'unknown user answered in %.1f ms, known user in %.1f ms — the miss path must pay a verification',
+                $unknownUserMs,
+                $knownUserMs
+            )
+        );
+    }
+
     public function testAttemptRegeneratesSessionId(): void
     {
         $hashedPassword = password_hash('testpassword', PASSWORD_ARGON2ID);
