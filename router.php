@@ -110,6 +110,14 @@ function router_static_file(string $documentRoot, string $urlPath): ?string
  *
  * Returning false for such a request hands it back to the built-in server, which
  * executes the named script — the same mapping nginx performs.
+ *
+ * Only inside the API tree, which is the only place this application exposes .php
+ * URLs: the frontend is /<slug> and the panel is /panel/, and both already reach
+ * the front controller through the up-traversal below. Without that limit the
+ * harness would execute any internal script a request names (core/, bin/,
+ * site/config.php) — files the shipped nginx deny rules and .htaccess exist to
+ * keep unexecutable, and a verification route is bound to the LAN address by
+ * rule, so "only the dev server" does not make looseness free.
  */
 function router_named_script(string $documentRoot, string $urlPath): ?string
 {
@@ -120,6 +128,13 @@ function router_named_script(string $documentRoot, string $urlPath): ?string
     // Only a script the server can execute. Everything else keeps the existing
     // decision path (static types are router_static_file()'s business).
     if (strtolower(substr($urlPath, -4)) !== '.php') {
+        return null;
+    }
+
+    // Only the API tree, where this application actually exposes .php URLs.
+    // Internal scripts stay on the old path instead of becoming executable
+    // because some request named them.
+    if (strpos($urlPath, '/api/') !== 0) {
         return null;
     }
 
