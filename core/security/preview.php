@@ -14,6 +14,12 @@ namespace gestalt;
  * Token-Format: "<expiry-unix>.<hmac-sha256>". Der Schlüssel liegt in
  * .cache/preview.key (wird bei Bedarf erzeugt; bewusst NICHT *.cache,
  * damit Cache-Aufräumen ihn nicht rotiert).
+ *
+ * Dateirechte: 0600. Die Datei liegt im Document-Root, ihr Schutz war bisher
+ * die Server-Deny-Rule; der Modus ist die eigene Absicherung. Panel signiert
+ * und Frontend verifizieren im selben PHP-User, 0644 war nur Bequemlichkeit
+ * (Audit 2026-11-28, Finding 9). Ein vor dem Fix erzeugter 0644-Key wird beim
+ * nächsten Lesen nachgezogen, sonst bliebe er für immer lesbar.
  */
 class Preview
 {
@@ -30,6 +36,8 @@ class Preview
         if (is_file($file) && is_readable($file)) {
             $key = @file_get_contents($file);
             if (is_string($key) && strlen($key) >= 32) {
+                self::tightenMode($file);
+
                 return $key;
             }
         }
@@ -38,12 +46,28 @@ class Preview
             @mkdir($dir, 0775, true);
         }
         $key = bin2hex(random_bytes(32));
-        // 0644: CLI-Prozesse (Tests) müssen den web-erzeugten Key lesen können.
-        // Der Key schützt nur kurzlebige Draft-Vorschauen — kein hohes Geheimnis.
-        @file_put_contents($file, $key);
-        @chmod($file, 0644);
+        // Erst Modus setzen, dann schreiben: zwischen write und chmod läge die
+        // Datei sonst kurz mit Umask-Rechten im Document-Root.
+        if (!is_file($file)) {
+            @touch($file);
+        }
+        @chmod($file, 0600);
+        @file_put_contents($file, $key, LOCK_EX);
+        self::tightenMode($file);
 
         return $key;
+    }
+
+    /**
+     * Ensure the key file is owner-readable only — also for files created
+     * before this rule existed.
+     */
+    private static function tightenMode(string $file): void
+    {
+        $perms = @fileperms($file);
+        if ($perms !== false && ($perms & 0777) !== 0600) {
+            @chmod($file, 0600);
+        }
     }
 
     /**
