@@ -5918,8 +5918,26 @@ ${renderPageDeleteTranslationButton(page)}
 			after +
 			textarea.value.substring(end);
 
+		// safeMarkdown, not marked.parse: the vendor parser passes raw HTML
+		// through, so this preview would execute whatever markup an entry contains
+		// — in the browser of whoever opens it, with their session and CSRF token
+		// attached (security audit 2026-11-28, finding 7). safeMarkdown is what
+		// every other panel render uses, and it mirrors the site's Str::markdown
+		// subset with escaping, so the preview also shows the real story.
+		//
+		// DOMParser + adopt instead of innerHTML: safeMarkdown escapes first, so no
+		// tag survives, and a parsed-but-detached document cannot run script. Two
+		// independent properties instead of one string convention — the preview then
+		// has no raw-HTML sink at all, which is what keeps the next editor from
+		// handing it an unsanitized string.
 		const preview = document.getElementById("markdown-preview");
-		if (preview) preview.innerHTML = marked.parse(textarea.value);
+		if (preview) {
+			const parsed = new DOMParser().parseFromString(
+				safeMarkdown(textarea.value),
+				"text/html",
+			);
+			preview.replaceChildren(...Array.from(parsed.body.childNodes));
+		}
 
 		textarea.focus();
 		textarea.setSelectionRange(

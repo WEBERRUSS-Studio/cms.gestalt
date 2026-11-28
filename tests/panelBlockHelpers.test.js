@@ -186,3 +186,43 @@ describe('blocksToMarkdown', () => {
     expect(md).toBe('');
   });
 });
+
+/**
+ * The preview call sites, not just the helper.
+ *
+ * window.insertMarkdown re-rendered the preview with `marked.parse()` — the
+ * vendor parser, which passes raw HTML straight through (security audit
+ * 2026-11-28, finding 7). The helper this file pins is only a guarantee while
+ * every preview path actually calls it.
+ *
+ * Threat model for the panel is not "the admin attacks himself": on a multi-user
+ * install, one author's entry content is opened in another user's preview, and
+ * the panel request carries that user's session and CSRF token.
+ */
+describe('the editor preview path', () => {
+  test('app.js contains no raw marked.parse call', () => {
+    expect(source).not.toMatch(/marked\.parse\(/);
+  });
+
+  test('insertMarkdown re-renders the preview through safeMarkdown, with no raw-HTML sink', () => {
+    // `= ` on purpose: window.insertMarkdownBlock is a different helper, and a
+    // bare prefix match lands on it (measured — it dispatched an input event and
+    // had no render at all).
+    const at = source.indexOf('window.insertMarkdown = ');
+    expect(at).toBeGreaterThan(-1);
+
+    const block = source.slice(at, source.indexOf('};', at));
+    expect(block).toMatch(/safeMarkdown\(/);
+    // The preview no longer assigns innerHTML at all: it parses the sanitized
+    // string and adopts the nodes, so handing this element an unsanitized string
+    // is not enough to inject markup.
+    expect(block).not.toMatch(/\.innerHTML\s*=/);
+  });
+
+  test('safeMarkdown renders markup the preview must not execute as text', () => {
+    const html = safeMarkdown('hello <img src=x onerror="alert(1)">');
+
+    expect(html).not.toContain('<img');
+    expect(html).toContain('&lt;img');
+  });
+});
