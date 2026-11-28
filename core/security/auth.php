@@ -155,6 +155,17 @@ class Auth
     }
 
     /**
+     * Fixed ARGON2ID hash for the login miss path (see attempt()).
+     *
+     * Not a credential: its plaintext is a throwaway placeholder and is never
+     * used. Its only job is that verifying against it costs what verifying a
+     * real hash costs, so the parameters match the hashes this CMS issues
+     * (m=65536, t=4, p=1).
+     */
+    private const TIMING_HASH =
+        '$argon2id$v=19$m=65536,t=4,p=1$wy9CF/SW1diC1wcltfi4Tg$pFc16i/lp64TpFnfFk2cqdteUEAbqoQ8w65qzK/uE7A';
+
+    /**
      * Authenticate a user
      */
     public static function attempt(string $username, string $password): bool
@@ -171,8 +182,11 @@ class Auth
         $config = include $configFile;
         $users = $config['users'] ?? [];
         
+        $usernameMatched = false;
+
         foreach ($users as $storedUser) {
             if ($storedUser['username'] === $username) {
+                $usernameMatched = true;
                 if (password_verify($password, $storedUser['password'])) {
                     // Migrate BCRYPT → ARGON2ID if needed (transparent, after verify)
                     self::migratePasswordToArgon2id($username, $password);
@@ -203,8 +217,33 @@ class Auth
             }
         }
         
+        if (!$usernameMatched) {
+            // Cost parity: a username that is not stored must still pay for one
+            // password verification. Without it an unknown username answered in
+            // ~1 ms against ~240 ms for a known one, so the response time told
+            // the caller whether the username exists (measured in
+            // AuthTest::testAttemptCostsTheSameForAnUnknownUserAsForAWrongPassword).
+            // The RateLimiter throttles how often that can be asked; it does not
+            // hide the answer.
+            self::verifyAgainstTimingHash($password);
+        }
+
         Log::warning('Failed login attempt for username: ' . substr($username, 0, 1) . '***');
         return false;
+    }
+
+    /**
+     * Verify against the fixed timing hash — a no-op for the outcome, the cost
+     * is the point. Skipped only where ARGON2ID is unavailable, because then no
+     * stored hash could be ARGON2ID either.
+     */
+    private static function verifyAgainstTimingHash(string $password): void
+    {
+        if (!defined('PASSWORD_ARGON2ID')) {
+            return;
+        }
+
+        password_verify($password, self::TIMING_HASH);
     }
 
     /**
