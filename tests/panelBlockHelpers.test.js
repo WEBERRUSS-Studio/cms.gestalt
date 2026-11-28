@@ -190,33 +190,55 @@ describe('blocksToMarkdown', () => {
 /**
  * The preview call sites, not just the helper.
  *
- * window.insertMarkdown re-rendered the preview with `marked.parse()` — the
+ * `window.insertMarkdown` re-rendered a preview pane with `marked.parse()` — the
  * vendor parser, which passes raw HTML straight through (security audit
- * 2026-11-28, finding 7). The helper this file pins is only a guarantee while
- * every preview path actually calls it.
+ * 2026-11-28, finding 7). Two facts measured on origin/main before touching it:
+ * nothing called it, and nothing rendered the elements it looks for
+ * (`#page-content`, `#markdown-preview` appear nowhere in the panel but inside
+ * that function). So the sink was unreachable, not "the pane the author looks
+ * at" — the live block preview goes through blocksToHtml()/safeMarkdown, which an
+ * earlier round had already escaped. The finding is therefore dead code carrying a
+ * dangerous pattern, and it is deleted rather than hardened: a hardened copy is
+ * still a second markdown renderer with no caller, waiting for someone to wire it
+ * up without knowing what it used to do.
  *
- * Threat model for the panel is not "the admin attacks himself": on a multi-user
- * install, one author's entry content is opened in another user's preview, and
- * the panel request carries that user's session and CSRF token.
+ * Threat model, for the record, is not "the admin attacks himself": on a
+ * multi-user install one author's entry content is opened in another user's pane,
+ * and panel requests carry that user's session and CSRF token.
  */
 describe('the editor preview path', () => {
   test('app.js contains no raw marked.parse call', () => {
     expect(source).not.toMatch(/marked\.parse\(/);
   });
 
-  test('insertMarkdown re-renders the preview through safeMarkdown, with no raw-HTML sink', () => {
-    // `= ` on purpose: window.insertMarkdownBlock is a different helper, and a
-    // bare prefix match lands on it (measured — it dispatched an input event and
-    // had no render at all).
-    const at = source.indexOf('window.insertMarkdown = ');
+  test('the dead marked-based preview handler is gone, not merely sanitized', () => {
+    // ` = ` on purpose: window.insertMarkdownBlock is a different, live helper,
+    // and a bare prefix match lands on it.
+    expect(source).not.toMatch(/window\.insertMarkdown = /);
+    expect(source).not.toMatch(/markdown-preview/);
+    expect(source).not.toMatch(/getElementById\(["']page-content["']\)/);
+  });
+
+  test('the live toolbar helper edits the textarea and delegates the render', () => {
+    const at = source.indexOf('window.insertMarkdownBlock = ');
     expect(at).toBeGreaterThan(-1);
 
     const block = source.slice(at, source.indexOf('};', at));
-    expect(block).toMatch(/safeMarkdown\(/);
-    // The preview no longer assigns innerHTML at all: it parses the sanitized
-    // string and adopts the nodes, so handing this element an unsanitized string
-    // is not enough to inject markup.
+    // It never renders: no raw-HTML assignment, no vendor parser — it dispatches
+    // `input`, and the delegated listener refreshes the preview through
+    // safeMarkdown. One render path, not two that can drift.
     expect(block).not.toMatch(/\.innerHTML\s*=/);
+    expect(block).not.toMatch(/marked/);
+    expect(block).toMatch(/dispatchEvent\(new Event\("input"/);
+  });
+
+  test('the live block preview renders through safeMarkdown', () => {
+    const at = source.indexOf('function blocksToHtml(');
+    expect(at).toBeGreaterThan(-1);
+
+    const block = source.slice(at, source.indexOf('\n\t}', at) > at ? source.indexOf('\n\t}', at) : at + 4000);
+    expect(block).toMatch(/safeMarkdown\(/);
+    expect(block).not.toMatch(/marked/);
   });
 
   test('safeMarkdown renders markup the preview must not execute as text', () => {
