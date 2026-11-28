@@ -56,22 +56,27 @@ class PathValidatorTest extends TestCase
     // PathValidator::validate() — Safe Paths
     // ========================
 
+    // These three work in the system temp dir, which is not an install root, so
+    // they name it explicitly. Before the fail-closed change (audit finding 12)
+    // they passed with no root at all — the validator accepted any path once the
+    // pattern checks were done, which is the behaviour these calls used to lean on.
+
     public function testValidateExistingFile(): void
     {
-        $result = PathValidator::validate($this->tempDir . '/testfile.txt');
+        $result = PathValidator::validate($this->tempDir . '/testfile.txt', $this->tempDir);
         $this->assertTrue($result['valid']);
         $this->assertArrayHasKey('sanitizedPath', $result);
     }
 
     public function testValidateExistingDirectory(): void
     {
-        $result = PathValidator::validate($this->tempDir . '/subdir');
+        $result = PathValidator::validate($this->tempDir . '/subdir', $this->tempDir);
         $this->assertTrue($result['valid']);
     }
 
     public function testValidateNonExistentFile(): void
     {
-        $result = PathValidator::validate($this->tempDir . '/nonexistent.txt');
+        $result = PathValidator::validate($this->tempDir . '/nonexistent.txt', $this->tempDir);
         // Should be valid if parent directory exists
         $this->assertTrue($result['valid']);
     }
@@ -628,5 +633,66 @@ class PathValidatorTest extends TestCase
         // would otherwise let EVERY path count as inside.
         $this->assertFalse(PathValidator::isInsideRoot('/var/www/uploads/x', ''));
         $this->assertFalse(PathValidator::isInsideRoot('', '/var/www/uploads'));
+    }
+
+    // ========================
+    // PathValidator::validate() — the root set must never default to "everything"
+    // ========================
+
+    /**
+     * Clear the static root registry.
+     *
+     * The validator holds its roots in static state, so one test calling init()
+     * leaves them set for every later test in the process — which is how
+     * testValidateAbsoluteOutsideAllowedRoot could pass while the default stayed
+     * open: it tested the configured case, and nothing tested the unconfigured one.
+     */
+    private function resetRoots(): void
+    {
+        $class = new \ReflectionClass(PathValidator::class);
+
+        $roots = $class->getProperty('allowedRoots');
+        $roots->setValue(null, []);
+
+        // Both, or the registry reads as "configured, and deliberately empty"
+        // instead of "never configured" — a different state with a different answer.
+        if ($class->hasProperty('initialized')) {
+            $class->getProperty('initialized')->setValue(null, false);
+        }
+    }
+
+    public function testAnAbsolutePathOutsideTheInstallIsRefusedWithoutInit(): void
+    {
+        $this->resetRoots();
+
+        $result = PathValidator::validate('/etc/passwd');
+
+        $this->assertFalse(
+            $result['valid'],
+            'a validator nobody configured must deny a path outside the install, not allow it'
+        );
+    }
+
+    public function testAnUnconfiguredValidatorStillConfinesPathsToTheInstall(): void
+    {
+        $this->resetRoots();
+
+        // Relative to BASE_PATH — the normal call shape in the app.
+        $this->assertTrue(PathValidator::validate('core/version.php')['valid']);
+        $this->assertFalse(PathValidator::validate('/etc/passwd')['valid']);
+    }
+
+    public function testAPathOutsideTheInstallMustNameItsRootExplicitly(): void
+    {
+        $this->resetRoots();
+
+        $outside = PathValidator::validate($this->tempDir . '/testfile.txt');
+        $this->assertFalse(
+            $outside['valid'],
+            'the system temp dir is not an install root — a caller working there has to say so'
+        );
+
+        $explicit = PathValidator::validate($this->tempDir . '/testfile.txt', $this->tempDir);
+        $this->assertTrue($explicit['valid']);
     }
 }
