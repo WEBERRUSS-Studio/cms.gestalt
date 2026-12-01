@@ -14,11 +14,11 @@ use PHPUnit\Framework\TestCase;
  * (github.com) while its development continues in a private one (Gitea). The
  * boundary is an ALLOWLIST, because a denylist cannot work here — measured
  * 2026-11-30 against this repository's own history: 150 distinct top-level paths
- * have existed, among them a 40 MB tool cache (.pi-lens/cache), another CMS's
- * complete source tree under a proprietary licence, a
- * customer's photography (site/assets/studio, ~20 MB), real user media under
- * uploads/, and Playwright traces that record panel network traffic. Nobody keeps
- * that list current. The allowlist never has to know what the past contained.
+ * have existed, among them a 40 MB editor tool cache, another CMS's complete source
+ * tree under a proprietary licence, a customer's photography under an area that is
+ * otherwise released (~20 MB), real user media under uploads/, and end-to-end test
+ * traces that record panel network traffic. Nobody keeps that list current. The
+ * allowlist never has to know what the past contained.
  *
  * Two tools read the same list, and that is the second invariant: bin/build-release.sh
  * (the install ZIP) and bin/publish-github.sh (the public repository). Decision
