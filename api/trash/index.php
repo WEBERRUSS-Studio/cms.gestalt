@@ -27,6 +27,8 @@ $page = max(1, (int) $request->get('page', 1));
 $limit = min(100, max(1, (int) $request->get('limit', 20)));
 
 if ($collectionName !== '') {
+    Auth::requireResourcePermission('collection', $collectionName);
+
     $collection = Collection::findByName($collectionName);
     if (!$collection) {
         http_response_code(404);

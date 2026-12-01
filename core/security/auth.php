@@ -155,6 +155,17 @@ class Auth
     }
 
     /**
+     * Plaintext behind the login-miss cost pad — see verifyAgainstTimingHash().
+     * It is not a credential: no user record holds it, and knowing it unlocks
+     * nothing. It is shipped as text rather than as a hash literal because a
+     * filled credential must not exist in the codebase (ReleaseArtifactTest::
+     * testNoShippedConfigCarriesAFilledSecret refuses exactly that look), and
+     * because generating it once keeps its parameters equal to whatever this
+     * installation issues, which is what makes the cost match.
+     */
+    private const TIMING_PAD_PLAINTEXT = 'gestalt-login-cost-pad-not-a-credential';
+
+    /**
      * Authenticate a user
      */
     public static function attempt(string $username, string $password): bool
@@ -171,8 +182,11 @@ class Auth
         $config = include $configFile;
         $users = $config['users'] ?? [];
         
+        $usernameMatched = false;
+
         foreach ($users as $storedUser) {
             if ($storedUser['username'] === $username) {
+                $usernameMatched = true;
                 if (password_verify($password, $storedUser['password'])) {
                     // Migrate BCRYPT → ARGON2ID if needed (transparent, after verify)
                     self::migratePasswordToArgon2id($username, $password);
@@ -203,8 +217,102 @@ class Auth
             }
         }
         
+        if (!$usernameMatched) {
+            // Cost parity: a username that is not stored must still pay for one
+            // password verification. Measured live at production Argon2 parameters
+            // before this existed: unknown username 5.8 ms / 5.1 ms against wrong
+            // password 190.3 ms / 179.1 ms — ratio 0.03, so the response time
+            // announced whether the username exists. After the pad, warm: 136.2 ms
+            // / 138.3 ms against 136.8 ms / 134.3 ms — ratio 0.99. Pinned by
+            // AuthTest::testTheLoginMissPathPaysATimingVerification (always runs)
+            // and ...CostsTheSameForAnUnknownUser... (self-skips at the suite's
+            // cheap parameters, where logging swamps the difference).
+            // The RateLimiter throttles how often that can be asked; it does not
+            // hide the answer.
+            self::verifyAgainstTimingHash($password);
+        }
+
         Log::warning('Failed login attempt for username: ' . substr($username, 0, 1) . '***');
         return false;
+    }
+
+    /**
+     * Pay one verification on the login-miss path — a no-op for the outcome, the
+     * cost is the point. Skipped only where ARGON2ID is unavailable, because then
+     * no stored hash could be ARGON2ID either.
+     */
+    private static function verifyAgainstTimingHash(string $password): void
+    {
+        if (!defined('PASSWORD_ARGON2ID')) {
+            return;
+        }
+
+        password_verify($password, self::timingPadHash());
+    }
+
+    /**
+     * The pad hash, kept in the cache dir so it is made once per installation
+     * instead of once per request.
+     *
+     * That distinction is the whole finding. The first version held the pad in a
+     * static and commented "once per process" — but PHP userland statics live per
+     * REQUEST, not per process, so every miss paid hash + verify. Measured on a
+     * live route at production parameters (4 attempts, api/login.php):
+     *
+     *   wrong password    151.9 ms, 161.4 ms
+     *   unknown username  294.7 ms, 292.0 ms      ratio 1.87
+     *
+     * i.e. the pad made the enumeration signal *larger* than the bug it was
+     * closing — still readable, only mirrored. A cost pad must be cheaper to
+     * obtain than the verification it buys.
+     *
+     * Regenerated when the stored pad does not meet this installation's
+     * parameters (Auth::needsRehash), so a foreign or weaker file cannot sit here
+     * and make the miss path cheap again. Writing is best effort: if the cache dir
+     * is not writable, this request pays the generation too, and the next one
+     * after it — a probe is never failed over cache posture.
+     */
+    private static function timingPadHash(): string
+    {
+        $file = self::timingPadFile();
+
+        if (is_file($file) && is_readable($file)) {
+            $hash = trim((string) @file_get_contents($file));
+            if ($hash !== '' && !self::needsRehash($hash)) {
+                self::tightenPadMode($file);
+
+                return $hash;
+            }
+        }
+
+        $hash = self::hash(self::TIMING_PAD_PLAINTEXT);
+
+        $dir = dirname($file);
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0750, true);
+        }
+        if (@file_put_contents($file, $hash) !== false) {
+            @chmod($file, 0600);
+        }
+
+        return $hash;
+    }
+
+    private static function timingPadFile(): string
+    {
+        $dir = defined('CACHE_DIR') ? CACHE_DIR : BASE_PATH . '/.cache';
+
+        return $dir . '/login-timing.hash';
+    }
+
+    /** Same posture as the preview key: mode set on write, and pulled in on read. */
+    private static function tightenPadMode(string $file): void
+    {
+        clearstatcache(true, $file);
+        $mode = @fileperms($file);
+        if ($mode !== false && ($mode & 0777) !== 0600) {
+            @chmod($file, 0600);
+        }
     }
 
     /**
@@ -636,12 +744,22 @@ class Auth
      */
     public static function hash(string $password, array $options = []): string
     {
-        $defaultOptions = [
+        return password_hash($password, PASSWORD_ARGON2ID, array_merge(self::hashOptions(), $options));
+    }
+
+    /**
+     * This installation's Argon2id parameters — one source, because the cost of a
+     * verification is a security property here (the login-miss pad has to match
+     * what a real verify costs, and needsRehash() has to compare against the same
+     * numbers hash() wrote).
+     */
+    public static function hashOptions(): array
+    {
+        return [
             'memory_cost' => defined('PASSWORD_ARGON2ID_MEMORY_COST') ? constant('PASSWORD_ARGON2ID_MEMORY_COST') : 65536,
             'time_cost' => defined('PASSWORD_ARGON2ID_TIME_COST') ? constant('PASSWORD_ARGON2ID_TIME_COST') : 4,
             'threads' => defined('PASSWORD_ARGON2ID_THREADS') ? constant('PASSWORD_ARGON2ID_THREADS') : 1,
         ];
-        return password_hash($password, PASSWORD_ARGON2ID, array_merge($defaultOptions, $options));
     }
 
     /**
@@ -664,11 +782,7 @@ class Auth
         }
 
         // For ARGON2ID or other algorithms, check if rehash is needed
-        $options = [
-            'memory_cost' => defined('PASSWORD_ARGON2ID_MEMORY_COST') ? constant('PASSWORD_ARGON2ID_MEMORY_COST') : 65536,
-            'time_cost' => defined('PASSWORD_ARGON2ID_TIME_COST') ? constant('PASSWORD_ARGON2ID_TIME_COST') : 4,
-            'threads' => defined('PASSWORD_ARGON2ID_THREADS') ? constant('PASSWORD_ARGON2ID_THREADS') : 1,
-        ];
+        $options = self::hashOptions();
 
         // password_needs_rehash() reports true whenever ANY parameter differs,
         // even when the stored hash is stronger than the configured one. A
@@ -743,15 +857,55 @@ class Auth
     }
 
     /**
-     * Get resource permissions for a user.
+     * The site configuration, read from disk (this layer answers permission
+     * questions outside the booted application, so it does not use config()).
      *
-     * Returns an array of allowed resources per type (e.g., collections, pages).
-     * Admin users get '*' (all resources) by default.
-     *
-     * @param string|null $username Username to get permissions for (defaults to current user).
-     * @return array<string, array<string>> Resource permissions keyed by resource type.
+     * @return array<string,mixed>
      */
-    public static function getResourcePermissions(?string $username = null): array
+    private static function resourceConfig(): array
+    {
+        $configFile = self::configFile();
+        if (!file_exists($configFile)) {
+            return [];
+        }
+
+        $config = include $configFile;
+
+        return is_array($config) ? $config : [];
+    }
+
+    /**
+     * Role of a user as configured — not as the session remembers it.
+     */
+    private static function roleOfUser(?string $username): ?string
+    {
+        if ($username === null || $username === '') {
+            return null;
+        }
+
+        foreach ((self::resourceConfig()['users'] ?? []) as $storedUser) {
+            if (is_array($storedUser) && ($storedUser['username'] ?? '') === $username) {
+                return (string) ($storedUser['role'] ?? 'user');
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The resource block in force for a user.
+     *
+     * Three states, and the difference between the last two is the whole point:
+     *  - `['*' => ['*']]`  admin: never restricted by resource.
+     *  - an array          the operator restricted this user; only what is
+     *                      listed is allowed (an empty array restricts to none).
+     *  - null              no block configured for this user — the role
+     *                      permission decided the action and there is nothing
+     *                      further to check.
+     *
+     * @return array<string,array<string>>|null
+     */
+    private static function effectiveResourceBlock(?string $username = null): ?array
     {
         if ($username === null) {
             $user = self::user();
@@ -759,24 +913,32 @@ class Auth
         }
 
         if ($username === null) {
-            return [];
+            return null;
         }
 
-        $configFile = self::configFile();
-        if (!file_exists($configFile)) {
-            return [];
-        }
-
-        $config = include $configFile;
-        $resourceConfig = $config['resource_permissions']['users'][$username] ?? [];
-
-        // Admin users get unrestricted access to all resources
-        $userRole = $config['users'][array_search($username, array_column($config['users'] ?? [], 'username'), true)]['role'] ?? 'user';
-        if ($userRole === 'admin') {
+        if (self::roleOfUser($username) === 'admin') {
             return ['*' => ['*']];
         }
 
-        return $resourceConfig;
+        $block = self::resourceConfig()['resource_permissions']['users'][$username] ?? null;
+
+        return is_array($block) ? $block : null;
+    }
+
+    /**
+     * Get resource permissions for a user.
+     *
+     * Allowed resources per type (e.g. collection, page). Admin users get '*' for
+     * every resource. A user with no configured block gets [] — that does not
+     * mean "denied", it means "not restricted by resource"; see
+     * hasResourcePermission().
+     *
+     * @param string|null $username Username to get permissions for (defaults to current user).
+     * @return array<string, array<string>> Resource permissions keyed by resource type.
+     */
+    public static function getResourcePermissions(?string $username = null): array
+    {
+        return self::effectiveResourceBlock($username) ?? [];
     }
 
     /**
@@ -788,26 +950,33 @@ class Auth
      */
     public static function hasResourcePermission(string $resourceType, string $resourceName): bool
     {
-        $permissions = self::getResourcePermissions();
+        $block = self::effectiveResourceBlock();
 
-        // Admin check: if user has wildcard access to all resources
-        if (isset($permissions['*']) && in_array('*', $permissions['*'], true)) {
+        // No block for this user: the role permission (requirePermission) already
+        // decided this action. Treating "not configured" as "denied" made every
+        // non-admin fail every named-resource call — redakteur and autor could not
+        // write a single entry although `entry.edit` is theirs and the panel shows
+        // them the buttons (audit 2026-11-28, finding 5; measured: the live
+        // site/config.php has no resource_permissions block at all).
+        if ($block === null) {
             return true;
         }
 
-        // Check specific resource type
-        if (isset($permissions[$resourceType])) {
-            $allowedResources = $permissions[$resourceType];
-            // Wildcard means all resources of this type
-            if (in_array('*', $allowedResources, true)) {
-                return true;
-            }
-            return in_array($resourceName, $allowedResources, true);
+        // Admin check: wildcard access to all resources.
+        if (isset($block['*']) && in_array('*', (array) $block['*'], true)) {
+            return true;
         }
 
-        // If no resource permissions are configured for this user, deny access
-        // (principle of least privilege)
-        return false;
+        // A configured block restricts: a type it does not name stays closed.
+        if (!isset($block[$resourceType]) || !is_array($block[$resourceType])) {
+            return false;
+        }
+
+        $allowedResources = $block[$resourceType];
+
+        // Wildcard means all resources of this type.
+        return in_array('*', $allowedResources, true)
+            || in_array($resourceName, $allowedResources, true);
     }
 
     /**
@@ -839,16 +1008,22 @@ class Auth
      */
     public static function filterAccessibleResources(string $resourceType, array $allResources): array
     {
-        $permissions = self::getResourcePermissions();
+        $block = self::effectiveResourceBlock();
 
-        // Admin gets all resources
-        if (isset($permissions['*']) && in_array('*', $permissions['*'], true)) {
+        // Nothing configured for this user — nothing to filter (same rule as
+        // hasResourcePermission(); filtering here would hide every collection
+        // from the editors the role ladder is meant to serve).
+        if ($block === null) {
             return $allResources;
         }
 
-        // Check specific resource type
-        if (isset($permissions[$resourceType])) {
-            $allowedResources = $permissions[$resourceType];
+        // Admin gets all resources.
+        if (isset($block['*']) && in_array('*', (array) $block['*'], true)) {
+            return $allResources;
+        }
+
+        if (isset($block[$resourceType]) && is_array($block[$resourceType])) {
+            $allowedResources = $block[$resourceType];
             // Wildcard means all resources of this type
             if (in_array('*', $allowedResources, true)) {
                 return $allResources;
@@ -857,7 +1032,7 @@ class Auth
             return array_values(array_intersect($allResources, $allowedResources));
         }
 
-        // No permissions configured — return empty (principle of least privilege)
+        // A configured block that does not name this type leaves none of it open.
         return [];
     }
 

@@ -50,6 +50,13 @@ if ($locale !== null) {
 }
 
 $collections = Collection::all();
+
+// A configured resource block hides the collections this user may not touch;
+// an unconfigured user keeps seeing all of them (finding 5).
+$collections = array_values(array_filter(
+    $collections,
+    static fn ($collection): bool => Auth::hasResourcePermission('collection', $collection->slug())
+));
 $data = [];
 
 foreach ($collections as $collection) {
