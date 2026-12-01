@@ -6,6 +6,10 @@ tests/core/content/ and core/content/, silently hiding new files from git
 /content/
 /uploads/
 
+# Generated checkout of the published branch (bin/publish-github.sh). Never a
+# source: it is the same objects as refs/heads/published, reset on every build.
+/github/
+
 # Site configuration (contains credentials)
 site/config.php
 
