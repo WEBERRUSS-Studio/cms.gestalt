@@ -65,6 +65,70 @@ class AuthTest extends TestCase
         $this->assertFalse($result);
     }
 
+    /**
+     * Audit 2026-11-28 (finding 10): attempt() verified a password only when the
+     * username matched a stored user. An unknown username therefore returned in
+     * about a millisecond while a known one cost a full Argon2id verification
+     * (~100 ms at m=65536,t=4,p=1) — response time answers "does this username
+     * exist", which is the enumeration RateLimiter only throttles, never hides.
+     */
+    public function testAttemptCostsTheSameForAnUnknownUserAsForAWrongPassword(): void
+    {
+        // Auth::hash(), not password_hash(): the product stores hashes it made
+        // itself, and the suite runs Argon2 cheap (tests/bootstrap.php sets
+        // m=2048,t=1). Comparing a raw password_hash() fixture against the
+        // miss-path hash compares two different parameter sets and measures
+        // nothing about the product. Both sides of the comparison are therefore
+        // made the way the product makes them, and the assertion is relative to
+        // the known-user cost measured in the same run.
+        $hashedPassword = Auth::hash('testpassword');
+        $this->createTestConfig([
+            ['username' => 'testuser', 'password' => $hashedPassword, 'role' => 'admin'],
+        ]);
+
+        $costProbe = password_get_info(Auth::hash('cost-probe'));
+        $memoryCost = (int) ($costProbe['options']['memory_cost'] ?? 0);
+        if ($memoryCost < 65536) {
+            // tests/bootstrap.php deliberately runs Argon2 cheap (m=2048, t=1 —
+            // about 1.5 ms), and at that scale the config read plus the
+            // Log::warning() write inside attempt() cost as much as a
+            // verification, so no timing assertion can tell the two paths apart.
+            // The source tripwire below is what protects this in CI; this
+            // measurement becomes real as soon as the constants are production
+            // ones (php vendor/bin/phpunit without them, or a live install).
+            $this->markTestSkipped(sprintf(
+                'the suite hashes at m=%d — cost parity is only measurable at production parameters',
+                $memoryCost
+            ));
+        }
+
+        $start = microtime(true);
+        $this->assertFalse(Auth::attempt('testuser', 'wrongpassword'));
+        $knownUserMs = (microtime(true) - $start) * 1000;
+
+        $start = microtime(true);
+        $this->assertFalse(Auth::attempt('this-user-does-not-exist', 'wrongpassword'));
+        $unknownUserMs = (microtime(true) - $start) * 1000;
+
+        // The unfixed miss path did no verification at all: it answered in well
+        // under a tenth of the known-user path. The fixed one pays one
+        // verification of a stored pad, so it lands at the known-user cost.
+        $this->assertGreaterThan(
+            0.0,
+            $knownUserMs,
+            'the known-user path must have done real work for this comparison to mean anything'
+        );
+        $this->assertGreaterThanOrEqual(
+            $knownUserMs / 3,
+            $unknownUserMs,
+            sprintf(
+                'unknown user answered in %.1f ms, known user in %.1f ms — the miss path must pay a verification',
+                $unknownUserMs,
+                $knownUserMs
+            )
+        );
+    }
+
     public function testAttemptRegeneratesSessionId(): void
     {
         $hashedPassword = password_hash('testpassword', PASSWORD_ARGON2ID);
@@ -93,6 +157,157 @@ class AuthTest extends TestCase
         $this->assertArrayHasKey('auth_user', $_SESSION);
         $this->assertEquals('testuser', $_SESSION['auth_user']['username']);
         $this->assertEquals('admin', $_SESSION['auth_user']['role']);
+    }
+
+    /**
+     * The always-running half of the cost-parity guard: the miss path must reach
+     * the timing verification. Source-of-record, like
+     * tests/api/ResourcePermissionGateTest.php — cheap Argon2 parameters make the
+     * timing measurement worthless in CI, so this is what a regression trips on.
+     */
+    public function testTheLoginMissPathPaysATimingVerification(): void
+    {
+        $source = (string) php_strip_whitespace(BASE_PATH . '/core/security/auth.php');
+
+        $this->assertMatchesRegularExpression(
+            '/if \(!\$usernameMatched\) \{[^}]*verifyAgainstTimingHash\(\$password\)/',
+            $source,
+            'attempt() must verify against the timing hash when no username matched'
+        );
+    }
+
+    /**
+     * The pad itself must not be per-request work. Measured 2026-11-28 on a live
+     * route at production parameters, with the first version of this fix (hash
+     * generated on the miss path, held in a static):
+     *
+     *   wrong password    151.9 ms / 161.4 ms
+     *   unknown username  294.7 ms / 292.0 ms      ratio 1.87
+     *
+     * PHP userland statics live per REQUEST, not per process, so every miss paid
+     * hash + verify: the "fix" left a *larger* enumeration signal than the bug —
+     * still distinguishable, only mirrored. A pad that has to be produced for
+     * every probe is an amplifier wearing a pad's clothes. The hash therefore
+     * lives in the cache dir and is reused across requests.
+     */
+    public function testTheTimingPadHashIsReusedRatherThanRegenerated(): void
+    {
+        $this->createTestConfig([
+            ['username' => 'testuser', 'password' => Auth::hash('testpassword'), 'role' => 'admin'],
+        ]);
+
+        $file = $this->timingPadFile();
+        if (is_file($file)) {
+            unlink($file);
+        }
+
+        $this->assertFalse(Auth::attempt('this-user-does-not-exist', 'wrongpassword'));
+        $this->assertFileExists($file, 'the pad must outlive the request that created it');
+
+        $first = trim((string) file_get_contents($file));
+        $this->assertSame(
+            'argon2id',
+            password_get_info($first)['algoName'],
+            'the pad must be a hash of the class this installation issues'
+        );
+
+        clearstatcache();
+        $made = filemtime($file);
+        $this->assertNotFalse($made);
+        touch($file, $made - 600);
+        clearstatcache();
+
+        $this->assertFalse(Auth::attempt('this-user-does-not-exist', 'wrongpassword'));
+
+        clearstatcache();
+        $this->assertSame(
+            $made - 600,
+            filemtime($file),
+            'a second miss replaced the pad file — the pad would be per-request work again'
+        );
+        $this->assertSame($first, trim((string) file_get_contents($file)));
+    }
+
+    /**
+     * The pad is a cost, so a pad cheaper than this install's real hashes is a
+     * hole: the miss path would be cheap again. A weak or foreign hash in the
+     * cache is replaced on the next use.
+     */
+    public function testATimingPadBelowTheInstallParametersIsReplaced(): void
+    {
+        $this->createTestConfig([
+            ['username' => 'testuser', 'password' => Auth::hash('testpassword'), 'role' => 'admin'],
+        ]);
+
+        $file = $this->timingPadFile();
+        if (is_file($file)) {
+            unlink($file);
+        }
+
+        $weak = password_hash('weak-pad', PASSWORD_BCRYPT, ['cost' => 4]);
+        $dir = dirname($file);
+        if (!is_dir($dir)) {
+            mkdir($dir, 0750, true);
+        }
+        file_put_contents($file, $weak);
+
+        $this->assertFalse(Auth::attempt('this-user-does-not-exist', 'wrongpassword'));
+
+        clearstatcache();
+        $this->assertNotSame(
+            $weak,
+            trim((string) file_get_contents($file)),
+            'a bcrypt-cost-4 pad must not stay in place — it makes the miss path cheap again'
+        );
+        $this->assertSame(
+            'argon2id',
+            password_get_info(trim((string) file_get_contents($file)))['algoName']
+        );
+    }
+
+    /**
+     * Same posture as the preview key (finding 9): the file sits in a directory
+     * inside the document root, so its own mode is the protection, not the
+     * server deny rule.
+     */
+    public function testTheTimingPadFileIsOwnerOnly(): void
+    {
+        $this->createTestConfig([
+            ['username' => 'testuser', 'password' => Auth::hash('testpassword'), 'role' => 'admin'],
+        ]);
+
+        $file = $this->timingPadFile();
+        if (is_file($file)) {
+            unlink($file);
+        }
+
+        Auth::attempt('this-user-does-not-exist', 'wrongpassword');
+
+        clearstatcache();
+        $this->assertFileExists($file);
+        $this->assertSame(0600, fileperms($file) & 0777, 'the pad file must not be group/world readable');
+    }
+
+    /**
+     * The pad changes WHAT a miss costs, never what it grants: naming a user that
+     * does not exist must not authenticate, not even with a password that is valid
+     * for somebody else.
+     */
+    public function testAnUnknownUsernameNeverAuthenticatesEvenWithAValidPassword(): void
+    {
+        $this->createTestConfig([
+            ['username' => 'testuser', 'password' => Auth::hash('testpassword'), 'role' => 'admin'],
+        ]);
+
+        $this->startTestSession();
+
+        $this->assertFalse(Auth::attempt('someone-else', 'testpassword'));
+        $this->assertArrayNotHasKey('auth_user', $_SESSION ?? []);
+    }
+
+    private function timingPadFile(): string
+    {
+        return (defined('CACHE_DIR') ? CACHE_DIR : BASE_PATH . '/.cache') . '/login-timing.hash';
     }
 
     // ========================

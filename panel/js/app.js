@@ -5903,30 +5903,19 @@ ${renderPageDeleteTranslationButton(page)}
 
 	// ── Markdown Toolbar ─────────────────────────────────────
 
-	window.insertMarkdown = (before, after) => {
-		const textarea = document.getElementById("page-content");
-		if (!textarea) return;
-
-		const start = textarea.selectionStart;
-		const end = textarea.selectionEnd;
-		const sel = textarea.value.substring(start, end);
-
-		textarea.value =
-			textarea.value.substring(0, start) +
-			before +
-			sel +
-			after +
-			textarea.value.substring(end);
-
-		const preview = document.getElementById("markdown-preview");
-		if (preview) preview.innerHTML = marked.parse(textarea.value);
-
-		textarea.focus();
-		textarea.setSelectionRange(
-			start + before.length,
-			start + before.length + sel.length,
-		);
-	};
+	// There is no window.insertMarkdown here any more. It belonged to the
+	// pre-block page editor and was the last raw-HTML sink in the panel: it wrote
+	// the vendor parser's output straight into a pane's innerHTML. Measured on
+	// origin/main before removing it: nothing called it, and the two elements it
+	// looked for existed nowhere in the panel outside that function — so the sink
+	// was unreachable. Deleted rather than sanitized, because a sanitized copy is
+	// still a second markdown renderer with no caller, waiting for someone to wire
+	// it up without knowing what it used to do (security audit 2026-11-28,
+	// finding 7).
+	//
+	// One render path remains: the toolbar helper is insertMarkdownBlock(), which
+	// edits the textarea and dispatches `input`; the render is blocksToHtml()
+	// through safeMarkdown(), same escaping subset as the site's Str::markdown().
 
 	// ── Blueprint Form Generation ────────────────────────────
 

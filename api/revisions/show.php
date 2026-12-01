@@ -43,6 +43,8 @@ if ($type === 'page') {
     }
 
     try {
+        Auth::requireResourcePermission('page', $slug);
+
         $revision = Revision::getPageVersion($slug, $version);
         if ($revision === null) {
             http_response_code(404);
@@ -105,6 +107,8 @@ if ($version <= 0) {
 }
 
 try {
+    Auth::requireResourcePermission('collection', $collectionName);
+
     $collection = Collection::findByName($collectionName);
     if (!$collection) {
         http_response_code(404);
