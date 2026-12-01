@@ -54,6 +54,8 @@ if (!RateLimiter::attempt('trash-restore', 30, 60)) {
     exit;
 }
 
+Auth::requireResourcePermission('collection', $collectionName);
+
 $collection = Collection::findByName($collectionName);
 if (!$collection) {
     http_response_code(404);

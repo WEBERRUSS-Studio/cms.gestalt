@@ -66,9 +66,12 @@ try {
 
     $oldDir = UPLOADS_DIR . '/' . $oldPath;
 
-    // Ensure resolved path is within uploads
+    // Ensure resolved path is within uploads. The separator is what keeps a
+    // sibling named uploads-backup out of reach (see folder-delete.php,
+    // security audit 2026-11-28, finding 3).
     $realOldDir = realpath($oldDir);
-    if ($realOldDir === false || strpos($realOldDir, $realUploadDir) !== 0) {
+    if ($realUploadDir === false || $realOldDir === false
+        || !PathValidator::isInsideRoot($realOldDir, $realUploadDir)) {
         http_response_code(403);
         echo json_encode(['success' => false, 'message' => 'access denied.']);
         exit;

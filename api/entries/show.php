@@ -46,6 +46,8 @@ if ($collectionName === '' || ($entryId === '' && $slug === '')) {
     exit;
 }
 
+Auth::requireResourcePermission('collection', $collectionName);
+
 $collection = Collection::findByName($collectionName);
 
 if (!$collection) {

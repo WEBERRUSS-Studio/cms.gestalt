@@ -298,24 +298,70 @@ class Updater
             return null;
         }
 
-        // Signature verification: once a public key is configured (shipped
-        // constant or config override), an unsigned or tampered manifest is
-        // rejected outright — no permissive fallback.
-        $publicKey = config('update.public_key', defined('CMS_UPDATE_PUBLIC_KEY') ? CMS_UPDATE_PUBLIC_KEY : null);
-        if (!empty($publicKey)) {
-            $signature = $this->httpGet($url . '.sig');
-            if ($signature === null) {
-                Log::warning('Update manifest signature missing — rejecting manifest', ['url' => $url . '.sig']);
-                return null;
-            }
-            if (!self::verifyManifestSignature($response, trim($signature), $publicKey)) {
-                Log::warning('Update manifest signature INVALID — rejecting manifest', ['url' => $url]);
-                return null;
-            }
+        // The key is resolved BEFORE any request, and without a key there is no
+        // manifest. Verification used to sit inside `if (!empty($publicKey))`,
+        // which made it conditional on a value that can be empty: an
+        // unauthenticated manifest then named the ZIP this class downloads and
+        // installs into the document root (audit 2026-11-28, finding 6).
+        $configured = config('update.public_key', null);
+        $publicKey = self::manifestPublicKey(is_string($configured) ? $configured : null);
+        if ($publicKey === null) {
+            Log::error(
+                'No update public key (update.public_key empty and CMS_UPDATE_PUBLIC_KEY missing) '
+                . '— refusing a manifest that cannot be verified'
+            );
+            return null;
+        }
+
+        $response = $this->httpGet($url);
+        if ($response === null) {
+            Log::warning('Failed to fetch update manifest', ['url' => $url]);
+            return null;
+        }
+
+        // An unsigned or foreign-signed manifest is rejected outright — no
+        // permissive fallback.
+        $signature = $this->httpGet($url . '.sig');
+        if ($signature === null) {
+            Log::warning('Update manifest signature missing — rejecting manifest', ['url' => $url . '.sig']);
+            return null;
+        }
+        if (!self::verifyManifestSignature($response, trim($signature), $publicKey)) {
+            Log::warning('Update manifest signature INVALID — rejecting manifest', ['url' => $url]);
+            return null;
         }
 
         $manifest = json_decode($response, true);
         return is_array($manifest) ? $manifest : null;
+    }
+
+    /**
+     * The ed25519 key a manifest signature is verified with, or null when this
+     * installation has none — in which case it must not use a manifest at all.
+     *
+     * The configured value (site/config.php `update.public_key`, for a fork that
+     * signs its own releases) wins; otherwise the constant core/version.php
+     * ships. An explicitly configured empty value falls back to the shipped key
+     * rather than switching verification off: an empty string in a config file
+     * is a mistake, never a decision to trust the transport.
+     *
+     * @param string|null $configuredKey the value read from configuration
+     */
+    public static function manifestPublicKey(?string $configuredKey = null): ?string
+    {
+        $configured = trim($configuredKey ?? '');
+        if ($configured !== '') {
+            return $configured;
+        }
+
+        if (defined('CMS_UPDATE_PUBLIC_KEY')) {
+            $shipped = trim((string) CMS_UPDATE_PUBLIC_KEY);
+            if ($shipped !== '') {
+                return $shipped;
+            }
+        }
+
+        return null;
     }
 
     /**

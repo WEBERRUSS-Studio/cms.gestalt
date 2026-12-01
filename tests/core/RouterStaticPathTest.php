@@ -188,5 +188,104 @@ final class RouterStaticPathTest extends TestCase
         $this->assertStringContainsString('urldecode(', $source, 'the decode is the fix — a later edit must not drop it');
         $this->assertStringContainsString('router_normalize_path(', $source, 'containment is lexical — realpath() would refuse symlinked asset trees');
         $this->assertStringNotContainsString('realpath($', $source, 'no realpath call: it resolves symlinks and that broke served derivatives');
+        $this->assertStringContainsString(
+            'router_named_script(',
+            $source,
+            'a request naming an endpoint file must run that file, not the directory index'
+        );
+    }
+
+    // ------------------------------------------------------------------
+    // router_named_script() — the request must run the endpoint it names
+    // ------------------------------------------------------------------
+
+    private function named(string $urlPath): ?string
+    {
+        // The function is declared in the shipped router script, which this
+        // process includes at runtime (setUpBeforeClass). Resolved through a
+        // variable because a static reference is judged against the workspace
+        // index, which is rooted at the main checkout, not this worktree
+        // (.agents/memory/intelephense-index-is-rooted-at-the-main-checkout.md).
+        // The assertion is the real check that the shipped file declares it.
+        $this->assertTrue(
+            function_exists('router_named_script'),
+            'router.php must define router_named_script()'
+        );
+
+        $callable = 'router_named_script';
+
+        return $callable($this->docRoot, $urlPath);
+    }
+
+    public function testANamedEndpointScriptIsHandedToTheServer(): void
+    {
+        mkdir($this->docRoot . '/api/pages', 0755, true);
+        file_put_contents($this->docRoot . '/api/pages/index.php', '<?php');
+        file_put_contents($this->docRoot . '/api/pages/show.php', '<?php');
+
+        $resolved = $this->named('/api/pages/show.php');
+
+        $this->assertNotNull(
+            $resolved,
+            'measured 2026-11-28: this request was served by api/pages/index.php, skipping every check in show.php'
+        );
+        $this->assertStringEndsWith('/api/pages/show.php', $resolved);
+    }
+
+    public function testADirectoryIndexIsNotSubstitutedForAMissingScript(): void
+    {
+        mkdir($this->docRoot . '/api/pages', 0755, true);
+        file_put_contents($this->docRoot . '/api/pages/index.php', '<?php');
+
+        $this->assertNull($this->named('/api/pages/zzz-no-such-file.php'));
+    }
+
+    public function testOnlyPhpScriptsAreNamedScripts(): void
+    {
+        // Static types are the other function's decision; the front-controller
+        // URL ('/') and directory indexes must keep the existing behaviour.
+        $this->assertNull($this->named('/site/css/studio.css'));
+        $this->assertNull($this->named('/'));
+        $this->assertNull($this->named('/index.html'));
+    }
+
+    public function testTraversalCannotNominateAScriptOutsideTheDocumentRoot(): void
+    {
+        file_put_contents(dirname($this->docRoot) . '/outside.php', '<?php');
+
+        $this->assertNull($this->named('/../outside.php'));
+        $this->assertNull($this->named('/%2e%2e/outside.php'));
+    }
+
+    public function testAScriptOutsideTheApiTreeIsNotHandedToTheServer(): void
+    {
+        // Handing back *every* existing .php would be broader than the bug.
+        // The app exposes .php URLs in one place: the API. The frontend is
+        // /<slug> through the front controller, the panel is /panel/ - both
+        // already reach index.php by the up-traversal, unchanged. So a request
+        // for an internal script must stay on the old path instead of being
+        // executed, the way the shipped nginx deny rules and .htaccess keep
+        // core/, site/ and bin/ from being executed at all. A worktree route is
+        // bound to the LAN address by rule (.agents/memory/
+        // serve-the-verification-stack-on-the-lan-address.md), so "only the dev
+        // server" is not a reason to be loose here.
+        mkdir($this->docRoot . '/core/update', 0755, true);
+        mkdir($this->docRoot . '/bin', 0755, true);
+        file_put_contents($this->docRoot . '/core/update/runner.php', '<?php');
+        file_put_contents($this->docRoot . '/bin/sign-manifest.php', '<?php');
+        file_put_contents($this->docRoot . '/site/config.php', '<?php');
+
+        $this->assertNull(
+            $this->named('/core/update/runner.php'),
+            'an internal core script must not become executable just because a request names it'
+        );
+        $this->assertNull(
+            $this->named('/bin/sign-manifest.php'),
+            'a signing helper must not be reachable over HTTP in the harness'
+        );
+        $this->assertNull(
+            $this->named('/site/config.php'),
+            'the config must not be executed as a page'
+        );
     }
 }

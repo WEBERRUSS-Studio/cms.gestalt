@@ -277,19 +277,13 @@ class Router
         // C45): "Undefined variable $page" plus the fatal "Call to a member
         // function title() on null", delivered as HTTP 200 with a broken body.
         // A missing collection template is a 404, not a half-rendered page.
-        $templates = [
-            SITE_TEMPLATES_DIR . '/' . $templateName . '.php',
-            SITE_TEMPLATES_DIR . '/' . $slug . '.php',
-            SITE_TEMPLATES_DIR . '/collection.php',
-        ];
+        $templates = array_values(array_filter([
+            $this->templateFile($templateName),
+            $this->templateFile($slug),
+            $this->templateFile('collection'),
+        ]));
 
-        $templateFile = null;
-        foreach ($templates as $t) {
-            if (file_exists($t)) {
-                $templateFile = $t;
-                break;
-            }
-        }
+        $templateFile = $templates[0] ?? null;
 
         if (!$templateFile) {
             http_response_code(404);
@@ -339,18 +333,12 @@ class Router
         $templateName = str_replace('.php', '', $templateName);
 
         // Same rule as renderCollection(): default.php cannot render an entry.
-        $templates = [
-            SITE_TEMPLATES_DIR . '/' . $templateName . '.php',
-            SITE_TEMPLATES_DIR . '/entry.php',
-        ];
+        $templates = array_values(array_filter([
+            $this->templateFile($templateName),
+            $this->templateFile('entry'),
+        ]));
 
-        $templateFile = null;
-        foreach ($templates as $t) {
-            if (file_exists($t)) {
-                $templateFile = $t;
-                break;
-            }
-        }
+        $templateFile = $templates[0] ?? null;
 
         if (!$templateFile) {
             http_response_code(404);
@@ -383,19 +371,13 @@ class Router
         // Explicitly declared template wins over the slug convention —
         // otherwise a page slug can collide with a collection template
         // (e.g. page "product" vs. entry template product.php).
-        $templates = [
-            SITE_TEMPLATES_DIR . '/' . $templateName . '.php',
-            SITE_TEMPLATES_DIR . '/' . $slug . '.php',
-            SITE_TEMPLATES_DIR . '/default.php',
-        ];
+        $templates = array_values(array_filter([
+            $this->templateFile($templateName),
+            $this->templateFile($slug),
+            $this->templateFile('default'),
+        ]));
 
-        $templateFile = null;
-        foreach ($templates as $t) {
-            if (file_exists($t)) {
-                $templateFile = $t;
-                break;
-            }
-        }
+        $templateFile = $templates[0] ?? null;
 
         if (!$templateFile) {
             return false;
@@ -408,6 +390,51 @@ class Router
         ob_start();
         require_once $templateFile;
         return ob_get_clean();
+    }
+
+    /**
+     * Resolve a template NAME to a file inside the templates directory.
+     *
+     * A template name is content an editor writes — `template:` in a page's
+     * index.md, `template:`/`entryTemplate:` in a collection's _config.yml — so
+     * it is a name, never a path. Concatenating it into
+     * `SITE_TEMPLATES_DIR . "/{$name}.php"` and asking file_exists() about the
+     * result let a page carrying `template: ../../core/version` name a real PHP
+     * file outside the templates directory, which require_once() then executed
+     * (security audit 2026-11-28, finding 1 — `page.edit` belongs to redakteur
+     * and autor too, not only to admin). Renderer::component() applies the same
+     * rule for components; these three render*() methods now share it.
+     *
+     * Names may contain dots ("home.twig" is a real value in this project's
+     * content), a walk-out may not: no `..` segment, and the resolved path must
+     * sit inside the templates directory (PathValidator::isInsideRoot).
+     *
+     * @param string|null $name Template name as written in the content.
+     * @return string|null Absolute path of the template, or null when the name
+     *                     is not a plain name or no such template exists.
+     */
+    private function templateFile(?string $name): ?string
+    {
+        if (!is_string($name) || $name === '' || !preg_match('/^[a-zA-Z0-9._-]+$/', $name)) {
+            return null;
+        }
+
+        if (strpos($name, '..') !== false) {
+            return null;
+        }
+
+        $file = SITE_TEMPLATES_DIR . '/' . $name . '.php';
+        if (!is_file($file)) {
+            return null;
+        }
+
+        $resolved = realpath($file);
+        $root = realpath(SITE_TEMPLATES_DIR);
+        if ($resolved === false || $root === false || !PathValidator::isInsideRoot($resolved, $root)) {
+            return null;
+        }
+
+        return $resolved;
     }
 
     protected function renderNotFound(): string

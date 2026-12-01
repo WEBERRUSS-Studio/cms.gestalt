@@ -39,6 +39,8 @@ if ($slug === '') {
 }
 
 $site = new Site();
+Auth::requireResourcePermission('page', $slug);
+
 $page = $site->find($slug);
 
 if (!$page) {
