@@ -50,6 +50,12 @@ if (!$newNameCheck['valid']) {
 }
 $newName = $newNameCheck['sanitizedFilename'];
 
+// Both sides of the copy must be open to this user — duplicating a restricted
+// collection into an unrestricted name would move its content out of the
+// restriction (finding 5).
+Auth::requireResourcePermission('collection', $name);
+Auth::requireResourcePermission('collection', $newName);
+
 // Source and target paths
 $sourceDir = CONTENT_DIR . '/collections/' . $name;
 $targetDir = CONTENT_DIR . '/collections/' . $newName;

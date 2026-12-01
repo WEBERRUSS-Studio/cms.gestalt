@@ -67,6 +67,8 @@ if (!RateLimiter::attempt('page-update', 60, 60)) {
 }
 
 $site = new Site();
+Auth::requireResourcePermission('page', $slug);
+
 $page = $site->find($slug);
 
 if (!$page) {

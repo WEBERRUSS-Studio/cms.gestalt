@@ -117,6 +117,147 @@ class ApiTokenManagerTest extends TestCase
         $this->assertNull(ApiTokenManager::validate('garbage'));
     }
 
+    /**
+     * Audit 2026-11-28 (finding 4): validate() ran password_verify() over every
+     * stored record, so one request carrying a made-up token cost N Argon2id
+     * verifications — N is whatever the operator happened to issue, the sweep
+     * runs on the unauthenticated path (Auth::check() → apiToken()), and the
+     * work is charged to the server for free. The lookup index decides which
+     * record can possibly match, so the cost is one verification per request.
+     */
+    public function testAnUnknownTokenHasNoVerificationCandidateAmongIndexedTokens(): void
+    {
+        $known = $this->createToken('indexed-a');
+        $this->createToken('indexed-b');
+
+        $this->assertSame(
+            [],
+            ApiTokenManager::candidatesForToken(str_repeat('7', 64)),
+            'a token matching no index must not be verified against any stored hash'
+        );
+        $this->assertSame(
+            [$known['token']->getId()],
+            ApiTokenManager::candidatesForToken($known['plaintext']),
+            'exactly one record may need verification'
+        );
+    }
+
+    public function testValidatingAnUnknownTokenDoesNotSweepEveryStoredHash(): void
+    {
+        // The suite runs Argon2 cheap (tests/bootstrap.php: m=2048, t=1 → 0.7 ms
+        // per verification), which makes a relative timing assertion worthless.
+        // This store therefore carries hashes at the parameters a real install
+        // uses (m=65536, t=4, p=1 ≈ 240 ms), because the finding is about what a
+        // request costs in production: 7 such records were 1.7 s of server work
+        // bought with one bogus token.
+        $expensive = password_hash(str_repeat('a', 64), PASSWORD_ARGON2ID, [
+            'memory_cost' => 65536,
+            'time_cost' => 4,
+            'threads' => 1,
+        ]);
+
+        $start = microtime(true);
+        password_verify('not the token', $expensive);
+        $oneVerification = microtime(true) - $start;
+        if ($oneVerification < 0.05) {
+            $this->markTestSkipped(sprintf(
+                'a production-parameter verification took %.1f ms — the ceiling below would be meaningless',
+                $oneVerification * 1000
+            ));
+        }
+
+        $tokens = [];
+        for ($i = 0; $i < 7; $i++) {
+            $secret = str_pad(dechex($i), 64, '0', STR_PAD_LEFT);
+            $tokens['tok_' . $i] = [
+                'id' => 'tok_' . $i,
+                'name' => 'stored ' . $i,
+                'token' => $expensive,
+                'lookup' => hash('sha256', $secret),
+                'user_id' => 'admin',
+                'permissions' => ['*'],
+                'expires_at' => 0,
+                'last_used_at' => 0,
+                'created_at' => time(),
+                'updated_at' => time(),
+            ];
+        }
+        file_put_contents(
+            $this->storageFile,
+            json_encode(['version' => 1, 'tokens' => $tokens], JSON_PRETTY_PRINT)
+        );
+
+        $start = microtime(true);
+        $this->assertNull(ApiTokenManager::validate(str_repeat('9', 64)));
+        $elapsed = microtime(true) - $start;
+
+        // With the index the work is one sha256 plus reading seven records. The
+        // ceiling is ~10 ms of slack for a much slower machine; the sweep it
+        // guards against would cost 7 x 240 ms here.
+        $this->assertLessThan(
+            0.1,
+            $elapsed,
+            sprintf(
+                'a bogus token cost %.0f ms against 7 stored tokens (one verification is %.0f ms) — the sweep is back',
+                $elapsed * 1000,
+                $oneVerification * 1000
+            )
+        );
+    }
+
+    /**
+     * A record written before the index existed has no lookup value, so it stays
+     * reachable through the old path. Dropping it silently would revoke a
+     * customer's working integration tokens.
+     */
+    public function testARecordWithoutAnIndexStillValidates(): void
+    {
+        $issued = $this->createToken('legacy');
+        $id = $issued['token']->getId();
+
+        $stored = json_decode((string) file_get_contents($this->storageFile), true);
+        unset($stored['tokens'][$id]['lookup']);
+        file_put_contents($this->storageFile, json_encode($stored, JSON_PRETTY_PRINT));
+
+        $validated = ApiTokenManager::validate($issued['plaintext']);
+
+        $this->assertInstanceOf(ApiToken::class, $validated);
+        $this->assertSame($id, $validated->getId());
+        $this->assertSame(
+            [$id],
+            ApiTokenManager::candidatesForToken($issued['plaintext']),
+            'an un-indexed record must remain reachable'
+        );
+    }
+
+    public function testCreateAndRotateWriteTheLookupIndex(): void
+    {
+        $issued = $this->createToken('indexed');
+        $id = $issued['token']->getId();
+
+        $stored = json_decode((string) file_get_contents($this->storageFile), true);
+        $this->assertSame(
+            hash('sha256', $issued['plaintext']),
+            $stored['tokens'][$id]['lookup'] ?? null,
+            'the stored index must be derived from the secret, not from the hash'
+        );
+        $this->assertStringNotContainsString(
+            $issued['plaintext'],
+            (string) file_get_contents($this->storageFile),
+            'the index must not carry the secret'
+        );
+        // The public list must not expose the index either.
+        $this->assertArrayNotHasKey('lookup', ApiTokenManager::getUserTokens('admin')[0]);
+
+        $rotated = ApiTokenManager::rotate($id);
+        $this->assertNotNull($rotated);
+
+        $stored = json_decode((string) file_get_contents($this->storageFile), true);
+        $this->assertSame(hash('sha256', $rotated['plaintext']), $stored['tokens'][$id]['lookup'] ?? null);
+        $this->assertNotNull(ApiTokenManager::validate($rotated['plaintext']), 'the new secret must validate');
+        $this->assertNull(ApiTokenManager::validate($issued['plaintext']), 'the old secret must stop validating');
+    }
+
     public function testValidateRejectsExpiredToken(): void
     {
         $result = $this->createToken('short-lived', ['*'], 1);
