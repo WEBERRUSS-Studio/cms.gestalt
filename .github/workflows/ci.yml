@@ -1,80 +1,173 @@
 name: CI
 
+# What this file proves, and what it does not: it is the public-facing copy of the
+# private forge's pipeline (four jobs, same commands). The forge runs on a self-hosted
+# runner with `vendor/` baked into its image; GitHub-hosted runners install from
+# `composer.lock`, which is the same lock file. A job here is not the release gate —
+# Decision 0025 builds the install artifact from `git ls-files` on the forge.
+
 on:
   push:
+    branches: [main]
   pull_request:
 
-jobs:
-  php:
-    name: PHP Lint + PHPUnit
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+permissions:
+  contents: read
 
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+jobs:
+  phpunit:
+    name: PHPUnit (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 8.2 is the floor README.md promises and is what the development host runs;
+        # 8.4 is what the forge's own job runs. composer.json still says >=8.1, which
+        # is wider than anything measured here — that gap is a known inconsistency,
+        # not a claim this pipeline validates.
+        php: ['8.2', '8.4']
+    steps:
+      - name: Checkout
+        # v4.2.2 — pinned by commit, not by a mutable tag.
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Set up PHP
+        # Commit the signed `v2` tag pointed at on 2026-10-08 (tag d52fc21…,
+        # signature verified against the GitHub API). setup-php publishes a moving
+        # `v2` tag, so pinning the tag name would pin nothing.
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
         with:
-          php-version: '8.4'
-          extensions: intl, gd, mbstring
-          coverage: none
+          php-version: ${{ matrix.php }}
+          # mbstring, dom, simplexml and json are load-bearing for the suite; a
+          # missing mbstring makes tests assert through polyfills and report green.
+          extensions: mbstring, dom, simplexml, json, curl
+          coverage: pcov
+          tools: composer:v2
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
 
       - name: PHP syntax check
+        # Parse every project file with the job's PHP before PHPUnit touches them.
+        # Without this gate, a construct newer than the tested floor arrives as
+        # PHPUnit's opaque "An error occurred inside PHPUnit" from the suite loader
+        # instead of naming the file.
         run: |
-          ERRORS=0
+          errors=0
           while IFS= read -r file; do
-            php -l "$file" > /dev/null || ERRORS=1
+            if ! php -l "$file" > /dev/null; then
+              echo "::error::PHP syntax error in $file"
+              php -l "$file"
+              errors=1
+            fi
           done < <(find api core panel site tests index.php \
             router.php router-entry.php -name '*.php' -type f 2>/dev/null)
-          exit $ERRORS
+          exit $errors
 
-      - name: Install Composer dependencies
-        run: composer install --no-interaction --no-progress
-
-      - name: Run PHPUnit
+      - name: Run test suite
         run: php vendor/bin/phpunit
 
-  php-coverage:
-    name: PHP Coverage
+  phpunit-coverage:
+    name: PHPUnit Coverage (PHP 8.4)
     runs-on: ubuntu-latest
-    needs: php
+    needs: phpunit
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
 
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+      - name: Set up PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
         with:
           php-version: '8.4'
-          extensions: intl, gd, mbstring
+          extensions: mbstring, dom, simplexml, json, curl
           coverage: pcov
+          tools: composer:v2
 
-      - name: Install Composer dependencies
-        run: composer install --no-interaction --no-progress
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
 
-      - name: Run PHPUnit with coverage
+      - name: Run test suite with coverage
         run: |
           php -d pcov.enabled=1 vendor/bin/phpunit \
             --coverage-clover=coverage/clover.xml \
             --coverage-html=coverage/html
 
       - name: Upload coverage artifact
-        uses: actions/upload-artifact@v4
+        # v4.4.0 — pinned by commit. v4 (not v3 as on the forge): the forge had to
+        # stay on v3 because its act_runner could not do the chunked upload API;
+        # GitHub-hosted runners can.
+        uses: actions/upload-artifact@50769540e7f4bd5e21e526ee35c689e35e0d6874
         with:
           name: phpunit-coverage
           path: coverage/
 
-  js:
-    name: Jest
+  jest:
+    name: Jest (panel JS)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - name: Set up Node
+        # v4.2.0 — pinned by commit.
+        uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a
         with:
-          node-version: '22'
+          node-version: '20'
+          cache: npm
 
       - name: Install npm dependencies
-        run: npm ci
+        run: npm ci --no-audit --no-fund
 
       - name: Run Jest
+        # Coverage is deliberately not collected: jest.config.js enforces a 70 %
+        # global threshold the suite does not meet yet, so --coverage would fail on
+        # coverage instead of on a broken test. See tests/README.md.
         run: npx jest --ci
+
+  e2e:
+    name: E2E (panel, Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Set up Node
+        uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Set up PHP
+        # The suite serves its own instance with `php -S`; this job needs a PHP CLI
+        # and nothing else (tests/e2e/lib/config.js COPY_EXCLUDES drops vendor/, so
+        # no composer install here).
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.4'
+          extensions: mbstring, dom, simplexml, json, curl
+
+      - name: Install npm dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Install the Chromium build this Playwright version expects
+        run: npx playwright install --with-deps chromium
+
+      - name: Run the E2E suite
+        # Single worker by design: the content base is a flat file tree and the suite
+        # copies the checkout it runs in (tests/e2e/playwright.config.js).
+        run: npx playwright test --config tests/e2e/playwright.config.js
+
+      - name: Upload the trace and the report on failure
+        if: failure()
+        # Paths measured on this tree (135 passed / 2 skipped, 1.4 min): traces land
+        # in tests/e2e/.e2e-artifacts, and the html report resolves to
+        # tests/.e2e/playwright-report — the reporter's `../` is relative to the
+        # config file's directory, not to the repository root.
+        uses: actions/upload-artifact@50769540e7f4bd5e21e526ee35c689e35e0d6874
+        with:
+          name: playwright-e2e-failure
+          path: |
+            tests/e2e/.e2e-artifacts/
+            tests/.e2e/playwright-report/
+          retention-days: 7
