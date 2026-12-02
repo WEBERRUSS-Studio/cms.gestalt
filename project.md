@@ -19,13 +19,13 @@ The system is built on the principle of "Vanilla-First." This is not a rejection
 To maintain a zero-debt codebase, the system is organized into three independent layers:
 
 ### 1. The Pure-PHP Frontend
-A lean rendering engine designed for maximum delivery speed. It transforms Markdown and YAML into HTML with minimal overhead, treating the filesystem as the single source of truth.
+A lean rendering engine designed for minimal delivery latency. It transforms Markdown and YAML into HTML with minimal overhead, treating the filesystem as the single source of truth.
 
 ### 2. The Stateless REST API
 A focused, secure bridge for editorial orchestration. It provides necessary CRUD operations while enforcing professional security standards: Argon2id hashing, CSRF protection, and strict rate-limiting.
 
 ### 3. The Vanilla JS Admin Panel
-A modern Single-Page Application (SPA) built with pure JavaScript. It provides a focused, high-performance interface for content owners, removing technical overhead and maximizing clarity.
+A modern Single-Page Application (SPA) built with pure JavaScript. It provides a focused, high-performance interface for content owners, removing technical overhead and ensuring clarity.
 
 ## The Agentic Workflow: Human Intent, Agentic Execution
 
