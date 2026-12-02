@@ -31,7 +31,7 @@ A modern Single-Page Application (SPA) built with pure JavaScript. It provides a
 
 **cms.gestalt** is engineered to be developed and maintained through a structured partnership between human designers and AI agents. This workflow replaces haphazard prompting with a rigorous, knowledge-driven system:
 
-- **The Knowledge Layer:** Humans define the standards. Architecture, coding rules, and project memory are codified in `.agents/rules`, `.agents/decisions`, and `.agents/memory`. This creates a deterministic boundary for AI operations.
+- **The Knowledge Layer:** Humans define the standards. Architecture, coding rules, and project memory are codified in `AGENTS.md`, `.agents/rules`, `.agents/decisions`, and `.agents/memory`. This creates a deterministic boundary for AI operations.
 - **Agentic Orchestration:** Agents act as skilled executors. They do not guess; they reference the knowledge layer to implement features or resolve issues, ensuring that every line of code adheres to the project's core philosophy.
 - **The Iron Loop Verification:** No agentic change is accepted without proof. Every modification must pass the "Iron Loop"—a strict TDD cycle where failing tests are written before implementation and verified through a comprehensive test suite.
 - **Continuous Learning:** The outcome of every task is fed back into the knowledge layer. Decisions are recorded, and lessons learned are memorialized, allowing the system to evolve its own intelligence over time.
@@ -54,7 +54,6 @@ The architecture is built for growth. Through a decoupled plugin system and a ho
 
 ## Roadmap
 *   **Model Context Protocol (MCP):** Planned as a companion to the REST API, MCP will be implemented to enable direct, high-fidelity agentic integration for editorial tasks.
-*   **Harness/CLI Orchestration:** While editorial tasks flow through the API and MCP, design implementations and codebase refinements will be managed via a dedicated harness/CLI to ensure a precise transition from visual intent to code.
 
 ## Technical Stack
 *   **Engine:** PHP 8.2+ (Strict Types, PSR-12)
