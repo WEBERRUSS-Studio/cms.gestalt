@@ -35,11 +35,16 @@ mechanically.
 ## The two rules most likely to surprise you
 
 1. **A release contains what git tracks, and an update never writes an
-   installation's state.** `bin/build-release.sh` builds from `git ls-files` cut to
-   the areas in `bin/publish-paths.txt` — never from the filesystem, because the
-   filesystem of a development machine holds that machine's credentials, caches and
-   content. If you add a file that an installation needs, it has to live in one of
-   those areas to ship.
+   installation's state.** The install ZIP and the published history are built from
+   `git ls-files` cut to a list of delivery areas — never from the filesystem,
+   because the filesystem of a development machine holds that machine's
+   credentials, caches and content. That list and the build scripts live in the
+   private development repository; what is public is the boundary itself, as two
+   tests: `tests/core/ReleaseArtifactTest.php` (what the artifact may contain) and
+   `tests/core/PublishPathsTest.php` (which tracked paths are public). A change
+   that moves a release boundary has to keep both green. If you add a file an
+   installation needs, say so in the pull request — it only ships once it sits in
+   one of the delivery areas.
 2. **Nothing in this repository may hold a value that belongs to one deployment.**
    No passwords, no host names, no session material — including in tests, where a
    fixture must read as a fixture. The published history is scanned for exactly
