@@ -1,0 +1,20 @@
+# Task boards
+
+One directory per board, one Markdown file per task, indexed by the `README.md` in each
+directory. `wt-pilot` resolves a task id from these indexes (`/wt PILLAR-02`); an id that
+appears on more than one index has to be qualified (`/wt v1.3/TASK-05` — measured 2026-11-26:
+53 rows, 30 distinct ids, 23 of them on more than one index, see
+[the note](../notes/wt-pilot-flow-config-gaps.md)). Ids of new boards are lettered on
+purpose, so a date or a version in prose can never look like a task id.
+
+| Board | What it holds | Status |
+| --- | --- | --- |
+| [pillars](pillars/README.md) | Modules and Extensions as described in `project.md`: naming, module runtime, extensions layer, core hardening, boundary test, delivery, route ownership | 7 open, 2026-12-03 |
+| [panel-ui](panel-ui/README.md) | Panel visual and interaction fixes, each one measured against the live route | mostly closed |
+| [v1.2](v1.2/README.md) | Security and robustness hardening round | closed |
+| [v1.3](v1.3/README.md) | Field types, events/hooks, tokens, webhooks round | closed |
+| [v1.features](v1.features/README.md) | The 18 feature-documentation long tasks | all built; remaining quality gaps run in v1.2/v1.3 |
+
+Working a task: the five-phase workflow in `.agents/skills/gestalt-workflow/SKILL.md` — one
+task = one worktree, test-first, PR to `main`, the merge is the maintainer's act (Decision
+[0004](../decisions/0004-merge-into-main.md)).
