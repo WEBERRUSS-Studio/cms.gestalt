@@ -1,74 +1,165 @@
 # cms.gestalt
 
-**cms.gestalt** is a database-less content management system written in PHP. It manages site content through Markdown files, providing a full administration interface without the complexity of a database.
+**Lean core. Agentic extension.**
 
-## Core Capabilities
+cms.gestalt is a content management system without a database. Content is plain
+Markdown and YAML, the engine is plain PHP, and the path from URL to rendered
+page is short enough to read in one sitting. It is a deliberate answer to the
+complexity of modern content management: fewer moving parts, no framework to
+outlive, no schema to migrate, no abstraction layer between you and your data.
 
-### Content Management
-- **Flat-File Storage**: Content is stored in plain Markdown files, simplifying backups and version control.
-- **Blueprint System**: Structured content types (Collections) are defined via blueprints, enabling custom fields and automatic form generation.
-- **Entry Lifecycle**: Full management of entries including publishing states, tagging, and revision history.
-- **Page Hierarchy**: Support for static page structures with a configurable homepage.
+The core stays small on purpose. Everything that grows does so in two layers
+above it — **Modules** and **Extensions** — so the foundation can stay stable
+while the system is extended, by hand or by an agent, against standards the
+repository itself carries.
 
-### Administration
-- **SPA Interface**: A responsive Vanilla JS administration panel with client-side routing and dark mode.
-- **Blueprint Editor**: Visual tools for designing content structures and reordering fields.
-- **Media Management**: Integrated file browser with thumbnail generation and drag-and-drop uploads.
-- **Internationalization**: Multi-locale support with translation files and locale-aware formatting.
+## What it is for
 
-### Technical Foundation
-- **Zero Dependencies**: Built on pure PHP. No external frameworks are required.
-- **Security**: Integrated CSRF protection, rate limiting, security headers, and path traversal prevention.
-- **Performance**: File-based caching with automatic invalidation.
-- **Extensibility**: Plugin system supporting functionality extensions via ZIP uploads.
+Small to mid-sized projects where flat-file simplicity wins: portfolio sites,
+editorial, documentation, company sites, and client work where the content has
+to outlive the software that edited it. Because content is Markdown and YAML, it
+is never trapped — it opens in any editor, diffs in git, and moves to another
+system without an export step. Where a project genuinely needs a database, the
+architecture takes it as an extension hook rather than as a core dependency.
 
-## Tech Stack
+## Principles
+
+- **Vanilla-first.** No framework in the engine, none in the panel. A framework
+  is a dependency with a breaking-update cycle and a stream of third-party debt
+  attached. The panel is Vanilla JavaScript with no build step: what ships is
+  what is written.
+- **First-party building blocks.** No off-the-shelf marketplace packages — the
+  project does not operate a marketplace at all. Extensions are written for this
+  architecture and integrated properly instead of bolted on.
+- **Headless by nature.** Content is stored decoupled from presentation, so any
+  frontend can consume it — the shipped templates are one consumer among others,
+  and the REST API is another.
+- **Total transparency.** The architecture is legible: a request can be traced
+  from the URL through routing to the final HTML without passing through layers
+  of generated indirection.
+
+## Architecture: three pillars
+
+The structure enforces the open-closed principle: the system is open for
+expansion through new modules and extensions, and closed to modification inside
+the foundation.
+
+| Pillar | Directory | Role |
+| --- | --- | --- |
+| **Core** | `core/` | The foundation: file parsing, routing, discovery, registry, the event bus. It does not know about any feature domain. |
+| **Modules** | `modules/` | Feature domains — a blog, a newsletter, an auth flow. Each module co-locates its data model, routes, content structures and helpers in one directory, so a change in one domain cannot quietly break another. |
+| **Extensions** | `extensions/` | Behaviour that hooks into existing flows through events and hooks (inversion of control): an SEO check on save, automatic alt-tagging, a deploy step. No standalone domain of its own. |
+
+**Agent safety is a property of this shape.** If an agent only ever writes inside
+`modules/` and `extensions/`, the blast radius of a mistake is bounded by the
+sandbox the architecture provides, and the context it needs to work is one
+directory rather than the whole tree. The design layer — templates in `site/`,
+panel in `panel/` — sits alongside: templates are reactive to content and carry
+no feature logic, stylesheets are driven by design tokens rather than literals,
+and a token change propagates through the whole visual language.
+
+**Where this stands today** (measured 2026-12-03): the Core is in place
+(`core/`), including the event and hook registry with its `{domain}.{action}`
+naming. The extension layer is implemented as the plugin system — plugins live in
+`plugins/`, are installed by ZIP upload, attach through hooks, and the Core never
+references a specific plugin. Feature domains still live inside the Core and the
+API tree rather than in `modules/`. The extraction of Modules and the naming of
+the Extensions layer as a distinct pillar are scheduled work, not current
+structure.
+
+## How it is developed
+
+cms.gestalt is built through a standing partnership between a human designer and
+AI agents, and the method is part of the product:
+
+- **The knowledge layer comes first.** Architecture rules, decisions and project
+  memory are committed alongside the code, so an agent acts on committed project
+  knowledge instead of a transient conversation. Designers hold decision
+  authority over the visual language; agents translate that intent into code
+  against measured values.
+- **The integrity loop.** No change is accepted without proof: the failing test
+  is written before the implementation, and the suite — PHPUnit for PHP, Jest
+  for panel JS, Playwright for the panel end to end — is the contract. The public
+  repository carries the whole suite and the CI definition, so this is checkable
+  by anyone who clones it.
+- **Continuous correction.** What a task teaches is written back into the
+  project's records, so the system's knowledge compounds instead of evaporating
+  with the session.
+
+## Capabilities
+
+**Content.** Flat-file storage in Markdown and YAML; collections with blueprint
+field definitions (`_config.yml`) that generate the editing form; pages with
+hierarchy and a configurable homepage; block-style composition of complex layouts
+from predefined structural elements; entry lifecycle with publish states, tagging,
+soft delete and full revision history; native multi-locale content with locale
+switching; search across the content base.
+
+**Administration.** A responsive Single-Page panel in Vanilla JS with client-side
+routing, dark mode, a blueprint editor for designing content structures, a media
+browser with thumbnail generation and drag-and-drop uploads, user management with
+role-based permissions, activity log and dashboard.
+
+**Technical.** Zero framework dependencies; CSRF protection, rate limiting,
+security headers, strict path validation and output encoding; atomic content
+writes so a concurrent save or a crash cannot corrupt a file; runtime cache with
+explicit invalidation; file-based so backups are a directory copy.
+
+**Deployment.** Runs on any standard web server. Routing needs no rewrite rules —
+every URL maps to a real file on disk — and the shipped `.htaccess` and
+`nginx.conf` carry the deny rules that keep content, configuration and the
+dependency inventory from being served as plain text. Subdirectories are
+supported; the base path is detected.
+
+## Tech stack
 
 | Component | Technology |
-| ----------- | ------------ |
-| **Backend** | PHP 8.2+ |
-| **Storage** | Markdown + YAML |
-| **Frontend** | Pure PHP |
-| **Admin Panel** | Vanilla JS SPA |
-| **API** | REST (Session or Token based) |
+| --- | --- |
+| Backend | PHP 8.1+ (strict types, PSR-12) — developed on 8.2, the CI image is built from 8.4 |
+| Storage | Flat files: Markdown + YAML |
+| Frontend | Pure PHP templates |
+| Admin panel | Vanilla JS (ES6+), no build step |
+| API | REST, session or token authenticated |
+| Verification | PHPUnit, Jest, Playwright — test-first |
 
 ## Requirements
 
-- **PHP 8.2+**
-- **Web Server**: Apache, nginx, Caddy, or PHP built-in server.
-- **Extensions**: `mbstring`, `gd`.
+- **PHP 8.1+**, minimum constraint in `composer.json`. `mbstring` is expected — a few
+  helpers fall back to byte lengths when it is missing, so text handling degrades rather
+  than fails. **`gd` is optional** and only affects media: without it (or without JPEG
+  support inside it) the thumbnail is skipped and the original file is kept.
+- **A web server**: Apache, nginx, Caddy — or the PHP built-in server for
+  development and verification.
 
 ## Installation
 
-1. **Deploy the files** to your web server directory:
+1. **Deploy the files** into a web-server directory:
    ```bash
    git clone <repo-url> <your-web-root>/your-site
    ```
+2. **Set permissions** for the writable directories: `content/`, `uploads/`,
+   `.backups/`, `.cache/`.
+3. **Configure the site.** Copy `site/config.example.php` to `site/config.php`
+   and set the site settings and the admin credentials. `site/config.php` holds
+   password hashes: it is gitignored and must never be committed.
+4. **Open the panel** at `/panel/` and log in.
 
-2. **Set permissions** for the following directories:
-   - `content/`
-   - `uploads/`
-   - `.backups/`
+## Server configuration
 
-3. **Configure the site**:
-   Create `site/config.php` (refer to `site/config.example.php`) and define your admin credentials and site settings.
+- **Apache**: works out of the box through the shipped `.htaccess`.
+- **nginx**: the shipped `nginx.conf` is required, not optional — it carries both
+  the routing fallback and the deny rules. A default nginx serves `content/`,
+  `.env` and the dependency inventory as readable text.
+- **Verify against the running server** rather than trusting the config file: the
+  release process probes files *inside* protected directories, because a directory
+  that answers 403 while a file inside it answers 200 is the failure that hides
+  itself.
 
-4. **Access the panel**:
-   Login at `/panel/` using your configured credentials.
+## Content structure
 
-## Server Configuration
+Content lives in **collections**: a directory holding one blueprint
+(`_config.yml`) and one file per entry.
 
-cms.gestalt is designed for minimal configuration.
-
-- **Apache**: Works out of the box via the provided `.htaccess`.
-- **nginx**: Requires the provided `nginx.conf` to ensure security and correct routing.
-- **Subdirectories**: Fully supported; the system automatically detects the base path.
-
-## Content Structure
-
-Content is organized into **Collections**. Each collection consists of a directory containing a blueprint (`_config.yml`) and individual entries as `.md` files.
-
-Example entry:
 ```markdown
 === title
 My First Post
@@ -80,4 +171,21 @@ This content is written in **Markdown**.
 published
 ```
 
-Detailed documentation is available in the `docs/` directory.
+Translations are sibling files by locale (`my-first-post.de.md`,
+`my-first-post.en.md`); page trees use an ordered prefix (`01.home/`).
+
+## Roadmap
+
+Deliberately short — a capability earns a place by serving the shape above. The
+next items are the Modules layer and the named Extensions layer described in the
+architecture section, and **MCP** (Model Context Protocol) as a companion to the
+REST API, so an agent can work on editorial and structural tasks against the
+same contract a human uses. Notable changes are recorded in
+[changelog.md](changelog.md); contributing is described in
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+MIT — see [LICENSE](LICENSE). Third-party works that ship inside this repository
+(fonts, vendored panel bundles) and their licenses are listed in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
