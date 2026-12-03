@@ -46,11 +46,11 @@ Templates and stylesheets are the final manifestation of content, where data mee
 
 **cms.gestalt** is engineered to be developed and maintained through a structured partnership between human designers and AI agents. This workflow replaces haphazard prompting with a rigorous, knowledge-driven system:
 
-- **The Knowledge Layer:** Humans define the standards. Architecture, coding rules, project memory, specific features, and major decisions are codified in `AGENTS.md`, `.agents/rules/`, `.agents/decisions/`, `.agents/features/`, and `.agents/memory/`. This creates a deterministic boundary for AI operations, ensuring that the agent's actions are governed by committed project intelligence rather than transient context.
+- **The Knowledge Layer:** Humans define the standards. Architecture, coding rules, project memory, specific features, and major decisions are codified in `AGENTS.md`, `.agents/rules/`, `.agents/decisions/`, `.agents/features/`, and `.agents/memory/`. This creates a deterministic boundary for AI operations, ensuring that the agent's actions are governed by committed project knowledge rather than transient context.
 - **Agentic Orchestration:** Agents act as skilled executors. They do not guess; they reference the knowledge layer to implement features or resolve issues, ensuring that every line of code adheres to the project's core philosophy.
 - **The Integrity Loop Verification:** No agentic change is accepted without proof. Every modification must pass the "Integrity Loop"—a strict TDD cycle where failing tests are written before implementation and verified through a comprehensive test suite.
 - **Agent Safety:** New features are built exclusively by adding files to `/modules` or `/extensions`. By design, **AI agents never modify `/core`**, keeping every change within the sandbox the architecture provides.
-- **Continuous Learning:** The outcome of every task is fed back into the knowledge layer. Decisions are recorded, and lessons learned are memorialized, allowing **cms.gestalt** to evolve its own intelligence over time.
+- **Continuous Learning:** The outcome of every task is fed back into the knowledge layer. Decisions are recorded, and lessons learned are memorialized, allowing **cms.gestalt** to evolve its own over time.
 
 ## Key Capabilities
 
