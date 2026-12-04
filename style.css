@@ -3584,7 +3584,7 @@ select:focus-visible {
 .landing-btn-primary {
 	background: var(--ld-ink);
 	border-color: var(--ld-ink);
-	color: var(--ld-bg);
+	color: var(--ld-ink);
 }
 .landing-btn-outline {
 	background: transparent;
@@ -4036,7 +4036,7 @@ select:focus-visible {
 /* ---- CTA (schwarz, copy 640, actions rechts zentriert) ---- */
 .landing section.landing-cta {
 	background: var(--ld-ink);
-	color: var(--ld-bg);
+	color: var(--ld-ink);
 }
 .landing-cta-inner {
 	display: flex;
@@ -4069,9 +4069,9 @@ select:focus-visible {
 	gap: 12px;
 }
 .landing-cta .landing-btn-outline {
-	background: transparent;
+	background: var(--ld-bg);
 	border-color: var(--ld-bg);
-	color: var(--ld-bg);
+	color: var(--ld-ink);
 }
 
 /* ---- Footer (61h, row 12h zentriert) ---- */
