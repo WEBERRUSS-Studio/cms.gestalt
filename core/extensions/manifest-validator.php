@@ -7,9 +7,11 @@ namespace gestalt;
 /**
  * gestalt - Manifest Validator
  *
- * Validates extension manifest (extension.json) and update manifest files against
- * a defined schema. Returns structured validation results with clear error
- * messages indicating which field failed which rule.
+ * Validates extension manifests (extension.json), module manifests (module.json)
+ * and update manifest files against their schemas. One validator, two package
+ * kinds (decision 0031 §4): the manifest file present decides the kind. Returns
+ * structured validation results with clear error messages indicating which field
+ * failed which rule.
  */
 /**
  * Exception thrown when a manifest fails validation.
@@ -20,6 +22,14 @@ class ManifestValidationException extends \Exception
 
 class ManifestValidator
 {
+    /**
+     * The two package kinds (decision 0031 §4): the manifest file present
+     * decides which one a package is — extension.json installs into
+     * extensions/, module.json into modules/.
+     */
+    public const KIND_EXTENSION = 'extension';
+    public const KIND_MODULE = 'module';
+
     /**
      * Maximum length for the name field.
      */
@@ -66,101 +76,58 @@ class ManifestValidator
     private const FILE_PATH_PATTERN = '/^\.[a-zA-Z0-9_./-]*$/';
 
     /**
+     * The manifest kind a filename names, or null when it names neither.
+     */
+    public static function kindFromManifestFilename(string $filename): ?string
+    {
+        $base = basename(trim($filename));
+
+        if ($base === 'extension.json') {
+            return self::KIND_EXTENSION;
+        }
+        if ($base === 'module.json') {
+            return self::KIND_MODULE;
+        }
+
+        return null;
+    }
+
+    /**
+     * Validate a package manifest of a known kind (decision 0031 §4): one
+     * validator, two schemas, the kind decides which one runs.
+     *
+     * @param array<string, mixed> $manifest The parsed JSON data to validate.
+     * @return array{valid: bool, errors: array<int, string>} Validation result.
+     */
+    public static function validateManifest(array $manifest, string $kind): array
+    {
+        if ($kind === self::KIND_EXTENSION) {
+            return self::validateExtensionManifest($manifest);
+        }
+        if ($kind === self::KIND_MODULE) {
+            return self::validateModuleManifest($manifest);
+        }
+
+        return [
+            'valid' => false,
+            'errors' => ['Unknown manifest kind "' . $kind . '" — expected "' . self::KIND_EXTENSION . '" or "' . self::KIND_MODULE . '" (the manifest file present decides: extension.json vs module.json).'],
+        ];
+    }
+
+    /**
      * Validate a extension manifest (extension.json).
+     *
+     * The extension kind carries the IoC surface on top of the shared base
+     * fields (decision 0031 §4): hook declarations, dependencies and gate
+     * roles. A module manifest carrying these fields is refused by
+     * validateModuleManifest().
      *
      * @param array<string, mixed> $manifest The parsed JSON data to validate.
      * @return array{valid: bool, errors: array<int, string>} Validation result.
      */
     public static function validateExtensionManifest(array $manifest): array
     {
-        $errors = [];
-
-        // --- name (required) ---
-        if (!isset($manifest['name']) || !is_string($manifest['name']) || trim($manifest['name']) === '') {
-            $errors[] = 'Field "name" is required and must be a non-empty string.';
-        } else {
-            $name = trim($manifest['name']);
-            if (strlen($name) > self::NAME_MAX_LENGTH) {
-                $errors[] = 'Field "name" must not exceed ' . self::NAME_MAX_LENGTH . ' characters (got ' . strlen($name) . ').';
-            }
-        }
-
-        // --- slug (required, kebab-case) ---
-        if (!isset($manifest['slug']) || !is_string($manifest['slug']) || trim($manifest['slug']) === '') {
-            $errors[] = 'Field "slug" is required and must be a non-empty string.';
-        } else {
-            $slug = trim($manifest['slug']);
-            if (strlen($slug) > self::SLUG_MAX_LENGTH) {
-                $errors[] = 'Field "slug" must not exceed ' . self::SLUG_MAX_LENGTH . ' characters (got ' . strlen($slug) . ').';
-            }
-            if (!preg_match(self::SLUG_PATTERN, $slug)) {
-                $errors[] = 'Field "slug" must be valid kebab-case (lowercase letters, numbers, and hyphens, e.g. "my-extension").';
-            }
-        }
-
-        // --- version (required, SemVer) ---
-        if (!isset($manifest['version']) || !is_string($manifest['version']) || trim($manifest['version']) === '') {
-            $errors[] = 'Field "version" is required and must be a valid semantic version string.';
-        } else {
-            $version = trim($manifest['version']);
-            if (!self::isValidSemVer($version)) {
-                $errors[] = 'Field "version" must be a valid SemVer string (e.g. "1.0.0"), got "' . $version . '".';
-            }
-        }
-
-        // --- description (optional, max length) ---
-        if (isset($manifest['description'])) {
-            if (!is_string($manifest['description'])) {
-                $errors[] = 'Field "description" must be a string.';
-            } elseif (strlen($manifest['description']) > self::DESCRIPTION_MAX_LENGTH) {
-                $errors[] = 'Field "description" must not exceed ' . self::DESCRIPTION_MAX_LENGTH . ' characters (got ' . strlen($manifest['description']) . ').';
-            }
-        }
-
-        // --- author (optional, max length) ---
-        if (isset($manifest['author'])) {
-            if (!is_string($manifest['author'])) {
-                $errors[] = 'Field "author" must be a string.';
-            } elseif (strlen($manifest['author']) > self::AUTHOR_MAX_LENGTH) {
-                $errors[] = 'Field "author" must not exceed ' . self::AUTHOR_MAX_LENGTH . ' characters (got ' . strlen($manifest['author']) . ').';
-            }
-        }
-
-        // --- website (optional, valid HTTPS URL) ---
-        if (isset($manifest['website'])) {
-            if (!is_string($manifest['website'])) {
-                $errors[] = 'Field "website" must be a string.';
-            } elseif (trim($manifest['website']) !== '' && !preg_match(self::URL_PATTERN, trim($manifest['website']))) {
-                $errors[] = 'Field "website" must be a valid HTTPS URL, got "' . $manifest['website'] . '".';
-            }
-        }
-
-        // --- gestalt_min_version (optional, SemVer) ---
-        if (isset($manifest['gestalt_min_version'])) {
-            if (!is_string($manifest['gestalt_min_version'])) {
-                $errors[] = 'Field "gestalt_min_version" must be a string.';
-            } elseif (!self::isValidSemVer(trim($manifest['gestalt_min_version']))) {
-                $errors[] = 'Field "gestalt_min_version" must be a valid SemVer string, got "' . $manifest['gestalt_min_version'] . '".';
-            }
-        }
-
-        // --- php_min_version (optional, SemVer) ---
-        if (isset($manifest['php_min_version'])) {
-            if (!is_string($manifest['php_min_version'])) {
-                $errors[] = 'Field "php_min_version" must be a string.';
-            } elseif (!self::isValidSemVer(trim($manifest['php_min_version']))) {
-                $errors[] = 'Field "php_min_version" must be a valid SemVer string, got "' . $manifest['php_min_version'] . '".';
-            }
-        }
-
-        // --- license (optional, max length) ---
-        if (isset($manifest['license'])) {
-            if (!is_string($manifest['license'])) {
-                $errors[] = 'Field "license" must be a string.';
-            } elseif (strlen($manifest['license']) > self::LICENSE_MAX_LENGTH) {
-                $errors[] = 'Field "license" must not exceed ' . self::LICENSE_MAX_LENGTH . ' characters (got ' . strlen($manifest['license']) . ').';
-            }
-        }
+        $errors = self::validateBaseFields($manifest);
 
         // --- main (optional, safe file path) ---
         if (isset($manifest['main'])) {
@@ -295,6 +262,152 @@ class ManifestValidator
             'valid' => empty($errors),
             'errors' => $errors,
         ];
+
+        // --- lifecycle hook names (optional, non-empty strings) ---
+        foreach (['activation_hook', 'deactivation_hook', 'uninstall_hook'] as $field) {
+            if (array_key_exists($field, $manifest)) {
+                $value = $manifest[$field];
+                if (!is_string($value) || trim($value) === '') {
+                    $errors[] = 'Field "' . $field . '" must be a non-empty string when present.';
+                }
+            }
+        }
+
+        return [
+            'valid' => empty($errors),
+            'errors' => $errors,
+        ];
+    }
+
+    /**
+     * Validate a module manifest (module.json) — decision 0031 §4.
+     *
+     * A module is a domain, not an IoC package: it carries the shared base
+     * fields and nothing else. Extension-specific fields are refused, not
+     * ignored — and no module references another module (decision 0031 §2),
+     * so "dependencies" has no meaning here either.
+     *
+     * @param array<string, mixed> $manifest The parsed JSON data to validate.
+     * @return array{valid: bool, errors: array<int, string>} Validation result.
+     */
+    public static function validateModuleManifest(array $manifest): array
+    {
+        $errors = self::validateBaseFields($manifest);
+
+        // --- the IoC surface belongs to extension.json ---
+        foreach (['main', 'dependencies', 'conflicts', 'multi_user', 'allowed_roles', 'hooks', 'activation_hook', 'deactivation_hook', 'uninstall_hook'] as $field) {
+            if (array_key_exists($field, $manifest)) {
+                $errors[] = 'Field "' . $field . '" belongs to extension.json — module manifests do not carry it.';
+            }
+        }
+
+        return [
+            'valid' => empty($errors),
+            'errors' => $errors,
+        ];
+    }
+
+    /**
+     * The fields both manifest kinds share (decision 0031 §4): identity
+     * (name, slug, version) and metadata (description, author, website,
+     * license, minimum versions).
+     *
+     * @param array<string, mixed> $manifest The parsed JSON data to validate.
+     * @return array<int, string> Validation errors.
+     */
+    private static function validateBaseFields(array $manifest): array
+    {
+        $errors = [];
+
+        // --- name (required) ---
+        if (!isset($manifest['name']) || !is_string($manifest['name']) || trim($manifest['name']) === '') {
+            $errors[] = 'Field "name" is required and must be a non-empty string.';
+        } else {
+            $name = trim($manifest['name']);
+            if (strlen($name) > self::NAME_MAX_LENGTH) {
+                $errors[] = 'Field "name" must not exceed ' . self::NAME_MAX_LENGTH . ' characters (got ' . strlen($name) . ').';
+            }
+        }
+
+        // --- slug (required, kebab-case) ---
+        if (!isset($manifest['slug']) || !is_string($manifest['slug']) || trim($manifest['slug']) === '') {
+            $errors[] = 'Field "slug" is required and must be a non-empty string.';
+        } else {
+            $slug = trim($manifest['slug']);
+            if (strlen($slug) > self::SLUG_MAX_LENGTH) {
+                $errors[] = 'Field "slug" must not exceed ' . self::SLUG_MAX_LENGTH . ' characters (got ' . strlen($slug) . ').';
+            }
+            if (!preg_match(self::SLUG_PATTERN, $slug)) {
+                $errors[] = 'Field "slug" must be valid kebab-case (lowercase letters, numbers, and hyphens, e.g. "my-extension").';
+            }
+        }
+
+        // --- version (required, SemVer) ---
+        if (!isset($manifest['version']) || !is_string($manifest['version']) || trim($manifest['version']) === '') {
+            $errors[] = 'Field "version" is required and must be a valid semantic version string.';
+        } else {
+            $version = trim($manifest['version']);
+            if (!self::isValidSemVer($version)) {
+                $errors[] = 'Field "version" must be a valid SemVer string (e.g. "1.0.0"), got "' . $version . '".';
+            }
+        }
+
+        // --- description (optional, max length) ---
+        if (isset($manifest['description'])) {
+            if (!is_string($manifest['description'])) {
+                $errors[] = 'Field "description" must be a string.';
+            } elseif (strlen($manifest['description']) > self::DESCRIPTION_MAX_LENGTH) {
+                $errors[] = 'Field "description" must not exceed ' . self::DESCRIPTION_MAX_LENGTH . ' characters (got ' . strlen($manifest['description']) . ').';
+            }
+        }
+
+        // --- author (optional, max length) ---
+        if (isset($manifest['author'])) {
+            if (!is_string($manifest['author'])) {
+                $errors[] = 'Field "author" must be a string.';
+            } elseif (strlen($manifest['author']) > self::AUTHOR_MAX_LENGTH) {
+                $errors[] = 'Field "author" must not exceed ' . self::AUTHOR_MAX_LENGTH . ' characters (got ' . strlen($manifest['author']) . ').';
+            }
+        }
+
+        // --- website (optional, valid HTTPS URL) ---
+        if (isset($manifest['website'])) {
+            if (!is_string($manifest['website'])) {
+                $errors[] = 'Field "website" must be a string.';
+            } elseif (trim($manifest['website']) !== '' && !preg_match(self::URL_PATTERN, trim($manifest['website']))) {
+                $errors[] = 'Field "website" must be a valid HTTPS URL, got "' . $manifest['website'] . '".';
+            }
+        }
+
+        // --- gestalt_min_version (optional, SemVer) ---
+        if (isset($manifest['gestalt_min_version'])) {
+            if (!is_string($manifest['gestalt_min_version'])) {
+                $errors[] = 'Field "gestalt_min_version" must be a string.';
+            } elseif (!self::isValidSemVer(trim($manifest['gestalt_min_version']))) {
+                $errors[] = 'Field "gestalt_min_version" must be a valid SemVer string, got "' . $manifest['gestalt_min_version'] . '".';
+            }
+        }
+
+        // --- php_min_version (optional, SemVer) ---
+        if (isset($manifest['php_min_version'])) {
+            if (!is_string($manifest['php_min_version'])) {
+                $errors[] = 'Field "php_min_version" must be a string.';
+            } elseif (!self::isValidSemVer(trim($manifest['php_min_version']))) {
+                $errors[] = 'Field "php_min_version" must be a valid SemVer string, got "' . $manifest['php_min_version'] . '".';
+            }
+        }
+
+        // --- license (optional, max length) ---
+        if (isset($manifest['license'])) {
+            if (!is_string($manifest['license'])) {
+                $errors[] = 'Field "license" must be a string.';
+            } elseif (strlen($manifest['license']) > self::LICENSE_MAX_LENGTH) {
+                $errors[] = 'Field "license" must not exceed ' . self::LICENSE_MAX_LENGTH . ' characters (got ' . strlen($manifest['license']) . ').';
+            }
+        }
+
+
+        return $errors;
     }
 
     /**
