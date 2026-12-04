@@ -2,7 +2,7 @@
 
 > **Created:** 2026-12-03 | **Evidence base:** `2e77516` (all file and count facts below measured against that commit)
 > **Source of the concept:** `project.md` § "The Architecture: The Three Pillars"; the migration intent is restated in `roadmap.md` (untracked working note at the time of writing).
-> **Status:** 0 ✅ / 7 🔵 Open | **Sequence:** 01 → 02 → 03 → {04, 05} → 06 → 07
+> **Status:** 1 ✅ (PILLAR-01) / 6 🔵 Open | **Sequence:** 01 → 02 → 03 → {04, 05} → 06 → 07 — since PILLAR-01, 02 and 03 are open to start
 > **Scope of this board:** making the described architecture the actual architecture. Nothing here is a feature request; every task ends in a green test that pins the boundary it creates.
 
 ---
@@ -50,6 +50,6 @@ test -d extensions && echo extensions || echo "extensions: absent"
 - Every task that adds a directory updates the delivery list in the same branch (PILLAR-06 owns the aggregate, but no task may land a new top-level directory without its line).
 - Naming and structure follow `.agents/rules/naming-and-structure.md`: kebab-case files, StudlyCaps classes in the `gestalt\` namespace, one class per file, methods ≤ 50 lines.
 
-## What this board deliberately does not decide here
+## What this board deliberately did not decide here — decided now
 
-PILLAR-01 owns the naming question (`extensions/` vs the existing `plugins/`, whether Modules and Extensions share the ZIP distribution path, and what exactly counts as Core). Writing the tasks made that gap visible: it has to be decided before code moves, and it is a decision record, not an assumption to be inherited by seven branches.
+PILLAR-01 owned the naming question (`extensions/` vs the existing `plugins/`, whether Modules and Extensions share the ZIP distribution path, and what exactly counts as Core). It is settled in Decision [0031](../../decisions/0031-name-the-layers-core-modules-extensions.md): the plugin layer becomes the Extensions layer by rename (hard break, no migration — 0.1.0 is unreleased), the content bundle moves whole into one module `modules/content/`, `api/` stays the only executable URL surface, the marketplace machinery is deleted rather than left disabled. Every task's "decided in PILLAR-01" now resolves to 0031 — read it before opening 02 or 03.
