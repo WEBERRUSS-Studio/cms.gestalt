@@ -47,6 +47,12 @@ All six open calls decided by the user after a measured discussion; recorded as 
 
 PILLAR-02 and PILLAR-03 are unblocked once this PR is merged; their "decided in PILLAR-01" placeholders now resolve to 0031.
 
+## Verification
+
+- `php vendor/bin/phpunit` in the worktree at `c989ee3`: **1567 tests, 3998 assertions, 2 skipped** (baseline skips).
+- CI on the PR head — first run failed at image pull (`pull access denied for gestalt/php-ci`, the known 2026-12-03 runner-image loss, not this change). Repair per the recorded procedure: rebuilt `gestalt/php-ci:8.4` from `ci/php-ci.Dockerfile` on the runner host, reran failed jobs. Second run, all four jobs **green**: `PHPUnit (PHP 8.4)`, `PHPUnit Coverage (PHP 8.4)`, `Jest (panel JS)`, `E2E (panel, Playwright)`.
+- Docs/rules-only branch: no route, no panel path, no server config touched — the E2E green is the no-regression proof.
+
 ## How to check
 
 ```bash
