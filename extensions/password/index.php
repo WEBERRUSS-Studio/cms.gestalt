@@ -22,9 +22,10 @@ declare(strict_types=1);
  *    stay reachable, which keeps the challenge page and the logged-in pages
  *    renderable.
  *
- * The slug must stay a single word: the lifecycle hook name is derived as
- * {slug}_{hook} and PHP function names cannot contain dashes (dashed slugs
- * would silently skip every lifecycle hook).
+ * The lifecycle hook name is derived as {slug}_{hook} with the slug's dashes
+ * turned into underscores — PHP function names cannot contain dashes, and the
+ * core normalizes them (before 2026-12-04 dashed slugs silently skipped every
+ * lifecycle hook; that is fixed in the core, not worked around here).
  *
  * One exception, by design: the manager also loads this file when the panel
  * activates or deactivates the extension, because the lifecycle hooks live here.
