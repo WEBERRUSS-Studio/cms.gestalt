@@ -11,7 +11,7 @@ use PHPUnit\Framework\TestCase;
  * The plugins this repository ships carry the discipline its own rule asks for
  * (weberruss.studio board row C38, measured 2026-10-31).
  *
- * Why the rule needed a door: `.agents/rules/plugins.md` requires a README and a
+ * Why the rule needed a door: `.agents/rules/extensions.md` requires a README and a
  * changelog per plugin, and states that a `version` bump and the changelog line
  * belong in the same commit as the change (`301f64b`, 2026-10-25). The next
  * change to a bundled plugin, one day later, ignored both: `357f2fc` (2026-10-26,
@@ -53,7 +53,7 @@ final class BundledPluginManifestTest extends TestCase
             self::assertFileExists(
                 $dir . '/' . $file,
                 'plugins/' . basename($dir) . ' ships without ' . $file
-                    . ' - .agents/rules/plugins.md: "Doku ist Teil des Plugins"'
+                    . ' - .agents/rules/extensions.md: "Doku ist Teil der Extension"'
                     . ' (README with the summary the panel card shows, plus the changelog)'
             );
         }
@@ -86,7 +86,7 @@ final class BundledPluginManifestTest extends TestCase
             'plugins/' . $slug . ': plugin.json says ' . $manifest['version']
                 . ' but its changelog has already released ' . $released
                 . ' - the version field is what a consuming project reads to know whether its copy'
-                . ' holds the fix, so bump it in the same commit as the change (.agents/rules/plugins.md)'
+                . ' holds the fix, so bump it in the same commit as the change (.agents/rules/extensions.md)'
         );
     }
 

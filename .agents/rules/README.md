@@ -42,3 +42,15 @@ Die zuvor in `AGENTS.md` referenzierte `.pi/rules/*`-Menge (19 Dateien) existier
 | Naming & File-Structure, Robustness & Efficiency, Content & i18n überlappend | zu je 1 Datei konsolidiert |
 
 **Alt → Neu-Mapping:** `10-naming-and-style` + `10-file-structure` → `naming-and-structure.md`; `10-php` → `php.md`; `20-javascript` → `javascript.md`; `40-css-and-ui` → `css.md`; `10-security` → `security.md`; `20-robustness` + `50-efficiency` → `robustness.md`; `10-version-control` → `version-control.md`; `20-changelog` → `changelog.md`; `30-release-process` → `release-process.md`; `40-content-format` + `20-i18n` → `content-and-i18n.md`; `40-debugging` → `debugging.md`; `50-core-separation` → `core-separation.md`; `60-plugins` → `plugins.md`; `30-orchestration` → `agent-orchestration.md`; `00-prime-directive` → unverändert (Invariante).
+
+## Revision 2026-12-04 (Drei-Säulen-Vokabular, Decision 0031)
+
+`project.md` beschreibt Core/Modules/Extensions; der Code nannte die Extensions-Ebene durchgängig "Plugins". Decision [0031](../decisions/0031-name-the-layers-core-modules-extensions.md) setzt das Vokabular fest (harter Bruch, keine Migration — 0.1.0 ist unveröffentlicht, Decision 0023) und löscht die Marketplace-Mechanik statt sie deaktiviert zu lassen (0006, Änderung durch 0031).
+
+| Änderung | Wo |
+| --- | --- |
+| `50-core-separation` neu geschrieben: Drei Ebenen, Infra-Kriterium, Agent-Boundary | `core-separation.md` |
+| `plugins.md` → `extensions.md` (mit Übergangs-Marker: physisch bleibt die Ebene bis PILLAR-03 `plugins/`) | `extensions.md` |
+| Referenzen in `AGENTS.md` und `tests/core/plugins/BundledPluginManifestTest.php` mitgezogen | dort |
+
+**Alt → Neu:** `plugins.md` → `extensions.md`.
