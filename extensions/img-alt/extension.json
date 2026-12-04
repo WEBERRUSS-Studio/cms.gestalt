@@ -1,0 +1,12 @@
+{
+    "name": "Image Alt Text",
+    "slug": "img-alt",
+    "version": "1.0.0",
+    "license": "MIT",
+    "description": "Reference extension: fills empty image alt text from the file name in rendered content, through the content.markdown filter hook. Inert when deactivated.",
+    "author": "WEBERRUSS Studio",
+    "gestalt_min_version": "0.1.0",
+    "hooks": {
+        "content.markdown": "hooks/content-markdown.php"
+    }
+}
