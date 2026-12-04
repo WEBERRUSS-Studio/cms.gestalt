@@ -14,8 +14,8 @@ use PHPUnit\Framework\TestCase;
  *
  *   - content: the specs asserted on demo content a fresh checkout does not have
  *     (fixed by tests/e2e/lib/content.js, proven in the E2E suite);
- *   - plugin activation: plugins/.settings.json of the development checkout
- *     switched on the gate plugin, so every frontend route of the instance
+ *   - extension activation: extensions/.settings.json of the development checkout
+ *     switched on the gate extension, so every frontend route of the instance
  *     answered 401 and "the frontend renders /about" failed.
  *
  * Both are seed decisions, and a seed decision that silently stops holding is
@@ -32,7 +32,7 @@ class E2eSeedTest extends TestCase
     {
         $this->instanceDir = sys_get_temp_dir() . '/gestalt-e2e-seed-' . uniqid();
         mkdir($this->instanceDir . '/site', 0777, true);
-        mkdir($this->instanceDir . '/plugins/password', 0777, true);
+        mkdir($this->instanceDir . '/extensions/password', 0777, true);
 
         // The seed reads the shipped template as its base.
         copy(
@@ -86,13 +86,13 @@ class E2eSeedTest extends TestCase
         $this->assertSame('gestalt E2E', $config['site']['title']);
     }
 
-    public function testSeedRemovesInheritedPluginActivation(): void
+    public function testSeedRemovesInheritedExtensionActivation(): void
     {
         file_put_contents($this->localesFile, json_encode(['en', 'de']));
 
-        // What a development checkout leaves behind: the gate plugin switched on.
+        // What a development checkout leaves behind: the gate extension switched on.
         file_put_contents(
-            $this->instanceDir . '/plugins/.settings.json',
+            $this->instanceDir . '/extensions/.settings.json',
             json_encode(['password' => ['activated' => true, 'activated_at' => '2026-09-29T15:00:00+02:00']])
         );
 
@@ -100,8 +100,8 @@ class E2eSeedTest extends TestCase
         $this->assertSame(0, $result['status'], 'seed stderr: ' . $result['stderr']);
 
         $this->assertFileDoesNotExist(
-            $this->instanceDir . '/plugins/.settings.json',
-            'the instance starts as freshly installed: no plugin is activated'
+            $this->instanceDir . '/extensions/.settings.json',
+            'the instance starts as freshly installed: no extension is activated'
         );
     }
 

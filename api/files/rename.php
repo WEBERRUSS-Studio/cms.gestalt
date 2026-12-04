@@ -12,7 +12,7 @@ use gestalt\Auth;
 use gestalt\Csrf;
 use gestalt\HookNames;
 use gestalt\PathValidator;
-use gestalt\PluginManager;
+use gestalt\ExtensionManager;
 use gestalt\Request;
 use gestalt\Sanitizer;
 
@@ -99,7 +99,7 @@ try {
     // Rename file
     if (rename($oldPath, $newPath)) {
         // Re-key derived artefacts that are stored under the old basename.
-        PluginManager::instance()->dispatchEvent(HookNames::FILE_AFTER_RENAME, [
+        ExtensionManager::instance()->dispatchEvent(HookNames::FILE_AFTER_RENAME, [
             'oldPath' => $oldPath,
             'newPath' => $newPath,
             'oldName' => $safeOldName,

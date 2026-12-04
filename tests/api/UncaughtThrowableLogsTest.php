@@ -14,7 +14,7 @@ use PHPUnit\Framework\TestCase;
  * error_log() **only in its headers_sent() branch**. The normal case is headers
  * NOT sent, so the handler answered and stayed silent. Measured in the
  * weberruss.studio snapshot (docs/audits/2026-10-30-b29-rss-panel-500.md § 3):
- * one plugin settings door answered 500 for eight commits with an empty
+ * one extension settings door answered 500 for eight commits with an empty
  * `.logs/`, and the cause was only reachable by flipping `site.debug` on — a
  * production-no-touch decision, not a debugging step. The error handler and the
  * shutdown handler in the same file already log unconditionally; this handler

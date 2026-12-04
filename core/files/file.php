@@ -194,7 +194,7 @@ class File
     public function delete(): bool
     {
         try {
-            // Give plugins the chance to remove derived artefacts (converted and
+            // Give extensions the chance to remove derived artefacts (converted and
             // resized variants) while the original is still on disk.
             Events::dispatch(HookNames::FILE_BEFORE_DELETE, [
                 'file' => $this,
@@ -307,7 +307,7 @@ class File
         // delegates (e.g. GD without JPEG support: imagepng() present,
         // imagejpeg() missing). Every function this method touches is checked
         // up front - a missing one is a fatal "undefined function" error that
-        // would otherwise abort the whole upload before any plugin hook runs.
+        // would otherwise abort the whole upload before any extension hook runs.
         // When GD is incomplete the thumbnail is skipped; the original file is
         // still stored and served, and derived variants can still be built via
         // a CLI back-end.

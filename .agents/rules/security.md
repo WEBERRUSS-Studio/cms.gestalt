@@ -15,9 +15,9 @@
 | Header | `Headers::security()` (CSP, HSTS, X-Frame-Options, …) |
 | Secrets | `.env`/Tokens nie ins Repo (siehe `SYSTEM.md`) |
 
-## Plugins
+## Extensions
 
-Plugins sind beliebiges PHP mit vollem Server-Zugriff → Trust-Modell, Manifest-Validierung und ZIP-Sicherheit: `../docs/plugin-security.md`. Distribution nur per ZIP-Upload — **kein Marketplace** (Decision 0006).
+Extensions sind beliebiges PHP mit vollem Server-Zugriff → Trust-Modell, Manifest-Validierung und ZIP-Sicherheit: `../docs/extension-security.md`. Distribution nur per ZIP-Upload — **kein Marketplace** (Decision 0006).
 
 **Verifikation:** Security-Layer im Überblick: AGENTS.md §"Security Layers". Historische Audits: `../audits/`.
 

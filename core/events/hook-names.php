@@ -81,32 +81,32 @@ class HookNames
     public const BLUEPRINT_AFTER_PARSE = 'blueprint.afterParse';
 
     // ========================
-    // Plugin
+    // Extension
     // ========================
 
     /**
-     * Dispatched before a plugin is activated.
-     * Data: ['plugin' => Plugin]
+     * Dispatched before a extension is activated.
+     * Data: ['extension' => Extension]
      */
-    public const PLUGIN_BEFORE_ACTIVATE = 'plugin.beforeActivate';
+    public const EXTENSION_BEFORE_ACTIVATE = 'extension.beforeActivate';
 
     /**
-     * Dispatched after a plugin is activated.
-     * Data: ['plugin' => Plugin]
+     * Dispatched after a extension is activated.
+     * Data: ['extension' => Extension]
      */
-    public const PLUGIN_AFTER_ACTIVATE = 'plugin.afterActivate';
+    public const EXTENSION_AFTER_ACTIVATE = 'extension.afterActivate';
 
     /**
-     * Dispatched before a plugin is deactivated.
-     * Data: ['plugin' => Plugin]
+     * Dispatched before a extension is deactivated.
+     * Data: ['extension' => Extension]
      */
-    public const PLUGIN_BEFORE_DEACTIVATE = 'plugin.beforeDeactivate';
+    public const EXTENSION_BEFORE_DEACTIVATE = 'extension.beforeDeactivate';
 
     /**
-     * Dispatched after a plugin is deactivated.
-     * Data: ['plugin' => Plugin]
+     * Dispatched after a extension is deactivated.
+     * Data: ['extension' => Extension]
      */
-    public const PLUGIN_AFTER_DEACTIVATE = 'plugin.afterDeactivate';
+    public const EXTENSION_AFTER_DEACTIVATE = 'extension.afterDeactivate';
 
     // ========================
     // Page
@@ -208,10 +208,10 @@ class HookNames
     // ========================
 
     /**
-     * Dispatched after all plugins are loaded.
+     * Dispatched after all extensions are loaded.
      * Data: null
      */
-    public const CMS_PLUGINS_LOADED = 'cms.plugins_loaded';
+    public const CMS_EXTENSIONS_LOADED = 'cms.extensions_loaded';
 
     /**
      * Dispatched during CMS bootstrap, before request handling.

@@ -11,7 +11,7 @@ declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Csrf;
 use gestalt\HookNames;
-use gestalt\PluginManager;
+use gestalt\ExtensionManager;
 use gestalt\Request;
 
 // Bootstrap gestalt core
@@ -105,7 +105,7 @@ try {
     }
 
     // Derived artefacts stored outside the folder must follow it.
-    PluginManager::instance()->dispatchEvent(HookNames::FILE_FOLDER_RENAMED, [
+    ExtensionManager::instance()->dispatchEvent(HookNames::FILE_FOLDER_RENAMED, [
         'oldPath' => $oldPath,
         'newPath' => $newPath,
     ]);

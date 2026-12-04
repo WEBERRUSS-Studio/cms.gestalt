@@ -174,10 +174,10 @@ class Events
      *
      * Unlike filterApply() — where the first non-null result wins and the
      * rest of the chain is skipped — every listener runs here and a non-null
-     * return replaces the carried value. This is the composition plugins
+     * return replaces the carried value. This is the composition extensions
      * need for page-level rewrites: several of them append to the same HTML
      * (meta tags from one, assets from another), and first-non-null would
-     * silently starve every plugin after the first one that returns. Null
+     * silently starve every extension after the first one that returns. Null
      * still means "no change", so core fallbacks that compare explicitly
      * keep working.
      *
@@ -237,9 +237,9 @@ class Events
     /**
      * Remove a specific listener from an event.
      *
-     * Public API: plugins that register listeners at activation must be
+     * Public API: extensions that register listeners at activation must be
      * able to unregister them at deactivation — otherwise a long-lived
-     * process keeps firing a "deactivated" plugin's code.
+     * process keeps firing a "deactivated" extension's code.
      *
      * @param string $event Event name.
      * @param callable $listener The listener to remove.

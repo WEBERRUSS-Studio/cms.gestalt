@@ -24,7 +24,7 @@ if (!defined('BASE_PATH')) {
 // defect). The document URL always ends in the panel directory, so
 // relative asset/action URLs resolve correctly at any entry path.
 // This block stays only to define BASE_URL for the url() helper, which
-// core/plugin code may still call during the panel request.
+// core/extension code may still call during the panel request.
 $requestUri = explode('?', $_SERVER['REQUEST_URI'] ?? '/panel/')[0];
 $panelBaseUrl = preg_replace('/\/index\.php$/', '', $requestUri);
 $panelBaseUrl = rtrim($panelBaseUrl, '/');
@@ -155,7 +155,7 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
                     <li class="nav-group-label" data-i18n="nav-group-admin">Admin</li>
                     <li><a href="#/blueprints" class="nav-link" data-route="blueprints"><i data-lucide="clipboard-edit" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-blueprints">Blueprints</span></a></li>
                     <li><a href="#/site" class="nav-link" data-route="site"><i data-lucide="cog" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-site-settings">Settings</span></a></li>
-                    <li><a href="#/plugins" class="nav-link" data-route="plugins"><i data-lucide="package" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-plugins">Plugins</span></a></li>
+                    <li><a href="#/extensions" class="nav-link" data-route="extensions"><i data-lucide="package" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-extensions">Extensions</span></a></li>
                     <li><a href="#/updates" class="nav-link" data-route="updates"><i data-lucide="refresh-cw" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-updates">Updates</span></a></li>
                     <li><a href="#/users" class="nav-link" data-route="users"><i data-lucide="users" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-users">Users</span></a></li>
                     <li><a href="#/api-tokens" class="nav-link" data-route="api-tokens"><i data-lucide="key-round" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-api-tokens">API Tokens</span></a></li>

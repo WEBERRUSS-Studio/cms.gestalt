@@ -20,7 +20,7 @@ const { PANEL_ROLES } = require("../lib/users");
 
 /** Which sidebar entries each role may see. */
 const NAV_MATRIX = {
-	admin: ["pages", "collections", "files", "trash", "blueprints", "site", "plugins", "users", "api-tokens"],
+	admin: ["pages", "collections", "files", "trash", "blueprints", "site", "extensions", "users", "api-tokens"],
 	redakteur: ["pages", "collections", "files", "trash"],
 	autor: ["pages", "collections"],
 	mitarbeiter: ["pages", "collections"],
@@ -35,7 +35,7 @@ const ROUTE_MATRIX = [
 	{ route: "#/files", permission: "file.view", allowed: ["admin", "redakteur", "autor", "mitarbeiter"] },
 ];
 
-const ADMIN_ONLY_LINKS = ["blueprints", "site", "users", "api-tokens", "plugins"];
+const ADMIN_ONLY_LINKS = ["blueprints", "site", "users", "api-tokens", "extensions"];
 
 for (const role of PANEL_ROLES) {
 	test.describe(`Role ${role}`, () => {
