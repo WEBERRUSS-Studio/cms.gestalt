@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace gestalt\tests\core\extensions;
 
+use gestalt\Application;
 use gestalt\Extension;
 use gestalt\ExtensionManager;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
+use ReflectionProperty;
 
 /**
  * Extension-Vertrauen (Audit SEC-3).
@@ -21,14 +23,19 @@ class ExtensionTrustTest extends TestCase
 {
     private string $extensionsDir = '';
 
+    /** @var array<string, mixed> */
+    private array $savedAppConfig = [];
+
     protected function setUp(): void
     {
+        $this->savedAppConfig = $this->appConfig();
         $this->extensionsDir = sys_get_temp_dir() . '/gestalt-extension-trust-' . uniqid();
         mkdir($this->extensionsDir, 0777, true);
     }
 
     protected function tearDown(): void
     {
+        $this->setAppConfig($this->savedAppConfig);
         $this->removeDir($this->extensionsDir);
     }
 
@@ -46,19 +53,37 @@ class ExtensionTrustTest extends TestCase
         $this->assertSame('unverified', $extension->toArray()['trust_level']);
     }
 
-    public function testBundledExtensionIsVerified(): void
+    public function testVerifiedListComesFromConfig(): void
     {
+        // Decision 0031 §2: the bundled default is the one tracked config
+        // list (site/config.example.php) — never a core constant.
+        $this->withVerifiedConfig(['hello-world']);
         $this->writeExtension('hello-world', []);
 
         $extension = $this->manager()->discover()['hello-world'] ?? null;
 
         $this->assertNotNull($extension);
-        $this->assertTrue($extension->isVerified(), 'extensions shipping with the release are trusted');
+        $this->assertTrue($extension->isVerified(), 'the configured slug is trusted');
         $this->assertContains('hello-world', $this->manager()->verifiedSlugs());
+    }
+
+    public function testNothingIsVerifiedWithoutConfig(): void
+    {
+        // Core names no extension: an installation that has not configured
+        // the list trusts nothing — the safe direction for a trust flag.
+        $this->writeExtension('hello-world', []);
+
+        $extension = $this->manager()->discover()['hello-world'] ?? null;
+
+        $this->assertNotNull($extension);
+        $this->assertFalse($extension->isVerified());
+        $this->assertSame('unverified', $extension->toArray()['trust_level']);
+        $this->assertSame([], $this->manager()->verifiedSlugs());
     }
 
     public function testUnverifiedExtensionsAreListed(): void
     {
+        $this->withVerifiedConfig(['hello-world']);
         $this->writeExtension('evil-extension', ['verified' => true]);
         $this->writeExtension('hello-world', []);
 
@@ -115,18 +140,50 @@ class ExtensionTrustTest extends TestCase
 
     public function testVerifiedSlugsIgnoresMalformedConfig(): void
     {
-        $slugs = $this->manager()->verifiedSlugs();
+        $this->withVerifiedConfig('not-an-array');
+        $this->assertSame([], $this->manager()->verifiedSlugs(), 'a non-array config trusts nothing');
 
-        $this->assertIsArray($slugs);
-        foreach ($slugs as $slug) {
-            $this->assertIsString($slug);
-            $this->assertNotSame('', $slug);
-        }
+        $this->withVerifiedConfig(['ok-slug', '', 42, null]);
+        $this->assertSame(['ok-slug'], $this->manager()->verifiedSlugs(), 'malformed entries are filtered out');
     }
 
     // ========================
     // Helpers
     // ========================
+
+    /**
+     * The application config copy config() reads. It is protected and loaded
+     * once from the scratch site/config.php — reflection is the established
+     * way in this test family (the manager() helper below does the same to
+     * the manager).
+     *
+     * @return array<string, mixed>
+     */
+    private function appConfig(): array
+    {
+        $property = new ReflectionProperty(Application::class, 'config');
+
+        return (array) $property->getValue(app());
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    private function setAppConfig(array $config): void
+    {
+        $property = new ReflectionProperty(Application::class, 'config');
+        $property->setValue(app(), $config);
+    }
+
+    /**
+     * Put the verified list into the config the way site/config.php would.
+     */
+    private function withVerifiedConfig(mixed $value): void
+    {
+        $config = $this->appConfig();
+        $config['extensions']['verified'] = $value;
+        $this->setAppConfig($config);
+    }
 
     /**
      * ExtensionManager on an isolated extensions directory + settings file, so the

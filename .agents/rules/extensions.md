@@ -5,7 +5,7 @@ Erweiterungen der Extensions-Säule (Decision [0031](../decisions/0031-name-the-
 - **Installation: ZIP-Upload** im Panel oder manuelles Kopieren nach `extensions/`. **Kein Marketplace, keine Mechanik dazu** — Decision 0006, geändert durch 0031: die Marketplace-Klassen, Endpoints, Config-Keys und Panel-Views werden gelöscht, nicht deaktiviert. Ein `marketplace_*`-Schalter darf nicht wiederkehren.
 - **Anatomie:** Verzeichnis `extensions/<slug>/` mit:
   - `extension.json` — Manifest (name, slug, version, gestalt_min_version, Hooks …), validiert per `ManifestValidator` (ein Validator für beide Paketarten; die Art entscheidet das vorhandene Manifest: `extension.json` vs `module.json`)
-  - `index.php` — Extension-Klasse (erbt `gestalt\Extension`), Hooks `onActivate()`/`onDeactivate()`
+  - `index.php` — Bootstrap, prozedural (keine Klassen auf Paketebene): Lifecycle-Funktionen `{slug}_activate` / `{slug}_deactivate` / `{slug}_uninstall`, aufgerufen vom generischen Dispatch (`function_exists` auf den abgeleiteten Namen); eigene Bibliotheken namespaaciirt in `lib/` (Muster: `password`)
 - **Grenze der Ebene:** eine Extension liefert Verhalten über Hooks — **kein Datenmodell, keine Blueprints, keine Content-Strukturen** (das ist ein Modul, `core-separation.md`). Eigene Helper-Endpoints nur für Hook-Verhalten (Muster: `password`).
 - **Lifecycle:** Discovery (Scan von `extensions/`) → Aktivierung/Deaktivierung (pro User) → Hooks via Event-Bus; Hook-Funktionen `{slug}_{hook}`.
 - **Sicherheit:** ZIP-Validierung vor Extraktion; Trust-Modell: `../docs/extension-security.md` (Dokument folgt der Umbenennung mit PILLAR-03).
