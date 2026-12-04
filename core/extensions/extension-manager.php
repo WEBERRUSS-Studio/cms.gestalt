@@ -13,14 +13,6 @@ namespace gestalt;
 class ExtensionManager
 {
     /**
-     * Extensions that ship with this CMS release and are therefore trusted
-     * by default. Extend per site with `extensions.verified` in site/config.php.
-     *
-     * @var list<string>
-     */
-    private const BUNDLED_VERIFIED = ['hello-world'];
-
-    /**
      * Singleton instance.
      *
      * @var self|null
@@ -168,15 +160,18 @@ class ExtensionManager
     /**
      * Server-side allowlist of trusted extensions.
      *
-     * Defaults to the extensions that ship with this CMS release; a site can
-     * extend or replace it in site/config.php (`extensions.verified`). There is
-     * deliberately no path from a extension's own extension.json to this list.
+     * The list is one tracked config value (`extensions.verified` in
+     * site/config.php; the release's bundled slugs are documented in
+     * site/config.example.php). Core names no extension slug — not even as a
+     * default (decision 0031 §2, the one-tracked-list pattern of decision
+     * 0021). There is deliberately no path from a extension's own
+     * extension.json to this list.
      *
      * @return list<string>
      */
     public function verifiedSlugs(): array
     {
-        $configured = config('extensions.verified', self::BUNDLED_VERIFIED);
+        $configured = config('extensions.verified', []);
 
         return array_values(array_filter(
             is_array($configured) ? $configured : [],

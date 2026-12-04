@@ -82,8 +82,9 @@ class Extension
 
     /**
      * Whether the extension is verified — i.e. listed in the server-side
-     * allowlist (config `extensions.verified`, default: the extensions that ship
-     * with this release). A extension's own manifest has no say here.
+     * allowlist (config `extensions.verified`; empty by default — the release's
+     * bundled slugs are that config list, never a core constant, decision
+     * 0031 §2). A extension's own manifest has no say here.
      *
      * @var bool
      */
@@ -382,10 +383,10 @@ class Extension
      * Hook-function prefix: the slug with dashes turned into underscores.
      *
      * PHP function names cannot contain dashes, and kebab-case is the slug
-     * convention — "hello-world" namespaces its lifecycle hooks as
-     * hello_world_*. Deriving the name from the raw slug produced an invalid
-     * identifier ("hello-world_activate"), function_exists() answered false,
-     * and every dashed-slug extension's lifecycle hook was silently skipped.
+     * convention — a dashed slug such as hello-world namespaces its
+     * lifecycle hooks as hello_world_*. Deriving the name from the raw slug
+     * produced an invalid identifier, function_exists() answered false, and
+     * every dashed-slug extension's lifecycle hook was silently skipped.
      */
     private function hookPrefix(): string
     {
