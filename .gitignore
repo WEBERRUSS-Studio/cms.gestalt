@@ -82,10 +82,10 @@ docker-compose.override.yml
 .pi/
 .pi-lens/
 
-# Per-install plugin state (activation flags, per-user overrides) — never commit
-plugins/.settings.json
+# Per-install extension state (activation flags, per-user overrides) — never commit
+extensions/.settings.json
 .data/
-plugins/*/runtime/
+extensions/*/runtime/
 
 # Test artifacts
 .phpunit.result.cache

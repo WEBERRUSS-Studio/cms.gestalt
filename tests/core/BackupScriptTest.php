@@ -38,9 +38,9 @@ final class BackupScriptTest extends TestCase
         mkdir($this->dir . '/app/content/.cache', 0755, true);
         mkdir($this->dir . '/app/uploads', 0755, true);
         mkdir($this->dir . '/app/site', 0755, true);
-        mkdir($this->dir . '/app/plugins/open-weather/runtime', 0755, true);
-        mkdir($this->dir . '/app/plugins/password/runtime', 0755, true);
-        mkdir($this->dir . '/app/plugins/server-stats/runtime', 0755, true);
+        mkdir($this->dir . '/app/extensions/open-weather/runtime', 0755, true);
+        mkdir($this->dir . '/app/extensions/password/runtime', 0755, true);
+        mkdir($this->dir . '/app/extensions/server-stats/runtime', 0755, true);
 
         // A real page, a transient edit lock, and a derived cache file.
         file_put_contents($this->dir . '/app/content/collections/news/ambient-noise.md', "---\ntitle: Ambient Noise\n---\n");
@@ -50,13 +50,13 @@ final class BackupScriptTest extends TestCase
         file_put_contents($this->dir . '/app/site/config.php', "<?php\nreturn [];\n");
 
         // The live state version control deliberately does not carry. In a real install
-        // these hold the admin password, which plugins are activated, the weather API key
+        // these hold the admin password, which extensions are activated, the weather API key
         // and the password gate's argon2id hash.
         file_put_contents($this->dir . '/app/.env', "CMS_ADMIN_PASSWORD=fixture\n");
-        file_put_contents($this->dir . '/app/plugins/.settings.json', '{"image-variants":{"activated":true}}');
-        file_put_contents($this->dir . '/app/plugins/open-weather/config.json', '{"api_key":"fixture-key"}');
-        file_put_contents($this->dir . '/app/plugins/password/runtime/config.json', '{"password_hash":"argon2id-fixture"}');
-        file_put_contents($this->dir . '/app/plugins/server-stats/runtime/feed.json', '{"cached":true}');
+        file_put_contents($this->dir . '/app/extensions/.settings.json', '{"image-variants":{"activated":true}}');
+        file_put_contents($this->dir . '/app/extensions/open-weather/config.json', '{"api_key":"fixture-key"}');
+        file_put_contents($this->dir . '/app/extensions/password/runtime/config.json', '{"password_hash":"argon2id-fixture"}');
+        file_put_contents($this->dir . '/app/extensions/server-stats/runtime/feed.json', '{"cached":true}');
 
         copy(BASE_PATH . '/bin/backup.sh', $this->dir . '/app/bin/backup.sh');
     }
@@ -138,14 +138,14 @@ final class BackupScriptTest extends TestCase
         }
     }
 
-    /** A plugin config is state. A plugin runtime cache is not. */
-    public function testPluginRuntimeCachesStayOutOfTheArchive(): void
+    /** A extension config is state. A extension runtime cache is not. */
+    public function testExtensionRuntimeCachesStayOutOfTheArchive(): void
     {
         $listing = $this->runBackupAndList();
 
         $caches = array_values(array_filter(
             $listing,
-            static fn (string $p): bool => str_starts_with($p, 'plugins/') && str_contains($p, '/runtime/') && !str_ends_with($p, 'runtime/config.json')
+            static fn (string $p): bool => str_starts_with($p, 'extensions/') && str_contains($p, '/runtime/') && !str_ends_with($p, 'runtime/config.json')
         ));
         $this->assertSame([], $caches, 'runtime caches must not be in a backup of the site state: ' . implode(', ', $caches));
     }
@@ -284,9 +284,9 @@ final class BackupScriptTest extends TestCase
     {
         return [
             '.env',
-            'plugins/.settings.json',
-            'plugins/open-weather/config.json',
-            'plugins/password/runtime/config.json',
+            'extensions/.settings.json',
+            'extensions/open-weather/config.json',
+            'extensions/password/runtime/config.json',
         ];
     }
 

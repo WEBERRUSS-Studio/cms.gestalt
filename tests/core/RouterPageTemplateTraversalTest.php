@@ -27,7 +27,7 @@ use gestalt\tests\TestCase;
  *   GESTALT_VERSION defined after include: true (0.1.0)
  *
  * i.e. the include really ran. `../../vendor/autoload` and
- * `../../plugins/password/login` pass the same gate. A `php://filter` wrapper
+ * `../../extensions/password/login` pass the same gate. A `php://filter` wrapper
  * does NOT (file_exists() is false for stream paths), so nothing here claims a
  * source-read primitive.
  *

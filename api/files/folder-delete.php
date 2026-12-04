@@ -15,7 +15,7 @@ use gestalt\Auth;
 use gestalt\Csrf;
 use gestalt\HookNames;
 use gestalt\PathValidator;
-use gestalt\PluginManager;
+use gestalt\ExtensionManager;
 use gestalt\Request;
 
 // Bootstrap gestalt core
@@ -108,7 +108,7 @@ try {
     }
 
     // Derived artefacts of the deleted files live outside the folder tree.
-    PluginManager::instance()->dispatchEvent(HookNames::FILE_FOLDER_DELETED, [
+    ExtensionManager::instance()->dispatchEvent(HookNames::FILE_FOLDER_DELETED, [
         'path' => $folderPath,
     ]);
 

@@ -202,7 +202,7 @@ require_once BASE_PATH . '/core/autoloader.php';
 require_once BASE_PATH . '/core/helpers.php';
 
 // The CMS version is a load-time constant in production (index.php, api/bootstrap.php),
-// and Plugin::isCompatible() carries a fallback branch for the case where it is not
+// and Extension::isCompatible() carries a fallback branch for the case where it is not
 // defined. Defining it here puts the whole suite on the production path. Measured
 // 2026-11-26: without this, the compatibility gate ran only inside the one test that
 // required core/version.php for itself — so a fixture whose gestalt_min_version

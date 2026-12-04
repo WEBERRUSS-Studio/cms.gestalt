@@ -17,7 +17,7 @@ use gestalt\Events;
 use gestalt\File;
 use gestalt\HookNames;
 use gestalt\JsonResponse;
-use gestalt\PluginManager;
+use gestalt\ExtensionManager;
 use gestalt\RateLimiter;
 use gestalt\Request;
 use gestalt\Sanitizer;
@@ -183,9 +183,9 @@ if (move_uploaded_file($file['tmp_name'], $uploadDir . '/' . $newFilename)) {
         $fileObj->generateThumbnail();
     }
 
-    // Let plugins build derived artefacts (e.g. responsive WebP variants) from
+    // Let extensions build derived artefacts (e.g. responsive WebP variants) from
     // the untouched original. A failing listener is contained in Events.
-    PluginManager::instance()->dispatchEvent(HookNames::FILE_AFTER_UPLOAD, [
+    ExtensionManager::instance()->dispatchEvent(HookNames::FILE_AFTER_UPLOAD, [
         'file' => $fileObj,
         'originalName' => $file['name'],
     ]);

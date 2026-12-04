@@ -19,8 +19,8 @@ use gestalt\Log;
 use gestalt\Page;
 use gestalt\PageList;
 use gestalt\PathValidator;
-use gestalt\Plugin;
-use gestalt\PluginManager;
+use gestalt\Extension;
+use gestalt\ExtensionManager;
 use gestalt\RateLimiter;
 use gestalt\Request;
 use gestalt\Response;
@@ -101,7 +101,7 @@ require_once BASE_PATH . '/core/version.php';
 require_once BASE_PATH . '/core/helpers.php';
 
 // Every core API endpoint answers the admin panel, so it reads the panel
-// catalog. Plugin endpoints that render front-end markup (a gate login page)
+// catalog. Extension endpoints that render front-end markup (a gate login page)
 // ask for keys that are present in both catalogs.
 \gestalt\Translator::setScope(\gestalt\Translator::SCOPE_PANEL);
 
@@ -186,7 +186,7 @@ $gestaltApiAliases = [
    'ApiToken', 'ApiTokenManager', 'Arr', 'Auth', 'BackupCleanup', 'Cache', 'Collection', 'ConditionEvaluator', 'Content', 'Csrf',
    'Entry', 'EntryList', 'Events', 'Field', 'FieldGroupRegistry', 'FieldRegistry', 'File', 'FileUtil', 'FileUsage',
    'Headers', 'HookNames', 'Html', 'JsonResponse', 'Locale', 'Log', 'Page', 'PageList',
-   'PathValidator', 'Plugin', 'PluginManager', 'Preview', 'RateLimiter', 'Request',
+   'PathValidator', 'Extension', 'ExtensionManager', 'Preview', 'RateLimiter', 'Request',
    'Response', 'ResponseType', 'Revision', 'Router', 'Sanitizer', 'Search', 'SearchResults',
    'Site', 'Str', 'TrashedEntry', 'Updater', 'Validator',
 ];
@@ -208,11 +208,11 @@ foreach ($gestaltApiAliases as $alias) {
    }
 }
 
-// Plugin Platform lives in gestalt\plugins namespace — alias manually
-if (!class_exists('PluginPlatform', false)) {
-    class_exists('gestalt\\plugins\\PluginPlatform', true);
-    if (class_exists('gestalt\\plugins\\PluginPlatform')) {
-        class_alias('gestalt\\plugins\\PluginPlatform', 'PluginPlatform');
+// Extension Platform lives in gestalt\extensions namespace — alias manually
+if (!class_exists('ExtensionPlatform', false)) {
+    class_exists('gestalt\\extensions\\ExtensionPlatform', true);
+    if (class_exists('gestalt\\extensions\\ExtensionPlatform')) {
+        class_alias('gestalt\\extensions\\ExtensionPlatform', 'ExtensionPlatform');
     }
 }
 unset($gestaltApiAliases, $alias);

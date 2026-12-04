@@ -1,0 +1,13 @@
+{
+    "name": "Password Gate",
+    "slug": "password",
+    "version": "0.2.0",
+    "license": "MIT",
+    "description": "Protects every public page behind a single shared password. The gate runs before routing: until a visitor passes it, all frontend pages answer 401 with a challenge form. Panel and API are deliberately NOT gated — they have their own logins, so the gate can always be switched off again.",
+    "author": "WEBERRUSS Studio",
+    "website": "https://weberruss.studio",
+    "gestalt_min_version": "0.1.0",
+    "activation_hook": "activate",
+    "deactivation_hook": "deactivate",
+    "uninstall_hook": "uninstall"
+}

@@ -2,7 +2,7 @@
 
 Playwright suite that drives the **running** panel through the scenarios an
 editor actually performs — sign-in, pages, entries, files, collections and
-blueprints, users and tokens, plugins and updates, search and presentation,
+blueprints, users and tokens, extensions and updates, search and presentation,
 role boundaries, and the security cases (CSRF, escaping, traversal, rate
 limiting).
 

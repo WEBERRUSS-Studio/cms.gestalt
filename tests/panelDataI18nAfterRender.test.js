@@ -15,7 +15,7 @@
  *   #/blueprints     1       0
  *   #/site           1       0
  *   #/users          1       0
- *   #/plugins        1       0
+ *   #/extensions        1       0
  *   total           11       0
  *
  * Two of those were genuinely untranslated text ("Recent Activity", "Trash is

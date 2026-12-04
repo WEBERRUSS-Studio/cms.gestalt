@@ -13,8 +13,8 @@ use PHPUnit\Framework\TestCase;
  *
  * The failure this pins is not a missed file — it is a live installation whose
  * own state is replaced by the build host's. Measured 2026-11-26: the first
- * 0.1.0 artifact carried plugins/password/runtime/config.json (the frontend
- * gate's password_hash) and plugins/.settings.json, because the build copied
+ * 0.1.0 artifact carried extensions/password/runtime/config.json (the frontend
+ * gate's password_hash) and extensions/.settings.json, because the build copied
  * directories off the filesystem instead of asking git. Had that artifact been
  * published, every install that updated would have swapped its gate credential
  * for the build machine's, with the manifest signature and the package hash both
@@ -44,8 +44,8 @@ class UpdaterUserOwnedTest extends TestCase
             'runtime cache' => ['.cache/entry_cases.cache'],
             'log files' => ['.logs/2026-11.log'],
             'rate limit state' => ['core/cache/rate_limits/.cleanup'],
-            'plugin activation state' => ['plugins/.settings.json'],
-            'plugin runtime config' => ['plugins/password/runtime/config.json'],
+            'extension activation state' => ['extensions/.settings.json'],
+            'extension runtime config' => ['extensions/password/runtime/config.json'],
             // the same path written by a Windows-side packer: the predicate
             // normalizes separators before it compares
             'backslash separators' => ['site\\config.php'],
@@ -62,15 +62,15 @@ class UpdaterUserOwnedTest extends TestCase
     {
         return [
             'frontend entry' => ['index.php'],
-            'core class' => ['core/plugins/plugin.php'],
+            'core class' => ['core/extensions/extension.php'],
             'panel script' => ['panel/js/app.js'],
             'site template' => ['site/templates/home.php'],
             // the example config ships and updates; only the live one is protected
             'example site config' => ['site/config.example.php'],
-            // the tracked default of the gate plugin must update — only its
+            // the tracked default of the gate extension must update — only its
             // runtime/ override is the installation's
-            'bundled plugin default config' => ['plugins/password/config.json'],
-            'bundled plugin manifest' => ['plugins/hello-world/plugin.json'],
+            'bundled extension default config' => ['extensions/password/config.json'],
+            'bundled extension manifest' => ['extensions/hello-world/extension.json'],
             'uploads guard file' => ['uploads/.htaccess'],
         ];
     }

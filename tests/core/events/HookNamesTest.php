@@ -72,27 +72,27 @@ class HookNamesTest extends TestCase
     }
 
     // ========================
-    // Plugin Hooks
+    // Extension Hooks
     // ========================
 
-    public function testPluginBeforeActivateHook(): void
+    public function testExtensionBeforeActivateHook(): void
     {
-        $this->assertSame('plugin.beforeActivate', HookNames::PLUGIN_BEFORE_ACTIVATE);
+        $this->assertSame('extension.beforeActivate', HookNames::EXTENSION_BEFORE_ACTIVATE);
     }
 
-    public function testPluginAfterActivateHook(): void
+    public function testExtensionAfterActivateHook(): void
     {
-        $this->assertSame('plugin.afterActivate', HookNames::PLUGIN_AFTER_ACTIVATE);
+        $this->assertSame('extension.afterActivate', HookNames::EXTENSION_AFTER_ACTIVATE);
     }
 
-    public function testPluginBeforeDeactivateHook(): void
+    public function testExtensionBeforeDeactivateHook(): void
     {
-        $this->assertSame('plugin.beforeDeactivate', HookNames::PLUGIN_BEFORE_DEACTIVATE);
+        $this->assertSame('extension.beforeDeactivate', HookNames::EXTENSION_BEFORE_DEACTIVATE);
     }
 
-    public function testPluginAfterDeactivateHook(): void
+    public function testExtensionAfterDeactivateHook(): void
     {
-        $this->assertSame('plugin.afterDeactivate', HookNames::PLUGIN_AFTER_DEACTIVATE);
+        $this->assertSame('extension.afterDeactivate', HookNames::EXTENSION_AFTER_DEACTIVATE);
     }
 
     // ========================
@@ -127,9 +127,9 @@ class HookNamesTest extends TestCase
     // CMS Hooks
     // ========================
 
-    public function testCmsPluginsLoadedHook(): void
+    public function testCmsExtensionsLoadedHook(): void
     {
-        $this->assertSame('cms.plugins_loaded', HookNames::CMS_PLUGINS_LOADED);
+        $this->assertSame('cms.extensions_loaded', HookNames::CMS_EXTENSIONS_LOADED);
     }
 
     public function testCmsBootstrapHook(): void
@@ -171,8 +171,8 @@ class HookNamesTest extends TestCase
         $this->assertArrayHasKey('ENTRY_BEFORE_SAVE', $all);
         $this->assertArrayHasKey('ENTRY_AFTER_SAVE', $all);
         $this->assertArrayHasKey('BLUEPRINT_FIELD_TYPE_REGISTER', $all);
-        $this->assertArrayHasKey('PLUGIN_AFTER_ACTIVATE', $all);
-        $this->assertArrayHasKey('CMS_PLUGINS_LOADED', $all);
+        $this->assertArrayHasKey('EXTENSION_AFTER_ACTIVATE', $all);
+        $this->assertArrayHasKey('CMS_EXTENSIONS_LOADED', $all);
         $this->assertArrayHasKey('API_TOKEN_CREATED', $all);
         $this->assertArrayHasKey('API_TOKEN_REVOKED', $all);
         $this->assertArrayHasKey('API_TOKEN_ROTATED', $all);
@@ -190,7 +190,7 @@ class HookNamesTest extends TestCase
         $all = HookNames::all();
         // 20 base hooks + 3 API token hooks + 6 added for the file lifecycle
         // (upload, delete, rename, folder rename/delete) and the two content
-        // output filters (rendered Markdown, rendered page) that plugins extend
+        // output filters (rendered Markdown, rendered page) that extensions extend
         // without the core knowing who is listening.
         $this->assertCount(29, $all);
     }

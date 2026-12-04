@@ -4,14 +4,14 @@
  * A CSRF token in this CMS is single-use: Csrf::validate() deletes the token that
  * validated (core/security/csrf.php), so the second write from one page render
  * answers 419 unless the page takes the token that answer handed out. Measured in
- * the weberruss.studio snapshot (board row B27): nine plugin settings doors had each
+ * the weberruss.studio snapshot (board row B27): nine extension settings doors had each
  * re-implemented that recovery, and the panel's own api client carried it a third
  * time. This module is the client half of one contract; the endpoint half is
  * Csrf::require(), which answers every write with the next token in X-CSRF-Token.
  *
  * The token lives in the page's meta[name="csrf-token"] tag - the same tag api.js
- * reads and writes - so the SPA and an embedded plugin fragment can never hold two
- * different tokens. A standalone plugin settings page renders that meta tag itself.
+ * reads and writes - so the SPA and an embedded extension fragment can never hold two
+ * different tokens. A standalone extension settings page renders that meta tag itself.
  */
 (function () {
 	function metaTag() {
@@ -44,7 +44,7 @@
 		const form = fields instanceof FormData ? fields : new FormData();
 		if (!(fields instanceof FormData)) {
 			// shortcut: scalar values only - a nested object would arrive as
-			// "[object Object]". A plugin settings form posts scalars; if a door ever
+			// "[object Object]". A extension settings form posts scalars; if a door ever
 			// needs structure, it posts a FormData it built itself (api.js E32 pattern).
 			Object.entries(fields || {}).forEach(([key, value]) => form.append(key, value));
 		}

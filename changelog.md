@@ -14,7 +14,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - Public source publication: a filtered `published` branch of the same repository carries the GitHub history, with one allowlist deciding what is public in the install ZIP and in the repository, a content gate for the whole history, and a push guard that refuses private paths anywhere but the private forge. The build, gate and publication scripts live in the development repository (`bin/`); the boundary they enforce is public as tests — `tests/core/PublishPathsTest.php`, `tests/core/PublishScanTest.php` and `tests/core/ReleaseArtifactTest.php`.
 - Flat-file CMS with Markdown and YAML content, pages, collections, blueprints, revisions, and media management.
 - Vanilla JS admin panel and REST API with session-based authentication.
-- Plugin system with ZIP uploads (no marketplace).
+- Extension system with ZIP uploads (no marketplace).
 - Security layer: CSRF, rate limiting, CSP headers, path validation, and input sanitization.
 
 ### Changed

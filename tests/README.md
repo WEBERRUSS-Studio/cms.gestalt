@@ -84,7 +84,7 @@ after every test.
 - Production code resolves the config through `site_config_file()`
   (`core/helpers.php`) or `Auth::configFile()` — never a hand-built
   `SITE_DIR`/`BASE_PATH`/`__DIR__` path. `SiteConfigIsolationTest` scans `api/`,
-  `core/`, `panel/`, `plugins/`, `site/` and `index.php` and fails on any other
+  `core/`, `panel/`, `extensions/`, `site/` and `index.php` and fails on any other
   file; a hardcoded path silently bypasses the scratch copy.
 - `tests/bootstrap.php` still snapshots the real `site/config.php` as a last-line
   guard, but it never restores a **test artifact** (marker `gestalt test config`):
@@ -176,7 +176,7 @@ npm run test:php  # = php vendor/bin/phpunit
 
 The admin panel is also covered by browser-level scenarios in
 [`tests/e2e/`](e2e/README.md) — sign-in and password change, pages, entries,
-files, collections and blueprints, users and API tokens, plugins and updates,
+files, collections and blueprints, users and API tokens, extensions and updates,
 search and presentation, role boundaries, and the security cases.
 
 ```bash
