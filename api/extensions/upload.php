@@ -3,7 +3,7 @@
 declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Csrf;
-use gestalt\extensions\ExtensionPlatform;
+use gestalt\extensions\ExtensionInstaller;
 use gestalt\RateLimiter;
 use gestalt\Request;
 use gestalt\Response;
@@ -20,14 +20,14 @@ use gestalt\Response;
  * Two defects fixed 2026-11-28 (security audit, finding 8):
  *  - the CSRF call had no argument and its result was thrown away, so the gate
  *    that protects every other mutation was, here, a no-op.
- *  - the platform class it instantiated does not exist in this codebase, so the
- *    endpoint threw a fatal error before installing anything — the panel's
- *    upload button could never work. The platform class is
- *    gestalt\extensions\ExtensionPlatform, the one api/extensions/install.php uses.
+ *  - the class it instantiated did not exist in this codebase, so the endpoint
+ *    threw a fatal error before installing anything. The installer is
+ *    gestalt\extensions\ExtensionInstaller — the local ZIP pipeline that
+ *    decision 0031 §5 kept when the marketplace half was deleted.
  */
 
-// Installation writes code into the document root: same budget as the
-// marketplace install endpoint (api/extensions/install.php).
+// Installation writes code into the document root: the tightest budget in the
+// API (decision 0006 — ZIP upload is the one install path).
 define('EXTENSION_UPLOAD_MAX_ATTEMPTS', 5);
 define('EXTENSION_UPLOAD_WINDOW', 900);
 
@@ -96,8 +96,8 @@ if (!is_uploaded_file((string) ($file['tmp_name'] ?? ''))) {
     exit;
 }
 
-$platform = new ExtensionPlatform();
-$result = $platform->installFromZip((string) $file['tmp_name']);
+$installer = new ExtensionInstaller();
+$result = $installer->installFromZip((string) $file['tmp_name']);
 
 // Application-level rejections (bad archive, oversized package, manifest
 // invalid) stay 200 with success=false: panel/js/components/extensions.js shows

@@ -2,9 +2,9 @@
  * Usage scenario: extensions and updates.
  *
  * Extension installation runs through the ZIP upload only (decision
- * .agents/decisions/0006 — no marketplace is operated). The marketplace endpoint
- * stays in the code but must not answer with a catalogue: it either rejects the
- * call or reports success=false, and the panel must not link to it.
+ * .agents/decisions/0006). The marketplace machinery is deleted outright
+ * (decision 0031 §5 — absence, not a switch): its endpoints answer 404 and the
+ * panel carries no catalogue view — the install path is the upload button.
  */
 
 const { test, expect } = require("../fixtures");
@@ -63,7 +63,7 @@ test.describe("Extensions", () => {
 		).toBe(true);
 	});
 
-	test("the marketplace stays switched off (decision 0006)", async ({
+	test("the panel carries no marketplace view (decision 0031)", async ({
 		page,
 	}) => {
 		await panel.goto(page, "#/extensions");
@@ -75,27 +75,27 @@ test.describe("Extensions", () => {
 		await expect(
 			page.locator('#content-area a[href*="marketplace"]'),
 		).toHaveCount(0);
+		// The install path is the ZIP upload: the header carries its button,
+		// there is no catalogue to browse.
+		await expect(page.locator("#extension-upload-input")).toHaveCount(1);
 	});
 
-	test("the marketplace endpoint stays disabled, per decision 0006", async ({
+	test("the marketplace endpoints are gone, per decision 0031", async ({
 		api,
 	}) => {
-		// cms.gestalt operates no marketplace (.agents/decisions/0006). The
-		// endpoints stay in the code but have to refuse unless an operator turns
-		// them on: they used to answer 200 with a fabricated catalogue
-		// ({"success":true,"extensions":[{"slug":"seo-optimizer",…}]}), which looks
-		// exactly like a store that exists.
-		const res = await api.get("/api/extensions/marketplace.php");
-		expect(res.status, JSON.stringify(res.body)).toBe(503);
-		expect(res.body.success, JSON.stringify(res.body)).toBe(false);
-		expect(res.body, "no catalogue may be handed out").not.toHaveProperty(
-			"extensions",
-		);
-
-		const show = await api.get(
+		// Decision 0031 §5: the marketplace machinery is deleted, not left
+		// disabled — absence is the state that can never need re-enabling. A 404
+		// is the only acceptable answer; the old 503 "not configured" branch was
+		// a switch that had to be re-verified forever.
+		for (const endpoint of [
+			"/api/extensions/marketplace.php",
 			"/api/extensions/marketplace-show.php?slug=seo-optimizer",
-		);
-		expect(show.status, JSON.stringify(show.body)).toBe(503);
+			"/api/extensions/rating.php",
+			"/api/extensions/install.php",
+		]) {
+			const res = await api.get(endpoint);
+			expect(res.status, `${endpoint}: ${JSON.stringify(res.body)}`).toBe(404);
+		}
 	});
 
 	/**

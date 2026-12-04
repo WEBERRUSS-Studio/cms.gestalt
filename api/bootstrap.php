@@ -208,13 +208,6 @@ foreach ($gestaltApiAliases as $alias) {
    }
 }
 
-// Extension Platform lives in gestalt\extensions namespace — alias manually
-if (!class_exists('ExtensionPlatform', false)) {
-    class_exists('gestalt\\extensions\\ExtensionPlatform', true);
-    if (class_exists('gestalt\\extensions\\ExtensionPlatform')) {
-        class_alias('gestalt\\extensions\\ExtensionPlatform', 'ExtensionPlatform');
-    }
-}
 unset($gestaltApiAliases, $alias);
 
 // Apply rate limiting to all API endpoints (unless already handled in the endpoint)

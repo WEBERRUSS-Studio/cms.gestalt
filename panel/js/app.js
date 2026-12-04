@@ -11436,6 +11436,36 @@ ${renderPageDeleteTranslationButton(page)}
 		}
 	};
 
+	// ZIP upload — decision 0006's one install path, wired into the #/extensions
+	// header (router.register("/extensions")). navigate() on the current hash
+	// re-runs the route, so the list shows the new extension after a success.
+	window.handleExtensionUpload = async (event) => {
+		const file = event.target.files[0];
+		if (!file) return;
+		if (!(await showConfirm(i18n.t("extension.upload_confirm", { name: file.name })))) return;
+
+		const formData = new FormData();
+		formData.append("extension", file);
+
+		showLoading();
+		try {
+			const res = await api.request(api.path("/api/extensions/upload.php"), {
+				method: "POST",
+				body: formData,
+			});
+			if (res.success) {
+				showToast(i18n.t("extension.uploaded_installed"), "success");
+			} else {
+				showToast(res.message || i18n.t("extension.upload_failed"), "error");
+			}
+		} catch (err) {
+			showToast(i18n.t("error.occurred_detail", { error: err.message }), "error");
+		} finally {
+			hideLoading();
+			router.navigate("#/extensions");
+		}
+	};
+
 	// =====================
 	// Update Action Functions (global)
 	// =====================
@@ -11709,6 +11739,11 @@ ${renderPageDeleteTranslationButton(page)}
                     <h3>${escapeHtml(i18n.t("extension.count", { count: sorted.length }))}</h3>
                     <span class="text-muted">${escapeHtml(i18n.t("extension.count_active", { count: activeCount }))} · ${escapeHtml(i18n.t("extension.count_inactive", { count: inactiveCount }))}</span>
                     <span class="text-muted">CMS ${escapeHtml(cmsVersion)}</span>
+                    <label class="btn btn-primary btn-sm">
+                        <i data-lucide="upload" width="16" height="16" aria-hidden="true"></i>
+                        <span>${escapeHtml(i18n.t("extension.upload_btn"))}</span>
+                        <input type="file" id="extension-upload-input" accept=".zip" style="display:none;">
+                    </label>
                 </div>
                 <div class="extension-filter-row" role="group">
                     ${filterChip("all", "extension.filter_all_count", sorted.length)}
@@ -11793,6 +11828,11 @@ ${renderPageDeleteTranslationButton(page)}
 			safeRender(contentArea, html);
 			lucide.createIcons();
 			bindExtensionCardToggles();
+			// ZIP upload is the install path (decision 0006): the file input lives
+			// inside the header label; bound here, CSP-safe (no inline handlers).
+			document
+				.getElementById("extension-upload-input")
+				?.addEventListener("change", (e) => window.handleExtensionUpload(e));
 		} catch (err) {
 			contentArea.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_extensions", { error: err.message }))}</div>`;
 		} finally {
@@ -12174,10 +12214,6 @@ ${renderPageDeleteTranslationButton(page)}
 			.toLowerCase()
 			.replace(/[^a-z0-9_-]/g, "-");
 	});
-	// Extensions is defined in components/extensions.js; resolved lazily so script
-	// load order doesn't matter.
-	registerAction("extensionInstall", (slug) => window.Extensions?.installExtension(slug));
-
 	if (document.readyState === "loading") {
 		document.addEventListener("DOMContentLoaded", async () => {
 			await initRoutes();

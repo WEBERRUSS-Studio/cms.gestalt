@@ -38,13 +38,9 @@ if (!RateLimiter::attempt($rateKey, EXTENSION_INDEX_MAX_ATTEMPTS, EXTENSION_INDE
 $manager = ExtensionManager::instance();
 $extensions = $manager->getAll();
 
-use gestalt\extensions\Rating;
-$rater = new Rating();
-
 $data = [];
 foreach ($extensions as $extension) {
     $extensionData = $extension->toArray();
-    $extensionData['user_rating'] = $rater->getRating($extension->slug());
     // A extension may offer a settings page (extensions/<slug>/panel.php, a real
     // file on disk — nginx constraint). The panel renders a link when set.
     $panelFile = dirname(__DIR__, 2) . '/extensions/' . $extension->slug() . '/panel.php';

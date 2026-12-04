@@ -25,7 +25,7 @@ use PHPUnit\Framework\TestCase;
 final class TempFileHardeningTest extends TestCase
 {
     private const TARGETS = [
-        'core/extensions/extension-platform.php',
+        'core/extensions/extension-installer.php',
         'core/extensions/extension-manager.php',
         'core/update/migrator.php',
     ];

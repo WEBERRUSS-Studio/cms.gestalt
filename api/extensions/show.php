@@ -14,7 +14,6 @@ define('EXTENSION_SHOW_MAX_ATTEMPTS', 30);
 define('EXTENSION_SHOW_WINDOW', 900); // 15 minutes in seconds
 
 use gestalt\ExtensionManager;
-use gestalt\extensions\Rating;
 
 require_once __DIR__ . '/../bootstrap.php';
 
@@ -82,10 +81,6 @@ try {
     $data['dependencies_met'] = empty($unmetDependencies);
     $data['unmet_dependencies'] = $unmetDependencies;
     $data['conflicts_found'] = $conflictsFound;
-
-    // Add user rating
-    $rater = new Rating();
-    $data['user_rating'] = $rater->getRating($slug);
 
     echo json_encode([
         'success' => true,
