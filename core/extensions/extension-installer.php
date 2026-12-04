@@ -79,8 +79,11 @@ class ExtensionInstaller
         // Locate extension.json in the extracted contents
         $manifestPath = $this->findManifestInStaging($stagingDir);
         if ($manifestPath === null) {
+            // Decide the refusal before the staging directory is removed —
+            // the module detection scans it.
+            $refusal = $this->missingManifestResult($stagingDir);
             $this->cleanupDirectory($stagingDir);
-            return ['success' => false, 'error' => 'Extension package is missing a valid extension.json manifest.'];
+            return $refusal;
         }
 
         // Validate the extracted manifest
@@ -265,6 +268,64 @@ class ExtensionInstaller
                             $this->flattenDirectory($nestedDir, $dir);
                             return $dir . DIRECTORY_SEPARATOR . 'extension.json';
                         }
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The refusal for a staging directory that holds no extension.json.
+     *
+     * A package whose manifest is module.json is a module, and modules do
+     * not install through the extensions pipeline (decision 0031 §4: "the
+     * runtime refuses a module where an extension is expected"). It gets a
+     * kind-specific error; a package without any manifest keeps the generic
+     * one.
+     *
+     * @return array{success: bool, error: string}
+     */
+    private function missingManifestResult(string $stagingDir): array
+    {
+        if ($this->findModuleManifestInStaging($stagingDir) !== null) {
+            return [
+                'success' => false,
+                'error' => 'Package is a module (module.json) — the extension pipeline installs extension.json packages only.',
+            ];
+        }
+
+        return [
+            'success' => false,
+            'error' => 'Extension package is missing a valid extension.json manifest.',
+        ];
+    }
+
+    /**
+     * Locate module.json inside a staging directory — root first, then one
+     * level deep, like findManifestInStaging(). Detection only: a module
+     * package is refused, never flattened or installed.
+     *
+     * @return string|null Full path to module.json or null.
+     */
+    private function findModuleManifestInStaging(string $dir): ?string
+    {
+        $rootManifest = $dir . DIRECTORY_SEPARATOR . 'module.json';
+        if (is_file($rootManifest)) {
+            return $rootManifest;
+        }
+
+        if (is_dir($dir)) {
+            $entries = scandir($dir);
+            if ($entries !== false) {
+                foreach ($entries as $entry) {
+                    if ($entry === '.' || $entry === '..') {
+                        continue;
+                    }
+                    $nestedManifest = $dir . DIRECTORY_SEPARATOR . $entry . DIRECTORY_SEPARATOR . 'module.json';
+                    if (is_file($nestedManifest)) {
+                        return $nestedManifest;
                     }
                 }
             }
