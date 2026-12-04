@@ -4036,7 +4036,7 @@ select:focus-visible {
 /* ---- CTA (schwarz, copy 640, actions rechts zentriert) ---- */
 .landing section.landing-cta {
 	background: var(--ld-ink);
-	color: var(--ld-ink);
+	color: var(--ld-bg);
 }
 .landing-cta-inner {
 	display: flex;
