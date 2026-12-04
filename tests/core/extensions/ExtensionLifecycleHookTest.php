@@ -133,6 +133,55 @@ final class ExtensionLifecycleHookTest extends \PHPUnit\Framework\TestCase
         $this->assertArrayHasKey('content_hash', $settings[$this->slug]);
     }
 
+    public function testTheLifecycleHookFiresForAKebabCaseSlug(): void
+    {
+        /* Kebab-case is the slug convention — but PHP function names cannot
+           contain dashes. Measured at 3a0ee04: the hook name was derived from the
+           raw slug, so "hello-world" produced "hello-world_activate",
+           function_exists() answered false for the invalid identifier, and the
+           lifecycle hooks of every dashed-slug extension were silently skipped —
+           hello-world's demo listeners never registered, and the panel's
+           activate/deactivate clicks ran no hook at all. */
+        $kebab = 'recorder-kebab-' . substr(md5(uniqid('', true)), 0, 8);
+        $dir = $this->extensionsDir . '/' . $kebab;
+        mkdir($dir, 0777, true);
+
+        file_put_contents($dir . '/extension.json', json_encode([
+            'name' => 'Recorder Kebab',
+            'slug' => $kebab,
+            'version' => '1.0.0',
+            'minimum_cms_version' => '0.1.0',
+        ], JSON_PRETTY_PRINT));
+
+        $underscored = str_replace('-', '_', $kebab);
+        $marker = $this->marker;
+        file_put_contents($dir . '/index.php', "<?php\n"
+            . "function {$underscored}_activate(): void\n"
+            . "{\n"
+            . "    \$now = is_file('{$marker}') ? (json_decode((string) file_get_contents('{$marker}'), true) ?: []) : [];\n"
+            . "    \$now['kebab_activate'] = true;\n"
+            . "    file_put_contents('{$marker}', json_encode(\$now));\n"
+            . "}\n");
+
+        $manager = $this->manager();
+        $manager->discover();
+
+        $this->assertSame(
+            "{$underscored}_activate",
+            (string) $manager->get($kebab)?->activationHook(),
+            'the hook name must namespace a dashed slug as a valid PHP identifier'
+        );
+
+        $result = $manager->activate($kebab);
+        $this->assertTrue($result['success'], $result['message'] ?? '');
+
+        $seen = $this->marker();
+        $this->assertTrue(
+            $seen['kebab_activate'] ?? false,
+            'the activation hook of a dashed-slug extension must actually run'
+        );
+    }
+
     // ── Helpers ────────────────────────────────────────────────────────────
 
     /**

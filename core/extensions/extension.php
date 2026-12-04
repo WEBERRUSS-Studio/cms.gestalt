@@ -351,7 +351,7 @@ class Extension
     public function activationHook(): string
     {
         $hook = $this->manifest['activation_hook'] ?? 'activate';
-        return "{$this->slug}_{$hook}";
+        return $this->hookPrefix() . '_' . $hook;
     }
 
     /**
@@ -363,7 +363,7 @@ class Extension
     public function deactivationHook(): string
     {
         $hook = $this->manifest['deactivation_hook'] ?? 'deactivate';
-        return "{$this->slug}_{$hook}";
+        return $this->hookPrefix() . '_' . $hook;
     }
 
     /**
@@ -375,7 +375,21 @@ class Extension
     public function uninstallHook(): string
     {
         $hook = $this->manifest['uninstall_hook'] ?? 'uninstall';
-        return "{$this->slug}_{$hook}";
+        return $this->hookPrefix() . '_' . $hook;
+    }
+
+    /**
+     * Hook-function prefix: the slug with dashes turned into underscores.
+     *
+     * PHP function names cannot contain dashes, and kebab-case is the slug
+     * convention — "hello-world" namespaces its lifecycle hooks as
+     * hello_world_*. Deriving the name from the raw slug produced an invalid
+     * identifier ("hello-world_activate"), function_exists() answered false,
+     * and every dashed-slug extension's lifecycle hook was silently skipped.
+     */
+    private function hookPrefix(): string
+    {
+        return str_replace('-', '_', $this->slug);
     }
 
     /**

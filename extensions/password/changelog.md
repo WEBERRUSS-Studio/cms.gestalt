@@ -1,5 +1,11 @@
 # Changelog — password
 
+## 0.2.1 — 2026-12-04
+
+- Docblock only: the "slug must stay a single word" note is obsolete — the
+  core now normalizes dashes in lifecycle hook names, so kebab-case slugs fire
+  their hooks like any other. The gate itself is unchanged.
+
 ## 0.2.0 — 2026-12-04
 
 - **Renamed to the extension layer (decision 0031).** The manifest is now
