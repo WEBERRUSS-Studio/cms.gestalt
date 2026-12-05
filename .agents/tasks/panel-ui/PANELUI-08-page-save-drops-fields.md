@@ -1,6 +1,6 @@
 # PANELUI-08: a page save can wipe blueprint fields the form did not submit
 
-> **Priority:** 🔴 High (silent data loss) | **Status:** 🔴 Open — not fixed, not owned by this board
+> **Priority:** 🔴 High (silent data loss) | **Status:** ✅ Fixed — branch `fix/panelui-08-found-while-verifying-a-page`, PR pending
 > **Created:** 2026-11-26 | **Found while:** live-verifying the panel-UI changes on the worktree route
 > **Branch:** `panel-ui` | **Evidence base:** `af9bf24` + the working tree of 2026-11-26
 
@@ -107,3 +107,40 @@ with a subset of POST keys preserves the untouched field's previous value.
 - Re-check `api/entries/update.php` — the comment at `:139` says the two endpoints share the
   blocks rule, so they very likely share this defect too, and the same widget renders both
   editors.
+
+## Outcome (2026-12-05, branch `fix/panelui-08-found-while-verifying-a-page`)
+
+**Option A implemented, both halves, test-first.** The failing tests went red on unfixed
+`main` first (3 PHPUnit failures incl. the structure-string validation rejection, 5 widget
+tests red), green after the fix.
+
+| Change | Where |
+| --- | --- |
+| A field **absent** from the request keeps the value the page already holds (`array_key_exists` over the stored content — explicit empty still clears) | `api/pages/update.php`, collection loop |
+| Structure fields validate as their decoded block list; **storage keeps the JSON string** (`Content::renderFields()` implodes arrays, so decoding for storage would destroy the value) | `api/pages/update.php`, pre-validation pass |
+| The widget decodes a JSON-string value into blocks; garbage falls back to the empty list instead of throwing | `panel/js/app.js`, `case "structure"` |
+
+**Re-check of `api/entries/update.php`: it does not share the defect.** It only puts submitted
+fields into `$data` (its own comment states the contract: `null` = absent = keep), and
+`Entry::save()` merges dirty fields over what is on disk under the C55 write lock. No change.
+
+**One gap stays open, deliberately: the page editor's structure transport.** The widget's
+controls are named `field[index].sub`; `savePage()` posts them as flat FormData keys, which
+neither endpoint folds (only the globals collector `collectGlobalsFormData()` does, client-
+side). So structure fields on the **page** editor can now be seen and are never wiped, but an
+edit made there still does not reach the field — the same transport gap the entries editor
+has outside globals. Closing it means folding `field[idx].sub` keys server-side (or folding
+client-side in `savePage()`); that is a transport decision for all editors, not this bug's
+one-line scope. Recorded here so it is not re-discovered as data loss.
+
+**Verification** (worktree route, `tests/tmp/` fixtures — Decision 0016):
+
+- `php vendor/bin/phpunit tests/api/pages/PageUpdatePreservesAbsentFieldsTest.php` — 3 tests, 16 assertions, OK; red on unfixed `main`
+- `npx jest tests/panelStructureStringValue.test.js` — 5 tests OK; red on unfixed `main`
+- Full suites: `phpunit` 1677 tests / 4921 assertions OK (4 skipped, pre-existing); `npx jest --ci` 28 suites / 383 tests OK
+- Round-trip: the fixture page holds 4 fields; the endpoint run PUTs a subset and the test asserts the untouched `principles_items` JSON is byte-identical after the save
+
+**Not verified in a browser:** the live `/panel/#/pages/…` walk (autosave scenario, screenshot
+light/dark) was not run on the worktree route in this pass — the endpoint child-process harness
+exercises the same production code path, but the designer's visual pass over the page editor
+remains open per this board's verification table.

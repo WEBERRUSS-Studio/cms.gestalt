@@ -46,6 +46,10 @@ class UpdaterUserOwnedTest extends TestCase
             'rate limit state' => ['core/cache/rate_limits/.cleanup'],
             'extension activation state' => ['extensions/.settings.json'],
             'extension runtime config' => ['extensions/password/runtime/config.json'],
+            // PILLAR-06 subtask 3, Decision 0025 in one sentence: an update never
+            // writes an installation's state — into extensions OR into modules.
+            // A module may keep merged runtime config exactly like the gate does.
+            'module runtime config' => ['modules/shop/runtime/config.json'],
             // the same path written by a Windows-side packer: the predicate
             // normalizes separators before it compares
             'backslash separators' => ['site\\config.php'],
@@ -71,6 +75,11 @@ class UpdaterUserOwnedTest extends TestCase
             // runtime/ override is the installation's
             'bundled extension default config' => ['extensions/password/config.json'],
             'bundled extension manifest' => ['extensions/hello-world/extension.json'],
+            // first-party modules ship inside the release (Decision 0025, 0031 § 4),
+            // so their tracked files update like any release file — only a module's
+            // own runtime/ is the installation's
+            'bundled module manifest' => ['modules/shop/module.json'],
+            'bundled module blueprint' => ['modules/shop/content/_config.yml'],
             'uploads guard file' => ['uploads/.htaccess'],
         ];
     }

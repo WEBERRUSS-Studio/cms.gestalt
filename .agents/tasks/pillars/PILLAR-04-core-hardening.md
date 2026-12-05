@@ -29,11 +29,15 @@ git ls-files core | xargs wc -l | sort -rn | head -14
 
 ## Subtasks
 
-- [ ] 1. **Classify before moving.** One table, one row per file in `core/`, marked
+- [x] 1. **Classify before moving.** One table, one row per file in `core/`, marked
       *infrastructure* / *domain* / *split*. The test of "infrastructure" is concrete: it
       would be useful to a system with different content types. `utils/`, `security/`,
       `cache/`, `events/`, `log/`, `i18n/`, `autoloader` mostly pass; the `entries/` and
       `pages/` trees mostly do not.
+      **Landed 2026-12-05:** `.agents/notes/pillar-04-core-classification.md` — 48 infra /
+      15 domain (the content bundle → `modules/content/`) / 1 split (`auth.php`, deferred per
+      0031 § 3). The board's "first slice = the PILLAR-02 pilot module" is already satisfied:
+      shop moved whole in PR #22, so the remaining move wave is the bundle.
 - [ ] 2. **Move in vertical slices, never in one sweep.** One domain per commit, each commit
       leaving the suite green. The first slice is the PILLAR-02 pilot module, not a new one.
 - [ ] 3. **Touch the three wiring points every move needs**, and name them in the commit:
