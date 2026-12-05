@@ -27,7 +27,7 @@ Phase 1 is on `main`: PILLAR-01 (decision `0031`), PILLAR-02 (PR #22, `dc9ae54a`
 
 | Task | State | Notes |
 | --- | --- | --- |
-| PILLAR-04 — Core hardening | 🔵 Open | The big one. Classification table first (one row per `core/` file: infrastructure / domain / split), then vertical slices, one domain per commit, suite green after every commit. First slice = the PILLAR-02 pilot module's domain (`shop`), not a new one. Re-measure the row's file paths first — the row was written at `2e77516`, before the `plugins/` → `extensions/` rename. No behaviour change in a move commit. |
+| PILLAR-04 — Core hardening | 🔵 Open | Classification table **landed** (`.agents/notes/pillar-04-core-classification.md`, 2026-12-05): 48 infra / 15 domain / 1 split; shop already moved in PR #22, so the remaining wave is the content bundle → `modules/content/`. Then vertical slices, one domain per commit, suite green after every commit. Re-measure the row's file paths first — the row was written at `2e77516`, before the `plugins/` → `extensions/` rename. No behaviour change in a move commit. |
 | PILLAR-05 — Boundary as a test | ✅ Landed (PR #26) | `tests/core/CoreBoundaryTest.php` — token_get_all scan, allow-list with expiry, hook-name discipline, red-first proof. Landed 2026-08-09; its allow-list is PILLAR-04's measuring instrument. |
 | PILLAR-06 — Delivery boundary | 🔵 Open | Partially pre-done: `modules/` is already in `bin/publish-p` (release scope). Remaining: extensions in ZIP + public repo, both release tests green. |
 | PILLAR-07 — `api/` ↔ domain overlap | 🔵 Open | Unblocked by the PR #19/#22 merges. Routes must become module-owned with no URL changes (routing constraint: every URL maps to a real `.php` file). |
