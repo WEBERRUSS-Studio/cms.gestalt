@@ -4,20 +4,21 @@ declare(strict_types=1);
 
 namespace gestalt\tests\core\update;
 
+use gestalt\ArtifactVerifier;
 use gestalt\Updater;
 use gestalt\tests\TestCase;
 
 /**
  * Vertrauenskette des Self-Updates.
  *
- * Zwei Invarianten, die das Release-Readiness-Audit 2026-09-09 (Blocker #2)
- * gefordert hat und die dieser Test als Regression absichert:
- *  1. Ausgeliefert ist ein ed25519-Public-Key — damit ist die
- *     Manifest-Verifikation aktiv, ein unsigniertes oder mit einem fremden
- *     Secret Key signiertes Manifest wird abgelehnt.
- *  2. Self-update ist opt-in: ohne `'update' => ['enabled' => true]` in
- *     site/config.php bleibt die Installation unberührt.
- *  3. Secret Keys gehören nicht ins Repository (kein *.key unter BASE_PATH).
+ * Three invariants, carried over from the release-readiness audit 2026-09-09
+ * (Blocker #2) and re-pointed at the release platform by Decision 0032:
+ *  1. An update is applied only against a pinned trust anchor — the shipped
+ *     state has none, so nothing is ever applied until the product publishes.
+ *  2. The retired mechanism stays retired: no static manifest, no manifest key.
+ *  3. Self-update is opt-in: without `'update' => ['enabled' => true]` in
+ *     site/config.php the installation is untouched.
+ *  4. Secret keys never enter the repository (no *.key below BASE_PATH).
  */
 class UpdateTrustChainTest extends TestCase
 {
@@ -43,98 +44,74 @@ class UpdateTrustChainTest extends TestCase
         parent::tearDown();
     }
 
-    public function testShippedPublicKeyIsWellFormed(): void
+    public function testShippedTrustAnchorIsWellFormed(): void
     {
         $this->assertTrue(
-            defined('CMS_UPDATE_PUBLIC_KEY'),
-            'CMS_UPDATE_PUBLIC_KEY must be defined in core/version.php'
+            defined('CMS_UPDATE_TRUSTED_KEYS'),
+            'CMS_UPDATE_TRUSTED_KEYS must be defined in core/version.php'
         );
-        $this->assertNotEmpty(
-            CMS_UPDATE_PUBLIC_KEY,
-            'A null public key switches signature verification off — never ship that.'
-        );
+        $this->assertIsArray(CMS_UPDATE_TRUSTED_KEYS);
 
-        $raw = base64_decode((string) CMS_UPDATE_PUBLIC_KEY, true);
+        // Empty is the shipped state and it is not a hole: with no anchor, no
+        // package can verify, so no update is ever applied (fail closed).
+        foreach (CMS_UPDATE_TRUSTED_KEYS as $keyId => $publicKey) {
+            $raw = base64_decode((string) $publicKey, true);
 
-        $this->assertNotFalse($raw, 'public key must be strict base64');
-        $this->assertSame(
-            SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES,
-            strlen((string) $raw),
-            'ed25519 public keys are 32 bytes'
+            $this->assertNotFalse($raw, "pinned key {$keyId} must be strict base64");
+            $this->assertSame(
+                SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES,
+                strlen((string) $raw),
+                "pinned key {$keyId} is not an ed25519 public key"
+            );
+        }
+    }
+
+    public function testUpdateSourceIsTheReleasePlatform(): void
+    {
+        $this->assertTrue(defined('CMS_UPDATE_PLATFORM_URL'));
+        $this->assertTrue(defined('CMS_UPDATE_PRODUCT_SLUG'));
+
+        $this->assertStringStartsWith(
+            'https://',
+            (string) CMS_UPDATE_PLATFORM_URL,
+            'an update channel that can be downgraded to http is not a trust anchor'
         );
+        $this->assertSame('cms-gestalt', CMS_UPDATE_PRODUCT_SLUG);
     }
 
     /**
-     * Audit 2026-11-28 (finding 6): the whole signature check sat inside
-     * `if (!empty($publicKey))`. A build whose shipped constant was emptied and
-     * whose site/config.php carries `'update.public_key' => ''` therefore used
-     * the manifest unverified — and the manifest names the ZIP that gets
-     * installed into the document root. Key resolution is now a rule with one
-     * outcome: a key, or no manifest.
+     * The static manifest is gone, and a test is the only place that notices a
+     * half-migrated caller reaching for it again.
      */
-    public function testTheConfiguredKeyWinsOverTheShippedConstant(): void
+    public function testRetiredManifestMechanismIsGone(): void
     {
-        $this->assertSame(
-            'a fork signing its own releases',
-            Updater::manifestPublicKey('a fork signing its own releases'),
-            'a deployment with its own signing key must be able to name it'
+        $this->assertFalse(defined('CMS_UPDATE_MANIFEST_URL'));
+        $this->assertFalse(defined('CMS_UPDATE_PUBLIC_KEY'));
+        $this->assertFalse(is_file(BASE_PATH . '/bin/sign-manifest.php'));
+
+        $this->assertFalse(
+            method_exists(Updater::class, 'verifyManifestSignature'),
+            'the manifest verifier must not survive next to the artifact verifier'
         );
     }
 
-    public function testWithoutAConfiguredKeyTheShippedConstantIsUsed(): void
-    {
-        $this->assertSame((string) CMS_UPDATE_PUBLIC_KEY, Updater::manifestPublicKey(null));
-    }
-
-    public function testAnEmptyConfiguredKeyFallsBackToTheShippedKeyInsteadOfDisablingVerification(): void
-    {
-        $this->assertSame((string) CMS_UPDATE_PUBLIC_KEY, Updater::manifestPublicKey(''));
-        $this->assertSame((string) CMS_UPDATE_PUBLIC_KEY, Updater::manifestPublicKey('   '));
-    }
-
-    /**
-     * Source-of-record guard — same technique as
-     * tests/api/UploadsPathContainmentTest.php. The null case (no shipped key,
-     * no configured key) is a build-time state this checkout cannot produce, so
-     * what can be pinned is the shape: verification is unconditional.
-     */
-    public function testVerificationIsNeverSkippedBecauseNoKeyWasConfigured(): void
-    {
-        // Comments stripped: this guard is about the code shape, and the fix
-        // message explaining the old shape quotes it.
-        $source = (string) php_strip_whitespace(BASE_PATH . '/core/update/updater.php');
-        $this->assertNotSame('', $source, 'the updater source must be readable and valid PHP');
-
-        $this->assertStringNotContainsString(
-            'if (!empty($publicKey))',
-            $source,
-            'verification wrapped in a key-presence test is the fail-open shape this fix removed'
-        );
-        $this->assertStringContainsString(
-            'self::manifestPublicKey(',
-            $source,
-            'fetchRemoteManifest() must resolve the key through manifestPublicKey() and refuse without one'
-        );
-    }
-
-    public function testManifestSignedWithForeignKeyIsRejected(): void
+    public function testForeignKeyNeverVerifiesAnArtifact(): void
     {
         if (!function_exists('sodium_crypto_sign_keypair')) {
             $this->markTestSkipped('sodium extension not available');
         }
 
-        $manifest = json_encode([
-            'version' => '99.9.9',
-            'download_url' => 'https://evil.example/gestalt-99.9.9.zip',
-            'sha256' => str_repeat('b', 64),
-        ]);
+        $digest = hash('sha256', 'some release package');
+        $stranger = sodium_crypto_sign_keypair();
         $signature = base64_encode(
-            sodium_crypto_sign_detached((string) $manifest, sodium_crypto_sign_secretkey(sodium_crypto_sign_keypair()))
+            sodium_crypto_sign_detached($digest, sodium_crypto_sign_secretkey($stranger))
         );
 
+        $pinned = base64_encode(sodium_crypto_sign_publickey(sodium_crypto_sign_keypair()));
+
         $this->assertFalse(
-            Updater::verifyManifestSignature((string) $manifest, $signature, (string) CMS_UPDATE_PUBLIC_KEY),
-            'a manifest signed with any other key must not pass the shipped trust anchor'
+            ArtifactVerifier::signatureIsValid($signature, $digest, $pinned),
+            'a package signed with any other key must not pass a pinned anchor'
         );
     }
 

@@ -1,6 +1,10 @@
 # 0007 — Update-Manifest-Signatur ist Pflicht, Self-update ist opt-in
 
-- **Status:** Accepted
+- **Status:** Accepted — die Invarianten gelten weiter; der Mechanismus (statisches
+  Manifest + `manifest.json.sig`) wurde durch
+  [0032](0032-update-channel-is-the-release-platform.md) ersetzt (Signatur über das
+  Artefakt, Quelle `releases.weberruss.studio`). Die hier genannten Skripte
+  `bin/sign-manifest.php` und `bin/publish-release.sh` existieren nicht mehr.
 - **Date:** 2026-09-15
 - **Deciders:** user + agent
 

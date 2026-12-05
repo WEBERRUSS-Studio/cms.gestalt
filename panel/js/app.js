@@ -11483,29 +11483,109 @@ ${renderPageDeleteTranslationButton(page)}
 	// =====================
 	// Update Action Functions (global)
 	// =====================
+	//
+	// The card answers three questions an admin actually asks, in this order:
+	// which channel am I on, is there something newer on THAT channel, and may
+	// this installation install it. A check that could not reach the platform
+	// renders as an error (or, when a previous answer is still on file, as a
+	// stale one) — never as "up to date".
+
+	/** The /api/update/* envelope: payload under .data, sentence under .message. */
+	function updatePayload(body) {
+		return body && body.data ? body.data : {};
+	}
+
+	/** Why installing here is refused (git checkout, update.enabled=false, no pinned key). */
+	function updateInstallBlockNotice() {
+		const info = window.updateChannelInfo || {};
+		const reasons = [];
+
+		if (!Array.isArray(info.update_trusted_keys) || info.update_trusted_keys.length === 0) {
+			reasons.push(i18n.t("update.no_trusted_keys"));
+		}
+		if (info.self_update_blocked) {
+			reasons.push(escapeHtml(info.self_update_blocked));
+		}
+
+		return reasons.length
+			? `<div class="alert alert-warning"><ul class="update-blocked-reasons">` +
+					reasons.map((r) => `<li>${r.includes("<") ? r : escapeHtml(r)}</li>`).join("") +
+					`</ul></div>`
+			: "";
+	}
+
+	function updateMetaLine(data) {
+		const bits = [];
+
+		if (data.channel) bits.push(`${i18n.t("update.channel")}: ${escapeHtml(data.channel)}`);
+		if (data.filename) bits.push(escapeHtml(data.filename));
+		if (data.published_at) bits.push(`${i18n.t("update.published")}: ${escapeHtml(data.published_at)}`);
+		if (data.latest_version) bits.push(`v${escapeHtml(data.latest_version)}`);
+
+		return `<div class="update-meta">${bits.join(" · ")}</div>`;
+	}
+
+	/** Release notes are Markdown from the release page — shown as plain lines. */
+	function updateNotesHtml(notes) {
+		if (!Array.isArray(notes) || notes.length === 0) return "";
+
+		return (
+			`<div class="update-notes"><h4>${escapeHtml(i18n.t("update.notes"))}</h4><ul>` +
+			notes.map((line) => `<li>${escapeHtml(line)}</li>`).join("") +
+			`</ul></div>`
+		);
+	}
+
 	window.checkForUpdates = async () => {
 		const statusEl = document.getElementById("update-status");
 		if (!statusEl) return;
-		statusEl.innerHTML =
-			'<div class="alert alert-info">Checking for updates...</div>';
+		statusEl.innerHTML = `<div class="alert alert-info">${escapeHtml(i18n.t("update.checking"))}</div>`;
+
+		let body;
 		try {
-			const data = await api.post(api.path("/api/update/check.php"));
-			if (data.update_available) {
-				statusEl.innerHTML = `
-                    <div class="alert alert-success">
-                        <strong>Update available!</strong> Version ${escapeHtml(data.latest_version)} is available.
-                        <br><small>Current: ${escapeHtml(data.current_version)}</small>
-                        <br><br>
-                        <button class="btn btn-primary" data-action="downloadUpdate" data-params='{"raw":"${escapeHtml(data.latest_version)}"}'>Download Update</button>
-                    </div>
-                `;
-			} else {
-				statusEl.innerHTML =
-					'<div class="alert alert-success"><strong>Up to date!</strong> You are running the latest version.</div>';
-			}
+			body = await api.post(api.path("/api/update/check.php"));
 		} catch (err) {
 			statusEl.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_check_updates", { error: err.message }))}</div>`;
+			return;
 		}
+
+		const data = updatePayload(body);
+		const staleNotice = data.stale
+			? `<div class="alert alert-warning">${escapeHtml(i18n.t("update.stale"))}</div>`
+			: "";
+
+		if (body && body.success === false) {
+			statusEl.innerHTML =
+				`<div class="alert alert-error">${escapeHtml(body.message || i18n.t("update.check_failed"))}</div>` +
+				staleNotice;
+			return;
+		}
+
+		if (!data.update_available) {
+			statusEl.innerHTML = `
+                <div class="alert alert-success">
+                    <strong>${escapeHtml(i18n.t("update.uptodate_title"))}</strong>
+                    ${escapeHtml(data.message || i18n.t("update.uptodate_body"))}
+                </div>
+                ${updateMetaLine(data)}
+                ${updateInstallBlockNotice()}
+            `;
+			return;
+		}
+
+		statusEl.innerHTML = `
+            <div class="alert alert-success">
+                <strong>${escapeHtml(i18n.t("update.available_title"))}</strong>
+                ${escapeHtml(body.message || "")}
+                <br><small>${escapeHtml(i18n.t("update.current", { version: data.current_version || "" }))}</small>
+                <br><br>
+                <button class="btn btn-primary" data-action="downloadUpdate" data-params='{"raw":"${escapeHtml(data.latest_version)}"}'>${escapeHtml(i18n.t("update.download"))}</button>
+            </div>
+            ${updateMetaLine(data)}
+            ${updateNotesHtml(data.release_notes)}
+            ${staleNotice}
+            ${updateInstallBlockNotice()}
+        `;
 	};
 
 	window.downloadUpdate = async (version) => {
@@ -11866,8 +11946,23 @@ ${renderPageDeleteTranslationButton(page)}
 				<div class="alert alert-info">Loading update info...</div>
 			</div>
 		`;
+		// info.php carries what the check does not: the channel this installation
+		// is configured for, and whether it can trust a package at all. The card
+		// reads it from window.updateChannelInfo.
+		window.updateChannelInfo = await loadUpdateChannelInfo();
 		await window.checkForUpdates();
 	});
+
+	/** Update-channel facts for the Updates page; null when the API refuses. */
+	async function loadUpdateChannelInfo() {
+		if (!store.can("admin")) return null;
+		try {
+			const res = await api.get(api.path("/api/update/info.php"));
+			return res && res.success ? res.data : null;
+		} catch {
+			return null;
+		}
+	}
 
 	// ── Password Change ─────────────────────────────────────
 
