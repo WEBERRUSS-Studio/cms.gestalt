@@ -2,7 +2,7 @@
 
 > **Created:** 2026-12-03 | **Evidence base:** `2e77516` (all file and count facts below measured against that commit)
 > **Source of the concept:** `project.md` § "The Architecture: The Three Pillars"; the migration intent is restated in `roadmap.md` (untracked working note at the time of writing).
-> **Status:** 4 ✅ (PILLAR-01 decision `0031`; PILLAR-02 `dc9ae54a` PR #22; PILLAR-03 `ac94379d` PR #19; PILLAR-05 PR #26) / 3 🔵 Open (04, 06, 07) | **Sequence:** 01 → 02 → 03 → {04, 05} → 06 → 07 — PILLAR-04 is the remaining core task; PILLAR-05's allow-list is its measuring instrument
+> **Status:** 4 ✅ (PILLAR-01 decision `0031`; PILLAR-02 `dc9ae54a` PR #22; PILLAR-03 `ac94379d` PR #19; PILLAR-05 PR #26) / 3 🟡 In progress (04, 06, 07 — each with its first increment landed: PR #29 classification table, PR #30 update-safety pin, PR #31 api/ classification; the remaining work is recorded as follow-up in each task file) | **Sequence:** 01 → 02 → 03 → {04, 05} → 06 → 07 — PILLAR-04's remaining wave is the content bundle → `modules/content/`; PILLAR-05's allow-list is its measuring instrument
 > **Scope of this board:** making the described architecture the actual architecture. Nothing here is a feature request; every task ends in a green test that pins the boundary it creates.
 
 ---
@@ -30,7 +30,7 @@ Phase 1 is on `main`: PILLAR-01 (decision `0031`), PILLAR-02 (PR #22, `dc9ae54a`
 | PILLAR-04 — Core hardening | 🔵 Open | Classification table **landed** (`.agents/notes/pillar-04-core-classification.md`, 2026-12-05): 48 infra / 15 domain / 1 split; shop already moved in PR #22, so the remaining wave is the content bundle → `modules/content/`. Then vertical slices, one domain per commit, suite green after every commit. Re-measure the row's file paths first — the row was written at `2e77516`, before the `plugins/` → `extensions/` rename. No behaviour change in a move commit. |
 | PILLAR-05 — Boundary as a test | ✅ Landed (PR #26) | `tests/core/CoreBoundaryTest.php` — token_get_all scan, allow-list with expiry, hook-name discipline, red-first proof. Landed 2026-08-09; its allow-list is PILLAR-04's measuring instrument. |
 | PILLAR-06 — Delivery boundary | 🟡 In progress | Done: both layers in `bin/publish-p` (PR #19/#22), release tests green, artifact inspected (246 files, both layers, zero runtime state), module-state protection pinned test-first (`modules/*/runtime/*`). Remaining: `bin/publish-github.sh --gate . published` clean — blocked on the maintainer's published-branch rebuild (the local `published` predates the plugins→extensions rename; see the task file). |
-| PILLAR-07 — `api/` ↔ domain overlap | 🔵 Open | Unblocked by the PR #19/#22 merges. Routes must become module-owned with no URL changes (routing constraint: every URL maps to a real `.php` file). |
+| PILLAR-07 — `api/` ↔ domain overlap | 🟡 In progress | Classification table landed (`.agents/notes/pillar-07-api-classification.md`, 2026-12-05): 81 files → 59 transport / 17 domain-carrying (2 738 lines) / 5 borderline, each with a named destination. Decision recorded: `api/` stays the only executable URL surface (no `router.php` widening, no new server locations, no URL changes); module-owned logic lives behind it. Moves land per domain, ordered against the PILLAR-04 slice. |
 
 **Gaps found 2026-12-05, not board rows:**
 
