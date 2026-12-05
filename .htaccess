@@ -38,7 +38,7 @@ RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^(.*)$ index.php [QSA,L]
 
 # Protect sensitive files
-<FilesMatch "^(config\.php|\.env|composer\.(json|lock))$">
+<FilesMatch "^(config\.php|\.env|composer\.(json|lock)|package(-lock)?\.json)$">
     Require all denied
 </FilesMatch>
 
@@ -59,6 +59,20 @@ RewriteRule ^content/ - [F,L]
 RewriteRule ^\.cache/ - [F,L]
 RewriteRule ^\.logs/ - [F,L]
 RewriteRule ^\.backups/ - [F,L]
+
+# The dependency and test directories, for the same reason as .git: nothing in
+# them is a served asset, and reading them is free for anybody who asks
+# (vendor/*/LICENSE, vendor/*/*.md, package metadata — plus whatever the test
+# suite leaves in fixtures). Measured 2026-11-28: no src= or href= under panel/,
+# site/ or index.php points at vendor/, node_modules/ or tests/, so the refusal
+# costs nothing. The nginx reference already denied all three; the two shipped
+# configs disagreed about the same directories (security audit 2026-11-28,
+# finding 11), and the shared set is now pinned by
+# tests/core/HtaccessSyntaxTest.php alongside bin/check-public-paths.sh,
+# which verifies the policy against a running server.
+RewriteRule ^vendor/ - [F,L]
+RewriteRule ^node_modules/ - [F,L]
+RewriteRule ^tests/ - [F,L]
 
 # Site internals are PHP, and none of them is an endpoint.
 #

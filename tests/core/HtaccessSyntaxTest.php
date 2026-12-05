@@ -579,4 +579,92 @@ class HtaccessSyntaxTest extends TestCase
 
         return array_values(array_unique($extensions));
     }
+
+    // ------------------------------------------------------------------
+    // The protected path set: both shipped configs, and the runnable check
+    // ------------------------------------------------------------------
+
+    /**
+     * Directories the product considers internal.
+     *
+     * @var array<string,string> path => the Apache rule that must refuse it
+     */
+    private const PROTECTED_DIRS = [
+        'content/' => 'RewriteRule ^content/ - [F,L]',
+        '.git/' => 'RewriteRule ^\.git/ - [F,L]',
+        '.cache/' => 'RewriteRule ^\.cache/ - [F,L]',
+        '.logs/' => 'RewriteRule ^\.logs/ - [F,L]',
+        '.backups/' => 'RewriteRule ^\.backups/ - [F,L]',
+        'vendor/' => 'RewriteRule ^vendor/ - [F,L]',
+        'node_modules/' => 'RewriteRule ^node_modules/ - [F,L]',
+        'tests/' => 'RewriteRule ^tests/ - [F,L]',
+    ];
+
+    public function testEveryProtectedDirectoryIsRefusedByApache(): void
+    {
+        $htaccess = (string) file_get_contents(dirname(__DIR__, 2) . '/.htaccess');
+
+        foreach (self::PROTECTED_DIRS as $path => $rule) {
+            $this->assertStringContainsString(
+                $rule,
+                $htaccess,
+                '.htaccess must refuse ' . $path
+            );
+        }
+
+        // site/ is refused for its PHP part only — the directory also holds the
+        // css/js the shipped templates load by URL (.htaccess explains why).
+        $this->assertStringContainsString('RewriteRule ^site/.*\.php$ - [F,L]', $htaccess);
+    }
+
+    public function testEveryProtectedDirectoryIsRefusedByTheNginxReference(): void
+    {
+        $nginx = (string) file_get_contents(dirname(__DIR__, 2) . '/nginx.conf');
+
+        // One rule covers every dot path: .git, .cache, .logs, .backups, .env.
+        // Literal, because the rule's own backslash is the thing being asserted
+        // and a regex around it is a escaping trap worth avoiding.
+        $this->assertStringContainsString(
+            'location ~ /\. {',
+            $nginx,
+            'nginx.conf must refuse dot paths (.git, .cache, .logs, .backups, .env)'
+        );
+
+        // Each of these blocks is written on one line, so one line must carry
+        // both the location and the refusal.
+        foreach (['content/', 'site/', 'tests/', 'vendor/', 'node_modules/'] as $path) {
+            $this->assertMatchesRegularExpression(
+                '/^\s*location\s+\^~\s+\/' . preg_quote($path, '/') . '.*deny all.*$/m',
+                $nginx,
+                'nginx.conf must deny ' . $path
+            );
+        }
+    }
+
+    /**
+     * The same set has to be checkable against a running server, or "the deny
+     * rules are required" stays a sentence nobody verifies.
+     */
+    public function testTheRunnableCheckProbesTheSamePaths(): void
+    {
+        $script = dirname(__DIR__, 2) . '/bin/check-public-paths.sh';
+        $this->assertFileExists($script);
+        $this->assertStringContainsString('#!/usr/bin/env bash', (string) file_get_contents($script));
+        $this->assertTrue(
+            is_executable($script),
+            'bin/check-public-paths.sh must be executable so the release gate can run it'
+        );
+
+        $source = (string) file_get_contents($script);
+        foreach (array_keys(self::PROTECTED_DIRS) as $path) {
+            $this->assertStringContainsString(
+                '/' . $path,
+                $source,
+                'the check must probe ' . $path
+            );
+        }
+
+        $this->assertStringContainsString('/site/config.php', $source, 'the check must probe the config');
+        $this->assertStringContainsString('/.env', $source, 'the check must probe the environment file');
+    }
 }

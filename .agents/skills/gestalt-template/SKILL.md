@@ -5,13 +5,13 @@ description: >-
   Decides page vs collection vs globals vs component, lays the blueprint (field
   types verified against FieldRegistry, including link fields), composes the
   template from site/components with component(), handles i18n and the URL
-  policy, and routes behavior that is not content to a plugin (Decision 0010).
+  policy, and routes behavior that is not content to a extension (Decision 0010).
   Every step is written for an LLM with no repo history: roles per phase,
   decision gates, verified facts with a freshness marker, Definition of Done,
   and learning-loop write-backs into .agents/. Use when creating or reworking a
   page template, entry template, blueprint/field set, footer/nav/header part, or
   any "how does this content become editable" question. Design values come from
-  the penpot-to-gestalt skill; plugin mechanics come from gestalt-plugin.
+  the penpot-to-gestalt skill; extension mechanics come from gestalt-extension.
 ---
 
 # gestalt-template: Templates für cms.gestalt — Struktur zuerst
@@ -24,7 +24,7 @@ Werte aus Penpot). Der häufigste Fehler ist, bei Nummer 3 anzufangen.
 Dieser Skill ist die Struktur-Seite des Workflows. Die Wert-Seite (Board →
 gemessene Typografie/Geometrie → CSS → Pixel-Diff) ist
 [`penpot-to-gestalt`](../penpot-to-gestalt/SKILL.md) und wird **nicht** dupliziert.
-Plugin-Mechanik ist [`gestalt-plugin`](../gestalt-plugin/SKILL.md).
+Extension-Mechanik ist [`gestalt-extension`](../gestalt-extension/SKILL.md).
 
 > **Verifiziert gegen:** Core `eedaf77` (main, 2026-10-01) · Site-Snapshot
 > `weberruss.studio@4937094`. Ein Skill ohne diese Zeile ist als potenziell alt
@@ -49,7 +49,7 @@ Plugin-Mechanik ist [`gestalt-plugin`](../gestalt-plugin/SKILL.md).
 | Änderung | Repo |
 | --- | --- |
 | Templates, CSS, JS, Assets, Seiteninhalt, Design | **Site-Repo** (`<site>/www/`) |
-| Panel, Core-Engine, API, generische Plugins, `.agents/`, Skills | **Core-Master** `cms.gestalt` (Branch → PR → `main`) |
+| Panel, Core-Engine, API, generische Extensions, `.agents/`, Skills | **Core-Master** `cms.gestalt` (Branch → PR → `main`) |
 
 Frontend niemals in `cms.gestalt`, Core niemals im Site-Snapshot
 (`weberruss.studio/AGENTS.md` § Repo Split, `www/AGENTS.md`). Ein Skill, der
@@ -77,11 +77,11 @@ Kachel-Reihe)?
 
 Ist es Verhalten, nicht Inhalt (Bildleiter, Live-Feeds, abgeleitete
 Artefakte, neue Feldtypen)?
-  → Plugin — Decision 0010, Workflow gestalt-plugin. Nicht im Template.
+  → Extension — Decision 0010, Workflow gestalt-extension. Nicht im Template.
 ```
 
 Mischung ist normal (die Studio-Frontpage ist Page + Globals + Components + ein
-Plugin). Ungewöhnlich ist nur, wenn eine Seite *alles* allein macht.
+Extension). Ungewöhnlich ist nur, wenn eine Seite *alles* allein macht.
 
 ## Phase 1 — Blueprint zuerst (die Editierbarkeit ist das Feature)
 
@@ -101,7 +101,7 @@ Struktur (`api/pages/blueprint.php`).
 ### 1.2 Feldtyp-Vokabular — nur was die Registry wirklich kennt
 
 Quelle der Wahrheit: `FieldRegistry::DEFAULT_TYPES` in
-`core/entries/field-registry.php`. Plugins registrieren zusätzliche Typen über
+`core/entries/field-registry.php`. Extensions registrieren zusätzliche Typen über
 `FieldRegistry::registerType()` / Hook `blueprint.field-type.register`.
 
 | Typ | Default | Panel-Input | Hausverwendung |
@@ -125,7 +125,7 @@ Quelle der Wahrheit: `FieldRegistry::DEFAULT_TYPES` in
 **Existieren nicht** (stammen aus einer älteren Doku, dürfen nicht verwendet
 werden): `color`, `toggle`, `radio`, `gallery`, `code`, `heading`, `divider`,
 `info`, `hidden`, `password`, `slug`, `layout`. Wer einen davon braucht,
-registriert ihn als Plugin-Feldtyp — oder nutzt `select`/`structure`.
+registriert ihn als Extension-Feldtyp — oder nutzt `select`/`structure`.
 
 Blueprint-Felder bekommen `label` (Panel-Sicht), `help` (Warum dieses Feld),
 `required`, `default`, und bei `select` `options:`. Conditional-Logik (`if:`)
@@ -169,7 +169,7 @@ dasselbe Vergehen wie eine hardcoded Überschrift, nur mit `<a>`. Also:
 | Studio-weit genau einmal (Kontakt, Capacity, Legal, Navigation) | globals-Collection |
 | Wiederholte Struktur (Header, Footer, Kachel) | `site/components/` |
 | Reine Darstellung (Farben, Abstände, Typen) | CSS-Tokens |
-| Verhalten (Derivate, Feeds, neue Typen) | Plugin |
+| Verhalten (Derivate, Feeds, neue Typen) | Extension |
 
 ## Phase 2 — Template und Komponenten
 
@@ -179,7 +179,7 @@ dasselbe Vergehen wie eine hardcoded Überschrift, nur mit `<a>`. Also:
 site/templates/<name>.php      # Seite oder entryTemplate — komponiert, formatiert nicht
 site/components/<name>.php     # wiederholte Struktur (Parts)
 site/css/<name>.css            # Präsentation, tokenisiert
-site/js/<name>.js              # Verhalten, das kein Plugin ist
+site/js/<name>.js              # Verhalten, das kein Extension ist
 ```
 
 `component()` (`core/helpers.php`, `core/template/renderer.php`):
@@ -226,7 +226,7 @@ ist der **gemessene Design-Wert aus dem Board**, nicht ein Platzhalter.
   Tabellen, verschachtelte Listen, Code-Blöcke. Was das Board an Zitaten/Tabellen
   zeigt, ist ein `blocks`-Feld (oder ein eigenes Component), kein Markdown-Workaround.
 - `Str::markdown` feuert den Hook `content.markdown` (`HookNames::CONTENT_MARKDOWN`) —
-  der Einhängepunkt für Plugins, die Feld-HTML nachbearbeiten (Bild-Derivate).
+  der Einhängepunkt für Extensions, die Feld-HTML nachbearbeiten (Bild-Derivate).
   Ein Template, das dafür Helper definiert, verstößt gegen Decision 0010.
 
 ### 2.5 URL-Policy (nie beide Systeme in einem Repo)
@@ -239,13 +239,13 @@ ist der **gemessene Design-Wert aus dem Board**, nicht ein Platzhalter.
 Live-Endpunkte, die ein Template in JS weitergibt, immer über die URL-Funktion
 des jeweiligen Repos ausgeben — nie als Root-Pfad-Literal.
 
-### 2.6 Wenn das Template Verhalten braucht → Plugin
+### 2.6 Wenn das Template Verhalten braucht → Extension
 
 Bildleiter/`<picture>`, Live-Kacheln, abgeleitete Artefakte, neue Feldtypen,
 OEmbed: **Template schreibt nur die einfache Absicht** (`<img class="cover">`),
-das Plugin liefert das Ergebnis über Hooks + Config (Decision 0010, Fünf Gesetze,
-Workflow `gestalt-plugin`). Ein Template mit Plugin-spezifischem Helper ist ein
-Design-Fehler des Plugins.
+das Extension liefert das Ergebnis über Hooks + Config (Decision 0010, Fünf Gesetze,
+Workflow `gestalt-extension`). Ein Template mit Extension-spezifischem Helper ist ein
+Design-Fehler des Extensions.
 
 ### 2.7 Zahlenwerte: Ladder vor Literal, optische Korrektur einzeln
 
@@ -310,7 +310,7 @@ steht er mit Beleg (Board, Form, x/y/h) im Audit.
 3. **Neue Regel ≠ Chat-Einwand.** Eine Regel, die in der Review fällt, wird in
    § Regeln oder § Anti-Pattern geschrieben, sonst verpufft sie (Decision 0011 §4).
 4. **Nicht duplizieren.** Design-Wert-Regeln bleiben in `penpot-to-gestalt`,
-   Plugin-Mechanik in `gestalt-plugin`. Querverweis statt Kopie — Kopien altern
+   Extension-Mechanik in `gestalt-extension`. Querverweis statt Kopie — Kopien altern
    asynchron (genau der Mechanismus des dokumentierten Drifts,
    `.agents/audits/2026-10-01-skill-drift-penpot-to-gestalt.md`).
 
@@ -324,7 +324,7 @@ steht er mit Beleg (Board, Form, x/y/h) im Audit.
 - Code-Fallback für ein Feld, das im Blueprint fehlt (`f_legal`).
 - Root-relative URLs im Site-Snapshot (Decision 0005 verbietet sie).
 - Absolute URLs in Link-Feldern statt Slug-Referenzen.
-- Template-Helper für Plugin-Verhalten (Decision 0010, Gesetz 1).
+- Template-Helper für Extension-Verhalten (Decision 0010, Gesetz 1).
 - Zitate/Tabellen durch `Str::markdown` erzwingen wollen.
 - Eine Frontpage als ein einziges Template ohne Parts.
 - Einen Board-`margin-left: -4px` als Abstand lesen (es ist eine optische
@@ -339,7 +339,7 @@ steht er mit Beleg (Board, Form, x/y/h) im Audit.
       existiert; Feldtypen nur aus der verifizierten Vokabular-Tabelle.
 - [ ] Jeder sichtbare Link ist ein Feld (1.3), href-geguardet, intern als Slug.
 - [ ] Studio-weite Werte in globals-Collection, wiederholte Struktur in
-      `site/components/`, Verhalten als Plugin (kein Template-Helper).
+      `site/components/`, Verhalten als Extension (kein Template-Helper).
 - [ ] Content vollständig feld-/variablengetrieben; jeder Fallback = gemessener
       Design-Wert und im Audit genannt.
 - [ ] i18n: Labels über `__()`, Content-Fallback englisch.
@@ -354,7 +354,7 @@ steht er mit Beleg (Board, Form, x/y/h) im Audit.
 ## Referenzen (Links statt Kopien)
 
 - Workflow Design-Werte: `.agents/skills/penpot-to-gestalt/SKILL.md`
-- Workflow Plugins: `.agents/skills/gestalt-plugin/SKILL.md`
+- Workflow Extensions: `.agents/skills/gestalt-extension/SKILL.md`
 - Bindendes Gesetz Template-Code-frei: `.agents/decisions/0010-plugins-template-code-free.md`
 - Lernschleife/Skills als Verteilungseinheit: `.agents/decisions/0011-agentic-cms-learning-loop.md`
 - Blueprints (Core-Doku): `.agents/features/blueprints.md`

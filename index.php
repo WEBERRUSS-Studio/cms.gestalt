@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use gestalt\Headers;
 use gestalt\Locale;
-use gestalt\PluginManager;
+use gestalt\ExtensionManager;
 use gestalt\Request;
 use gestalt\Router;
 
@@ -127,10 +127,10 @@ require_once BASE_PATH . '/core/application.php';
 // Load events bootstrap (registers default gestalt event listeners)
 require_once BASE_PATH . '/core/events/bootstrap.php';
 
-// Initialize plugin system (must be after events bootstrap)
-require_once BASE_PATH . '/core/plugins/plugin-manager.php';
-PluginManager::instance()->discover();
-PluginManager::instance()->loadActivated();
+// Initialize extension system (must be after events bootstrap)
+require_once BASE_PATH . '/core/extensions/extension-manager.php';
+ExtensionManager::instance()->discover();
+ExtensionManager::instance()->loadActivated();
 
 // Set security headers
 require_once BASE_PATH . '/core/security/headers.php';

@@ -148,12 +148,12 @@ class Autoloader
         // Fallback 2: Search in core subdirectories (ordered by frequency of use)
         // Strip namespace prefix so we search with just the base class name
         $simpleClass = ($pos = strrpos($class, '\\')) !== false ? substr($class, $pos + 1) : $class;
-        // StudlyCaps → kebab-case (e.g. PluginManager → plugin-manager) and snake_case
+        // StudlyCaps → kebab-case (e.g. ExtensionManager → extension-manager) and snake_case
         $kebabClass = strtolower(preg_replace('/(?<!^)[A-Z]/', '-$0', $simpleClass));
         $snakeClass = str_replace('-', '_', $kebabClass);
 
-        // Ordered by frequency: utils(11), entries(11), security(6), plugins(5) are most common
-        $coreSubdirs = ['utils', 'entries', 'security', 'plugins', 'pages', 'content', 'fields', 'files', 'template', 'events', 'cache', 'log', 'update', 'helpers', 'i18n', 'response'];
+        // Ordered by frequency: utils(11), entries(11), security(6), extensions(5) are most common
+        $coreSubdirs = ['utils', 'entries', 'security', 'extensions', 'modules', 'pages', 'content', 'fields', 'files', 'template', 'events', 'cache', 'log', 'update', 'helpers', 'i18n', 'response'];
         foreach ($coreSubdirs as $subdir) {
             foreach ([$simpleClass, strtolower($simpleClass), $kebabClass, $snakeClass] as $candidate) {
                 $subdirFile = __DIR__ . '/' . $subdir . '/' . $candidate . '.php';

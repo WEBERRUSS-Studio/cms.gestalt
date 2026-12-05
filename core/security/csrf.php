@@ -131,10 +131,10 @@ class Csrf
      * C40: every answer carries the token the NEXT request must use in
      * `X-CSRF-Token`. Tokens are single-use (validate() removes the one that
      * validated), so a client that posts a token itself - the panel API client and a
-     * plugin settings page - could otherwise write exactly once per page render, and
+     * extension settings page - could otherwise write exactly once per page render, and
      * would have to re-implement this hand-out plus the 419 replay on its own.
      * weberruss.studio measured nine settings doors that had (board row B27,
-     * docs/audits/2026-10-30-b27-plugin-settings-token-lifecycle.md).
+     * docs/audits/2026-10-30-b27-extension-settings-token-lifecycle.md).
      *
      * The hand-out runs AFTER validation, deliberately: token() returns the newest
      * member of the pool, which is the very token this request just spent when it is

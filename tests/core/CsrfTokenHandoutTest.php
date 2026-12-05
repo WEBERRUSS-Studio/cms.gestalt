@@ -13,8 +13,8 @@ use PHPUnit\Framework\TestCase;
  * Why: `validate()` deletes the token that validated (replay protection), so a token
  * is single-use. A page that posts a token itself could therefore write exactly once
  * per render: the second write answered 419, and the refusal carried no token to
- * recover with. Measured in the weberruss.studio snapshot across nine plugin settings
- * doors (board rows T24 + B27, docs/audits/2026-10-30-b27-plugin-settings-token-lifecycle.md),
+ * recover with. Measured in the weberruss.studio snapshot across nine extension settings
+ * doors (board rows T24 + B27, docs/audits/2026-10-30-b27-extension-settings-token-lifecycle.md),
  * which fixed it by re-implementing the lifecycle per door. `Csrf::require()` is the
  * one place it has to live: every core endpoint already calls it, so the answer now
  * carries the next token and the client half is `panel/js/csrf.js` / `api.js`.

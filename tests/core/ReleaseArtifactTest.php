@@ -11,12 +11,12 @@ use PHPUnit\Framework\TestCase;
  *
  * Why this test exists (measured 2026-11-26, first build for the 0.1.0 release):
  * `bin/build-release.sh` builds the ZIP with `cp -a` over an explicit include
- * list, and `cp -a` does not read .gitignore. The include list named `plugins`,
- * so the two paths under `plugins/` that .gitignore excludes as one host's state
+ * list, and `cp -a` does not read .gitignore. The include list named `extensions`,
+ * so the two paths under `extensions/` that .gitignore excludes as one host's state
  * travelled into the artifact anyway:
  *
- *     plugins/.settings.json                 -> {"password": {"activated": true}}
- *     plugins/password/runtime/config.json   -> {"password_hash": "$argon2id$..."}
+ *     extensions/.settings.json                 -> {"password": {"activated": true}}
+ *     extensions/password/runtime/config.json   -> {"password_hash": "$argon2id$..."}
  *
  * That is the build host's real gate credential in a public download, and
  * `runtime/` merges ABOVE `config.json` (Decision 0021), so every install made
@@ -71,9 +71,9 @@ class ReleaseArtifactTest extends TestCase
 
         // The build names the artifact after GESTALT_VERSION. This test must NOT
         // `require` core/version.php to learn that name: PHPUnit runs one process,
-        // so defining GESTALT_VERSION here would switch Plugin::isCompatible() from
+        // so defining GESTALT_VERSION here would switch Extension::isCompatible() from
         // its `defined()` fallback into the real comparison for every test that runs
-        // after this one — measured 2026-11-26, it turned 7 plugin tests red without
+        // after this one — measured 2026-11-26, it turned 7 extension tests red without
         // touching them. The name is read off the filesystem instead.
         $built = glob(self::$stage . '/out/gestalt-*.zip') ?: [];
         self::$zip = $built[0] ?? self::$stage . '/out/gestalt-missing.zip';
@@ -119,10 +119,10 @@ class ReleaseArtifactTest extends TestCase
         $files = self::extractedFiles();
 
         $forbidden = [
-            // which plugins THIS host activated — a fresh install decides for itself
-            '@(^|/)plugins/\.settings\.json$@' => 'plugin activation state of the build host',
+            // which extensions THIS host activated — a fresh install decides for itself
+            '@(^|/)extensions/\.settings\.json$@' => 'extension activation state of the build host',
             // merged runtime config: for the password gate this is password_hash
-            '@(^|/)plugins/[^/]+/runtime/@' => "plugin runtime config (holds the host's gate credential)",
+            '@(^|/)extensions/[^/]+/runtime/@' => "extension runtime config (holds the host's gate credential)",
             // every other shape of host-local credential or state in .gitignore
             '@(^|/)\.env$@' => 'environment overrides including passwords',
             '@(^|/)site/config\.php$@' => 'the live site config with the panel users',
@@ -224,8 +224,8 @@ class ReleaseArtifactTest extends TestCase
             'api/bootstrap.php',
             'panel/index.php',
             'site/config.example.php',
-            'plugins/password/config.json',
-            'plugins/password/plugin.json',
+            'extensions/password/config.json',
+            'extensions/password/extension.json',
             'content/01.home/index.md',
             'content/collections',
             'content/revisions',

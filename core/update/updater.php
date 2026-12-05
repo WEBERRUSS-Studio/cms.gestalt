@@ -1117,13 +1117,16 @@ class Updater
             }
         }
 
-        // One installation's plugin state: which plugins it activated, and each
-        // plugin's merged runtime config — for the password gate that file holds
+        // One installation's extension state: which extensions it activated, and each
+        // extension's merged runtime config — for the password gate that file holds
         // its password_hash. Measured 2026-11-26, the first 0.1.0 build shipped
         // exactly these two paths: an update from such a package would have
         // rewritten every install's gate with the build host's hash, silently,
         // with the manifest signature and the package hash both checking out.
-        foreach (['plugins/.settings.json', 'plugins/*/runtime/*'] as $pattern) {
+        // PILLAR-06 subtask 3 extends the same rule to the module layer (Decision
+        // 0025: an update never writes an installation's state) — a module may keep
+        // merged runtime config exactly like the gate does.
+        foreach (['extensions/.settings.json', 'extensions/*/runtime/*', 'modules/*/runtime/*'] as $pattern) {
             if (fnmatch($pattern, $normalized)) {
                 return true;
             }

@@ -10,7 +10,7 @@
  * The fix: one token (--form-max-width: 1200px) on the form container
  * (.form-stack); sections and fields share that measure at 100%. The
  * per-field 720/960/1200 steps are dead and removed. Prose measures
- * (.page-intro, plugin settings) are a different concern and untouched.
+ * (.page-intro, extension settings) are a different concern and untouched.
  */
 
 const fs = require('fs');
@@ -94,7 +94,7 @@ describe('PANELUI-05+07: one 1200px measure for every form', () => {
     max720.forEach((r) => {
       r.selectors.forEach((s) => {
         expect(s.startsWith('.form-stack')).toBe(false);
-        expect(s).toMatch(/\.page-intro|\.plugin-settings|\.pf-standalone|\.plugin-description|pf-wrap|cache-desc|\.pf-wrap/);
+        expect(s).toMatch(/\.page-intro|\.extension-settings|\.pf-standalone|\.extension-description|pf-wrap|cache-desc|\.pf-wrap/);
       });
     });
   });

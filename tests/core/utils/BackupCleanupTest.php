@@ -12,8 +12,8 @@ use PHPUnit\Framework\TestCase;
  *
  * Two promises the implementation did not keep:
  *  - `maxCount` is documented as per type, but was counted across the whole
- *    directory. In api/plugins/delete.php one directory holds one type per
- *    plugin, so a busy plugin's churn deleted another plugin's last restore
+ *    directory. In api/extensions/delete.php one directory holds one type per
+ *    extension, so a busy extension's churn deleted another extension's last restore
  *    point.
  *  - a delete that failed halfway left a partial husk under the ORIGINAL backup
  *    name, reported as neither deleted nor kept. A backup that is neither

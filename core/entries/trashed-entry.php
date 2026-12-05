@@ -230,7 +230,7 @@ class TrashedEntry
         $trashFilePath = $trashDir . '/' . basename($this->filename) . '.trash.json';
 
         // Find the actual trashed file - it may be in the collection directory or trash directory
-        $collectionDir = CONTENT_COLLECTIONS_DIR . '/' . $this->collectionName;
+        $collectionDir = Collection::directoryFor($this->collectionName);
         $originalFilePath = $collectionDir . '/' . $this->filename;
 
         // Check if the original file exists in the collection directory (it should after being moved there)
@@ -279,7 +279,7 @@ class TrashedEntry
         }
 
         // Also check collection directory (in case file was restored there)
-        $collectionDir = CONTENT_COLLECTIONS_DIR . '/' . $this->collectionName;
+        $collectionDir = Collection::directoryFor($this->collectionName);
         $collectionFilePath = $collectionDir . '/' . $this->filename;
         if (file_exists($collectionFilePath)) {
             if (!unlink($collectionFilePath)) {
