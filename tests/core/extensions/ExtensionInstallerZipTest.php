@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace gestalt\tests\core\extensions;
 
 use gestalt\Cache;
-use gestalt\ExtensionInstaller;
+use gestalt\extensions\ExtensionInstaller;
 use gestalt\ExtensionManager;
 use PHPUnit\Framework\TestCase;
 
