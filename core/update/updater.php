@@ -1207,7 +1207,10 @@ class Updater
         // exactly these two paths: an update from such a package would have
         // rewritten every install's gate with the build host's hash, silently,
         // with the manifest signature and the package hash both checking out.
-        foreach (['extensions/.settings.json', 'extensions/*/runtime/*'] as $pattern) {
+        // PILLAR-06 subtask 3 extends the same rule to the module layer (Decision
+        // 0025: an update never writes an installation's state) — a module may keep
+        // merged runtime config exactly like the gate does.
+        foreach (['extensions/.settings.json', 'extensions/*/runtime/*', 'modules/*/runtime/*'] as $pattern) {
             if (fnmatch($pattern, $normalized)) {
                 return true;
             }
