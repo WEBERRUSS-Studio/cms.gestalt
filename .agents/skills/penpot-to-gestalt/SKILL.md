@@ -66,7 +66,7 @@ the core process in `AGENTS.md`. Design implementation is frontend work.
 | Content rendering | `Str::markdown()` (`core/utils/str.php`) — headings, `- ` lists, bold/italic/strike/code/links/images; **no blockquote, no tables, no nested lists** (core change territory). Fires the `content.markdown` hook (extension entry point, e.g. image derivatives) |
 | Blocks | `site/components/blocks.php`: `component('blocks', ['blocks' => $json])` renders `heading` / `text` / `image` / `quote` / `code` / `divider`; `hasBlocks($blocks)` guards the markdown fallback (the panel stores an empty editor as `"[]"`, which is truthy) |
 | CSS | Single design system: `style.css` + `site/**/*.css`; tokens on `:root`; dark mode via `html.dark` + inverted tokens |
-| Docs | `docs/features/` (spec + acceptance), `docs/audits/` (measured is-state), `docs/decisions/`, `docs/process/` — docs in German (umlauts allowed) |
+| Docs | `docs/features/` (spec + acceptance), `docs/audits/` (measured is-state), `docs/decisions/`, `docs/process/` — **English** (the repo-wide rule for `.agents/**` records; dialogue with the user follows the language of the user's prompt, never a fixed default) |
 | Code comments | **English, ASCII only** (new rule; existing German comments stay until the file is touched again) |
 
 ## Workflow
@@ -266,10 +266,11 @@ Additional implementation conventions:
 
 ### 6. Document + commit
 
-- **Audit doc** `docs/audits/YYYY-MM-DD-<topic>.md` — in the language the project's
-  documentation rule requires (core writes German; the studio snapshot mandates
-  English: `www/.agents/decisions/0008-english-only-documentation.md`,
-  `weberruss.studio/docs/decisions/0012-english-documentation.md`): role, user value,
+- **Audit doc** `docs/audits/YYYY-MM-DD-<topic>.md` — **English** (this repo's rule for
+  `.agents/**` records; the studio snapshot mandates the same:
+  `weberruss.studio/docs/decisions/0012-english-documentation.md`). When porting this
+  skill to another project, follow that project's recorded documentation language:
+  role, user value,
   SOT board + reference, measured-values table, calibrations with their
   derivation, diff score + decomposition, **named discrepancies and decisions**
   (never silently deviate), responsive + console evidence.
