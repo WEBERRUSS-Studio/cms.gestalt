@@ -153,7 +153,7 @@ class Autoloader
         $snakeClass = str_replace('-', '_', $kebabClass);
 
         // Ordered by frequency: utils(11), entries(11), security(6), extensions(5) are most common
-        $coreSubdirs = ['utils', 'entries', 'security', 'extensions', 'pages', 'content', 'fields', 'files', 'template', 'events', 'cache', 'log', 'update', 'helpers', 'i18n', 'response'];
+        $coreSubdirs = ['utils', 'entries', 'security', 'extensions', 'modules', 'pages', 'content', 'fields', 'files', 'template', 'events', 'cache', 'log', 'update', 'helpers', 'i18n', 'response'];
         foreach ($coreSubdirs as $subdir) {
             foreach ([$simpleClass, strtolower($simpleClass), $kebabClass, $snakeClass] as $candidate) {
                 $subdirFile = __DIR__ . '/' . $subdir . '/' . $candidate . '.php';

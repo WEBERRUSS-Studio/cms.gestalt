@@ -76,6 +76,14 @@ class ManifestValidator
     private const FILE_PATH_PATTERN = '/^\.[a-zA-Z0-9_./-]*$/';
 
     /**
+     * Regex pattern for a module-relative collection directory (PILLAR-02):
+     * kebab-case segments, no leading slash, no traversal. The registry
+     * resolves the path inside the module directory; the schema refuses the
+     * shapes that could escape it.
+     */
+    private const MODULE_COLLECTION_DIR_PATTERN = '/^[a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9]+(-[a-z0-9]+)*)*$/';
+
+    /**
      * The manifest kind a filename names, or null when it names neither.
      */
     public static function kindFromManifestFilename(string $filename): ?string
@@ -293,6 +301,7 @@ class ManifestValidator
     public static function validateModuleManifest(array $manifest): array
     {
         $errors = self::validateBaseFields($manifest);
+        $errors = array_merge($errors, self::validateCollectionsField($manifest));
 
         // --- the IoC surface belongs to extension.json ---
         foreach (['main', 'dependencies', 'conflicts', 'multi_user', 'allowed_roles', 'hooks', 'activation_hook', 'deactivation_hook', 'uninstall_hook'] as $field) {
@@ -305,6 +314,54 @@ class ManifestValidator
             'valid' => empty($errors),
             'errors' => $errors,
         ];
+    }
+
+    /**
+     * The collections a module provides (PILLAR-02): a map of collection name
+     * to a directory inside the module. Names are kebab-case; the directory is
+     * module-relative — no traversal, no absolute path: a module's content
+     * stays co-located inside the module directory (decision 0031 § 2).
+     *
+     * @param array<string, mixed> $manifest The parsed JSON data to validate.
+     * @return array<int, string> Validation errors.
+     */
+    private static function validateCollectionsField(array $manifest): array
+    {
+        $errors = [];
+        if (!array_key_exists('collections', $manifest)) {
+            return $errors;
+        }
+
+        $collections = $manifest['collections'];
+        if (!is_array($collections)) {
+            return ['Field "collections" must be an object mapping collection names to module-relative directories.'];
+        }
+
+        foreach ($collections as $name => $directory) {
+            if (!is_string($name) || !preg_match(self::SLUG_PATTERN, $name)) {
+                $errors[] = 'Field "collections" contains an invalid collection name — names are kebab-case, e.g. "products".';
+                continue;
+            }
+            if (!is_string($directory) || trim($directory) === '') {
+                $errors[] = 'Field "collections" has an empty or invalid directory for collection "' . $name . '".';
+                continue;
+            }
+
+            $trimmed = trim($directory);
+            if (strpos($trimmed, '..') !== false) {
+                $errors[] = 'Field "collections" contains a directory with directory traversal for collection "' . $name . '": "' . $directory . '".';
+                continue;
+            }
+            if ($trimmed[0] === '/') {
+                $errors[] = 'Field "collections" contains an absolute directory for collection "' . $name . '": "' . $directory . '" — module content lives inside the module directory.';
+                continue;
+            }
+            if (!preg_match(self::MODULE_COLLECTION_DIR_PATTERN, $trimmed)) {
+                $errors[] = 'Field "collections" contains an invalid directory for collection "' . $name . '": "' . $directory . '" — expected a module-relative kebab-case path, e.g. "content" or "content/team".';
+            }
+        }
+
+        return $errors;
     }
 
     /**
