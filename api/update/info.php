@@ -42,7 +42,13 @@ try {
             'version_code' => $updater->currentVersionCode(),
             'release_date' => defined('CMS_RELEASE_DATE') ? CMS_RELEASE_DATE : null,
             'php_version' => PHP_VERSION,
-            'update_manifest_url' => defined('CMS_UPDATE_MANIFEST_URL') ? CMS_UPDATE_MANIFEST_URL : null,
+            // Which channel this installation reads and where it comes from.
+            'update_channel' => \gestalt\UpdateChannel::configuredChannel(),
+            'update_platform_url' => defined('CMS_UPDATE_PLATFORM_URL') ? constant('CMS_UPDATE_PLATFORM_URL') : null,
+            'update_product' => defined('CMS_UPDATE_PRODUCT_SLUG') ? constant('CMS_UPDATE_PRODUCT_SLUG') : null,
+            // How many signing keys this installation trusts. 0 means the
+            // self-updater will refuse every package — fail closed, by design.
+            'update_trusted_keys' => array_keys(\gestalt\ArtifactVerifier::trustedKeys()),
             // Update notification fields
             'update_available' => $updateStatus['update_available'] ?? false,
             'latest_version' => $updateStatus['latest_version'] ?? null,
