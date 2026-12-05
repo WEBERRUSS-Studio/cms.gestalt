@@ -1,8 +1,8 @@
 # Hello World
 
 Example extension demonstrating the gestalt extension system: lifecycle hooks and event
-listeners. It logs each rendered page at debug level while active, and removes
-that listener again when the extension is deactivated.
+listeners. It observes each rendered page through the `page.html` filter at debug level
+while active, and removes that listener again when the extension is deactivated.
 
 This is the reference implementation that ships with the CMS: a new install can
 activate it, watch the log, and compare its own extension against these files. The
@@ -11,9 +11,10 @@ workflow it demonstrates is documented in
 
 ## What it does
 
-- `hello_world_activate()` logs `Extension activated` and registers a listener on
-  the `page.rendered` event (priority 1) that writes
-  `[Hello World] Page rendered: <slug>` at debug level.
+- `hello_world_activate()` logs `Extension activated` and registers a filter on
+  the `page.html` hook (`HookNames::PAGE_HTML`, priority 1) that writes
+  `[Hello World] Page rendered: <bytes> bytes of HTML` at debug level and
+  returns null — it observes, it never rewrites.
 - `hello_world_deactivate()` removes exactly the listeners activation
   registered. That is the half demos usually forget, and the reason it exists
   here: in a long-lived process a deactivated extension must stop firing.
@@ -42,7 +43,7 @@ settings surface (the `password` extension is the reference for settings).
 | Kind | Name | What the demo does |
 | --- | --- | --- |
 | Lifecycle (declared in `extension.json`) | `activate` / `deactivate` / `uninstall` | log, register, unregister |
-| Event | `page.rendered`, priority 1 | one debug line per rendered page |
+| Event | `page.html` (`HookNames::PAGE_HTML`), priority 1 | one debug line per rendered page |
 
 Hook functions are named `{slug}_{hook}` — `hello_world_activate`, never
 `activate`. That is the collision rule for every extension.
@@ -71,7 +72,9 @@ copying this demo must use `logger()`.
 
 `tests/core/extensions/HelloWorldLifecycleTest.php` pins the lifecycle: activating
 registers, deactivating unregisters, and a deactivated extension produces no
-`page.rendered` output. `tests/core/extensions/ExtensionManifestVersionTest.php` pins
+`page.html` output. `tests/core/extensions/ExtensionManifestVersionTest.php` pins
 the canonical `gestalt_min_version` field in this manifest.
 `tests/core/extensions/BundledExtensionManifestTest.php` pins the documentation and
 version discipline of every extension this repository ships.
+`tests/core/CoreBoundaryTest.php` (PILLAR-05) pins the hook discipline: this
+extension's hook strings must be `HookNames` constants or manifest-registered.
