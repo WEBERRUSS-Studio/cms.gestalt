@@ -8,7 +8,7 @@ namespace gestalt;
  * gestalt - Field Type Registry
  *
  * Central registry for field types. Replaces the hardcoded
- * Blueprint::FIELD_TYPES const, allowing plugins to register
+ * Blueprint::FIELD_TYPES const, allowing extensions to register
  * custom field types dynamically.
  *
  * Initialized on first access with the built-in field types.
@@ -92,7 +92,7 @@ class FieldRegistry
             'class'   => null,
         ], $config);
 
-        // Dispatch event for plugin integration
+        // Dispatch event for extension integration
         Events::dispatch('blueprint.field-type.register', ['type' => $type, 'config' => $config]);
     }
 

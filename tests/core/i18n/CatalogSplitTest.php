@@ -34,7 +34,7 @@ class CatalogSplitTest extends TestCase
     private const SHARED = [
         'username', 'password', 'nav-pages', 'nav-files', 'nav-trash', 'confirm-title',
         'page-title', 'locale-switcher', 'panel.dashboard', 'translations', 'client',
-        'translated', 'loading', 'plugin.activated', 'plugin.deactivated', 'page.delete',
+        'translated', 'loading', 'extension.activated', 'extension.deactivated', 'page.delete',
         'translation-missing',
     ];
 
@@ -76,7 +76,7 @@ class CatalogSplitTest extends TestCase
                 }
             }
         };
-        foreach (['panel', 'site', 'core', 'api', 'plugins'] as $sub) {
+        foreach (['panel', 'site', 'core', 'api', 'extensions'] as $sub) {
             $walk($root . '/' . $sub);
         }
         $files[] = $root . '/index.php';

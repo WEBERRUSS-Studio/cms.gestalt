@@ -8,8 +8,8 @@ use gestalt\Events;
 use gestalt\Html;
 use gestalt\Locale;
 use gestalt\Log;
-use gestalt\Plugin;
-use gestalt\PluginManager;
+use gestalt\Extension;
+use gestalt\ExtensionManager;
 use gestalt\Renderer;
 use gestalt\Translator;
 use gestalt\Updater;
@@ -128,7 +128,7 @@ if (!function_exists('config')) {
 
 // NOTE: this helper used to be called log() — impossible: PHP ships a
 // builtin log(float) math function, so function_exists('log') is always
-// true and the helper below was never defined (plugins that called
+// true and the helper below was never defined (extensions that called
 // log('info', …) hit the math function with a TypeError).
 if (!function_exists('logger')) {
     /**
@@ -217,16 +217,16 @@ if (!function_exists('cache_enabled')) {
     }
 }
 
-if (!function_exists('plugin')) {
+if (!function_exists('extension')) {
     /**
-     * Get a plugin instance by slug or the plugin manager.
+     * Get a extension instance by slug or the extension manager.
      *
-     * @param string|null $slug Plugin slug. If null, returns the plugin manager.
-     * @return Plugin|PluginManager|null
+     * @param string|null $slug Extension slug. If null, returns the extension manager.
+     * @return Extension|ExtensionManager|null
      */
-    function plugin(?string $slug = null): Plugin|PluginManager|null
+    function extension(?string $slug = null): Extension|ExtensionManager|null
     {
-        $manager = PluginManager::instance();
+        $manager = ExtensionManager::instance();
         if ($slug === null) {
             return $manager;
         }
@@ -251,15 +251,15 @@ if (!function_exists('cms_version')) {
     }
 }
 
-if (!function_exists('plugin_manager')) {
+if (!function_exists('extension_manager')) {
     /**
-     * Get the plugin manager singleton.
+     * Get the extension manager singleton.
      *
-     * @return PluginManager
+     * @return ExtensionManager
      */
-    function plugin_manager(): PluginManager
+    function extension_manager(): ExtensionManager
     {
-        return PluginManager::instance();
+        return ExtensionManager::instance();
     }
 }
 

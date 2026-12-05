@@ -15,7 +15,7 @@ class Blueprint
 {
     /**
      * Get the field type registry instance.
-     * Plugins can add custom types via FieldRegistry::instance()->register().
+     * Extensions can add custom types via FieldRegistry::instance()->register().
      *
      * @return FieldRegistry
      */

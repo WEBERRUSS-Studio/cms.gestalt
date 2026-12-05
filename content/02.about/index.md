@@ -125,8 +125,8 @@ What sets cms.gestalt apart.
         "text": "Pures PHP ohne Frameworks und ohne erzwungene Bibliotheken. Alles, was das System braucht, ist enthalten — alles andere bleibt draußen."
     },
     {
-        "name": "Plugins",
-        "text": "Galerien, Formulare, Integrationen: Was der Core bewusst nicht mitliefert, kommt gezielt als Plugin dazu. Klare Schnittstellen, keine Überraschungen."
+        "name": "Extensions",
+        "text": "Galerien, Formulare, Integrationen: Was der Core bewusst nicht mitliefert, kommt gezielt als Extension dazu. Klare Schnittstellen, keine Überraschungen."
     },
     {
         "name": "Dateibasiert",
@@ -134,7 +134,7 @@ What sets cms.gestalt apart.
     },
     {
         "name": "Mehrsprachig",
-        "text": "i18n ist kein Nachgedanke: Inhalte, URLs und Panel sind von Beginn an mehrsprachig gedacht — ohne externe Plugins."
+        "text": "i18n ist kein Nachgedanke: Inhalte, URLs und Panel sind von Beginn an mehrsprachig gedacht — ohne externe Extensions."
     },
     {
         "name": "Revisionen",

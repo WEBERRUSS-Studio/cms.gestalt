@@ -27,7 +27,7 @@ use PHPUnit\Framework\TestCase;
  * armed; neither writes. Filtering the tree and the aggregate list is the
  * remaining work, not a hole in the write path.
  *
- * The check is over the source, like tests/api/PluginEndpointsAdminGateTest.php
+ * The check is over the source, like tests/api/ExtensionEndpointsAdminGateTest.php
  * and UploadsPathContainmentTest.php: it cannot be forgotten by a new endpoint,
  * because a new file that names a resource either calls the guard or has to be
  * added below with a reason.

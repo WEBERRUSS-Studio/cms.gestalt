@@ -44,7 +44,7 @@ final class SiteConfigIsolationTest extends TestCase
     ];
 
     /** @var list<string> production roots to scan */
-    private const SCAN_ROOTS = ['api', 'core', 'panel', 'plugins', 'site'];
+    private const SCAN_ROOTS = ['api', 'core', 'panel', 'extensions', 'site'];
 
     public function testSiteConfigFileIsTheScratchCopyNotTheRealOne(): void
     {

@@ -66,23 +66,23 @@ Events::on('auth.logout', function() {
 });
 
 // -------------------------------------------------------------------
-// Plugin lifecycle events
+// Extension lifecycle events
 // -------------------------------------------------------------------
 
-Events::on('plugin.activated', function($plugin) {
-    Log::info('Plugin activated', ['slug' => $plugin->slug(), 'version' => $plugin->version()]);
+Events::on('extension.activated', function($extension) {
+    Log::info('Extension activated', ['slug' => $extension->slug(), 'version' => $extension->version()]);
 });
 
-Events::on('plugin.deactivated', function($plugin) {
-    Log::info('Plugin deactivated', ['slug' => $plugin->slug()]);
+Events::on('extension.deactivated', function($extension) {
+    Log::info('Extension deactivated', ['slug' => $extension->slug()]);
 });
 
-Events::on('plugin.uninstalled', function($plugin) {
-    Log::info('Plugin uninstalled', ['slug' => $plugin->slug()]);
+Events::on('extension.uninstalled', function($extension) {
+    Log::info('Extension uninstalled', ['slug' => $extension->slug()]);
 });
 
-Events::on('cms.plugins_loaded', function() {
-    Log::debug('All activated plugins loaded');
+Events::on('cms.extensions_loaded', function() {
+    Log::debug('All activated extensions loaded');
 });
 
 // -------------------------------------------------------------------

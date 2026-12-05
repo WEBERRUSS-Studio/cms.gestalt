@@ -69,6 +69,16 @@ return [
         'maxFileSize' => 10485760, // 10 MB
     ],
 
+    'extensions' => [
+        // Server-side trust allowlist — the one tracked list (decision 0021).
+        // An extension's own extension.json has no say here (audit SEC-3):
+        // only this config makes an extension "verified". The list names the
+        // extensions that ship with this release; add your own slugs. Core
+        // names no slug as a default (decision 0031 §2) — an installation
+        // that does not set this key trusts nothing.
+        'verified' => ['hello-world', 'img-alt'],
+    ],
+
     'update' => [
         // Self-update is opt-in: the updater refuses to touch the installation
         // unless this is explicitly true. Keep it false when you deploy via

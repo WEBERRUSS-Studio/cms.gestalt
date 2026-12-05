@@ -15,7 +15,7 @@
 | `api.js` | Fetch-Wrapper — **alle Pfade enden auf `.php`** |
 | `store.js` | State + Subscribe-Muster |
 | `router.js` | Hash-Routing (`#/…`) |
-| `components/` | Wiederverwendbare UI (entryEditor, plugins, update_dashboard) |
+| `components/` | Wiederverwendbare UI (entryEditor, extensions, update_dashboard) |
 
 - UI-Texte nur über `t('key')` (`i18n.js`); Icons über `icon('name', size)` (`icons.js`, lucide).
 - Auth-State kommt von `panel/index.php` (`window.cms_is_logged_in`, `cms_username`, `cms_role`).

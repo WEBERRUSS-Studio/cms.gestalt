@@ -10,7 +10,7 @@ use gestalt\tests\TestCase;
  * The dev-server router must find a file it is actually asked for.
  *
  * Measured in the weberruss.studio snapshot (2026-10-03, task D93): the image
- * variants plugin names its derivative directories `@slot` and builds their
+ * variants extension names its derivative directories `@slot` and builds their
  * URLs with rawurlencode(), so a request arrives as
  * `/uploads/.image-variants/studio/%40case-ryoku/2560w.avif`.
  * `parse_url(..., PHP_URL_PATH)` does not decode percent-encoding, and the old

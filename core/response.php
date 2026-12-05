@@ -55,14 +55,14 @@ class Response
      * Create an HTML response
      *
      * The body passes the generic `page.html` filter, the extension point for
-     * plugins that rewrite rendered markup. Without listeners this is a no-op.
+     * extensions that rewrite rendered markup. Without listeners this is a no-op.
      */
     public static function html(string $html, int $status = 200): self
     {
         $response = new self();
         $response->status = $status;
         $response->headers['content-Type'] = 'text/html; charset=UTF-8';
-        $response->body = (string) PluginManager::instance()->filterEvent(
+        $response->body = (string) ExtensionManager::instance()->filterEvent(
             HookNames::PAGE_HTML,
             $html,
             ['status' => $status]

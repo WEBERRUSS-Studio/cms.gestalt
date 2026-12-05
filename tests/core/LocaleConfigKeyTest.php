@@ -88,7 +88,7 @@ final class LocaleConfigKeyTest extends TestCase
      */
     public function testNoReaderUsesTheLegacySpelling(): void
     {
-        $files = self::phpFiles(['core', 'api', 'plugins']);
+        $files = self::phpFiles(['core', 'api', 'extensions']);
         $hits = [];
         foreach ($files as $file) {
             $source = (string) file_get_contents($file);

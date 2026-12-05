@@ -3,7 +3,7 @@
  *
  * A CSRF token is single-use server-side (Csrf::validate() deletes what validated), so
  * a page that posts a token itself writes once per render unless it takes the token the
- * answer hands out. Nine plugin settings doors had each re-implemented that in the
+ * answer hands out. Nine extension settings doors had each re-implemented that in the
  * weberruss.studio snapshot (board rows T24 + B27). This module is the one client half
  * of the contract; the endpoint half is Csrf::require(), which answers every write with
  * the next token in X-CSRF-Token.
@@ -41,7 +41,7 @@ describe("panelCsrf", () => {
 	test("posts the token the page currently holds", async () => {
 		global.fetch.mockResolvedValueOnce(answer(200, "t2"));
 
-		await window.panelCsrf.post("/plugins/password/api.php", new FormData());
+		await window.panelCsrf.post("/extensions/password/api.php", new FormData());
 
 		expect(global.fetch).toHaveBeenCalledTimes(1);
 		expect(postedToken(0)).toBe("t1");
