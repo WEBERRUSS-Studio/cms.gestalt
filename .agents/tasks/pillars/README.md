@@ -2,7 +2,7 @@
 
 > **Created:** 2026-12-03 | **Evidence base:** `2e77516` (all file and count facts below measured against that commit)
 > **Source of the concept:** `project.md` § "The Architecture: The Three Pillars"; the migration intent is restated in `roadmap.md` (untracked working note at the time of writing).
-> **Status:** 2 ✅ (PILLAR-01; PILLAR-03 lands with its PR) / 5 🔵 Open | **Sequence:** 01 → 02 → 03 → {04, 05} → 06 → 07 — PILLAR-02 is open to start
+> **Status:** 3 ✅ (PILLAR-01; PILLAR-02 and PILLAR-03 land with their PRs) / 4 🔵 Open | **Sequence:** 01 → 02 → 03 → {04, 05} → 06 → 07 — PILLAR-04 and PILLAR-05 are open to start
 > **Scope of this board:** making the described architecture the actual architecture. Nothing here is a feature request; every task ends in a green test that pins the boundary it creates.
 
 ---
