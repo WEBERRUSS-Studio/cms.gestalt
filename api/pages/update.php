@@ -99,7 +99,14 @@ $data = [
 $bp = $page->blueprint();
 
 if ($bp->count() > 0) {
-    // Blueprint-driven: collect all blueprint-defined fields from POST
+    // Blueprint-driven: collect all blueprint-defined fields from POST.
+    // PANELUI-08: a field ABSENT from the request keeps the value the page
+    // already holds. The editor form cannot represent every blueprint field
+    // (measured 2026-11-26: the structure widget ignored a stored JSON string
+    // and rendered zero blocks), so "absent" used to mean "clear" — any save,
+    // including the autosave nobody pressed, wiped untouched fields.
+    // Absent is not empty: an explicit empty submission still clears.
+    $stored = $page->content() ? $page->content()->toArray() : [];
     $rawData = ['title' => $data['title'], 'template' => $data['template']];
     foreach ($bp->fieldNames() as $name) {
         if (in_array($name, ['title', 'template'], true)) continue;
@@ -109,11 +116,28 @@ if ($bp->count() > 0) {
         if (is_null($val)) {
             $val = $request->post("{$name}[]");
         }
+        if (is_null($val) && array_key_exists($name, $stored)) {
+            $val = $stored[$name];
+        }
         $rawData[$name] = $val;
     }
 
+    // Structure fields are stored as JSON strings — the page content format is
+    // '=== field' text and Content::save() implodes arrays — while the blueprint
+    // validates a list of blocks. Validate the decoded list; storage keeps the
+    // string. Garbage decodes to nothing and is skipped, so a bad stored value
+    // can never block an unrelated save.
+    $validationData = $rawData;
+    foreach ($bp->fieldNames() as $name) {
+        if ($bp->fieldType($name) !== 'structure') continue;
+        $val = $validationData[$name] ?? null;
+        if (!is_string($val) || $val === '') continue;
+        $decoded = json_decode($val, true);
+        $validationData[$name] = is_array($decoded) ? $decoded : '';
+    }
+
     // Validate against blueprint
-    $validation = $bp->validate($rawData);
+    $validation = $bp->validate($validationData);
     if (!$validation['valid']) {
         http_response_code(400);
         echo json_encode([

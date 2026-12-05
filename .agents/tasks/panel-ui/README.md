@@ -22,7 +22,7 @@ decision instead of being decided here (design authority stays with the designer
 | [PANELUI-05](./PANELUI-05-form-section-1200.md) | Form sections capped at 1200 px, fields full width | 🟠 Medium | ✅ Done | style |
 | [PANELUI-06](./PANELUI-06-accordion.md) | Form sections collapse / expand (accordion) | 🟡 Low | ✅ Done | feature |
 | [PANELUI-07](./PANELUI-07-inputs-1200.md) | Inputs outside a form section: 1200 px max, as large as possible | 🟡 Low | ✅ Done | style |
-| [PANELUI-08](./PANELUI-08-page-save-drops-fields.md) | **Found while verifying:** a page save can wipe blueprint fields the form did not submit | 🔴 High | 🔴 Open — **out of this board's scope** (content API) | bug, data loss |
+| [PANELUI-08](./PANELUI-08-page-save-drops-fields.md) | **Found while verifying:** a page save can wipe blueprint fields the form did not submit | 🔴 High | ✅ Fixed 2026-12-05 — `fix/panelui-08-…` branch, PR pending (content API) | bug, data loss |
 | [PANELUI-09](./PANELUI-09-marked-bundle-unused.md) | **Found while fixing the 2026-11-28 audit:** the panel loads a 39 903-byte third-party Markdown parser that no panel code references any more | 🟡 Low | 🔴 Open — a one-line decision, recommendation to drop it | dead weight, supply surface |
 
 **Suggested order.** PANELUI-04 / -05 / -07 all touch the same editor form geometry — do
