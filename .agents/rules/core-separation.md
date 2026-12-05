@@ -1,6 +1,6 @@
 # Core, Modules, Extensions
 
-Drei Säulen (Decision [0031](../decisions/0031-name-the-layers-core-modules-extensions.md), Concept: `project.md` § Three Pillars). **Übergangs-Status:** bis PILLAR-03 landet die Extensions-Ebene physisch unter `extensions/`, das Content-Domänen-Bündel liegt noch in `core/` — die Benennungsregeln unten gelten für jede neue Datei ab sofort.
+Drei Säulen (Decision [0031](../decisions/0031-name-the-layers-core-modules-extensions.md), Concept: `project.md` § Three Pillars). **Status:** alle drei Ebenen existieren — `core/` trägt die Mechanik einschließlich der Runtime beider Paket-Ebenen (`core/modules/`, `core/extensions/`), `modules/` die Domänen, `extensions/` das Hook-Verhalten; das Content-Domänen-Bündel liegt noch in `core/` (PILLAR-04) — die Benennungsregeln unten gelten für jede neue Datei ab sofort.
 
 ## Die Ebenen
 
