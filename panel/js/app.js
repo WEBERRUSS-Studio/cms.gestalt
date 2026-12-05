@@ -6131,7 +6131,21 @@ ${renderPageDeleteTranslationButton(page)}
 			}
 
 			case "structure": {
-				const structureValue = Array.isArray(value) ? value : [];
+				// PANELUI-08: the API delivers a structure field's value as a JSON
+				// string (data.content.*), not an array. Array.isArray() rejected the
+				// string, so a populated field rendered zero blocks and carried no
+				// value into the form — every save (including the autosave) then
+				// wrote the field back empty. Decode the string; garbage falls back
+				// to the empty list instead of throwing inside the render.
+				let structureValue = Array.isArray(value) ? value : [];
+				if (!Array.isArray(value) && typeof value === "string" && value.trim() !== "") {
+					try {
+						const parsed = JSON.parse(value);
+						if (Array.isArray(parsed)) structureValue = parsed;
+					} catch {
+						/* not decodable: render no blocks, keep the field usable */
+					}
+				}
 				const structureFields = schema.fields || [];
 				const structureId = `structure-${name}`;
 				const fieldsJson = escapeHtml(JSON.stringify(structureFields));
