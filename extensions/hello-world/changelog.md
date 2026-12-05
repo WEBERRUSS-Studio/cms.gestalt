@@ -6,6 +6,18 @@ The entries below are reconstructed from the commits that changed this directory
 manifest `version` had not moved once in all that time — which is what
 `tests/core/extensions/BundledExtensionManifestTest.php` now refuses.
 
+## 1.2.0 — 2026-12-05
+
+- **The demo listener now listens to a hook that exists.** It registered for
+  `page.rendered` — a string no dispatch point in the CMS ever carried, so the
+  “logs each rendered page” promise never fired outside the lifecycle test
+  (which dispatched the string itself). The listener is now a `page.html`
+  filter (`HookNames::PAGE_HTML`, applied by `Response::html()`): it observes
+  the rendered HTML, logs its size at debug level, and returns null (no
+  change). Found by `tests/core/CoreBoundaryTest.php` (PILLAR-05), whose hook
+  discipline rule rejects hook strings that are neither a `HookNames` constant
+  nor registered in the owning extension's manifest.
+
 ## 1.1.0 — 2026-12-04
 
 - **Renamed to the extension layer (decision 0031).** The manifest is now

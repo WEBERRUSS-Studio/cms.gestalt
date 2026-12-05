@@ -4,9 +4,9 @@
  * Hello World Extension — Bootstrap
  *
  * Example extension demonstrating the gestalt extension system: lifecycle hooks
- * and event listeners. It listens for rendered pages and logs them at
- * debug level — and, as the important half of the demo, unregisters that
- * listener again on deactivation.
+ * and event listeners. It observes rendered pages through the `page.html` filter
+ * and logs them at debug level — and, as the important half of the demo,
+ * unregisters that listener again on deactivation.
  *
  * Hook functions use namespaced naming: {slug}_{hook}
  * This prevents collisions when multiple extensions define hooks with the same
@@ -41,17 +41,24 @@ function hello_world_activate(): void
 {
     logger('info', '[Hello World] Extension activated');
 
-    // Example: Register an event listener for page views — and keep the
-    // callable, because every listener registered here needs a removal
-    // path (see hello_world_deactivate).
-    $onRendered = static function ($page): void {
-        // Log when a page is rendered (for debugging/demo purposes)
-        logger('debug', '[Hello World] Page rendered: ' . ($page['slug'] ?? 'unknown'));
+    // Example: observe rendered pages through the `page.html` filter — and
+    // keep the callable, because every listener registered here needs a
+    // removal path (see hello_world_deactivate). The event name is the
+    // HookNames constant, not a bare string: CoreBoundaryTest's hook
+    // discipline (PILLAR-05) rejects hook strings that are neither a
+    // HookNames constant nor registered in the owner's manifest. 1.1.0 and
+    // earlier listened for `page.rendered` — a string no dispatch point ever
+    // carried, so the demo never fired outside its own test.
+    $onHtml = static function (string $html, mixed $data = null): ?string {
+        // Observe only: null means "no change" to the filter chain.
+        logger('debug', '[Hello World] Page rendered: ' . strlen($html) . ' bytes of HTML');
+
+        return null;
     };
-    Events::on('page.rendered', $onRendered, 1);
+    Events::filter(\gestalt\HookNames::PAGE_HTML, $onHtml, 1);
 
     $listeners = &hello_world_listeners();
-    $listeners[] = ['page.rendered', $onRendered];
+    $listeners[] = [\gestalt\HookNames::PAGE_HTML, $onHtml];
 }
 
 /**
