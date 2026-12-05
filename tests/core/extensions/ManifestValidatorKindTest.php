@@ -227,6 +227,60 @@ class ManifestValidatorKindTest extends TestCase
         $this->assertStringContainsString('extension.json', $joined);
     }
 
+    // ========================
+    // The module-only fields (PILLAR-02: what a module actually needs)
+    // ========================
+
+    public function testModuleManifestAcceptsACollectionsMap(): void
+    {
+        $manifest = self::moduleManifest() + [
+            'collections' => ['products' => 'content', 'team' => 'content/team'],
+        ];
+
+        $result = ManifestValidator::validateModuleManifest($manifest);
+        $this->assertTrue($result['valid'], implode(', ', $result['errors']));
+    }
+
+    public function testModuleManifestAcceptsAnEmptyCollectionsMap(): void
+    {
+        $manifest = self::moduleManifest() + ['collections' => []];
+
+        $result = ManifestValidator::validateModuleManifest($manifest);
+        $this->assertTrue($result['valid'], implode(', ', $result['errors']));
+    }
+
+    public function testModuleManifestRefusesANonArrayCollectionsField(): void
+    {
+        $manifest = self::moduleManifest() + ['collections' => 'content'];
+
+        $result = ManifestValidator::validateModuleManifest($manifest);
+        $this->assertFalse($result['valid']);
+    }
+
+    public function testModuleManifestRefusesAnInvalidCollectionName(): void
+    {
+        $manifest = self::moduleManifest() + ['collections' => ['Products!' => 'content']];
+
+        $result = ManifestValidator::validateModuleManifest($manifest);
+        $this->assertFalse($result['valid']);
+    }
+
+    public function testModuleManifestRefusesACollectionPathWithTraversal(): void
+    {
+        $manifest = self::moduleManifest() + ['collections' => ['products' => '../outside']];
+
+        $result = ManifestValidator::validateModuleManifest($manifest);
+        $this->assertFalse($result['valid']);
+    }
+
+    public function testModuleManifestRefusesAnAbsoluteCollectionPath(): void
+    {
+        $manifest = self::moduleManifest() + ['collections' => ['products' => '/etc']];
+
+        $result = ManifestValidator::validateModuleManifest($manifest);
+        $this->assertFalse($result['valid']);
+    }
+
     /**
      * Realistic values — the refusal is presence-based (array_key_exists),
      * but the fixture should not pass for the wrong reason.
