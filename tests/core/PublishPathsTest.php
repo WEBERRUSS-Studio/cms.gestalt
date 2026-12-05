@@ -190,8 +190,8 @@ class PublishPathsTest extends TestCase
         $forbidden = [
             '@(^|/)\.env$@' => 'environment overrides including passwords',
             '@(^|/)site/config\.php$@' => 'the live site config with the panel users',
-            '@(^|/)plugins/\.settings\.json$@' => 'plugin activation state of this host',
-            '@(^|/)plugins/[^/]+/runtime/@' => "plugin runtime config (holds this host's gate credential)",
+            '@(^|/)extensions/\.settings\.json$@' => 'extension activation state of this host',
+            '@(^|/)extensions/[^/]+/runtime/@' => "extension runtime config (holds this host's gate credential)",
             '@(^|/)content/api_tokens\.json$@' => 'issued API token hashes',
             '@(^|/)core/cache/rate_limits/@' => "this host's rate-limit state",
             '@(^|/)vendor/@' => 'dependencies come from composer install',

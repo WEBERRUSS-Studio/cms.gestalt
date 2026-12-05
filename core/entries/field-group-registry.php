@@ -121,7 +121,7 @@ class FieldGroupRegistry
     }
 
     /**
-     * Register a field group programmatically (for plugins).
+     * Register a field group programmatically (for extensions).
      *
      * @param string $name Group slug name.
      * @param array $fields Field definitions.

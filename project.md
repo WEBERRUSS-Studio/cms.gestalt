@@ -11,7 +11,7 @@ The vision is straightforward: a stable, lightweight skeleton that handles the e
 **cms.gestalt** is built on the principle of "Vanilla-First." This is not a rejection of progress, but a choice for longevity and clarity.
 
 - **Framework Independence:** Avoiding external frameworks eliminates the cycle of breaking updates and the accumulation of third-party technical debt.
-- **First-Party Building Blocks:** **cms.gestalt** intentionally avoids traditional "plugins" (off-the-shelf marketplace packages). Instead, it utilizes custom-written, architecturally clean, first-party components that are deeply integrated and high-fidelity.
+- **First-Party Building Blocks:** **cms.gestalt** intentionally avoids traditional "extensions" (off-the-shelf marketplace packages). Instead, it utilizes custom-written, architecturally clean, first-party components that are deeply integrated and high-fidelity.
 - **Headless by Nature:** Content is stored in plain Markdown and YAML. This makes **cms.gestalt** inherently decoupled, portable, and capable of serving any frontend without friction.
 - **Total Transparency:** The architecture is legible. A developer can trace a request from the URL to the final HTML without navigating through layers of abstraction.
 

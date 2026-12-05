@@ -66,18 +66,18 @@ if (is_file($configFile)) {
 }
 
 /**
- * Plugin activation state is gitignored too (plugins/.settings.json), so a copy
+ * Extension activation state is gitignored too (extensions/.settings.json), so a copy
  * made from a development checkout inherits whatever that installation has
- * switched on. A gate plugin activated there answers every frontend route with
+ * switched on. A gate extension activated there answers every frontend route with
  * 401, and a spec that fetches /about reads that as a frontend bug.
  *
- * The instance starts as "freshly installed": nothing activated. PluginManager::
+ * The instance starts as "freshly installed": nothing activated. ExtensionManager::
  * getSettings() returns [] when the file is absent, which is exactly the state
- * the plugins spec asserts on ("the bundled hello-world plugin ships inactive").
+ * the extensions spec asserts on ("the bundled hello-world extension ships inactive").
  */
-$pluginSettings = $instanceDir . '/plugins/.settings.json';
-if (is_file($pluginSettings)) {
-    unlink($pluginSettings);
+$extensionSettings = $instanceDir . '/extensions/.settings.json';
+if (is_file($extensionSettings)) {
+    unlink($extensionSettings);
 }
 
 /**

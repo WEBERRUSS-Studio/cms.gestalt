@@ -16,7 +16,7 @@
             <directory suffix=".php">core</directory>
         </include>
         <exclude>
-            <directory suffix=".php">core/plugins</directory>
+            <directory suffix=".php">core/extensions</directory>
             <file>core/helpers.php</file>
             <file>core/autoloader.php</file>
         </exclude>

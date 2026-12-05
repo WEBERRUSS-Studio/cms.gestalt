@@ -17,7 +17,7 @@ use gestalt\File;
 use gestalt\HookNames;
 use gestalt\JsonResponse;
 use gestalt\PathValidator;
-use gestalt\PluginManager;
+use gestalt\ExtensionManager;
 use gestalt\RateLimiter;
 use gestalt\Request;
 use gestalt\Sanitizer;
@@ -77,7 +77,7 @@ if (!file_exists($filePath)) {
 }
 
 // Derived artefacts (converted/resized variants) go with the original.
-PluginManager::instance()->dispatchEvent(HookNames::FILE_BEFORE_DELETE, [
+ExtensionManager::instance()->dispatchEvent(HookNames::FILE_BEFORE_DELETE, [
     'file' => new File(dirname($filePath), basename($filePath)),
     'path' => $safeFilename,
 ]);

@@ -13,7 +13,7 @@ namespace gestalt;
 class BackupCleanup
 {
     /**
-     * Expected backup directory name pattern (e.g., 'my_plugin_2024-06-10_12-30-00').
+     * Expected backup directory name pattern (e.g., 'my_extension_2024-06-10_12-30-00').
      * Backups must match this format to be considered for cleanup.
      */
     private const BACKUP_NAME_PATTERN = '/^[a-zA-Z0-9_-]+_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}$/';
@@ -38,8 +38,8 @@ class BackupCleanup
      *
      * C21 — the contract, measured in tests/core/utils/BackupCleanupTest.php:
      *  - `maxCount` counts **per type** (the name before '_YYYY-MM-DD_HH-MM-SS',
-     *    e.g. one type per plugin in api/plugins/delete.php). A global count let a
-     *    busy plugin's churn delete another plugin's last restore point.
+     *    e.g. one type per extension in api/extensions/delete.php). A global count let a
+     *    busy extension's churn delete another extension's last restore point.
      *  - The newest backup **of every type** is always preserved, so an age sweep
      *    can never wipe a type entirely.
      *  - A backup is moved to a removal marker before any byte of it is deleted.

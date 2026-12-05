@@ -7,7 +7,7 @@ namespace gestalt;
 /**
  * gestalt - Version Comparator
  *
- * Provides semantic version comparison and constraint resolution for plugin
+ * Provides semantic version comparison and constraint resolution for extension
  * dependencies and CMS version requirements. Supports operators: >=, <=, >, <,
  * =, ^ (caret/compatible), ~ (tilde/patch), and compound constraints.
  *

@@ -29,7 +29,7 @@ const ROUTES = [
 	"/files",
 	"/trash",
 	"/blueprints",
-	"/plugins",
+	"/extensions",
 	"/updates",
 	"/users",
 	"/api-tokens",

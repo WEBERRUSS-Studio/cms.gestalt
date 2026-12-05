@@ -1776,12 +1776,12 @@ body {
 		height: 100px;
 	}
 
-	/* ── Plugins Gallery ── */
-	.plugins-grid {
+	/* ── Extensions Gallery ── */
+	.extensions-grid {
 		grid-template-columns: 1fr;
 	}
 
-	.plugins-header {
+	.extensions-header {
 		flex-direction: column;
 		align-items: flex-start;
 	}
