@@ -14,6 +14,10 @@ use gestalt\utils\YamlParser;
 
 class Collection
 {
+    /** Collections provided by modules — name => absolute directory
+     *  (decision 0031 § 2); see moduleCollections(). */
+    private static ?array $moduleCollections = null;
+
     protected string $name;
     protected string $directory;
     protected array $config = [];
@@ -25,7 +29,7 @@ class Collection
     public function __construct(string $name)
     {
         $this->name = $name;
-        $this->directory = CONTENT_COLLECTIONS_DIR . '/' . $name;
+        $this->directory = self::directoryFor($name);
         $this->loadConfig();
     }
 
@@ -598,6 +602,42 @@ class Collection
         ];
     }
 
+    /**
+     * The collections that modules provide — name => absolute directory
+     * inside the module (decision 0031 § 2, PILLAR-02). Discovered once per
+     * request: modules are installed files, not runtime state, so a running
+     * request has nothing to invalidate.
+     *
+     * @return array<string, string>
+     */
+    public static function moduleCollections(): array
+    {
+        if (self::$moduleCollections === null) {
+            try {
+                self::$moduleCollections = (new ModuleRegistry())->collections();
+            } catch (Throwable $e) {
+                self::$moduleCollections = [];
+            }
+        }
+        return self::$moduleCollections;
+    }
+
+    /**
+     * The directory a collection name resolves to: its content directory when
+     * that exists, otherwise the module directory that provides it
+     * (co-location), otherwise the content path — which is then simply
+     * missing, the known behaviour for a name without a directory.
+     */
+    public static function directoryFor(string $name): string
+    {
+        $contentDir = CONTENT_COLLECTIONS_DIR . '/' . $name;
+        if (is_dir($contentDir)) {
+            return $contentDir;
+        }
+
+        return self::moduleCollections()[$name] ?? $contentDir;
+    }
+
     public static function all(): array
     {
         $collections = [];
@@ -608,6 +648,22 @@ class Collection
                 try {
                     $collections[] = new self($file->getFilename());
                 } catch (\Throwable $e) {
+                    // Robustness: skip corrupted collections
+                }
+            }
+        }
+        foreach (array_keys(self::moduleCollections()) as $moduleCollection) {
+            $listed = false;
+            foreach ($collections as $c) {
+                if ($c->slug() === $moduleCollection) {
+                    $listed = true;
+                    break;
+                }
+            }
+            if (!$listed) {
+                try {
+                    $collections[] = new self($moduleCollection);
+                } catch (Throwable $e) {
                     // Robustness: skip corrupted collections
                 }
             }
