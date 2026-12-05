@@ -1,0 +1,12 @@
+{
+    "name": "Shop",
+    "slug": "shop",
+    "version": "1.0.0",
+    "license": "MIT",
+    "description": "First-party module: the Editions & Services domain. Its collection, blueprint and entries live co-located inside this directory (decision 0031 § 2); Core discovers it by manifest and never by name.",
+    "author": "WEBERRUSS Studio",
+    "gestalt_min_version": "0.1.0",
+    "collections": {
+        "products": "content"
+    }
+}
