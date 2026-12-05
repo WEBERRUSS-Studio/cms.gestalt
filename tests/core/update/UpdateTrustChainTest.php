@@ -12,7 +12,7 @@ use gestalt\tests\TestCase;
  * Vertrauenskette des Self-Updates.
  *
  * Three invariants, carried over from the release-readiness audit 2026-09-09
- * (Blocker #2) and re-pointed at the release platform by Decision 0027:
+ * (Blocker #2) and re-pointed at the release platform by Decision 0032:
  *  1. An update is applied only against a pinned trust anchor — the shipped
  *     state has none, so nothing is ever applied until the product publishes.
  *  2. The retired mechanism stays retired: no static manifest, no manifest key.

@@ -25,7 +25,7 @@ namespace gestalt;
  * answer, or a constraint this parser cannot read, drops the candidate. The
  * alternative — installing a release that needs a newer PHP — is a broken site.
  *
- * `.agents/decisions/0027-update-channel-is-the-release-platform.md`
+ * `.agents/decisions/0032-update-channel-is-the-release-platform.md`
  */
 class UpdateChannel
 {

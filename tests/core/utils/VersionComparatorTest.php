@@ -10,7 +10,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * VersionComparator-Tests.
  *
- * Testet semver-Konstraint-Auflösung für Plugin-Abhängigkeiten und CMS-Version.
+ * Testet semver-Konstraint-Auflösung für Extension-Abhängigkeiten und CMS-Version.
  */
 class VersionComparatorTest extends TestCase
 {

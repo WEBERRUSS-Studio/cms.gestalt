@@ -247,7 +247,7 @@ class ApiClient {
 	/**
 	 * Store a token the server handed out.
 	 *
-	 * The meta tag is the panel's single token store: api.js and the plugin settings
+	 * The meta tag is the panel's single token store: api.js and the extension settings
 	 * fragments (panelCsrf, panel/js/csrf.js) both read it, so neither can hold a
 	 * token the other does not know about.
 	 */

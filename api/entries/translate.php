@@ -77,6 +77,8 @@ if (!RateLimiter::attempt('entry-translate', 30, 60)) {
     exit;
 }
 
+Auth::requireResourcePermission('collection', $collectionName);
+
 $collection = Collection::findByName($collectionName);
 
 if (!$collection) {

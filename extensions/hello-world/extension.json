@@ -1,0 +1,13 @@
+{
+    "name": "Hello World",
+    "slug": "hello-world",
+    "version": "1.2.0",
+    "license": "MIT",
+    "description": "Example extension demonstrating the gestalt extension system: lifecycle hooks and event listeners. Logs each rendered page at debug level while active.",
+    "author": "gestalt",
+    "website": "https://gestalt.dev",
+    "gestalt_min_version": "0.1.0",
+    "activation_hook": "activate",
+    "deactivation_hook": "deactivate",
+    "uninstall_hook": "uninstall"
+}

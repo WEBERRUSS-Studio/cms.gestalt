@@ -52,7 +52,7 @@ disable_functions = exec,passthru,shell_exec,system,proc_open,popen,curl_exec,cu
 ### open_basedir
 
 ```ini
-open_basedir = /var/www/gestalt:/tmp
+open_basedir = <DEPLOY_ROOT>:/tmp
 ```
 
 ### Suhosin (optional)

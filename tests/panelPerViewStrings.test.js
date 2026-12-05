@@ -16,7 +16,7 @@
  *   #/blueprints       1      0
  *   #/site             1      0
  *   #/users            4      0
- *   #/plugins          0      0
+ *   #/extensions          0      0
  *   total             11      0
  *
  * Rendered German after the change (same session):
@@ -105,7 +105,7 @@ describe("E39: dashboard, users, files and settings labels come from the catalog
 	});
 
 	test("the settings cards and locale sections are translated", () => {
-		expect(app).not.toContain('<h4 class="plugin-name">Languages</h4>');
+		expect(app).not.toContain('<h4 class="extension-name">Languages</h4>');
 		expect(app).not.toContain("<h4>Quick Add Languages</h4>");
 		expect(app).not.toContain("<h4>Add Custom Language</h4>");
 		expect(app).not.toContain("${locales.length} configured");

@@ -96,6 +96,7 @@ class ApiTokenManager
             'id' => uniqid('tok_', true),
             'name' => $name,
             'token' => Auth::hash($plaintext),
+            'lookup' => self::lookupIndex($plaintext),
             'user_id' => $userId,
             'permissions' => $permissions,
             'expires_at' => ($expiresInDays ?? 0) > 0 ? $now + ($expiresInDays * 86400) : 0,
@@ -128,13 +129,18 @@ class ApiTokenManager
         }
 
         $tokens = self::load();
+        // One hash of the presented secret, then only the records that index can
+        // possibly match reach password_verify(). Before this, every stored token
+        // was verified per request — unauthenticated, and charged to the server
+        // (audit 2026-11-28, finding 4).
+        $index = self::lookupIndex($token);
         $dirty = false;
 
         foreach ($tokens as $id => $data) {
-            if (!is_string($data['token'] ?? null)) {
+            if (!is_array($data) || !self::isCandidate($data, $index)) {
                 continue;
             }
-            if (!password_verify($token, $data['token'])) {
+            if (!password_verify($token, (string) $data['token'])) {
                 continue;
             }
 
@@ -161,6 +167,71 @@ class ApiTokenManager
         }
 
         return null;
+    }
+
+    /**
+     * Fast filter value for a plaintext token.
+     *
+     * Not a credential and not a replacement for the Argon2id hash — the hash
+     * still decides whether a token is valid. This is a lookup index over a
+     * 256-bit random secret: finding a token from its index would mean guessing
+     * the secret itself (2^128), which is a harder problem than the offline
+     * attack the stored hash already resists. Unlike the login path there is no
+     * cost parity to preserve here either — an "unknown token" answer reveals
+     * nothing an attacker could enumerate, because the secret is random.
+     */
+    private static function lookupIndex(string $plaintext): string
+    {
+        return hash('sha256', $plaintext);
+    }
+
+    /**
+     * Whether a stored record can still be the presented token.
+     *
+     * An indexed record only ever matches its own index. A record written before
+     * the index existed has no lookup value and stays reachable through the old
+     * path — dropping it silently would revoke a customer's working tokens.
+     *
+     * @param array<string,mixed> $data
+     */
+    private static function isCandidate(array $data, string $index): bool
+    {
+        if (!is_string($data['token'] ?? null)) {
+            return false;
+        }
+
+        $lookup = $data['lookup'] ?? null;
+        if (is_string($lookup) && $lookup !== '') {
+            return hash_equals($lookup, $index);
+        }
+
+        return true;
+    }
+
+    /**
+     * The stored ids a plaintext token may need a verification for.
+     *
+     * @internal testable seam for the lookup index — this is the assertion that
+     *             the sweep is gone, without timing the Argon2 cost of a run.
+     *
+     * @return list<string>
+     */
+    public static function candidatesForToken(string $token): array
+    {
+        if ($token === '') {
+            return [];
+        }
+
+        $index = self::lookupIndex($token);
+        $ids = [];
+
+        foreach (self::load() as $id => $data) {
+            if (is_array($data) && self::isCandidate($data, $index)) {
+                $ids[] = (string) $id;
+            }
+        }
+
+        return $ids;
     }
 
     /**
@@ -214,6 +285,7 @@ class ApiTokenManager
         $tokens[$tokenId] = [
             'name' => $old['name'],
             'token' => Auth::hash($plaintext),
+            'lookup' => self::lookupIndex($plaintext),
             'user_id' => $old['user_id'],
             'permissions' => $newPermissions,
             'expires_at' => ($expiresInDays ?? 0) > 0 ? $now + ($expiresInDays * 86400) : ($old['expires_at'] ?? 0),

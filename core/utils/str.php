@@ -115,12 +115,12 @@ class Str
      */
     public static function markdown(string $content): string
     {
-        // Generic extension point: plugins may rewrite the rendered HTML
+        // Generic extension point: extensions may rewrite the rendered HTML
         // (e.g. turn <img> tags into responsive <picture> sources). A listener
         // failure is logged and the rendered output is kept as-is.
         $html = self::renderMarkdown($content);
 
-        return (string) PluginManager::instance()->filterEvent(
+        return (string) ExtensionManager::instance()->filterEvent(
             HookNames::CONTENT_MARKDOWN,
             $html,
             ['source' => 'Str::markdown']

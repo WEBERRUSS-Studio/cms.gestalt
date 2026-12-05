@@ -22,7 +22,7 @@ namespace gestalt;
  *
  * There is no permissive path. A missing digest, an unknown key id, an absent
  * signature or a missing sodium extension all end the same way: refused.
- * (`.agents/decisions/0027-update-channel-is-the-release-platform.md`)
+ * (`.agents/decisions/0032-update-channel-is-the-release-platform.md`)
  */
 class ArtifactVerifier
 {

@@ -35,6 +35,8 @@ if ($pageSlug === '') {
     exit;
 }
 
+Auth::requireResourcePermission('page', $pageSlug);
+
 if ($targetLocale === '' || $targetLocale === null) {
     http_response_code(400);
     echo json_encode([

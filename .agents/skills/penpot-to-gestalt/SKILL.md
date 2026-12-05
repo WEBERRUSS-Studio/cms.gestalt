@@ -63,7 +63,7 @@ the core process in `AGENTS.md`. Design implementation is frontend work.
 | Collection blueprint | `content/collections/<name>/_config.yml` — `blueprint: fields:` + `template:` + `entryTemplate:`; `_fields.yml` wins when both exist |
 | Globals | `content/collections/<name>/_config.yml` with `type: globals` — read with `globals($col, $field, $default)` (never throws) |
 | Asset URLs | **Core/generic:** `url('path')` / `asset('path')` — root-relative, `BASE_URL`-aware; **every** `<link>`/`<img>`/`<script>` goes through it (a relative path silently 404s on nested routes: `/collection/slug` + `site/css/x.css`). **Site snapshot (weberruss.studio):** `studio_url()` / `studio_asset()` — **relative**, Decision 0005 (the prod proxy maps `/weberruss.studio/*` → `/www/*` and would double a root-relative path). Never both systems in one repo |
-| Content rendering | `Str::markdown()` (`core/utils/str.php`) — headings, `- ` lists, bold/italic/strike/code/links/images; **no blockquote, no tables, no nested lists** (core change territory). Fires the `content.markdown` hook (plugin entry point, e.g. image derivatives) |
+| Content rendering | `Str::markdown()` (`core/utils/str.php`) — headings, `- ` lists, bold/italic/strike/code/links/images; **no blockquote, no tables, no nested lists** (core change territory). Fires the `content.markdown` hook (extension entry point, e.g. image derivatives) |
 | Blocks | `site/components/blocks.php`: `component('blocks', ['blocks' => $json])` renders `heading` / `text` / `image` / `quote` / `code` / `divider`; `hasBlocks($blocks)` guards the markdown fallback (the panel stores an empty editor as `"[]"`, which is truthy) |
 | CSS | Single design system: `style.css` + `site/**/*.css`; tokens on `:root`; dark mode via `html.dark` + inverted tokens |
 | Docs | `docs/features/` (spec + acceptance), `docs/audits/` (measured is-state), `docs/decisions/`, `docs/process/` — docs in German (umlauts allowed) |
@@ -295,25 +295,25 @@ below. Measured 2026-10-23 in file `WEBERRUSS Studio`, page `DRAFT`, **revn 1190
 `weberruss.studio/docs/audits/2026-10-23-d178-frontpage-mobile-board-iteration.md`.
 
 **Gate before any write.** `penpot_file_guard` (asserts file **and** page — the
-plugin follows whatever file the Penpot UI has open), then `penpot_status_guard`
+extension follows whatever file the Penpot UI has open), then `penpot_status_guard`
 with the planned writes: an **approved** board can change through a component or a
 token nobody wrote to. A project's `penpot-sync.config.json` may declare
 `readOnly: true` / `direction: pull` — that governs the **sync**, not an explicitly
 requested design act; say so in the audit and record `revn` before and after.
 
-**The measured plugin API (build 2.19). Each row replaces a belief that was on the
+**The measured extension API (build 2.19). Each row replaces a belief that was on the
 board as fact:**
 
 | Belief held before | Measured |
 | --- | --- |
-| "board copy is not readable through the plugin — read it from `shape.name`" | `shape.characters` **reads and writes**: 53 text shapes read, 4 written and read back. `shape.text` and `shape.duplicate()` are still missing in this build. |
+| "board copy is not readable through the extension — read it from `shape.name`" | `shape.characters` **reads and writes**: 53 text shapes read, 4 written and read back. `shape.text` and `shape.duplicate()` are still missing in this build. |
 | names as a copy source | Shape **names on this file are stale** — they carry text from unrelated shapes. A name-based read returns fiction: read `characters`, never the name. |
 | "take the mobile variant from the library list" | `penpot.library.local.components` returns **one record per variant group** (11 records for 39 members), so a breakpoint member is invisible there. Walk the container: `penpotUtils.findShapes(s => s.isVariantContainer && s.isVariantContainer())` -> `.variants.variantComponents()` -> select on `variantProps` -> `.instance()`. |
 | "an instance knows its component" | `instance.componentId` is **null** even when the link is intact; only `instance.component()` resolves it (to a `LibraryVariantComponent`, not a `LibraryComponent`). Prove the link, never infer it from the name. |
 | "apply the typography token and the shape is bound" | `applyToken(shape, ['typography'])` and `token.applyToShapes([shape])` **write the resolved values and record no binding** (three call variants tried, same token id). Bindings made in the Penpot UI do read back. **Property-level binds persist**: `fontSize`, `fontWeight`, `fontFamilies`, `letterSpacing`, `fill`. |
 | "line-height only needs the right token" | There is **no line-height `TokenProperty`** in this API: a line-height is either a literal on the shape or bound through the UI. Ask *why* a design value is unbound before calling it a design decision — the mechanical cause can be a missing property, not a deliberate choice. |
 | "a number is a number" | Style values on text shapes read back as **strings** (`typeof fontSize === 'string'`, `lineHeight === '0.9'`). A numeric filter — `t.fontSize === 28` — silently matches **nothing** and looks like the bindings were lost. Compare `String(t.fontSize) === '28'`, or normalize when collecting (measured 2026-10-23 at revn 12220 while reading the same board back: the same 8 shapes gave `count28: 0` with a numeric filter and 8 with a string filter). |
-| "a binding is a binding" | The read-back shape differs by origin: a UI-made typography bind appears as `tokens.typography = '<token>'`, a plugin-made property bind as `tokens.fontSize` / `tokens.fontFamilies` / `tokens.fontWeight` / `tokens.letterSpacing`. A gate that checks one key misses the other half of the bound shapes — count the role by **resolved value** and report both keys. |
+| "a binding is a binding" | The read-back shape differs by origin: a UI-made typography bind appears as `tokens.typography = '<token>'`, a extension-made property bind as `tokens.fontSize` / `tokens.fontFamilies` / `tokens.fontWeight` / `tokens.letterSpacing`. A gate that checks one key misses the other half of the bound shapes — count the role by **resolved value** and report both keys. |
 | "swap the shape, and the board is done" | A variant instance is usually **not the size of the copy it replaces** (footer 390 x 557 -> 390 x 573). After the swap, re-read the deepest child bottom and `board.resize()` — otherwise the board silently clips the new content (13.4 px hung off the artboard). |
 
 **Recipe (this order, every step measured):**

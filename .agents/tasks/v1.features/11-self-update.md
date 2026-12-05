@@ -16,7 +16,7 @@ Downgrade-Schutz, Backup-Atomizität.
 
 Der Update-Quell ist kein statisches Manifest mehr, sondern ein Kanal auf
 `releases.weberruss.studio` (Produkt `cms-gestalt`, `update.channel` = `stable`/`beta`).
-Decision [0027](../../decisions/0027-update-channel-is-the-release-platform.md);
+Decision [0032](../../decisions/0032-update-channel-is-the-release-platform.md);
 Mechanismus, Konfiguration und Vertrauenskette stehen in
 [self-update.md](../../features/self-update.md); die **von außen offenen Punkte**
 (Produkt fehlt, `POST /download` verlangt ein Credential) mit Messwerten in

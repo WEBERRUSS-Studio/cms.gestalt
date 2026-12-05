@@ -881,10 +881,18 @@
 				date: f.date || "",
 			}));
 
+		// The count covers everything in the current directory (files and
+		// folders) — "(2)" next to three visible cards reads as a bug. It hangs on
+		// the current breadcrumb item now: the heading said "Uploads" and the
+		// breadcrumb root said "Uploads", so the number doubled a word instead of
+		// saying something. The heading keeps it for screen readers (sr-only).
+		const headingCount = files.length + folders.length;
+		const countHtml = `<span class="breadcrumb-count">(${headingCount})</span>`;
+
 		// build breadcrumb path segments
 		let breadcrumbHtml = "";
 		if (currentSubdir === "/") {
-			breadcrumbHtml = `<span class="breadcrumb-item">${escapeHtml(i18n.t("files.root_label"))}</span>`;
+			breadcrumbHtml = `<span class="breadcrumb-item">${escapeHtml(i18n.t("files.root_label"))}${countHtml}</span>`;
 		} else {
 			const parts = currentSubdir.split("/");
 			breadcrumbHtml = `<a href="#" class="breadcrumb-item" data-action="navigateToFolder" data-params='{"path":""}'>${escapeHtml(i18n.t("files.root_label"))}</a>`;
@@ -893,20 +901,16 @@
 				pathSoFar += (pathSoFar ? "/" : "") + parts[i];
 				const isLast = i === parts.length - 1;
 				if (isLast) {
-					breadcrumbHtml += `<span class="breadcrumb-sep">›</span><span class="breadcrumb-item breadcrumb-current">${escapeHtml(parts[i])}</span>`;
+					breadcrumbHtml += `<span class="breadcrumb-sep">›</span><span class="breadcrumb-item breadcrumb-current">${escapeHtml(parts[i])}${countHtml}</span>`;
 				} else {
 					breadcrumbHtml += `<span class="breadcrumb-sep">›</span><a href="#" class="breadcrumb-item" data-action="navigateToFolder" data-params='{"path":"${escapeHtml(pathSoFar)}"}'>${escapeHtml(parts[i])}</a>`;
 				}
 			}
 		}
 
-		// The heading counts everything in the current directory (files and
-		// folders) — "(2)" next to three visible cards reads as a bug.
-		const headingCount = files.length + folders.length;
-
 		let html = `
             <div class="file-browser-header">
-                <h3 data-i18n="heading.uploads" data-i18n-params='{"count":${headingCount}}'>${escapeHtml(i18n.t("heading.uploads", { count: headingCount }))}</h3>
+                <h3 class="sr-only" data-i18n="heading.uploads" data-i18n-params='{"count":${headingCount}}'>${escapeHtml(i18n.t("heading.uploads", { count: headingCount }))}</h3>
                 <div class="file-search">
                     ${icon("search", 18, { class: "search-icon" })}
                     <input type="text" id="file-search-input" data-i18n-attr="placeholder:files.search_placeholder" placeholder="${escapeHtml(i18n.t("files.search_placeholder"))}">
@@ -1374,48 +1378,48 @@
 		setBreadcrumbs([]);
 		await Promise.all([store.loadSiteConfig(), store.loadLocales(), store.loadCollections()]);
 
-		// Card layout — same look & expand behaviour as the plugin cards.
-		// Content is rendered inline (no fragment fetch, unlike plugins).
+		// Card layout — same look & expand behaviour as the extension cards.
+		// Content is rendered inline (no fragment fetch, unlike extensions).
 		const config = store.get("siteConfig") || {};
 		const site = config.site || {};
 		const locales = store.get("availableLocales") || [];
 
 		contentArea.innerHTML = `
-            <div class="plugin-card has-settings is-open" data-plugin="settings-general">
-                <div class="plugin-header">
-                    <button type="button" class="plugin-toggle" data-action="switchSettingsTab" data-params='{"raw":"general"}' aria-expanded="true">
-                        <span class="plugin-info">
-                            <h4 class="plugin-name">${escapeHtml(i18n.t("settings.general"))}</h4>
-                            <span class="plugin-version">${escapeHtml(site.title || "Untitled site")}</span>
+            <div class="extension-card has-settings is-open" data-extension="settings-general">
+                <div class="extension-header">
+                    <button type="button" class="extension-toggle" data-action="switchSettingsTab" data-params='{"raw":"general"}' aria-expanded="true">
+                        <span class="extension-info">
+                            <h4 class="extension-name">${escapeHtml(i18n.t("settings.general"))}</h4>
+                            <span class="extension-version">${escapeHtml(site.title || "Untitled site")}</span>
                         </span>
-                        <i data-lucide="chevron-down" class="plugin-chevron" width="16" height="16" aria-hidden="true"></i>
+                        <i data-lucide="chevron-down" class="extension-chevron" width="16" height="16" aria-hidden="true"></i>
                     </button>
                 </div>
-                <div class="plugin-settings" id="settings-slot-general"></div>
+                <div class="extension-settings" id="settings-slot-general"></div>
             </div>
-            <div class="plugin-card has-settings" data-plugin="settings-languages">
-                <div class="plugin-header">
-                    <button type="button" class="plugin-toggle" data-action="switchSettingsTab" data-params='{"raw":"languages"}' aria-expanded="false">
-                        <span class="plugin-info">
-                            <h4 class="plugin-name">${escapeHtml(i18n.t("heading.languages"))}</h4>
-                            <span class="plugin-version">${escapeHtml(i18n.t("locale.configured", { count: locales.length }))}</span>
+            <div class="extension-card has-settings" data-extension="settings-languages">
+                <div class="extension-header">
+                    <button type="button" class="extension-toggle" data-action="switchSettingsTab" data-params='{"raw":"languages"}' aria-expanded="false">
+                        <span class="extension-info">
+                            <h4 class="extension-name">${escapeHtml(i18n.t("heading.languages"))}</h4>
+                            <span class="extension-version">${escapeHtml(i18n.t("locale.configured", { count: locales.length }))}</span>
                         </span>
-                        <i data-lucide="chevron-down" class="plugin-chevron" width="16" height="16" aria-hidden="true"></i>
+                        <i data-lucide="chevron-down" class="extension-chevron" width="16" height="16" aria-hidden="true"></i>
                     </button>
                 </div>
-                <div class="plugin-settings" id="settings-slot-languages" hidden></div>
+                <div class="extension-settings" id="settings-slot-languages" hidden></div>
             </div>
-            <div class="plugin-card has-settings" data-plugin="settings-system">
-                <div class="plugin-header">
-                    <button type="button" class="plugin-toggle" data-action="switchSettingsTab" data-params='{"raw":"system"}' aria-expanded="false">
-                        <span class="plugin-info">
-                            <h4 class="plugin-name">${i18n.t("settings.system")}</h4>
-                            <span class="plugin-version">${i18n.t("cache.clear_desc")}</span>
+            <div class="extension-card has-settings" data-extension="settings-system">
+                <div class="extension-header">
+                    <button type="button" class="extension-toggle" data-action="switchSettingsTab" data-params='{"raw":"system"}' aria-expanded="false">
+                        <span class="extension-info">
+                            <h4 class="extension-name">${i18n.t("settings.system")}</h4>
+                            <span class="extension-version">${i18n.t("cache.clear_desc")}</span>
                         </span>
-                        <i data-lucide="chevron-down" class="plugin-chevron" width="16" height="16" aria-hidden="true"></i>
+                        <i data-lucide="chevron-down" class="extension-chevron" width="16" height="16" aria-hidden="true"></i>
                     </button>
                 </div>
-                <div class="plugin-settings" id="settings-slot-system" hidden></div>
+                <div class="extension-settings" id="settings-slot-system" hidden></div>
             </div>
 `;
 
@@ -1424,7 +1428,7 @@
 		renderLanguagesSettingsTab();
 		renderSystemSettingsTab();
 		lucide.createIcons();
-		bindPluginCardToggles();
+		bindExtensionCardToggles();
 	});
 
 	function renderGeneralSettingsTab() {
@@ -2013,10 +2017,10 @@
 	window.switchSettingsTab = (tabName, el) => {
 		// Card layout: "switching a tab" expands (or collapses) its card.
 		const card =
-			el?.closest(".plugin-card") ||
-			contentArea.querySelector(`.plugin-card[data-plugin="settings-${tabName}"]`);
+			el?.closest(".extension-card") ||
+			contentArea.querySelector(`.extension-card[data-extension="settings-${tabName}"]`);
 		if (!card) return;
-		togglePluginCard(card);
+		toggleExtensionCard(card);
 		if (card.classList.contains("is-open")) {
 			if (tabName === "general") {
 				renderGeneralSettingsTab();
@@ -5899,30 +5903,19 @@ ${renderPageDeleteTranslationButton(page)}
 
 	// ── Markdown Toolbar ─────────────────────────────────────
 
-	window.insertMarkdown = (before, after) => {
-		const textarea = document.getElementById("page-content");
-		if (!textarea) return;
-
-		const start = textarea.selectionStart;
-		const end = textarea.selectionEnd;
-		const sel = textarea.value.substring(start, end);
-
-		textarea.value =
-			textarea.value.substring(0, start) +
-			before +
-			sel +
-			after +
-			textarea.value.substring(end);
-
-		const preview = document.getElementById("markdown-preview");
-		if (preview) preview.innerHTML = marked.parse(textarea.value);
-
-		textarea.focus();
-		textarea.setSelectionRange(
-			start + before.length,
-			start + before.length + sel.length,
-		);
-	};
+	// There is no window.insertMarkdown here any more. It belonged to the
+	// pre-block page editor and was the last raw-HTML sink in the panel: it wrote
+	// the vendor parser's output straight into a pane's innerHTML. Measured on
+	// origin/main before removing it: nothing called it, and the two elements it
+	// looked for existed nowhere in the panel outside that function — so the sink
+	// was unreachable. Deleted rather than sanitized, because a sanitized copy is
+	// still a second markdown renderer with no caller, waiting for someone to wire
+	// it up without knowing what it used to do (security audit 2026-11-28,
+	// finding 7).
+	//
+	// One render path remains: the toolbar helper is insertMarkdownBlock(), which
+	// edits the textarea and dispatches `input`; the render is blocksToHtml()
+	// through safeMarkdown(), same escaping subset as the site's Str::markdown().
 
 	// ── Blueprint Form Generation ────────────────────────────
 
@@ -6138,7 +6131,21 @@ ${renderPageDeleteTranslationButton(page)}
 			}
 
 			case "structure": {
-				const structureValue = Array.isArray(value) ? value : [];
+				// PANELUI-08: the API delivers a structure field's value as a JSON
+				// string (data.content.*), not an array. Array.isArray() rejected the
+				// string, so a populated field rendered zero blocks and carried no
+				// value into the form — every save (including the autosave) then
+				// wrote the field back empty. Decode the string; garbage falls back
+				// to the empty list instead of throwing inside the render.
+				let structureValue = Array.isArray(value) ? value : [];
+				if (!Array.isArray(value) && typeof value === "string" && value.trim() !== "") {
+					try {
+						const parsed = JSON.parse(value);
+						if (Array.isArray(parsed)) structureValue = parsed;
+					} catch {
+						/* not decodable: render no blocks, keep the field usable */
+					}
+				}
 				const structureFields = schema.fields || [];
 				const structureId = `structure-${name}`;
 				const fieldsJson = escapeHtml(JSON.stringify(structureFields));
@@ -11398,48 +11405,78 @@ ${renderPageDeleteTranslationButton(page)}
 	});
 
 	// =====================
-	// Plugin Action Functions (global)
+	// Extension Action Functions (global)
 	// =====================
-	window.activatePlugin = async (slug) => {
+	window.activateExtension = async (slug) => {
 		try {
 			showLoading();
-			await api.post(api.path("/api/plugins/activate.php"), { slug });
-			showToast(i18n.t("plugin.activated", { slug }), "success");
-			router.navigate("#/plugins");
+			await api.post(api.path("/api/extensions/activate.php"), { slug });
+			showToast(i18n.t("extension.activated", { slug }), "success");
+			router.navigate("#/extensions");
 		} catch (err) {
-			showToast(err.message || i18n.t("plugin.activate_failed"), "error");
+			showToast(err.message || i18n.t("extension.activate_failed"), "error");
 		} finally {
 			hideLoading();
 		}
 	};
 
-	window.deactivatePlugin = async (slug) => {
+	window.deactivateExtension = async (slug) => {
 		try {
 			showLoading();
-			await api.post(api.path("/api/plugins/deactivate.php"), { slug });
-			showToast(i18n.t("plugin.deactivated", { slug }), "success");
-			router.navigate("#/plugins");
+			await api.post(api.path("/api/extensions/deactivate.php"), { slug });
+			showToast(i18n.t("extension.deactivated", { slug }), "success");
+			router.navigate("#/extensions");
 		} catch (err) {
-			showToast(err.message || i18n.t("plugin.deactivate_failed"), "error");
+			showToast(err.message || i18n.t("extension.deactivate_failed"), "error");
 		} finally {
 			hideLoading();
 		}
 	};
 
-	window.deletePlugin = async (slug, name) => {
+	window.deleteExtension = async (slug, name) => {
 		if (
-			!(await showConfirm(i18n.t("plugin.delete_confirm", { name })))
+			!(await showConfirm(i18n.t("extension.delete_confirm", { name })))
 		)
 			return;
 		try {
 			showLoading();
-			await api.post(api.path("/api/plugins/delete.php"), { slug });
-			showToast(i18n.t("plugin.deleted", { name }), "success");
-			router.navigate("#/plugins");
+			await api.post(api.path("/api/extensions/delete.php"), { slug });
+			showToast(i18n.t("extension.deleted", { name }), "success");
+			router.navigate("#/extensions");
 		} catch (err) {
-			showToast(err.message || i18n.t("plugin.delete_failed"), "error");
+			showToast(err.message || i18n.t("extension.delete_failed"), "error");
 		} finally {
 			hideLoading();
+		}
+	};
+
+	// ZIP upload — decision 0006's one install path, wired into the #/extensions
+	// header (router.register("/extensions")). navigate() on the current hash
+	// re-runs the route, so the list shows the new extension after a success.
+	window.handleExtensionUpload = async (event) => {
+		const file = event.target.files[0];
+		if (!file) return;
+		if (!(await showConfirm(i18n.t("extension.upload_confirm", { name: file.name })))) return;
+
+		const formData = new FormData();
+		formData.append("extension", file);
+
+		showLoading();
+		try {
+			const res = await api.request(api.path("/api/extensions/upload.php"), {
+				method: "POST",
+				body: formData,
+			});
+			if (res.success) {
+				showToast(i18n.t("extension.uploaded_installed"), "success");
+			} else {
+				showToast(res.message || i18n.t("extension.upload_failed"), "error");
+			}
+		} catch (err) {
+			showToast(i18n.t("error.occurred_detail", { error: err.message }), "error");
+		} finally {
+			hideLoading();
+			router.navigate("#/extensions");
 		}
 	};
 
@@ -11617,11 +11654,11 @@ ${renderPageDeleteTranslationButton(page)}
 	};
 
 	// =====================
-	// Plugins Page
+	// Extensions Page
 	// =====================
-	// ── Plugins: expandable settings cards ────────────────────────────
-	// A plugin card with a settings page expands on click and embeds the
-	// plugin's own settings UI (?fragment=1). Plugin scripts are re-injected
+	// ── Extensions: expandable settings cards ────────────────────────────
+	// A extension card with a settings page expands on click and embeds the
+	// extension's own settings UI (?fragment=1). Extension scripts are re-injected
 	// with the panel's CSP nonce. Shared look: .pf-* in admin.css.
 
 	function getPanelNonce() {
@@ -11632,7 +11669,7 @@ ${renderPageDeleteTranslationButton(page)}
 		return el?.nonce || el?.getAttribute("nonce") || "";
 	}
 
-	async function loadPluginSettings(container, url) {
+	async function loadExtensionSettings(container, url) {
 		if (container.dataset.loaded === "1") return;
 		const res = await fetch(url, { credentials: "same-origin" });
 		if (!res.ok) throw new Error("HTTP " + res.status);
@@ -11653,9 +11690,9 @@ ${renderPageDeleteTranslationButton(page)}
 		container.dataset.loaded = "1";
 	}
 
-	function togglePluginCard(card) {
-		const slot = card?.querySelector(".plugin-settings");
-		const btn = card?.querySelector(".plugin-toggle");
+	function toggleExtensionCard(card) {
+		const slot = card?.querySelector(".extension-settings");
+		const btn = card?.querySelector(".extension-toggle");
 		// C35: a card can also open for its own full description - such a card has
 		// no settings slot, so only the open class and the aria state are needed.
 		if (!card) return;
@@ -11665,7 +11702,7 @@ ${renderPageDeleteTranslationButton(page)}
 		// Cards without a settingsUrl render their content inline (settings page).
 		if (open && slot?.dataset.settingsUrl && slot.dataset.loaded !== "1") {
 			slot.innerHTML = '<div class="pf-loading">Loading settings…</div>';
-			loadPluginSettings(slot, slot.dataset.settingsUrl)
+			loadExtensionSettings(slot, slot.dataset.settingsUrl)
 				.catch((err) => {
 					slot.innerHTML = `<div class="alert alert-error">${escapeHtml("Settings could not be loaded: " + err.message)}</div>`;
 				})
@@ -11673,27 +11710,27 @@ ${renderPageDeleteTranslationButton(page)}
 		}
 	}
 
-	function bindPluginCardToggles() {
+	function bindExtensionCardToggles() {
 		const interactive =
 			"button, a, input, select, textarea, label, form, summary, pre, code, [data-action]";
 		contentArea
-			.querySelectorAll(".plugin-card.has-settings, .plugin-card.has-more")
+			.querySelectorAll(".extension-card.has-settings, .extension-card.has-more")
 			.forEach((card) => {
 			card.addEventListener("click", (e) => {
 				if (e.target.closest(interactive)) return;
 				// Clicks inside the settings body work on settings, never toggle
-				if (e.target.closest(".plugin-settings")) return;
-				togglePluginCard(card);
+				if (e.target.closest(".extension-settings")) return;
+				toggleExtensionCard(card);
 			});
 		});
 	}
 
-	window.registerAction("togglePluginSettings", (_slug, el) => {
-		togglePluginCard(el?.closest(".plugin-card"));
+	window.registerAction("toggleExtensionSettings", (_slug, el) => {
+		toggleExtensionCard(el?.closest(".extension-card"));
 	});
 
-	function filterPluginCards(filter) {
-		const cards = contentArea.querySelectorAll(".plugin-card");
+	function filterExtensionCards(filter) {
+		const cards = contentArea.querySelectorAll(".extension-card");
 		let visible = 0;
 		cards.forEach((card) => {
 			const state = card.dataset.state || "active";
@@ -11701,38 +11738,38 @@ ${renderPageDeleteTranslationButton(page)}
 			card.style.display = show ? "" : "none";
 			if (show) visible++;
 		});
-		document.querySelectorAll(".plugin-filter-btn").forEach((btn) => {
+		document.querySelectorAll(".extension-filter-btn").forEach((btn) => {
 			btn.classList.toggle("active", btn.dataset.filter === filter);
 		});
-		const empty = document.getElementById("plugin-filter-empty");
+		const empty = document.getElementById("extension-filter-empty");
 		if (empty) empty.hidden = visible > 0;
 	}
-	window.filterPluginCards = filterPluginCards;
+	window.filterExtensionCards = filterExtensionCards;
 
-	// A plugin that saved its settings in place tells the panel to refresh
+	// A extension that saved its settings in place tells the panel to refresh
 	// the embedded fragment (current values, status boxes, masked inputs).
 	document.addEventListener("panel:settings-saved", async (e) => {
-		const slug = e?.detail?.plugin;
+		const slug = e?.detail?.extension;
 		if (!slug) return;
 		const card = contentArea.querySelector(
-			`.plugin-card[data-plugin="${CSS.escape(slug)}"]`,
+			`.extension-card[data-extension="${CSS.escape(slug)}"]`,
 		);
-		const slot = card?.querySelector(".plugin-settings");
+		const slot = card?.querySelector(".extension-settings");
 		if (!card?.classList.contains("is-open") || !slot) return;
-		// Only plugin fragments reload themselves; inline cards (Settings page)
+		// Only extension fragments reload themselves; inline cards (Settings page)
 		// have no settingsUrl and must not be replaced by a fetch("undefined").
 		if (!slot.dataset.settingsUrl) return;
 		slot.dataset.loaded = "0";
 		slot.innerHTML = '<div class="pf-loading">Reloading settings…</div>';
 		try {
-			await loadPluginSettings(slot, slot.dataset.settingsUrl);
+			await loadExtensionSettings(slot, slot.dataset.settingsUrl);
 		} catch (err) {
 			slot.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
 		}
 	});
 
 	/**
-	 * C35: split a plugin description into the one-sentence teaser the collapsed
+	 * C35: split a extension description into the one-sentence teaser the collapsed
 	 * card shows and the rest that only the open card shows.
 	 *
 	 * Measured 2026-10-31 (panel at 1440 px, 720 px reading measure, line-height
@@ -11749,31 +11786,31 @@ ${renderPageDeleteTranslationButton(page)}
 	 * early. No shipped description uses one (measured: all 13 teaser strings are
 	 * whole sentences); add an abbreviation guard if one ever does.
 	 */
-	function pluginDescriptionParts(description) {
+	function extensionDescriptionParts(description) {
 		const text = String(description || "").trim();
 		const match = text.match(/^(.*?[.!?])(?=\s|$)/);
 		if (!match) return { teaser: text, rest: "" };
 		return { teaser: match[1], rest: text.slice(match[1].length).trim() };
 	}
 
-	router.register("/plugins", async () => {
-		setActiveNav("plugins");
-		pageTitle.textContent = i18n.t("page.plugins");
+	router.register("/extensions", async () => {
+		setActiveNav("extensions");
+		pageTitle.textContent = i18n.t("page.extensions");
 		setBreadcrumbs([]);
 		showLoading();
 
 		try {
-			const body = await api.get(api.path("/api/plugins/index.php"));
-			// The API nests its payload under `data`. Reading `body.plugins`
-			// directly left the list permanently empty (“Plugins (0)”), which
+			const body = await api.get(api.path("/api/extensions/index.php"));
+			// The API nests its payload under `data`. Reading `body.extensions`
+			// directly left the list permanently empty (“Extensions (0)”), which
 			// made activate/deactivate/uninstall unreachable from the panel.
 			const data = body?.data || body || {};
-			const plugins = data.plugins || [];
+			const extensions = data.extensions || [];
 			const cmsVersion = data.cms_version || body.cms_version || "unknown";
 
 			// Alphabetical by name: the list is scanned by name, not by
 			// install order. Case-insensitive, locale-aware.
-			const sorted = [...plugins].sort((a, b) =>
+			const sorted = [...extensions].sort((a, b) =>
 				String(a.name || a.slug || "").localeCompare(
 					String(b.name || b.slug || ""),
 					undefined,
@@ -11788,23 +11825,28 @@ ${renderPageDeleteTranslationButton(page)}
 			// count invisible to a translation audit (E40). The key is passed as a literal
 			// so the catalog guard can still see the reference.
 			const filterChip = (filter, key, count) => `
-                <button class="btn btn-sm plugin-filter-btn${filter === "all" ? " active" : ""}" data-filter="${filter}" data-action="filterPluginCards" data-params='{"raw":"${filter}"}'>${escapeHtml(i18n.t(key, { count }))}</button>
+                <button class="btn btn-sm extension-filter-btn${filter === "all" ? " active" : ""}" data-filter="${filter}" data-action="filterExtensionCards" data-params='{"raw":"${filter}"}'>${escapeHtml(i18n.t(key, { count }))}</button>
             `;
 
 			let html = `
                 <div class="page-list-header">
-                    <h3>${escapeHtml(i18n.t("plugin.count", { count: sorted.length }))}</h3>
-                    <span class="text-muted">${escapeHtml(i18n.t("plugin.count_active", { count: activeCount }))} · ${escapeHtml(i18n.t("plugin.count_inactive", { count: inactiveCount }))}</span>
+                    <h3>${escapeHtml(i18n.t("extension.count", { count: sorted.length }))}</h3>
+                    <span class="text-muted">${escapeHtml(i18n.t("extension.count_active", { count: activeCount }))} · ${escapeHtml(i18n.t("extension.count_inactive", { count: inactiveCount }))}</span>
                     <span class="text-muted">CMS ${escapeHtml(cmsVersion)}</span>
+                    <label class="btn btn-primary btn-sm">
+                        <i data-lucide="upload" width="16" height="16" aria-hidden="true"></i>
+                        <span>${escapeHtml(i18n.t("extension.upload_btn"))}</span>
+                        <input type="file" id="extension-upload-input" accept=".zip" style="display:none;">
+                    </label>
                 </div>
-                <div class="plugin-filter-row" role="group">
-                    ${filterChip("all", "plugin.filter_all_count", sorted.length)}
-                    ${filterChip("active", "plugin.filter_active_count", activeCount)}
-                    ${filterChip("inactive", "plugin.filter_inactive_count", inactiveCount)}
+                <div class="extension-filter-row" role="group">
+                    ${filterChip("all", "extension.filter_all_count", sorted.length)}
+                    ${filterChip("active", "extension.filter_active_count", activeCount)}
+                    ${filterChip("inactive", "extension.filter_inactive_count", inactiveCount)}
                 </div>
-                <div id="plugin-filter-empty" class="empty-state" hidden>
+                <div id="extension-filter-empty" class="empty-state" hidden>
                     ${icon("package", 48)}
-                    <p>${escapeHtml(i18n.t("plugin.filter_empty"))}</p>
+                    <p>${escapeHtml(i18n.t("extension.filter_empty"))}</p>
                 </div>
             `;
 
@@ -11812,8 +11854,8 @@ ${renderPageDeleteTranslationButton(page)}
 				html += `
                     <div class="empty-state">
                         ${icon("layers", 48)}
-                        <h4>No plugins installed</h4>
-                        <p>Place plugins in the <code>plugins/</code> directory to see them here.</p>
+                        <h4>No extensions installed</h4>
+                        <p>Place extensions in the <code>extensions/</code> directory to see them here.</p>
                     </div>
                 `;
 			} else {
@@ -11824,14 +11866,14 @@ ${renderPageDeleteTranslationButton(page)}
 					// C35: a card whose description holds more than its first sentence
 					// opens for the full text - even without a settings page, so nothing
 					// that gets clamped becomes unreachable.
-					const descriptionParts = pluginDescriptionParts(p.description);
+					const descriptionParts = extensionDescriptionParts(p.description);
 					const hasMore = Boolean(descriptionParts.rest);
 					const settingsUrl = hasSettings
 						? `${window.BASE_URL || ""}/${p.panel_url}?fragment=1`
 						: "";
 					// Meta (Autor, Lizenz, CMS-Min-Versions) ist keine sichtbare
 					// Kartenzeile mehr (E3: weniger Rauschen). Der Inhalt bleibt als
-					// Hover-Tooltip auf dem Plugin-Namen erhalten - kein
+					// Hover-Tooltip auf dem Extension-Namen erhalten - kein
 					// Informationsverlust. Jeder Teil rendert eigenstaendig.
 					const metaBits = [];
 					if (p.author) metaBits.push(`By ${escapeHtml(p.author)}`);
@@ -11841,37 +11883,37 @@ ${renderPageDeleteTranslationButton(page)}
 					// Status als Pill mit Punkt: beim Scannen zuerst erkennbar,
 					// nicht erst beim Lesen des Badge-Texts.
 					const statusPill = isActive
-						? `<span class="plugin-status plugin-status-active"><span class="plugin-status-dot" aria-hidden="true"></span>${escapeHtml(i18n.t("plugin.status_active"))}</span>`
-						: `<span class="plugin-status plugin-status-inactive">${escapeHtml(i18n.t("plugin.status_inactive"))}</span>`;
+						? `<span class="extension-status extension-status-active"><span class="extension-status-dot" aria-hidden="true"></span>${escapeHtml(i18n.t("extension.status_active"))}</span>`
+						: `<span class="extension-status extension-status-inactive">${escapeHtml(i18n.t("extension.status_inactive"))}</span>`;
 					// Delete ist destruktiv und lauert nicht in der Primaerreihe:
-					// nur als Icon-Button, Confirm-Dialog bleibt (siehe deletePlugin).
+					// nur als Icon-Button, Confirm-Dialog bleibt (siehe deleteExtension).
 					html += `
-                        <div class="plugin-card ${isActive ? "plugin-active" : "plugin-inactive"} ${hasSettings ? "has-settings" : ""}${hasMore ? " has-more" : ""}" data-plugin="${escapeHtml(p.slug)}" data-state="${isActive ? "active" : "inactive"}">
-                            <div class="plugin-header">
-                                <button type="button" class="plugin-toggle" data-action="togglePluginSettings" data-params='{"raw":"${escapeHtml(p.slug)}"}' aria-expanded="false">
-                                    <span class="plugin-info">
-                                        <h4 class="plugin-name"${metaTitle}>${escapeHtml(p.name)}</h4>
-                                        <span class="plugin-version">v${escapeHtml(p.version || "1.0.0")}</span>
+                        <div class="extension-card ${isActive ? "extension-active" : "extension-inactive"} ${hasSettings ? "has-settings" : ""}${hasMore ? " has-more" : ""}" data-extension="${escapeHtml(p.slug)}" data-state="${isActive ? "active" : "inactive"}">
+                            <div class="extension-header">
+                                <button type="button" class="extension-toggle" data-action="toggleExtensionSettings" data-params='{"raw":"${escapeHtml(p.slug)}"}' aria-expanded="false">
+                                    <span class="extension-info">
+                                        <h4 class="extension-name"${metaTitle}>${escapeHtml(p.name)}</h4>
+                                        <span class="extension-version">v${escapeHtml(p.version || "1.0.0")}</span>
                                         ${statusPill}
-                                        ${isCompatible ? "" : `<span class="plugin-status plugin-status-warn">${escapeHtml(i18n.t("plugin.status_incompatible"))}</span>`}
+                                        ${isCompatible ? "" : `<span class="extension-status extension-status-warn">${escapeHtml(i18n.t("extension.status_incompatible"))}</span>`}
                                     </span>
-                                    ${hasSettings || hasMore ? `<span class="plugin-settings-hint">${escapeHtml(i18n.t(hasSettings ? "plugin.settings_label" : "plugin.more_label"))}<i data-lucide="chevron-down" class="plugin-chevron" width="16" height="16" aria-hidden="true"></i></span>` : ""}
+                                    ${hasSettings || hasMore ? `<span class="extension-settings-hint">${escapeHtml(i18n.t(hasSettings ? "extension.settings_label" : "extension.more_label"))}<i data-lucide="chevron-down" class="extension-chevron" width="16" height="16" aria-hidden="true"></i></span>` : ""}
                                 </button>
-                                <div class="plugin-actions">
+                                <div class="extension-actions">
                                     ${
 																			isActive
 																				? `
-                                        <button class="btn btn-sm btn-outline" data-action="deactivatePlugin" data-params='{"raw":"${escapeHtml(p.slug)}"}'>${escapeHtml(i18n.t("plugin.action_deactivate"))}</button>
+                                        <button class="btn btn-sm btn-outline" data-action="deactivateExtension" data-params='{"raw":"${escapeHtml(p.slug)}"}'>${escapeHtml(i18n.t("extension.action_deactivate"))}</button>
                                     `
 																				: `
-                                        <button class="btn btn-sm btn-primary" data-action="activatePlugin" data-params='{"raw":"${escapeHtml(p.slug)}"}' ${isCompatible ? "" : "disabled"}>${escapeHtml(i18n.t("plugin.action_activate"))}</button>
+                                        <button class="btn btn-sm btn-primary" data-action="activateExtension" data-params='{"raw":"${escapeHtml(p.slug)}"}' ${isCompatible ? "" : "disabled"}>${escapeHtml(i18n.t("extension.action_activate"))}</button>
                                     `
 																		}
-                                    <button class="btn btn-sm btn-outline plugin-delete-btn" data-action="deletePlugin" data-params='{"slug":"${escapeHtml(p.slug)}","name":"${escapeHtml(p.name)}"}' aria-label="${escapeHtml(i18n.t("plugin.delete_aria", { name: p.name }))}" title="${escapeHtml(i18n.t("plugin.action_delete"))}"><i data-lucide="trash-2" width="16" height="16" aria-hidden="true"></i></button>
+                                    <button class="btn btn-sm btn-outline extension-delete-btn" data-action="deleteExtension" data-params='{"slug":"${escapeHtml(p.slug)}","name":"${escapeHtml(p.name)}"}' aria-label="${escapeHtml(i18n.t("extension.delete_aria", { name: p.name }))}" title="${escapeHtml(i18n.t("extension.action_delete"))}"><i data-lucide="trash-2" width="16" height="16" aria-hidden="true"></i></button>
                                 </div>
                             </div>
-                            ${p.description ? `<p class="plugin-description">${escapeHtml(descriptionParts.teaser)}${hasMore ? `<span class="plugin-description-more"> ${escapeHtml(descriptionParts.rest)}</span>` : ""}</p>` : ""}
-                            ${hasSettings ? `<div class="plugin-settings" data-settings-url="${escapeHtml(settingsUrl)}" hidden></div>` : ""}
+                            ${p.description ? `<p class="extension-description">${escapeHtml(descriptionParts.teaser)}${hasMore ? `<span class="extension-description-more"> ${escapeHtml(descriptionParts.rest)}</span>` : ""}</p>` : ""}
+                            ${hasSettings ? `<div class="extension-settings" data-settings-url="${escapeHtml(settingsUrl)}" hidden></div>` : ""}
                         </div>
                     `;
 				});
@@ -11879,9 +11921,14 @@ ${renderPageDeleteTranslationButton(page)}
 
 			safeRender(contentArea, html);
 			lucide.createIcons();
-			bindPluginCardToggles();
+			bindExtensionCardToggles();
+			// ZIP upload is the install path (decision 0006): the file input lives
+			// inside the header label; bound here, CSP-safe (no inline handlers).
+			document
+				.getElementById("extension-upload-input")
+				?.addEventListener("change", (e) => window.handleExtensionUpload(e));
 		} catch (err) {
-			contentArea.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_plugins", { error: err.message }))}</div>`;
+			contentArea.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_extensions", { error: err.message }))}</div>`;
 		} finally {
 			hideLoading();
 		}
@@ -12095,7 +12142,7 @@ ${renderPageDeleteTranslationButton(page)}
 	// This populates the actionRegistry so data-action attributes work.
 	// Only whitelisted actions (not starting with "manual:") are registered.
 	const registeredActions = [
-		"activatePlugin",
+		"activateExtension",
 		"addBlockAt",
 		"addCustomLocale",
 		"addField",
@@ -12137,14 +12184,14 @@ ${renderPageDeleteTranslationButton(page)}
 		"createPage",
 		"createPageTranslation",
 		"createUser",
-		"deactivatePlugin",
+		"deactivateExtension",
 		"deleteCollection",
 		"deleteEntry",
 		"deleteFile",
 		"deleteFolder",
 		"deletePage",
 		"deletePageTranslation",
-		"deletePlugin",
+		"deleteExtension",
 		"deleteTrashItem",
 		"deleteUserConfirm",
 		"downloadUpdate",
@@ -12153,7 +12200,7 @@ ${renderPageDeleteTranslationButton(page)}
 		"duplicateEntry",
 		"editExistingTranslation",
 		"emptyTrashAll",
-		"filterPluginCards",
+		"filterExtensionCards",
 		"filterTranslationMatrix",
 		"loadDashboardPage",
 		"loadPreset",
@@ -12276,10 +12323,6 @@ ${renderPageDeleteTranslationButton(page)}
 			.toLowerCase()
 			.replace(/[^a-z0-9_-]/g, "-");
 	});
-	// Plugins is defined in components/plugins.js; resolved lazily so script
-	// load order doesn't matter.
-	registerAction("pluginInstall", (slug) => window.Plugins?.installPlugin(slug));
-
 	if (document.readyState === "loading") {
 		document.addEventListener("DOMContentLoaded", async () => {
 			await initRoutes();

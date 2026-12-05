@@ -11,7 +11,7 @@ declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Csrf;
 use gestalt\HookNames;
-use gestalt\PluginManager;
+use gestalt\ExtensionManager;
 use gestalt\Request;
 
 // Bootstrap gestalt core
@@ -66,9 +66,12 @@ try {
 
     $oldDir = UPLOADS_DIR . '/' . $oldPath;
 
-    // Ensure resolved path is within uploads
+    // Ensure resolved path is within uploads. The separator is what keeps a
+    // sibling named uploads-backup out of reach (see folder-delete.php,
+    // security audit 2026-11-28, finding 3).
     $realOldDir = realpath($oldDir);
-    if ($realOldDir === false || strpos($realOldDir, $realUploadDir) !== 0) {
+    if ($realUploadDir === false || $realOldDir === false
+        || !PathValidator::isInsideRoot($realOldDir, $realUploadDir)) {
         http_response_code(403);
         echo json_encode(['success' => false, 'message' => 'access denied.']);
         exit;
@@ -102,7 +105,7 @@ try {
     }
 
     // Derived artefacts stored outside the folder must follow it.
-    PluginManager::instance()->dispatchEvent(HookNames::FILE_FOLDER_RENAMED, [
+    ExtensionManager::instance()->dispatchEvent(HookNames::FILE_FOLDER_RENAMED, [
         'oldPath' => $oldPath,
         'newPath' => $newPath,
     ]);

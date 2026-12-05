@@ -41,7 +41,7 @@ describe("E40: the literals that had no key are gone from the markup", () => {
 	});
 
 	test("the settings cards, labels and save buttons are built from the catalog", () => {
-		expect(app).not.toContain('<h4 class="plugin-name">General</h4>');
+		expect(app).not.toContain('<h4 class="extension-name">General</h4>');
 		expect(app).not.toContain('<label for="site-title">Site Title</label>');
 		expect(app).not.toContain('<label for="site-description">Description</label>');
 		expect(app).not.toContain('data-action="saveSiteSettings">Save Settings<');
@@ -83,17 +83,17 @@ describe("E40: the literals that had no key are gone from the markup", () => {
 		expect(app).toContain('i18n.t("blueprint.fields_heading", { count: fields.length })');
 	});
 
-	test("the plugin filter chip takes its key as a literal so the guard can see it", () => {
+	test("the extension filter chip takes its key as a literal so the guard can see it", () => {
 		expect(app).toContain('const filterChip = (filter, key, count)');
 		for (const key of [
-			"plugin.filter_all_count",
-			"plugin.filter_active_count",
-			"plugin.filter_inactive_count",
+			"extension.filter_all_count",
+			"extension.filter_active_count",
+			"extension.filter_inactive_count",
 		]) {
 			expect(app).toContain(`"${key}",`);
 		}
 		// A key built from a template literal is invisible to the catalog scanner.
-		expect(app).not.toContain("plugin.filter_${filter}_count");
+		expect(app).not.toContain("extension.filter_${filter}_count");
 	});
 });
 
@@ -111,9 +111,9 @@ describe("E40: every new key exists in both catalogs", () => {
 		"field.count_one",
 		"field.count_many",
 		"field.help_placeholder",
-		"plugin.filter_all_count",
-		"plugin.filter_active_count",
-		"plugin.filter_inactive_count",
+		"extension.filter_all_count",
+		"extension.filter_active_count",
+		"extension.filter_inactive_count",
 		"translation.filter_all_count",
 		"translation.filter_untranslated_count",
 		"translation.filter_outdated_count",
@@ -140,17 +140,17 @@ describe("E40: every new key exists in both catalogs", () => {
 		expect(render(de, "field.count_many", { count: 14 })).toBe("14 Felder");
 		expect(render(de, "field.count_one", { count: 1 })).toBe("1 Feld");
 		expect(render(de, "blueprint.fields_heading", { count: 7 })).toBe("Felder (7)");
-		expect(render(de, "plugin.filter_all_count", { count: 2 })).toBe("Alle (2)");
-		expect(render(en, "plugin.filter_inactive_count", { count: 2 })).toBe("Inactive (2)");
+		expect(render(de, "extension.filter_all_count", { count: 2 })).toBe("Alle (2)");
+		expect(render(en, "extension.filter_inactive_count", { count: 2 })).toBe("Inactive (2)");
 	});
 });
 
-describe("E40: the decision that plugin manifest names stay", () => {
-	test("the card name still comes from the plugin record, not from a catalog key", () => {
-		// Owner decision 2026-10-04: the manifest name is the plugin's own name - it is the
-		// same string as the install path and the plugin's own documentation. Only the
+describe("E40: the decision that extension manifest names stay", () => {
+	test("the card name still comes from the extension record, not from a catalog key", () => {
+		// Owner decision 2026-10-04: the manifest name is the extension's own name - it is the
+		// same string as the install path and the extension's own documentation. Only the
 		// core-authored cards (Allgemein / Sprachen / System) are catalog values.
-		expect(app).toContain('<h4 class="plugin-name"${metaTitle}>${escapeHtml(p.name)}</h4>');
+		expect(app).toContain('<h4 class="extension-name"${metaTitle}>${escapeHtml(p.name)}</h4>');
 		expect(app).toContain('i18n.t("settings.general")');
 		expect(app).toContain('i18n.t("settings.system")');
 		expect(app).toContain('i18n.t("heading.languages")');

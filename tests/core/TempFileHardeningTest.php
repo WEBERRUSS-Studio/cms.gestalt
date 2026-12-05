@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace gestalt\tests\core;
 
-use gestalt\PluginManager;
+use gestalt\ExtensionManager;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -25,8 +25,8 @@ use PHPUnit\Framework\TestCase;
 final class TempFileHardeningTest extends TestCase
 {
     private const TARGETS = [
-        'core/plugins/plugin-platform.php',
-        'core/plugins/plugin-manager.php',
+        'core/extensions/extension-installer.php',
+        'core/extensions/extension-manager.php',
         'core/update/migrator.php',
     ];
 
@@ -61,7 +61,7 @@ final class TempFileHardeningTest extends TestCase
 
         try {
             $manager = $this->managerWithScratchDirs($dir);
-            $save = new \ReflectionMethod(PluginManager::class, 'saveSettings');
+            $save = new \ReflectionMethod(ExtensionManager::class, 'saveSettings');
             $save->invoke($manager, ['demo' => ['active' => true]]);
 
             $settingsFile = $dir . '/.settings.json';
@@ -69,7 +69,7 @@ final class TempFileHardeningTest extends TestCase
             $settings = json_decode((string) file_get_contents($settingsFile), true);
             $this->assertSame(['demo' => ['active' => true]], $settings);
 
-            // No temp leftovers in the plugins directory.
+            // No temp leftovers in the extensions directory.
             $leftovers = array_values(array_diff(
                 glob($dir . '/*') ?: [],
                 ['.settings.json']
@@ -81,19 +81,19 @@ final class TempFileHardeningTest extends TestCase
     }
 
     /**
-     * PluginManager is a private-constructor singleton bound to BASE_PATH —
+     * ExtensionManager is a private-constructor singleton bound to BASE_PATH —
      * build an instance whose private path properties point at the scratch
-     * directory instead of the live plugins/ tree.
+     * directory instead of the live extensions/ tree.
      */
-    private function managerWithScratchDirs(string $dir): PluginManager
+    private function managerWithScratchDirs(string $dir): ExtensionManager
     {
-        $manager = (new \ReflectionClass(PluginManager::class))->newInstanceWithoutConstructor();
+        $manager = (new \ReflectionClass(ExtensionManager::class))->newInstanceWithoutConstructor();
         foreach ([
-            'pluginsDir' => $dir,
+            'extensionsDir' => $dir,
             'settingsFile' => $dir . '/.settings.json',
             'userStateFile' => $dir . '/.user-state.json',
         ] as $name => $value) {
-            (new \ReflectionProperty(PluginManager::class, $name))->setValue($manager, $value);
+            (new \ReflectionProperty(ExtensionManager::class, $name))->setValue($manager, $value);
         }
 
         return $manager;

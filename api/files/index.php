@@ -8,6 +8,15 @@ declare(strict_types=1);
  * Returns a list of uploaded files with metadata, thumbnails, and search support.
  */
 
+// api/bootstrap.php aliases these core classes into the global namespace at
+// runtime; importing them names the very same classes, so static analysis can
+// resolve them too.
+use gestalt\Auth;
+use gestalt\FileUrls;
+use gestalt\PathValidator;
+use gestalt\Request;
+use gestalt\Str;
+
 // Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
@@ -35,9 +44,13 @@ if ($subdir) {
         echo json_encode(['success' => false, 'message' => 'Directory not found']);
         exit;
     }
-    // Ensure resolved path is within uploads
+    // Ensure resolved path is within uploads. The separator matters: a bare
+    // prefix also matched a sibling such as "uploads-backup", so the listing
+    // endpoint accepted a directory outside uploads (security audit
+    // 2026-11-28, finding 3).
     $realTestDir = realpath($testDir);
-    if ($realTestDir === false || strpos($realTestDir, $realUploadDir) !== 0) {
+    if ($realUploadDir === false || $realTestDir === false
+        || !PathValidator::isInsideRoot($realTestDir, $realUploadDir)) {
         http_response_code(403);
         echo json_encode(['success' => false, 'message' => 'Access denied']);
         exit;

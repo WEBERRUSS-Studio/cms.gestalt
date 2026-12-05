@@ -30,7 +30,7 @@ final class ForcePasswordChangeGateTest extends TestCase
             'entry delete blocked' => ['DELETE', '/api/entries/delete.php', true],
             'cache flush blocked' => ['POST', '/api/cache.php', true],
             'media upload blocked' => ['POST', '/api/media/upload.php', true],
-            'plugin toggle blocked' => ['POST', '/api/plugins/toggle.php', true],
+            'extension toggle blocked' => ['POST', '/api/extensions/toggle.php', true],
             'change password allowed' => ['POST', '/api/users/change-password.php', false],
             'logout allowed' => ['POST', '/api/logout.php', false],
             'csrf refresh allowed' => ['GET', '/api/csrf-token.php', false],

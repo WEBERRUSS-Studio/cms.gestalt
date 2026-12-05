@@ -14,7 +14,8 @@ declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Csrf;
 use gestalt\HookNames;
-use gestalt\PluginManager;
+use gestalt\PathValidator;
+use gestalt\ExtensionManager;
 use gestalt\Request;
 
 // Bootstrap gestalt core
@@ -57,9 +58,13 @@ try {
 
     $targetDir = UPLOADS_DIR . '/' . $folderPath;
 
-    // Ensure resolved path is within uploads
+    // Ensure resolved path is within uploads. The comparison needs the
+    // separator: a bare prefix also matches a sibling directory such as
+    // uploads-backup, which let this endpoint recursive-delete a tree outside
+    // uploads (security audit 2026-11-28, finding 3).
     $realTargetDir = realpath($targetDir);
-    if ($realTargetDir === false || strpos($realTargetDir, $realUploadDir) !== 0) {
+    if ($realUploadDir === false || $realTargetDir === false
+        || !PathValidator::isInsideRoot($realTargetDir, $realUploadDir)) {
         http_response_code(403);
         echo json_encode(['success' => false, 'message' => 'Access denied.']);
         exit;
@@ -103,7 +108,7 @@ try {
     }
 
     // Derived artefacts of the deleted files live outside the folder tree.
-    PluginManager::instance()->dispatchEvent(HookNames::FILE_FOLDER_DELETED, [
+    ExtensionManager::instance()->dispatchEvent(HookNames::FILE_FOLDER_DELETED, [
         'path' => $folderPath,
     ]);
 
