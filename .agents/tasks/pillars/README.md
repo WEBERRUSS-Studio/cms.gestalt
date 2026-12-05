@@ -2,7 +2,7 @@
 
 > **Created:** 2026-12-03 | **Evidence base:** `2e77516` (all file and count facts below measured against that commit)
 > **Source of the concept:** `project.md` § "The Architecture: The Three Pillars"; the migration intent is restated in `roadmap.md` (untracked working note at the time of writing).
-> **Status:** 3 ✅ (PILLAR-01 decision `0031`; PILLAR-02 merged `dc9ae54a` PR #22; PILLAR-03 merged `ac94379d` PR #19) / 1 🟡 In progress (PILLAR-05) / 3 🔵 Open (04, 06, 07) | **Sequence:** 01 → 02 → 03 → {04, 05} → 06 → 07 — see «Open tasks» below for the state as of 2026-12-05
+> **Status:** 4 ✅ (PILLAR-01 decision `0031`; PILLAR-02 `dc9ae54a` PR #22; PILLAR-03 `ac94379d` PR #19; PILLAR-05 PR #26) / 3 🔵 Open (04, 06, 07) | **Sequence:** 01 → 02 → 03 → {04, 05} → 06 → 07 — PILLAR-04 is the remaining core task; PILLAR-05's allow-list is its measuring instrument
 > **Scope of this board:** making the described architecture the actual architecture. Nothing here is a feature request; every task ends in a green test that pins the boundary it creates.
 
 ---
@@ -28,14 +28,14 @@ Phase 1 is on `main`: PILLAR-01 (decision `0031`), PILLAR-02 (PR #22, `dc9ae54a`
 | Task | State | Notes |
 | --- | --- | --- |
 | PILLAR-04 — Core hardening | 🔵 Open | The big one. Classification table first (one row per `core/` file: infrastructure / domain / split), then vertical slices, one domain per commit, suite green after every commit. First slice = the PILLAR-02 pilot module's domain (`shop`), not a new one. Re-measure the row's file paths first — the row was written at `2e77516`, before the `plugins/` → `extensions/` rename. No behaviour change in a move commit. |
-| PILLAR-05 — Boundary as a test | 🟡 In progress | Started 2026-12-05 as a dedicated session in worktree `pillars-pillar-05`, branch `pillars/PILLAR-05`. Deliverable: `tests/core/CoreBoundaryTest.php` (token_get_all scan, allow-list with expiry, hook-name discipline, red-first proof). |
+| PILLAR-05 — Boundary as a test | ✅ Landed (PR #26) | `tests/core/CoreBoundaryTest.php` — token_get_all scan, allow-list with expiry, hook-name discipline, red-first proof. Landed 2026-08-09; its allow-list is PILLAR-04's measuring instrument. |
 | PILLAR-06 — Delivery boundary | 🔵 Open | Partially pre-done: `modules/` is already in `bin/publish-p` (release scope). Remaining: extensions in ZIP + public repo, both release tests green. |
 | PILLAR-07 — `api/` ↔ domain overlap | 🔵 Open | Unblocked by the PR #19/#22 merges. Routes must become module-owned with no URL changes (routing constraint: every URL maps to a real `.php` file). |
 
 **Gaps found 2026-12-05, not board rows:**
 
-- `wt-pilot.json` carries `"tasks": null` — the known config gap (`.agents/notes/wt-pilot-flow-config-gaps.md`); PILLAR-05 therefore had to be started by branch name, not by task id. Fixing it is a tracked change and needs its own branch + PR.
-- The `docs-handover-three-layers` worktree still exists although its branch merged via PR #23 — cleanup (worktree remove + branch delete) awaiting a decision.
+- `wt-pilot.json` carries `"tasks": null` — the known config gap (`.agents/notes/wt-pilot-flow-config-gaps.md`); PILLAR-05 therefore had to be started by branch name, not by task id. Fix in flight: PR #25.
+- The `docs-handover-three-layers` worktree still exists although its branch merged via PR #23 — cleanup done 2026-08-09 (worktree removed, branch deleted).
 - This file's status line was stale (said 02/03 "land with their PRs" although both had merged) — corrected by this edit.
 
 ---
