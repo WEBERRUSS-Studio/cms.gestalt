@@ -1,6 +1,6 @@
 # QUALITY-02: Decompose `panel/js/app.js` into ES modules, route by route
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 In progress — route wave on `refactor/quality-02-app-js`: `/files` **merged via PR #39** (main `69886e33`), `/site` **extracted on the branch** (2026-12-06, Jest 31 suites / 414 green; 21 routes remain); churn measurement, line target and extraction pattern recorded in the branch's commits
+> **Priority:** 🟠 P1 | **Status:** 🟡 In progress — route wave on `refactor/quality-02-app-js`: `/files` **merged via PR #39** (main `69886e33`), `/site` and `/trash` **extracted on the branch** (2026-12-06, Jest 32 suites / 419 green; 20 routes remain); churn measurement, line target and extraction pattern recorded in the branch's commits
 > **Created:** 2026-12-06 | **Evidence base:** measured 2026-12-05 — `panel/js/app.js` = 12 338 lines
 > **Source:** `.agents/audits/2026-12-05-architecture-assessment.md` § 5, R1
 
@@ -46,8 +46,21 @@ rewrite.
       closure where the registration used to live; `initRoutes()` awaits the import like
       /files. app.js 12 126 → 12 085; Jest 31 suites / 414 tests green (the E40
       catalog-needle spec followed the code: the moved card headers are read from the
-      module source, scan widened, strength unchanged). Remaining routes follow the same
-      discipline, in churn order next (`/trash` 30, `/collections/:name` 30).
+      module source, scan widened, strength unchanged).
+      — **3 of 23 landed (on branch, 2026-12-06)**: `/trash` moved as
+      `panel/js/routes/trash.js` (110 lines — region 1019–1098 verbatim) with
+      `tests/panelTrashRoute.test.js` (5 tests) run red before the move. The `window.*`
+      trash actions (`restoreTrashItem`, `deleteTrashItem`, `emptyTrashAll`) **stay in
+      app.js** — data-action handlers, not the route — so the module holds the
+      registration alone. One spec-fixture correction mid-flight: the title fallback
+      chain `title → slug → "untitled"` needs all three rungs pinned, the first fixture
+      only reached the second. The E39 per-view-strings spec followed the code: its
+      data-i18n scan covers app.js + both route modules (`heading.trash_empty_desc`
+      moved with the route). Drive-by: the /site pointer comment said "siteRouteCtx()
+      below" although the factory sits above — corrected. app.js 12 085 → 12 026;
+      Jest 32 suites / 419 green. Remaining routes follow the same discipline, in
+      churn order next (`/collections/:name` 30, then the collections group, the
+      /globals handler, the pages group and the rest).
 - [ ] 3. **No behaviour change in a move commit.** Refactors found while moving are separate
       commits, so the diff of each commit stays reviewable and revertible. — **Honoured by the
       first move commit**: the `/files` diff is the handler verbatim plus one adapted state
