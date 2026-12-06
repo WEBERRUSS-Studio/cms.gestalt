@@ -1,6 +1,6 @@
 # QUALITY-02: Decompose `panel/js/app.js` into ES modules, route by route
 
-> **Priority:** 🟠 P1 | **Status:** 🔵 Open
+> **Priority:** 🟠 P1 | **Status:** 🟡 In progress — first cut (`/files`) landed and verified on `refactor/quality-02-app-js` (2026-12-06); churn measurement, line target and extraction pattern recorded in the branch's first commits
 > **Created:** 2026-12-06 | **Evidence base:** measured 2026-12-05 — `panel/js/app.js` = 12 338 lines
 > **Source:** `.agents/audits/2026-12-05-architecture-assessment.md` § 5, R1
 
@@ -15,22 +15,66 @@ rewrite.
 
 ## Subtasks
 
-- [ ] 1. **Start with the most-touched route, not the worst-written one** — the first cut proves
+- [x] 1. **Start with the most-touched route, not the worst-written one** — the first cut proves
       the extraction pattern cheaply (see `git log --format= -- panel/js/app.js | wc -l` style
-      churn measurement before choosing).
+      churn measurement before choosing). — **Measured 2026-12-06** (method: every commit that
+      touched `app.js`, its diff hunks mapped onto the current registration-boundary areas):
+      **129 commits, 1 720 hunks**. The heat sits in the two shared megazones (`/globals`
+      region 1865–6328: 818 hunks; the 6817–11795 region: 328 — shared subsystem code, not
+      routes), then `helpers-head` 173, `/site` 127, and **`/files` 117 — the most-touched
+      actual route** (375-line region, 850–1224), ahead of `/trash` 30 and `/collections/:name`
+      30. First cut: **`/files`**.
 - [ ] 2. **One route per commit**, each commit leaving `npm test` (Jest) green. The existing
       Jest specs under `tests/*.test.js` are the net; a route whose behaviour has no spec gets
-      a characterization test **before** its first move.
+      a characterization test **before** its first move. — **In progress, 1 of 23 landed**:
+      `/files` moved as `panel/js/routes/files.js` (12 338 → 12 126 lines) with
+      `tests/panelFilesRoute.test.js` (15 tests) written against the `register(router, ctx)`
+      seam and run red before the move; Jest 30 suites / 408 tests green, E2E 40-files +
+      45-file-picker 16/16 in a real browser (the dynamic import, its MIME and the CSP are
+      only observable there). Two existing specs followed the code: the per-view badge scan
+      and the uploads-chrome needles read the module source next to app.js. Environment fact
+      the spec work measured: `tests/setup.js` mocks `document.getElementById` → null
+      suite-wide, so a wiring test takes the genuine method back off `Document.prototype`
+      (the `useRealDom` pattern `panelDataI18nAfterRender.test.js` documents). Remaining
+      routes follow the same discipline, in churn order next (`/site` 127, `/trash` 30,
+      `/collections/:name` 30).
 - [ ] 3. **No behaviour change in a move commit.** Refactors found while moving are separate
-      commits, so the diff of each commit stays reviewable and revertible.
-- [ ] 4. **Keep the load path honest:** whatever module system the panel ends up with must not
+      commits, so the diff of each commit stays reviewable and revertible. — **Honoured by the
+      first move commit**: the `/files` diff is the handler verbatim plus one adapted state
+      seam (the lightbox image list is computed into a local, handed to app.js through
+      `setLightboxImages()`, and read back from the local — the same value the closure held).
+      Style cleanups the move surfaced (forEach → for...of in the moved module; the
+      pre-existing bare-global and forEach findings across app.js — this repo has no lint
+      gate, and the bare globals are the multi-script architecture this task dismantles
+      module by module) are recorded as a **separate follow-up commit** after the route wave,
+      per this rule.
+- [x] 4. **Keep the load path honest:** whatever module system the panel ends up with must not
       add a build step (vanilla-first rule) — ES modules served directly, or a documented
-      exception decided by the maintainer.
+      exception decided by the maintainer. — **Decided 2026-12-06, within the sanctioned
+      option**: ES modules served directly, no build step, no maintainer exception needed.
+      Pattern: `panel/js/routes/<name>.js` exports `register(router, ctx)`; the route's
+      dependency closure arrives by dependency injection (the house test culture — the Jest
+      specs already do "dependency injection without bundling"). `app.js` stays the classic
+      entry (`index.php`'s script loop is unchanged) and loads a route module with
+      `await import("./routes/<name>.js")` **inside `initRoutes()`**, which `init()` awaits
+      before its `router.handleRoute()` — so every extracted route is registered before the
+      first resolution and before any user interaction, the same contract the load-time
+      registrations have today. CSP allows it: `Headers::buildCspPolicy()` sets
+      `script-src 'self' 'nonce-…'`, and a same-origin module fetch matches `'self'`.
+      Load-order trap that shapes the pattern: `components/*.js` call
+      `window.registerAction(...)` **at load time**, so `app.js` must stay a classic script
+      that runs before them — which is why the entry does not become a module.
 
 ## Definition of Done
 
 - [ ] `app.js` is below the size at which an agent can hold a route's whole context — a concrete
-      line target is set in the first commit of the branch, not left implicit.
+      line target is set in the first commit of the branch, not left implicit. — **Set in this
+      commit: all 23 `router.register` calls out of `app.js`, and `app.js` below 10 000 lines
+      at branch end** (from 12 338: the route regions measure ~2 000 lines, the tail
+      scaffolding ~300, so the arithmetic lands just under 10 000). The remaining megazone
+      subsystems (entry editor, block editor, file picker, lightbox, translation UI — ~9 400
+      lines, each with an existing Jest net or an e2e spec) are recorded follow-up waves: the
+      task is a two-way door that stops the accrual, not a rewrite (its own words).
 - [ ] Every extracted route has its Jest spec green before and after the move.
 - [ ] No build step introduced (or the exception recorded as a decision file).
 

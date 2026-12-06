@@ -42,6 +42,13 @@ const appJs = fs.readFileSync(
   path.join(__dirname, '..', 'panel', 'js', 'app.js'),
   'utf8',
 );
+// QUALITY-02 moved the /files route (the file-browser count markup) to
+// panel/js/routes/files.js — the needles that live in the moved handler
+// scan the module source instead of app.js.
+const filesRouteJs = fs.readFileSync(
+  path.join(__dirname, '..', 'panel', 'js', 'routes', 'files.js'),
+  'utf8',
+);
 
 /** Innermost blocks: { selector, body }. Media wrappers are skipped (their body
  *  carries braces), so rules inside a media query are still seen. */
@@ -142,20 +149,20 @@ describe('the file-browser count hangs on the current folder', () => {
   // The number now sits after the folder you are in — "Uploads › news (12)" — and
   // the heading stays in the DOM as the screen-reader anchor, hidden visually.
   test('the count is rendered as a breadcrumb suffix', () => {
-    expect(appJs).toContain(
+    expect(filesRouteJs).toContain(
       'const countHtml = `<span class="breadcrumb-count">(${headingCount})</span>`;',
     );
   });
 
   test('both breadcrumb cases append it — at the root and in a subfolder', () => {
-    expect(appJs).toContain('class="breadcrumb-item">${escapeHtml(i18n.t("files.root_label"))}${countHtml}</span>');
-    expect(appJs).toContain('class="breadcrumb-item breadcrumb-current">${escapeHtml(parts[i])}${countHtml}</span>');
+    expect(filesRouteJs).toContain('class="breadcrumb-item">${escapeHtml(i18n.t("files.root_label"))}${countHtml}</span>');
+    expect(filesRouteJs).toContain('class="breadcrumb-item breadcrumb-current">${escapeHtml(parts[i])}${countHtml}</span>');
     // Both branches end the current item the same way — no third place appends it.
-    expect(appJs.split('${countHtml}</span>').length - 1).toBe(2);
+    expect(filesRouteJs.split('${countHtml}</span>').length - 1).toBe(2);
   });
 
   test('the uploads heading is kept but visually hidden', () => {
-    expect(appJs).toContain('<h3 class="sr-only" data-i18n="heading.uploads"');
+    expect(filesRouteJs).toContain('<h3 class="sr-only" data-i18n="heading.uploads"');
     // The panel already ships this utility; a second hiding mechanism would be debt.
     expect(rulesFor('.sr-only').length).toBeGreaterThan(0);
   });
