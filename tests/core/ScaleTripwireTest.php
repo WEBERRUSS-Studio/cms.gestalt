@@ -73,6 +73,13 @@ use gestalt\tests\TestCase;
  * the scan again and the ratio collapses to ~1. The ratio is asserted on minima
  * (best case), which is the noise-resistant side of the comparison.
  *
+ * The ratio test skips under coverage instrumentation (CI's PHPUnit Coverage job
+ * runs with -d pcov.enabled=1): per-call instrumentation overhead compresses the
+ * fast path disproportionately — measured 1.9× under PCOV on 2026-12-06 vs 3.3×
+ * uninstrumented, below the 2× gate. Timing under instrumentation is noise, not
+ * signal; the uninstrumented PHPUnit job remains the enforcing gate for every
+ * assertion in this file, bounds included.
+ *
  * Every bound assertion also asserts the measurement's correctness (300 search hits,
  * 300 list entries, 240 revisions, a 404 for the unresolved slug, a 200 for the
  * resolved page) — a bound measured over a broken fixture would gate nothing.
@@ -223,6 +230,15 @@ final class ScaleTripwireTest extends TestCase
 
     public function testCachedPageListStaysWithinBoundAndOutpacesScan(): void
     {
+        if (self::coverageInstrumented()) {
+            $this->markTestSkipped(
+                'The cached/uncached timing ratio is not meaningful under coverage instrumentation: '
+                . 'PCOV per-call overhead compresses the fast path (1.9× measured under PCOV on '
+                . '2026-12-06 vs 3.3× uninstrumented, below the 2× gate). The uninstrumented '
+                . 'PHPUnit job enforces this gate.'
+            );
+        }
+
         // Warm the list cache once, outside every timed region.
         self::route('/scalepage-does-not-exist');
 
@@ -470,6 +486,20 @@ final class ScaleTripwireTest extends TestCase
         }
 
         return $total;
+    }
+
+    /**
+     * True when this PHPUnit run collects coverage: the CI Coverage job passes
+     * -d pcov.enabled=1, and a local Xdebug coverage run sets xdebug.mode.
+     * Timing assertions compare instrumented runs and are noise under either.
+     */
+    private static function coverageInstrumented(): bool
+    {
+        if (ini_get('pcov.enabled')) {
+            return true;
+        }
+
+        return str_contains(strtolower((string) ini_get('xdebug.mode')), 'coverage');
     }
 
     private function assertWithinBound(string $path, float $ms, float $boundMs, float $baselineMs): void
