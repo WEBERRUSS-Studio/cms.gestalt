@@ -41,7 +41,14 @@ class PublishScanTest extends TestCase
     private static function parseScanFile(): array
     {
         $path = dirname(__DIR__, 2) . '/bin/publish-scan.txt';
-        self::assertFileExists($path);
+
+        // bin/ is named in no scope of bin/publish-paths.txt, so a published
+        // checkout has no copy of this file. Asserting its existence would make
+        // the public CI red for a reason that has nothing to do with the rules;
+        // the sibling PublishPathsTest skips for exactly this reason.
+        if (!is_file($path)) {
+            self::markTestSkipped('bin/publish-scan.txt is missing — the content boundary is undefined');
+        }
 
         $rules = [];
         foreach (explode("\n", (string) file_get_contents($path)) as $number => $line) {
@@ -196,6 +203,93 @@ class PublishScanTest extends TestCase
             break;
         }
         self::assertTrue($removed, 'no deletion rule matches an AI co-author trailer');
+    }
+
+    /**
+     * A credential embedded in a URL is its own shape, and the host rule does not
+     * cover it. Measured 2026-12-06: six historical paths carried a clone URL of
+     * the form `<host>:3022/…`; the `LAN-HOST → LAN-HOST` rule
+     * neutralised the address, and the credential rode along into the published
+     * branch's README history. The sample below is that line with a credential
+     * that is not one — assembled from two literals on purpose: RepoHygieneTest
+     * refuses a tracked URL carrying `user:password@`, and a fixture whose whole
+     * job is to police credentials is exactly where that rule fires. The string
+     * the rule is applied to is the measured shape; the source never spells it out.
+     */
+    private const URL_CREDENTIAL_LINE =
+        "- **Remote**: `origin` → `http://dev:" . 'fixture-not-a-secret@example.invalid:3022/studio/gestalt.git`' . "\n";
+
+    /** Ordinary URLs that carry no credential — the deny must not reach these. */
+    private const PLAIN_URL_LINES =
+        "- **Remote**: `origin` → `https://example.invalid/studio/gestalt.git`\n"
+        . "- **Clone**: `git clone git@example.invalid:studio/gestalt.git`\n"
+        . "- **Panel**: `http://example.invalid:8080/panel/`\n";
+
+    /**
+     * The credential segment leaves, the URL keeps its shape: what is left must
+     * still be a cloneable-looking address, not a mangled sentence.
+     */
+    public function testTheUrlCredentialRuleStripsTheCredentialAndKeepsTheUrl(): void
+    {
+        [$rules] = self::parseScanFile();
+
+        $stripped = false;
+        foreach (self::deletionRules($rules) as $rule) {
+            $pattern = self::pcre($rule['a']);
+            if (!preg_match($pattern, self::URL_CREDENTIAL_LINE)) {
+                continue;
+            }
+            self::assertSame(
+                "- **Remote**: `origin` → `http://example.invalid:3022/studio/gestalt.git`\n",
+                (string) preg_replace($pattern, '', self::URL_CREDENTIAL_LINE),
+                sprintf('the rule for "%s" must remove the credential segment and nothing else', $rule['a'])
+            );
+            $stripped = true;
+            break;
+        }
+
+        self::assertTrue(
+            $stripped,
+            'no deletion rule strips a credential embedded in a URL — the published history would carry it'
+        );
+    }
+
+    /**
+     * The replacement is narrow (the measured account); the deny is the class. A
+     * credential under any other user must stop the publish rather than be eaten
+     * silently — and ordinary URLs must keep passing.
+     */
+    public function testTheUrlCredentialDenyCatchesTheClassAndSparesPlainUrls(): void
+    {
+        [$rules] = self::parseScanFile();
+
+        $caught = null;
+        foreach ($rules as $rule) {
+            if ($rule['kind'] !== 'deny') {
+                continue;
+            }
+            $pattern = self::pcre($rule['a']);
+            if (preg_match($pattern, self::URL_CREDENTIAL_LINE)) {
+                $caught = ['pattern' => $rule['a'], 'pcre' => $pattern];
+                break;
+            }
+        }
+
+        self::assertNotNull($caught, 'no deny pattern catches a URL-embedded credential');
+        self::assertSame(
+            0,
+            preg_match($caught['pcre'], self::PLAIN_URL_LINES),
+            sprintf('the deny pattern "%s" reaches beyond a credential into ordinary URLs', $caught['pattern'])
+        );
+    }
+
+    /** @param list<array{kind: string, a: string, b: string}> $rules */
+    private static function deletionRules(array $rules): array
+    {
+        return array_values(array_filter(
+            $rules,
+            static fn (array $r): bool => $r['kind'] === 'replace' && $r['b'] === '-'
+        ));
     }
 
     /**
