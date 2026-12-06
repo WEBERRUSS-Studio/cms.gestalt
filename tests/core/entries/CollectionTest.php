@@ -17,6 +17,18 @@ use PHPUnit\Framework\TestCase;
  */
 class CollectionTest extends TestCase
 {
+    /**
+     * The prefix Collection::url() applies. BASE_URL is a process-wide constant
+     * and tests/core/utils/StrTest.php leaves '/myapp' defined for every test
+     * that runs after it, so expectations compute the prefix instead of
+     * assuming a clean process (PILLAR-04 slice 1 moved these tests behind
+     * StrTest). See .agents/memory/process-wide-constants-and-isolated-process-traps.md.
+     */
+    private function urlPrefix(): string
+    {
+        return defined('BASE_URL') ? BASE_URL : '';
+    }
+
     // ========================
     // url() — nginx-Routing
     // ========================
@@ -24,25 +36,25 @@ class CollectionTest extends TestCase
     public function testCollectionUrl(): void
     {
         $collection = Collection::fromConfig('news', []);
-        $this->assertSame('/news', $collection->url());
+        $this->assertSame($this->urlPrefix() . '/news', $collection->url());
     }
 
     public function testCollectionUrlWithDifferentName(): void
     {
         $collection = Collection::fromConfig('events', []);
-        $this->assertSame('/events', $collection->url());
+        $this->assertSame($this->urlPrefix() . '/events', $collection->url());
     }
 
     public function testCollectionUrlWithHyphenatedName(): void
     {
         $collection = Collection::fromConfig('press-releases', []);
-        $this->assertSame('/press-releases', $collection->url());
+        $this->assertSame($this->urlPrefix() . '/press-releases', $collection->url());
     }
 
     public function testCollectionUrlWithUnderscoredName(): void
     {
         $collection = Collection::fromConfig('my_collection', []);
-        $this->assertSame('/my_collection', $collection->url());
+        $this->assertSame($this->urlPrefix() . '/my_collection', $collection->url());
     }
 
     // ========================
