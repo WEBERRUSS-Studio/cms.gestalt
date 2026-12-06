@@ -13,7 +13,16 @@ declare(strict_types=1);
 define('EXTENSION_DELETE_MAX_ATTEMPTS', 5);
 define('EXTENSION_DELETE_WINDOW', 900); // 15 minutes in seconds
 
+// api/bootstrap.php aliases these core classes into the global namespace at
+// runtime; importing them names the very same classes, so static analysis can
+// resolve them too.
+use gestalt\Auth;
+use gestalt\Csrf;
 use gestalt\ExtensionManager;
+use gestalt\Log;
+use gestalt\PathValidator;
+use gestalt\RateLimiter;
+use gestalt\Request;
 
 require_once __DIR__ . '/../bootstrap.php';
 
@@ -78,11 +87,16 @@ try {
     $extensionPath = $extension->path();
     $extensionsDir = dirname($extensionPath);
 
-    // Security check: ensure the extension path is within the extensions directory
+    // Security check: ensure the extension path is within the extensions directory.
+    // Segment comparison, not a bare prefix: a bare prefix also matches a sibling
+    // whose name merely starts with the directory name (security audit 2026-11-28,
+    // finding 3 — the same form the files endpoints had to abandon). Extension
+    // Delete Containment Test keeps this on the helper.
     $realExtensionPath = realpath($extensionPath);
     $realExtensionsDir = realpath($extensionsDir);
 
-    if ($realExtensionPath === false || $realExtensionsDir === false || strpos($realExtensionPath, $realExtensionsDir) !== 0) {
+    if ($realExtensionPath === false || $realExtensionsDir === false
+        || !PathValidator::isInsideRoot($realExtensionPath, $realExtensionsDir)) {
         http_response_code(400);
         echo json_encode(['success' => false, 'message' => 'Invalid extension path.']);
         exit;
