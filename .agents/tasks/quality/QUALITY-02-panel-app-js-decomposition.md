@@ -1,6 +1,6 @@
 # QUALITY-02: Decompose `panel/js/app.js` into ES modules, route by route
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 In progress — route wave on `refactor/quality-02-app-js`: `/files` **merged via PR #39** (main `69886e33`), collections group **extracted on the branch** (2026-12-06, Jest 33 suites / 437 green; 13 registration sites remain — census corrected, see subtask 2); churn measurement, line target and extraction pattern recorded in the branch's commits
+> **Priority:** 🟠 P1 | **Status:** 🟡 In progress — route wave on `refactor/quality-02-app-js`: `/files` **merged via PR #39** (main `69886e33`), `/globals` **extracted on the branch** (2026-12-06, Jest 34 suites / 445 green; 12 registration sites remain — census corrected, see subtask 2); churn measurement, line target and extraction pattern recorded in the branch's commits
 > **Created:** 2026-12-06 | **Evidence base:** measured 2026-12-05 — `panel/js/app.js` = 12 338 lines
 > **Source:** `.agents/audits/2026-12-05-architecture-assessment.md` § 5, R1
 
@@ -84,6 +84,18 @@ rewrite.
       change-password, /pages. The measured list is authoritative; the remaining
       work follows the same per-route discipline (pages group next, then globals,
       then the misc routes).
+      — **5th landing: `/globals` (on branch, 2026-12-06)**: moved as
+      `panel/js/routes/globals.js` (97 lines — region 1564–1624 verbatim) with
+      `tests/panelGlobalsRoute.test.js` (8 tests) run red before the move. Seam:
+      `loadGlobalsCard` stays in app.js (shared with the `toggleGlobalsCard` /
+      `saveGlobalsCard` window actions) and `loadGlobalComponents` (single caller,
+      but its dependency tree would drag more app.js code along) — both arrive
+      injected via `globalsRouteCtx()`; `lucide` stays a bare global exactly as in
+      app.js. No source-scan spec needed following: the two specs that mention
+      globals do so in header comments only (measured by grep). app.js 11 552 →
+      11 513; Jest 34 suites / 445 green. **10 routes in 5 modules landed, 12
+      registration sites remain** (pages group ×4, globals done, then extensions,
+      updates, `/`, change-password, dashboard, blueprints, users, api-tokens).
 - [ ] 3. **No behaviour change in a move commit.** Refactors found while moving are separate
       commits, so the diff of each commit stays reviewable and revertible. — **Honoured by the
       first move commit**: the `/files` diff is the handler verbatim plus one adapted state
