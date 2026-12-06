@@ -1,6 +1,6 @@
 # PILLAR-04: Core hardening — remove domain logic from `core/`
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 In progress — both move slices landed and merged (slice 0 = shop, PR #22; slice 1 = content bundle → `modules/content/`, PR #36, `b3f8686f`, 2026-12-06). Remaining: the wiring decoupling — opened as its own row, **PILLAR-08** (2026-12-06); the boundary-test allow-list entries carry `removedBy: PILLAR-08` since the row-opening PR. This row closes when PILLAR-08 empties the allow-list. The `auth.php` split stays deferred (0031 § 3).
+> **Priority:** 🟠 P1 | **Status:** ✅ Complete — 2026-12-06. Both move slices landed and merged (slice 0 = shop, PR #22; slice 1 = content bundle → `modules/content/`, PR #36, `b3f8686f`); the exit clause — PILLAR-08 emptying the boundary-test allow-list — is discharged (Group A PR #50; Groups B+C on branch `refactor/pillar-08-groups-bc`, content-provider contract via ModuleRegistry). The `auth.php` split stays deferred per 0031 § 3 — recorded under "Remaining", not a DoD clause of this row.
 > **Created:** 2026-12-03 | **Evidence base:** `2e77516` | **Depends on:** PILLAR-02
 
 `project.md` wants the Core to hold parsing, routing, discovery, registry and the event bus,
@@ -96,6 +96,14 @@ expiry glob in `testAllowListEntriesNameTheirRemovingTask` resolves
 `.agents/tasks/*/PILLAR-08*.md`, so a re-point without the file fails the suite. This row
 closes when PILLAR-08 empties the allow-list. Also still deferred per
 0031 § 3: the `auth.php` split — it stays on this row, not on PILLAR-08.
+
+**Closed 2026-12-06:** PILLAR-08 discharged the closure clause — the allow-list
+is empty (Group A removed the dead events-bootstrap reference, PR #50;
+Groups B+C moved the router's four and the renderer's three references
+behind the `gestalt\ContentProvider` contract the content module declares in
+its `module.json`, branch `refactor/pillar-08-groups-bc`). The `auth.php` split
+remains deferred per 0031 § 3 — this row's "Deliberate limit" puts rewrites out
+of scope, so a future row should claim it if it is ever picked up.
 
 ## Definition of Done
 
