@@ -17,24 +17,30 @@ use gestalt\Log;
 // page events
 // -------------------------------------------------------------------
 
+// PILLAR-08 group A: these listeners log only. They used to call
+// Site::clearCache() — one of the eight Core→domain wiring references the
+// boundary test measures. Two facts made the calls removable rather than
+// hookable:
+// 1. Dead on every dispatch path — this file is included by index.php only
+//    (frontend requests), while page.created/updated/deleted are dispatched
+//    only by api/pages/*, which load api/bootstrap.php instead. Listeners
+//    registered here never meet these events.
+// 2. The clearing already lives where the keys are written: Page::save()
+//    and Page::delete() (modules/content/src/pages/page.php) forget the
+//    per-locale page keys and call Site::clearCache() themselves, before the
+//    endpoints dispatch. Evidence: .agents/tasks/pillars/
+//    PILLAR-08-wiring-decoupling.md (group A status).
 Events::on('page.created', function($page) {
     Log::info('page created', ['slug' => $page->slug() ?? $page]);
-    // The site caches are keyed per locale; only Site::clearCache() knows how
-    // they are stored, so invalidation goes through it.
-    Site::clearCache();
 });
 
 Events::on('page.updated', function($page) {
     Log::info('page updated', ['slug' => $page->slug() ?? $page]);
     cache()->forget('page:content:' . ($page->slug() ?? ''));
-    // Titles and templates are part of the serialized children/pages entries,
-    // so an update has to drop those too.
-    Site::clearCache();
 });
 
 Events::on('page.deleted', function($slug) {
     Log::info('page deleted', ['slug' => $slug]);
-    Site::clearCache();
 });
 
 // -------------------------------------------------------------------

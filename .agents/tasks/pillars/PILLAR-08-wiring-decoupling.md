@@ -1,6 +1,6 @@
 # PILLAR-08: Wiring decoupling — Core mechanics stop naming the content domain
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 Opened 2026-12-06 — first act is the mechanism decision (owner)
+> **Priority:** 🟠 P1 | **Status:** 🟡 In progress — Group A landed 2026-12-06 (dead-reference removal, recorded below); Groups B+C await the mechanism decision (owner)
 > **Created:** 2026-12-06 | **Evidence base:** `6b720239`, re-measured 2026-12-06 | **Depends on:** PILLAR-05 (the measuring instrument), PILLAR-04 slice 1 (merged, PR #36 — the module the wiring names)
 
 ## Why this row exists
@@ -45,6 +45,32 @@ with what each option costs:
   Core names no domain class.
   Cost: one hook name + one listener registration; the cache-key knowledge moves to the
   module side (Site or the content module), which is where the keys are written.
+
+  **Group A — landed 2026-12-06 as a dead-reference removal instead of a hook.** The
+  recommendation assumed the listeners fire; measured before touching anything, they
+  cannot: `core/events/bootstrap.php` is included by `index.php:128` (frontend
+  requests) only, while `page.created`/`updated`/`deleted` dispatch from
+  `api/pages/{create,update,delete}.php` alone — API requests load
+  `api/bootstrap.php`, which never includes the events bootstrap, and
+  `Events::dispatch()` with no registered listener is a no-op. The three
+  `Site::clearCache()` calls were dead text on every dispatch path; the allow-list
+  `why` ("Locale hooks clear the per-locale site caches") describes listeners that
+  do not exist in the file. The real clearing already lives where the keys are
+  written — `Page::save()`/`Page::delete()`
+  (`modules/content/src/pages/page.php`) forget the per-locale keys and call
+  `Site::clearCache()` before the endpoints dispatch. Landed: the three calls
+  removed, the logging listeners kept, the allow-list entry removed in the same
+  commit (8 → 7). Red-first proof: the entry removal alone turns `CoreBoundaryTest`
+  red naming exactly this violation (2 failures); with the fix, green (13 tests,
+  49 assertions). Suite 1 865/5 613 green (assertions 5 617 → 5 613: the removed
+  entry's four). The hook machinery was deliberately **not** built — wiring a hook
+  for a listener that cannot fire adds Core surface for zero behaviour. If a future
+  change connects registration and dispatch (e.g. the API path includes the events
+  bootstrap), the hook question returns — and the module-side listener registration
+  point must be solved first: `ModuleRegistry` has no per-module bootstrap include
+  and `HookNames::CMS_BOOTSTRAP` ('cms.bootstrap') is defined but dispatched
+  nowhere (measured 2026-12-06).
+
 - **Groups B+C as one design question.** The router and the renderer share the same
   problem — Core mechanics type-hint the domain model. Two candidate shapes:
   1. **Module-registered resolvers**: modules register content resolvers (pages,
@@ -78,8 +104,8 @@ with what each option costs:
 
 ## Definition of Done
 
-- [ ] Mechanism decision recorded (decision file or this row's status line, with the costs above answered).
-- [ ] Group A landed: `core/events/bootstrap.php` names no domain class; its allow-list entry removed in the same commit; suite green.
+- [x] Mechanism decision recorded (decision file or this row's status line, with the costs above answered). — Group A recorded above (removal; its cost line superseded by the measurement); B+C decision still open for the owner.
+- [x] Group A landed: `core/events/bootstrap.php` names no domain class; its allow-list entry removed in the same commit; suite green. — 2026-12-06, red-first proof captured.
 - [ ] Groups B+C landed per the chosen mechanism: `core/router.php` and `core/template/renderer.php` name no `gestalt\Page`/`Site`/`Collection`/`Entry`; entries removed per group; suite green.
 - [ ] `CoreBoundaryTest::KNOWN_VIOLATIONS` empty — the boundary test green with an empty allow-list is the row's exit artefact (an empty list is a valid measured state; the shape test stays assertion-free-proof via the synthetic-data test).
 - [ ] PILLAR-04's row closes: its remaining DoD clause (the wiring decoupling) is discharged here.
