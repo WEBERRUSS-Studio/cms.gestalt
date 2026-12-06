@@ -1,6 +1,6 @@
 # QUALITY-02: Decompose `panel/js/app.js` into ES modules, route by route
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 In progress — first cut (`/files`) landed and verified on `refactor/quality-02-app-js` (2026-12-06); churn measurement, line target and extraction pattern recorded in the branch's first commits
+> **Priority:** 🟠 P1 | **Status:** 🟡 In progress — first cut (`/files`) landed and **merged via PR #39** (2026-12-06, main `69886e33`); the route wave (22 routes, churn order) continues on `refactor/quality-02-app-js`; churn measurement, line target and extraction pattern recorded in the branch's commits
 > **Created:** 2026-12-06 | **Evidence base:** measured 2026-12-05 — `panel/js/app.js` = 12 338 lines
 > **Source:** `.agents/audits/2026-12-05-architecture-assessment.md` § 5, R1
 
