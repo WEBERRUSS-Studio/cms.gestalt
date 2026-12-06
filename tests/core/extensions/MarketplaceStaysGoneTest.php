@@ -90,9 +90,16 @@ final class MarketplaceStaysGoneTest extends TestCase
             $this->assertArrayHasKey($key, $en, "upload-path label lost: {$key}");
         }
 
-        $app = (string) file_get_contents($root . '/panel/js/app.js');
-        $this->assertStringContainsString('extension-upload-input', $app, 'the #/extensions view must carry the upload button');
-        $this->assertStringContainsString('handleExtensionUpload', $app);
-        $this->assertStringNotContainsString('window.Extensions', $app, 'the deleted marketplace component must stay deleted');
+        // QUALITY-02 (2026-12-06) moved the /extensions view out of app.js to
+        // panel/js/routes/extensions.js — the guard's subject is the panel's JS,
+        // not one file, so the scan covers app.js and every route module. The
+        // glob keeps this honest for the next module move too.
+        $panelJs = (string) file_get_contents($root . '/panel/js/app.js');
+        foreach (glob($root . '/panel/js/routes/*.js') ?: [] as $routeFile) {
+            $panelJs .= "\n" . (string) file_get_contents($routeFile);
+        }
+        $this->assertStringContainsString('extension-upload-input', $panelJs, 'the #/extensions view must carry the upload button');
+        $this->assertStringContainsString('handleExtensionUpload', $panelJs);
+        $this->assertStringNotContainsString('window.Extensions', $panelJs, 'the deleted marketplace component must stay deleted');
     }
 }
