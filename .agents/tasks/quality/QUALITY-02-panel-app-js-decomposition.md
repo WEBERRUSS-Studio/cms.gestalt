@@ -1,6 +1,6 @@
 # QUALITY-02: Decompose `panel/js/app.js` into ES modules, route by route
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 In progress — first cut (`/files`) landed and **merged via PR #39** (2026-12-06, main `69886e33`); the route wave (22 routes, churn order) continues on `refactor/quality-02-app-js`; churn measurement, line target and extraction pattern recorded in the branch's commits
+> **Priority:** 🟠 P1 | **Status:** 🟡 In progress — route wave on `refactor/quality-02-app-js`: `/files` **merged via PR #39** (main `69886e33`), `/site` **extracted on the branch** (2026-12-06, Jest 31 suites / 414 green; 21 routes remain); churn measurement, line target and extraction pattern recorded in the branch's commits
 > **Created:** 2026-12-06 | **Evidence base:** measured 2026-12-05 — `panel/js/app.js` = 12 338 lines
 > **Source:** `.agents/audits/2026-12-05-architecture-assessment.md` § 5, R1
 
@@ -35,9 +35,19 @@ rewrite.
       and the uploads-chrome needles read the module source next to app.js. Environment fact
       the spec work measured: `tests/setup.js` mocks `document.getElementById` → null
       suite-wide, so a wiring test takes the genuine method back off `Document.prototype`
-      (the `useRealDom` pattern `panelDataI18nAfterRender.test.js` documents). Remaining
-      routes follow the same discipline, in churn order next (`/site` 127, `/trash` 30,
-      `/collections/:name` 30).
+      (the `useRealDom` pattern `panelDataI18nAfterRender.test.js` documents).
+      — **2 of 23 landed (on branch, 2026-12-06)**: `/site` moved as
+      `panel/js/routes/site.js` (96 lines — registration block 1150–1213 verbatim) with
+      `tests/panelSiteRoute.test.js` (6 tests) written against the `register(router, ctx)`
+      seam and run red before the move. The three tab renderers **stay in app.js** — the
+      action handlers (`switchSettingsTab`, `quickAddLocale`, `removeLocale`,
+      `addCustomLocale`) call them too — and arrive in the module injected; `lucide`
+      stays a bare global reference, exactly as in app.js. `siteRouteCtx()` injects the
+      closure where the registration used to live; `initRoutes()` awaits the import like
+      /files. app.js 12 126 → 12 085; Jest 31 suites / 414 tests green (the E40
+      catalog-needle spec followed the code: the moved card headers are read from the
+      module source, scan widened, strength unchanged). Remaining routes follow the same
+      discipline, in churn order next (`/trash` 30, `/collections/:name` 30).
 - [ ] 3. **No behaviour change in a move commit.** Refactors found while moving are separate
       commits, so the diff of each commit stays reviewable and revertible. — **Honoured by the
       first move commit**: the `/files` diff is the handler verbatim plus one adapted state
