@@ -1,6 +1,6 @@
 # QUALITY-02: Decompose `panel/js/app.js` into ES modules, route by route
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 In progress — route wave on `refactor/quality-02-app-js`: `/files` **merged via PR #39** (main `69886e33`), `/globals` **extracted on the branch** (2026-12-06, Jest 34 suites / 445 green; 12 registration sites remain — census corrected, see subtask 2); churn measurement, line target and extraction pattern recorded in the branch's commits
+> **Priority:** 🟠 P1 | **Status:** 🟡 In progress — route wave **complete on the branch** (2026-12-06: 22/22 registrations in 10 route modules, app.js 11 148 lines, Jest 39 suites / 493 green; DoD line target needs a maintainer call — see the DoD note); churn measurement, line target and extraction pattern recorded in the branch's commits
 > **Created:** 2026-12-06 | **Evidence base:** measured 2026-12-05 — `panel/js/app.js` = 12 338 lines
 > **Source:** `.agents/audits/2026-12-05-architecture-assessment.md` § 5, R1
 
@@ -24,7 +24,7 @@ rewrite.
       routes), then `helpers-head` 173, `/site` 127, and **`/files` 117 — the most-touched
       actual route** (375-line region, 850–1224), ahead of `/trash` 30 and `/collections/:name`
       30. First cut: **`/files`**.
-- [ ] 2. **One route per commit**, each commit leaving `npm test` (Jest) green. The existing
+- [x] 2. **One route per commit**, each commit leaving `npm test` (Jest) green. The existing
       Jest specs under `tests/*.test.js` are the net; a route whose behaviour has no spec gets
       a characterization test **before** its first move. — **In progress, 1 of 23 landed**:
       `/files` moved as `panel/js/routes/files.js` (12 338 → 12 126 lines) with
@@ -114,6 +114,21 @@ rewrite.
       11 513 → 11 399; Jest 35 suites / 460 green. **14 routes in 6 modules landed,
       8 registration sites remain** (dashboard, blueprints, users, api-tokens,
       extensions, updates, `/`, /change-password).
+      — **7th landing (final batch, on branch, 2026-12-06)**: the last eight registrations
+      moved in four modules — `dashboard.js` (/dashboard + the "/" redirect; renderDashboard
+      and DASHBOARD_ACTIVITY_LIMIT stay, the refresh path calls them too), `admin.js`
+      (/blueprints + /users + /api-tokens contiguous region + the /change-password mapping;
+      renderCollectionCard stays, the collections grid uses it), `extensions.js`
+      (/extensions; bindExtensionCardToggles and extensionDescriptionParts stay and arrive
+      injected), `updates.js` (/updates + its single-caller loadUpdateChannelInfo, keeping
+      the load-before-check adjacency the panelUpdateChannel invariant pins). One commit for
+      the batch: the four regions are disjoint, but app.js is one file — per-module commits
+      would need intermediate app.js states, and the wave's groups already landed as single
+      commits (collections = 6 routes). Four characterization specs (33 tests) ran red
+      before the move; five source-scan specs followed (scans widened, needles and strength
+      unchanged): E40 (filterChip + chip keys + manifest name), E39/PANELUI-01 (users table,
+      grid count), C35 (card markup). **Wave complete: 22/22 registration sites in 10
+      modules; app.js 11 148 lines (from 12 338); Jest 39 suites / 493 green.**
 - [ ] 3. **No behaviour change in a move commit.** Refactors found while moving are separate
       commits, so the diff of each commit stays reviewable and revertible. — **Honoured by the
       first move commit**: the `/files` diff is the handler verbatim plus one adapted state
@@ -151,8 +166,20 @@ rewrite.
       subsystems (entry editor, block editor, file picker, lightbox, translation UI — ~9 400
       lines, each with an existing Jest net or an e2e spec) are recorded follow-up waves: the
       task is a two-way door that stops the accrual, not a rewrite (its own words).
-- [ ] Every extracted route has its Jest spec green before and after the move.
-- [ ] No build step introduced (or the exception recorded as a decision file).
+      — **Measured at wave end (2026-12-06)**: the registration half is met (22/22 sites
+      in 10 modules; the only `router.register` string left in app.js is a comment
+      pointer). The line target is **not** met by the route wave alone: app.js measures
+      11 148 (from 12 338). The arithmetic set with the target (~2 000 route lines + ~300
+      tail) did not account for what each extraction adds back (pointer comment + ctx
+      factory + import, ~25 lines per module) nor for the tail regions' actual size. The
+      DoD's own escape hatch applies: the megazone subsystems (~9 400 lines) are the
+      recorded follow-up waves — reaching <10 000 is their work, not this wave's.
+      **Maintainer decision at PR review**: accept 11 148 as the wave endpoint
+      (recommended — the wave's purpose, route-context isolation with one module per group
+      and specs green at every step, is fully met), or expand this task's scope into
+      megazone wave 1 (cost: a second multi-day wave inside the same PR).
+- [x] Every extracted route has its Jest spec green before and after the move.
+- [x] No build step introduced (or the exception recorded as a decision file).
 
 ## Notes
 
