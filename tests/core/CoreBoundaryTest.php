@@ -81,6 +81,11 @@ final class CoreBoundaryTest extends TestCase
      * "shrink as the bundle move names them in the allow-list"). The list must
      * SHRINK: a fixed violation that stays listed fails the stale test.
      *
+     * Re-pointed 2026-12-06: the decoupling is its own board row, PILLAR-08 —
+     * every entry carries `removedBy: PILLAR-08`, and the row file is what
+     * testAllowListEntriesNameTheirRemovingTask's expiry glob resolves
+     * (.agents/tasks/pillars/PILLAR-08-wiring-decoupling.md).
+     *
      * Shape: '<violation key>' => ['removedBy' => '<board row id>', 'why' => string].
      * A violation key is exactly what the rule tests print (e.g.
      * 'core/x.php -> gestalt\Y (module:content)'), stable across line shifts —
@@ -90,35 +95,35 @@ final class CoreBoundaryTest extends TestCase
      */
     private const KNOWN_VIOLATIONS = [
         'core/events/bootstrap.php -> gestalt\Site (module:content)' => [
-            'removedBy' => 'PILLAR-04',
+            'removedBy' => 'PILLAR-08',
             'why' => 'Locale hooks clear the per-locale site caches; only Site::clearCache() knows the cache keys it wrote.',
         ],
         'core/router.php -> gestalt\Page (module:content)' => [
-            'removedBy' => 'PILLAR-04',
+            'removedBy' => 'PILLAR-08',
             'why' => 'Front-controller mechanics resolve URL segments to page content files (Page::hasContentFile, new Page).',
         ],
         'core/router.php -> gestalt\Site (module:content)' => [
-            'removedBy' => 'PILLAR-04',
+            'removedBy' => 'PILLAR-08',
             'why' => 'The router builds Site for site/locale config during request resolution (new Site).',
         ],
         'core/router.php -> gestalt\Collection (module:content)' => [
-            'removedBy' => 'PILLAR-04',
+            'removedBy' => 'PILLAR-08',
             'why' => 'Collection routes: Collection::findByName for URL segments and the renderEntry(Collection) signature.',
         ],
         'core/router.php -> gestalt\Entry (module:content)' => [
-            'removedBy' => 'PILLAR-04',
+            'removedBy' => 'PILLAR-08',
             'why' => 'The entry-render closure type-hints ?Entry for the published/preview gate.',
         ],
         'core/template/renderer.php -> gestalt\Page (module:content)' => [
-            'removedBy' => 'PILLAR-04',
+            'removedBy' => 'PILLAR-08',
             'why' => "The renderer's page API type-hints Page (render, renderCached, invalidatePageTemplates, findTemplate).",
         ],
         'core/template/renderer.php -> gestalt\Site (module:content)' => [
-            'removedBy' => 'PILLAR-04',
+            'removedBy' => 'PILLAR-08',
             'why' => 'The renderer injects the site config into every template (new Site).',
         ],
         'core/template/renderer.php -> gestalt\Collection (module:content)' => [
-            'removedBy' => 'PILLAR-04',
+            'removedBy' => 'PILLAR-08',
             'why' => 'Collection-aware rendering resolves collections by name for collection routes.',
         ],
     ];
