@@ -1,6 +1,6 @@
 # PILLAR-04: Core hardening — remove domain logic from `core/`
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 In progress — both move slices landed; slice 1 (content bundle → `modules/content/`) on branch `pillars/PILLAR-04`, PR #36 open. Remaining: the wiring decoupling behind the 8 boundary-test allow-list entries ("Remaining after slice 1" below). PILLAR-02 is merged (PR #22) — the old blocker is gone.
+> **Priority:** 🟠 P1 | **Status:** 🟡 In progress — both move slices landed and merged (slice 0 = shop, PR #22; slice 1 = content bundle → `modules/content/`, PR #36, `b3f8686f`, 2026-12-06). Remaining: the wiring decoupling — opened as its own row, **PILLAR-08** (2026-12-06); the boundary-test allow-list entries carry `removedBy: PILLAR-08` since the row-opening PR. This row closes when PILLAR-08 empties the allow-list. The `auth.php` split stays deferred (0031 § 3).
 > **Created:** 2026-12-03 | **Evidence base:** `2e77516` | **Depends on:** PILLAR-02
 
 `project.md` wants the Core to hold parsing, routing, discovery, registry and the event bus,
@@ -86,12 +86,16 @@ front-controller and renderer still naming the domain model directly. Removing t
 mechanism that does not exist yet (module-registered routes, or a dependency the renderer
 accepts instead of the `Page` type). Per
 `.agents/memory/core-boundary-test-measures-pillar-04-moves.md` the entries carry
-`removedBy: PILLAR-04` and leave when the decoupling lands; the stale-entry test keeps them
+`removedBy` naming the row that removes them (`PILLAR-04` at slice 1; `PILLAR-08` since
+the row opened 2026-12-06) and leave when the decoupling lands; the stale-entry test keeps them
 honest until then — an entry may not stay listed once its violation is gone.
-**Recommendation:** open the decoupling as its own board row after PILLAR-07 (the api/
-overlap shares the same design question — module-owned behaviour behind core mechanics),
-and re-point the allow-list entries at that row when it exists. Also still deferred per
-0031 § 3: the `auth.php` split.
+**Landed 2026-12-06:** the decoupling is its own board row —
+[PILLAR-08](PILLAR-08-wiring-decoupling.md) — and the 8 allow-list entries are
+re-pointed to `removedBy: PILLAR-08` in the same commit that creates the row file: the
+expiry glob in `testAllowListEntriesNameTheirRemovingTask` resolves
+`.agents/tasks/*/PILLAR-08*.md`, so a re-point without the file fails the suite. This row
+closes when PILLAR-08 empties the allow-list. Also still deferred per
+0031 § 3: the `auth.php` split — it stays on this row, not on PILLAR-08.
 
 ## Definition of Done
 
