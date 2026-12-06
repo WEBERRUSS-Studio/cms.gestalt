@@ -1,6 +1,6 @@
 # QUALITY-02: Decompose `panel/js/app.js` into ES modules, route by route
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 In progress — first cut chosen by churn measurement (2026-12-07), target and pattern recorded in the first commit of `refactor/quality-02-app-js`
+> **Priority:** 🟠 P1 | **Status:** 🟡 In progress — first cut (`/files`) landed and verified on `refactor/quality-02-app-js` (2026-12-07); churn measurement, line target and extraction pattern recorded in the branch's first commits
 > **Created:** 2026-12-06 | **Evidence base:** measured 2026-12-05 — `panel/js/app.js` = 12 338 lines
 > **Source:** `.agents/audits/2026-12-05-architecture-assessment.md` § 5, R1
 
@@ -26,9 +26,28 @@ rewrite.
       30. First cut: **`/files`**.
 - [ ] 2. **One route per commit**, each commit leaving `npm test` (Jest) green. The existing
       Jest specs under `tests/*.test.js` are the net; a route whose behaviour has no spec gets
-      a characterization test **before** its first move.
+      a characterization test **before** its first move. — **In progress, 1 of 23 landed**:
+      `/files` moved as `panel/js/routes/files.js` (12 338 → 12 126 lines) with
+      `tests/panelFilesRoute.test.js` (15 tests) written against the `register(router, ctx)`
+      seam and run red before the move; Jest 30 suites / 408 tests green, E2E 40-files +
+      45-file-picker 16/16 in a real browser (the dynamic import, its MIME and the CSP are
+      only observable there). Two existing specs followed the code: the per-view badge scan
+      and the uploads-chrome needles read the module source next to app.js. Environment fact
+      the spec work measured: `tests/setup.js` mocks `document.getElementById` → null
+      suite-wide, so a wiring test takes the genuine method back off `Document.prototype`
+      (the `useRealDom` pattern `panelDataI18nAfterRender.test.js` documents). Remaining
+      routes follow the same discipline, in churn order next (`/site` 127, `/trash` 30,
+      `/collections/:name` 30).
 - [ ] 3. **No behaviour change in a move commit.** Refactors found while moving are separate
-      commits, so the diff of each commit stays reviewable and revertible.
+      commits, so the diff of each commit stays reviewable and revertible. — **Honoured by the
+      first move commit**: the `/files` diff is the handler verbatim plus one adapted state
+      seam (the lightbox image list is computed into a local, handed to app.js through
+      `setLightboxImages()`, and read back from the local — the same value the closure held).
+      Style cleanups the move surfaced (forEach → for...of in the moved module; the
+      pre-existing bare-global and forEach findings across app.js — this repo has no lint
+      gate, and the bare globals are the multi-script architecture this task dismantles
+      module by module) are recorded as a **separate follow-up commit** after the route wave,
+      per this rule.
 - [x] 4. **Keep the load path honest:** whatever module system the panel ends up with must not
       add a build step (vanilla-first rule) — ES modules served directly, or a documented
       exception decided by the maintainer. — **Decided 2026-12-07, within the sanctioned
