@@ -28,6 +28,12 @@ const collectionsRoute = fs.readFileSync(
   path.join(PANEL_DIR, 'js', 'routes', 'collections.js'),
   'utf8',
 );
+// QUALITY-02 moved the blueprints view to panel/js/routes/admin.js; the
+// grid-count test below covers it there.
+const adminRoute = fs.readFileSync(
+  path.join(PANEL_DIR, 'js', 'routes', 'admin.js'),
+  'utf8',
+);
 const css = fs.readFileSync(path.join(PANEL_DIR, 'css', 'admin.css'), 'utf8');
 const en = JSON.parse(fs.readFileSync(path.join(PANEL_DIR, 'translations', 'en.json'), 'utf8'));
 const de = JSON.parse(fs.readFileSync(path.join(PANEL_DIR, 'translations', 'de.json'), 'utf8'));
@@ -105,12 +111,13 @@ describe('PANELUI-02a: the card grows instead of clipping its actions', () => {
 
   test('both routes render into the same grid', () => {
     // The collections-list grid moved to routes/collections.js; the blueprints
-    // grid stays in app.js — both sources, same two grids.
-    const combined = app + "\n" + collectionsRoute;
+    // grid moved to routes/admin.js with the admin views (QUALITY-02) — both
+    // sources, same two grids.
+    const combined = app + "\n" + collectionsRoute + "\n" + adminRoute;
     expect(combined).toContain('class="collection-grid"');
     expect(combined).not.toContain('blueprint-grid');
     const grids = combined.match(/class="collection-grid"/g) || [];
-    expect(grids.length).toBe(2); // collections (module) + blueprints (app.js)
+    expect(grids.length).toBe(2); // collections-list (module) + blueprints (admin module)
   });
 });
 

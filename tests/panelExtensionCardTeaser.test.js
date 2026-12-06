@@ -37,6 +37,12 @@ const path = require("path");
 
 const PANEL = path.join(__dirname, "..", "panel");
 const app = fs.readFileSync(path.join(PANEL, "js", "app.js"), "utf8");
+// QUALITY-02 moved the /extensions route to panel/js/routes/extensions.js;
+// the card-markup needles below cover both sources.
+const extensionsRoute = fs.readFileSync(
+	path.join(PANEL, "js", "routes", "extensions.js"),
+	"utf8",
+);
 const css = fs.readFileSync(path.join(PANEL, "css", "admin.css"), "utf8");
 const en = JSON.parse(fs.readFileSync(path.join(PANEL, "translations", "en.json"), "utf8"));
 const de = JSON.parse(fs.readFileSync(path.join(PANEL, "translations", "de.json"), "utf8"));
@@ -182,12 +188,16 @@ describe("C35: the collapsed card clamps, the open card shows the full text", ()
 	});
 
 	test("the markup renders the teaser and the rest as separate parts", () => {
-		expect(app).toContain('<span class="extension-description-more">');
-		expect(app).toContain("escapeHtml(descriptionParts.teaser)");
+		// the card markup moved with the /extensions route (QUALITY-02)
+		const view = app + "\n" + extensionsRoute;
+		expect(view).toContain('<span class="extension-description-more">');
+		expect(view).toContain("escapeHtml(descriptionParts.teaser)");
 	});
 
 	test("a card without a settings page still opens for its full description", () => {
-		expect(app).toContain('${hasMore ? " has-more" : ""}');
+		// the card class moved with the /extensions route (QUALITY-02); the
+		// toggle selectors below stay in app.js (bindExtensionCardToggles)
+		expect(app + "\n" + extensionsRoute).toContain('${hasMore ? " has-more" : ""}');
 		expect(app).toContain('".extension-card.has-settings, .extension-card.has-more"');
 		// the toggle must not require a settings slot any more
 		expect(app).toContain("if (!card) return;");
@@ -202,7 +212,8 @@ describe("C35: the collapsed card clamps, the open card shows the full text", ()
 	});
 
 	test("the affordance of a description-only card carries a catalog key in both locales", () => {
-		expect(app).toContain('i18n.t(hasSettings ? "extension.settings_label" : "extension.more_label")');
+		// the hint markup moved with the /extensions route (QUALITY-02)
+		expect(app + "\n" + extensionsRoute).toContain('i18n.t(hasSettings ? "extension.settings_label" : "extension.more_label")');
 		expect(typeof en["extension.more_label"]).toBe("string");
 		expect(typeof de["extension.more_label"]).toBe("string");
 	});

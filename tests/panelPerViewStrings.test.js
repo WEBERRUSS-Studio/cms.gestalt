@@ -50,6 +50,13 @@ const trashRoute = fs.readFileSync(
 	path.join(PANEL, "js", "routes", "trash.js"),
 	"utf8",
 );
+// QUALITY-02 moved the admin views (blueprints/users/api-tokens) to
+// panel/js/routes/admin.js; the users-table test and the FIXED scan below
+// cover both sources.
+const adminRoute = fs.readFileSync(
+	path.join(PANEL, "js", "routes", "admin.js"),
+	"utf8",
+);
 const en = JSON.parse(fs.readFileSync(path.join(PANEL, "translations", "en.json"), "utf8"));
 const de = JSON.parse(fs.readFileSync(path.join(PANEL, "translations", "de.json"), "utf8"));
 
@@ -70,13 +77,15 @@ describe("E39: dashboard, users, files and settings labels come from the catalog
 	});
 
 	test("the users table header and row buttons are translated", () => {
-		const table = app.match(/<table class="page-table">\s*<thead>[\s\S]*?<\/thead>/);
+		// the users view moved to routes/admin.js with the admin group (QUALITY-02)
+		const admin = app + "\n" + adminRoute;
+		const table = admin.match(/<table class="page-table">\s*<thead>[\s\S]*?<\/thead>/);
 		if (!table) throw new Error("the users table header is no longer recognisable");
 		expect(table[0]).not.toContain("<th>Username</th>");
 		expect(table[0]).not.toContain("<th>Role</th>");
 		expect(table[0]).not.toContain("<th>Actions</th>");
-		expect(app).toContain(`data-action="deleteUserConfirm"`);
-		const userRow = app.match(/data-action="deleteUserConfirm"[\s\S]{0,220}/);
+		expect(admin).toContain(`data-action="deleteUserConfirm"`);
+		const userRow = admin.match(/data-action="deleteUserConfirm"[\s\S]{0,220}/);
 		expect(userRow[0]).toContain(`i18n.t("action.delete")`);
 	});
 
@@ -180,7 +189,7 @@ describe("E39: the four data-i18n references that had no catalog entry", () => {
 		for (const key of FIXED) {
 			// heading.no_files_desc moved with /files, heading.trash_empty_desc
 			// with /trash (QUALITY-02)
-			expect(app + "\n" + filesRoute + "\n" + trashRoute).toContain(`data-i18n="${key}"`);
+			expect(app + "\n" + filesRoute + "\n" + trashRoute + "\n" + adminRoute).toContain(`data-i18n="${key}"`);
 		}
 	});
 
