@@ -2,6 +2,15 @@
 
 declare(strict_types=1);
 
+use gestalt\Auth;
+use gestalt\Csrf;
+use gestalt\JsonResponse;
+use gestalt\PageBlueprint;
+use gestalt\RateLimiter;
+use gestalt\Request;
+use gestalt\Sanitizer;
+use gestalt\Site;
+
 /**
  * gestalt - API Page Blueprint
  *
@@ -10,24 +19,20 @@ declare(strict_types=1);
  *
  * Admin-only (page.blueprint): editors must not be able to change content
  * structure, only content itself.
+ *
+ * PILLAR-07 wave 3: what a blueprint is — its stored shape, the editor's
+ * validation rules, the round-trip guard, the write and its cache
+ * consequences — is PageBlueprint's, in the content module. This file stays
+ * the URL: gate, request reading, CSRF and rate limit, response envelope.
  */
 
 require_once __DIR__ . '/../bootstrap.php';
-
-use gestalt\utils\YamlParser;
 
 header('Content-Type: application/json');
 
 Auth::requirePermission('page.blueprint');
 
 $request = Request::create();
-
-/** Field types the simple panel editor may write. */
-const PAGE_BLUEPRINT_ALLOWED_TYPES = [
-    'text', 'textarea', 'markdown', 'email', 'url', 'number', 'date', 'time',
-    'checkbox', 'select', 'multiselect', 'tags', 'image', 'file', 'structure',
-    'blocks', 'section',
-];
 
 $slug = Sanitizer::slug(
     $request->method() === 'POST' ? $request->post('slug', '') : $request->get('slug', '')
@@ -51,17 +56,11 @@ if (!$page) {
 if ($request->method() === 'GET') {
     // Raw _fields.yml structure (not Blueprint::export(), which would expand
     // every field with normalized defaults and bloat the file on re-save).
-    $blueprintFile = $page->directory() . '/_fields.yml';
-    $rawFields = [];
-    if (is_file($blueprintFile)) {
-        $parsed = YamlParser::parse((string) file_get_contents($blueprintFile));
-        $rawFields = $parsed['fields'] ?? [];
-    }
     jsonApiSuccess([
         'slug'       => $slug,
-        'fields'     => $rawFields,
+        'fields'     => PageBlueprint::rawFields($page),
         'formSchema' => $page->formSchema(),
-        'allowedTypes' => PAGE_BLUEPRINT_ALLOWED_TYPES,
+        'allowedTypes' => PageBlueprint::ALLOWED_TYPES,
     ]);
     exit;
 }
@@ -90,55 +89,28 @@ if (json_last_error() !== JSON_ERROR_NONE || !is_array($fields)) {
     exit;
 }
 
-// ── Validation ──────────────────────────────────────────────────────────
-$errors = [];
-
-if (!isset($fields['title'])) {
-    $errors['title'] = 'The title field is required and cannot be removed.';
-}
-
-foreach ($fields as $name => $config) {
-    if (!preg_match('/^_?[a-zA-Z][a-zA-Z0-9_]*$/', (string) $name)) {
-        $errors[(string) $name] = 'Invalid field name (letters, digits, underscores; must start with a letter).';
-        continue;
-    }
-    if (!is_array($config)) {
-        $errors[$name] = 'field config must be an object.';
-        continue;
-    }
-    $type = $config['type'] ?? 'text';
-    if (!in_array($type, PAGE_BLUEPRINT_ALLOWED_TYPES, true)) {
-        $errors[$name] = "Unknown field type: {$type}";
-    }
-}
+$errors = PageBlueprint::validate($fields);
 
 if ($errors !== []) {
     jsonApiError('Blueprint validation failed.', 422, $errors);
     exit;
 }
 
-// ── Write _fields.yml ───────────────────────────────────────────────────
-$yaml = YamlParser::dumpFields($fields);
-
-// Round-trip guard: never write YAML our own parser cannot faithfully read
-// back — a corrupted blueprint would break the page editor.
-$reparsed = YamlParser::parse($yaml);
-if (($reparsed['fields'] ?? null) != $fields) {
+// Never write a blueprint our own parser cannot read back.
+$reparsed = PageBlueprint::serializeSafe($fields);
+if ($reparsed === null) {
     jsonApiError('Blueprint could not be serialized safely (unsupported value in a field config).', 422);
     exit;
 }
 
-$blueprintFile = $page->directory() . '/_fields.yml';
-if (atomicFilePutContents($blueprintFile, $yaml) === false) {
+if (!PageBlueprint::save($page, $fields)) {
     jsonApiError('Failed to save blueprint file.', 500);
     exit;
 }
 
 // Page content caches embed the blueprint-driven form schema indirectly;
 // clear them so the editor reflects the new fields immediately.
-foreach (config('locale.available_locales', ['en']) as $loc) {
-    cache()->forget('page_content:' . md5($page->directory()) . ':' . $loc);
-}
+PageBlueprint::clearCache($page);
 
 // Reload to return the effective schema
 $freshPage = (new Site())->find($slug);
@@ -147,6 +119,6 @@ event('page.blueprint_updated', ['slug' => $slug, 'fieldCount' => count($fields)
 
 jsonApiSuccess([
     'slug'       => $slug,
-    'fields'     => $reparsed['fields'],
+    'fields'     => $reparsed,
     'formSchema' => $freshPage->formSchema(),
 ]);
