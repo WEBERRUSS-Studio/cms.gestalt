@@ -2,10 +2,24 @@
 
 declare(strict_types=1);
 
+use gestalt\Auth;
+use gestalt\BlueprintFields;
+use gestalt\Collection;
+use gestalt\Csrf;
+use gestalt\JsonResponse;
+use gestalt\RateLimiter;
+use gestalt\Request;
+use gestalt\Sanitizer;
+
 /**
  * gestalt - API Blueprints Update
  *
  * Updates the blueprint for a collection.
+ *
+ * PILLAR-07 wave 3: writing `_fields.yml` and invalidating what a blueprint
+ * change touches is BlueprintFields' job, in the content module. This file
+ * stays the URL: gate, request reading, CSRF and rate limit, response
+ * envelope, and the reloaded blueprint it answers with.
  */
 
 require_once __DIR__ . '/../bootstrap.php';
@@ -55,27 +69,9 @@ try {
         exit;
     }
 
-    // Serialize via the shared dumper (round-trip-safe quoting)
-    $fieldsMap = (isset($decoded['fields']) && is_array($decoded['fields'])) ? $decoded['fields'] : [];
-    $yaml = \gestalt\utils\YamlParser::dumpFields($fieldsMap);
-
-    // Write to _fields.yml
-    $fieldsFile = $collection->directory() . '/_fields.yml';
-
-    if (!is_dir($collection->directory())) {
-        mkdir($collection->directory(), 0755, true);
-    }
-
-    if (atomicFilePutContents($fieldsFile, $yaml) === false) {
+    if (!BlueprintFields::save($collection, $decoded)) {
         jsonApiError('Failed to save blueprint file.', 500);
         exit;
-    }
-
-    // Invalidate cache for all locale variants
-    $locales = config('locale.available_locales', ['en']);
-    foreach ($locales as $loc) {
-        cache()->forget('collection:entries:' . $name . ':' . $loc);
-        cache()->forget('collection:published:' . $name . ':' . $loc);
     }
 
     // Reload collection to get updated blueprint
