@@ -1,6 +1,6 @@
 # QUALITY-01: Rotate the panel admin credential; decide the git-history question
 
-> **Priority:** 🔴 P0 | **Status:** 🟡 Partial — history purged (decision 0033, 2026-12-06); rotation owner-accepted residual; gate re-verified 2026-12-06 and **still refusing**: the clone-URL credential in the published history is the live forge token, and rotating it is the owner's act
+> **Priority:** 🔴 P0 | **Status:** 🟡 Partial — history purged (decision 0033, 2026-12-06); the filter + gate fixes merged (PR #43, `main` `b9117c7c`); rotation owner-accepted residual and still the blocker: the clone-URL credential in the published history is the live forge token, and rotating it is the owner's act
 > **Created:** 2026-12-06 | **Evidence base:** `.agents/audits/2026-11-28-security-audit-full-tree.md`, finding 2
 > **Source:** `.agents/audits/2026-12-05-architecture-assessment.md` § 5, R2
 
@@ -47,9 +47,12 @@ not for its size.
       credential segment in every revision, blobs and messages alike, and denies the shape so the
       next one stops the publish. Measured on a real rebuild in a scratch clone: **0** credential
       shapes left in blobs or messages, the URL keeps its shape, and the gate's new finding names
-      the pattern and the length without naming the value or a hash of it. **Blocked on the
-      rotation (subtask 1)** before the published
-      branch is rebuilt and pushed.
+      the pattern and the length without naming the value or a hash of it. **Merged 2026-12-06**
+      (PR #43, `main` `b9117c7c`). **Blocked on the rotation (subtask 1)** before the published
+      branch is rebuilt and pushed — re-measured from `main` after the merge: the gate still
+      refuses the stale branch on the same 17 counts, which is expected and is **not** the rules
+      failing. A deny rule stops a value from entering a *future* rebuild; it cannot change a
+      branch that was already built.
 
 ## Definition of Done
 
@@ -59,8 +62,10 @@ not for its size.
 - [ ] `bin/check-public-paths.sh` and the publish gate are green on the resulting state. —
       not green, and not reachable without two acts that are not the agent's: rotate the forge
       token (subtask 1, the owner's), then rebuild `published` from current `main` and push it
-      (the maintainer's, PILLAR-06). The filter rules that make the rebuild come out clean are
-      landed; the green state is the two acts above.
+      (the maintainer's, PILLAR-06). Measured on `main` `b9117c7c` after PR #43: the gate still
+      refuses `published` with 17 problems (16 `plugins/*` paths + the credential the deny rule
+      now catches) — the rules are on `main`, the branch they would produce is not. The green
+      state is the two acts above.
 
 ## Notes
 
@@ -81,3 +86,9 @@ not for its size.
   replace both, not reconcile them.
 - The token behind the clone URL is the same class of finding as the panel password, and it is
   **still live**: rotating it is the owner's act and the rebuild waits on it.
+- A deny rule and a rebuild are different acts. Merged on `main` (PR #43) the deny catches the
+  shape in any **future** filtered build and the replace strips it in every revision of that build;
+  the already-built `published` branch keeps its content until it is rebuilt. Measured on `main`
+  `b9117c7c`: 17 problems, exit 1, unchanged. Read that number as "not rebuilt yet", never as
+  "the rule does not fire" — the rule's own proof is the scratch rebuild (0 shapes) and the
+  `PublishScanTest` fixtures.
