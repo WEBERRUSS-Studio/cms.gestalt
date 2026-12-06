@@ -19,6 +19,12 @@ const path = require('path');
 
 const PANEL_DIR = path.join(__dirname, '..', 'panel');
 const app = fs.readFileSync(path.join(PANEL_DIR, 'js', 'app.js'), 'utf8');
+// QUALITY-02 moved the collection routes to panel/js/routes/collections.js;
+// the parity scan below covers both sources (entry rows live in the module).
+const collectionsRoute = fs.readFileSync(
+  path.join(PANEL_DIR, 'js', 'routes', 'collections.js'),
+  'utf8',
+);
 const css = fs.readFileSync(path.join(PANEL_DIR, 'css', 'admin.css'), 'utf8');
 
 /** Parse top-level rules: { selector, selectors[], body, decls[] }. */
@@ -58,7 +64,8 @@ describe('PANELUI-01: pages-list title link parity', () => {
   test('every list view title anchor uses the same class (parity, not one-off)', () => {
     // collections card, blueprint card, entry rows, pages table — one class,
     // no view keeps its own inline colour/underline.
-    const sites = app.match(/class="page-title-link"/g) || [];
+    // entry rows moved to routes/collections.js with the collection routes
+    const sites = (app + "\n" + collectionsRoute).match(/class="page-title-link"/g) || [];
     expect(sites.length).toBeGreaterThanOrEqual(5);
     // No anchor in the list views falls back to a raw <a> without the class:
     // the pages-table row is the one that used to be bare.

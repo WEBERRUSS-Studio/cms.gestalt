@@ -20,6 +20,12 @@ const path = require('path');
 
 const PANEL_DIR = path.join(__dirname, '..', 'panel');
 const app = fs.readFileSync(path.join(PANEL_DIR, 'js', 'app.js'), 'utf8');
+// QUALITY-02 moved the collection routes to panel/js/routes/collections.js;
+// the render-site scan below covers both sources.
+const collectionsRoute = fs.readFileSync(
+  path.join(PANEL_DIR, 'js', 'routes', 'collections.js'),
+  'utf8',
+);
 const entryEditor = fs.readFileSync(path.join(PANEL_DIR, 'js', 'components', 'entryEditor.js'), 'utf8');
 const formSections = fs.readFileSync(path.join(PANEL_DIR, 'js', 'components', 'formSections.js'), 'utf8');
 const css = fs.readFileSync(path.join(PANEL_DIR, 'css', 'admin.css'), 'utf8');
@@ -80,12 +86,16 @@ describe('PANELUI-06: the FormSections module wires state, not re-renders', () =
   });
 
   test('every editor render site enhances its form', () => {
-    const sites = app.match(/window\.FormSections\?\.enhance\(/g) || [];
+    // The entry:new and entry:entryId render sites moved to
+    // routes/collections.js with the collection routes; the count (4) and the
+    // needles are unchanged — the scan now covers both sources.
+    const combined = app + "\n" + collectionsRoute;
+    const sites = combined.match(/window\.FormSections\?\.enhance\(/g) || [];
     expect(sites.length).toBe(4);
-    expect(app).toContain('`page:${page?.slug || "new"}`');
-    expect(app).toContain('`entry:${name}:new`');
-    expect(app).toContain('`entry:${name}:${entryId}`');
-    expect(app).toContain('`preview:${collectionName}`');
+    expect(combined).toContain('`page:${page?.slug || "new"}`');
+    expect(combined).toContain('`entry:${name}:new`');
+    expect(combined).toContain('`entry:${name}:${entryId}`');
+    expect(combined).toContain('`preview:${collectionName}`');
   });
 });
 
