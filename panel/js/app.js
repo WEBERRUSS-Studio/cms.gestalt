@@ -602,250 +602,26 @@
 
 	// ── Routes ───────────────────────────────────────────────
 
-	router.register("/dashboard", async () => {
-		setBreadcrumbs([]);
-		setActiveNav("dashboard");
-		showLoading();
-		try {
-			const res = await api.getActivityLog(1, DASHBOARD_ACTIVITY_LIMIT);
-			if (res.success) {
-				renderDashboard(res.data);
-			}
-		} catch (err) {
-			console.error("Dashboard error:", err);
-		} finally {
-			hideLoading();
-		}
-	});
+	// The /dashboard route and the "/" redirect moved verbatim to
+	// panel/js/routes/dashboard.js (QUALITY-02 route wave, task #10). Their
+	// dependency closure is injected via dashboardRouteCtx() below; api stays
+	// a bare window global; renderDashboard stays here (the refresh path calls it).
 
-	// ── Blueprints Overview Route ──────────────────────────────
 
-	router.register("/blueprints", async () => {
-		if (!store.can("collection.edit")) {
-			pageTitle.textContent = i18n.t("page.access_denied");
-			safeText(contentArea, i18n.t("page.access_denied") + ".", "text-center");
-			return;
-		}
+	// The /blueprints, /users and /api-tokens views moved verbatim to
+	// panel/js/routes/admin.js (QUALITY-02 route wave, task #10). Their closure
+	// is injected via adminRouteCtx() below; renderCollectionCard stays here
+	// (the collections grid uses it).
 
-		setActiveNav("blueprints");
-		pageTitle.textContent = i18n.t("page.blueprints");
-		setBreadcrumbs([]);
-		await store.loadCollections();
 
-		const collections = store.get("collections") || [];
-
-		let html = `
-            <div class="page-list-header">
-                <h3 data-i18n="heading.all_blueprints" data-i18n-params='{"count":${collections.length}}'>${escapeHtml(i18n.t("heading.all_blueprints", { count: collections.length }))}</h3>
-                ${store.can("collection.create") ? `<button class="btn btn-primary" data-action="showCreateCollectionModal">${escapeHtml(i18n.t("blueprint.new_blueprint"))}</button>` : ""}
-            </div>
-            <div class="collection-grid">`;
-
-		if (collections.length === 0) {
-			html += `
-                <div class="empty-state">
-                    ${icon("align-justify", 48)}
-                    <h3 data-i18n="heading.no_blueprints">No blueprints found</h3>
-                    <p data-i18n="heading.no_blueprints_desc">Create a collection to get a blueprint editor.</p>
-                    ${store.can("collection.create") ? `<button class="btn btn-primary" data-action="showCreateCollectionModal">${escapeHtml(i18n.t("blueprint.new_blueprint"))}</button>` : ""}
-                </div>`;
-		} else {
-			collections.forEach((col) => {
-				html += renderCollectionCard(col, { mode: "blueprint" });
-			});
-		}
-
-		html += "</div>";
-		safeRender(contentArea, html);
-	});
-
-	router.register("/users", async () => {
-		if (!store.can("user.manage")) {
-			pageTitle.textContent = i18n.t("page.access_denied");
-			safeText(contentArea, i18n.t("page.access_denied") + ".", "text-center");
-			return;
-		}
-		setActiveNav("users");
-		pageTitle.textContent = i18n.t("page.users");
-		setBreadcrumbs([]);
-		await store.loadUsers();
-
-		const users = store.get("users") || [];
-
-		let html = `
-            <div class="page-list-header">
-                <h3 data-i18n="heading.all_users" data-i18n-params='{"count":${users.length}}'>${escapeHtml(i18n.t("heading.all_users", { count: users.length }))}</h3>
-                <button class="btn btn-primary" data-action="showCreateUserModal">${escapeHtml(i18n.t("users.new"))}</button>
-            </div>
-            <div class="table-scroll-wrapper">
-            <table class="page-table">
-                <thead>
-                    <tr>
-                        <th>${escapeHtml(i18n.t("login.username"))}</th>
-                        <th>${escapeHtml(i18n.t("table.role"))}</th>
-                        <th>${escapeHtml(i18n.t("table.actions"))}</th>
-                    </tr>
-                </thead>
-                <tbody>`;
-
-		if (users.length === 0) {
-			html += `<tr><td colspan="3" class="text-center">${escapeHtml(i18n.t("users.none"))}</td></tr>`;
-		} else {
-			users.forEach((user) => {
-				const username = user.username || user;
-				const role = user.role || "user";
-				const roleBadge = `<span class="role-badge role-${escapeHtml(role)}">${escapeHtml(role)}</span>`;
-				html += `
-                    <tr>
-                        <td>${escapeHtml(username)}</td>
-                        <td>${roleBadge}</td>
-                        <td>
-                            <div class="page-actions">
-                                <button class="btn btn-sm btn-outline" data-action="showEditUserModal" data-params='{"username":"${escapeHtml(username)}","role":"${escapeHtml(role)}"}'>${escapeHtml(i18n.t("action.edit"))}</button>
-                                <button class="btn btn-sm btn-danger" data-action="deleteUserConfirm" data-params='{"raw":"${escapeHtml(username)}"}'>${escapeHtml(i18n.t("action.delete"))}</button>
-                            </div>
-                        </td>
-                    </tr>`;
-			});
-		}
-
-		html += `</tbody></table></div>`;
-		safeRender(contentArea, html);
-	});
-
-	router.register("/api-tokens", async () => {
-		if (!store.can("user.manage")) {
-			pageTitle.textContent = i18n.t("page.access_denied");
-			safeText(contentArea, i18n.t("page.access_denied") + ".", "text-center");
-			return;
-		}
-
-		setActiveNav("api-tokens");
-		pageTitle.textContent = i18n.t("page.api_tokens");
-		setBreadcrumbs([]);
-		// E4: gleiche Struktur wie uebrige Listen (page-list-header mit Geist-h3
-		// + ein Create-Button), dazu Einleitung und ein Leerzustand im selben
-		// data-list-Container wie die Tabelle (kein drittes Layout, kein
-		// doppelter Primary-Button).
-		contentArea.innerHTML = `
-		<div class="page-list-header">
-			<h3 id="token-list-header">${escapeHtml(i18n.t("heading.all_api_tokens", { count: 0 }))}</h3>
-			<button class="btn btn-primary" data-action="showCreateTokenModal">${i18n.t("action.create")}</button>
-		</div>
-		<p class="page-intro">${escapeHtml(i18n.t("token.intro"))}</p>
-		<div id="api-token-list" class="data-list" style="display:none">
-			<div id="token-empty" class="empty-state" style="display:none">
-				<h2>${i18n.t("token.no_tokens")}</h2>
-				<p>${i18n.t("token.empty_hint")}</p>
-			</div>
-			<table class="data-table">
-				<thead><tr>
-					<th>${i18n.t("token.name")}</th>
-					<th>${i18n.t("token.permissions")}</th>
-					<th>${i18n.t("token.user")}</th>
-					<th>${i18n.t("token.created")}</th>
-					<th>${i18n.t("token.expires")}</th>
-					<th>${i18n.t("table.actions")}</th>
-				</tr></thead>
-				<tbody id="token-tbody"></tbody>
-			</table>
-		</div>`;
-
-		showLoading();
-		try {
-			await store.loadApiTokens();
-		} catch (err) {
-			hideLoading();
-			safeText(
-				contentArea,
-				i18n.t("token.failed_load") + " (" + escapeHtml(err.message) + ")",
-				"text-center",
-			);
-			return;
-		}
-		hideLoading();
-		window.renderTokenTable();
-	});
-
-	router.register("/pages/create", async () => {
-		if (!store.can("page.create")) {
-			pageTitle.textContent = i18n.t("page.access_denied");
-			contentArea.innerHTML =
-				'<p class="text-center">You do not have permission to create pages.</p>';
-			return;
-		}
-		pageTitle.textContent = i18n.t("panel.pages");
-		setBreadcrumbs([
-			{ label: i18n.t("breadcrumb.pages"), href: "/pages" },
-			{ label: i18n.t("breadcrumb.new_page") },
-		]);
-		await store.loadSiteConfig();
-		renderPageEditor(null);
-	});
-
-	// Static routes must come before #/pages/:slug to avoid being swallowed by the dynamic pattern
-	router.register("/pages/translations", async () => {
-		if (!store.can("page.view")) {
-			pageTitle.textContent = i18n.t("page.access_denied");
-			safeText(contentArea, i18n.t("page.access_denied") + ".", "text-center");
-			return;
-		}
-		setActiveNav("pages");
-		pageTitle.textContent = i18n.t("page.pages");
-		setBreadcrumbs([
-			{ label: i18n.t("breadcrumb.pages"), href: "/pages" },
-			{ label: i18n.t("breadcrumb.translations") },
-		]);
-		await Promise.all([store.loadPages(), store.loadLocales()]);
-
-		const overview = await store.loadTranslationOverview("pages");
-		renderPageTranslationOverview(overview || {});
-	});
-
-	// Dynamic route: #/pages/:slug  (must come after all static /pages/* routes)
-	router.register("/pages/:slug", async ({ slug }) => {
-		if (!store.can("page.edit")) {
-			pageTitle.textContent = i18n.t("page.access_denied");
-			safeText(
-				contentArea,
-				"You do not have permission to edit pages.",
-				"text-center",
-			);
-			return;
-		}
-		pageTitle.textContent = i18n.t("panel.pages");
-		setBreadcrumbs([
-			{ label: i18n.t("breadcrumb.pages"), href: "/pages" },
-			{ label: slug },
-		]);
-		await store.loadPage(slug);
-		const page = store.get("currentPage");
-
-		// When editing a translation, fetch the default-locale version too so
-		// the editor can show per-field source references (same as entries).
-		let defaultPage = null;
-		const defaultLocale = store.get("defaultLocale") || "en";
-		const currentLocale = store.get("currentLocale") || defaultLocale;
-		if (
-			page &&
-			currentLocale !== defaultLocale &&
-			page.locale === currentLocale
-		) {
-			try {
-				const res = await api.getPage(slug, defaultLocale);
-				if (res.success) defaultPage = res.data;
-			} catch {}
-		}
-
-		if (page) {
-			renderPageEditor(page, defaultPage);
-		} else {
-			safeRender(
-				contentArea,
-				`<p class="text-center">${i18n.t("page.not_found")}</p>`,
-			);
-		}
-	});
+	// The pages editor routes moved verbatim to panel/js/routes/pages.js
+	// (QUALITY-02 route wave, task #9): /pages/create, /pages/translations and
+	// /pages/:slug, in that order (static before dynamic — the router matches
+	// first-registration-wins). Their dependency closure is injected via
+	// pagesRouteCtx() below; initRoutes() awaits the module's import().
+	// renderPageEditor and renderPageTranslationOverview stay in app.js —
+	// shared with other callers — and arrive injected; api stays a bare
+	// window global.
 
 	// ── Extracted route modules (QUALITY-02) ─────────────────────────
 	// The /files route moved verbatim to panel/js/routes/files.js; its
@@ -876,6 +652,143 @@
 		setLightboxImages: (images) => {
 			lightboxImages = images;
 		},
+	});
+
+	const siteRouteCtx = () => ({
+		store,
+		i18n,
+		escapeHtml,
+		pageTitle,
+		contentArea,
+		setActiveNav,
+		// late-bound like the bare call the handler used to make
+		setBreadcrumbs: (crumbs) => window.setBreadcrumbs(crumbs),
+		bindExtensionCardToggles,
+		renderGeneralSettingsTab,
+		renderLanguagesSettingsTab,
+		renderSystemSettingsTab,
+	});
+
+	const trashRouteCtx = () => ({
+		store,
+		i18n,
+		icon,
+		escapeHtml,
+		safeText,
+		safeRender,
+		pageTitle,
+		contentArea,
+		setActiveNav,
+		// late-bound like the bare call the handler used to make
+		setBreadcrumbs: (crumbs) => window.setBreadcrumbs(crumbs),
+	});
+
+	const collectionsRouteCtx = () => ({
+		store,
+		i18n,
+		icon,
+		escapeHtml,
+		safeRender,
+		pageTitle,
+		contentArea,
+		setActiveNav,
+		// late-bound like the bare call the handler used to make
+		setBreadcrumbs: (crumbs) => window.setBreadcrumbs(crumbs),
+		// app.js module-scope functions the handlers call — injected, not moved:
+		// they are shared with the rest of app.js (window actions, other routes)
+		renderCollectionCard,
+		imagePreviewSrc,
+		updateBulkActionBar,
+		initAllEntryBlockFields,
+		generateSlug,
+		captureFormSnapshot,
+		showLoading,
+		hideLoading,
+		renderBlueprintEditor,
+		renderCollectionTranslationOverview,
+	});
+
+	const globalsRouteCtx = () => ({
+		store,
+		i18n,
+		escapeHtml,
+		pageTitle,
+		contentArea,
+		setActiveNav,
+		setBreadcrumbs,
+		// stay in app.js — shared with the window actions and the components
+		// loader's own dependency tree
+		loadGlobalsCard,
+		loadGlobalComponents,
+	});
+
+	const pagesRouteCtx = () => ({
+		store,
+		i18n,
+		escapeHtml,
+		icon,
+		safeText,
+		safeRender,
+		pageTitle,
+		contentArea,
+		setActiveNav,
+		setBreadcrumbs,
+		// stay in app.js — renderPageEditor has a deep shared dependency tree,
+		// renderPageTranslationOverview has callers outside the pages routes
+		renderPageEditor,
+		renderPageTranslationOverview,
+	});
+
+	const dashboardRouteCtx = () => ({
+		setBreadcrumbs,
+		setActiveNav,
+		showLoading,
+		hideLoading,
+		DASHBOARD_ACTIVITY_LIMIT,
+		// stays in app.js — the refresh path calls it too (measured)
+		renderDashboard,
+	});
+
+	const adminRouteCtx = () => ({
+		store,
+		i18n,
+		escapeHtml,
+		icon,
+		safeText,
+		safeRender,
+		pageTitle,
+		contentArea,
+		setActiveNav,
+		setBreadcrumbs,
+		showLoading,
+		hideLoading,
+		// stays in app.js — the collections grid uses it too
+		renderCollectionCard,
+	});
+
+	const extensionsRouteCtx = () => ({
+		i18n,
+		escapeHtml,
+		icon,
+		safeRender,
+		pageTitle,
+		contentArea,
+		setActiveNav,
+		setBreadcrumbs,
+		showLoading,
+		hideLoading,
+		// stay in app.js — single-caller helpers, kept out of the move
+		bindExtensionCardToggles,
+		extensionDescriptionParts,
+	});
+
+	const updatesRouteCtx = () => ({
+		store,
+		i18n,
+		pageTitle,
+		contentArea,
+		setActiveNav,
+		setBreadcrumbs,
 	});
 	// ── File usage (badges, orphan filter, "used by") ──────────────
 	//
@@ -1001,86 +914,10 @@
 		wireEscClose();
 	};
 
-	// ── Trash Route ──────────────────────────────────────────
-
-	router.register("/trash", async () => {
-		if (!store.can("file.edit")) {
-			pageTitle.textContent = i18n.t("page.access_denied");
-			safeText(
-				contentArea,
-				"You do not have permission to access the trash.",
-				"text-center",
-			);
-			return;
-		}
-		setActiveNav("trash");
-		pageTitle.textContent = i18n.t("page.trash");
-		setBreadcrumbs([]);
-		store.set("loading", true);
-
-		try {
-			const trashItems = await store.loadTrash("");
-			let html = "";
-
-			if (trashItems.length === 0) {
-				html = `
-                    <div class="empty-state">
-                        ${icon("trash-2", 48)}
-                        <h3 data-i18n="heading.trash_empty">Trash is empty</h3>
-                        <p data-i18n="heading.trash_empty_desc">Deleted items will appear here.</p>
-                    </div>`;
-			} else {
-				html = `
-                    <div class="trash-toolbar">
-                        <div class="trash-toolbar-left">
-                            <span class="trash-count">${trashItems.length} item(s)</span>
-                        </div>
-                        <div class="trash-toolbar-right">
-                            <button class="btn btn-sm btn-danger" data-action="emptyTrashAll">Empty Trash</button>
-                        </div>
-                    </div>
-                    <div class="trash-list">`;
-
-				trashItems.forEach((item) => {
-					const title = item.title || item.slug || "untitled";
-					const collection = item.collectionName || "unknown";
-					const deletedAt = item.deletedAtFormatted || "unknown date";
-					const deletedBy = item.deletedBy || "unknown";
-					html += `
-                        <div class="trash-item" data-collection="${escapeHtml(collection)}" data-slug="${escapeHtml(item.slug || "")}">
-                            <div class="trash-item-icon">
-                                ${icon("file-text", 18)}
-                            </div>
-                            <div class="trash-item-info">
-                                <div class="trash-item-title">${escapeHtml(title)}</div>
-                                <div class="trash-item-meta">
-                                    <span class="trash-item-collection">${escapeHtml(collection)}</span>
-                                    <span>·</span>
-                                    <span>deleted ${escapeHtml(deletedAt)}</span>
-                                    <span>·</span>
-                                    <span>by ${escapeHtml(deletedBy)}</span>
-                                </div>
-                            </div>
-                            <div class="trash-item-actions">
-                                <button class="btn btn-sm btn-outline btn-restore" data-action="restoreTrashItem" data-params='{"collection":"${escapeHtml(collection)}","slug":"${escapeHtml(item.slug || "")}"}'>Restore</button>
-                                <button class="btn btn-sm btn-danger btn-delete-permanent" data-action="deleteTrashItem" data-params='{"collection":"${escapeHtml(collection)}","slug":"${escapeHtml(item.slug || "")}"}'>${escapeHtml(i18n.t("action.delete"))}</button>
-                            </div>
-                        </div>`;
-				});
-
-				html += "</div>";
-			}
-
-			safeRender(contentArea, html);
-		} catch (err) {
-			safeRender(
-				contentArea,
-				`<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_trash", { error: err.message }))}</div>`,
-			);
-		} finally {
-			store.set("loading", false);
-		}
-	});
+	// The /trash route moved verbatim to panel/js/routes/trash.js (QUALITY-02
+	// route wave); its dependency closure is injected via trashRouteCtx() above,
+	// and initRoutes() awaits the module's import(). The window.* trash actions
+	// below stay in app.js — they are data-action handlers, not the route.
 
 	window.restoreTrashItem = async (collection, slug) => {
 		if (
@@ -1147,70 +984,10 @@
 		}
 	};
 
-	router.register("/site", async () => {
-		if (!store.can("site.settings")) {
-			pageTitle.textContent = i18n.t("page.access_denied");
-			contentArea.innerHTML =
-				'<p class="text-center">You do not have permission to access site settings.</p>';
-			return;
-		}
-		setActiveNav("site");
-		pageTitle.textContent = i18n.t("page.settings");
-		setBreadcrumbs([]);
-		await Promise.all([store.loadSiteConfig(), store.loadLocales(), store.loadCollections()]);
-
-		// Card layout — same look & expand behaviour as the extension cards.
-		// Content is rendered inline (no fragment fetch, unlike extensions).
-		const config = store.get("siteConfig") || {};
-		const site = config.site || {};
-		const locales = store.get("availableLocales") || [];
-
-		contentArea.innerHTML = `
-            <div class="extension-card has-settings is-open" data-extension="settings-general">
-                <div class="extension-header">
-                    <button type="button" class="extension-toggle" data-action="switchSettingsTab" data-params='{"raw":"general"}' aria-expanded="true">
-                        <span class="extension-info">
-                            <h4 class="extension-name">${escapeHtml(i18n.t("settings.general"))}</h4>
-                            <span class="extension-version">${escapeHtml(site.title || "Untitled site")}</span>
-                        </span>
-                        <i data-lucide="chevron-down" class="extension-chevron" width="16" height="16" aria-hidden="true"></i>
-                    </button>
-                </div>
-                <div class="extension-settings" id="settings-slot-general"></div>
-            </div>
-            <div class="extension-card has-settings" data-extension="settings-languages">
-                <div class="extension-header">
-                    <button type="button" class="extension-toggle" data-action="switchSettingsTab" data-params='{"raw":"languages"}' aria-expanded="false">
-                        <span class="extension-info">
-                            <h4 class="extension-name">${escapeHtml(i18n.t("heading.languages"))}</h4>
-                            <span class="extension-version">${escapeHtml(i18n.t("locale.configured", { count: locales.length }))}</span>
-                        </span>
-                        <i data-lucide="chevron-down" class="extension-chevron" width="16" height="16" aria-hidden="true"></i>
-                    </button>
-                </div>
-                <div class="extension-settings" id="settings-slot-languages" hidden></div>
-            </div>
-            <div class="extension-card has-settings" data-extension="settings-system">
-                <div class="extension-header">
-                    <button type="button" class="extension-toggle" data-action="switchSettingsTab" data-params='{"raw":"system"}' aria-expanded="false">
-                        <span class="extension-info">
-                            <h4 class="extension-name">${i18n.t("settings.system")}</h4>
-                            <span class="extension-version">${i18n.t("cache.clear_desc")}</span>
-                        </span>
-                        <i data-lucide="chevron-down" class="extension-chevron" width="16" height="16" aria-hidden="true"></i>
-                    </button>
-                </div>
-                <div class="extension-settings" id="settings-slot-system" hidden></div>
-            </div>
-`;
-
-		// Render card contents
-		renderGeneralSettingsTab();
-		renderLanguagesSettingsTab();
-		renderSystemSettingsTab();
-		lucide.createIcons();
-		bindExtensionCardToggles();
-	});
+	// The /site route moved verbatim to panel/js/routes/site.js (QUALITY-02
+	// route wave); its dependency closure is injected via siteRouteCtx() above,
+	// and initRoutes() awaits the module's import() like /files. The three tab
+	// renderers below stay in app.js — the action handlers share them.
 
 	function renderGeneralSettingsTab() {
 		const config = store.get("siteConfig") || {};
@@ -1643,67 +1420,11 @@
 		}
 	});
 
-	router.register("/globals", async () => {
-		if (!store.can("collection.view")) {
-			pageTitle.textContent = i18n.t("page.access_denied");
-			contentArea.innerHTML =
-				'<p class="text-center">You do not have permission to access globals.</p>';
-			return;
-		}
-		setActiveNav("globals");
-		pageTitle.textContent = i18n.t("page.globals");
-		setBreadcrumbs([]);
-		await store.loadCollections();
-
-		// Roles (E23): all authenticated roles reach this page (collection.view);
-		// only roles with entry.edit get the save flow, the rest read-only.
-		const editable = store.can("entry.edit");
-		const globalsCollections = (store.get("collections") || []).filter(
-			(c) => c.isGlobals,
-		);
-		const cardsHtml = globalsCollections.length
-			? globalsCollections
-					.map(
-						(col, index) => `
-						<section class="globals-card${index === 0 ? " is-open" : ""}" data-globals="${escapeHtml(col.name)}">
-							<header class="globals-card-header">
-								<button type="button" class="globals-card-toggle" data-action="toggleGlobalsCard" data-params='{"raw":"${escapeHtml(col.name)}"}' aria-expanded="${index === 0}" aria-controls="globals-slot-${escapeHtml(col.name)}">
-									<span class="globals-card-id">
-										<h3 class="globals-card-name">${escapeHtml(col.displayName || col.name)}</h3>
-										<span class="globals-badge">${escapeHtml(i18n.t("globals.singleton"))}</span>
-									</span>
-									<i data-lucide="chevron-down" class="globals-chevron" width="16" height="16" aria-hidden="true"></i>
-								</button>
-							</header>
-							<div class="globals-card-body" id="globals-slot-${escapeHtml(col.name)}"${index === 0 ? "" : " hidden"}>
-								<div class="pf-loading">${escapeHtml(i18n.t("globals.loading"))}</div>
-							</div>
-						</section>`
-						)
-					.join("")
-			: `<div class="empty-state"><p>${escapeHtml(i18n.t("globals.none"))}</p></div>`;
-
-		const componentsHtml = store.can("admin")
-			? `
-			<section class="globals-components">
-				<h3 class="globals-components-title">${escapeHtml(i18n.t("globals.components"))}</h3>
-				<p class="globals-components-desc">${escapeHtml(i18n.t("globals.components_desc"))}</p>
-				<div id="globals-components-slot">
-					<div class="pf-loading">${escapeHtml(i18n.t("globals.loading"))}</div>
-				</div>
-			</section>`
-			: "";
-
-		contentArea.innerHTML = cardsHtml + componentsHtml;
-		lucide.createIcons();
-
-		for (const col of globalsCollections) {
-			loadGlobalsCard(col.name, editable);
-		}
-		if (store.can("admin")) {
-			loadGlobalComponents();
-		}
-	});
+	// The /globals route moved verbatim to panel/js/routes/globals.js (QUALITY-02
+	// route wave); its dependency closure is injected via globalsRouteCtx() above
+	// (loadGlobalsCard and loadGlobalComponents stay in app.js — shared with the
+	// window actions), lucide stays a bare global exactly as in app.js, and
+	// initRoutes() awaits the module's import().
 
 	function initLocaleDragDrop() {
 		const list = document.getElementById("locale-drag-list");
@@ -3816,7 +3537,6 @@ ${renderPageDeleteTranslationButton(page)}
 	// ── Page Actions ─────────────────────────────────────────
 
 	let _previouslyAutoGeneratedSlug = "";
-	let _slugManuallyEdited = false;
 
 	// ── Global Keyboard Shortcuts ──────────────────────────────
 
@@ -6105,516 +5825,15 @@ ${renderPageDeleteTranslationButton(page)}
 	window.generateFieldsHtmlSplit = generateFieldsHtmlSplit;
 	window.renderSectionHtml = renderSectionHtml;
 
-	// ── Collection Routes ────────────────────────────────────
-
-	router.register("/collections", async () => {
-		if (!store.can("collection.view")) {
-			pageTitle.textContent = i18n.t("page.access_denied");
-			contentArea.innerHTML =
-				'<p class="text-center">You do not have permission to view collections.</p>';
-			return;
-		}
-		setActiveNav("collections");
-		pageTitle.textContent = i18n.t("panel.collections");
-		setBreadcrumbs([]);
-		showLoading();
-
-		try {
-			await store.loadCollections();
-		} catch (err) {
-			hideLoading();
-			contentArea.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_collections", { error: err.message }))}</div>`;
-			return;
-		}
-
-		const error = store.get("error");
-		if (error) {
-			hideLoading();
-			contentArea.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_collections", { error: error }))}</div>`;
-			return;
-		}
-
-		const collections = store.get("collections") || [];
-
-		// T4-3: Load collection translation coverage data
-		const collectionCoverageMap = {};
-		try {
-			const coverageRes = await api.getCollectionCoverage();
-			if (coverageRes?.success && coverageRes.data?.items) {
-				for (const item of coverageRes.data.items) {
-					collectionCoverageMap[item.name] = item;
-				}
-			}
-		} catch {
-			// Non-critical — badge will just not show
-		}
-
-		let html = `
-            <div class="page-list-header">
-                <h3 data-i18n="heading.all_collections" data-i18n-params='{"count":${collections.length}}'>${escapeHtml(i18n.t("heading.all_collections", { count: collections.length }))}</h3>
-                ${store.can("collection.create") ? `<button class="btn btn-primary" data-action="showCreateCollectionModal">${escapeHtml(i18n.t("collection.new_collection"))}</button>` : ""}
-            </div>
-            <div class="collection-grid">`;
-
-		if (collections.length === 0) {
-			html += `
-                <div class="empty-state">
-                    ${icon("align-justify", 48)}
-                    <h3 data-i18n="heading.no_collections">${escapeHtml(i18n.t("heading.no_collections"))}</h3>
-                    <p data-i18n="heading.no_collections_desc">${escapeHtml(i18n.t("heading.no_collections_desc"))}</p>
-                </div>`;
-		} else {
-			collections.forEach((col) => {
-				const coverage = collectionCoverageMap[col.name] || null;
-				html += renderCollectionCard(col, { mode: "collection", coverage });
-			});
-		}
-
-		html += "</div>";
-		safeRender(contentArea, html);
-		hideLoading();
-	});
-
-	router.register("/collections/:name", async ({ name }) => {
-		if (!store.can("collection.view")) {
-			pageTitle.textContent = i18n.t("page.access_denied");
-			contentArea.innerHTML =
-				'<p class="text-center">You do not have permission to view collections.</p>';
-			return;
-		}
-		setActiveNav("collections");
-		pageTitle.textContent = i18n.t("panel.collections");
-		setBreadcrumbs([
-			{ label: "Collections", href: "/collections" },
-			{ label: name },
-		]);
-
-		// Load collection data and available locales in parallel
-		await Promise.all([store.loadCollection(name), store.loadLocales()]);
-
-		const collection = store.get("currentCollection") || {};
-		// eslint-disable-next-line @typescript-eslint/no-unused-vars
-		const _entries = store.get("entries") || [];
-		// eslint-disable-next-line @typescript-eslint/no-unused-vars
-		const _blueprint = store.get("collectionBlueprint") || {};
-
-		// reset bulk selection state
-		window._selectedEntries = [];
-
-		const locales = store.get("availableLocales") || [];
-
-		const renderTranslationsColumnHeader = () => {
-			if (locales.length <= 1) return "";
-			return `<th>${escapeHtml(i18n.t("translations"))}</th>`;
-		};
-
-		const renderTranslationsBadges = (entry) => {
-			if (locales.length <= 1) return "";
-			const translations = entry.translations || {};
-
-			return (
-				'<div class="translation-badges">' +
-				locales
-					.map((locale) => {
-						const trans = translations[locale.code] || {};
-						const exists = trans.exists === true;
-						const isOutdated = trans.is_outdated === true;
-						const pct = trans.completion_percent ?? 0;
-						const label = `${locale.name} (${locale.code})`;
-						let indicator, badgeClass, statusText;
-						if (isOutdated) {
-							indicator = "⚠";
-							badgeClass = "outdated";
-							statusText = `${label} — ${i18n.t("locale.status_outdated")}`;
-						} else if (exists && pct === 100) {
-							indicator = "●";
-							badgeClass = "translated";
-							statusText = `${label} — ${i18n.t("locale.status_translated")}`;
-						} else if (exists && pct > 0) {
-							indicator = "◆";
-							badgeClass = "in-progress";
-							statusText = `${label} — ${i18n.t("translation.percent_complete", { pct })}`;
-						} else {
-							indicator = "○";
-							badgeClass = "missing";
-							statusText = `${label} — ${i18n.t("locale.status_missing")}`;
-						}
-						return `<span class="translation-badge ${badgeClass}" title="${escapeHtml(statusText)}" data-action="switchEntryLocale" data-params='{"collectionName":"${escapeHtml(name)}","entryId":"${escapeHtml(entry.base_id || entry.slug || entry.id || "")}","targetLocale":"${locale.code}"}'>${indicator}</span>`;
-					})
-					.join("") +
-				"</div>"
-			);
-		};
-
-		const renderEntriesTable = () => {
-			const entriesList = store.get("entries") || [];
-			const colspan = 5 + (locales.length > 1 ? 1 : 0);
-			if (entriesList.length === 0) {
-				return `<tr><td colspan="${colspan}" class="text-center">${escapeHtml(i18n.t("collection.no_entries"))}</td></tr>`;
-			}
-			let tableHtml = "";
-			entriesList.forEach((entry) => {
-				const title = entry.title || entry.slug || "Untitled";
-				const date = entry.date || "";
-				const status = entry.status || "draft";
-				const entryId = entry.base_id || entry.slug || entry.id || "";
-				const thumbSrc = imagePreviewSrc(entry.image || "");
-				const thumbHtml = thumbSrc
-					? `<img class="entry-thumb" src="${escapeHtml(thumbSrc)}" alt="" loading="lazy">`
-					: "";
-				tableHtml += `
-                    <tr>
-                        <td><input type="checkbox" class="entry-checkbox" data-entry-id="${escapeHtml(entryId)}" data-action-change="entryCheckboxChanged" data-params='{"raw":"${escapeHtml(entryId)}"}'></td>
-                        <td>
-                            ${thumbHtml}<a href="#/collections/${escapeHtml(name)}/entries/${escapeHtml(entryId)}" class="page-title-link">${escapeHtml(title)}</a>
-                        </td>
-                        <td>${escapeHtml(date)}</td>
-                        <td><span class="entry-status ${escapeHtml(status)}">${escapeHtml(status)}</span></td>
-                        ${locales.length > 1 ? `<td>${renderTranslationsBadges(entry)}</td>` : ""}
-                        <td>
-                            <div class="page-actions">
-                                ${store.can("entry.edit") ? `<a href="#/collections/${escapeHtml(name)}/entries/${escapeHtml(entryId)}" class="btn btn-sm btn-outline">${escapeHtml(i18n.t("action.edit"))}</a>` : ""}
-                                ${
-																																	store.can("entry.create")
-																																		? `<button class="btn btn-sm btn-outline btn-duplicate" data-action="duplicateEntry" data-params='{"collectionName":"${escapeHtml(name)}","entryId":"${escapeHtml(entryId)}"}' title="${escapeHtml(i18n.t("action.duplicate"))}">
-                                    ${icon("copy", 14)}
-                                </button>`
-																																		: ""
-																																}
-                                ${store.can("entry.delete") ? `<button class="btn btn-sm btn-danger" data-action="deleteEntry" data-params='{"collectionName":"${escapeHtml(name)}","entryId":"${escapeHtml(entryId)}"}'>${escapeHtml(i18n.t("action.delete"))}</button>` : ""}
-                            </div>
-                        </td>
-                    </tr>`;
-			});
-			return tableHtml;
-		};
-
-		let html = `
-            <div class="page-list-header">
-                <div>
-                    <button class="btn btn-outline" data-action="router.navigate" data-params='{"url":"/collections"}'>${escapeHtml(i18n.t("collection.back_to_collections"))}</button>
-                    <h3 style="display:inline;margin-left:var(--space-16px);">${escapeHtml(collection.name || name)}</h3>
-                </div>
-                <div style="display:flex;gap:var(--space-8px);align-items:center;">
-                    ${
-																					store.can("collection.edit")
-																						? `<a href="#/collections/${escapeHtml(name)}/blueprint" class="btn btn-outline">
-                        ${icon("align-justify", 14)}
-                        ${escapeHtml(i18n.t("collection.blueprint_link"))}
-                    </a>`
-																						: ""
-																				}
-                    ${locales.length > 1 && store.can("collection.view") ? `<a href="#/collections/${escapeHtml(name)}/translations" class="btn btn-outline">${escapeHtml(i18n.t("translations"))}</a>` : ""}
-                    ${store.can("entry.create") && !collection.isGlobals ? `<a href="#/collections/${escapeHtml(name)}/entries/new" class="btn btn-primary">${escapeHtml(i18n.t("collection.new_entry"))}</a>` : ""}
-                    <select class="sort-select" id="entry-sort-select" data-action-change="entrySortChanged" data-params='{"raw":"${escapeHtml(name)}"}'>
-                        <option value="date-desc">${escapeHtml(i18n.t("entry.sort.date_desc"))}</option>
-                        <option value="date-asc">${escapeHtml(i18n.t("entry.sort.date_asc"))}</option>
-                        <option value="title-asc">${escapeHtml(i18n.t("entry.sort.title_asc"))}</option>
-                        <option value="title-desc">${escapeHtml(i18n.t("entry.sort.title_desc"))}</option>
-                        <option value="status-asc">${escapeHtml(i18n.t("entry.sort.status_asc"))}</option>
-                        <option value="status-desc">${escapeHtml(i18n.t("entry.sort.status_desc"))}</option>
-                    </select>
-                </div>
-            </div>
-            <div class="table-scroll-wrapper">
-            <table class="entry-table">
-                <thead>
-                    <tr>
-                        <th style="width:36px;"><input type="checkbox" id="select-all-entries" data-action-change="selectAllEntriesChanged"></th>
-                        <th>${escapeHtml(i18n.t("table.title"))}</th>
-                        <th>${escapeHtml(i18n.t("table.date"))}</th>
-                        <th>${escapeHtml(i18n.t("table.status"))}</th>
-                        ${renderTranslationsColumnHeader()}
-                        <th>${escapeHtml(i18n.t("table.actions"))}</th>
-                    </tr>
-                </thead>
-                <tbody id="entries-tbody">
-                    ${renderEntriesTable()}
-                </tbody>
-            </table>
-            </div>`;
-
-		// bulk action bar placeholder
-		html += '<div class="bulk-entry-actions" id="bulk-entry-actions"></div>';
-
-		safeRender(contentArea, html);
-		hideLoading();
-		updateBulkActionBar();
-	});
-
-	router.register("/collections/:name/entries/new", async ({ name }) => {
-		if (!store.can("entry.create")) {
-			pageTitle.textContent = i18n.t("page.access_denied");
-			contentArea.innerHTML =
-				'<p class="text-center">You do not have permission to create entries.</p>';
-			return;
-		}
-		setActiveNav("collections");
-		pageTitle.textContent = i18n.t("panel.collections");
-		setBreadcrumbs([
-			{ label: "Collections", href: "/collections" },
-			{ label: name, href: `/collections/${name}` },
-			{ label: "New Entry" },
-		]);
-		await store.loadCollection(name);
-
-		// A globals collection is a singleton: it cannot be created from the
-		// list. Its single entry is edited under Globals.
-		const _newEntryCol = store.get("currentCollection");
-		if (_newEntryCol && _newEntryCol.isGlobals) {
-			contentArea.innerHTML = `
-				<div class="empty-state">
-					<p>${escapeHtml(i18n.t("globals.singleton_notice"))}</p>
-					<a href="#/globals" class="btn btn-primary">${escapeHtml(i18n.t("globals.edit_in_globals"))}</a>
-				</div>`;
-			return;
-		}
-
-		const formSchema = store.get("collectionFormSchema") || {};
-		contentArea.innerHTML = TranslationUX.renderEntryForm(
-			formSchema,
-			null,
-			name,
-			"",
-		);
-		initAllEntryBlockFields();
-		window.FormSections?.enhance(
-			document.getElementById("entry-form"),
-			`entry:${name}:new`,
-		);
-
-		// Slug auto-generation from title field
-		_slugManuallyEdited = false;
-		const titleField = document.getElementById("field-title");
-		const slugField = document.getElementById("field-slug");
-
-		if (titleField && slugField) {
-			// Track manual edits to slug field
-			slugField.addEventListener("focus", () => {
-				_slugManuallyEdited = true;
-			});
-			slugField.addEventListener("input", () => {
-				_slugManuallyEdited = true;
-			});
-
-			// Auto-generate slug from title
-			titleField.addEventListener("input", () => {
-				if (!_slugManuallyEdited) {
-					const autoSlug = generateSlug(titleField.value);
-					slugField.value = autoSlug;
-				}
-			});
-		}
-
-		document
-			.getElementById("save-entry-btn")
-			?.addEventListener("click", () => saveEntry(name, ""));
-		// Replaces the old inline onsubmit="return false" (CSP blocks inline
-		// handlers) — without this, pressing Enter in a field would submit the
-		// form natively and reload the page.
-		document
-			.getElementById("entry-form")
-			?.addEventListener("submit", (e) => e.preventDefault());
-		captureFormSnapshot();
-	});
-
-	router.register(
-		"/collections/:name/entries/:entryId",
-		async ({ name, entryId }) => {
-			if (!store.can("entry.edit")) {
-				pageTitle.textContent = i18n.t("page.access_denied");
-				contentArea.innerHTML =
-					'<p class="text-center">You do not have permission to edit entries.</p>';
-				return;
-			}
-			setActiveNav("collections");
-			pageTitle.textContent = i18n.t("panel.collections");
-			setBreadcrumbs([
-				{ label: "Collections", href: "/collections" },
-				{ label: name, href: `/collections/${name}` },
-				{ label: entryId },
-			]);
-
-			// Only reload locales when not yet populated — avoids resetting currentLocale
-			// after store.setLocale has already set the desired locale via router.refresh()
-			if (!store.get("availableLocales")?.length) {
-				await store.loadLocales();
-			}
-			await Promise.all([
-				store.loadCollection(name),
-				store.loadEntry(name, entryId),
-			]);
-
-			const formSchema = store.get("collectionFormSchema") || {};
-			const entry = store.get("currentEntry");
-
-			if (entry) {
-				contentArea.innerHTML = TranslationUX.renderEntryForm(
-					formSchema,
-					entry,
-					name,
-					entryId,
-				);
-				initAllEntryBlockFields();
-				window.FormSections?.enhance(
-					document.getElementById("entry-form"),
-					`entry:${name}:${entryId}`,
-				);
-
-				// Slug auto-generation from title field.
-				// For an EXISTING entry the slug is already established and drives the
-				// filename (and the entry's URL/ID). Auto-regenerating it from the title
-				// on every keystroke would silently rename the file on save — orphaning
-				// locale translation files and breaking permalinks. So treat the slug as
-				// "manually set" from the start: it only changes if the editor edits the
-				// slug field itself.
-				_slugManuallyEdited = true;
-				const titleField = document.getElementById("field-title");
-				const slugField = document.getElementById("field-slug");
-
-				if (titleField && slugField) {
-					// If the entry somehow has no slug yet, allow auto-generation until
-					// the user touches the slug field.
-					if (slugField.value.trim() === "") {
-						_slugManuallyEdited = false;
-					}
-
-					// Track manual edits to slug field
-					slugField.addEventListener("focus", () => {
-						_slugManuallyEdited = true;
-					});
-					slugField.addEventListener("input", () => {
-						_slugManuallyEdited = true;
-					});
-
-					// Auto-generate slug from title (only when slug was never set)
-					titleField.addEventListener("input", () => {
-						if (!_slugManuallyEdited) {
-							const autoSlug = generateSlug(titleField.value);
-							slugField.value = autoSlug;
-						}
-					});
-				}
-
-				// Use base_id (without locale suffix) for save — ensures correct file is updated
-				const saveId = store.get("currentEntry")?.base_id || entryId;
-				document
-					.getElementById("save-entry-btn")
-					?.addEventListener("click", () => saveEntry(name, saveId));
-				// Replaces the old inline onsubmit="return false" (CSP blocks inline
-				// handlers) — without this, pressing Enter in a field would submit
-				// the form natively and reload the page.
-				document
-					.getElementById("entry-form")
-					?.addEventListener("submit", (e) => e.preventDefault());
-				captureFormSnapshot();
-
-				// Show "Copy from Default" button when editing a non-default locale translation
-				const currentLocale = store.get("currentLocale");
-				const defaultLocale = store.get("defaultLocale") || "en";
-				const copyBtn = document.getElementById("copy-default-btn");
-				if (copyBtn && currentLocale && currentLocale !== defaultLocale) {
-					copyBtn.style.display = "inline-block";
-				}
-
-				// Show/hide source reference panel for translations
-				const sourcePanel = document.getElementById("translation-source-panel");
-				if (sourcePanel) {
-					const hasDefaultEntry =
-						store.get("defaultEntry") !== null &&
-						store.get("defaultEntry") !== undefined;
-					if (currentLocale && currentLocale !== defaultLocale && hasDefaultEntry) {
-						sourcePanel.style.display = "";
-						// Auto-expand on first load
-						sourcePanel.classList.remove("collapsed");
-						const toggle = sourcePanel.querySelector(".translation-source-toggle");
-						const fields = sourcePanel.querySelector(".translation-source-fields");
-						if (toggle) toggle.textContent = "▼";
-						if (fields) fields.style.display = "";
-					} else {
-						sourcePanel.style.display = "none";
-					}
-				}
-
-				// Initial progress update after render
-				TranslationUX.updateTranslationProgress();
-			} else {
-				const currentLocale = store.get("currentLocale") || "en";
-				contentArea.innerHTML = `
-                <div class="empty-state">
-                    <p>${escapeHtml(i18n.t("translation.none_for_locale", { locale: currentLocale }))}</p>
-                    ${store.can("entry.create") ? `<button class="btn btn-primary" data-action="createEntryTranslationFromEditor" data-params='{"collectionName":"${escapeHtml(name)}","entryId":"${escapeHtml(entryId)}","targetLocale":"${escapeHtml(currentLocale)}"}'>${escapeHtml(i18n.t("translation.create"))}</button>` : ""}
-                </div>`;
-			}
-		},
-	);
-
-	// ── Blueprint Editor Route ───────────────────────────────
-
-	router.register("/collections/:name/blueprint", async ({ name }) => {
-		if (!store.can("collection.edit")) {
-			pageTitle.textContent = i18n.t("page.access_denied");
-			contentArea.innerHTML =
-				'<p class="text-center">You do not have permission to edit blueprints.</p>';
-			return;
-		}
-		setActiveNav("collections");
-		pageTitle.textContent = i18n.t("page.blueprints");
-		setBreadcrumbs([
-			{ label: "Collections", href: "/collections" },
-			{ label: name, href: `/collections/${name}` },
-			{ label: "Blueprint" },
-		]);
-		// loadCollection reports failure by returning null (it keeps the error
-		// in the store) — not by throwing; a missing collection used to render
-		// as a confident "0 fields" editor. It now says what happened.
-		const loaded = await store.loadCollection(name);
-		if (!loaded) {
-			contentArea.innerHTML = `
-                <div class="blueprint-load-error">
-                    <h3>Collection \u201c${escapeHtml(name)}\u201d could not be loaded</h3>
-                    <p>${escapeHtml(String(store.get("error") || "It may have been renamed or deleted."))}</p>
-                    <a href="#/collections" class="btn btn-outline">\u2190 Back to collections</a>
-                </div>`;
-			return;
-		}
-
-		const blueprint = store.get("collectionBlueprint") || {};
-		// export() returns a flat field object { fieldName: { type, label, ... }, ... }
-		// not wrapped in a 'fields' key, so use blueprint directly
-		const fields = blueprint;
-
-		// Convert fields object to ordered array for the editor
-		const fieldsArray = Object.entries(fields).map(([name, config]) => ({
-			name,
-			...config,
-		}));
-
-		renderBlueprintEditor(name, fieldsArray);
-	});
-
-	// ── Translation Overview Route: Collection Entries ─────────
-
-	router.register("/collections/:name/translations", async ({ name }) => {
-		if (!store.can("collection.view")) {
-			pageTitle.textContent = i18n.t("page.access_denied");
-			contentArea.innerHTML =
-				'<p class="text-center">You do not have permission to view collections.</p>';
-			return;
-		}
-		setActiveNav("collections");
-		pageTitle.textContent = i18n.t("panel.collections");
-		setBreadcrumbs([
-			{ label: "Collections", href: "/collections" },
-			{ label: name, href: `/collections/${name}` },
-			{ label: "Translations" },
-		]);
-		await Promise.all([store.loadCollection(name), store.loadLocales()]);
-
-		const collection = store.get("currentCollection") || {};
-		const overview = await store.loadTranslationOverview("entries", name);
-		renderCollectionTranslationOverview(name, collection, overview || {});
-	});
+	// The six collection routes moved verbatim to
+	// panel/js/routes/collections.js (QUALITY-02 route wave, task #7):
+	// /collections, /collections/:name, /collections/:name/entries/new,
+	// /collections/:name/entries/:entryId, /collections/:name/blueprint and
+	// /collections/:name/translations. Their dependency closure is injected
+	// via collectionsRouteCtx() above; initRoutes() awaits the module's
+	// import(). The _slugManuallyEdited flag moved with the two entry
+	// handlers (nothing outside them reads or writes it). The renderers below
+	// stay in app.js — shared with window actions — and arrive injected.
 
 	// ── Collection Translation Overview Renderer ──────────────
 
@@ -11574,176 +10793,16 @@ ${renderPageDeleteTranslationButton(page)}
 		return { teaser: match[1], rest: text.slice(match[1].length).trim() };
 	}
 
-	router.register("/extensions", async () => {
-		setActiveNav("extensions");
-		pageTitle.textContent = i18n.t("page.extensions");
-		setBreadcrumbs([]);
-		showLoading();
+	// The /extensions route moved verbatim to panel/js/routes/extensions.js
+	// (QUALITY-02 route wave, task #10). Its closure is injected via
+	// extensionsRouteCtx() below; bindExtensionCardToggles and
+	// extensionDescriptionParts stay here and arrive injected.
 
-		try {
-			const body = await api.get(api.path("/api/extensions/index.php"));
-			// The API nests its payload under `data`. Reading `body.extensions`
-			// directly left the list permanently empty (“Extensions (0)”), which
-			// made activate/deactivate/uninstall unreachable from the panel.
-			const data = body?.data || body || {};
-			const extensions = data.extensions || [];
-			const cmsVersion = data.cms_version || body.cms_version || "unknown";
 
-			// Alphabetical by name: the list is scanned by name, not by
-			// install order. Case-insensitive, locale-aware.
-			const sorted = [...extensions].sort((a, b) =>
-				String(a.name || a.slug || "").localeCompare(
-					String(b.name || b.slug || ""),
-					undefined,
-					{ sensitivity: "base" },
-				),
-			);
-			const activeCount = sorted.filter((p) => p.active).length;
-			const inactiveCount = sorted.length - activeCount;
+	// The /updates route and its loadUpdateChannelInfo helper moved verbatim
+	// to panel/js/routes/updates.js (QUALITY-02 route wave, task #10). The
+	// closure is injected via updatesRouteCtx() below.
 
-			// The chip label and its count are one catalog value ("Alle (2)"), not a
-			// translated label with a number glued on: a glued number makes every visible
-			// count invisible to a translation audit (E40). The key is passed as a literal
-			// so the catalog guard can still see the reference.
-			const filterChip = (filter, key, count) => `
-                <button class="btn btn-sm extension-filter-btn${filter === "all" ? " active" : ""}" data-filter="${filter}" data-action="filterExtensionCards" data-params='{"raw":"${filter}"}'>${escapeHtml(i18n.t(key, { count }))}</button>
-            `;
-
-			let html = `
-                <div class="page-list-header">
-                    <h3>${escapeHtml(i18n.t("extension.count", { count: sorted.length }))}</h3>
-                    <span class="text-muted">${escapeHtml(i18n.t("extension.count_active", { count: activeCount }))} · ${escapeHtml(i18n.t("extension.count_inactive", { count: inactiveCount }))}</span>
-                    <span class="text-muted">CMS ${escapeHtml(cmsVersion)}</span>
-                    <label class="btn btn-primary btn-sm">
-                        <i data-lucide="upload" width="16" height="16" aria-hidden="true"></i>
-                        <span>${escapeHtml(i18n.t("extension.upload_btn"))}</span>
-                        <input type="file" id="extension-upload-input" accept=".zip" style="display:none;">
-                    </label>
-                </div>
-                <div class="extension-filter-row" role="group">
-                    ${filterChip("all", "extension.filter_all_count", sorted.length)}
-                    ${filterChip("active", "extension.filter_active_count", activeCount)}
-                    ${filterChip("inactive", "extension.filter_inactive_count", inactiveCount)}
-                </div>
-                <div id="extension-filter-empty" class="empty-state" hidden>
-                    ${icon("package", 48)}
-                    <p>${escapeHtml(i18n.t("extension.filter_empty"))}</p>
-                </div>
-            `;
-
-			if (sorted.length === 0) {
-				html += `
-                    <div class="empty-state">
-                        ${icon("layers", 48)}
-                        <h4>No extensions installed</h4>
-                        <p>Place extensions in the <code>extensions/</code> directory to see them here.</p>
-                    </div>
-                `;
-			} else {
-				sorted.forEach((p) => {
-					const isActive = p.active;
-					const isCompatible = p.compatible !== false;
-					const hasSettings = Boolean(p.panel_url);
-					// C35: a card whose description holds more than its first sentence
-					// opens for the full text - even without a settings page, so nothing
-					// that gets clamped becomes unreachable.
-					const descriptionParts = extensionDescriptionParts(p.description);
-					const hasMore = Boolean(descriptionParts.rest);
-					const settingsUrl = hasSettings
-						? `${window.BASE_URL || ""}/${p.panel_url}?fragment=1`
-						: "";
-					// Meta (Autor, Lizenz, CMS-Min-Versions) ist keine sichtbare
-					// Kartenzeile mehr (E3: weniger Rauschen). Der Inhalt bleibt als
-					// Hover-Tooltip auf dem Extension-Namen erhalten - kein
-					// Informationsverlust. Jeder Teil rendert eigenstaendig.
-					const metaBits = [];
-					if (p.author) metaBits.push(`By ${escapeHtml(p.author)}`);
-					if (p.license) metaBits.push(escapeHtml(p.license));
-					if (p.minimum_cms_version) metaBits.push(`Requires CMS v${escapeHtml(p.minimum_cms_version)}`);
-					const metaTitle = metaBits.length ? ` title="${escapeHtml(metaBits.join(" • "))}"` : "";
-					// Status als Pill mit Punkt: beim Scannen zuerst erkennbar,
-					// nicht erst beim Lesen des Badge-Texts.
-					const statusPill = isActive
-						? `<span class="extension-status extension-status-active"><span class="extension-status-dot" aria-hidden="true"></span>${escapeHtml(i18n.t("extension.status_active"))}</span>`
-						: `<span class="extension-status extension-status-inactive">${escapeHtml(i18n.t("extension.status_inactive"))}</span>`;
-					// Delete ist destruktiv und lauert nicht in der Primaerreihe:
-					// nur als Icon-Button, Confirm-Dialog bleibt (siehe deleteExtension).
-					html += `
-                        <div class="extension-card ${isActive ? "extension-active" : "extension-inactive"} ${hasSettings ? "has-settings" : ""}${hasMore ? " has-more" : ""}" data-extension="${escapeHtml(p.slug)}" data-state="${isActive ? "active" : "inactive"}">
-                            <div class="extension-header">
-                                <button type="button" class="extension-toggle" data-action="toggleExtensionSettings" data-params='{"raw":"${escapeHtml(p.slug)}"}' aria-expanded="false">
-                                    <span class="extension-info">
-                                        <h4 class="extension-name"${metaTitle}>${escapeHtml(p.name)}</h4>
-                                        <span class="extension-version">v${escapeHtml(p.version || "1.0.0")}</span>
-                                        ${statusPill}
-                                        ${isCompatible ? "" : `<span class="extension-status extension-status-warn">${escapeHtml(i18n.t("extension.status_incompatible"))}</span>`}
-                                    </span>
-                                    ${hasSettings || hasMore ? `<span class="extension-settings-hint">${escapeHtml(i18n.t(hasSettings ? "extension.settings_label" : "extension.more_label"))}<i data-lucide="chevron-down" class="extension-chevron" width="16" height="16" aria-hidden="true"></i></span>` : ""}
-                                </button>
-                                <div class="extension-actions">
-                                    ${
-																			isActive
-																				? `
-                                        <button class="btn btn-sm btn-outline" data-action="deactivateExtension" data-params='{"raw":"${escapeHtml(p.slug)}"}'>${escapeHtml(i18n.t("extension.action_deactivate"))}</button>
-                                    `
-																				: `
-                                        <button class="btn btn-sm btn-primary" data-action="activateExtension" data-params='{"raw":"${escapeHtml(p.slug)}"}' ${isCompatible ? "" : "disabled"}>${escapeHtml(i18n.t("extension.action_activate"))}</button>
-                                    `
-																		}
-                                    <button class="btn btn-sm btn-outline extension-delete-btn" data-action="deleteExtension" data-params='{"slug":"${escapeHtml(p.slug)}","name":"${escapeHtml(p.name)}"}' aria-label="${escapeHtml(i18n.t("extension.delete_aria", { name: p.name }))}" title="${escapeHtml(i18n.t("extension.action_delete"))}"><i data-lucide="trash-2" width="16" height="16" aria-hidden="true"></i></button>
-                                </div>
-                            </div>
-                            ${p.description ? `<p class="extension-description">${escapeHtml(descriptionParts.teaser)}${hasMore ? `<span class="extension-description-more"> ${escapeHtml(descriptionParts.rest)}</span>` : ""}</p>` : ""}
-                            ${hasSettings ? `<div class="extension-settings" data-settings-url="${escapeHtml(settingsUrl)}" hidden></div>` : ""}
-                        </div>
-                    `;
-				});
-			}
-
-			safeRender(contentArea, html);
-			lucide.createIcons();
-			bindExtensionCardToggles();
-			// ZIP upload is the install path (decision 0006): the file input lives
-			// inside the header label; bound here, CSP-safe (no inline handlers).
-			document
-				.getElementById("extension-upload-input")
-				?.addEventListener("change", (e) => window.handleExtensionUpload(e));
-		} catch (err) {
-			contentArea.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_extensions", { error: err.message }))}</div>`;
-		} finally {
-			hideLoading();
-		}
-	});
-
-	router.register("/updates", async () => {
-		setActiveNav("updates");
-		pageTitle.textContent = i18n.t("page.updates");
-		setBreadcrumbs([{ label: "Updates" }]);
-		contentArea.innerHTML = `
-			<div class="page-list-header">
-				<h3>System Updates</h3>
-			</div>
-			<div id="update-status">
-				<div class="alert alert-info">Loading update info...</div>
-			</div>
-		`;
-		// info.php carries what the check does not: the channel this installation
-		// is configured for, and whether it can trust a package at all. The card
-		// reads it from window.updateChannelInfo.
-		window.updateChannelInfo = await loadUpdateChannelInfo();
-		await window.checkForUpdates();
-	});
-
-	/** Update-channel facts for the Updates page; null when the API refuses. */
-	async function loadUpdateChannelInfo() {
-		if (!store.can("admin")) return null;
-		try {
-			const res = await api.get(api.path("/api/update/info.php"));
-			return res && res.success ? res.data : null;
-		} catch {
-			return null;
-		}
-	}
 
 	// ── Password Change ─────────────────────────────────────
 
@@ -11835,6 +10894,33 @@ ${renderPageDeleteTranslationButton(page)}
 		await import("./routes/files.js").then((m) =>
 			m.register(router, filesRouteCtx()),
 		);
+		await import("./routes/site.js").then((m) =>
+			m.register(router, siteRouteCtx()),
+		);
+		await import("./routes/trash.js").then((m) =>
+			m.register(router, trashRouteCtx()),
+		);
+		await import("./routes/collections.js").then((m) =>
+			m.register(router, collectionsRouteCtx()),
+		);
+		await import("./routes/globals.js").then((m) =>
+			m.register(router, globalsRouteCtx()),
+		);
+		await import("./routes/pages.js").then((m) =>
+			m.register(router, pagesRouteCtx()),
+		);
+		await import("./routes/dashboard.js").then((m) =>
+			m.register(router, dashboardRouteCtx()),
+		);
+		await import("./routes/admin.js").then((m) =>
+			m.register(router, adminRouteCtx()),
+		);
+		await import("./routes/extensions.js").then((m) =>
+			m.register(router, extensionsRouteCtx()),
+		);
+		await import("./routes/updates.js").then((m) =>
+			m.register(router, updatesRouteCtx()),
+		);
 
 		setActiveNav("dashboard");
 
@@ -11845,82 +10931,18 @@ ${renderPageDeleteTranslationButton(page)}
 			}, 100);
 		}
 
-		// Default route: redirect "/" → "/dashboard" so the panel never
-		// shows a blank content area after a page reload without a hash.
-		router.register("/", async () => {
-			router.navigate("/dashboard");
-		});
+		// The "/" redirect moved to panel/js/routes/dashboard.js (task #10) —
+		// the dashboard module owns the default route.
 
-		router.register("/change-password", window.renderChangePasswordPage);
 
-		// Pages. Every other entry in this block was a placeholder sitting behind a
-		// real handler registered earlier (so it never ran) — except this one: the
-		// sidebar's "Pages" link led to an informational alert instead of the
-		// site's pages, even though store.loadPages() had the data all along.
-		router.register("/pages", async () => {
-			if (!store.can("page.view")) {
-				pageTitle.textContent = i18n.t("page.access_denied");
-				safeText(contentArea, i18n.t("page.access_denied") + ".", "text-center");
-				return;
-			}
-			setActiveNav("pages");
-			pageTitle.textContent = i18n.t("page.pages");
-			setBreadcrumbs([{ label: i18n.t("page.pages") }]);
-			await store.loadPages();
+		// The /change-password registration moved to panel/js/routes/admin.js
+		// (task #10) — the module maps it straight to window.renderChangePasswordPage.
 
-			const pages = store.get("pages") || [];
-			const rows = pages
-				.map((page) => {
-					const title = page.content?.title || page.title || page.slug || "—";
-					const locales = Object.entries(page.translations || {})
-						.filter(([, info]) => info?.exists)
-						.map(([code]) => code);
-					const href = `/pages/${encodeURIComponent(page.slug)}`;
-						const effective = page.effectiveTemplate || page.template || "default";
-						const drift = Boolean(page.template) && page.template !== effective;
-					return `
-                        <tr>
-                            <td><a href="#${href}" class="page-title-link">${escapeHtml(title)}</a></td>
-                            <td title="${drift ? escapeHtml(i18n.t("page.effective_template_tip", { field: page.template, effective })) : ""}">${escapeHtml(effective)}${drift ? '<span class="template-drift">·</span>' : ""}</td>
-                            <td>${escapeHtml(locales.join(", ") || page.locale || "—")}</td>
-                            <td class="text-right">
-                                <button class="btn btn-sm btn-outline" data-action="router.navigate" data-params='{"url":"${href}"}'>${escapeHtml(i18n.t("action.edit"))}</button>
-                                ${store.can("page.delete") ? `<button class="btn btn-sm btn-danger" data-action="deletePage" data-params='{"raw":"${encodeURIComponent(page.slug)}"}' title="${escapeHtml(i18n.t("page.delete"))}">${icon("trash-2", 14)}</button>` : ""}
-                            </td>
-                        </tr>`;
-				})
-				.join("");
-
-			const table = `
-                <div class="table-scroll-wrapper">
-                    <table class="page-table">
-                        <thead>
-                            <tr>
-                                <th style="width:40%">${escapeHtml(i18n.t("table.title"))}</th>
-                                <th style="width:160px">${escapeHtml(i18n.t("table.template"))}</th>
-                                <th style="width:160px">${escapeHtml(i18n.t("table.locales"))}</th>
-                                <th class="text-right" style="width:150px">${escapeHtml(i18n.t("table.actions"))}</th>
-                            </tr>
-                        </thead>
-                        <tbody>${rows}</tbody>
-                    </table>
-                </div>`;
-
-			safeRender(
-				contentArea,
-				`
-                <div class="page-list-header">
-                    <h3>${escapeHtml(i18n.t("heading.all_pages", { count: pages.length }))}</h3>
-                    <button class="btn btn-primary" data-action="router.navigate" data-params='{"url":"/pages/create"}'>${escapeHtml(i18n.t("page.create_page"))}</button>
-                </div>
-                ${
-																	pages.length === 0
-																		? `<div class="alert alert-info">${escapeHtml(i18n.t("page.pages_desc"))}</div>`
-																		: table
-																}
-            `,
-			);
-		});
+		// The /pages list route moved verbatim to panel/js/routes/pages.js
+		// (QUALITY-02 route wave, task #9) — one module owns the whole group.
+		// Its dependency closure is injected via pagesRouteCtx() above; the
+		// registration order relative to the other patterns is unchanged (the
+		// pages module registers /pages after /pages/:slug).
 
 		// Initial route is handled after translations load (in init())
 		// so that i18n.t() calls in route handlers have translations available.
