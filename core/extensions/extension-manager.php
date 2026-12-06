@@ -576,6 +576,194 @@ class ExtensionManager
     }
 
     /**
+     * Delete an extension completely: settings, uninstall hook and files.
+     *
+     * This is the lifecycle api/extensions/delete.php used to carry inline
+     * (PILLAR-07 subtask 2): deactivate, back up, uninstall, delete the tree.
+     * The backup lands beside the instance root — the dirname of the
+     * extensions directory — exactly where the endpoint put it, and a failed
+     * backup is logged, never fatal: deletion continues.
+     *
+     * Containment compares whole path segments (PathValidator::isInsideRoot):
+     * a relocated or symlinked extension directory resolving outside the
+     * extensions directory is refused. The bare-prefix form this replaces was
+     * the security-audit finding-3 pattern; ExtensionDeleteContainmentTest
+     * pins the comparison across endpoint and manager.
+     *
+     * @param string $slug Extension slug.
+     * @return array{success: bool, status: int, message: string}
+     */
+    public function delete(string $slug): array
+    {
+        if ($slug === '') {
+            return ['success' => false, 'status' => 400, 'message' => 'Extension slug is required.'];
+        }
+
+        if (!preg_match('/^[a-z0-9]+(-[a-z0-9]+)*$/', $slug)) {
+            return ['success' => false, 'status' => 400, 'message' => 'Invalid extension slug. Must be kebab-case.'];
+        }
+
+        $extension = $this->get($slug);
+        if (!$extension) {
+            return ['success' => false, 'status' => 404, 'message' => 'Extension not found.'];
+        }
+
+        // Deactivate first if active.
+        if ($extension->isActivated()) {
+            $this->deactivate($slug);
+        }
+
+        // The resolved path must stay inside the extensions directory —
+        // segment comparison, not the bare prefix the endpoint carried before
+        // this move (security audit 2026-11-28, finding 3).
+        $extensionPath = $extension->path();
+        $realPath = realpath($extensionPath);
+        $realDir = realpath(dirname($extensionPath));
+        if ($realPath === false || $realDir === false
+            || !PathValidator::isInsideRoot($realPath, $realDir)) {
+            return ['success' => false, 'status' => 400, 'message' => 'Invalid extension path.'];
+        }
+
+        // Backup, then uninstall (settings + hook + event), then the tree.
+        // A failed backup is logged, never fatal — the endpoint's contract.
+        $backupPath = $this->backupExtension($slug, $extensionPath);
+        $this->uninstall($slug);
+
+        if (!$this->deleteExtensionTree($extensionPath)) {
+            return ['success' => false, 'status' => 500, 'message' => 'Failed to delete extension files.'];
+        }
+
+        // Retention-policy cleanup of .backups/extensions (the endpoint's call).
+        $this->cleanupExtensionBackups();
+
+        $message = 'Extension deleted successfully.';
+        if (is_dir($backupPath)) {
+            $message .= ' Backup created at ' . basename($backupPath) . '.';
+        }
+
+        return ['success' => true, 'status' => 200, 'message' => $message];
+    }
+
+    /**
+     * Copy the extension directory into .backups/extensions before deletion
+     * (the endpoint's backup step, moved). Returns the backup path whether or
+     * not the copy succeeded — the caller reports the backup by the directory's
+     * presence, exactly as the endpoint's message did.
+     */
+    private function backupExtension(string $slug, string $extensionPath): string
+    {
+        $backupDir = dirname($this->extensionsDir) . DIRECTORY_SEPARATOR . '.backups' . DIRECTORY_SEPARATOR . 'extensions';
+
+        if (!is_dir($backupDir)) {
+            @mkdir($backupDir, 0755, true);
+        }
+
+        $timestamp = date('Y-m-d_H-i-s');
+        $backupPath = $backupDir . DIRECTORY_SEPARATOR . $slug . '_' . $timestamp;
+
+        if (!$this->copyExtensionTree($extensionPath, $backupPath)) {
+            Log::warning('Failed to create backup before deleting extension', ['slug' => $slug]);
+            // Continue with deletion even if backup fails, but log the warning.
+        }
+
+        return $backupPath;
+    }
+
+    /**
+     * Recursively delete a directory and all its contents (the endpoint's
+     * deleteDirectory(), moved verbatim).
+     */
+    private function deleteExtensionTree(string $dir): bool
+    {
+        if (!is_dir($dir)) {
+            return false;
+        }
+
+        $files = array_diff(scandir($dir), ['.', '..']);
+        foreach ($files as $file) {
+            $path = $dir . DIRECTORY_SEPARATOR . $file;
+            if (is_dir($path)) {
+                $this->deleteExtensionTree($path);
+            } else {
+                unlink($path);
+            }
+        }
+
+        return rmdir($dir);
+    }
+
+    /**
+     * Recursively copy a directory and all its contents (the endpoint's
+     * copyDirectory(), moved verbatim).
+     */
+    private function copyExtensionTree(string $source, string $dest): bool
+    {
+        if (!is_dir($source)) {
+            return false;
+        }
+
+        if (!mkdir($dest, 0755, true)) {
+            return false;
+        }
+
+        $dir = opendir($source);
+        if ($dir === false) {
+            return false;
+        }
+
+        while (false !== ($entry = readdir($dir))) {
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+
+            $srcPath = $source . DIRECTORY_SEPARATOR . $entry;
+            $dstPath = $dest . DIRECTORY_SEPARATOR . $entry;
+
+            if (is_dir($srcPath)) {
+                if (!$this->copyExtensionTree($srcPath, $dstPath)) {
+                    closedir($dir);
+                    return false;
+                }
+            } else {
+                if (!copy($srcPath, $dstPath)) {
+                    closedir($dir);
+                    return false;
+                }
+            }
+        }
+        closedir($dir);
+
+        return true;
+    }
+
+    /**
+     * Clean up old extension backups under the configured retention policy
+     * (the endpoint's cleanupExtensionBackups(), moved verbatim).
+     */
+    private function cleanupExtensionBackups(): void
+    {
+        $backupDir = dirname($this->extensionsDir) . DIRECTORY_SEPARATOR . '.backups' . DIRECTORY_SEPARATOR . 'extensions';
+
+        // Load retention config from site config
+        $maxCount = 10;
+        $maxAgeDays = 30;
+
+        if (is_file(site_config_file())) {
+            $siteConfig = include site_config_file();
+            if (is_array($siteConfig) && isset($siteConfig['backup_retention'])) {
+                $maxCount = (int) ($siteConfig['backup_retention']['max_count'] ?? 10);
+                $maxAgeDays = (int) ($siteConfig['backup_retention']['max_age_days'] ?? 30);
+            }
+        }
+
+        $result = BackupCleanup::cleanupBackups($backupDir, $maxCount, $maxAgeDays);
+
+        if (!empty($result['errors'])) {
+            Log::error('[Extension Delete] Backup cleanup errors: ' . implode(', ', $result['errors']));
+        }
+    }
+
+    /**
      * Load all activated extensions.
      * Called during CMS bootstrap to initialize active extensions.
      */

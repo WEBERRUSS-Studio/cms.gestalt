@@ -6,13 +6,17 @@ declare(strict_types=1);
  * gestalt - API Files Rename
  *
  * Renames an uploaded file with pathvalidator security checks.
+ *
+ * The rename rules — validator refusals, containment inside the current
+ * subdirectory, the derived-artefact re-key hook — live in
+ * core/files/file-service.php (PILLAR-07). This endpoint keeps the URL, the
+ * gates and the request reading, and the catch below stays the DEBUG-aware
+ * 500 the validator refusals have always landed in.
  */
 
 use gestalt\Auth;
 use gestalt\Csrf;
-use gestalt\HookNames;
-use gestalt\PathValidator;
-use gestalt\ExtensionManager;
+use gestalt\FileService;
 use gestalt\Request;
 use gestalt\Sanitizer;
 
@@ -48,79 +52,13 @@ if (empty($oldName) || empty($newName)) {
 }
 
 try {
-    // Validate old filename
-    $oldCheck = PathValidator::validateFilename($oldName);
-    if (!$oldCheck['valid']) {
-        throw new \Exception($oldCheck['message']);
-    }
-    $safeOldName = $oldCheck['sanitizedFilename'];
-
-    // Validate new filename
-    $newCheck = PathValidator::validateFilename($newName);
-    if (!$newCheck['valid']) {
-        throw new \Exception($newCheck['message']);
-    }
-    $safeNewName = $newCheck['sanitizedFilename'];
-
-    // Build safe paths — inside the optional subdirectory the panel is
-    // currently viewing (old and new name always stay in the same folder).
     $subdir = trim(Sanitizer::string($request->post('subdir', ''), 255), '/');
 
-    $oldPathCheck = PathValidator::safeSubdirPath(UPLOADS_DIR, $subdir, $safeOldName);
-    if (!$oldPathCheck['valid']) {
-        throw new \Exception($oldPathCheck['message']);
-    }
-    $oldPath = $oldPathCheck['path'];
-
-    $newPathCheck = PathValidator::safeSubdirPath(UPLOADS_DIR, $subdir, $safeNewName);
-    if (!$newPathCheck['valid']) {
-        throw new \Exception($newPathCheck['message']);
-    }
-    $newPath = $newPathCheck['path'];
-
-    // Check if old file exists
-    if (!file_exists($oldPath)) {
-        http_response_code(404);
-        echo json_encode(['success' => false, 'message' => 'file not found.']);
-        exit;
-    }
-
-    // Check if new name already exists
-    if (file_exists($newPath)) {
-        http_response_code(409);
-        echo json_encode([
-            'success' => false,
-            'message' => 'A file with that name already exists.',
-            'errors' => ['name' => 'filename already in use.']
-        ]);
-        exit;
-    }
-
-    // Rename file
-    if (rename($oldPath, $newPath)) {
-        // Re-key derived artefacts that are stored under the old basename.
-        ExtensionManager::instance()->dispatchEvent(HookNames::FILE_AFTER_RENAME, [
-            'oldPath' => $oldPath,
-            'newPath' => $newPath,
-            'oldName' => $safeOldName,
-            'newName' => $safeNewName,
-        ]);
-
-        echo json_encode([
-            'success' => true,
-            'message' => 'file renamed successfully.',
-            'data' => [
-                'oldName' => $safeOldName,
-                'newName' => $safeNewName
-            ]
-        ]);
-    } else {
-        http_response_code(500);
-        echo json_encode([
-            'success' => false,
-            'message' => 'Failed to rename file.'
-        ]);
-    }
+    // The service throws on PathValidator refusals; this endpoint's catch
+    // answers them the DEBUG-aware 500, exactly as before the move.
+    $result = FileService::rename(UPLOADS_DIR, $subdir, $oldName, $newName);
+    http_response_code($result['status']);
+    echo json_encode($result['body']);
 } catch (\Exception $e) {
     http_response_code(500);
     echo json_encode([

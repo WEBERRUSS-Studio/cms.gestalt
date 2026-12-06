@@ -360,6 +360,6 @@ steht er mit Beleg (Board, Form, x/y/h) im Audit.
 - Blueprints (Core-Doku): `.agents/features/blueprints.md`
 - Prime Directive: `.agents/rules/00-prime-directive.md` · PHP: `.agents/rules/php.md` · Security: `.agents/rules/security.md`
 - Drift-Nachweis dieses Skills: `.agents/audits/2026-10-01-skill-drift-penpot-to-gestalt.md`
-- Code-Wahrheit: `core/entries/field-registry.php`, `core/entries/blueprint.php`,
-  `core/pages/page.php`, `core/template/renderer.php`, `core/helpers.php`,
+- Code-Wahrheit: `core/entries/field-registry.php`, `modules/content/src/entries/blueprint.php`,
+  `modules/content/src/pages/page.php`, `core/template/renderer.php`, `core/helpers.php`,
   `core/utils/str.php`, `api/pages/blueprint.php`
