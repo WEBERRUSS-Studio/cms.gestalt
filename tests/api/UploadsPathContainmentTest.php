@@ -25,6 +25,11 @@ use PHPUnit\Framework\TestCase;
  * PathValidator::safeSubdirPath() and Router::routeApi()/routePanel() already
  * compare with `DIRECTORY_SEPARATOR`; this tripwire keeps the file endpoints on
  * the same helper instead of letting the bare-prefix form come back.
+ *
+ * Since PILLAR-07 the operations live in core/files/file-service.php behind the
+ * endpoints, so the glob below passes on the delegating endpoints — it stays as
+ * the guard against re-inlined containment — and the service itself gets the
+ * same two rules in testTheFileServiceComparesContainmentWithTheHelper().
  */
 final class UploadsPathContainmentTest extends TestCase
 {
@@ -59,5 +64,21 @@ final class UploadsPathContainmentTest extends TestCase
         }
 
         $this->assertSame([], $withoutHelper, 'endpoints resolving uploads without the containment helper: ' . implode(', ', $withoutHelper));
+    }
+
+    public function testTheFileServiceComparesContainmentWithTheHelper(): void
+    {
+        $source = (string) file_get_contents(dirname(__DIR__, 2) . '/core/files/file-service.php');
+
+        $this->assertSame(
+            0,
+            preg_match('/strpos\(\s*\$real[A-Za-z_]*\s*,\s*\$real/', $source),
+            'the file service must not compare uploads containment with a bare prefix'
+        );
+        $this->assertStringContainsString(
+            'PathValidator::isInsideRoot(',
+            $source,
+            'the file service must compare uploads containment with the helper'
+        );
     }
 }
