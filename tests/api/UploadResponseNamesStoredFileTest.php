@@ -26,6 +26,10 @@ use PHPUnit\Framework\TestCase;
  * the source-shape tripwire (the C19/C22 pattern): it holds in the PHPUnit job,
  * which runs both here and in a consuming checkout, while the e2e suite cannot
  * boot in every project.
+ *
+ * Since PILLAR-07 the success block lives in core/files/file-service.php and the
+ * endpoint delegates to it: the tripwire follows the code, and
+ * UploadRateLimitOrderTest pins that the delegation sits behind the rate limit.
  */
 final class UploadResponseNamesStoredFileTest extends TestCase
 {
@@ -33,7 +37,7 @@ final class UploadResponseNamesStoredFileTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->source = (string) file_get_contents(dirname(__DIR__, 2) . '/api/files/upload.php');
+        $this->source = (string) file_get_contents(dirname(__DIR__, 2) . '/core/files/file-service.php');
     }
 
     public function testTheResponseStopsEchoingTheClientMetadata(): void

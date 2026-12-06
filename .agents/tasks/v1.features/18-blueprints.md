@@ -9,7 +9,7 @@ Blueprint-Validierung beim Speichern.
 ## Ausgangslage
 
 - **Feature-Doc:** `.agents/features/blueprints.md`
-- **Key Files:** `core/entries/blueprint.php`, `field-registry.php`, `field-group-registry.php`, `condition-evaluator.php`, `api/blueprints/*.php`
+- **Key Files:** `modules/content/src/entries/blueprint.php`, `field-registry.php`, `field-group-registry.php`, `condition-evaluator.php`, `api/blueprints/*.php`
 - **Getestet:** BlueprintTest
 - **Offen:** Blueprint-Editor-Extraktion, Conditional Server-Validation, Field-Type-Prüfung
 

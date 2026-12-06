@@ -8,7 +8,7 @@ Restore-Konflikt-Prüfung, Batch-Operationen.
 ## Ausgangslage
 
 - **Feature-Doc:** `.agents/features/trash.md`
-- **Key Files:** `core/entries/trashed-entry.php`, `api/trash/*.php`, `content/trash/`
+- **Key Files:** `modules/content/src/entries/trashed-entry.php`, `api/trash/*.php`, `content/trash/`
 - **Getestet:** Keine Tests
 - **Offen:** Trash-Tests, Prune-Performance, Page-Trash, Restore-Konflikte, Batch-Empty
 

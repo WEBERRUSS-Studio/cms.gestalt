@@ -274,6 +274,6 @@ switch ($action) {
 
 ## Verifikation (2026-09-10, codebase-analyzer)
 
-**Urteil: IMPLEMENTED.** `api/locales/translations.php` (Scopes entries/pages/collections, Coverage-% + Per-Entry-Status); Berechnung in `core/entries/collection.php:531`; Panel-Integration (`api.js`, `store.js`, Status-Badges/Filter in `app.js`).
+**Urteil: IMPLEMENTED.** `api/locales/translations.php` (Scopes entries/pages/collections, Coverage-% + Per-Entry-Status); Berechnung in `modules/content/src/entries/collection.php:531`; Panel-Integration (`api.js`, `store.js`, Status-Badges/Filter in `app.js`).
 
 Rest: keine dedizierte `TranslationStatus`-Klasse (Logik in Endpoint + Collection), keine PHP-Tests für die Berechnung.

@@ -14,9 +14,9 @@ use PHPUnit\Framework\TestCase;
  * Two things must stay true, and both are cheap to lose:
  *
  *   1. The panel only ever sends a directory shape the endpoint accepts. The
- *      containment decision stays on the server (api/files/index.php); the
- *      panel guard exists so a bad string is never sent, not so the panel is
- *      trusted.
+ *      containment decision stays on the server (core/files/file-service.php,
+ *      behind api/files/index.php since PILLAR-07); the panel guard exists so a
+ *      bad string is never sent, not so the panel is trusted.
  *   2. The picker strings come from the catalogue, in both locales.
  *
  * The behaviour itself is proven end-to-end in tests/e2e/specs/45-file-picker.spec.js.
@@ -24,11 +24,11 @@ use PHPUnit\Framework\TestCase;
 class PanelPickerPathTest extends TestCase
 {
     private const APP_JS = __DIR__ . '/../../../panel/js/app.js';
-    private const API_INDEX = __DIR__ . '/../../../api/files/index.php';
+    private const FILE_SERVICE = __DIR__ . '/../../../core/files/file-service.php';
     private const EN = __DIR__ . '/../../../panel/translations/en.json';
     private const DE = __DIR__ . '/../../../panel/translations/de.json';
 
-    /** The directory shape api/files/index.php accepts, as written there. */
+    /** The directory shape the listing accepts, as written in the service. */
     private const ENDPOINT_SHAPE = "/^[a-zA-Z0-9_-]+(\\/[a-zA-Z0-9_-]+)*$/";
 
     private static function appJs(): string
@@ -48,8 +48,8 @@ class PanelPickerPathTest extends TestCase
 
     public function testPanelGuardUsesTheShapeTheEndpointAccepts(): void
     {
-        $apiLine = $this->lineContaining((string) file_get_contents(self::API_INDEX), self::ENDPOINT_SHAPE);
-        $this->assertNotNull($apiLine, 'the endpoint must declare the directory shape it accepts');
+        $apiLine = $this->lineContaining((string) file_get_contents(self::FILE_SERVICE), self::ENDPOINT_SHAPE);
+        $this->assertNotNull($apiLine, 'the service behind the endpoint must declare the directory shape it accepts');
 
         $apiClasses = $this->characterClasses((string) $apiLine);
         $this->assertNotEmpty($apiClasses, 'the endpoint validation must use a character class');

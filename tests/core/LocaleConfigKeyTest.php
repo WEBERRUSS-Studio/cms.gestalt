@@ -18,9 +18,10 @@ use PHPUnit\Framework\TestCase;
  *   locale.default        = 'de'              'en'   <- the config had NO effect
  *   both (canonical 'en', legacy 'de')        'en'
  *
- * Every reader in core and in api/locales/* uses `locale.default_locale`
- * (core/pages/page.php, core/entries/entry.php, core/content/content.php,
- * api/locales/translations.php, api/entries/update.php ...), and the locales API
+ * Every reader in core, in modules/content and in api/locales/* uses `locale.default_locale`
+ * (modules/content/src/pages/page.php, modules/content/src/entries/entry.php,
+ * modules/content/src/content/content.php, api/locales/translations.php,
+ * api/entries/update.php ...), and the locales API
  * writes that same key (api/locales/index.php). But site/config.example.php,
  * tests/TestCase.php, tests/core/AuthTest.php and tests/e2e/lib/seed.php wrote
  * `locale.default` — a key nothing read. A site created from the example could

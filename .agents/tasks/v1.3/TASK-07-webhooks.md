@@ -300,7 +300,7 @@ class WebhookManager
 ### 7.3 Hooks in Core-Operationen einfügen
 
 ```php
-// core/entries/entry.php
+// modules/content/src/entries/entry.php
 class Entry
 {
     public function save(): bool

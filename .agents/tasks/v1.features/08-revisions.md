@@ -8,7 +8,7 @@ diff()-Tests, Autoren-Anzeige im Panel.
 ## Ausgangslage
 
 - **Feature-Doc:** `.agents/features/revisions.md`
-- **Key Files:** `core/entries/revision.php`, `api/revisions/*.php`, `content/revisions/`
+- **Key Files:** `modules/content/src/entries/revision.php`, `api/revisions/*.php`, `content/revisions/`
 - **Getestet:** Keine Tests
 - **Offen:** Revision-Tests, Max-Limit, Page-Revisions, Diff-View, Autoren-Anzeige
 
