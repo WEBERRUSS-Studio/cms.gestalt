@@ -1,0 +1,204 @@
+fields:
+  title:
+    type: text
+    required: true
+  template:
+    type: select
+    default: landing
+    options:
+      default: Default Page
+      landing: Landing (Frontpage)
+
+  _nav:
+    type: section
+    label: Navigation
+  nav_brand:
+    type: text
+    label: Brand (z. B. cms.gestalt)
+  nav_items:
+    type: structure
+    label: Nav-Links (Label + URL)
+    fields:
+      label: { type: text, label: Label }
+      url:   { type: text, label: URL }
+  nav_cta_label:
+    type: text
+    label: Nav-Button (Label)
+  nav_cta_url:
+    type: text
+    label: Nav-Button (URL)
+
+  _hero:
+    type: section
+    label: Hero
+  hero_eyebrow:
+    type: text
+    label: Eyebrow
+  hero_title:
+    type: textarea
+    label: Headline (Zeilenumbrüche wie im Design)
+  hero_lead:
+    type: textarea
+    label: Lead
+  hero_cta_primary_label:
+    type: text
+    label: Primary-Button (Label)
+  hero_cta_primary_url:
+    type: text
+    label: Primary-Button (URL)
+  hero_cta_secondary_label:
+    type: text
+    label: Secondary-Button (Label)
+  hero_cta_secondary_url:
+    type: text
+    label: Secondary-Button (URL)
+
+  _loop:
+    type: section
+    label: Continuous Loop
+  loop_eyebrow:
+    type: text
+    label: Eyebrow
+  loop_title:
+    type: textarea
+    label: Headline (Zeilenumbrüche wie im Design)
+  loop_lead:
+    type: textarea
+    label: Lead
+  loop_cards:
+    type: structure
+    label: Karten (Titel + Text)
+    fields:
+      title: { type: text, label: Titel }
+      text:  { type: text, label: Text }
+
+  _client:
+    type: section
+    label: Client Empowerment
+  client_eyebrow:
+    type: text
+    label: Eyebrow
+  client_title:
+    type: textarea
+    label: Headline (Zeilenumbrüche wie im Design)
+  client_lead:
+    type: textarea
+    label: Lead
+  client_benefits:
+    type: structure
+    label: Benefit-Karten (Titel + Text)
+    fields:
+      title: { type: text, label: Titel }
+      text:  { type: text, label: Text }
+
+  _core:
+    type: section
+    label: Core Infrastructure
+  core_eyebrow:
+    type: text
+    label: Eyebrow
+  core_title:
+    type: text
+    label: Headline
+  core_text:
+    type: textarea
+    label: Text
+  core_note:
+    type: text
+    label: Schluss-Zeile
+
+  _features:
+    type: section
+    label: Feature-Karten
+  feature_cards:
+    type: structure
+    label: Karten (Titel + Text)
+    fields:
+      title: { type: text, label: Titel }
+      text:  { type: text, label: Text }
+
+  _agentic:
+    type: section
+    label: Agentic Orchestration
+  agentic_eyebrow:
+    type: text
+    label: Eyebrow
+  agentic_title:
+    type: text
+    label: Headline
+  agentic_p1:
+    type: textarea
+    label: Absatz 1
+  agentic_p2:
+    type: textarea
+    label: Absatz 2
+  agentic_cta_label:
+    type: text
+    label: Button (Label)
+  agentic_cta_url:
+    type: text
+    label: Button (URL)
+
+  _ext:
+    type: section
+    label: Modularity
+  ext_eyebrow:
+    type: text
+    label: Eyebrow
+  ext_title:
+    type: text
+    label: Headline
+  ext_text:
+    type: textarea
+    label: Text
+
+  _stack:
+    type: section
+    label: The Stack
+  stack_eyebrow:
+    type: text
+    label: Eyebrow
+  stack_rows:
+    type: structure
+    label: Zeilen (Komponente + Detail)
+    fields:
+      component: { type: text, label: Komponente }
+      detail:    { type: text, label: Detail }
+
+  _cta:
+    type: section
+    label: CTA
+  cta_eyebrow:
+    type: text
+    label: Eyebrow
+  cta_title:
+    type: text
+    label: Headline
+  cta_text:
+    type: text
+    label: Text
+  cta_btn_primary_label:
+    type: text
+    label: Button 1 (Label)
+  cta_btn_primary_url:
+    type: text
+    label: Button 1 (URL)
+  cta_btn_secondary_label:
+    type: text
+    label: Button 2 (Label)
+  cta_btn_secondary_url:
+    type: text
+    label: Button 2 (URL)
+
+  _footer:
+    type: section
+    label: Footer
+  footer_legal:
+    type: text
+    label: Legal-Zeile
+  footer_links:
+    type: structure
+    label: Footer-Links (Label + URL)
+    fields:
+      label: { type: text, label: Label }
+      url:   { type: text, label: URL }
