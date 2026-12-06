@@ -14,8 +14,14 @@ class Site extends Page
 {
     public function __construct()
     {
-        // site has no parent; content/ is its directory
-        $this->directory = defined('CONTENT_DIR') ? CONTENT_DIR : __DIR__ . '/../../content';
+        // site has no parent; content/ is its directory. CONTENT_DIR is the only
+        // spelling: every context that constructs Site defines it (the three web
+        // entry points, api/bootstrap, tests/bootstrap — measured across all
+        // `new Site(` call sites), and ContentIsolationTest keeps content-path
+        // fallbacks out of production code. A __DIR__-relative fallback would
+        // silently point into the wrong tree once this file moves (PILLAR-04:
+        // modules/content/src/pages/) — the failure mode this avoids.
+        $this->directory = CONTENT_DIR;
         $this->slug = '';
         $this->loadBlueprint();
     }
