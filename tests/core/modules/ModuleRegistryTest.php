@@ -171,6 +171,50 @@ class ModuleRegistryTest extends TestCase
     }
 
     // ========================
+    // The content provider (PILLAR-08 Groups B+C)
+    // ========================
+
+    public function testInstanceIsShared(): void
+    {
+        $this->assertInstanceOf(ModuleRegistry::class, ModuleRegistry::instance());
+        $this->assertSame(
+            ModuleRegistry::instance(),
+            ModuleRegistry::instance(),
+            'one shared registry — the router and renderer resolve providers through it'
+        );
+    }
+
+    public function testTheSharedRegistryResolvesTheContentModuleProvider(): void
+    {
+        $this->assertInstanceOf(
+            \gestalt\ContentProvider::class,
+            ModuleRegistry::instance()->contentProvider(),
+            'modules/content declares its provider in module.json and the registry resolves it'
+        );
+    }
+
+    public function testAModuleWhoseProviderClassDoesNotExistIsRefused(): void
+    {
+        $manifest = self::manifest('Alpha', 'alpha');
+        $manifest['content-provider'] = 'gestalt\\NoSuchProvider' . uniqid();
+        $this->writeModule('alpha', $manifest);
+
+        $registry = new ModuleRegistry($this->modulesDir);
+
+        $this->assertSame([], $registry->all(), 'a declaration naming no class refuses the module');
+        $this->assertNotEmpty($registry->refused(), 'the refusal is recorded, not silent');
+    }
+
+    public function testContentProviderIsNullWhenNoModuleDeclaresOne(): void
+    {
+        $this->writeModule('alpha', self::manifest('Alpha', 'alpha'));
+
+        $registry = new ModuleRegistry($this->modulesDir);
+
+        $this->assertNull($registry->contentProvider());
+    }
+
+    // ========================
     // Helpers
     // ========================
 
