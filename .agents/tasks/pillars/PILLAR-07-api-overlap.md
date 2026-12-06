@@ -1,6 +1,6 @@
 # PILLAR-07: Resolve the `api/` ↔ domain overlap
 
-> **Priority:** 🟡 P2 | **Status:** 🟢 Subtasks 1–3 complete — wave 1 (file lifecycle + extension delete, PR #37) and wave 2 (i18n, PR #44) merged; wave 3 (the 5 content-bundle moves behind `modules/content/` services) delivered on `pillars/PILLAR-07`, PR pending; subtask 4 not taken. The row closes when wave 3's PR merges
+> **Priority:** 🟡 P2 | **Status:** ✅ Complete — waves 1–3 all merged: wave 1 (file lifecycle + extension delete, PR #37), wave 2 (i18n, PR #44), wave 3 (the 5 content-bundle moves behind `modules/content/` services, PR #48, `4b057401`). Subtask 4 not taken (the recorded decision stands). Row closed 2026-12-06
 > **Created:** 2026-12-03 | **Evidence base:** `2e77516`, re-measured 2026-12-05 | **Depends on:** PILLAR-02
 
 `project.md` puts a module's **routes** inside the module (co-location). Today every route is
@@ -72,7 +72,7 @@ in any variant of this task** — that is the invariant to hold.
       `withSiteConfigLock()`. One asymmetry is preserved, not fixed: `diff()`'s target
       branch reads both catalogs, its all-locales branch reads the site catalog only —
       pinned by `LocaleConfigTest`, recorded as a follow-up in the status block below.
-      **Wave 3 delivered 2026-12-06** (branch `pillars/PILLAR-07`, PR pending):
+      **Wave 3 merged 2026-12-06** (PR #48, `4b057401`):
       the 5 content-bundle endpoints delegate to five new classes in
       `modules/content/` — `ActivityFeed` (313 lines, the activity read-model),
       `PageBlueprint` (120, rules + serialize + save), `CollectionConfig` (106,
@@ -181,6 +181,6 @@ in any variant of this task** — that is the invariant to hold.
 > integer timestamps — a revision or trash record with a string date 500s the
 > endpoint; the same input 500ed before the move, so the move changes nothing,
 > and hardening it is a decision, not a refactor.
-> **Row status:** subtasks 1–3 complete, subtask 4 not taken (the recorded
-> decision stands); the row closes when wave 3's PR merges. The boundary test's
-> 8 wiring references are PILLAR-08's row.
+> **Row status:** closed 2026-12-06 — wave 3 merged as PR #48 (`4b057401`);
+> subtasks 1–3 complete, subtask 4 not taken (the recorded decision stands).
+> The boundary test's 8 wiring references are PILLAR-08's row.
