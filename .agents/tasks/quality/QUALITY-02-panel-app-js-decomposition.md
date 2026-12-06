@@ -1,6 +1,6 @@
 # QUALITY-02: Decompose `panel/js/app.js` into ES modules, route by route
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 In progress — first cut (`/files`) landed and verified on `refactor/quality-02-app-js` (2026-12-07); churn measurement, line target and extraction pattern recorded in the branch's first commits
+> **Priority:** 🟠 P1 | **Status:** 🟡 In progress — first cut (`/files`) landed and verified on `refactor/quality-02-app-js` (2026-12-06); churn measurement, line target and extraction pattern recorded in the branch's first commits
 > **Created:** 2026-12-06 | **Evidence base:** measured 2026-12-05 — `panel/js/app.js` = 12 338 lines
 > **Source:** `.agents/audits/2026-12-05-architecture-assessment.md` § 5, R1
 
@@ -17,7 +17,7 @@ rewrite.
 
 - [x] 1. **Start with the most-touched route, not the worst-written one** — the first cut proves
       the extraction pattern cheaply (see `git log --format= -- panel/js/app.js | wc -l` style
-      churn measurement before choosing). — **Measured 2026-12-07** (method: every commit that
+      churn measurement before choosing). — **Measured 2026-12-06** (method: every commit that
       touched `app.js`, its diff hunks mapped onto the current registration-boundary areas):
       **129 commits, 1 720 hunks**. The heat sits in the two shared megazones (`/globals`
       region 1865–6328: 818 hunks; the 6817–11795 region: 328 — shared subsystem code, not
@@ -50,7 +50,7 @@ rewrite.
       per this rule.
 - [x] 4. **Keep the load path honest:** whatever module system the panel ends up with must not
       add a build step (vanilla-first rule) — ES modules served directly, or a documented
-      exception decided by the maintainer. — **Decided 2026-12-07, within the sanctioned
+      exception decided by the maintainer. — **Decided 2026-12-06, within the sanctioned
       option**: ES modules served directly, no build step, no maintainer exception needed.
       Pattern: `panel/js/routes/<name>.js` exports `register(router, ctx)`; the route's
       dependency closure arrives by dependency injection (the house test culture — the Jest
