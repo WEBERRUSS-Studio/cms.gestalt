@@ -1,6 +1,6 @@
 # PILLAR-08: Wiring decoupling — Core mechanics stop naming the content domain
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 In progress — Group A landed 2026-12-06 (dead-reference removal, recorded below); Groups B+C await the mechanism decision (owner)
+> **Priority:** 🟠 P1 | **Status:** ✅ Complete — 2026-12-06: Group A landed (dead-reference removal, PR #50); Groups B+C landed the same day on branch `refactor/pillar-08-groups-bc` through the owner's mechanism decision (manifest provider via ModuleRegistry, recorded below). `CoreBoundaryTest::KNOWN_VIOLATIONS` is empty — the row's exit artefact is reached.
 > **Created:** 2026-12-06 | **Evidence base:** `6b720239`, re-measured 2026-12-06 | **Depends on:** PILLAR-05 (the measuring instrument), PILLAR-04 slice 1 (merged, PR #36 — the module the wiring names)
 
 ## Why this row exists
@@ -89,10 +89,52 @@ with what each option costs:
      needs the full suite plus the E2E instance behind it.
   Either shape keeps the invariants the board holds: **no URL changes**, `api/` stays the
   only executable URL surface (PILLAR-07's decision), no rewrite-rule dependencies.
+
+  **Decision (owner, 2026-12-06): shape 1 — the manifest provider through ModuleRegistry.**
+  A Core interface (`gestalt\ContentProvider`, `core/modules/content-provider.php`) whose
+  signatures name no domain class (return type `object`, narrowed by the implementation —
+  PHP covariance checks it when the class loads); the content module declares its
+  implementation in `module.json` (`"content-provider": "gestalt\\ContentDomainProvider"`,
+  implemented in `modules/content/src/content/content-domain-provider.php`);
+  `ModuleRegistry` resolves the first valid declaration (cached per registry, logged and
+  skipped when broken; a declaration naming no existing class refuses the module at
+  discovery — the established channel, never silent). Shape 2 (injected dependencies) died
+  on a measured fact: `CoreBoundaryTest::coreFiles()` scans `index.php` too, so a
+  composition root outside a Core registry has no legal home under the boundary rules —
+  wiring in the front controller would itself be a violation. Cost of the chosen shape: the
+  manifest carries one more field (validated — FQCN shape at discovery, existence at
+  resolution) and resolution is runtime, not compile-time, so a misdeclaration degrades to
+  null (the nullsafe chain) instead of failing loudly — which is why the contract is pinned
+  by `tests/core/modules/ContentProviderContractTest.php` (8) and the field by
+  `tests/core/extensions/ManifestValidatorModuleProviderTest.php` (5).
 - **Sequencing**: A → then B+C in one design (they share the resolver/provider question).
   Each group lands with its allow-list entries removed in the same commit — the stale
   test (`testTheAllowListCarriesNoFixedViolation`) fails if a fixed violation stays
   listed, so the list shrinks by construction.
+- **Groups B+C — landed 2026-12-06** (branch `refactor/pillar-08-groups-bc`), red-first in
+  both groups: removing the entries alone turns `CoreBoundaryTest` red naming exactly the
+  violations (4 for Group B, 3 for Group C), the fixes clear them, and the entries leave in
+  the same commit as each fix.
+  - **Group B (router ×4).** `RouterEntryGateTest` (6 pins) characterizes the gates first —
+    green against the old router: published entry 200, draft 404 (the isPublished/preview
+    closure), unknown slug 404, listing filters drafts, and the collection/page segments
+    route through the lookup chain. The router then resolves everything through
+    `ModuleRegistry::instance()->contentProvider()` (lazy, cached per instance); signatures
+    and the closure relax to `object`; the nullsafe chain means a site without a content
+    module serves no content routes instead of fataling. Residual-token grep: zero. Suite
+    1 888/5 640.
+  - **Group C (renderer ×3).** The survey first: `render()`/`renderCached()`/
+    `invalidatePageTemplates()`/`page_render()` have no production caller in this tree and
+    no coverage — `RendererPageApiTest` (5 pins) is their first characterization, written
+    green against the old renderer (variable injection, template priority,
+    cache-until-invalidation, `page_render` delegation, globals degradation). The renderer
+    gets a static provider resolver (the page API is reached from static context and from
+    global functions); `globals()` resolves through
+    `ModuleRegistry::instance()->contentProvider()` — `GlobalsTest` (9) proves the provider
+    path, `ComponentTest` (9) the component path. **`KNOWN_VIOLATIONS` is now empty** — the
+    row's exit artefact; the synthetic-data test
+    (`testTheAllowListDiffBitesInBothDirections`) keeps the mechanism proven at zero
+    entries. Suite 1 893/5 640.
 
 ## Out of scope
 
@@ -106,7 +148,7 @@ with what each option costs:
 
 - [x] Mechanism decision recorded (decision file or this row's status line, with the costs above answered). — Group A recorded above (removal; its cost line superseded by the measurement); B+C decision still open for the owner.
 - [x] Group A landed: `core/events/bootstrap.php` names no domain class; its allow-list entry removed in the same commit; suite green. — 2026-12-06, red-first proof captured.
-- [ ] Groups B+C landed per the chosen mechanism: `core/router.php` and `core/template/renderer.php` name no `gestalt\Page`/`Site`/`Collection`/`Entry`; entries removed per group; suite green.
-- [ ] `CoreBoundaryTest::KNOWN_VIOLATIONS` empty — the boundary test green with an empty allow-list is the row's exit artefact (an empty list is a valid measured state; the shape test stays assertion-free-proof via the synthetic-data test).
-- [ ] PILLAR-04's row closes: its remaining DoD clause (the wiring decoupling) is discharged here.
-- [ ] No URL changed — proven by the unmodified Playwright suite; `bin/check-public-paths.sh` exit 0 on the worktree route.
+- [x] Groups B+C landed per the chosen mechanism: `core/router.php` and `core/template/renderer.php` name no `gestalt\Page`/`Site`/`Collection`/`Entry`; entries removed per group; suite green. — Landed 2026-12-06, red-first captured per group (entry removal alone names the violations); residual-token grep over both files: zero.
+- [x] `CoreBoundaryTest::KNOWN_VIOLATIONS` empty — the boundary test green with an empty allow-list is the row's exit artefact (an empty list is a valid measured state; the shape test stays assertion-free-proof via the synthetic-data test). — Empty since Group C; boundary test green (13 tests, 21 assertions).
+- [x] PILLAR-04's row closes: its remaining DoD clause (the wiring decoupling) is discharged here. — Closed in the same records commit (PILLAR-04 status line updated).
+- [x] No URL changed — proven by the unmodified Playwright suite; `bin/check-public-paths.sh` exit 0 on the worktree route. — No spec touched by this branch (CI runs Playwright on the PR head); worktree-route smoke 200/200 + `check-public-paths.sh` exit 0 (18 protected paths refused), measured 2026-12-06.

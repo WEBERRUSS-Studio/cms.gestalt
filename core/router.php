@@ -14,9 +14,34 @@ class Router
 {
     protected Request $request;
 
+    /** @var ?ContentProvider resolved lazily from the module registry (PILLAR-08 Group B) */
+    private ?ContentProvider $contentProvider = null;
+
+    private bool $contentProviderResolved = false;
+
     public function __construct(?Request $request = null)
     {
         $this->request = $request ?? Request::create();
+    }
+
+    /**
+     * The content provider for this request (PILLAR-08 Group B).
+     *
+     * The router reaches collection/page/site objects through the contract
+     * instead of naming them (decision 0031 §2: Core knows the shape, never
+     * the name). Resolution is lazy and cached per router instance; without
+     * a declaring module every call site degrades through the nullsafe chain
+     * — a site without a content module serves no content routes, it does
+     * not fatal.
+     */
+    private function contentProvider(): ?ContentProvider
+    {
+        if (!$this->contentProviderResolved) {
+            $this->contentProviderResolved = true;
+            $this->contentProvider = ModuleRegistry::instance()->contentProvider();
+        }
+
+        return $this->contentProvider;
     }
 
     public function dispatch(): Response
@@ -169,7 +194,7 @@ class Router
         // Try collection routing first (e.g. /events or /events/concert)
         if (count($segments) >= 1) {
             $collectionName = $segments[0];
-            $collection = Collection::findByName($collectionName);
+            $collection = $this->contentProvider()?->collectionByName($collectionName);
 
             if ($collection && $collection->exists()) {
                 // Single segment: /events → collection listing
@@ -213,7 +238,7 @@ class Router
             foreach ($pages as $dirName) {
                 $dirPath = CONTENT_DIR . '/' . $dirName;
                 $parts = explode('.', $dirName, 2);
-                if (isset($parts[1]) && Page::hasContentFile($dirPath)) {
+                if (isset($parts[1]) && $this->contentProvider()?->hasContentFile($dirPath)) {
                     $pageDir  = $dirPath;
                     $pageSlug = $parts[1];
                     break;
@@ -224,7 +249,7 @@ class Router
             foreach ($pages as $dirName) {
                 $dirPath = CONTENT_DIR . '/' . $dirName;
                 $parts = explode('.', $dirName, 2);
-                if (isset($parts[1]) && $parts[1] === $slug && Page::hasContentFile($dirPath)) {
+                if (isset($parts[1]) && $parts[1] === $slug && $this->contentProvider()?->hasContentFile($dirPath)) {
                     $pageDir = $dirPath;
                     break;
                 }
@@ -266,7 +291,7 @@ class Router
     /**
      * Render a collection listing page.
      */
-    protected function renderCollection(Collection $collection): Response
+    protected function renderCollection(object $collection): Response
     {
         $templateName = $collection->template();
         $slug = $collection->slug();
@@ -292,7 +317,7 @@ class Router
 
         $locale = Locale::current();
         $entries = $collection->getEntries($locale)->published()->sortByDate('desc');
-        $site = new Site();
+        $site = $this->contentProvider()?->site();
 
         Renderer::setScope(compact('collection', 'entries', 'site', 'locale'));
         // Template variables are already in local scope via require_once.
@@ -306,12 +331,12 @@ class Router
     /**
      * Render a single entry page.
      */
-    protected function renderEntry(Collection $collection, string $entrySlug): Response
+    protected function renderEntry(object $collection, string $entrySlug): Response
     {
         $locale = Locale::current();
         // Signierter Vorschau-Token macht genau diesen Draft kurzzeitig sichtbar
         $isPreview = Preview::validate($collection->slug(), $entrySlug, $_GET['preview'] ?? null);
-        $visible = fn (?Entry $e): bool => $e !== null && ($e->isPublished() || $isPreview);
+        $visible = fn (?object $e): bool => $e !== null && ($e->isPublished() || $isPreview);
 
         $entry = $collection->getEntries($locale)->findBySlug($entrySlug);
 
@@ -345,7 +370,7 @@ class Router
             return Response::html($this->renderNotFound(), 404);
         }
 
-        $site = new Site();
+        $site = $this->contentProvider()?->site();
 
         Renderer::setScope(compact('collection', 'entry', 'site', 'locale'));
         // Template variables are already in local scope via require_once.
@@ -363,8 +388,12 @@ class Router
         }
 
         $locale = Locale::current();
-        $page = new Page($pageDir, $slug, null, $locale);
-        $site = new Site();
+        $page = $this->contentProvider()?->page($pageDir, $slug, $locale);
+        if ($page === null) {
+            // No module declares a content provider — nothing to render.
+            return false;
+        }
+        $site = $this->contentProvider()?->site();
 
         $templateName = $page->template();
 

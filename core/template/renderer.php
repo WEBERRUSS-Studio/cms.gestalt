@@ -17,10 +17,34 @@ class Renderer
     protected array $data = [];
     protected static ?array $currentScope = null;
 
+    /** @var ?ContentProvider resolved lazily (PILLAR-08 Group C) */
+    private static ?ContentProvider $contentProvider = null;
+
+    private static bool $contentProviderResolved = false;
+
     public function __construct()
     {
         $this->templateDir = defined('SITE_TEMPLATES_DIR') ? SITE_TEMPLATES_DIR : __DIR__ . '/../../site/templates';
         $this->componentsDir = defined('SITE_COMPONENTS_DIR') ? SITE_COMPONENTS_DIR : __DIR__ . '/../../site/components';
+    }
+
+    /**
+     * The content provider (PILLAR-08 Group C).
+     *
+     * Static because the page API is reached from static context
+     * (invalidatePageTemplates) and from global helper functions; resolution
+     * is cached for the process. Without a declaring module the nullsafe
+     * chain degrades — a template renders with a null site instead of a
+     * fatal (globals() likewise yields its default).
+     */
+    private static function contentProvider(): ?ContentProvider
+    {
+        if (!self::$contentProviderResolved) {
+            self::$contentProviderResolved = true;
+            self::$contentProvider = ModuleRegistry::instance()->contentProvider();
+        }
+
+        return self::$contentProvider;
     }
 
     /**
@@ -42,7 +66,7 @@ class Renderer
     /**
      * Render a page template
      */
-    public function render(Page $page, array $data = []): string
+    public function render(object $page, array $data = []): string
     {
         $templateName = $page->template();
         
@@ -56,7 +80,7 @@ class Renderer
         // Set default data
         $defaultData = [
             'page' => $page,
-            'site' => new Site(),
+            'site' => self::contentProvider()?->site(),
             'content' => $page->content()->toArray()
         ];
 
@@ -87,12 +111,12 @@ class Renderer
      * Caches the rendered HTML output to reduce file I/O on subsequent requests.
      * Cache is invalidated when entry content changes.
      *
-     * @param Page $page The page to render.
+     * @param object $page The page to render.
      * @param array $data Additional template data.
      * @param int|null $ttl Time-to-live in seconds. Uses default if null.
      * @return string The rendered HTML.
      */
-    public function renderCached(Page $page, array $data = [], ?int $ttl = null): string
+    public function renderCached(object $page, array $data = [], ?int $ttl = null): string
     {
         if (!cache_enabled()) {
             return $this->render($page, $data);
@@ -122,9 +146,9 @@ class Renderer
     /**
      * Invalidate all template caches for a given page.
      *
-     * @param Page $page The page whose template caches should be invalidated.
+     * @param object $page The page whose template caches should be invalidated.
      */
-    public static function invalidatePageTemplates(Page $page): void
+    public static function invalidatePageTemplates(object $page): void
     {
         if (!cache_enabled()) {
             return;
@@ -143,7 +167,7 @@ class Renderer
     /**
      * Find the appropriate template file for a page
      */
-    protected function findTemplate(Page $page): ?string
+    protected function findTemplate(object $page): ?string
     {
         $templateName = $page->template();
         $slug = $page->slug();
@@ -267,7 +291,7 @@ function render(): Renderer
 /**
  * Render a page
  */
-function page_render(Page $page, array $data = []): string
+function page_render(object $page, array $data = []): string
 {
     return render()->render($page, $data);
 }
@@ -293,7 +317,7 @@ function page_render(Page $page, array $data = []): string
 function globals(string $collection, ?string $field = null, mixed $default = null): mixed
 {
     try {
-        $col = Collection::findByName($collection);
+        $col = ModuleRegistry::instance()->contentProvider()?->collectionByName($collection);
         if ($col === null || !$col->isGlobals()) {
             return $default;
         }

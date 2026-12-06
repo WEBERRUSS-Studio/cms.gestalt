@@ -4,6 +4,7 @@
     "version": "1.0.0",
     "license": "MIT",
     "description": "First-party module: the content domain — entries, pages, blueprints, collections, revisions and the field storage they persist through. Moved out of Core in PILLAR-04 slice 1 (decision 0031 § 3): Core keeps the mechanics, this module keeps the model. Its gestalt\\ classes are the public contract (decision 0031 § 2); the FQCNs are unchanged by the move.",
+    "content-provider": "gestalt\\ContentDomainProvider",
     "author": "WEBERRUSS Studio",
     "gestalt_min_version": "0.1.0"
 }
