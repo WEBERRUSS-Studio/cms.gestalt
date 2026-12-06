@@ -31,6 +31,12 @@ const pagesRoute = fs.readFileSync(
 	path.join(PANEL, "js", "routes", "pages.js"),
 	"utf8",
 );
+// QUALITY-02 moved the /extensions route to panel/js/routes/extensions.js;
+// the filterChip needle below covers both sources.
+const extensionsRoute = fs.readFileSync(
+	path.join(PANEL, "js", "routes", "extensions.js"),
+	"utf8",
+);
 // QUALITY-02 route wave: the /site card layout moved to routes/site.js (the
 // tab renderers stay in app.js — the action handlers share them). The catalog
 // needles for the moved cards are read from the module source; the scan is
@@ -99,16 +105,19 @@ describe("E40: the literals that had no key are gone from the markup", () => {
 	});
 
 	test("the extension filter chip takes its key as a literal so the guard can see it", () => {
-		expect(app).toContain('const filterChip = (filter, key, count)');
+		// the /extensions route moved to routes/extensions.js (QUALITY-02)
+		expect(app + "\n" + extensionsRoute).toContain('const filterChip = (filter, key, count)');
+		// the chip calls moved with the /extensions route (QUALITY-02)
+		const ext = app + "\n" + extensionsRoute;
 		for (const key of [
 			"extension.filter_all_count",
 			"extension.filter_active_count",
 			"extension.filter_inactive_count",
 		]) {
-			expect(app).toContain(`"${key}",`);
+			expect(ext).toContain(`"${key}",`);
 		}
 		// A key built from a template literal is invisible to the catalog scanner.
-		expect(app).not.toContain("extension.filter_${filter}_count");
+		expect(ext).not.toContain("extension.filter_${filter}_count");
 	});
 });
 
@@ -165,7 +174,8 @@ describe("E40: the decision that extension manifest names stay", () => {
 		// Owner decision 2026-10-04: the manifest name is the extension's own name - it is the
 		// same string as the install path and the extension's own documentation. Only the
 		// core-authored cards (Allgemein / Sprachen / System) are catalog values.
-		expect(app).toContain('<h4 class="extension-name"${metaTitle}>${escapeHtml(p.name)}</h4>');
+		// the card markup moved with the /extensions route (QUALITY-02)
+		expect(app + "\n" + extensionsRoute).toContain('<h4 class="extension-name"${metaTitle}>${escapeHtml(p.name)}</h4>');
 		// the three core-authored card headers moved to routes/site.js with the /site layout
 		expect(siteRoute).toContain('i18n.t("settings.general")');
 		expect(siteRoute).toContain('i18n.t("settings.system")');

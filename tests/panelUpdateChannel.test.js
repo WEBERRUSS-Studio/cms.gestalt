@@ -228,7 +228,13 @@ describe("Updates page", () => {
 	});
 
 	test("the page loads the channel facts before it renders the card", () => {
-		const source = fs.readFileSync(APP_JS, "utf8");
+		// the /updates route and its loadUpdateChannelInfo helper moved to
+		// routes/updates.js (QUALITY-02 route wave); the ordering invariant is
+		// pinned against the module now
+		const source = fs.readFileSync(
+			path.join(__dirname, "../panel/js/routes/updates.js"),
+			"utf8",
+		);
 
 		// The card reads what may or may not be installed from info.php, and the
 		// check runs after it — in the other order the warning is one refresh late.
