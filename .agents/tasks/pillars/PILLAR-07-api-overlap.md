@@ -1,6 +1,6 @@
 # PILLAR-07: Resolve the `api/` ↔ domain overlap
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 In progress — subtask 1 landed, moves planned in the classification table
+> **Priority:** 🟡 P2 | **Status:** 🟡 In progress — subtask 1 landed; subtask 2 wave 1 (file lifecycle + extension delete) landed on `pillars/PILLAR-07`, PR pending; content-bundle moves ride the PILLAR-04 slice, the i18n moves are the next wave
 > **Created:** 2026-12-03 | **Evidence base:** `2e77516`, re-measured 2026-12-05 | **Depends on:** PILLAR-02
 
 `project.md` puts a module's **routes** inside the module (co-location). Today every route is
@@ -53,8 +53,25 @@ in any variant of this task** — that is the invariant to hold.
       path, its auth check and its CSRF validation untouched. — planned per file in the
       classification table; the content-bundle-shaped moves wait for the PILLAR-04 slice,
       the file-lifecycle and extension-delete moves can land independently first.
-- [ ] 3. Panel regression check per touched resource: the resource's screen in `/panel/` with
-      **zero console errors**, plus one `curl` smoke of each endpoint.
+      **Wave 1 landed 2026-12-06** (branch `pillars/PILLAR-07`, PR pending): the 7
+      file-lifecycle endpoints delegate to `FileService` (`core/files/file-service.php`)
+      and extension delete to `ExtensionManager::delete()` — endpoints keep path,
+      permission check, CSRF validation, rate limits and wire shape; measured 1 243 →
+      492 endpoint lines with the `api/` file count unchanged (81). Two fixes landed as
+      separate commits before the moves: a position-0 search match is falsy (searching
+      for "studio" never found "studio"), and extension-path containment compared a
+      bare prefix (the finding-3 shape) where the files endpoints had already moved to
+      `PathValidator::isInsideRoot`. **Remaining:** the 5 content-bundle moves ride the
+      PILLAR-04 slice (PR #36 open — `modules/content/` is not on `main` yet); the 3
+      i18n moves (`api/locales/*`, 787 lines) are the next independent wave — `core/i18n`
+      stays Core per decision 0031 §2, so nothing blocks them.
+- [x] 3. Panel regression check per touched resource: the resource's screen in `/panel/` with
+      **zero console errors**, plus one `curl` smoke of each endpoint. — **Wave 1
+      discharged 2026-12-06**: the full Playwright suite green unmodified (135 passed,
+      2 skipped) against an instance built from the branch — Files, File-picker and
+      Extensions screens included, with the suite's console-error assertions; all 8
+      touched endpoints smoke to their auth gate (401, JSON) on the worktree's Apache
+      route. Each later wave owes its own check for its resources.
 - [ ] 4. If a module is meant to expose its own URL surface at all, that is a separate,
       explicit sub-decision with the three config places above changed in one commit and
       `tests/core/HtaccessSyntaxTest.php` extended in the same branch. — **not taken**
@@ -70,3 +87,13 @@ in any variant of this task** — that is the invariant to hold.
 - [ ] `bin/check-public-paths.sh <base-url>` exits 0 on the worktree route.
 - [ ] PILLAR-05's boundary test passes: no `api/` file reaches into a module's internals; the
       dependency points one way.
+
+> **Status 2026-12-06 (wave 1):** the measured counts are committed — in the
+> classification note's "Wave 1" section (`api/` files 81 → 81; moved endpoints
+> 1 243 → 492; whole tree 10 002 → 9 251; receiving Core named with line counts).
+> PHPUnit **1 765 / 5 187** green, the Playwright suite green **unmodified** (135
+> passed / 2 skipped), `bin/check-public-paths.sh` exit 0 on the worktree route,
+> PILLAR-05's boundary test green in-suite. The checkboxes stay open until the
+> remaining waves land: "lines of domain logic found in `api/`" has fallen from
+> 2 738 to ~1 495 but is not at its floor, and the DoD's module-rise clause applies
+> to the content-bundle wave, whose destination is `modules/content/`.
