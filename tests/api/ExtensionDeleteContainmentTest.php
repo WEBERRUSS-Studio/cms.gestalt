@@ -26,7 +26,10 @@ use PHPUnit\Framework\TestCase;
  * The tripwire scans the endpoint and the manager together, because the
  * containment moves between them (PILLAR-07 subtask 2): at least one of the
  * two must carry the segment-comparing helper, and neither may carry the
- * bare-prefix form.
+ * bare-prefix form. Since the wiring landed, the endpoint delegates to
+ * ExtensionManager::delete() and the manager carries the comparison —
+ * testTheEndpointDeletesThroughTheManager() pins the delegation, so lifecycle
+ * code cannot be re-inlined into the endpoint without losing the helper.
  */
 final class ExtensionDeleteContainmentTest extends TestCase
 {
@@ -65,5 +68,17 @@ final class ExtensionDeleteContainmentTest extends TestCase
 
         $this->assertTrue($carriesHelper,
             'neither the endpoint nor the manager compares extension containment with PathValidator::isInsideRoot(');
+    }
+
+    public function testTheEndpointDeletesThroughTheManager(): void
+    {
+        $endpoint = self::sources()['api/extensions/delete.php'];
+
+        $this->assertStringContainsString(
+            '$manager->delete(',
+            $endpoint,
+            'the endpoint must delegate the deletion to ExtensionManager::delete - '
+            . 're-inlining lifecycle code here would drop the segment-comparing containment'
+        );
     }
 }
