@@ -931,6 +931,20 @@
 		renderBlueprintEditor,
 		renderCollectionTranslationOverview,
 	});
+
+	const globalsRouteCtx = () => ({
+		store,
+		i18n,
+		escapeHtml,
+		pageTitle,
+		contentArea,
+		setActiveNav,
+		setBreadcrumbs,
+		// stay in app.js — shared with the window actions and the components
+		// loader's own dependency tree
+		loadGlobalsCard,
+		loadGlobalComponents,
+	});
 	// ── File usage (badges, orphan filter, "used by") ──────────────
 	//
 	// One index request decorates the whole grid; details are per-click.
@@ -1561,67 +1575,11 @@
 		}
 	});
 
-	router.register("/globals", async () => {
-		if (!store.can("collection.view")) {
-			pageTitle.textContent = i18n.t("page.access_denied");
-			contentArea.innerHTML =
-				'<p class="text-center">You do not have permission to access globals.</p>';
-			return;
-		}
-		setActiveNav("globals");
-		pageTitle.textContent = i18n.t("page.globals");
-		setBreadcrumbs([]);
-		await store.loadCollections();
-
-		// Roles (E23): all authenticated roles reach this page (collection.view);
-		// only roles with entry.edit get the save flow, the rest read-only.
-		const editable = store.can("entry.edit");
-		const globalsCollections = (store.get("collections") || []).filter(
-			(c) => c.isGlobals,
-		);
-		const cardsHtml = globalsCollections.length
-			? globalsCollections
-					.map(
-						(col, index) => `
-						<section class="globals-card${index === 0 ? " is-open" : ""}" data-globals="${escapeHtml(col.name)}">
-							<header class="globals-card-header">
-								<button type="button" class="globals-card-toggle" data-action="toggleGlobalsCard" data-params='{"raw":"${escapeHtml(col.name)}"}' aria-expanded="${index === 0}" aria-controls="globals-slot-${escapeHtml(col.name)}">
-									<span class="globals-card-id">
-										<h3 class="globals-card-name">${escapeHtml(col.displayName || col.name)}</h3>
-										<span class="globals-badge">${escapeHtml(i18n.t("globals.singleton"))}</span>
-									</span>
-									<i data-lucide="chevron-down" class="globals-chevron" width="16" height="16" aria-hidden="true"></i>
-								</button>
-							</header>
-							<div class="globals-card-body" id="globals-slot-${escapeHtml(col.name)}"${index === 0 ? "" : " hidden"}>
-								<div class="pf-loading">${escapeHtml(i18n.t("globals.loading"))}</div>
-							</div>
-						</section>`
-						)
-					.join("")
-			: `<div class="empty-state"><p>${escapeHtml(i18n.t("globals.none"))}</p></div>`;
-
-		const componentsHtml = store.can("admin")
-			? `
-			<section class="globals-components">
-				<h3 class="globals-components-title">${escapeHtml(i18n.t("globals.components"))}</h3>
-				<p class="globals-components-desc">${escapeHtml(i18n.t("globals.components_desc"))}</p>
-				<div id="globals-components-slot">
-					<div class="pf-loading">${escapeHtml(i18n.t("globals.loading"))}</div>
-				</div>
-			</section>`
-			: "";
-
-		contentArea.innerHTML = cardsHtml + componentsHtml;
-		lucide.createIcons();
-
-		for (const col of globalsCollections) {
-			loadGlobalsCard(col.name, editable);
-		}
-		if (store.can("admin")) {
-			loadGlobalComponents();
-		}
-	});
+	// The /globals route moved verbatim to panel/js/routes/globals.js (QUALITY-02
+	// route wave); its dependency closure is injected via globalsRouteCtx() above
+	// (loadGlobalsCard and loadGlobalComponents stay in app.js — shared with the
+	// window actions), lucide stays a bare global exactly as in app.js, and
+	// initRoutes() awaits the module's import().
 
 	function initLocaleDragDrop() {
 		const list = document.getElementById("locale-drag-list");
@@ -11259,6 +11217,9 @@ ${renderPageDeleteTranslationButton(page)}
 		);
 		await import("./routes/collections.js").then((m) =>
 			m.register(router, collectionsRouteCtx()),
+		);
+		await import("./routes/globals.js").then((m) =>
+			m.register(router, globalsRouteCtx()),
 		);
 
 		setActiveNav("dashboard");
