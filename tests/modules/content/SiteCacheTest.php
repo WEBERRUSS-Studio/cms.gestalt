@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace gestalt\tests\core\pages;
+namespace gestalt\tests\modules\content;
 
 use gestalt\Site;
 use PHPUnit\Framework\TestCase;
