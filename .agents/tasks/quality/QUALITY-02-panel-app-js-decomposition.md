@@ -1,6 +1,6 @@
 # QUALITY-02: Decompose `panel/js/app.js` into ES modules, route by route
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 In progress — route wave **complete on the branch** (2026-12-06: 22/22 registrations in 10 route modules, app.js 11 148 lines, Jest 39 suites / 493 green; DoD line target needs a maintainer call — see the DoD note); churn measurement, line target and extraction pattern recorded in the branch's commits
+> **Priority:** 🟠 P1 | **Status:** ✅ Done — route wave **merged** (PR #40, main `94e9ddc6`, 2026-12-06: 22/22 registrations in 10 route modules, app.js 11 148 lines, Jest 39 suites / 493 green). The DoD line target (<10 000) was consciously deferred at merge — 11 148 accepted as the wave endpoint, megazone wave 1 is the recorded path to the target (see the DoD note); churn measurement, line target and extraction pattern live in main's history
 > **Created:** 2026-12-06 | **Evidence base:** measured 2026-12-05 — `panel/js/app.js` = 12 338 lines
 > **Source:** `.agents/audits/2026-12-05-architecture-assessment.md` § 5, R1
 
@@ -178,6 +178,9 @@ rewrite.
       (recommended — the wave's purpose, route-context isolation with one module per group
       and specs green at every step, is fully met), or expand this task's scope into
       megazone wave 1 (cost: a second multi-day wave inside the same PR).
+      **Decision applied at merge (2026-12-06)**: the recommendation stands — PR #40
+      merged 11 148 as the route-wave endpoint (main `94e9ddc6`) under the standing
+      merge authorization; megazone wave 1 is the recorded follow-up path to <10 000.
 - [x] Every extracted route has its Jest spec green before and after the move.
 - [x] No build step introduced (or the exception recorded as a decision file).
 
