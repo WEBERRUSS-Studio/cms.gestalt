@@ -94,22 +94,6 @@ final class CoreBoundaryTest extends TestCase
      * @var array<string, array{removedBy: string, why: string}>
      */
     private const KNOWN_VIOLATIONS = [
-        'core/router.php -> gestalt\Page (module:content)' => [
-            'removedBy' => 'PILLAR-08',
-            'why' => 'Front-controller mechanics resolve URL segments to page content files (Page::hasContentFile, new Page).',
-        ],
-        'core/router.php -> gestalt\Site (module:content)' => [
-            'removedBy' => 'PILLAR-08',
-            'why' => 'The router builds Site for site/locale config during request resolution (new Site).',
-        ],
-        'core/router.php -> gestalt\Collection (module:content)' => [
-            'removedBy' => 'PILLAR-08',
-            'why' => 'Collection routes: Collection::findByName for URL segments and the renderEntry(Collection) signature.',
-        ],
-        'core/router.php -> gestalt\Entry (module:content)' => [
-            'removedBy' => 'PILLAR-08',
-            'why' => 'The entry-render closure type-hints ?Entry for the published/preview gate.',
-        ],
         'core/template/renderer.php -> gestalt\Page (module:content)' => [
             'removedBy' => 'PILLAR-08',
             'why' => "The renderer's page API type-hints Page (render, renderCached, invalidatePageTemplates, findTemplate).",
