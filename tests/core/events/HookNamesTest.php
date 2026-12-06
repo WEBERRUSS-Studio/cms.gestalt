@@ -38,6 +38,16 @@ class HookNamesTest extends TestCase
         $this->assertSame('entry.afterDelete', HookNames::ENTRY_AFTER_DELETE);
     }
 
+    public function testEntryRevisionCreatedHook(): void
+    {
+        $this->assertSame('entry.revisionCreated', HookNames::ENTRY_REVISION_CREATED);
+    }
+
+    public function testEntryTrashedHook(): void
+    {
+        $this->assertSame('entry.trashed', HookNames::ENTRY_TRASHED);
+    }
+
     // ========================
     // Collection Hooks
     // ========================
@@ -107,6 +117,11 @@ class HookNamesTest extends TestCase
     public function testPageAfterSaveHook(): void
     {
         $this->assertSame('page.afterSave', HookNames::PAGE_AFTER_SAVE);
+    }
+
+    public function testPageRevisionCreatedHook(): void
+    {
+        $this->assertSame('page.revisionCreated', HookNames::PAGE_REVISION_CREATED);
     }
 
     // ========================
@@ -191,8 +206,11 @@ class HookNamesTest extends TestCase
         // 20 base hooks + 3 API token hooks + 6 added for the file lifecycle
         // (upload, delete, rename, folder rename/delete) and the two content
         // output filters (rendered Markdown, rendered page) that extensions extend
-        // without the core knowing who is listening.
-        $this->assertCount(29, $all);
+        // without the core knowing who is listening, + 3 content-lifecycle hooks
+        // the content bundle carries with it into modules/content/ (PILLAR-04
+        // slice 1): entry revision, page revision, entry trash — registered here
+        // so the boundary test's hook rule finds them in HookNames::all().
+        $this->assertCount(32, $all);
     }
 
     // ========================

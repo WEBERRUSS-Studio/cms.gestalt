@@ -47,7 +47,7 @@ use PHPUnit\Framework\TestCase;
  * `outside` test, and a fixed one that nobody removed from the list fails the
  * `stale` test, so "temporarily" cannot become permanent. Both directions are
  * proven with synthetic data (`testTheAllowListDiffBitesInBothDirections`)
- * because the real list is empty and an empty list proves nothing on its own.
+ * because an empty allow-list proves nothing on its own.
  *
  * Rules WITHOUT assertions, with the reason (board DoD):
  *   - "New features are built only by adding files under `modules/` or
@@ -73,9 +73,13 @@ use PHPUnit\Framework\TestCase;
 final class CoreBoundaryTest extends TestCase
 {
     /**
-     * Known violations, each naming the task that removes it. EMPTY is the
-     * measured state at PILLAR-05 (2026-12-05) — the list exists so PILLAR-04's
-     * moves are measurable, and the mechanism is unit-proven below.
+     * Known violations, each naming the task that removes it. Measured
+     * non-empty at PILLAR-04 slice 1 (2026-12-06): the content bundle moved to
+     * `modules/content/`, and the eight Core wiring references below kept
+     * naming moved classes — wiring references are what this list is for
+     * during the move (.agents/notes/pillar-04-core-classification.md: they
+     * "shrink as the bundle move names them in the allow-list"). The list must
+     * SHRINK: a fixed violation that stays listed fails the stale test.
      *
      * Shape: '<violation key>' => ['removedBy' => '<board row id>', 'why' => string].
      * A violation key is exactly what the rule tests print (e.g.
@@ -84,7 +88,40 @@ final class CoreBoundaryTest extends TestCase
      *
      * @var array<string, array{removedBy: string, why: string}>
      */
-    private const KNOWN_VIOLATIONS = [];
+    private const KNOWN_VIOLATIONS = [
+        'core/events/bootstrap.php -> gestalt\Site (module:content)' => [
+            'removedBy' => 'PILLAR-04',
+            'why' => 'Locale hooks clear the per-locale site caches; only Site::clearCache() knows the cache keys it wrote.',
+        ],
+        'core/router.php -> gestalt\Page (module:content)' => [
+            'removedBy' => 'PILLAR-04',
+            'why' => 'Front-controller mechanics resolve URL segments to page content files (Page::hasContentFile, new Page).',
+        ],
+        'core/router.php -> gestalt\Site (module:content)' => [
+            'removedBy' => 'PILLAR-04',
+            'why' => 'The router builds Site for site/locale config during request resolution (new Site).',
+        ],
+        'core/router.php -> gestalt\Collection (module:content)' => [
+            'removedBy' => 'PILLAR-04',
+            'why' => 'Collection routes: Collection::findByName for URL segments and the renderEntry(Collection) signature.',
+        ],
+        'core/router.php -> gestalt\Entry (module:content)' => [
+            'removedBy' => 'PILLAR-04',
+            'why' => 'The entry-render closure type-hints ?Entry for the published/preview gate.',
+        ],
+        'core/template/renderer.php -> gestalt\Page (module:content)' => [
+            'removedBy' => 'PILLAR-04',
+            'why' => "The renderer's page API type-hints Page (render, renderCached, invalidatePageTemplates, findTemplate).",
+        ],
+        'core/template/renderer.php -> gestalt\Site (module:content)' => [
+            'removedBy' => 'PILLAR-04',
+            'why' => 'The renderer injects the site config into every template (new Site).',
+        ],
+        'core/template/renderer.php -> gestalt\Collection (module:content)' => [
+            'removedBy' => 'PILLAR-04',
+            'why' => 'Collection-aware rendering resolves collections by name for collection routes.',
+        ],
+    ];
 
     /** `Events::` methods whose first argument is an event/hook name. */
     private const HOOK_CARRYING_METHODS = [

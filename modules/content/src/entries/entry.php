@@ -1112,8 +1112,10 @@ class Entry
         $cache->forget('collection:entries:' . $collectionName);
         $cache->forget('collection:published:' . $collectionName);
 
-        // Template cache for this entry (all templates)
-        $templateDir = defined('SITE_TEMPLATES_DIR') ? SITE_TEMPLATES_DIR : __DIR__ . '/../../site/templates';
+        // Template cache for this entry (all templates). BASE_PATH-anchored
+        // fallback: a __DIR__-relative path would silently point into the wrong
+        // tree if this file ever moves (PILLAR-04: modules/content/src/entries/).
+        $templateDir = defined('SITE_TEMPLATES_DIR') ? SITE_TEMPLATES_DIR : BASE_PATH . '/site/templates';
         foreach (glob($templateDir . '/*.php') as $templateFile) {
             $templateKey = md5($templateFile);
             $cache->forget('template:' . $templateKey . ':' . $slug);

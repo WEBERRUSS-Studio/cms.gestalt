@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace gestalt\tests\core\entries;
+namespace gestalt\tests\modules\content;
 
 use gestalt\Blueprint;
 use gestalt\Collection;
