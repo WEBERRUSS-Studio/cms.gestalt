@@ -51,9 +51,9 @@ class Application
     /**
      * Resolve the legacy spelling of the default-locale key.
      *
-     * The canonical key is `locale.default_locale`: every reader in core and the
-     * locales API uses it (core/pages/page.php, core/entries/entry.php,
-     * api/locales/index.php ...). `locale.default` was written by
+     * The canonical key is `locale.default_locale`: every reader in core, the
+     * content module and the locales API uses it (modules/content/src/pages/page.php,
+     * modules/content/src/entries/entry.php, api/locales/index.php ...). `locale.default` was written by
      * site/config.example.php and by the test fixtures, and nothing read it - a
      * site could set a default locale with no effect at all (E37).
      *

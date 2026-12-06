@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace gestalt\tests\core\utils;
+namespace gestalt\tests\modules\content;
 
 use gestalt\ConditionEvaluator;
 use PHPUnit\Framework\TestCase;

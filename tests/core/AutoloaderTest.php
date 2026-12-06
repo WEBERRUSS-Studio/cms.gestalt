@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+namespace gestalt\tests\core;
+
+use PHPUnit\Framework\TestCase;
+
+/**
+ * The autoloader's module path (PILLAR-04 slice 1): since the content bundle
+ * moved to `modules/content/src/`, `gestalt\` classes no longer resolve from
+ * `core/` alone. Two contracts are pinned here:
+ *
+ *  1. every class of the content bundle resolves to a file under
+ *     `modules/content/src/` — the classification table's 15 files, FQCNs
+ *     unchanged by the move (decision 0031 § 2: the model classes are contract),
+ *  2. core infrastructure classes still resolve from `core/` — the module scan
+ *     is a fallback, never a replacement.
+ *
+ * The discovery rule itself (a module is a directory with a `module.json`) is
+ * ModuleRegistry's and stays there; this test does not re-prove it, because
+ * writing a manifest-less directory under `modules/` during a test run is
+ * exactly what decisions 0014/0016 forbid.
+ */
+final class AutoloaderTest extends TestCase
+{
+    /**
+     * The content bundle: 15 classes moved to modules/content/ in PILLAR-04
+     * slice 1 (.agents/notes/pillar-04-core-classification.md).
+     */
+    private const BUNDLE_CLASSES = [
+        'Blueprint', 'Collection', 'ConditionEvaluator', 'Content', 'Entry', 'EntryList',
+        'Field', 'Page', 'PageList', 'QueryParser', 'Revision', 'Search', 'SearchResults',
+        'Site', 'TrashedEntry',
+    ];
+
+    public function testBundleClassesResolveFromTheContentModule(): void
+    {
+        $root = realpath(dirname(__DIR__, 2) . '/modules/content/src');
+        $this->assertNotFalse($root, 'modules/content/src does not exist');
+
+        foreach (self::BUNDLE_CLASSES as $class) {
+            $fqcn = 'gestalt\\' . $class;
+            $this->assertTrue(class_exists($fqcn), $fqcn . ' does not resolve');
+            $file = realpath((new \ReflectionClass($fqcn))->getFileName());
+            $this->assertStringStartsWith(
+                $root . '/',
+                (string) $file,
+                $fqcn . ' resolves outside modules/content/src/'
+            );
+        }
+    }
+
+    public function testCoreClassesStillResolveFromCore(): void
+    {
+        $coreRoot = realpath(dirname(__DIR__, 2) . '/core');
+        $this->assertNotFalse($coreRoot, 'core/ does not exist');
+
+        foreach (['Router', 'Cache', 'ModuleRegistry', 'FieldRegistry', 'HookNames'] as $class) {
+            $fqcn = 'gestalt\\' . $class;
+            $this->assertTrue(class_exists($fqcn), $fqcn . ' does not resolve');
+            $file = realpath((new \ReflectionClass($fqcn))->getFileName());
+            $this->assertStringStartsWith(
+                $coreRoot . '/',
+                (string) $file,
+                $fqcn . ' no longer resolves from core/'
+            );
+        }
+    }
+}
