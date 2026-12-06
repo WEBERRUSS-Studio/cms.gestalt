@@ -877,6 +877,21 @@
 			lightboxImages = images;
 		},
 	});
+
+	const siteRouteCtx = () => ({
+		store,
+		i18n,
+		escapeHtml,
+		pageTitle,
+		contentArea,
+		setActiveNav,
+		// late-bound like the bare call the handler used to make
+		setBreadcrumbs: (crumbs) => window.setBreadcrumbs(crumbs),
+		bindExtensionCardToggles,
+		renderGeneralSettingsTab,
+		renderLanguagesSettingsTab,
+		renderSystemSettingsTab,
+	});
 	// ── File usage (badges, orphan filter, "used by") ──────────────
 	//
 	// One index request decorates the whole grid; details are per-click.
@@ -1147,70 +1162,10 @@
 		}
 	};
 
-	router.register("/site", async () => {
-		if (!store.can("site.settings")) {
-			pageTitle.textContent = i18n.t("page.access_denied");
-			contentArea.innerHTML =
-				'<p class="text-center">You do not have permission to access site settings.</p>';
-			return;
-		}
-		setActiveNav("site");
-		pageTitle.textContent = i18n.t("page.settings");
-		setBreadcrumbs([]);
-		await Promise.all([store.loadSiteConfig(), store.loadLocales(), store.loadCollections()]);
-
-		// Card layout — same look & expand behaviour as the extension cards.
-		// Content is rendered inline (no fragment fetch, unlike extensions).
-		const config = store.get("siteConfig") || {};
-		const site = config.site || {};
-		const locales = store.get("availableLocales") || [];
-
-		contentArea.innerHTML = `
-            <div class="extension-card has-settings is-open" data-extension="settings-general">
-                <div class="extension-header">
-                    <button type="button" class="extension-toggle" data-action="switchSettingsTab" data-params='{"raw":"general"}' aria-expanded="true">
-                        <span class="extension-info">
-                            <h4 class="extension-name">${escapeHtml(i18n.t("settings.general"))}</h4>
-                            <span class="extension-version">${escapeHtml(site.title || "Untitled site")}</span>
-                        </span>
-                        <i data-lucide="chevron-down" class="extension-chevron" width="16" height="16" aria-hidden="true"></i>
-                    </button>
-                </div>
-                <div class="extension-settings" id="settings-slot-general"></div>
-            </div>
-            <div class="extension-card has-settings" data-extension="settings-languages">
-                <div class="extension-header">
-                    <button type="button" class="extension-toggle" data-action="switchSettingsTab" data-params='{"raw":"languages"}' aria-expanded="false">
-                        <span class="extension-info">
-                            <h4 class="extension-name">${escapeHtml(i18n.t("heading.languages"))}</h4>
-                            <span class="extension-version">${escapeHtml(i18n.t("locale.configured", { count: locales.length }))}</span>
-                        </span>
-                        <i data-lucide="chevron-down" class="extension-chevron" width="16" height="16" aria-hidden="true"></i>
-                    </button>
-                </div>
-                <div class="extension-settings" id="settings-slot-languages" hidden></div>
-            </div>
-            <div class="extension-card has-settings" data-extension="settings-system">
-                <div class="extension-header">
-                    <button type="button" class="extension-toggle" data-action="switchSettingsTab" data-params='{"raw":"system"}' aria-expanded="false">
-                        <span class="extension-info">
-                            <h4 class="extension-name">${i18n.t("settings.system")}</h4>
-                            <span class="extension-version">${i18n.t("cache.clear_desc")}</span>
-                        </span>
-                        <i data-lucide="chevron-down" class="extension-chevron" width="16" height="16" aria-hidden="true"></i>
-                    </button>
-                </div>
-                <div class="extension-settings" id="settings-slot-system" hidden></div>
-            </div>
-`;
-
-		// Render card contents
-		renderGeneralSettingsTab();
-		renderLanguagesSettingsTab();
-		renderSystemSettingsTab();
-		lucide.createIcons();
-		bindExtensionCardToggles();
-	});
+	// The /site route moved verbatim to panel/js/routes/site.js (QUALITY-02
+	// route wave); its dependency closure is injected via siteRouteCtx() below,
+	// and initRoutes() awaits the module's import() like /files. The three tab
+	// renderers below stay in app.js — the action handlers share them.
 
 	function renderGeneralSettingsTab() {
 		const config = store.get("siteConfig") || {};
@@ -11834,6 +11789,9 @@ ${renderPageDeleteTranslationButton(page)}
 		// is registered before the first resolution, like every route below.
 		await import("./routes/files.js").then((m) =>
 			m.register(router, filesRouteCtx()),
+		);
+		await import("./routes/site.js").then((m) =>
+			m.register(router, siteRouteCtx()),
 		);
 
 		setActiveNav("dashboard");
