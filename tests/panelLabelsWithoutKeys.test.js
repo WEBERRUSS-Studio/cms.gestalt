@@ -24,6 +24,11 @@ const path = require("path");
 
 const PANEL = path.join(__dirname, "..", "panel");
 const app = fs.readFileSync(path.join(PANEL, "js", "app.js"), "utf8");
+// QUALITY-02 route wave: the /site card layout moved to routes/site.js (the
+// tab renderers stay in app.js — the action handlers share them). The catalog
+// needles for the moved cards are read from the module source; the scan is
+// widened, the assertion strength is unchanged.
+const siteRoute = fs.readFileSync(path.join(PANEL, "js", "routes", "site.js"), "utf8");
 const indexPhp = fs.readFileSync(path.join(PANEL, "index.php"), "utf8");
 const en = JSON.parse(fs.readFileSync(path.join(PANEL, "translations", "en.json"), "utf8"));
 const de = JSON.parse(fs.readFileSync(path.join(PANEL, "translations", "de.json"), "utf8"));
@@ -42,12 +47,14 @@ describe("E40: the literals that had no key are gone from the markup", () => {
 
 	test("the settings cards, labels and save buttons are built from the catalog", () => {
 		expect(app).not.toContain('<h4 class="extension-name">General</h4>');
+		expect(siteRoute).not.toContain('<h4 class="extension-name">General</h4>');
 		expect(app).not.toContain('<label for="site-title">Site Title</label>');
 		expect(app).not.toContain('<label for="site-description">Description</label>');
 		expect(app).not.toContain('data-action="saveSiteSettings">Save Settings<');
 		// the same call site, now translated
 		expect(app).toContain('data-action="saveCollectionSettings" data-params=\'{"raw":"${escapeHtml(name)}"}\'>${escapeHtml(i18n.t("settings.save"))}');
-		expect(app).toContain('i18n.t("settings.general")');
+		// the card header lives in the extracted route module
+		expect(siteRoute).toContain('i18n.t("settings.general")');
 		expect(app).toContain('i18n.t("settings.site_title")');
 		expect(app).toContain('i18n.t("settings.description")');
 		expect(app).toContain('i18n.t("settings.save")');
@@ -151,8 +158,9 @@ describe("E40: the decision that extension manifest names stay", () => {
 		// same string as the install path and the extension's own documentation. Only the
 		// core-authored cards (Allgemein / Sprachen / System) are catalog values.
 		expect(app).toContain('<h4 class="extension-name"${metaTitle}>${escapeHtml(p.name)}</h4>');
-		expect(app).toContain('i18n.t("settings.general")');
-		expect(app).toContain('i18n.t("settings.system")');
-		expect(app).toContain('i18n.t("heading.languages")');
+		// the three core-authored card headers moved to routes/site.js with the /site layout
+		expect(siteRoute).toContain('i18n.t("settings.general")');
+		expect(siteRoute).toContain('i18n.t("settings.system")');
+		expect(siteRoute).toContain('i18n.t("heading.languages")');
 	});
 });
