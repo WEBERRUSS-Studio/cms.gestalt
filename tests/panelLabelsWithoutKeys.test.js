@@ -24,6 +24,13 @@ const path = require("path");
 
 const PANEL = path.join(__dirname, "..", "panel");
 const app = fs.readFileSync(path.join(PANEL, "js", "app.js"), "utf8");
+// QUALITY-02 moved the pages route group to panel/js/routes/pages.js; the
+// count-needle scan below covers both sources (heading.all_pages lives in the
+// module's /pages list handler).
+const pagesRoute = fs.readFileSync(
+	path.join(PANEL, "js", "routes", "pages.js"),
+	"utf8",
+);
 // QUALITY-02 route wave: the /site card layout moved to routes/site.js (the
 // tab renderers stay in app.js — the action handlers share them). The catalog
 // needles for the moved cards are read from the module source; the scan is
@@ -85,7 +92,8 @@ describe("E40: the literals that had no key are gone from the markup", () => {
 		// such count invisible to a translation audit.
 		const glued = app.match(/i18n\.t\("[a-z0-9._-]+"\)\}\s*\(\$\{[^)]*\}\)/g) || [];
 		expect(glued).toEqual([]);
-		expect(app).toContain('i18n.t("heading.all_pages", { count: pages.length })');
+		// heading.all_pages moved with the /pages list route (QUALITY-02)
+		expect(app + "\n" + pagesRoute).toContain('i18n.t("heading.all_pages", { count: pages.length })');
 		expect(app).toContain('i18n.t("translation.filter_all_count", { count: items.length })');
 		expect(app).toContain('i18n.t("blueprint.fields_heading", { count: fields.length })');
 	});
