@@ -96,6 +96,24 @@ rewrite.
       11 513; Jest 34 suites / 445 green. **10 routes in 5 modules landed, 12
       registration sites remain** (pages group ×4, globals done, then extensions,
       updates, `/`, change-password, dashboard, blueprints, users, api-tokens).
+      — **6th landing: pages group (on branch, 2026-12-06)**: four registrations moved
+      to `panel/js/routes/pages.js` (193 lines) — region A (old 770–848: /pages/create,
+      /pages/translations, /pages/:slug) verbatim with the load-bearing
+      static-before-dynamic order (first-registration-wins), region B (the /pages list
+      from the initRoutes() tail) re-indented by one tab (whitespace only, code
+      verbatim). One module owns the whole group; its /pages registration keeps its
+      position after /pages/:slug. Seam: `renderPageEditor` stays in app.js (deep
+      shared dependency tree), `renderPageTranslationOverview` stays (callers outside
+      the pages routes, measured), `api` stays a bare window global; `pagesRouteCtx()`
+      injects 12 members. `tests/panelPagesRoutes.test.js` (15 tests) ran red before
+      the move: both denial styles (innerHTML vs safeText), the default-locale fetch
+      incl. its swallowed failure, the not-found branch, the list rows with the
+      template-drift marker and the permission-gated delete. Two source-scan specs
+      followed (scans widened, strength unchanged): E40's `heading.all_pages` needle
+      and PANELUI-01's pages-table anchor + parity count + negative needle. app.js
+      11 513 → 11 399; Jest 35 suites / 460 green. **14 routes in 6 modules landed,
+      8 registration sites remain** (dashboard, blueprints, users, api-tokens,
+      extensions, updates, `/`, /change-password).
 - [ ] 3. **No behaviour change in a move commit.** Refactors found while moving are separate
       commits, so the diff of each commit stays reviewable and revertible. — **Honoured by the
       first move commit**: the `/files` diff is the handler verbatim plus one adapted state
