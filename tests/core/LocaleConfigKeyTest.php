@@ -130,12 +130,21 @@ final class LocaleConfigKeyTest extends TestCase
     /**
      * The canonical key is the one the locales API maintains, and the panel's
      * order rule (first available locale = default) keeps it in sync.
+     *
+     * PILLAR-07 wave 2 moved the write logic from api/locales/index.php to
+     * core/i18n/locale-config.php — the rule is unchanged and the test follows
+     * the writer.
      */
     public function testLocalesApiWritesTheCanonicalKey(): void
     {
-        $source = (string) file_get_contents(dirname(__DIR__, 2) . '/api/locales/index.php');
-        self::assertMatchesRegularExpression('/\$config\[\'locale\'\]\[\'default_locale\'\]\s*=/', $source);
-        self::assertDoesNotMatchRegularExpression('/\$config\[\'locale\'\]\[\'default\'\]\s*=/', $source);
+        $root = dirname(__DIR__, 2);
+        $service = (string) file_get_contents($root . '/core/i18n/locale-config.php');
+        self::assertMatchesRegularExpression('/\$config\[\'locale\'\]\[\'default_locale\'\]\s*=/', $service);
+        self::assertDoesNotMatchRegularExpression('/\$config\[\'locale\'\]\[\'default\'\]\s*=/', $service);
+
+        // The endpoint keeps no locale write of its own anymore — neither key.
+        $endpoint = (string) file_get_contents($root . '/api/locales/index.php');
+        self::assertDoesNotMatchRegularExpression('/\$config\[\'locale\'\]\[\'default(_locale)?\'\]\s*=/', $endpoint);
     }
 
     /**

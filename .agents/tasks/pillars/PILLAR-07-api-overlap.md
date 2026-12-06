@@ -1,6 +1,6 @@
 # PILLAR-07: Resolve the `api/` ↔ domain overlap
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 In progress — subtask 1 landed; subtask 2 wave 1 (file lifecycle + extension delete) landed on `pillars/PILLAR-07`, PR pending; content-bundle moves ride the PILLAR-04 slice, the i18n moves are the next wave
+> **Priority:** 🟡 P2 | **Status:** 🟡 In progress — subtask 1 landed; subtask 2 wave 1 (file lifecycle + extension delete) merged (PR #37); wave 2 (i18n) landed on `refactor/pillar-07-i18n`, PR pending; the 5 content-bundle moves ride the PILLAR-04 slice
 > **Created:** 2026-12-03 | **Evidence base:** `2e77516`, re-measured 2026-12-05 | **Depends on:** PILLAR-02
 
 `project.md` puts a module's **routes** inside the module (co-location). Today every route is
@@ -53,7 +53,7 @@ in any variant of this task** — that is the invariant to hold.
       path, its auth check and its CSRF validation untouched. — planned per file in the
       classification table; the content-bundle-shaped moves wait for the PILLAR-04 slice,
       the file-lifecycle and extension-delete moves can land independently first.
-      **Wave 1 landed 2026-12-06** (branch `pillars/PILLAR-07`, PR pending): the 7
+      **Wave 1 landed 2026-12-06** (branch `pillars/PILLAR-07`, merged PR #37): the 7
       file-lifecycle endpoints delegate to `FileService` (`core/files/file-service.php`)
       and extension delete to `ExtensionManager::delete()` — endpoints keep path,
       permission check, CSRF validation, rate limits and wire shape; measured 1 243 →
@@ -61,10 +61,21 @@ in any variant of this task** — that is the invariant to hold.
       separate commits before the moves: a position-0 search match is falsy (searching
       for "studio" never found "studio"), and extension-path containment compared a
       bare prefix (the finding-3 shape) where the files endpoints had already moved to
-      `PathValidator::isInsideRoot`. **Remaining:** the 5 content-bundle moves ride the
-      PILLAR-04 slice (PR #36 open — `modules/content/` is not on `main` yet); the 3
-      i18n moves (`api/locales/*`, 787 lines) are the next independent wave — `core/i18n`
-      stays Core per decision 0031 §2, so nothing blocks them.
+      `PathValidator::isInsideRoot`.
+      **Wave 2 landed 2026-12-06** (branch `refactor/pillar-07-i18n`): the 3 i18n
+      endpoints delegate to the new `core/i18n/locale-config.php` (`LocaleConfig`) and
+      `Translator::readCatalogsIn()`/`catalogWithFallback()` — `api/locales/index.php`
+      508 → 194, `diff.php` 146 → 59, `ui.php` 133 → 113 (787 → 366); `translations.php`
+      is transport-only and untouched. No URL changed; the GET branch kept verbatim
+      (E36's pins, `PanelUiLocaleSourceTest` green); the `set` action stays
+      `page.view`+CSRF while every config action stays `site.settings`+CSRF inside
+      `withSiteConfigLock()`. One asymmetry is preserved, not fixed: `diff()`'s target
+      branch reads both catalogs, its all-locales branch reads the site catalog only —
+      pinned by `LocaleConfigTest`, recorded as a follow-up in the status block below.
+      **Remaining:** the 5 content-bundle moves ride the PILLAR-04 slice —
+      `modules/content/` is on `main` (PR #36, `b3f8686f`); the slice's named
+      follow-up, the 8 wiring references in the boundary test's allow-list, is what
+      keeps this row open.
 - [x] 3. Panel regression check per touched resource: the resource's screen in `/panel/` with
       **zero console errors**, plus one `curl` smoke of each endpoint. — **Wave 1
       discharged 2026-12-06**: the full Playwright suite green unmodified (135 passed,
@@ -72,6 +83,14 @@ in any variant of this task** — that is the invariant to hold.
       Extensions screens included, with the suite's console-error assertions; all 8
       touched endpoints smoke to their auth gate (401, JSON) on the worktree's Apache
       route. Each later wave owes its own check for its resources.
+      **Wave 2 discharged 2026-12-06**: the full Playwright suite green unmodified
+      (135 passed, 2 skipped) against an instance built from the branch — the panel
+      boot calls the locales endpoints on every page load, so the Languages tab, the
+      locale switcher and the translations screens ran with the suite's console-error
+      assertions; all 3 touched endpoints smoke to their auth gate (401, JSON) on the
+      worktree's Apache route; PHPUnit **1 821 / 5 437** green; the wire
+      characterization test (`tests/api/LocalesEndpointActionsTest.php`) pins all ten
+      action shapes through the real endpoint in child processes.
 - [ ] 4. If a module is meant to expose its own URL surface at all, that is a separate,
       explicit sub-decision with the three config places above changed in one commit and
       `tests/core/HtaccessSyntaxTest.php` extended in the same branch. — **not taken**
@@ -97,3 +116,21 @@ in any variant of this task** — that is the invariant to hold.
 > remaining waves land: "lines of domain logic found in `api/`" has fallen from
 > 2 738 to ~1 495 but is not at its floor, and the DoD's module-rise clause applies
 > to the content-bundle wave, whose destination is `modules/content/`.
+
+> **Status 2026-12-06 (wave 2):** the measured counts are committed — in the
+> classification note's "Wave 2" section (`api/` files 81 → 81; moved endpoints
+> 787 → 366; whole tree 9 251 → 8 830; receiving Core named with line counts:
+> `locale-config.php` new 399, `translator.php` +34). PHPUnit **1 821 / 5 437**
+> green (the wave adds 43 tests: 27 service + 6 translator + 10 wire), the
+> Playwright suite green **unmodified** (135 passed / 2 skipped),
+> `bin/check-public-paths.sh` exit 0 on the worktree route. Three mutation checks
+> proved the new tests non-vacuous — the reorder fallback-sync and the catalog
+> collision guard each turned their test red when removed, and a swapped
+> `update-all` parameter pair turned the wire test red when introduced; all three
+> restored and re-run green.
+> **Follow-up recorded:** `LocaleConfig::diff()`'s all-locales branch reads the
+> site catalog only, while the target branch reads both — preserved from the
+> endpoint verbatim and pinned by test; unifying it is a behaviour change that
+> wants its own decision, not a move. The DoD checkboxes stay open: the
+> domain-logic floor is not reached until the content-bundle wave lands, and the
+> module-rise clause applies to that wave's destination (`modules/content/`).
