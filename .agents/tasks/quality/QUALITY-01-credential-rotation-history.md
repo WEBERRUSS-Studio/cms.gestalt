@@ -48,11 +48,19 @@ not for its size.
       next one stops the publish. Measured on a real rebuild in a scratch clone: **0** credential
       shapes left in blobs or messages, the URL keeps its shape, and the gate's new finding names
       the pattern and the length without naming the value or a hash of it. **Merged 2026-12-06**
-      (PR #43, `main` `b9117c7c`). **Blocked on the rotation (subtask 1)** before the published
-      branch is rebuilt and pushed — re-measured from `main` after the merge: the gate still
-      refuses the stale branch on the same 17 counts, which is expected and is **not** the rules
-      failing. A deny rule stops a value from entering a *future* rebuild; it cannot change a
-      branch that was already built.
+      (PR #43, `main` `b9117c7c`). A deny rule stops a value from entering a *future* rebuild; it
+      cannot change a branch that was already built — re-measured from `main` after the merge, the
+      gate still refuses the stale `published` on the same 17 counts.
+      **Measured 2026-12-06, from `main` `4b057401`: a full rebuild comes out clean.** Built in a
+      scratch clone with the shipped filter (`bin/publish-github.sh --source <clone> --ref main`):
+      the gate on `--all` **and** on the built branch both report 642 paths / 6 568 objects /
+      121 067 406 bytes with **0** problems, 675 commits and 507 files at the tip, and the tree
+      boots (`/` 200, `/panel/` 200, document head present). So all 17 counts were stale-branch
+      artifacts, not standing blockers: the 16 `plugins/*` paths sit in **no scope** of
+      `bin/publish-paths.txt`, so a rebuild drops them by the allowlist default, and the replace
+      rule strips the credential. **The rebuild does not wait on the rotation** — it is the act
+      that removes the credential from the branch destined to become public; rotating the token
+      is the separate act that makes the exposure moot.
 
 ## Definition of Done
 
@@ -60,12 +68,12 @@ not for its size.
 - [x] The history decision exists as a numbered decision file, not as a chat message. —
       [0033](../../decisions/0033-purge-credential-history.md), 2026-12-06.
 - [ ] `bin/check-public-paths.sh` and the publish gate are green on the resulting state. —
-      not green, and not reachable without two acts that are not the agent's: rotate the forge
-      token (subtask 1, the owner's), then rebuild `published` from current `main` and push it
-      (the maintainer's, PILLAR-06). Measured on `main` `b9117c7c` after PR #43: the gate still
-      refuses `published` with 17 problems (16 `plugins/*` paths + the credential the deny rule
-      now catches) — the rules are on `main`, the branch they would produce is not. The green
-      state is the two acts above.
+      not green **on the branch that exists**, and the reason is measured rather than assumed:
+      `published` (`2bf3ee16`) was built before the current filter, so it still carries the 16
+      `plugins/*` paths and the credential. A rebuild from current `main` is measured to come out
+      **clean** (0 problems, subtask 3), so what stands between this and green is one act that is
+      not the agent's: rebuild `published` from `main` and push it (the maintainer's, PILLAR-06).
+      The rotation is independent of it and does not gate it.
 
 ## Notes
 
@@ -92,3 +100,11 @@ not for its size.
   `b9117c7c`: 17 problems, exit 1, unchanged. Read that number as "not rebuilt yet", never as
   "the rule does not fire" — the rule's own proof is the scratch rebuild (0 shapes) and the
   `PublishScanTest` fixtures.
+- **The rebuild is measured, not promised.** `bin/publish-github.sh --source <clone> --ref main
+  --branch published-scratch` in a throwaway clone from `main` `4b057401`: exit 0, gate clean on
+  `--all` and on the built branch (642 paths, 6 568 objects, 121 067 406 bytes), 675 commits, 507
+  files at the tip, boots at `/` and `/panel/`. Two facts that follow. The allowlist is what
+  removes `plugins/*` — they are in no scope, so the rebuild never carries them. And the script
+  writes its hand-over ref (`refs/heads/publish-src-<pid>`) into `--source`, so pass an **absolute**
+  path: with `--source .` the follow-up fetch fails with "Couldn't find remote ref" and the build
+  dies before it lands anything (measured 2026-12-06).
