@@ -9,7 +9,7 @@ Draft/Published als First-Class-Status, Validierung vereinheitlichen.
 ## Ausgangslage
 
 - **Feature-Doc:** `.agents/features/collections-entries.md`
-- **Key Files:** `core/entries/entry.php`, `collection.php`, `entry-list.php`, `blueprint.php`, `query-parser.php`
+- **Key Files:** `modules/content/src/entries/entry.php`, `collection.php`, `entry-list.php`, `blueprint.php`, `query-parser.php`
 - **Bereits getestet:** CollectionTest, CollectionParseYamlTest, BlueprintTest, EntryTest
 - **Offen:** flock(), Cache-Invalidation, EntryList-Where/Paginate Tests, Draft-Status, QueryParser-Integration
 

@@ -12,7 +12,7 @@ Aktuell gibt es **keine formale Hook-Struktur**. Plugins können nicht in Core-O
 
 **Aktueller Code:**
 ```php
-// core/entries/entry.php
+// modules/content/src/entries/entry.php
 class Entry
 {
     public function save(): bool
@@ -242,7 +242,7 @@ class HookNames
 ### 2.3 Hooks in Core-Operationen einfügen
 
 ```php
-// core/entries/entry.php
+// modules/content/src/entries/entry.php
 class Entry
 {
     public function save(): bool

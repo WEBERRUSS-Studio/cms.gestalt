@@ -23,7 +23,7 @@ Aktuell gibt es **keinen Field-Level Language Fallback**. Wenn eine Übersetzung
 ### 10.1 Field-Level Fallback in Entry-Klasse
 
 ```php
-// core/entries/entry.php
+// modules/content/src/entries/entry.php
 class Entry
 {
     /**
@@ -266,6 +266,6 @@ class FieldFallbackIndicator {
 
 ## Verifikation (2026-09-10, codebase-analyzer)
 
-**Urteil: PARTIAL.** `core/entries/entry.php:335-359` get(): Locale-Feld → Default-Locale-Datei → Default; Lazy-Load `loadDefaultLocaleFields()`; Fallback im Router; Tests: `ContentI18nTest.php` (4 Fallback-Tests).
+**Urteil: PARTIAL.** `modules/content/src/entries/entry.php:335-359` get(): Locale-Feld → Default-Locale-Datei → Default; Lazy-Load `loadDefaultLocaleFields()`; Fallback im Router; Tests: `ContentI18nTest.php` (4 Fallback-Tests).
 
 **Offen:** `fallback: true/false` als Blueprint-Config (aktuell ist der Fallback immer aktiv, ohne Opt-Out); Panel-Fallback-Indikator.
