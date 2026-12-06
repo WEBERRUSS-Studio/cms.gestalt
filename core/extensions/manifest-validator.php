@@ -60,6 +60,9 @@ class ManifestValidator
      */
     private const SLUG_PATTERN = '/^[a-z0-9]+(-[a-z0-9]+)*$/';
 
+    /** A fully-qualified class name: segments of letters/digits/underscores, never a path. */
+    private const FQCN_PATTERN = '/^[A-Za-z_][A-Za-z0-9_]*(\\\\[A-Za-z_][A-Za-z0-9_]*)*$/';
+
     /**
      * Regex pattern for valid SemVer (major.minor.patch).
      */
@@ -302,6 +305,7 @@ class ManifestValidator
     {
         $errors = self::validateBaseFields($manifest);
         $errors = array_merge($errors, self::validateCollectionsField($manifest));
+        $errors = array_merge($errors, self::validateContentProviderField($manifest));
 
         // --- the IoC surface belongs to extension.json ---
         foreach (['main', 'dependencies', 'conflicts', 'multi_user', 'allowed_roles', 'hooks', 'activation_hook', 'deactivation_hook', 'uninstall_hook'] as $field) {
@@ -314,6 +318,35 @@ class ManifestValidator
             'valid' => empty($errors),
             'errors' => $errors,
         ];
+    }
+
+    /**
+     * "content-provider" (optional, module manifests): a fully-qualified
+     * class name — the module's implementation of gestalt\ContentProvider,
+     * which ModuleRegistry resolves (PILLAR-08). Shape is checked here;
+     * meaning (the class existing) at discovery: a declaration naming no
+     * existing class refuses the module in tryModule().
+     */
+    private static function validateContentProviderField(array $manifest): array
+    {
+        if (!array_key_exists('content-provider', $manifest)) {
+            return [];
+        }
+
+        $declared = $manifest['content-provider'];
+
+        if (!is_string($declared) || trim($declared) === '') {
+            return ['Field "content-provider" must be a non-empty fully-qualified class-name string.'];
+        }
+
+        if (!preg_match(self::FQCN_PATTERN, $declared)) {
+            return [
+                'Field "content-provider" must be a fully-qualified class name '
+                . '(e.g. "gestalt\\ContentDomainProvider") — it is a class name, never a path.',
+            ];
+        }
+
+        return [];
     }
 
     /**
