@@ -44,6 +44,12 @@ const filesRoute = fs.readFileSync(
 	 path.join(PANEL, "js", "routes", "files.js"),
 	"utf8",
 );
+// QUALITY-02 moved the /trash route to panel/js/routes/trash.js; the E39
+// scan below covers both route modules (heading.trash_empty_desc lives there).
+const trashRoute = fs.readFileSync(
+	path.join(PANEL, "js", "routes", "trash.js"),
+	"utf8",
+);
 const en = JSON.parse(fs.readFileSync(path.join(PANEL, "translations", "en.json"), "utf8"));
 const de = JSON.parse(fs.readFileSync(path.join(PANEL, "translations", "de.json"), "utf8"));
 
@@ -172,8 +178,9 @@ describe("E39: the four data-i18n references that had no catalog entry", () => {
 
 	test("they are referenced as attributes in the markup", () => {
 		for (const key of FIXED) {
-			// heading.no_files_desc moved with the /files route (QUALITY-02)
-			expect(app + "\n" + filesRoute).toContain(`data-i18n="${key}"`);
+			// heading.no_files_desc moved with /files, heading.trash_empty_desc
+			// with /trash (QUALITY-02)
+			expect(app + "\n" + filesRoute + "\n" + trashRoute).toContain(`data-i18n="${key}"`);
 		}
 	});
 

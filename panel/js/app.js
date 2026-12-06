@@ -892,6 +892,20 @@
 		renderLanguagesSettingsTab,
 		renderSystemSettingsTab,
 	});
+
+	const trashRouteCtx = () => ({
+		store,
+		i18n,
+		icon,
+		escapeHtml,
+		safeText,
+		safeRender,
+		pageTitle,
+		contentArea,
+		setActiveNav,
+		// late-bound like the bare call the handler used to make
+		setBreadcrumbs: (crumbs) => window.setBreadcrumbs(crumbs),
+	});
 	// ── File usage (badges, orphan filter, "used by") ──────────────
 	//
 	// One index request decorates the whole grid; details are per-click.
@@ -1016,86 +1030,10 @@
 		wireEscClose();
 	};
 
-	// ── Trash Route ──────────────────────────────────────────
-
-	router.register("/trash", async () => {
-		if (!store.can("file.edit")) {
-			pageTitle.textContent = i18n.t("page.access_denied");
-			safeText(
-				contentArea,
-				"You do not have permission to access the trash.",
-				"text-center",
-			);
-			return;
-		}
-		setActiveNav("trash");
-		pageTitle.textContent = i18n.t("page.trash");
-		setBreadcrumbs([]);
-		store.set("loading", true);
-
-		try {
-			const trashItems = await store.loadTrash("");
-			let html = "";
-
-			if (trashItems.length === 0) {
-				html = `
-                    <div class="empty-state">
-                        ${icon("trash-2", 48)}
-                        <h3 data-i18n="heading.trash_empty">Trash is empty</h3>
-                        <p data-i18n="heading.trash_empty_desc">Deleted items will appear here.</p>
-                    </div>`;
-			} else {
-				html = `
-                    <div class="trash-toolbar">
-                        <div class="trash-toolbar-left">
-                            <span class="trash-count">${trashItems.length} item(s)</span>
-                        </div>
-                        <div class="trash-toolbar-right">
-                            <button class="btn btn-sm btn-danger" data-action="emptyTrashAll">Empty Trash</button>
-                        </div>
-                    </div>
-                    <div class="trash-list">`;
-
-				trashItems.forEach((item) => {
-					const title = item.title || item.slug || "untitled";
-					const collection = item.collectionName || "unknown";
-					const deletedAt = item.deletedAtFormatted || "unknown date";
-					const deletedBy = item.deletedBy || "unknown";
-					html += `
-                        <div class="trash-item" data-collection="${escapeHtml(collection)}" data-slug="${escapeHtml(item.slug || "")}">
-                            <div class="trash-item-icon">
-                                ${icon("file-text", 18)}
-                            </div>
-                            <div class="trash-item-info">
-                                <div class="trash-item-title">${escapeHtml(title)}</div>
-                                <div class="trash-item-meta">
-                                    <span class="trash-item-collection">${escapeHtml(collection)}</span>
-                                    <span>·</span>
-                                    <span>deleted ${escapeHtml(deletedAt)}</span>
-                                    <span>·</span>
-                                    <span>by ${escapeHtml(deletedBy)}</span>
-                                </div>
-                            </div>
-                            <div class="trash-item-actions">
-                                <button class="btn btn-sm btn-outline btn-restore" data-action="restoreTrashItem" data-params='{"collection":"${escapeHtml(collection)}","slug":"${escapeHtml(item.slug || "")}"}'>Restore</button>
-                                <button class="btn btn-sm btn-danger btn-delete-permanent" data-action="deleteTrashItem" data-params='{"collection":"${escapeHtml(collection)}","slug":"${escapeHtml(item.slug || "")}"}'>${escapeHtml(i18n.t("action.delete"))}</button>
-                            </div>
-                        </div>`;
-				});
-
-				html += "</div>";
-			}
-
-			safeRender(contentArea, html);
-		} catch (err) {
-			safeRender(
-				contentArea,
-				`<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_trash", { error: err.message }))}</div>`,
-			);
-		} finally {
-			store.set("loading", false);
-		}
-	});
+	// The /trash route moved verbatim to panel/js/routes/trash.js (QUALITY-02
+	// route wave); its dependency closure is injected via trashRouteCtx() above,
+	// and initRoutes() awaits the module's import(). The window.* trash actions
+	// below stay in app.js — they are data-action handlers, not the route.
 
 	window.restoreTrashItem = async (collection, slug) => {
 		if (
@@ -1163,7 +1101,7 @@
 	};
 
 	// The /site route moved verbatim to panel/js/routes/site.js (QUALITY-02
-	// route wave); its dependency closure is injected via siteRouteCtx() below,
+	// route wave); its dependency closure is injected via siteRouteCtx() above,
 	// and initRoutes() awaits the module's import() like /files. The three tab
 	// renderers below stay in app.js — the action handlers share them.
 
@@ -11792,6 +11730,9 @@ ${renderPageDeleteTranslationButton(page)}
 		);
 		await import("./routes/site.js").then((m) =>
 			m.register(router, siteRouteCtx()),
+		);
+		await import("./routes/trash.js").then((m) =>
+			m.register(router, trashRouteCtx()),
 		);
 
 		setActiveNav("dashboard");
