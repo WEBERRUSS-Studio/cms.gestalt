@@ -25,12 +25,33 @@ class ModuleRegistry
     /** @var array<string, string> collection name => absolute directory */
     private array $collections = [];
 
+    /** @var ?ContentProvider cached provider (PILLAR-08) — resolved once per registry */
+    private ?ContentProvider $contentProvider = null;
+
+    private bool $contentProviderResolved = false;
+
+    /** @var ?ModuleRegistry the shared registry for the request path (PILLAR-08) */
+    private static ?ModuleRegistry $shared = null;
+
     private string $directory;
 
     public function __construct(?string $directory = null)
     {
         $this->directory = $directory ?? BASE_PATH . '/modules';
         $this->discover();
+    }
+
+    /**
+     * The shared registry for the request path (PILLAR-08 Groups B+C).
+     *
+     * The router and the renderer resolve the content provider through it —
+     * one discovery pass per request, not one per call site. Tests build
+     * their own registries against fixture directories; production code has
+     * one module tree and one answer.
+     */
+    public static function instance(): ModuleRegistry
+    {
+        return self::$shared ??= new self();
     }
 
     public function directory(): string
@@ -72,6 +93,8 @@ class ModuleRegistry
         $this->modules = [];
         $this->refused = [];
         $this->collections = [];
+        $this->contentProvider = null;
+        $this->contentProviderResolved = false;
 
         if (!is_dir($this->directory)) {
             return;
@@ -117,6 +140,16 @@ class ModuleRegistry
             }
         }
 
+        // The content-provider declaration names a class the module makes
+        // about itself (PILLAR-08). The validator checked its shape; discovery
+        // checks that the class exists — a declaration naming no class refuses
+        // the module through the established channel (never silent).
+        $declared = $manifest['content-provider'] ?? null;
+        if (is_string($declared) && $declared !== '' && !class_exists($declared)) {
+            $this->refused[] = ['slug' => $entry, 'errors' => ['Manifest content-provider "' . $declared . '" does not name an existing class.']];
+            return;
+        }
+
         $this->modules[$entry] = ['manifest' => $manifest, 'path' => $path];
         $this->claimCollections($entry, $manifest, $path);
     }
@@ -135,6 +168,55 @@ class ModuleRegistry
             }
             $this->collections[$name] = $path . '/' . $relative;
         }
+    }
+
+    /**
+     * The content provider Core mechanics resolve through (PILLAR-08).
+     *
+     * The first accepted module whose manifest declares "content-provider"
+     * wins — the same first-claim-wins rule collections use. Core reads the
+     * declaration as data and never names the class (decision 0031 §2).
+     * Resolution is cached per registry instance; a declaration that cannot
+     * be instantiated or does not implement the contract is logged and
+     * skipped — the request path degrades to null, it never fatals on a
+     * broken module declaration.
+     */
+    public function contentProvider(): ?ContentProvider
+    {
+        if ($this->contentProviderResolved) {
+            return $this->contentProvider;
+        }
+        $this->contentProviderResolved = true;
+
+        foreach ($this->modules as $slug => $module) {
+            $declared = $module['manifest']['content-provider'] ?? null;
+            if (!is_string($declared) || $declared === '') {
+                continue;
+            }
+
+            try {
+                $provider = new $declared();
+            } catch (\Throwable $e) {
+                Log::error('Module content provider could not be instantiated', [
+                    'slug' => $slug,
+                    'class' => $declared,
+                    'error' => $e->getMessage(),
+                ]);
+                continue;
+            }
+
+            if ($provider instanceof ContentProvider) {
+                $this->contentProvider = $provider;
+                return $this->contentProvider;
+            }
+
+            Log::error('Module content provider does not implement the contract', [
+                'slug' => $slug,
+                'class' => $declared,
+            ]);
+        }
+
+        return null;
     }
 
     /**
