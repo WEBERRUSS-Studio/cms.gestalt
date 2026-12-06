@@ -1,6 +1,6 @@
 # QUALITY-01: Rotate the panel admin credential; decide the git-history question
 
-> **Priority:** 🔴 P0 | **Status:** 🟡 Partial — history purged (decision 0033, 2026-12-06); rotation owner-accepted residual; publish-gate check pending
+> **Priority:** 🔴 P0 | **Status:** 🟡 Partial — history purged (decision 0033, 2026-12-06); rotation owner-accepted residual; gate re-verified 2026-12-06 and **still refusing**: the clone-URL credential in the published history is the live forge token, and rotating it is the owner's act
 > **Created:** 2026-12-06 | **Evidence base:** `.agents/audits/2026-11-28-security-audit-full-tree.md`, finding 2
 > **Source:** `.agents/audits/2026-12-05-architecture-assessment.md` § 5, R2
 
@@ -35,15 +35,32 @@ not for its size.
       commits in all history). `published` carried 0 config.php commits (the 0029 filter already
       excluded the path). Residual: 41 pull refs pin pre-purge objects server-side until deleted
       and garbage-collected on the forge host.
-- [ ] 3. **Verify the publish gates still hold** after whichever path was chosen:
-      `bin/publish-github.sh --gate` and a re-run of the history leak scan for the rotated values.
+- [x] 3. **Verify the publish gates still hold** after whichever path was chosen — verified
+      2026-12-06, and the answer is **no, not yet**. `bin/publish-github.sh --gate . published`
+      exits 1 with 17 problems: the 16 `plugins/*` paths PILLAR-06 already names, **and** a denied
+      value the purge did not reach. The history leak scan re-run for it: the URL-credential shape
+      `://user:pass@` sits in 6 paths of `main`'s history and in `README.md`'s history on the
+      published branch, where it reads `LAN-HOST:3022/…`. The host rule
+      (`LAN-HOST → LAN-HOST`) neutralised the address and the credential rode along — and that
+      credential is the live `GIT_REMOTE_TOKEN` (established by hash comparison, never printed).
+      Landed on the filter side: `bin/publish-scan.txt` now strips the measured account's
+      credential segment in every revision, blobs and messages alike, and denies the shape so the
+      next one stops the publish. Measured on a real rebuild in a scratch clone: **0** credential
+      shapes left in blobs or messages, the URL keeps its shape, and the gate's new finding names
+      the pattern and the length without naming the value or a hash of it. **Blocked on the
+      rotation (subtask 1)** before the published
+      branch is rebuilt and pushed.
 
 ## Definition of Done
 
 - [ ] The live panel rejects the pre-rotation password (measured, not assumed).
 - [x] The history decision exists as a numbered decision file, not as a chat message. —
       [0033](../../decisions/0033-purge-credential-history.md), 2026-12-06.
-- [ ] `bin/check-public-paths.sh` and the publish gate are green on the resulting state.
+- [ ] `bin/check-public-paths.sh` and the publish gate are green on the resulting state. —
+      not green, and not reachable without two acts that are not the agent's: rotate the forge
+      token (subtask 1, the owner's), then rebuild `published` from current `main` and push it
+      (the maintainer's, PILLAR-06). The filter rules that make the rebuild come out clean are
+      landed; the green state is the two acts above.
 
 ## Notes
 
@@ -54,3 +71,13 @@ not for its size.
   and the residuals (pull refs, safety bundle in `/tmp`, re-clone requirement). The commit title
   quoted in this file's header describes the pre-purge history; in the rewritten history that
   subject is redacted.
+- **The gate's enforcement is per-machine, not per-push-by-anyone** (stated until a gate job
+  exists): the `pre-push` hook exits 0 for `origin`, so pushes to the private forge are never
+  gated, and neither `.gitea/workflows/ci.yml` nor `release.yml` runs `--gate`. Adding a gate job
+  is a maintainer decision — the filter rules and deny patterns cannot live in a public CI.
+- **Two `published` lineages exist and they have diverged** (measured 2026-12-06): the local
+  branch `2bf3ee16` (578 commits) and `origin/published` `5da51f2f` (572) share only 150 —
+  neither is the other's rebuild. Whoever rebuilds should rebuild once from current `main` and
+  replace both, not reconcile them.
+- The token behind the clone URL is the same class of finding as the panel password, and it is
+  **still live**: rotating it is the owner's act and the rebuild waits on it.
