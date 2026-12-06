@@ -42,6 +42,18 @@ class HookNames
      */
     public const ENTRY_AFTER_DELETE = 'entry.afterDelete';
 
+    /**
+     * Dispatched after a new entry revision was created.
+     * Data: ['collection' => string, 'entry' => string, 'version' => int, 'by' => string, 'summary' => string]
+     */
+    public const ENTRY_REVISION_CREATED = 'entry.revisionCreated';
+
+    /**
+     * Dispatched after an entry was moved to the trash.
+     * Data: ['collection' => string, 'entry' => string, 'filename' => string, 'by' => string]
+     */
+    public const ENTRY_TRASHED = 'entry.trashed';
+
     // ========================
     // Collection
     // ========================
@@ -123,6 +135,12 @@ class HookNames
      * Data: ['page' => Page, 'data' => array]
      */
     public const PAGE_AFTER_SAVE = 'page.afterSave';
+
+    /**
+     * Dispatched after a new page revision was created.
+     * Data: ['page' => string, 'version' => int, 'by' => string, 'summary' => string]
+     */
+    public const PAGE_REVISION_CREATED = 'page.revisionCreated';
 
     // ========================
     // File
