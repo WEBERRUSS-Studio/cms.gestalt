@@ -2,7 +2,7 @@
  * /files — the file manager view (QUALITY-02, first cut).
  *
  * Moved verbatim out of the app.js IIFE (registration at the old line
- * 850) on 2026-12-07. The handler body is the moved code; the one adapted
+ * 850) on 2026-12-06. The handler body is the moved code; the one adapted
  * seam is the lightbox image list: it is computed into a local, handed to
  * app.js through setLightboxImages() (the lightbox subsystem reads that
  * state from app.js), and the index lookup reads the local — the same
