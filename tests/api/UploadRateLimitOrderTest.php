@@ -23,6 +23,11 @@ use RecursiveIteratorIterator;
  * auth + CSRF — so an off-site request cannot burn a real editor's bucket — and
  * before any file work. The repo-wide variant of the same tripwire keeps new
  * endpoints from re-introducing the pattern.
+ *
+ * Since PILLAR-07 the file work lives in core/files/file-service.php, so the
+ * endpoint pin is: the delegation to FileService::store() sits behind the limit,
+ * and the service carries the expensive work (the C51 response test pins the
+ * ordering inside the service).
  */
 final class UploadRateLimitOrderTest extends TestCase
 {
@@ -48,11 +53,15 @@ final class UploadRateLimitOrderTest extends TestCase
             $this->assertLessThan($limitAt, $gateAt, "{$gate} must run before the rate limit");
         }
 
-        // Then the expensive work: it must sit behind the limit, not in front of it.
+        // Since PILLAR-07 the expensive work lives in FileService: the endpoint
+        // must enter it only behind the limit, and the service must carry the work.
+        $storeAt = strpos($source, 'FileService::store(');
+        $this->assertNotFalse($storeAt, 'the endpoint must delegate the upload to FileService::store');
+        $this->assertGreaterThan($limitAt, $storeAt, 'FileService::store must sit behind the rate limit');
+
+        $service = $this->source('core/files/file-service.php');
         foreach (self::EXPENSIVE as $work) {
-            $workAt = strpos($source, $work);
-            $this->assertNotFalse($workAt, "missing work: {$work}");
-            $this->assertGreaterThan($limitAt, $workAt, "{$work} must sit behind the rate limit");
+            $this->assertNotFalse(strpos($service, $work), "the service must carry {$work}");
         }
     }
 

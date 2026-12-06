@@ -6,6 +6,11 @@ declare(strict_types=1);
  * gestalt - API Files Delete
  *
  * Deletes an uploaded file with pathvalidator security checks.
+ *
+ * The deletion — PathValidator refusals, containment, the file-lifecycle hook —
+ * lives in core/files/file-service.php (PILLAR-07). This endpoint keeps the URL,
+ * the gates and the request reading, and, as always, no try/catch around the
+ * validator: its refusals throw through to the caller, exactly as before.
  */
 
 // api/bootstrap.php aliases these core classes into the global namespace at
@@ -13,11 +18,8 @@ declare(strict_types=1);
 // resolve them too.
 use gestalt\Auth;
 use gestalt\Csrf;
-use gestalt\File;
-use gestalt\HookNames;
+use gestalt\FileService;
 use gestalt\JsonResponse;
-use gestalt\PathValidator;
-use gestalt\ExtensionManager;
 use gestalt\RateLimiter;
 use gestalt\Request;
 use gestalt\Sanitizer;
@@ -52,45 +54,10 @@ if ($filename === null) {
     exit;
 }
 
-// Use pathvalidator for filename validation
-$fileCheck = PathValidator::validateFilename($filename);
-if (!$fileCheck['valid']) {
-    throw new \Exception($fileCheck['message']);
-}
-$safeFilename = $fileCheck['sanitizedFilename'];
-
 // Optional subdirectory: files may live in uploads/<subdir>/, the panel
 // sends the directory it is currently viewing.
 $subdir = trim(Sanitizer::string($request->post('_subdir', ''), 255), '/');
 
-// Use pathvalidator for full path validation
-$pathCheck = PathValidator::safeSubdirPath(UPLOADS_DIR, $subdir, $safeFilename);
-if (!$pathCheck['valid']) {
-    throw new \Exception($pathCheck['message']);
-}
-$filePath = $pathCheck['path'];
-
-if (!file_exists($filePath)) {
-    http_response_code(404);
-    echo json_encode(['success' => false, 'message' => 'file not found.']);
-    exit;
-}
-
-// Derived artefacts (converted/resized variants) go with the original.
-ExtensionManager::instance()->dispatchEvent(HookNames::FILE_BEFORE_DELETE, [
-    'file' => new File(dirname($filePath), basename($filePath)),
-    'path' => $safeFilename,
-]);
-
-if (unlink($filePath)) {
-    echo json_encode([
-        'success' => true,
-        'message' => 'file deleted successfully.'
-    ]);
-} else {
-    http_response_code(500);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Failed to delete file.'
-    ]);
-}
+$result = FileService::delete(UPLOADS_DIR, $subdir, $filename);
+http_response_code($result['status']);
+echo json_encode($result['body']);
