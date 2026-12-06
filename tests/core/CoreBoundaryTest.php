@@ -94,10 +94,6 @@ final class CoreBoundaryTest extends TestCase
      * @var array<string, array{removedBy: string, why: string}>
      */
     private const KNOWN_VIOLATIONS = [
-        'core/events/bootstrap.php -> gestalt\Site (module:content)' => [
-            'removedBy' => 'PILLAR-08',
-            'why' => 'Locale hooks clear the per-locale site caches; only Site::clearCache() knows the cache keys it wrote.',
-        ],
         'core/router.php -> gestalt\Page (module:content)' => [
             'removedBy' => 'PILLAR-08',
             'why' => 'Front-controller mechanics resolve URL segments to page content files (Page::hasContentFile, new Page).',
