@@ -8,7 +8,7 @@ Slug-Konflikt-Prävention, `router-entry.php`-Integration, ETag-Unterstützung.
 ## Ausgangslage
 
 - **Feature-Doc:** `.agents/features/content-pages.md`
-- **Key Files:** `core/pages/page.php`, `pagelist.php`, `site.php`, `core/router.php`, `index.php`
+- **Key Files:** `modules/content/src/pages/page.php`, `pagelist.php`, `site.php`, `core/router.php`, `index.php`
 - **Bereits getestet:** `PageBlueprintTest.php`
 - **Offen:** `Page::find()` Tests, N+1-Problem, Slug-Konflikte, ETag, router-entry.php
 

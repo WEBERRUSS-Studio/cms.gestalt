@@ -11,7 +11,7 @@
 ## Efficiency
 
 - **Cache:** Runtime-Cache in `.cache/` (MD5-namige Dateien); Flush via `POST /api/cache.php` (Permission `cache.clear`). Cache-Invalidation gehört zum **Write-Path**, nicht zum Read-Path.
-- **Lazy Loading:** Entries/Pages auf Anfrage laden (siehe `tests/core/entries/EntryListLazyTest.php`).
+- **Lazy Loading:** Entries/Pages auf Anfrage laden (siehe `tests/modules/content/EntryListLazyTest.php`).
 - **Minimale Allokation:** Flat-File = Disk-IO ist der Engpass. Keine kompletten Collections laden für Einzel-Lookups; Request-Path schlank halten.
 - Caching-Regeln gelten für Panel und Frontend gleich — kein Doppel-Load derselben Daten im selben Request.
 

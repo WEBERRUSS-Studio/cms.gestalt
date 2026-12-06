@@ -298,10 +298,11 @@ class StrTest extends TestCase
         define('BASE_URL', '/myapp');
         $result = Str::markdown('[Link](/path)');
         $this->assertStringContainsString('href="/myapp/path"', $result);
-        // Clean up
-        if (defined('BASE_URL')) {
-            // Can't undefine, but test is isolated
-        }
+        // No clean-up exists: a constant cannot be undefined, so this define
+        // leaks into every test that runs after this file. Tests downstream
+        // compute their expected prefix instead of assuming a clean process —
+        // see the note in "Str::markdown() — BASE_URL edge cases" below and
+        // .agents/memory/process-wide-constants-and-isolated-process-traps.md.
     }
 
     public function testMarkdownLinkWithJavasciptProtocolStripped(): void
@@ -505,28 +506,31 @@ class StrTest extends TestCase
 
     // ========================
     // Str::markdown() — BASE_URL edge cases
+    //
+    // BASE_URL is a process-wide constant: every define below leaks into all
+    // tests that run after this file, and the suite order is directory-scan
+    // order — a test file moving behind this one inherits '/myapp'. Two rules
+    // for tests downstream of here (measured 2026-12-06, PILLAR-04 slice 1):
+    // compute the expected prefix with defined('BASE_URL') ? BASE_URL : '',
+    // and do NOT reach for @runInSeparateProcess — tests/bootstrap.php
+    // rebuilds tests/tmp/content in every process and deletes it on exit, so
+    // an isolation child tears down the scratch tree the parent still reads.
     // ========================
 
     public function testMarkdownLinkWithBasePathRootRelative(): void
     {
-        // When BASE_URL is defined and link starts with /, prepend BASE_URL
-        // This tests the internal BASE_URL handling in parseInlineMarkdown
-        // Note: BASE_URL must be defined before calling markdown
-        $savedBaseUrl = defined('BASE_URL') ? BASE_URL : null;
+        // When BASE_URL is defined and link starts with /, prepend BASE_URL.
+        // This tests the internal BASE_URL handling in parseInlineMarkdown.
+        // The define leaks process-wide — see the section note below.
         if (!defined('BASE_URL')) {
             define('BASE_URL', '/myapp');
         }
         $result = Str::markdown('[Link](/path)');
         $this->assertStringContainsString('href="/myapp/path"', $result);
-        // Restore
-        if ($savedBaseUrl === null && defined('BASE_URL')) {
-            // Can't undefine, so just note it
-        }
     }
 
     public function testMarkdownImageWithBasePathRootRelative(): void
     {
-        $savedBaseUrl = defined('BASE_URL') ? BASE_URL : null;
         if (!defined('BASE_URL')) {
             define('BASE_URL', '/myapp');
         }

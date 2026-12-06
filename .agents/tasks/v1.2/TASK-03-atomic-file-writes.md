@@ -90,7 +90,7 @@ if (file_put_contents($usersFile, $phpContent) === false) {
 | Datei | Zeile | Kontext |
 | ------- | ------- | --------- |
 | `core/security/auth.php` | 235 | `Auth::saveUsers()` — aber nur wenn `file_put_contents` nicht vorher aufgerufen wird |
-| `core/entries/entry.php` | 145 | `Entry::save()` — verwendet `file_put_contents` direkt (FEHLERHAFT!) |
+| `modules/content/src/entries/entry.php` | 145 | `Entry::save()` — verwendet `file_put_contents` direkt (FEHLERHAFT!) |
 | `core/collections/collection.php` | 89 | `Collection::save()` — verwendet `file_put_contents` direkt (FEHLERHAFT!) |
 
 **Korrektur:** Auch diese Stellen müssen auf `atomicFilePutContents()` umgestellt werden.
@@ -122,7 +122,7 @@ if (!atomicFilePutContents($usersFile, $phpContent)) {
 }
 ```
 
-### 3.3 `core/entries/entry.php` — Entry-Write atomar machen
+### 3.3 `modules/content/src/entries/entry.php` — Entry-Write atomar machen
 
 ```php
 // In Entry::save():
@@ -159,7 +159,7 @@ grep -rn "file_put_contents" core/ api/ site/
 
 - [ ] `api/users/create.php` verwendet `atomicFilePutContents()` für `config.php`
 - [ ] `core/security/auth.php` verwendet `atomicFilePutContents()` für User-Files
-- [ ] `core/entries/entry.php` verwendet `atomicFilePutContents()` für Entry-Files
+- [ ] `modules/content/src/entries/entry.php` verwendet `atomicFilePutContents()` für Entry-Files
 - [ ] `core/collections/collection.php` verwendet `atomicFilePutContents()` für Collection-Files
 - [ ] **Alle** Vorkommen von `file_put_contents` in `core/` und `api/` geprüft und ersetzt
 - [ ] Keine verbleibenden direkten `file_put_contents()`-Aufrufe auf schreibbare Dateien

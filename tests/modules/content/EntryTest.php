@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace gestalt\tests\core\entries;
+namespace gestalt\tests\modules\content;
 
 use gestalt\Collection;
 use gestalt\Entry;
@@ -48,6 +48,18 @@ class EntryTest extends TestCase
         @rmdir($dir);
     }
 
+    /**
+     * The prefix Entry::url() applies. BASE_URL is a process-wide constant and
+     * tests/core/utils/StrTest.php leaves '/myapp' defined for every test that
+     * runs after it, so expectations compute the prefix instead of assuming a
+     * clean process (PILLAR-04 slice 1 moved these tests behind StrTest).
+     * See .agents/memory/process-wide-constants-and-isolated-process-traps.md.
+     */
+    private function urlPrefix(): string
+    {
+        return defined('BASE_URL') ? BASE_URL : '';
+    }
+
     // ========================
     // url() — nginx-Routing
     // ========================
@@ -61,7 +73,7 @@ class EntryTest extends TestCase
         $collection = Collection::fromConfig('news', []);
         $entry = new Entry($this->testDir, '2024-06-15.hello-world.md', $collection);
 
-        $this->assertSame('/news/hello-world', $entry->url());
+        $this->assertSame($this->urlPrefix() . '/news/hello-world', $entry->url());
     }
 
     public function testEntryUrlWithDateSlug(): void
@@ -72,7 +84,7 @@ class EntryTest extends TestCase
         $collection = Collection::fromConfig('events', []);
         $entry = new Entry($this->testDir, '2024-01-01.new-year.md', $collection);
 
-        $this->assertSame('/events/new-year', $entry->url());
+        $this->assertSame($this->urlPrefix() . '/events/new-year', $entry->url());
     }
 
     public function testEntryUrlWithHyphenatedSlug(): void
@@ -83,7 +95,7 @@ class EntryTest extends TestCase
         $collection = Collection::fromConfig('blog', []);
         $entry = new Entry($this->testDir, 'my-post.md', $collection);
 
-        $this->assertSame('/blog/my-post', $entry->url());
+        $this->assertSame($this->urlPrefix() . '/blog/my-post', $entry->url());
     }
 
     public function testEntryUrlWithUnderscoredSlug(): void
@@ -94,7 +106,7 @@ class EntryTest extends TestCase
         $collection = Collection::fromConfig('docs', []);
         $entry = new Entry($this->testDir, 'test_entry.md', $collection);
 
-        $this->assertSame('/docs/test_entry', $entry->url());
+        $this->assertSame($this->urlPrefix() . '/docs/test_entry', $entry->url());
     }
 
     // ========================

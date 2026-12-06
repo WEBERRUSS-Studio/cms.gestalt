@@ -105,7 +105,7 @@ class Cache
 ### 14.2 Entry-Liste batchweise laden
 
 ```php
-// core/entries/entry-list.php
+// modules/content/src/entries/entry-list.php
 class EntryList
 {
     private array $entries = [];
@@ -166,7 +166,7 @@ if ($cached) {
 ### 14.4 Cache-Invalidation bei Content-Änderung
 
 ```php
-// core/entries/entry.php
+// modules/content/src/entries/entry.php
 class Entry
 {
     public function save(): bool

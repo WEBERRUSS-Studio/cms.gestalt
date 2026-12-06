@@ -278,6 +278,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
 ## Verifikation (2026-09-10, codebase-analyzer)
 
-**Urteil: PARTIAL.** `core/utils/condition-evaluator.php` (and/or, ===, !==, >, <, >=, <=, in, not_in, typsicher); `if:`-Parsing + serverseitiges Strippen versteckter Feldwerte (`blueprint.php:136-138,343,676-703,839-841`); Tests: `ConditionEvaluatorTest.php`.
+**Urteil: PARTIAL.** `modules/content/src/utils/condition-evaluator.php` (and/or, ===, !==, >, <, >=, <=, in, not_in, typsicher); `if:`-Parsing + serverseitiges Strippen versteckter Feldwerte (`blueprint.php:136-138,343,676-703,839-841`); Tests: `ConditionEvaluatorTest.php`.
 
 **Offen:** Panel wertet Bedingungen nicht aus — keine dynamische Sichtbarkeit in der Entry-UI.

@@ -133,7 +133,12 @@ class Field
      */
     public function component(string $name, array $data = [], bool $return = true): string|false
     {
-        $componentPath = __DIR__ . '/../../site/components/' . basename($name) . '.php';
+        // BASE_PATH-anchored, never __DIR__-relative: the file's location inside
+        // the tree must not decide where site/components lives (PILLAR-04 moves
+        // this file to modules/content/src/content/; SITE_COMPONENTS_DIR is
+        // defined by every host context — index.php, api/bootstrap, tests).
+        $componentsDir = defined('SITE_COMPONENTS_DIR') ? SITE_COMPONENTS_DIR : BASE_PATH . '/site/components';
+        $componentPath = $componentsDir . '/' . basename($name) . '.php';
         
         if (!file_exists($componentPath)) {
             return false;
