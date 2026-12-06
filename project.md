@@ -67,7 +67,7 @@ Content is structured and typed. **cms.gestalt** synchronizes design intent and 
 *   **Host Anywhere:** Because **cms.gestalt** relies on the filesystem and standard PHP, it can be deployed on any standard web server (Apache, Nginx, etc.), offering maximum cost efficiency and platform freedom.
 *   **Near-Zero Latency & Caching:** By removing the heavy database abstraction layer and utilizing a targeted runtime caching system, content is served with minimal overhead, ensuring lightning-fast page loads.
 *   **Universal Data Standard:** Using Markdown and YAML ensures that your content is never "trapped." It is easily portable, readable by any text editor, and can be migrated or exported with zero friction.
-*   **Purpose-Built for Lean Projects:** **cms.gestalt** is optimized for small to mid-sized projects where flat-file simplicity excels. For data-heavy use cases, the architecture allows for the seamless attachment of a dedicated database layer (e.g., SQLite or external stores) as an extension hook without altering the core.
+*   **Purpose-Built for Lean Projects:** **cms.gestalt** is optimized for small to mid-sized projects where flat-file simplicity excels. For data-heavy use cases, the architecture allows for the seamless attachment of a dedicated database layer (e.g., SQLite or external stores) as an extension hook without altering the core. The ceiling is measured, not assumed: `tests/core/ScaleTripwireTest.php` pins render, search and entry-list bounds at 300 entries, and a failing bound is the trigger to reopen the database-hook promise.
 
 ### The "Integrity Loop" of Robustness
 Stability is ensured through a rigorous, predictable verification cycle that acts as the system's immune system:
