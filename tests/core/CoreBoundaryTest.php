@@ -82,9 +82,17 @@ final class CoreBoundaryTest extends TestCase
      * SHRINK: a fixed violation that stays listed fails the stale test.
      *
      * Re-pointed 2026-12-06: the decoupling is its own board row, PILLAR-08 —
-     * every entry carries `removedBy: PILLAR-08`, and the row file is what
-     * testAllowListEntriesNameTheirRemovingTask's expiry glob resolves
+     * every entry carried `removedBy: PILLAR-08`, and the row file is what
+     * testAllowListEntriesNameTheirRemovingTask's expiry glob resolved
      * (.agents/tasks/pillars/PILLAR-08-wiring-decoupling.md).
+     *
+     * Emptied 2026-12-06 by PILLAR-08: Group A removed the dead events
+     * wiring (PR #50), Group B the four router references and Group C the
+     * three renderer references — the content-provider contract resolved
+     * through ModuleRegistry (owner decision 2026-12-06). The empty list is
+     * a measured state, not an abandoned one: the mechanism stays proven by
+     * testTheAllowListDiffBitesInBothDirections (synthetic data), which is
+     * exactly why an empty list here is safe.
      *
      * Shape: '<violation key>' => ['removedBy' => '<board row id>', 'why' => string].
      * A violation key is exactly what the rule tests print (e.g.
@@ -93,20 +101,7 @@ final class CoreBoundaryTest extends TestCase
      *
      * @var array<string, array{removedBy: string, why: string}>
      */
-    private const KNOWN_VIOLATIONS = [
-        'core/template/renderer.php -> gestalt\Page (module:content)' => [
-            'removedBy' => 'PILLAR-08',
-            'why' => "The renderer's page API type-hints Page (render, renderCached, invalidatePageTemplates, findTemplate).",
-        ],
-        'core/template/renderer.php -> gestalt\Site (module:content)' => [
-            'removedBy' => 'PILLAR-08',
-            'why' => 'The renderer injects the site config into every template (new Site).',
-        ],
-        'core/template/renderer.php -> gestalt\Collection (module:content)' => [
-            'removedBy' => 'PILLAR-08',
-            'why' => 'Collection-aware rendering resolves collections by name for collection routes.',
-        ],
-    ];
+    private const KNOWN_VIOLATIONS = [];
 
     /** `Events::` methods whose first argument is an event/hook name. */
     private const HOOK_CARRYING_METHODS = [
