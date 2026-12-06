@@ -38,6 +38,12 @@ const path = require("path");
 
 const PANEL = path.join(__dirname, "..", "panel");
 const app = fs.readFileSync(path.join(PANEL, "js", "app.js"), "utf8");
+// QUALITY-02 moved the /files route to panel/js/routes/files.js; the badge
+// scan below covers both sources (the file-grid badge lives in the module).
+const filesRoute = fs.readFileSync(
+	 path.join(PANEL, "js", "routes", "files.js"),
+	"utf8",
+);
 const en = JSON.parse(fs.readFileSync(path.join(PANEL, "translations", "en.json"), "utf8"));
 const de = JSON.parse(fs.readFileSync(path.join(PANEL, "translations", "de.json"), "utf8"));
 
@@ -74,7 +80,7 @@ describe("E39: dashboard, users, files and settings labels come from the catalog
 	});
 
 	test("the file-type badge label is translated while the category stays the CSS hook", () => {
-		const badge = app.match(/<span class="file-type-badge \$\{escapeHtml\(fileType\)\}">[^<]*<\/span>/g);
+		const badge = (app + "\n" + filesRoute).match(/<span class="file-type-badge \$\{escapeHtml\(fileType\)\}">[^<]*<\/span>/g);
 		if (!badge || badge.length < 2) {
 			throw new Error(`expected both file-grid and picker badges, found ${badge ? badge.length : 0}`);
 		}
@@ -166,7 +172,8 @@ describe("E39: the four data-i18n references that had no catalog entry", () => {
 
 	test("they are referenced as attributes in the markup", () => {
 		for (const key of FIXED) {
-			expect(app).toContain(`data-i18n="${key}"`);
+			// heading.no_files_desc moved with the /files route (QUALITY-02)
+			expect(app + "\n" + filesRoute).toContain(`data-i18n="${key}"`);
 		}
 	});
 
