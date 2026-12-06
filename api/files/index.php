@@ -85,8 +85,11 @@ if (is_dir($uploadDir)) {
 
         // Handle subdirectories
         if ($file->isDir()) {
-            // Apply search filter to folder names
-            if ($search && !stripos($file->getFilename(), $search)) {
+            // Apply search filter to folder names. `=== false`, not bare
+            // negation: stripos() answers 0 for a match at position 0, which is
+            // falsy — the negation dropped exactly the entries a search for the
+            // leading words was for ("studio" never found "studio").
+            if ($search && stripos($file->getFilename(), $search) === false) {
                 continue;
             }
             $folders[] = [
@@ -103,8 +106,8 @@ if (is_dir($uploadDir)) {
                 continue;
             }
 
-            // Apply search filter
-            if ($search && !stripos($file->getFilename(), $search)) {
+            // Apply search filter — `=== false` for the position-0 reason above.
+            if ($search && stripos($file->getFilename(), $search) === false) {
                 continue;
             }
 
