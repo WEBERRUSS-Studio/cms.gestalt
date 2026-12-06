@@ -85,20 +85,54 @@ class Translator
     }
 
     /**
-     * Read BOTH catalogs for a locale without touching the active scope.
+     * Read the given catalog directories for a locale without touching the
+     * active scope.
      *
-     * Tooling that reports coverage over the whole catalog pair (the translation
-     * dashboard) does not ask "which catalog owns this string" but "is it
-     * translated" - so it reads both, whatever the current request scope is.
+     * Tooling that reports coverage over a catalog pair (the translation diff)
+     * does not ask "which catalog owns this string" but "is it translated" -
+     * so it reads the directories it is given, whatever the current request
+     * scope is. The directories are parameters, not constants, so the callers
+     * can point at fixture roots (PILLAR-07 wave 2: this generalises the
+     * removed readLocaleCatalogs(), whose only caller was api/locales/diff.php).
      *
+     * @param string[] $dirs Catalog directories, each ending in a slash.
      * @return array<string, string>
      */
-    public static function readLocaleCatalogs(string $locale): array
+    public static function readCatalogsIn(array $dirs, string $locale): array
     {
-        return self::readCatalogs([
-            SITE_DIR . '/translations/',
-            (defined('PANEL_DIR') ? PANEL_DIR : BASE_PATH . '/panel') . '/translations/',
-        ], $locale);
+        return self::readCatalogs($dirs, $locale);
+    }
+
+    /**
+     * The catalog for $locale with the fallback chain applied (PILLAR-07 wave 2).
+     *
+     * This is the chain api/locales/ui.php carried itself before the move: keys
+     * the requested locale does not have are filled from the fallback catalog,
+     * and the fallback catalog travels back alongside so the endpoint can ship
+     * it and label what it filled (the panel's using_fallback_for). The
+     * requested locale wins its own keys; a missing file contributes nothing.
+     *
+     * @param string $dir Catalog directory, ending in a slash.
+     * @return array{catalog: array<string, string>, fallback: array<string, string>, from_fallback: string[]}
+     */
+    public static function catalogWithFallback(string $dir, string $locale, string $fallbackLocale): array
+    {
+        $catalog = self::readCatalogs([$dir], $locale);
+
+        if ($locale === $fallbackLocale) {
+            return ['catalog' => $catalog, 'fallback' => [], 'from_fallback' => []];
+        }
+
+        $fallback = self::readCatalogs([$dir], $fallbackLocale);
+        $fromFallback = [];
+        foreach ($fallback as $key => $value) {
+            if (!isset($catalog[$key])) {
+                $catalog[$key] = $value;
+                $fromFallback[] = $key;
+            }
+        }
+
+        return ['catalog' => $catalog, 'fallback' => $fallback, 'from_fallback' => $fromFallback];
     }
 
     /**
