@@ -9,7 +9,7 @@ purpose, so a date or a version in prose can never look like a task id.
 
 | Board | What it holds | Status |
 | --- | --- | --- |
-| [pillars](pillars/README.md) | Modules and Extensions as described in `project.md`: naming, module runtime, extensions layer, core hardening, boundary test, delivery, route ownership | 7 open, 2026-12-03 |
+| [pillars](pillars/README.md) | Modules and Extensions as described in `project.md`: naming, module runtime, extensions layer, core hardening, boundary test, delivery, route ownership | 3 open (PILLAR-04 closes with PILLAR-08; PILLAR-06 and PILLAR-08 await owner acts), 2026-12-06 |
 | [updates](updates/README.md) | Update channel and release-platform work, resumed from the pushed branch `update-kanal` | 1 in progress (code merged 2026-12-05; platform end-to-end open), 2026-12-05 |
 | [panel-ui](panel-ui/README.md) | Panel visual and interaction fixes, each one measured against the live route | mostly closed |
 | [v1.2](v1.2/README.md) | Security and robustness hardening round | closed |
