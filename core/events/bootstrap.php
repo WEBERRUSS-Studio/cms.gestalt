@@ -30,17 +30,40 @@ use gestalt\Log;
 //    per-locale page keys and call Site::clearCache() themselves, before the
 //    endpoints dispatch. Evidence: .agents/tasks/pillars/
 //    PILLAR-08-wiring-decoupling.md (group A status).
-Events::on('page.created', function($page) {
-    Log::info('page created', ['slug' => $page->slug() ?? $page]);
+//
+// The 2026-12-07 review of that group found the cleaning was not fully done:
+// page.updated still carried `cache()->forget('page:content:' . …)`, naming
+// the content module's key format from Core (the module writes and forgets it:
+// page.php:504) while this comment said "log only". It never ran (fact 1
+// above), so removing it changes nothing — and CoreBoundaryTest::
+// testCoreNamesNoPackageCacheKey() now keeps it from coming back.
+//
+// Same review, second defect, now measured: the payload of these events is not
+// one type. api/pages/* dispatches an object (create.php:111, update.php:187,
+// delete.php:92), and the old `Log::info(..., ['slug' => $page->slug() ??
+// $page])` was written as if a plain slug could arrive too — it never worked:
+// a string payload failed with "Event listener failed: page.created — Call to
+// a member function slug() on string" (no line written at all), and page.
+// deleted, which receives a page object, logged `{"slug":{}}` — an audit
+// trail naming nothing. pageSlug() answers a string for every payload shape.
+$pageSlug = static function (mixed $payload): string {
+    if ($payload instanceof ProviderPage) {
+        return $payload->slug();
+    }
+
+    return is_string($payload) ? $payload : '';
+};
+
+Events::on('page.created', static function (mixed $page) use ($pageSlug): void {
+    Log::info('page created', ['slug' => $pageSlug($page)]);
 });
 
-Events::on('page.updated', function($page) {
-    Log::info('page updated', ['slug' => $page->slug() ?? $page]);
-    cache()->forget('page:content:' . ($page->slug() ?? ''));
+Events::on('page.updated', static function (mixed $page) use ($pageSlug): void {
+    Log::info('page updated', ['slug' => $pageSlug($page)]);
 });
 
-Events::on('page.deleted', function($slug) {
-    Log::info('page deleted', ['slug' => $slug]);
+Events::on('page.deleted', static function (mixed $page) use ($pageSlug): void {
+    Log::info('page deleted', ['slug' => $pageSlug($page)]);
 });
 
 // -------------------------------------------------------------------
