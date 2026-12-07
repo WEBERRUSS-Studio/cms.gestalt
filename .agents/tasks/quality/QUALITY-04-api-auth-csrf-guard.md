@@ -124,3 +124,5 @@ smoke on the worktree's own `php -S` instance (never `$DEV_URL`, which serves th
 `index.php` 200, `panel/index.php` 200, `api/pages/index.php` / `api/update/info.php` /
 `api/update/schedule.php` / `api/search.php?q=home` all 401 JSON envelopes, and 0
 fatal/warning lines in the server log. No JS touched, so Jest/Playwright are CI's.
+**CI on the PR head** (`53c0d76e`, PR #58): PHPUnit 49 s, Jest 26 s,
+E2E (panel, Playwright) 4 m 27 s, PHPUnit Coverage 1 m 2 s — all four green.
