@@ -1,4 +1,9 @@
-# Code-length baseline — the ratchet for .agents/rules/php.md "Max 50 lines per method"
+# Code-length baseline — the ratchet for the rule stated in AGENTS.md:383,
+# "Max 50 lines per method — split longer methods". (AGENTS.md's rules table
+# attributes the PHP standards to .agents/rules/php.md, but that file does not
+# state a numeric limit — the number lives in AGENTS.md, and
+# tests/core/CodeLengthRuleTest.php reads it from there. Naming the wrong
+# document here would be the same drift the ratchet exists to prevent.)
 #
 # One line per body already over the limit when the rule was made mechanical on
 # 2026-12-07:  <path>::<method> <measured lines>
