@@ -1,0 +1,101 @@
+# Designer Guide
+
+For designers who define what a site looks like and what can be edited. You do
+not need to write PHP, but you do decide the two things a CMS is made of: the
+values a screen uses, and the fields an editor gets.
+
+Current as of main `dae05978`, 2026-12-07. The workflow rules quoted here are
+the project's own: `.agents/rules/css.md` and decision
+[0012](../.agents/decisions/0012-spacing-ladder-variables-and-optical-corrections.md);
+the design-to-code procedure is the skill
+[`.agents/skills/penpot-to-gestalt/SKILL.md`](../.agents/skills/penpot-to-gestalt/SKILL.md),
+and the structure decisions are
+[`.agents/skills/gestalt-template/SKILL.md`](../.agents/skills/gestalt-template/SKILL.md).
+
+## Design in Penpot
+
+Penpot is the source of truth for design. A board is not a picture of the
+future page; it is the specification the implementation is measured against.
+Values are **read from the board**, never estimated from memory or rounded to
+what seems tidy — if the board says 26 px, the question is whether the board
+should say 24 px, not whether 26 will pass.
+
+## Spacing and sizing
+
+Spacing, margins, padding and radii follow the ladder defined by decision 0012:
+
+`4 · 6 · 8 · 12 · 16 · 20 · 24 · 32 …`
+
+Two rules that come with it:
+
+1. **Values are tokens, not literals.** In the board use the token; in the code
+   the token becomes a named variable. A raw number in CSS that duplicates a
+   ladder step is a maintenance bug the audit tools flag.
+2. **An optical correction is named, not smuggled in.** Centering an icon in a
+   circle may need 7 px. That is allowed, but it is recorded as a measured
+   optical correction — an off-ladder value that is *explained*. Snapping a
+   measured board value to a ladder step and calling it a match is the failure
+   mode the rule exists to prevent.
+
+## Design tokens
+
+Colors, typography, spacing, radii and shadows live as tokens in the Penpot
+token catalog. A screen that hardcodes `#3B82F6` cannot be re-themed, and the
+implementation mirrors the tokens it finds. If a token is missing, that is a
+design decision to add, not a value to invent per screen.
+
+Note on line-height: the token catalog carries it as documentation, but the
+current Penpot plugin API has no property to bind it to a shape, so line-height
+is applied in CSS. This is a known limitation, not an oversight.
+
+## From board to code, and how it is checked
+
+1. Design the board with tokens.
+2. The board is extracted (`penpot-to-gestalt` skill) into a normalized export:
+   geometry, fills, strokes, radii, shadows, layout, typography.
+3. The implementation is built from the measured values — plus the CMS side,
+   because a page is content first: fields, blueprint, template.
+4. The result is verified by rendering the code and pixel-diffing it against
+   the board export. The project's bar is a **score of 97 or above**, or a
+   geometry proof of the specific measurements when a pixel diff cannot be
+   fair (text rendering, sub-pixel edges). Below that, the work is not done.
+
+What this buys you: a "close enough" implementation stops being possible. If the
+diff is red, the diff heatmap says where, and the exact value is measurable on
+both sides.
+
+## Blueprints: what an editor can enter
+
+A collection's blueprint is `content/collections/<name>/_config.yml`. It defines
+the fields, their labels, defaults and validation. A designer decides this form
+as deliberately as the layout, because the form is what makes the design
+refillable by someone else.
+
+Field types available in Core (from `core/entries/field-registry.php`):
+
+`text` · `textarea` · `number` · `email` · `url` · `date` · `time` · `checkbox`
+· `select` · `multiselect` · `tags` · `file` · `image` · `tel` · `structure` ·
+`markdown` · `blocks` · `section`
+
+- `structure` holds nested, repeatable groups — the answer to "a card has a
+  title, an image and three of these".
+- `section` groups fields in the editor without making them a separate model.
+- `blocks` is for ordered mixed content blocks.
+- A new field *type* is not a design change but a development change: it is
+  registered through the field-type registry, and the panel gains a control for
+  it. Ask for it; do not work around it with a text field holding JSON.
+
+## Page, collection, or globals
+
+Decide this before drawing, because it decides who can edit what later:
+
+| It is… | Then |
+| --- | --- |
+| one fixed screen (home, contact) | a **page** with its own template |
+| many items sharing a form (news, events, references) | a **collection** with a blueprint and an entry template |
+| site-wide values (footer, contact data) | **globals** |
+| a repeated part inside several screens (card, teaser, nav item) | a **component** in `site/components/`, rendered with `component()` |
+
+The board should show the state an editor can reach. A screen whose text is
+outlined, or a card drawn four times instead of once as a component, is a board
+that will produce a site nobody can update.
