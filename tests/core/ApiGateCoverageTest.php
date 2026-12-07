@@ -1,0 +1,655 @@
+<?php
+
+declare(strict_types=1);
+
+namespace gestalt\tests\core;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * The API gate as a test, not a convention — QUALITY-04.
+ *
+ * Why this file exists: the no-rewrite deploy rule (AGENTS.md § Deployment
+ * target) makes the endpoint FILE the unit of routing, and with it the unit of
+ * guarding — every PHP file under `api/` carries its own bootstrap/auth/CSRF block.
+ * That block has always been convention: PILLAR-07 moved domain logic out of
+ * `api/` and explicitly left the gates in place ("each keeps its path, auth
+ * check and CSRF validation untouched"), and nothing in the suite would notice
+ * a future endpoint that forgot one. Measured 2026-12-07 on `main` @ `2f3e93fe`
+ * by the scanner below: 81 endpoint files, 48 of them mutating, every
+ * mutating one calling a `Csrf::` gate, and the only four without an
+ * `Auth::require*` gate being the intended public entry points. That is a
+ * measurement of today's discipline; this test is the gate.
+ *
+ * Three rules:
+ *   1. Every endpoint loads `api/bootstrap.php` — the file's session start and
+ *      class aliases. An endpoint that loads some other path has no gate at
+ *      all, however many `Auth::` calls it spells correctly. This rule found a
+ *      live defect the same day it was written: `api/update/schedule.php`
+ *      required `__DIR__ . '/../../bootstrap.php'`, i.e. `<root>/bootstrap.php`,
+ *      a file that exists in no checkout (`git ls-files bootstrap.php` is
+ *      empty). Measured on the dev host: `GET /api/update/schedule.php` answered
+ *      **200** carrying a PHP Warning and a Fatal error, while its sibling
+ *      `/api/update/info.php` answered 401 with proper JSON. Fixed in this
+ *      branch; the rule is what keeps it fixed.
+ *   2. Every endpoint calls an auth gate (`Auth::require`, `Auth::requirePermission`,
+ *      `Auth::requireRole`) unless it is on `PUBLIC_ENDPOINTS`.
+ *   3. Every mutating endpoint calls a CSRF gate (`Csrf::require`,
+ *      `Csrf::validateRequest`) unless it is on `CSRF_EXEMPT`.
+ *
+ * Allow-lists (the `CoreBoundaryTest` machinery, deliberately the same shape):
+ * an entry names why it is exempt and when the exemption expires — `permanent`
+ * for a designed public entry point, otherwise a board row whose file must
+ * exist. The list may only SHRINK: a violation outside it fails, and an entry
+ * that no longer matches a measured violation fails too, so "temporarily"
+ * cannot become permanent. A fifth public endpoint therefore fails the run.
+ *
+ * Scanner limits, named so they are decisions and not surprises:
+ *   - Classification is per FILE. An endpoint that mutates without ever naming
+ *     a write method is invisible to rule 3 — `api/update/schedule.php` is the
+ *     measured instance (it reads `php://input` and calls `Csrf::require()`
+ *     only on the apply branch). It is declared in
+ *     `DECLARED_CLASSIFICATION_GAP`, and rule 2 still covers it: every one of
+ *     the 81 files, mutating or not, must carry an auth gate.
+ *   - Reading the request body is not mutation: four read endpoints
+ *     (`api/entries/show.php` and friends) fall back to `$request->post()` for
+ *     a GET parameter and correctly carry no CSRF gate. A body-read signal
+ *     would classify them as writers and buy false reds, not safety.
+ *   - Gate method names are matched by text after `::`, because `require` is a
+ *     reserved word and tokenizes as `T_REQUIRE`, not `T_STRING` — a scanner
+ *     that only accepted `T_STRING` would have reported this whole tree as
+ *     ungated. `testTheScannerSeesAGateMethodNameThatIsAKeyword` pins it.
+ *   - `use gestalt\Auth as A;` aliases are followed, so a rename cannot move an
+ *     endpoint out of the scan. Group-use (`use a\{B, C};`) does not occur in
+ *     this tree and is not parsed.
+ *   - This catches OMISSION, not a wrong permission string:
+ *     `Auth::requirePermission('page.edit')` is never checked against a role
+ *     matrix here — that stays review work (board note).
+ */
+final class ApiGateCoverageTest extends TestCase
+{
+    private const BOOTSTRAP = 'api/bootstrap.php';
+
+    /** Methods that constitute an auth gate. */
+    private const AUTH_GATE_METHODS = ['require', 'requirePermission', 'requireRole'];
+
+    /** Methods that constitute a CSRF gate. */
+    private const CSRF_GATE_METHODS = ['require', 'validateRequest'];
+
+    /** A file naming one of these is classified as mutating. */
+    private const WRITE_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'];
+
+    /**
+     * Endpoints with no auth gate, each naming why it is public.
+     * Shape: '<file>' => ['expires' => 'permanent' | '<board row id>', 'why' => string].
+     *
+     * @var array<string, array{expires: string, why: string}>
+     */
+    private const PUBLIC_ENDPOINTS = [
+        'api/login.php' => [
+            'expires' => 'permanent',
+            'why' => 'the login form is how a user reaches the panel — gating it on auth is impossible.'
+                . ' It carries its own Csrf::require() and a rate limit.',
+        ],
+        'api/logout.php' => [
+            'expires' => 'permanent',
+            'why' => 'ending a session must work for any session state; it validates the CSRF token'
+                . ' through Csrf::validateRequest() and is idempotent.',
+        ],
+        'api/csrf-token.php' => [
+            'expires' => 'permanent',
+            'why' => 'hands out the CSRF token the login form needs before a user is authenticated.'
+                . ' It is the only file allowed to be public and to carry a token.',
+        ],
+        self::BOOTSTRAP => [
+            'expires' => 'permanent',
+            'why' => 'not a route: the include every endpoint loads (session start, class aliases, the'
+                . ' pending-password-change block). It guards nothing itself; rule 1 pins that it is loaded.',
+        ],
+    ];
+
+    /**
+     * Mutating files with no CSRF gate, each naming why it is exempt.
+     *
+     * @var array<string, array{expires: string, why: string}>
+     */
+    private const CSRF_EXEMPT = [
+        self::BOOTSTRAP => [
+            'expires' => 'permanent',
+            'why' => 'names every HTTP verb in its pending-password-change block but performs no state'
+                . ' change of its own; its callers carry the gate.',
+        ],
+    ];
+
+    /**
+     * The per-file classification gap, declared rather than discovered later:
+     * these files are NOT classified mutating, and each carries its gate some
+     * other way. The test asserts the measured state — when the file changes
+     * shape, this entry goes stale and fails, which is the point.
+     *
+     * @var array<string, array{why: string}>
+     */
+    private const DECLARED_CLASSIFICATION_GAP = [
+        'api/update/schedule.php' => [
+            'why' => 'a cron endpoint that never compares the request method: it reads php://input and'
+                . ' calls Csrf::require() only on the apply branch. Rule 2 still requires its auth gate.',
+        ],
+    ];
+
+    // ==================================================================
+    // Infrastructure
+    // ==================================================================
+
+    private static function repoRoot(): string
+    {
+        return dirname(__DIR__, 2);
+    }
+
+    /**
+     * Every tracked PHP file under api/, exactly as CI sees them.
+     *
+     * @return list<string> repo-relative paths
+     */
+    private static function endpointFiles(): array
+    {
+        $out = [];
+        $exit = 0;
+        exec(
+            'git -C ' . escapeshellarg(self::repoRoot()) . ' ls-files -- '
+                . escapeshellarg(self::BOOTSTRAP) . ' '
+                . escapeshellarg('api/*') . ' 2>/dev/null',
+            $out,
+            $exit
+        );
+        if ($exit !== 0) {
+            self::fail('git cannot list tracked PHP files under api/');
+        }
+
+        $files = array_values(array_filter(
+            array_map('trim', $out),
+            static fn (string $p): bool => str_ends_with($p, '.php')
+        ));
+        sort($files);
+
+        return $files;
+    }
+
+    /**
+     * Read one tracked endpoint file.
+     *
+     * @return array<string, mixed> the scan result of its source
+     */
+    private static function scanFile(string $file): array
+    {
+        $path = self::repoRoot() . '/' . $file;
+        if (!is_file($path)) {
+            self::fail($file . ' is tracked but missing from the working tree');
+        }
+
+        $flags = self::scanSource((string)file_get_contents($path));
+        $flags['asks'] = self::bootstrapTargets($file, (string)file_get_contents($path));
+
+        return $flags;
+    }
+
+    /**
+     * The gate scan, extracted so it can be driven with synthetic sources:
+     * a green run over the real tree proves nothing about the scanner.
+     *
+     * @return array{auth: list<string>, csrf: list<string>, write: bool}
+     */
+    private static function scanSource(string $source): array
+    {
+        $authNames = self::classNames($source, 'Auth');
+        $csrfNames = self::classNames($source, 'Csrf');
+
+        $tokens = self::meaningfulTokens($source);
+        $auth = [];
+        $csrf = [];
+        $write = false;
+        $n = count($tokens);
+
+        for ($i = 0; $i + 2 < $n; $i++) {
+            [$classId, $classText] = $tokens[$i];
+            if (!in_array($classId, [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED], true)) {
+                continue;
+            }
+            if ($tokens[$i + 1][0] !== T_DOUBLE_COLON) {
+                continue;
+            }
+            $member = $tokens[$i + 2][1];
+            $short = self::lastSegment($classText);
+
+            if (in_array($short, $authNames, true) && !in_array($member, $auth, true)) {
+                $auth[] = $member;
+            } elseif (in_array($short, $csrfNames, true) && !in_array($member, $csrf, true)) {
+                $csrf[] = $member;
+            }
+        }
+
+        foreach ($tokens as [$id, $text]) {
+            if ($id === T_CONSTANT_ENCAPSED_STRING
+                && in_array(trim($text, "'\""), self::WRITE_METHODS, true)) {
+                $write = true;
+                break;
+            }
+        }
+
+        return ['auth' => $auth, 'csrf' => $csrf, 'write' => $write];
+    }
+
+    /**
+     * `Auth` plus every `use … as <alias>` name that stands for it.
+     *
+     * @return list<string>
+     */
+    private static function classNames(string $source, string $class): array
+    {
+        $names = [$class];
+        if (preg_match_all(
+            '/\buse\s+(?:\\\\?\w+\\\\)*' . $class . '\s+as\s+([A-Za-z_]\w*)\s*;/i',
+            $source,
+            $m
+        )) {
+            foreach ($m[1] as $alias) {
+                if (!in_array($alias, $names, true)) {
+                    $names[] = $alias;
+                }
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * Tokens without whitespace and comments — the level a rename or a moved
+     * comment cannot sneak past.
+     *
+     * @return list<array{0: int, 1: string}>
+     */
+    private static function meaningfulTokens(string $source): array
+    {
+        $skip = [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT];
+        $out = [];
+        foreach (token_get_all($source) as $t) {
+            if (is_array($t)) {
+                if (in_array($t[0], $skip, true)) {
+                    continue;
+                }
+                $out[] = [$t[0], $t[1]];
+            } else {
+                $out[] = [0, $t];
+            }
+        }
+
+        return $out;
+    }
+
+    private static function lastSegment(string $name): string
+    {
+        $parts = explode('\\', $name);
+
+        return (string)end($parts);
+    }
+
+    /**
+     * What a file asks to include through `__DIR__`, resolved to repo-relative
+     * paths WITHOUT touching the disk — a wrong path must be reportable even
+     * though nothing exists at it.
+     *
+     * @return list<string>
+     */
+    private static function bootstrapTargets(string $file, string $source): array
+    {
+        $dir = dirname($file) === '.' ? '' : dirname($file);
+        $targets = [];
+        if (preg_match_all("/__DIR__\s*\.\s*(['\"])([^'\"]*)\\1/", $source, $m)) {
+            foreach ($m[2] as $part) {
+                $targets[] = self::normalizePath($dir . '/' . ltrim($part, '/'));
+            }
+        }
+
+        return array_values(array_unique($targets));
+    }
+
+    private static function normalizePath(string $path): string
+    {
+        $out = [];
+        foreach (explode('/', $path) as $segment) {
+            if ($segment === '' || $segment === '.') {
+                continue;
+            }
+            if ($segment === '..') {
+                array_pop($out);
+                continue;
+            }
+            $out[] = $segment;
+        }
+
+        return implode('/', $out);
+    }
+
+    // ==================================================================
+    // Violation measurement + allow-list diff
+    // ==================================================================
+
+    /** @return list<string> */
+    private static function measureBootstrapGaps(): array
+    {
+        $gaps = [];
+        foreach (self::endpointFiles() as $file) {
+            if ($file === self::BOOTSTRAP) {
+                continue;
+            }
+            $asks = self::scanFile($file)['asks'];
+            if (!in_array(self::BOOTSTRAP, $asks, true)) {
+                $gaps[] = $file . ' loads ' . (self::describeAsks($asks)) . ', not api/bootstrap.php';
+            }
+        }
+        sort($gaps);
+
+        return $gaps;
+    }
+
+    private static function describeAsks(array $asks): string
+    {
+        return $asks === [] ? 'no __DIR__ include at all' : implode(' or ', $asks);
+    }
+
+    /** @return list<string> */
+    private static function measureAuthGaps(): array
+    {
+        $gaps = [];
+        foreach (self::endpointFiles() as $file) {
+            $auth = self::scanFile($file)['auth'];
+            $gated = array_intersect($auth, self::AUTH_GATE_METHODS);
+            if ($gated === []) {
+                $gaps[] = $file . ' has no Auth::require* gate (calls: '
+                    . ($auth === [] ? 'none' : implode(', ', $auth)) . ')';
+            }
+        }
+        sort($gaps);
+
+        return $gaps;
+    }
+
+    /** @return list<string> */
+    private static function measureCsrfGaps(): array
+    {
+        $gaps = [];
+        foreach (self::endpointFiles() as $file) {
+            $flags = self::scanFile($file);
+            $csrf = array_intersect($flags['csrf'], self::CSRF_GATE_METHODS);
+            if ($flags['write'] && $csrf === []) {
+                $gaps[] = $file . ' names a write method but has no Csrf:: gate (calls: '
+                    . ($flags['csrf'] === [] ? 'none' : implode(', ', $flags['csrf'])) . ')';
+            }
+        }
+        sort($gaps);
+
+        return $gaps;
+    }
+
+    /**
+     * @param list<string> $measured
+     * @param array<string, mixed> $allowed keyed by file, the first word of a violation
+     * @return array{unknown: list<string>, stale: list<string>}
+     */
+    private static function diffViolations(array $measured, array $allowed): array
+    {
+        $unknown = array_values(array_filter(
+            $measured,
+            static fn (string $v): bool => !isset($allowed[self::fileOf($v)])
+        ));
+        $stale = array_values(array_filter(
+            array_keys($allowed),
+            static fn (string $file): bool => !in_array($file, array_map([self::class, 'fileOf'], $measured), true)
+        ));
+        sort($unknown);
+        sort($stale);
+
+        return ['unknown' => $unknown, 'stale' => $stale];
+    }
+
+    /** A violation string is '<file> <what is missing>' — the file is its key. */
+    private static function fileOf(string $violation): string
+    {
+        return explode(' ', $violation, 2)[0];
+    }
+
+    /** @return array<string, array{expires: string, why: string}> */
+    private static function allowList(string $rule): array
+    {
+        return $rule === 'auth' ? self::PUBLIC_ENDPOINTS : self::CSRF_EXEMPT;
+    }
+
+    // ==================================================================
+    // Tests — the three rules
+    // ==================================================================
+
+    public function testEveryEndpointLoadsTheApiBootstrap(): void
+    {
+        $this->assertSame(
+            [],
+            self::measureBootstrapGaps(),
+            "an endpoint file includes something other than api/bootstrap.php — the bootstrap is where\n"
+                . "the session starts and the class aliases come from, so an endpoint that loads the wrong\n"
+                . "path has no gate no matter how it spells Auth:: and Csrf::. No allow-list: there is no\n"
+                . "legitimate endpoint that does not load it."
+        );
+    }
+
+    public function testEveryEndpointCarriesAnAuthGateOrIsAPublicEntryPoint(): void
+    {
+        $diff = self::diffViolations(self::measureAuthGaps(), self::PUBLIC_ENDPOINTS);
+
+        $this->assertSame(
+            [],
+            $diff['unknown'],
+            "endpoints without an Auth::require* gate and outside PUBLIC_ENDPOINTS — a fifth public\n"
+                . "endpoint is a decision, not a side effect of writing a route:\n  "
+                . implode("\n  ", $diff['unknown'])
+        );
+    }
+
+    public function testEveryMutatingEndpointCarriesACsrfGate(): void
+    {
+        $diff = self::diffViolations(self::measureCsrfGaps(), self::CSRF_EXEMPT);
+
+        $this->assertSame(
+            [],
+            $diff['unknown'],
+            "mutating endpoints without a Csrf:: gate and outside CSRF_EXEMPT — every api/ file is the\n"
+                . "unit of routing, so it is also the unit that must refuse a cross-site request:\n  "
+                . implode("\n  ", $diff['unknown'])
+        );
+    }
+
+    // ==================================================================
+    // Tests — the scanner itself
+    // ==================================================================
+
+    public function testTheScannerSeesAGateMethodNameThatIsAKeyword(): void
+    {
+        // `require` is a reserved word: PHP tokenizes Csrf::require() as
+        // T_REQUIRE, not T_STRING. A scanner matching T_STRING members only
+        // would report this whole tree as ungated — a false CLEAN is worse than
+        // a false red, so the trap is pinned here and not in a comment.
+        $flags = self::scanSource("<?php\nAuth::require();\nCsrf::require();\nif (\$r->method() === 'POST') {}\n");
+
+        $this->assertSame(['require'], $flags['auth'], 'Auth::require() was not seen — reserved-word token');
+        $this->assertSame(['require'], $flags['csrf'], 'Csrf::require() was not seen — reserved-word token');
+        $this->assertTrue($flags['write'], "'POST' literal did not classify the file as mutating");
+    }
+
+    /** @return array<string, array{0: string, 1: list<string>}> */
+    public static function gateSpellings(): array
+    {
+        return [
+            'permission gate' => ["<?php\nAuth::requirePermission('entry.edit');\n", ['requirePermission']],
+            'fully qualified' => ["<?php\n\\gestalt\\Auth::requireRole('admin');\n", ['requireRole']],
+            'use alias' => ["<?php\nuse gestalt\\Auth as A;\nA::require();\n", ['require']],
+            'not a gate' => ["<?php\nAuth::user();\n", ['user']],
+        ];
+    }
+
+    /** @param list<string> $expected */
+    #[DataProvider('gateSpellings')]
+    public function testTheScannerRecordsTheAuthCallAcrossSpellings(string $source, array $expected): void
+    {
+        $this->assertSame(
+            $expected,
+            self::scanSource($source)['auth'],
+            'the scanner mis-read the auth call in this spelling: ' . trim(str_replace("\n", ' ', $source)),
+        );
+    }
+
+    public function testTheBootstrapRuleResolvesTheSpellingNotTheString(): void
+    {
+        // api/ files include the bootstrap three different ways (measured
+        // 2026-12-07): '/bootstrap.php', '/../bootstrap.php' and
+        // '/../api/bootstrap.php'. All three resolve to the same file and all
+        // three must pass; the rule is about the target, not the wording.
+        $asks = self::bootstrapTargets('api/nested/deep/show.php', "<?php\nrequire_once __DIR__ . '/../bootstrap.php';\n");
+        $this->assertSame(['api/nested/bootstrap.php'], $asks, 'a ../../-deep file asks for its parent directory');
+
+        $asks = self::bootstrapTargets('api/show.php', "<?php\nrequire_once __DIR__ . '/bootstrap.php';\n");
+        $this->assertSame(['api/bootstrap.php'], $asks);
+
+        $asks = self::bootstrapTargets('api/update/schedule.php', "<?php\nrequire_once __DIR__ . '/../../bootstrap.php';\n");
+        $this->assertSame(['bootstrap.php'], $asks, 'the two-level path must surface as the root, not silently match');
+    }
+
+    public function testTheMutatingSetIsNotVacuous(): void
+    {
+        // A scanner that classified nothing would pass rule 3 for free. The
+        // count and a named member keep the rule honest.
+        $mutating = [];
+        foreach (self::endpointFiles() as $file) {
+            if (self::scanFile($file)['write']) {
+                $mutating[] = $file;
+            }
+        }
+
+        $this->assertContains('api/collections/create.php', $mutating, 'a known mutating endpoint is not classified');
+        $this->assertGreaterThanOrEqual(40, count($mutating), 'fewer than 40 mutating endpoints — the scanner broke');
+    }
+
+    public function testTheDeclaredClassificationGapIsStillTheMeasuredOne(): void
+    {
+        foreach (self::DECLARED_CLASSIFICATION_GAP as $file => $entry) {
+            $this->assertNotSame('', $entry['why'], $file . ' declares no reason for the gap');
+            $flags = self::scanFile($file);
+            $this->assertFalse($flags['write'], $file . ' is now classified mutating — the declared gap entry must go');
+            $this->assertNotEmpty(
+                array_intersect($flags['csrf'], self::CSRF_GATE_METHODS),
+                $file . ' no longer carries a Csrf gate at all — the declared gap was about a conditional one'
+            );
+        }
+    }
+
+    // ==================================================================
+    // Tests — the allow-list machinery
+    // ==================================================================
+
+    public function testTheAllowListsCarryNoFixedEntry(): void
+    {
+        foreach (['auth' => self::PUBLIC_ENDPOINTS, 'csrf' => self::CSRF_EXEMPT] as $rule => $list) {
+            $measured = $rule === 'auth' ? self::measureAuthGaps() : self::measureCsrfGaps();
+            $diff = self::diffViolations($measured, $list);
+            $this->assertSame(
+                [],
+                $diff['stale'],
+                "allow-list entries for a file that is no longer violating the {$rule} rule — the exemption\n"
+                    . 'expired and nobody noticed, which is how "temporary" becomes permanent:\n  '
+                    . implode("\n  ", $diff['stale'])
+            );
+        }
+    }
+
+    public function testAllowListEntriesNameTheirReasonAndExpiry(): void
+    {
+        foreach (['auth' => self::PUBLIC_ENDPOINTS, 'csrf' => self::CSRF_EXEMPT] as $rule => $list) {
+            foreach ($list as $file => $entry) {
+                $this->assertArrayHasKey('why', $entry, "{$rule} allow-list['{$file}'] must say why");
+                $this->assertNotSame('', $entry['why'], "{$rule} allow-list['{$file}'] carries an empty reason");
+                $this->assertArrayHasKey('expires', $entry, "{$rule} allow-list['{$file}'] must state its expiry");
+
+                if ($entry['expires'] === 'permanent') {
+                    continue;
+                }
+                $taskFiles = glob(self::repoRoot() . '/.agents/tasks/*/' . $entry['expires'] . '*.md') ?: [];
+                $this->assertNotSame(
+                    [],
+                    $taskFiles,
+                    "{$rule} allow-list['{$file}'] names expiry '{$entry['expires']}', but no board row\n"
+                        . '.agents/tasks/*/' . $entry['expires']
+                        . "*.md exists — the expiry is a fiction"
+                );
+            }
+        }
+    }
+
+    public function testTheAllowListDiffBitesInBothDirections(): void
+    {
+        // Both lists are measured non-empty, but the machinery is proven with
+        // synthetic data so a green run never rests on the real tree alone.
+        $allowed = ['api/known.php' => ['expires' => 'permanent', 'why' => 'synthetic']];
+        $diff = self::diffViolations(
+            ['api/known.php has no Auth::require* gate (calls: none)', 'api/new.php has no Auth::require* gate (calls: none)'],
+            $allowed
+        );
+        $this->assertSame(
+            ['api/new.php has no Auth::require* gate (calls: none)'],
+            $diff['unknown'],
+            'a violation outside the allow-list slipped through the diff'
+        );
+
+        $diff = self::diffViolations([], $allowed);
+        $this->assertSame(
+            ['api/known.php'],
+            $diff['stale'],
+            'an allow-list entry with no matching violation was not reported as stale'
+        );
+    }
+
+    public function testADeliberateOmissionFailsTheGateNamingItsFile(): void
+    {
+        // The board's DoD, proven in the scanner: take a real mutating endpoint,
+        // drop its Csrf::require() line, and the violation must name the file.
+        $file = 'api/collections/update.php';
+        $path = self::repoRoot() . '/' . $file;
+        $source = (string)file_get_contents($path);
+        $stripped = preg_replace('/^\s*Csrf::require\(\);\s*$\n/m', '', $source, 1);
+        $this->assertNotSame($source, $stripped, $file . ' no longer carries a bare Csrf::require() line');
+
+        $flags = self::scanSource($stripped);
+        $violations = self::csrfViolationsFor($file, $flags);
+        $this->assertSame(
+            [$file . ' names a write method but has no Csrf:: gate (calls: none)'],
+            $violations,
+            'removing the CSRF gate did not produce a violation naming ' . $file
+        );
+    }
+
+    /**
+     * The CSRF violation key for one scanned file, extracted for the omission
+     * proof (the measured set is built by `measureCsrfGaps`).
+     *
+     * @param array{auth: list<string>, csrf: list<string>, write: bool} $flags
+     * @return list<string>
+     */
+    private static function csrfViolationsFor(string $file, array $flags): array
+    {
+        if ($file === self::BOOTSTRAP) {
+            return [];
+        }
+        if (!$flags['write'] || array_intersect($flags['csrf'], self::CSRF_GATE_METHODS) !== []) {
+            return [];
+        }
+
+        return [$file . ' names a write method but has no Csrf:: gate (calls: '
+            . ($flags['csrf'] === [] ? 'none' : implode(', ', $flags['csrf'])) . ')'];
+    }
+}
