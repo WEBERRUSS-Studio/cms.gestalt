@@ -429,11 +429,17 @@ class HtaccessSyntaxTest extends TestCase
                 && str_contains($line, '\\.git')
         ));
 
-        $this->assertNotSame([], $rules, '.htaccess must carry a rule for the .git directory');
-        $this->assertMatchesRegularExpression(
-            '/^RewriteRule \^\\\\\.git\/\s+-\s+\[F(,L)?\]$/',
-            $rules[0],
-            'the .git rule must forbid the request (F) rather than route it to the front controller'
+        $this->assertNotSame([], $rules, '.htaccess must carry a rule for .git');
+        // Literal, as every rule expectation in this file is: the shape is the
+        // finding. `^\.git/` demanded a slash a git worktree pointer does not
+        // have, and that pointer answered 200 twice on this machine — ./github/.git
+        // (66 B) and a task worktree's /.git (89 B), each printing an absolute
+        // installation path. One rule, boundary on both sides, still [F].
+        $this->assertSame(
+            ['RewriteRule (^|/)\.git(/|$) - [F,L]'],
+            $rules,
+            'the .git rule must forbid the request (F) rather than route it, and it '
+            . 'must cover .git as a FILE (no trailing slash) at any depth'
         );
 
         // The nginx reference already denies dot paths; the two files must not disagree.
@@ -591,13 +597,22 @@ class HtaccessSyntaxTest extends TestCase
      */
     private const PROTECTED_DIRS = [
         'content/' => 'RewriteRule ^content/ - [F,L]',
-        '.git/' => 'RewriteRule ^\.git/ - [F,L]',
+        // Not `^\.git/`: a git worktree pointer is a FILE named `.git` with no
+        // trailing slash, and the slash-carrying rule answered 200 for it twice —
+        // ./github/.git (66 B) and every task worktree's /.git (89 B), each
+        // printing an absolute installation path. The rule must match the path
+        // with or without the slash, at any depth this file governs.
+        '.git' => 'RewriteRule (^|/)\.git(/|$) - [F,L]',
         '.cache/' => 'RewriteRule ^\.cache/ - [F,L]',
         '.logs/' => 'RewriteRule ^\.logs/ - [F,L]',
         '.backups/' => 'RewriteRule ^\.backups/ - [F,L]',
         'vendor/' => 'RewriteRule ^vendor/ - [F,L]',
         'node_modules/' => 'RewriteRule ^node_modules/ - [F,L]',
         'tests/' => 'RewriteRule ^tests/ - [F,L]',
+        // bin/publish-github.sh attaches the published branch as a generated
+        // worktree at ./github — a second, complete copy of the application
+        // inside the served root. See the block in .htaccess.
+        'github/' => 'RewriteRule ^github/ - [F,L]',
     ];
 
     public function testEveryProtectedDirectoryIsRefusedByApache(): void
@@ -632,7 +647,7 @@ class HtaccessSyntaxTest extends TestCase
 
         // Each of these blocks is written on one line, so one line must carry
         // both the location and the refusal.
-        foreach (['content/', 'site/', 'tests/', 'vendor/', 'node_modules/'] as $path) {
+        foreach (['content/', 'site/', 'tests/', 'vendor/', 'node_modules/', 'github/'] as $path) {
             $this->assertMatchesRegularExpression(
                 '/^\s*location\s+\^~\s+\/' . preg_quote($path, '/') . '.*deny all.*$/m',
                 $nginx,
@@ -666,5 +681,48 @@ class HtaccessSyntaxTest extends TestCase
 
         $this->assertStringContainsString('/site/config.php', $source, 'the check must probe the config');
         $this->assertStringContainsString('/.env', $source, 'the check must probe the environment file');
+    }
+
+    /**
+     * The deny set is anchored at the served root, so a nested copy of the
+     * application is a hole in it — measured, not theorised.
+     *
+     * bin/publish-github.sh attaches the published branch as a worktree at
+     * ./github (a generated folder to look at, never a place to work). Measured
+     * 2026-12-07 on the dev stack with that folder present, before this test
+     * existed:
+     *
+     *   GET /github/index.php   200  8 156 B   a second, stale CMS instance
+     *   GET /github/panel/      200 11 702 B   a second admin panel
+     *   GET /github/.git         200     66 B   "gitdir: /home/docker/pi.dev/www/
+     *                                           cms.gestalt/.git/worktrees/github"
+     *
+     * while /content/pages answered 403 at the same depth. The dot-path rule is
+     * `^\.git/` — with a slash — so the worktree pointer file, which carries no
+     * slash, fell through it and printed an absolute installation path.
+     *
+     * `^github/` covers the pointer as well, being a directory prefix. The
+     * runnable check has to probe the shape that actually broke: a dot file at
+     * depth, not only a dot directory.
+     */
+    public function testANestedCopyOfTheApplicationIsRefusedToo(): void
+    {
+        $htaccess = (string) file_get_contents(dirname(__DIR__, 2) . '/.htaccess');
+        $this->assertStringContainsString(
+            'RewriteRule ^github/ - [F,L]',
+            $htaccess,
+            'the generated published mirror must not be a URL surface'
+        );
+
+        $source = (string) file_get_contents(dirname(__DIR__, 2) . '/bin/check-public-paths.sh');
+        // The pointer shape at both levels it exists on this machine: the mirror
+        // in the app root and a task worktree one directory deeper.
+        foreach (['/.git', '/github/', '/github/.git', '/github/panel/'] as $path) {
+            $this->assertStringContainsString(
+                '"' . $path . '"',
+                $source,
+                'the runnable check must probe the nested-copy shape: ' . $path
+            );
+        }
     }
 }
