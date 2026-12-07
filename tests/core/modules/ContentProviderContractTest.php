@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace gestalt\tests\core\modules;
 
+use gestalt\ContentDomainProvider;
 use gestalt\ContentProvider;
 use gestalt\ModuleRegistry;
 use gestalt\Page;
@@ -29,7 +30,13 @@ use gestalt\tests\TestCase;
  *  - a declaration that is not an existing class refuses the MODULE at
  *    discovery (the established channel — a refusal is never silent);
  *  - a declaration whose class exists but does not implement the interface
- *    resolves to null (logged, never a fatal in the request path).
+ *    resolves to null (logged, never a fatal in the request path);
+ *  - a SECOND module declaring a provider is refused at discovery — the site
+ *    has one content provider, the first claimant keeps it, exactly like a
+ *    collection name (review 2026-12-07: without the refusal, any module whose
+ *    directory sorts before `content` silently re-points every content route);
+ *  - a module tree without ANY provider declaration is logged, not silent
+ *    (the router would answer every content route with nothing).
  */
 final class ContentProviderContractTest extends TestCase
 {
@@ -130,6 +137,65 @@ final class ContentProviderContractTest extends TestCase
         $this->assertNotEmpty($registry->refused(), 'a broken provider declaration refuses the module — never silent');
     }
 
+    public function testSecondContentProviderDeclarationIsRefusedAtDiscovery(): void
+    {
+        $modulesDir = $this->fixtureDir('two-providers');
+        mkdir($modulesDir . '/aaa-first', 0777, true);
+        mkdir($modulesDir . '/zzz-second', 0777, true);
+        $this->writeFixtureManifest($modulesDir . '/aaa-first', 'First Provider', 'aaa-first', ContentDomainProvider::class);
+        $this->writeFixtureManifest($modulesDir . '/zzz-second', 'Second Provider', 'zzz-second', ContentDomainProvider::class);
+
+        $registry = new ModuleRegistry($modulesDir);
+        $messages = implode("\n", array_map(
+            static fn (array $refusal): string => implode(' ', $refusal['errors']),
+            $registry->refused()
+        ));
+
+        $this->assertNotNull($registry->get('aaa-first'), 'the first claimant is accepted');
+        $this->assertNull(
+            $registry->get('zzz-second'),
+            'a second module cannot claim the site-wide content provider — the first keeps it, the way a collection name does'
+        );
+        $this->assertMatchesRegularExpression(
+            '/content provider/i',
+            $messages,
+            'the refusal is recorded, never silent — the class header promises exactly that'
+        );
+    }
+
+    public function testModuleTreeWithoutAnyProviderDeclarationIsLogged(): void
+    {
+        $modulesDir = $this->fixtureDir('no-provider-declaration');
+        mkdir($modulesDir . '/quiet', 0777, true);
+        file_put_contents($modulesDir . '/quiet/module.json', json_encode([
+            'name' => 'Quiet Module',
+            'slug' => 'quiet',
+            'version' => '1.0.0',
+            'license' => 'MIT',
+            'description' => 'Test fixture: a module that declares no content provider.',
+        ]));
+
+        $logDir = sys_get_temp_dir() . '/gestalt-provider-log-' . $this->run;
+        mkdir($logDir, 0755, true);
+        TestableProviderLog::pointAt($logDir);
+
+        try {
+            $registry = new ModuleRegistry($modulesDir);
+            $this->assertNull($registry->contentProvider());
+
+            $logFile = $logDir . '/' . date('Y-m') . '.log';
+            $this->assertFileExists(
+                $logFile,
+                'a module tree with no content provider is written down — every content route would otherwise answer with nothing'
+            );
+            $this->assertMatchesRegularExpression('/content provider/i', (string) file_get_contents($logFile));
+        } finally {
+            TestableProviderLog::pointAt(null);
+            @unlink($logDir . '/' . date('Y-m') . '.log');
+            @rmdir($logDir);
+        }
+    }
+
     public function testProviderClassThatDoesNotImplementTheInterfaceResolvesToNull(): void
     {
         $modulesDir = $this->fixtureDir('wrong-iface');
@@ -173,4 +239,17 @@ final class ContentProviderContractTest extends TestCase
  */
 class NotAContentProvider
 {
+}
+
+/**
+ * Redirects Log's writes into a scratch directory for one test (the pattern
+ * tests/core/log/LogWriteTest.php established) so a refusal can be proven
+ * written, not merely claimed.
+ */
+class TestableProviderLog extends \gestalt\Log
+{
+    public static function pointAt(?string $dir): void
+    {
+        self::$logDir = $dir;
+    }
 }
