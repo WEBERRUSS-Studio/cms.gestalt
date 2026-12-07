@@ -109,7 +109,7 @@ class ActivityFeed
      *
      * Older and hand-edited revision files do not have to carry every key —
      * the folder names are the fallback slug and collection. Split out of
-     * collectRevisions() for the 50-line rule (.agents/rules/php.md), which
+     * collectRevisions() for the 50-line rule (AGENTS.md:383), which
      * tests/core/CodeLengthRuleTest.php now enforces; behavior is pinned by
      * tests/modules/content/ActivityFeedRevisionsTest.php.
      *
