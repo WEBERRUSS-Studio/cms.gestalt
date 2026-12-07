@@ -152,3 +152,67 @@ with what each option costs:
 - [x] `CoreBoundaryTest::KNOWN_VIOLATIONS` empty — the boundary test green with an empty allow-list is the row's exit artefact (an empty list is a valid measured state; the shape test stays assertion-free-proof via the synthetic-data test). — Empty since Group C; boundary test green (13 tests, 21 assertions).
 - [x] PILLAR-04's row closes: its remaining DoD clause (the wiring decoupling) is discharged here. — Closed in the same records commit (PILLAR-04 status line updated).
 - [x] No URL changed — proven by the unmodified Playwright suite; `bin/check-public-paths.sh` exit 0 on the worktree route. — No spec touched by this branch (CI runs Playwright on the PR head); worktree-route smoke 200/200 + `check-public-paths.sh` exit 0 (18 protected paths refused), measured 2026-12-06.
+
+## Post-merge review follow-up (2026-12-07) — branch `fix/pillar-08-review-findings`
+
+A multi-role review of Groups A–C (architecture, security, QA, performance, docs,
+maintainability) found four real defects in what this row shipped, plus two
+pre-existing ones the tightening exposed. All six landed on that branch, each
+red-first, with the measurement in its commit message. Summary and proof:
+
+1. **Provider collision refused.** Discovery checked slug/name/collection
+   collisions but not a second `content-provider` declaration; resolution took
+   the first in `scandir()` order, so a module sorting before `content`
+   silently re-pointed every content route. Now mirrors `claimCollections()`.
+2. **No provider is loud, not silent.** Content routes answered 404 with an
+   empty log; they answer 503 with a named cause and the registry logs one
+   warning. Live probe output and the 404-still-404 smoke check are in the
+   commit. `ModuleRegistry::setInstance()` is the test seam this needed —
+   without it the degradation path had no test, which is why it shipped wrong.
+3. **The contract now constrains.** `object` returns replaced by five Core
+   shape interfaces (`ProviderPage`/`ProviderCollection`/`ProviderEntryList`/
+   `ProviderEntry`/`ProviderGlobalsEntry`); the doc block's "PHP enforces
+   covariance" claim was false at `object` and is now true of what it says.
+   Residual duck-typing (`site()`, `content()`) stated as such.
+4. **Two false documentation claims removed and the behavior made honest**
+   (null-site "graceful" render — the shipped components would fatal; "the
+   listeners log only" while one cleared a package cache key). New boundary
+   rule 2c (`testCoreNamesNoPackageCacheKey`, with a vacuity guard) keeps the
+   cache-key knowledge on the package side. Event logging fixed: a string
+   payload failed and an object logged `{"slug":{}}`.
+5. **Namespace-relative globals (pre-existing, now guarded).** `Entry::date()`'
+   `string|DateTime` fataled (`Return value must be of type gestalt\DateTime|`
+   `string, DateTime returned`); two `catch (Throwable $e)` in `collection.php`
+   never matched. `tests/core/NamespaceRelativeGlobalTypeTest.php` guards the
+   class of mistake — the repository has no static analyser, so the gate is a
+   test.
+6. **The 50-line rule is measured.** 44 over-limit bodies found; `tests/core/`
+   `CodeLengthRuleTest.php` + `tests/baselines/code-length.txt` (ratchet,
+   bites both directions, limit read from AGENTS.md). Also corrects the
+   review's own number: `collectRevisions` measured 49 by brace span, not 53.
+
+Verification: 1 915 / 5 700 / 4 skipped; jest 39/493; Playwright on the
+worktree instance 135 passed / 0 failed / 2 skipped (equals the base commit);
+HTTP smoke on the worktree route 200/200/401/401/404/404.
+
+### Left open by this follow-up (each its own decision or row)
+
+- **Core still owns the page-directory scan.** `core/router.php` scans
+  `CONTENT_DIR`, parses the `NN.slug` convention and caches the listing under
+  `content_directories` — Content model knowledge in Core mechanics. The new
+  rule 2c deliberately does not cover it (half-applying a rule is worse than
+  none); moving the scan behind the provider contract is its own change.
+- **No static analyser is configured.** Two of the six defects are exactly
+  what PHPStan/psalm report mechanically (a wrong type name, an unresolvable
+  catch). The branch added in-suite guards instead; adopting an analyser for
+  `core/` + `modules/` is an owner decision with a real cost (44 baseline
+  entries to triage, CI time) and a real payoff (the whole bug class, not the
+  two instances we happened to find).
+- **The JS rule is unmeasured too**: AGENTS.md:41 says "max 30 lines/function"
+  for `panel/js` and nothing checks it, same failure mode as the PHP rule.
+- **`01-auth.spec.js › logout ends the session` is flaky on both revisions**
+  (branch 4/15 failed, base 1/14 failed, then 8/8 and 8/8 alternately). The
+  suite's own config says a flaky test is a bug; it needs its own fix, and
+  until then a red CI on that spec must not be read as a regression of the
+  change under review.
+
