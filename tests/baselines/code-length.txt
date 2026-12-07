@@ -24,10 +24,17 @@
 #     naming the line to delete — this list may only ever shrink.
 #
 # Listing an entry is not a decision that its length is fine. The rule was
-# prose for the whole life of the repository and nothing measured it; these are
-# the 44 bodies the first measurement found, the largest being
+# prose for the whole life of the repository and nothing measured it; the first
+# measurement found 44 bodies over the limit, the largest being
 # core/update/updater.php::applyUpdate at 228 lines. Work them off one at a
 # time, each in its own change, and delete its line here in the same commit.
+#
+# 43 remain. One was paid off on the branch that introduced the ratchet:
+# core/modules/module-registry.php::contentProvider had been grown from 37 to 52
+# lines by that branch's own change, parked here, and the stale-entry check then
+# reported it as it was meant to — the method was split (instantiateProvider,
+# logNoProvider) and its line deleted. That is the ratchet working against its
+# author, which is the only way this list means anything.
 core/autoloader.php::load 101
 core/extensions/extension-installer.php::extractZip 62
 core/extensions/extension-installer.php::processInstallation 111
@@ -37,7 +44,6 @@ core/extensions/manifest-validator.php::validateBaseFields 93
 core/extensions/manifest-validator.php::validateExtensionManifest 152
 core/extensions/manifest-validator.php::validateUpdateManifest 58
 core/files/file.php::generateThumbnail 116
-core/modules/module-registry.php::contentProvider 51
 core/modules/module-registry.php::tryModule 56
 core/request.php::__construct 117
 core/router.php::routeFrontend 111
