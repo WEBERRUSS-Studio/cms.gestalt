@@ -9,7 +9,8 @@ description: >-
   conventions, the switch contract (deactivated = inert), endpoint gate status,
   the no-code-debt gates, PHPUnit test mirroring, semver + changelog, the
   publishable documentation every extension must carry, and ZIP packaging. Use when
-  creating a new extension, extending an existing one (e.g. image-variants),
+  creating a new extension, extending an existing one (e.g. `extensions/img-alt`,
+  `extensions/password`),
   migrating custom template helpers into a extension, documenting a extension for
   publication in other projects, or reviewing extension code for core/product
   quality.
@@ -23,12 +24,27 @@ enough to run in **other projects without any template change**. Governed by
 learning loop (Decision 0011 — this skill exists so any LLM can take over this
 workflow without repo history).
 
+> **Verified against:** core `2f3e93fe` (main, 2026-12-07) — this skill carried no
+> freshness marker before that date, so the pass that added it is the first re-check
+> on record. Re-checked: `core/extensions/{extension,extension-manager,extension-installer,manifest-validator}.php`;
+> the endpoints `api/extensions/{index,show,upload,activate,deactivate,delete,settings,user-state}.php`;
+> hook names `page.html`, `content.markdown`, `blueprint.field-type.register` in
+> `core/events/hook-names.php`; `extensions/.settings.json` git-ignored; the panel
+> screen `#/extensions` and its ZIP-upload wiring in `panel/js/app.js`; and the three
+> extensions this repository ships (`extensions/hello-world`, `extensions/img-alt`,
+> `extensions/password`). Corrected in the same pass: the exemplars named packages of
+> the private site repository — the public ones are named now, and `updateConfig()`
+> and `useConfigForTests()` were verified to exist in `extensions/password/lib/gate.php`.
+>
+> A skill without this line is to be treated as potentially stale: re-check it against
+> `core/extensions/**` before applying any rule that names an API.
+
 ## When to use
 
 - A new feature should be a extension (Niche: site-specific) or a core feature
   (generic — ask, see `.agents/rules/core-separation.md`).
-- Extending an existing extension (e.g. `image-variants` in the weberruss.studio
-  repo) with new delivery targets, slots, or formats.
+- Extending an existing extension (e.g. `extensions/img-alt` or
+  `extensions/password` in this repository) with new delivery targets, slots, or formats.
 - **Migrating custom template helpers** into a extension: the template code goes
   away, the extension grows the behavior, templates become plain markup.
 - Reviewing extension code before it is offered to the core master.
@@ -58,14 +74,15 @@ follow the core process in `AGENTS.md`.
 ## The switch and the surface — four rules, every one behind a measured defect
 
 These four are not style. Each is the general form of a defect a 2026-10-25
-audit of 11 live extensions measured in the wild (evidence: `weberruss.studio`
-`docs/audits/2026-10-25-extensions.md`). Binding as a standing rule:
+audit of 11 live extensions measured in the wild (the audit report itself lives in
+the private workshop records — `.agents/audits/`, not shipped in this repository;
+the measurements quoted below are quoted from it). Binding as a standing rule:
 `.agents/decisions/0019-every-plugin-is-documented-and-portable.md`.
 
 1. **Deactivated means inert.** The activation state (`extensions/.settings.json`,
    per-install and git-ignored) is the extension's contract, and **only the extension
    may reach its own `lib/`**. Measured defect: 7 templates of a site
-   `require`d `extensions/open-weather/lib/weather.php` and called
+   `require`d a weather extension's `lib/weather.php` and called
    `owm_weather_text()` — with the extension removed from the activation file the
    frontpage still rendered `8°C rain`. The switch was decoration.
    - **How markup gets a extension value without a helper:** the extension serves an
@@ -172,7 +189,8 @@ read it, do not guess hook names.
   panel settings). Project values belong in the per-site layer.
 - **Sanitize every write** through one `updateConfig(array $patch): array`
   gate that validates types/ranges and returns `errors` (see
-  image-variants `Variant::updateConfig` — the pattern to copy).
+  `extensions/password/lib/gate.php` — `updateConfig(array $raw): array` is the
+  pattern to copy, and it is public in this repository).
 - **Read through one `config(): array` accessor** that merges defaults +
   file config and caches; never `json_decode` the file ad hoc in the hot path.
 - New config keys must have a default — existing installs keep working
@@ -197,18 +215,22 @@ read it, do not guess hook names.
    stored either mirrored (uploads: hidden tree, originals untouched) or as
    committed sibling rungs (`<stem>-<w>w.<ext>` for versioned asset dirs).
 
-Reference implementation: `image-variants` (weberruss.studio
-`www/extensions/image-variants/`) — `lib/variant.php` is the house pattern for
-config gate, path containment, variant planning (`plan()` refuses
-upscaling), and idempotent generation.
+Reference implementation in this repository: `extensions/password/` — its
+`lib/gate.php` is the house pattern for the config gate (`updateConfig()`), the
+single accessor, and the test override (`useConfigForTests()`); `extensions/img-alt/`
+is the house pattern for a `content.markdown` filter driven by `config.json`. The
+fullest implementation of the ladder pattern above (path containment, variant
+planning where `plan()` refuses upscaling, idempotent generation, CLI, panel) lives
+in the site repository's own `extensions/` — that package is not shipped here, so
+treat the description as a specification, not as code you can read.
 
 ## Testing (house rules)
 
 - PHPUnit, tests mirror structure: `tests/extensions/<slug>/<Class>Test.php`,
   namespace `gestalt\tests\extensions\<slug>`.
 - **Isolation:** the engine must expose test overrides for every global it
-  touches (image-variants: `useConfigForTests()`,
-  `useUploadsDirForTests()`) — a test must never write into the live tree.
+  touches (`extensions/password/lib/gate.php`: `useConfigForTests()`) — a test
+  must never write into the live tree.
 - Cover: config gate (valid/invalid/patches), path containment (traversal,
   symlinks, escapes), filter idempotency (unchanged returns `null`,
   already-upgraded markup untouched), fallback degradation, CLI commands.
@@ -232,8 +254,8 @@ upscaling), and idempotent generation.
   follow the site repo's branch/PR rules.
 - **The bump is part of the change.** Any change that reaches a extension's
   behavior bumps `extension.json` `version` and adds the changelog line **in the
-  same commit** — measured drift: `image-variants` still at `0.1.0` after 22
-  commits to its directory, `slideshow` `0.1.0` after 14. A version field that
+  same commit** — measured drift: a site extension still at `0.1.0` after 22
+  commits to its directory, another at `0.1.0` after 14. A version field that
   never moves carries no information, and a consuming project cannot tell
   whether it holds the fix.
 
@@ -304,7 +326,7 @@ feature measured only on a provisioned host proves nothing about an install.
 | Extension kind | Home |
 | --- | --- |
 | Generic, product-worthy | **core master** `cms.gestalt` `extensions/` (branch → PR → `main`) |
-| Site-specific (project values, site assets) | **site repo** (e.g. `weberruss.studio/www/extensions/`) |
+| Site-specific (project values, site assets) | **the site repository**, in its own `extensions/` tree |
 
 The core must never reference a specific extension (`.agents/rules/core-separation.md`).
 Site-repo extensions keep core-ready architecture (Decision 0010, law 4) so the
@@ -320,10 +342,14 @@ time → extend or fork this skill; never let an insight end in the chat.
 ## References
 
 - `extensions/hello-world/` — minimal core exemplar (manifest + lifecycle only).
-- `image-variants` (weberruss.studio) — full exemplar: config gate, path
-  containment, ladder planning, `page.html` filter, CLI, panel, 38+ tests.
-- `.agents/features/extension-system.md` — core extension system documentation.
-- `.agents/docs/extension-security.md` — trust model.
+- `extensions/img-alt/` — a `content.markdown` filter with a committed `config.json`
+  (schema + portable defaults) and `changelog.md`: the smallest complete exemplar.
+- `extensions/password/` — the fullest exemplar shipped here: manifest, gate class,
+  its own `api.php` / `login.php` / `logout.php` / `panel.php`, config file, and the
+  test override.
+- `.agents/features/extension-system.md` — core extension system documentation
+  (private workshop record, not shipped here).
+- `.agents/docs/extension-security.md` — trust model (private workshop record).
 - `.agents/decisions/0010-plugins-template-code-free.md` — the binding law.
 - `.agents/decisions/0019-every-plugin-is-documented-and-portable.md` — the
   switch contract, the endpoint gate rule, and the documentation a extension must
