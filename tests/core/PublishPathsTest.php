@@ -253,6 +253,73 @@ class PublishPathsTest extends TestCase
     }
 
     /**
+     * `--list` answers with the same set this test computes — two independent
+     * implementations of the prefix rule (the shell's is_allowed/is_subtracted
+     * and the filter here), compared rather than both trusted.
+     *
+     * Why it matters: --list exists so a human can review a publish without
+     * building one. A boundary tool whose answer differs from the answer the
+     * build enforces is worse than no tool — the review would certify a set the
+     * gate never used. Resolved against HEAD, so an uncommitted working tree
+     * cannot make the comparison lie.
+     */
+    public function testTheListModeAnswersTheSameSetAsThisTest(): void
+    {
+        $script = self::$repoRoot . '/bin/publish-github.sh';
+        $this->assertFileExists($script);
+
+        $out = [];
+        $exit = 0;
+        exec('bash ' . escapeshellarg($script) . ' --list HEAD 2>/dev/null', $out, $exit);
+        $this->assertSame(0, $exit, 'bin/publish-github.sh --list HEAD failed');
+
+        $listed = array_values(array_filter(array_map('trim', $out), static fn (string $p): bool => $p !== ''));
+
+        // The same tree, filtered by the same rule, implemented here in PHP.
+        $atHead = [];
+        exec('git -C ' . escapeshellarg(self::$repoRoot) . ' ls-tree -r --name-only HEAD 2>/dev/null', $atHead);
+        $expected = [];
+        foreach ($atHead as $path) {
+            $path = trim($path);
+            if ($path === '') {
+                continue;
+            }
+            if (!self::covered($path, array_merge(self::$scopes['release'], self::$scopes['public']))
+                || self::covered($path, self::$scopes['exclude'])) {
+                continue;
+            }
+            $expected[] = $path;
+        }
+
+        sort($listed);
+        sort($expected);
+        $this->assertNotSame([], $expected, 'the list resolves to no path at HEAD');
+        $this->assertSame($expected, $listed, sprintf(
+            '--list carries %d paths, the guard computes %d — the review tool and the'
+            . ' build must answer with one set',
+            count($listed),
+            count($expected)
+        ));
+    }
+
+    /**
+     * The prefix rule, stated once: a directory line covers everything under it,
+     * which is what both shipped readers do with a bare path.
+     *
+     * @param list<string> $areas
+     */
+    private static function covered(string $path, array $areas): bool
+    {
+        foreach ($areas as $area) {
+            if ($path === $area || str_starts_with($path, rtrim($area, '/') . '/')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * One list, two readers — the invariant Decision 0025 established for the ZIP
      * extended to the published repository.
      */

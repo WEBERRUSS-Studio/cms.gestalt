@@ -74,6 +74,25 @@ RewriteRule ^vendor/ - [F,L]
 RewriteRule ^node_modules/ - [F,L]
 RewriteRule ^tests/ - [F,L]
 
+# The published mirror, for the same reason as the three above — and it is the
+# case that shows what "anchored at the root" costs. bin/publish-github.sh
+# attaches the published branch as a generated worktree at ./github so the
+# public boundary can be looked at instead of read out of a list. That folder is
+# a second, complete copy of the application inside the served root. Measured
+# 2026-12-07 on the dev stack with it present and no rule here:
+#
+#   GET /github/index.php   200  8 156 B   a second, stale CMS instance
+#   GET /github/panel/      200 11 702 B   a second admin panel
+#   GET /github/.git         200     66 B   "gitdir: /home/docker/pi.dev/www/
+#                                            cms.gestalt/.git/worktrees/github"
+#
+# while /content/pages answered 403 at the same depth: every rule above is
+# anchored at the served root, so nothing matched below ./github, and the dot
+# rule `^\.git/` carries a slash the worktree pointer file does not have. A
+# directory-prefix refusal covers the pointer too. The folder is never a URL
+# surface — it is read in a file manager, not requested.
+RewriteRule ^github/ - [F,L]
+
 # Site internals are PHP, and none of them is an endpoint.
 #
 # The FilesMatch above denies the *name* config.php; everything else under site/
