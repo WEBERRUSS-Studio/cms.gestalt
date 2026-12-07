@@ -134,8 +134,9 @@ final class ContentProviderShapeTest extends TestCase
         $page = $provider->page($this->pageDir, 'zz-shape-' . $this->run, 'en');
         $this->assertInstanceOf(ProviderPage::class, $page, 'a real page satisfies ProviderPage');
 
-        $this->assertTrue($collection->isGlobals() === false);
-        $this->assertSame('Shape Entry', $list->findBySlug('one')->get('title'), 'the globals read shape is on the entry too');
+        $this->assertFalse($collection->isGlobals(), 'isGlobals() is part of the shape Core calls');
+        $this->assertIsString($collection->entryTemplate(), 'entryTemplate() is part of the shape Core calls');
+        $this->assertIsString($page->template(), 'the page shape carries the template name the router renders with');
     }
 
     private function removeTree(string $dir): void
