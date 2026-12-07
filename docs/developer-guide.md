@@ -135,9 +135,12 @@ Two verification habits the project paid for:
 - **No static analyser is configured.** `php -l` parses; nothing resolves types.
   Two defects fixed in #52 are exactly what PHPStan/psalm report mechanically.
   Adopting one is an open owner decision.
-- **44 method bodies exceed the length limit** and sit in the baseline
+- **43 method bodies exceed the length limit** and sit in the baseline
   (`tests/baselines/code-length.txt`) — debt worked off one entry per change,
-  largest first: `core/update/updater.php::applyUpdate` at 228 lines.
+  largest first: `core/update/updater.php::applyUpdate` at 228 lines. The count
+  is checked both ways: a new long body fails the suite, and a listed body that
+  came back inside the limit fails until its line is deleted — the branch that
+  added the ratchet had one of its own methods flagged that way and split it.
 - **The panel's "max 30 lines per function" rule is unmeasured** — same failure
   mode the PHP rule had before #52.
 - **Core still knows the page-directory convention**: `core/router.php` scans
