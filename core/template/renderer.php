@@ -66,7 +66,7 @@ class Renderer
     /**
      * Render a page template
      */
-    public function render(object $page, array $data = []): string
+    public function render(ProviderPage $page, array $data = []): string
     {
         $templateName = $page->template();
         
@@ -111,12 +111,12 @@ class Renderer
      * Caches the rendered HTML output to reduce file I/O on subsequent requests.
      * Cache is invalidated when entry content changes.
      *
-     * @param object $page The page to render.
+     * @param ProviderPage $page The page to render.
      * @param array $data Additional template data.
      * @param int|null $ttl Time-to-live in seconds. Uses default if null.
      * @return string The rendered HTML.
      */
-    public function renderCached(object $page, array $data = [], ?int $ttl = null): string
+    public function renderCached(ProviderPage $page, array $data = [], ?int $ttl = null): string
     {
         if (!cache_enabled()) {
             return $this->render($page, $data);
@@ -146,9 +146,9 @@ class Renderer
     /**
      * Invalidate all template caches for a given page.
      *
-     * @param object $page The page whose template caches should be invalidated.
+     * @param ProviderPage $page The page whose template caches should be invalidated.
      */
-    public static function invalidatePageTemplates(object $page): void
+    public static function invalidatePageTemplates(ProviderPage $page): void
     {
         if (!cache_enabled()) {
             return;
@@ -167,7 +167,7 @@ class Renderer
     /**
      * Find the appropriate template file for a page
      */
-    protected function findTemplate(object $page): ?string
+    protected function findTemplate(ProviderPage $page): ?string
     {
         $templateName = $page->template();
         $slug = $page->slug();
@@ -291,7 +291,7 @@ function render(): Renderer
 /**
  * Render a page
  */
-function page_render(object $page, array $data = []): string
+function page_render(ProviderPage $page, array $data = []): string
 {
     return render()->render($page, $data);
 }

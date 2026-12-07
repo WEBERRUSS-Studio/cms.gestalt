@@ -291,7 +291,7 @@ class Router
     /**
      * Render a collection listing page.
      */
-    protected function renderCollection(object $collection): Response
+    protected function renderCollection(ProviderCollection $collection): Response
     {
         $templateName = $collection->template();
         $slug = $collection->slug();
@@ -331,12 +331,12 @@ class Router
     /**
      * Render a single entry page.
      */
-    protected function renderEntry(object $collection, string $entrySlug): Response
+    protected function renderEntry(ProviderCollection $collection, string $entrySlug): Response
     {
         $locale = Locale::current();
         // Signierter Vorschau-Token macht genau diesen Draft kurzzeitig sichtbar
         $isPreview = Preview::validate($collection->slug(), $entrySlug, $_GET['preview'] ?? null);
-        $visible = fn (?object $e): bool => $e !== null && ($e->isPublished() || $isPreview);
+        $visible = fn (?ProviderEntry $e): bool => $e !== null && ($e->isPublished() || $isPreview);
 
         $entry = $collection->getEntries($locale)->findBySlug($entrySlug);
 

@@ -12,7 +12,7 @@ use gestalt\utils\YamlParser;
  * Manages content collections and their configuration.
  */
 
-class Collection
+class Collection implements ProviderCollection
 {
     /** Collections provided by modules — name => absolute directory
      *  (decision 0031 § 2); see moduleCollections(). */
