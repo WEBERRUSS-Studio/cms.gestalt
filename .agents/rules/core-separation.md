@@ -1,28 +1,28 @@
-# Core, Modules, Extensions
+# Core, modules, extensions
 
-Drei Säulen (Decision [0031](../decisions/0031-name-the-layers-core-modules-extensions.md), Concept: `project.md` § Three Pillars). **Status:** alle drei Ebenen existieren — `core/` trägt die Mechanik einschließlich der Runtime beider Paket-Ebenen (`core/modules/`, `core/extensions/`), `modules/` die Domänen, `extensions/` das Hook-Verhalten; das Content-Domänen-Bündel liegt noch in `core/` (PILLAR-04) — die Benennungsregeln unten gelten für jede neue Datei ab sofort.
+Three pillars (Decision [0031](../decisions/0031-name-the-layers-core-modules-extensions.md)). **Status:** all three layers exist — `core/` carries the mechanics including the runtime of both package layers (`core/modules/`, `core/extensions/`), `modules/` the domains, `extensions/` the hook behaviour; the content-domain bundle sits in `modules/content/` — the naming rules below apply to every new file from now on.
 
-## Die Ebenen
+## The layers
 
-- **Core** (`core/`): Mechanik — Parsen, Routing, Discovery, Regystries, Event-Bus, Security, Cache, i18n, Logging, Template, Update, und die **Runtime** von Modules und Extensions. Test, ob eine Klasse Core ist: *wäre sie für ein System mit anderen Content-Typen nützlich?* Core referenziert **kein** Modul und **keine** Extension beim Namen — auch nicht als Default; gebündelte Defaults stehen als Config-Liste (`site/config.example.php`), nie als Konstante im Code (Muster Decision 0021).
-- **Modules** (`modules/<slug>/`): diskrete Domänen nach dem Co-location-Prinzip — Datenmodell, Blueprints/Content-Strukturen, Helpers, Templates in einem Verzeichnis, Manifest `module.json`. **Eine Schicht, die ein Datenmodell oder Content-Strukturen definiert, ist ein Modul.** Das Content-Bündel (Page/Entry/Collection/Blueprint/Search/Revision/Trash) ist *eine* Domäne → ein Modul `modules/content/`, niemals in sich referenzierende Teil-Module.
-- **Extensions** (`extensions/<slug>/`): querschnittliches Verhalten ausschließlich über Hooks + Config (Decision 0010 bleibt, nur umbenannt), Manifest `extension.json`. Eine Extension definiert **kein** Datenmodell, **keine** Blueprints, **keine** Content-Strukturen. Eigene Helper-Endpoints sind erlaubt, wenn sie nur Hook-Verhalten bedienen (Muster: `password`-Gate).
+- **Core** (`core/`): mechanics — parsing, routing, discovery, registries, event bus, security, cache, i18n, logging, template, update, and the **runtime** of modules and extensions. The test for whether a class is core: *would it be useful for a system with different content types?* Core references **no** module and **no** extension by name — not even as a default; bundled defaults stand as a config list (`site/config.example.php`), never as a constant in code (the pattern of Decision 0021).
+- **Modules** (`modules/<slug>/`): discrete domains following the co-location principle — data model, blueprints/content structures, helpers, templates in one directory, manifest `module.json`. **A layer that defines a data model or content structures is a module.** The content bundle (page/entry/collection/blueprint/search/revision/trash) is *one* domain → one module `modules/content/`, never sub-modules referencing each other.
+- **Extensions** (`extensions/<slug>/`): cross-cutting behaviour exclusively through hooks + config (Decision [0010](../decisions/0010-plugins-template-code-free.md) stands, only renamed), manifest `extension.json`. An extension defines **no** data model, **no** blueprints, **no** content structures. Its own helper endpoints are allowed when they serve hook behaviour only (the pattern: the `password` gate).
 
-## Die Einweg-Regeln
+## The one-way rules
 
-- Core → kein Paket mit Namen; Packages → Core-Klassen ja, Interna anderer Packages nein.
-- Kein Modul referenziert ein anderes Modul; keine Extension greift in Modul-Interna. Die **öffentlichen Modell-Klassen von `modules/content/` sind Contract, nicht Interna** — der Event-Bus übergibt sie den Listeners.
-- Registry-Mechanik ist Core; registriert wird von außen.
-- Verlassen einer Ebene → nie still: Abgrenzungsfall (gehört das Feature in Core?) → Decision Record.
+- Core → no package by name; packages → core classes yes, another package's internals no.
+- No module references another module; no extension reaches into module internals. The **public model classes of `modules/content/` are contract, not internals** — the event bus hands them to the listeners.
+- Registry mechanics are core; registering happens from outside.
+- Leaving a layer is never silent: a boundary case (does this feature belong in core?) → a decision record.
 
-## Was ein Agent anfassen darf
+## What an agent may touch
 
-- Neue Features: **nur** neue Dateien unter `modules/` oder `extensions/`.
-- Ein Core-Change, den ein Feature erzwingt, ist ein eigener Core-PR (meist: ein Hook fehlt) — nie im Feature-Commit.
-- Die Regeln sind erst erfüllt, wenn sie getestet sind (PILLAR-05: `CoreBoundaryTest` macht sie ausführbar; Rule-Dateien sind Advisory, der Test ist die Grenze).
+- New features: **only** new files under `modules/` or `extensions/`.
+- A core change a feature forces is its own core PR (usually: a hook is missing) — never inside the feature commit.
+- The rules are only satisfied once they are tested (PILLAR-05: `CoreBoundaryTest` makes them executable; rule files are advisory, the test is the boundary).
 
-## Systemcode der Ebenen ist Core
+## The layer systems' code is core
 
-Die Runtime von Modules und Extensions (`core/modules/`, `core/extensions/`) ist Core: sie kennt die *Form* eines Pakets (Manifest, Validator, Discovery), nie einen konkreten Slug. Installation beider Paketarten: ein ZIP-Pfad, ein Panel-Screen, Art aus dem Manifest (`module.json` vs `extension.json`); ein Update löscht nie ein installations-eigenes Paket (Decision 0025). Kein Marketplace — Mechanik gelöscht, nicht deaktiviert (Decision 0006, geändert durch 0031).
+The runtime of modules and extensions (`core/modules/`, `core/extensions/`) is core: it knows the *shape* of a package (manifest, validator, discovery), never a concrete slug. Installation of both package kinds: one ZIP path, one panel screen, the kind decided by the manifest (`module.json` vs `extension.json`); an update never deletes an installation's own package. No marketplace — the machinery was deleted, not deactivated (Decision [0006](../decisions/0006-no-plugin-marketplace.md), changed by [0031](../decisions/0031-name-the-layers-core-modules-extensions.md)).
 
-**Ehemals:** `.pi/rules/50-core-separation.md` — **geändert:** Drei-Säulen-Vokabular, Core-test, Content-Bündel-Regel, Agent-Boundary (Decision 0031, 2026-12-04).
+**Formerly:** `.pi/rules/50-core-separation.md` — **changed:** the three-pillar vocabulary, the core test, the content-bundle rule, the agent boundary (Decision 0031, 2026-12-04).

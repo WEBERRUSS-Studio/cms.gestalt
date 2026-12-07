@@ -1,20 +1,20 @@
-# PHP Standards
+# PHP standards
 
-- **PHP ≥ 8.1** (Host & Container laufen mit 8.2). `declare(strict_types=1);` in **jeder** Datei — Stand: 58/58.
-- **PSR-12.** Autoloading: PSR-4 `gestalt\` → `core/` (`composer.json`) + Custom-Fallback `core/autoloader.php` (lowercase-Datei-Unterstützung).
-- **Max. 50 Zeilen pro Methode** — längere zerlegen.
-- Verschachtelung flach halten (Ziel ≤ 3 Ebenen unter der Signatur).
-- Utility-Klassen (`Arr`, `Str`, `Html`, `YamlParser`, …) **statisch**; stateful Services über Helper-Funktionen (`core/helpers.php`).
-- **Keine Frameworks** (kein Laravel/Symfony) — reines PHP, nur Composer für Dev-Tooling.
-- API-Antworten: `Response::json([...])`; Auth: `Auth::require()`/`requirePermission()`; Mutationen: `Csrf::validate()`.
-- Kommentare und Docblocks auf **Englisch** (verbindlich aus `SYSTEM.md` § Workflow).
+- **PHP ≥ 8.1** (host and container run 8.2). `declare(strict_types=1);` in **every** file — status: 58/58.
+- **PSR-12.** Autoloading: PSR-4 `gestalt\` → `core/` (`composer.json`) plus the custom fallback `core/autoloader.php` (lowercase-file support).
+- **Max. 50 lines per method** — split the longer ones.
+- Keep nesting flat (target ≤ 3 levels below the signature).
+- Utility classes (`Arr`, `Str`, `Html`, `YamlParser`, …) are **static**; stateful services go through helper functions (`core/helpers.php`).
+- **No frameworks** (no Laravel/Symfony) — plain PHP, Composer only for dev tooling.
+- API responses: `Response::json([...])`; auth: `Auth::require()`/`requirePermission()`; mutations: `Csrf::validate()`.
+- Comments and docblocks in **English** (binding; the project's own workflow rules say so — that instruction file is a workshop record, not shipped here).
 
 ## Tests (TDD)
 
-- PHPUnit 10.5 — `php vendor/bin/phpunit` aus dem Projekt-Root.
-- **Test-first:** erst der fehlende Test, dann die Implementierung, dann Grün.
-- `assertSame`/`assertTrue`/`assertFalse`; Methoden `testMethodDescribesScenario()`.
-- Container ohne mbstring: Polyfills gehören in `tests/bootstrap.php` (siehe AGENTS.md).
-- **Ein Testlauf schreibt nie in versionierten Content:** `CONTENT_DIR` zeigt in Tests auf eine Kratzbaum-Kopie unter `tests/tmp/content/` (Decision 0014). Produktionscode darf keinen Content-Pfad aus `BASE_PATH` bauen — nur die Entry-Points, die `CONTENT_DIR` definieren; `ContentIsolationTest` erzwingt das.
+- PHPUnit 10.5 — `php vendor/bin/phpunit` from the project root.
+- **Test-first:** the failing test first, then the implementation, then green.
+- `assertSame`/`assertTrue`/`assertFalse`; methods `testMethodDescribesScenario()`.
+- Container without mbstring: the polyfills belong in `tests/bootstrap.php`.
+- **One test run never writes into versioned content:** in tests `CONTENT_DIR` points at a scratch copy under `tests/tmp/content/` (Decision [0014](../decisions/0014-test-suite-never-writes-versioned-content.md)). Production code may not build a content path out of `BASE_PATH` — only the entry points that define `CONTENT_DIR`; `ContentIsolationTest` enforces it.
 
-**Ehemals:** `.pi/rules/10-php.md`
+**Formerly:** `.pi/rules/10-php.md`
