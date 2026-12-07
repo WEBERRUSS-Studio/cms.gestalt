@@ -12,7 +12,7 @@ declare(strict_types=1);
  * Body: { "apply": true } to apply updates, or just check if omitted.
  */
 
-require_once __DIR__ . '/../../bootstrap.php';
+require_once __DIR__ . '/../bootstrap.php';
 
 header('Content-Type: application/json');
 
