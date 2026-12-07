@@ -1,57 +1,25 @@
-# 0014. Ein Testlauf schreibt nie in versionierten Content
+# 0014. A test run never writes into versioned content
 
-**Datum:** 2026-10-03
-**Status:** angenommen
-**Aufgabe:** C5
+**Date:** 2026-10-03
+**Status:** accepted
+**Task:** C5
+**Language:** normalized to English on 2026-12-07, when the development foundation of `.agents/` was opened up. Decision, wording and measurements unchanged; the German original is in the git history.
 
-## Befund (gemessen)
+## Finding (measured)
 
-Ein einziger `php vendor/bin/phpunit`-Lauf hinterliess im Core-Content vier
-Dateien: `content/revisions/news/new-slug/v00051.json`,
-`content/revisions/news/blocked-target/v00051.json` und zwei
-`content/revisions/e9-globals-*`-Verzeichnisse. Im Core versteckt sich das hinter
-`.gitignore: /content/` — es war unsichtbar, nicht harmlos: der Demo-Content
-wird von Laeufen geaendert, die niemand beabsichtigt. Im Snapshot
-(`weberruss.studio/www/content/`) ist Content seit der Versionierungs-Aenderung
-echter Repo-Inhalt: derselbe Lauf erzeugt einen Diff aus Dateien, die kein
-Mensch je angelegt hat (dort gefunden: `v00015.json` derselben Fixture-Slugs).
+A single `php vendor/bin/phpunit` run left four files in the core content: `content/revisions/news/new-slug/v00051.json`, `content/revisions/news/blocked-target/v00051.json` and two `content/revisions/e9-globals-*` directories. In the core this hides behind `.gitignore: /content/` — it was invisible, not harmless: the demo content gets changed by runs nobody intends. In the site snapshot (`www/content/`) content has been real repository content since the versioning change: the same run produces a diff of files no human ever created (found there: `v00015.json` of the same fixture slugs).
 
-## Entscheidung
+## Decision
 
-1. **Content laeuft im Kratzbaum.** `tests/bootstrap.php` kopiert `content/` vor
-   jedem Lauf nach `tests/tmp/content/` und definiert `CONTENT_DIR` darauf. Die
-   abgeleiteten Verzeichnisse (`CONTENT_COLLECTIONS_DIR`, `CONTENT_TRASH_DIR`,
-   `CONTENT_REVISIONS_DIR`) folgen automatisch, weil sie aus `CONTENT_DIR` gebaut
-   werden. Der Kratzbaum wird beim Prozessende entfernt; `TESTS_KEEP_TMP=1` haelt
-   ihn zur Ansicht. `/tests/tmp/` ist ignoriert.
-2. **Content-Pfade gehen nur ueber die Konstanten.** Produktionscode darf keinen
-   Pfad aus `BASE_PATH . '/content'` bauen. Ausnahmen sind benannt: die vier
-   Entry-Points, die `CONTENT_DIR` *definieren*, und der Fallback-Zweig in
-   `core/security/api-token-manager.php` (greift nur, wenn `CONTENT_DIR` undefiniert
-   ist). Umgesetzt in `api/activity/index.php` (6 Stellen) und `api/trash/show.php`
-   (1 Stelle) — diese Dateien umgingen die Konstanten und haetten den Kratzbaum
-   still umgangen.
-3. **Guard statt Doku.** `tests/core/ContentIsolationTest.php` (5 Tests): Konstante
-   zeigt auf den Kratzbaum, abgeleitete Verzeichnisse liegen darin, ein **echter**
-   Entry-Save mit Revision aendert den versionierten Baum nicht (Fingerprint aus
-   Pfad + Groesse + mtime), kein Produktionsfile baut ausserhalb der erlaubten
-   Dateien einen Content-Pfad, und `/tests/tmp/` ist ignoriert.
+1. **Content runs in a scratch tree.** `tests/bootstrap.php` copies `content/` to `tests/tmp/content/` before each run and defines `CONTENT_DIR` on it. The derived directories (`CONTENT_COLLECTIONS_DIR`, `CONTENT_TRASH_DIR`, `CONTENT_REVISIONS_DIR`) follow automatically, because they are built from `CONTENT_DIR`. The scratch tree is removed at process end; `TESTS_KEEP_TMP=1` keeps it for inspection. `/tests/tmp/` is ignored.
+2. **Content paths go only through the constants.** Production code may not build a path out of `BASE_PATH . '/content'`. The exceptions are named: the four entry points that *define* `CONTENT_DIR`, and the fallback branch in `core/security/api-token-manager.php` (which only applies when `CONTENT_DIR` is undefined). Implemented in `api/activity/index.php` (6 places) and `api/trash/show.php` (1 place) — those files bypassed the constants and would have silently bypassed the scratch tree.
+3. **A guard instead of documentation.** `tests/core/ContentIsolationTest.php` (5 tests): the constant points at the scratch tree, the derived directories sit inside it, a **real** entry save with a revision does not change the versioned tree (a fingerprint of path + size + mtime), no production file builds a content path outside the allowed files, and `/tests/tmp/` is ignored.
 
-## Warum nicht einfacher
+## Why not simpler
 
-* **Backup/Restore des echten Content** (wie es der Guard fuer `site/config.php`
-  tut) heilt das Ergebnis, nicht die Ursache: Tests waeren innerhalb eines Laufs
-  durch zustaendige Vorlaeufer beeintraechtigt, und ein `SIGKILL` umgeht das
-  Prozessende. Die Kopie isoliert *waehrend* des Laufs.
-* **Nur die einzelnen Tests verpflichten** ("benutze TestEnvironment") war der
-  alte Zustand und ist nachweislich fehlgeschlagen — die Revisionstests nutzten
-  `CONTENT_COLLECTIONS_DIR` korrekt und schrieben trotzdem in den echten Baum.
+* **Backup/restore of the real content** (as the guard for `site/config.php` does) heals the result, not the cause: tests would be impaired within one run by responsible predecessors, and a `SIGKILL` bypasses process end. The copy isolates *during* the run.
+* **Obliging only the individual tests** ("use TestEnvironment") was the old state and demonstrably failed — the revision tests used `CONTENT_COLLECTIONS_DIR` correctly and still wrote into the real tree.
 
-## Nebenbefund, der dabei auftrat
+## Side finding that appeared along the way
 
-Der Kratzbaum-Cleanup als `register_shutdown_function` wird von **geforkten
-Kindern** geerbt (`CacheTest` forkt acht). Acht Geschwister, die denselben Baum
-loeschen, rasen gegeneinander und ein `RecursiveDirectoryIterator`-Fehlschlag
-wirkt als ungefaenger Fehler im Shutdown — das Kind endete mit 255. Der Cleanup
-prueft deshalb die Besitzer-PID. Regel: **ein Shutdown-Handler im Bootstrap gehoert
-dem Prozess, der ihn registriert hat.**
+The scratch-tree cleanup as a `register_shutdown_function` is inherited by **forked children** (`CacheTest` forks eight). Eight siblings deleting the same tree race each other, and a `RecursiveDirectoryIterator` failure surfaces as an uncaught error in the shutdown — the child exited with 255. The cleanup therefore checks the owner PID. Rule: **a shutdown handler in the bootstrap belongs to the process that registered it.**
