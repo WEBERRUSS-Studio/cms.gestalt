@@ -38,9 +38,10 @@ $postSlug = $request->post('slug', null);
 $slug = $postSlug !== null ? Sanitizer::slug($postSlug) : null;
 $postExcerpt = $request->post('excerpt', null);
 $excerpt = $postExcerpt !== null ? Sanitizer::string($postExcerpt, 500) : null;
-// Limit HTML content length to prevent memory exhaustion (1MB)
+// Limit content length to prevent memory exhaustion (1MB). Decision 0035:
+// the value itself is stored as typed — the renderer escapes, not this layer.
 $postContent = $request->post('content', null);
-$content = $postContent !== null ? Sanitizer::html(substr($postContent, 0, 1048576)) : null;
+$content = $postContent !== null ? substr($postContent, 0, 1048576) : null;
 $postImage = $request->post('image', null);
 $image = $postImage !== null ? Sanitizer::string($postImage, 255) : null;
 $postTags = $request->post('tags', null);
@@ -147,6 +148,7 @@ if ($status !== null) $data['status'] = trim($status);
 // Build allowed field list from collection blueprint to prevent arbitrary field injection.
 $blueprint = $collection->blueprint();
 $allowedCustomFields = [];
+$blueprintFields = [];
 if ($blueprint) {
     $blueprintFields = $blueprint->fields();
     if (is_array($blueprintFields)) {
@@ -182,13 +184,15 @@ foreach ($_POST as $key => $value) {
         $data[$key] = $decoded;
         continue;
     }
-    {
-        $value = trim($value);
-        if (preg_match('/\b(html|content|body|markdown|richtext)\b/i', $key)) {
-            $data[$key] = Sanitizer::html($value);
-        } else {
-            $data[$key] = Sanitizer::string($value, 65535);
-        }
+    $value = trim($value);
+    // QUALITY-14 subtask 3 / decision 0035: type-driven, never name-driven —
+    // a markdown field is stored as typed (the renderer escapes), everything
+    // else keeps the text policy. $fieldType is the blueprint's declaration
+    // read above for the structure check.
+    if ($fieldType === 'markdown') {
+        $data[$key] = $value;
+    } else {
+        $data[$key] = Sanitizer::string($value, 65535);
     }
 }
 
