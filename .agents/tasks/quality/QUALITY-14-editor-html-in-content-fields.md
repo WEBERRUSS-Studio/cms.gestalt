@@ -1,7 +1,7 @@
 # QUALITY-14: Decide whether editors may write HTML in a content field
 
 > **Priority:** 🟡 P2 | **Status:** 🔴 Open — **decision, not implementation**
-> **Created:** 2026-12-07 | **Evidence base:** measured 2026-12-07 on `main` @ `7dd974ee`
+> **Created:** 2026-12-07 | **Evidence base:** measured 2026-12-07 on `main` @ `13795134`
 > **Source:** `.agents/audits/2026-12-07-content-pipeline-sanitizer-markdown-render.md` F5
 > **Owner:** designer / product owner (design authority, per `.agents/skills/gestalt-workflow/SKILL.md`)
 

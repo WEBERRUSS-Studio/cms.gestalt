@@ -1,7 +1,7 @@
 # QUALITY-15: Give the Markdown parser a measured boundary — and stop it mangling `_`
 
 > **Priority:** 🟠 P1 | **Status:** 🔴 Open
-> **Created:** 2026-12-07 | **Evidence base:** measured 2026-12-07 on `main` @ `7dd974ee`
+> **Created:** 2026-12-07 | **Evidence base:** measured 2026-12-07 on `main` @ `13795134`
 > **Source:** `.agents/audits/2026-12-07-content-pipeline-sanitizer-markdown-render.md` F6
 
 `Str::markdown()` (`core/utils/str.php:116-237`) is a hand-written subset parser, and it is the

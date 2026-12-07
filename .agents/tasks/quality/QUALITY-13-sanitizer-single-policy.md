@@ -1,7 +1,7 @@
 # QUALITY-13: One sanitising policy — repair the shipped path, delete the unreachable one
 
 > **Priority:** 🔴 P0 | **Status:** 🔴 Open
-> **Created:** 2026-12-07 | **Evidence base:** measured 2026-12-07 on `main` @ `7dd974ee`
+> **Created:** 2026-12-07 | **Evidence base:** measured 2026-12-07 on `main` @ `13795134`
 > **Source:** `.agents/audits/2026-12-07-content-pipeline-sanitizer-markdown-render.md`
 > findings F1, F2, F4 · decision
 > [0034](../../decisions/0034-sanitising-policy-is-single-and-dependency-free.md)
