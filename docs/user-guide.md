@@ -66,14 +66,18 @@ should be replaced rather than deleted.
 ### Trash
 
 Deleting puts content in **Trash**. From there you can restore it or remove it
-for good. Use restore first: a permanent delete also removes the revision
-history of that item.
+for good. Restore first anyway: after a permanent delete the item is gone from
+the panel, and while the software keeps one last snapshot of its content (a
+revision is recorded before a destructive delete), getting that back is a job
+for whoever has access to the server's files, not a button.
 
 ### Undoing a mistake
 
-Every save of a page or entry keeps a revision. Open **Revision history** from
-the page or entry list to see them and to go back to an earlier version. It is
-a dialog over the list, not a tab inside the editor.
+Saving an existing page keeps a revision of the version it replaces; entries do
+the same as long as their collection has revisions on, which is the default
+(`revisions: true` in the collection's blueprint). Open **Revision history**
+from the page or entry list to see the versions and go back to an earlier one.
+It is a dialog over the list, not a tab inside the editor.
 
 ## Languages
 
