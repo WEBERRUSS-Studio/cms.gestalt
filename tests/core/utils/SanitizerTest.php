@@ -159,9 +159,8 @@ class SanitizerTest extends TestCase
 
     public function testHtmlStripsAllTagsWhenNoneAllowed(): void
     {
-        // When HTMLPurifier is available, it uses its own default allowed tags
-        // so we can't completely strip all tags via the allowedTags parameter.
-        // The important thing is that dangerous content is stripped.
+        // The single policy (decision 0034) unwraps every element when none is
+        // allowed, so the text survives. Dangerous content is stripped either way.
         $result = Sanitizer::html('<p>Hello</p>', []);
         // Content should be preserved but without dangerous elements
         $this->assertStringContainsString('Hello', $result);
