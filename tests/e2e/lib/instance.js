@@ -223,4 +223,8 @@ module.exports = {
 	flushContentCache,
 	emptyDir,
 	instancePath,
+	// exported for tests/e2eInstanceCopyBoundary.test.js — the filter fs.cp is
+	// handed is the thing that decides what an instance holds, so it is asserted
+	// directly rather than through the list it reads.
+	keepPath,
 };
