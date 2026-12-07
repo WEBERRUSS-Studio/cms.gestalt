@@ -2,7 +2,7 @@
 
 **Date:** 2026-10-31
 **Status:** accepted
-**Task:** C33 (evidence: `weberruss.studio/docs/audits/2026-10-31-c33-gate-public-endpoints.md`; the site-side rule is that repo's decision 0038)
+**Task:** C33 (evidence: the site repository's audit of the gate's public endpoints, 2026-10-31 — that repository is not public; the site-side rule is that repository's Decision 0038)
 
 ## Finding (measured)
 

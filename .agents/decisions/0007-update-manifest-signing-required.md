@@ -1,9 +1,10 @@
 # 0007 — Update manifest signature is mandatory, self-update is opt-in
 
-- **Status:** Accepted — the invariants still hold; the mechanism (static manifest + `manifest.json.sig`) was replaced by [0032](0032-update-channel-is-the-release-platform.md) (signature over the artifact, source `releases.weberruss.studio`). The scripts named here, `bin/sign-manifest.php` and `bin/publish-release.sh`, no longer exist.
+- **Status:** Accepted — the invariants still hold; the mechanism (static manifest + `manifest.json.sig`) was replaced by Decision 0032 — internal record, not published — (signature over the artifact, source: the project's own release platform). The scripts named here, `bin/sign-manifest.php` and `bin/publish-release.sh`, no longer exist.
 - **Date:** 2026-09-15
 - **Deciders:** user + agent
 - **Language:** normalized to English on 2026-12-07, when the development foundation of `.agents/` was opened up. Decision, wording and measurements unchanged; the German original is in the git history.
+- **Citations:** normalized the same day for publication — the superseding record stays internal, so it is named rather than linked (a published link to an unpublished file is a 404 for exactly the reader the published half exists for). Decision and measurements unchanged.
 
 ## Context
 

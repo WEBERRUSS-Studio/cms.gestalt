@@ -3,7 +3,7 @@
 **Date:** 2026-12-04
 **Status:** accepted
 **Deciders:** user (all six calls, dialogue of 2026-12-03/04, incl. *"gerne so nach deiner empfehlung umsetzen und den marketplace code löschen"* and *"wir benötigen auch keine migration da es kein öffentliches release gibt"*) + agent (measurement, draft)
-**Related:** [0006](0006-no-plugin-marketplace.md) (no marketplace — its "endpoints remain in code" clause is superseded here), [0010](0010-plugins-template-code-free.md) (zero template code — stands unchanged), [0021](0021-gate-coverage-is-one-tracked-config-list.md) (one tracked config list), [0023](0023-first-public-release-is-0-1-0.md) (0.1.0 unreleased — why a hard break is cheap), [0025](0025-release-ships-what-git-tracks.md) (an update never writes an installation's state), [0026](0026-plugin-minimum-defaults-to-first-public-release.md) (`gestalt_min_version` default)
+**Related:** [0006](0006-no-plugin-marketplace.md) (no marketplace — its "endpoints remain in code" clause is superseded here), [0010](0010-plugins-template-code-free.md) (zero template code — stands unchanged), [0021](0021-gate-coverage-is-one-tracked-config-list.md) (one tracked config list), Decision 0023 (0.1.0 unreleased — why a hard break is cheap; internal record), [0025](0025-release-ships-what-git-tracks.md) (an update never writes an installation's state), Decision 0026 (`gestalt_min_version` default; internal record)
 
 ## Context
 
