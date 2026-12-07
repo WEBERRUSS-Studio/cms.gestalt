@@ -54,6 +54,25 @@ class ModuleRegistry
         return self::$shared ??= new self();
     }
 
+    /**
+     * Replace the shared registry, or pass null to go back to lazy discovery.
+     *
+     * The seam tests need: a router or renderer test that wants "no content
+     * provider" has to install a registry over an empty or fixture module tree
+     * (tests/core/RouterWithoutContentProviderTest.php). Without a setter the
+     * only way to get one was to build a registry locally, which the router
+     * never reads — so the degradation path had no test at all, and the
+     * review found the behavior by reading, not by running it.
+     *
+     * Production code does not call this: there is one module tree per request
+     * and instance() is the only reader. Passing null is the reset that keeps
+     * one test's registry from leaking into the next.
+     */
+    public static function setInstance(?ModuleRegistry $registry): void
+    {
+        self::$shared = $registry;
+    }
+
     public function directory(): string
     {
         return $this->directory;
@@ -242,8 +261,13 @@ class ModuleRegistry
             ]);
         }
 
-        if (!$declaredAnywhere && $this->modules !== []) {
+        if (!$declaredAnywhere) {
+            // Includes the empty module tree: "modules/ exists but holds
+            // nothing" is the most common broken installation (an unzip that
+            // never finished, a deploy that skipped the directory) and it must
+            // say so too — the router's 503 is the same request either way.
             Log::warning('No installed module declares a content provider', [
+                'modules_dir' => $this->directory,
                 'modules' => array_keys($this->modules),
                 'hint' => 'Core mechanics resolve content through the manifest field "content-provider"; without it no content route can be served.',
             ]);
