@@ -80,5 +80,8 @@ because a security control fails on every delivery line, not because a live hole
   wanted, it is its own row.
 - Do **not** fix F2 by escaping at output time instead — that would put the guarantee in the
   template layer, where `Field::__toString()` (`field.php:110`) is deliberately raw.
-- Related and separate: QUALITY-14 (may editors write HTML at all) and QUALITY-09
-  (`composer audit`, cheap once the orphan is gone).
+- Related and separate: QUALITY-14 carries decision
+  [0035](../../decisions/0035-content-field-is-markdown-not-html.md) — content fields stop calling
+  `Sanitizer::html()`, so this repair has exactly one legitimate caller left
+  (`core/request.php:361`). Land this first: an `html` field type before the unwrap fix is a live
+  stored-XSS. QUALITY-09 (`composer audit`) gets cheap once the orphan is gone.
