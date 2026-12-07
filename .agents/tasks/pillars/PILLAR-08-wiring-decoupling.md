@@ -205,7 +205,7 @@ HTTP smoke on the worktree route 200/200/401/401/404/404.
 - **No static analyser is configured.** Two of the six defects are exactly
   what PHPStan/psalm report mechanically (a wrong type name, an unresolvable
   catch). The branch added in-suite guards instead; adopting an analyser for
-  `core/` + `modules/` is an owner decision with a real cost (44 baseline
+  `core/` + `modules/` is an owner decision with a real cost (43 baseline
   entries to triage, CI time) and a real payoff (the whole bug class, not the
   two instances we happened to find).
 - **The JS rule is unmeasured too**: AGENTS.md:41 says "max 30 lines/function"
