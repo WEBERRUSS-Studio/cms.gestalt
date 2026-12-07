@@ -429,11 +429,17 @@ class HtaccessSyntaxTest extends TestCase
                 && str_contains($line, '\\.git')
         ));
 
-        $this->assertNotSame([], $rules, '.htaccess must carry a rule for the .git directory');
-        $this->assertMatchesRegularExpression(
-            '/^RewriteRule \^\\\\\.git\/\s+-\s+\[F(,L)?\]$/',
-            $rules[0],
-            'the .git rule must forbid the request (F) rather than route it to the front controller'
+        $this->assertNotSame([], $rules, '.htaccess must carry a rule for .git');
+        // Literal, as every rule expectation in this file is: the shape is the
+        // finding. `^\.git/` demanded a slash a git worktree pointer does not
+        // have, and that pointer answered 200 twice on this machine — ./github/.git
+        // (66 B) and a task worktree's /.git (89 B), each printing an absolute
+        // installation path. One rule, boundary on both sides, still [F].
+        $this->assertSame(
+            ['RewriteRule (^|/)\.git(/|$) - [F,L]'],
+            $rules,
+            'the .git rule must forbid the request (F) rather than route it, and it '
+            . 'must cover .git as a FILE (no trailing slash) at any depth'
         );
 
         // The nginx reference already denies dot paths; the two files must not disagree.
@@ -591,7 +597,12 @@ class HtaccessSyntaxTest extends TestCase
      */
     private const PROTECTED_DIRS = [
         'content/' => 'RewriteRule ^content/ - [F,L]',
-        '.git/' => 'RewriteRule ^\.git/ - [F,L]',
+        // Not `^\.git/`: a git worktree pointer is a FILE named `.git` with no
+        // trailing slash, and the slash-carrying rule answered 200 for it twice —
+        // ./github/.git (66 B) and every task worktree's /.git (89 B), each
+        // printing an absolute installation path. The rule must match the path
+        // with or without the slash, at any depth this file governs.
+        '.git' => 'RewriteRule (^|/)\.git(/|$) - [F,L]',
         '.cache/' => 'RewriteRule ^\.cache/ - [F,L]',
         '.logs/' => 'RewriteRule ^\.logs/ - [F,L]',
         '.backups/' => 'RewriteRule ^\.backups/ - [F,L]',
@@ -704,7 +715,9 @@ class HtaccessSyntaxTest extends TestCase
         );
 
         $source = (string) file_get_contents(dirname(__DIR__, 2) . '/bin/check-public-paths.sh');
-        foreach (['/github/', '/github/.git', '/github/panel/'] as $path) {
+        // The pointer shape at both levels it exists on this machine: the mirror
+        // in the app root and a task worktree one directory deeper.
+        foreach (['/.git', '/github/', '/github/.git', '/github/panel/'] as $path) {
             $this->assertStringContainsString(
                 '"' . $path . '"',
                 $source,

@@ -54,7 +54,18 @@ RewriteRule ^(.*)$ index.php [QSA,L]
 # A rule that has to be written by every host is not a protection, so the guard lives in the
 # product. It also restores parity with the shipped nginx reference, which already denies every
 # dot path (nginx.conf: `location /\. { deny all; }`) — the two files disagreed about .git.
-RewriteRule ^\.git/ - [F,L]
+#
+# Not `^\.git/` — that pattern needs a slash a git worktree pointer does not
+# have. Measured 2026-12-07: `.git` as a FILE answered 200 twice, at two depths,
+# each time printing an absolute installation path —
+#
+#   GET /…/github/.git                 200 66 B  "gitdir: …/.git/worktrees/github"
+#   GET /worktrees/cms.gestalt/<br>/.git 200 89 B  "gitdir: …/.git/worktrees/<br>"
+#
+# The same shape exists for every nested checkout, so the refusal matches the
+# path with or without the trailing slash, at any depth this file governs.
+# `.github/` is untouched: `(/|$)` demands a boundary after `.git`.
+RewriteRule (^|/)\.git(/|$) - [F,L]
 RewriteRule ^content/ - [F,L]
 RewriteRule ^\.cache/ - [F,L]
 RewriteRule ^\.logs/ - [F,L]
