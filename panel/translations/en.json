@@ -706,5 +706,6 @@
     "block.duplicate_block": "Duplicate block",
     "block.move_up_block": "Move up",
     "block.move_down_block": "Move down",
-    "confirm.blocks_overwrite_content": "The blocks replace the text in the “Inhalt (Markdown)” field on save. The Markdown field currently holds text that is not in the blocks. Overwrite it?"
+    "confirm.blocks_overwrite_content": "The blocks replace the text in the “Inhalt (Markdown)” field on save. The Markdown field currently holds text that is not in the blocks. Overwrite it?",
+    "field.markdown_help": "Markdown is supported: headings, bold, italic, strikethrough, inline code, links, images, unordered and ordered lists, horizontal rules. Not supported: nested lists (shown flat), tables, blockquotes, fenced code blocks. HTML is shown as typed, not rendered."
 }

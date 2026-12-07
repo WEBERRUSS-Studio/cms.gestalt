@@ -629,4 +629,120 @@ class StrTest extends TestCase
         $this->assertSame('', Str::safeUrl(''));
         $this->assertSame('', Str::safeUrl('   '));
     }
+
+    // ========================
+    // Str::markdown() — QUALITY-15: identifiers survive; the parser
+    // boundary is asserted as behaviour, one test per construct.
+    // ========================
+
+    public function testMarkdownKeepsIdentifiersWithUnderscores(): void
+    {
+        $result = Str::markdown('Der Feldname heisst entry_name und page_slug.');
+
+        $this->assertStringNotContainsString('<em>', $result, "identifiers were mangled: {$result}");
+        $this->assertStringContainsString('entry_name und page_slug', $result);
+    }
+
+    public function testMarkdownKeepsSnakeCaseWords(): void
+    {
+        $result = Str::markdown('snake_case_case');
+
+        $this->assertStringNotContainsString('<em>', $result);
+        $this->assertStringContainsString('snake_case_case', $result);
+    }
+
+    public function testAloneUnderscoreStaysLiteral(): void
+    {
+        $result = Str::markdown('_');
+
+        $this->assertStringNotContainsString('<em>', $result);
+        $this->assertStringContainsString('_', $result);
+    }
+
+    public function testDoubleUnderscoreStillMakesBold(): void
+    {
+        $this->assertStringContainsString('<strong>bold</strong>', Str::markdown('__bold__'));
+    }
+
+    public function testAsteriskEmphasisStillWorks(): void
+    {
+        $this->assertStringContainsString('<em>emphasis</em>', Str::markdown('*emphasis*'));
+    }
+
+    public function testUnderscoreEmphasisStillWorksAtWordEdges(): void
+    {
+        $this->assertStringContainsString('<em>emphasis</em>', Str::markdown('_emphasis_'));
+        $this->assertStringContainsString('<em>world</em>', Str::markdown('hello _world_ foo'));
+    }
+
+    public function testLinkLabelWithUnderscoresIsNotEmphasised(): void
+    {
+        $result = Str::markdown('[my_label_here](https://example.com)');
+
+        $this->assertStringNotContainsString('<em>', $result);
+        $this->assertStringNotContainsString('&lt;em&gt;', $result, "the label shows literal em tags: {$result}");
+        $this->assertStringContainsString('my_label_here', $result);
+    }
+
+    // --- The boundary: ordered lists are supported; the rest of the
+    // --- constructs are documented limits, asserted so CI knows which.
+
+    public function testMarkdownOrderedList(): void
+    {
+        $result = Str::markdown("1. erster\n2. zweiter");
+
+        $this->assertStringContainsString('<ol>', $result);
+        $this->assertStringContainsString('<li>erster</li>', $result);
+        $this->assertStringContainsString('<li>zweiter</li>', $result);
+    }
+
+    public function testMarkdownMixedListTypesBecomeSeparateLists(): void
+    {
+        $result = Str::markdown("- a\n1. b");
+
+        $this->assertStringContainsString('<ul>', $result);
+        $this->assertStringContainsString('<ol>', $result);
+        $this->assertLessThan(strpos($result, '<ol>'), strpos($result, '<ul>'), "list order changed: {$result}");
+        $this->assertStringContainsString('<li>a</li>', $result);
+        $this->assertStringContainsString('<li>b</li>', $result);
+    }
+
+    public function testMarkdownNestedListStaysFlat(): void
+    {
+        // Documented limit: the block parser trims indentation, so a nested
+        // list renders as two flat items. Asserted as behaviour, not fixed here.
+        $result = Str::markdown("- a\n  - b");
+
+        $this->assertSame(1, substr_count($result, '<ul>'), "nesting appeared where only flat is promised: {$result}");
+        $this->assertStringContainsString('<li>a</li>', $result);
+        $this->assertStringContainsString('<li>b</li>', $result);
+    }
+
+    public function testMarkdownTableStaysLiteralText(): void
+    {
+        // Documented limit: no table syntax; the pipes are literal text.
+        $result = Str::markdown('| a | b |');
+
+        $this->assertStringNotContainsString('<table', $result);
+        $this->assertStringContainsString('| a | b |', $result);
+    }
+
+    public function testMarkdownBlockquoteStaysLiteralText(): void
+    {
+        // Documented limit: no blockquote syntax; the > is escaped literal text.
+        $result = Str::markdown('> ein Zitat');
+
+        $this->assertStringNotContainsString('<blockquote', $result);
+        $this->assertStringContainsString('&gt; ein Zitat', $result);
+    }
+
+    public function testMarkdownFencedCodeStaysParagraph(): void
+    {
+        // Documented limit: no fenced code blocks; only inline backticks exist,
+        // measured output pinned so a future change has to decide, not drift.
+        $result = Str::markdown("```\ncode\n```");
+
+        $this->assertStringNotContainsString('<pre>', $result);
+        $this->assertSame('<p><code>`</code> code <code>`</code></p>', $result);
+    }
 }
