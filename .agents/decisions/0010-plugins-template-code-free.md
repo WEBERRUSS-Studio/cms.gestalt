@@ -1,78 +1,37 @@
-# 0010 — Plugins liefern Verhalten ohne Template-Code
+# 0010 — Plugins deliver behaviour without template code
 
 - **Status:** Accepted
 - **Date:** 2026-09-29
-- **Deciders:** user (Mandat) + agent
+- **Deciders:** user (mandate) + agent
+- **Language:** normalized to English on 2026-12-07, when the development foundation of `.agents/` was opened up. Decision, wording and measurements unchanged; the German original is in the git history. Vocabulary note: this record predates Decision [0031](0031-name-the-layers-core-modules-extensions.md), which renamed the layer from plugins to extensions — the wording is kept as decided.
 
 ## Context
 
-Die Studio-Frontpage brauchte responsive Bilder (srcset/Ladder, `sizes`, Cover-Crop).
-Die erste Umsetzung (weberruss.studio) landete als Custom-Helper in
-`site/pictures.php` plus Custom-Helper-Aufrufen in den Templates. Das ist ein
-zweiter Code-Pfad außerhalb des Plugin-Systems: Die Logik ist in keinem anderen
-Projekt wiederverwendbar, und die Templates akkumulieren Plugin-spezifisches PHP,
-das beim Deaktivieren des Plugins kaputte Seiten ergibt. Das image-variants-Plugin
-(`weberruss.studio/www/plugins/image-variants`) zeigt die Alternative bereits:
-es liefert responsive Bilder vollständig über den `page.html`-Filter, die
-Templates bleiben plain. Dieses Muster wird jetzt zur Regel.
+The studio front page needed responsive images (srcset/ladder, `sizes`, cover-crop). The first implementation (site repository) landed as a custom helper in `site/pictures.php` plus custom helper calls in the templates. That is a second code path outside the plugin system: the logic is not reusable in any other project, and the templates accumulate plugin-specific PHP that yields broken pages when the plugin is deactivated. The image-variants plugin (in the site repository's `www/plugins/image-variants`) already showed the alternative: it delivers responsive images entirely through the `page.html` filter, and the templates stay plain. That pattern now becomes the rule.
 
 ## Decision
 
-1. **Zero Template Code.** Ein Plugin muss sein komplettes Verhalten über
-   Hooks + Konfiguration bereitstellen. Konsument-Projekte schreiben
-   **plain Markup** — kein Plugin-Helper in Templates. Wenn ein Template einen
-   Plugin-spezifischen Funktionsaufruf bräuchte, ist das ein Designfehler des
-   Plugins, kein Feature des Templates. Die einzigen Ausnahmen sind Core-Helper
-   (`entry(...)`, `url(...)`, …) und bewusst als Core verankerte Features.
-2. **Config owns the project values.** Alle projekteigenen Werte — URLs,
-   Pfade, Class-Namen, Breakpoints, `sizes`-Ausdrücke, Qualitätsstufen — liegen
-   in der Plugin-Konfiguration (`config.json` / Site-Config), **nie** in der
-   Plugin-Quelle. Projektwerte in der Quelle sind der direkte Widerspruch zu
-   Portabilität (Vorgabe seit image-variants, Changelog 0.0.2).
-3. **Delivery über die bestehenden Hooks** (`core/events/hook-names.php`):
-   - `page.html` — Filter auf dem kompletten HTML-Response (Markup-Aufwertung,
-     z. B. plain `<img>` → `<picture>` + srcset),
-   - `content.markdown` — Filter auf gerendertem Markdown pro Feld,
-   - `blueprint.field-type.register` — neue Feldtypen ohne Template-Änderung,
-   - `file.*`-Lifecycle — abgeleitete Artefakte (Varianten, Crops) folgen
-     Upload/Rename/Delete automatisch,
-   - `cms.plugins_loaded` — Defaults setzen, eigene Config anlegen.
-4. **Portabilität ist ein Testkriterium.** Ein Plugin ist nur dann generisch,
-   wenn es sich in einem *anderen* cms.gestalt-Projekt installieren und
-   **ohne Template-Änderung** (reine Config) betreiben lässt. Site-spezifische
-   Plugins dürfen in den Site-Repos leben (z. B. `weberruss.studio/www/plugins/`),
-   aber ihre Architektur muss so bleiben, dass das Generische später in den
-   Core-Master überführt werden kann.
-5. **Fehlende Mechanik → Core erweitern, nicht Templates häkeln.** Wenn ein
-   Verhalten nur mit Template-Code erreichbar wäre, fehlt ein Hook bzw. eine
-   Core-Funktion: dann ist das ein Core-PR (feature branch → PR → `main`),
-   und das Plugin nutzt den neuen Hook.
+1. **Zero template code.** A plugin must provide its complete behaviour through hooks + configuration. Consumer projects write **plain markup** — no plugin helper in templates. If a template would need a plugin-specific function call, that is a design error of the plugin, not a feature of the template. The only exceptions are core helpers (`entry(...)`, `url(...)`, …) and features deliberately anchored in the core.
+2. **Config owns the project values.** All project-owned values — URLs, paths, class names, breakpoints, `sizes` expressions, quality levels — live in the plugin configuration (`config.json` / site config), **never** in the plugin's source. Project values in the source are the direct contradiction of portability (a requirement since image-variants, changelog 0.0.2).
+3. **Delivery through the existing hooks** (`core/events/hook-names.php`):
+   - `page.html` — a filter over the complete HTML response (markup upgrade, e.g. plain `<img>` → `<picture>` + srcset),
+   - `content.markdown` — a filter over rendered markdown per field,
+   - `blueprint.field-type.register` — new field types without a template change,
+   - the `file.*` lifecycle — derived artifacts (variants, crops) follow upload/rename/delete automatically,
+   - `cms.plugins_loaded` — set defaults, create your own config.
+4. **Portability is a test criterion.** A plugin is generic only if it can be installed in *another* cms.gestalt project and operated **without a template change** (pure config). Site-specific plugins may live in the site repositories (e.g. a site's own `www/plugins/`), but their architecture must stay such that the generic part can later be moved into the core master.
+5. **Missing mechanics → extend the core, do not stitch templates.** If a behaviour would only be reachable with template code, a hook or a core function is missing: then that is a core PR (feature branch → PR → `main`), and the plugin uses the new hook.
 
 ## Consequences
 
-- Templates werden stabil und austauschbar: Plugins lassen sich aktivieren,
-  deaktivieren, ersetzen — die Seiten bleiben lesbar (Fallback: plain Markup
-  ohne Aufwertung statt kaputtem HTML).
-- Plugins werden portierbar und reviewbar: Die gesamte projektweite Wirkung
-  eines Plugins ist in seinen Hooks + seiner Config ablesbar, nicht verstreut
-  in fremden Templates.
-- Der `page.html`-Filter parst jede Antwort — Plugins müssen das als Kosten
-  akzeptieren (Tag-Limits, Idempotenz: bestehendes `<picture>`/schon
-  aufgewertetes Markup bleibt unberührt) oder gezielt deaktivierbar sein.
-- Die Abgrenzung "generisch vs. site-spezifisch" wird an der Portabilität gemessen,
-  nicht am Bauchgefühl — Abgrenzungsfragen bleiben aber Decisions (siehe
-  `core-separation.md`).
-- Bestehende Custom-Helper in Sites (z. B. `site/pictures.php` im Studio) sind
-  Migrationskandidaten: ihr Verhalten wandert ins (bestehende oder neue) Plugin,
-  die Templates werden plain, der Helper wird gelöscht.
+- Templates become stable and replaceable: plugins can be activated, deactivated, replaced — the pages stay readable (the fallback: plain markup without the upgrade, never broken HTML).
+- Plugins become portable and reviewable: a plugin's whole project-wide effect is readable in its hooks + its config, not scattered across other people's templates.
+- The `page.html` filter parses every response — plugins must accept that as a cost (tag limits, idempotency: an existing `<picture>`/already-upgraded markup stays untouched) or be selectively deactivatable.
+- The boundary "generic vs. site-specific" is measured on portability, not on gut feeling — boundary questions remain decisions (see `core-separation.md`).
+- Existing custom helpers in sites (e.g. the studio's `site/pictures.php`) are migration candidates: their behaviour moves into the (existing or new) plugin, the templates become plain, the helper is deleted.
 
 ## Alternatives (briefly)
 
-- **Template-Helper pro Plugin** (Status quo im Studio) — verworfen: doppelter
-  Code-Pfad, keine Wiederverwendung, Templates kuppeln an Plugin-APIs.
-- **Alles in den Core** — verworfen: Core bläht sich auf um Nischenfeatures;
-  die Hook-/Config-Architektur ist genau dafür da (siehe `core-separation.md`).
-- **Data-Attribut-Protokoll als Pflicht im Markup** — verworfen als *Pflicht*:
-  Attribut-Protokolle sind als *Option* in der Config umschaltbar sinnvoll
-  (explizite Slots), aber die Default-Lösung bleibt klassen-/config-gesteuert,
-  damit das Markup wirklich plain bleibt.
+- **A template helper per plugin** (the studio's status quo) — rejected: a duplicated code path, no reuse, templates coupled to plugin APIs.
+- **Everything into the core** — rejected: the core inflates with niche features; the hook/config architecture exists exactly for this (see `core-separation.md`).
+- **A data-attribute protocol as a mandatory part of the markup** — rejected as a *requirement*: attribute protocols make sense as an *option* switchable in the config (explicit slots), but the default solution stays class-/config-driven so the markup really stays plain.

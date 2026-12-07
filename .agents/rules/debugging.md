@@ -1,13 +1,13 @@
 # Debugging
 
-**Reihenfolge ist heilig:**
+**The order is sacred:**
 
-1. **Logs first** — `.logs/YYYY-MM.log`, API-Fehlerantwort, Server-Error-Log. Nicht raten, was passiert ist, nachlesen.
-2. **Reproduzieren** — minimal und deterministisch. CLI-Simulation: AGENTS.md §"Testing via CLI" (Session + Konstanten setzen, Klasse direkt aufrufen).
-3. **Root Cause** — die Ursache fixen, nicht das Symptom. Warning wegdrücken = verboten (Ausnahme: dokumentiert in Code-Kommentar).
-4. **Verifizieren** — Iron Loop: Test + HTTP-Smoke + Konsolenfehler-Check (AGENTS.md §"Verification Workflow").
-5. **Festhalten** — sich wiederholende Muster → `../docs/troubleshooting.md` oder `../memory/`.
+1. **Logs first** — `.logs/YYYY-MM.log`, the API error response, the server error log. Do not guess what happened; read it.
+2. **Reproduce** — minimal and deterministic. CLI simulation: set the constants, start the session, call the class directly (the project's agent instruction file, § "Testing via CLI").
+3. **Root cause** — fix the cause, not the symptom. Suppressing a warning is forbidden (exception: documented in a code comment).
+4. **Verify** — Iron Loop: test + HTTP smoke + console-error check.
+5. **Record** — recurring patterns → `../docs/troubleshooting.md` or `../memory/` (workshop records, not shipped here).
 
-Kein Shotgun-Debugging: eine Hypothese nach der anderen, jede messbar falsifizierbar.
+No shotgun debugging: one hypothesis at a time, each one measurably falsifiable.
 
-**Ehemals:** `.pi/rules/40-debugging.md`
+**Formerly:** `.pi/rules/40-debugging.md`

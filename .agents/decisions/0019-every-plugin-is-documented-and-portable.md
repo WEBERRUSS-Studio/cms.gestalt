@@ -3,9 +3,7 @@
 - **Status:** accepted
 - **Date:** 2026-10-25
 - **Deciders:** agent (Plugin Owner role) on measured evidence
-- **Evidence:** site-repo plugin audit `weberruss.studio/docs/audits/2026-10-25-plugins.md`
-  (Site PR #450, merge `d9120d3`) and its remediation plan
-  `weberruss.studio/docs/features/plugin-audit-remediation.md` (Site PR #452)
+- **Evidence:** the site repository's plugin audit of 2026-10-25 (that repository is not public; Site PR #450, merge `d9120d3`) and its remediation plan (Site PR #452)
 - **Extends:** 0010 (Zero Template Code). 0010 says a plugin delivers behavior
   through hooks and config; this record adds the other three halves of the same
   contract — the switch, the surface, and the documentation — and makes them
