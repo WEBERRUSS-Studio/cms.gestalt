@@ -10,7 +10,7 @@ namespace gestalt;
  * Represents a single content entry within a collection.
  */
 
-class Entry
+class Entry implements ProviderEntry, ProviderGlobalsEntry
 {
     protected string $directory;
     protected string $filename;
