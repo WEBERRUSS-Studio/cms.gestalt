@@ -85,6 +85,10 @@ AI agents, and the method is part of the product:
 - **Continuous correction.** What a task teaches is written back into the
   project's records, so the system's knowledge compounds instead of evaporating
   with the session.
+- **Guides per role.** [`docs/`](docs/) carries a user guide, a designer guide
+  and a developer guide, each written for someone who has never seen this
+  codebase; [roadmap.md](roadmap.md) tracks the architecture program. Where a
+  guide and the code disagree, the code wins and the guide is a bug.
 
 ## Capabilities
 
@@ -177,10 +181,14 @@ Translations are sibling files by locale (`my-first-post.de.md`,
 ## Roadmap
 
 Deliberately short — a capability earns a place by serving the shape above. The
-next items are the Modules layer and the named Extensions layer described in the
-architecture section, and **MCP** (Model Context Protocol) as a companion to the
-REST API, so an agent can work on editorial and structural tasks against the
-same contract a human uses. Notable changes are recorded in
+three layers described in the architecture section are **built**: the `modules/`
+domains and the `extensions/` layer exist, and their separation is enforced by a
+test rather than by prose. What is actually open — including whether to add a
+static analyser, and the remaining Core content knowledge — is in
+[roadmap.md](roadmap.md). **MCP** (Model Context Protocol) as a companion to the
+REST API is an aspiration that has not been started and needs a decision record
+before it is built, because it widens the API surface the security rules bound
+to session, CSRF and tokens. Notable changes are recorded in
 [changelog.md](changelog.md); contributing is described in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
