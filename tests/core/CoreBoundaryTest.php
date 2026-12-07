@@ -764,6 +764,76 @@ final class CoreBoundaryTest extends TestCase
         return null;
     }
 
+    /**
+     * Cache-key roots that a package owns — the namespace its own storage
+     * lives under. Written by the package, forgotten by the package.
+     *
+     * PILLAR-08 group A removed Core's CALLS into the content domain
+     * (Site::clearCache()), but a call is not the whole leak: core/events/
+     * bootstrap.php kept `cache()->forget('page:content:' . …)`, which names
+     * the module's key format from Core while its own comment claimed the
+     * listeners "log only". That is how a removed dependency comes back: the
+     * class name is gone, the storage layout stays.
+     *
+     * Deliberately NOT in this list: Core's own keys (Cache::instance()
+     * names, 'content_directories'). 'content_directories' is a separate,
+     * known finding — the page-directory scan itself still lives in Core
+     * (core/router.php) — and moving it is its own change, not a rule to
+     * switch on halfway.
+     */
+    private const PACKAGE_CACHE_KEY_ROOTS = [
+        'page:content:',
+        'site:children',
+        'collection:entries:',
+    ];
+
+    /**
+     * Rule 2c: Core names a package's cache key in a string literal.
+     *
+     * @return list<string>
+     */
+    private static function collectCorePackageCacheKeys(): array
+    {
+        $violations = [];
+
+        foreach (self::coreFiles() as $path) {
+            foreach (self::stringLiterals(self::tokenizeFile($path)) as $literal) {
+                foreach (self::PACKAGE_CACHE_KEY_ROOTS as $root) {
+                    if (str_starts_with((string) $literal, $root)) {
+                        $violations[] = sprintf('%s -> "%s" (cache key owned by a package)', $path, $literal);
+                    }
+                }
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
+     * Vacuity guard for rule 2c: the roots must really be used outside Core,
+     * otherwise the rule forbids nothing and always passes.
+     *
+     * @return list<string>
+     */
+    private static function collectPackageCacheKeyUsers(): array
+    {
+        $users = [];
+        foreach (['modules/', 'api/'] as $scope) {
+            foreach (self::trackedPhp($scope) as $path) {
+                foreach (self::stringLiterals(self::tokenizeFile($path)) as $literal) {
+                    foreach (self::PACKAGE_CACHE_KEY_ROOTS as $root) {
+                        if (str_starts_with((string) $literal, $root)) {
+                            $users[] = $path;
+                            continue 2;
+                        }
+                    }
+                }
+            }
+        }
+
+        return array_values(array_unique($users));
+    }
+
     // ==================================================================
     // Allow-list diff — the expiry mechanism
     // ==================================================================
@@ -834,6 +904,23 @@ final class CoreBoundaryTest extends TestCase
             "core names a layer package in a string literal — as a class name (the class_exists() shape the\n"
                 . 'token resolution cannot see) or as a path. A bare "modules/" or "extensions/" directory\n'
                 . "reference is the runtime's shape knowledge and stays legal."
+        );
+    }
+
+    public function testCoreNamesNoPackageCacheKey(): void
+    {
+        $this->assertNotEmpty(
+            self::collectPackageCacheKeyUsers(),
+            'the package cache-key roots below are used by nobody outside core — the rule would pass vacuously:\n'
+                . implode(', ', self::PACKAGE_CACHE_KEY_ROOTS)
+        );
+
+        $this->assertSame(
+            self::filterAllowList(self::collectCorePackageCacheKeys()),
+            [],
+            "core names a package's cache key (decision 0031 § 2: Core knows the shape, never the name —\n"
+                . "and a key format is a name). Whoever writes a key is the one who may forget it.\n"
+                . 'New violations must be removed, or added to KNOWN_VIOLATIONS naming the task that fixes them.'
         );
     }
 
