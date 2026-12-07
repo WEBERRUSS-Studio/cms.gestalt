@@ -14,11 +14,6 @@ class Router
 {
     protected Request $request;
 
-    /** @var ?ContentProvider resolved lazily from the module registry (PILLAR-08 Group B) */
-    private ?ContentProvider $contentProvider = null;
-
-    private bool $contentProviderResolved = false;
-
     public function __construct(?Request $request = null)
     {
         $this->request = $request ?? Request::create();
@@ -29,19 +24,18 @@ class Router
      *
      * The router reaches collection/page/site objects through the contract
      * instead of naming them (decision 0031 §2: Core knows the shape, never
-     * the name). Resolution is lazy and cached per router instance; without
-     * a declaring module every call site degrades through the nullsafe chain
-     * — a site without a content module serves no content routes, it does
-     * not fatal.
+     * the name). It reads the shared registry, which memoizes the resolution —
+     * one discovery pass per request, and no second cache here to fall out of
+     * step with it (the review found three provider caches: registry, router,
+     * renderer).
+     *
+     * A null answer is not a degraded request, it is a broken installation:
+     * routeFrontend() turns it into a 503 rather than serving the ordinary 404
+     * of a healthy site.
      */
     private function contentProvider(): ?ContentProvider
     {
-        if (!$this->contentProviderResolved) {
-            $this->contentProviderResolved = true;
-            $this->contentProvider = ModuleRegistry::instance()->contentProvider();
-        }
-
-        return $this->contentProvider;
+        return ModuleRegistry::instance()->contentProvider();
     }
 
     public function dispatch(): Response
@@ -188,6 +182,15 @@ class Router
     {
         $slug = ltrim($path, '/');
 
+        // Every branch below reads content through the provider. With none,
+        // each `?->` answers null and the request lands in the site's normal
+        // 404 — a broken installation wearing a missing-page costume, with an
+        // empty log and a status a cache is happy to keep (review 2026-12-07,
+        // finding 3; the doc block used to call this "degrades gracefully").
+        if ($this->contentProvider() === null) {
+            return $this->contentUnavailable();
+        }
+
         // Split path into segments for collection/entry routing
         $segments = array_filter(explode('/', $slug));
 
@@ -286,6 +289,27 @@ class Router
 
         http_response_code(404);
         return Response::html($this->renderNotFound(), 404);
+    }
+
+    /**
+     * A content route the site cannot serve because no installed module
+     * declares a content provider (PILLAR-08).
+     *
+     * 503, not 404: the content is not missing, the machinery that reads it
+     * is. 404 tells the visitor "this page does not exist", gets cached as if
+     * it were permanent, and sends the operator to the content directory
+     * instead of the module directory. The registry wrote the reason when it
+     * scanned the tree, so this adds no second log line — the body names the
+     * cause for the human standing in front of the site.
+     */
+    protected function contentUnavailable(): Response
+    {
+        http_response_code(503);
+
+        return Response::html(
+            '<h1>Service Unavailable</h1><p>This site cannot serve content: no installed module provides it.</p>',
+            503
+        );
     }
 
     /**

@@ -196,6 +196,29 @@ final class ContentProviderContractTest extends TestCase
         }
     }
 
+    public function testEmptyModuleTreeIsLoggedToo(): void
+    {
+        // The most common broken install is not "a module forgot the field" —
+        // it is an unzipped deploy that never put the directory there.
+        $modulesDir = $this->fixtureDir('empty-modules');
+
+        $logDir = sys_get_temp_dir() . '/gestalt-empty-log-' . $this->run;
+        mkdir($logDir, 0755, true);
+        TestableProviderLog::pointAt($logDir);
+
+        try {
+            $this->assertNull((new ModuleRegistry($modulesDir))->contentProvider());
+            $this->assertMatchesRegularExpression(
+                '/no installed module declares a content provider/i',
+                (string) file_get_contents($logDir . '/' . date('Y-m') . '.log')
+            );
+        } finally {
+            TestableProviderLog::pointAt(null);
+            @unlink($logDir . '/' . date('Y-m') . '.log');
+            @rmdir($logDir);
+        }
+    }
+
     public function testProviderClassThatDoesNotImplementTheInterfaceResolvesToNull(): void
     {
         $modulesDir = $this->fixtureDir('wrong-iface');

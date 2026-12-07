@@ -17,11 +17,6 @@ class Renderer
     protected array $data = [];
     protected static ?array $currentScope = null;
 
-    /** @var ?ContentProvider resolved lazily (PILLAR-08 Group C) */
-    private static ?ContentProvider $contentProvider = null;
-
-    private static bool $contentProviderResolved = false;
-
     public function __construct()
     {
         $this->templateDir = defined('SITE_TEMPLATES_DIR') ? SITE_TEMPLATES_DIR : __DIR__ . '/../../site/templates';
@@ -32,19 +27,24 @@ class Renderer
      * The content provider (PILLAR-08 Group C).
      *
      * Static because the page API is reached from static context
-     * (invalidatePageTemplates) and from global helper functions; resolution
-     * is cached for the process. Without a declaring module the nullsafe
-     * chain degrades — a template renders with a null site instead of a
-     * fatal (globals() likewise yields its default).
+     * (invalidatePageTemplates) and from global helper functions. It reads the
+     * shared registry, which memoizes the resolution — this class keeps no
+     * cache of its own (the review counted three provider caches: registry,
+     * router, renderer; two of them could be a request behind the registry).
+     *
+     * What a null answer really means, corrected here (review 2026-12-07):
+     * this doc block used to promise "a template renders with a null site
+     * instead of a fatal". It does not. The shipped components call
+     * $site->option() unguarded — site/components/head.php:6,8,9 and
+     * header.php:14 — so a null site is a fatal inside the body, after the
+     * status line went out as 200. Nothing may rely on that path: the router
+     * answers a content route with 503 before any template scope is built
+     * (Router::contentUnavailable), and globals() keeps its own default
+     * because a missing globals entry is ordinary, not a broken install.
      */
     private static function contentProvider(): ?ContentProvider
     {
-        if (!self::$contentProviderResolved) {
-            self::$contentProviderResolved = true;
-            self::$contentProvider = ModuleRegistry::instance()->contentProvider();
-        }
-
-        return self::$contentProvider;
+        return ModuleRegistry::instance()->contentProvider();
     }
 
     /**
