@@ -54,6 +54,25 @@ class ModuleRegistry
         return self::$shared ??= new self();
     }
 
+    /**
+     * Replace the shared registry, or pass null to go back to lazy discovery.
+     *
+     * The seam tests need: a router or renderer test that wants "no content
+     * provider" has to install a registry over an empty or fixture module tree
+     * (tests/core/RouterWithoutContentProviderTest.php). Without a setter the
+     * only way to get one was to build a registry locally, which the router
+     * never reads — so the degradation path had no test at all, and the
+     * review found the behavior by reading, not by running it.
+     *
+     * Production code does not call this: there is one module tree per request
+     * and instance() is the only reader. Passing null is the reset that keeps
+     * one test's registry from leaking into the next.
+     */
+    public static function setInstance(?ModuleRegistry $registry): void
+    {
+        self::$shared = $registry;
+    }
+
     public function directory(): string
     {
         return $this->directory;
@@ -150,6 +169,24 @@ class ModuleRegistry
             return;
         }
 
+        // The site has ONE content provider: Core mechanics resolve a single
+        // declaration, so a second claimant would not sit beside the first —
+        // it would replace it for every content route (scandir order decides),
+        // silently and with no way for the operator to see it. Same rule and
+        // same channel as a colliding collection name (claimCollections): the
+        // first claimant keeps it, the second is refused. Review 2026-12-07.
+        if (is_string($declared) && $declared !== '') {
+            foreach ($this->modules as $accepted) {
+                $claimed = $accepted['manifest']['content-provider'] ?? null;
+                if (is_string($claimed) && $claimed !== '') {
+                    $this->refused[] = ['slug' => $entry, 'errors' => [
+                        'Manifest content-provider "' . $declared . '" is already claimed by the module "' . $accepted['manifest']['slug'] . '" - the site has one content provider.',
+                    ]];
+                    return;
+                }
+            }
+        }
+
         $this->modules[$entry] = ['manifest' => $manifest, 'path' => $path];
         $this->claimCollections($entry, $manifest, $path);
     }
@@ -174,12 +211,17 @@ class ModuleRegistry
      * The content provider Core mechanics resolve through (PILLAR-08).
      *
      * The first accepted module whose manifest declares "content-provider"
-     * wins — the same first-claim-wins rule collections use. Core reads the
-     * declaration as data and never names the class (decision 0031 §2).
+     * wins — the same first-claim-wins rule collections use, and discovery
+     * refuses a second claimant so "first" is never a scandir accident. Core
+     * reads the declaration as data and never names the class (decision 0031 §2).
      * Resolution is cached per registry instance; a declaration that cannot
      * be instantiated or does not implement the contract is logged and
      * skipped — the request path degrades to null, it never fatals on a
      * broken module declaration.
+     *
+     * A module tree that declares NO provider is logged too: without one the
+     * router answers every content route with nothing, and an operator with a
+     * half-installed module would have no line to start from.
      */
     public function contentProvider(): ?ContentProvider
     {
@@ -188,35 +230,80 @@ class ModuleRegistry
         }
         $this->contentProviderResolved = true;
 
+        $declaredAnywhere = false;
+
         foreach ($this->modules as $slug => $module) {
             $declared = $module['manifest']['content-provider'] ?? null;
             if (!is_string($declared) || $declared === '') {
                 continue;
             }
+            $declaredAnywhere = true;
 
-            try {
-                $provider = new $declared();
-            } catch (\Throwable $e) {
-                Log::error('Module content provider could not be instantiated', [
-                    'slug' => $slug,
-                    'class' => $declared,
-                    'error' => $e->getMessage(),
-                ]);
-                continue;
-            }
-
-            if ($provider instanceof ContentProvider) {
+            $provider = $this->instantiateProvider($slug, $declared);
+            if ($provider !== null) {
                 $this->contentProvider = $provider;
                 return $this->contentProvider;
             }
+        }
 
-            Log::error('Module content provider does not implement the contract', [
-                'slug' => $slug,
-                'class' => $declared,
-            ]);
+        if (!$declaredAnywhere) {
+            $this->logNoProvider();
         }
 
         return null;
+    }
+
+    /**
+     * Build one module's declared provider, or null with the reason logged.
+     *
+     * Two distinct failures, both loud: the class cannot be constructed (it
+     * needs constructor arguments the registry does not have, or it does not
+     * exist at all), and it answers something other than the contract. Neither
+     * may be silent — a broken declaration that is skipped without a line is
+     * how a half-installed module ends up serving no content while looking
+     * healthy in the module list.
+     */
+    private function instantiateProvider(string $slug, string $declared): ?ContentProvider
+    {
+        try {
+            $provider = new $declared();
+        } catch (\Throwable $e) {
+            Log::error('Module content provider could not be instantiated', [
+                'slug' => $slug,
+                'class' => $declared,
+                'error' => $e->getMessage(),
+            ]);
+
+            return null;
+        }
+
+        if ($provider instanceof ContentProvider) {
+            return $provider;
+        }
+
+        Log::error('Module content provider does not implement the contract', [
+            'slug' => $slug,
+            'class' => $declared,
+        ]);
+
+        return null;
+    }
+
+    /**
+     * One line per resolution for a module tree that declares no provider.
+     *
+     * Includes the empty module tree: "modules/ exists but holds nothing" is
+     * the most common broken installation (an unzip that never finished, a
+     * deploy that skipped the directory) and it must say so too — the router's
+     * 503 is the same request either way.
+     */
+    private function logNoProvider(): void
+    {
+        Log::warning('No installed module declares a content provider', [
+            'modules_dir' => $this->directory,
+            'modules' => array_keys($this->modules),
+            'hint' => 'Core mechanics resolve content through the manifest field "content-provider"; without it no content route can be served.',
+        ]);
     }
 
     /**

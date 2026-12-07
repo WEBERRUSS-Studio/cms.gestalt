@@ -10,7 +10,7 @@ namespace gestalt;
  * Represents a single content entry within a collection.
  */
 
-class Entry
+class Entry implements ProviderEntry, ProviderGlobalsEntry
 {
     protected string $directory;
     protected string $filename;
@@ -484,7 +484,7 @@ class Entry
      * @param string|null $format Optional date format string (PHP date format).
      * @return string|DateTime Formatted date string or DateTime object.
      */
-    public function date(?string $format = null): string|DateTime
+    public function date(?string $format = null): string|\DateTime
     {
         $dateStr = $this->get('date', '');
         if ($dateStr === '') {

@@ -98,24 +98,40 @@ class ActivityFeed
                         continue;
                     }
 
-                    // Older and hand-edited revision files do not have to carry
-                    // every key — the folder name is the fallback slug.
-                    $revVersion = (int) ($data['version'] ?? 0);
-                    $revSlug = (string) ($data['entrySlug'] ?? $entrySlug);
-                    $activities[] = [
-                        'type' => 'revision',
-                        'action' => 'entry.revisionCreated',
-                        'title' => "v{$revVersion} — {$revSlug}",
-                        'description' => $data['changeSummary'] ?? "Revision {$revVersion} created",
-                        'collection' => $data['collectionName'] ?? $collection,
-                        'entry' => $revSlug,
-                        'user' => $data['changedBy'] ?? 'unknown',
-                        'timestamp' => $data['createdAt'] ?? 0,
-                        'timestampFormatted' => isset($data['createdAt']) ? date('Y-m-d H:i', $data['createdAt']) : '',
-                    ];
+                    $activities[] = self::revisionActivity($data, $collection, $entrySlug);
                 }
             }
         }
+    }
+
+    /**
+     * One activity row from one revision file.
+     *
+     * Older and hand-edited revision files do not have to carry every key —
+     * the folder names are the fallback slug and collection. Split out of
+     * collectRevisions() for the 50-line rule (AGENTS.md:383), which
+     * tests/core/CodeLengthRuleTest.php now enforces; behavior is pinned by
+     * tests/modules/content/ActivityFeedRevisionsTest.php.
+     *
+     * @param array<string,mixed> $data
+     * @return array<string,mixed>
+     */
+    private static function revisionActivity(array $data, string $collection, string $entrySlug): array
+    {
+        $revVersion = (int) ($data['version'] ?? 0);
+        $revSlug = (string) ($data['entrySlug'] ?? $entrySlug);
+
+        return [
+            'type' => 'revision',
+            'action' => 'entry.revisionCreated',
+            'title' => "v{$revVersion} — {$revSlug}",
+            'description' => $data['changeSummary'] ?? "Revision {$revVersion} created",
+            'collection' => $data['collectionName'] ?? $collection,
+            'entry' => $revSlug,
+            'user' => $data['changedBy'] ?? 'unknown',
+            'timestamp' => $data['createdAt'] ?? 0,
+            'timestampFormatted' => isset($data['createdAt']) ? date('Y-m-d H:i', $data['createdAt']) : '',
+        ];
     }
 
     /**

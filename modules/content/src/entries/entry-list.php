@@ -10,7 +10,7 @@ namespace gestalt;
  * Collection of Entry objects with filtering, sorting, and pagination capabilities.
  */
 
-class EntryList implements \IteratorAggregate, \Countable
+class EntryList implements \IteratorAggregate, \Countable, ProviderEntryList
 {
     protected array $entries = [];
 

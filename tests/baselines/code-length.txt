@@ -1,0 +1,80 @@
+# Code-length baseline — the ratchet for the rule stated in AGENTS.md:383,
+# "Max 50 lines per method — split longer methods". (AGENTS.md's rules table
+# attributes the PHP standards to .agents/rules/php.md, but that file does not
+# state a numeric limit — the number lives in AGENTS.md, and
+# tests/core/CodeLengthRuleTest.php reads it from there. Naming the wrong
+# document here would be the same drift the ratchet exists to prevent.)
+#
+# One line per body already over the limit when the rule was made mechanical on
+# 2026-12-07:  <path>::<method> <measured lines>
+#
+# The measure is the body's brace span — the line of the opening { through the
+# line of the matching }, inclusive. Signature, doc block and comments above it
+# are not counted, so a 49-line body is legal and a 51-line one is not. Say the
+# measure out loud: the 2026-12-07 review called
+# modules/content/src/content/activity-feed.php::collectRevisions "53 lines",
+# which was a count from the doc block; measured by brace span it was 49, i.e.
+# inside the rule. It was split anyway (49 -> 38 + a 9-line helper) because it
+# reads better, and that is recorded as a readability change, not as a debt
+# payment: this list did not shrink for it.
+#
+# Enforced by tests/core/CodeLengthRuleTest.php:
+#   - a body over the limit that is NOT listed here fails the suite;
+#   - a listed body that is gone, or has come down to the limit, also fails,
+#     naming the line to delete — this list may only ever shrink.
+#
+# Listing an entry is not a decision that its length is fine. The rule was
+# prose for the whole life of the repository and nothing measured it; the first
+# measurement found 44 bodies over the limit, the largest being
+# core/update/updater.php::applyUpdate at 228 lines. Work them off one at a
+# time, each in its own change, and delete its line here in the same commit.
+#
+# 43 remain. One was paid off on the branch that introduced the ratchet:
+# core/modules/module-registry.php::contentProvider had been grown from 37 to 52
+# lines by that branch's own change, parked here, and the stale-entry check then
+# reported it as it was meant to — the method was split (instantiateProvider,
+# logNoProvider) and its line deleted. That is the ratchet working against its
+# author, which is the only way this list means anything.
+core/autoloader.php::load 101
+core/extensions/extension-installer.php::extractZip 62
+core/extensions/extension-installer.php::processInstallation 111
+core/extensions/extension-manager.php::activate 99
+core/extensions/extension-manager.php::deactivate 52
+core/extensions/manifest-validator.php::validateBaseFields 93
+core/extensions/manifest-validator.php::validateExtensionManifest 152
+core/extensions/manifest-validator.php::validateUpdateManifest 58
+core/files/file.php::generateThumbnail 116
+core/modules/module-registry.php::tryModule 56
+core/request.php::__construct 117
+core/router.php::routeFrontend 111
+core/router.php::routePanel 60
+core/security/auth.php::attempt 66
+core/security/auth.php::changePassword 90
+core/security/auth.php::startSession 55
+core/security/headers.php::security 54
+core/security/ratelimiter.php::attempt 53
+core/security/sanitizer.php::_sanitizeDomNode 100
+core/security/sanitizer.php::getPurifier 54
+core/security/sanitizer.php::sanitizeSvg 53
+core/update/artifact-verifier.php::verify 63
+core/update/updater.php::applyUpdate 228
+core/update/updater.php::createBackup 52
+core/update/updater.php::downloadUpdate 81
+core/update/updater.php::isUserOwnedFile 58
+core/utils/path-validator.php::validate 91
+modules/content/src/content/content.php::save 59
+modules/content/src/entries/blueprint.php::acceptAllows 54
+modules/content/src/entries/blueprint.php::formSchema 62
+modules/content/src/entries/blueprint.php::parse 53
+modules/content/src/entries/collection.php::all 51
+modules/content/src/entries/entry.php::deleteAllVariants 51
+modules/content/src/entries/entry.php::getAvailableLocales 56
+modules/content/src/entries/entry.php::sanitizeFields 59
+modules/content/src/entries/entry.php::save 96
+modules/content/src/entries/entry.php::toArray 109
+modules/content/src/entries/query-parser.php::parseFilter 56
+modules/content/src/entries/search.php::calculateRelevance 119
+modules/content/src/entries/search.php::results 93
+modules/content/src/entries/trashed-entry.php::getAllTrashed 56
+modules/content/src/entries/trashed-entry.php::pruneExpiredTrash 52
+modules/content/src/utils/condition-evaluator.php::parseExpression 57

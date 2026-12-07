@@ -12,7 +12,7 @@ use gestalt\utils\YamlParser;
  * Represents a single page in the site hierarchy.
  */
 
-class Page
+class Page implements ProviderPage
 {
     protected string $directory;
     protected string $slug;
