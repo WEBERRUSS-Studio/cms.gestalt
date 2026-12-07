@@ -15,7 +15,7 @@ purpose, so a date or a version in prose can never look like a task id.
 | [v1.2](v1.2/README.md) | Security and robustness hardening round | closed |
 | [v1.3](v1.3/README.md) | Field types, events/hooks, tokens, webhooks round | closed |
 | [v1.features](v1.features/README.md) | The 18 feature-documentation long tasks | all built; remaining quality gaps run in v1.2/v1.3 |
-| [quality](quality/README.md) | Follow-ups from the architecture assessments: credential rotation + history decision, panel `app.js` decomposition, flat-file scale tripwire (2026-12-05 pass) plus API gate coverage, panel megazones, CI single source, file-cohesion ratchet, large-class splits, SCA gate, extension trust model, lean-core budget, same-field concurrency (2026-12-07 pass) | 2 merged, 1 partial (QUALITY-01), 1 PR open (QUALITY-04 → PR #58), **8 open** (QUALITY-05 … QUALITY-12), 2026-12-07 |
+| [quality](quality/README.md) | Follow-ups from the architecture assessments: credential rotation + history decision, panel `app.js` decomposition, flat-file scale tripwire (2026-12-05 pass) plus API gate coverage, panel megazones, CI single source, file-cohesion ratchet, large-class splits, SCA gate, extension trust model, lean-core budget, same-field concurrency (2026-12-07 pass) | 3 merged, 1 partial (QUALITY-01), **8 open** (QUALITY-05 … QUALITY-12), 2026-12-07 |
 
 Working a task: the five-phase workflow in `.agents/skills/gestalt-workflow/SKILL.md` — one
 task = one worktree, test-first, PR to `main`, the merge is the maintainer's act (Decision

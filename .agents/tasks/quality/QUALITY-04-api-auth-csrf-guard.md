@@ -1,6 +1,6 @@
 # QUALITY-04: Pin the API gate as a test — every mutating endpoint calls Auth and Csrf
 
-> **Priority:** 🔴 P0 | **Status:** 🟡 PR open — `test/quality-04-api-gate`, PR #58 → `main` (2026-12-07)
+> **Priority:** 🔴 P0 | **Status:** ✅ Merged — PR #58, `main` `f55b2619` (2026-12-07)
 > **Created:** 2026-12-07 | **Evidence base:** measured 2026-12-07 on `main` @ `1276762c`; gate
 > measurements below re-taken on the branch tree @ `2f3e93fe`
 > **Source:** second architecture pass, 2026-12-07 (chat assessment) — follows
