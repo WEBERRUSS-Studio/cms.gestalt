@@ -46,3 +46,10 @@ currently unenforced.
   execute it (endpoints exit and write headers).
 - If a future endpoint legitimately needs a method-dependent gate (CSRF only on writes in a
   file that also serves GET), classify per method, not per file, and record the exception.
+- **Measured 2026-12-07 that sharpens the classifier** (`main` @ `7dd974ee`): 29 endpoint files
+  carry no `Csrf::` call (30 counting `api/bootstrap.php`, which is the shared include). **None
+  of the 29** references `_POST`, `REQUEST_METHOD`, `getMethod`, `isPost` or `Request::post/input`
+  — they are read-only files, not unguarded writes. So the "51 of 81" gap overstates the risk,
+  and the gate can be narrower and cheaper than "every endpoint calls both": *a file that reads
+  mutation input must call `Csrf::`*, which needs an allow-list of four public endpoints rather
+  than thirty read-only ones.
