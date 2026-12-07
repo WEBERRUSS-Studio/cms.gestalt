@@ -239,41 +239,71 @@ class ModuleRegistry
             }
             $declaredAnywhere = true;
 
-            try {
-                $provider = new $declared();
-            } catch (\Throwable $e) {
-                Log::error('Module content provider could not be instantiated', [
-                    'slug' => $slug,
-                    'class' => $declared,
-                    'error' => $e->getMessage(),
-                ]);
-                continue;
-            }
-
-            if ($provider instanceof ContentProvider) {
+            $provider = $this->instantiateProvider($slug, $declared);
+            if ($provider !== null) {
                 $this->contentProvider = $provider;
                 return $this->contentProvider;
             }
-
-            Log::error('Module content provider does not implement the contract', [
-                'slug' => $slug,
-                'class' => $declared,
-            ]);
         }
 
         if (!$declaredAnywhere) {
-            // Includes the empty module tree: "modules/ exists but holds
-            // nothing" is the most common broken installation (an unzip that
-            // never finished, a deploy that skipped the directory) and it must
-            // say so too — the router's 503 is the same request either way.
-            Log::warning('No installed module declares a content provider', [
-                'modules_dir' => $this->directory,
-                'modules' => array_keys($this->modules),
-                'hint' => 'Core mechanics resolve content through the manifest field "content-provider"; without it no content route can be served.',
-            ]);
+            $this->logNoProvider();
         }
 
         return null;
+    }
+
+    /**
+     * Build one module's declared provider, or null with the reason logged.
+     *
+     * Two distinct failures, both loud: the class cannot be constructed (it
+     * needs constructor arguments the registry does not have, or it does not
+     * exist at all), and it answers something other than the contract. Neither
+     * may be silent — a broken declaration that is skipped without a line is
+     * how a half-installed module ends up serving no content while looking
+     * healthy in the module list.
+     */
+    private function instantiateProvider(string $slug, string $declared): ?ContentProvider
+    {
+        try {
+            $provider = new $declared();
+        } catch (\Throwable $e) {
+            Log::error('Module content provider could not be instantiated', [
+                'slug' => $slug,
+                'class' => $declared,
+                'error' => $e->getMessage(),
+            ]);
+
+            return null;
+        }
+
+        if ($provider instanceof ContentProvider) {
+            return $provider;
+        }
+
+        Log::error('Module content provider does not implement the contract', [
+            'slug' => $slug,
+            'class' => $declared,
+        ]);
+
+        return null;
+    }
+
+    /**
+     * One line per resolution for a module tree that declares no provider.
+     *
+     * Includes the empty module tree: "modules/ exists but holds nothing" is
+     * the most common broken installation (an unzip that never finished, a
+     * deploy that skipped the directory) and it must say so too — the router's
+     * 503 is the same request either way.
+     */
+    private function logNoProvider(): void
+    {
+        Log::warning('No installed module declares a content provider', [
+            'modules_dir' => $this->directory,
+            'modules' => array_keys($this->modules),
+            'hint' => 'Core mechanics resolve content through the manifest field "content-provider"; without it no content route can be served.',
+        ]);
     }
 
     /**
