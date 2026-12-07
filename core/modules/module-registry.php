@@ -150,6 +150,24 @@ class ModuleRegistry
             return;
         }
 
+        // The site has ONE content provider: Core mechanics resolve a single
+        // declaration, so a second claimant would not sit beside the first —
+        // it would replace it for every content route (scandir order decides),
+        // silently and with no way for the operator to see it. Same rule and
+        // same channel as a colliding collection name (claimCollections): the
+        // first claimant keeps it, the second is refused. Review 2026-12-07.
+        if (is_string($declared) && $declared !== '') {
+            foreach ($this->modules as $accepted) {
+                $claimed = $accepted['manifest']['content-provider'] ?? null;
+                if (is_string($claimed) && $claimed !== '') {
+                    $this->refused[] = ['slug' => $entry, 'errors' => [
+                        'Manifest content-provider "' . $declared . '" is already claimed by the module "' . $accepted['manifest']['slug'] . '" - the site has one content provider.',
+                    ]];
+                    return;
+                }
+            }
+        }
+
         $this->modules[$entry] = ['manifest' => $manifest, 'path' => $path];
         $this->claimCollections($entry, $manifest, $path);
     }
@@ -174,12 +192,17 @@ class ModuleRegistry
      * The content provider Core mechanics resolve through (PILLAR-08).
      *
      * The first accepted module whose manifest declares "content-provider"
-     * wins — the same first-claim-wins rule collections use. Core reads the
-     * declaration as data and never names the class (decision 0031 §2).
+     * wins — the same first-claim-wins rule collections use, and discovery
+     * refuses a second claimant so "first" is never a scandir accident. Core
+     * reads the declaration as data and never names the class (decision 0031 §2).
      * Resolution is cached per registry instance; a declaration that cannot
      * be instantiated or does not implement the contract is logged and
      * skipped — the request path degrades to null, it never fatals on a
      * broken module declaration.
+     *
+     * A module tree that declares NO provider is logged too: without one the
+     * router answers every content route with nothing, and an operator with a
+     * half-installed module would have no line to start from.
      */
     public function contentProvider(): ?ContentProvider
     {
@@ -188,11 +211,14 @@ class ModuleRegistry
         }
         $this->contentProviderResolved = true;
 
+        $declaredAnywhere = false;
+
         foreach ($this->modules as $slug => $module) {
             $declared = $module['manifest']['content-provider'] ?? null;
             if (!is_string($declared) || $declared === '') {
                 continue;
             }
+            $declaredAnywhere = true;
 
             try {
                 $provider = new $declared();
@@ -213,6 +239,13 @@ class ModuleRegistry
             Log::error('Module content provider does not implement the contract', [
                 'slug' => $slug,
                 'class' => $declared,
+            ]);
+        }
+
+        if (!$declaredAnywhere && $this->modules !== []) {
+            Log::warning('No installed module declares a content provider', [
+                'modules' => array_keys($this->modules),
+                'hint' => 'Core mechanics resolve content through the manifest field "content-provider"; without it no content route can be served.',
             ]);
         }
 
