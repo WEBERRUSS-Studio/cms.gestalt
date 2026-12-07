@@ -18,16 +18,17 @@ Turn a Penpot board into working CMS code in `cms.gestalt`, with Penpot as the
 single source of truth (SOT). This skill standardizes the whole pipeline:
 spec extraction → architecture mapping → implementation → measurement → docs.
 
-> **Verifiziert gegen:** Core `02adcf2` (main, 2026-10-23) · Site-Snapshot
-> `weberruss.studio` (D178, Site PR #400). Das ist ein Drift-Marker: ohne ihn gilt
-> der Skill als potenziell alt (Nachweis eines solchen Drifts:
-> `.agents/audits/2026-10-01-skill-drift-penpot-to-gestalt.md`). Die Abschnitte
-> »Writing back into the board« und die zwei korrigierten Regeln (Audit-Sprache,
-> `?v=`-Stamps) sind gemessen an
-> `weberruss.studio/docs/audits/2026-10-23-d178-frontpage-mobile-board-iteration.md`.
-> **Struktur-Ebene** (Seite vs. Collection vs. globals, Blueprint, Feldtypen,
-> Link-Felder, i18n) gehört zu [`gestalt-template`](../gestalt-template/SKILL.md)
-> und wird hier nicht dupliziert — Querverweis statt Kopie.
+> **Verified against:** core `2f3e93fe` (main, 2026-12-07); the Penpot extension-API
+> section § Writing back into the board is measured against Penpot build **2.19** and
+> was not re-measured on 2026-12-07 — re-check it against the connected build before
+> relying on a row of its table. This is a drift marker: without it the skill counts as
+> potentially stale (one such drift, proven: the internal audit record of 2026-10-01).
+> The § Writing back into the board rules and the two corrected rules (audit language,
+> `?v=` stamps) come from a 2026-10-23 board-iteration audit of the studio project,
+> recorded in its own repository (not shipped here).
+> **The structure level** (page vs. collection vs. globals, blueprint, field types,
+> link fields, i18n) belongs to [`gestalt-template`](../gestalt-template/SKILL.md) and
+> is not duplicated here — cross-reference instead of copy.
 
 ## When to use
 
@@ -62,7 +63,7 @@ the core process in `AGENTS.md`. Design implementation is frontend work.
 | Page blueprint | `content/<page>/_fields.yml` — `fields:` map; panel editor `api/pages/blueprint.php` (permission `page.blueprint`, restricted type subset) |
 | Collection blueprint | `content/collections/<name>/_config.yml` — `blueprint: fields:` + `template:` + `entryTemplate:`; `_fields.yml` wins when both exist |
 | Globals | `content/collections/<name>/_config.yml` with `type: globals` — read with `globals($col, $field, $default)` (never throws) |
-| Asset URLs | **Core/generic:** `url('path')` / `asset('path')` — root-relative, `BASE_URL`-aware; **every** `<link>`/`<img>`/`<script>` goes through it (a relative path silently 404s on nested routes: `/collection/slug` + `site/css/x.css`). **Site snapshot (weberruss.studio):** `studio_url()` / `studio_asset()` — **relative**, Decision 0005 (the prod proxy maps `/weberruss.studio/*` → `/www/*` and would double a root-relative path). Never both systems in one repo |
+| Asset URLs | **Core/generic:** `url('path')` / `asset('path')` — root-relative, `BASE_URL`-aware; **every** `<link>`/`<img>`/`<script>` goes through it (a relative path silently 404s on nested routes: `/collection/slug` + `site/css/x.css`). **Site snapshot:** `studio_url()` / `studio_asset()` — **relative**, because a production proxy that maps a subpath onto the document root applies the path twice to a root-relative URL (the site repository records this as its own decision; it is not a record of this repository). Never both systems in one repo |
 | Content rendering | `Str::markdown()` (`core/utils/str.php`) — headings, `- ` lists, bold/italic/strike/code/links/images; **no blockquote, no tables, no nested lists** (core change territory). Fires the `content.markdown` hook (extension entry point, e.g. image derivatives) |
 | Blocks | `site/components/blocks.php`: `component('blocks', ['blocks' => $json])` renders `heading` / `text` / `image` / `quote` / `code` / `divider`; `hasBlocks($blocks)` guards the markdown fallback (the panel stores an empty editor as `"[]"`, which is truthy) |
 | CSS | Single design system: `style.css` + `site/**/*.css`; tokens on `:root`; dark mode via `html.dark` + inverted tokens |
@@ -71,51 +72,50 @@ the core process in `AGENTS.md`. Design implementation is frontend work.
 
 ## Workflow
 
-### 0. Penpot-MCP: Daten schrittweise abfragen (Kontextschutz)
+### 0. Penpot MCP: query the data stepwise (context protection)
 
-**Regel: Wenn du Daten über den Penpot-MCP-Server abfragst, fordere Daten
-schrittweise an. Analysiere erst die Struktur (z. B. Seiten-Liste), bevor du
-tiefere JSON-Objekte abrufst.**
+**Rule: when you read data through the Penpot MCP server, request it stepwise.
+Analyse the structure first (e.g. the page list) before you fetch deeper JSON
+objects.**
 
-Warum: ein Aufruf, der den ganzen Board-Baum auf einmal zurückgibt, bläst den
-Kontext auf (Formen × Fills × Strokes × Shadows × Typografie × Kinder) und
-verdrängt den Rest der Aufgabe. Der Schaden ist dann nicht die Messung, sondern
-der verlorene Kontext — und die Antwort ist ein Abbruch, nicht ein Ungenauigkeits-
-Problem. Ein 200-Formen-Dump ist außerdem ärmer als eine gezielte Messung: er
-enthält Ghost-Shapes, die man erst im zweiten Schritt wegfiltert.
+Why: one call that returns the whole board tree blows up the context (shapes × fills
+× strokes × shadows × typography × children) and pushes the rest of the task out. The
+damage then is not the measurement, it is the lost context — and the result is an
+abandonment, not an imprecision. A 200-shape dump is also poorer than a targeted
+measurement: it contains ghost shapes that you only filter out in the second step.
 
-Stufen — jede Stufe ist billig und liefert die Selektoren für die nächste:
+Stages — each one is cheap and delivers the selectors for the next:
 
-1. **Seiten** — Seitenliste: Name + id.
-2. **Boards** — Boards der Ziel-Seite: Name + id + `w`/`h` (nur diese vier Felder).
-3. **Direkte Kinder** — Top-Level-Gruppen des Boards: Name + bbox + Kind + `visible`.
-4. **Absteigen** — nur die Gruppe, die du gerade brauchst, eine Ebene tiefer.
-5. **Blattwerte** — erst jetzt Fills, Strokes, Shadows, Radien, Typografie: pro
-   Form bzw. pro Form-Gruppe, nie für den ganzen Baum.
+1. **Pages** — the page list: name + id.
+2. **Boards** — the boards of the target page: name + id + `w`/`h` (only those four fields).
+3. **Direct children** — the board's top-level groups: name + bbox + kind + `visible`.
+4. **Descend** — only the group you currently need, one level deeper.
+5. **Leaf values** — only now fills, strokes, shadows, radii, typography: per shape
+   or per shape group, never for the whole tree.
 
-Praxis im `execute_code`-Tool:
+Practice in the `execute_code` tool:
 
-- **Projizieren statt zurückgeben:** `map`/`filter` auf die benötigten Felder,
-  bevor etwas zurückgegeben wird. Nie das Shape-Objekt selbst serialisieren —
-  `JSON.stringify(shape)` zieht den ganzen Subtree mit.
-- **Aggregieren in JS**, nicht im Kopf: Anzahl, Min/Max, Gruppierung
+- **Project instead of returning:** `map`/`filter` down to the needed fields before
+  anything is returned. Never serialize the shape object itself —
+  `JSON.stringify(shape)` pulls the whole subtree along.
+- **Aggregate in JS**, not in your head: counts, min/max, grouping
   (`shapes.length`, `Math.round(sh.x)`, `Object.keys(byName)`).
-- **In Chargen arbeiten** (~20 Formen pro Aufruf) und Zwischenstände als kompakte
-  Tabelle ausgeben: eine Zeile pro Form, Spalten = x · y · w · h · Typ.
-- **Was man nur *sehen* will, ist ein Export-PNG** + Ink-Analyse — ein Bild kostet
-  weniger Präzision als ein Formen-Dump und zeigt Ghost-/Draft-Shapes sofort.
-- **Ergebnisse zwischenparken**, nicht im Gedächtnis halten: Messwerte in eine
-  lokale Tabelle/JSON-Datei schreiben und daraus weiterarbeiten.
-- **Struktur-Tools sind keine Blatt-Tools:** ein `list_boards`-artiger Aufruf gibt
-  bei diesem File ~700 Formen zurück (Boards **und** deren ganze Kinder-Bäume) —
-  das ist ein Baum-Dump, keine Strukturstufe. Für Stufe 1/2 eine projizierte
-  `execute_code`-Abfrage verwenden (`topLevel === true`, Felder `name`/`id`/`w`/`h`);
-  das Wrapper-Tool nur, wenn wirklich die volle Inventur gebraucht wird.
+- **Work in batches** (~20 shapes per call) and print intermediate states as a compact
+  table: one row per shape, columns = x · y · w · h · type.
+- **What you only want to *see* is an exported PNG** plus ink analysis — an image costs
+  less precision than a shape dump and shows ghost/draft shapes immediately.
+- **Park results** instead of holding them in memory: write measurements into a local
+  table/JSON file and work on from there.
+- **Structure tools are not leaf tools:** a `list_boards`-style call returns ~700 shapes
+  for this file (boards **and** their whole child trees) — that is a tree dump, not a
+  structure stage. For stage 1/2 use a projected `execute_code` query
+  (`topLevel === true`, fields `name`/`id`/`w`/`h`); use the wrapper tool only when the
+  full inventory is really needed.
 
 ### 1. Identify the SOT board
 
-The board lives on the **DRAFT** page of the Penpot file (board names like
-`WEBERRUSS_STUDIO_*`). Locate it with the Penpot MCP (`penpotUtils.findShape`
+The board lives on the **DRAFT** page of the Penpot file (board names carry the
+project's own prefix). Locate it with the Penpot MCP (`penpotUtils.findShape`
 by name — `penpot.page`/`penpot.pages` are unreliable). The board's size
 (usually 1440 × N) is the sample viewport.
 
@@ -222,8 +222,8 @@ Additional implementation conventions:
   2026-10-23: this repository ships **no `?v=` stamps** (`grep '?v=' site/**/*.php`
   finds only a YouTube-watch regex), and the studio deployment serves css/js with
   `max-age=0, must-revalidate` and revalidates on every visit, so a stamp there is
-  dead weight the moment the file changes (task D177, Site PR #376 —
-  `weberruss.studio/docs/process/deploy-paths.md` § 1). **Verify against the
+  dead weight the moment the file changes (recorded in that project's own deploy
+  notes, not shipped here). **Verify against the
   project's own headers before adding or bumping a stamp.** The verification
   renders still need a cache-busting query (`?r=N`) because the render harness
   caches.
@@ -267,10 +267,9 @@ Additional implementation conventions:
 ### 6. Document + commit
 
 - **Audit doc** `docs/audits/YYYY-MM-DD-<topic>.md` — **English** (this repo's rule for
-  `.agents/**` records; the studio snapshot mandates the same:
-  `weberruss.studio/docs/decisions/0012-english-documentation.md`). When porting this
-  skill to another project, follow that project's recorded documentation language:
-  role, user value,
+  `.agents/**` records; the studio snapshot records the same requirement in its own
+  decision file). When porting this skill to another project, follow that project's
+  recorded documentation language: role, user value,
   SOT board + reference, measured-values table, calibrations with their
   derivation, diff score + decomposition, **named discrepancies and decisions**
   (never silently deviate), responsive + console evidence.
@@ -280,10 +279,10 @@ Additional implementation conventions:
   same commit. Conventional message (`feat:` / `fix:` / `style:` …).
 - Content files under `content/` are server-managed (git-ignored in the site
   snapshot) — they live on disk and are verified by rendering, not by git.
-- **Lernschleife (Decision 0011):** gemessene Werte → Audit; offene Fäden →
-  `.agents/notes/`; bindende Regel → `.agents/decisions/` + `.agents/rules/`;
-  bewiesener Skill-Fehler → **dieser Skill im selben Commit** (und der
-  Drift-Marker oben wird aktualisiert).
+- **Learning loop (Decision 0011):** measured values → the audit; open threads →
+  `.agents/notes/`; a binding rule → `.agents/decisions/` + `.agents/rules/`; a skill
+  error proven in this task → **this skill, in the same commit** (and the drift marker
+  above gets updated).
 
 ## Writing back into the board (board iteration, parity passes)
 
@@ -291,9 +290,9 @@ Everything above reads a board and writes code. The reverse act — bringing a b
 **in the file** up to the standard of another board in the same file (a breakpoint
 board to its desktop SOT, a pasted group to a library component, a role to its
 token) — is a workflow of its own, and it is the act that produced every API fact
-below. Measured 2026-10-23 in file `WEBERRUSS Studio`, page `DRAFT`, **revn 11909 ->
-12041**; evidence
-`weberruss.studio/docs/audits/2026-10-23-d178-frontpage-mobile-board-iteration.md`.
+below. Measured 2026-10-23 in the studio project's own Penpot file, page `DRAFT`,
+**revn 11909 -> 12041**; the evidence is that project's 2026-10-23 frontpage
+board-iteration audit, recorded in its own repository (not shipped here).
 
 **Gate before any write.** `penpot_file_guard` (asserts file **and** page — the
 extension follows whatever file the Penpot UI has open), then `penpot_status_guard`
@@ -341,52 +340,46 @@ board as fact:**
    divergence that stays (a value the code states differently) is **named**, not
    smoothed over.
 
-## Spacing-Ladder: Variablen vor Literalen, optische Korrekturen einzeln
+## Spacing ladder: variables before literals, optical corrections individually
 
-Die Reihenfolge der Entscheidungen für **jeden** gemessenen Zahlenwert:
+The order of decisions for **every** measured numeric value:
 
-1. **Token vorhanden?** → Token verwenden (`--gutter`, `--media-inset`,
-   `--t-*`, `--f-*`). Kein neuer Wert, wenn ein passender existiert.
-2. **Kein passender Token, aber ein Raster-Wert?** → **Ladder**:
-   `4 · 6 · 8 · 12 · 16 · 20 · 24 · 32 · 40 · 48 …` (4/8-Grundrast, 6 und 12 als
-   Feinrast für Dichte und Typo-Abstände). Ein gemessener 23-px-Abstand wird auf
-   den Ladder-Wert gebracht **und die Abweichung im Audit benannt** — still
-   umbiegen ist nicht erlaubt, ebenso wenig das Übernehmen einer krummen 23 px,
-   wenn 24 px gemeint war.
-3. **Muster über mehrere Stellen?** → **Variable** (Token oder Scope-Variable),
-   nicht zehn einzelne Literale. Ein wiederkehrender Abstand, der kein Core-Token
-   ist, wird benannt (`--quote-gap`, `--meta-gap`, `$metaGap`) und an einer
-   Stelle definiert.
-4. **Individueller Fall?** → Literal mit Beleg-Kommentar (`/* SOT: … */`).
-   Erlaubt, aber der Variable vorgeschlagen — ein Literal ohne Beleg ist ein
-   Schätzwert.
+1. **Token exists?** → use the token (`--gutter`, `--media-inset`, `--t-*`, `--f-*`).
+   No new value when a matching one exists.
+2. **No matching token, but a grid value?** → the **ladder**:
+   `4 · 6 · 8 · 12 · 16 · 20 · 24 · 32 · 40 · 48 …` (4/8 base grid, 6 and 12 as the
+   fine grid for density and typographic spacing). A measured 23 px gap is brought to
+   the ladder value **and the deviation is named in the audit** — silently bending it
+   is not allowed, and neither is adopting a crooked 23 px when 24 px was meant.
+3. **A pattern across several places?** → a **variable** (token or scope variable),
+   not ten separate literals. A recurring gap that is not a core token gets named
+   (`--quote-gap`, `--meta-gap`, `$metaGap`) and is defined in one place.
+4. **An individual case?** → a literal with an evidence comment (`/* SOT: … */`).
+   Allowed, but the variable is preferred — a literal without evidence is a guess.
 
-### Optische Korrekturen (negative Margins im Board)
+### Optical corrections (negative margins in the board)
 
-Ein im Board mit negativem Margin definiertes Objekt (`margin-left: -4px`,
-`margin-top: -2px`, ein Icon, das 2 px in eine Linie ragt, ein Kreis, der
-bündig zu Textkante steht) ist **keine Abstandsangabe**, sondern eine
-**optische Korrektur**: Sie gleicht Glyph-Vorschub, Outline-Stärke oder
-Icon-Optik aus. Behandlung:
+An object defined in the board with a negative margin (`margin-left: -4px`,
+`margin-top: -2px`, an icon that sticks 2 px into a line, a circle flush with the text
+edge) is **not a spacing statement**, it is an **optical correction**: it compensates
+glyph advance, outline weight or icon optics. Handling:
 
-- **Niemals in das Raster einfügen** (ein `-4px` wird nicht zu `4px` in der
-  anderen Richtung, und nicht Teil einer `gap`-Kette). Negative Margins gehören
-  nicht zu Abständen, die Reihenfolge `gap`/`padding` bleibt sauber.
-- **Einzeln umgesetzt** — bezogen auf das, was korrigiert wird: `margin-left:
-  -4px` auf dem Icon, `transform: translateX(-2px)` auf dem Glyph, ein
-  `padding`-Abzug nur auf der betroffenen Seite, oder ein eigener
-  Korrektur-Wert am Element.
-- **Muster erkannt?** Wenn dieselbe Korrektur an mehreren Stellen auftritt
-  (z. B. alle Icon-Labels ragen 4 px in ihre Zeile), wird sie zur **Variablen**
-  (`--optical-icon-bleed: -4px`) und an einer Stelle definiert — dann mit
-  Kommentar, was sie korrigiert und wo gemessen.
-- **Sonderfall:** eine Korrektur, die nur an einem einzigen Element Sinn hat
-  (optischer Ausgleich eines bestimmten Glyphs), darf hart kodiert bleiben —
-  mit Belegkommentar und Messwert. **Variable bleibt trotzdem die erste Wahl.**
-- **Nachweis:** optische Korrekturen werden im Audit als eigene Zeile geführt
-  (Element, Board-Messwert, Korrektur, Begründung). Ein negativer Margin, der
-  ohne Begründung im CSS landet, ist ein Indiz dafür, dass er für einen echten
-  Abstand gehalten wurde.
+- **Never fold it into the grid** (a `-4px` does not become `4px` in the other
+  direction, and it does not become part of a `gap` chain). Negative margins do not
+  belong to spacings; the `gap`/`padding` order stays clean.
+- **Implemented individually** — aimed at what is corrected: `margin-left: -4px` on
+  the icon, `transform: translateX(-2px)` on the glyph, a `padding` deduction only on
+  the affected side, or a separate correction value on the element.
+- **Pattern recognized?** When the same correction occurs in several places (e.g. all
+  icon labels stick 4 px into their row), it becomes a **variable**
+  (`--optical-icon-bleed: -4px`) defined in one place — then with a comment stating
+  what it corrects and where it was measured.
+- **Special case:** a correction that only makes sense on a single element (the
+  optical compensation of one specific glyph) may stay hard-coded — with an evidence
+  comment and the measured value. **The variable stays the first choice anyway.**
+- **Evidence:** optical corrections are listed in the audit as their own row (element,
+  board measurement, correction, reason). A negative margin that lands in the CSS
+  without a reason is an indicator that it was mistaken for a real spacing.
 
 ## Calibration playbook (measured, not guessed)
 
