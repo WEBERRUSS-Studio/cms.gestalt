@@ -615,7 +615,7 @@ class Collection implements ProviderCollection
         if (self::$moduleCollections === null) {
             try {
                 self::$moduleCollections = (new ModuleRegistry())->collections();
-            } catch (Throwable $e) {
+            } catch (\Throwable $e) {
                 self::$moduleCollections = [];
             }
         }
@@ -663,7 +663,7 @@ class Collection implements ProviderCollection
             if (!$listed) {
                 try {
                     $collections[] = new self($moduleCollection);
-                } catch (Throwable $e) {
+                } catch (\Throwable $e) {
                     // Robustness: skip corrupted collections
                 }
             }
