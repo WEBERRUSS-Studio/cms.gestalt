@@ -1,23 +1,23 @@
-# JavaScript (Admin-Panel)
+# JavaScript (admin panel)
 
-- **Vanilla JS, kein Framework, kein Build-Step** — Stand: 0× `var` in `panel/js/`.
-- `const` als Default, `let` bei Wiederverwendung, **nie** `var`.
-- Arrow-Funktionen für Callbacks.
-- **`async/await` statt `.then()/.catch()`** — linearer Codefluss ist lesbarer.
-- Kommentare im Code auf **Englisch** (verbindlich aus `SYSTEM.md` § Workflow).
-- **Max. 30 Zeilen pro Funktion** — sonst aufteilen.
+- **Vanilla JS, no framework, no build step** — status: 0× `var` in `panel/js/`.
+- `const` as default, `let` for reuse, **never** `var`.
+- Arrow functions for callbacks.
+- **`async/await` instead of `.then()/.catch()`** — a linear code flow is more readable.
+- Code comments in **English** (binding; the project's own workflow rules say so).
+- **Max. 30 lines per function** — otherwise split.
 
-## Panel-Struktur
+## Panel structure
 
-| Datei | Verantwortung |
+| File | Responsibility |
 | ------- | -------------- |
-| `app.js` | Routes (`router.register("#/route", …)`) + Rendering |
-| `api.js` | Fetch-Wrapper — **alle Pfade enden auf `.php`** |
-| `store.js` | State + Subscribe-Muster |
-| `router.js` | Hash-Routing (`#/…`) |
-| `components/` | Wiederverwendbare UI (entryEditor, extensions, update_dashboard) |
+| `app.js` | routes (`router.register("#/route", …)`) + rendering |
+| `api.js` | fetch wrapper — **every path ends in `.php`** |
+| `store.js` | state + subscribe pattern |
+| `router.js` | hash routing (`#/…`) |
+| `components/` | reusable UI (entryEditor, extensions, update_dashboard) |
 
-- UI-Texte nur über `t('key')` (`i18n.js`); Icons über `icon('name', size)` (`icons.js`, lucide).
-- Auth-State kommt von `panel/index.php` (`window.cms_is_logged_in`, `cms_username`, `cms_role`).
+- UI text only through `t('key')` (`i18n.js`); icons through `icon('name', size)` (`icons.js`, lucide).
+- Auth state comes from `panel/index.php` (`window.cms_is_logged_in`, `cms_username`, `cms_role`).
 
-**Ehemals:** `.pi/rules/20-javascript.md`
+**Formerly:** `.pi/rules/20-javascript.md`

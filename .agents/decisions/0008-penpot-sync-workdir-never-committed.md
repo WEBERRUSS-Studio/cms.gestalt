@@ -1,71 +1,31 @@
-# 0008 — Das Penpot-Sync-Arbeitsverzeichnis ist niemals Repo-Inhalt
+# 0008 — The Penpot sync working directory is never repository content
 
 - **Status:** Accepted
 - **Date:** 2026-09-21
 - **Deciders:** user + agent
+- **Language:** normalized to English on 2026-12-07, when the development foundation of `.agents/` was opened up. Decision, wording and measurements unchanged; the German original is in the git history.
 
 ## Context
 
-Die penpot-sync-Pipeline hält ihr Arbeitsverzeichnis in `.penpot-sync/`: Helper-Skripte,
-DOM- und Screen-Dumps, generierte Payloads, Token-Kataloge — und `auth-state.json`, einen
-Playwright-storageState mit **lebendem PHPSESSID**, zur Laufzeit aus `.env` erzeugt
-(`.penpot-sync/capture-auth.mjs`). Am 2026-09-17 wurde das Verzeichnis komplett mit
-`feat/design-markers` committet (68e2ba7) und kam mit dem Merge in `main` am 2026-09-21
-(c89d48c) in die Historie des Master-Zweigs. Das Verzeichnis aus dem Merge-Ergebnis zu werfen
-bereinigt **nur den Tip-Tree**: `git show 68e2ba7:.penpot-sync/auth-state.json` liefert den
-Wert weiterhin. Die Session war bereits ungültig (`/api/pages/index.php` antwortet mit dem
-Cookie wie anonym mit `401 Authentication required`, `/panel/` rendert den Login-Screen ohne
-`cms_is_logged_in`-Injection), und es war das einzige Secret unter den 37 Dateien: die
-sonstigen „token"-Treffer sind Design-Tokens, und das Panel-Passwort liest
-`capture-auth.mjs` zur Laufzeit aus `.env` und speichert es nirgends.
+The penpot-sync pipeline keeps its working directory in `.penpot-sync/`: helper scripts, DOM and screen dumps, generated payloads, token catalogs — and `auth-state.json`, a Playwright storageState with a **live PHPSESSID**, generated at runtime from `.env` (`.penpot-sync/capture-auth.mjs`). On 2026-09-17 the directory was committed in full with `feat/design-markers` (68e2ba7) and reached the master branch's history with the merge into `main` on 2026-09-21 (c89d48c). Throwing the directory out of the merge result cleans **only the tip tree**: `git show 68e2ba7:.penpot-sync/auth-state.json` still yields the value. The session was already invalid (`/api/pages/index.php` answers with the cookie exactly as an anonymous request does, `401 Authentication required`, and `/panel/` renders the login screen without the `cms_is_logged_in` injection), and it was the only secret among the 37 files: the other "token" hits are design tokens, and `capture-auth.mjs` reads the panel password from `.env` at runtime and stores it nowhere.
 
 ## Decision
 
-1. **`.penpot-sync/` ist niemals Repo-Inhalt** — weder in `cms.gestalt` noch im
-   `weberruss.studio`-Snapshot, und dort bereits vor dem ersten Pipeline-Lauf ignoriert.
-   Was zwischen Sessions und Maschinen wandert, ist der committete Sync-Vertrag:
-   `penpot-sync.config.json` plus die `@design`-Marker im CSS. Alles unter
-   `.penpot-sync/` ist regenerierbar und damit Ballast.
-2. **Widerruf schlägt Umschreiben.** Ein geleaktes Credential wird dort getötet, wo es
-   wirkt (Session, Key) — nicht in der Git-Historie. Der umgekehrte Weg ist Arbeit an der
-   Archäologie statt an der Sicherheit.
-3. **Tripwire ist ein Test, kein Hook:** `tests/core/RepoHygieneTest.php`. (a) Kein
-   getrackter Pfad unter `.penpot-sync/`; `.env`, `.git-credentials` und `auth-state.json`
-   niemals per Basename getrackt. (b) Keine Credential-**Werte** im getrackten Tree:
-   Session-/CSRF-Hex, Private-Key-Blöcke, URLs mit eingebettetem Passwort. Erwähnungen von
-   Cookie-*Namen* und Dateinamen bleiben legal — Doku und Specs reden ständig darüber. Der
-   Test ist mit einer gelegten Fake-Leakage verifiziert (beide Regeln schlagen mit
-   `datei:zeile`), nicht nur grün gelaufen.
+1. **`.penpot-sync/` is never repository content** — neither in `cms.gestalt` nor in the site snapshot, and there already ignored before the first pipeline run. What travels between sessions and machines is the committed sync contract: `penpot-sync.config.json` plus the `@design` markers in the CSS. Everything under `.penpot-sync/` is regenerable and therefore ballast.
+2. **Revocation beats rewriting.** A leaked credential is killed where it has effect (the session, the key) — not in the git history. The reverse path is work on archaeology instead of work on security.
+3. **The tripwire is a test, not a hook:** `tests/core/RepoHygieneTest.php`. (a) No tracked path under `.penpot-sync/`; `.env`, `.git-credentials` and `auth-state.json` never tracked by basename. (b) No credential **values** in the tracked tree: session/CSRF hex, private-key blocks, URLs with an embedded password. Mentions of cookie *names* and file names stay legal — documentation and specs talk about them constantly. The test was verified with a planted fake leak (both rules fire with `file:line`), not merely run green.
 
 ## Consequences
 
-- Wer die Pipeline nutzt, muss das State-Verzeichnis neu erzeugen
-  (`node .penpot-sync/capture-auth.mjs` u. a.). Der Preis ist akzeptiert; er ist billiger
-  als eine Session-Kennung im Master eines Produkts.
-- Der Cookie von 2026-09-17 bleibt **für immer in der main-Historie lesbar**. Er hat keinen
-  Wert (ungültig, Dev-Instanz). Für die Entfernung müsste main umgeschrieben werden:
-  force-push, `git gc --prune=now` auf dem Gitea-Server, jeder Consumer re-clone — und die
-  zweite Rücksetzung desselben Zweigs innerhalb von zwei Tagen (Vorfall vom Vortag,
-  2026-09-20). Bei derselben Leak-*Form* auf einer produktiven Instanz kippt die Rechnung:
-  dann wird umgeschrieben.
-- Neue Sync-Werkzeuge schreiben ausschließlich nach `.penpot-sync/`. Ein Branch, der Dateien
-  *außerhalb* davon hinzufügt, ist eine Review-Frage, kein Merge.
-- Der Test ist Pflegestelle: eine Doku mit einem echten Beispiel-Cookie-Wert ließe ihn
-  scheitern. Der richtige Fix ist dann das Platzhalter-Beispiel, nicht eine aufgeweichte
-  Regex.
-- Die Helper-Skripte existieren damit an keiner versionierten Stelle, sondern nur in
-  Arbeitsverzeichnissen. Bewusster Bus-Faktor; der generische Teil gehört langfristig in das
-  penpot-sync-Skill (versioniert, repo-unabhängig), nicht in den Core.
+- Anyone using the pipeline has to regenerate the state directory (`node .penpot-sync/capture-auth.mjs` and others). The price is accepted; it is cheaper than a session identifier in the master branch of a product.
+- The 2026-09-17 cookie remains **readable in the main history forever**. It has no value (invalid, dev instance). Removing it would mean rewriting main: force-push, `git gc --prune=now` on the forge server, every consumer re-cloning — and the second reset of that same branch within two days (the incident of the previous day, 2026-09-20). With the same leak *shape* on a production instance the calculation tips: then one does rewrite.
+- New sync tooling writes exclusively into `.penpot-sync/`. A branch that adds files *outside* it is a review question, not a merge.
+- The test is the maintenance point: a documentation file with a real example cookie value would make it fail. The right fix then is the placeholder example, not a weakened regex.
+- The helper scripts therefore exist nowhere under version control, only in working directories. A deliberate bus factor; the generic part belongs long-term in the penpot-sync skill (versioned, repository-independent), not in the core.
 
 ## Alternatives (briefly)
 
-- **Historie umschreiben (`git filter-repo`/BFG)** — verworfen: erzwingt main-Geschichte für
-  ein Secret ohne Wert, zerlegt jeden bestehenden Clone/Snapshot, braucht Server-GC und
-  riskiert genau den Force-Reset-Vorfall, der am 2026-09-20 aufgeräumt wurde.
-- **Still nur die Merge-Dateien entfernen** (der erste Zustand) — verworfen: erzeugt ein
-  falsches Sicherheitsgefühl, weil der Tipp-Baum sauber und die Geschichte voll ist; ohne
-  Gitignore und Test geht der nächste Capture wieder rein.
-- **Lokaler pre-commit-Hook** — verworfen: pro Maschine, nicht versioniert, wirkungslos
-  gegen `git add -A` aus einem anderen Clone und gegen CI.
-- **Eintrag in main belassen und Handhabung dokumentieren** — verworfen: das ist der
-  Ausgangszustand, den dieses Record abschafft.
+- **Rewrite the history (`git filter-repo`/BFG)** — rejected: forces main's history for a credential with no value, breaks every existing clone/snapshot, needs server-side GC, and risks exactly the force-reset incident that was cleaned up on 2026-09-20.
+- **Silently remove only the merged files** (the first state) — rejected: creates a false sense of security because the tip tree is clean and the history is full; without a gitignore and a test the next capture goes back in.
+- **A local pre-commit hook** — rejected: per machine, not versioned, powerless against `git add -A` from another clone and against CI.
+- **Keep the entry in main and document the handling** — rejected: that is the starting state this record abolishes.

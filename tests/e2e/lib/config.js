@@ -59,6 +59,11 @@ const PHP_WORKERS = Number(process.env.E2E_PHP_WORKERS || 4);
 /** Directories that are never copied into the instance. */
 const COPY_EXCLUDES = [
 	".git",
+	// bin/publish-github.sh attaches the published branch as a generated
+	// worktree at ./github — a second, complete copy of the application (432
+	// files measured 2026-12-07). Without this line every instance copy carried
+	// that duplicate; tests/e2eInstanceCopyBoundary.test.js pins it.
+	"github",
 	".e2e",
 	"node_modules",
 	"vendor",
