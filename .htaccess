@@ -54,7 +54,18 @@ RewriteRule ^(.*)$ index.php [QSA,L]
 # A rule that has to be written by every host is not a protection, so the guard lives in the
 # product. It also restores parity with the shipped nginx reference, which already denies every
 # dot path (nginx.conf: `location /\. { deny all; }`) — the two files disagreed about .git.
-RewriteRule ^\.git/ - [F,L]
+#
+# Not `^\.git/` — that pattern needs a slash a git worktree pointer does not
+# have. Measured 2026-12-07: `.git` as a FILE answered 200 twice, at two depths,
+# each time printing an absolute installation path —
+#
+#   GET /…/github/.git                 200 66 B  "gitdir: …/.git/worktrees/github"
+#   GET /worktrees/cms.gestalt/<br>/.git 200 89 B  "gitdir: …/.git/worktrees/<br>"
+#
+# The same shape exists for every nested checkout, so the refusal matches the
+# path with or without the trailing slash, at any depth this file governs.
+# `.github/` is untouched: `(/|$)` demands a boundary after `.git`.
+RewriteRule (^|/)\.git(/|$) - [F,L]
 RewriteRule ^content/ - [F,L]
 RewriteRule ^\.cache/ - [F,L]
 RewriteRule ^\.logs/ - [F,L]
@@ -73,6 +84,25 @@ RewriteRule ^\.backups/ - [F,L]
 RewriteRule ^vendor/ - [F,L]
 RewriteRule ^node_modules/ - [F,L]
 RewriteRule ^tests/ - [F,L]
+
+# The published mirror, for the same reason as the three above — and it is the
+# case that shows what "anchored at the root" costs. bin/publish-github.sh
+# attaches the published branch as a generated worktree at ./github so the
+# public boundary can be looked at instead of read out of a list. That folder is
+# a second, complete copy of the application inside the served root. Measured
+# 2026-12-07 on the dev stack with it present and no rule here:
+#
+#   GET /github/index.php   200  8 156 B   a second, stale CMS instance
+#   GET /github/panel/      200 11 702 B   a second admin panel
+#   GET /github/.git         200     66 B   "gitdir: /home/docker/pi.dev/www/
+#                                            cms.gestalt/.git/worktrees/github"
+#
+# while /content/pages answered 403 at the same depth: every rule above is
+# anchored at the served root, so nothing matched below ./github, and the dot
+# rule `^\.git/` carries a slash the worktree pointer file does not have. A
+# directory-prefix refusal covers the pointer too. The folder is never a URL
+# surface — it is read in a file manager, not requested.
+RewriteRule ^github/ - [F,L]
 
 # Site internals are PHP, and none of them is an endpoint.
 #
