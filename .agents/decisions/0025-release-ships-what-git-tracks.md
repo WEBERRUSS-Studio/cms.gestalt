@@ -2,7 +2,7 @@
 
 - **Date:** 2026-11-26
 - **Status:** `accepted`
-- **Context:** `bin/build-release.sh`, `core/update/updater.php` (`isUserOwnedFile()`), the new tests `tests/core/ReleaseArtifactTest.php`, `tests/core/update/UpdaterUserOwnedTest.php`; prior work: Decision [0021](0021-gate-coverage-is-one-tracked-config-list.md) (`runtime/` merged over `config.json`), [0023](0023-first-public-release-is-0-1-0.md) (the first public release), [0024](0024-0-1-0-ships-the-current-tree.md) (`0.1.0` = the current tree)
+- **Context:** `bin/build-release.sh`, `core/update/updater.php` (`isUserOwnedFile()`), the new tests `tests/core/ReleaseArtifactTest.php`, `tests/core/update/UpdaterUserOwnedTest.php`; prior work: Decision [0021](0021-gate-coverage-is-one-tracked-config-list.md) (`runtime/` merged over `config.json`), Decision 0023 (the first public release) and Decision 0024 (`0.1.0` = the current tree) — the last two stay internal records, so they are named here rather than linked
 - **Language:** normalized to English on 2026-12-07, when the development foundation of `.agents/` was opened up. Decision, wording and measurements unchanged; the German original is in the git history.
 
 ## Decision
