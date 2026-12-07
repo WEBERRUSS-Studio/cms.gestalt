@@ -36,6 +36,48 @@ class PublishPathsTest extends TestCase
     /** @var array{release: list<string>, public: list<string>, exclude: list<string>} */
     private static array $scopes;
 
+    /**
+     * The published half of `.agents/` — the development foundation.
+     *
+     * This list and the `public` lines of bin/publish-paths.txt must stay identical.
+     * Two places on purpose: a boundary that one file can move alone is a boundary that
+     * drifts, and the direction that drifts silently is the widening one — a file becomes
+     * public because a directory line happened to cover it.
+     *
+     * @var list<string>
+     */
+    private const PUBLISHED_AGENTS = [
+        '.agents/README.md',
+        '.agents/rules/README.md',
+        '.agents/rules/00-prime-directive.md',
+        '.agents/rules/naming-and-structure.md',
+        '.agents/rules/php.md',
+        '.agents/rules/javascript.md',
+        '.agents/rules/css.md',
+        '.agents/rules/security.md',
+        '.agents/rules/robustness.md',
+        '.agents/rules/content-and-i18n.md',
+        '.agents/rules/debugging.md',
+        '.agents/rules/core-separation.md',
+        '.agents/rules/extensions.md',
+        '.agents/skills/gestalt-extension',
+        '.agents/skills/gestalt-template',
+        '.agents/skills/penpot-to-gestalt',
+        '.agents/decisions/0002-feature-pr-workflow.md',
+        '.agents/decisions/0004-merge-into-main.md',
+        '.agents/decisions/0006-no-plugin-marketplace.md',
+        '.agents/decisions/0007-update-manifest-signing-required.md',
+        '.agents/decisions/0008-penpot-sync-workdir-never-committed.md',
+        '.agents/decisions/0010-plugins-template-code-free.md',
+        '.agents/decisions/0011-agentic-cms-learning-loop.md',
+        '.agents/decisions/0012-spacing-ladder-variables-and-optical-corrections.md',
+        '.agents/decisions/0014-test-suite-never-writes-versioned-content.md',
+        '.agents/decisions/0019-every-plugin-is-documented-and-portable.md',
+        '.agents/decisions/0021-gate-coverage-is-one-tracked-config-list.md',
+        '.agents/decisions/0025-release-ships-what-git-tracks.md',
+        '.agents/decisions/0031-name-the-layers-core-modules-extensions.md',
+    ];
+
     public static function setUpBeforeClass(): void
     {
         self::$repoRoot = dirname(__DIR__, 2);
@@ -148,7 +190,28 @@ class PublishPathsTest extends TestCase
     public function testThePrivateAreasStayOutOfThePublicSet(): void
     {
         $private = [
-            '.agents' => 'task boards, audits, decisions — internal process',
+            // `.agents/` is two zones since 2026-12-07: the foundation is public, the
+            // working documents of this project are not. The parent must therefore NOT be
+            // named as an area here (it partly is public) — the internal half is named
+            // subarea by subarea, and the exact public half is pinned by
+            // testThePublishedFoundationIsExactlyTheNamedList().
+            '.agents/memory' => 'cross-session memory: hosts, credentials handling, gotchas',
+            '.agents/tasks' => 'the task board',
+            '.agents/audits' => 'security and quality audits',
+            '.agents/notes' => 'findings and open acts for this machine',
+            '.agents/plans' => 'work in progress',
+            '.agents/features' => 'feature records of this project',
+            '.agents/docs' => 'internal troubleshooting notes',
+            '.agents/agent-knowledge.md' => 'how the agents of this project are set up',
+            '.agents/LEAN-CTX.md' => 'tool preferences of this host',
+            '.agents/decisions/README.md' => 'the decision index names internal records',
+            '.agents/rules/version-control.md' => 'this repository\'s branch and commit mechanics',
+            '.agents/rules/release-process.md' => 'this project\'s release mechanics',
+            '.agents/rules/agent-orchestration.md' => 'task panel, subtasks, model routing',
+            '.agents/rules/changelog.md' => 'how this project writes its changelog',
+            '.agents/skills/gestalt-workflow' => 'the project workflow bound to our task board and forge',
+            '.agents/skills/cms-docs' => 'documentation voice of this project',
+            '.agents/skills/cms-gestalt-portability' => 'our own publish filter and delivery list',
             'design' => 'the Figcraft design source and measurement dumps',
             'bin' => 'release signing, backups, maintenance scripts',
             'AGENTS.md' => 'internal agent instructions, dev hosts, worktree mechanics',
@@ -215,6 +278,99 @@ class PublishPathsTest extends TestCase
         }
 
         $this->assertSame([], $offenders, "the public set would carry:\n  " . implode("\n  ", $offenders));
+    }
+
+    /**
+     * The published half of `.agents/` is exactly the named list — in both directions.
+     *
+     * Widening by accident is the direction that matters: a `public .agents/rules`
+     * line instead of file lines would carry version-control.md and release-process.md
+     * into the public repository, and the list above would still read as intended.
+     */
+    public function testThePublishedFoundationIsExactlyTheNamedList(): void
+    {
+        $untracked = [];
+        foreach (self::PUBLISHED_AGENTS as $path) {
+            if (self::trackedUnder([$path], []) === []) {
+                $untracked[] = $path;
+            }
+        }
+        $this->assertSame(
+            [],
+            $untracked,
+            'a published foundation path names no tracked file — a typo here is a file that is simply absent: '
+                . implode(', ', $untracked)
+        );
+
+        $expected = self::trackedUnder(self::PUBLISHED_AGENTS, []);
+        $actual = array_values(array_filter(
+            self::publicSet(),
+            static fn (string $p): bool => str_starts_with($p, '.agents/')
+        ));
+        sort($expected);
+        sort($actual);
+
+        $extra = array_values(array_diff($actual, $expected));
+        $missing = array_values(array_diff($expected, $actual));
+
+        $this->assertSame(
+            [],
+            $extra,
+            "the public set carries .agents files that the foundation list does not name:\n  "
+                . implode("\n  ", $extra)
+        );
+        $this->assertSame(
+            [],
+            $missing,
+            "the foundation list names these, but the public boundary does not publish them:\n  "
+                . implode("\n  ", $missing)
+        );
+    }
+
+    /**
+     * The published foundation is English — it is written for people who are not on
+     * this team, and a contribution guide that assumes the reader's language is not a
+     * contribution guide. (Mandated for documentation by SYSTEM.md § Workflow since
+     * 2026-09-15; the German that survived in the published half was measured 2026-12-07:
+     * 123 of 299 content lines of the template skill, 58 of 374 of the Penpot skill.)
+     *
+     * This is a tripwire, not a language parser: a fixed set of German function words
+     * that are not English words. Two deliberate exclusions, both measured:
+     *   - `was` is absent — it is also the English past tense of "be", and including it
+     *     produced over 300 false hits in one pass;
+     *   - inline code spans and emphasised spans are stripped before matching, because
+     *     quoted measurements (`Content fehlt: 10 von 10`) and a quoted user decision
+     *     (*"gerne so nach deiner Empfehlung"*) are data, not the prose language.
+     */
+    public function testThePublishedFoundationIsEnglish(): void
+    {
+        $german = '/\b(und|der|die|das|nicht|mit|für|wird|werden|auch|oder|aber|dass|zum|zur|von|ist|sind|wir|diese|dieses|kein|keine|mehr|gibt|sehr|über|nach|bei|aus|wie|wann|manch|welch)\b/u';
+
+        $offenders = [];
+        // The ACTUAL public set, not the test's own list: the direction that must be
+        // caught is a widening in bin/publish-paths.txt, and a tripwire that reads the
+        // list it shares with the guard it tests would stay green over exactly that
+        // (measured: publishing an internal German rule file passed this test until it
+        // read the public set instead of PUBLISHED_AGENTS).
+        $paths = array_filter(
+            self::publicSet(),
+            static fn (string $p): bool => str_starts_with($p, '.agents/') && str_ends_with($p, '.md')
+        );
+        foreach ($paths as $path) {
+            $lines = file(self::$repoRoot . '/' . $path, FILE_IGNORE_NEW_LINES) ?: [];
+            foreach ($lines as $index => $line) {
+                $prose = preg_replace('/`[^`]*`|\*[^*]+\*/u', ' ', $line) ?? $line;
+                if (preg_match_all($german, $prose, $m) === 1 && $m[0] !== []) {
+                    $offenders[] = sprintf('%s:%d — %s', $path, $index + 1, implode(', ', array_unique($m[0])));
+                }
+            }
+        }
+
+        $this->assertSame(
+            [],
+            $offenders,
+            "the published foundation is not English:\n  " . implode("\n  ", $offenders)
+        );
     }
 
     /**
