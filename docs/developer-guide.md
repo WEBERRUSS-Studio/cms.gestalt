@@ -76,6 +76,14 @@ matter when writing one:
 
 - **Install path is a ZIP upload** in the panel (or a manual copy into
   `extensions/`). Discovery is local only.
+- **Upload means execution**: installing an extension runs its PHP with the
+  CMS process's privileges — the extension's capabilities are the installing
+  admin's, and there is no sandbox between the upload and the filesystem. The
+  only real control is the package's origin, which is exactly why discovery is
+  local-only and there is no marketplace (Decisions
+  [0006](../.agents/decisions/0006-no-plugin-marketplace.md) and
+  [0031](../.agents/decisions/0031-name-the-layers-core-modules-extensions.md)).
+  The panel names this at the moment of the act, in the upload confirmation.
 - **Deactivated means inert**: no hooks, no routes, no output.
 - A shipped extension that writes a file (settings, cache) carries its own
   `.htaccess`, because the deny set belongs to the product, not to the host
