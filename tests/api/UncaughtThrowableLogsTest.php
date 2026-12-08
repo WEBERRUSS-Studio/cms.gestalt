@@ -9,7 +9,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * C41 — an uncaught Throwable must leave a trace, not only an answer.
  *
- * api/bootstrap.php turns every uncaught Error/Throwable into
+ * The API's uncaught handler answered
  * 500 {"success":false,"message":"An internal error occurred."} and called
  * error_log() **only in its headers_sent() branch**. The normal case is headers
  * NOT sent, so the handler answered and stayed silent. Measured in the
@@ -17,15 +17,19 @@ use PHPUnit\Framework\TestCase;
  * one extension settings door answered 500 for eight commits with an empty
  * `.logs/`, and the cause was only reachable by flipping `site.debug` on — a
  * production-no-touch decision, not a debugging step. The error handler and the
- * shutdown handler in the same file already log unconditionally; this handler
- * was the outlier.
+ * shutdown handler already logged unconditionally; this handler was the outlier.
  *
  * The severity policy stays intact: with DEBUG off the body keeps the generic
  * message, and the detail (message + file + line) goes to the log only.
+ *
+ * ARCH-08 moved the handler set out of api/bootstrap.php into
+ * `gestalt\ErrorHandlers` (one implementation, registered by both entry
+ * points). These pins follow the code: they run against the shipped class,
+ * not against a copy, exactly as before the move.
  */
 final class UncaughtThrowableLogsTest extends TestCase
 {
-    private const BOOTSTRAP = __DIR__ . '/../../api/bootstrap.php';
+    private const HANDLERS = __DIR__ . '/../../core/log/error-handlers.php';
 
     /** Canary message: it must appear in the log line and never in the body. */
     private const CANARY = 'c41-uncaught-canary-8f2a';
@@ -50,7 +54,7 @@ final class UncaughtThrowableLogsTest extends TestCase
      */
     public function testTheHandlerLogsBeforeItAnswers(): void
     {
-        $handler = $this->handlerExpression();
+        $handler = $this->handlerBody();
 
         $logAt = strpos($handler, 'error_log(');
         $this->assertNotFalse($logAt, 'the exception handler must log at all');
@@ -69,7 +73,7 @@ final class UncaughtThrowableLogsTest extends TestCase
     {
         // Logging must not become disclosure: the detail moves to the log, the
         // non-debug body keeps its generic message.
-        $this->assertStringContainsString("'An internal error occurred.'", $this->handlerExpression());
+        $this->assertStringContainsString("'An internal error occurred.'", $this->handlerBody());
     }
 
     /**
@@ -88,10 +92,11 @@ final class UncaughtThrowableLogsTest extends TestCase
         // defect lived in. DEBUG is not defined, which is the production state.
         file_put_contents($fixture, implode("\n", [
             '<?php',
-            '// The handler api/bootstrap.php ships, taken from that file verbatim.',
+            '// The shipped handler set, registered exactly as api/bootstrap.php does.',
             "ini_set('error_log', " . var_export($log, true) . ');',
             'ob_start();',
-            'set_exception_handler(' . $this->handlerExpression() . ');',
+            'require ' . var_export(self::HANDLERS, true) . ';',
+            '\gestalt\ErrorHandlers::register();',
             'throw new \RuntimeException(' . var_export(self::CANARY, true) . ');',
         ]));
 
@@ -111,27 +116,32 @@ final class UncaughtThrowableLogsTest extends TestCase
     }
 
     /**
-     * The `set_exception_handler(...)` callback expression, verbatim from
-     * api/bootstrap.php, so the tests above run against the shipped handler
-     * rather than against a copy of it.
+     * The body of `ErrorHandlers::handleThrowable()`, verbatim from the shipped
+     * class file, so the pins above run against the shipped handler rather
+     * than against a copy of it.
      */
-    private function handlerExpression(): string
+    private function handlerBody(): string
     {
-        $source = (string) file_get_contents(self::BOOTSTRAP);
-        $open = 'set_exception_handler(';
-        $this->assertSame(1, substr_count($source, $open), 'expected exactly one exception handler in api/bootstrap.php');
+        $source = (string) file_get_contents(self::HANDLERS);
+        $open = 'public static function handleThrowable(';
+        $this->assertSame(1, substr_count($source, $open), 'expected exactly one throwable handler in the class');
 
-        $start = (int) strpos($source, $open) + strlen($open);
-        $rest = substr($source, $start);
-        // The handler is the last statement of the file; its own closing "});"
-        // sits at column 0, every line of its body is indented. The "}" of that
-        // closing belongs to the expression, the ");" is added by the caller.
-        $end = strpos($rest, "\n});");
-        $this->assertNotFalse($end, 'the exception handler does not close in the shape this test reads');
+        $braceAt = strpos($source, '{', (int) strpos($source, $open));
+        $this->assertNotFalse($braceAt, 'the handler method does not open in the shape this test reads');
 
-        $expr = rtrim((string) substr($rest, 0, $end + 2));
-        $this->assertStringEndsWith('}', $expr, 'the extracted handler must be one complete closure');
+        $depth = 0;
+        $length = strlen($source);
+        for ($i = $braceAt; $i < $length; $i++) {
+            if ($source[$i] === '{') {
+                $depth++;
+            } elseif ($source[$i] === '}') {
+                $depth--;
+                if ($depth === 0) {
+                    return (string) substr($source, $braceAt, $i - $braceAt + 1);
+                }
+            }
+        }
 
-        return $expr;
+        $this->fail('the throwable handler does not close in the shape this test reads');
     }
 }
