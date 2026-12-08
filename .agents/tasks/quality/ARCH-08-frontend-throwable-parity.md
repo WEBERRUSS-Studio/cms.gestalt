@@ -1,6 +1,6 @@
 # ARCH-08: Frontend error-handling parity (`\Throwable`)
 
-> **Priority:** 🟡 P2 | **Status:** 🔴 Open
+> **Priority:** 🟡 P2 | **Status:** 🟡 In progress (branch `fix/arch-08-frontend-throwable`, PR → `main`)
 > **Created:** 2026-12-08 | **Evidence base:** measured 2026-12-08 on `main` (`d17aaa00`,
 > re-verified at `3b7c733e` — docs-only in between)
 > **Source:** `.agents/audits/2026-12-08-architecture-codebase-assessment.md` F6 / recommendation
@@ -15,12 +15,20 @@ register a shutdown handler, matching the API bootstrap"); no board row existed 
 
 ## Subtasks
 
-- [ ] 1. Make the frontend catch `\Throwable` — either widen `index.php:164`, or better, extract
+- [x] 1. Make the frontend catch `\Throwable` — either widen `index.php:164`, or better, extract
       the API bootstrap's handler set and share it. The plan's rule: extract to share them,
-      extract, never copy.
-- [ ] 2. A render-time `TypeError` answers a clean 500 — the same JSON shape as the `\Exception`
-      path, `DEBUG`-gated detail — pinned by a test.
-- [ ] 3. Non-vacuity: the test fails under the current `\Exception`-only catch (red-first).
+      extract, never copy. — **Done (the better branch):** new `core/log/error-handlers.php`
+      (`gestalt\ErrorHandlers`) carries the three handlers; `index.php` and `api/bootstrap.php`
+      both call `ErrorHandlers::register()` and ship no closures of their own.
+- [x] 2. A render-time `TypeError` answers a clean 500 — the same JSON shape as the `\Exception`
+      path, `DEBUG`-gated detail — pinned by a test. — `tests/core/FrontendThrowableParityTest.php`
+      boots the real `index.php` in a child process against a scratch fixture (template emits a
+      marker, then `strlen(123)` under `declare(strict_types=1)`): status 500, body is the
+      envelope alone (keys `success,message,error,file,line`, same as before), marker absent,
+      `[HANDLED THROWABLE]` logged with file and line.
+- [x] 3. Non-vacuity: the test fails under the current `\Exception`-only catch (red-first). —
+      Measured before the fix: the child printed `half-sent-9c41 … @@STATUS 0` — partial page,
+      fatal, no 500. The three behaviour pins and the one-implementation pin were red.
 
 ## Definition of Done
 
