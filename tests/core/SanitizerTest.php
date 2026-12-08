@@ -9,9 +9,11 @@ use gestalt\Str;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Sanitizer-Tests.
+ * Sanitizer tests.
  *
- * Testet XSS-Schutz, SVG-Sanitization und Markdown-Sicherheit.
+ * Covers XSS protection, SVG sanitization and Markdown safety. The HTML
+ * sanitising policy itself is stated test by test in
+ * tests/core/security/SanitizerPolicyTest.php (decision 0034).
  */
 class SanitizerTest extends TestCase
 {
@@ -400,7 +402,8 @@ class SanitizerTest extends TestCase
     }
 
     // ========================
-    // Test: Sanitizer DOM-Fallback (reflected — HTMLPurifier ist installiert)
+    // Test: the DOMDocument policy (reflected — the same path Sanitizer::html() runs,
+    // decision 0034 made it the single policy)
     // ========================
 
     private function sanitizeWithDomFallback(string $input): string
