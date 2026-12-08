@@ -197,10 +197,11 @@
 	});
 
 	// ── Dirty State Tracking ─────────────────────────────────
-
-	window._isDirty = false;
+	// The state lives in the store (QUALITY-18 slice 1): `editorDirty` and
+	// `saveInProgress`. Writes are silent — no view subscribes to them, and
+	// checkDirty() fires from every input event. The guards below read them
+	// with `store.get`.
 	let _formDataSnapshot = null;
-	window._saveInProgress = false;
 
 	function captureFormSnapshot() {
 		const formEl = document.querySelector(
@@ -216,7 +217,7 @@
 			data[inp.id || inp.name] = inp.value;
 		});
 		_formDataSnapshot = JSON.stringify(data);
-		window._isDirty = false;
+		store.set("editorDirty", false, { silent: true });
 	}
 
 	function checkDirty() {
@@ -224,7 +225,7 @@
 			"#entry-form, .editor-fields, .entry-form",
 		);
 		if (!formEl || _formDataSnapshot === null) {
-			window._isDirty = false;
+			store.set("editorDirty", false, { silent: true });
 			return;
 		}
 		const inputs = formEl.querySelectorAll("input, textarea, select");
@@ -232,16 +233,16 @@
 		inputs.forEach((inp) => {
 			data[inp.id || inp.name] = inp.value;
 		});
-		window._isDirty = JSON.stringify(data) !== _formDataSnapshot;
+		store.set("editorDirty", JSON.stringify(data) !== _formDataSnapshot, { silent: true });
 	}
 
 	function markClean() {
 		captureFormSnapshot();
-		window._isDirty = false;
+		store.set("editorDirty", false, { silent: true });
 	}
 
 	function setSaveInProgress(inProgress) {
-		window._saveInProgress = inProgress;
+		store.set("saveInProgress", inProgress, { silent: true });
 		const saveBtn = document.getElementById("save-entry-btn");
 		if (saveBtn) {
 			saveBtn.classList.toggle("loading", inProgress);
@@ -252,7 +253,7 @@
 
 	// Warn before navigating away with unsaved changes
 	window.addEventListener("beforeunload", (e) => {
-		if (window._isDirty && !window._saveInProgress) {
+		if (store.get("editorDirty") && !store.get("saveInProgress")) {
 			e.preventDefault();
 			e.returnValue = "";
 		}
@@ -2578,7 +2579,7 @@ ${renderPageDeleteTranslationButton(page)}
 				showToast(i18n.t("translation.deleted"), "success");
 				// Clear the dirty flag so the locale switch below doesn't prompt
 				// about unsaved changes on a translation that no longer exists.
-				window._isDirty = false;
+				store.set("editorDirty", false, { silent: true });
 				// setLocale triggers router.refresh(), re-rendering the editor
 				// in the default locale.
 				await store.setLocale(defaultLocale);
@@ -2645,7 +2646,7 @@ ${renderPageDeleteTranslationButton(page)}
 	 * Switch page to a different locale.
 	 */
 	window.switchPageToLocale = async (_slug, targetLocale) => {
-		if (window._isDirty && !window._saveInProgress) {
+		if (store.get("editorDirty") && !store.get("saveInProgress")) {
 			if (!(await showConfirm(i18n.t("confirm.unsaved_changes_locale")))) {
 				return;
 			}
@@ -2666,7 +2667,7 @@ ${renderPageDeleteTranslationButton(page)}
 	 * switchEntryLocaleWithCreate for collection entries.
 	 */
 	window.switchPageToLocaleWithCreate = async (pageSlug, targetLocale) => {
-		if (window._isDirty && !window._saveInProgress) {
+		if (store.get("editorDirty") && !store.get("saveInProgress")) {
 			if (!(await showConfirm(i18n.t("confirm.unsaved_changes_locale")))) {
 				return;
 			}
@@ -7750,8 +7751,11 @@ ${renderPageDeleteTranslationButton(page)}
 	}
 
 	window.saveEntry = async (collectionName, entryId) => {
-		// Debounce: prevent double-submission
-		if (_saveInProgress) return;
+		// Debounce: prevent double-submission. Reads the store, not the underscore
+		// global this slice removed: the bare read used to work only because the
+		// assignment created an implicit global, and the E2E console-error probe
+		// caught the ReferenceError before it could ship.
+		if (store.get("saveInProgress")) return;
 
 		// Collect all expanded entry block data before reading FormData
 		Object.entries(_blockEditors).forEach(([key, state]) => {
