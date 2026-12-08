@@ -25,6 +25,9 @@ class ModuleRegistry
     /** @var array<string, string> collection name => absolute directory */
     private array $collections = [];
 
+    /** @var array<string, string> class file basename (no extension) => owning module slug */
+    private array $classes = [];
+
     /** @var ?ContentProvider cached provider (PILLAR-08) — resolved once per registry */
     private ?ContentProvider $contentProvider = null;
 
@@ -187,8 +190,83 @@ class ModuleRegistry
             }
         }
 
+        // A class name is claimed too, before the module is accepted. Module
+        // classes are autoloaded by **file basename** across the whole `src/`
+        // tree (`Autoloader::moduleClassMap`), so a duplicate basename is not
+        // two classes sitting beside each other: directory order picks one and
+        // the other is never reachable, with nothing said. Same channel and
+        // same first-claimant rule as a colliding module name or collection.
+        // Measured and recorded in the 2026-12-08 pillars review.
+        $collision = $this->firstClassCollision($path);
+        if ($collision !== null) {
+            [$basename, $owner] = $collision;
+            $this->refused[] = ['slug' => $entry, 'errors' => [
+                'Class file "' . $basename . '.php" is already provided by the module "' . $owner
+                . '" - module classes are autoloaded by file basename, so two modules cannot ship the same name.',
+            ]];
+            return;
+        }
+
         $this->modules[$entry] = ['manifest' => $manifest, 'path' => $path];
+        $this->claimClasses($entry, $path);
         $this->claimCollections($entry, $manifest, $path);
+    }
+
+    /**
+     * The class file names this module would claim: every `.php` under
+     * `<path>/src/`, recursive, keyed by basename — the same walk
+     * `Autoloader::collectModuleSrc()` performs, so the claim is exactly what
+     * would be reachable at load time and nothing else (a `.php` outside
+     * `src/` is never autoloaded and therefore claims no class name).
+     *
+     * @return array<int, string>
+     */
+    private function classBasenames(string $path): array
+    {
+        $src = $path . '/src';
+        if (!is_dir($src)) {
+            return [];
+        }
+
+        $names = [];
+        $pending = [$src];
+        while ($pending !== []) {
+            $dir = array_pop($pending);
+            foreach (scandir($dir) ?: [] as $entry) {
+                if ($entry === '.' || $entry === '..') {
+                    continue;
+                }
+                $child = $dir . '/' . $entry;
+                if (is_dir($child)) {
+                    $pending[] = $child;
+                } elseif (str_ends_with($entry, '.php')) {
+                    $names[] = substr($entry, 0, -4);
+                }
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * @return ?array{0: string, 1: string} the colliding basename and its owner
+     */
+    private function firstClassCollision(string $path): ?array
+    {
+        foreach ($this->classBasenames($path) as $basename) {
+            if (isset($this->classes[$basename])) {
+                return [$basename, $this->classes[$basename]];
+            }
+        }
+
+        return null;
+    }
+
+    private function claimClasses(string $entry, string $path): void
+    {
+        foreach ($this->classBasenames($path) as $basename) {
+            $this->classes[$basename] ??= $entry;
+        }
     }
 
     /**

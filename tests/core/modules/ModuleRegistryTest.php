@@ -215,6 +215,79 @@ class ModuleRegistryTest extends TestCase
     }
 
     // ========================
+    // Class-name ownership (review 2026-12-08)
+    // ========================
+
+    /**
+     * The autoloader resolves a module class by **file basename** across the
+     * whole `src/` tree (Autoloader::moduleClassMap), so two modules shipping
+     * `entry.php` do not sit beside each other: one wins by scandir order and
+     * the other's class is never reachable. Discovery owns that decision, in
+     * the same channel as a colliding module name or collection — the first
+     * claimant keeps it, the second module is refused and the reason names the
+     * class and its owner.
+     */
+    public function testAModuleShippingAClassNameAnotherModuleOwnsIsRefused(): void
+    {
+        $this->writeModule('alpha', self::manifest('Alpha', 'alpha'));
+        mkdir($this->modulesDir . '/alpha/src', 0777, true);
+        file_put_contents($this->modulesDir . '/alpha/src/entry.php', "<?php\n");
+        $this->writeModule('zulu', self::manifest('Zulu', 'zulu'));
+        mkdir($this->modulesDir . '/zulu/src', 0777, true);
+        file_put_contents($this->modulesDir . '/zulu/src/entry.php', "<?php\n");
+
+        $registry = new ModuleRegistry($this->modulesDir);
+
+        $this->assertSame(['alpha'], array_keys($registry->all()), 'the first claimant keeps the class name');
+        $this->assertCount(1, $registry->refused());
+        $this->assertSame('zulu', $registry->refused()[0]['slug']);
+        $this->assertStringContainsString('entry.php', $registry->refused()[0]['errors'][0]);
+        $this->assertStringContainsString('alpha', $registry->refused()[0]['errors'][0], 'the refusal names the owning module');
+    }
+
+    /**
+     * The claim is the autoloader's walk, not the module directory: `src/` is
+     * searched recursively, so the same basename in two different subdirectories
+     * still collides — and a `.php` file outside `src/` is never autoloaded and
+     * therefore claims nothing.
+     */
+    public function testTheClassClaimFollowsTheAutoloaderWalkAndNothingElse(): void
+    {
+        $this->writeModule('alpha', self::manifest('Alpha', 'alpha'));
+        mkdir($this->modulesDir . '/alpha/src/entries', 0777, true);
+        file_put_contents($this->modulesDir . '/alpha/src/entries/report.php', "<?php\n");
+        mkdir($this->modulesDir . '/alpha/templates', 0777, true);
+        file_put_contents($this->modulesDir . '/alpha/templates/widget.php', "<?php\n");
+
+        $this->writeModule('zulu', self::manifest('Zulu', 'zulu'));
+        mkdir($this->modulesDir . '/zulu/src/tools', 0777, true);
+        file_put_contents($this->modulesDir . '/zulu/src/tools/report.php', "<?php\n");
+        mkdir($this->modulesDir . '/zulu/templates', 0777, true);
+        file_put_contents($this->modulesDir . '/zulu/templates/widget.php', "<?php\n");
+
+        $registry = new ModuleRegistry($this->modulesDir);
+
+        $this->assertSame(['alpha'], array_keys($registry->all()));
+        $this->assertSame('zulu', $registry->refused()[0]['slug'] ?? null);
+        $this->assertStringContainsString('report.php', $registry->refused()[0]['errors'][0] ?? '');
+    }
+
+    public function testModulesWithDisjointClassNamesAreBothAccepted(): void
+    {
+        $this->writeModule('alpha', self::manifest('Alpha', 'alpha'));
+        mkdir($this->modulesDir . '/alpha/src', 0777, true);
+        file_put_contents($this->modulesDir . '/alpha/src/entry.php', "<?php\n");
+        $this->writeModule('zulu', self::manifest('Zulu', 'zulu'));
+        mkdir($this->modulesDir . '/zulu/src', 0777, true);
+        file_put_contents($this->modulesDir . '/zulu/src/order.php', "<?php\n");
+
+        $registry = new ModuleRegistry($this->modulesDir);
+
+        $this->assertSame(['alpha', 'zulu'], array_keys($registry->all()));
+        $this->assertSame([], $registry->refused(), 'no collision, no refusal — the rule must not bite clean modules');
+    }
+
+    // ========================
     // Helpers
     // ========================
 
