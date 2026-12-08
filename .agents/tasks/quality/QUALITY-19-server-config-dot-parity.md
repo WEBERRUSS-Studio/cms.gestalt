@@ -1,6 +1,6 @@
 # QUALITY-19: Both shipped server configs must refuse the same dot paths
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 PR open — `fix/dot-path-parity`, PR #67 (the residual below stays open)
+> **Priority:** 🟠 P1 | **Status:** ✅ Merged — PR #67 (`main` `66fd0cd8`) carried the general dot rule; the follow-up branch narrows the exception and closes the residual. Measured on the worktree route 2026-12-08.
 > **Created:** 2026-12-08 | **Evidence base:** measured 2026-12-08 on `main` @ `56bc87b7`, live Apache
 > **Source:** `.agents/audits/2026-12-08-pillars-and-panel-refactor-review.md` § 3 F4
 
@@ -36,6 +36,8 @@ the wrong reason).
       nested checkout (task worktree, published mirror) is covered at its own depth — the
       lesson `^\.git/` taught in C23.
 - [x] 3. **One exception, exactly as wide as nginx's** (`location ^~ /uploads/.`): derived
+      *(superseded by subtask 6: the shape `uploads/.` was as wide as nginx's, and both were
+      wider than the feature — the two generated directories are named now.)*
       media. `uploads/.image-variants/` and `uploads/.thumbs/` are the delivered images, not
       internals; the cache rules at the bottom of the file key on them. Wider → Apache serves
       what nginx refuses; narrower → the shipped front page loses its images.
@@ -46,7 +48,7 @@ the wrong reason).
       403 239 B; `.git`, `.git/HEAD`, `.env` still 403; derived media still 200 with
       `Cache-Control: public, max-age=0, must-revalidate`; a plain upload still
       `max-age=31536000, immutable`; `index.php` 200; the script: OK, 24 refused, root 200.
-- [ ] 6. **Decide the residual** (the open half of this row): a dot file placed directly in
+- [x] 6. **Decide the residual** (the open half of this row): a dot file placed directly in
       `uploads/` is served by **both** configs — measured `/uploads/.leak-probe.txt` → 200,
       14 B — because the shipped exception is the whole `uploads/.` prefix. Options:
       (a) keep it (the exception stays one line and matches what the shipped generator writes
@@ -54,7 +56,23 @@ the wrong reason).
       the two directories the generator actually writes — which changes the production nginx
       reference and re-pins `testNginxReferenceCarriesTheDerivedMediaLocation`. The choice is
       the maintainer's; it is recorded here rather than taken as a side effect.
-- [ ] 7. **Merge** PR #67 (decision [0004](../../decisions/0004-merge-into-main.md)).
+      **Decided 2026-12-08: (b), narrow.** Both configs now name the two generated directories
+      and nothing else — Apache: two ANDed `RewriteCond … !(^|/)uploads/\.image-variants/` /
+      `…\.thumbs/` before `RewriteRule (^|/)\. - [F,L]`; nginx: two `location ^~` blocks, so
+      anything else with a dot under `uploads/` falls through to `location ~ /\. { deny all; }`
+      (the narrow form fails closed for the next dot directory instead of opening it). The cache
+      marking was narrowed with the same two names, so a dot file in `uploads/` is neither served
+      nor marked as derived media. Re-measured at the worktree route with a real file in place:
+      `/uploads/.leak-probe.txt` 200 14 B → **403 239 B**; `/uploads/.image-variants/probe/1440w.avif`
+      and `/uploads/.thumbs/tiny.png` still **200** with `max-age=0, must-revalidate`; a plain
+      upload still `max-age=31536000, immutable`; `/.env`, `/.github/workflows/ci.yml`, `/content/`
+      still 403; `index.php` 200; `bin/check-public-paths.sh` OK, 24 refused.
+      Two known costs, stated: the production nginx reference changed shape (`nginx -t` is not
+      runnable here — no nginx binary on this host, so the file is pinned by tests, not parsed),
+      and `testNginxReferenceCarriesTheDerivedMediaLocation` plus the parity test were re-pinned
+      to the named blocks, with a per-line negative pin of the wide shape (a substring assertion
+      would pass on the named rules and prove nothing).
+- [x] 7. **Merge** PR #67 (decision [0004](../../decisions/0004-merge-into-main.md)).
 
 ## Definition of Done
 
@@ -63,8 +81,8 @@ the wrong reason).
       and the script cannot drift apart.
 - [x] Derived media unchanged: same status, same `must-revalidate` header (the regression this
       change could have caused, measured rather than argued).
-- [ ] The `uploads/` residual is decided: either narrowed in both configs with its test moved,
-      or accepted here with the measurement and the reason.
+- [x] The `uploads/` residual is decided: narrowed in both configs to the two generated
+      directories, tests re-pinned, live re-measurement above.
 
 ## Notes
 
