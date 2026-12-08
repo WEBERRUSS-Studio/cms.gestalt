@@ -1,12 +1,12 @@
 # QUALITY-22: CI dies cloning `actions/checkout`, not running the tests
 
 > **Priority:** 🟡 P2 | **Status:** 🔴 Open
-> **Created:** 2026-12-08 | **Evidence base:** measured 2026-12-08, Gitea Actions on the single runner, job logs pulled through the API
+> **Created:** 2026-12-08 | **Evidence base:** measured 2026-12-08, Gitea Actions on the single runner, job logs pulled through the API (the count rose while this row was being written — 6 at authoring, 8 by the time the row's own Jest job failed the same way)
 > **Source:** the merges of PRs #66 #67 #68 #69 and the four before them
 
 On 2026-12-08 the repository's CI was not a measure of the code for a large part of the
-day. Six job failures were pulled from the API and read to the end; every one of them ends
-the same way, before a test command exists:
+day. **Eight** job failures were pulled from the API and read to the end; every one of them
+ends the same way, before a test command exists:
 
 ```
 cloning https://github.com/actions/checkout to /root/.cache/act/23c1776852fd…
@@ -15,8 +15,9 @@ Get "https://github.com/actions/checkout/info/refs?service=git-upload-pack":
 🏁  Job failed
 ```
 
-Jobs traced to that line: **24938, 24973, 24985, 25015, 25029, 25031** (runs 5249, 5251,
-5252 …). Eight reruns were needed to get four PRs and two `main` runs green; each rerun is
+Jobs traced to that line: **24938, 24973, 24985, 25015, 25029, 25031, 25057, 25069** — two
+of them on `main` itself (run 5262) and one on a PR whose only PHP job, Jest and E2E passed
+around it (run 5265). Ten reruns were needed to get five PRs and three `main` runs green; each rerun is
 ~15 min of a single runner, during which the next PR queues behind it. Same-day pattern:
 run 5251 for PR #66 — `PHPUnit ✅ Jest ❌ E2E ✅ Coverage ✅`, and the Jest job's log never
 reaches a test command. A reviewer reading that status sees a red job on a branch that
@@ -57,7 +58,7 @@ by hand, rerun by rerun, by whoever happens to be watching.
 
 ## Notes
 
-- Cost framing: ~15 min of a single runner per rerun, 8 reruns in one day ≈ 2 h of CI
+- Cost framing: ~15 min of a single runner per rerun, 10 reruns in one day ≈ 2.5 h of CI
   capacity spent on a network condition, plus the review cost of a red status that means
   nothing. It also quietly teaches people to rerun instead of read — the same habit the
   vacuity findings (QUALITY-16, QUALITY-21) are about.
