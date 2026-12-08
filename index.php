@@ -152,6 +152,11 @@ if (DEBUG) {
     error_reporting(E_ALL & ~E_DEPRECATED & ~E_NOTICE);
 }
 
+// One shared handler set for both entry points (ARCH-08). api/bootstrap.php
+// registers the same class; the handlers are defined exactly once.
+require_once BASE_PATH . '/core/log/error-handlers.php';
+\gestalt\ErrorHandlers::register();
+
 try {
     // Create request and router instances
     $request = Request::create();
@@ -161,18 +166,9 @@ try {
     $response = $router->dispatch();
     $response->send();
     
-} catch (\Exception $e) {
-    // Error handling
-    http_response_code(500);
-    header('Content-Type: application/json');
-    
-    $debug = defined('DEBUG') && DEBUG;
-    
-    echo json_encode([
-        'success' => false,
-        'message' => 'Internal server error.',
-        'error' => $debug ? $e->getMessage() : null,
-        'file' => $debug ? $e->getFile() : null,
-        'line' => $debug ? $e->getLine() : null
-    ], JSON_PRETTY_PRINT);
+} catch (\Throwable $e) {
+    // \Throwable, not just \Exception: a render-time TypeError used to escape
+    // this catch and answer as a half-sent fatal (audit 2026-12-08, F6).
+    // The envelope shape (message + DEBUG-gated error/file/line) is unchanged.
+    \gestalt\ErrorHandlers::respond($e);
 }
