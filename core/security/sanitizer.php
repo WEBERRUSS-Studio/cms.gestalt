@@ -10,17 +10,8 @@ namespace gestalt;
  * Input sanitization utilities.
  */
 
-// Load HTMLPurifier autoloader if available
-if (file_exists(__DIR__ . '/../../vendor/ezyang/htmlpurifier/library/HTMLPurifier.auto.php')) {
-    require_once __DIR__ . '/../../vendor/ezyang/htmlpurifier/library/HTMLPurifier.auto.php';
-}
-
 class Sanitizer
 {
-    /**
-     * HTMLPurifier instance (lazy-loaded).
-     */
-    private static ?\HTMLPurifier $purifier = null;
     /**
      * Sanitize a string: trim, strip HTML tags, and truncate.
      *
@@ -54,74 +45,100 @@ class Sanitizer
     }
 
     /**
-     * Get the HTMLPurifier instance (lazy-loaded with caching).
-     *
-     * @return \HTMLPurifier|null The purifier instance, or null if HTMLPurifier is not available.
+     * The sanitising policy in force (decision 0034). Before that decision this
+     * file loaded a third-party purifier from a hard-coded vendor path behind a
+     * file_exists() guard: installations carrying the directory ran that purifier,
+     * everything else — every clean composer install, every release ZIP — ran the
+     * DOMDocument path. The loader and the richer policy are gone; the package was
+     * declared in no composer.json, no composer.lock and no installed.json.
      */
-    private static function getPurifier(): ?\HTMLPurifier
+    private const POLICY_NAME = 'domdocument allowlist, single policy (decision 0034)';
+
+    /**
+     * Elements removed together with their subtree. Their children are part of
+     * their payload — unwrapping an executable or media element would keep what
+     * the markup was hiding. The SVG path in this file is the precedent
+     * (SVG_ALLOWED_ELEMENTS, structural removal).
+     */
+    private const HTML_REMOVED_ELEMENTS = [
+        // Executable, plugin, or document-in-document.
+        'script', 'style', 'iframe', 'object', 'embed', 'applet', 'frame', 'frameset',
+        // Interactive controls — a content field is not a form.
+        'form', 'input', 'textarea', 'select', 'button',
+        // Document-level — they change how the page loads.
+        'link', 'meta', 'base',
+        // Parser-level trickery — template content re-parses differently.
+        'noscript', 'template',
+        // Foreign content — sanitizeSvg() is its own policy for SVG uploads.
+        'svg',
+        // Media embeds — decision 0034 names picture/source: no, until a
+        // srcset/source policy exists.
+        'audio', 'video', 'source', 'track', 'picture',
+    ];
+
+    /**
+     * The decided allowlist (decision 0034): the elements the two former
+     * policies allowed, made explicit — figure, figcaption, span, abbr, cite,
+     * sub, sup, u, s, div, section each got a yes here, picture/source a no
+     * (HTML_REMOVED_ELEMENTS). del/ins/hr join because Str::markdown() emits
+     * them (round-trip parity), tfoot because the richer policy listed it and
+     * a table without it is half a table.
+     */
+    private const HTML_ALLOWED_ELEMENTS = [
+        'p', 'div', 'section',
+        'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+        'blockquote', 'pre', 'code', 'hr', 'br',
+        'ul', 'ol', 'li',
+        'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
+        'figure', 'figcaption',
+        'strong', 'b', 'em', 'i', 'u', 's', 'del', 'ins', 'sub', 'sup',
+        'small', 'abbr', 'cite', 'q', 'span',
+        'a', 'img',
+    ];
+
+    /**
+     * Per-tag attribute allowlist. A tag listed here keeps only these
+     * attributes; a tag not listed keeps every attribute except on* handlers
+     * and URL attributes with an unsafe scheme — the allowed tag set carries
+     * no other executable attribute (style/expression() is dead in every
+     * supported browser).
+     */
+    private const HTML_ALLOWED_ATTRIBUTES = [
+        'a' => ['href', 'title'],
+        'img' => ['src', 'alt', 'width', 'height'],
+        'table' => ['class', 'style'],
+        'th' => ['class', 'style', 'colspan', 'rowspan'],
+        'td' => ['class', 'style', 'colspan', 'rowspan'],
+        'abbr' => ['title'],
+        'span' => ['class', 'style', 'title'],
+    ];
+
+    /** Attributes whose value is a URL and therefore gets the scheme check. */
+    private const HTML_URL_ATTRIBUTES = ['href', 'src', 'action', 'background'];
+
+    /**
+     * URL schemes that can execute or load a document. data: is blocked in
+     * every form: data:image/svg+xml carries script, data:text/html is a
+     * document; a decided allowlist for data:image/* would be its own decision.
+     */
+    private const HTML_BLOCKED_SCHEMES = ['javascript:', 'vbscript:', 'data:'];
+
+    /**
+     * The sanitising policy in force, as one line an operator, a test or a
+     * panel diagnostic can read. There is exactly one; see POLICY_NAME.
+     */
+    public static function policy(): string
     {
-        if (self::$purifier === null && class_exists('HTMLPurifier_Config')) {
-            try {
-                $config = \HTMLPurifier_Config::createDefault();
-
-                // Allowed tags
-                $config->set('HTML.Allowed',
-                    'p,b,strong,i,em,u,s,sub,sup,a[href|title],img[src|alt|width|height|class],'
-                    . 'ul,ol,li,blockquote,cite,code,pre,hr,h1,h2,h3,h4,h5,h6,br,'
-                    . 'table,thead,tbody,tfoot,tr,th,td,figure,figcaption,span'
-                );
-
-                // Allowed attributes
-                $config->set('HTML.AllowedAttributes',
-                    'id,class,style,href,src,alt,title,width,height,colspan,rowspan,summary,abbr'
-                );
-
-                // Allow table elements with required attributes
-                $config->set('HTML.DefinitionID', 'gestalt_sanitizer');
-                $config->set('HTML.DefinitionRev', 1);
-
-                // Allowed URL schemes — data: URIs blocked (XSS vector via data:text/html or data:svg with script)
-                $config->set('URI.AllowedSchemes', [
-                    'http' => true,
-                    'https' => true,
-                    'mailto' => true,
-                    'tel' => true,
-                ]);
-
-                // Safe iframe for YouTube/Vimeo
-                $config->set('HTML.SafeIframe', true);
-                $config->set('URI.SafeIframeRegexp',
-                    '%^https://(www\\.youtube\\.com/embed/|player\\.vimeo\\.com/video/)%.'
-                );
-
-                // Output formatting
-                $config->set('HTML.Doctype', 'XHTML 1.0 Strict');
-
-                // Cache for performance
-                $cachePath = sys_get_temp_dir() . '/gestalt-htmlpurifier';
-                if (!is_dir($cachePath)) {
-                    @mkdir($cachePath, 0755, true);
-                }
-                $config->set('Cache.SerializerPath', $cachePath);
-
-                self::$purifier = new \HTMLPurifier($config);
-            } catch (\Exception $e) {
-                // Fall back to DOMDocument-based sanitization
-                self::$purifier = null;
-            }
-        }
-
-        return self::$purifier;
+        return self::POLICY_NAME;
     }
 
     /**
-     * Sanitize HTML input using HTMLPurifier for robust XSS protection.
-     *
-     * Falls back to DOMDocument-based sanitization if HTMLPurifier is not available.
+     * Sanitize HTML input against the single policy above.
      *
      * @param string $input The HTML input to sanitize.
-     * @param array|null $allowedTags List of allowed HTML tags. Default: basic block/inline elements.
-     * @param array|null $allowedAttributes List of allowed attributes per tag. Default: safe subset.
+     * @param array|null $allowedTags Override the allowlist. Removed elements
+     *        stay removed whatever a caller lists here.
+     * @param array|null $allowedAttributes Override the per-tag attribute map.
      * @return string The sanitized HTML.
      */
     public static function html(string $input, ?array $allowedTags = null, ?array $allowedAttributes = null): string
@@ -130,46 +147,31 @@ class Sanitizer
             return '';
         }
 
-        // Try HTMLPurifier first
-        $purifier = self::getPurifier();
-        if ($purifier !== null) {
-            return $purifier->purify($input);
-        }
-
-        // Fallback to DOMDocument-based sanitization
         return self::htmlDomDocument($input, $allowedTags, $allowedAttributes);
     }
 
     /**
-     * Sanitize HTML input using DOMDocument (fallback when HTMLPurifier is unavailable).
+     * Parse a fragment and rebuild it from the DOM: only allowed elements
+     * remain, unwrapped elements pass the same checks, comments never ship.
      *
      * @param string $input The HTML input to sanitize.
-     * @param array|null $allowedTags List of allowed HTML tags.
+     * @param array|null $allowedTags List of allowed tag names.
      * @param array|null $allowedAttributes List of allowed attributes per tag.
      * @return string The sanitized HTML.
      */
     private static function htmlDomDocument(string $input, ?array $allowedTags = null, ?array $allowedAttributes = null): string
     {
-        // Default allowed tags
-        if ($allowedTags === null) {
-            $allowedTags = ['p','br','strong','em','ul','ol','li','a','img','h1','h2','h3','h4','h5','h6','blockquote','code','pre','table','thead','tbody','tr','th','td'];
-        }
+        $allowedTags ??= self::HTML_ALLOWED_ELEMENTS;
+        $allowedAttributes ??= self::HTML_ALLOWED_ATTRIBUTES;
 
-        // Default allowed attributes per tag
-        if ($allowedAttributes === null) {
-            $allowedAttributes = [
-                'a' => ['href', 'title'],
-                'img' => ['src', 'alt', 'width', 'height'],
-                'table' => ['class', 'style'],
-                'th' => ['class', 'style', 'colspan', 'rowspan'],
-                'td' => ['class', 'style', 'colspan', 'rowspan'],
-            ];
-        }
+        // Wrap the input in a fragment to avoid HTML5 auto-correction. The
+        // encoding PI makes libxml read the fragment as UTF-8: without it,
+        // non-ASCII text is parsed as Latin-1 and saved back double-encoded
+        // (measured 2026-12-07: "Überschrift" -> "Ãœberschrift" on the path
+        // every release ZIP ran).
+        $html = '<?xml encoding="UTF-8"><div class="_html_sanitizer_wrapper">' . $input . '</div>';
 
-        // Wrap input in a fragment to avoid HTML5 auto-correction
-        $html = '<div class="_html_sanitizer_wrapper">' . $input . '</div>';
-
-        $dom = new \DOMDocument('encoding="UTF-8"');
+        $dom = new \DOMDocument('1.0', 'UTF-8');
         $oldErrors = libxml_use_internal_errors(true);
         $dom->loadHTML($html, \LIBXML_HTML_NOIMPLIED | \LIBXML_HTML_NODEFDTD);
         libxml_clear_errors();
@@ -180,7 +182,7 @@ class Sanitizer
             return '';
         }
 
-        self::_sanitizeDomNode($wrapper, $allowedTags, $allowedAttributes);
+        self::sanitizeDomChildren($wrapper, $allowedTags, $allowedAttributes);
 
         $result = '';
         foreach ($wrapper->childNodes as $child) {
@@ -191,112 +193,128 @@ class Sanitizer
     }
 
     /**
-     * Recursively sanitize a DOM node tree.
-     *
-     * @param \DOMNode $node The root node to sanitize.
-     * @param array $allowedTags List of allowed tag names (lowercase).
-     * @param array $allowedAttributes List of allowed attributes per tag.
+     * Walk a level of the tree: comments and processing instructions are
+     * dropped, removed elements go with their subtree, and unlisted elements
+     * are unwrapped — their moved-up children re-enter the same per-element
+     * checks. The walk this replaces recursed into a moved-up node's children
+     * and never checked the node itself, so it skipped the tag check and the
+     * attribute check (audit 2026-12-07, finding F2).
      */
-    private static function _sanitizeDomNode(\DOMNode $node, array $allowedTags, array $allowedAttributes): void
+    private static function sanitizeDomChildren(\DOMNode $parent, array $allowedTags, array $allowedAttributes): void
     {
-        $dangerousTags = ['script','object','embed','iframe','form','input','textarea','select','button','link','meta','style','base','frame','frameset','applet','noscript'];
+        $queue = iterator_to_array($parent->childNodes, false);
 
-        // Process child nodes first (depth-first)
-        $children = [];
-        foreach ($node->childNodes as $child) {
-            $children[] = $child;
-        }
+        for ($i = 0; $i < count($queue); $i++) {
+            $node = $queue[$i];
 
-        foreach ($children as $child) {
-            if ($child instanceof \DOMElement) {
-                $tagName = strtolower($child->tagName);
+            if ($node instanceof \DOMComment || $node instanceof \DOMProcessingInstruction) {
+                $node->parentNode?->removeChild($node);
+                continue;
+            }
 
-                // Remove dangerous tags entirely (with all children)
-                if (in_array($tagName, $dangerousTags, true)) {
-                    $node->removeChild($child);
-                    continue;
-                }
+            if (!($node instanceof \DOMElement)) {
+                continue;
+            }
 
-                // Remove non-allowed tags but preserve their content
-                if (!in_array($tagName, $allowedTags, true)) {
-                    // Move children up to parent and sanitize them
-                    while ($child->childNodes->length > 0) {
-                        $grandchild = $child->childNodes->item(0);
-                        $node->insertBefore($grandchild, $child);
-                        // If the moved child is a dangerous tag, remove it
-                        if ($grandchild instanceof \DOMElement) {
-                            $grandchildTagName = strtolower($grandchild->tagName);
-                            if (in_array($grandchildTagName, $dangerousTags, true)) {
-                                $node->removeChild($grandchild);
-                            } else {
-                                // Recursively sanitize allowed but non-root tags
-                                self::_sanitizeDomNode($grandchild, $allowedTags, $allowedAttributes);
-                            }
-                        }
-                    }
-                    $node->removeChild($child);
-                    continue;
-                }
+            $tagName = strtolower($node->tagName);
 
-                // Sanitize attributes for allowed tags
-                $tagAttrs = $allowedAttributes[$tagName] ?? [];
-                $attrsToRemove = [];
-                foreach ($child->attributes as $attr) {
-                    $attrName = strtolower($attr->name);
+            if (in_array($tagName, self::HTML_REMOVED_ELEMENTS, true)) {
+                $node->parentNode?->removeChild($node);
+                continue;
+            }
 
-                    // Remove all event handler attributes
-                    if (str_starts_with($attrName, 'on')) {
-                        $attrsToRemove[] = $attr->name;
-                        continue;
-                    }
+            if (!in_array($tagName, $allowedTags, true)) {
+                self::unwrapElement($node, $queue, $i);
+                continue;
+            }
 
-                    // Remove attribute if not in allowed list
-                    if (!empty($tagAttrs) && !in_array($attrName, $tagAttrs, true)) {
-                        $attrsToRemove[] = $attr->name;
-                        continue;
-                    }
+            self::sanitizeElementAttributes($node, $allowedAttributes);
 
-                    // Sanitize URL attributes (href, src, action)
-                    if (in_array($attrName, ['href', 'src', 'action', 'background'], true)) {
-                        $value = trim($attr->value);
-                        // Browsers ignore tab/LF/CR and other control characters in
-                        // URL schemes (e.g. "java\tscript:alert(1)" executes). Strip
-                        // them before the scheme check to prevent control-char bypass.
-                        $normalized = preg_replace('/[\x00-\x20]/', '', $value) ?? $value;
-                        $lowerValue = strtolower($normalized);
-
-                        // Block javascript:, vbscript:, and data: URLs
-                        if (str_starts_with($lowerValue, 'javascript:') || str_starts_with($lowerValue, 'vbscript:') || str_starts_with($lowerValue, 'data:')) {
-                            $attrsToRemove[] = $attr->name;
-                            continue;
-                        }
-
-                        // Allow mailto: and tel: URLs
-                        if (preg_match('/^(mailto|tel):/i', $normalized)) {
-                            continue;
-                        }
-
-                        // Validate URLs
-                        if (filter_var($normalized, FILTER_VALIDATE_URL) !== false) {
-                            continue;
-                        }
-
-                        // Allow relative paths and fragments
-                        if (preg_match('/^\//', $normalized) || preg_match('/^#/', $normalized)) {
-                            continue;
-                        }
-                    }
-                }
-
-                // Remove disallowed attributes
-                foreach ($attrsToRemove as $attrName) {
-                    $child->removeAttribute($attrName);
-                }
-
-                // Recursively sanitize child elements
-                self::_sanitizeDomNode($child, $allowedTags, $allowedAttributes);
+            foreach (iterator_to_array($node->childNodes, false) as $child) {
+                $queue[] = $child;
             }
         }
+    }
+
+    /**
+     * Move an unlisted element's children up to its parent, in place, and put
+     * them into the walk queue at the current position — they get the same
+     * per-element checks the unwrapped element would have got.
+     */
+    private static function unwrapElement(\DOMElement $node, array &$queue, int $index): void
+    {
+        $parent = $node->parentNode;
+        if ($parent === null) {
+            return;
+        }
+
+        while ($node->firstChild !== null) {
+            $moved = $node->firstChild;
+            $parent->insertBefore($moved, $node);
+            $index++;
+            array_splice($queue, $index, 0, [$moved]);
+        }
+
+        $parent->removeChild($node);
+    }
+
+    /**
+     * Drop on* handlers, attributes outside the tag's allowlist (when the tag
+     * has one), and URL attributes whose scheme can execute or load a
+     * document.
+     */
+    private static function sanitizeElementAttributes(\DOMElement $element, array $allowedAttributes): void
+    {
+        $tagAllowed = $allowedAttributes[strtolower($element->tagName)] ?? [];
+        $remove = [];
+
+        foreach (iterator_to_array($element->attributes, false) as $attr) {
+            $name = strtolower($attr->name);
+
+            if (str_starts_with($name, 'on')) {
+                $remove[] = $attr->name;
+                continue;
+            }
+
+            if ($tagAllowed !== [] && !in_array($name, $tagAllowed, true)) {
+                $remove[] = $attr->name;
+                continue;
+            }
+
+            if (in_array($name, self::HTML_URL_ATTRIBUTES, true) && !self::isSafeUrl($attr->value)) {
+                $remove[] = $attr->name;
+            }
+        }
+
+        foreach ($remove as $name) {
+            $element->removeAttribute($name);
+        }
+    }
+
+    /**
+     * A URL is safe when its scheme cannot execute or load a document. Control
+     * characters are stripped first — browsers ignore them in schemes, so
+     * "java<TAB>script:" is javascript: to them.
+     */
+    private static function isSafeUrl(string $value): bool
+    {
+        $normalized = preg_replace('/[\x00-\x20]/', '', $value) ?? $value;
+
+        foreach (self::HTML_BLOCKED_SCHEMES as $scheme) {
+            if (str_starts_with(strtolower($normalized), $scheme)) {
+                return false;
+            }
+        }
+
+        if (preg_match('/^(mailto|tel):/i', $normalized)) {
+            return true;
+        }
+
+        if (filter_var($normalized, FILTER_VALIDATE_URL) !== false) {
+            return true;
+        }
+
+        return str_starts_with($normalized, '/') || str_starts_with($normalized, '#');
     }
 
     public static function email(?string $input): string|false
