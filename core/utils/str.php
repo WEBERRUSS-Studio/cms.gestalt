@@ -130,6 +130,12 @@ class Str
     /**
      * Render Markdown to HTML without applying the content.markdown filter.
      *
+     * The block grammar is a documented subset (QUALITY-15): headings,
+     * horizontal rules, paragraphs, unordered and ordered lists. Nested
+     * lists, tables, blockquotes and fenced code blocks are not syntax —
+     * they render as literal/flat text, asserted construct by construct in
+     * StrTest. Inline: escape first, then bold/italic/strike/code/link/image.
+     *
      * @param string $content Raw Markdown content.
      * @return string HTML output.
      */
@@ -139,44 +145,41 @@ class Str
         $p = [];
         $c = '';
         $listItems = [];
-
-        $flushPara = function () use (&$p, &$c) {
-            if ($c !== '') { $p[] = '<p>'.trim($c).'</p>'; $c = ''; }
-        };
-        $flushList = function () use (&$p, &$listItems) {
-            if ($listItems !== []) { $p[] = '<ul>'.implode("\n", $listItems).'</ul>'; $listItems = []; }
-        };
+        $orderItems = [];
+        $flushPara = function () use (&$p, &$c) { if ($c !== '') { $p[] = '<p>'.trim($c).'</p>'; $c = ''; } };
+        $flushList = function () use (&$p, &$listItems) { if ($listItems !== []) { $p[] = '<ul>'.implode("\n", $listItems).'</ul>'; $listItems = []; } };
+        $flushOrder = function () use (&$p, &$orderItems) { if ($orderItems !== []) { $p[] = '<ol>'.implode("\n", $orderItems).'</ol>'; $orderItems = []; } };
+        $flushAll = function () use (&$flushPara, &$flushList, &$flushOrder) { $flushPara(); $flushList(); $flushOrder(); };
 
         foreach ($lines as $line) {
             $line = trim($line);
-            if ($line === '') {
-                $flushPara();
-                $flushList();
-            } else {
-                if (preg_match('/^#{1,6}\s+(.*)$/', $line, $m)) {
-                    $flushPara();
-                    $flushList();
-                    $level = strlen(preg_replace('/^(#{1,6})\s+.*/', '$1', $line));
-                    $p[] = "<h{$level}>".self::parseInlineMarkdown($m[1])."</h{$level}>";
-                    continue;
-                }
-                if (preg_match('/^(---|\*\*\*|___)$/', $line)) {
-                    $flushPara();
-                    $flushList();
-                    $p[] = '<hr>';
-                    continue;
-                }
-                if (preg_match('/^\-\s+(.*)$/', $line, $m)) {
-                    $flushPara();
-                    $listItems[] = '<li>'.self::parseInlineMarkdown($m[1]).'</li>';
-                    continue;
-                }
-                $flushList();
-                $c .= self::parseInlineMarkdown($line) . ' ';
+            if ($line === '') { $flushAll(); continue; }
+
+            if (preg_match('/^#{1,6}\s+(.*)$/', $line, $m)) {
+                $flushAll();
+                $level = strlen(preg_replace('/^(#{1,6})\s+.*/', '$1', $line));
+                $p[] = "<h{$level}>".self::parseInlineMarkdown($m[1])."</h{$level}>";
+                continue;
             }
+            if (preg_match('/^(---|\*\*\*|___)$/', $line)) {
+                $flushAll();
+                $p[] = '<hr>';
+                continue;
+            }
+            if (preg_match('/^(-|\d+\.)\s+(.*)$/', $line, $m)) {
+                // A type change ends the previous list (CommonMark behaviour);
+                // each list flushes on the blank line or the paragraph that follows.
+                $item = '<li>'.self::parseInlineMarkdown($m[2]).'</li>';
+                if ($m[1] === '-') { $flushPara(); $flushOrder(); $listItems[] = $item; }
+                else { $flushPara(); $flushList(); $orderItems[] = $item; }
+                continue;
+            }
+
+            $flushList();
+            $flushOrder();
+            $c .= self::parseInlineMarkdown($line) . ' ';
         }
-        $flushPara();
-        $flushList();
+        $flushAll();
         return implode("\n", $p);
     }
 
@@ -196,7 +199,9 @@ class Str
         $text = preg_replace('/\*\*(.+?)\*\*/', '<strong>$1</strong>', $text);
         $text = preg_replace('/__(.+?)__/', '<strong>$1</strong>', $text);
         $text = preg_replace('/\*(.+?)\*/', '<em>$1</em>', $text);
-        $text = preg_replace('/_(.+?)_/', '<em>$1</em>', $text);
+        // _-emphasis bound to word boundaries (QUALITY-15): between word
+        // characters an underscore is part of an identifier (entry_name).
+        $text = preg_replace('/(?<![A-Za-z0-9_])_(?=\S)(.+?)(?<=\S)_(?![A-Za-z0-9_])/', '<em>$1</em>', $text);
         $text = preg_replace('/~~(.+?)~~/', '<del>$1</del>', $text);
         // Content is already escaped by the htmlspecialchars() above
         $text = preg_replace_callback('/`(.+?)`/', fn($m) => '<code>' . $m[1] . '</code>', $text);
@@ -204,12 +209,7 @@ class Str
         $text = preg_replace_callback('/!\[(.+?)\]\((.+?)\)/', function($m) {
             $alt = htmlspecialchars_decode($m[1], ENT_QUOTES);
             $src = trim(htmlspecialchars_decode($m[2], ENT_QUOTES));
-            // Block dangerous URL schemes. Decided on the WHATWG-normalized
-            // form (ASCII control chars removed): URL parsers delete tab/
-            // newline before parsing, so "java\tscript:" would otherwise
-            // slip through (C16).
-            $norm = preg_replace('/[\x00-\x1F\x7F]/', '', $src);
-            if (stripos($norm, 'javascript:') === 0 || stripos($norm, 'data:text/html') === 0) {
+            if (!self::markdownUrlIsSafe($src)) {
                 return htmlspecialchars($alt, ENT_QUOTES | ENT_HTML5, 'UTF-8');
             }
             // Prepend BASE_URL to root-relative image paths (starting with /)
@@ -221,10 +221,7 @@ class Str
         $text = preg_replace_callback('/\[(.+?)\]\((.+?)\)/', function($m) {
             $label = htmlspecialchars_decode($m[1], ENT_QUOTES);
             $href = trim(htmlspecialchars_decode($m[2], ENT_QUOTES));
-            // C16: decide the scheme on the control-char-stripped form (see the
-            // image callback above); the emitted href keeps the original bytes.
-            $norm = preg_replace('/[\x00-\x1F\x7F]/', '', $href);
-            if (stripos($norm, 'javascript:') === 0 || stripos($norm, 'data:text/html') === 0) {
+            if (!self::markdownUrlIsSafe($href)) {
                 return htmlspecialchars($label, ENT_QUOTES | ENT_HTML5, 'UTF-8');
             }
             // Prepend BASE_URL to root-relative links (starting with /)
@@ -234,6 +231,17 @@ class Str
             return '<a href="'.htmlspecialchars($href, ENT_QUOTES | ENT_HTML5, 'UTF-8').'">'.htmlspecialchars($label, ENT_QUOTES | ENT_HTML5, 'UTF-8').'</a>';
         }, $text);
         return $text;
+    }
+
+    /**
+     * C16: decide the URL scheme on the control-char-stripped form — URL
+     * parsers delete tab/newline before parsing, so "java\tscript:" would
+     * otherwise slip through. Shared by the image and link callbacks.
+     */
+    private static function markdownUrlIsSafe(string $url): bool
+    {
+        $norm = preg_replace('/[\x00-\x1F\x7F]/', '', $url);
+        return !(stripos($norm, 'javascript:') === 0 || stripos($norm, 'data:text/html') === 0);
     }
 
     /**

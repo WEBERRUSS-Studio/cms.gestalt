@@ -152,12 +152,34 @@ describe("field rendering with help text (E33)", () => {
 		expect(control).not.toBeNull();
 	});
 
-	test.each(TYPES)("%s: without help there is no dangling aria-describedby", (type, schema) => {
-		const html = generateFieldHtml("probe_field", { ...schema, label: "Probe" }, {});
+	test.each(TYPES.filter(([type]) => type !== "markdown"))(
+		"%s: without help there is no dangling aria-describedby",
+		(type, schema) => {
+			const html = generateFieldHtml("probe_field", { ...schema, label: "Probe" }, {});
+			const host = document.createElement("div");
+			host.innerHTML = html;
+			expect(host.querySelector("[aria-describedby]")).toBeNull();
+			expect(host.querySelector(".help-text")).toBeNull();
+		},
+	);
+
+	// QUALITY-15: a markdown field without blueprint help still names the
+	// parser boundary — the default help is rendered, so the aria link is to a
+	// real element, never dangling (the E33 invariant above still holds).
+	test("markdown: without blueprint help the field names its boundary", () => {
+		const html = generateFieldHtml("probe_field", { type: "markdown", label: "Probe" }, {});
 		const host = document.createElement("div");
 		host.innerHTML = html;
-		expect(host.querySelector("[aria-describedby]")).toBeNull();
-		expect(host.querySelector(".help-text")).toBeNull();
+
+		const help = host.querySelector(".help-text");
+		expect(help).not.toBeNull();
+		expect(help.id).toBe("field-probe_field-help");
+		// This factory's i18n.t returns the key; the real strings live in
+		// site/translations/{en,de}.json under it.
+		expect(help.textContent).toBe("field.markdown_help");
+
+		const described = host.querySelector('[aria-describedby="field-probe_field-help"]');
+		expect(described).not.toBeNull();
 	});
 
 	test("required field with help keeps its required attribute", () => {

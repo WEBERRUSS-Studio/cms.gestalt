@@ -28,6 +28,20 @@ Top of the panel: **Dashboard**, **View Site**, a search box
 
 ## Content
 
+### What a Markdown field supports
+
+A page's or entry's content field is Markdown — a documented subset, and the
+panel names it in the field help. Supported: headings (`#`–`######`), **bold**
+(`**` or `__`), *italic* (`*` or `_`, bound to word boundaries — `entry_name`
+stays an identifier), ~~strikethrough~~, `` `inline code` ``, links, images,
+unordered lists (`-`), ordered lists (`1.`), and horizontal rules (`---`).
+
+Not supported — these render as the text you typed: nested lists (a nested
+item becomes a flat item of the same list), tables, blockquotes (`>`), and
+fenced code blocks (a line of three backticks; only inline backticks exist).
+Raw HTML is shown as typed, never rendered: a content field is Markdown, not
+an HTML field.
+
 ### Pages
 
 A page is a fixed part of the site — home, about, contact. Open **Pages**, pick
