@@ -5489,10 +5489,17 @@ ${renderPageDeleteTranslationButton(page)}
 			: "";
 		const fieldId = "field-" + escapeHtml(name);
 		const helpId = fieldId + "-help";
-		const helpText = schema.help
-			? `<div class="help-text" id="${helpId}">${escapeHtml(schema.help)}</div>`
+		// A markdown/content field without blueprint help still names its
+		// boundary (QUALITY-15): the parser is a documented subset, and the
+		// limit belongs where the typing happens, not only in the user guide.
+		const helpSource = schema.help
+			|| (schema.type === "markdown" || schema.type === "content"
+				? i18n.t("field.markdown_help")
+				: "");
+		const helpText = helpSource
+			? `<div class="help-text" id="${helpId}">${escapeHtml(helpSource)}</div>`
 			: "";
-		const ariaDescribedby = schema.help ? ` aria-describedby="${helpId}"` : "";
+		const ariaDescribedby = helpSource ? ` aria-describedby="${helpId}"` : "";
 		const readonly = schema.readonly ? "readonly" : "";
 		const maxlength = schema.maxlength ? `maxlength="${schema.maxlength}"` : "";
 		const widthClass = schema.width === "100%" ? " full-width" : "";
