@@ -19,8 +19,8 @@ The vision is straightforward: a stable, lightweight skeleton that handles the e
 
 To maintain a zero-debt codebase and ensure maximum maintainability, **cms.gestalt** is organized into three distinct pillars. This structure enforces the **Open-Closed Principle**: the system is open for expansion through new modules and extensions, but closed to modification within the foundation.
 
-### 1. Core (`/core`) — The Immutable Foundation
-The Core is the bedrock of the system. It solely handles fundamental mechanics—file parsing, routing, auto-discovery, registry, and the event bus. It remains strictly untouched when adding new features.
+### 1. Core (`/core`) — The Foundation
+The Core is the bedrock of the system. It solely handles fundamental mechanics—file parsing, routing, auto-discovery, registry, and the event bus. It is not modified to add a feature: features live in Modules and Extensions, and a core change a feature forces is its own core PR — a boundary enforced by a test (`tests/core/CoreBoundaryTest.php`), not by prose.
 
 ### 2. Modules (`/modules`) — Feature Domains & Co-location
 Modules are the primary way to expand the system's capabilities. Each module represents a discrete domain (e.g., Blog, Newsletter, Auth). Following a strict **co-location principle**, each module encapsulates its own data models, routes, content structures, and local helper functions in a single directory. This prevents "scope leakage"—ensuring that a change in one domain cannot inadvertently break another—and creates a safe "sandbox" for both human development and agentic expansion.
@@ -49,7 +49,7 @@ Templates and stylesheets are the final manifestation of content, where data mee
 - **The Knowledge Layer:** Humans define the standards. Architecture, coding rules, project memory, specific features, and major decisions are codified in `AGENTS.md`, `.agents/rules/`, `.agents/decisions/`, `.agents/features/`, and `.agents/memory/`. This creates a deterministic boundary for AI operations, ensuring that the agent's actions are governed by committed project knowledge rather than transient context.
 - **Agentic Orchestration:** Agents act as skilled executors. They do not guess; they reference the knowledge layer to implement features or resolve issues, ensuring that every line of code adheres to the project's core philosophy.
 - **The Integrity Loop Verification:** No agentic change is accepted without proof. Every modification must pass the "Integrity Loop"—a strict TDD cycle where failing tests are written before implementation and verified through a comprehensive test suite.
-- **Agent Safety:** New features are built exclusively by adding files to `/modules` or `/extensions`. By design, **AI agents never modify `/core`**, keeping every change within the sandbox the architecture provides.
+- **Agent Safety:** New features are built exclusively by adding files to `/modules` or `/extensions`. A core change a feature forces is its own core PR, never inside the feature commit — keeping every feature change within the sandbox the architecture provides.
 - **Continuous Learning:** The outcome of every task is fed back into the knowledge layer. Decisions are recorded, and lessons learned are memorialized, allowing **cms.gestalt** to evolve its own knowledge over time.
 
 ## Key Capabilities
@@ -74,22 +74,20 @@ Stability is ensured through a rigorous, predictable verification cycle that act
 *   **Strict TDD Workflow:** Every feature begins with a failing test. This "Integrity Loop" ensures the core remains stable and regression-free, transforming volatile AI output into verifiable software.
 *   **Hardened Security:** A "Zero Trust" approach to data. Integrated protection against directory traversal and XSS. Every mutation is validated, and every path is strictly checked against a whitelist.
 *   **Atomic IO:** Content writes are handled atomically to prevent corruption during concurrent access or system failure, ensuring that **cms.gestalt** is production-ready.
-*   **Regression-Free Evolution:** Continuous verification ensures that the transition from one version to the next is seamless. The combination of an immutable core and a comprehensive test suite guarantees that new features never compromise existing stability.
+*   **Regression-Free Evolution:** Continuous verification ensures that the transition from one version to the next is seamless. The combination of a boundary-enforced core and a comprehensive test suite guarantees that new features never compromise existing stability.
 
 ### Modular Extensibility
 The architecture is built for growth. Through the three-pillar model—self-contained Modules and hook-based Extensions—new functionality is added without modifying the Core. This ensures the system can scale from a simple site to a complex platform without losing its inherent simplicity.
 
 ## Roadmap
 
-The roadmap remains deliberately short. A capability earns its place only if it serves the core philosophy:
-
-*   **Model Context Protocol (MCP):** Planned as a companion to the REST API, MCP will be implemented to enable direct, high-fidelity agentic integration for editorial tasks.
+The roadmap remains deliberately short and is tracked in [roadmap.md](roadmap.md); a capability earns its place only if it serves the core philosophy. One named aspiration is **not** on it: a **Model Context Protocol (MCP)** companion to the REST API has never been started. It would need a decision record before it is built, because it widens the API surface the security rules bound to session, CSRF and tokens.
 
 ## Technical Stack
 
 Technologies are selected for longevity and legibility:
 
-*   **Engine:** PHP 8.2+ (Strict Types, PSR-12)
+*   **Engine:** PHP 8.1+ (Strict Types, PSR-12)
 *   **Frontend:** Pure PHP / CSS
 *   **Admin Panel:** Vanilla JavaScript (ES6+)
 *   **Storage:** Flat Files (Markdown + YAML)
