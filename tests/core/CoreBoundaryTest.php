@@ -617,7 +617,9 @@ final class CoreBoundaryTest extends TestCase
 
         foreach (['modules', 'extensions'] as $dir) {
             foreach ($slugs[$dir] as $slug) {
-                $registered = $dir === 'extensions' ? self::manifestHookNames($dir, $slug) : [];
+                // Decision 0037: BOTH layers contribute names through their
+                // manifest `hooks` key — same key, same validator, same rule.
+                $registered = self::manifestHookNames($dir, $slug);
 
                 foreach (self::trackedPhp($dir . '/' . $slug . '/') as $path) {
                     foreach (self::hookStringsIn(self::tokenizeFile($path)) as $hook) {
@@ -683,17 +685,79 @@ final class CoreBoundaryTest extends TestCase
      */
     private static function manifestHookNames(string $dir, string $slug): array
     {
-        $manifest = self::repoRoot() . '/' . $dir . '/' . $slug
-            . '/' . ($dir === 'extensions' ? 'extension.json' : 'module.json');
-        if (!is_file($manifest)) {
+        return self::manifestHookNamesAt(
+            self::repoRoot() . '/' . $dir . '/' . $slug
+                . '/' . ($dir === 'extensions' ? 'extension.json' : 'module.json')
+        );
+    }
+
+    /**
+     * Rule 5 applied to one module directory on disk (Decision 0037 seam for
+     * tests): every hook string fired under `$dir` must resolve to a Core
+     * `HookNames` value or to a name declared in that directory's own
+     * `module.json`. This is the file-system variant of the tracked scan
+     * above — it lets a scratch fixture prove the rule without shipping a
+     * fake module into the tracked `modules/`, which production discovery
+     * would load.
+     *
+     * @return list<string>
+     */
+    public static function moduleHookViolationsIn(string $dir): array
+    {
+        $known = array_values(\gestalt\HookNames::all());
+        $registered = self::manifestHookNamesAt(rtrim($dir, '/') . '/module.json');
+
+        $files = [];
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS)
+        );
+        foreach ($iterator as $file) {
+            if (str_ends_with($file->getFilename(), '.php')) {
+                $files[] = $file->getPathname();
+            }
+        }
+
+        $violations = [];
+        foreach ($files as $path) {
+            // tokenize() directly — tokenizeFile() resolves repo-root-relative
+            // paths, and these are absolute scratch paths.
+            foreach (self::hookStringsIn(self::tokenize((string) file_get_contents($path))) as $hook) {
+                if (!in_array($hook, $known, true) && !in_array($hook, $registered, true)) {
+                    $violations[] = sprintf('%s -> hook "%s" unregistered', $path, $hook);
+                }
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
+     * Declared hook names from one manifest path (both kinds read the same key).
+     *
+     * @return list<string>
+     */
+    private static function manifestHookNamesAt(string $manifestPath): array
+    {
+        if (!is_file($manifestPath)) {
             return [];
         }
-        $decoded = json_decode((string) file_get_contents($manifest), true);
+        $decoded = json_decode((string) file_get_contents($manifestPath), true);
         if (!is_array($decoded) || !isset($decoded['hooks']) || !is_array($decoded['hooks'])) {
             return [];
         }
 
-        return array_values(array_filter($decoded['hooks'], 'is_string'));
+        // The NAMES are the keys (validator: "event names as keys and file
+        // paths as values"). The previous array_values() returned the hook
+        // FILES — declared event names could never resolve, latent only
+        // because no package in the tree fired a name it had declared.
+        $names = [];
+        foreach ($decoded['hooks'] as $event => $file) {
+            if (is_string($event) && $event !== '' && is_string($file) && $file !== '') {
+                $names[] = $event;
+            }
+        }
+
+        return $names;
     }
 
     /**

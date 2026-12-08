@@ -41,7 +41,7 @@ core/extensions/extension-installer.php::processInstallation 111
 core/extensions/extension-manager.php::activate 99
 core/extensions/extension-manager.php::deactivate 52
 core/extensions/manifest-validator.php::validateBaseFields 93
-core/extensions/manifest-validator.php::validateExtensionManifest 152
+core/extensions/manifest-validator.php::validateExtensionManifest 104
 core/extensions/manifest-validator.php::validateUpdateManifest 58
 core/files/file.php::generateThumbnail 116
 core/modules/module-registry.php::tryModule 56
