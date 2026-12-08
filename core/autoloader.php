@@ -23,12 +23,6 @@ class Autoloader
     private static array $fileCache = [];
 
     /**
-     * Pre-computed class-to-file map for O(1) lookups.
-     * @var array<string, string>|null
-     */
-    private static ?array $classMap = null;
-
-    /**
      * Guard against duplicate registration.
      */
     private static bool $registered = false;
@@ -47,22 +41,6 @@ class Autoloader
     }
 
     /**
-     * Initialize the classmap for O(1) class lookups.
-     */
-    private static function initClassMap(): void
-    {
-        if (self::$classMap !== null) {
-            return;
-        }
-        $mapPath = __DIR__ . '/../../.auto/classmap.php';
-        if (file_exists($mapPath)) {
-            self::$classMap = require $mapPath;
-        } else {
-            self::$classMap = [];
-        }
-    }
-
-    /**
      * Register the autoloader
      */
     public static function register(): void
@@ -70,8 +48,6 @@ class Autoloader
         if (self::$registered) {
             return;
         }
-        // Initialize classmap for fast lookups
-        self::initClassMap();
         spl_autoload_register([self::class, 'load']);
         self::$registered = true;
     }
@@ -81,20 +57,6 @@ class Autoloader
      */
     public static function load(string $class): bool
     {
-        // Fast-path: check classmap for O(1) lookup
-        if (self::$classMap !== null && isset(self::$classMap[$class])) {
-            require_once self::$classMap[$class];
-            return true;
-        }
-        // Also check lowercase variant
-        if (self::$classMap !== null) {
-            $lowerClass = strtolower(str_replace('\\', '/', $class));
-            if (isset(self::$classMap[$lowerClass])) {
-                require_once self::$classMap[$lowerClass];
-                return true;
-            }
-        }
-
         // Determine the prefix and the rest of the class name
         foreach (self::$prefixes as $prefix => $baseDir) {
             $len = strlen($prefix);
@@ -169,8 +131,14 @@ class Autoloader
         // same rule ModuleRegistry uses — the directory is the identity, a
         // directory without module.json is not a module — and the lookup is by
         // file shape, never by module name: every manifest-discovered module's
-        // src/ tree is walked once per request and keyed by basename, like the
-        // classmap fast path above.
+        // src/ tree is walked once per request and keyed by basename.
+        //
+        // Keyed by basename means a duplicate basename between two modules
+        // cannot be decided here — it would be decided by directory order. It
+        // is therefore refused where refusals are visible: ModuleRegistry
+        // refuses the second module that ships a class name the first one
+        // owns (tests/core/modules/ModuleRegistryTest). This map only ever sees
+        // a clean, disjoint set.
         $moduleMap = self::moduleClassMap();
         foreach ([$simpleClass, strtolower($simpleClass), $kebabClass, $snakeClass] as $candidate) {
             if (isset($moduleMap[$candidate])) {
@@ -187,9 +155,9 @@ class Autoloader
 
     /**
      * Every PHP file under modules/<slug>/src/ of a manifest-discovered module,
-     * keyed by basename. First file wins a basename collision: two modules
-     * shipping the same basename is a design error, not something to resolve
-     * silently at load time.
+     * keyed by basename. A basename collision between two modules is refused at
+     * discovery (ModuleRegistry::firstClassCollision) before either is accepted,
+     * so the first-wins line below is a guard, not the decision point.
      *
      * @return array<string, string>
      */

@@ -98,7 +98,6 @@ site/config.php.phpunit-backup
 playwright-report/
 
 # Session/tooling state
-.auto/
 .opcache_cache/
 
 # Playwright E2E run artifacts (tests/e2e/)
