@@ -139,45 +139,14 @@ if (Auth::needsPasswordChange()
 // Set default Content-Type for all API responses
 header('Content-Type: application/json; charset=utf-8');
 
-// Global error handler for API endpoints: catch PHP errors and convert to JSON
-// This prevents empty responses when display_errors is off and a fatal error occurs.
-set_error_handler(function (int $errno, string $errstr, string $errfile, int $errline) {
-    // Ignore suppressed errors (@) — PHP 8+ no longer sets error_reporting() to 0
-    if (!(error_reporting() & $errno)) return false;
-
-    $levelName = match (true) {
-        $errno === E_WARNING => 'Warning',
-        $errno === E_NOTICE => 'Notice',
-        $errno === E_DEPRECATED => 'Deprecated',
-        default => 'Error',
-    };
-
-    // Log the error to server logs
-    error_log("[$levelName] $errstr in $errfile on line $errline");
-
-    // Severity policy: only user-level/recoverable errors may abort the
-    // request with a 500. Warnings, notices and deprecations are logged and
-    // swallowed — an incidental warning (e.g. a momentary IO hiccup in the
-    // logging layer) must never replace a healthy response. Historically an
-    // unwritable .logs turned its E_WARNING into "A server error occurred."
-    // on every request that logged, breaking the whole panel (2026-09-20).
-    if ($errno !== E_USER_ERROR && $errno !== E_RECOVERABLE_ERROR) {
-        return true;
-    }
-
-    // Only send JSON response if headers haven't been sent yet
-    if (!headers_sent()) {
-        header('Content-Type: application/json', true, 500);
-        echo json_encode([
-            'success' => false,
-            'message' => 'A server error occurred.',
-            'error' => defined('DEBUG') && DEBUG ? "$errstr in $errfile on line $errline" : null,
-        ]);
-        exit;
-    }
-
-    return true; // Prevent default error handler
-});
+// Global error handling for API endpoints — one shared implementation
+// (ARCH-08): the error, shutdown and uncaught-\Throwable handlers live in
+// core/log/error-handlers.php and are registered here and in index.php.
+// The severity policy (only user-level/recoverable errors abort the request,
+// warnings are logged and swallowed — 2026-09-20) and the log-before-answer
+// rule (C41) are implemented there and pinned by UncaughtThrowableLogsTest.
+require_once BASE_PATH . '/core/log/error-handlers.php';
+\gestalt\ErrorHandlers::register();
 
 // Since API files are loaded directly by Apache (not through the Router),
 // they run in the global namespace. Create global class aliases so
@@ -245,46 +214,6 @@ if (!defined('RATE_LIMITING_DISABLED')) {
     }
 }
 
-// Shutdown handler: catch fatal errors (E_ERROR, E_PARSE, E_CORE_ERROR, etc.)
-register_shutdown_function(function () {
-    $error = error_get_last();
-    $fatalTypes = [E_ERROR, E_PARSE, E_CORE_ERROR, E_CORE_WARNING, E_COMPILE_ERROR, E_COMPILE_WARNING];
-
-    if ($error !== null && in_array($error['type'], $fatalTypes, true)) {
-        error_log("[FATAL] {$error['message']} in {$error['file']} on line {$error['line']}");
-
-        if (!headers_sent()) {
-            header('Content-Type: application/json', true, 500);
-            echo json_encode([
-                'success' => false,
-                'message' => 'A fatal server error occurred.',
-                'error' => defined('DEBUG') && DEBUG ? "{$error['message']} in {$error['file']} on line {$error['line']}" : null,
-            ]);
-        }
-    }
-});
-
-// Global exception handler for API endpoints: catch uncaught exceptions
-// and return a consistent JSON error response, so individual endpoint
-// files no longer need try-catch blocks around every operation.
-set_exception_handler(function (\Throwable $e) {
-    $debug = defined('DEBUG') && DEBUG;
-
-    // Log before answering, in BOTH cases. The headers-not-sent branch is the
-    // normal one, and it used to be the silent one: an uncaught Throwable
-    // answered the generic 500 and left no trace anywhere, so the cause was
-    // only reachable by flipping site.debug on (C41 - measured in the
-    // weberruss.studio snapshot, where one such door stayed closed for eight
-    // commits with an empty .logs/). The error handler and the shutdown handler
-    // above already log unconditionally; this is the same policy.
-    error_log("[UNCAUGHT EXCEPTION] {$e->getMessage()} in {$e->getFile()} on line {$e->getLine()}");
-
-    if (!headers_sent()) {
-        header('Content-Type: application/json', true, 500);
-        echo json_encode([
-            'success' => false,
-            'message' => $debug ? $e->getMessage() : 'An internal error occurred.',
-            'error' => $debug ? $e->getMessage() : null,
-        ]);
-    }
-});
+// The shutdown (fatal) handler and the uncaught-throwable handler are part of
+// the set registered above by ErrorHandlers::register() — defined once, in
+// core/log/error-handlers.php (ARCH-08: extract, never copy).
