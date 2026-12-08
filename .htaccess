@@ -71,6 +71,43 @@ RewriteRule ^\.cache/ - [F,L]
 RewriteRule ^\.logs/ - [F,L]
 RewriteRule ^\.backups/ - [F,L]
 
+# Every dot path, at any depth this file governs — the nginx reference has had
+# this since the start (`location ~ /\. { deny all; }`), the Apache file denied
+# only the dot paths it happened to name above. Measured 2026-12-08 on the live
+# stack with CI green on the same commit:
+#
+#   GET /cms.gestalt/.github/workflows/ci.yml                 200  6 518 B
+#   GET /worktrees/cms.gestalt/<br>/.github/workflows/ci.yml  200  6 518 B
+#
+# `Options -Indexes` made `/.github/` answer 403, so the directory looked
+# protected while the file inside it — the CI configuration, its runner labels,
+# its internal service names — was served. A deny list that names directories
+# is only ever as current as the day it was written; this rule is what keeps a
+# dot directory added next year from being public by accident. The named rules
+# above stay: they are what `bin/check-public-paths.sh` probes by name, and a
+# general rule alone makes the specific probe list meaningless if it is ever
+# edited away.
+#
+# Unanchored `(^|/)` and not `^\.`: a task worktree and the published mirror are
+# served at their own depth, where a root-anchored rule never reaches — the same
+# lesson `^\.git/` taught.
+#
+# ONE exception, exactly as wide as the nginx reference's single exception
+# (`location ^~ /uploads/.`): derived media. `uploads/.image-variants/` and
+# `uploads/.thumbs/` are not internals — they are the delivered images, and the
+# cache rules at the bottom of this file key on them. Wider here than nginx,
+# and Apache serves dot files nginx refuses; narrower, and the shipped front
+# page loses its images. The residual this leaves open — a dot file placed
+# directly in uploads/ is served by both configs, narrower exception aside — is
+# recorded as board row QUALITY-19.
+#
+# Deliberate consequence: `/.well-known/` is now refused on both configs.
+# HTTP-01 certificate validation against this vhost would need an explicit
+# exception in BOTH shipped files; on this deployment TLS terminates at the
+# reverse proxy in front, which is where that challenge belongs.
+RewriteCond %{REQUEST_URI} !(^|/)uploads/\.
+RewriteRule (^|/)\. - [F,L]
+
 # The dependency and test directories, for the same reason as .git: nothing in
 # them is a served asset, and reading them is free for anybody who asks
 # (vendor/*/LICENSE, vendor/*/*.md, package metadata — plus whatever the test
