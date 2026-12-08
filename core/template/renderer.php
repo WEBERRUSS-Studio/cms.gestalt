@@ -97,7 +97,10 @@ class Renderer
                 }
             }
             require $templateFile;
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            // \Throwable: an Error raised inside the template must not leave
+            // this output buffer open — that is the half-rendered page ARCH-08
+            // pins out of the wire.
             ob_end_clean();
             throw $e;
         }
