@@ -8,12 +8,12 @@
 > measured @ `13795134`). The 2026-12-05 assessment recommended
 > "keep the concept"; these rows are the work that makes the recommendation concrete. None of
 > them re-litigates a decision — they attach to decisions that already stand.
-> **Status:** 2 ✅ (QUALITY-02 + QUALITY-03, merged 2026-12-06) / 1 🟡 Partial (QUALITY-01 —
+> **Status:** 3 ✅ (QUALITY-02 + QUALITY-03, merged 2026-12-06; QUALITY-04, merged 2026-12-07
+> via PR #58) / 1 🟡 Partial (QUALITY-01 —
 > history purged 2026-12-06, decision 0033; the filter + gate fixes for the second credential
 > merged the same day, PR #43; a rebuild from current `main` is measured to come out **clean**,
 > so what remains is one act that is not the agent's: rebuild and push `published` — the
-> rotation is independent of it) / 1 🟡 PR open (QUALITY-04, branch `test/quality-04-api-gate`,
-> PR #58, 2026-12-07) / 1 🟡 Decided (QUALITY-14 — its question was answered by the owner the
+> rotation is independent of it) / 1 🟡 Decided (QUALITY-14 — its question was answered by the owner the
 > same day, decision [0035](../../decisions/0035-content-field-is-markdown-not-html.md); its
 > implementation is open) / 11 🔴 Open (QUALITY-05 … QUALITY-13, QUALITY-15, QUALITY-16,
 > 2026-12-07)
