@@ -82,6 +82,14 @@ matter when writing one:
   (`HtaccessSyntaxTest` pins what those guard sets must contain).
 - Zero template code in consuming projects: an extension that needs project
   markup to work has the wrong split (see `.agents/skills/gestalt-extension/SKILL.md`).
+- **One package is privileged in effect, and that is stated, not configured:**
+  `password` gates the whole frontend before routing; its failure modes are
+  "the site is open" or "the owner is locked out". Its four contract properties
+  are pinned as a set (`PasswordGatePrivilegeContractTest`); the lockout
+  recovery path is `/panel/` — panel and API never load the gate, so the owner
+  can always switch it off. No `privileged` manifest marker: nothing enforces
+  one (installed code runs with the admin's capabilities — Decision 0010), and
+  a key nobody reads is decoration (Decision 0039, ARCH-04).
 
 ## Conventions that bite
 
