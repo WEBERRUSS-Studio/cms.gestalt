@@ -106,6 +106,46 @@ final class RepoHygieneTest extends TestCase
     /**
      * @return list<string> tracked paths, relative to the repository root
      */
+    /**
+     * The shipped word for the layer is **Extensions** — shipped copy must use it.
+     *
+     * Decision 0031 renamed the old plugin layer: `core/` carries mechanics,
+     * `modules/` carries domains, `extensions/` carries hook behaviour, and the
+     * panel says "Extensions". Copy that still says "Plugins" is not cosmetic:
+     * it is the word a visitor, an integrator and a translation file end up
+     * using, and it points at a mechanism this product does not have — the
+     * marketplace and its machinery were deleted, not disabled (0031 § 5).
+     *
+     * Measured 2026-12-08: two shipped strings still carried it — the landing
+     * template's footer default **and** the default landing content that
+     * overrides it, so the visible footer on a fresh install read "Plugins".
+     *
+     * Scoped to user-facing copy (`site/`, `panel/`, `content/`) deliberately:
+     * `.agents/` records and migration notes name the old word on purpose, and a
+     * test that forbids talking about history only trains people to skip tests.
+     */
+    public function testShippedCopyCallsTheLayerByItsName(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $offending = [];
+
+        foreach ($this->trackedFiles() as $file) {
+            if (!preg_match('#^(site|panel|content)/#', $file) || preg_match(self::BINARY_EXTENSIONS, $file)) {
+                continue;
+            }
+
+            if (preg_match('/\bplugins?\b/i', (string) file_get_contents($root . '/' . $file))) {
+                $offending[] = $file;
+            }
+        }
+
+        $this->assertSame(
+            [],
+            $offending,
+            'The shipped vocabulary is Extensions (decision 0031); these user-facing files still say "plugin":'
+        );
+    }
+
     private function trackedFiles(): array
     {
         $root = dirname(__DIR__, 2);
