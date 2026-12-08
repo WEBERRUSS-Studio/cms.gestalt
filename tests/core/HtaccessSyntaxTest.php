@@ -516,13 +516,13 @@ class HtaccessSyntaxTest extends TestCase
     {
         $nginx = (string) file_get_contents(dirname(__DIR__, 2) . '/nginx.conf');
 
-        $derived = strpos($nginx, 'location ^~ /uploads/.');
+        $derived = strpos($nginx, 'location ^~ /uploads/.image-variants/');
         $uploads = strpos($nginx, 'location ^~ /uploads/ {');
 
         $this->assertNotFalse($derived, 'the nginx reference needs a derived-media location');
         $this->assertNotFalse($uploads, 'the nginx reference needs the uploads location');
 
-        preg_match('/location \^~ \/uploads\/\. \{[^}]*\}/s', $nginx, $block);
+        preg_match('/location \^~ \/uploads\/\.image-variants\/ \{[^}]*\}/s', $nginx, $block);
         $this->assertNotFalse($derived, 'derived media location found');
         $this->assertStringContainsString('max-age=0, must-revalidate', $block[0] ?? '');
         $this->assertStringNotContainsString('immutable', $block[0] ?? '', 'derived media may not be immutable');
@@ -744,13 +744,14 @@ class HtaccessSyntaxTest extends TestCase
      * feature adding a dot directory (a cache, a runtime state dir,
      * `.well-known`) would be open on Apache and closed on nginx.
      *
-     * The nginx reference also carries exactly ONE dot exception —
-     * `location ^~ /uploads/.` — because derived media (`uploads/.image-variants/`,
-     * `uploads/.thumbs/`) is not an internal: it is the delivered image. The
-     * Apache rule must carry the same single exception, or the shipped front
-     * page breaks the moment its deny set becomes correct.
+     * The nginx reference carries exactly two dot exceptions —
+     * `location ^~ /uploads/.image-variants/` and `…/.thumbs/` — because derived
+     * media is not an internal: it is the delivered image. The Apache rule must
+     * carry the same two, or the shipped front page breaks the moment its deny
+     * set becomes correct; and they must be those two, not \"every dot path under
+     * uploads/\", which is a shape wider than the feature (QUALITY-19).
      */
-    public function testEveryDotPathIsRefusedByApacheWithTheSameSingleExceptionAsNginx(): void
+    public function testEveryDotPathIsRefusedByApacheWithTheSameExceptionsAsNginx(): void
     {
         $htaccess = (string) file_get_contents(dirname(__DIR__, 2) . '/.htaccess');
 
@@ -763,13 +764,22 @@ class HtaccessSyntaxTest extends TestCase
             '.htaccess must refuse every dot path, not only the ones it happens to name'
         );
 
-        // The exception must be the one nginx has — and only that one.
-        $this->assertStringContainsString(
-            'RewriteCond %{REQUEST_URI} !(^|/)uploads/\.',
-            $htaccess,
-            'the derived-media exception must match the nginx reference exactly, '
-            . 'otherwise the shipped images stop being served'
-        );
+        // The exceptions must be the ones nginx has — the two generated dirs, and
+        // only those (the shape \"every dot path under uploads/\" is what QUALITY-19
+        // closed: it served a dot file dropped directly into uploads/).
+        foreach (
+            [
+                'RewriteCond %{REQUEST_URI} !(^|/)uploads/\\.image-variants/',
+                'RewriteCond %{REQUEST_URI} !(^|/)uploads/\\.thumbs/',
+            ] as $condition
+        ) {
+            $this->assertStringContainsString(
+                $condition,
+                $htaccess,
+                'the derived-media exception must match the nginx reference, '
+                . 'otherwise the shipped images stop being served'
+            );
+        }
 
         // The runnable check must probe a dot FILE that really exists. A dot
         // DIRECTORY can answer 403 from `Options -Indexes` and look protected
@@ -783,5 +793,80 @@ class HtaccessSyntaxTest extends TestCase
                 'the runnable check must probe ' . $path
             );
         }
+    }
+
+    /**
+     * The dot exception names the two generated directories — nothing wider.
+     *
+     * The exception that PR #67 added ("exactly as wide as the nginx reference")
+     * was written as a *shape*: every dot path under `uploads/`. Measured on the
+     * worktree route on 2026-12-08, with a real file placed where the shape
+     * allows one:
+     *
+     *   GET /worktrees/…/uploads/.leak-probe.txt   200  14 B
+     *
+     * A dot file dropped directly into `uploads/` was served — by both configs,
+     * since each carried the same wide shape. `uploads/` is where user files
+     * live; whatever lands there in a dot file (a tool's cache, a backup remnant,
+     * an editor swap) becomes public, which is the same class as the dot-path
+     * finding that opened this row, one directory deeper.
+     *
+     * The generated set is closed and named in this repository's own tooling —
+     * `router.php` serves it, `bin/backup.sh` excludes it, `tests/e2e/lib/instance.js`
+     * copies it, `panel/css/admin.css` styles it: `.image-variants/` and
+     * `.thumbs/`. Naming those two is exactly as wide as the feature and no wider,
+     * and a future generated directory must be named here to exist — which is the
+     * point: the exception fails closed.
+     */
+    public function testTheDerivedMediaExceptionNamesTheTwoGeneratedDirsAndNothingWider(): void
+    {
+        $htaccess = (string) file_get_contents(dirname(__DIR__, 2) . '/.htaccess');
+        $nginx = (string) file_get_contents(dirname(__DIR__, 2) . '/nginx.conf');
+
+        // Apache: two named exceptions, ANDed before the general dot refusal.
+        foreach (
+            [
+                'RewriteCond %{REQUEST_URI} !(^|/)uploads/\\.image-variants/',
+                'RewriteCond %{REQUEST_URI} !(^|/)uploads/\\.thumbs/',
+            ] as $condition
+        ) {
+            $this->assertStringContainsString(
+                $condition,
+                $htaccess,
+                'the Apache exception must name a generated directory, not every dot path in uploads/'
+            );
+        }
+
+        $wide = 'RewriteCond %{REQUEST_URI} !(^|/)uploads/\\.';
+        $wideLines = array_values(array_filter(
+            $this->lines(dirname(__DIR__, 2) . '/.htaccess'),
+            static fn (string $line): bool => trim($line) === $wide
+        ));
+        $this->assertSame(
+            [],
+            $wideLines,
+            'the wide shape re-opens the row: a dot file directly in uploads/ is served '
+            . '(the named conditions contain the same prefix, so this is asserted per line)'
+        );
+
+        // nginx: the same two names, each `^~` so it beats `location ~ /\\.`.
+        foreach (
+            [
+                'location ^~ /uploads/.image-variants/ {',
+                'location ^~ /uploads/.thumbs/ {',
+            ] as $block
+        ) {
+            $this->assertStringContainsString($block, $nginx, 'the nginx reference must carry ' . $block);
+            $at = strpos($nginx, $block);
+            $body = substr($nginx, (int) $at, (int) strpos(substr($nginx, (int) $at), '}')) ?: '';
+            $this->assertStringContainsString('max-age=0, must-revalidate', $body, $block . ' is derived media');
+            $this->assertStringNotContainsString('immutable', $body, $block . ' may not be immutable');
+        }
+
+        $this->assertStringNotContainsString(
+            'location ^~ /uploads/. {',
+            $nginx,
+            'the wide shape re-opens the row on nginx too'
+        );
     }
 }
