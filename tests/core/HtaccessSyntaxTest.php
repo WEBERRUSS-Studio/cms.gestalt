@@ -725,4 +725,63 @@ class HtaccessSyntaxTest extends TestCase
             );
         }
     }
+
+    /**
+     * The two shipped configs must refuse the SAME dot paths.
+     *
+     * Measured 2026-12-08 on the live Apache stack, at two depths, with CI on
+     * the same commit green:
+     *
+     *   GET /cms.gestalt/.github/workflows/ci.yml                    200  6 518 B
+     *   GET /worktrees/cms.gestalt/<br>/.github/workflows/ci.yml     200  6 518 B
+     *
+     * The Apache file denied the dot paths it happened to name — `.git`,
+     * `.cache/`, `.logs/`, `.backups/` — so every other dot directory was
+     * served: here the CI configuration, with its runner labels and internal
+     * service names. The nginx reference never had the hole
+     * (`location ~ /\. { deny all; }`), which means the config this project
+     * does not ship as its production file was the stricter one, and any
+     * feature adding a dot directory (a cache, a runtime state dir,
+     * `.well-known`) would be open on Apache and closed on nginx.
+     *
+     * The nginx reference also carries exactly ONE dot exception —
+     * `location ^~ /uploads/.` — because derived media (`uploads/.image-variants/`,
+     * `uploads/.thumbs/`) is not an internal: it is the delivered image. The
+     * Apache rule must carry the same single exception, or the shipped front
+     * page breaks the moment its deny set becomes correct.
+     */
+    public function testEveryDotPathIsRefusedByApacheWithTheSameSingleExceptionAsNginx(): void
+    {
+        $htaccess = (string) file_get_contents(dirname(__DIR__, 2) . '/.htaccess');
+
+        // One rule for every dot path. Unanchored on purpose: a task worktree
+        // or the published mirror is served at its own depth, where a
+        // root-anchored rule never reaches (that is the lesson of `^\.git/`).
+        $this->assertStringContainsString(
+            'RewriteRule (^|/)\. - [F,L]',
+            $htaccess,
+            '.htaccess must refuse every dot path, not only the ones it happens to name'
+        );
+
+        // The exception must be the one nginx has — and only that one.
+        $this->assertStringContainsString(
+            'RewriteCond %{REQUEST_URI} !(^|/)uploads/\.',
+            $htaccess,
+            'the derived-media exception must match the nginx reference exactly, '
+            . 'otherwise the shipped images stop being served'
+        );
+
+        // The runnable check must probe a dot FILE that really exists. A dot
+        // DIRECTORY can answer 403 from `Options -Indexes` and look protected
+        // while the file inside it answers 200 — the vacuity shape QUALITY-16
+        // removed for the rest of the list.
+        $source = (string) file_get_contents(dirname(__DIR__, 2) . '/bin/check-public-paths.sh');
+        foreach (['/.github/', '/.github/workflows/ci.yml'] as $path) {
+            $this->assertStringContainsString(
+                '"' . $path . '"',
+                $source,
+                'the runnable check must probe ' . $path
+            );
+        }
+    }
 }
