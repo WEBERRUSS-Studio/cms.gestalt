@@ -960,7 +960,15 @@ class Blueprint
         }
 
         return match ($field['type']) {
-            'markdown', 'html', 'content' => Sanitizer::html($value),
+            // Decision 0035: a content field is Markdown — stored as typed.
+            // The renderer (Str::markdown) is the single place that decides
+            // what becomes markup, and it decides by escaping; the old
+            // Sanitizer::html() allowlist here rewrote what an editor typed
+            // and was shown as literal text either way. 'html' and 'content'
+            // get no arm: neither is a registered type, so
+            // makeFieldDefinition() normalises a declaration of either to
+            // 'text' (pinned by ContentFieldIsMarkdownTest).
+            'markdown' => $value,
             'slug' => strtolower(preg_replace('/[^a-z0-9-]/', '-', preg_replace('/\s+/', '-', strtolower(trim($value))))),
             'email' => filter_var(trim($value), FILTER_SANITIZE_EMAIL),
             'url' => filter_var(trim($value), FILTER_SANITIZE_URL),

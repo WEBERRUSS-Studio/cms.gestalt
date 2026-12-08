@@ -40,7 +40,8 @@ $validator->validateOrExit(400);
 // Sanitize inputs
 $slug     = Sanitizer::slug($request->post('slug', ''));
 $title    = Sanitizer::string($request->post('title', ''), 255);
-$content  = Sanitizer::html($request->post('content', ''));
+// Decision 0035: content is Markdown, stored as typed — the renderer escapes.
+$content  = (string) $request->post('content', '');
 $template = Sanitizer::string($request->post('template', 'default'), 50);
 
 // Final slug sanitization
