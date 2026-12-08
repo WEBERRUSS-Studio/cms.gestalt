@@ -4,7 +4,8 @@ For people changing Core, writing a module or an extension, or operating the
 server this runs on. Assumes you can read PHP and have a checkout.
 
 Current as of main `dae05978`, 2026-12-07; items marked *(#52)* depend on the
-open pull request #52. The binding rules are `AGENTS.md` and
+open pull request #52. The binding rules are `AGENTS.md` (development
+repository — see the note on `bin/` under Verification) and
 [`.agents/rules/`](../.agents/rules/); decisions are
 [`.agents/decisions/`](../.agents/decisions/). Where this page and those
 disagree, they win.
@@ -89,10 +90,15 @@ matter when writing one:
   front-controller fallback for human frontend URLs.
 - **Confidentiality is carried by shipped rules**, not by the host: the deny
   sets live in `nginx.conf` and `.htaccess`, and the product ships them (the
-  rule and the measurement behind it are in `AGENTS.md` § Deployment target — a
-  parent `.htaccess` is not final). Check the running server, not the
+  rule and the measurement behind it are in the development repository's
+  `AGENTS.md` § Deployment target — publicly they are in `changelog.md` and
+  pinned by `tests/core/HtaccessSyntaxTest.php`; a parent `.htaccess` is not
+  final). Check the running server, not the
   file: `bin/check-public-paths.sh "$DEV_URL"` exits 1 if a protected path
-  answers. A default nginx or Apache serves `content/`, `.env`, `.logs/`,
+  answers — it is release tooling under `bin/`, which is development-repository
+  only (measured 2026-12-08: `bin/publish-github.sh --list HEAD` answers 564
+  paths, none under `bin/`). From a published checkout, probe the same paths
+  with `curl` against the two shipped configs and expect 403/404. A default nginx or Apache serves `content/`, `.env`, `.logs/`,
   `.backups/` and the dependency inventory.
 - **API endpoints** include `api/bootstrap.php` first, then `Auth::require()` or
   `Auth::requirePermission(...)`, then `Csrf::validate()` on any mutation.
@@ -113,7 +119,7 @@ matter when writing one:
 | PHP | `php vendor/bin/phpunit` | Core + modules + API behavior (~1.9k tests on main as of 2026-12-07) |
 | Panel JS | `npx jest --ci` | panel logic in isolation |
 | Panel E2E | `npx playwright test --config tests/e2e/playwright.config.js` | real browser against a `php -S` instance of **this** tree (port 8123); asserts zero console errors |
-| Public paths | `bin/check-public-paths.sh <base-url>` | the running server refuses protected paths |
+| Public paths | `bin/check-public-paths.sh <base-url>` (development repository) | the running server refuses protected paths |
 | HTTP smoke | `curl -sf "$DEV_URL/index.php"`, `…/panel/` | no 500 |
 
 CI (`.gitea/workflows/ci.yml`) runs `php -l`, PHPUnit, PHPUnit Coverage (PHP 8.4),
