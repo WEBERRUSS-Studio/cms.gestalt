@@ -153,7 +153,8 @@ if ($bp->count() > 0) {
 } else {
     // No blueprint: hardcoded fallback (subtitle + content + blocks)
     $data['subtitle'] = Sanitizer::string($request->post('subtitle', ''), 255);
-    $data['content']  = Sanitizer::html($request->post('content', ''));
+    // Decision 0035: content is Markdown, stored as typed — the renderer escapes.
+    $data['content']  = (string) $request->post('content', '');
     $blocks = Sanitizer::json($request->post('blocks', ''));
     if ($blocks !== '') $data['blocks'] = $blocks;
 }

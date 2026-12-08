@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace gestalt\tests\modules\content;
 
 use gestalt\Blueprint;
+use gestalt\Str;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -286,10 +287,14 @@ class BlueprintTest extends TestCase
     // sanitizeEntryData() — Basic Sanitization
     // ========================
 
-    public function testSanitizeEntryDataStripsTags(): void
+    public function testSanitizeEntryDataStoresMarkdownAsTyped(): void
     {
-        // Markdown and HTML field types use Sanitizer::html() which strips dangerous tags.
-        // Text fields pass values through unchanged (by design).
+        // Decision 0035: a markdown field is Markdown — stored as typed, and
+        // the renderer (Str::markdown) is the single place that decides what
+        // becomes markup, by escaping. The former contract (Sanitizer::html()
+        // strips dangerous tags on write) is gone: this test used to assert
+        // the rewrite, which was a lossy pass-through for markup the renderer
+        // escapes anyway. ContentFieldIsMarkdownTest pins the full round trip.
         $config = [
             'fields' => [
                 'body' => ['type' => 'markdown'],
@@ -299,7 +304,9 @@ class BlueprintTest extends TestCase
         $bp->parse($config);
 
         $data = $bp->sanitizeEntryData(['body' => '<script>alert("xss")</script>Test']);
-        $this->assertStringNotContainsString('<script>', $data['body'] ?? '', 'Markdown-Felder sollten gefährliche HTML-Tags entfernen.');
+        $this->assertSame('<script>alert("xss")</script>Test', $data['body']);
+        // Inert at render: the probe never becomes live markup.
+        $this->assertStringNotContainsString('<script>', Str::markdown($data['body']));
     }
 
     public function testSanitizeEntryDataKeepsDefinedFields(): void

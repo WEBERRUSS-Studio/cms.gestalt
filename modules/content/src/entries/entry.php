@@ -1199,7 +1199,9 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
                     break;
 
                 case 'content':
-                    $sanitized[$fieldName] = Sanitizer::html((string)$value);
+                    // Decision 0035: a content field is Markdown — stored as
+                    // typed; Str::markdown() escapes at render time.
+                    $sanitized[$fieldName] = (string)$value;
                     break;
 
                 case 'image':

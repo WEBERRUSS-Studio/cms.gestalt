@@ -95,7 +95,8 @@ if ($title === '') {
     $slug = 'untitled';
 }
 $excerpt = Sanitizer::string($request->post('excerpt', ''), 500);
-$content = Sanitizer::html($request->post('content', ''));
+// Decision 0035: content is Markdown, stored as typed — the renderer escapes.
+$content = (string) $request->post('content', '');
 $image = Sanitizer::string($request->post('image', ''), 255);
 $tags = Sanitizer::string($request->post('tags', ''), 255);
 $status = in_array($request->post('status', 'published'), ['draft', 'published'], true) ? $request->post('status', 'published') : 'published';
@@ -159,10 +160,12 @@ $blueprint = $collection->blueprint();
 
 // Build allowed field list from collection blueprint to prevent arbitrary field injection.
 $allowedCustomFields = [];
+$blueprintFields = [];
 if ($blueprint) {
-    $blueprintFields = $blueprint->fields();
-    if (is_array($blueprintFields)) {
-        $allowedCustomFields = array_keys($blueprintFields);
+    $declared = $blueprint->fields();
+    if (is_array($declared)) {
+        $blueprintFields = $declared;
+        $allowedCustomFields = array_keys($declared);
     }
 }
 
@@ -195,8 +198,14 @@ foreach ($_POST as $key => $value) {
         $data[$key] = $value;
     } else {
         $value = trim($value);
-        if (preg_match('/\b(html|content|body|markdown|richtext)\b/i', $key)) {
-            $data[$key] = Sanitizer::html($value);
+        // QUALITY-14 subtask 3 / decision 0035: the decision is the
+        // blueprint's type, never the field's name. A markdown field is
+        // stored as typed (the renderer escapes); everything else keeps the
+        // text policy. The old name-based heuristic matched html|content|
+        // body|markdown|richtext, so a field named content_body was treated
+        // differently from a blueprint-declared one.
+        if (($blueprintFields[$key]['type'] ?? null) === 'markdown') {
+            $data[$key] = $value;
         } else {
             $data[$key] = Sanitizer::string($value, 65535);
         }
