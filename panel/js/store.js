@@ -21,6 +21,18 @@ class Store {
 			collectionFormSchema: null,
 			entries: [],
 			selectedEntries: [],
+			// Editor dirty/save state (QUALITY-18 slice 1). These two decide whether
+			// navigation discards unsaved work and whether a save is running; before
+			// this slice they were window-scoped underscore globals — written from
+			// seven places across two files, read from five, plus one bare read that
+			// only worked because the assignment created an implicit global. The store
+			// owns them now; the guards read them with `get`, and the writes are silent
+			// because no view subscribes to them and dirty tracking fires on every
+			// keystroke. (The old names are deliberately not spelled out here: the
+			// source scan in tests/panelEditorDirtyState.test.js refuses them
+			// anywhere in panel/js, comments included — that is the point.)
+			editorDirty: false,
+			saveInProgress: false,
 			currentEntry: null,
 			users: [],
 			// Locale state
@@ -57,10 +69,12 @@ class Store {
 		return key ? this.state[key] : this.state;
 	}
 
-	/** Set a single key. */
-	set(key, value) {
+	/** Set a single key. `silent: true` skips the notify — for state no view
+	 *  subscribes to, written on a hot path (QUALITY-18: dirty tracking fires
+	 *  from every input event). */
+	set(key, value, options = {}) {
 		this.state[key] = value;
-		this.notify();
+		if (!options.silent) this.notify();
 	}
 
 	/** Merge a partial object into state. */

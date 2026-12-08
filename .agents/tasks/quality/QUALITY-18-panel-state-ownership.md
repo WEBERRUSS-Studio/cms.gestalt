@@ -1,6 +1,6 @@
 # QUALITY-18: Panel state and handlers need an owner before the megazone wave
 
-> **Priority:** 🟠 P1 | **Status:** 🔴 Open
+> **Priority:** 🟠 P1 | **Status:** 🟡 Partial — slice 1 (dirty/save pair) in PR, slices 2–3 open
 > **Created:** 2026-12-08 | **Evidence base:** measured 2026-12-08 on `main` @ `56bc87b7`
 > **Source:** `.agents/audits/2026-12-08-pillars-and-panel-refactor-review.md` § 3 F3
 > **Precondition of:** [QUALITY-05](QUALITY-05-panel-megazone-wave.md) — read together; this row is the order-of-work correction to that one.
@@ -38,15 +38,47 @@ reads" in `entryEditor.js`; re-measured it is **3**. The finding stands, the fig
 
 ## Subtasks
 
-- [ ] 1. **Inventory and name the state.** For each of the 11 `window._*` slots: who writes,
-      who reads, what it decides. Land the table in this file (or as a comment in `store.js`)
-      so the next cut has a target list instead of a grep.
+- [x] 1. **Inventory and name the state.** Landed below (measured 2026-12-08 on `main` @ `f3f55983`,
+      the tree this slice branches from). Eleven slots, three families:
+
+      | Slot | Writes | Reads | Files | What it decides |
+      | --- | --- | --- | --- | --- |
+      | `_isDirty` | 7 | 5 | app.js, entryEditor.js | whether navigation/reload discards unsaved editor work — `beforeunload` prompt plus two locale-switch guards |
+      | `_saveInProgress` | 2 | 5 | app.js, entryEditor.js | suppresses the dirty guard while a save is running (double submit, stale confirm) |
+      | `_selectedEntries` | 4 + 1 | ~9 | app.js, routes/collections.js | which entries bulk actions apply to; the bulk-bar count. **`store.state.selectedEntries` already exists and is dead** — the parallel system to merge into |
+      | `_selectedFiles` | 5 + 1 | ~8 | app.js, routes/files.js | which files bulk actions apply to |
+      | `_fileInputTarget` | 1 | 1 | app.js | which input a file-picker result lands in |
+      | `_fileInputAccept` | 2 | 1 | app.js | the `accept` attribute of the generated file input |
+      | `_filePickerDir` | 2 | 1 | app.js | current directory of the file picker |
+      | `_blockPickerTarget` | 2 | 1 | app.js | which block the structure picker targets |
+      | `_blockPickerOpener` | 2 | 3 | app.js | the element that opened the picker (focus restore) |
+      | `_blockPickerEscHandler` | 2 | 4 | app.js | the Escape handler attached to the picker (cleanup) |
+      | `_blockImageTarget` | 2 | 3 | app.js | which image field the block image picker targets |
+
+      `_isDirty` and `_saveInProgress` are read only as a pair — one decision, two slots.
+      The seven picker slots are all app.js-only UI ephemera.
+
+      **Migration order** (subtask 2): slice 1 = the dirty/save pair (this PR);
+      slice 2 = the selection pair, merged into the store's existing `selectedEntries`
+      key and a new `selectedFiles`; slice 3 = the seven picker slots.
 - [ ] 2. **One slot per PR into `store.js`**, with a setter and a subscription where a view
       must react. Start with the ones that decide something user-visible: `_isDirty`
       (unsaved-work loss), `_saveInProgress` (double submit), `_selectedEntries` /
       `_selectedFiles` (bulk actions against the wrong selection). `window._*` writes must go
       to zero as they are migrated, not stay as a compatibility alias — an alias keeps both
       state systems alive and makes the next reader guess.
+      **Slice 1 (dirty/save pair) — PR open:** both keys now live in `Store` state
+      (`editorDirty`, `saveInProgress`); all 10 assignment sites and 5 guard reads moved to
+      `store.set`/`store.get`; the tripwire test `tests/panelEditorDirtyState.test.js` refuses
+      either name anywhere in `panel/js` (comments included — it caught the migration's own
+      comment on first run). Writes are `silent` because no view subscribes and `checkDirty()`
+      fires from every input event; the notify contract is pinned by the same test.
+      **Lesson for slices 2–3, measured:** a 15th site survived the first pass — one **bare**
+      read (`if (_saveInProgress) return;` in `saveEntry`) that worked only because the
+      assignment created an implicit global. CI's E2E console-error probe found it
+      (`pageerror: _saveInProgress is not defined`); it is now a store read, the scan matches
+      bare identifiers as well as `window.`-qualified ones, and the scan's own non-vacuity is
+      pinned. Grep for `window._x` alone is not enough for the selection or picker slots.
 - [ ] 3. **Delete the four exports nothing reads** (`addBlock`, `renderIcons`,
       `updateDashboard`, and `insertMarkdown` once its test calls the module directly). No
       alias, no `window.x = store.x` bridge.
