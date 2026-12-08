@@ -58,14 +58,14 @@ panel in `panel/` — sits alongside: templates are reactive to content and carr
 no feature logic, stylesheets are driven by design tokens rather than literals,
 and a token change propagates through the whole visual language.
 
-**Where this stands today** (measured 2026-12-03): the Core is in place
-(`core/`), including the event and hook registry with its `{domain}.{action}`
-naming. The extension layer is implemented as the extension system — extensions live in
-`extensions/`, are installed by ZIP upload, attach through hooks, and the Core never
-references a specific extension. Feature domains still live inside the Core and the
-API tree rather than in `modules/`. The extraction of Modules and the naming of
-the Extensions layer as a distinct pillar are scheduled work, not current
-structure.
+**Where this stands today** (measured 2026-12-08): all three pillars are built and
+shipped. The Core (`core/`) carries the mechanics — parsing, routing, discovery,
+the event and hook registry with its `{domain}.{action}` naming — plus the runtime
+of both package layers, and names no package. `modules/` holds the feature domains
+(`content`, `shop`); `extensions/` holds the hook behaviour (`hello-world`, `img-alt`,
+`password`), installed by ZIP upload, attached through hooks, inert while deactivated.
+The separation is enforced by a test (`tests/core/CoreBoundaryTest.php`), not by
+prose; what is still open is tracked in [roadmap.md](roadmap.md).
 
 ## How it is developed
 
