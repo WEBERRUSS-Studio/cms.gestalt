@@ -87,7 +87,7 @@ The roadmap remains deliberately short and is tracked in [roadmap.md](roadmap.md
 
 Technologies are selected for longevity and legibility:
 
-*   **Engine:** PHP 8.1+ (Strict Types, PSR-12)
+*   **Engine:** PHP 8.2+ (Strict Types, PSR-12)
 *   **Frontend:** Pure PHP / CSS
 *   **Admin Panel:** Vanilla JavaScript (ES6+)
 *   **Storage:** Flat Files (Markdown + YAML)

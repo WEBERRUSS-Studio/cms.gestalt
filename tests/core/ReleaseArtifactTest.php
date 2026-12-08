@@ -338,7 +338,7 @@ class ReleaseArtifactTest extends TestCase
     /**
      * A flat-file CMS with no vendor/ must boot from the artifact alone.
      *
-     * composer.json requires only php >= 8.1 (phpunit is require-dev), and the
+     * composer.json requires only php >= 8.2 (phpunit is require-dev), and the
      * production bootstrap is core/autoloader.php — the only place that reads
      * vendor/autoload.php is tests/bootstrap.php, behind file_exists(). Stated
      * because it is the question every artifact without vendor/ has to answer.
