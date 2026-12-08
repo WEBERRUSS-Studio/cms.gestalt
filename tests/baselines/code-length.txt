@@ -35,7 +35,7 @@
 # reported it as it was meant to — the method was split (instantiateProvider,
 # logNoProvider) and its line deleted. That is the ratchet working against its
 # author, which is the only way this list means anything.
-core/autoloader.php::load 101
+core/autoloader.php::load 93
 core/extensions/extension-installer.php::extractZip 62
 core/extensions/extension-installer.php::processInstallation 111
 core/extensions/extension-manager.php::activate 99

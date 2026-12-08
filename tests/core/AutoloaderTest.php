@@ -67,4 +67,23 @@ final class AutoloaderTest extends TestCase
             );
         }
     }
+
+    /**
+     * Every rule the autoloader uses must be a rule this repository can see.
+     * Until 2026-12-08 `load()` opened `.auto/classmap.php` — one directory
+     * ABOVE the installation root, and ahead of every fallback. Nothing in the
+     * tree produced that file (`grep` for a writer: no hit), no test covered
+     * it, and because the path is parent-relative, sibling checkouts of one
+     * parent directory would have shared a single map: a classmap built from
+     * another tree, or from an older revision, would have answered first and
+     * silently. The hook is deleted, and this assertion keeps it deleted.
+     */
+    public function testTheAutoloaderCarriesNoRuleTheRepositoryCannotSee(): void
+    {
+        $source = (string) file_get_contents(dirname(__DIR__, 2) . '/core/autoloader.php');
+
+        $this->assertStringContainsString('moduleClassMap', $source, 'the scan must read the live autoloader source');
+        $this->assertStringNotContainsString('.auto', $source, 'no generated classmap outside the checkout');
+        $this->assertStringNotContainsString('classmap', $source, 'no classmap fast path — resolution is the visible rules only');
+    }
 }
