@@ -19,11 +19,12 @@ measured @ `56bc87b7`) and with the two rows of the post-merge verification pass
 > "keep the concept"; these rows are the work that makes the recommendation concrete. None of
 > them re-litigates a decision — they attach to decisions that already stand.
 > **Status (2026-12-08, counted from the table below — 32 rows):** 10 ✅ Merged (QUALITY-02, 03, 04,
-> 13, 15, 16, 17, 19, 20 and QUALITY-14 — decision 0035 carried by PR #65) / 3 🟡 Partial
+> 13, 15, 16, 17, 19, 20 and QUALITY-14 — decision 0035 carried by PR #65) / 4 🟡 Partial
 > (QUALITY-01 — the only act left is the operator’s: rebuild and push `published`, the rotation
 > being independent; QUALITY-18 — slice 1 of the state migration in PR; QUALITY-21 — the guard
-> landed, the mirror’s placement is undecided) /
-> 19 🔴 Open (QUALITY-05 … QUALITY-12, QUALITY-22 and ARCH-01 … ARCH-10).
+> landed, the mirror’s placement is undecided; ARCH-08 — the frontend handler landed with PR #80,
+> the parity row stays open until its remaining half is checked) /
+> 18 🔴 Open (QUALITY-05 … QUALITY-12, QUALITY-22 and ARCH-01 … ARCH-07, ARCH-09, ARCH-10).
 > The iteration plan sequences these rows; it authorizes none of them on its own.
 >
 > The four status corrections above were made while verifying the 2026-12-08 review, and each
