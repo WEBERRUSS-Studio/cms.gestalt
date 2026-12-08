@@ -21,8 +21,9 @@ Measured on `56bc87b7`:
 | cross-module reads of that state | `components/entryEditor.js` 3, `routes/files.js` 1, `routes/collections.js` 1 |
 | assigned, never read by shipped panel code | 4 — `addBlock`, `insertMarkdown` (read only by a test), `renderIcons`, `updateDashboard` |
 
-So the panel has a second state system next to `store.js` (1 296 lines, subscribe pattern,
-`recommendedStateKeys` exists precisely so state can be enumerated and subscribed to), and
+So the panel has a second state system next to `store.js` (1 296 lines, `get`/`set`/
+`update`/`subscribe` — and it already declares a `selectedEntries` key that nothing in the
+panel reads or writes, the parallel system in miniature), and
 a second call path next to the injected `ctx` the route modules were given. `window._isDirty`
 is the worst of them: seven separate assignment sites, read from three files, and it decides
 whether a navigation discards an editor's work.
@@ -106,6 +107,13 @@ reads" in `entryEditor.js`; re-measured it is **3**. The finding stands, the fig
 - Not a rewrite: every step is one slot or one handler at a time, with the existing Jest
   (501 tests) and E2E suites as the net. The prime directive's "no build step" and vanilla
   constraint stay.
+- **Corrected against the tree, this row's own claims.** An earlier draft cited a
+  `recommendedStateKeys()` helper and a header sentence in `store.js` ("a 9 000-line app.js
+  has no single place that lists all state keys"). Measured on `main`: neither exists — grep
+  finds no such symbol anywhere in the tree, and `git log -S recommendedStateKeys --
+  panel/js/store.js` returns nothing, so it never existed. What the measurement does support:
+  the store declares `selectedEntries` and nothing reads it, and no single place lists the
+  state a route reaches through `window`. The finding stands; the citation did not.
 - The 184 names are not all functions in need of a module — `window.location`,
   `window.open*` and the PHP-injected `window.cms_*` boot values are legitimate. The row is
   about the 11 state slots and the application functions published for cross-module calls.
