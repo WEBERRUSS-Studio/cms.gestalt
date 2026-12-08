@@ -26,7 +26,7 @@ mechanically.
   tree). A change to behaviour without a test will not pass review; a change to a
   release boundary without `tests/core/ReleaseArtifactTest.php` and
   `tests/core/PublishPathsTest.php` staying green definitely will not.
-- **PHP 8.1+**, `declare(strict_types=1);`, PSR-12, no framework. Utilities are
+- **PHP 8.2+**, `declare(strict_types=1);`, PSR-12, no framework. Utilities are
   static helpers in `core/`, one class per file.
 - **Vanilla JS only** in `panel/` — no build step, no framework.
 - **A changelog line** under `[Unreleased]` in `changelog.md`, which is the
