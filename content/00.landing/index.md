@@ -169,7 +169,7 @@ cms.gestalt  ·  unreleased
 === footer_links
 [
     {"label": "Documentation", "url": ""},
-    {"label": "Plugins", "url": ""},
+    {"label": "Extensions", "url": ""},
     {"label": "Changelog", "url": ""},
     {"label": "License", "url": ""}
 ]

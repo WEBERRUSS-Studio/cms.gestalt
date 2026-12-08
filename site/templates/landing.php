@@ -84,7 +84,7 @@ $footerLinks = $landingItems('footer_links');
 if ($footerLinks === []) {
     $footerLinks = [
         ['label' => 'Documentation', 'url' => ''],
-        ['label' => 'Plugins', 'url' => ''],
+        ['label' => 'Extensions', 'url' => ''],
         ['label' => 'Changelog', 'url' => ''],
         ['label' => 'License', 'url' => ''],
     ];
