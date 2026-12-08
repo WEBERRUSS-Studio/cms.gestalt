@@ -1,6 +1,6 @@
 # QUALITY-21: The published mirror's refusal is asserted against the wrong file
 
-> **Priority:** 🟠 P1 | **Status:** 🔴 Open (interim act applied 2026-12-08: the mirror on this host was detached)
+> **Priority:** 🟠 P1 | **Status:** 🟡 Partial (interim act 2026-12-08: mirror detached; guard landed 2026-12-08: PR #72 asserts the mirror’s own rule files. The placement choice — (a)/(b)/(c) below — is still the maintainer’s, so the row is not closed)
 > **Created:** 2026-12-08 | **Evidence base:** measured 2026-12-08 on `main` @ `c123b305`, live Apache at the app route
 > **Source:** verification of PR #67 after merge · related memory: `.agents/memory/generated-mirror-is-a-served-second-copy.md`
 
@@ -50,6 +50,22 @@ mirror.
       (c) if it must stay: after `worktree add`, **replace the mirror's `.htaccess` with the
       current one** and assert the *mirror's own* file, not the parent's. Keeps a stale copy
       from outliving a policy change — which is what happened here.
+- [x] 2b. **Assert the copy's own rule files, and let a live host be checked without
+      rebuilding (2026-12-08, PR #72).** `bin/check-published-rules.sh` requires every
+      non-comment rule line the app carries to be present in the published copy — comments may
+      drift, a refusal may not — in two modes: against the staged tree (called by
+      `bin/publish-github.sh` **before** the worktree exists, so a stale copy is never
+      attached even briefly; ordering pinned by a test comparing the call site with the
+      `worktree add` line), and `--mirror <app-root>` against an attached `github/`, which
+      is the mode that would have named today's exposure before anyone probed it. Shape taken
+      from measurement: the publish filter does not rewrite these files (diffing this
+      repository's own `published` tip against `main` gave one published-only rule line, an
+      older `.git` variant), so subset-not-equality is the honest predicate. Measured against
+      the real `published` tip it refuses, naming all five refusals the copy lacks
+      (`(^|/)\.git(/|$)`, the `uploads/` RewriteCond, `(^|/)\.`, `^github/`, and nginx's
+      `location ^~ /github/`). No mirror reports "nothing compared" rather than a pass.
+      **What it does not settle:** it makes a weak copy refuse to be attached; it does not
+      decide where the copy lives — that is (a)/(b)/(c), still open.
 - [ ] 3. **Make the release gate probe the app route.** Today `check-public-paths.sh` and
       `check-worktree-routes.sh` appear in **neither** `.gitea/workflows/ci.yml` nor
       `.github/workflows/ci.yml`, and `bin/publish-github.sh` does not run them (grep: 0 hits).
@@ -69,6 +85,9 @@ mirror.
 
 ## Definition of Done
 
+- [ ] **Not met by the guard alone (PR #72).** The guard prevents attaching a weaker copy and
+      detects an attached one; it does not make an existing mirror unreachable. The DoD below
+      still needs the placement decision.
 - [ ] A published mirror cannot be reachable at the app route, whichever option is chosen —
       proven by `bin/check-public-paths.sh` at `$DEV_URL` reporting 24/24 refused **with the
       mirror built**, or by the mirror no longer being inside the served root.
