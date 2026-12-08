@@ -11,15 +11,19 @@ measured @ `56bc87b7`) and with the two rows of the post-merge verification pass
 > live host, the CI row from the same day’s job logs). **Extended 2026-12-08** with the six rows of
 > the architecture iteration plan (`.agents/notes/architecture-iteration-plan.md`, measured @
 > `d17aaa00`): ARCH-01 … ARCH-06 — gaps the multi-role review found that no existing row covered.
+> **Extended 2026-12-08 (later pass)** with the four rows of the architecture revision plan
+> (`.agents/notes/architecture-revision-plan.md` § 6, measured @ `d17aaa00`): ARCH-07 … ARCH-10 —
+> the multi-role evaluation's findings that no board row covered yet; adding them is the plan's own
+> § 12.1, and the board stays the single source of truth for row state.
 > The 2026-12-05 assessment recommended
 > "keep the concept"; these rows are the work that makes the recommendation concrete. None of
 > them re-litigates a decision — they attach to decisions that already stand.
-> **Status (2026-12-08, counted from the table below — 28 rows):** 9 ✅ Merged (QUALITY-02, 03, 04;
+> **Status (2026-12-08, counted from the table below — 32 rows):** 9 ✅ Merged (QUALITY-02, 03, 04;
 > 13, 15, 16, 17, 20 and QUALITY-14 — decision 0035 carried by PR #65) / 3 🟡 Partial (QUALITY-01 —
 > the only act left is the operator’s: rebuild and push `published`, the rotation being independent;
 > QUALITY-19 — the general dot rule merged, the `uploads/.` exception is the undecided half;
 > QUALITY-21 — the guard landed, the mirror’s placement is undecided) /
-> 16 🔴 Open (QUALITY-05 … QUALITY-12, QUALITY-18, QUALITY-22 and ARCH-01 … ARCH-06).
+> 20 🔴 Open (QUALITY-05 … QUALITY-12, QUALITY-18, QUALITY-22 and ARCH-01 … ARCH-10).
 > The iteration plan sequences these rows; it authorizes none of them on its own.
 >
 > The four status corrections above were made while verifying the 2026-12-08 review, and each
@@ -60,6 +64,10 @@ measured @ `56bc87b7`) and with the two rows of the post-merge verification pass
 | [ARCH-04](ARCH-04-password-privileged-extension.md) | 🟠 P1 | 🔴 Open | `extensions/password` runs `Gate::enforce()` before routing — the best proof that the extension layer works, and the only package whose failure is “the site is open” or “the owner is locked out”. Pin four properties as one test set: armed = 401, deactivated = inert, panel/API never gated, lifecycle guard. Document the privileged status; invent no sandbox. Iteration 4. |
 | [ARCH-05](ARCH-05-module-identity-decision.md) | 🟡 P2 | 🔴 Open | Every module class is still `namespace gestalt` and autoloaded by file basename; QUALITY-17 refuses collisions, but the boundary is enforced by `CoreBoundaryTest`, not the type system. Decide: keep physical-only isolation (record it) or move to per-module namespaces with an alias map (its own migration row). Decision row — no code move. Iteration 5. |
 | [ARCH-06](ARCH-06-agent-touchable-surface.md) | 🟡 P2 | 🔴 Open | “Agents never modify `/core`” is true for backend domain code only: `panel/js/app.js` (11 155 lines), `api/` (81 files) and `site/templates/` are core surfaces. State all six surfaces and the route for each in `AGENTS.md`, and remove the contradiction from `rules/core-separation.md`. Iteration 5. |
+| [ARCH-07](ARCH-07-module-hook-registration.md) | 🟡 P2 | 🔴 Open | `CoreBoundaryTest::hookViolations()` (`:620`) gives extensions the manifest `hooks` registration but `$registered = []` for modules — a module domain event needs a Core `HookNames` constant (forbidden inside a feature commit, 0031 § 7) or fails rule 5. Fix direction: a `module.json` declaration validated like the extension key and feeding the test's registered list, one fixture module proving registration without a Core change, non-vacuity by removing the declaration. Decision gate: 0031 § 3 (the registry mechanism stays Core). Iteration 1. |
+| [ARCH-08](ARCH-08-frontend-throwable-parity.md) | 🟡 P2 | 🔴 Open | `index.php:164` catches `\Exception`, not `\Throwable` — a render-time `TypeError` escapes as a half-sent fatal while `api/bootstrap.php` carries error + exception + shutdown handlers (`:144`, `:249`, `:270`). Named by the 2026-12-08 audit (F6, rec. 6); no row existed. Parity: catch `\Throwable` or share the API bootstrap's handler set — extract, never copy — a clean 500 pinned by a test. Independent — may land earlier. |
+| [ARCH-09](ARCH-09-boundary-test-sees-api.md) | 🟠 P1 | 🔴 Open | `CoreBoundaryTest::coreFiles()` (`:670`) scans `core/` + `index.php` only — `api/` is invisible to the gate, while `api/bootstrap.php` aliases 45 domain classes (plus `Config`) that 0031 moved to `modules/content`, and `api/entries/create.php` (261 lines) still orchestrates validation and event dispatch. Make the seam visible and shrinkable; no endpoint moves (plan § 10). Decision gate: remove the aliases endpoint by endpoint or accept an explicit shrinking allow-list — record the choice. Iteration 1. |
+| [ARCH-10](ARCH-10-coverage-scope-layers.md) | 🟠 P1 | 🔴 Open | `phpunit.xml.dist:14-23` includes only `core/` (excluding `core/extensions`, `helpers.php`, `autoloader.php`); `modules/`, `extensions/` and `api/` are outside coverage — since the domain moved, a `core/`-only number is no longer project coverage. Widen the scope to the layers that carry the migrated domain; the Jest 70 % threshold is met or declared unmeasured in CI (it states unmet, `.gitea/workflows/ci.yml:98`). Iteration 0 — measurement gate. |
 
 **Not board rows (strategy, recorded 2026-12-07):** the "agentic extension" is the project's
 differentiator but is still a build method, not a visible product feature; the extensions
