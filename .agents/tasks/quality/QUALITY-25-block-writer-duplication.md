@@ -102,15 +102,18 @@ move of one shared thing instead of two similar ones.
       `modules/`, `api/` and `site/` that contains `'=== ' .` is collected and must be
       exactly `['core/helpers.php']`. `Entry::encodeFieldValue` is asserted by
       `method_exists()`.
-- [ ] 5. Prove it end-to-end where it would actually hurt: one real page save carrying a
+- [x] 5. Prove it end-to-end where it would actually hurt: one real page save carrying a
       `structure` field through `api/pages/update.php`, bytes on disk asserted to be JSON.
-      — **still open, and the one honest gap in this change.** What is measured today is the
-      writer path (`Content::save()` → `index.md`, asserted by
-      `testAPageSaveStoresNestedFieldDataAsJson`). The endpoint half is a different question:
-      it is the JSON-string transport, and per
-      [`panel-array-fields-travel-as-json`](../../memory/panel-array-fields-travel-as-json.md)
-      that transport is only visible to the E2E suite — a PHPUnit test cannot see it. So it
-      belongs in `tests/e2e/`, as its own case, and not smuggled into a writer PR.
+      — `tests/e2e/specs/55-structure-storage.spec.js`, one case: create a page through
+      `/api/pages/create.php`, declare a `structure` field in the instance's own `_fields.yml`
+      (setup, not the claim), save the field as a **JSON request body** — a real array, which
+      is the only shape that reaches the writer's array branch, since the panel JSON-stringifies
+      everything through `FormData` — then read `index.md` off disk and read it back through
+      `/api/pages/show.php`.
+      **It fails without the fix**: with `Content::renderFields()`'s inline `implode` restored,
+      the case dies on `the structure field must not be written as Array`
+      (`Expected pattern: not /^=== blocks\nArray/m`). That is the proof the unit tests could
+      not give, and the reason this case lives in the E2E suite.
 
 ## Definition of Done
 
@@ -167,7 +170,33 @@ Measured, all of it:
 | mutation: the shared writer drops the JSON branch | **3 red** |
 | local suite | PHPUnit **OK — 2 156 tests, 6 577 assertions, 4 skipped**; Jest 40 suites / 501 tests |
 | HTTP on this branch's own route | `/`, `/about/`, `/news/` → 200; `api/entries`, `api/search`, `api/cache` → 401; **no 500** |
+| mutation at the transport level (E2E): `Content`'s inline `implode` restored | `55-structure-storage.spec.js` **fails** on the `Array` assertion; the same case passes with the fix |
 
 The behaviour change is exactly the case that was broken: scalar arrays render identically to
 before (`['a','b']` → `a, b`), only nested data changes — from `Array, Array` + warnings to
 JSON, which is what `Entry::toArray()` already decodes on read.
+
+## What the row found on its way out (added after subtask 5)
+
+The convention the row called *unstated* is stated in exactly one place — and it is a
+workaround for this bug, written as if it were a design choice.
+`api/pages/update.php:123-126`:
+
+```php
+// Structure fields are stored as JSON strings — the page content format is
+// '=== field' text and Content::save() implodes arrays — while the blueprint
+// validates a list of blocks. Validate the decoded list; storage keeps the
+// string. …
+```
+
+That comment is load-bearing: the endpoint decodes structure fields **to validate** and
+keeps the **string** to store, precisely because the writer could not take an array. It is
+now redundant in the way that matters (the writer round-trips arrays), but changing it
+would change the storage format of every structure field, so it stays as it is and is
+recorded here: the next reader should not mistake it for a decision.
+
+Reachability, measured while writing the E2E case: `$bp->sanitizeEntryData()` passes a
+non-string value through untouched (`Blueprint::sanitizeField()` returns early for
+`!is_string($value)`), and the structure validation only decodes strings — so a JSON request
+body really does deliver an array all the way to `Content::set()`. That is the path the E2E
+case walks.
