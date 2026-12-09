@@ -137,9 +137,12 @@ by hand, rerun by rerun, by whoever happens to be watching.
       without a word. That last guard was itself vacuous first — a substring assert passed against
       a commented-out rule — and the negative case now fails as it must (the QUALITY-16 lesson,
       applied to a guard written the same week).
-      **Open measurement:** whether act_runner resolves a local `uses:` path at all. The coverage
-      job of this PR's own run is that measurement; if it does not, the fallback is subtask 3a's
-      rejected option 1 (keep the remote action) and this line records that instead.
+      **Measured (run 5393, 2026-12-09):** act_runner v0.6.1 **does** resolve a local `uses:` path.
+      The coverage job went green in 1m2s, its log contains **0** `cloning https://github.com`
+      lines, and the vendored bundle executed the upload for real —
+      `Artifact phpunit-coverage has been successfully uploaded!` So the four gate jobs of the
+      canonical workflow now resolve no third-party code over the network at all, which is the
+      state this row was written to reach.
 - [ ] 3b. **The release workflow still uses a remote action.**
       `.gitea/workflows/release.yml` still uses `actions/checkout`. Its own gate depends on
         checkout semantics this change does not reproduce: `git describe --tags --exact-match
@@ -153,14 +156,15 @@ by hand, rerun by rerun, by whoever happens to be watching.
 
 ## Definition of Done
 
-- [x] A job log for a passing run contains no github.com clone **for the gated tree**, for the
-      four gate jobs. Counted per job from run 5369 (this PR's head, all four jobs `success`,
-      logs pulled through the API): `cloning https://github.com/actions/checkout` appears
-      **0 times in each** of PHPUnit / Coverage / Jest / E2E, the forge-checkout echo appears 4
-      times in each, and the only github.com clone in the whole run is `actions/upload-artifact`
-      in the coverage job — the named residual of subtask 3. E2E prints
-      `chromium present at /opt/ms-playwright/chromium-1243 — baked in the image, no download`
-      and reports **135 passed / 2 skipped (1.1 m)**.
+- [x] A job log for a passing run contains **no github.com clone at all**, for the four gate
+      jobs. Counted per job from run 5393 (this PR's head, all four jobs `success`, logs pulled
+      through the API): `cloning https://github.com` appears **0 times in every one** of
+      PHPUnit / Coverage / Jest / E2E (an earlier head, run 5369, still had the coverage job clone
+      `actions/upload-artifact` ×1 — that was the gap closed by 3a), the forge-checkout echo
+      appears 4 times in each job, E2E prints `chromium present at
+      /opt/ms-playwright/chromium-1243 — baked in the image, no download`, and the coverage job
+      ends with `Artifact phpunit-coverage has been successfully uploaded!` from the vendored
+      action.
 - [ ] The same for the release job (subtask 3b).
 - [ ] Reruns for egress reasons drop to zero over the following week, or the row records the
       measured remaining rate and the reason it is accepted. First data point: run 5364 needed **no**
