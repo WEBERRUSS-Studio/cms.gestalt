@@ -2956,12 +2956,6 @@ ${renderPageDeleteTranslationButton(page)}
 		}, 40);
 	};
 
-	window.addBlock = (key, type) => {
-		const state = _blockEditors[key];
-		if (!state) return;
-		addBlockAt(key, type, state.blocks.length);
-	};
-
 	window.showBlockMenu = (key, id, btn) => {
 		document.querySelectorAll(".block-context-menu").forEach((m) => m.remove());
 		const state = _blockEditors[key];

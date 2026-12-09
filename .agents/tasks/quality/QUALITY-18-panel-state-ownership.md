@@ -124,25 +124,60 @@ reads" in `entryEditor.js`; re-measured it is **3**. The finding stands, the fig
       11 161 → 11 166, store.js 1 320 → 1 334. Verification: Jest 517/517,
       PHPUnit 2197 / 6714 / 4 skipped, E2E 136 passed / 2 skipped, worktree
       route panel/index 200.
-- [ ] 3. **Delete the four exports nothing reads** (`addBlock`, `renderIcons`,
+- [x] 3. **Delete the four exports nothing reads** (`addBlock`, `renderIcons`,
       `updateDashboard`, and `insertMarkdown` once its test calls the module directly). No
-      alias, no `window.x = store.x` bridge.
+      alias, no `window.x = store.x` bridge. — landed with subtask 5 (this PR); the
+      four were re-measured before deleting: `insertMarkdown` was already gone and
+      pinned absent by `tests/panelBlockHelpers.test.js` (the E31 globals iteration
+      got there first); `addBlock` (a dead wrapper around `addBlockAt`), `renderIcons`
+      (icons.js, zero readers — dynamic markup calls `icon()` at generation) and
+      `updateDashboard` went. The last exposed a finding: `window.updateDashboard = new
+      UpdateDashboardComponent()` was the class's only reference anywhere — constructor
+      side-effect-free, the Updates page renders through `routes/updates.js` +
+      `checkForUpdates` — so the whole `components/update_dashboard.js` file was dead
+      weight and went with it (nothing pinned it; `index.php` loads components by glob,
+      so one fewer script loads per page).
 - [ ] 4. **Handlers by delegation, not by global name.** Where generated markup still needs a
       handler, use the pattern `app.js` already uses 96 times: a delegated `addEventListener`
       on the container plus `data-action` (the attribute set already exists: `data-action`,
       `data-block-id`, `data-collection`, `data-field`, …). The 10 remaining inline handler
       attributes are the last reason a route module must publish a global function.
-- [ ] 5. **Tripwire so the seam does not regrow**: a Jest or PHPUnit source-scan test that
+- [x] 5. **Tripwire so the seam does not regrow**: a Jest or PHPUnit source-scan test that
       fails on a **new** `window.<name> =` in `panel/js` outside an explicit baseline that only
-      shrinks — the `CodeLengthRuleTest` shape, applied to the global namespace.
+      shrinks — the `CodeLengthRuleTest` shape, applied to the global namespace. — landed:
+      `tests/panelGlobalSeam.test.js` + `tests/baselines/panel-globals.txt`. Measured on
+      this tree: **165** `window.<name> =` assignments (168 at this branch's opening
+      measurement, minus the three dead exports; the row's 199-sites/184-names figure
+      counted a wider surface). Every entry carries a reason key — the DoD's ask: `seam`
+      (8 — classic-script export seams: api, i18n, store, icon, panelCsrf, FormSections,
+      TranslationUX, updateChannelInfo), `action` (121 — the registry resolves them: the
+      registeredActions bulk list reads `window[name]`, or `registerAction()` names it),
+      `cross-file` (17 — read by other classic-script files through the binding),
+      `internal` (19 — app.js's own call path: bare/window reads or registerAction
+      wrappers). Three bites, mutation-proven before trust: a planted new global → red
+      naming the file — the first run exposed that the file list was never populated,
+      fixed and re-proven; a count change → red naming the line; a stale entry → red
+      with the removal guidance (and a design sharpening: a stale entry fails the stale
+      test alone, not the count test too — one finding, one clearest message). The scan
+      matches the slice tripwires' surface: comments included. **Subtask 4's target is
+      now measured:** the registeredActions loop (`app.js:11095`) reads `window[name]`
+      into the actionRegistry — that loop is the seam; delegation replaces it name by
+      name and each removal shrinks the baseline by one line. Verification: Jest
+      522/522, PHPUnit 2197/6714/4 skipped, E2E 136/2, worktree route 200, file-length
+      baseline corrected (app.js 11 166 → 11 160).
 - [ ] 6. Then QUALITY-05's first megazone cut, on the seam this row establishes.
 
 ## Definition of Done
 
-- [ ] No `window._*` read or write remains in `panel/js` (state lives in `store.js`).
+- [x] No `window._*` read or write remains in `panel/js` (state lives in `store.js`). —
+      met and measured at slice 3: whole-tree grep, 0 sites; the only surviving spelling
+      is the 2026-12-08 audit record (a measurement, not code).
 - [ ] The 179 global-name call sites are gone for everything this row touched; the baseline in
-      the tripwire test is smaller than 184 and every remaining entry carries a reason.
-- [ ] A new global is refused by a test, not by review.
+      the tripwire test is smaller than 184 and every remaining entry carries a reason. —
+      half met: the baseline is 165 (< 184) and every entry carries a reason key; the
+      call-site half is subtask 4's wave.
+- [x] A new global is refused by a test, not by review. — `tests/panelGlobalSeam.test.js`,
+      mutation-proven (a planted global goes red naming the file).
 - [ ] Jest green, E2E green (the panel specs are the characterisation net), no console errors
       on `/panel/`.
 
