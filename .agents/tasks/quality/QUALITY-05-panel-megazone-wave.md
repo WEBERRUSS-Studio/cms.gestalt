@@ -76,3 +76,35 @@ built from this worktree), `node --check` clean, the ratchet baselines correct.
 **The DoD (<10 000 lines) is untouched by this wave** — it is line-neutral; the
 megazone cuts (subtasks 1–3: churn re-measurement, characterization nets, one
 zone per PR) remain the path to it.
+
+## Progress (2026-12-09, wave 2 — the loop wave completes)
+
+Wave 1's 22 remaining names migrated (branch `refactor/quality-05-waves-2`,
+stacked on wave 1):
+
+- **15 bare-call names** (`closeModal`, `cancelRename`, `addField`, …): the
+  wave-1 const shape. TDZ checked per call site before the migration: every
+  bare call sits in a function body (2+ tabs — invoked after top-level
+  execution); the two 1-tab sites belong to the aliases below.
+- **2 alias names** (`filterExtensionCards`, `filterTranslationMatrix`):
+  `window.NAME = NAME;` became `registerAction("NAME", NAME);` — the existing
+  function declaration stays the handler (hoisted, TDZ-immune; the bare calls
+  were always resolving to it, the alias only fed the loop).
+- **5 window-reader names**: `closeCreateTokenModal`, `navigateLightbox`,
+  `showTokenResultModal` read back inside app.js — the read sites became bare
+  calls. `switchEntryLocale`'s only "reader" was a COMMENT (entryEditor.js's
+  tx-prefix explanation) — updated. `openRevisionHistory`: entryEditor.js
+  registered `window.openRevisionHistory` because a stale comment claimed the
+  name was "not in app.js's whitelist" — it IS in the list, and app.js now
+  registers it at its definition site; the redundant registration went.
+- **The auto-register loop + list go**: the list emptied, the block was
+  removed — the actionRegistry is populated by `registerAction` at the
+  definition sites alone. All 121 names + wizardBack are off `window.`; the
+  tripwire baseline stands at **82** (203 at wave 1's start).
+
+**Verification**: Jest 522/522, PHPUnit 2208/6750/0 (baselines corrected:
+app.js 11 156, entryEditor.js 968), E2E 136/2, `node --check` clean, worktree
+route 200.
+
+**The DoD (<10 000 lines) still waits on the megazone cuts** (subtasks 1–3):
+app.js stands at 11 156 — the waves removed globals, not mass.
