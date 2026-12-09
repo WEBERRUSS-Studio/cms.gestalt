@@ -36,6 +36,10 @@
  * spec.
  */
 
+import { initBlockPicker } from "./blockPicker.js";
+import { initBlockMenu } from "./blockMenu.js";
+import { initBlockDragDrop } from "./blockDragDrop.js";
+
 let store, i18n, icon, escapeHtml, showConfirm;
 let scheduleAutosave, schedulePreviewUpdate, openFilePickerModal;
 
@@ -55,6 +59,14 @@ export function initBlockEditor(ctx) {
 		schedulePreviewUpdate,
 		openFilePickerModal,
 	} = ctx);
+
+	// The subsystem references (QUALITY-05 block sub-split): assigned at the
+	// end of init, from the subsystem modules' returns. The core calls them at
+	// run time (addBlockAt closes the picker, the input listeners route the
+	// slash command, the block list wires the drag & drop) — always after init.
+	let closeBlockPicker;
+	let handleSlashCommand;
+	let initDragDrop;
 
 	// ── Block Editor ─────────────────────────────────────────────
 
@@ -247,7 +259,7 @@ export function initBlockEditor(ctx) {
 			emptyP.textContent = i18n.t("block.empty_state");
 			btn.appendChild(emptyP);
 			container.replaceChildren(btn);
-			_initDragDrop(editorKey);
+			initDragDrop(editorKey);
 			_initBlockInputListeners(editorKey);
 			return;
 		}
@@ -262,7 +274,7 @@ export function initBlockEditor(ctx) {
                 ${icon("plus", 14)} ${escapeHtml(i18n.t("block.add_block"))}
             </button>`,
 		);
-		_initDragDrop(editorKey);
+		initDragDrop(editorKey);
 		_initBlockInputListeners(editorKey);
 		schedulePreviewUpdate(editorKey);
 		if (!SUPPORTS_FIELD_SIZING) {
@@ -803,155 +815,6 @@ export function initBlockEditor(ctx) {
 	};
 	registerAction("removeBlock", removeBlock);
 
-	// icons.js returns an SVG string; importing it into the document gives a
-	// real node, so a block UI built with DOM methods can still use Lucide.
-	function _blockSvgIcon(name, size) {
-		const parsed = new DOMParser().parseFromString(icon(name, size), "image/svg+xml")
-			.documentElement;
-		return parsed && parsed.tagName.toLowerCase() === "svg"
-			? document.importNode(parsed, true)
-			: null;
-	}
-
-	// The picker is built with DOM methods rather than an HTML string: its copy
-	// is translated and its data-params carry an editor key, and textContent +
-	// JSON.stringify keep both out of the HTML parser entirely.
-	function _blockPickerCard(key, insertIndex, type) {
-		const btn = document.createElement("button");
-		btn.type = "button";
-		btn.className = "block-picker-card";
-		btn.dataset.action = "addBlockAt";
-		btn.dataset.params = JSON.stringify({ key, type: type.type, insertIndex });
-		const glyph = document.createElement("span");
-		glyph.className = "block-picker-icon";
-		const svg = _blockSvgIcon(type.icon, 28);
-		if (svg) glyph.appendChild(svg);
-		const label = document.createElement("span");
-		label.className = "block-picker-label";
-		label.textContent = i18n.t(type.label);
-		const desc = document.createElement("span");
-		desc.className = "block-picker-desc";
-		desc.textContent = i18n.t(type.desc);
-		btn.append(glyph, label, desc);
-		return btn;
-	}
-
-	function _blockPickerBody(key, insertIndex) {
-		const search = document.createElement("input");
-		search.type = "search";
-		search.id = "block-picker-search";
-		search.className = "field-type-search";
-		search.placeholder = i18n.t("block.filter_placeholder");
-		search.autocomplete = "off";
-		const none = document.createElement("p");
-		none.className = "field-type-no-match";
-		none.hidden = true;
-		none.textContent = i18n.t("block.no_match");
-		const filter = document.createElement("div");
-		filter.className = "block-picker-filter";
-		filter.append(search, none);
-		const grid = document.createElement("div");
-		grid.className = "block-picker-grid";
-		grid.append(...BLOCK_TYPES.map((t) => _blockPickerCard(key, insertIndex, t)));
-		const body = document.createElement("div");
-		body.className = "modal-body";
-		body.append(filter, grid);
-		return body;
-	}
-
-	function _blockPickerHeader() {
-		const close = document.createElement("button");
-		close.type = "button";
-		close.className = "modal-close";
-		close.dataset.action = "closeBlockPicker";
-		close.setAttribute("aria-label", i18n.t("modal.close"));
-		const glyph = _blockSvgIcon("x", 18);
-		if (glyph) close.appendChild(glyph);
-		const title = document.createElement("h3");
-		title.textContent = i18n.t("block.add_block");
-		const header = document.createElement("div");
-		header.className = "modal-header";
-		header.append(title, close);
-		return header;
-	}
-
-	// insertIndex only ever comes from an array length or index, but the value
-	// is read back out of a data-params JSON string, so it is normalised here.
-	const showBlockPickerAt = (key, insertIndex) => {
-		const idx = Number.isFinite(Number(insertIndex)) ? Number(insertIndex) : 0;
-		store.set("blockPickerTarget", { key, insertIndex: idx }, { silent: true });
-		store.set("blockPickerOpener", document.activeElement, { silent: true });
-		document.getElementById("block-picker-modal")?.remove();
-		const modal = document.createElement("div");
-		modal.id = "block-picker-modal";
-		modal.className = "modal-overlay";
-		const dialog = document.createElement("div");
-		dialog.className = "modal block-picker-dialog";
-		dialog.setAttribute("role", "dialog");
-		dialog.setAttribute("aria-modal", "true");
-		dialog.setAttribute("aria-label", i18n.t("block.add_block"));
-		dialog.append(_blockPickerHeader(), _blockPickerBody(key, idx));
-		modal.append(dialog);
-		document.body.appendChild(modal);
-		modal.addEventListener("click", (e) => {
-			if (e.target === modal) closeBlockPicker();
-		});
-		// Escape must work no matter where focus sits (the opener button lives
-		// outside the modal), so listen on document, not the modal.
-		const escHandler = (e) => {
-			if (e.key === "Escape") {
-				closeBlockPicker();
-				return;
-			}
-			if (e.key !== "Tab") return;
-			const focusable = [...modal.querySelectorAll("button:not([disabled]):not([hidden]), input:not([disabled]):not([hidden])")];
-			const first = focusable[0];
-			const last = focusable[focusable.length - 1];
-			if (e.shiftKey && document.activeElement === first) {
-				e.preventDefault();
-				last.focus();
-			} else if (!e.shiftKey && document.activeElement === last) {
-				e.preventDefault();
-				first.focus();
-			}
-		};
-		store.set("blockPickerEscHandler", escHandler, { silent: true });
-		document.addEventListener("keydown", escHandler);
-		// Same filter UX the blueprint type picker got: eight cards scan fine,
-		// but typing "cal" beats reading them all.
-		const filter = modal.querySelector("#block-picker-search");
-		if (filter) {
-			filter.addEventListener("input", () => {
-				const q = filter.value.trim().toLowerCase();
-				let hits = 0;
-				modal.querySelectorAll(".block-picker-card").forEach((card) => {
-					const on = q === "" || card.textContent.toLowerCase().includes(q);
-					card.hidden = !on;
-					if (on) hits++;
-				});
-				const none = modal.querySelector(".field-type-no-match");
-				if (none) none.hidden = hits !== 0;
-			});
-			filter.focus();
-		} else {
-			modal.querySelector(".block-picker-card")?.focus();
-		}
-	};
-	registerAction("showBlockPickerAt", showBlockPickerAt);
-
-	const closeBlockPicker = () => {
-		document.getElementById("block-picker-modal")?.remove();
-		store.set("blockPickerTarget", null, { silent: true });
-		const escHandler = store.get("blockPickerEscHandler");
-		if (escHandler) {
-			document.removeEventListener("keydown", escHandler);
-			store.set("blockPickerEscHandler", null, { silent: true });
-		}
-		const opener = store.get("blockPickerOpener");
-		if (opener?.isConnected) opener.focus();
-		store.set("blockPickerOpener", null, { silent: true });
-	};
-	registerAction("closeBlockPicker", closeBlockPicker);
 
 	const addBlockAt = (key, type, insertIndex) => {
 		closeBlockPicker();
@@ -971,45 +834,6 @@ export function initBlockEditor(ctx) {
 	};
 	registerAction("addBlockAt", addBlockAt);
 
-	const showBlockMenu = (key, id, btn) => {
-		document.querySelectorAll(".block-context-menu").forEach((m) => m.remove());
-		const state = _blockEditors[key];
-		if (!state) return;
-		const index = state.blocks.findIndex((block) => block.id === id);
-		const menu = document.createElement("div");
-		menu.className = "block-context-menu";
-		menu.setAttribute("role", "menu");
-		menu.innerHTML = `
-            <button type="button" role="menuitem" data-action="moveBlock" data-params='{"key":"${escapeHtml(key)}","id":"${escapeHtml(id)}","dir":-1}'${index <= 0 ? " disabled" : ""} aria-label="${escapeHtml(i18n.t("block.move_up_block"))}">
-                ${icon("arrow-up", 14)} ${escapeHtml(i18n.t("block.move_up"))}
-            </button>
-            <button type="button" role="menuitem" data-action="moveBlock" data-params='{"key":"${escapeHtml(key)}","id":"${escapeHtml(id)}","dir":1}'${index < 0 || index >= state.blocks.length - 1 ? " disabled" : ""} aria-label="${escapeHtml(i18n.t("block.move_down_block"))}">
-                ${icon("arrow-down", 14)} ${escapeHtml(i18n.t("block.move_down"))}
-            </button>
-            <hr class="block-menu-divider" role="separator">
-            <button type="button" role="menuitem" data-action="duplicateBlock" data-params='{"key":"${escapeHtml(key)}","id":"${escapeHtml(id)}"}' aria-label="${escapeHtml(i18n.t("block.duplicate_block"))}">
-                ${icon("copy", 14)} ${escapeHtml(i18n.t("block.duplicate"))}
-            </button>
-            <hr class="block-menu-divider" role="separator">
-            <button type="button" class="danger" role="menuitem" data-action="removeBlock" data-params='{"key":"${escapeHtml(key)}","id":"${escapeHtml(id)}"}' aria-label="${escapeHtml(i18n.t("block.remove_block"))}">
-                ${icon("trash-2", 14)} ${escapeHtml(i18n.t("block.remove"))}
-            </button>`;
-		// Append to body and position fixed below the button
-		document.body.appendChild(menu);
-		const rect = btn.getBoundingClientRect();
-		menu.style.position = "fixed";
-		menu.style.top = rect.bottom + 4 + "px";
-		menu.style.right = window.innerWidth - rect.right + "px";
-		menu.style.left = "auto";
-		const close = (e) => {
-			if (!menu.contains(e.target) && e.target !== btn) {
-				menu.remove();
-				document.removeEventListener("click", close);
-			}
-		};
-		setTimeout(() => document.addEventListener("click", close), 0);
-	};
-	registerAction("showBlockMenu", showBlockMenu);
 
 	const duplicateBlock = (key, id) => {
 		document.querySelectorAll(".block-context-menu").forEach((m) => m.remove());
@@ -1079,319 +903,8 @@ export function initBlockEditor(ctx) {
 	};
 	registerAction("openBlockImagePicker", openBlockImagePicker);
 
-	// ── Drag & Drop ───────────────────────────────────────────────────────────
 
-	function _initDragDrop(editorKey) {
-		const initState = _blockEditors[editorKey];
-		if (!initState) return;
-		const container = _blockContainerOf(initState);
-		// Guard: only attach once per container element lifetime
-		if (!container || container._dndAttached) return;
-		container._dndAttached = true;
 
-		// Listeners survive re-inits of the editor (initEntryBlockField replaces
-		// _blockEditors[editorKey] with a fresh object, the container element
-		// stays). Never close over the state object — resolve it per event, and
-		// keep transient drag bookkeeping local to this attachment.
-		const drag = { id: null, target: null };
-
-		// Cards are NOT draggable by default: a draggable ancestor suppresses
-		// native mouse text selection inside its textareas/inputs (Chromium),
-		// which broke selecting text to format it. Instead, draggable is armed
-		// only while the pointer is down on the drag handle.
-		container.addEventListener("mousedown", (e) => {
-			const handle = e.target.closest(".block-drag-handle");
-			if (!handle) return;
-			const card = handle.closest(".block-card");
-			if (card) card.draggable = true;
-		});
-		const disarmDrag = () => {
-			container
-				.querySelectorAll('.block-card[draggable="true"]')
-				.forEach((c) => (c.draggable = false));
-		};
-		container.addEventListener("mouseup", disarmDrag);
-
-		container.addEventListener("dragstart", (e) => {
-			// Block drag initiation from text inputs
-			if (e.target.closest("textarea, input, select")) {
-				e.preventDefault();
-				return;
-			}
-			const card = e.target.closest(".block-card[draggable]");
-			if (!card || card.dataset.editorKey !== editorKey) return;
-			drag.id = card.dataset.blockId;
-			e.dataTransfer.effectAllowed = "move";
-			e.dataTransfer.setData("text/plain", drag.id);
-			card.classList.add("block-dragging");
-		});
-
-		container.addEventListener("dragend", () => {
-			container
-				.querySelectorAll(".block-dragging")
-				.forEach((el) => el.classList.remove("block-dragging"));
-			container
-				.querySelectorAll(".drop-before,.drop-after")
-				.forEach((el) => el.classList.remove("drop-before", "drop-after"));
-			drag.id = null;
-			drag.target = null;
-			disarmDrag();
-		});
-
-		container.addEventListener("dragover", (e) => {
-			e.preventDefault();
-			e.dataTransfer.dropEffect = "move";
-			const wrapper = e.target.closest(".block-wrapper");
-			if (!wrapper || wrapper.dataset.blockId === drag.id) return;
-			if (drag.target && drag.target !== wrapper) {
-				drag.target.classList.remove("drop-before", "drop-after");
-			}
-			drag.target = wrapper;
-			const rect = wrapper.getBoundingClientRect();
-			const isTop = e.clientY < rect.top + rect.height / 2;
-			wrapper.classList.toggle("drop-before", isTop);
-			wrapper.classList.toggle("drop-after", !isTop);
-		});
-
-		container.addEventListener("dragleave", (e) => {
-			if (!container.contains(e.relatedTarget)) {
-				drag.target?.classList.remove("drop-before", "drop-after");
-				drag.target = null;
-			}
-		});
-
-		container.addEventListener("drop", (e) => {
-			e.preventDefault();
-			const state = _blockEditors[editorKey];
-			if (!state) return;
-			const fromId = drag.id || e.dataTransfer.getData("text/plain");
-			const wrapper = e.target.closest(".block-wrapper");
-			if (!wrapper || !fromId) return;
-			const toId = wrapper.dataset.blockId;
-			if (!toId || fromId === toId) return;
-			const before = wrapper.classList.contains("drop-before");
-			wrapper.classList.remove("drop-before", "drop-after");
-			_collectFromDom(state);
-			const fromIdx = state.blocks.findIndex((b) => b.id === fromId);
-			let toIdx = state.blocks.findIndex((b) => b.id === toId);
-			if (fromIdx < 0 || toIdx < 0) return;
-			const [moved] = state.blocks.splice(fromIdx, 1);
-			toIdx = state.blocks.findIndex((b) => b.id === toId);
-			state.blocks.splice(before ? toIdx : toIdx + 1, 0, moved);
-			_renderBlockList(editorKey, state);
-			_syncBlocks(state);
-			scheduleAutosave(editorKey);
-		});
-	}
-
-	// ── Bubble Menu ───────────────────────────────────────────────────────────
-
-	function _showBubbleMenu(blockId, rect) {
-		const existing = document.getElementById("block-bubble-menu");
-		if (existing) existing.remove();
-		const menu = document.createElement("div");
-		menu.id = "block-bubble-menu";
-		menu.className = "block-bubble-menu";
-		// data-attributes + one delegated listener — inline on*= handlers are
-		// silently blocked by the nonce CSP (script-src without 'unsafe-inline').
-		menu.innerHTML = `
-            <button type="button" data-md-before="**" data-md-after="**" title="${escapeHtml(i18n.t("bubble.bold"))}"><strong>B</strong></button>
-            <button type="button" data-md-before="*" data-md-after="*" title="${escapeHtml(i18n.t("bubble.italic"))}"><em>I</em></button>
-            <button type="button" data-md-before="~~" data-md-after="~~" title="${escapeHtml(i18n.t("bubble.strikethrough"))}"><s>S</s></button>
-            <button type="button" data-md-before="[" data-md-after="](url)" title="${escapeHtml(i18n.t("bubble.link"))}">↗</button>
-            <span class="bubble-sep"></span>
-            <button type="button" data-md-before="## " data-md-after="" title="H2">H2</button>
-            <button type="button" data-md-before="### " data-md-after="" title="H3">H3</button>`;
-		menu.addEventListener("mousedown", (e) => {
-			const btn = e.target.closest("button[data-md-before]");
-			if (!btn) return;
-			// Keep focus (and the selection) in the textarea
-			e.preventDefault();
-			insertMarkdownBlock(blockId, btn.dataset.mdBefore, btn.dataset.mdAfter);
-		});
-		document.body.appendChild(menu);
-		const mRect = menu.getBoundingClientRect();
-		const top = Math.max(8, rect.top + window.scrollY - mRect.height - 6);
-		const left = Math.max(
-			8,
-			Math.min(
-				rect.left + window.scrollX + (rect.width - mRect.width) / 2,
-				window.innerWidth - mRect.width - 8,
-			),
-		);
-		menu.style.top = top + "px";
-		menu.style.left = left + "px";
-	}
-
-	document.addEventListener("mouseup", (e) => {
-		// Only show bubble menu for text blocks (not code blocks)
-		const ta = e.target.closest(
-			'textarea.block-inline-textarea[id^="block-content-"]',
-		);
-		if (!ta) {
-			if (!e.target.closest("#block-bubble-menu")) {
-				document.getElementById("block-bubble-menu")?.remove();
-			}
-			return;
-		}
-		setTimeout(() => {
-			if (ta.selectionStart === ta.selectionEnd) {
-				document.getElementById("block-bubble-menu")?.remove();
-				return;
-			}
-			const blockId = ta.id.replace("block-content-", "");
-			const rect = ta.getBoundingClientRect();
-			_showBubbleMenu(blockId, {
-				top: rect.top,
-				left: rect.left,
-				width: rect.width,
-			});
-		}, 10);
-	});
-
-	document.addEventListener("keyup", (e) => {
-		const ta = e.target.closest('textarea[id^="block-content-"]');
-		if (!ta) return;
-		if (ta.selectionStart === ta.selectionEnd) {
-			document.getElementById("block-bubble-menu")?.remove();
-		}
-	});
-
-	// ── Slash Command ─────────────────────────────────────────────────────────
-
-	const handleSlashCommand = (editorKey, blockId, event) => {
-		const ta = event.target;
-		const pos = ta.selectionStart;
-		const val = ta.value;
-		if (val[pos - 1] !== "/") {
-			_hideSlashPicker();
-			return;
-		}
-		const before = val.substring(0, pos - 1);
-		if (before !== "" && !/[\n\s]$/.test(before)) {
-			_hideSlashPicker();
-			return;
-		}
-		_showSlashPicker(editorKey, blockId, ta, pos);
-	};
-
-	function _showSlashPicker(editorKey, blockId, ta, slashPos) {
-		_hideSlashPicker();
-		const picker = document.createElement("div");
-		picker.id = "slash-picker";
-		picker.className = "slash-picker";
-		picker.innerHTML = BLOCK_TYPES.filter((t) => t.type !== "text")
-			.map(
-				(t) => `
-            <button type="button" class="slash-picker-item" data-type="${t.type}">
-                ${icon(t.icon, 16)}
-                <span class="slash-picker-name">${escapeHtml(i18n.t(t.label))}</span>
-                <span class="slash-picker-desc">${escapeHtml(i18n.t(t.desc))}</span>
-            </button>`,
-			)
-			.join("");
-		const rect = ta.getBoundingClientRect();
-		document.body.appendChild(picker);
-		picker.style.top = rect.bottom + window.scrollY + 4 + "px";
-		picker.style.left = rect.left + window.scrollX + "px";
-
-		const pick = (type) => {
-			ta.value =
-				ta.value.substring(0, slashPos - 1) + ta.value.substring(slashPos);
-			const state = _blockEditors[editorKey];
-			if (!state) return;
-			_collectFromDom(state);
-			const idx = state.blocks.findIndex((b) => b.id === blockId);
-			const insertIdx = idx >= 0 ? idx + 1 : state.blocks.length;
-			// If the source text block is left empty (the slash was its only
-			// content), the new block replaces it — otherwise it reads as a
-			// phantom empty paragraph right above the new block.
-			const source = idx >= 0 ? state.blocks[idx] : null;
-			if (
-				source &&
-				source.type === "text" &&
-				!String(source.content || "").trim()
-			) {
-				state.blocks.splice(idx, 1);
-				// The inserted block now sits directly after the predecessor.
-				const adjusted = idx >= state.blocks.length ? state.blocks.length : idx;
-				state.blocks.splice(adjusted, 0, makeBlock(type));
-				const newId = state.blocks[adjusted].id;
-				_renderBlockList(editorKey, state);
-				_syncBlocks(state);
-				scheduleAutosave(editorKey);
-				_hideSlashPicker();
-				setTimeout(() => {
-					const card = document.getElementById(`block-card-${newId}`);
-					card?.querySelector("textarea,input:not([type=hidden])")?.focus();
-				}, 40);
-				return;
-			}
-			const newBlock = makeBlock(type);
-			state.blocks.splice(insertIdx, 0, newBlock);
-			_renderBlockList(editorKey, state);
-			_syncBlocks(state);
-			scheduleAutosave(editorKey);
-			_hideSlashPicker();
-			setTimeout(() => {
-				const card = document.getElementById(`block-card-${newBlock.id}`);
-				card?.querySelector("textarea,input:not([type=hidden])")?.focus();
-			}, 40);
-		};
-
-		picker.querySelectorAll("button").forEach((btn) => {
-			btn.addEventListener("mousedown", (e) => {
-				e.preventDefault();
-				pick(btn.dataset.type);
-			});
-		});
-
-		// Keyboard navigation — focus stays in the textarea, so intercept keys
-		// there: ↑/↓ move the highlight, Enter picks, Escape closes.
-		const items = [...picker.querySelectorAll(".slash-picker-item")];
-		let activeIdx = 0;
-		const setActive = (i) => {
-			activeIdx = (i + items.length) % items.length;
-			items.forEach((el, n) => {
-				el.classList.toggle("active", n === activeIdx);
-			});
-			items[activeIdx].scrollIntoView({ block: "nearest" });
-		};
-		setActive(0);
-		const keyHandler = (e) => {
-			if (e.key === "ArrowDown") {
-				e.preventDefault();
-				setActive(activeIdx + 1);
-			} else if (e.key === "ArrowUp") {
-				e.preventDefault();
-				setActive(activeIdx - 1);
-			} else if (e.key === "Enter") {
-				e.preventDefault();
-				pick(items[activeIdx].dataset.type);
-			} else if (e.key === "Escape") {
-				e.preventDefault();
-				_hideSlashPicker();
-			}
-		};
-		ta.addEventListener("keydown", keyHandler);
-		picker._cleanup = () => ta.removeEventListener("keydown", keyHandler);
-
-		const close = (e) => {
-			if (!picker.contains(e.target)) {
-				_hideSlashPicker();
-				document.removeEventListener("click", close);
-			}
-		};
-		setTimeout(() => document.addEventListener("click", close), 0);
-	}
-
-	function _hideSlashPicker() {
-		const picker = document.getElementById("slash-picker");
-		if (picker) {
-			picker._cleanup?.();
-			picker.remove();
-		}
-	}
 
 	// ── Inline Block Helpers ──────────────────────────────────────────────────
 
@@ -1468,6 +981,36 @@ export function initBlockEditor(ctx) {
 	registerAction("setCalloutVariant", setCalloutVariant);
 
 	// api and registerAction stay bare window globals — resolved at call time.
+
+	// ── Subsystems (QUALITY-05 block sub-split) ───────────────────────────
+	// The picker, the popovers (bubble/kebab/slash) and the drag & drop moved
+	// to their own modules. They are initialized here with the core's state
+	// and borrowed deps, and hand back the references the core calls.
+	const pickerApi = initBlockPicker({ blockTypes: BLOCK_TYPES, store, i18n, icon });
+	closeBlockPicker = pickerApi.closeBlockPicker;
+	const menuApi = initBlockMenu({
+		blockTypes: BLOCK_TYPES,
+		blockEditors: _blockEditors,
+		escapeHtml,
+		i18n,
+		icon,
+		insertMarkdownBlock,
+		collectFromDom: _collectFromDom,
+		makeBlock,
+		renderBlockList: _renderBlockList,
+		syncBlocks: _syncBlocks,
+		scheduleAutosave,
+	});
+	handleSlashCommand = menuApi.handleSlashCommand;
+	const dndApi = initBlockDragDrop({
+		blockEditors: _blockEditors,
+		blockContainerOf: _blockContainerOf,
+		collectFromDom: _collectFromDom,
+		renderBlockList: _renderBlockList,
+		syncBlocks: _syncBlocks,
+		scheduleAutosave,
+	});
+	initDragDrop = dndApi.initDragDrop;
 
 	return {
 		// The core API the remaining app.js zones share (aliases at init).
