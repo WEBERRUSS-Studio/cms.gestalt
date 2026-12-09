@@ -108,3 +108,48 @@ route 200.
 
 **The DoD (<10 000 lines) still waits on the megazone cuts** (subtasks 1–3):
 app.js stands at 11 156 — the waves removed globals, not mass.
+
+## Progress (2026-12-09, subtask 1 — the churn re-measurement)
+
+Measured on the current file (11 156 lines, waves 1+2 landed) — hunks mapped
+onto today's regions via `git log -L <start>,<end>:panel/js/app.js`, two
+windows: since 2026-10-01 (recent) and full history.
+
+| Zone (today's lines) | lines | hunks recent | hunks full |
+| --- | --- | --- | --- |
+| Dashboard + cards + file usage (344–1135) | 792 | **14** | **65** |
+| Block Editor subsystem (1587–3476) | **1890** | 11 | 51 |
+| Blueprint Form Generation (5498–5921) | 424 | 8 | 58 |
+| Extensions/settings/password (10798–11026) | 229 | 7 | — |
+| Revision History (8053–8472) | 420 | 6 | — |
+| Globals area (1136–1584) | 449 | 5 | 20 |
+| Bulk Entries + Collection Wizard (4428–4961) | 534 | 5 | — |
+| Blueprint Editor Functions (6418–7485) | 1068 | 4 | 36 |
+| Client-Side Validation (7488–8052) | 565 | 4 | — |
+
+**Wave 3 pick: the Block Editor subsystem (1587–3476, 1 890 lines).** The
+reasoning, in order:
+
+1. **It is the row's named megazone** ("block/structure editing subsystem") —
+   the dashboard zone leads the churn table but is not one, and its mass stays
+   in app.js by design: `routes/dashboard.js`'s seam note records that
+   `renderDashboard` stays because the refresh path calls it too.
+2. **It is the only zone that carries the DoD alone**: 1 890 lines > the
+   ~1 156 the DoD needs (11 156 → ~9 266 < 10 000). No other single zone
+   reaches it; the blueprint form generation (424) and the dashboard zone
+   (792) do not.
+3. **Its churn is the highest among the named megazones** in the recent
+   window (11) and third in full history (51) — the zone changes, so a cut
+   pays for itself.
+4. **The seam is usable — measured**: the zone references only the shared
+   utilities (`escapeHtml` 118, `i18n.t` 106, `icon` 43), `store` (a module),
+   `api` (a module, 1 call) and `toast` (3) — **no editor-state coupling**:
+   the zone drives the contentEditable DOM and its own local state. That is
+   the `collectionsRouteCtx()` shape (app.js:688) — injected, not global.
+
+Runner-up recorded: the dashboard zone (highest churn in both windows) — a
+candidate for a later wave IF its refresh-path seam is redesigned; not wave 3.
+
+Next (subtasks 2–3): the characterization net for the block editor zone
+(reads the module, not app.js — the `panelCollectionsRoutes.test.js` pattern),
+then the cut, one zone per PR.
