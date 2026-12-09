@@ -93,8 +93,12 @@ class Content
     /**
      * Get available locales for this content.
      *
-     * Scans the directory for index.{locale}.md variants and
-     * performs a secondary source_id scan for orphaned translations.
+     * Scans the directory for index.{locale}.md variants: on this side the
+     * FILENAME is the locale signal. A secondary source_id scan used to run
+     * here too; it extracted with these same index.* patterns, so its result
+     * was always a subset of this primary scan — a measured finding recorded
+     * on QUALITY-26, and the reason it was removed. The entry side keeps its
+     * secondary scan: entry filenames vary, and there the orphans are real.
      *
      * @return array Available locale codes.
      */
@@ -120,67 +124,7 @@ class Content
             }
         }
 
-        // Secondary scan: search for files referencing this content via source_id
-        if ($this->has('___id')) {
-            $locales = array_merge($locales, $this->findLocalesBySourceId($this->get('___id')));
-        }
-
         return array_values(array_unique($locales));
-    }
-
-    /**
-     * Find locale codes by scanning directory files that reference a given source_id.
-     *
-     * Prevents orphaned translations if the slug or filename changed.
-     *
-     * @param string $id The stable identity (___id) to search for.
-     * @return array Locale codes found via source_id references.
-     */
-    /**
-     * The secondary scan of getAvailableLocales(): files whose BLOCK fields
-     * carry source_id = $id, checked with parseBlockFields() — the reader the
-     * content classes load with — so the reference grammar is the one grammar
-     * (QUALITY-26; the entry side scans the same way in EntryFilename). It
-     * used to search for the literal "source_id: {$id}", a shape no CMS writer
-     * ever produced, so the protection its comment promised never worked.
-     *
-     * Measured finding, recorded on the row: this scan can never add a locale
-     * the primary scan missed — it extracts with the same index.* filename
-     * patterns the primary uses — so its result is always a subset. Fixing
-     * the shape keeps the two scans honest together; removing the redundant
-     * scan is a follow-up decision, not this fix.
-     *
-     * @param string $id The stable id (___id) to look for.
-     * @return string[] Locale codes found via source_id references.
-     */
-    protected function findLocalesBySourceId(string $id): array
-    {
-        $locales = [];
-        if (!is_dir($this->directory)) {
-            return $locales;
-        }
-
-        foreach (scandir($this->directory) as $file) {
-            if ($file === '.' || $file === '..') {
-                continue;
-            }
-            if (pathinfo($file, PATHINFO_EXTENSION) !== 'md') {
-                continue;
-            }
-
-            $filePath = $this->directory . '/' . $file;
-            $content = @file_get_contents($filePath);
-            $fields = $content ? parseBlockFields($content) : [];
-            if (($fields['source_id'] ?? null) === $id) {
-                if (preg_match('/^index\.([a-z]{2}(?:-[a-z]{2})?)\.md$/', $file, $match)) {
-                    $locales[] = $match[1];
-                } elseif ($file === 'index.md') {
-                    $locales[] = config('locale.default_locale', 'en');
-                }
-            }
-        }
-
-        return $locales;
     }
 
     /**
