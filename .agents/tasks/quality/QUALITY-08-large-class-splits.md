@@ -133,6 +133,26 @@ and records it as deferred; the other four have no such decision, only size.
       it: the secondary scan searches for `"source_id: {$id}"`, a shape no CMS writer ever
       produces → [QUALITY-26](QUALITY-26-source-id-scan-shape.md), pinned as-is by
       `testAvailableLocalesFindsOrphanedTranslationsByStableId`.
+      — **CI caught a test defect the local run could not** (run 5415, PR #105): the
+      three config-dependent `EntryFilenameTest` tests read the AMBIENT config
+      (`parse()` checks `locale.available_locales`), and `site/config.php` is
+      gitignored — CI has none, the ambient config says `['en']`, `de` is not a
+      configured locale there. Three tests green on a machine with a config, red
+      on CI, one run apart. The fix does not weaken the tests: each file
+      now pins the locale world it tests against through the ClientIpTest
+      reflection seam (saved and restored per test), and `EntryLocaleBehaviourTest`
+      got the same pin, because its "base file contributes the default locale"
+      assertion reads the ambient default too. The pin is INLINED in both files on
+      purpose — a second attempt put it in a shared `tests/Support` class and that
+      class cannot autoload from a worktree whose vendor is the main checkout's
+      (PSR-4 `$baseDir` resolves through the symlink; the classmap is dumped with
+      `optimize-autoloader`): measured, 15 errors, one per test of the two files.
+      The characterisation net's ASSERTIONS are unchanged; only the environment
+      it runs in is now owned by the file. The skip-count difference seen in the
+      same runs is NOT config-related and NOT this PR: run 5413 (green, before
+      this branch) skipped 16 on CI like 5415, while a local run with
+      site/config.php removed still skipped only 4 — the delta is the CI image
+      (PHP 8.4), measured, left alone.
 - [ ] 4. **`auth.php` follows 0031 § 3**: if the user domain is split into `modules/users/`,
       that is its own decision record plus a PR — not a drive-by in this row.
 

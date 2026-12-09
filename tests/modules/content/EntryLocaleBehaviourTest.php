@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace gestalt\tests\modules\content;
 
+use gestalt\Application;
 use gestalt\Entry;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 
 /**
  * QUALITY-08 split 4 — the CHARACTERIZATION net for the entry locale behaviour.
@@ -25,18 +27,48 @@ final class EntryLocaleBehaviourTest extends TestCase
 {
     private string $testDir;
 
+    /** @var array<string,mixed> the app config as it was before the pin */
+    private array $savedConfig = [];
+
     protected function setUp(): void
     {
         $this->testDir = sys_get_temp_dir() . '/gestalt-entry-locale-' . uniqid();
         mkdir($this->testDir, 0777, true);
+
+        // The same pin as EntryFilenameTest (measured the same day: the
+        // ambient config does not exist on CI — site/config.php is
+        // gitignored). testGetAvailableLocalesSeesTheFileFamily asserts the
+        // base file contributes the DEFAULT locale, so that default must be
+        // the test's own, not the environment's. The seam is ClientIpTest's,
+        // inlined for the same reason as in the sibling file: a shared
+        // tests/Support class cannot autoload from a worktree vendor.
+        $this->savedConfig = $this->readAppConfig();
+        $this->writeAppConfig(array_merge($this->savedConfig, [
+            'locale' => ['available_locales' => ['en', 'de'], 'default_locale' => 'en'],
+        ]));
     }
 
     protected function tearDown(): void
     {
+        $this->writeAppConfig($this->savedConfig);
         foreach (glob($this->testDir . '/*') ?: [] as $file) {
             @unlink($file);
         }
         @rmdir($this->testDir);
+    }
+
+    /** Application caches the config in a property — read it, ClientIpTest-style. */
+    private function readAppConfig(): array
+    {
+        $property = new ReflectionProperty(Application::class, 'config');
+        return (array) $property->getValue(Application::instance());
+    }
+
+    /** @param array<string,mixed> $config */
+    private function writeAppConfig(array $config): void
+    {
+        $property = new ReflectionProperty(Application::class, 'config');
+        $property->setValue(Application::instance(), $config);
     }
 
     public function testGetAvailableLocalesSeesTheFileFamily(): void
