@@ -21,6 +21,7 @@ class Blueprint
      */
     public static function registry(): FieldRegistry
     {
+        FieldTypes::register(); // the module arms its own types at its point of need (ARCH-03)
         return FieldRegistry::instance();
     }
 
@@ -32,6 +33,7 @@ class Blueprint
      */
     public static function hasFieldType(string $type): bool
     {
+        FieldTypes::register();
         return FieldRegistry::instance()->has($type);
     }
 
@@ -43,6 +45,7 @@ class Blueprint
      */
     public static function fieldTypeConfig(string $type): ?array
     {
+        FieldTypes::register();
         return FieldRegistry::instance()->get($type);
     }
 
