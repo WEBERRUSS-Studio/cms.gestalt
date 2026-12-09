@@ -1,10 +1,10 @@
 # cms.gestalt
 
-## Lean core. Agentic extension.
+## Decoupled core. Agentic extension.
 
 **cms.gestalt** is a calculated response to the unnecessary complexity of modern content management. While the industry has trended toward heavy frameworks and massive database dependencies, this system returns to a foundation of simplicity, latency, and systemic clarity.
 
-The vision is straightforward: a stable, lightweight skeleton that handles the essentials of web orchestration. By keeping the core lean, **cms.gestalt** is designed to be shaped and scaled through agentic engineering—allowing the implementation to evolve through precise, AI-assisted extensions that adhere to strictly defined human standards.
+The vision is straightforward: a stable skeleton that handles the essentials of web orchestration and knows nothing about the domains it serves. The core's promise is a boundary, not a size — `tests/core/CoreBoundaryTest.php` refuses a reference from `core/` into a module, and the domains live in modules and extensions. Because the core stays decoupled, **cms.gestalt** is designed to be shaped and scaled through agentic engineering—allowing the implementation to evolve through precise, AI-assisted extensions that adhere to strictly defined human standards.
 
 ## The Philosophy: Architecture of Ownership
 
@@ -81,7 +81,7 @@ The architecture is built for growth. Through the three-pillar model—self-cont
 
 ## Roadmap
 
-The roadmap remains deliberately short and is tracked in [roadmap.md](roadmap.md); a capability earns its place only if it serves the core philosophy. One named aspiration is **not** on it: a **Model Context Protocol (MCP)** companion to the REST API has never been started. It would need a decision record before it is built, because it widens the API surface the security rules bound to session, CSRF and tokens.
+The roadmap remains deliberately short: a capability earns its place only if it serves the core philosophy. One named aspiration is **not** on it: a **Model Context Protocol (MCP)** companion to the REST API has never been started. It would need a decision record before it is built, because it widens the API surface the security rules bound to session, CSRF and tokens.
 
 ## Technical Stack
 

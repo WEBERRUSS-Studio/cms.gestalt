@@ -93,8 +93,12 @@ class Content
     /**
      * Get available locales for this content.
      *
-     * Scans the directory for index.{locale}.md variants and
-     * performs a secondary source_id scan for orphaned translations.
+     * Scans the directory for index.{locale}.md variants: on this side the
+     * FILENAME is the locale signal. A secondary source_id scan used to run
+     * here too; it extracted with these same index.* patterns, so its result
+     * was always a subset of this primary scan — a measured finding recorded
+     * on QUALITY-26, and the reason it was removed. The entry side keeps its
+     * secondary scan: entry filenames vary, and there the orphans are real.
      *
      * @return array Available locale codes.
      */
@@ -120,49 +124,7 @@ class Content
             }
         }
 
-        // Secondary scan: search for files referencing this content via source_id
-        if ($this->has('___id')) {
-            $locales = array_merge($locales, $this->findLocalesBySourceId($this->get('___id')));
-        }
-
         return array_values(array_unique($locales));
-    }
-
-    /**
-     * Find locale codes by scanning directory files that reference a given source_id.
-     *
-     * Prevents orphaned translations if the slug or filename changed.
-     *
-     * @param string $id The stable identity (___id) to search for.
-     * @return array Locale codes found via source_id references.
-     */
-    protected function findLocalesBySourceId(string $id): array
-    {
-        $locales = [];
-        if (!is_dir($this->directory)) {
-            return $locales;
-        }
-
-        foreach (scandir($this->directory) as $file) {
-            if ($file === '.' || $file === '..') {
-                continue;
-            }
-            if (pathinfo($file, PATHINFO_EXTENSION) !== 'md') {
-                continue;
-            }
-
-            $filePath = $this->directory . '/' . $file;
-            $content = @file_get_contents($filePath);
-            if ($content && str_contains($content, "source_id: {$id}")) {
-                if (preg_match('/^index\.([a-z]{2}(?:-[a-z]{2})?)\.md$/', $file, $match)) {
-                    $locales[] = $match[1];
-                } elseif ($file === 'index.md') {
-                    $locales[] = config('locale.default_locale', 'en');
-                }
-            }
-        }
-
-        return $locales;
     }
 
     /**
@@ -208,18 +170,6 @@ class Content
             $hashes[$key] = sha1(is_array($value) ? json_encode($value) : (string)$value);
         }
         return $hashes;
-    }
-
-    /**
-     * Set the ___i18n_hashes from a hash map.
-     *
-     * @param array $hashes Map of field_name => hash.
-     * @return self For method chaining.
-     */
-    public function setI18nHashes(array $hashes): self
-    {
-        $this->set('___i18n_hashes', $hashes);
-        return $this;
     }
 
     /**
@@ -504,19 +454,16 @@ class Content
     /**
      * Render the '=== field' block format of the current field set.
      *
+     * Shared grammar: `renderBlockFields()` in core/helpers.php, the writer twin
+     * of `parseBlockFields()`. This method used to carry its own copy, which
+     * imploded every array — a structure field saved through `Page::save()` came
+     * out as `Array, Array` where the entry path stored JSON (QUALITY-25).
+     *
      * @return string File body without the final newline.
      */
     protected function renderFields(): string
     {
-        $output = '';
-        foreach ($this->fields as $key => $value) {
-            if (is_array($value)) {
-                $value = implode(', ', $value);
-            }
-            $output .= '=== ' . $key . "\n" . $value . "\n\n";
-        }
-
-        return $output;
+        return renderBlockFields($this->fields);
     }
 
     public function delete(): bool

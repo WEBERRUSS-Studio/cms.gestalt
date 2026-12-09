@@ -1,0 +1,280 @@
+<?php
+
+declare(strict_types=1);
+
+namespace gestalt;
+
+/**
+ * The hook-wiring seam of the extension layer, split out of
+ * `ExtensionManager` (QUALITY-08 split #5 — pure move, bodies verbatim).
+ *
+ * Scope: everything between an extension's manifest and the event bus — the
+ * lazy per-event loading of manifest hook files, the read-once cache that
+ * makes it idempotent, and the register/unregister pair the activation
+ * lifecycle calls. The manager keeps the public entry points
+ * (`dispatchEvent()`/`filterEvent()` — every event call site reads through
+ * them) and delegates to a wiring instance bound per call, the same shape as
+ * `stateStore()` since split #2.
+ *
+ * Hard-won shapes that live here and travel with the code:
+ *  - C34: a hook file is read at most once per process — require_once answers
+ *    bool(true) for a file already included, so the return value of the first
+ *    read is cached and reused; a hook file that declares a function dies with
+ *    a compile-time fatal if it runs twice, which catch (\Throwable) cannot
+ *    catch.
+ *  - C46: unregistering detaches every listener from the process-global
+ *    Events::$listeners AND releases the (extension, event) guard — a
+ *    deactivated extension must not keep serving hooks, and a deactivate +
+ *    activate round-trip in one request must run the NEW callback.
+ */
+class ExtensionHookWiring
+{
+    /**
+     * Manifest hook listeners already registered in this process, keyed
+     * "slug|event", so one event never carries the same extension's listener twice -
+     * whether it is reached through dispatchEvent() twice or through activate()
+     * (which registers every manifest hook eagerly) plus an event.
+     *
+     * @var array<string, true>
+     */
+    private static array $manifestHooksLoaded = [];
+
+    /**
+     * Manifest hook files already read in this process: real path => what the file
+     * returned. The value of a hook file IS its return value, so a file named by
+     * several events is read once and its callback is reused.
+     *
+     * C34, measured on the unpatched loader (core 18db008): with one file mapped to
+     * two events it ran twice per request; a hook loaded by activate() was
+     * registered twice, so that extension's filter ran twice per request; and a hook
+     * file that declares a function died with `Cannot redeclare` - a compile-time
+     * fatal that the loader's catch (\Throwable) cannot catch, so the request ended
+     * with exit 255 and no log line. require_once on its own is the wrong fix: it
+     * answers bool(true) for a file it already included, so the second event would
+     * silently get no listener (measured).
+     *
+     * @var array<string, mixed>
+     */
+    private static array $manifestHookFiles = [];
+
+    /** @var array<string, extension> The extensions to consider, bound per call. */
+    private array $extensions;
+
+    private ExtensionStateStore $stateStore;
+
+    public function __construct(array $extensions, ExtensionStateStore $stateStore)
+    {
+        $this->extensions = $extensions;
+        $this->stateStore = $stateStore;
+    }
+
+    /**
+     * Dispatch an event to activated extensions and return the listener results.
+     *
+     * The API endpoints are served directly by nginx/Apache, so unlike the
+     * frontend they never run loadActivated(). This is the lazy entry point
+     * they use: for the requested event it requires the manifest hook files of
+     * every activated extension (the bootstrap `index.php` stays unloaded — the
+     * extension author decided via extension.json which files belong to which event)
+     * and then dispatches through the normal Events dispatcher.
+     *
+     * Costs are bounded to the event actually requested: one settings read plus
+     * the hook files that declare a listener for it.
+     *
+     * @param string $event   Event name, e.g. HookNames::FILE_AFTER_UPLOAD.
+     * @param mixed  $data    Payload passed to the listeners.
+     * @return array<int, mixed> Listener results (same shape as Events::dispatch).
+     */
+    public function dispatchEvent(string $event, mixed $data = null): array
+    {
+        $this->loadManifestHooksForEvent($event);
+
+        return Events::dispatch($event, $data);
+    }
+
+    /**
+     * Apply filter listeners for a value, loading manifest hooks on demand.
+     *
+     * A throwing listener is logged and skipped: one broken extension must not
+     * take down the rendered output of the whole site.
+     *
+     * @param string $event Event name (a filter event, e.g. HookNames::CONTENT_MARKDOWN).
+     * @param mixed  $value Value to be filtered.
+     * @param mixed  $data  Optional context passed to the listeners.
+     * @return mixed The filtered value, or $value when no listener modified it.
+     */
+    public function filterEvent(string $event, mixed $value, mixed $data = null): mixed
+    {
+        $this->loadManifestHooksForEvent($event);
+
+        if (Events::getListeners($event) === []) {
+            return $value;
+        }
+
+        try {
+            // Chain, not first-non-null: several extensions may rewrite the
+            // same value (meta here, assets there) — skipping the rest of
+            // the chain after the first rewrite silently starves them.
+            return Events::filterChain($event, $value, $data);
+        } catch (\Throwable $e) {
+            Log::error('Extension filter failed, keeping unfiltered value', [
+                'event' => $event,
+                'error' => $e->getMessage(),
+            ]);
+
+            return $value;
+        }
+    }
+
+    /**
+     * Register extension hooks from manifest.
+     *
+     * Called by activate(): every hook file the manifest names is loaded and its
+     * callback registered. The shared loader keeps this idempotent against the
+     * lazy event path, which may reach the same file later in the same request.
+     *
+     * @param Extension $extension The extension to register hooks for.
+     * @return void
+     */
+    public function registerExtensionHooks(Extension $extension): void
+    {
+        foreach ($extension->hooks() as $event => $hookFile) {
+            if (is_string($hookFile) && $hookFile !== '') {
+                $this->requireHookFile($extension, (string) $event, $hookFile);
+            }
+        }
+    }
+
+    /**
+     * Unregister extension hooks.
+     *
+     * Detaches every listener requireHookFile() registered for this extension from
+     * the dispatcher, and releases the loader's (extension, event) guard. Only the
+     * Extension's own registry used to be cleared, so the listener stayed in the
+     * process-global Events::$listeners and a deactivated extension kept serving
+     * every hook of the current request - and the guard then blocked the new
+     * registration, so a deactivate + activate round-trip in one request ran the
+     * OLD callback (C46, see ExtensionHookUnregisterTest).
+     *
+     * A extension that registers listeners itself in its bootstrap is still its own
+     * business: only what the manager registered is detached here.
+     *
+     * @param Extension $extension The extension to unregister hooks for.
+     * @return void
+     */
+    public function unregisterExtensionHooks(Extension $extension): void
+    {
+        foreach ($extension->getAllHookListeners() as $event => $listeners) {
+            foreach ($listeners as $listener) {
+                Events::removeListener($event, $listener);
+            }
+            unset(self::$manifestHooksLoaded[$extension->slug() . '|' . $event]);
+        }
+
+        $extension->clearHookListeners();
+    }
+
+    /**
+     * Require the manifest hook files of activated extensions that listen to an
+     * event, once per process.
+     *
+     * @param string $event Event name.
+     * @return void
+     */
+    private function loadManifestHooksForEvent(string $event): void
+    {
+        $settings = $this->stateStore->readSettings();
+
+        foreach ($this->extensions as $slug => $extension) {
+            if (empty($settings[$slug]['activated'])) {
+                continue;
+            }
+
+            $hookFile = $extension->hooks()[$event] ?? null;
+            if (!is_string($hookFile) || $hookFile === '') {
+                continue;
+            }
+
+            $this->requireHookFile($extension, $event, $hookFile);
+        }
+    }
+
+    /**
+     * Load a single hook file and register its callback with the event system.
+     *
+     * Idempotent per (extension, event), and the file itself is read at most once per
+     * process - see self::$manifestHookFiles for the measurement that made this
+     * necessary. Both entry points (the lazy event path and activate()) go through
+     * here, so neither can load a hook file behind the other's back.
+     *
+     * @param Extension $extension   Extension owning the hook file.
+     * @param string $event    Event name from the manifest.
+     * @param string $hookFile Path relative to the extension directory.
+     * @return void
+     */
+    private function requireHookFile(Extension $extension, string $event, string $hookFile): void
+    {
+        $key = $extension->slug() . '|' . $event;
+        if (isset(self::$manifestHooksLoaded[$key])) {
+            return;
+        }
+        self::$manifestHooksLoaded[$key] = true;
+
+        $fullPath = $extension->path() . DIRECTORY_SEPARATOR . $hookFile;
+
+        if (!is_file($fullPath)) {
+            Log::warning('Extension hook file not found', [
+                'extension' => $extension->slug(),
+                'event' => $event,
+                'file' => $fullPath,
+            ]);
+            return;
+        }
+
+        try {
+            $callback = self::loadHookFile($fullPath);
+        } catch (\Throwable $e) {
+            Log::error('Failed to load extension hook', [
+                'extension' => $extension->slug(),
+                'event' => $event,
+                'error' => $e->getMessage(),
+            ]);
+            return;
+        }
+
+        if (!is_callable($callback)) {
+            Log::warning('Extension hook does not return a callable', [
+                'extension' => $extension->slug(),
+                'event' => $event,
+                'file' => $fullPath,
+            ]);
+            return;
+        }
+
+        Events::on($event, $callback);
+        $extension->registerHookListener($event, $callback, $hookFile);
+    }
+
+    /**
+     * Read a manifest hook file at most once per process and keep what it returned.
+     *
+     * require_once answers bool(true) for a file that was already included, so the
+     * return value of the first read is cached and reused (C34).
+     *
+     * @param string $fullPath Absolute path of the hook file.
+     * @return mixed The value the file returned on its first read.
+     */
+    private static function loadHookFile(string $fullPath): mixed
+    {
+        $fileKey = realpath($fullPath) ?: $fullPath;
+
+        if (array_key_exists($fileKey, self::$manifestHookFiles)) {
+            return self::$manifestHookFiles[$fileKey];
+        }
+
+        $callback = require_once $fullPath;
+        self::$manifestHookFiles[$fileKey] = $callback;
+
+        return $callback;
+    }
+}

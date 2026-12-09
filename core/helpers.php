@@ -446,6 +446,59 @@ if (!function_exists('parseBlockFields')) {
     }
 }
 
+if (!function_exists('encodeBlockFieldValue')) {
+    /**
+     * One field value as the block format stores it.
+     *
+     * Nested data (an array holding arrays or objects) becomes JSON, which is
+     * what `Entry::toArray()` decodes back on read; a flat list of scalars stays
+     * the comma-separated list the panel and the plain form fields produce. The
+     * rule used to live in `Entry::encodeFieldValue()` while `Content` imploded
+     * every array — see QUALITY-25 and `BlockFieldWriterTest`.
+     *
+     * @param mixed $value The field value.
+     * @return string The value as it is written between the `===` markers.
+     */
+    function encodeBlockFieldValue(mixed $value): string
+    {
+        if (!is_array($value)) {
+            return (string) $value;
+        }
+
+        foreach ($value as $item) {
+            if (is_array($item) || is_object($item)) {
+                return json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            }
+        }
+
+        return implode(', ', array_map(static fn($v) => is_scalar($v) ? (string) $v : '', $value));
+    }
+}
+
+if (!function_exists('renderBlockFields')) {
+    /**
+     * Write a field array in the '=== field' block format that parseBlockFields()
+     * reads back.
+     *
+     * The writer half of the grammar `parseBlockFields()` already unified. It had
+     * two copies — `Entry::renderFields()` and `Content::renderFields()` — which
+     * disagreed about arrays, and only the JSON half round-trips (QUALITY-25).
+     * Both classes call this now; neither may keep an inline rule.
+     *
+     * @param array<string,mixed> $fields Field name => value.
+     * @return string The block format, without the final newline.
+     */
+    function renderBlockFields(array $fields): string
+    {
+        $output = '';
+        foreach ($fields as $key => $value) {
+            $output .= '=== ' . $key . "\n" . encodeBlockFieldValue($value) . "\n\n";
+        }
+
+        return $output;
+    }
+}
+
 if (!function_exists('withContentWriteLock')) {
     /**
      * Run $mutator while holding the one write lock of a content file.

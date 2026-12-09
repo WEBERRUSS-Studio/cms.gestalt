@@ -1,6 +1,6 @@
 # cms.gestalt
 
-**Lean core. Agentic extension.**
+**Decoupled core. Agentic extension.**
 
 cms.gestalt is a content management system without a database. Content is plain
 Markdown and YAML, the engine is plain PHP, and the path from URL to rendered
@@ -8,10 +8,11 @@ page is short enough to read in one sitting. It is a deliberate answer to the
 complexity of modern content management: fewer moving parts, no framework to
 outlive, no schema to migrate, no abstraction layer between you and your data.
 
-The core stays small on purpose. Everything that grows does so in two layers
-above it — **Modules** and **Extensions** — so the foundation can stay stable
-while the system is extended, by hand or by an agent, against standards the
-repository itself carries.
+The core stays decoupled on purpose — it knows no module, and
+`tests/core/CoreBoundaryTest.php` is what keeps that true. Everything that grows
+does so in two layers above it — **Modules** and **Extensions** — so the
+foundation can stay stable while the system is extended, by hand or by an agent,
+against standards the repository itself carries.
 
 ## What it is for
 
@@ -65,7 +66,7 @@ of both package layers, and names no package. `modules/` holds the feature domai
 (`content`, `shop`); `extensions/` holds the hook behaviour (`hello-world`, `img-alt`,
 `password`), installed by ZIP upload, attached through hooks, inert while deactivated.
 The separation is enforced by a test (`tests/core/CoreBoundaryTest.php`), not by
-prose; what is still open is tracked in [roadmap.md](roadmap.md).
+prose; what is still open is named in the Roadmap section below.
 
 ## How it is developed
 
@@ -87,7 +88,7 @@ AI agents, and the method is part of the product:
   with the session.
 - **Guides per role.** [`docs/`](docs/) carries a user guide, a designer guide
   and a developer guide, each written for someone who has never seen this
-  codebase; [roadmap.md](roadmap.md) tracks the architecture program. Where a
+  codebase. Where a
   guide and the code disagree, the code wins and the guide is a bug.
 
 ## Capabilities
@@ -184,8 +185,8 @@ Deliberately short — a capability earns a place by serving the shape above. Th
 three layers described in the architecture section are **built**: the `modules/`
 domains and the `extensions/` layer exist, and their separation is enforced by a
 test rather than by prose. What is actually open — including whether to add a
-static analyser, and the remaining Core content knowledge — is in
-[roadmap.md](roadmap.md). **MCP** (Model Context Protocol) as a companion to the
+static analyser, and the remaining Core content knowledge — is named here.
+**MCP** (Model Context Protocol) as a companion to the
 REST API is an aspiration that has not been started and needs a decision record
 before it is built, because it widens the API surface the security rules bound
 to session, CSRF and tokens. Notable changes are recorded in

@@ -1,15 +1,15 @@
 # Designer Guide
 
 For designers who define what a site looks like and what can be edited. You do
-not need to write PHP, but you do decide the two things a CMS is made of: the
+not need to know PHP, but you do decide the two things a CMS is made of: the
 values a screen uses, and the fields an editor gets.
 
-Current as of main `dae05978`, 2026-12-07. The workflow rules quoted here are
-the project's own: `.agents/rules/css.md` and decision
+Current as of main `59ea1bfb`, 2026-12-09. The workflow rules quoted here are
+the project's own: `.agents/rules/css.md` and Decision
 [0012](../.agents/decisions/0012-spacing-ladder-variables-and-optical-corrections.md);
 the design-to-code procedure is the skill
 [`.agents/skills/penpot-to-gestalt/SKILL.md`](../.agents/skills/penpot-to-gestalt/SKILL.md),
-and the structure decisions are
+and the structure decisions are the skill
 [`.agents/skills/gestalt-template/SKILL.md`](../.agents/skills/gestalt-template/SKILL.md).
 
 ## Design in Penpot
@@ -22,11 +22,11 @@ should say 24 px, not whether 26 will pass.
 
 ## Spacing and sizing
 
-Spacing, margins, padding and radii follow the ladder defined by decision 0012:
+Spacing, margins, padding and radii follow the ladder defined by Decision 0012:
 
-`4 · 6 · 8 · 12 · 16 · 20 · 24 · 32 …`
+`4 · 6 · 8 · 12 · 16 · 20 · 24 · 32 · 40 · 48 …`
 
-Two rules that come with it:
+Two rules come with it:
 
 1. **Values are tokens, not literals.** In the board use the token; in the code
    the token becomes a named variable. A raw number in CSS that duplicates a
@@ -60,9 +60,9 @@ is applied in CSS. This is a known limitation, not an oversight.
    geometry proof of the specific measurements when a pixel diff cannot be
    fair (text rendering, sub-pixel edges). Below that, the work is not done.
 
-What this buys you: a "close enough" implementation stops being possible. If the
-diff is red, the diff heatmap says where, and the exact value is measurable on
-both sides.
+What this buys you: a "close enough" implementation stops being possible. If
+the diff is red, the diff heatmap says where, and the exact value is measurable
+on both sides.
 
 ## Blueprints: what an editor can enter
 
@@ -71,7 +71,10 @@ the fields, their labels, defaults and validation. A designer decides this form
 as deliberately as the layout, because the form is what makes the design
 refillable by someone else.
 
-Field types available in Core (from `core/entries/field-registry.php`):
+The field-type registry is Core mechanics
+(`core/entries/field-registry.php`); the bundled types ship with the content
+module and register themselves into it
+(`modules/content/src/entries/field-types.php`):
 
 `text` · `textarea` · `number` · `email` · `url` · `date` · `time` · `checkbox`
 · `select` · `multiselect` · `tags` · `file` · `image` · `tel` · `structure` ·
