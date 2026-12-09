@@ -55,6 +55,6 @@ describe('block picker modal accessibility', () => {
     expect(handlers).toContain(':not([hidden])');
     expect(handlers).toContain('e.shiftKey && document.activeElement === first');
     expect(handlers).toContain('!e.shiftKey && document.activeElement === last');
-    expect(handlers).toContain('window._blockPickerOpener.focus()');
+    expect(handlers).toContain('if (opener?.isConnected) opener.focus();');
   });
 });
