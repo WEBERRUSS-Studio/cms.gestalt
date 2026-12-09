@@ -1,6 +1,6 @@
 # ARCH-09: The boundary test sees `api/`
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 In progress (branch `refactor/arch-09-boundary-sees-api`, PR → `main`)
+> **Priority:** 🟠 P1 | **Status:** ✅ Merged (PR #89)
 > **Created:** 2026-12-08 | **Evidence base:** measured 2026-12-08 on `main` (`d17aaa00`,
 > re-verified at `3b7c733e` — docs-only in between)
 > **Source:** `.agents/notes/architecture-revision-plan.md` § 5 (Iteration 1), § 6, § 10;

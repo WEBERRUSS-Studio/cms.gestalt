@@ -1,6 +1,6 @@
 # ARCH-08: Frontend error-handling parity (`\Throwable`)
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 In progress (branch `fix/arch-08-frontend-throwable`, PR → `main`)
+> **Priority:** 🟡 P2 | **Status:** ✅ Merged (PR #80)
 > **Created:** 2026-12-08 | **Evidence base:** measured 2026-12-08 on `main` (`d17aaa00`,
 > re-verified at `3b7c733e` — docs-only in between)
 > **Source:** `.agents/audits/2026-12-08-architecture-codebase-assessment.md` F6 / recommendation
@@ -32,9 +32,15 @@ register a shutdown handler, matching the API bootstrap"); no board row existed 
 
 ## Definition of Done
 
-- [ ] No `\Error`/`TypeError` path can produce a half-sent response on the frontend route.
-- [ ] The handler set is one implementation — no copy between `index.php` and `api/bootstrap.php`.
-- [ ] E2E suite unmodified and green; no behaviour change on the happy path.
+- [x] No `\Error`/`TypeError` path can produce a half-sent response on the frontend route.
+      — `index.php:169` catches `\Throwable` (PR #80), the comment naming what used to escape.
+- [x] The handler set is one implementation — no copy between `index.php` and `api/bootstrap.php`.
+      — one set in `core/log/error-handlers.php` (`set_error_handler`, `set_exception_handler`,
+      `register_shutdown_function` at `:39-41`), installed by both entry points; the pairing is
+      pinned by `tests/core/FrontendThrowableParityTest.php`.
+- [x] E2E suite unmodified and green; no behaviour change on the happy path.
+      — run 5293 on that head (`1ba71195`) is green on all four jobs, and the E2E job stayed
+      green on every head of the 2026-12-09 queue that carried it.
 
 ## Notes
 

@@ -1,6 +1,6 @@
 # ARCH-10: Coverage scope covers the layers
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 In progress (branch `chore/arch-10-coverage-scope`, PR → `main`)
+> **Priority:** 🟠 P1 | **Status:** ✅ Merged (PR #79)
 > **Created:** 2026-12-08 | **Evidence base:** measured 2026-12-08 on `main` (`d17aaa00`,
 > re-verified at `3b7c733e` — docs-only in between)
 > **Source:** `.agents/notes/architecture-revision-plan.md` § 5 (Iteration 0), § 6
@@ -33,9 +33,18 @@ and coverage is deliberately not collected (`.gitea/workflows/ci.yml:98`).
 
 ## Definition of Done
 
-- [ ] The coverage report includes the layers that carry the migrated domain, as decided.
-- [ ] A `core/`-only number is no longer reported as project coverage.
-- [ ] Both CI files carry the same scope — drift fails the QUALITY-06 gate once it lands.
+- [x] The coverage report includes the layers that carry the migrated domain, as decided.
+      — `phpunit.xml.dist` `<source>` includes `core/`, `modules/`, `extensions/`; the three
+      unreasoned `<exclude>` entries are gone; `api/` stays out by the named decision. Verified
+      on `main` @ `02a01661` (PR #79), and `tests/core/CoverageScopeTest.php` refuses drift both ways.
+- [x] A `core/`-only number is no longer reported as project coverage.
+      — CI evidence, not intent: the `PHPUnit Coverage` job on the PR head produced and
+      uploaded the `phpunit-coverage` artifact (run 5327, job 25508, `coverage/clover.xml` +
+      `coverage/html`) with the widened scope in force.
+- [x] Both CI files carry the same scope — drift fails the QUALITY-06 gate once it lands.
+      — QUALITY-06 landed first (PR #81): `tests/core/CIWorkflowParityTest.php` compares
+      `.gitea/workflows/ci.yml` and `.github/workflows/ci.yml` and fails on drift, so the
+      scope cannot differ between the two files.
 
 ## Notes
 

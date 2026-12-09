@@ -1,6 +1,6 @@
 # ARCH-05: Decide module identity — physical-only isolation or per-module namespaces
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 In progress (branch `docs/arch-05-module-identity`, PR → `main`; closes with the merge — Decision 0040)
+> **Priority:** 🟡 P2 | **Status:** ✅ Merged (PR #92)
 > **Created:** 2026-12-08 | **Evidence base:** measured 2026-12-08 on `main` @ `d17aaa00`
 > **Source:** `.agents/notes/architecture-iteration-plan.md` § 4, Iteration 5
 > **Related:** [QUALITY-17](QUALITY-17-module-class-ownership.md) (collision refusal, merged), Decision 0031 § 2

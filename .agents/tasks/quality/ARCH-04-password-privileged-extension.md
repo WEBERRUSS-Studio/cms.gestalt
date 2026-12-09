@@ -1,6 +1,6 @@
 # ARCH-04: Treat the password gate as a privileged extension
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 In progress (branch `feat/arch-04-privileged-password-gate`, PR → `main`)
+> **Priority:** 🟠 P1 | **Status:** ✅ Merged — head already an ancestor of `main` (PR #90 closed as contained)
 > **Created:** 2026-12-08 | **Evidence base:** measured 2026-12-08 on `main` @ `d17aaa00`
 > **Source:** `.agents/notes/architecture-iteration-plan.md` § 4, Iteration 4
 > **Related:** [QUALITY-10](QUALITY-10-extension-trust-model.md)

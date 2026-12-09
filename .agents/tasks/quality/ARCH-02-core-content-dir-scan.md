@@ -1,6 +1,6 @@
 # ARCH-02: Core stops scanning the content directory
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 In progress (branch `refactor/arch-02-core-stops-content-scan`, PR → `main`)
+> **Priority:** 🟠 P1 | **Status:** ✅ Merged (PR #87)
 > **Created:** 2026-12-08 | **Evidence base:** measured 2026-12-08 on `main` @ `d17aaa00`
 > **Source:** `.agents/notes/architecture-iteration-plan.md` § 4, Iteration 1; Decision 0031 § 2
 > **Related:** [PILLAR-08](../pillars/PILLAR-08-wiring-decoupling.md) (the contract this extends)

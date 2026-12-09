@@ -1,6 +1,6 @@
 # ARCH-07: Modules can register their own hook names
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 In progress (branch `refactor/arch-07-module-hook-names`, PR → `main`)
+> **Priority:** 🟡 P2 | **Status:** ✅ Merged (PR #88)
 > **Created:** 2026-12-08 | **Evidence base:** measured 2026-12-08 on `main` (`d17aaa00`,
 > re-verified at `3b7c733e` — docs-only in between)
 > **Source:** `.agents/notes/architecture-revision-plan.md` § 5 (Iteration 1), § 6; Decision
