@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace gestalt;
 
+use gestalt\utils\YamlParser;
+
 /**
  * gestalt - Field Group Registry
  *

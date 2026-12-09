@@ -412,7 +412,7 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
      * Get the entry date.
      *
      * @param string|null $format Optional date format string (PHP date format).
-     * @return string|DateTime Formatted date string or DateTime object.
+     * @return string|\DateTime Formatted date string or DateTime object.
      */
     public function date(?string $format = null): string|\DateTime
     {

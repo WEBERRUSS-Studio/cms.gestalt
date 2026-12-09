@@ -1,0 +1,373 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Call to function is_array\(\) with array\<string, mixed\> will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: core/application.php
+
+		-
+			message: '#^Parameter \#1 \$callback of function spl_autoload_register expects \(callable\(string\)\: void\)\|null, array\{''gestalt\\\\Autoloader'', ''load''\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: core/autoloader.php
+
+		-
+			message: '#^Call to function is_array\(\) with object will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 1
+			path: core/cache/cache.php
+
+		-
+			message: '#^Call to function is_scalar\(\) with object will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 1
+			path: core/cache/cache.php
+
+		-
+			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: core/entries/field-group-registry.php
+
+		-
+			message: '#^Call to function is_string\(\) with string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: core/extensions/extension-hook-wiring.php
+
+		-
+			message: '#^Offset mixed on non\-empty\-array\<string, array\<string, mixed\>\> on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: core/extensions/extension-manager.php
+
+		-
+			message: '#^Offset 0 on non\-empty\-list\<int\> on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: core/extensions/extension.php
+
+		-
+			message: '#^Offset 0 on non\-empty\-list\<int\> on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: core/extensions/manifest-validator.php
+
+		-
+			message: '#^Negated boolean expression is always true\.$#'
+			identifier: booleanNot.alwaysTrue
+			count: 1
+			path: core/files/file.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<string\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: core/helpers.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between lowercase\-string&non\-empty\-string and '''' will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: core/helpers.php
+
+		-
+			message: '#^Static property gestalt\\Translator\:\:\$strings \(array\|null\) is never assigned null so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: core/i18n/translator.php
+
+		-
+			message: '#^Comparison operation "\>" between int\<1, max\> and 0 is always true\.$#'
+			identifier: greater.alwaysTrue
+			count: 1
+			path: core/request.php
+
+		-
+			message: '#^Method gestalt\\ResponseType\:\:fromString\(\) has InvalidArgumentException in PHPDoc @throws tag but it''s not thrown\.$#'
+			identifier: throws.unusedType
+			count: 1
+			path: core/response/response-type.php
+
+		-
+			message: '#^Expression on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.expr
+			count: 1
+			path: core/router.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type gestalt\\ContentProvider\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 5
+			path: core/router.php
+
+		-
+			message: '#^Call to function is_array\(\) with array\<string, mixed\> will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 2
+			path: core/security/api-token-manager.php
+
+		-
+			message: '#^Negated boolean expression is always false\.$#'
+			identifier: booleanNot.alwaysFalse
+			count: 1
+			path: core/security/auth.php
+
+		-
+			message: '#^Right side of && is always true\.$#'
+			identifier: booleanAnd.rightAlwaysTrue
+			count: 1
+			path: core/security/auth.php
+
+		-
+			message: '#^Expression on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.expr
+			count: 1
+			path: core/security/sanitizer.php
+
+		-
+			message: '#^Call to function is_numeric\(\) with float\|int\|numeric\-string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 2
+			path: core/security/validator.php
+
+		-
+			message: '#^Call to function is_string\(\) with '''' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: core/security/validator.php
+
+		-
+			message: '#^Offset ''content'' on non\-empty\-array on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: core/template/renderer.php
+
+		-
+			message: '#^Variable \$http_response_header on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: core/update/platform-client.php
+
+		-
+			message: '#^Offset ''channel'' on array\{success\: bool, current_version\: string, latest_version\: string\|null, update_available\: bool, channel\: string, release_id\: string\|null, artifact_id\: string\|null, filename\: string\|null, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: core/update/update-checker.php
+
+		-
+			message: '#^Offset ''update_available'' on array\{success\: bool, current_version\: string, latest_version\: string\|null, update_available\: bool, channel\: string, release_id\: string\|null, artifact_id\: string\|null, filename\: string\|null, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 4
+			path: core/update/update-checker.php
+
+		-
+			message: '#^Offset ''update_available'' on array\{success\: bool, current_version\: string, latest_version\: string\|null, update_available\: bool, channel\: string, release_id\: string\|null, artifact_id\: string\|null, filename\: string\|null, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: core/update/updater.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between int\<1, max\> and 0 will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: core/update/updater.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: core/utils/arr.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between array\<int\<0, max\>, string\> and false will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: core/utils/backup-cleanup.php
+
+		-
+			message: '#^Method gestalt\\PathValidator\:\:roots\(\) should return array\<int, string\> but returns array\<string, string\>\.$#'
+			identifier: return.type
+			count: 1
+			path: core/utils/path-validator.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between '''' and '''' will always evaluate to false\.$#'
+			identifier: notIdentical.alwaysFalse
+			count: 1
+			path: core/utils/str.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between array\{\} and array\{\} will always evaluate to false\.$#'
+			identifier: notIdentical.alwaysFalse
+			count: 2
+			path: core/utils/str.php
+
+		-
+			message: '#^Offset 0 on non\-empty\-list\<int\> on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: core/utils/version-comparator.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between non\-falsy\-string and ''0'' will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: extensions/password/settings.php
+
+		-
+			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/content/src/content/content.php
+
+		-
+			message: '#^Method gestalt\\Content\:\:fieldsOnDisk\(\) should return array\<array\<string, string\>\> but returns array\<string, string\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/content/src/content/content.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: modules/content/src/content/content.php
+
+		-
+			message: '#^Class gestalt\\Blueprint referenced with incorrect case\: gestalt\\blueprint\.$#'
+			identifier: class.nameCase
+			count: 1
+			path: modules/content/src/entries/blueprint.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 2
+			path: modules/content/src/entries/blueprint.php
+
+		-
+			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: modules/content/src/entries/collection.php
+
+		-
+			message: '#^Expression on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.expr
+			count: 1
+			path: modules/content/src/entries/entry.php
+
+		-
+			message: '#^Method gestalt\\Entry\:\:fieldsOnDisk\(\) should return array\<array\<string, string\>\> but returns array\<string, string\>\.$#'
+			identifier: return.type
+			count: 1
+			path: modules/content/src/entries/entry.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between lowercase\-string&non\-empty\-string and '''' will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 2
+			path: modules/content/src/entries/entry.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between mixed and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: modules/content/src/entries/entry.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between mixed~\(''''\|null\) and '''' will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: modules/content/src/entries/entry.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between non\-empty\-string and false will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: modules/content/src/entries/entry.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between string and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 2
+			path: modules/content/src/entries/entry.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and null will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: modules/content/src/entries/entry.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: modules/content/src/entries/entry.php
+
+		-
+			message: '#^Method gestalt\\QueryParser\:\:parseFilter\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: modules/content/src/entries/query-parser.php
+
+		-
+			message: '#^Static method gestalt\\QueryParser\:\:findAndExtractValue\(\) is unused\.$#'
+			identifier: method.unused
+			count: 1
+			path: modules/content/src/entries/query-parser.php
+
+		-
+			message: '#^Instanceof between gestalt\\Collection and gestalt\\Collection will always evaluate to true\.$#'
+			identifier: instanceof.alwaysTrue
+			count: 2
+			path: modules/content/src/entries/search-results.php
+
+		-
+			message: '#^Instanceof between gestalt\\Entry and gestalt\\Entry will always evaluate to true\.$#'
+			identifier: instanceof.alwaysTrue
+			count: 1
+			path: modules/content/src/entries/search-results.php
+
+		-
+			message: '#^Offset ''collection'' on array\{entry\: gestalt\\Entry, score\: float, collection\: gestalt\\Collection\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: modules/content/src/entries/search-results.php
+
+		-
+			message: '#^Offset ''entry'' on array\{entry\: gestalt\\Entry, score\: float, collection\: gestalt\\Collection\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: modules/content/src/entries/search-results.php
+
+		-
+			message: '#^Offset ''score'' on array\{entry\: gestalt\\Entry, score\: float, collection\: gestalt\\Collection\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 3
+			path: modules/content/src/entries/search-results.php
+
+		-
+			message: '#^Instanceof between gestalt\\Entry and gestalt\\Entry will always evaluate to true\.$#'
+			identifier: instanceof.alwaysTrue
+			count: 1
+			path: modules/content/src/entries/search.php
+
+		-
+			message: '#^PHPDoc tag @param for parameter \$collections with type array\<int, gestalt\\Collection\>\|null is not subtype of native type array\.$#'
+			identifier: parameter.phpDocType
+			count: 1
+			path: modules/content/src/entries/search.php
+
+		-
+			message: '#^Parameter \#2 \$callback of function usort expects callable\(array\{entry\: gestalt\\Entry, score\: float, collection\: gestalt\\Collection\}, array\{entry\: gestalt\\Entry, score\: float, collection\: gestalt\\Collection\}\)\: int, Closure\(mixed, mixed\)\: float given\.$#'
+			identifier: argument.type
+			count: 1
+			path: modules/content/src/entries/search.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: modules/content/src/pages/page.php

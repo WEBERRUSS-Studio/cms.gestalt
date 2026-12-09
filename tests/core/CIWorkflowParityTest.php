@@ -52,6 +52,7 @@ final class CIWorkflowParityTest extends TestCase
         ['phpunit-coverage', '', 'runs-on: [ci-php]', 'runs-on: ubuntu-latest', 'self-hosted ci-php runner vs GitHub-hosted runner'],
         ['jest', '', 'runs-on: [ci-php]', 'runs-on: ubuntu-latest', 'self-hosted ci-php runner vs GitHub-hosted runner'],
         ['e2e', '', 'runs-on: [ci-php]', 'runs-on: ubuntu-latest', 'self-hosted ci-php runner vs GitHub-hosted runner'],
+        ['phpstan', '', 'runs-on: [ci-php]', 'runs-on: ubuntu-latest', 'self-hosted ci-php runner vs GitHub-hosted runner'],
         ['phpunit', '', 'name: PHPUnit (PHP 8.4)', 'name: PHPUnit (PHP ${{ matrix.php }})', 'mirror runs a 8.2/8.4 matrix, the forge runs its single 8.4 runner'],
 
         // Host-only setup steps (rendered whole: if/uses/with/run order).
@@ -68,6 +69,13 @@ final class CIWorkflowParityTest extends TestCase
         ['e2e', 'Set up Node', null, 'uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a with: node-version: \'20\' cache: npm', 'GitHub runners need Node'],
         ['e2e', 'Set up PHP', null, 'uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 with: php-version: \'8.4\' extensions: mbstring, dom, simplexml, json, curl', 'the E2E instance needs a PHP CLI; the ci-php image ships it'],
         ['e2e', 'Upload the trace and the report on failure', null, 'if: failure() uses: actions/upload-artifact@50769540e7f4bd5e21e526ee35c689e35e0d6874 with: name: playwright-e2e-failure path: tests/e2e/.e2e-artifacts/ tests/.e2e/playwright-report/ retention-days: 7', 'GitHub keeps failed-run traces as artifacts; the forge reads job logs directly'],
+        // ARCH-01's job: the mirror installs from the lock file (it has
+        // egress), the forge restores the baked vendor. The Run PHPStan step
+        // itself is identical on both sides — the probe is host-agnostic —
+        // so it needs no delta.
+        ['phpstan', 'Set up PHP', null, 'uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 with: php-version: \'8.4\' extensions: mbstring, dom, simplexml, json, curl tools: composer:v2', 'GitHub runners need a PHP install; the ci-php image ships it'],
+        ['phpstan', 'Install dependencies', null, 'run: composer install --no-interaction --prefer-dist --no-progress', 'GitHub runners install from the lock file'],
+        ['phpstan', 'Restore vendor cache', 'run: cp -a /opt/cms-vendor ./vendor', null, 'baked vendor of the ci-php image'],
     ];
 
     public function testBothWorkflowFilesExistWithTheSameJobsInOrder(): void
@@ -76,7 +84,7 @@ final class CIWorkflowParityTest extends TestCase
         $mirror = $this->parse(self::MIRROR);
 
         $this->assertSame(array_keys($canonical), array_keys($mirror), 'the two CI files must gate the same jobs in the same order');
-        $this->assertSame(['phpunit', 'phpunit-coverage', 'jest', 'e2e'], array_keys($canonical));
+        $this->assertSame(['phpunit', 'phpunit-coverage', 'phpstan', 'jest', 'e2e'], array_keys($canonical));
 
         foreach ($canonical as $job => $data) {
             $this->assertSame($data['needs'], $mirror[$job]['needs'], "job '$job': needs must match");
@@ -149,7 +157,7 @@ final class CIWorkflowParityTest extends TestCase
         foreach ([self::CANONICAL => 'canonical', self::MIRROR => 'mirror'] as $file => $label) {
             $uses = $this->extractUses((string) file_get_contents($file));
             $checkouts = array_values(array_filter($uses, static fn (string $u): bool => str_starts_with($u, 'actions/checkout@')));
-            $this->assertCount(4, $checkouts, "$label: every one of the four jobs must pin actions/checkout");
+            $this->assertCount(5, $checkouts, "$label: every one of the five jobs must pin actions/checkout");
             $this->assertCount(1, array_unique($checkouts), "$label: all checkout pins must be one and the same SHA");
         }
 
