@@ -1,6 +1,6 @@
 # ARCH-05: Decide module identity — physical-only isolation or per-module namespaces
 
-> **Priority:** 🟡 P2 | **Status:** 🔴 Open
+> **Priority:** 🟡 P2 | **Status:** 🟡 In progress (branch `docs/arch-05-module-identity`, PR → `main`; closes with the merge — Decision 0040)
 > **Created:** 2026-12-08 | **Evidence base:** measured 2026-12-08 on `main` @ `d17aaa00`
 > **Source:** `.agents/notes/architecture-iteration-plan.md` § 4, Iteration 5
 > **Related:** [QUALITY-17](QUALITY-17-module-class-ownership.md) (collision refusal, merged), Decision 0031 § 2
@@ -37,22 +37,40 @@ conventions coexist until the list is empty.
 
 ## Subtasks
 
-- [ ] 1. Write the decision record (numbered when accepted; do not reserve a number in advance).
+- [x] 1. Write the decision record (numbered when accepted; do not reserve a number in advance).
       State the rejected alternatives with the measured cost, not a preference.
-- [ ] 2. If A: add one sentence to `rules/core-separation.md` that the boundary is
+      — Decision [0040](../../decisions/0040-module-identity-is-physical-not-namespaced.md):
+      **option A**, B's cost measured (21 classes, the alias-seam references of Decision
+      0038, the `content-provider` FQCN, the autoloader map, the boundary test, a
+      ~2 070-test suite), C rejected as two conventions with no expiry.
+- [x] 2. If A: add one sentence to `rules/core-separation.md` that the boundary is
       test-enforced by design, and link it from the module docs. Nothing else changes.
-- [ ] 3. If B or C: open the migration row separately (autoloader, alias map, boundary test,
+      — Sentence in § "The layer systems' code is core"; linked from
+      `docs/developer-guide.md` § How a module is discovered (the discovery-rule text
+      place). Nothing else changed.
+- [x] 3. If B or C: open the migration row separately (autoloader, alias map, boundary test,
       `module.json` `content-provider` FQCN, shipped-package compatibility).
-- [ ] 4. Either way, pin the rule for **new** module classes in the naming rule so the next
+      — Not applicable (A); the successor-record path is named in 0040's consequences so
+      the migration is not forgotten without pre-creating a row for a choice not taken.
+- [x] 4. Either way, pin the rule for **new** module classes in the naming rule so the next
       module does not extend the ambiguity by accident.
+      — `rules/naming-and-structure.md`: module classes live in `gestalt\`, identity is
+      directory + registry refusal, no private per-module namespaces; extensions' vendor
+      namespaces (`PasswordGate`) named as the deliberate other kind.
 
 ## Definition of Done
 
-- [ ] A numbered decision record exists.
-- [ ] `rules/core-separation.md` and `site/config.example.php`-adjacent docs do not contradict it.
-- [ ] The autoloader's discovery rule is stated in one place (not two), and the collision rule
-      from QUALITY-17 still holds.
-- [ ] No code moves in the decision PR itself.
+- [x] A numbered decision record exists. — 0040.
+- [x] `rules/core-separation.md` and the `site/config.example.php`-adjacent docs do not contradict it.
+      — Checked: the guide's discovery section and the example config describe physical
+      discovery only; no namespace language to contradict.
+- [x] The autoloader's discovery rule is stated in one place (not two), and the collision
+      rule from QUALITY-17 still holds.
+      — The RULE text is the developer guide section; the autoloader comment states
+      implementation facts and points at the same mechanism. QUALITY-17 untouched
+      (zero code moves), `ModuleRegistryTest` still pins it.
+- [x] No code moves in the decision PR itself. — Records and docs only.
+
 
 ## Notes
 
