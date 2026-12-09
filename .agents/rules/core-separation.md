@@ -19,10 +19,13 @@ Three pillars (Decision [0031](../decisions/0031-name-the-layers-core-modules-ex
 
 - New features: **only** new files under `modules/` or `extensions/`.
 - A core change a feature forces is its own core PR (usually: a hook is missing) — never inside the feature commit.
+- **This section decides feature placement, not who may work elsewhere.** `core/`, `api/`, `panel/` and `site/` are surfaces agents work in as their own gated task PRs — the six surfaces and the route for each are stated once in `AGENTS.md` § "The surfaces an agent works in" (ARCH-06). What stays forbidden is the silent version: a feature reaching outside its layer, or any surface touched inside an unrelated feature commit.
 - The rules are only satisfied once they are tested (PILLAR-05: `CoreBoundaryTest` makes them executable; rule files are advisory, the test is the boundary).
 
 ## The layer systems' code is core
 
 The runtime of modules and extensions (`core/modules/`, `core/extensions/`) is core: it knows the *shape* of a package (manifest, validator, discovery), never a concrete slug. Installation of both package kinds: one ZIP path, one panel screen, the kind decided by the manifest (`module.json` vs `extension.json`); an update never deletes an installation's own package. No marketplace — the machinery was deleted, not deactivated (Decision [0006](../decisions/0006-no-plugin-marketplace.md), changed by [0031](../decisions/0031-name-the-layers-core-modules-extensions.md)).
+
+Module identity is **physical by design**: directory + manifest + registry-time class-name refusal (QUALITY-17), with `CoreBoundaryTest` as the reference rule — the module namespace stays `gestalt\`, identical to Core, because the boundary is a test that already refuses what a namespace would not (Decision [0040](../decisions/0040-module-identity-is-physical-not-namespaced.md)).
 
 **Formerly:** `.pi/rules/50-core-separation.md` — **changed:** the three-pillar vocabulary, the core test, the content-bundle rule, the agent boundary (Decision 0031, 2026-12-04).

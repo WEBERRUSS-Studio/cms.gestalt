@@ -41,12 +41,12 @@ core/extensions/extension-installer.php::processInstallation 111
 core/extensions/extension-manager.php::activate 99
 core/extensions/extension-manager.php::deactivate 52
 core/extensions/manifest-validator.php::validateBaseFields 93
-core/extensions/manifest-validator.php::validateExtensionManifest 152
+core/extensions/manifest-validator.php::validateExtensionManifest 104
 core/extensions/manifest-validator.php::validateUpdateManifest 58
 core/files/file.php::generateThumbnail 116
 core/modules/module-registry.php::tryModule 56
 core/request.php::__construct 117
-core/router.php::routeFrontend 111
+core/router.php::routeFrontend 96
 core/router.php::routePanel 60
 core/security/auth.php::attempt 66
 core/security/auth.php::changePassword 90
@@ -56,17 +56,18 @@ core/security/ratelimiter.php::attempt 53
 core/security/sanitizer.php::sanitizeSvg 53
 core/update/artifact-verifier.php::verify 63
 core/update/updater.php::applyUpdate 228
-core/update/updater.php::createBackup 52
+core/update/update-backup.php::createBackup 52
 core/update/updater.php::downloadUpdate 81
 core/update/updater.php::isUserOwnedFile 58
 core/utils/path-validator.php::validate 91
 modules/content/src/content/content.php::save 59
-modules/content/src/entries/blueprint.php::acceptAllows 54
+# 2026-12-09, QUALITY-08 split 3: same body, new home — the validation rules moved from
+# blueprint.php to blueprint-validator.php verbatim, so the 54 lines moved with them.
+# The count is unchanged: the split is a move, and a move may not smuggle in a growth.
+modules/content/src/entries/blueprint-validator.php::acceptAllows 54
 modules/content/src/entries/blueprint.php::formSchema 62
 modules/content/src/entries/blueprint.php::parse 53
 modules/content/src/entries/collection.php::all 51
-modules/content/src/entries/entry.php::deleteAllVariants 51
-modules/content/src/entries/entry.php::getAvailableLocales 56
 modules/content/src/entries/entry.php::sanitizeFields 59
 modules/content/src/entries/entry.php::save 96
 modules/content/src/entries/entry.php::toArray 109

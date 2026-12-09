@@ -70,6 +70,30 @@ class ExtensionManager
     }
 
     /**
+     * The state store bound to the CURRENT file paths (QUALITY-08 split #2).
+     * Built per call on purpose: tests inject settings paths by reflection on
+     * an instance built without the constructor, and a cached store could
+     * then carry stale paths — the file IO is cheap to bind, and staleness in
+     * a state store is exactly what C39 was about.
+     */
+    private function stateStore(): \gestalt\ExtensionStateStore
+    {
+        return new \gestalt\ExtensionStateStore($this->settingsFile, $this->userStateFile, $this->extensionsDir);
+    }
+
+    /**
+     * The hook wiring bound to the CURRENT extension set and state store
+     * (QUALITY-08 split #5). Built per call, the same reasoning as
+     * stateStore(): the extension set changes under install/uninstall and
+     * activation state is a file read — a cached wiring could carry a stale
+     * world.
+     */
+    private function hookWiring(): \gestalt\ExtensionHookWiring
+    {
+        return new \gestalt\ExtensionHookWiring($this->getAll(), $this->stateStore());
+    }
+
+    /**
      * Get the singleton instance.
      *
      * @return self
@@ -456,7 +480,7 @@ class ExtensionManager
         }
 
         // Register extension hooks from manifest
-        $this->registerExtensionHooks($extension);
+        $this->hookWiring()->registerExtensionHooks($extension);
 
         // Only mark as activated after the hook succeeded
         $extension->setActivated(true);
@@ -521,7 +545,7 @@ class ExtensionManager
         $this->callLifecycleHook($extension, $extension->deactivationHook(), 'Deactivation hook failed for');
 
         // Unregister extension hooks
-        $this->unregisterExtensionHooks($extension);
+        $this->hookWiring()->unregisterExtensionHooks($extension);
 
         // Mark as deactivated
         $extension->setActivated(false);
@@ -626,15 +650,15 @@ class ExtensionManager
 
         // Backup, then uninstall (settings + hook + event), then the tree.
         // A failed backup is logged, never fatal — the endpoint's contract.
-        $backupPath = $this->backupExtension($slug, $extensionPath);
+        $backupPath = \gestalt\ExtensionBackup::create($this->extensionsDir, $slug, $extensionPath);
         $this->uninstall($slug);
 
-        if (!$this->deleteExtensionTree($extensionPath)) {
+        if (!\gestalt\ExtensionBackup::deleteTree($extensionPath)) {
             return ['success' => false, 'status' => 500, 'message' => 'Failed to delete extension files.'];
         }
 
         // Retention-policy cleanup of .backups/extensions (the endpoint's call).
-        $this->cleanupExtensionBackups();
+        \gestalt\ExtensionBackup::cleanup($this->extensionsDir);
 
         $message = 'Extension deleted successfully.';
         if (is_dir($backupPath)) {
@@ -642,125 +666,6 @@ class ExtensionManager
         }
 
         return ['success' => true, 'status' => 200, 'message' => $message];
-    }
-
-    /**
-     * Copy the extension directory into .backups/extensions before deletion
-     * (the endpoint's backup step, moved). Returns the backup path whether or
-     * not the copy succeeded — the caller reports the backup by the directory's
-     * presence, exactly as the endpoint's message did.
-     */
-    private function backupExtension(string $slug, string $extensionPath): string
-    {
-        $backupDir = dirname($this->extensionsDir) . DIRECTORY_SEPARATOR . '.backups' . DIRECTORY_SEPARATOR . 'extensions';
-
-        if (!is_dir($backupDir)) {
-            @mkdir($backupDir, 0755, true);
-        }
-
-        $timestamp = date('Y-m-d_H-i-s');
-        $backupPath = $backupDir . DIRECTORY_SEPARATOR . $slug . '_' . $timestamp;
-
-        if (!$this->copyExtensionTree($extensionPath, $backupPath)) {
-            Log::warning('Failed to create backup before deleting extension', ['slug' => $slug]);
-            // Continue with deletion even if backup fails, but log the warning.
-        }
-
-        return $backupPath;
-    }
-
-    /**
-     * Recursively delete a directory and all its contents (the endpoint's
-     * deleteDirectory(), moved verbatim).
-     */
-    private function deleteExtensionTree(string $dir): bool
-    {
-        if (!is_dir($dir)) {
-            return false;
-        }
-
-        $files = array_diff(scandir($dir), ['.', '..']);
-        foreach ($files as $file) {
-            $path = $dir . DIRECTORY_SEPARATOR . $file;
-            if (is_dir($path)) {
-                $this->deleteExtensionTree($path);
-            } else {
-                unlink($path);
-            }
-        }
-
-        return rmdir($dir);
-    }
-
-    /**
-     * Recursively copy a directory and all its contents (the endpoint's
-     * copyDirectory(), moved verbatim).
-     */
-    private function copyExtensionTree(string $source, string $dest): bool
-    {
-        if (!is_dir($source)) {
-            return false;
-        }
-
-        if (!mkdir($dest, 0755, true)) {
-            return false;
-        }
-
-        $dir = opendir($source);
-        if ($dir === false) {
-            return false;
-        }
-
-        while (false !== ($entry = readdir($dir))) {
-            if ($entry === '.' || $entry === '..') {
-                continue;
-            }
-
-            $srcPath = $source . DIRECTORY_SEPARATOR . $entry;
-            $dstPath = $dest . DIRECTORY_SEPARATOR . $entry;
-
-            if (is_dir($srcPath)) {
-                if (!$this->copyExtensionTree($srcPath, $dstPath)) {
-                    closedir($dir);
-                    return false;
-                }
-            } else {
-                if (!copy($srcPath, $dstPath)) {
-                    closedir($dir);
-                    return false;
-                }
-            }
-        }
-        closedir($dir);
-
-        return true;
-    }
-
-    /**
-     * Clean up old extension backups under the configured retention policy
-     * (the endpoint's cleanupExtensionBackups(), moved verbatim).
-     */
-    private function cleanupExtensionBackups(): void
-    {
-        $backupDir = dirname($this->extensionsDir) . DIRECTORY_SEPARATOR . '.backups' . DIRECTORY_SEPARATOR . 'extensions';
-
-        // Load retention config from site config
-        $maxCount = 10;
-        $maxAgeDays = 30;
-
-        if (is_file(site_config_file())) {
-            $siteConfig = include site_config_file();
-            if (is_array($siteConfig) && isset($siteConfig['backup_retention'])) {
-                $maxCount = (int) ($siteConfig['backup_retention']['max_count'] ?? 10);
-                $maxAgeDays = (int) ($siteConfig['backup_retention']['max_age_days'] ?? 30);
-            }
-        }
-
-        $result = BackupCleanup::cleanupBackups($backupDir, $maxCount, $maxAgeDays);
-
-        if (!empty($result['errors'])) {
-            Log::error('[Extension Delete] Backup cleanup errors: ' . implode(', ', $result['errors']));
-        }
     }
 
     /**
@@ -798,35 +703,10 @@ class ExtensionManager
     }
 
     /**
-     * Manifest hook listeners already registered in this process, keyed
-     * "slug|event", so one event never carries the same extension's listener twice -
-     * whether it is reached through dispatchEvent() twice or through activate()
-     * (which registers every manifest hook eagerly) plus an event.
-     *
-     * @var array<string, true>
-     */
-    private static array $manifestHooksLoaded = [];
-
-    /**
-     * Manifest hook files already read in this process: real path => what the file
-     * returned. The value of a hook file IS its return value, so a file named by
-     * several events is read once and its callback is reused.
-     *
-     * C34, measured on the unpatched loader (core 18db008): with one file mapped to
-     * two events it ran twice per request; a hook loaded by activate() was
-     * registered twice, so that extension's filter ran twice per request; and a hook
-     * file that declares a function died with `Cannot redeclare` - a compile-time
-     * fatal that the loader's catch (\Throwable) cannot catch, so the request ended
-     * with exit 255 and no log line. require_once on its own is the wrong fix: it
-     * answers bool(true) for a file it already included, so the second event would
-     * silently get no listener (measured).
-     *
-     * @var array<string, mixed>
-     */
-    private static array $manifestHookFiles = [];
-
-    /**
      * Dispatch an event to activated extensions and return the listener results.
+     *
+     * The wiring lives in ExtensionHookWiring (QUALITY-08 split #5);
+     * the name stays — every event call site reads through here.
      *
      * The API endpoints are served directly by nginx/Apache, so unlike the
      * frontend they never run loadActivated(). This is the lazy entry point
@@ -844,13 +724,14 @@ class ExtensionManager
      */
     public function dispatchEvent(string $event, mixed $data = null): array
     {
-        $this->loadManifestHooksForEvent($event);
-
-        return Events::dispatch($event, $data);
+        return $this->hookWiring()->dispatchEvent($event, $data);
     }
 
     /**
      * Apply filter listeners for a value, loading manifest hooks on demand.
+     *
+     * The wiring lives in ExtensionHookWiring (QUALITY-08 split #5);
+     * the name stays — every event call site reads through here.
      *
      * A throwing listener is logged and skipped: one broken extension must not
      * take down the rendered output of the whole site.
@@ -862,130 +743,9 @@ class ExtensionManager
      */
     public function filterEvent(string $event, mixed $value, mixed $data = null): mixed
     {
-        $this->loadManifestHooksForEvent($event);
-
-        if (Events::getListeners($event) === []) {
-            return $value;
-        }
-
-        try {
-            // Chain, not first-non-null: several extensions may rewrite the
-            // same value (meta here, assets there) — skipping the rest of
-            // the chain after the first rewrite silently starves them.
-            return Events::filterChain($event, $value, $data);
-        } catch (\Throwable $e) {
-            Log::error('Extension filter failed, keeping unfiltered value', [
-                'event' => $event,
-                'error' => $e->getMessage(),
-            ]);
-
-            return $value;
-        }
+        return $this->hookWiring()->filterEvent($event, $value, $data);
     }
 
-    /**
-     * Require the manifest hook files of activated extensions that listen to an
-     * event, once per process.
-     *
-     * @param string $event Event name.
-     * @return void
-     */
-    private function loadManifestHooksForEvent(string $event): void
-    {
-        $settings = $this->getSettings();
-
-        foreach ($this->getAll() as $slug => $extension) {
-            if (empty($settings[$slug]['activated'])) {
-                continue;
-            }
-
-            $hookFile = $extension->hooks()[$event] ?? null;
-            if (!is_string($hookFile) || $hookFile === '') {
-                continue;
-            }
-
-            $this->requireHookFile($extension, $event, $hookFile);
-        }
-    }
-
-    /**
-     * Load a single hook file and register its callback with the event system.
-     *
-     * Idempotent per (extension, event), and the file itself is read at most once per
-     * process - see self::$manifestHookFiles for the measurement that made this
-     * necessary. Both entry points (the lazy event path and activate()) go through
-     * here, so neither can load a hook file behind the other's back.
-     *
-     * @param Extension $extension   Extension owning the hook file.
-     * @param string $event    Event name from the manifest.
-     * @param string $hookFile Path relative to the extension directory.
-     * @return void
-     */
-    private function requireHookFile(Extension $extension, string $event, string $hookFile): void
-    {
-        $key = $extension->slug() . '|' . $event;
-        if (isset(self::$manifestHooksLoaded[$key])) {
-            return;
-        }
-        self::$manifestHooksLoaded[$key] = true;
-
-        $fullPath = $extension->path() . DIRECTORY_SEPARATOR . $hookFile;
-
-        if (!is_file($fullPath)) {
-            Log::warning('Extension hook file not found', [
-                'extension' => $extension->slug(),
-                'event' => $event,
-                'file' => $fullPath,
-            ]);
-            return;
-        }
-
-        try {
-            $callback = self::loadHookFile($fullPath);
-        } catch (\Throwable $e) {
-            Log::error('Failed to load extension hook', [
-                'extension' => $extension->slug(),
-                'event' => $event,
-                'error' => $e->getMessage(),
-            ]);
-            return;
-        }
-
-        if (!is_callable($callback)) {
-            Log::warning('Extension hook does not return a callable', [
-                'extension' => $extension->slug(),
-                'event' => $event,
-                'file' => $fullPath,
-            ]);
-            return;
-        }
-
-        Events::on($event, $callback);
-        $extension->registerHookListener($event, $callback, $hookFile);
-    }
-
-    /**
-     * Read a manifest hook file at most once per process and keep what it returned.
-     *
-     * require_once answers bool(true) for a file that was already included, so the
-     * return value of the first read is cached and reused (C34).
-     *
-     * @param string $fullPath Absolute path of the hook file.
-     * @return mixed The value the file returned on its first read.
-     */
-    private static function loadHookFile(string $fullPath): mixed
-    {
-        $fileKey = realpath($fullPath) ?: $fullPath;
-
-        if (array_key_exists($fileKey, self::$manifestHookFiles)) {
-            return self::$manifestHookFiles[$fileKey];
-        }
-
-        $callback = require_once $fullPath;
-        self::$manifestHookFiles[$fileKey] = $callback;
-
-        return $callback;
-    }
 
     /**
      * Update extension settings.
@@ -1031,75 +791,29 @@ class ExtensionManager
     }
 
     /**
-     * Load activation settings from JSON file.
+     * Load activation settings (IO lives in ExtensionStateStore since
+     * QUALITY-08 split #2; the name stays — every activation call site reads
+     * through here).
      *
      * @return array<string, array<string, mixed>>
      */
     private function getSettings(): array
     {
-        if (!is_file($this->settingsFile)) {
-            return [];
-        }
-
-        // C39: the read below yields false for an unreadable file, and
-        // decoding a bool throws under strict types - one SELinux-labelled
-        // settings file moved into the served tree took down every page and
-        // every endpoint. Read "cannot read" as "nothing activated", the same
-        // shape as the userStateFile read in getUserState().
-        $content = @file_get_contents($this->settingsFile);
-        if ($content === false) {
-            Log::error('Failed to read extension settings file - treating every extension as not activated: ' . $this->settingsFile);
-            return [];
-        }
-
-        $settings = json_decode($content, true);
-
-        return is_array($settings) ? $settings : [];
+        return $this->stateStore()->readSettings();
     }
 
+
     /**
-     * Save activation settings to JSON file using atomic write.
-     *
-     * Writes to a temporary file first, then atomically renames it
-     * to the target path. This prevents corruption on crash during write.
+     * Save activation settings (atomic-write IO in ExtensionStateStore,
+     * QUALITY-08 split #2).
      *
      * @param array<string, array<string, mixed>> $settings
      */
     private function saveSettings(array $settings): void
     {
-        // Ensure directory exists
-        if (!is_dir($this->extensionsDir)) {
-            @mkdir($this->extensionsDir, 0755, true);
-        }
-
-        $content = json_encode($settings, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
-
-        if ($content === false) {
-            Log::error('Failed to encode extension settings as JSON.');
-            return;
-        }
-
-        // Atomic write: temp file + rename. tempnam() in the target's own
-        // directory keeps the rename on one filesystem and the name
-        // unpredictable (C19).
-        $tempFile = tempnam($this->extensionsDir, '.settings.');
-        if ($tempFile === false) {
-            Log::error('Failed to create temporary settings file.');
-            return;
-        }
-
-        if (file_put_contents($tempFile, $content) === false) {
-            Log::error('Failed to write extension settings to temporary file.');
-            return;
-        }
-
-        // Atomic rename (same filesystem guaranteed)
-        if (!rename($tempFile, $this->settingsFile)) {
-            @unlink($tempFile);
-            Log::error('Failed to atomically move extension settings file.');
-            return;
-        }
+        $this->stateStore()->writeSettings($settings);
     }
+
 
     /**
      * Check if a extension is compatible with the current CMS version.
@@ -1134,57 +848,6 @@ class ExtensionManager
         return $dependents;
     }
 
-    /**
-     * Register extension hooks from manifest.
-     *
-     * Called by activate(): every hook file the manifest names is loaded and its
-     * callback registered. The shared loader keeps this idempotent against the
-     * lazy event path, which may reach the same file later in the same request.
-     *
-     * @param Extension $extension The extension to register hooks for.
-     * @return void
-     */
-    private function registerExtensionHooks(Extension $extension): void
-    {
-        foreach ($extension->hooks() as $event => $hookFile) {
-            if (is_string($hookFile) && $hookFile !== '') {
-                $this->requireHookFile($extension, (string) $event, $hookFile);
-            }
-        }
-    }
-
-    /**
-     * Unregister extension hooks.
-     *
-     * Detaches every listener requireHookFile() registered for this extension from
-     * the dispatcher, and releases the loader's (extension, event) guard. Only the
-     * Extension's own registry used to be cleared, so the listener stayed in the
-     * process-global Events::$listeners and a deactivated extension kept serving
-     * every hook of the current request - and the guard then blocked the new
-     * registration, so a deactivate + activate round-trip in one request ran the
-     * OLD callback (C46, see ExtensionHookUnregisterTest).
-     *
-     * A extension that registers listeners itself in its bootstrap is still its own
-     * business: only what the manager registered is detached here.
-     *
-     * @param Extension $extension The extension to unregister hooks for.
-     * @return void
-     */
-    private function unregisterExtensionHooks(Extension $extension): void
-    {
-        foreach ($extension->getAllHookListeners() as $event => $listeners) {
-            foreach ($listeners as $listener) {
-                Events::removeListener($event, $listener);
-            }
-            unset(self::$manifestHooksLoaded[$extension->slug() . '|' . $event]);
-        }
-
-        $extension->clearHookListeners();
-    }
-
-    /**
-     * Reset the loaded state (for testing).
-     */
     /**
      * Check if a extension is active for a specific user.
      *
@@ -1285,62 +948,25 @@ class ExtensionManager
     }
 
     /**
-     * Load user state from the storage file.
+     * Load user state (file IO in ExtensionStateStore, QUALITY-08 split #2).
      *
      * @return array<string, array<string, mixed>>
      */
     protected function loadUserState(): array
     {
-        if (!is_file($this->userStateFile)) {
-            return [];
-        }
-
-        $content = file_get_contents($this->userStateFile);
-        if ($content === false) {
-            return [];
-        }
-
-        $data = json_decode($content, true);
-
-        if (!is_array($data)) {
-            return [];
-        }
-
-        return $data;
+        return $this->stateStore()->readUserState();
     }
 
+
     /**
-     * Save user state to the storage file.
+     * Save user state (file IO in ExtensionStateStore, QUALITY-08 split #2).
      *
      * @param array<string, mixed> $state User state data to persist.
      * @return bool True on success, false on failure.
      */
     protected function saveUserState(array $state): bool
     {
-        // Ensure .data directory exists
-        $dir = dirname($this->userStateFile);
-        if (!is_dir($dir)) {
-            if (@mkdir($dir, 0755, true) === false) {
-                return false;
-            }
-        }
-
-        $tempFile = $this->userStateFile . '.tmp';
-        $json = json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
-
-        if ($json === false) {
-            return false;
-        }
-
-        if (file_put_contents($tempFile, $json) === false) {
-            return false;
-        }
-
-        if (@rename($tempFile, $this->userStateFile) === false) {
-            @unlink($tempFile);
-            return false;
-        }
-
-        return true;
+        return $this->stateStore()->writeUserState($state);
     }
+
 }

@@ -13,6 +13,12 @@
 
 Abbreviations only established ones (id, url, api).
 
+Class names in packages: module classes live in `gestalt\` like Core — a module's identity
+is its directory and the registry's class-name refusal, never its namespace, and
+`ModuleRegistry` refuses a colliding basename (Decision [0040](../decisions/0040-module-identity-is-physical-not-namespaced.md)); extension packages may carry their own
+vendor namespace (`PasswordGate`) because they are standalone. No private per-module
+namespaces.
+
 ## Structure
 
 - **One class per file** (PHP).

@@ -3,9 +3,8 @@
 For people changing Core, writing a module or an extension, or operating the
 server this runs on. Assumes you can read PHP and have a checkout.
 
-Current as of main `dae05978`, 2026-12-07; items marked *(#52)* depend on the
-open pull request #52. The binding rules are `AGENTS.md` (development
-repository — see the note on `bin/` under Verification) and
+Current as of main `59ea1bfb`, 2026-12-09. The binding rules are `AGENTS.md`
+(development repository — see the note on `bin/` under Verification) and
 [`.agents/rules/`](../.agents/rules/); decisions are
 [`.agents/decisions/`](../.agents/decisions/). Where this page and those
 disagree, they win.
@@ -18,54 +17,72 @@ All three exist and are shipped.
 | Layer | Directory | Owns | Never |
 | --- | --- | --- | --- |
 | **Core** | `core/` | Mechanics: request, routing, template rendering, cache, events, security, file IO, and the *runtime* of both package layers (`core/modules/`, `core/extensions/`) | a content model, a package name, a package's storage layout |
-| **Module** | `modules/<slug>/` | A domain: its data model, its collections, its services. Installed: `content` (entries, pages, blueprints, revisions, search), `shop` (products) | – |
+| **Module** | `modules/<slug>/` | A domain: its data model, its collections, its services. Installed: `content` (entries, pages, blueprints, collections, revisions, search), `shop` (products) | – |
 | **Extension** | `extensions/<slug>/` | Behavior through hooks and lifecycle: `hello-world`, `img-alt`, `password` | a data domain; a marketplace (decided against, and its machinery is deleted) |
 
 The boundary is not prose: `tests/core/CoreBoundaryTest.php` fails when Core
-names a package. One of its rules, added in *(#52)*, is that Core may not name a
-package's **cache-key roots** (`page:content:`, `site:children`,
-`collection:entries:`) — storage layout belongs to the package.
+names a package — at token level, and since the PILLAR-08 review fixes (#52,
+merged) including a package's **cache-key roots** (`page:content:`,
+`site:children`, `collection:entries:`): storage layout belongs to the package.
+Rule 7 covers `api/`: an endpoint may reference a package-owned class only
+through the names `api/bootstrap.php` re-aliases into the global namespace. That
+seam is parsed from the bootstrap itself, pinned in
+`tests/baselines/api-alias-seam.txt`, and may only shrink (Decision
+[0038](../.agents/decisions/0038-api-alias-seam-is-accepted-shrinking-debt.md);
+the first payment, ARCH-11, took it from 46 names to 33).
 
 ### How a module is discovered
 
-`modules/<slug>/module.json` is the whole contract — no registration code:
+`modules/<slug>/module.json` is the whole contract — no registration code. The
+shipped `shop` manifest, verbatim:
 
 ```json
 {
-  "name": "Content",
-  "slug": "content",
+  "name": "Shop",
+  "slug": "shop",
   "version": "1.0.0",
-  "content-provider": "gestalt\\ContentDomainProvider",
-  "collections": ["products"],
-  "gestalt_min_version": "0.1.0"
+  "license": "MIT",
+  "description": "First-party module: the Editions & Services domain. ...",
+  "author": "WEBERRUSS Studio",
+  "gestalt_min_version": "0.1.0",
+  "collections": { "products": "content" }
 }
 ```
+
+`collections` maps collection names to module-relative directories — the
+manifest declares what the module serves, the directory is its identity. The
+`content` module declares no collections; it declares the seam Core resolves
+content through instead: `"content-provider": "gestalt\\ContentDomainProvider"`.
 
 `core/modules/module-registry.php` scans the directory once per request, checks
 the manifest (`manifest-validator.php`), refuses what collides, and autoloads
 `src/` by namespace-relative path with a basename fallback. A refused module is
 recorded in `refused()`, never silently skipped. Collisions checked: slug, name,
-collection — and, since *(#52)*, the content provider: **one provider per site**,
-first claimant wins, second module is refused.
+collection — and the content provider: **one provider per site**, first claimant
+wins, second module is refused. Identity is physical — directory, manifest,
+class-name refusal; module classes stay in the `gestalt` namespace (Decision
+[0040](../.agents/decisions/0040-module-identity-is-physical-not-namespaced.md)).
 
 ### The content provider contract
 
-Core mechanics resolve content through one seam, `core/modules/content-provider.php`.
-Its return types are Core **shape** interfaces, so "Core knows the shape, never
-the name" is enforceable rather than a claim *(#52)*:
-`ProviderPage`, `ProviderCollection`, `ProviderEntryList`, `ProviderEntry`,
-`ProviderGlobalsEntry`. The content module's `Page`, `Collection`, `Entry`,
-`EntryList` implement them.
+Core mechanics resolve content through one seam,
+`core/modules/content-provider.php`. Its return types are Core **shape**
+interfaces, so "Core knows the shape, never the name" is enforceable rather than
+a claim: `ProviderPage`, `ProviderCollection`, `ProviderEntryList`,
+`ProviderEntry`, `ProviderGlobalsEntry`. The content module's `Page`,
+`Collection`, `Entry`, `EntryList` implement them.
 
 Two return types stay wide, deliberately and documented: `site()` returns an
 `object` (Core only puts it into template scope) and `ProviderPage::content()`
 is `mixed` (the no-argument render path). Those are the remaining duck-typed
 spots — they are listed so nobody mistakes them for an oversight.
 
-What happens when no module provides content *(#52)*: the registry logs one
-warning per resolution and every content route answers **503** with a named
-cause. It used to answer the ordinary 404 of a healthy site, which is how a
-broken installation used to look like missing content.
+The content-directory listing lives behind the same contract (ARCH-02): Core
+scans no content tree; the content module owns page discovery. What happens when
+no module provides content: the registry logs one warning per resolution and
+every content route answers **503** with a named cause — not the ordinary 404 of
+a healthy site, because the content is not missing, the machinery that reads it
+is.
 
 ### Extensions
 
@@ -76,12 +93,31 @@ matter when writing one:
 
 - **Install path is a ZIP upload** in the panel (or a manual copy into
   `extensions/`). Discovery is local only.
+- **Upload means execution**: installing an extension runs its PHP with the
+  CMS process's privileges — the extension's capabilities are the installing
+  admin's, and there is no sandbox between the upload and the filesystem. The
+  only real control is the package's origin, which is exactly why discovery is
+  local-only and there is no marketplace (Decisions
+  [0006](../.agents/decisions/0006-no-plugin-marketplace.md) and
+  [0031](../.agents/decisions/0031-name-the-layers-core-modules-extensions.md)).
+  The panel names this at the moment of the act, in the upload confirmation.
+  `tests/core/ExtensionTrustStatementTest.php` fails if any of the three
+  statements — this guide, the panel copy, `AGENTS.md` — goes quiet.
 - **Deactivated means inert**: no hooks, no routes, no output.
 - A shipped extension that writes a file (settings, cache) carries its own
   `.htaccess`, because the deny set belongs to the product, not to the host
   (`HtaccessSyntaxTest` pins what those guard sets must contain).
 - Zero template code in consuming projects: an extension that needs project
-  markup to work has the wrong split (see `.agents/skills/gestalt-extension/SKILL.md`).
+  markup to work has the wrong split (see
+  `.agents/skills/gestalt-extension/SKILL.md`).
+- **One package is privileged in effect, and that is stated, not configured:**
+  `password` gates the whole frontend before routing; its failure modes are
+  "the site is open" or "the owner is locked out". Its four contract properties
+  are pinned as a set (`PasswordGatePrivilegeContractTest`); the lockout
+  recovery path is `/panel/` — panel and API never load the gate, so the owner
+  can always switch it off. No `privileged` manifest marker: nothing enforces
+  one (installed code runs with the admin's capabilities — Decision 0010), and
+  a key nobody reads is decoration (Decision 0039, ARCH-04).
 
 ## Conventions that bite
 
@@ -93,37 +129,53 @@ matter when writing one:
   rule and the measurement behind it are in the development repository's
   `AGENTS.md` § Deployment target — publicly they are in `changelog.md` and
   pinned by `tests/core/HtaccessSyntaxTest.php`; a parent `.htaccess` is not
-  final). Check the running server, not the
-  file: `bin/check-public-paths.sh "$DEV_URL"` exits 1 if a protected path
-  answers — it is release tooling under `bin/`, which is development-repository
-  only (measured 2026-12-08: `bin/publish-github.sh --list HEAD` answers 564
-  paths, none under `bin/`). From a published checkout, probe the same paths
-  with `curl` against the two shipped configs and expect 403/404. A default nginx or Apache serves `content/`, `.env`, `.logs/`,
-  `.backups/` and the dependency inventory.
+  final). Check the running server, not the file:
+  `bin/check-public-paths.sh "$DEV_URL"` exits 1 if a protected path answers —
+  it is release tooling under `bin/`, which is development-repository only
+  (measured 2026-12-08: `bin/publish-github.sh --list HEAD` answers 564 paths,
+  none under `bin/`). From a published checkout, probe the same paths with
+  `curl` against the two shipped configs and expect 403/404. A default nginx or
+  Apache serves `content/`, `.env`, `.logs/`, `.backups/` and the dependency
+  inventory.
 - **API endpoints** include `api/bootstrap.php` first, then `Auth::require()` or
   `Auth::requirePermission(...)`, then `Csrf::validate()` on any mutation.
+  `tests/core/ApiGateCoverageTest.php` enforces the shape at token level; a new
+  endpoint without a gate is red, and every exemption names a reason and an
+  expiry.
 - **Namespaced files must qualify global classes.** `catch (Throwable $e)` inside
   `namespace gestalt` refers to `gestalt\Throwable` and never matches;
-  `string|DateTime` fatals on return. Write `\Throwable`, `\DateTime`, or import.
-  Guarded by *(#52)* `tests/core/NamespaceRelativeGlobalTypeTest.php` — this
+  `string|DateTime` fatals on return. Write `\Throwable`, `\DateTime`, or
+  import. Guarded by `tests/core/NamespaceRelativeGlobalTypeTest.php` — this
   repository configures no static analyser, so the gate is a test.
-- **Method length is measured** *(#52)*: the limit is read from `AGENTS.md`
-  ("Max 50 lines per method") and existing offenders are listed in
-  `tests/baselines/code-length.txt`. Add a long method → red. Split a listed one
-  → delete its line in the same commit.
+- **Method length is measured**: the limit (50 lines) is read from `AGENTS.md`
+  and existing offenders are listed in `tests/baselines/code-length.txt`. Add a
+  long method → red. Split a listed one → delete its line in the same commit.
+- **File length is measured**: the ceiling (600 lines) is read from `AGENTS.md`
+  by `tests/core/FileCohesionRuleTest.php`; existing debt sits in
+  `tests/baselines/file-length.txt` and the list may only shrink. The ceiling is
+  deliberately not `app.js`-sized — that would ratify the monolith.
 
 ## Testing
 
 | Layer | Command | What it proves |
 | --- | --- | --- |
-| PHP | `php vendor/bin/phpunit` | Core + modules + API behavior (~1.9k tests on main as of 2026-12-07) |
-| Panel JS | `npx jest --ci` | panel logic in isolation |
+| PHP | `php vendor/bin/phpunit` | Core + modules + API behavior — 2,150 tests on main as of 2026-12-09 |
+| Panel JS | `npx jest --ci` | panel logic in isolation — 504 tests |
 | Panel E2E | `npx playwright test --config tests/e2e/playwright.config.js` | real browser against a `php -S` instance of **this** tree (port 8123); asserts zero console errors |
 | Public paths | `bin/check-public-paths.sh <base-url>` (development repository) | the running server refuses protected paths |
+| Dependency audit | `bin/security-audit.sh` (development repository) | no high/critical advisory in `composer.lock` or `package-lock.json` |
 | HTTP smoke | `curl -sf "$DEV_URL/index.php"`, `…/panel/` | no 500 |
 
-CI (`.gitea/workflows/ci.yml`) runs `php -l`, PHPUnit, PHPUnit Coverage (PHP 8.4),
-Jest and the E2E job on every PR.
+CI (`.gitea/workflows/ci.yml`) runs `php -l`, PHPUnit (PHP 8.4), PHPUnit
+Coverage (PHP 8.4), Jest (panel JS) and E2E (panel, Playwright) on every PR.
+
+The dependency audit is deliberately **not** a fifth CI job: both advisory
+sources are network fetches and this forge's runner has no reliable egress (task
+row QUALITY-22 — eight job logs die fetching `actions/checkout`), so a CI audit
+step would be a no-op nobody notices. It runs where there is a route — before
+every release, or cron'd on such a host — and
+`tests/core/SecurityAuditGateTest.php` audits the real lockfiles from inside the
+PHPUnit job as soon as one exists (skipped, with the reason, when not).
 
 Two verification habits the project paid for:
 
@@ -139,19 +191,17 @@ Two verification habits the project paid for:
 ## Known gaps, stated plainly
 
 - **No static analyser is configured.** `php -l` parses; nothing resolves types.
-  Two defects fixed in #52 are exactly what PHPStan/psalm report mechanically.
+  Defects fixed in #52 are exactly what PHPStan/psalm report mechanically.
   Adopting one is an open owner decision.
-- **43 method bodies exceed the length limit** and sit in the baseline
+- **41 method bodies exceed the 50-line limit** and sit in the baseline
   (`tests/baselines/code-length.txt`) — debt worked off one entry per change,
   largest first: `core/update/updater.php::applyUpdate` at 228 lines. The count
   is checked both ways: a new long body fails the suite, and a listed body that
-  came back inside the limit fails until its line is deleted — the branch that
-  added the ratchet had one of its own methods flagged that way and split it.
-- **The panel's "max 30 lines per function" rule is unmeasured** — same failure
-  mode the PHP rule had before #52.
-- **Core still knows the page-directory convention**: `core/router.php` scans
-  `CONTENT_DIR`, parses `NN.slug` directory names and caches the listing under
-  `content_directories`. Moving that behind the provider contract is its own
-  change (PILLAR-08 follow-up).
-- **`index.php` catches `\Exception`, not `\Error`**, so a `TypeError` in a
-  template can still escape after the status line was sent.
+  came back inside the limit fails until its line is deleted.
+- **19 files exceed the 600-line file ceiling** and sit in
+  `tests/baselines/file-length.txt` — the largest `panel/js/app.js` at 11,155
+  lines. Splitting them is the panel route waves' and QUALITY-05/08's work; the
+  ratchet refuses growth and stale entries in the meantime.
+- **The panel's "max 30 lines per function" rule is unmeasured** — the same
+  failure mode the PHP rules had before their baselines. Until it gets one, it
+  is a convention, not a gate.

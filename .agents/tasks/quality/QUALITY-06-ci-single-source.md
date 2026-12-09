@@ -1,6 +1,6 @@
 # QUALITY-06: One CI source — pin `.gitea` and `.github` against drift
 
-> **Priority:** 🟠 P1 | **Status:** 🔴 Open
+> **Priority:** 🟠 P1 | **Status:** ✅ Merged (PR #81)
 > **Created:** 2026-12-07 | **Evidence base:** measured 2026-12-07 on `main` @ `1276762c` —
 > `.gitea/workflows/ci.yml` 149 lines, `.github/workflows/ci.yml` 173 lines, contents differ
 > **Source:** second architecture pass, 2026-12-07
@@ -15,22 +15,37 @@ promise that the published tree is gated like the source tree.
 
 ## Subtasks
 
-- [ ] 1. **Diff the two files and classify every difference** as intentional (job container,
-      SHA-pinned actions, cache steps that only make sense on one host) or accidental.
-- [ ] 2. **Pick one source** and generate or mirror the other. If a generator is too much,
-      mirror with a checked-in copy and a test that compares normalised content.
-- [ ] 3. **Add the pin** — a test in the shape of `HtaccessSyntaxTest`: both files exist, the
+- [x] 1. **Diff the two files and classify every difference** as intentional (job container,
+      SHA-pinned actions, cache steps that only make sense on one host) or accidental. —
+      Classified at `f3f55983`: 17 intentional deltas, **zero accidental** — runner label ×4,
+      matrix display name ×1, forge-only vendor steps ×3, mirror-only setup steps ×6,
+      `upload-artifact` v3-vs-v4 pin (act_runner chunked-API limit), mirror-only failure-trace
+      artifact ×1 (rendered whole: if/uses/with).
+- [x] 2. **Pick one source** and generate or mirror the other. If a generator is too much,
+      mirror with a checked-in copy and a test that compares normalised content. — The row's
+      named fallback: `.gitea/workflows/ci.yml` is canonical, `.github/workflows/ci.yml` the
+      checked-in mirror, comparison normalised (comments stripped, whitespace collapsed,
+      literal block scalars folded). A generator would add a build step the project forbids.
+- [x] 3. **Add the pin** — a test in the shape of `HtaccessSyntaxTest`: both files exist, the
       intentional differences are an explicit allow-list with a reason, everything else must
-      match. Drift fails CI.
-- [ ] 4. **Document the canonical side** in the workflow header so the next editor knows
-      which file to change.
+      match. Drift fails CI. — `tests/core/CIWorkflowParityTest.php` (5 tests / 24 assertions).
+      The `HOST_DELTA` allow-list bites both ways. Non-vacuity measured with three mutations,
+      each reverted: mirror's `npx jest --ci` + `--watch` → failed naming `job jest / step Run
+      Jest`; a renamed allow-list entry → failed as unlisted drift; a fake extra entry → failed
+      as stale. `actions/checkout` pinned to the same SHA in all four jobs of both files, asserted.
+- [x] 4. **Document the canonical side** in the workflow header so the next editor knows
+      which file to change. — Headers added to both files, naming canonical side, the mirror,
+      and `CIWorkflowParityTest`; the test asserts the headers stay.
 
 ## Definition of Done
 
-- [ ] One file is declared canonical; the other is generated or pinned.
-- [ ] A change to one side alone fails a PHPUnit test (non-vacuity: edit a job name in the
-      mirror, watch it fail, restore).
-- [ ] Both workflows still parse on their host (Gitea and the GitHub-compatible reader).
+- [x] One file is declared canonical; the other is generated or pinned.
+- [x] A change to one side alone fails a PHPUnit test (non-vacuity: edit a job name in the
+      mirror, watch it fail, restore). — Measured on a `run:` body and on the allow-list itself
+      (see subtask 3); a job-key change fails the job-order test.
+- [x] Both workflows still parse on their host (Gitea and the GitHub-compatible reader). —
+      The canonical file's own CI runs green on this PR's head (that is Gitea parsing it);
+      the mirror's additions are YAML comments only.
 
 ## Notes
 

@@ -1,0 +1,40 @@
+#
+# 2026-12-09 (ARCH-11, first payment): 13 names deleted — aliased by
+# api/bootstrap.php and mentioned by no file under api/ except that
+# declaration itself. The seam is 33 names now, not 46.
+# ApiAliasSeamTest::testNoSeamNameIsDeadWeight refuses a name nothing calls,
+# so a line here means an endpoint resolves it — and the existing ratchet still
+# refuses growth and stale entries in both directions.
+ApiTokenManager
+Auth
+BackupCleanup
+Cache
+Collection
+Config
+Content
+Csrf
+Entry
+Events
+Extension
+ExtensionManager
+File
+FileUsage
+FileUtil
+JsonResponse
+Locale
+Log
+Page
+PathValidator
+Preview
+RateLimiter
+Request
+Response
+Revision
+Router
+Sanitizer
+Search
+SearchResults
+Site
+TrashedEntry
+Updater
+Validator
