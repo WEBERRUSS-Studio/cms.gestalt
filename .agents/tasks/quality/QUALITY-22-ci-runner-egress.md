@@ -58,6 +58,11 @@ by hand, rerun by rerun, by whoever happens to be watching.
       carries **zero** `actions/checkout`, four `git fetch … github.sha` and four
       `GITHUB_TOKEN: ${{ github.token }}`, and its only remaining third-party `uses:` is the one
       named in the assertion — an unlisted new one fails the test.
+
+      **Proven on the forge, not just locally** (run 5364, this row's own PR, 2026-12-09): the
+      job log reads `checkout at ec60992a… from http://git.example.com` — `github.server_url` and
+      `github.repository` are populated by act_runner as assumed — and no
+      `cloning https://github.com/actions/checkout` line appears anywhere in that run.
 - [x] 1b. **The E2E job had a second, bigger egress dependency — now baked.** Measured
       2026-12-08 (run 5290, jobs 25194/25198): every E2E run fetched Chrome for Testing and
       FFmpeg from `cdn.playwright.dev` (`npx playwright install --with-deps chromium`) and died
@@ -71,6 +76,11 @@ by hand, rerun by rerun, by whoever happens to be watching.
       no-network path, and the **suite runs 135 passed / 2 skipped in 57.9 s** inside the image.
       Cost recorded: the image goes 1.15 GB → 2.61 GB; the previous tag is kept as `8.4-prepw`,
       so undoing is one `docker tag`.
+
+      Confirmed on a real job afterwards: the E2E step of run 5364 prints
+      `chromium present at /opt/ms-playwright/chromium-1243 — baked in the image, no download`
+      and the job goes green in ~2 min — where before it fetched ~150 MB from a CDN that could
+      stall the job.
 - [x] 1c. **The queue jam had another cause, and it was not egress.** Measured 2026-12-09: the
       runner daemon's config carried no `capacity` key, and act_runner's default is **1** — one
       job at a time, so 18 queued runs x 4 jobs serialized on a 24-core host with 19 GB free,
@@ -79,6 +89,24 @@ by hand, rerun by rerun, by whoever happens to be watching.
       and defaults to 1, so no other project runner changes behavior. Measured after: two job
       containers up at once. This one lives on the host, outside the repository — recorded here
       because this row is where the next session will look for the queue story.
+- [x] 1d. **Superseded runs cannot be cancelled — so they must never be created.** Reading the
+      queue on 2026-12-09: 24 active runs, **9 of them queued for commit SHAs no pull request
+      points at any more**. Every amendment or force-push leaves a whole 4-job run behind, and
+      hand-cleanup is impossible on this forge: `POST …/actions/runs/{id}/cancel` answers
+      **404 page not found**, while the same path with `/rerun` answers 400 — the cancel route
+      does not exist in this build, only rerun does. Both workflow files therefore now declare
+
+      ```yaml
+      concurrency:
+        group: ${{ github.workflow }}-${{ github.ref }}
+        cancel-in-progress: true
+      ```
+
+      Measured, with the nuance that matters to anyone reading a queue: the push pair
+      6c10d166 → ac73dc0e cancelled the superseded run **5367** — all four jobs
+      `conclusion=cancelled` — while the **run** row still reports `status=completed`, not
+      `cancelled`. A cancelled run is recognized by its jobs, not by its run status.
+
 - [ ] 2. **Name the failure class where it is seen.** Still open on the reporting side. The
       four gate jobs cannot fail this way any more, so the retry this row first proposed is no
       longer wanted for them; the remaining egress surface is subtask 3.
@@ -105,17 +133,13 @@ by hand, rerun by rerun, by whoever happens to be watching.
       four gate jobs (this PR's own run is the log).
 - [ ] The same for the release job (subtask 3).
 - [ ] Reruns for egress reasons drop to zero over the following week, or the row records the
-      measured remaining rate and the reason it is accepted.
+      measured remaining rate and the reason it is accepted. First data point: run 5364 needed **no**
+      egress rerun — its single failure was `RepoHygieneTest` refusing a
+      `scheme://user:password@host` shape written in prose in this row's own memory file, i.e.
+      the guard doing its job on the change that removed the egress dependency.
 - [ ] A reviewer can tell egress failure from test failure without opening a log. The parity
       test now refuses an unlisted third-party `uses:` on the canonical side — the structural
       half; the reporting half stays with subtask 2.
-
-## Definition of Done
-
-- [ ] A job log for a passing run contains no github.com clone (measured, one log shown in the PR).
-- [ ] Reruns for egress reasons drop to zero over the following week, or the row records the
-      measured remaining rate and the reason it is accepted.
-- [ ] A reviewer can tell egress failure from test failure without opening a log.
 
 ## Notes
 
