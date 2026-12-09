@@ -5,7 +5,6 @@ declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Collection;
 use gestalt\Locale;
-use gestalt\QueryParser;
 use gestalt\Request;
 use gestalt\Response;
 use gestalt\Sanitizer;

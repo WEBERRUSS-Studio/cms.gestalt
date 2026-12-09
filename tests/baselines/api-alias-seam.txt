@@ -5,11 +5,25 @@
 # ApiAliasSeamTest::testNoSeamNameIsDeadWeight refuses a name nothing calls,
 # so a line here means an endpoint resolves it — and the existing ratchet still
 # refuses growth and stale entries in both directions.
+#
+# 2026-12-09 (ARCH-11 instalment 2): six names moved IN with the recorded
+# reason ARCH-11 subtask 1 names — ActivityFeed, BlueprintFields, CollectionConfig,
+# ComponentList, PageBlueprint, QueryParser were direct `use` imports of package
+# classes (rule 7, the seven KNOWN_VIOLATIONS entries). Six endpoints now resolve
+# them through the seam; the imports are gone and CoreBoundaryTest::KNOWN_VIOLATIONS
+# is empty again (the row's DoD). api/search.php paid its share differently: it
+# parses through Search::fromQuery()/getTerm(), the model's own surface, and names
+# no package class at all. The seam grows once, counted and mutation-checked, and
+# every new name carries the dead-weight rule an uncounted import never had.
+ActivityFeed
 ApiTokenManager
 Auth
 BackupCleanup
+BlueprintFields
 Cache
 Collection
+CollectionConfig
+ComponentList
 Config
 Content
 Csrf
@@ -24,8 +38,10 @@ JsonResponse
 Locale
 Log
 Page
+PageBlueprint
 PathValidator
 Preview
+QueryParser
 RateLimiter
 Request
 Response
