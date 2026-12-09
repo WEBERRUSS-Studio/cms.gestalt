@@ -121,6 +121,34 @@ final class EntryLocaleBehaviourTest extends TestCase
         $this->assertFalse($entry->deleteTranslationFile('fr'), 'a locale with no file reports false');
     }
 
+    public function testSaveAsKeepsTheTranslationsReported(): void
+    {
+        // QUALITY-26, the path the scan comment always claimed and never had:
+        // rename an entry that has translations. cloneToLocale() wrote the
+        // translation's source_id as a BLOCK; after saveAs() renames the base
+        // file, the translation is orphaned — the primary scan cannot see it
+        // (different slug) and only the secondary scan can find it. Red
+        // before the fix: the scan searched for the literal "source_id: {id}"
+        // shape, which no CMS writer produces, so the set was empty.
+        file_put_contents($this->testDir . '/news-item.md', "=== title\nBase\n\n");
+        $entry = new Entry($this->testDir, 'news-item.md');
+        $entry->save(); // ensures ___id exists
+        $entry->cloneToLocale('de'); // writes news-item.de.md with the source_id block
+
+        $entry->saveAs('breaking-news.md');
+
+        $this->assertFileExists($this->testDir . '/breaking-news.md', 'the renamed base file exists');
+        $this->assertFileDoesNotExist($this->testDir . '/news-item.md', 'the old base file is gone');
+        $this->assertFileExists($this->testDir . '/news-item.de.md', 'the translation is orphaned but on disk');
+
+        $locales = $entry->getAvailableLocales();
+        $this->assertSame(
+            ['de'],
+            $locales,
+            'the orphaned translation is reported: the secondary scan answers to the block shape'
+        );
+    }
+
     public function testDeleteRemovesEveryLocaleVariant(): void
     {
         file_put_contents($this->testDir . '/news-item.md', "=== title\nBase\n\n");
