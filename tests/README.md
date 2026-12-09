@@ -112,6 +112,16 @@ php -d pcov.enabled=1 vendor/bin/phpunit \
 - CI (Gitea Actions, `.gitea/workflows/ci.yml`) runs a dedicated
   `phpunit-coverage` job with pcov enabled and uploads the report as the
   `phpunit-coverage` artifact (Clover XML + HTML).
+- **Scope (ARCH-10):** the `<source>` element includes `core/`, `modules/` and
+  `extensions/` — the three shipped layers, since Decision 0031 moved the
+  domain to `modules/content` and a `core/`-only percentage no longer measures
+  the product. `api/` stays out of PHPUnit's scope by decision: its endpoints
+  are transport, pinned as wire by the Playwright suite and as gates by
+  `ApiGateCoverageTest`. The Jest job does not collect coverage — the 70 %
+  threshold in `jest.config.js` is not met (baseline 23.9 %), so its gate
+  reports test failures, not coverage. `tests/core/CoverageScopeTest.php`
+  pins the scope both ways: a layer leaving `<include>` and an unreasoned
+  `<exclude>` both fail the suite.
 - The CI Docker image (`ci/php-ci.Dockerfile`) bakes `vendor/` into
   a fixed image vendor directory (for example `<vendor-dir>`) and ships pcov (disabled by default). **Rebuild the image
   whenever `composer.lock` changes:**

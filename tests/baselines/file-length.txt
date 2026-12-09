@@ -33,7 +33,10 @@
 # it off. A feature that MOVES code out of a listed file may not add to it:
 # the number changes and the test says so.
 
-core/extensions/extension-manager.php 1346
+# 2026-12-09 re-measured on this branch's tree: PR #91 (QUALITY-08 splits 1+2)
+# paid the manager down by moving the backup ops and the state-file IO out of it,
+# and the ratchet is what noticed - the number tracks reality, it is not a wish.
+core/extensions/extension-manager.php 1156
 core/extensions/extension.php 701
 # 2026-12-09 +22 lines: ARCH-07 let a module manifest declare its own hook names,
 # which means ONE shared validateHooksField() now serves both manifest kinds instead
@@ -45,7 +48,18 @@ core/helpers.php 754
 core/security/auth.php 1288
 core/update/updater.php 1158
 extensions/password/lib/gate.php 948
-modules/content/src/entries/blueprint.php 1321
+# 2026-12-09 +3 lines: ARCH-03 armed the bundled field types at Blueprint
+# (FieldTypes::register() is called from the blueprint path), which is the only
+# growth this file allowed on this branch. blueprint.php stays a QUALITY-08 split
+# candidate - the number records reality, it does not excuse the size.
+modules/content/src/entries/blueprint.php 1324
+# 2026-12-09, ARCH-02: this file was LEGAL (571) until the move landed — taking the
+# content-directory scan out of core/pages had to put it somewhere, and page.php is
+# where the page layer already reads the tree. The ratchet named it immediately:
+# 627 lines is debt, not a blessing. The cut is recorded in QUALITY-08's seam table
+# (page discovery: numbered-prefix scandir, TTL cache, slug resolution) — split it
+# and delete this line in the change that pays it off.
+modules/content/src/pages/page.php 627
 modules/content/src/entries/collection.php 830
 modules/content/src/entries/entry.php 1239
 modules/content/src/entries/search.php 607
