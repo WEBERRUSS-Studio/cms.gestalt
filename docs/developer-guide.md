@@ -192,7 +192,7 @@ Two verification habits the project paid for:
 
 - **No static analyser is configured.** `php -l` parses; nothing resolves types.
   Defects fixed in #52 are exactly what PHPStan/psalm report mechanically.
-  Adopting one is an open owner decision; `roadmap.md` carries the cost.
+  Adopting one is an open owner decision.
 - **41 method bodies exceed the 50-line limit** and sit in the baseline
   (`tests/baselines/code-length.txt`) — debt worked off one entry per change,
   largest first: `core/update/updater.php::applyUpdate` at 228 lines. The count
