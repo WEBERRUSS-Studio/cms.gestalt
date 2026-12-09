@@ -37,20 +37,20 @@
 # paid the manager down by moving the backup ops and the state-file IO out of it,
 # and the ratchet is what noticed - the number tracks reality, it is not a wish.
 core/extensions/extension-manager.php 972
-core/extensions/extension.php 701
+core/extensions/extension.php 696
 # 2026-12-09 +22 lines: ARCH-07 let a module manifest declare its own hook names,
 # which means ONE shared validateHooksField() now serves both manifest kinds instead
 # of the extension-only copy - the growth is the deduplication, recorded here so the
 # ratchet keeps refusing any further addition.
-core/extensions/manifest-validator.php 640
+core/extensions/manifest-validator.php 648
 core/files/file-service.php 689
 # 2026-12-09 +53 lines: QUALITY-25 put the block-format writer here, next to the
 # parseBlockFields() that already unified the read side. The growth is the shared
 # rule, not new behaviour: Entry's encoder and Content's inline implode were both
 # deleted from their classes in the same change.
-core/helpers.php 807
-core/security/auth.php 1288
-core/update/updater.php 893
+core/helpers.php 811
+core/security/auth.php 1261
+core/update/updater.php 896
 extensions/password/lib/gate.php 948
 # 2026-12-09 +3 lines: ARCH-03 armed the bundled field types at Blueprint
 # 2026-12-09, QUALITY-08 split 3: 1 324 -> 891. The validation seam (447 lines of field

@@ -22,7 +22,7 @@ class ExtensionManager
     /**
      * Discovered extensions indexed by slug.
      *
-     * @var array<string, extension>
+     * @var array<string, Extension>
      */
     private array $extensions = [];
 
@@ -818,7 +818,7 @@ class ExtensionManager
     /**
      * Check if a extension is compatible with the current CMS version.
      */
-    public function isCompatible(extension $extension): bool
+    public function isCompatible(Extension $extension): bool
     {
         return $extension->isCompatible();
     }

@@ -55,7 +55,7 @@ function hello_world_activate(): void
 
         return null;
     };
-    Events::filter(\gestalt\HookNames::PAGE_HTML, $onHtml, 1);
+    \gestalt\Events::filter(\gestalt\HookNames::PAGE_HTML, $onHtml, 1);
 
     $listeners = &hello_world_listeners();
     $listeners[] = [\gestalt\HookNames::PAGE_HTML, $onHtml];
@@ -73,7 +73,7 @@ function hello_world_deactivate(): void
 {
     $listeners = &hello_world_listeners();
     foreach ($listeners as [$event, $listener]) {
-        Events::removeListener($event, $listener);
+        \gestalt\Events::removeListener($event, $listener);
     }
     $listeners = [];
 

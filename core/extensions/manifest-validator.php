@@ -75,8 +75,16 @@ class ManifestValidator
 
     /**
      * Regex pattern for safe file paths (no directory traversal).
+     *
+     * The delimiter is `#`, not `/`: the character class carries `/`, and an
+     * unescaped delimiter inside a class terminates the pattern — the old
+     * `/…/-]/` form warned "Unknown modifier" and answered false to every
+     * input, refusing every third-party manifest that carried a main path
+     * (ARCH-01 finding 4; ManifestValidatorMainPathTest pins the answer).
+     * The old pattern also demanded a leading dot, which no honest main
+     * path carries — the `+` below is the one-or-more the field needs.
      */
-    private const FILE_PATH_PATTERN = '/^\.[a-zA-Z0-9_./-]*$/';
+    private const FILE_PATH_PATTERN = '#^[a-zA-Z0-9_./-]+$#';
 
     /**
      * Regex pattern for a module-relative collection directory (PILLAR-02):

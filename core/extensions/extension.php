@@ -12,11 +12,6 @@ namespace gestalt;
 class Extension
 {
     /**
-     * Required manifest fields.
-     */
-    private const REQUIRED_FIELDS = ['name', 'slug', 'version'];
-
-    /**
      * Default manifest template.
      *
      * @var array<string, mixed>

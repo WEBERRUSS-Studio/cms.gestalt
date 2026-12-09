@@ -50,7 +50,6 @@ core/router.php::routeFrontend 96
 core/router.php::routePanel 60
 core/security/auth.php::attempt 66
 core/security/auth.php::changePassword 90
-core/security/auth.php::startSession 55
 core/security/headers.php::security 54
 core/security/ratelimiter.php::attempt 53
 core/security/sanitizer.php::sanitizeSvg 53
