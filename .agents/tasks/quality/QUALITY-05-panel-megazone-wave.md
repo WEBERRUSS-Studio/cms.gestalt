@@ -28,10 +28,20 @@ carried 818 hunks, the 6817–11795 region 328).
 
 ## Definition of Done
 
-- [ ] `panel/js/app.js` is below 10 000 lines.
-- [ ] Every moved zone has a Jest spec that reads the module, not `app.js`.
-- [ ] Jest and the full Playwright panel suite are green.
-- [ ] QUALITY-02's DoD note points at this row as the wave that closed the target.
+- [x] `panel/js/app.js` is below 10 000 lines. — **Reached by wave 3** (the
+      block editor cut, PR #127): app.js measures **9 790** (from 11 156; the
+      route wave's accepted endpoint was 11 148).
+- [x] Every moved zone has a Jest spec that reads the module, not `app.js`. —
+      wave 3: `panelBlockEditor.test.js` reads `blockEditor.js` (the wiring
+      contract + genBlockId/makeBlock for real); the four pre-existing block
+      specs retargeted to read the module; panelPickerState reads both
+      sources. Waves 1+2: the tripwire (`panelGlobalSeam.test.js`) reads the
+      whole tree against a shrinking baseline.
+- [x] Jest and the full Playwright panel suite are green. — wave 3 head:
+      Jest 531/531 (46 suites), E2E 136/2, PHPUnit 2208/6750/0.
+- [x] QUALITY-02's DoD note points at this row as the wave that closed the
+      target. — set in this wave's docs commit: the note now points at
+      QUALITY-05's megazone waves, wave 3 named as the one that closed <10 000.
 
 ## Notes
 
@@ -153,3 +163,62 @@ candidate for a later wave IF its refresh-path seam is redesigned; not wave 3.
 Next (subtasks 2–3): the characterization net for the block editor zone
 (reads the module, not app.js — the `panelCollectionsRoutes.test.js` pattern),
 then the cut, one zone per PR.
+
+## Progress (2026-12-09, wave 3 — the block editor cut; the DoD is reached)
+
+**app.js: 11 156 → 9 791 — below 10 000. The row's DoD is reached.**
+
+The block editor subsystem (regions 1587-2304 model/rendering + 2784-3476
+actions/dnd/bubble/slash/inline) moved to `panel/js/blockEditor.js`
+(1 484 lines), wrapped in `initBlockEditor(ctx)`, loaded by `initRoutes()`
+like the route modules (CSP script-src covers the same-origin fetch, no
+build step).
+
+**The seam, measured before the move:**
+
+- **The state map + core helpers are shared** — `_blockEditors`,
+  `_makeBlockState`, `_renderBlockList`, `_collectFromDom`, `_syncBlocks` are
+  used by five zones that stayed (page editor, live preview, autosave,
+  client-side validation, revision history — ~20 call sites, measured). The
+  module owns them and exports the core API; app.js keeps IIFE-scope aliases
+  assigned at init — the remaining call sites keep their bare names (same
+  object reference, same semantics).
+- **ctx carries what the zone borrows**: store, i18n, icon, escapeHtml,
+  showConfirm, toast + the two schedulers that live in zones that stayed
+  (scheduleAutosave, schedulePreviewUpdate) + openFilePickerModal. api and
+  registerAction stay bare window globals — resolved at call time, as in
+  app.js.
+- **The four internal-only window handlers left the namespace**:
+  initEntryBlockField, insertMarkdownBlock, autoGrow, handleSlashCommand —
+  measured: their only callers sat inside the zone; they are module-local
+  consts now (the bare calls resolve lexically) and the tripwire entries left
+  with them (82 → 78).
+- **The only textual change** beyond those four: `_scheduleAutosave(` /
+  `_schedulePreviewUpdate(` calls read the ctx names (10 + 4 sites).
+
+**The nets followed the code (the row's DoD: "every moved zone has a Jest
+spec that reads the module, not app.js"):** panelBlockHelpers, panelBlockMenu,
+panelBlockPickerModal, panelBlockPickerStyles retargeted to read the module;
+panelPickerState's read-side pin reads both sources; **new**:
+`tests/panelBlockEditor.test.js` — the wiring contract (init seam, core API,
+ten registrations, the retired handlers, the app.js aliases) + genBlockId /
+makeBlock extracted from the module for real.
+
+**Verification**: Jest 531/531 (46 suites), E2E 136/2 (isolated stack from
+this worktree), PHPUnit 2208/6750/0, `node --check` clean (ESM), worktree
+route 200. Baselines: app.js 9 790, blockEditor.js 1 487 (over the ceiling by
+design — the cut moved the mass, it did not dissolve it; the sub-splits
+(picker/menu/dnd as own modules) are the named follow-up), panel-globals 78.
+
+**The verification ladder earned its keep on this cut**: the first E2E run
+collapsed (37 of 138 tests, a 429 storm) — the panel console check caught
+the cause: `blockEditorCtx` carried a `toast` shorthand from a scan false
+positive (the panel's toast helper is `showToast()`; the zone never called a
+bare toast) — the shorthand read an undefined identifier, killed
+`initRoutes` at the first panel load, and every navigation test died with
+it. Jest could not see it (it never runs the full IIFE + init in a browser).
+The ctx lost `toast`; the record lives in the module docblock + the net's
+comment. Re-run: 136/2 in 53.8s.
+
+**Stacked on wave 2** (base `refactor/quality-05-waves-2`): the PR retargets
+to `main` once #125/#126 merge — the board's stacked-queue pattern.
