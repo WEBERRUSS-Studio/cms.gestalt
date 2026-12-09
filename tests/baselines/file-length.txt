@@ -50,7 +50,7 @@ core/files/file-service.php 689
 # deleted from their classes in the same change.
 core/helpers.php 807
 core/security/auth.php 1288
-core/update/updater.php 1003
+core/update/updater.php 893
 extensions/password/lib/gate.php 948
 # 2026-12-09 +3 lines: ARCH-03 armed the bundled field types at Blueprint
 # 2026-12-09, QUALITY-08 split 3: 1 324 -> 891. The validation seam (447 lines of field
