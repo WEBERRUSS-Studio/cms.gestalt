@@ -28,8 +28,10 @@ const rawCss = fs.readFileSync(
 // above a rule cannot become part of that rule's selector.
 const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
 
+// QUALITY-05 wave 3: the block picker markup moved to blockEditor.js —
+// the net reads the module, not app.js (the row's DoD).
 const appJs = fs.readFileSync(
-  path.join(__dirname, '..', 'panel', 'js', 'app.js'),
+  path.join(__dirname, '..', 'panel', 'js', 'blockEditor.js'),
   'utf8',
 );
 

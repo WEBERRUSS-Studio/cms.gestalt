@@ -1,8 +1,10 @@
 const fs = require('fs');
 const path = require('path');
 
+// QUALITY-05 wave 3: the block editor subsystem moved to blockEditor.js —
+// the net reads the module, not app.js (the row's DoD).
 const source = fs.readFileSync(
-  path.join(__dirname, '..', 'panel', 'js', 'app.js'),
+  path.join(__dirname, '..', 'panel', 'js', 'blockEditor.js'),
   'utf8',
 );
 const styles = fs.readFileSync(

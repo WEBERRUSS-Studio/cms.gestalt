@@ -98,7 +98,10 @@ describe("QUALITY-18 slice 3 — picker session state lives in the store", () =>
 	});
 
 	test("the read side names the store where the values decide something", () => {
-		const app = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8");
+		// QUALITY-05 wave 3: the block picker's reads moved to blockEditor.js,
+		// the file picker's stay in app.js — the pin reads both sources.
+		const app = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8")
+			+ fs.readFileSync(path.join(PANEL_JS, "blockEditor.js"), "utf8");
 		// The guarded directory write (PanelPickerPathTest pins the same line
 		// from the PHP side), the focus return, and the two target reads.
 		expect(app).toContain('store.set("filePickerDir", candidate, { silent: true })');

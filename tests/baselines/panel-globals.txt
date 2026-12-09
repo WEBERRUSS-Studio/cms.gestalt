@@ -39,7 +39,6 @@
 FormSections 1 seam
 TranslationUX 1 seam
 api 1 seam
-autoGrow 1 internal
 changePassword 1 cross-file
 checkForUpdates 1 cross-file
 clearBulkSelection 1 internal
@@ -51,12 +50,9 @@ generateFieldsHtmlSplit 1 cross-file
 handleExtensionUpload 1 cross-file
 handleFileUpload 1 internal
 handleFolderRenameKey 1 internal
-handleSlashCommand 1 internal
 hideLoading 1 cross-file
 i18n 1 seam
 icon 1 seam
-initEntryBlockField 1 internal
-insertMarkdownBlock 1 internal
 invalidateFileUsage 1 internal
 openFilePickerDir 1 action
 openShortcutsModal 1 internal
