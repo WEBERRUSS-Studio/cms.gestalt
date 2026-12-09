@@ -1,0 +1,135 @@
+<?php
+
+declare(strict_types=1);
+
+namespace gestalt\tests\core;
+
+use gestalt\tests\TestCase;
+
+/**
+ * The `api/` alias seam is a measured, shrinking baseline (ARCH-09,
+ * Decision 0038).
+ *
+ * `api/bootstrap.php` re-aliases Core and content-module classes into the
+ * global namespace so the ~81 endpoints keep working without `use`
+ * statements. Decision 0031 moved the content classes to `modules/content`
+ * but the aliases stayed — a compatibility seam nobody had counted. This
+ * test counts it: the seam is pinned in `tests/baselines/api-alias-seam.txt`
+ * and may only SHRINK (adding a name needs a deliberate baseline edit and a
+ * reason; the diff refuses silent growth AND stale entries).
+ *
+ * The second half proves the boundary rule behind it actually bites: a file
+ * under `api/` that references a package-owned class (a class declared under
+ * `modules/` or `extensions/`) outside the seam is a violation — measured on
+ * a scratch fixture (the 0014/0016 shape), with the seam-allowance itself
+ * non-vacuous by narrowing the seam.
+ */
+final class ApiAliasSeamTest extends TestCase
+{
+    private string $fixtureRoot = '';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->fixtureRoot = TESTS_DIR . '/tmp/arch-09-fixture';
+        $this->removeDir($this->fixtureRoot);
+        mkdir($this->fixtureRoot, 0777, true);
+
+        // Pin the rule file BEFORE anything autoloads CoreBoundaryTest: the
+        // symlinked worktree vendor maps TEST classes to the main checkout
+        // (memory: worktree-vendor-symlink-test-autoloading) — if autoload won
+        // the race first, a later require_once redeclares the class.
+        require_once __DIR__ . '/CoreBoundaryTest.php';
+    }
+
+    protected function tearDown(): void
+    {
+        $this->removeDir($this->fixtureRoot);
+        parent::tearDown();
+    }
+
+    public function testTheRecordedSeamMatchesWhatBootstrapActuallyAliases(): void
+    {
+        $measured = CoreBoundaryTest::aliasSeam();
+        $listed = $this->baselineNames();
+
+        $this->assertNotEmpty($measured, 'parsing api/bootstrap.php found no aliases — the seam reader is broken');
+        $this->assertSame(
+            $listed,
+            $measured,
+            "the alias seam and tests/baselines/api-alias-seam.txt disagree (Decision 0038: the seam may"
+                . " only shrink). Added without a decision: " . implode(', ', array_diff($measured, $listed))
+                . '; stale in the baseline: ' . implode(', ', array_diff($listed, $measured))
+        );
+    }
+
+    public function testTheSeamReaderSeesTheSeparateConfigAliasNotJustTheArray(): void
+    {
+        // Config is aliased outside $gestaltApiAliases (api/bootstrap.php:198).
+        // A reader that only parses the array would silently drop it.
+        $this->assertContains('Config', CoreBoundaryTest::aliasSeam());
+    }
+
+    public function testAnApiFileReachingAPackageClassOutsideTheSeamViolatesTheRule(): void
+    {
+        file_put_contents(
+            $this->fixtureRoot . '/outside_seam.php',
+            "<?php\nuse gestalt\\Blueprint;\nBlueprint::fields();\n"
+        );
+        $violations = CoreBoundaryTest::apiPackageClassViolationsIn($this->fixtureRoot);
+        $this->assertCount(1, $violations, 'a direct reference to a package class outside the seam must be refused');
+        $this->assertStringContainsString('gestalt\Blueprint', $violations[0]);
+
+        // The same reference THROUGH the seam is allowed — that is what the
+        // baseline records. Non-vacuity of the allowance: narrow the seam and
+        // the same file violates.
+        file_put_contents(
+            $this->fixtureRoot . '/outside_seam.php',
+            "<?php\nuse gestalt\\Collection;\nCollection::all();\n"
+        );
+        $this->assertSame(
+            [],
+            CoreBoundaryTest::apiPackageClassViolationsIn($this->fixtureRoot),
+            'Collection is in the recorded seam — this reference is the accepted debt, not a violation'
+        );
+        $narrowed = CoreBoundaryTest::apiPackageClassViolationsIn($this->fixtureRoot, ['AnythingButCollection']);
+        $this->assertCount(1, $narrowed, 'the allowance must come from the baseline, not from a blanket pass');
+        $this->assertStringContainsString('gestalt\Collection', $narrowed[0]);
+    }
+
+    public function testCoreClassesReferencedByApiFilesStayLegal(): void
+    {
+        file_put_contents(
+            $this->fixtureRoot . '/core_only.php',
+            "<?php\nuse gestalt\\Auth;\nAuth::check();\n"
+        );
+
+        $this->assertSame([], CoreBoundaryTest::apiPackageClassViolationsIn($this->fixtureRoot));
+    }
+
+    /** @return list<string> sorted names from the baseline file */
+    private function baselineNames(): array
+    {
+        $path = dirname(__DIR__, 2) . '/tests/baselines/api-alias-seam.txt';
+        $this->assertFileExists($path, 'the alias seam baseline is the recorded decision — it must exist');
+
+        $names = array_values(array_filter(array_map('trim', file($path, FILE_IGNORE_NEW_LINES) ?: [])));
+        sort($names);
+
+        return $names;
+    }
+
+    private function removeDir(string $dir): void
+    {
+        if (!is_dir($dir)) {
+            return;
+        }
+        foreach (new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST
+        ) as $item) {
+            $item->isDir() ? @rmdir($item->getPathname()) : @unlink((string) $item->getPathname());
+        }
+        @rmdir($dir);
+    }
+}
