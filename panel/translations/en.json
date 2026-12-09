@@ -612,7 +612,7 @@
     "extension.uploaded_installed": "Extension uploaded and installed successfully!",
     "extension.upload_failed": "Upload failed.",
     "extension.upload_btn": "Upload extension",
-    "extension.upload_confirm": "Do you want to upload and install the extension \"{name}\"?",
+    "extension.upload_confirm": "Do you want to upload and install the extension \"{name}\"? An extension is code: it runs with the CMS's permissions, with no sandbox between. Only install packages you trust.",
     "extension.count": "Extensions ({count})",
     "extension.count_active": "{count} active",
     "extension.count_inactive": "{count} inactive",
