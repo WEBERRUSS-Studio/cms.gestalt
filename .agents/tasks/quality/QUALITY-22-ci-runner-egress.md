@@ -123,20 +123,31 @@ by hand, rerun by rerun, by whoever happens to be watching.
 - [ ] 2. **Name the failure class where it is seen.** Still open on the reporting side. The
       four gate jobs cannot fail this way any more, so the retry this row first proposed is no
       longer wanted for them; the remaining egress surface is subtask 3.
-- [ ] 3. **Decide how much egress the project wants at all.** Two dependencies are left, both
-      deliberate, both needing a decision rather than a patch:
-      - `actions/upload-artifact@a8a3f3ad…` (one step, the coverage job). act_runner cannot do
-        the v4 chunked upload API (PR #53, run 863) and there is no forge-side substitute.
-        Options: keep it; drop the artifact and print the coverage total in the log; or vendor
-        the action's source into the repository (MIT, ~1 MB, unmodified — a tracked copy is a
-        dependency you can read).
-      - `.gitea/workflows/release.yml` still uses `actions/checkout`. Its own gate depends on
+- [x] 3a. **The last remote action in the gate is vendored.** The three options (keep / drop the
+      artifact / vendor) went to the owner, and **vendoring** was chosen — recorded as decision
+      [0036](../../decisions/0036-third-party-ci-actions-are-vendored-not-fetched.md).
+      `.github/actions/upload-artifact/` carries upstream v3.1.3 @ `a8a3f3ad…` (`action.yml`,
+      `dist/index.js`, `LICENSE`, unmodified) and the canonical workflow references it as
+      `uses: ./.github/actions/upload-artifact`, so the four gate jobs resolve **no** third-party
+      code over the network. What keeps it honest: the parity gate refuses any remote `uses:` on
+      the canonical side; pins the **SHA-256** of `action.yml` and of the bundle (upstream bytes,
+      not "some copy"); requires `VENDORED.md` to name tag, commit and license; and requires an
+      **un-commented** `!.github/actions/upload-artifact/dist/` exception in `.gitignore`, because
+      the repository's global `dist/` rule would otherwise drop the 388 KB bundle from the commit
+      without a word. That last guard was itself vacuous first — a substring assert passed against
+      a commented-out rule — and the negative case now fails as it must (the QUALITY-16 lesson,
+      applied to a guard written the same week).
+      **Open measurement:** whether act_runner resolves a local `uses:` path at all. The coverage
+      job of this PR's own run is that measurement; if it does not, the fallback is subtask 3a's
+      rejected option 1 (keep the remote action) and this line records that instead.
+- [ ] 3b. **The release workflow still uses a remote action.**
+      `.gitea/workflows/release.yml` still uses `actions/checkout`. Its own gate depends on
         checkout semantics this change does not reproduce: `git describe --tags --exact-match
         HEAD` needs tags fetched, and `git merge-base --is-ancestor HEAD origin/main` needs
         history. A hand-rolled clone there is a separate, tested change — the release path is
         not the place to learn the fetch shape as a side effect. Release runs are manual and
         rare, so this is a small residual, not an open wound.
-      Record the posture as a numbered decision if it changes how CI is operated.
+      Record further posture changes as numbered decisions — 0036 is the one for vendoring.
 - [x] 4. **The queue claim is verified** — see 1c: capacity 1 was the queue, and this runner now
       runs 3. A second runner is therefore not needed, and the row stops asking for one.
 
@@ -150,7 +161,7 @@ by hand, rerun by rerun, by whoever happens to be watching.
       in the coverage job — the named residual of subtask 3. E2E prints
       `chromium present at /opt/ms-playwright/chromium-1243 — baked in the image, no download`
       and reports **135 passed / 2 skipped (1.1 m)**.
-- [ ] The same for the release job (subtask 3).
+- [ ] The same for the release job (subtask 3b).
 - [ ] Reruns for egress reasons drop to zero over the following week, or the row records the
       measured remaining rate and the reason it is accepted. First data point: run 5364 needed **no**
       egress rerun — its single failure was `RepoHygieneTest` refusing a

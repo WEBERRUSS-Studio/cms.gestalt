@@ -65,8 +65,10 @@ final class CIWorkflowParityTest extends TestCase
         ['phpunit-coverage', 'Set up PHP', null, 'uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 with: php-version: \'8.4\' extensions: mbstring, dom, simplexml, json, curl coverage: pcov tools: composer:v2', 'GitHub runners need a PHP install; the ci-php image ships PHP and pcov'],
         ['phpunit-coverage', 'Install dependencies', null, 'run: composer install --no-interaction --prefer-dist --no-progress', 'GitHub runners install from the lock file'],
         ['phpunit-coverage', 'Restore vendor cache', 'run: cp -a /opt/cms-vendor ./vendor', null, 'baked vendor of the ci-php image'],
-        // act_runner (Gitea 1.27.2) cannot do the v4 chunked artifact upload API (PR #53, run 863).
-        ['phpunit-coverage', 'Upload coverage artifact', 'uses: actions/upload-artifact@a8a3f3ad30e3422c9c7b888a15615d19a852ae32', 'uses: actions/upload-artifact@50769540e7f4bd5e21e526ee35c689e35e0d6874', 'v3 on the forge (act_runner cannot do the v4 chunked upload API), v4 on GitHub-hosted runners'],
+        // act_runner (Gitea 1.27.2) cannot do the v4 chunked artifact upload API (PR #53, run 863),
+        // and a remote action costs a github.com clone per job (QUALITY-22) — so the forge runs a
+        // vendored copy of the pinned v3 (decision 0036) while GitHub runs the official v4.
+        ['phpunit-coverage', 'Upload coverage artifact', 'uses: ./.github/actions/upload-artifact', 'uses: actions/upload-artifact@50769540e7f4bd5e21e526ee35c689e35e0d6874', 'forge resolves the pinned action from the repository (no job-time fetch); GitHub-hosted runners use the official v4 action'],
         ['jest', 'Set up Node', null, 'uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a with: node-version: \'20\' cache: npm', 'GitHub runners need Node; the ci-php image ships it'],
         ['e2e', 'Set up Node', null, 'uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a with: node-version: \'20\' cache: npm', 'GitHub runners need Node'],
         ['e2e', 'Set up PHP', null, 'uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 with: php-version: \'8.4\' extensions: mbstring, dom, simplexml, json, curl', 'the E2E instance needs a PHP CLI; the ci-php image ships it'],
@@ -230,13 +232,15 @@ final class CIWorkflowParityTest extends TestCase
         $this->assertCount(4, $fetches[0], 'canonical: all four jobs must fetch ${{ github.sha }} from the forge');
         $this->assertSame(4, substr_count($canonicalSource, 'GITHUB_TOKEN: ${{ github.token }}'), 'canonical: each fetch must authenticate with the runner token, not a stored credential');
 
-        // The one third-party action left on the canonical side, named — the
-        // artifact upload act_runner has no substitute for. Anything else that
-        // appears is a new github.com job-time dependency and fails here.
+        // Zero remote action references on the canonical side: the tree is fetched from the
+        // forge above, and the one action the jobs still need (the artifact upload act_runner has
+        // no substitute for) is resolved from the repository itself — a vendored pinned copy,
+        // decision 0036. Anything remote that appears here is a github.com clone in every job and
+        // fails the gate; the message names the exact remedy.
         $this->assertSame(
-            ['actions/upload-artifact@a8a3f3ad30e3422c9c7b888a15615d19a852ae32'],
+            ['./.github/actions/upload-artifact'],
             array_values(array_unique($canonicalUses)),
-            'canonical: actions/upload-artifact is the only allowed job-time third-party action'
+            'canonical: the only `uses:` allowed is the vendored local action — vendor it or replace it, a remote action is a github.com clone per job (QUALITY-22, decision 0036)'
         );
     }
 
@@ -278,6 +282,72 @@ final class CIWorkflowParityTest extends TestCase
             );
             $this->assertMatchesRegularExpression('/^\s+cancel-in-progress: true$/m', $source, "$label: cancel-in-progress must be true");
             $this->assertMatchesRegularExpression('/group: .*github\\.ref/', $source, "$label: the group must be keyed by ref, so a new push supersedes the run of the same ref");
+        }
+    }
+
+
+    /**
+     * The vendored copy is the pinned upstream artifact, unmodified and intact.
+     *
+     * Three things are pinned, because a vendored dependency fails in three different ways:
+     * - **the bundle exists** — `.gitignore` carries a global `dist/` rule, and a vendored action
+     *   whose bundle is silently untracked resolves at job start and then cannot run;
+     * - **the bytes are the upstream bytes** — the SHA-256 pair below is upstream
+     *   `v3.1.3 / a8a3f3ad30e3422c9c7b888a15615d19a852ae32`; a local "improvement" to third-party
+     *   code is invisible unless it is pinned;
+     * - **the provenance stays written down** — the tag and commit in `VENDORED.md`, so the next
+     *   session can update it deliberately instead of guessing what this copy is.
+     */
+    public function testTheVendoredActionIsThePinnedUnmodifiedUpstreamCopy(): void
+    {
+        $dir = '.github/actions/upload-artifact';
+        $expected = [
+            // sha256 of the upstream file at v3.1.3 (a8a3f3ad30e3422c9c7b888a15615d19a852ae32)
+            'action.yml' => '6ccc3dbcea3c748a1bd499c9fe85daa442dcc244b76e096b902f178fe6fb18dd',
+            'dist/index.js' => '1c3b2131d387502c4be2edbd88108bf6796cbc8fb6c91157727d31a818b62c52',
+        ];
+        foreach ($expected as $file => $sha) {
+            $path = "$dir/$file";
+            $this->assertFileExists($path, "vendored action is missing $file — the global `dist/` ignore rule is the usual cause (see .gitignore)");
+            $this->assertSame($sha, hash_file('sha256', $path), "vendored $file differs from upstream v3.1.3 — update the pin and VENDORED.md together, or revert");
+        }
+
+        $action = (string) file_get_contents("$dir/action.yml");
+        $this->assertStringContainsString("using: 'node16'", $action, 'vendored action.yml must keep its upstream runtimes block');
+        $this->assertStringContainsString("main: 'dist/index.js'", $action, 'vendored action.yml must point at the bundle that is tracked here');
+
+        $note = (string) file_get_contents("$dir/VENDORED.md");
+        $this->assertStringContainsString('a8a3f3ad30e3422c9c7b888a15615d19a852ae32', $note, 'VENDORED.md must name the pinned upstream commit');
+        $this->assertStringContainsString('v3.1.3', $note, 'VENDORED.md must name the pinned upstream tag');
+        $this->assertStringContainsString('MIT', $note, 'VENDORED.md must state the license of the vendored copy');
+        $this->assertFileExists("$dir/LICENSE", 'the MIT license file must travel with the vendored copy');
+    }
+
+    /**
+     * The gitignore exception is load-bearing: without it `dist/index.js` is untracked and the
+     * coverage job fails at the step, not at the tests.
+     */
+    public function testTheVendoredBundleIsTrackableDespiteTheGlobalDistIgnoreRule(): void
+    {
+        $gitignore = (string) file_get_contents('.gitignore');
+        // Line-anchored on purpose: a *commented-out* exception still contains the text, and a
+        // substring assert would call that green (measured — the first version of this test
+        // passed against a commented-out rule, which is the QUALITY-16 defect class exactly).
+        $this->assertMatchesRegularExpression(
+            '/^!\.github\/actions\/upload-artifact\/dist\/$/m',
+            $gitignore,
+            '.gitignore must carry an un-commented exception exempting the vendored bundle from the global `dist/` rule'
+        );
+
+        $out = shell_exec('git ls-files -- .github/actions/upload-artifact/dist/index.js 2>/dev/null');
+        if (is_string($out)) {
+            // git ran: an empty answer means the bundle is not tracked, which is precisely the
+            // silent failure this guard exists for. No git available => no claim either way.
+            $this->assertSame(
+                '.github/actions/upload-artifact/dist/index.js',
+                trim($out),
+                'the vendored bundle must be tracked — a job resolves the action and then cannot run it'
+            );
         }
     }
 
