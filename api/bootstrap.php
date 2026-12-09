@@ -9,15 +9,12 @@ use gestalt\Collection;
 use gestalt\Content;
 use gestalt\Csrf;
 use gestalt\Entry;
-use gestalt\EntryList;
 use gestalt\Events;
-use gestalt\Field;
 use gestalt\File;
 use gestalt\Headers;
 use gestalt\Html;
 use gestalt\Log;
 use gestalt\Page;
-use gestalt\PageList;
 use gestalt\PathValidator;
 use gestalt\Extension;
 use gestalt\ExtensionManager;
@@ -34,6 +31,13 @@ use gestalt\TrashedEntry;
 use gestalt\Updater;
 use gestalt\Locale;
 use gestalt\Validator;
+
+// Three `use` lines for package-owned classes (EntryList, Field, PageList) were
+// deleted here on 2026-12-09 (ARCH-11): nothing in this file used them, and an
+// unused import of a `modules/` class is exactly the coupling rule 7 refuses —
+// it only stayed invisible because the alias seam excused the name. Imports of
+// Core classes above stayed: they are legal under rule 7 and deleting them is
+// churn no gate asked for.
 
 /**
  * gestalt - API Bootstrap
@@ -151,13 +155,15 @@ require_once BASE_PATH . '/core/log/error-handlers.php';
 // Since API files are loaded directly by Apache (not through the Router),
 // they run in the global namespace. Create global class aliases so
 // API endpoints can reference gestalt classes without namespace prefix.
+// 2026-12-09 (ARCH-11): the 13 names no file under `api/` mentions were deleted
+// — `tests/core/ApiAliasSeamTest.php` now refuses a seam name that nothing calls,
+// so the list cannot refill with dead weight. The remaining names are the ones
+// endpoints actually resolve through this seam; each one still retires when its
+// last endpoint use goes (Decision 0038).
 $gestaltApiAliases = [
-   'ApiToken', 'ApiTokenManager', 'Arr', 'Auth', 'BackupCleanup', 'Cache', 'Collection', 'ConditionEvaluator', 'Content', 'Csrf',
-   'Entry', 'EntryList', 'Events', 'Field', 'FieldGroupRegistry', 'FieldRegistry', 'File', 'FileUtil', 'FileUsage',
-   'Headers', 'HookNames', 'Html', 'JsonResponse', 'Locale', 'Log', 'Page', 'PageList',
-   'PathValidator', 'Extension', 'ExtensionManager', 'Preview', 'RateLimiter', 'Request',
-   'Response', 'ResponseType', 'Revision', 'Router', 'Sanitizer', 'Search', 'SearchResults',
-   'Site', 'Str', 'TrashedEntry', 'Updater', 'Validator',
+   'ApiTokenManager', 'Auth', 'BackupCleanup', 'Cache', 'Collection', 'Content', 'Csrf', 'Entry', 'Events', 'File', 'FileUtil', 'FileUsage', 'JsonResponse',
+   'Locale', 'Log', 'Page', 'PathValidator', 'Extension', 'ExtensionManager', 'Preview', 'RateLimiter', 'Request', 'Response', 'Revision', 'Router', 'Sanitizer',
+   'Search', 'SearchResults', 'Site', 'TrashedEntry', 'Updater', 'Validator',
 ];
 
 // Config is loaded via autoloader (utils/config.php)
