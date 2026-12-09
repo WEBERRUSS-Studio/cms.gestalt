@@ -551,7 +551,7 @@
 	 * Switch entry locale - reloads the entry in the selected locale.
 	 */
 	async function switchEntryLocale(_collectionName, _entryId, targetLocale) {
-		if (window._isDirty && !window._saveInProgress) {
+		if (store.get("editorDirty") && !store.get("saveInProgress")) {
 			if (!(await showConfirm(i18n.t("confirm.unsaved_changes_locale")))) {
 				return;
 			}
@@ -612,7 +612,7 @@
 		entryId,
 		targetLocale,
 	) {
-		if (window._isDirty && !window._saveInProgress) {
+		if (store.get("editorDirty") && !store.get("saveInProgress")) {
 			if (!(await showConfirm(i18n.t("confirm.unsaved_changes_locale")))) {
 				return;
 			}
@@ -716,7 +716,7 @@
 				_previousLocaleCode = null;
 				// Clear the dirty flag so the locale switch below doesn't prompt
 				// about unsaved changes on a translation that no longer exists.
-				window._isDirty = false;
+				store.set("editorDirty", false, { silent: true });
 				await store.setLocale(defaultLocale);
 			} else {
 				showToast(

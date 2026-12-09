@@ -37,6 +37,15 @@ by hand, rerun by rerun, by whoever happens to be watching.
       the workflow's local-actions path if this Gitea version supports `uses: ./actions/checkout`,
       or pre-bake `$HOME/.cache/act/<hash>` into the runner image so the clone never happens.
       Measure after: zero clone attempts in a job log.
+- [ ] 1b. **The E2E job has a second, bigger egress dependency.** Measured 2026-12-08 (run 5290,
+      job 25194/25198): every E2E run downloads Chrome for Testing and FFmpeg from
+      `cdn.playwright.dev` (`npx playwright install --with-deps chromium`) and dies when the CDN
+      stalls — `Error: Request to https://cdn.playwright.dev/builds/cft/…/chrome-linux64.zip
+      timed out after 30000ms`. A ~150 MB download per run is the single largest network
+      dependency in the pipeline, and it is the reason an E2E job can fail before a browser
+      exists. Fix shape: a runner image or a cached `PLAYWRIGHT_BROWSERS_PATH` volume carrying
+      the browser, so the install is a no-op; the workflow's `install` step stays as the
+      first-run path.
 - [ ] 2. **Name the failure class where it is seen.** A job that failed before its first step
       should not look like a test failure: the workflow can wrap the checkout with a retry
       (2 attempts, 15 s apart) — cheap, and it makes a transient egress blip invisible — and

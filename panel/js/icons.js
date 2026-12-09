@@ -123,13 +123,6 @@
 		document.querySelectorAll("[data-lucide]").forEach(replaceIconElement);
 	}
 
-	// Re-render icons after dynamic content is injected into the DOM.
-	// Call this after any innerHTML assignment that contains data-lucide elements.
-	window.renderIcons = (container) => {
-		var scope = container || document;
-		scope.querySelectorAll("[data-lucide]").forEach(replaceIconElement);
-	};
-
 	if (document.readyState === "loading") {
 		document.addEventListener("DOMContentLoaded", initStaticIcons);
 	} else {
