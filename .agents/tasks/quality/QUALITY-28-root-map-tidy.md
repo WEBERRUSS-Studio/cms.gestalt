@@ -52,19 +52,20 @@ which group and why it sits there. That is what this row adds.
        **2197 tests / 6714 assertions / 4 skipped — green**, the same counts as the
        `main` baseline (QUALITY-27's recorded run), so no test went quiet.
 
-## Findings recorded, not fixed here
+## Findings — resolved after the merge (2026-12-09, maintainer decisions)
 
-1. **Public docs link to a private path.** `README.md` (3 links) and `project.md` (1 link)
-   point at `roadmap.md`, which the allowlist does not name — in the public source
-   repository those links are broken. The maintainer's call: publish `roadmap.md` (its own
-   links into `.agents/tasks/pillars/` would then break the other way) or de-link. Left open
-   deliberately — changing public copy is the maintainer's act.
-2. **`RELEASE_PLAN.md` is stale in its core claim.** "The `.agents/` directory is internal
-   and excluded" contradicts the two-zone `.agents/` (2026-12-07) and Decision 0029 — the
-   published foundation is public goods. Refreshing release-scope content is a
-   release-engineering act for the 0.1.0 publish pass, not a docs sweep.
-3. **`tmp/gen_hash.php`** — orphaned scratch file (untracked, zero references in the tree).
-   Deletion is the operator's word, it was not taken.
+1. **Public docs linked to a private path** — RESOLVED by de-link (branch
+   `docs/roadmap-link-followup`): `README.md` (3 links) and `project.md` (1 link) no
+   longer point at `roadmap.md`; the README's Roadmap section carries the open-items
+   statement itself; `docs/developer-guide.md`'s static-analyser wording adjusted. The
+   roadmap stays internal by decision — publishing it would break its own links into
+   `.agents/tasks/pillars/` the other way.
+2. **`RELEASE_PLAN.md` is stale in its core claim.** — GOES TO THE 0.1.0 RELEASE PASS
+   by maintainer decision: its ".agents fully excluded" claim contradicts the two-zone
+   `.agents/` (2026-12-07) and Decision 0029 — the published foundation is public goods;
+   refreshing release-scope content is a release-engineering act, not a docs sweep.
+3. **`tmp/gen_hash.php`** — DELETED on the operator's word (2026-12-09): orphaned
+   scratch file, untracked, zero references in the tree.
 
 ## Definition of Done
 
