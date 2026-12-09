@@ -222,3 +222,47 @@ comment. Re-run: 136/2 in 53.8s.
 
 **Stacked on wave 2** (base `refactor/quality-05-waves-2`): the PR retargets
 to `main` once #125/#126 merge — the board's stacked-queue pattern.
+
+## Block sub-split — the named follow-up, closed (2026-12-09, PR #128)
+
+**Stacked on wave 3** (base `refactor/quality-05-block-editor-cut`). The
+follow-up the wave-3 record named: blockEditor.js carried 1 487 lines, over
+the 600 ceiling. The three subsystem groups moved to their own modules,
+each under the ceiling:
+
+- `panel/js/blockPicker.js` (169) — the "add block" modal: the SVG-icon
+  helper, the picker builders, `showBlockPickerAt`, `closeBlockPicker`.
+  Returns `closeBlockPicker` (the core's `addBlockAt` closes the picker).
+- `panel/js/blockMenu.js` (284) — the three popovers: the kebab context
+  menu, the bubble menu + its selection wiring, the slash command.
+  Returns `handleSlashCommand` (the core's input listeners route to it).
+- `panel/js/blockDragDrop.js` (131) — `_initDragDrop`, the armed-drag-handle
+  listeners. Returns `initDragDrop` (`_renderBlockList` wires it per editor).
+
+Each module is an `init*(deps)` factory; the core (`blockEditor.js` 1 030,
+baseline 1 487 → 1 030) initializes them at the end of `initBlockEditor`
+with its state map and borrowed helpers, and calls the returned references
+through three `let`s assigned before any call site can run. The state map
+arrives as `blockEditors` (the moved code declares its own `state` locals —
+a `state` dep would collide). Dep-name swaps inside the moved code are the
+only textual change (measured: 5 in the menu, 5 in the dnd, 1 in the picker).
+
+**Nets**: panelBlockMenu reads core+menu (the alt-text markup pin stays
+where the edit form lives); panelBlockPickerModal/Styles read blockPicker.js;
+panelPickerState's read-side pin reads blockEditor+blockPicker;
+panelBlockEditor gained a sub-split describe — the three init seams, the
+import + returned-ref wiring, the core call sites using the wired refs (and
+the moved definitions being gone, not copied), and a no-core-internals-leak
+pin. The call-site pin learned from mutation M2 (`_initDragDrop(` contains
+`initDragDrop(` — the gone-pins read the `_`-prefixed form without the
+`function` keyword). Mutations: M1 wiring assignment gone, M2 dead-name call
+site, M3 leaked core internal — all red, all reverted.
+
+**Verification**: Jest 535/535 (46 suites), E2E 136/2 (53.5s, isolated stack
+from this worktree), PHPUnit 2208/6750/0, panel console clean on the live
+instance (the check caught the real defect here: the core's three `let`
+declarations had never been inserted — an anchor mismatch in the rewrite
+script — and the panel died at init with `closeBlockPicker is not defined`;
+Jest stayed green, as the wave-3 toast lesson says). Baselines: blockEditor.js
+1 030, app.js 9 790 unchanged, the three submodules under the ceiling and
+unlisted.
