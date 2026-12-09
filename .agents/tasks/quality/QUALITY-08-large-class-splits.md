@@ -1,6 +1,6 @@
 # QUALITY-08: Split the five largest classes along their existing seams
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 Partial — splits 1+2 landed (PR #91), split 3 (`blueprint`) landed 2026-12-09, split 4 (`entry` filename grammar) landed 2026-12-09; the `entry` lifecycle cuts, `updater` and the event-wiring cut of `extension-manager` are open
+> **Priority:** 🟠 P1 | **Status:** 🟡 Partial — splits 1+2 landed (PR #91), split 3 (`blueprint`) landed 2026-12-09, split 4 (`entry` filename grammar) landed 2026-12-09, split 5 (`extension-manager` event wiring) landed 2026-12-09; the `entry` lifecycle cuts and `updater` are open
 > **Created:** 2026-12-07 | **Evidence base:** measured 2026-12-07 on `main` @ `1276762c` —
 > `core/extensions/extension-manager.php` 1 346, `modules/content/src/entries/blueprint.php`
 > 1 313, `core/security/auth.php` 1 288, `modules/content/src/entries/entry.php` 1 237,
@@ -227,3 +227,41 @@ deletion lifecycle, cache+revision block, write grammar) are recorded on subtask
 with the reason each is not cut today. The characterisation net
 (`EntryLocaleBehaviourTest`) was written before the move and ran green on the
 untouched `main`; the grammar net (`EntryFilenameTest`) was red-first.
+
+## Progress (2026-12-09, split 5 — `extension-manager` event wiring)
+
+| number | before | after |
+| --- | --- | --- |
+| `core/extensions/extension-manager.php` | 1 156 lines | **972** |
+| `core/extensions/extension-hook-wiring.php` | — | 280 (new, under the 600 ceiling) |
+| PHPUnit | 2 175 tests | **2 175** (pure move — the net is the existing hook tests), 4 skipped |
+| Mutations, against the wiring class | — | M1 read-once cache removed → 3 red; M2 unregister keeps the (extension, event) guard → 2 red; M3 `Events::on` dropped → 6 red; restored green |
+| HTTP on the branch route | — | `/`, `/about/`, `/news/` 200; `api/entries`, `api/search`, `api/cache` 401; no 500 |
+
+The seam is the one subtask 1's table recorded as "(c) event wiring": `dispatchEvent`/
+`filterEvent`, the lazy manifest-hook loading (`loadManifestHooksForEvent`,
+`requireHookFile`, `loadHookFile` + the two process-global caches), and the
+register/unregister pair the activation lifecycle calls — ~230 lines with one
+dependency story (the activated extensions and their settings) and two hard-won
+shapes (C34 read-once cache, C46 guard release). Bodies moved verbatim into
+`ExtensionHookWiring`. The manager keeps the public entry points — the name stays,
+every event call site (`file-service`, `response`, `str`) reads through them — and
+delegates to a wiring instance bound per call, the same shape as `stateStore()`
+since split #2; the per-call binding is load-bearing (`getAll()` reflects
+install/uninstall, settings are a file read — a cached wiring could carry a stale
+world). `activate()`/`deactivate()` keep their line counts (the calls only gained
+the factory prefix), so the `code-length.txt` entries at 99/52 stay honest.
+
+Two findings, recorded not hidden:
+
+- An **orphaned docblock** — "Reset the loaded state (for testing)." sat above
+  `isActiveForUser()` with no method between: documentation of a reset helper that
+  does not exist in this file. The tests reset the process-global caches by
+  reflection — mechanism unchanged, target retargeted to the wiring class
+  (`ImgAltExtensionTest::resetProcessGlobals`). The dead docblock leaves with the
+  split; no test was changed except that retarget.
+- The **order** of the two dependency reads inside the lazy path is preserved:
+  settings first, then the extension set. The per-call factory binds the extension
+  snapshot eagerly, which is observable only if `discover()` wrote settings — it
+  does not (measured: a pure read plus an idempotent mkdir), so the move is
+  behaviour-preserving at the seam.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace gestalt\tests\core\extensions;
 
 use gestalt\Events;
+use gestalt\ExtensionHookWiring;
 use gestalt\ExtensionManager;
 use gestalt\HookNames;
 use gestalt\ManifestValidator;
@@ -342,7 +343,9 @@ class ImgAltExtensionTest extends TestCase
             Events::removeListener(HookNames::CONTENT_MARKDOWN, $item['listener']);
         }
 
-        $reflection = new \ReflectionClass(ExtensionManager::class);
+        // The process-global hook caches live in the wiring since QUALITY-08
+        // split #5 (pure move); the reset mechanism is unchanged.
+        $reflection = new \ReflectionClass(ExtensionHookWiring::class);
         foreach (['manifestHooksLoaded', 'manifestHookFiles'] as $property) {
             $reflection->getProperty($property)->setValue(null, []);
         }
