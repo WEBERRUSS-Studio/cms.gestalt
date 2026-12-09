@@ -123,63 +123,17 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
      */
     public function getAvailableLocales(): array
     {
-        $baseName = pathinfo($this->filename, PATHINFO_FILENAME);
-        $parsed = $this->parseFilename($this->filename);
-        $slug = $parsed['slug'];
-        $date = $parsed['date'];
 
-        // The base pattern without locale: support both "date.slug" and "date-slug" formats
-        $locales = [];
-        if (!is_dir($this->directory)) {
-            return $locales;
-        }
-
-        foreach (scandir($this->directory) as $file) {
-            if ($file === '.' || $file === '..') {
-                continue;
-            }
-            if (pathinfo($file, PATHINFO_EXTENSION) !== 'md') {
-                continue;
-            }
-
-            $fileName = pathinfo($file, PATHINFO_FILENAME);
-
-            // Match dated entries: 2024-07-05.slug.{locale} or 2024-07-05-slug.{locale}
-            if ($date !== '' && preg_match('/^' . preg_quote($date, '/') . '[.\-]' . preg_quote($slug, '/') . '\.([a-z]{2}(?:-[a-z]{2})?)$/', $fileName, $match)) {
-                $locales[] = $match[1];
-            }
-            // Match non-dated entries: slug.{locale}
-            elseif ($date === '' && preg_match('/^' . preg_quote($slug, '/') . '\.([a-z]{2}(?:-[a-z]{2})?)$/', $fileName, $match)) {
-                $locales[] = $match[1];
-            }
-            // Match default file without locale suffix (both date.slug and date-slug)
-            elseif ($date !== '' && (preg_match('/^' . preg_quote($date, '/') . '[.\-]' . preg_quote($slug, '/') . '$/', $fileName))) {
-                $locales[] = config('locale.default_locale', 'en');
-            }
-        }
-
-        // Secondary scan: If this entry has a stable ID, search for any file that references it as source_id.
-        // This prevents "orphaned" translations if the slug/filename changed.
-        if ($this->has('___id')) {
-            $id = $this->get('___id');
-            foreach (scandir($this->directory) as $file) {
-                if ($file === '.' || $file === '..') continue;
-                if (pathinfo($file, PATHINFO_EXTENSION) !== 'md') continue;
-
-                $filePath = $this->directory . '/' . $file;
-                $content = @file_get_contents($filePath);
-                if ($content && str_contains($content, "source_id: {$id}")) {
-                    $parsedFile = $this->parseFilename($file);
-                    if ($parsedFile['locale']) {
-                        $locales[] = $parsedFile['locale'];
-                    } else {
-                        $locales[] = config('locale.default_locale', 'en');
-                    }
-                }
-            }
-        }
-
-        return array_values(array_unique($locales));
+        // The scan lives in EntryFilename::availableLocales() (QUALITY-08 split
+        // 4): same directory walk, same two regexes, same source_id secondary
+        // scan — moved, not rewritten. The dead `$baseName` local the old body
+        // opened with (assigned, never read anywhere in the file — measured: one
+        // occurrence) is recorded as deleted in the new home's comment.
+        return EntryFilename::availableLocales(
+            $this->directory,
+            $this->filename,
+            $this->has('___id') ? $this->get('___id') : null
+        );
     }
 
     /**
@@ -220,10 +174,8 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
         $date = $parsed['date'];
         $slug = $parsed['slug'];
 
-        // Build new filename with locale suffix
-        $newFilename = $date !== ''
-            ? "{$date}.{$slug}.{$locale}.md"
-            : "{$slug}.{$locale}.md";
+        // Build new filename with locale suffix (grammar: EntryFilename)
+        $newFilename = EntryFilename::withLocale($date, $slug, $locale);
 
         // Get clone excludes from blueprint
         $excludes = ['date', 'slug'];
@@ -291,32 +243,10 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
 
     protected function parseFilename(string $filename): array
     {
-        $name = pathinfo($filename, PATHINFO_FILENAME);
 
-        // Support both YYYY-MM-DD.slug and YYYY-MM-DD-slug formats
-        if (preg_match('/^(\d{4}-\d{2}-\d{2})[.\-](.+)$/', $name, $match)) {
-            $slug = $match[2];
-            $locale = null;
-            // Check for locale suffix: slug.de or slug.en
-            if (preg_match('/^(.+)\.([a-z]{2})(?:-[a-z]{2})?$/', $slug, $localeMatch)) {
-                $availableLocales = config('locale.available_locales', ['en']);
-                if (in_array($localeMatch[2], $availableLocales)) {
-                    $slug = $localeMatch[1];
-                    $locale = $localeMatch[2];
-                }
-            }
-            return ['date' => $match[1], 'slug' => $slug, 'locale' => $locale];
-        }
-        // For non-dated filenames, check for locale suffix
-        $locale = null;
-        if (preg_match('/^(.+)\.([a-z]{2})(?:-[a-z]{2})?$/', $name, $localeMatch)) {
-            $availableLocales = config('locale.available_locales', ['en']);
-            if (in_array($localeMatch[2], $availableLocales)) {
-                $name = $localeMatch[1];
-                $locale = $localeMatch[2];
-            }
-        }
-        return ['date' => '', 'slug' => $name, 'locale' => $locale];
+        // The grammar lives in EntryFilename::parse() (QUALITY-08 split 4) —
+        // moved verbatim; this seam keeps the 13 call sites unchanged.
+        return EntryFilename::parse($filename);
     }
 
     /**
@@ -406,13 +336,13 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
         $date = $parsed['date'];
         $slug = $parsed['slug'];
 
-        $filename = $date !== '' ? "{$date}.{$slug}.md" : "{$slug}.md";
+        $filename = EntryFilename::withoutLocale($date, $slug);
         $path = $this->directory . '/' . $filename;
         if (is_file($path)) {
             return $path;
         }
 
-        $filename = $date !== '' ? "{$date}.{$slug}.{$defaultLocale}.md" : "{$slug}.{$defaultLocale}.md";
+        $filename = EntryFilename::withLocale($date, $slug, $defaultLocale);
         $path = $this->directory . '/' . $filename;
         return is_file($path) ? $path : null;
     }
@@ -960,9 +890,7 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
         $date = $parsed['date'];
         $slug = $parsed['slug'];
 
-        $translationFilename = $date !== ''
-            ? "{$date}.{$slug}.{$locale}.md"
-            : "{$slug}.{$locale}.md";
+        $translationFilename = EntryFilename::withLocale($date, $slug, $locale);
 
         $filePath = $this->directory . '/' . $translationFilename;
         if (!is_file($filePath)) {
@@ -994,13 +922,8 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
         $slug = $parsed['slug'];
 
         // Build regex to match all locale variants of this entry
-        if ($date !== '') {
-            // Dated entries: YYYY-MM-DD.slug.md or YYYY-MM-DD-slug.md (with optional .locale)
-            $pattern = '/^' . preg_quote($date, '/') . '[.\-]' . preg_quote($slug, '/') . '(?:\.([a-z]{2}(?:-[a-z]{2})?)?)?\.md$/';
-        } else {
-            // Non-dated entries: slug.md (with optional .locale)
-            $pattern = '/^' . preg_quote($slug, '/') . '(?:\.([a-z]{2}(?:-[a-z]{2})?)?)?\.md$/';
-        }
+        // (grammar: EntryFilename::variantPattern, QUALITY-08 split 4)
+        $pattern = EntryFilename::variantPattern($date, $slug);
 
         if (!is_dir($this->directory)) {
             return true;

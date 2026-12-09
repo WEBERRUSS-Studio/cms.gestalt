@@ -1,6 +1,6 @@
 # QUALITY-08: Split the five largest classes along their existing seams
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 Partial — splits 1+2 landed (PR #91), split 3 (`blueprint`) landed 2026-12-09; `entry`, `updater` and the event-wiring cut of `extension-manager` are open
+> **Priority:** 🟠 P1 | **Status:** 🟡 Partial — splits 1+2 landed (PR #91), split 3 (`blueprint`) landed 2026-12-09, split 4 (`entry` filename grammar) landed 2026-12-09; the `entry` lifecycle cuts, `updater` and the event-wiring cut of `extension-manager` are open
 > **Created:** 2026-12-07 | **Evidence base:** measured 2026-12-07 on `main` @ `1276762c` —
 > `core/extensions/extension-manager.php` 1 346, `modules/content/src/entries/blueprint.php`
 > 1 313, `core/security/auth.php` 1 288, `modules/content/src/entries/entry.php` 1 237,
@@ -44,6 +44,27 @@ and records it as deferred; the other four have no such decision, only size.
        baseline-listed) and **`toFileFormat()`**, which change for the panel/file shape.
       (b)+(c)+(d) stay in `Blueprint` for now: (b) and (c) are one 891-line file that is
       still over the 600 ceiling, so the next cut of this class is named, not skipped.
+      — `entry` seam table measured 2026-12-09 @ `098e33a5` (1 216 lines, after QUALITY-25):
+      **(a) the filename grammar** — `parseFilename()`, the two locale suffix regexes in
+      `getAvailableLocales()`, the `{date}.{slug}.{locale}.md` construction in
+      `cloneToLocale()` and `deleteTranslationFile()`, the variant pattern in
+      `deleteAllVariants()`, the default-locale filenames in `defaultLocaleFilePath()`:
+      **six copies of one grammar, zero instance state** → **cut, split 4**;
+      **(b) the locale lifecycle** — `getAvailableLocales()` orchestration, `cloneToLocale()`
+      (copies `$this->fields` into a `new static(...)`, saves), `loadDefaultLocaleFields()` /
+      `defaultLocaleFilePath()` (merge into `$this->fields`, `$fallbackLoaded` state): it
+      mutates instance state and constructs `Entry`s — a collaborator would re-implement
+      `Entry` in miniature → **named, not cut**; **(c) the deletion lifecycle** —
+      `isTrashed`/`trash`/`delete`/`deleteTranslationFile`/`deleteAllVariants`/`saveAs`
+      (:887–1042, ~156 lines): `TrashedEntry`, revisions, cache, `Log` — collaborator-heavy,
+      changes for recoverability reasons → **named, not cut**; **(d) cache + revision block**
+      — `recordRevision`/`invalidateCache`/`invalidateTemplateCaches`/`getCollectionName`
+      (~74 lines): the cache-key convention (`entry:`, `collection:entries:`, `template:`)
+      is shared with other writers, so the cut would move a convention, not a block →
+      **named, not cut**; **(e) the write grammar** — now shared through `core/helpers.php`
+      (QUALITY-25), the delegations stay delegations; **(f) what stays listed**: `toArray`
+      109, `save` 96, `sanitizeFields` 59 — worked off one at a time per the baseline's own
+      rule.
 - [ ] 2. **Characterization tests first** where coverage is thin; the suite is the net, but
       a pure move still needs a test that pins the public behaviour before it moves.
       — For splits 1+2 the net was already owned by `ExtensionDeleteTest` (backup tree
@@ -60,6 +81,14 @@ and records it as deferred; the other four have no such decision, only size.
       THOSE tests red, so the net really covers the moved code; a reworded rule message
       does NOT, which is why `BlueprintValidatorTest` (9 tests, written red-first) pins
       the messages and the `fieldErrors` shape directly.
+      — For split 4 the existing net was **empty where it mattered, measured**:
+      `getAvailableLocales()`, `cloneToLocale()` and `deleteTranslationFile()` had no direct
+      test at all (grep: only `entry.php` and the API endpoints that call them). So
+      `EntryLocaleBehaviourTest` (4 tests) was written FIRST and ran green on the untouched
+      `main` — it pins the public behaviour through `Entry` only — and ran UNCHANGED green
+      after the move. `EntryFilenameTest` (11 tests) is the red-first seam test: written
+      against `EntryFilename`, which did not exist yet (5 of its assertions failed on
+      `Class not found` before the implementation landed).
 - [ ] 3. **One class per PR, pure moves** — no behaviour change, no rename of public
       methods, FQCNs unchanged where they are contract (Decision 0031 § 2). Each split
       shrinks the baseline by the entries it resolves.
@@ -82,6 +111,28 @@ and records it as deferred; the other four have no such decision, only size.
       stale-entry direction of the ratchet forces the swap, so an unnoticed duplicate or a
       lost entry both go red). `file-length.txt`: `blueprint.php` 1 324 → 891; the new file
       is 479 lines, under the ceiling, so it is not listed.
+      — **Split 4, 2026-12-09:** one class (`Entry`), one cut. The filename grammar moved
+      to `modules/content/src/entries/entry-filename.php` (new `EntryFilename`, 214 lines,
+      under the ceiling): `parse()`, `availableLocales()` (+ `scanByStableId()`),
+      `withLocale()`, `withoutLocale()`, `variantPattern()`, and the two locale constants.
+      Every regex and construction is **byte-identical** to the copy it replaces — pinned by
+      `testTheVariantPatternIsByteIdenticalToTheInlineOne` against the exact `preg_quote`
+      output the inline code produced. `entry.php` 1 216 → **1 139** (−77); the six call
+      sites delegate, the 13 `parseFilename()` callers are untouched. Two measurements the
+      move made, both recorded not hidden: the dead `$baseName` local the old
+      `getAvailableLocales()` body opened with (assigned, never read — one occurrence in the
+      file) is **deleted with the record**, and the moved body measured **59 lines** — over
+      the 50 limit, and the baseline may only shrink — so the secondary scan came out as
+      `scanByStableId()` (48 + 27, behaviour identical, order preserved). Baselines:
+      `code-length.txt` loses `deleteAllVariants 51` and `getAvailableLocales 56` (both now
+      inside the limit — the stale-entry direction of the ratchet forced the deletions);
+      `file-length.txt` `entry.php` 1 216 → 1 139. Five mutations measured red: locale regex
+      re-inlined in `entry.php` (tripwire), region option dropped from `variantPattern` (2),
+      `parse()` accepting any suffix (1), `scanByStableId()` blind (1), `withLocale()`
+      dropping the date (1). The move also **found** a bug and filed it instead of fixing
+      it: the secondary scan searches for `"source_id: {$id}"`, a shape no CMS writer ever
+      produces → [QUALITY-26](QUALITY-26-source-id-scan-shape.md), pinned as-is by
+      `testAvailableLocalesFindsOrphanedTranslationsByStableId`.
 - [ ] 4. **`auth.php` follows 0031 § 3**: if the user domain is split into `modules/users/`,
       that is its own decision record plus a PR — not a drive-by in this row.
 
@@ -137,3 +188,22 @@ Writing the test found a behaviour that is **not** this row's business: `date` a
 `strtotime()` rolls the day over. The split pins that as-is (with a comment naming the
 new row) instead of quietly fixing it — the hole is **QUALITY-24**, with the fix shape
 and the measured table.
+
+## Progress (2026-12-09, split 4 — `entry` filename grammar)
+
+| number | before | after |
+| --- | --- | --- |
+| `modules/content/src/entries/entry.php` | 1 216 lines | **1 139** |
+| `modules/content/src/entries/entry-filename.php` | — | 214 (new, under the 600 ceiling) |
+| copies of the locale/filename grammar inside `entry.php` | 6 | **0** (tripwire-tested) |
+| `code-length.txt` entries resolved | — | 2 (`deleteAllVariants 51`, `getAvailableLocales 56`) |
+| PHPUnit | 2 156 tests | **2 171** (+15: 11 seam + 4 characterisation), 4 skipped |
+| Jest | — | 504 passed, unchanged |
+| HTTP on the branch route | — | `/`, `/about/`, `/news/` 200; `api/entries`, `api/search`, `api/cache` 401; no 500 |
+
+Seam chosen by **why it changes**: the grammar changes when the FILENAME FORMAT
+changes — nothing else in `Entry` does. The other four seams (locale lifecycle,
+deletion lifecycle, cache+revision block, write grammar) are recorded on subtask 1
+with the reason each is not cut today. The characterisation net
+(`EntryLocaleBehaviourTest`) was written before the move and ran green on the
+untouched `main`; the grammar net (`EntryFilenameTest`) was red-first.
