@@ -448,7 +448,7 @@
 	// size keeps the activity list from dominating the quick-action cards above.
 	const DASHBOARD_ACTIVITY_LIMIT = 12;
 
-	window.loadDashboardPage = async (page) => {
+	const loadDashboardPage = async (page) => {
 		showLoading();
 		try {
 			const res = await api.getActivityLog(page, DASHBOARD_ACTIVITY_LIMIT);
@@ -459,6 +459,7 @@
 			hideLoading();
 		}
 	};
+	registerAction("loadDashboardPage", loadDashboardPage);
 
 	function getActivityIcon(type) {
 		switch (type) {
@@ -887,7 +888,7 @@
 	}
 
 	// Registry dispatch spreads params: {file} arrives as the plain string.
-	window.showFileUsage = async (file) => {
+	const showFileUsage = async (file) => {
 		if (!file || typeof file !== "string") return;
 		const res = await api.get(api.path(`/api/files/usage.php?file=${encodeURIComponent(file)}`));
 		const usages = (res && res.usages) || [];
@@ -914,13 +915,14 @@
 		);
 		wireEscClose();
 	};
+	registerAction("showFileUsage", showFileUsage);
 
 	// The /trash route moved verbatim to panel/js/routes/trash.js (QUALITY-02
 	// route wave); its dependency closure is injected via trashRouteCtx() above,
 	// and initRoutes() awaits the module's import(). The window.* trash actions
 	// below stay in app.js — they are data-action handlers, not the route.
 
-	window.restoreTrashItem = async (collection, slug) => {
+	const restoreTrashItem = async (collection, slug) => {
 		if (
 			!(await showConfirm(i18n.t("confirm.restore_entry").replace("{slug}", slug)))
 		)
@@ -940,8 +942,9 @@
 			store.set("loading", false);
 		}
 	};
+	registerAction("restoreTrashItem", restoreTrashItem);
 
-	window.deleteTrashItem = async (collection, slug) => {
+	const deleteTrashItem = async (collection, slug) => {
 		if (
 			!(await showConfirm(`Permanently delete "${slug}"? This cannot be undone.`))
 		)
@@ -961,8 +964,9 @@
 			store.set("loading", false);
 		}
 	};
+	registerAction("deleteTrashItem", deleteTrashItem);
 
-	window.emptyTrashAll = async () => {
+	const emptyTrashAll = async () => {
 		if (!(await showConfirm(i18n.t("confirm.empty_trash")))) return;
 		store.set("loading", true);
 		try {
@@ -984,6 +988,7 @@
 			store.set("loading", false);
 		}
 	};
+	registerAction("emptyTrashAll", emptyTrashAll);
 
 	// The /site route moved verbatim to panel/js/routes/site.js (QUALITY-02
 	// route wave); its dependency closure is injected via siteRouteCtx() above,
@@ -1200,7 +1205,7 @@
 			}
 			const entryId = entry.id || entry.slug || "globals";
 			slot.innerHTML = `
-				<form class="globals-form" onsubmit="return false">
+				<form class="globals-form">
 					${renderGlobalsFields(formSchema, entry)}
 					${
 						editable
@@ -1213,6 +1218,12 @@
 							: `<p class="globals-readonly-note">${escapeHtml(i18n.t("globals.readonly"))}</p>`
 					}
 				</form>`;
+			// Replaces the dead inline onsubmit="return false" (CSP blocks
+			// inline handlers — measured: script-src carries no unsafe-inline,
+			// so the attribute never ran), the same pattern the entry form and
+			// the password form use. QUALITY-18 subtask 4.
+			slot.querySelector(".globals-form")
+				?.addEventListener("submit", (e) => e.preventDefault());
 			if (!editable) {
 				slot.querySelectorAll("input, select, textarea").forEach((el) => {
 					el.disabled = true;
@@ -1517,7 +1528,7 @@
 		).element;
 	}
 
-	window.switchSettingsTab = (tabName, el) => {
+	const switchSettingsTab = (tabName, el) => {
 		// Card layout: "switching a tab" expands (or collapses) its card.
 		const card =
 			el?.closest(".extension-card") ||
@@ -1534,10 +1545,11 @@
 			}
 		}
 	};
+	registerAction("switchSettingsTab", switchSettingsTab);
 
 	// E13: Seiten-Cache leeren. Nur bei cache.clear, mit Bestaetigung und
 	// Erfolgs-/Fehlermeldung (inline + Toast).
-	window.clearPageCache = async () => {
+	const clearPageCache = async () => {
 		if (!store.can("cache.clear")) return;
 		const ok = await showConfirm(i18n.t("cache.confirm"), i18n.t("cache.confirm_title"));
 		if (!ok) return;
@@ -1568,6 +1580,7 @@
 			showToast(err?.message || i18n.t("cache.clear_failed"), "error");
 		}
 	};
+	registerAction("clearPageCache", clearPageCache);
 
 	// ── Page Editor ──────────────────────────────────────────
 
@@ -2555,7 +2568,7 @@ ${renderPageDeleteTranslationButton(page)}
 		return `<button class="btn btn-outline btn-delete-translation" data-action="deletePageTranslation" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="${label}">${icon("trash-2", 14)} ${label}</button>`;
 	}
 
-	window.deletePageTranslation = async (slug) => {
+	const deletePageTranslation = async (slug) => {
 		const currentLocale = store.get("currentLocale");
 		const defaultLocale = store.get("defaultLocale") || "en";
 		if (!currentLocale || currentLocale === defaultLocale) return;
@@ -2596,6 +2609,7 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("deletePageTranslation", deletePageTranslation);
 
 	function renderPageLocaleTabs(page) {
 		const locales = store.get("availableLocales") || [];
@@ -2645,7 +2659,7 @@ ${renderPageDeleteTranslationButton(page)}
 	/**
 	 * Switch page to a different locale.
 	 */
-	window.switchPageToLocale = async (_slug, targetLocale) => {
+	const switchPageToLocale = async (_slug, targetLocale) => {
 		if (store.get("editorDirty") && !store.get("saveInProgress")) {
 			if (!(await showConfirm(i18n.t("confirm.unsaved_changes_locale")))) {
 				return;
@@ -2661,12 +2675,13 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("switchPageToLocale", switchPageToLocale);
 
 	/**
 	 * Create a missing page translation, then switch to it — mirrors
 	 * switchEntryLocaleWithCreate for collection entries.
 	 */
-	window.switchPageToLocaleWithCreate = async (pageSlug, targetLocale) => {
+	const switchPageToLocaleWithCreate = async (pageSlug, targetLocale) => {
 		if (store.get("editorDirty") && !store.get("saveInProgress")) {
 			if (!(await showConfirm(i18n.t("confirm.unsaved_changes_locale")))) {
 				return;
@@ -2718,6 +2733,7 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("switchPageToLocaleWithCreate", switchPageToLocaleWithCreate);
 
 	/**
 	 * Switch entry to a different locale.
@@ -2737,7 +2753,7 @@ ${renderPageDeleteTranslationButton(page)}
 	/**
 	 * Create a translation for an entry from the editor.
 	 */
-	window.createEntryTranslationFromEditor = async (
+	const createEntryTranslationFromEditor = async (
 		collectionName,
 		entryId,
 		targetLocale,
@@ -2762,10 +2778,11 @@ ${renderPageDeleteTranslationButton(page)}
 			showToast(`Error creating translation: ${err.message}`, "error");
 		}
 	};
+	registerAction("createEntryTranslationFromEditor", createEntryTranslationFromEditor);
 
 	// ── Block Editor Actions (unified) ─────────────────────────────────
 
-	window.removeBlock = async (key, id) => {
+	const removeBlock = async (key, id) => {
 		if (!(await showConfirm(i18n.t("confirm.block_remove")))) return;
 		const state = _blockEditors[key];
 		if (!state) return;
@@ -2790,6 +2807,7 @@ ${renderPageDeleteTranslationButton(page)}
 			emptyState?.focus();
 		}, 40);
 	};
+	registerAction("removeBlock", removeBlock);
 
 	// icons.js returns an SVG string; importing it into the document gives a
 	// real node, so a block UI built with DOM methods can still use Lucide.
@@ -2865,7 +2883,7 @@ ${renderPageDeleteTranslationButton(page)}
 
 	// insertIndex only ever comes from an array length or index, but the value
 	// is read back out of a data-params JSON string, so it is normalised here.
-	window.showBlockPickerAt = (key, insertIndex) => {
+	const showBlockPickerAt = (key, insertIndex) => {
 		const idx = Number.isFinite(Number(insertIndex)) ? Number(insertIndex) : 0;
 		store.set("blockPickerTarget", { key, insertIndex: idx }, { silent: true });
 		store.set("blockPickerOpener", document.activeElement, { silent: true });
@@ -2925,6 +2943,7 @@ ${renderPageDeleteTranslationButton(page)}
 			modal.querySelector(".block-picker-card")?.focus();
 		}
 	};
+	registerAction("showBlockPickerAt", showBlockPickerAt);
 
 	window.closeBlockPicker = () => {
 		document.getElementById("block-picker-modal")?.remove();
@@ -2939,7 +2958,7 @@ ${renderPageDeleteTranslationButton(page)}
 		store.set("blockPickerOpener", null, { silent: true });
 	};
 
-	window.addBlockAt = (key, type, insertIndex) => {
+	const addBlockAt = (key, type, insertIndex) => {
 		closeBlockPicker();
 		const state = _blockEditors[key];
 		if (!state) return;
@@ -2955,8 +2974,9 @@ ${renderPageDeleteTranslationButton(page)}
 			card?.querySelector("textarea,input:not([type=hidden])")?.focus();
 		}, 40);
 	};
+	registerAction("addBlockAt", addBlockAt);
 
-	window.showBlockMenu = (key, id, btn) => {
+	const showBlockMenu = (key, id, btn) => {
 		document.querySelectorAll(".block-context-menu").forEach((m) => m.remove());
 		const state = _blockEditors[key];
 		if (!state) return;
@@ -2994,8 +3014,9 @@ ${renderPageDeleteTranslationButton(page)}
 		};
 		setTimeout(() => document.addEventListener("click", close), 0);
 	};
+	registerAction("showBlockMenu", showBlockMenu);
 
-	window.duplicateBlock = (key, id) => {
+	const duplicateBlock = (key, id) => {
 		document.querySelectorAll(".block-context-menu").forEach((m) => m.remove());
 		const state = _blockEditors[key];
 		if (!state) return;
@@ -3014,9 +3035,10 @@ ${renderPageDeleteTranslationButton(page)}
 			card?.querySelector("textarea,input:not([type=hidden])")?.focus();
 		}, 40);
 	};
+	registerAction("duplicateBlock", duplicateBlock);
 
 	// Keyboard-accessible alternative to drag & drop reordering.
-	window.moveBlock = (key, id, dir) => {
+	const moveBlock = (key, id, dir) => {
 		document.querySelectorAll(".block-context-menu").forEach((m) => m.remove());
 		const state = _blockEditors[key];
 		if (!state) return;
@@ -3037,6 +3059,7 @@ ${renderPageDeleteTranslationButton(page)}
 			field?.focus();
 		}, 0);
 	};
+	registerAction("moveBlock", moveBlock);
 
 	window.insertMarkdownBlock = (blockId, before, after) => {
 		const ta = document.getElementById(`block-content-${blockId}`);
@@ -3053,12 +3076,13 @@ ${renderPageDeleteTranslationButton(page)}
 		ta.dispatchEvent(new Event("input", { bubbles: true }));
 	};
 
-	window.openBlockImagePicker = async (blockId) => {
+	const openBlockImagePicker = async (blockId) => {
 		store.set("blockImageTarget", blockId, { silent: true });
 		// A block image is an image: the picker must not offer a pdf.
 		store.set("fileInputAccept", "image/*", { silent: true });
 		await openFilePickerModal();
 	};
+	registerAction("openBlockImagePicker", openBlockImagePicker);
 
 	// ── Drag & Drop ───────────────────────────────────────────────────────────
 
@@ -3402,7 +3426,7 @@ ${renderPageDeleteTranslationButton(page)}
 		document.addEventListener("focusin", growFormTextarea);
 	}
 
-	window.setHeadingLevel = (blockId, level, btn) => {
+	const setHeadingLevel = (blockId, level, btn) => {
 		const sel = document.getElementById(`block-level-${blockId}`);
 		if (sel) sel.value = level;
 		const input = document.getElementById(`block-text-${blockId}`);
@@ -3421,8 +3445,9 @@ ${renderPageDeleteTranslationButton(page)}
 		_schedulePreviewUpdate(editorKey);
 		_scheduleAutosave(editorKey);
 	};
+	registerAction("setHeadingLevel", setHeadingLevel);
 
-	window.setCalloutVariant = (blockId, variant, btn) => {
+	const setCalloutVariant = (blockId, variant, btn) => {
 		const container = document.getElementById(`block-callout-${blockId}`);
 		if (!container) return;
 		container.dataset.variant = variant;
@@ -3445,6 +3470,7 @@ ${renderPageDeleteTranslationButton(page)}
 		_schedulePreviewUpdate(editorKey);
 		_scheduleAutosave(editorKey);
 	};
+	registerAction("setCalloutVariant", setCalloutVariant);
 
 	// ── Live Preview ─────────────────────────────────────────────────────────
 
@@ -3466,7 +3492,7 @@ ${renderPageDeleteTranslationButton(page)}
 		_previewTimers[editorKey] = setTimeout(() => _updatePreview(editorKey), 200);
 	}
 
-	window.toggleBlockPreview = (editorKey) => {
+	const toggleBlockPreview = (editorKey) => {
 		const pane = document.getElementById(`block-preview-pane-${editorKey}`);
 		const area = document.getElementById(`editor-area-${editorKey}`);
 		const btn = document.getElementById(`preview-toggle-btn-${editorKey}`);
@@ -3478,8 +3504,9 @@ ${renderPageDeleteTranslationButton(page)}
 		btn?.setAttribute("aria-expanded", willShow ? "true" : "false");
 		if (willShow) _updatePreview(editorKey);
 	};
+	registerAction("toggleBlockPreview", toggleBlockPreview);
 
-	window.setPreviewWidth = (editorKey, width, btn) => {
+	const setPreviewWidth = (editorKey, width, btn) => {
 		const content = document.getElementById(`block-preview-content-${editorKey}`);
 		if (content) content.style.maxWidth = width === "mobile" ? "375px" : "";
 		btn
@@ -3489,6 +3516,7 @@ ${renderPageDeleteTranslationButton(page)}
 				b.classList.toggle("active", b === btn);
 			});
 	};
+	registerAction("setPreviewWidth", setPreviewWidth);
 
 	// ── Autosave ──────────────────────────────────────────────────────────────
 
@@ -3569,7 +3597,7 @@ ${renderPageDeleteTranslationButton(page)}
 			.replace(/^-+|-+$/g, ""); // trim hyphens from start/end
 	}
 
-	window.showCreatePageModal = () => {
+	const showCreatePageModal = () => {
 		contentArea.insertAdjacentHTML(
 			"beforeend",
 			`
@@ -3615,6 +3643,7 @@ ${renderPageDeleteTranslationButton(page)}
 			});
 		}
 	};
+	registerAction("showCreatePageModal", showCreatePageModal);
 
 	window.closeModal = () => {
 		// Injected modals live only in the DOM and are dropped on close; the two
@@ -3628,7 +3657,7 @@ ${renderPageDeleteTranslationButton(page)}
 			.forEach((modal) => modal.remove());
 	};
 
-	window.createPage = async () => {
+	const createPage = async () => {
 		const slug = document.getElementById("new-page-slug").value.trim();
 		const title = document.getElementById("new-page-title").value.trim();
 
@@ -3656,6 +3685,7 @@ ${renderPageDeleteTranslationButton(page)}
 			showToast(result?.message || "Failed to create page.", "error");
 		}
 	};
+	registerAction("createPage", createPage);
 
 	window.savePage = async (options = {}) => {
 		const silent = options.silent === true;
@@ -3750,7 +3780,7 @@ ${renderPageDeleteTranslationButton(page)}
 		}
 	};
 
-	window.deletePage = async (slug) => {
+	const deletePage = async (slug) => {
 		if (
 			!(await showTypeConfirm(
 				slug,
@@ -3768,6 +3798,7 @@ ${renderPageDeleteTranslationButton(page)}
 			showToast(result?.message || "Failed to delete page.", "error");
 		}
 	};
+	registerAction("deletePage", deletePage);
 
 	// ── File Actions ─────────────────────────────────────────
 
@@ -3846,7 +3877,7 @@ ${renderPageDeleteTranslationButton(page)}
 		router.navigate(filesRoutePath(subdir));
 	};
 
-	window.deleteFile = async (filename) => {
+	const deleteFile = async (filename) => {
 		if (
 			!(await showConfirm(
 				i18n.t("confirm.delete_file").replace("{filename}", filename),
@@ -3870,6 +3901,7 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("deleteFile", deleteFile);
 
 	// ── Folder Navigation ─────────────────────────────────────
 
@@ -3884,11 +3916,12 @@ ${renderPageDeleteTranslationButton(page)}
 			: "/files";
 	}
 
-	window.navigateToFolder = (subdir) => {
+	const navigateToFolder = (subdir) => {
 		router.navigate(filesRoutePath(subdir));
 	};
+	registerAction("navigateToFolder", navigateToFolder);
 
-	window.showCreateFolderModal = () => {
+	const showCreateFolderModal = () => {
 		const currentSubdir = store.get("currentSubdir") || "/";
 		contentArea.insertAdjacentHTML(
 			"beforeend",
@@ -3923,12 +3956,13 @@ ${renderPageDeleteTranslationButton(page)}
 		const input = document.getElementById("new-folder-name");
 		if (input) input.focus();
 	};
+	registerAction("showCreateFolderModal", showCreateFolderModal);
 
 	window.closeCreateFolderModal = () => {
 		document.getElementById("create-folder-modal")?.remove();
 	};
 
-	window.createFolder = async () => {
+	const createFolder = async () => {
 		const nameInput = document.getElementById("new-folder-name");
 		if (!nameInput) return;
 		const name = nameInput.value.trim();
@@ -3953,6 +3987,7 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("createFolder", createFolder);
 
 	// ── Drag and Drop Upload ───────────────────────────────────
 	// Named distinctly from the blueprint field-reordering initDragAndDrop()
@@ -4041,7 +4076,7 @@ ${renderPageDeleteTranslationButton(page)}
 
 	// ── File Rename ────────────────────────────────────────────
 
-	window.startRename = (filename, btn) => {
+	const startRename = (filename, btn) => {
 		const fileItem = btn.closest(".file-item");
 		const nameEl = fileItem.querySelector(".file-name");
 		const currentName = filename;
@@ -4077,6 +4112,7 @@ ${renderPageDeleteTranslationButton(page)}
 			}
 		});
 	};
+	registerAction("startRename", startRename);
 
 	window.confirmRename = async (originalName, _placeholder) => {
 		const input = document.getElementById(
@@ -4118,7 +4154,7 @@ ${renderPageDeleteTranslationButton(page)}
 
 	// ── Folder Operations ──────────────────────────────────────
 
-	window.startFolderRename = (folderPath, currentName) => {
+	const startFolderRename = (folderPath, currentName) => {
 		const folderName = folderPath.includes("/")
 			? folderPath.substring(folderPath.lastIndexOf("/") + 1)
 			: folderPath;
@@ -4153,6 +4189,7 @@ ${renderPageDeleteTranslationButton(page)}
             `;
 		}
 	};
+	registerAction("startFolderRename", startFolderRename);
 
 	window.handleFolderRenameKey = (e, folderPath) => {
 		if (e.key === "Enter") {
@@ -4198,7 +4235,7 @@ ${renderPageDeleteTranslationButton(page)}
 		}
 	};
 
-	window.deleteFolder = async (folderPath) => {
+	const deleteFolder = async (folderPath) => {
 		const folderName = folderPath.includes("/")
 			? folderPath.substring(folderPath.lastIndexOf("/") + 1)
 			: folderPath;
@@ -4230,6 +4267,7 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("deleteFolder", deleteFolder);
 
 	// ── Bulk File Operations ───────────────────────────────────
 
@@ -4311,7 +4349,7 @@ ${renderPageDeleteTranslationButton(page)}
 		}
 	}
 
-	window.bulkCopyUrls = () => {
+	const bulkCopyUrls = () => {
 		const selected = store.get("selectedFiles");
 		// Project root as seen by the browser (window.BASE_URL is derived from
 		// location.pathname in the panel bootstrap — proxy-proof, decision 0005).
@@ -4327,8 +4365,9 @@ ${renderPageDeleteTranslationButton(page)}
 				showToast(i18n.t("toast.failed_copy_urls"), "error");
 			});
 	};
+	registerAction("bulkCopyUrls", bulkCopyUrls);
 
-	window.bulkDeleteFiles = async () => {
+	const bulkDeleteFiles = async () => {
 		const selected = store.get("selectedFiles");
 		if (selected.length === 0) return;
 
@@ -4364,6 +4403,7 @@ ${renderPageDeleteTranslationButton(page)}
 		);
 		router.navigate(filesRoutePath(subdir));
 	};
+	registerAction("bulkDeleteFiles", bulkDeleteFiles);
 
 	window.clearBulkSelection = () => {
 		store.set("selectedFiles", [], { silent: true });
@@ -4412,7 +4452,7 @@ ${renderPageDeleteTranslationButton(page)}
 		updateBulkActionBar();
 	};
 
-	window.bulkPublishEntries = async () => {
+	const bulkPublishEntries = async () => {
 		const selected = store.get("selectedEntries");
 		if (selected.length === 0) return;
 
@@ -4450,8 +4490,9 @@ ${renderPageDeleteTranslationButton(page)}
 		);
 		await router.refresh();
 	};
+	registerAction("bulkPublishEntries", bulkPublishEntries);
 
-	window.bulkUnpublishEntries = async () => {
+	const bulkUnpublishEntries = async () => {
 		const selected = store.get("selectedEntries");
 		if (selected.length === 0) return;
 
@@ -4484,8 +4525,9 @@ ${renderPageDeleteTranslationButton(page)}
 		);
 		await router.refresh();
 	};
+	registerAction("bulkUnpublishEntries", bulkUnpublishEntries);
 
-	window.bulkDeleteEntries = async () => {
+	const bulkDeleteEntries = async () => {
 		const selected = store.get("selectedEntries");
 		if (selected.length === 0) return;
 
@@ -4523,6 +4565,7 @@ ${renderPageDeleteTranslationButton(page)}
 		);
 		await router.refresh();
 	};
+	registerAction("bulkDeleteEntries", bulkDeleteEntries);
 
 	// ── Collection Create Wizard ──────────────────────────────
 
@@ -4536,7 +4579,7 @@ ${renderPageDeleteTranslationButton(page)}
 		fields: [],
 	};
 
-	window.showCreateCollectionModal = () => {
+	const showCreateCollectionModal = () => {
 		collectionWizardState = {
 			step: 1,
 			name: "",
@@ -4614,6 +4657,7 @@ ${renderPageDeleteTranslationButton(page)}
             </div>`,
 		);
 	};
+	registerAction("showCreateCollectionModal", showCreateCollectionModal);
 
 	function renderWizardStep1() {
 		return `
@@ -4711,7 +4755,7 @@ ${renderPageDeleteTranslationButton(page)}
             </div>`;
 	}
 
-	window.wizardNext = () => {
+	const wizardNext = () => {
 		const state = collectionWizardState;
 
 		if (state.step === 1) {
@@ -4745,13 +4789,15 @@ ${renderPageDeleteTranslationButton(page)}
 		// Re-render
 		updateWizardUI();
 	};
+	registerAction("wizardNext", wizardNext);
 
-	window.wizardBack = () => {
+	const wizardBack = () => {
 		if (collectionWizardState.step > 1) {
 			collectionWizardState.step--;
 			updateWizardUI();
 		}
 	};
+	registerAction("wizardBack", wizardBack);
 
 	function updateWizardUI() {
 		const content = document.getElementById("wizard-content");
@@ -4840,7 +4886,9 @@ ${renderPageDeleteTranslationButton(page)}
 				backBtn.className = "btn btn-outline";
 				backBtn.id = "wizard-back-btn";
 				backBtn.textContent = i18n.t("collection.wizard_back");
-				backBtn.onclick = wizardBack;
+				// Delegation, not onclick (QUALITY-18 subtask 4): the action
+				// registry dispatches it like every other data-action control.
+				backBtn.setAttribute("data-action", "wizardBack");
 				footer.insertBefore(backBtn, footer.querySelector("#wizard-next-btn"));
 			}
 		} else if (footer) {
@@ -4849,7 +4897,7 @@ ${renderPageDeleteTranslationButton(page)}
 		}
 	}
 
-	window.wizardAddField = (type) => {
+	const wizardAddField = (type) => {
 		const baseName = type.toLowerCase();
 		let fieldName = baseName;
 		let counter = 1;
@@ -4861,11 +4909,13 @@ ${renderPageDeleteTranslationButton(page)}
 		updateWizardUI();
 		showToast(`Added "${fieldName}" field.`, "success", 1500);
 	};
+	registerAction("wizardAddField", wizardAddField);
 
-	window.wizardRemoveField = (index) => {
+	const wizardRemoveField = (index) => {
 		collectionWizardState.fields.splice(index, 1);
 		updateWizardUI();
 	};
+	registerAction("wizardRemoveField", wizardRemoveField);
 
 	async function createCollectionFromWizard() {
 		const state = collectionWizardState;
@@ -4903,7 +4953,7 @@ ${renderPageDeleteTranslationButton(page)}
 
 	// ── Site Settings ────────────────────────────────────────
 
-	window.saveSiteSettings = async () => {
+	const saveSiteSettings = async () => {
 		const title = document.getElementById("site-title").value.trim();
 		const description = document.getElementById("site-description").value.trim();
 
@@ -4919,10 +4969,11 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("saveSiteSettings", saveSiteSettings);
 
 	// ── Locale Actions ────────────────────────────────────────
 
-	window.quickAddLocale = async (code, name) => {
+	const quickAddLocale = async (code, name) => {
 		showLoading();
 		try {
 			const formData = new FormData();
@@ -4947,8 +4998,9 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("quickAddLocale", quickAddLocale);
 
-	window.removeLocale = async (code) => {
+	const removeLocale = async (code) => {
 		if (
 			!(await showConfirm(i18n.t("confirm.remove_locale").replace("{code}", code)))
 		)
@@ -4977,8 +5029,9 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("removeLocale", removeLocale);
 
-	window.addCustomLocale = async () => {
+	const addCustomLocale = async () => {
 		const codeInput = document.getElementById("custom-locale-code");
 		const nameInput = document.getElementById("custom-locale-name");
 		const code = codeInput?.value?.trim() || "";
@@ -5016,10 +5069,11 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("addCustomLocale", addCustomLocale);
 
 	// ── User Actions ─────────────────────────────────────────
 
-	window.showCreateUserModal = () => {
+	const showCreateUserModal = () => {
 		contentArea.insertAdjacentHTML(
 			"beforeend",
 			`
@@ -5056,12 +5110,13 @@ ${renderPageDeleteTranslationButton(page)}
             </div>`,
 		);
 	};
+	registerAction("showCreateUserModal", showCreateUserModal);
 
 	window.closeCreateUserModal = () => {
 		document.getElementById("create-user-modal")?.remove();
 	};
 
-	window.createUser = async () => {
+	const createUser = async () => {
 		const username = document.getElementById("new-user-username").value.trim();
 		const password = document.getElementById("new-user-password").value;
 		const role = document.getElementById("new-user-role").value;
@@ -5089,8 +5144,9 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("createUser", createUser);
 
-	window.showEditUserModal = (username, role) => {
+	const showEditUserModal = (username, role) => {
 		// Map legacy role names from older configs to the canonical set
 		const normalizedRole = { editor: "autor", user: "mitarbeiter" }[role] || role;
 		contentArea.insertAdjacentHTML(
@@ -5129,12 +5185,13 @@ ${renderPageDeleteTranslationButton(page)}
             </div>`,
 		);
 	};
+	registerAction("showEditUserModal", showEditUserModal);
 
 	window.closeEditUserModal = () => {
 		document.getElementById("edit-user-modal")?.remove();
 	};
 
-	window.updateUser = async (username) => {
+	const updateUser = async (username) => {
 		const newPassword = document.getElementById("edit-user-password").value;
 		const newRole = document.getElementById("edit-user-role").value;
 
@@ -5157,8 +5214,9 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("updateUser", updateUser);
 
-	window.deleteUserConfirm = async (username) => {
+	const deleteUserConfirm = async (username) => {
 		if (
 			!(await showConfirm(
 				i18n.t("confirm.delete_user").replace("{username}", username),
@@ -5179,6 +5237,7 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("deleteUserConfirm", deleteUserConfirm);
 
 	// ── API Token Actions ────────────────────────────────────────────────────────
 	window.renderTokenTable = () => {
@@ -5232,7 +5291,7 @@ ${renderPageDeleteTranslationButton(page)}
 			.join("");
 	};
 
-	window.showCreateTokenModal = () => {
+	const showCreateTokenModal = () => {
 		const existing = document.getElementById("create-token-modal");
 		if (existing) existing.remove();
 
@@ -5280,12 +5339,13 @@ ${renderPageDeleteTranslationButton(page)}
 			</div>`,
 		);
 	};
+	registerAction("showCreateTokenModal", showCreateTokenModal);
 
 	window.closeCreateTokenModal = () => {
 		document.getElementById("create-token-modal")?.remove();
 	};
 
-	window.createApiToken = async () => {
+	const createApiToken = async () => {
 		const name = document.getElementById("token-name")?.value?.trim();
 		if (!name) {
 			showToast(i18n.t("token.name_required"), "error");
@@ -5321,6 +5381,7 @@ ${renderPageDeleteTranslationButton(page)}
 			showToast(err.message, "error");
 		}
 	};
+	registerAction("createApiToken", createApiToken);
 
 	window.showTokenResultModal = (token, titleKey = "token.result_title") => {
 		const existing = document.getElementById("token-result-modal");
@@ -5355,11 +5416,12 @@ ${renderPageDeleteTranslationButton(page)}
 		);
 	};
 
-	window.closeTokenResultModal = () => {
+	const closeTokenResultModal = () => {
 		document.getElementById("token-result-modal")?.remove();
 	};
+	registerAction("closeTokenResultModal", closeTokenResultModal);
 
-	window.copyTokenValue = async () => {
+	const copyTokenValue = async () => {
 		const input = document.getElementById("token-plaintext");
 		if (!input) return;
 		try {
@@ -5370,8 +5432,9 @@ ${renderPageDeleteTranslationButton(page)}
 			showToast(i18n.t("token.copy_failed"), "error");
 		}
 	};
+	registerAction("copyTokenValue", copyTokenValue);
 
-	window.rotateTokenConfirm = async (tokenId, name, _el) => {
+	const rotateTokenConfirm = async (tokenId, name, _el) => {
 		const confirmed = await showConfirm(
 			i18n.t("confirm.rotate_token").replace("{name}", name),
 		);
@@ -5386,8 +5449,9 @@ ${renderPageDeleteTranslationButton(page)}
 			showToast(err.message, "error");
 		}
 	};
+	registerAction("rotateTokenConfirm", rotateTokenConfirm);
 
-	window.revokeTokenConfirm = async (tokenId, name, _el) => {
+	const revokeTokenConfirm = async (tokenId, name, _el) => {
 		const confirmed = await showConfirm(
 			i18n.t("confirm.revoke_token").replace("{name}", name),
 		);
@@ -5401,6 +5465,7 @@ ${renderPageDeleteTranslationButton(page)}
 			showToast(err.message, "error");
 		}
 	};
+	registerAction("revokeTokenConfirm", revokeTokenConfirm);
 
 	// ── Markdown Toolbar ─────────────────────────────────────
 
@@ -6180,16 +6245,17 @@ ${renderPageDeleteTranslationButton(page)}
 
 	// ── Quick Create Toggle ───────────────────────────────────
 
-	window.toggleQuickCreate = (btn) => {
+	const toggleQuickCreate = (btn) => {
 		const menu = btn.nextElementSibling;
 		if (menu) {
 			menu.classList.toggle("open");
 		}
 	};
+	registerAction("toggleQuickCreate", toggleQuickCreate);
 
 	// ── Bulk Create Action ────────────────────────────────────
 
-	window.bulkCreateTranslations = async (type) => {
+	const bulkCreateTranslations = async (type) => {
 		const localeSelect = document.getElementById("bulk-translate-locale");
 		if (!localeSelect) return;
 		const targetLocale = localeSelect.value;
@@ -6262,10 +6328,11 @@ ${renderPageDeleteTranslationButton(page)}
 			);
 		}
 	};
+	registerAction("bulkCreateTranslations", bulkCreateTranslations);
 
 	// ── Single Entry Translation Creation ─────────────────────
 
-	window.createEntryTranslation = async (
+	const createEntryTranslation = async (
 		collectionName,
 		entrySlug,
 		targetLocale,
@@ -6299,10 +6366,11 @@ ${renderPageDeleteTranslationButton(page)}
 			showToast(result?.message || i18n.t("translation.create_failed"), "error");
 		}
 	};
+	registerAction("createEntryTranslation", createEntryTranslation);
 
 	// ── Single Page Translation Creation ──────────────────────
 
-	window.createPageTranslation = async (pageSlug, targetLocale) => {
+	const createPageTranslation = async (pageSlug, targetLocale) => {
 		const result = await store.translateEntry("pages", pageSlug, targetLocale);
 		if (result?.success) {
 			showToast(
@@ -6320,10 +6388,11 @@ ${renderPageDeleteTranslationButton(page)}
 			showToast(result?.message || i18n.t("translation.create_failed"), "error");
 		}
 	};
+	registerAction("createPageTranslation", createPageTranslation);
 
 	// ── Edit Existing Translation ─────────────────────────────
 
-	window.editExistingTranslation = async (
+	const editExistingTranslation = async (
 		collectionName,
 		entrySlug,
 		targetLocale,
@@ -6332,6 +6401,7 @@ ${renderPageDeleteTranslationButton(page)}
 		router.navigate("/collections/" + collectionName + "/entries/" + entrySlug);
 		await store.setLocale(targetLocale);
 	};
+	registerAction("editExistingTranslation", editExistingTranslation);
 
 	// ── Blueprint Editor Functions ───────────────────────────
 
@@ -6736,7 +6806,7 @@ ${renderPageDeleteTranslationButton(page)}
 	/**
 	 * Select a field to edit in the config panel.
 	 */
-	window.selectField = (index) => {
+	const selectField = (index) => {
 		blueprintState.activeFieldIndex = index;
 		const field = blueprintState.fields[index];
 		if (!field) return;
@@ -6750,6 +6820,7 @@ ${renderPageDeleteTranslationButton(page)}
 		document.getElementById("blueprint-editor-main").innerHTML =
 			renderFieldConfigPanel(field, index);
 	};
+	registerAction("selectField", selectField);
 
 	/**
 	 * Show the field type selector modal — searchable, icon-led, Esc-closeable.
@@ -6922,7 +6993,7 @@ ${renderPageDeleteTranslationButton(page)}
 	/**
 	 * Update a field after editing in the config panel.
 	 */
-	window.updateField = (index) => {
+	const updateField = (index) => {
 		const field = blueprintState.fields[index];
 		if (!field) return;
 
@@ -7030,11 +7101,12 @@ ${renderPageDeleteTranslationButton(page)}
 
 		showToast(i18n.t("toast.field_updated"), "success", 2000);
 	};
+	registerAction("updateField", updateField);
 
 	/**
 	 * Remove a field from the blueprint.
 	 */
-	window.removeField = async (index) => {
+	const removeField = async (index) => {
 		const field = blueprintState.fields[index];
 		if (!field) return;
 
@@ -7075,11 +7147,12 @@ ${renderPageDeleteTranslationButton(page)}
 
 		showToast(`Field "${field.label || field.name}" removed.`, "success", 2000);
 	};
+	registerAction("removeField", removeField);
 
 	/**
 	 * Add an option to a select/multiselect field.
 	 */
-	window.addOption = (fieldIndex) => {
+	const addOption = (fieldIndex) => {
 		const field = blueprintState.fields[fieldIndex];
 		if (!field || !["select", "multiselect"].includes(field.type)) return;
 
@@ -7090,11 +7163,12 @@ ${renderPageDeleteTranslationButton(page)}
 		document.getElementById("blueprint-editor-main").innerHTML =
 			renderFieldConfigPanel(field, fieldIndex);
 	};
+	registerAction("addOption", addOption);
 
 	/**
 	 * Remove an option from a select/multiselect field.
 	 */
-	window.removeOption = (fieldIndex, optionIndex) => {
+	const removeOption = (fieldIndex, optionIndex) => {
 		const field = blueprintState.fields[fieldIndex];
 		if (!field || !Array.isArray(field.options)) return;
 
@@ -7104,6 +7178,7 @@ ${renderPageDeleteTranslationButton(page)}
 		document.getElementById("blueprint-editor-main").innerHTML =
 			renderFieldConfigPanel(field, fieldIndex);
 	};
+	registerAction("removeOption", removeOption);
 
 	/**
 	 * Initialize drag and drop for field reordering.
@@ -7184,7 +7259,7 @@ ${renderPageDeleteTranslationButton(page)}
 	 * Keyboard-accessible alternative to drag-and-drop reordering.
 	 * Moves the field at `index` one slot up (direction -1) or down (direction 1).
 	 */
-	window.moveField = (index, direction) => {
+	const moveField = (index, direction) => {
 		const newIndex = index + direction;
 		if (newIndex < 0 || newIndex >= blueprintState.fields.length) return;
 
@@ -7213,6 +7288,7 @@ ${renderPageDeleteTranslationButton(page)}
 			)
 			?.focus();
 	};
+	registerAction("moveField", moveField);
 
 	/**
 	 * Save the blueprint to the server.
@@ -7906,7 +7982,7 @@ ${renderPageDeleteTranslationButton(page)}
 		}
 	};
 
-	window.deleteEntry = async (collectionName, entryId) => {
+	const deleteEntry = async (collectionName, entryId) => {
 		if (!(await showConfirm(`Delete entry "${entryId}"? This cannot be undone.`)))
 			return;
 
@@ -7929,8 +8005,9 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("deleteEntry", deleteEntry);
 
-	window.duplicateEntry = async (collectionName, entryId) => {
+	const duplicateEntry = async (collectionName, entryId) => {
 		const newTitle = await showPrompt(
 			`Enter a title for the duplicate of "${entryId}":`,
 			`${entryId}-copy`,
@@ -7958,6 +8035,7 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("duplicateEntry", duplicateEntry);
 
 	// ── Revision History ──────────────────────────────────────
 
@@ -8025,7 +8103,7 @@ ${renderPageDeleteTranslationButton(page)}
 	/**
 	 * Open revision history for a page.
 	 */
-	window.openPageRevisionHistory = async (pageSlug) => {
+	const openPageRevisionHistory = async (pageSlug) => {
 		showLoading();
 		try {
 			const res = await api.getRevisionsWithType("", pageSlug, "page");
@@ -8084,11 +8162,12 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("openPageRevisionHistory", openPageRevisionHistory);
 
 	/**
 	 * Restore a page revision.
 	 */
-	window.restorePageRevision = async (pageSlug, revisionId) => {
+	const restorePageRevision = async (pageSlug, revisionId) => {
 		if (
 			!(await showConfirm(
 				"Restore this revision? Current changes will be saved as a new revision.",
@@ -8112,8 +8191,9 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("restorePageRevision", restorePageRevision);
 
-	window.restoreRevision = async (collectionName, entryId, revisionId) => {
+	const restoreRevision = async (collectionName, entryId, revisionId) => {
 		if (
 			!(await showConfirm(
 				"Restore this revision? Current changes will be saved as a new revision.",
@@ -8144,8 +8224,9 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("restoreRevision", restoreRevision);
 
-	window.browseFiles = (fieldName) => {
+	const browseFiles = (fieldName) => {
 		// Store the target field so file selection can populate it
 		store.set("fileInputTarget", fieldName, { silent: true });
 		// The picker must offer what saving will accept. The rendered input
@@ -8157,6 +8238,7 @@ ${renderPageDeleteTranslationButton(page)}
 		});
 		openFilePickerModal();
 	};
+	registerAction("browseFiles", browseFiles);
 
 	/**
 	 * Open a modal file picker for selecting files to populate form fields.
@@ -8321,7 +8403,7 @@ ${renderPageDeleteTranslationButton(page)}
 		document.getElementById("file-picker-modal")?.remove();
 	};
 
-	window.selectFileForField = (url, filename) => {
+	const selectFileForField = (url, filename) => {
 		// Block image picker takes priority
 		const blockId = store.get("blockImageTarget");
 		if (blockId) {
@@ -8370,6 +8452,7 @@ ${renderPageDeleteTranslationButton(page)}
 		closeFilePicker();
 		showToast(`Selected "${filename}"`, "success", 2000);
 	};
+	registerAction("selectFileForField", selectFileForField);
 
 	// ── Page Blueprint Editor (admin only) ─────────────────────────────
 	// Simple structured editor for a page's _fields.yml: add/remove/reorder
@@ -8448,7 +8531,7 @@ ${renderPageDeleteTranslationButton(page)}
 		el.classList.toggle("is-dirty", dirty);
 	}
 
-	window.openPageBlueprintEditor = async (slug) => {
+	const openPageBlueprintEditor = async (slug) => {
 		showLoading();
 		wireEscClose();
 		try {
@@ -8511,6 +8594,7 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("openPageBlueprintEditor", openPageBlueprintEditor);
 
 	window.closePageBlueprintEditor = async () => {
 		// Guard unattended escape (X / Esc): confirm before discarding changes.
@@ -8526,7 +8610,7 @@ ${renderPageDeleteTranslationButton(page)}
 		_pageBpState = null;
 	};
 
-	window.pbAddField = () => {
+	const pbAddField = () => {
 		if (!_pageBpState) return;
 		const nameInput = document.getElementById("pb-new-name");
 		const name = nameInput.value.trim();
@@ -8551,8 +8635,9 @@ ${renderPageDeleteTranslationButton(page)}
 		document.getElementById("pb-new-label").value = "";
 		pbRender();
 	};
+	registerAction("pbAddField", pbAddField);
 
-	window.pbRemoveField = (index) => {
+	const pbRemoveField = (index) => {
 		if (!_pageBpState) return;
 		const name = _pageBpState.order[index];
 		if (!name || name === "title") return;
@@ -8561,8 +8646,9 @@ ${renderPageDeleteTranslationButton(page)}
 		delete _pageBpState.configs[name];
 		pbRender();
 	};
+	registerAction("pbRemoveField", pbRemoveField);
 
-	window.pbMoveField = (index, dir) => {
+	const pbMoveField = (index, dir) => {
 		if (!_pageBpState) return;
 		const target = index + dir;
 		if (target < 0 || target >= _pageBpState.order.length) return;
@@ -8571,8 +8657,9 @@ ${renderPageDeleteTranslationButton(page)}
 		[o[index], o[target]] = [o[target], o[index]];
 		pbRender();
 	};
+	registerAction("pbMoveField", pbMoveField);
 
-	window.pbSaveBlueprint = async () => {
+	const pbSaveBlueprint = async () => {
 		if (!_pageBpState) return;
 		pbCollectFromDom();
 		const fields = {};
@@ -8608,6 +8695,7 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("pbSaveBlueprint", pbSaveBlueprint);
 
 	window.filterFilePicker = (query) => {
 		const q = query.toLowerCase().trim();
@@ -8768,7 +8856,7 @@ ${renderPageDeleteTranslationButton(page)}
         </div>`;
 	}
 
-	window.addStructureBlock = (fieldName, structureId) => {
+	const addStructureBlock = (fieldName, structureId) => {
 		const container = document.getElementById(`${structureId}-blocks`);
 		if (!container) return;
 		// The field schema travels on the container itself (dataset below); the
@@ -8791,8 +8879,9 @@ ${renderPageDeleteTranslationButton(page)}
 		const newBlock = container.lastElementChild;
 		newBlock.scrollIntoView({ behavior: "smooth", block: "center" });
 	};
+	registerAction("addStructureBlock", addStructureBlock);
 
-	window.removeStructureBlock = (fieldName, blockIndex) => {
+	const removeStructureBlock = (fieldName, blockIndex) => {
 		const container = document.querySelector(
 			`[data-field-name="${escapeHtml(fieldName)}"] .structure-blocks`,
 		);
@@ -8807,8 +8896,9 @@ ${renderPageDeleteTranslationButton(page)}
 		// click delegation also fires, so one click removed two blocks.
 		refreshStructureChrome(fieldName);
 	};
+	registerAction("removeStructureBlock", removeStructureBlock);
 
-	window.moveStructureBlock = (fieldName, blockIndex, direction) => {
+	const moveStructureBlock = (fieldName, blockIndex, direction) => {
 		const container = document.querySelector(
 			`[data-field-name="${escapeHtml(fieldName)}"] .structure-blocks`,
 		);
@@ -8836,8 +8926,9 @@ ${renderPageDeleteTranslationButton(page)}
 		});
 		refreshStructureChrome(fieldName);
 	};
+	registerAction("moveStructureBlock", moveStructureBlock);
 
-	window.updateStructureBlockTitle = (fieldName, el) => {
+	const updateStructureBlockTitle = (fieldName, el) => {
 		const block = el.closest(".structure-block");
 		const fieldEl = el.closest(".structure-field");
 		if (!block || !fieldEl) return;
@@ -8850,6 +8941,7 @@ ${renderPageDeleteTranslationButton(page)}
 			);
 		}
 	};
+	registerAction("updateStructureBlockTitle", updateStructureBlockTitle);
 
 	// ── Utilities ────────────────────────────────────────────
 
@@ -9191,16 +9283,17 @@ ${renderPageDeleteTranslationButton(page)}
 	window.showLoading = showLoading;
 	window.hideLoading = hideLoading;
 
-	window.cancelLoading = () => {
+	const cancelLoading = () => {
 		hideLoading();
 	};
+	registerAction("cancelLoading", cancelLoading);
 
 	/**
 	 * Copy a URL to clipboard and show visual feedback.
 	 * @param {string} url - The URL to copy
 	 * @param {HTMLElement} btn - The button element for feedback
 	 */
-	window.copyUrl = async (url, btn) => {
+	const copyUrl = async (url, btn) => {
 		try {
 			await navigator.clipboard.writeText(url);
 			btn.classList.add("copied");
@@ -9224,10 +9317,11 @@ ${renderPageDeleteTranslationButton(page)}
 			setTimeout(() => btn.classList.remove("copied"), 1500);
 		}
 	};
+	registerAction("copyUrl", copyUrl);
 
 	// ── Collection Actions ─────────────────────────────────────
 
-	window.deleteCollection = async (name) => {
+	const deleteCollection = async (name) => {
 		// Destructive: require typing the exact name to confirm. Applies to
 		// both collections and blueprints (a blueprint IS a collection) so an
 		// accidental click cannot delete a whole collection.
@@ -9255,8 +9349,9 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("deleteCollection", deleteCollection);
 
-	window.showCollectionSettings = async (name) => {
+	const showCollectionSettings = async (name) => {
 		// Load collection data
 		await store.loadCollection(name);
 		const collection = store.get("currentCollection") || {};
@@ -9300,12 +9395,13 @@ ${renderPageDeleteTranslationButton(page)}
             </div>`,
 		);
 	};
+	registerAction("showCollectionSettings", showCollectionSettings);
 
 	window.closeCollectionSettings = () => {
 		document.getElementById("collection-settings-modal")?.remove();
 	};
 
-	window.saveCollectionSettings = async (name) => {
+	const saveCollectionSettings = async (name) => {
 		const titleEl = document.getElementById("settings-col-title");
 		const templateEl = document.getElementById("settings-col-template");
 		const entryTemplateEl = document.getElementById(
@@ -9332,6 +9428,7 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("saveCollectionSettings", saveCollectionSettings);
 
 	// ── Image Lightbox ─────────────────────────────────────────
 
@@ -9383,7 +9480,7 @@ ${renderPageDeleteTranslationButton(page)}
             </div>`;
 	}
 
-	window.openImageLightbox = (index) => {
+	const openImageLightbox = (index) => {
 		if (!lightboxImages[index]) return;
 		contentArea.insertAdjacentHTML(
 			"beforeend",
@@ -9394,6 +9491,7 @@ ${renderPageDeleteTranslationButton(page)}
 		);
 		renderLightboxContent(index);
 	};
+	registerAction("openImageLightbox", openImageLightbox);
 
 	window.navigateLightbox = (direction) => {
 		if (lightboxImages.length === 0) return;
@@ -9402,14 +9500,15 @@ ${renderPageDeleteTranslationButton(page)}
 		renderLightboxContent(next);
 	};
 
-	window.closeLightbox = () => {
+	const closeLightbox = () => {
 		document.getElementById("image-lightbox")?.remove();
 		lightboxIndex = -1;
 	};
+	registerAction("closeLightbox", closeLightbox);
 
 	// ── Collection Duplication ─────────────────────────────────
 
-	window.duplicateCollection = async (name) => {
+	const duplicateCollection = async (name) => {
 		const newName = await showPrompt(
 			`Enter a name for the duplicate of "${name}":`,
 			`${name}-copy`,
@@ -9436,6 +9535,7 @@ ${renderPageDeleteTranslationButton(page)}
 			showToast(i18n.t("toast.failed_duplicate_collection"), "error");
 		}
 	};
+	registerAction("duplicateCollection", duplicateCollection);
 
 	// ── Blueprint Presets ──────────────────────────────────────
 
@@ -9623,7 +9723,7 @@ ${renderPageDeleteTranslationButton(page)}
 		presetLastFocus = null;
 	}
 
-	window.loadPreset = async (presetKey) => {
+	const loadPreset = async (presetKey) => {
 		const preset = BLUEPRINT_PRESETS[presetKey];
 		if (!preset) return;
 
@@ -9678,6 +9778,7 @@ ${renderPageDeleteTranslationButton(page)}
 			"success",
 		);
 	};
+	registerAction("loadPreset", loadPreset);
 
 	// ── Entry Sort ─────────────────────────────────────────────
 
@@ -10379,7 +10480,7 @@ ${renderPageDeleteTranslationButton(page)}
 
 	// ── Mobile Sidebar Toggle ────────────────────────────────
 
-	window.toggleSidebar = () => {
+	const toggleSidebar = () => {
 		const sidebar = document.querySelector(".sidebar");
 		const overlay = document.getElementById("sidebar-overlay");
 		if (!sidebar) return;
@@ -10391,6 +10492,7 @@ ${renderPageDeleteTranslationButton(page)}
 		// Trap focus / prevent body scroll when open on mobile
 		document.body.style.overflow = isOpen ? "hidden" : "";
 	};
+	registerAction("toggleSidebar", toggleSidebar);
 
 	function closeSidebar() {
 		const sidebar = document.querySelector(".sidebar");
@@ -10419,7 +10521,7 @@ ${renderPageDeleteTranslationButton(page)}
 	// =====================
 	// Extension Action Functions (global)
 	// =====================
-	window.activateExtension = async (slug) => {
+	const activateExtension = async (slug) => {
 		try {
 			showLoading();
 			await api.post(api.path("/api/extensions/activate.php"), { slug });
@@ -10431,8 +10533,9 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("activateExtension", activateExtension);
 
-	window.deactivateExtension = async (slug) => {
+	const deactivateExtension = async (slug) => {
 		try {
 			showLoading();
 			await api.post(api.path("/api/extensions/deactivate.php"), { slug });
@@ -10444,8 +10547,9 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("deactivateExtension", deactivateExtension);
 
-	window.deleteExtension = async (slug, name) => {
+	const deleteExtension = async (slug, name) => {
 		if (
 			!(await showConfirm(i18n.t("extension.delete_confirm", { name })))
 		)
@@ -10461,6 +10565,7 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("deleteExtension", deleteExtension);
 
 	// ZIP upload — decision 0006's one install path, wired into the #/extensions
 	// header (router.register("/extensions")). navigate() on the current hash
@@ -10600,7 +10705,7 @@ ${renderPageDeleteTranslationButton(page)}
         `;
 	};
 
-	window.downloadUpdate = async (version) => {
+	const downloadUpdate = async (version) => {
 		const statusEl = document.getElementById("update-status");
 		if (!statusEl) return;
 		statusEl.innerHTML =
@@ -10621,6 +10726,7 @@ ${renderPageDeleteTranslationButton(page)}
 			statusEl.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_download_update", { error: err.message }))}</div>`;
 		}
 	};
+	registerAction("downloadUpdate", downloadUpdate);
 
 	// Migration outcome of an applied update: the file swap succeeded, but a
 	// post-update migration may have failed — that must not read as "all good".
@@ -10637,7 +10743,7 @@ ${renderPageDeleteTranslationButton(page)}
 		return `<div class="alert alert-info">Migrations applied: ${escapeHtml(migrations.applied.join(", "))}</div>`;
 	};
 
-	window.applyUpdate = async (version) => {
+	const applyUpdate = async (version) => {
 		if (
 			!(await showConfirm(
 				`Apply update v${version}? A backup will be created automatically.`,
@@ -10664,6 +10770,7 @@ ${renderPageDeleteTranslationButton(page)}
 			statusEl.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_apply_update", { error: err.message }))}</div>`;
 		}
 	};
+	registerAction("applyUpdate", applyUpdate);
 
 	// =====================
 	// Extensions Page
@@ -10964,23 +11071,8 @@ ${renderPageDeleteTranslationButton(page)}
 	// This populates the actionRegistry so data-action attributes work.
 	// Only whitelisted actions (not starting with "manual:") are registered.
 	const registeredActions = [
-		"activateExtension",
-		"addBlockAt",
-		"addCustomLocale",
 		"addField",
-		"addOption",
-		"addStructureBlock",
-		"applyUpdate",
-		"browseFiles",
-		"bulkCopyUrls",
-		"bulkCreateTranslations",
-		"bulkDeleteEntries",
-		"bulkDeleteFiles",
-		"bulkPublishEntries",
-		"bulkUnpublishEntries",
-		"cancelLoading",
 		"cancelRename",
-		"clearPageCache",
 		"closeBlockPicker",
 		"closeCollectionSettings",
 		"closeCollectionWizard",
@@ -10989,102 +11081,18 @@ ${renderPageDeleteTranslationButton(page)}
 		"closeCreateUserModal",
 		"closeEditUserModal",
 		"closeFilePicker",
-		"closeLightbox",
 		"closeModal",
 		"closePageBlueprintEditor",
 		"closePresetModal",
 		"closeRevisionHistory",
-		"closeTokenResultModal",
 		"confirmFolderRename",
 		"confirmRename",
-		"copyTokenValue",
-		"copyUrl",
-		"createApiToken",
-		"createEntryTranslation",
-		"createEntryTranslationFromEditor",
-		"createFolder",
-		"createPage",
-		"createPageTranslation",
-		"createUser",
-		"deactivateExtension",
-		"deleteCollection",
-		"deleteEntry",
-		"deleteFile",
-		"deleteFolder",
-		"deletePage",
-		"deletePageTranslation",
-		"deleteExtension",
-		"deleteTrashItem",
-		"deleteUserConfirm",
-		"downloadUpdate",
-		"duplicateBlock",
-		"duplicateCollection",
-		"duplicateEntry",
-		"editExistingTranslation",
-		"emptyTrashAll",
 		"filterExtensionCards",
 		"filterTranslationMatrix",
-		"loadDashboardPage",
-		"loadPreset",
-		"moveBlock",
-		"moveField",
 		"navigateLightbox",
-		"navigateToFolder",
-		"showFileUsage",
-		"openBlockImagePicker",
-		"openImageLightbox",
-		"openPageBlueprintEditor",
-		"openPageRevisionHistory",
 		"openRevisionHistory",
-		"pbAddField",
-		"pbMoveField",
-		"pbRemoveField",
-		"pbSaveBlueprint",
-		"quickAddLocale",
-		"removeBlock",
-		"removeField",
-		"removeLocale",
-		"removeOption",
-		"removeStructureBlock",
-		"moveStructureBlock",
-		"updateStructureBlockTitle",
-		"restorePageRevision",
-		"restoreRevision",
-		"restoreTrashItem",
-		"revokeTokenConfirm",
-		"rotateTokenConfirm",
-		"saveCollectionSettings",
-		"saveSiteSettings",
-		"selectField",
-		"selectFileForField",
-		"setCalloutVariant",
-		"setHeadingLevel",
-		"setPreviewWidth",
-		"showBlockMenu",
-		"showBlockPickerAt",
-		"showCollectionSettings",
-		"showCreateCollectionModal",
-		"showCreateFolderModal",
-		"showCreatePageModal",
-		"showCreateTokenModal",
-		"showCreateUserModal",
-		"showEditUserModal",
 		"showTokenResultModal",
-		"startFolderRename",
-		"startRename",
 		"switchEntryLocale",
-		"switchPageLocale",
-		"switchPageToLocale",
-		"switchPageToLocaleWithCreate",
-		"switchSettingsTab",
-		"toggleBlockPreview",
-		"toggleQuickCreate",
-		"toggleSidebar",
-		"updateField",
-		"updateUser",
-		"wizardAddField",
-		"wizardNext",
-		"wizardRemoveField",
 	];
 	for (const name of registeredActions) {
 		if (typeof window[name] === "function") {
