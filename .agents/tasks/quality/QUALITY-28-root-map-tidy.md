@@ -1,7 +1,7 @@
 # QUALITY-28: Root map — the root stays flat by decision, and the stale second roadmap goes
 
-> **Priority:** 🟡 P2 | **Status:** 🔴 Open — implemented 2026-12-09 on branch
-> `docs/root-map-tidy`, suite green (2197/6714/4); merge is the maintainer's act
+> **Priority:** 🟡 P2 | **Status:** ✅ Merged 2026-12-09 — PR #115, merge commit
+> `25e1e912`; CI green on the head `0626cec7` (PHPUnit, Coverage, Jest, E2E)
 > **Created:** 2026-12-09 | **Evidence base:** measured 2026-12-09 on `main` @ `51468373`
 > **Source:** maintainer request 2026-12-09 — "alles flach auf einer Ebene, nicht mit Ordnern
 > hierarchisch getrennt; vieles sollte nicht public sein". Direction chosen by the maintainer:
@@ -76,4 +76,6 @@ which group and why it sits there. That is what this row adds.
       remaining hits are this row's own record).
 - [x] Board counts consistent (`TaskBoardCountsTest` green: header 39 rows / 6 Open,
       top-level index restated); `changelog.md` carries the entry under `[Unreleased]`.
-- [ ] PR open, CI green on the head; merge is the maintainer's act (Decision 0004).
+- [x] PR open, CI green on the head; merge is the maintainer's act (Decision 0004).
+      — merged 2026-12-09 (PR #115, merge commit `25e1e912`); branch and worktree
+      removed after the merge confirmation.
