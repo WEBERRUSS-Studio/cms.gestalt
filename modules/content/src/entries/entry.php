@@ -756,28 +756,6 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
         }
     }
 
-    /**
-     * Serialize one field value for the entry file (E32).
-     *
-     * A flat list of scalars (tags) is stored comma-joined, as it always was.
-     * Anything nested - the blocks of a structure field - cannot survive a
-     * join: implode(', ', [...]) on arrays of arrays produced "Array, Array"
-     * and the content was gone while the save reported success. Nested values
-     * are stored as JSON, which toArray() decodes back on read.
-     */
-    protected function encodeFieldValue(mixed $value): string
-    {
-        if (!is_array($value)) {
-            return (string) $value;
-        }
-        foreach ($value as $item) {
-            if (is_array($item) || is_object($item)) {
-                return json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-            }
-        }
-        return implode(', ', array_map(static fn($v) => is_scalar($v) ? (string) $v : '', $value));
-    }
-
     public function save(array $data = [], bool $skipValidation = false): bool|array
     {
         // Ensure a stable identity exists for i18n stability
@@ -894,17 +872,16 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
     /**
      * Render the '=== field' block format.
      *
+     * The grammar lives in `renderBlockFields()` (core/helpers.php), shared with
+     * `Content` — the two copies used to disagree about arrays, and only the JSON
+     * half round-trips a structure field (E32, QUALITY-25).
+     *
      * @param array<string,mixed> $fields Field name => value.
      * @return string File body without the final newline.
      */
     protected function renderFields(array $fields): string
     {
-        $output = '';
-        foreach ($fields as $key => $value) {
-            $output .= '=== ' . $key . "\n" . $this->encodeFieldValue($value) . "\n\n";
-        }
-
-        return $output;
+        return renderBlockFields($fields);
     }
 
     public function saveAs(string $newFilename, array $data = []): bool|array
