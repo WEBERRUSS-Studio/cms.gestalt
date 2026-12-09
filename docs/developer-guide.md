@@ -46,7 +46,10 @@ the manifest (`manifest-validator.php`), refuses what collides, and autoloads
 `src/` by namespace-relative path with a basename fallback. A refused module is
 recorded in `refused()`, never silently skipped. Collisions checked: slug, name,
 collection — and, since *(#52)*, the content provider: **one provider per site**,
-first claimant wins, second module is refused.
+first claimant wins, second module is refused. Identity is physical — directory,
+manifest, class-name refusal; module classes stay in the `gestalt` namespace
+(Decision [0040](../decisions/0040-module-identity-is-physical-not-namespaced.md),
+the rule text lives in this section).
 
 ### The content provider contract
 
