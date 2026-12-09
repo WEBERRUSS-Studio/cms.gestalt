@@ -26,9 +26,23 @@ final class TempFileHardeningTest extends TestCase
 {
     private const TARGETS = [
         'core/extensions/extension-installer.php',
-        'core/extensions/extension-manager.php',
+        // The extension-state WRITER moved here (QUALITY-08 split #2) — the
+        // scan followed it, and testTheManagerIsNoLongerATempWriter below pins
+        // that this swap reflects the code, not a way to dodge the rule.
+        'core/extensions/extension-state-store.php',
         'core/update/migrator.php',
     ];
+
+    public function testTheManagerIsNoLongerATempWriter(): void
+    {
+        // Companion to the TARGETS swap above: ExtensionManager gave its
+        // atomic-write IO to ExtensionStateStore; if a temp write ever returns
+        // to the manager, the TARGETS list must grow again — this test says
+        // so instead of the scan quietly under-covering.
+        $source = (string) file_get_contents(dirname(__DIR__, 2) . '/core/extensions/extension-manager.php');
+        $this->assertStringNotContainsString('tempnam(', $source);
+        $this->assertStringNotContainsString('file_put_contents(', $source);
+    }
 
     public function testTempPathsUseUnpredictableNames(): void
     {

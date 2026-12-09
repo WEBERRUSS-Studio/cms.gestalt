@@ -43,16 +43,19 @@ class ExtensionSettingsReadTest extends TestCase
      */
     public function testGetSettingsGuardsFalseBeforeJsonDecode(): void
     {
-        $source = file_get_contents(__DIR__ . '/../../../core/extensions/extension-manager.php');
+        // The IO moved to ExtensionStateStore (QUALITY-08 split #2) — the
+        // tripwire moved WITH it, it did not weaken: the guard must sit in
+        // whatever code actually reads the file today.
+        $source = file_get_contents(__DIR__ . '/../../../core/extensions/extension-state-store.php');
         $this->assertNotFalse($source);
 
-        $pattern = '/private function getSettings\(\): array\s*\{.*?\n    \}/s';
-        $this->assertSame(1, preg_match($pattern, $source, $body), 'getSettings() body expected');
+        $pattern = '/public function readSettings\(\): array\s*\{.*?\n    \}/s';
+        $this->assertSame(1, preg_match($pattern, $source, $body), 'readSettings() body expected');
 
         $this->assertStringContainsString(
             '=== false',
             $body[0],
-            'getSettings() must check file_get_contents() === false (C39)'
+            'readSettings() must check file_get_contents() === false (C39)'
         );
         $this->assertLessThan(
             strpos($body[0], 'json_decode'),
