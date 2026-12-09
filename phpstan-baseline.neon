@@ -267,7 +267,7 @@ parameters:
 		-
 			message: '#^Strict comparison using \!\=\= between lowercase\-string&non\-empty\-string and '''' will always evaluate to true\.$#'
 			identifier: notIdentical.alwaysTrue
-			count: 2
+			count: 1
 			path: modules/content/src/entries/entry.php
 
 		-

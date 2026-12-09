@@ -78,7 +78,12 @@ modules/content/src/entries/collection.php 830
 # entry-filename.php; the six inline copies became delegations. Still over the
 # ceiling: the locale LIFECYCLE (cloneToLocale/loadDefaultLocaleFields) mutates
 # instance state and stays, recorded on the row — next cuts are named there.
-modules/content/src/entries/entry.php 1139
+# 2026-12-09 -86 lines: QUALITY-08 split 8 — the STATELESS half of the lifecycle
+# moved: the fallback flow to entry-locale-fallback.php (extractFields deleted
+# as a character-identical copy of parseBlockFields — the phpstan baseline's
+# count-2 entry forced the discovery), the deletion mechanics to
+# entry-file-remover.php. The instance-state halves stay, recorded on the row.
+modules/content/src/entries/entry.php 1053
 modules/content/src/entries/search.php 607
 panel/css/admin.css 10473
 # 2026-12-09 +31 lines: QUALITY-23's expected-401 policy is one flag, one method and one
