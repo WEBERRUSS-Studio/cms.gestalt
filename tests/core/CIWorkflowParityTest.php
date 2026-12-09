@@ -23,10 +23,13 @@ use PHPUnit\Framework\TestCase;
  * allow-list bites both ways like `ApiGateCoverageTest`'s: a difference not
  * listed fails, and a listed difference that no longer exists fails as stale.
  *
- * `actions/checkout` is pinned to the same SHA in every job of both files by
- * a dedicated assertion, because it is the step that feeds the other four:
- * if the two pipelines ever check out different trees, the mirror stopped
- * proving what the source proved.
+ * `actions/checkout` is pinned to the same SHA in every job of the **mirror**,
+ * while the **canonical** fetches `${{ github.sha }}` from the forge itself —
+ * both sides still land on the event commit, and a dedicated assertion pins
+ * that difference rather than letting it drift (see
+ * {@see testTheCanonicalFetchesItsTreeFromTheForgeAndTheMirrorPinsItsAction()}:
+ * the forge runner clones every `uses:` action from github.com per job, which
+ * is the failure QUALITY-22 recorded).
  *
  * Non-vacuity (measured when this test landed): adding `--watch` to the
  * mirror's `npx jest --ci` failed with a named drift, and deleting one
@@ -67,7 +70,53 @@ final class CIWorkflowParityTest extends TestCase
         ['jest', 'Set up Node', null, 'uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a with: node-version: \'20\' cache: npm', 'GitHub runners need Node; the ci-php image ships it'],
         ['e2e', 'Set up Node', null, 'uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a with: node-version: \'20\' cache: npm', 'GitHub runners need Node'],
         ['e2e', 'Set up PHP', null, 'uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 with: php-version: \'8.4\' extensions: mbstring, dom, simplexml, json, curl', 'the E2E instance needs a PHP CLI; the ci-php image ships it'],
+
         ['e2e', 'Upload the trace and the report on failure', null, 'if: failure() uses: actions/upload-artifact@50769540e7f4bd5e21e526ee35c689e35e0d6874 with: name: playwright-e2e-failure path: tests/e2e/.e2e-artifacts/ tests/.e2e/playwright-report/ retention-days: 7', 'GitHub keeps failed-run traces as artifacts; the forge reads job logs directly'],
+
+        // Checkout: the two hosts fetch the gated tree differently, on purpose
+        // (QUALITY-22). act_runner clones every `uses:` action from github.com at
+        // job start; job networks lose that TLS handshake, and a persisted
+        // /root/.cache/act volume does not save it (measured 2026-12-09: the
+        // action is re-fetched for every job). The canonical therefore fetches
+        // `${{ github.sha }}` from its own forge with the runner's token; the
+        // mirror keeps the pinned action, where the fetch costs nothing.
+        // Nine entries because the gate compares step payloads per kind.
+        ['phpunit', 'Checkout',
+            'run: base="${{ github.server_url }}" ; repo="${{ github.repository }}" ; scheme="${base%%://*}" ; host=$(printf \'%s\' "$base" | cut -d/ -f3) ; origin_url="${scheme}://oauth2:${GITHUB_TOKEN}@${host}/${repo}.git" ; echo "checkout at ${{ github.sha }} from ${base}" ; git init -q . ; git remote add origin "$origin_url" ; git fetch -q --depth=1 origin "${{ github.sha }}" ; git checkout -q --force FETCH_HEAD ; git log --oneline -1',
+            null,
+            'forge fetches the tree itself vs the pinned action on GitHub runners (QUALITY-22: act_runner clones the action from github.com per job and job networks die on that TLS handshake)'],
+        ['phpunit', 'Checkout',
+            null,
+            'uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683',
+            'forge fetches the tree itself vs the pinned action on GitHub runners (QUALITY-22: act_runner clones the action from github.com per job and job networks die on that TLS handshake)'],
+        ['phpunit-coverage', 'Checkout',
+            'run: base="${{ github.server_url }}" ; repo="${{ github.repository }}" ; scheme="${base%%://*}" ; host=$(printf \'%s\' "$base" | cut -d/ -f3) ; origin_url="${scheme}://oauth2:${GITHUB_TOKEN}@${host}/${repo}.git" ; echo "checkout at ${{ github.sha }} from ${base}" ; git init -q . ; git remote add origin "$origin_url" ; git fetch -q --depth=1 origin "${{ github.sha }}" ; git checkout -q --force FETCH_HEAD ; git log --oneline -1',
+            null,
+            'forge fetches the tree itself vs the pinned action on GitHub runners (QUALITY-22: act_runner clones the action from github.com per job and job networks die on that TLS handshake)'],
+        ['phpunit-coverage', 'Checkout',
+            null,
+            'uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683',
+            'forge fetches the tree itself vs the pinned action on GitHub runners (QUALITY-22: act_runner clones the action from github.com per job and job networks die on that TLS handshake)'],
+        ['jest', 'Checkout',
+            'run: base="${{ github.server_url }}" ; repo="${{ github.repository }}" ; scheme="${base%%://*}" ; host=$(printf \'%s\' "$base" | cut -d/ -f3) ; origin_url="${scheme}://oauth2:${GITHUB_TOKEN}@${host}/${repo}.git" ; echo "checkout at ${{ github.sha }} from ${base}" ; git init -q . ; git remote add origin "$origin_url" ; git fetch -q --depth=1 origin "${{ github.sha }}" ; git checkout -q --force FETCH_HEAD ; git log --oneline -1',
+            null,
+            'forge fetches the tree itself vs the pinned action on GitHub runners (QUALITY-22: act_runner clones the action from github.com per job and job networks die on that TLS handshake)'],
+        ['jest', 'Checkout',
+            null,
+            'uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683',
+            'forge fetches the tree itself vs the pinned action on GitHub runners (QUALITY-22: act_runner clones the action from github.com per job and job networks die on that TLS handshake)'],
+        ['e2e', 'Checkout',
+            'run: base="${{ github.server_url }}" ; repo="${{ github.repository }}" ; scheme="${base%%://*}" ; host=$(printf \'%s\' "$base" | cut -d/ -f3) ; origin_url="${scheme}://oauth2:${GITHUB_TOKEN}@${host}/${repo}.git" ; echo "checkout at ${{ github.sha }} from ${base}" ; git init -q . ; git remote add origin "$origin_url" ; git fetch -q --depth=1 origin "${{ github.sha }}" ; git checkout -q --force FETCH_HEAD ; git log --oneline -1',
+            null,
+            'forge fetches the tree itself vs the pinned action on GitHub runners (QUALITY-22: act_runner clones the action from github.com per job and job networks die on that TLS handshake)'],
+        ['e2e', 'Checkout',
+            null,
+            'uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683',
+            'forge fetches the tree itself vs the pinned action on GitHub runners (QUALITY-22: act_runner clones the action from github.com per job and job networks die on that TLS handshake)'],
+        ['e2e', 'Ensure the Chromium build this Playwright version expects',
+            'run: loc=$(npx playwright install --dry-run chromium 2>/dev/null | awk \'/Install location:/ { print $3; exit }\') ; if [ -n "$loc" ] && [ -d "$loc" ]; then ; echo "chromium present at $loc — baked in the image, no download" ; else ; echo "::warning::no baked chromium for this Playwright revision (expected $loc) — downloading" ; npx playwright install --with-deps chromium ; fi',
+            'run: npx playwright install --with-deps chromium',
+            'forge fetches the tree itself vs the pinned action on GitHub runners (QUALITY-22: act_runner clones the action from github.com per job and job networks die on that TLS handshake)'],
     ];
 
     public function testBothWorkflowFilesExistWithTheSameJobsInOrder(): void
@@ -144,21 +193,50 @@ final class CIWorkflowParityTest extends TestCase
         $this->assertSame([], $stale, "HOST_DELTA entries no longer present in the files are stale and must go:\n" . implode("\n", $stale));
     }
 
-    public function testCheckoutIsPinnedToTheSameShaInEveryJobOfBothFiles(): void
+    /**
+     * The checkout step feeds the other four, so the two pipelines must end up
+     * on the same tree — and they now get there differently, on purpose.
+     *
+     * The mirror runs on GitHub-hosted runners, where `actions/checkout` costs
+     * nothing. The canonical runs on this forge's act_runner, which clones every
+     * `uses:` action from github.com **at job start**: measured 2026-12-08/09,
+     * that fetch killed 8 jobs in a day (`Get
+     * "https://github.com/actions/checkout/info/refs?service=git-upload-pack":
+     * net/http: TLS handshake timeout`), and a persisted `/root/.cache/act`
+     * volume does not help — act_runner re-fetches per job (observed: “Unable to
+     * pull refs/heads/<sha>: worktree contains unstaged changes”, then “Cloned”).
+     * So the canonical fetches the event commit from its own forge with the
+     * token the runner already hands the job, and no third-party code is
+     * downloaded to decide which tree the gate runs on.
+     */
+    public function testTheCanonicalFetchesItsTreeFromTheForgeAndTheMirrorPinsItsAction(): void
     {
-        foreach ([self::CANONICAL => 'canonical', self::MIRROR => 'mirror'] as $file => $label) {
-            $uses = $this->extractUses((string) file_get_contents($file));
-            $checkouts = array_values(array_filter($uses, static fn (string $u): bool => str_starts_with($u, 'actions/checkout@')));
-            $this->assertCount(4, $checkouts, "$label: every one of the four jobs must pin actions/checkout");
-            $this->assertCount(1, array_unique($checkouts), "$label: all checkout pins must be one and the same SHA");
-        }
+        $mirrorUses = $this->extractUses((string) file_get_contents(self::MIRROR));
+        $mirrorCheckouts = array_values(array_filter($mirrorUses, static fn (string $u): bool => str_starts_with($u, 'actions/checkout@')));
+        $this->assertCount(4, $mirrorCheckouts, 'mirror: every one of the four jobs must pin actions/checkout');
+        $this->assertCount(1, array_unique($mirrorCheckouts), 'mirror: all checkout pins must be one and the same SHA');
 
-        $canonical = $this->extractUses((string) file_get_contents(self::CANONICAL));
-        $mirror = $this->extractUses((string) file_get_contents(self::MIRROR));
+        $canonicalSource = (string) file_get_contents(self::CANONICAL);
+        $canonicalUses = $this->extractUses($canonicalSource);
         $this->assertSame(
-            array_unique(array_filter($canonical, static fn (string $u): bool => str_starts_with($u, 'actions/checkout@'))),
-            array_unique(array_filter($mirror, static fn (string $u): bool => str_starts_with($u, 'actions/checkout@'))),
-            'both pipelines must check out with the same pinned action — otherwise the mirror proves a different tree'
+            [],
+            array_values(array_filter($canonicalUses, static fn (string $u): bool => str_starts_with($u, 'actions/checkout@'))),
+            'canonical: no job may fetch its tree through a github.com action (QUALITY-22)'
+        );
+
+        // Every job still checks out the event commit, from the forge, with the
+        // runner-provided token — four jobs, four fetches of github.sha.
+        preg_match_all('/git fetch [^\n]*\$\{\{ github\.sha \}\}/', $canonicalSource, $fetches);
+        $this->assertCount(4, $fetches[0], 'canonical: all four jobs must fetch ${{ github.sha }} from the forge');
+        $this->assertSame(4, substr_count($canonicalSource, 'GITHUB_TOKEN: ${{ github.token }}'), 'canonical: each fetch must authenticate with the runner token, not a stored credential');
+
+        // The one third-party action left on the canonical side, named — the
+        // artifact upload act_runner has no substitute for. Anything else that
+        // appears is a new github.com job-time dependency and fails here.
+        $this->assertSame(
+            ['actions/upload-artifact@a8a3f3ad30e3422c9c7b888a15615d19a852ae32'],
+            array_values(array_unique($canonicalUses)),
+            'canonical: actions/upload-artifact is the only allowed job-time third-party action'
         );
     }
 

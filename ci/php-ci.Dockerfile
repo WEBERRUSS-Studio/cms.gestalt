@@ -73,3 +73,30 @@ RUN cd /opt/cms-ci \
     && composer install --no-interaction --prefer-dist --no-progress \
     && mv vendor /opt/cms-vendor \
     && cd / && rm -rf /opt/cms-ci
+
+# Playwright's Chromium and its system libraries, BAKED at /opt/ms-playwright
+# (QUALITY-22). The E2E job used to fetch them on every run — ~150 MB from
+# cdn.playwright.dev plus an apt transaction — and that fetch is where jobs died:
+# measured 2026-12-08 (run 5290, jobs 25194/25198), two 30 s timeouts on
+# chrome-linux64.zip and one on ffmpeg-linux.zip, the job ending before a browser
+# existed. Same reasoning as /opt/cms-vendor above: a large third-party fetch does
+# not belong on the job network, so it is paid once at build time.
+#
+# The browser revision comes from package-lock.json (npm ci here, then
+# `playwright install`), NOT from a version written into this file: the baked
+# browser is always the one the job's own `npm ci` expects, so a Playwright bump
+# cannot silently mismatch it. When a bump lands before an image rebuild, the
+# workflow's presence check falls back to downloading and says so loudly — that
+# run pays, and names the reason.
+#
+# Rebuild when the lock changes:
+#   docker build -f ci/php-ci.Dockerfile --build-arg PHP_VERSION=8.4 -t gestalt/php-ci:8.4 .
+COPY package.json package-lock.json /opt/cms-pw/
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
+RUN apt-get update \
+    && cd /opt/cms-pw \
+    && npm ci --no-audit --no-fund \
+    && npx playwright install --with-deps chromium \
+    && cd / \
+    && rm -rf /opt/cms-pw \
+    && rm -rf /var/lib/apt/lists/* /root/.npm

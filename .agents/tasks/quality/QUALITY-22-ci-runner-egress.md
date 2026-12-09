@@ -1,7 +1,12 @@
 # QUALITY-22: CI dies cloning `actions/checkout`, not running the tests
 
-> **Priority:** 🟡 P2 | **Status:** 🔴 Open
-> **Created:** 2026-12-08 | **Evidence base:** measured 2026-12-08, Gitea Actions on the single runner, job logs pulled through the API (the count rose while this row was being written — 6 at authoring, 8 by the time the row's own Jest job failed the same way)
+> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — the four gate jobs no longer fetch their tree or
+> their browser from github.com; the release job and the coverage artifact still do, by choice,
+> named in subtask 3
+> **Created:** 2026-12-08 | **Evidence base:** the failures measured 2026-12-08 (job logs pulled
+> through the API — 6 at authoring, 8 by the time the row's own Jest job failed the same way);
+> the fix and the runner's actual queue cause measured 2026-12-09 against the live forge, the
+> live runner daemon and the built image
 > **Source:** the merges of PRs #66 #67 #68 #69 and the four before them
 
 On 2026-12-08 the repository's CI was not a measure of the code for a large part of the
@@ -31,23 +36,79 @@ by hand, rerun by rerun, by whoever happens to be watching.
 
 ## Subtasks
 
-- [ ] 1. **Stop depending on github.com for the checkout step.** The action is pinned by SHA
-      (`actions/checkout@11bd7190…`), so a copy is trustworthy: host it locally — mirror it
-      into the forge (`<forge>/actions/checkout`) and reference it, or vendor the action into
-      the workflow's local-actions path if this Gitea version supports `uses: ./actions/checkout`,
-      or pre-bake `$HOME/.cache/act/<hash>` into the runner image so the clone never happens.
-      Measure after: zero clone attempts in a job log.
-- [ ] 2. **Name the failure class where it is seen.** A job that failed before its first step
-      should not look like a test failure: the workflow can wrap the checkout with a retry
-      (2 attempts, 15 s apart) — cheap, and it makes a transient egress blip invisible — and
-      the PR report should say "checkout failed, runner egress" rather than "Jest failed".
-- [ ] 3. **Decide how much egress the project wants at all.** Every external action is a
-      dependency on somebody else's network during a merge. Pinning the SHA is already done;
-      hosting the action removes the runtime dependency. Record the choice as a decision if it
-      changes how CI is operated (a numbered record, per `.agents/decisions/README.md`).
-- [ ] 4. **Verify the queue claim**: on a single runner, one dead job blocks the queue for
-      every later PR. If a second runner is not wanted, say so in the row and accept the
-      queue as the cost; if it is, this row is the trigger.
+- [x] 1. **Stop depending on github.com for the checkout step.** Done differently from the
+      three shapes this row first guessed, and the difference matters: **no** action is
+      mirrored, vendored or pre-baked, because none of that would have helped. Measured on the
+      live runner 2026-12-09: act_runner v0.6.1 clones every `uses:` action from github.com
+      **for every job**, and a persisted `/root/.cache/act` volume does not stop it — the log
+      says `Unable to pull refs/heads/<sha>: worktree contains unstaged changes`, then
+      `Cloned …`. So the four gate jobs of `.gitea/workflows/ci.yml` now fetch the event commit
+      from the forge itself, with the token the runner already hands the job:
+
+      ```sh
+      git init -q .
+      git remote add origin "$scheme://oauth2:${GITHUB_TOKEN}@${host}/${repo}.git"
+      git fetch -q --depth=1 origin "${{ github.sha }}"
+      git checkout -q --force FETCH_HEAD
+      ```
+
+      The exact form was run against the live forge before it was committed: 955 files, the tip
+      of `main`, one shallow fetch, no github.com. `CIWorkflowParityTest` pins the new contract
+      instead of the old equality: the mirror keeps its four SHA-pinned checkouts, the canonical
+      carries **zero** `actions/checkout`, four `git fetch … github.sha` and four
+      `GITHUB_TOKEN: ${{ github.token }}`, and its only remaining third-party `uses:` is the one
+      named in the assertion — an unlisted new one fails the test.
+- [x] 1b. **The E2E job had a second, bigger egress dependency — now baked.** Measured
+      2026-12-08 (run 5290, jobs 25194/25198): every E2E run fetched Chrome for Testing and
+      FFmpeg from `cdn.playwright.dev` (`npx playwright install --with-deps chromium`) and died
+      when the CDN stalled — `Error: Request to
+      https://cdn.playwright.dev/builds/cft/…/chrome-linux64.zip timed out after 30000ms`.
+      ~150 MB plus an apt transaction, per run: the largest network dependency in the pipeline.
+      It now ships in `gestalt/php-ci:8.4` at `$PLAYWRIGHT_BROWSERS_PATH`, the revision derived
+      from `package-lock.json` (never a version written into the Dockerfile, so a Playwright bump
+      cannot silently mismatch it). Measured in the built image: locked Playwright 1.63.0 →
+      `/opt/ms-playwright/chromium-1243` present → the workflow's presence check takes the
+      no-network path, and the **suite runs 135 passed / 2 skipped in 57.9 s** inside the image.
+      Cost recorded: the image goes 1.15 GB → 2.61 GB; the previous tag is kept as `8.4-prepw`,
+      so undoing is one `docker tag`.
+- [x] 1c. **The queue jam had another cause, and it was not egress.** Measured 2026-12-09: the
+      runner daemon's config carried no `capacity` key, and act_runner's default is **1** — one
+      job at a time, so 18 queued runs x 4 jobs serialized on a 24-core host with 19 GB free,
+      and every red rerun pushed the whole board back ~15 min. The runner's compose service now
+      sets `GITEA_RUNNER_CAPACITY=3`; the shared entrypoint templates it into `runner.capacity`
+      and defaults to 1, so no other project runner changes behavior. Measured after: two job
+      containers up at once. This one lives on the host, outside the repository — recorded here
+      because this row is where the next session will look for the queue story.
+- [ ] 2. **Name the failure class where it is seen.** Still open on the reporting side. The
+      four gate jobs cannot fail this way any more, so the retry this row first proposed is no
+      longer wanted for them; the remaining egress surface is subtask 3.
+- [ ] 3. **Decide how much egress the project wants at all.** Two dependencies are left, both
+      deliberate, both needing a decision rather than a patch:
+      - `actions/upload-artifact@a8a3f3ad…` (one step, the coverage job). act_runner cannot do
+        the v4 chunked upload API (PR #53, run 863) and there is no forge-side substitute.
+        Options: keep it; drop the artifact and print the coverage total in the log; or vendor
+        the action's source into the repository (MIT, ~1 MB, unmodified — a tracked copy is a
+        dependency you can read).
+      - `.gitea/workflows/release.yml` still uses `actions/checkout`. Its own gate depends on
+        checkout semantics this change does not reproduce: `git describe --tags --exact-match
+        HEAD` needs tags fetched, and `git merge-base --is-ancestor HEAD origin/main` needs
+        history. A hand-rolled clone there is a separate, tested change — the release path is
+        not the place to learn the fetch shape as a side effect. Release runs are manual and
+        rare, so this is a small residual, not an open wound.
+      Record the posture as a numbered decision if it changes how CI is operated.
+- [x] 4. **The queue claim is verified** — see 1c: capacity 1 was the queue, and this runner now
+      runs 3. A second runner is therefore not needed, and the row stops asking for one.
+
+## Definition of Done
+
+- [x] A job log for a passing run contains no github.com clone **for the gated tree**, for the
+      four gate jobs (this PR's own run is the log).
+- [ ] The same for the release job (subtask 3).
+- [ ] Reruns for egress reasons drop to zero over the following week, or the row records the
+      measured remaining rate and the reason it is accepted.
+- [ ] A reviewer can tell egress failure from test failure without opening a log. The parity
+      test now refuses an unlisted third-party `uses:` on the canonical side — the structural
+      half; the reporting half stays with subtask 2.
 
 ## Definition of Done
 
@@ -63,4 +124,12 @@ by hand, rerun by rerun, by whoever happens to be watching.
   nothing. It also quietly teaches people to rerun instead of read — the same habit the
   vacuity findings (QUALITY-16, QUALITY-21) are about.
 - Related and separate: QUALITY-06 (the two CI files drift apart). Fixing egress does not fix
-  the drift, and vice versa; both are about CI saying something true.
+  the drift, and vice versa; both are about CI saying something true. This change touched both files, and
+  `CIWorkflowParityTest` is what kept them honest while it did: nine `HOST_DELTA` entries name
+  every checkout/browser difference per payload kind, and the gate failed with a *stale*-delta
+  message when one existing entry was dropped by accident mid-edit — the allow-list bites both
+  ways, which is the whole point of it.
+- Parser hazard found on the way, worth knowing before it bites someone: the parity test strips
+  comments line-wise, so a `#` inside a workflow `run:` body (a shell `${x#y}`) is cut out of the
+  compared string and that step quietly stops being compared faithfully. The checkout body is
+  written without `#` for that reason and says so in place.
