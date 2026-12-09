@@ -67,7 +67,7 @@ final class CIWorkflowParityTest extends TestCase
         ['phpunit-coverage', 'Restore vendor cache', 'run: cp -a /opt/cms-vendor ./vendor', null, 'baked vendor of the ci-php image'],
         // act_runner (Gitea 1.27.2) cannot do the v4 chunked artifact upload API (PR #53, run 863),
         // and a remote action costs a github.com clone per job (QUALITY-22) — so the forge runs a
-        // vendored copy of the pinned v3 (decision 0036) while GitHub runs the official v4.
+        // vendored copy of the pinned v3 (decision 0043) while GitHub runs the official v4.
         ['phpunit-coverage', 'Upload coverage artifact', 'uses: ./.github/actions/upload-artifact', 'uses: actions/upload-artifact@50769540e7f4bd5e21e526ee35c689e35e0d6874', 'forge resolves the pinned action from the repository (no job-time fetch); GitHub-hosted runners use the official v4 action'],
         ['jest', 'Set up Node', null, 'uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a with: node-version: \'20\' cache: npm', 'GitHub runners need Node; the ci-php image ships it'],
         ['e2e', 'Set up Node', null, 'uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a with: node-version: \'20\' cache: npm', 'GitHub runners need Node'],
@@ -235,12 +235,12 @@ final class CIWorkflowParityTest extends TestCase
         // Zero remote action references on the canonical side: the tree is fetched from the
         // forge above, and the one action the jobs still need (the artifact upload act_runner has
         // no substitute for) is resolved from the repository itself — a vendored pinned copy,
-        // decision 0036. Anything remote that appears here is a github.com clone in every job and
+        // decision 0043. Anything remote that appears here is a github.com clone in every job and
         // fails the gate; the message names the exact remedy.
         $this->assertSame(
             ['./.github/actions/upload-artifact'],
             array_values(array_unique($canonicalUses)),
-            'canonical: the only `uses:` allowed is the vendored local action — vendor it or replace it, a remote action is a github.com clone per job (QUALITY-22, decision 0036)'
+            'canonical: the only `uses:` allowed is the vendored local action — vendor it or replace it, a remote action is a github.com clone per job (QUALITY-22, decision 0043)'
         );
     }
 

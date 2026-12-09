@@ -125,7 +125,7 @@ by hand, rerun by rerun, by whoever happens to be watching.
       longer wanted for them; the remaining egress surface is subtask 3.
 - [x] 3a. **The last remote action in the gate is vendored.** The three options (keep / drop the
       artifact / vendor) went to the owner, and **vendoring** was chosen — recorded as decision
-      [0036](../../decisions/0036-third-party-ci-actions-are-vendored-not-fetched.md).
+      [0043](../../decisions/0043-third-party-ci-actions-are-vendored-not-fetched.md).
       `.github/actions/upload-artifact/` carries upstream v3.1.3 @ `a8a3f3ad…` (`action.yml`,
       `dist/index.js`, `LICENSE`, unmodified) and the canonical workflow references it as
       `uses: ./.github/actions/upload-artifact`, so the four gate jobs resolve **no** third-party
@@ -150,7 +150,7 @@ by hand, rerun by rerun, by whoever happens to be watching.
         history. A hand-rolled clone there is a separate, tested change — the release path is
         not the place to learn the fetch shape as a side effect. Release runs are manual and
         rare, so this is a small residual, not an open wound.
-      Record further posture changes as numbered decisions — 0036 is the one for vendoring.
+      Record further posture changes as numbered decisions — 0043 is the one for vendoring.
 - [x] 4. **The queue claim is verified** — see 1c: capacity 1 was the queue, and this runner now
       runs 3. A second runner is therefore not needed, and the row stops asking for one.
 
