@@ -12,7 +12,7 @@ namespace gestalt;
 class Search
 {
     /**
-     * @var array<int, collection>
+     * @var array<int, Collection>
      */
     protected array $collections = [];
 
@@ -76,7 +76,7 @@ class Search
     /**
      * Create a new Search instance.
      *
-     * @param array<int, collection> $collections Collections to search across.
+     * @param array<int, Collection> $collections Collections to search across.
      */
     public function __construct(array $collections = [])
     {
@@ -98,7 +98,7 @@ class Search
     /**
      * Set multiple collections at once.
      *
-     * @param array<int, collection> $collections Collections to search across.
+     * @param array<int, Collection> $collections Collections to search across.
      * @return self
      */
     public function setCollections(array $collections): self
@@ -110,7 +110,7 @@ class Search
     /**
      * Get the list of collections being searched.
      *
-     * @return array<int, collection>
+     * @return array<int, Collection>
      */
     public function getCollections(): array
     {
@@ -589,7 +589,7 @@ class Search
      * Perform a simple search across collections.
      *
      * @param string $term The search query term.
-     * @param array<int, collection>|null $collections Collections to search, or null for all.
+     * @param array<int, Collection>|null $collections Collections to search, or null for all.
      * @param int $limit Maximum number of results.
      * @return SearchResults The search results.
      */

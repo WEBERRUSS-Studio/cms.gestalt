@@ -69,7 +69,7 @@ class Content
             $this->exists = true;
             $content = @file_get_contents($contentFile);
             if ($content === false) {
-                throw new RuntimeException("Cannot read content file: {$contentFile}");
+                throw new \RuntimeException("Cannot read content file: {$contentFile}");
             }
             $this->parseContentFile($content);
         }
@@ -364,7 +364,7 @@ class Content
         return $this;
     }
 
-    public function field(string $name): ?field
+    public function field(string $name): ?Field
     {
         if (!$this->has($name)) {
             return null;

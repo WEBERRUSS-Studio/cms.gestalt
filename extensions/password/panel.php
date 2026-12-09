@@ -131,10 +131,10 @@ foreach ((array) ($schema['advanced'] ?? []) as $field) {
  * panel names the file that owns the list instead of offering a field for it. */
 $publicText = ((array) ($status['publicPaths'] ?? []) === [])
     ? 'none - every endpoint follows the gate'
-    : implode(', ', array_map(strval::class, (array) ($status['publicPaths'] ?? [])));
+    : implode(', ', array_map('strval', (array) ($status['publicPaths'] ?? [])));
 $refusedText = ((array) ($status['refusedPaths'] ?? []) === [])
     ? ''
-    : implode(', ', array_map(strval::class, (array) ($status['refusedPaths'] ?? [])));
+    : implode(', ', array_map('strval', (array) ($status['refusedPaths'] ?? [])));
 
 $unlockText = ((int) ($status['sessionMinutes'] ?? 720)) >= 60
     ? (int) round(((int) ($status['sessionMinutes'] ?? 720)) / 60) . ' hours'

@@ -57,7 +57,7 @@ class ExtensionHookWiring
      */
     private static array $manifestHookFiles = [];
 
-    /** @var array<string, extension> The extensions to consider, bound per call. */
+    /** @var array<string, Extension> The extensions to consider, bound per call. */
     private array $extensions;
 
     private ExtensionStateStore $stateStore;
