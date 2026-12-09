@@ -107,13 +107,64 @@ final class ApiAliasSeamTest extends TestCase
         $this->assertSame([], CoreBoundaryTest::apiPackageClassViolationsIn($this->fixtureRoot));
     }
 
+public function testNoSeamNameIsDeadWeight(): void
+    {
+        // ARCH-11's first payment: the seam is debt only while something calls
+        // it. A name nothing under `api/` mentions costs a class_alias() per
+        // request and a baseline line nobody can retire.
+        $dead = [];
+        foreach (CoreBoundaryTest::aliasSeam() as $name) {
+            if (CoreBoundaryTest::seamNameUses($name) === []) {
+                $dead[] = $name;
+            }
+        }
+
+        $this->assertSame(
+            [],
+            $dead,
+            'these seam names are aliased for nobody (ARCH-11: delete the alias from'
+                . ' api/bootstrap.php and the baseline line together): ' . implode(', ', $dead)
+        );
+    }
+
+    public function testTheSeamUseReaderBitesBothWays(): void
+    {
+        // Non-vacuity for the rule above: the reader finds a use when there is
+        // one, and refuses to invent one when there is none.
+        file_put_contents($this->fixtureRoot . '/uses_html.php', "<?php\nHtml::strip(\$x);\n");
+        $this->assertNotSame(
+            [],
+            CoreBoundaryTest::seamNameUses('Html', $this->fixtureRoot),
+            'an endpoint that mentions Html must count as a use'
+        );
+        $this->assertSame(
+            [],
+            CoreBoundaryTest::seamNameUses('EntryList', $this->fixtureRoot),
+            'a name this fixture never mentions must not count as used'
+        );
+
+        // The seam's own declaration is not a use of itself — otherwise the
+        // baseline list would certify itself forever.
+        file_put_contents($this->fixtureRoot . '/bootstrap.php', "<?php\n\$gestaltApiAliases = ['EntryList'];\n");
+        $this->assertSame(
+            [],
+            CoreBoundaryTest::seamNameUses('EntryList', $this->fixtureRoot),
+            'api/bootstrap.php is the seam, not a consumer of it'
+        );
+    }
+
     /** @return list<string> sorted names from the baseline file */
     private function baselineNames(): array
     {
         $path = dirname(__DIR__, 2) . '/tests/baselines/api-alias-seam.txt';
         $this->assertFileExists($path, 'the alias seam baseline is the recorded decision — it must exist');
 
-        $names = array_values(array_filter(array_map('trim', file($path, FILE_IGNORE_NEW_LINES) ?: [])));
+        // `#` lines are the file's own record of what changed (the same shape as
+        // tests/baselines/file-length.txt); only bare names are the seam.
+        $names = array_values(array_filter(
+            array_map('trim', file($path, FILE_IGNORE_NEW_LINES) ?: []),
+            static fn (string $line): bool => $line !== '' && !str_starts_with($line, '#')
+        ));
         sort($names);
 
         return $names;
