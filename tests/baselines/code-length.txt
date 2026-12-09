@@ -61,7 +61,10 @@ core/update/updater.php::downloadUpdate 81
 core/update/updater.php::isUserOwnedFile 58
 core/utils/path-validator.php::validate 91
 modules/content/src/content/content.php::save 59
-modules/content/src/entries/blueprint.php::acceptAllows 54
+# 2026-12-09, QUALITY-08 split 3: same body, new home — the validation rules moved from
+# blueprint.php to blueprint-validator.php verbatim, so the 54 lines moved with them.
+# The count is unchanged: the split is a move, and a move may not smuggle in a growth.
+modules/content/src/entries/blueprint-validator.php::acceptAllows 54
 modules/content/src/entries/blueprint.php::formSchema 62
 modules/content/src/entries/blueprint.php::parse 53
 modules/content/src/entries/collection.php::all 51
