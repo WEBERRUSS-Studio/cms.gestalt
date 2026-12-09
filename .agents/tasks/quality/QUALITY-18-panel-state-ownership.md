@@ -1,6 +1,6 @@
 # QUALITY-18: Panel state and handlers need an owner before the megazone wave
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 Partial — slice 1 (dirty/save pair) in PR, slices 2–3 open
+> **Priority:** 🟠 P1 | **Status:** ✅ Merged 2026-12-09 — slices 1+2+3 + subtasks 3+5 via the stacked queue (#78/#118 closed as already contained, #119 merged); DoD measured: 0 `window._*` sites in `panel/js`, tripwire mutations-proven; subtask 4 measured + ordered (rides with QUALITY-05)
 > **Created:** 2026-12-08 | **Evidence base:** measured 2026-12-08 on `main` @ `56bc87b7`
 > **Source:** `.agents/audits/2026-12-08-pillars-and-panel-refactor-review.md` § 3 F3
 > **Precondition of:** [QUALITY-05](QUALITY-05-panel-megazone-wave.md) — read together; this row is the order-of-work correction to that one.

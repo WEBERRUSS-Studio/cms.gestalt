@@ -1,6 +1,6 @@
 # ARCH-01: Add a static-analysis gate (PHPStan or Psalm)
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 In progress (branch `chore/arch-01-static-analysis-gate`; closes at merge)
+> **Priority:** 🟠 P1 | **Status:** ✅ Merged 2026-12-09 (PR #120; the runner image was rebuilt — the phpstan job verified on it)
 > **Created:** 2026-12-08 | **Evidence base:** measured 2026-12-08 on `main` @ `d17aaa00`
 > **Source:** `.agents/notes/architecture-iteration-plan.md` § 4, Iteration 0
 > **Related:** [QUALITY-06](QUALITY-06-ci-single-source.md), [QUALITY-09](QUALITY-09-sca-gate.md)
