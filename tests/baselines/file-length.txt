@@ -44,7 +44,11 @@ core/helpers.php 754
 core/security/auth.php 1288
 core/update/updater.php 1158
 extensions/password/lib/gate.php 948
-modules/content/src/entries/blueprint.php 1321
+# 2026-12-09 +3 lines: ARCH-03 armed the bundled field types at Blueprint
+# (FieldTypes::register() is called from the blueprint path), which is the only
+# growth this file allowed on this branch. blueprint.php stays a QUALITY-08 split
+# candidate - the number records reality, it does not excuse the size.
+modules/content/src/entries/blueprint.php 1324
 modules/content/src/entries/collection.php 830
 modules/content/src/entries/entry.php 1239
 modules/content/src/entries/search.php 607
