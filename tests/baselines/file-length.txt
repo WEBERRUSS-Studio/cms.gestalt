@@ -38,7 +38,11 @@
 # and the ratchet is what noticed - the number tracks reality, it is not a wish.
 core/extensions/extension-manager.php 1156
 core/extensions/extension.php 701
-core/extensions/manifest-validator.php 618
+# 2026-12-09 +22 lines: ARCH-07 let a module manifest declare its own hook names,
+# which means ONE shared validateHooksField() now serves both manifest kinds instead
+# of the extension-only copy - the growth is the deduplication, recorded here so the
+# ratchet keeps refusing any further addition.
+core/extensions/manifest-validator.php 640
 core/files/file-service.php 689
 core/helpers.php 754
 core/security/auth.php 1288
