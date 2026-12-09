@@ -38,6 +38,10 @@ use PHPUnit\Framework\TestCase;
  *   6. An extension defines no domain: no blueprint (`_config.yml`), no
  *      content tree, no `module.json` (decision 0031 § 2: the manifest present
  *      decides the layer, § 4: the runtime refuses the swap).
+ *   7. `api/` reaches no package-owned class outside the recorded alias seam
+ *      (ARCH-09, decision 0038): the seam is `tests/baselines/api-alias-seam.txt`
+ *      — the 46 names `api/bootstrap.php` re-aliases into the global namespace —
+ *      parsed from the code, pinned by `ApiAliasSeamTest`, and may only shrink.
  *
  * The allow-list with an expiry (`KNOWN_VIOLATIONS`): the current tree is
  * measured clean for rules 1–4 and 6 at the token level (2026-12-05, this
@@ -101,7 +105,27 @@ final class CoreBoundaryTest extends TestCase
      *
      * @var array<string, array{removedBy: string, why: string}>
      */
-    private const KNOWN_VIOLATIONS = [];
+    /**
+     * Debt the rules currently tolerate, each key a collector string verbatim.
+     * The diff test refuses new violations AND stale entries, so this list is
+     * a ratchet, not a parking lot.
+     *
+     * The seven below are rule 7 (ARCH-09, decision 0038): direct `api/`
+     * references to package classes measured the day the gate went up. None
+     * can move through the alias seam — these classes were never aliased —
+     * so each disappears when the endpoint next touches the class through a
+     * provider surface. Removing an endpoint's `use` line clears the entry
+     * automatically; nobody has to remember the list.
+     */
+    private const KNOWN_VIOLATIONS = [
+        'api/activity/index.php -> gestalt\ActivityFeed (module:content) outside the alias seam' => ['removedBy' => 'ARCH-11', 'why' => 'direct import measured when rule 7 went up (ARCH-09); PILLAR-07 wave 3 delegation class, never aliased — remove when the endpoint is next touched'],
+        'api/blueprints/update.php -> gestalt\BlueprintFields (module:content) outside the alias seam' => ['removedBy' => 'ARCH-11', 'why' => 'direct import measured when rule 7 went up (ARCH-09); PILLAR-07 wave 3 delegation class, never aliased — remove when the endpoint is next touched'],
+        'api/collections/update.php -> gestalt\CollectionConfig (module:content) outside the alias seam' => ['removedBy' => 'ARCH-11', 'why' => 'direct import measured when rule 7 went up (ARCH-09); PILLAR-07 wave 3 delegation class, never aliased — remove when the endpoint is next touched'],
+        'api/components/index.php -> gestalt\ComponentList (module:content) outside the alias seam' => ['removedBy' => 'ARCH-11', 'why' => 'direct import measured when rule 7 went up (ARCH-09); PILLAR-07 wave 3 delegation class, never aliased — remove when the endpoint is next touched'],
+        'api/entries/index.php -> gestalt\QueryParser (module:content) outside the alias seam' => ['removedBy' => 'ARCH-11', 'why' => 'direct import measured when rule 7 went up (ARCH-09); collection query parsing used straight from the endpoint — remove when the endpoint is next touched'],
+        'api/pages/blueprint.php -> gestalt\PageBlueprint (module:content) outside the alias seam' => ['removedBy' => 'ARCH-11', 'why' => 'direct import measured when rule 7 went up (ARCH-09); PILLAR-07 wave 3 delegation class, never aliased — remove when the endpoint is next touched'],
+        'api/search.php -> gestalt\QueryParser (module:content) outside the alias seam' => ['removedBy' => 'ARCH-11', 'why' => 'direct import measured when rule 7 went up (ARCH-09); collection query parsing used straight from the endpoint — remove when the endpoint is next touched'],
+    ];
 
     /** `Events::` methods whose first argument is an event/hook name. */
     private const HOOK_CARRYING_METHODS = [
@@ -617,7 +641,9 @@ final class CoreBoundaryTest extends TestCase
 
         foreach (['modules', 'extensions'] as $dir) {
             foreach ($slugs[$dir] as $slug) {
-                $registered = $dir === 'extensions' ? self::manifestHookNames($dir, $slug) : [];
+                // Decision 0037: BOTH layers contribute names through their
+                // manifest `hooks` key — same key, same validator, same rule.
+                $registered = self::manifestHookNames($dir, $slug);
 
                 foreach (self::trackedPhp($dir . '/' . $slug . '/') as $path) {
                     foreach (self::hookStringsIn(self::tokenizeFile($path)) as $hook) {
@@ -638,6 +664,121 @@ final class CoreBoundaryTest extends TestCase
     }
 
     /**
+     * Rule 7: the alias seam (ARCH-09, decision 0038) — the class names
+     * `api/bootstrap.php` re-aliases into the global namespace so the ~81
+     * endpoints keep working without `use` statements. Parsed from the actual
+     * code, not from a comment: the `$gestaltApiAliases` array AND every
+     * literal `class_alias('gestalt\X', …)` call (`Config` is aliased outside
+     * the array, at bootstrap:198 — a reader that only took the array would
+     * silently drop it).
+     *
+     * @return list<string> Sorted short names.
+     */
+    public static function aliasSeam(): array
+    {
+        $src = (string) file_get_contents(self::repoRoot() . '/api/bootstrap.php');
+        $names = [];
+
+        if (preg_match('/\$gestaltApiAliases\s*=\s*\[(.*?)\];/s', $src, $m)) {
+            preg_match_all("/'([A-Za-z_][A-Za-z0-9_]*)'/", $m[1], $quoted);
+            foreach ($quoted[1] as $name) {
+                $names[$name] = true;
+            }
+        }
+        if (preg_match_all('/class_alias\(\s*\'gestalt\\\\([A-Za-z0-9_]+)\'/', $src, $literal)) {
+            foreach ($literal[1] as $name) {
+                $names[$name] = true;
+            }
+        }
+
+        $out = array_keys($names);
+        sort($out);
+
+        return $out;
+    }
+
+    /**
+     * Rule 7: a file under `api/` may reference a class owned by a package
+     * (`modules/`, `extensions/`) only through the recorded alias seam —
+     * otherwise the transport layer gains an unmeasured direct dependency on
+     * a domain's internals, invisible to every other rule because
+     * `coreFiles()` scans `core/` and `index.php` only.
+     *
+     * @return list<string>
+     */
+    private static function collectApiPackageClassReferences(): array
+    {
+        $index = self::layerClassIndex();
+        $seam = self::aliasSeam();
+        $violations = [];
+
+        foreach (self::trackedPhp('api/') as $path) {
+            foreach (self::referencedNames(self::tokenizeFile($path)) as $fqcn) {
+                if (!isset($index[$fqcn]) || in_array(self::lastSegment($fqcn), $seam, true)) {
+                    continue;
+                }
+                $violations[] = sprintf(
+                    '%s -> %s (%s:%s) outside the alias seam',
+                    $path,
+                    $fqcn,
+                    $index[$fqcn]['layer'],
+                    $index[$fqcn]['slug']
+                );
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
+     * Rule 7 on one directory on disk (the seam for fixture tests — same
+     * pattern as moduleHookViolationsIn): a scratch `api/` tree is scanned
+     * without shipping a probe file into the tracked endpoint surface. The
+     * `$seam` argument exists for the non-vacuity measurement — narrowing it
+     * must turn an accepted reference into a violation, which proves the
+     * allowance comes from the baseline and not from a blanket pass.
+     *
+     * @param list<string>|null $seam
+     * @return list<string>
+     */
+    public static function apiPackageClassViolationsIn(string $dir, ?array $seam = null): array
+    {
+        $seam ??= self::aliasSeam();
+        $index = self::layerClassIndex();
+
+        $files = [];
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS)
+        );
+        foreach ($iterator as $file) {
+            if (str_ends_with($file->getFilename(), '.php')) {
+                $files[] = $file->getPathname();
+            }
+        }
+        sort($files);
+
+        $violations = [];
+        foreach ($files as $path) {
+            // tokenize() directly — tokenizeFile() resolves repo-root-relative
+            // paths, and these are absolute scratch paths.
+            foreach (self::referencedNames(self::tokenize((string) file_get_contents($path))) as $fqcn) {
+                if (!isset($index[$fqcn]) || in_array(self::lastSegment($fqcn), $seam, true)) {
+                    continue;
+                }
+                $violations[] = sprintf(
+                    '%s -> %s (%s:%s) outside the alias seam',
+                    $path,
+                    $fqcn,
+                    $index[$fqcn]['layer'],
+                    $index[$fqcn]['slug']
+                );
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
      * Every boundary violation in the tracked tree — the set the allow-list is
      * diffed against. Sorted and deduplicated for stable output.
      *
@@ -649,6 +790,7 @@ final class CoreBoundaryTest extends TestCase
             self::collectCoreLayerClassReferences(),
             self::collectCoreLayerClassStrings(),
             self::collectCorePackagePaths(),
+            self::collectApiPackageClassReferences(),
             self::collectModuleToModule(),
             self::collectExtensionToModule(),
             self::hookViolations(),
@@ -683,17 +825,79 @@ final class CoreBoundaryTest extends TestCase
      */
     private static function manifestHookNames(string $dir, string $slug): array
     {
-        $manifest = self::repoRoot() . '/' . $dir . '/' . $slug
-            . '/' . ($dir === 'extensions' ? 'extension.json' : 'module.json');
-        if (!is_file($manifest)) {
+        return self::manifestHookNamesAt(
+            self::repoRoot() . '/' . $dir . '/' . $slug
+                . '/' . ($dir === 'extensions' ? 'extension.json' : 'module.json')
+        );
+    }
+
+    /**
+     * Rule 5 applied to one module directory on disk (Decision 0037 seam for
+     * tests): every hook string fired under `$dir` must resolve to a Core
+     * `HookNames` value or to a name declared in that directory's own
+     * `module.json`. This is the file-system variant of the tracked scan
+     * above — it lets a scratch fixture prove the rule without shipping a
+     * fake module into the tracked `modules/`, which production discovery
+     * would load.
+     *
+     * @return list<string>
+     */
+    public static function moduleHookViolationsIn(string $dir): array
+    {
+        $known = array_values(\gestalt\HookNames::all());
+        $registered = self::manifestHookNamesAt(rtrim($dir, '/') . '/module.json');
+
+        $files = [];
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS)
+        );
+        foreach ($iterator as $file) {
+            if (str_ends_with($file->getFilename(), '.php')) {
+                $files[] = $file->getPathname();
+            }
+        }
+
+        $violations = [];
+        foreach ($files as $path) {
+            // tokenize() directly — tokenizeFile() resolves repo-root-relative
+            // paths, and these are absolute scratch paths.
+            foreach (self::hookStringsIn(self::tokenize((string) file_get_contents($path))) as $hook) {
+                if (!in_array($hook, $known, true) && !in_array($hook, $registered, true)) {
+                    $violations[] = sprintf('%s -> hook "%s" unregistered', $path, $hook);
+                }
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
+     * Declared hook names from one manifest path (both kinds read the same key).
+     *
+     * @return list<string>
+     */
+    private static function manifestHookNamesAt(string $manifestPath): array
+    {
+        if (!is_file($manifestPath)) {
             return [];
         }
-        $decoded = json_decode((string) file_get_contents($manifest), true);
+        $decoded = json_decode((string) file_get_contents($manifestPath), true);
         if (!is_array($decoded) || !isset($decoded['hooks']) || !is_array($decoded['hooks'])) {
             return [];
         }
 
-        return array_values(array_filter($decoded['hooks'], 'is_string'));
+        // The NAMES are the keys (validator: "event names as keys and file
+        // paths as values"). The previous array_values() returned the hook
+        // FILES — declared event names could never resolve, latent only
+        // because no package in the tree fired a name it had declared.
+        $names = [];
+        foreach ($decoded['hooks'] as $event => $file) {
+            if (is_string($event) && $event !== '' && is_string($file) && $file !== '') {
+                $names[] = $event;
+            }
+        }
+
+        return $names;
     }
 
     /**
@@ -776,15 +980,16 @@ final class CoreBoundaryTest extends TestCase
      * class name is gone, the storage layout stays.
      *
      * Deliberately NOT in this list: Core's own keys (Cache::instance()
-     * names, 'content_directories'). 'content_directories' is a separate,
-     * known finding — the page-directory scan itself still lives in Core
-     * (core/router.php) — and moving it is its own change, not a rule to
-     * switch on halfway.
+     * names). 'content_directories' WAS the separate, known finding — the
+     * page-directory scan lived in Core (core/router.php) and the rule was
+     * kept off it so a half-move could not pass; ARCH-02 made the move, so
+     * the key joined the list and Core naming it again fails here.
      */
     private const PACKAGE_CACHE_KEY_ROOTS = [
         'page:content:',
         'site:children',
         'collection:entries:',
+        'content_directories',
     ];
 
     /**
@@ -962,6 +1167,23 @@ final class CoreBoundaryTest extends TestCase
             "an unregistered hook string is how an extension becomes an invisible coupling. Every hook\n"
                 . 'string in modules//extensions/ must be a HookNames constant value or be registered in'
                 . " the defining extension's manifest hooks key."
+        );
+    }
+
+    public function testApiReachesNoPackageClassOutsideTheAliasSeam(): void
+    {
+        $this->assertNotEmpty(
+            self::aliasSeam(),
+            "no aliases parsed from api/bootstrap.php — rule 7 would pass vacuously.\n"
+                . 'The seam reader and the bootstrap alias shape move together.'
+        );
+
+        $this->assertSame(
+            self::filterAllowList(self::collectApiPackageClassReferences()),
+            [],
+            "api/ names a package-owned class outside the recorded alias seam (ARCH-09, decision 0038).\n"
+                . "The seam is tests/baselines/api-alias-seam.txt and may only shrink; a direct reference\n"
+                . 'that is genuinely transient goes to KNOWN_VIOLATIONS naming the task that removes it.'
         );
     }
 
