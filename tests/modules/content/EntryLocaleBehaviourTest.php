@@ -160,4 +160,88 @@ final class EntryLocaleBehaviourTest extends TestCase
         $this->assertFileDoesNotExist($this->testDir . '/news-item.md');
         $this->assertFileDoesNotExist($this->testDir . '/news-item.de.md');
     }
+
+    // ================================================================
+    // QUALITY-08 split 8 — the fallback chain, characterised FIRST.
+    //
+    // Measured gap that made these necessary: Entry::get()'s fallback
+    // (loadDefaultLocaleFields) had no direct Entry test — ContentI18nTest
+    // drives Content (the standalone class with its own parallel copy), and
+    // this file's split-4 tests cover the deletion/clone surface. The fallback
+    // moves to EntryLocaleFallback in split 8; these pin the public behaviour
+    // through Entry only and must stay green UNCHANGED across the move.
+    // ================================================================
+
+    public function testGetFallsBackToTheDefaultLocaleFileWhenTheFieldIsMissing(): void
+    {
+        file_put_contents(
+            $this->testDir . '/2024-07-05.news-item.md',
+            "=== title\nBase title\n=== content\nBase content\n"
+        );
+        file_put_contents($this->testDir . '/2024-07-05.news-item.de.md', "=== title\nBasis titel\n");
+
+        $entry = new Entry($this->testDir, '2024-07-05.news-item.de.md');
+
+        $this->assertSame('Basis titel', $entry->get('title'), 'the locale file answers its own field');
+        $this->assertSame('Base content', $entry->get('content'), 'the missing field falls back to the default-locale file');
+    }
+
+    public function testGetFallsBackWhenTheFieldIsEmptyInThisLocale(): void
+    {
+        file_put_contents($this->testDir . '/news-item.md', "=== title\nBase\n=== content\nBase content\n");
+        file_put_contents($this->testDir . '/news-item.de.md', "=== title\nBasis\n=== content\n\n");
+
+        $entry = new Entry($this->testDir, 'news-item.de.md');
+
+        $this->assertSame(
+            'Base content',
+            $entry->get('content'),
+            'an empty locale field is missing for the fallback chain'
+        );
+    }
+
+    public function testGetReturnsTheProvidedDefaultWhenNoLocaleHasTheField(): void
+    {
+        file_put_contents($this->testDir . '/news-item.md', "=== title\nBase\n");
+        file_put_contents($this->testDir . '/news-item.de.md', "=== title\nBasis\n");
+
+        $entry = new Entry($this->testDir, 'news-item.de.md');
+
+        $this->assertSame('fallback value', $entry->get('excerpt', 'fallback value'));
+    }
+
+    public function testTheFallbackPrefersTheSuffixlessBaseFile(): void
+    {
+        file_put_contents(
+            $this->testDir . '/news-item.md',
+            "=== title\nBase\n=== content\nFrom the base file\n"
+        );
+        file_put_contents(
+            $this->testDir . '/news-item.en.md',
+            "=== title\nSuffix\n=== content\nFrom the suffixed file\n"
+        );
+        file_put_contents($this->testDir . '/news-item.de.md', "=== title\nBasis\n");
+
+        $entry = new Entry($this->testDir, 'news-item.de.md');
+
+        $this->assertSame(
+            'From the base file',
+            $entry->get('content'),
+            'the suffix-less base file wins over the suffixed default-locale file'
+        );
+    }
+
+    public function testNoFallbackWhenTheEntryIsInTheDefaultLocale(): void
+    {
+        file_put_contents($this->testDir . '/news-item.md', "=== title\nBase\n=== content\nBase content\n");
+        file_put_contents($this->testDir . '/news-item.en.md', "=== title\nSuffix title\n");
+
+        $entry = new Entry($this->testDir, 'news-item.en.md');
+
+        $this->assertSame(
+            'provided',
+            $entry->get('content', 'provided'),
+            'the fallback chain is skipped when the entry already is the default locale'
+        );
+    }
 }
