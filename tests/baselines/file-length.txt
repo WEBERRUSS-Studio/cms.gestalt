@@ -49,6 +49,13 @@ extensions/password/lib/gate.php 948
 # growth this file allowed on this branch. blueprint.php stays a QUALITY-08 split
 # candidate - the number records reality, it does not excuse the size.
 modules/content/src/entries/blueprint.php 1324
+# 2026-12-09, ARCH-02: this file was LEGAL (571) until the move landed — taking the
+# content-directory scan out of core/pages had to put it somewhere, and page.php is
+# where the page layer already reads the tree. The ratchet named it immediately:
+# 627 lines is debt, not a blessing. The cut is recorded in QUALITY-08's seam table
+# (page discovery: numbered-prefix scandir, TTL cache, slug resolution) — split it
+# and delete this line in the change that pays it off.
+modules/content/src/pages/page.php 627
 modules/content/src/entries/collection.php 830
 modules/content/src/entries/entry.php 1239
 modules/content/src/entries/search.php 607
