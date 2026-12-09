@@ -1,7 +1,6 @@
 <?php
 
 declare(strict_types=1);
-use gestalt\ActivityFeed;
 use gestalt\Auth;
 use gestalt\Request;
 

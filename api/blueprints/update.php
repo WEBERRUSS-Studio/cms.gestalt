@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use gestalt\Auth;
-use gestalt\BlueprintFields;
 use gestalt\Collection;
 use gestalt\Csrf;
 use gestalt\JsonResponse;

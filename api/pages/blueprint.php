@@ -5,7 +5,6 @@ declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Csrf;
 use gestalt\JsonResponse;
-use gestalt\PageBlueprint;
 use gestalt\RateLimiter;
 use gestalt\Request;
 use gestalt\Sanitizer;
