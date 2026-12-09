@@ -68,8 +68,6 @@ modules/content/src/entries/blueprint-validator.php::acceptAllows 54
 modules/content/src/entries/blueprint.php::formSchema 62
 modules/content/src/entries/blueprint.php::parse 53
 modules/content/src/entries/collection.php::all 51
-modules/content/src/entries/entry.php::deleteAllVariants 51
-modules/content/src/entries/entry.php::getAvailableLocales 56
 modules/content/src/entries/entry.php::sanitizeFields 59
 modules/content/src/entries/entry.php::save 96
 modules/content/src/entries/entry.php::toArray 109

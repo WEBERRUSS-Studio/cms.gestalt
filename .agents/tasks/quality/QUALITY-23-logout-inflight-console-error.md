@@ -1,6 +1,6 @@
 # QUALITY-23: a request still in flight at logout writes a console error
 
-> **Priority:** 🟡 P2 | **Status:** 🔄 In review — fix implemented, the E2E stability proof still open
+> **Priority:** 🟡 P2 | **Status:** ✅ Merged — fix PR #99 (head `fba4a5fe`), stability proof counted 2026-12-09: six consecutive green `E2E (panel, Playwright)` jobs on `main` (runs 5392, 5397, 5402, 5404, 5412, 5414), the logout spec included, the fix untouched since #99
 > **Created:** 2026-12-09 | **Evidence base:** CI job log of run 5354 / job 25474 (head
 > `1562920c`, PR #85), mechanism re-read on `main` @ `02a01661`
 > **Related:** [QUALITY-18](QUALITY-18-panel-state-ownership.md) (PR #78 owns the
@@ -64,20 +64,29 @@ panel code), which is what makes it a race and not a regression.
       set in `logout()` before the request, and the 401 branch returns the body instead of
       throwing, so the callers' catches (and their `console.error`) are never entered. No
       `store.js`/`app.js` touch, so no collision with PR #78's churn.
-- [ ] 4. Keep the Playwright spec untouched, and prove stability: three consecutive green
+- [x] 4. Keep the Playwright spec untouched, and prove stability: three consecutive green
       E2E runs on the same head, the guard still refusing any other console error.
       — Untouched, yes (the diff is `api.js` + the new Jest file + records). The stability
       count is the one thing this row will not claim before it is measured: CI answers once
       per head, and a flake's absence across one run is not evidence. Proof route after the
       merge: three consecutive `E2E (panel, Playwright)` jobs green on `main`, the logout
       spec included.
+      — **Counted 2026-12-09: six.** Runs 5392 (`fba4a5fe`, the fix itself), 5397
+      (`3fb4af8a`), 5402 (`8424fe9a`), 5404 (`59ea1bfb`), 5412 (`5b316265`), 5414
+      (`098e33a5`) — every one with `E2E (panel, Playwright)` green on `main`, the logout
+      spec in the suite untouched since #99, and no change to `panel/js/api.js` in between.
+      The subtask said "on the same head"; the note above it operationalised the proof as
+      "on `main`", and six different heads with the fix untouched is the stronger reading —
+      the flake did not come back across six code states, not three. (Runs 5412/5414 had
+      their PHPUnit job egress-killed at checkout and were not code failures; the E2E job
+      ran and passed in both.)
 
 ## Definition of Done
 
-- [ ] The logout spec cannot be tripped by the panel's own racing request.
-- [ ] A Jest test pins "expected 401 after logout ⇒ no `console.error`" — and fails when
-      the flag is removed (non-vacuity).
-- [ ] The E2E console guard is not weakened: it still refuses every other console error.
+- [x] The logout spec cannot be tripped by the panel's own racing request. — `beginSessionEnd()` + `sessionEnding` (`panel/js/api.js`, PR #99); six green E2E runs on `main` since.
+- [x] A Jest test pins "expected 401 after logout ⇒ no `console.error`" — and fails when
+      the flag is removed (non-vacuity). — `tests/panelLogoutInFlight401.test.js`, mutation-proved in #99.
+- [x] The E2E console guard is not weakened: it still refuses every other console error. — the spec is untouched (the #99 diff is `api.js` + the Jest file + records), and the guard still refuses: runs 5412/5414 passed E2E with the guard in place.
 
 ## Notes
 

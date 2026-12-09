@@ -73,7 +73,12 @@ modules/content/src/entries/collection.php 830
 # 2026-12-09 -23 lines: QUALITY-25 — the entry file's own field encoder and the
 # inline loop in renderFields() are now the shared renderBlockFields() in
 # core/helpers.php. Still over the ceiling: entry.php stays a QUALITY-08 candidate.
-modules/content/src/entries/entry.php 1216
+# 2026-12-09 -77 lines: QUALITY-08 split 4 — the filename grammar (parse,
+# availableLocales scan, locale-filename builders, variant pattern) moved to
+# entry-filename.php; the six inline copies became delegations. Still over the
+# ceiling: the locale LIFECYCLE (cloneToLocale/loadDefaultLocaleFields) mutates
+# instance state and stays, recorded on the row — next cuts are named there.
+modules/content/src/entries/entry.php 1139
 modules/content/src/entries/search.php 607
 panel/css/admin.css 10473
 # 2026-12-09 +31 lines: QUALITY-23's expected-401 policy is one flag, one method and one

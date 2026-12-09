@@ -1,6 +1,6 @@
 # QUALITY-25: Two writers for the `=== field` format, and only one of them encodes arrays
 
-> **Priority:** 🟡 P2 | **Status:** 🔄 In review — writer unified, the endpoint proof still open
+> **Priority:** 🟡 P2 | **Status:** ✅ Merged — PR #103, run 5413 green on all four jobs (PHPUnit, Coverage, Jest, E2E); subtask 5 (the E2E endpoint proof) landed in the same PR
 > **Created:** 2026-12-09 | **Evidence base:** measured 2026-12-09 on `main` @ `8424fe9a` —
 > `modules/content/src/entries/entry.php:900` + `:768`, `modules/content/src/content/content.php:509`
 > + `:219`, `core/helpers.php` (`parseBlockFields()`); both writers rendered through
