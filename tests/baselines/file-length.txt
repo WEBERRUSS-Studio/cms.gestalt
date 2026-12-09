@@ -92,7 +92,17 @@ panel/js/api.js 768
 # 2026-12-09 -12 lines: QUALITY-05 wave 2 — the last 22 names off the global
 # namespace; the auto-register loop + list go with them (the registry is
 # populated by registerAction at the definition sites alone).
-panel/js/app.js 11156
+# 2026-12-09 -1366 lines: QUALITY-05 wave 3 — the block editor subsystem
+# moved to blockEditor.js (the row's DoD: app.js below 10 000). The state map
+# and core helpers are shared with the zones that stayed — the module exports
+# them, app.js aliases them at init.
+panel/js/app.js 9790
+# 2026-12-09: QUALITY-05 wave 3 — the block editor subsystem (1 487 lines:
+# model/rendering, unified actions, drag & drop, bubble menu, slash command,
+# inline helpers). Over the ceiling by design — the cut moved the mass, it did
+# not dissolve it; the sub-splits (picker/menu/dnd as own modules) are the
+# named follow-up.
+panel/js/blockEditor.js 1487
 # 2026-12-09 +4 lines: QUALITY-05 wave 2 — the stale openRevisionHistory
 # registration comment (the name IS in app.js's list; app.js registers it at
 # its definition site now that it is off the global namespace).
