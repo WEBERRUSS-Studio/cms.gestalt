@@ -7,11 +7,18 @@ namespace gestalt;
 /**
  * gestalt - Field Type Registry
  *
- * Central registry for field types. Replaces the hardcoded
- * Blueprint::FIELD_TYPES const, allowing extensions to register
- * custom field types dynamically.
+ * Central registry for field types: the MECHANISM. It carries no field-type
+ * data (ARCH-03, Decision 0031 § 3 — "the registry mechanism stays Core; the
+ * bundled field types become content-module registrations into it"). The
+ * bundled set ships with the content module
+ * (`modules/content/src/entries/field-types.php`, `FieldTypes::register()`),
+ * which arms itself at its own point of need — `Blueprint` — so a core-only
+ * system runs on an empty registry and a third-party module registers its own
+ * types through the public `register()` API.
  *
- * Initialized on first access with the built-in field types.
+ * Empty is a supported state, not a broken one: `get()` answers null and the
+ * content module's blueprint layer falls back generically
+ * (`blueprint.php`, "unknown fields") — never a fatal in the autoloader.
  */
 class FieldRegistry
 {
@@ -23,45 +30,19 @@ class FieldRegistry
     private static ?self $instance = null;
 
     /**
-     * Registered field types.
+     * Registered field types — empty until packages register them.
      *
      * @var array<string, array{default: mixed, input: string, class?: string}>
      */
     private array $types = [];
 
     /**
-     * Default field types that ship with gestalt.
-     *
-     * @var array<string, array{default: mixed, input: string, class?: string}>
-     */
-    private const DEFAULT_TYPES = [
-        'text'        => ['default' => '', 'input' => 'text'],
-        'textarea'    => ['default' => '', 'input' => 'textarea'],
-        'number'      => ['default' => 0, 'input' => 'number'],
-        'email'       => ['default' => '', 'input' => 'email'],
-        'url'         => ['default' => '', 'input' => 'url'],
-        'date'        => ['default' => '', 'input' => 'date'],
-        'time'        => ['default' => '', 'input' => 'time'],
-        'checkbox'    => ['default' => false, 'input' => 'checkbox'],
-        'select'      => ['default' => null, 'input' => 'select'],
-        'multiselect' => ['default' => [], 'input' => 'multiselect'],
-        'tags'        => ['default' => [], 'input' => 'tags'],
-        'file'        => ['default' => '', 'input' => 'file'],
-        'image'       => ['default' => '', 'input' => 'file'],
-        'tel'         => ['default' => '', 'input' => 'tel'],
-        'structure'   => ['default' => [], 'input' => 'structure'],
-        'markdown'    => ['default' => '', 'input' => 'textarea'],
-        'blocks'      => ['default' => '[]', 'input' => 'blocks'],
-        'section'     => ['default' => null, 'input' => 'section'],
-    ];
-
-    /**
      * Private constructor — use instance() to access.
      */
     private function __construct()
     {
-        // Initialize with built-in types
-        $this->types = self::DEFAULT_TYPES;
+        // No bundled defaults to install: an installed package registers its
+        // own types (content module: FieldTypes::register()).
     }
 
     /**
@@ -111,7 +92,7 @@ class FieldRegistry
      * Check if a field type is registered.
      *
      * @param string $type Field type name.
-     * @return bool True if registered.
+     * @return bool True if the type is registered.
      */
     public function has(string $type): bool
     {
@@ -144,12 +125,14 @@ class FieldRegistry
     }
 
     /**
-     * Reset the registry to defaults (for testing).
+     * Empty the registry (for testing). It restores the empty MECHANISM —
+     * re-installing a package's types is that package's own job at its point
+     * of need (content module: FieldTypes::register()).
      *
      * @internal
      */
     public function reset(): void
     {
-        $this->types = self::DEFAULT_TYPES;
+        $this->types = [];
     }
 }
