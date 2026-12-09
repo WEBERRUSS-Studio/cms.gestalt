@@ -158,7 +158,19 @@ reads" in `entryEditor.js`; re-measured it is **3**. The finding stands, the fig
       the zones own the markup, the delegation wave owns the call path. **Ordering recorded:**
       subtask 4's two app.js patterns land after the #78/#118/#119 stack merges (app.js conflicts
       across a deep stack are the maintainer's tax, not a reason to stack further); the loop wave
-      rides with QUALITY-05.
+      rides with QUALITY-05. — **Landed 2026-12-09 (QUALITY-05 wave 1, branch
+      `refactor/quality-05-waves`):** the stack merged, the two patterns landed with it —
+      `backBtn.onclick` → `data-action="wizardBack"` (the registry dispatches it; wizardBack
+      itself migrated off the namespace) and the globals-form's dead inline `onsubmit`
+      (measured: `script-src` carries no `unsafe-inline`, the attribute never ran) → the
+      submit-listener pattern the entry and password forms use. **The loop wave, wave 1:** 99
+      names migrated (`window.NAME = handler` → `const NAME = handler` +
+      `registerAction("NAME", NAME);`, list entries removed — line-neutral), one dead list entry
+      dropped (`switchPageLocale` — never assigned, the loop skipped it); the tripwire baseline
+      shrank 203 → 104. **Wave 2 (22 names, recorded):** 17 with bare calls in app.js (the
+      `const` shape resolves them, but each call site needs a top-level/TDZ check) and 5 read
+      back through `window.` from other files (`entryEditor.js:930,942` — a cross-module access
+      design the row owes them); the loop keeps serving those 22 until wave 2 lands.
 - [x] 5. **Tripwire so the seam does not regrow**: a Jest or PHPUnit source-scan test that
       fails on a **new** `window.<name> =` in `panel/js` outside an explicit baseline that only
       shrinks — the `CodeLengthRuleTest` shape, applied to the global namespace. — landed:

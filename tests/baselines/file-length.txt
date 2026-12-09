@@ -85,7 +85,11 @@ panel/css/admin.css 10473
 # early return in the 401 branch — the whole fix, no other file. The number follows the
 # measurement; api.js stays a QUALITY-05/QUALITY-08 split candidate.
 panel/js/api.js 768
-panel/js/app.js 11160
+# 2026-12-09 +8 lines: QUALITY-05 wave 1 — QUALITY-18 subtask 4's two app.js
+# patterns (the back-button delegation comment; the globals-form's dead inline
+# onsubmit replaced by the submit-listener pattern). The 99-name migration is
+# line-neutral: 99 registerAction lines in, 99 list entries out.
+panel/js/app.js 11168
 panel/js/components/entryEditor.js 964
 panel/js/store.js 1334
 style.css 4189

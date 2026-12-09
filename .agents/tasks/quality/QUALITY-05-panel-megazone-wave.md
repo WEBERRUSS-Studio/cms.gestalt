@@ -39,3 +39,40 @@ carried 818 hunks, the 6817–11795 region 328).
   subsystems — they are injected into modules exactly like `collectionsRouteCtx()`.
 - `admin.css` (10 473 lines) is the visual twin of this problem; it is out of scope here
   and tracked by QUALITY-07 (file cohesion).
+
+## Progress (2026-12-09, wave 1 — the delegation wave that rides this row)
+
+QUALITY-18 subtask 4's ordering said the loop wave rides with QUALITY-05's
+megazone cuts. Wave 1 landed ahead of the megazone cuts — it is independent of
+them (the zones own the markup; the call path is this wave's):
+
+- **99 names migrated off `window.`**: `window.NAME = handler` →
+  `const NAME = handler` + `registerAction("NAME", NAME);` (the registration
+  lands after the statement, same indent); the registeredActions list entries
+  removed — the loop reads `window[name]` for the names that stay. Line-neutral
+  by design: 99 registerAction lines in, 99 list entries out.
+- **One dead list entry dropped**: `switchPageLocale` — in the list, never
+  assigned anywhere (measured: one occurrence in the whole tree), the loop's
+  `typeof` check skipped it.
+- **The two app.js patterns** (QUALITY-18 subtask 4): the wizard's back button
+  (`backBtn.onclick` → `data-action="wizardBack"`, the registry dispatches it)
+  and the globals-form's dead inline `onsubmit` (measured: `script-src` carries
+  no `unsafe-inline` — the attribute never ran) → the submit-listener pattern
+  the entry and password forms use.
+- **The nets followed the code**: the tripwire baseline shrank 203 → 104;
+  three specs' extraction needles moved off `window.NAME = ` (the shape-bound
+  ones: panelStructureBlocks, panelBlockMenu, panelBlockPickerModal,
+  panelBlockFieldUploadsChrome — a whole-tree sweep found every remaining
+  reference, three of them real).
+- **Wave 2 (22 names, recorded)**: 17 with bare calls in app.js (the `const`
+  shape resolves them; each call site needs a top-level/TDZ check) and 5 read
+  back through `window.` from other files (`entryEditor.js:930,942` — a
+  cross-module access design the row owes them). The loop keeps serving those
+  22 until wave 2 lands.
+
+**Verification**: Jest 522/522, E2E 136 passed / 2 skipped (the isolated stack
+built from this worktree), `node --check` clean, the ratchet baselines correct.
+
+**The DoD (<10 000 lines) is untouched by this wave** — it is line-neutral; the
+megazone cuts (subtasks 1–3: churn re-measurement, characterization nets, one
+zone per PR) remain the path to it.
