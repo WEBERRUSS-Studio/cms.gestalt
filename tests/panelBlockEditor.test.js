@@ -30,6 +30,11 @@ const MODULE_PATH = path.join(__dirname, '..', 'panel', 'js', 'blockEditor.js');
 const APP_JS = path.join(__dirname, '..', 'panel', 'js', 'app.js');
 const source = fs.readFileSync(MODULE_PATH, 'utf8');
 const appJs = fs.readFileSync(APP_JS, 'utf8');
+// QUALITY-05 block sub-split: the picker and the popovers moved to their own
+// modules — the registration + retired-handler pins read all three.
+const combinedSource = source
+  + fs.readFileSync(path.join(__dirname, '..', 'panel', 'js', 'blockPicker.js'), 'utf8')
+  + fs.readFileSync(path.join(__dirname, '..', 'panel', 'js', 'blockMenu.js'), 'utf8');
 
 function extractFunction(name, deps) {
   const at = source.indexOf(`function ${name}(`);
@@ -82,7 +87,7 @@ describe('the block editor module — the init seam', () => {
       'setHeadingLevel', 'setCalloutVariant',
     ];
     for (const action of actions) {
-      expect(source).toContain(`registerAction("${action}", ${action});`);
+      expect(combinedSource).toContain(`registerAction("${action}", ${action});`);
     }
   });
 
@@ -90,9 +95,11 @@ describe('the block editor module — the init seam', () => {
     // QUALITY-18 subtask 4 / wave 3: measured before the cut, their only
     // callers sat inside the zone — they are module-local consts now, the
     // bare calls resolve lexically, and the tripwire entries left with them.
+    // (handleSlashCommand moved to blockMenu.js in the sub-split — it is a
+    // module-local const there, handed back to the core.)
     for (const name of ['initEntryBlockField', 'insertMarkdownBlock', 'autoGrow', 'handleSlashCommand']) {
-      expect(source).not.toContain(`window.${name} =`);
-      expect(source).toContain(`const ${name} = `);
+      expect(combinedSource).not.toContain(`window.${name} =`);
+      expect(combinedSource).toContain(`const ${name} = `);
     }
   });
 
@@ -179,6 +186,71 @@ describe('the app.js side — the wiring contract', () => {
       'const BLOCK_TYPES = [',
     ]) {
       expect(appJs).not.toContain(gone);
+    }
+  });
+});
+
+describe('the block sub-split — picker / menu / drag-drop modules (QUALITY-05)', () => {
+  const pickerJs = fs.readFileSync(
+    path.join(__dirname, '..', 'panel', 'js', 'blockPicker.js'), 'utf8');
+  const menuJs = fs.readFileSync(
+    path.join(__dirname, '..', 'panel', 'js', 'blockMenu.js'), 'utf8');
+  const dndJs = fs.readFileSync(
+    path.join(__dirname, '..', 'panel', 'js', 'blockDragDrop.js'), 'utf8');
+
+  test('each subsystem module exports its init seam', () => {
+    expect(pickerJs).toContain('export function initBlockPicker(deps)');
+    expect(menuJs).toContain('export function initBlockMenu(deps)');
+    expect(dndJs).toContain('export function initBlockDragDrop(deps)');
+  });
+
+  test('the core imports and initializes all three, wiring the returned refs', () => {
+    // The seam contract: the modules hand back exactly the references the
+    // core calls (closeBlockPicker, handleSlashCommand, initDragDrop) and
+    // the core assigns them before any of its call sites can run.
+    expect(source).toContain('import { initBlockPicker } from "./blockPicker.js";');
+    expect(source).toContain('import { initBlockMenu } from "./blockMenu.js";');
+    expect(source).toContain('import { initBlockDragDrop } from "./blockDragDrop.js";');
+    expect(source).toContain('closeBlockPicker = pickerApi.closeBlockPicker;');
+    expect(source).toContain('handleSlashCommand = menuApi.handleSlashCommand;');
+    expect(source).toContain('initDragDrop = dndApi.initDragDrop;');
+    for (const name of ['closeBlockPicker', 'handleSlashCommand', 'initDragDrop']) {
+      expect(source).toContain(`let ${name};`);
+    }
+  });
+
+  test('the core call sites use the wired refs, not the moved definitions', () => {
+    // addBlockAt closes the picker; the input listeners route the slash
+    // command; _renderBlockList wires the drag & drop per editor.
+    expect(source).toContain('closeBlockPicker();');
+    expect(source).toContain('handleSlashCommand(t.dataset.editorKey');
+    expect(source).toContain('initDragDrop(editorKey);');
+    // The moved definitions are gone from the core — the pins would break
+    // silently if a copy (instead of a move) had been left behind. The
+    // _-prefixed form is pinned without the `function` keyword: a call to
+    // the dead name is the real regression shape (measured by mutation).
+    for (const gone of [
+      '_blockSvgIcon(',
+      '_initDragDrop(',
+      '_showBubbleMenu(',
+      '_showSlashPicker(',
+    ]) {
+      expect(source).not.toContain(gone);
+    }
+    expect(source).not.toMatch(/[^a-zA-Z]showBlockMenu = /);
+  });
+
+  test('the moved modules carry no unresolved core internals', () => {
+    // The subsystems reach the core only through their deps — a leaked
+    // _blockEditors/BLOCK_TYPES reference is a ReferenceError at run time,
+    // invisible to Jest unless pinned here (the toast lesson, wave 3).
+    for (const leaked of [
+      '_blockEditors', '_collectFromDom', '_renderBlockList', '_syncBlocks',
+      '_blockContainerOf', 'BLOCK_TYPES',
+    ]) {
+      expect(pickerJs).not.toContain(leaked);
+      expect(menuJs).not.toContain(leaked);
+      expect(dndJs).not.toContain(leaked);
     }
   });
 });
