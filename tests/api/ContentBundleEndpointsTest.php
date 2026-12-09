@@ -68,9 +68,10 @@ final class ContentBundleEndpointsTest extends TestCase
             $data['stats']
         );
 
-        // Newest first: both page edits share the fixture mtime (now), then
-        // the trash event (2026-01-02), then the revision (2026-01-01). The
-        // page title is the directory slug — the endpoint never reads frontmatter.
+        // Newest first, deterministically: the home edit (now), the demo edit
+        // an hour earlier (mtimes pinned in writeFixtures), then the trash
+        // event (2026-01-02), then the revision (2026-01-01). The page title
+        // is the directory slug — the endpoint never reads frontmatter.
         $this->assertSame('page', $data['activities'][0]['type']);
         $this->assertSame('home', $data['activities'][0]['title']);
         $this->assertSame('page', $data['activities'][1]['type']);
@@ -528,6 +529,16 @@ final class ContentBundleEndpointsTest extends TestCase
 
         $this->write($content . '/01.home/index.md', "---\ntitle: Home\n---\n\nHome.\n");
         $this->write($content . '/02.demo/index.md', "---\ntitle: Demo Page\n---\n\nDemo.\n");
+        // Deterministic mtimes for the two page-edit activities. The feed
+        // sorts by timestamp with a STABLE usort, so equal mtimes fall back
+        // to discovery order — and whether the two fixture writes share a
+        // second is a timing accident. Under CI load the boundary was crossed
+        // and the feed answered demo-first (measured 2026-12-09, PR #87 run
+        // 5303; reproduced locally by a one-second pause between the writes).
+        // Pinning the order removes the accident: home is edited an hour
+        // after demo, both far newer than the trash/revision fixtures.
+        touch($content . '/02.demo/index.md', time() - 3600);
+        touch($content . '/01.home/index.md', time());
         // Production shape: dumpFields() writes, and the endpoint reads, a
         // `fields:`-wrapped map (the round-trip guard proves it on write).
         $this->write($content . '/02.demo/_fields.yml', implode("\n", [

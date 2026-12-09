@@ -12,6 +12,23 @@ visitor has not passed it, `Gate::enforce()` sends the 401 challenge and
 stops the request. No core change, no hook needed — and when the gate is
 off, the bootstrap is a cheap no-op.
 
+## Privileged — and what that costs
+
+This package is **privileged in effect**: it answers before routing for
+every frontend request, so its failure modes are "the site is open" or "the
+owner is locked out" — more asymmetric than any other extension. Four
+properties are its contract and each is pinned by a test that fails loudly
+(`tests/extensions/password/PasswordGatePrivilegeContractTest`): armed means
+401 on every page until passed; deactivated means fully inert (no
+half-armed state); `/panel` and `/api` **never load the gate at all** —
+that is the lockout recovery path: if the password is ever lost, open
+`/panel/`, deactivate the extension (or clear `extensions/password/runtime/`
+on the machine), and the site is public again; and during an
+activate/deactivate request the gate stays inert, so the very request that
+arms it can never be challenged by it. Treat any change to this package as
+privileged: review it against those four properties, not just its own unit
+tests.
+
 ## Scope — what is and is not gated
 
 | Surface | Gated? | Why |

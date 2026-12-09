@@ -152,20 +152,22 @@ final class PublishedRulesGuardTest extends TestCase
     }
 
     /**
-     * The build has to run the guard **before** the surface exists. Order is the
-     * whole point: a guard that reports a stale mirror after attaching it is a
+     * The build has to run the guard **before** it reports success — and since
+     * QUALITY-21 (a) it never attaches the mirror at all, so the assertion
+     * moved from "before the attach" to "before the build ends". Order is still
+     * the whole point: a guard that reports a stale copy after the fact is a
      * post-mortem, not a guard.
      */
-    public function testTheBuildGuardsBeforeItAttachesTheMirror(): void
+    public function testTheBuildGuardsBeforeItLeavesTheMirrorBehind(): void
     {
         $script = (string) file_get_contents(dirname(__DIR__, 2) . '/bin/publish-github.sh');
 
-        $call = strpos($script, 'check-published-rules.sh');
-        $attach = strpos($script, 'worktree add --quiet "$PUBLIC_DIR"');
+        $call = strpos($script, '"$APP_DIR/bin/check-published-rules.sh"');
+        $detach = strpos($script, '"$APP_DIR/bin/detach-published-mirror.sh"');
 
-        $this->assertNotFalse($attach, 'the build attaches the published branch as a worktree — that is the surface');
         $this->assertNotFalse($call, 'the build must call the guard, not merely describe it');
-        $this->assertLessThan((int) $attach, (int) $call, 'the guard runs before the mirror is attached');
+        $this->assertNotFalse($detach, 'the build ends by detaching — PublishedMirrorDetachmentTest owns that act');
+        $this->assertLessThan((int) $detach, (int) $call, 'the guard runs before the build finishes with the folder');
     }
 
     /**
