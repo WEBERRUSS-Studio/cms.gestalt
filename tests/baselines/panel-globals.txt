@@ -1,0 +1,203 @@
+# Panel global seam baseline — the ratchet for QUALITY-18 subtask 5.
+#
+# What the seam is: every `window.<name> =` assignment in panel/js publishes
+# a global. The route wave (QUALITY-02) gave the route modules an injected
+# ctx; the rest of the panel still reaches application code through the
+# global object — 168 names at the measurement that opened this row
+# (2026-12-08, `56bc87b7`), 165 after the dead exports went (addBlock,
+# renderIcons, updateDashboard; insertMarkdown was already gone and pinned
+# by tests/panelBlockHelpers.test.js).
+#
+# Format: <name> <assignment sites> <reason-key>
+#
+# Reason keys — the row's DoD wants every remaining entry to carry a reason:
+#   seam       the file is a classic <script>; the binding is its export
+#              seam. The same instance reaches route modules through the
+#              injected ctx.
+#   action     the action registry resolves it: the registeredActions bulk
+#              list reads window[name], or registerAction() names it.
+#              Subtask 4 (delegation, module-scope registration) is the
+#              recorded path off the global namespace.
+#   cross-file read by other classic-script files through the window
+#              binding (components read it directly; route modules receive
+#              the same instance through ctx). Subtask 4's module boundary
+#              retires these.
+#   internal   app.js's own call path: a bare or explicit window read
+#              inside app.js, or a registerAction wrapper around it.
+#              Subtask 4 replaces the binding with module scope.
+#
+# The list only shrinks — the CodeLengthRuleTest shape applied to the
+# global namespace (tests/core/FileCohesionRuleTest.php is the sibling):
+# a new name fails, a site-count change fails, a stale entry fails. Every
+# migration of a global into module scope removes its line; that removal
+# IS the progress record. tests/panelGlobalSeam.test.js enforces all three.
+#
+# The scan surface matches the slice tripwires: comments included, a name
+# reachable through the global object is the seam regardless of spelling.
+# Regeneration: the scan is the one in tests/panelGlobalSeam.test.js —
+# run it, copy the counts, review the reason of every changed line.
+FormSections 1 seam
+TranslationUX 1 seam
+activateExtension 1 action
+addBlockAt 1 action
+addCustomLocale 1 action
+addField 1 action
+addOption 1 action
+addStructureBlock 1 action
+api 1 seam
+applyUpdate 1 action
+autoGrow 1 internal
+browseFiles 1 action
+bulkCopyUrls 1 action
+bulkCreateTranslations 1 action
+bulkDeleteEntries 1 action
+bulkDeleteFiles 1 action
+bulkPublishEntries 1 action
+bulkUnpublishEntries 1 action
+cancelLoading 1 action
+cancelRename 1 action
+changePassword 1 cross-file
+checkForUpdates 1 cross-file
+clearBulkSelection 1 internal
+clearPageCache 1 action
+closeBlockPicker 1 action
+closeCollectionSettings 1 action
+closeCollectionWizard 1 action
+closeCreateFolderModal 1 action
+closeCreateTokenModal 1 action
+closeCreateUserModal 1 action
+closeEditUserModal 1 action
+closeFilePicker 1 action
+closeLightbox 1 action
+closeModal 1 action
+closePageBlueprintEditor 1 action
+closePresetModal 1 action
+closeRevisionHistory 1 action
+closeTokenResultModal 1 action
+confirmFolderRename 1 action
+confirmRename 1 action
+copyTokenValue 1 action
+copyUrl 1 action
+createApiToken 1 action
+createEntryTranslation 1 action
+createEntryTranslationFromEditor 1 action
+createFolder 1 action
+createPage 1 action
+createPageTranslation 1 action
+createUser 1 action
+deactivateExtension 1 action
+deleteCollection 1 action
+deleteEntry 1 action
+deleteExtension 1 action
+deleteFile 1 action
+deleteFolder 1 action
+deletePage 1 action
+deletePageTranslation 1 action
+deleteTrashItem 1 action
+deleteUserConfirm 1 action
+downloadUpdate 1 action
+duplicateBlock 1 action
+duplicateCollection 1 action
+duplicateEntry 1 action
+editExistingTranslation 1 action
+emptyTrashAll 1 action
+escapeHtml 1 cross-file
+filterExtensionCards 1 action
+filterFilePicker 1 internal
+filterTranslationMatrix 1 action
+generateFieldHtml 1 cross-file
+generateFieldsHtml 1 cross-file
+generateFieldsHtmlSplit 1 cross-file
+handleExtensionUpload 1 cross-file
+handleFileUpload 1 internal
+handleFolderRenameKey 1 internal
+handleSlashCommand 1 internal
+hideLoading 1 cross-file
+i18n 1 seam
+icon 1 seam
+initEntryBlockField 1 internal
+insertMarkdownBlock 1 internal
+invalidateFileUsage 1 internal
+loadDashboardPage 1 action
+loadPreset 1 action
+moveBlock 1 action
+moveField 1 action
+moveStructureBlock 1 action
+navigateLightbox 1 action
+navigateToFolder 1 action
+openBlockImagePicker 1 action
+openFilePickerDir 1 action
+openImageLightbox 1 action
+openPageBlueprintEditor 1 action
+openPageRevisionHistory 1 action
+openRevisionHistory 1 action
+openShortcutsModal 1 internal
+panelCsrf 1 seam
+pbAddField 1 action
+pbMoveField 1 action
+pbRemoveField 1 action
+pbSaveBlueprint 1 action
+quickAddLocale 1 action
+registerAction 1 cross-file
+removeBlock 1 action
+removeField 1 action
+removeLocale 1 action
+removeOption 1 action
+removeStructureBlock 1 action
+renderChangePasswordPage 1 cross-file
+renderSectionHtml 1 cross-file
+renderTokenTable 1 cross-file
+restorePageRevision 1 action
+restoreRevision 1 action
+restoreTrashItem 1 action
+revokeTokenConfirm 1 action
+rotateTokenConfirm 1 action
+saveCollectionSettings 1 action
+saveEntry 1 cross-file
+savePage 1 internal
+saveSiteSettings 1 action
+selectField 1 action
+selectFileForField 1 action
+setBreadcrumbs 1 cross-file
+setCalloutVariant 1 action
+setHeadingLevel 1 action
+setPreviewWidth 1 action
+showBlockMenu 1 action
+showBlockPickerAt 1 action
+showCollectionSettings 1 action
+showConfirm 1 cross-file
+showCreateCollectionModal 1 action
+showCreateFolderModal 1 action
+showCreatePageModal 1 action
+showCreateTokenModal 1 action
+showCreateUserModal 1 action
+showEditUserModal 1 action
+showFileUsage 1 action
+showLoading 1 cross-file
+showPrompt 1 internal
+showToast 1 cross-file
+showTokenResultModal 1 action
+showTypeConfirm 1 internal
+sortEntries 1 internal
+startFolderRename 1 action
+startRename 1 action
+store 1 seam
+switchEntryLocale 1 action
+switchPageToLocale 1 action
+switchPageToLocaleWithCreate 1 action
+switchSettingsTab 1 action
+toggleBlockPreview 1 action
+toggleEntrySelection 1 internal
+toggleFileSelection 1 internal
+toggleQuickCreate 1 action
+toggleSelectAllEntries 1 internal
+toggleSelectAllFiles 1 internal
+toggleSidebar 1 action
+updateChannelInfo 1 seam
+updateField 1 action
+updateStructureBlockTitle 1 action
+updateUser 1 action
+wizardAddField 1 action
+wizardBack 1 internal
+wizardNext 1 action
+wizardRemoveField 1 action

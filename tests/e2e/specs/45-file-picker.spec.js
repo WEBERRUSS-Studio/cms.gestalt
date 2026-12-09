@@ -138,7 +138,7 @@ test.describe("File picker in a form field", () => {
 
 		await expect(pickerItems(page)).toHaveCount(before);
 		await expect(page.locator(".file-picker-path")).toContainText("Uploads");
-		const state = await page.evaluate(() => window._filePickerDir);
+		const state = await page.evaluate(() => window.store.get("filePickerDir"));
 		expect(state, "the picker never leaves the root").toBe("");
 
 		// And the endpoint refuses them too — the decision is not panel-side only.

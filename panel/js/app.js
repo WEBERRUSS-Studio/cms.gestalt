@@ -197,10 +197,11 @@
 	});
 
 	// ── Dirty State Tracking ─────────────────────────────────
-
-	window._isDirty = false;
+	// The state lives in the store (QUALITY-18 slice 1): `editorDirty` and
+	// `saveInProgress`. Writes are silent — no view subscribes to them, and
+	// checkDirty() fires from every input event. The guards below read them
+	// with `store.get`.
 	let _formDataSnapshot = null;
-	window._saveInProgress = false;
 
 	function captureFormSnapshot() {
 		const formEl = document.querySelector(
@@ -216,7 +217,7 @@
 			data[inp.id || inp.name] = inp.value;
 		});
 		_formDataSnapshot = JSON.stringify(data);
-		window._isDirty = false;
+		store.set("editorDirty", false, { silent: true });
 	}
 
 	function checkDirty() {
@@ -224,7 +225,7 @@
 			"#entry-form, .editor-fields, .entry-form",
 		);
 		if (!formEl || _formDataSnapshot === null) {
-			window._isDirty = false;
+			store.set("editorDirty", false, { silent: true });
 			return;
 		}
 		const inputs = formEl.querySelectorAll("input, textarea, select");
@@ -232,16 +233,16 @@
 		inputs.forEach((inp) => {
 			data[inp.id || inp.name] = inp.value;
 		});
-		window._isDirty = JSON.stringify(data) !== _formDataSnapshot;
+		store.set("editorDirty", JSON.stringify(data) !== _formDataSnapshot, { silent: true });
 	}
 
 	function markClean() {
 		captureFormSnapshot();
-		window._isDirty = false;
+		store.set("editorDirty", false, { silent: true });
 	}
 
 	function setSaveInProgress(inProgress) {
-		window._saveInProgress = inProgress;
+		store.set("saveInProgress", inProgress, { silent: true });
 		const saveBtn = document.getElementById("save-entry-btn");
 		if (saveBtn) {
 			saveBtn.classList.toggle("loading", inProgress);
@@ -252,7 +253,7 @@
 
 	// Warn before navigating away with unsaved changes
 	window.addEventListener("beforeunload", (e) => {
-		if (window._isDirty && !window._saveInProgress) {
+		if (store.get("editorDirty") && !store.get("saveInProgress")) {
 			e.preventDefault();
 			e.returnValue = "";
 		}
@@ -2578,7 +2579,7 @@ ${renderPageDeleteTranslationButton(page)}
 				showToast(i18n.t("translation.deleted"), "success");
 				// Clear the dirty flag so the locale switch below doesn't prompt
 				// about unsaved changes on a translation that no longer exists.
-				window._isDirty = false;
+				store.set("editorDirty", false, { silent: true });
 				// setLocale triggers router.refresh(), re-rendering the editor
 				// in the default locale.
 				await store.setLocale(defaultLocale);
@@ -2645,7 +2646,7 @@ ${renderPageDeleteTranslationButton(page)}
 	 * Switch page to a different locale.
 	 */
 	window.switchPageToLocale = async (_slug, targetLocale) => {
-		if (window._isDirty && !window._saveInProgress) {
+		if (store.get("editorDirty") && !store.get("saveInProgress")) {
 			if (!(await showConfirm(i18n.t("confirm.unsaved_changes_locale")))) {
 				return;
 			}
@@ -2666,7 +2667,7 @@ ${renderPageDeleteTranslationButton(page)}
 	 * switchEntryLocaleWithCreate for collection entries.
 	 */
 	window.switchPageToLocaleWithCreate = async (pageSlug, targetLocale) => {
-		if (window._isDirty && !window._saveInProgress) {
+		if (store.get("editorDirty") && !store.get("saveInProgress")) {
 			if (!(await showConfirm(i18n.t("confirm.unsaved_changes_locale")))) {
 				return;
 			}
@@ -2866,8 +2867,8 @@ ${renderPageDeleteTranslationButton(page)}
 	// is read back out of a data-params JSON string, so it is normalised here.
 	window.showBlockPickerAt = (key, insertIndex) => {
 		const idx = Number.isFinite(Number(insertIndex)) ? Number(insertIndex) : 0;
-		window._blockPickerTarget = { key, insertIndex: idx };
-		window._blockPickerOpener = document.activeElement;
+		store.set("blockPickerTarget", { key, insertIndex: idx }, { silent: true });
+		store.set("blockPickerOpener", document.activeElement, { silent: true });
 		document.getElementById("block-picker-modal")?.remove();
 		const modal = document.createElement("div");
 		modal.id = "block-picker-modal";
@@ -2885,7 +2886,7 @@ ${renderPageDeleteTranslationButton(page)}
 		});
 		// Escape must work no matter where focus sits (the opener button lives
 		// outside the modal), so listen on document, not the modal.
-		window._blockPickerEscHandler = (e) => {
+		const escHandler = (e) => {
 			if (e.key === "Escape") {
 				closeBlockPicker();
 				return;
@@ -2902,7 +2903,8 @@ ${renderPageDeleteTranslationButton(page)}
 				first.focus();
 			}
 		};
-		document.addEventListener("keydown", window._blockPickerEscHandler);
+		store.set("blockPickerEscHandler", escHandler, { silent: true });
+		document.addEventListener("keydown", escHandler);
 		// Same filter UX the blueprint type picker got: eight cards scan fine,
 		// but typing "cal" beats reading them all.
 		const filter = modal.querySelector("#block-picker-search");
@@ -2926,13 +2928,15 @@ ${renderPageDeleteTranslationButton(page)}
 
 	window.closeBlockPicker = () => {
 		document.getElementById("block-picker-modal")?.remove();
-		window._blockPickerTarget = null;
-		if (window._blockPickerEscHandler) {
-			document.removeEventListener("keydown", window._blockPickerEscHandler);
-			window._blockPickerEscHandler = null;
+		store.set("blockPickerTarget", null, { silent: true });
+		const escHandler = store.get("blockPickerEscHandler");
+		if (escHandler) {
+			document.removeEventListener("keydown", escHandler);
+			store.set("blockPickerEscHandler", null, { silent: true });
 		}
-		if (window._blockPickerOpener?.isConnected) window._blockPickerOpener.focus();
-		window._blockPickerOpener = null;
+		const opener = store.get("blockPickerOpener");
+		if (opener?.isConnected) opener.focus();
+		store.set("blockPickerOpener", null, { silent: true });
 	};
 
 	window.addBlockAt = (key, type, insertIndex) => {
@@ -2950,12 +2954,6 @@ ${renderPageDeleteTranslationButton(page)}
 			card?.scrollIntoView({ behavior: "smooth", block: "nearest" });
 			card?.querySelector("textarea,input:not([type=hidden])")?.focus();
 		}, 40);
-	};
-
-	window.addBlock = (key, type) => {
-		const state = _blockEditors[key];
-		if (!state) return;
-		addBlockAt(key, type, state.blocks.length);
 	};
 
 	window.showBlockMenu = (key, id, btn) => {
@@ -3056,9 +3054,9 @@ ${renderPageDeleteTranslationButton(page)}
 	};
 
 	window.openBlockImagePicker = async (blockId) => {
-		window._blockImageTarget = blockId;
+		store.set("blockImageTarget", blockId, { silent: true });
 		// A block image is an image: the picker must not offer a pdf.
-		window._fileInputAccept = "image/*";
+		store.set("fileInputAccept", "image/*", { silent: true });
 		await openFilePickerModal();
 	};
 
@@ -4236,14 +4234,18 @@ ${renderPageDeleteTranslationButton(page)}
 	// ── Bulk File Operations ───────────────────────────────────
 
 	window.toggleFileSelection = (filename, checked) => {
-		if (!window._selectedFiles) window._selectedFiles = [];
+		const selected = store.get("selectedFiles");
 
 		if (checked) {
-			if (!window._selectedFiles.includes(filename)) {
-				window._selectedFiles.push(filename);
+			if (!selected.includes(filename)) {
+				store.set("selectedFiles", [...selected, filename], { silent: true });
 			}
 		} else {
-			window._selectedFiles = window._selectedFiles.filter((f) => f !== filename);
+			store.set(
+				"selectedFiles",
+				selected.filter((f) => f !== filename),
+				{ silent: true },
+			);
 		}
 
 		updateBulkActionBar();
@@ -4251,6 +4253,7 @@ ${renderPageDeleteTranslationButton(page)}
 
 	window.toggleSelectAllFiles = (checked) => {
 		const checkboxes = document.querySelectorAll(".file-checkbox");
+		let selected = store.get("selectedFiles");
 		checkboxes.forEach((cb) => {
 			// Hidden cards (search/orphan filter) must never join the selection —
 			// bulk-deleting something the user cannot see is a trap.
@@ -4261,15 +4264,11 @@ ${renderPageDeleteTranslationButton(page)}
 			}
 			cb.checked = checked;
 			const filename = cb.dataset.filename;
-			if (checked) {
-				if (!window._selectedFiles.includes(filename)) {
-					window._selectedFiles.push(filename);
-				}
+			if (checked && !selected.includes(filename)) {
+				selected = [...selected, filename];
 			}
 		});
-		if (!checked) {
-			window._selectedFiles = [];
-		}
+		store.set("selectedFiles", checked ? selected : [], { silent: true });
 		updateBulkActionBar();
 	};
 
@@ -4277,7 +4276,7 @@ ${renderPageDeleteTranslationButton(page)}
 		// Handle file bulk actions
 		const fileBar = document.querySelector(".bulk-action-bar");
 		if (fileBar) {
-			const selectedFiles = window._selectedFiles || [];
+			const selectedFiles = store.get("selectedFiles");
 			if (selectedFiles.length === 0) {
 				fileBar.innerHTML = "";
 				return;
@@ -4293,7 +4292,7 @@ ${renderPageDeleteTranslationButton(page)}
 		// Handle entry bulk actions
 		const entryBar = document.querySelector(".bulk-entry-actions");
 		if (entryBar) {
-			const selectedEntries = window._selectedEntries || [];
+			const selectedEntries = store.get("selectedEntries");
 			if (selectedEntries.length === 0) {
 				entryBar.className = "bulk-entry-actions";
 				entryBar.innerHTML = "";
@@ -4313,7 +4312,7 @@ ${renderPageDeleteTranslationButton(page)}
 	}
 
 	window.bulkCopyUrls = () => {
-		const selected = window._selectedFiles || [];
+		const selected = store.get("selectedFiles");
 		// Project root as seen by the browser (window.BASE_URL is derived from
 		// location.pathname in the panel bootstrap — proxy-proof, decision 0005).
 		const baseUrl = window.location.origin + (window.BASE_URL || "");
@@ -4330,7 +4329,7 @@ ${renderPageDeleteTranslationButton(page)}
 	};
 
 	window.bulkDeleteFiles = async () => {
-		const selected = window._selectedFiles || [];
+		const selected = store.get("selectedFiles");
 		if (selected.length === 0) return;
 
 		const subdir = store.get("currentSubdir");
@@ -4367,7 +4366,7 @@ ${renderPageDeleteTranslationButton(page)}
 	};
 
 	window.clearBulkSelection = () => {
-		window._selectedFiles = [];
+		store.set("selectedFiles", [], { silent: true });
 		// Empty, don't remove — the container is rendered once with the files
 		// view and must survive for the next selection.
 		const bar = document.querySelector(".bulk-action-bar");
@@ -4382,15 +4381,17 @@ ${renderPageDeleteTranslationButton(page)}
 	// ── Bulk Entry Operations ─────────────────────────────────
 
 	window.toggleEntrySelection = (entryId, checked) => {
-		if (!window._selectedEntries) window._selectedEntries = [];
+		const selected = store.get("selectedEntries");
 
 		if (checked) {
-			if (!window._selectedEntries.includes(entryId)) {
-				window._selectedEntries.push(entryId);
+			if (!selected.includes(entryId)) {
+				store.set("selectedEntries", [...selected, entryId], { silent: true });
 			}
 		} else {
-			window._selectedEntries = window._selectedEntries.filter(
-				(e) => e !== entryId,
+			store.set(
+				"selectedEntries",
+				selected.filter((e) => e !== entryId),
+				{ silent: true },
 			);
 		}
 
@@ -4399,21 +4400,20 @@ ${renderPageDeleteTranslationButton(page)}
 
 	window.toggleSelectAllEntries = (checked) => {
 		const checkboxes = document.querySelectorAll(".entry-checkbox");
+		let selected = store.get("selectedEntries");
 		checkboxes.forEach((cb) => {
 			cb.checked = checked;
 			const entryId = cb.dataset.entryId;
-			if (checked && !window._selectedEntries.includes(entryId)) {
-				window._selectedEntries.push(entryId);
+			if (checked && !selected.includes(entryId)) {
+				selected = [...selected, entryId];
 			}
 		});
-		if (!checked) {
-			window._selectedEntries = [];
-		}
+		store.set("selectedEntries", checked ? selected : [], { silent: true });
 		updateBulkActionBar();
 	};
 
 	window.bulkPublishEntries = async () => {
-		const selected = window._selectedEntries || [];
+		const selected = store.get("selectedEntries");
 		if (selected.length === 0) return;
 
 		showLoading();
@@ -4452,7 +4452,7 @@ ${renderPageDeleteTranslationButton(page)}
 	};
 
 	window.bulkUnpublishEntries = async () => {
-		const selected = window._selectedEntries || [];
+		const selected = store.get("selectedEntries");
 		if (selected.length === 0) return;
 
 		showLoading();
@@ -4486,7 +4486,7 @@ ${renderPageDeleteTranslationButton(page)}
 	};
 
 	window.bulkDeleteEntries = async () => {
-		const selected = window._selectedEntries || [];
+		const selected = store.get("selectedEntries");
 		if (selected.length === 0) return;
 
 		if (
@@ -7750,8 +7750,11 @@ ${renderPageDeleteTranslationButton(page)}
 	}
 
 	window.saveEntry = async (collectionName, entryId) => {
-		// Debounce: prevent double-submission
-		if (_saveInProgress) return;
+		// Debounce: prevent double-submission. Reads the store, not the underscore
+		// global this slice removed: the bare read used to work only because the
+		// assignment created an implicit global, and the E2E console-error probe
+		// caught the ReferenceError before it could ship.
+		if (store.get("saveInProgress")) return;
 
 		// Collect all expanded entry block data before reading FormData
 		Object.entries(_blockEditors).forEach(([key, state]) => {
@@ -8144,12 +8147,14 @@ ${renderPageDeleteTranslationButton(page)}
 
 	window.browseFiles = (fieldName) => {
 		// Store the target field so file selection can populate it
-		window._fileInputTarget = fieldName;
+		store.set("fileInputTarget", fieldName, { silent: true });
 		// The picker must offer what saving will accept. The rendered input
 		// carries the field's accept (formSchema emits it), so read it from
 		// there instead of re-deriving it from the type.
 		const input = document.getElementById(`field-${fieldName}`);
-		window._fileInputAccept = (input && input.getAttribute("accept")) || "";
+		store.set("fileInputAccept", (input && input.getAttribute("accept")) || "", {
+			silent: true,
+		});
 		openFilePickerModal();
 	};
 
@@ -8167,7 +8172,7 @@ ${renderPageDeleteTranslationButton(page)}
 	 *    navigable, and the path bar says which directory is listed.
 	 */
 	async function openFilePickerModal() {
-		window._filePickerDir = "";
+		store.set("filePickerDir", "", { silent: true });
 		const body = await renderFilePickerBody();
 
 		contentArea.insertAdjacentHTML(
@@ -8193,11 +8198,11 @@ ${renderPageDeleteTranslationButton(page)}
 	 * rebuilds the modal.
 	 */
 	async function renderFilePickerBody() {
-		const dir = window._filePickerDir || "";
+		const dir = store.get("filePickerDir") || "";
 		await store.loadFiles(dir);
 		const allFiles = store.get("files") || [];
 		const folders = store.get("folders") || [];
-		const accept = window._fileInputAccept || "";
+		const accept = store.get("fileInputAccept") || "";
 		const files = accept ? allFiles.filter((f) => acceptAllows(accept, f.filename)) : allFiles;
 
 		let gridHtml = "";
@@ -8305,7 +8310,7 @@ ${renderPageDeleteTranslationButton(page)}
 			return;
 		}
 
-		window._filePickerDir = candidate;
+		store.set("filePickerDir", candidate, { silent: true });
 		const body = document.getElementById("file-picker-body");
 		if (!body) return;
 
@@ -8318,9 +8323,9 @@ ${renderPageDeleteTranslationButton(page)}
 
 	window.selectFileForField = (url, filename) => {
 		// Block image picker takes priority
-		if (window._blockImageTarget) {
-			const blockId = window._blockImageTarget;
-			window._blockImageTarget = null;
+		const blockId = store.get("blockImageTarget");
+		if (blockId) {
+			store.set("blockImageTarget", null, { silent: true });
 			// Find block in any editor state and re-render with new src
 			for (const [editorKey, state] of Object.entries(_blockEditors)) {
 				const block = state.blocks.find((b) => b.id === blockId);
@@ -8339,7 +8344,7 @@ ${renderPageDeleteTranslationButton(page)}
 			return;
 		}
 
-		const fieldName = window._fileInputTarget;
+		const fieldName = store.get("fileInputTarget");
 		if (!fieldName) {
 			closeFilePicker();
 			return;
