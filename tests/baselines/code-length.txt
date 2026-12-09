@@ -41,12 +41,12 @@ core/extensions/extension-installer.php::processInstallation 111
 core/extensions/extension-manager.php::activate 99
 core/extensions/extension-manager.php::deactivate 52
 core/extensions/manifest-validator.php::validateBaseFields 93
-core/extensions/manifest-validator.php::validateExtensionManifest 152
+core/extensions/manifest-validator.php::validateExtensionManifest 104
 core/extensions/manifest-validator.php::validateUpdateManifest 58
 core/files/file.php::generateThumbnail 116
 core/modules/module-registry.php::tryModule 56
 core/request.php::__construct 117
-core/router.php::routeFrontend 111
+core/router.php::routeFrontend 96
 core/router.php::routePanel 60
 core/security/auth.php::attempt 66
 core/security/auth.php::changePassword 90
