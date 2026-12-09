@@ -1,6 +1,6 @@
 # QUALITY-26: The secondary source_id scan searches for a string the CMS never writes
 
-> **Priority:** 🟡 P2 | **Status:** 🔴 Open
+> **Priority:** 🟡 P2 | **Status:** 🔄 In review — fix implemented red-first and mutation-proved; PR open
 > **Created:** 2026-12-09 | **Evidence base:** measured 2026-12-09 on `main` @ `098e33a5`
 > (found while doing QUALITY-08 split 4 — the scan body moved verbatim into
 > `EntryFilename::scanByStableId()`, and the test written for it could only pass
@@ -55,23 +55,71 @@ written into the test comment, so this row's fix has a named test to flip.
 
 ## Subtasks
 
-- [ ] 1. Decide the search shape: the block grammar (`=== source_id\n{$id}`
-      with trailing-whitespace tolerance) or parse-then-compare via
-      `parseBlockFields()` — the reader that already exists. The parse route is
-      the house answer if the cost is equal: one grammar, no string luck.
-- [ ] 2. Fix **both** copies in one change (`EntryFilename::scanByStableId()`
-      and `Content::findLocalesBySourceId()`), or unify them into the shared
-      location first — two scanners with one bug is two fixes waiting to drift.
-- [ ] 3. Flip the pinned test: a block-shape `source_id` file must be found by
-      the secondary scan; keep the literal-shape case only if the chosen fix
-      still answers to it (it should, if the search covers both shapes — say
-      which was chosen and why).
-- [ ] 4. End-to-end: rename an entry with translations (`saveAs()`), assert
-      `getAvailableLocales()` still reports the translation locales. This is
-      the path the comment always claimed and never had.
+- [x] 1. Decide the search shape: the block grammar (`=== source_id\n{$id}`
+      — **Parse route chosen** (the house answer, the row's own words): both
+      scanners now run every candidate file through `parseBlockFields()` — the
+      reader `Entry::load` itself uses — and compare `source_id`; the reader
+      trims, so trailing-whitespace tolerance comes free. The literal shape is
+      deliberately NOT answered to any more: keeping `str_contains` beside it
+      would keep a second, weaker grammar alive for files the CMS never writes.
+      The JSON hash line is not scanned either: `cloneToLocale()` always writes
+      the block, so a reference file always carries it — a second shape there
+      would be a second grammar for a case that does not occur on the path.
+- [x] 2. Fix **both** copies in one change (`EntryFilename::scanByStableId()`
+      — **Both copies fixed in one change**, both through `parseBlockFields()`.
+      No new shared class: the duplicated, buggy part is the DETECTION, and
+      detection is now the one reader; the part that legitimately differs is
+      the locale EXTRACTION (entry filename grammar vs. `index.*` patterns),
+      which stays with each scanner. Measured while fixing: the content-side
+      scan can never add a locale the primary scan missed — it extracts with
+      the same `index.*` patterns — so its result is always a SUBSET. That
+      redundancy is why the content-side bug was invisible; removing the scan
+      is a follow-up decision, recorded below, not this fix.
+- [x] 3. Flip the pinned test: a block-shape `source_id` file must be found by
+      — Flipped: `testAvailableLocalesFindsOrphanedTranslationsByStableId`
+      now demands `['de']` from a BLOCK-shape reference and `[]` without a
+      stable id. The literal-shape file (`legacy-literal.en.md`, the id only
+      inside an HTML comment) is the measured casualty of the parse route: it
+      contributed `'en'` before the fix and nothing after — the pin's
+      `assertSame(['de'], ...)` is red on the old scan (`['en']`) and green on
+      the new. The decision is stated in the test comment and in both
+      scanners' docblocks.
+- [x] 4. End-to-end: rename an entry with translations (`saveAs()`), assert
+      — `EntryLocaleBehaviourTest::testSaveAsKeepsTheTranslationsReported`:
+      save → cloneToLocale('de') → saveAs('breaking-news.md') →
+      `getAvailableLocales()` must still report `['de']`. Red before the fix
+      (the set was empty), green after. The content side is measured at the
+      unit level (`ContentSourceIdScanTest`, reflection into the protected
+      method) because its public path is the redundant subset the control
+      test pins — stated, not hidden.
 
 ## Definition of Done
 
-- [ ] A renamed entry's translations are still reported by `getAvailableLocales()` — measured, both classes.
-- [ ] The pinned-as-is test flipped, with the reason recorded.
-- [ ] One search shape (or two deliberate ones), stated in the code where the scan lives.
+- [x] A renamed entry's translations are still reported by `getAvailableLocales()` — measured, both classes.
+      — Entry: the saveAs test (public path). Content: the reflection unit test + the
+      public-path control (the subset finding means the public path cannot show the
+      fix — recorded on the row, not hidden).
+- [x] The pinned-as-is test flipped, with the reason recorded. — See subtask 3; the
+      test comment carries the decision.
+- [x] One search shape (or two deliberate ones), stated in the code where the scan lives.
+      — One: the block grammar via `parseBlockFields()`. Stated in the docblocks of
+      `EntryFilename::scanByStableId()` and `Content::findLocalesBySourceId()`.
+
+## The fix (2026-12-09, branch `fix/quality-26-source-id-scan`)
+
+Red-first, then the fix, then mutations:
+
+| step | result |
+| --- | --- |
+| Flipped pin + saveAs E2E + content unit, against the unfixed scans | **3 red** (pin: `['en']` vs `['de']`; E2E and content unit: `[]` vs `['de']`), the public-path control green |
+| Both scanners → `parseBlockFields()` comparison | 18 tests / 45 assertions green across the three files |
+| M1: entry scan back to the literal search | 2 red (pin + E2E) |
+| M2: content scan back to the literal search | 1 red (content unit) |
+| M3: entry detection weakened to a bare `str_contains($content, $id)` | 2 red (the literal file's locale reappears — the pin catches it) |
+| HTTP on the branch route | `/`, `/about/`, `/news/` 200; `api/entries/`, `api/search`, `api/cache` 401; no 500 |
+
+The fix changes behaviour by design — that is what the row is for: a file whose
+BLOCK fields carry `source_id = {id}` is now a reference. On real content the
+effect is the one the comment always promised: a renamed entry's orphaned
+translations are reported again. The literal-shape search is gone on purpose
+(subtask 1): hand-made files that only carried it are no longer references.

@@ -136,6 +136,23 @@ class Content
      * @param string $id The stable identity (___id) to search for.
      * @return array Locale codes found via source_id references.
      */
+    /**
+     * The secondary scan of getAvailableLocales(): files whose BLOCK fields
+     * carry source_id = $id, checked with parseBlockFields() — the reader the
+     * content classes load with — so the reference grammar is the one grammar
+     * (QUALITY-26; the entry side scans the same way in EntryFilename). It
+     * used to search for the literal "source_id: {$id}", a shape no CMS writer
+     * ever produced, so the protection its comment promised never worked.
+     *
+     * Measured finding, recorded on the row: this scan can never add a locale
+     * the primary scan missed — it extracts with the same index.* filename
+     * patterns the primary uses — so its result is always a subset. Fixing
+     * the shape keeps the two scans honest together; removing the redundant
+     * scan is a follow-up decision, not this fix.
+     *
+     * @param string $id The stable id (___id) to look for.
+     * @return string[] Locale codes found via source_id references.
+     */
     protected function findLocalesBySourceId(string $id): array
     {
         $locales = [];
@@ -153,7 +170,8 @@ class Content
 
             $filePath = $this->directory . '/' . $file;
             $content = @file_get_contents($filePath);
-            if ($content && str_contains($content, "source_id: {$id}")) {
+            $fields = $content ? parseBlockFields($content) : [];
+            if (($fields['source_id'] ?? null) === $id) {
                 if (preg_match('/^index\.([a-z]{2}(?:-[a-z]{2})?)\.md$/', $file, $match)) {
                     $locales[] = $match[1];
                 } elseif ($file === 'index.md') {
