@@ -1,6 +1,6 @@
 # QUALITY-08: Split the five largest classes along their existing seams
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 Partial — splits 1+2 landed (PR #91), split 3 (`blueprint`) landed 2026-12-09, split 4 (`entry` filename grammar) landed 2026-12-09, split 5 (`extension-manager` event wiring) landed 2026-12-09; the `entry` lifecycle cuts and `updater` are open
+> **Priority:** 🟠 P1 | **Status:** 🟡 Partial — splits 1+2 landed (PR #91), split 3 (`blueprint`) landed 2026-12-09, split 4 (`entry` filename grammar) landed 2026-12-09, split 5 (`extension-manager` event wiring) landed 2026-12-09, split 6 (`updater` check side) landed 2026-12-09; the `entry` lifecycle cuts and the `updater` apply side are open
 > **Created:** 2026-12-07 | **Evidence base:** measured 2026-12-07 on `main` @ `1276762c` —
 > `core/extensions/extension-manager.php` 1 346, `modules/content/src/entries/blueprint.php`
 > 1 313, `core/security/auth.php` 1 288, `modules/content/src/entries/entry.php` 1 237,
@@ -153,6 +153,17 @@ and records it as deferred; the other four have no such decision, only size.
       this branch) skipped 16 on CI like 5415, while a local run with
       site/config.php removed still skipped only 4 — the delta is the CI image
       (PHP 8.4), measured, left alone.
+      — For split 6 the thin coverage was MEASURED, not assumed: no test called
+      `checkForUpdates()` before this row's split (grep: the existing update tests
+      drive `UpdateChannel` directly or the guard refusals). `UpdateCheckBehaviourTest`
+      (6 tests) was written FIRST through `Updater`'s public API only and ran green on
+      the untouched main; `UpdateCheckerTest` (6) is the red-first seam net (every test
+      failed with `Class not found` before the implementation). Both files pin their
+      offline world per test — an empty `update.platform_url` makes
+      `PlatformClient::fromConfig()` throw before any socket opens (measured), so a
+      path that reaches the platform fails fast and a path that does not is provable by
+      its payload. The QUALITY-26 config seam is inlined in both (the lesson applies to
+      every file that reads config, not just locale tests).
       — **Split 5, 2026-12-09:** one class (`extension-manager`), one cut — seam (c),
       the event wiring: `dispatchEvent`/`filterEvent`, the lazy manifest-hook loading
       (`loadManifestHooksForEvent`, `requireHookFile`, `loadHookFile` + the two
@@ -169,6 +180,18 @@ and records it as deferred; the other four have no such decision, only size.
       extension snapshot eagerly — observable only if `discover()` wrote settings, which
       it does not (measured: a pure read plus an idempotent mkdir). Remaining: the
       `entry` lifecycle cuts + `updater` — row stays open.
+      — **Split 6, 2026-12-09:** one class (`updater`), one cut — the CHECK side, the
+      safe half of the highest-risk class (the row's note: the updater split is LAST,
+      after behaviour is pinned; the apply side is not pinned yet and stays put).
+      `checkForUpdates`/`channelResult`/`cacheIsFresh`/`withStaleness`/`formatCheck`/
+      `releaseNotes`/`checkForUpdatesCached`/`hasUpdateAvailable`/`latestVersion` +
+      `currentVersion` (the version read travels with the payloads that carry it) +
+      the two cache constants moved VERBATIM into `UpdateChecker` (279 lines); 12/12
+      blocks byte-identical against `git show HEAD:`. The manager keeps the public
+      names — every update call site (api/update/*, api/site.php) reads through them —
+      and delegates to a stateless per-call checker. 1 158 → 1 003. Mutations M1–M4
+      (fresh-cache logic, stale flag, notification short-circuit, message) each 2 red
+      across BOTH nets, restored green.
 - [ ] 4. **`auth.php` follows 0031 § 3**: if the user domain is split into `modules/users/`,
       that is its own decision record plus a PR — not a drive-by in this row.
 
@@ -281,3 +304,33 @@ Two findings, recorded not hidden:
   snapshot eagerly, which is observable only if `discover()` wrote settings — it
   does not (measured: a pure read plus an idempotent mkdir), so the move is
   behaviour-preserving at the seam.
+
+## Progress (2026-12-09, split 6 — `updater` check side)
+
+| number | before | after |
+| --- | --- | --- |
+| `core/update/updater.php` | 1 158 lines | **1 003** |
+| `core/update/update-checker.php` | — | 279 (new, under the 600 ceiling) |
+| moved blocks, verified byte-for-byte | — | **12/12 zero diff** (10 methods + 2 constants, against `git show HEAD:`) |
+| `code-length.txt` | — | unchanged — all four listed entries (`applyUpdate 228`, `createBackup 52`, `downloadUpdate 81`, `isUserOwnedFile 58`) are apply-side, untouched |
+| PHPUnit | 2 175 tests | **2 187** (+12: 6 behaviour + 6 seam), 4 skipped |
+| Mutations, against the checker | — | M1 fresh-cache logic → 2 red; M2 stale flag → 2 red; M3 notification short-circuit → 2 red; M4 message → 2 red; restored green |
+| HTTP on the branch route | — | `/`, `/about/`, `/news/` 200; `api/update/check`, `api/entries`, `api/search` 401; no 500 |
+
+The seam is chosen by **why it changes**: the check side changes for channel/payload
+reasons (what the platform answers, what the panel reads, cache TTLs); the apply side
+(download, staging, backup, rollback) changes for update-mechanism reasons. The row's
+note makes the updater the LAST class and its split conditional on pinned behaviour —
+measured, the apply side is NOT pinned (no test drives `applyUpdate`/`downloadUpdate`/
+`createBackup` beyond the guard refusals), so it stays put and gets its own net first
+(split 7). `currentVersion()` moved with the check side because the payloads carry the
+version; `Updater` keeps the public name by delegation (rollback.php, info.php read
+through it).
+
+One observation, recorded for split 7, not fixed here (the row's rule): `downloadUpdate`
+passes the `checkForUpdates()` payload to `validateUpdateManifest()`, which reads
+`php_min_version` — but `formatCheck()` never emits that key, and the validator treats
+it as optional, so that second guard never fires on this path. The guard that DOES
+fire is the channel-side requirement filtering (`UpdateChannelTest` pins
+`testRequirementThisEnvironmentDoesNotMeetIsNotOffered`). Split 7 pins the apply side
+as-is and judges the dead read then.
