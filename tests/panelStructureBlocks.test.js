@@ -24,20 +24,44 @@ const source = fs.readFileSync(APP_JS, 'utf8');
 
 /**
  * Extract one function/handler by name from app.js.
+ *
+ * The method shape moved off the global namespace (QUALITY-05 wave 1):
+ * `window.NAME = handler` became `const NAME = handler` +
+ * `registerAction("NAME", NAME)`. The needle follows the code it pins; for
+ * the const shape the extraction returns the RHS only, because the build
+ * wrapper does `return <expr>` (the window shape returns the assignment
+ * expression, which is what it always did).
  */
 function extract(name, { method = false } = {}) {
-  const needle = method ? `window.${name} = ` : `function ${name}(`;
-  const at = source.indexOf(needle);
-  if (at === -1) throw new Error(`${name} not found in app.js`);
+  if (!method) {
+    const fnNeedle = `function ${name}(`;
+    const at = source.indexOf(fnNeedle);
+    if (at === -1) throw new Error(`${name} not found in app.js`);
+    return braceMatch(source, at, at);
+  }
+  const winNeedle = `window.${name} = `;
+  const winAt = source.indexOf(winNeedle);
+  if (winAt !== -1) {
+    return braceMatch(source, winAt, winAt);
+  }
+  const constNeedle = `const ${name} = `;
+  const constAt = source.indexOf(constNeedle);
+  if (constAt === -1) throw new Error(`${name} not found in app.js`);
+  return braceMatch(source, constAt, constAt + constNeedle.length);
+}
+
+/** Brace-match from `open` (the first `{` at/after `at`), slice from `sliceFrom`. */
+function braceMatch(source, at, sliceFrom) {
   const open = source.indexOf('{', at);
+  if (open === -1) throw new Error(`no body for ${sliceFrom}`);
   let depth = 0;
   for (let i = open; i < source.length; i++) {
     if (source[i] === '{') depth++;
     else if (source[i] === '}' && --depth === 0) {
-      return source.slice(at, i + 1);
+      return source.slice(sliceFrom, i + 1);
     }
   }
-  throw new Error(`unbalanced braces for ${name}`);
+  throw new Error(`unbalanced braces at ${at}`);
 }
 
 const CATALOG = {
@@ -349,9 +373,11 @@ describe('the affordance matches the behaviour', () => {
   });
 
   test('app.js registers the new actions and declares them in the markup', () => {
-    expect(source).toContain('window.moveStructureBlock =');
-    expect(source).toContain('window.updateStructureBlockTitle =');
-    expect(source).toContain('"moveStructureBlock",');
+    // QUALITY-05 wave 1: the methods moved off the global namespace —
+    // `const NAME = ` + registerAction, not `window.NAME = `.
+    expect(source).toContain('const moveStructureBlock =');
+    expect(source).toContain('const updateStructureBlockTitle =');
+    expect(source).toContain('registerAction("moveStructureBlock", moveStructureBlock);');
     expect(source).toContain('data-action="moveStructureBlock"');
     expect(source).not.toContain('removeBtn.onclick');
   });

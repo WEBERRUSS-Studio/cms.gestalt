@@ -11,7 +11,10 @@ const styles = fs.readFileSync(
 );
 
 function blockMenuHandler(state) {
-  const start = source.indexOf('window.showBlockMenu =');
+  // QUALITY-05 wave 1: the handler moved off the global namespace —
+  // `const showBlockMenu = ` + registerAction, not `window.showBlockMenu = `.
+  const needle = 'const showBlockMenu =';
+  const start = source.indexOf(needle);
   const open = source.indexOf('{', start);
   let depth = 0;
   for (let end = open; end < source.length; end++) {
@@ -19,7 +22,7 @@ function blockMenuHandler(state) {
     if (source[end] === '}' && --depth === 0) {
       return new Function(
         'window', 'document', '_blockEditors', 'escapeHtml', 'icon', 'i18n',
-        `return (${source.slice(start, end + 1)})`,
+        `return (${source.slice(start + needle.length, end + 1)})`,
       )(window, document, { editor: state }, (value) => value, () => '', {
         t: (key) => key,
       });
