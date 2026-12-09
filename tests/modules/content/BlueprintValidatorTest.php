@@ -111,24 +111,44 @@ final class BlueprintValidatorTest extends TestCase
             'when' => ['type' => 'date', 'label' => 'When'],
         ]);
 
+        // Shape first, and its message is unchanged (E34: the flat list is a
+        // human message, the keyed map is what a client reads).
         $this->assertSame(
             'when: When must be a valid date in YYYY-MM-DD format.',
             $validator->validate(['when' => '15.03.2024'])['errors'][0]
         );
         $this->assertSame(
-            'when: When is not a valid calendar date.',
-            $validator->validate(['when' => '2024-13-01'])['errors'][0]
+            ['when'],
+            array_keys($validator->validate(['when' => '15.03.2024'])['fieldErrors'])
         );
-        // Measured on PHP 8.2 and pinned as-is: the calendar check is
-        // `@strtotime() === false`, and strtotime() rolls 2024-02-31 over to
-        // March 2 instead of failing. So an impossible-in-this-year date passes.
-        // This is the behaviour BEFORE the split too — a pure move does not fix
-        // it, and pretending otherwise would hide it. Recorded on the row.
-        $this->assertTrue(
-            $validator->validate(['when' => '2024-02-31'])['valid'],
-            'strtotime() accepts the rollover — see the QUALITY-08 row note'
-        );
-        $this->assertTrue($validator->validate(['when' => '2024-03-15'])['valid']);
+
+        // QUALITY-24: the calendar half used to ask `strtotime() === false`, and
+        // strtotime() answers a different question — it ROLLS an impossible day
+        // over (2024-02-31 became 2024-03-02) and stored it. `checkdate()` is the
+        // primitive that answers the one being asked: does this day exist?
+        $impossible = [
+            '2024-13-01', // month that never exists
+            '2024-02-31', // short month, day overflow — the hole
+            '2024-04-31', // April has 30 days
+            '2026-02-29', // not a leap year
+            '0000-00-00',
+        ];
+        foreach ($impossible as $value) {
+            $result = $validator->validate(['when' => $value]);
+            $this->assertFalse($result['valid'], "{$value} does not exist and must be rejected");
+            $this->assertSame(
+                'when: When is not a valid calendar date.',
+                $result['errors'][0],
+                "{$value} must be rejected as a calendar date, not as a format"
+            );
+        }
+
+        // Real dates keep passing, leap years and the ISO time forms included —
+        // the fix is a tightening, and every accepted value before it (except the
+        // impossible ones) is accepted after it.
+        foreach (['2024-02-29', '2024-12-31', '2024-03-15', '2024-03-15T09:30', '2024-02-29T09:30:00'] as $value) {
+            $this->assertTrue($validator->validate(['when' => $value])['valid'], "{$value} exists and must pass");
+        }
     }
 
     public function testTheAcceptAttributeIsEnforcedOnFilesAndImages(): void
