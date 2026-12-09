@@ -674,6 +674,45 @@ final class CoreBoundaryTest extends TestCase
      *
      * @return list<string> Sorted short names.
      */
+    /**
+     * ARCH-11: the files under `api/` that actually mention a seam name.
+     *
+     * A name no endpoint mentions is a `class_alias()` call every request pays
+     * for, a baseline line nobody can retire, and the reason the debt looked
+     * stable: "46 names" mixed the ones endpoints call with the ones nothing
+     * calls. So the seam may not only shrink — it may not keep dead weight
+     * either.
+     *
+     * The scan is textual on purpose (a name mentioned only in a comment counts
+     * as used): the mistake it can make is keeping an alias one change too
+     * long, never deleting one that is live.
+     *
+     * @return list<string> absolute paths of the mentioning files, with
+     *         `bootstrap.php` excluded — the seam's own declaration is not a
+     *         use of the seam
+     */
+    public static function seamNameUses(string $name, ?string $root = null): array
+    {
+        $root ??= self::repoRoot() . '/api';
+
+        $files = [];
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS)
+        );
+        foreach ($iterator as $file) {
+            if (!str_ends_with($file->getFilename(), '.php') || $file->getFilename() === 'bootstrap.php') {
+                continue;
+            }
+            $src = (string) file_get_contents($file->getPathname());
+            if (preg_match('/\b' . preg_quote($name, '/') . '\b/', $src)) {
+                $files[] = $file->getPathname();
+            }
+        }
+        sort($files);
+
+        return $files;
+    }
+
     public static function aliasSeam(): array
     {
         $src = (string) file_get_contents(self::repoRoot() . '/api/bootstrap.php');
