@@ -612,7 +612,7 @@
     "extension.uploaded_installed": "Extension erfolgreich hochgeladen und installiert!",
     "extension.upload_failed": "Upload fehlgeschlagen.",
     "extension.upload_btn": "Extension hochladen",
-    "extension.upload_confirm": "Möchtest du das Extension \"{name}\" hochladen und installieren?",
+    "extension.upload_confirm": "Möchtest du das Extension \"{name}\" hochladen und installieren? Ein Extension ist Code: es läuft mit den Rechten des CMS, ohne Sandbox dazwischen. Installiere nur Pakete, denen du vertraust.",
     "extension.count": "Extensions ({count})",
     "extension.count_active": "{count} aktiv",
     "extension.count_inactive": "{count} inaktiv",
