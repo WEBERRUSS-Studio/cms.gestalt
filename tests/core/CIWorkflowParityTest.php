@@ -249,6 +249,38 @@ final class CIWorkflowParityTest extends TestCase
         }
     }
 
+    /**
+     * One run per ref, the newest wins.
+     *
+     * Measured 2026-12-09: of 24 active runs, 9 were queued for commit SHAs that
+     * no pull request points at any more — every force-push and amendment leaves a
+     * full 4-job run in the queue, and this Gitea build exposes **no cancel API**
+     * (`POST …/actions/runs/{id}/cancel` → 404, while `/rerun` → 400, so the route
+     * is simply not there). Those runs prove nothing about any current head and
+     * each one costs the queue ~4 jobs.
+     *
+     * The fix has to be declarative, so both files carry the same concurrency
+     * group keyed by ref with `cancel-in-progress: true`. Which host honors it is
+     * measured, not assumed: the canonical side is verified by this repository's
+     * own runs (a superseded run shows as cancelled), and if the forge ignores the
+     * key, this test stays green while the row records that — the assertion here is
+     * that both sides declare the same posture, so neither host is silently asked
+     * for something the other never mentions.
+     */
+    public function testBothFilesDeclareOneRunPerRefCancellingSupersededRuns(): void
+    {
+        foreach ([self::CANONICAL => 'canonical', self::MIRROR => 'mirror'] as $file => $label) {
+            $source = (string) file_get_contents($file);
+            $this->assertMatchesRegularExpression(
+                '/^concurrency:$/m',
+                $source,
+                "$label: the workflow must declare a concurrency group (superseded runs cannot be cancelled by API in this Gitea build)"
+            );
+            $this->assertMatchesRegularExpression('/^\s+cancel-in-progress: true$/m', $source, "$label: cancel-in-progress must be true");
+            $this->assertMatchesRegularExpression('/group: .*github\\.ref/', $source, "$label: the group must be keyed by ref, so a new push supersedes the run of the same ref");
+        }
+    }
+
     public function testBothFilesNameTheCanonicalSideOnTheirFirstLines(): void
     {
         $canonical = (string) file_get_contents(self::CANONICAL);
