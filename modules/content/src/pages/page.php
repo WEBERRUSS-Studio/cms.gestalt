@@ -222,7 +222,7 @@ class Page implements ProviderPage
         return $this->content ? $this->content->get($name, '') : '';
     }
 
-    public function field(string $name): ?field
+    public function field(string $name): ?Field
     {
         return $this->content ? $this->content->field($name) : null;
     }

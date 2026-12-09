@@ -106,6 +106,36 @@ jobs:
           name: phpunit-coverage
           path: coverage/
 
+  phpstan:
+    name: PHPStan (static analysis)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.4'
+          extensions: mbstring, dom, simplexml, json, curl
+          tools: composer:v2
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Run PHPStan
+        # Same body as the canonical side — the probe is host-agnostic, so
+        # the step carries no host delta: the gate runs wherever the analyser
+        # is vendored and says so where it is not. GitHub-hosted runners
+        # install from the lock file, so phpstan is present here from the
+        # first run after this job lands.
+        run: |
+          if [ ! -x vendor/bin/phpstan ]; then
+            echo "::warning::PHPStan missing from the baked vendor — rebuild ci/php-ci.Dockerfile with the current composer.lock (ARCH-01)"
+            exit 0
+          fi
+          vendor/bin/phpstan analyse --no-progress --memory-limit=512M
+
   jest:
     name: Jest (panel JS)
     runs-on: ubuntu-latest

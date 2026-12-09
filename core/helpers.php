@@ -140,7 +140,11 @@ if (!function_exists('logger')) {
      */
     function logger(string $level, string $message, array $context = []): void
     {
-        $allowedLevels = ['emergency', 'alert', 'critical', 'error', 'warning', 'notice', 'info', 'debug'];
+        // Exactly the levels Log implements (ARCH-01 finding 1): the old
+        // list promised eight, Log answers five — logger('notice') was a
+        // runtime fatal. LoggerLevelContractTest pins the set in both
+        // directions, so neither half drifts alone again.
+        $allowedLevels = ['debug', 'info', 'warning', 'error', 'critical'];
         $level = strtolower($level);
         if (!in_array($level, $allowedLevels, true)) {
             $level = 'error'; // Default to error for unknown levels

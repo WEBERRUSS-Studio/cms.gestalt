@@ -25,8 +25,13 @@ class UpdateChecker
 
     /**
      * Cache key for the release-platform channel check.
+     *
+     * Public since ARCH-01 finding 3: Updater::checkPhpVersionCompatibility()
+     * reads the manifest this check caches — the key is the contract between
+     * writer and reader, and the reader used to reach for its own undefined
+     * constant (a runtime Error on the live update path).
      */
-    private const CACHE_KEY = 'update_channel_check';
+    public const CACHE_KEY = 'update_channel_check';
 
     /**
      * Cache TTL in seconds (5 minutes).

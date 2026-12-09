@@ -645,7 +645,10 @@ class Updater
      */
     private function checkPhpVersionCompatibility(): array
     {
-        $cached = cache()->get(self::CACHE_KEY);
+        // The manifest is written by UpdateChecker's channel check — its key
+        // is the contract (ARCH-01 finding 3: this read `self::CACHE_KEY`,
+        // which Updater never defined).
+        $cached = cache()->get(UpdateChecker::CACHE_KEY);
 
         if (!is_array($cached)) {
             // No manifest cached — cannot verify, allow in permissive mode

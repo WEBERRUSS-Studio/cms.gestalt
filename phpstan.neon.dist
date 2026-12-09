@@ -1,0 +1,72 @@
+# PHPStan configuration — ARCH-01, the static-analysis gate.
+#
+# Why a static analyser exists here: the architecture is enforced by tests,
+# not by the type system (the ContentProvider docblock records the
+# consequence in its own words — a provider returning a non-conforming
+# object is not a load-time error but a runtime Call to undefined method at
+# the seam). That is acceptable while the suite is the only net. It stops
+# being acceptable once third-party modules exist: a contract that is only
+# checked by the tests that happen to exercise it is not a contract.
+#
+# What this gate is NOT: a style tool (the row's note). The value is the
+# layer seam, the manifest/provider contracts and the security boundaries.
+#
+# The level is a proposal, not a promise — the baseline decides where it
+# lands (the row's subtask 1). The baseline is tests-less by design: a
+# permanent ignore list is not allowed (subtask 5); every error the tree
+# carries today is in phpstan-baseline.neon, and that file only shrinks —
+# the CodeLengthRuleTest ratchet shape applied to type errors.
+#
+# Run: vendor/bin/phpstan analyse (CI: the "PHPStan" job; locally the same
+# command). The gate test is tests/core/StaticAnalysisGateTest.php — it
+# pins this config, the baseline ratchet, and the non-vacuity via a scratch
+# fixture, so the config cannot rot unnoticed.
+# The baseline carries the tree's current debt (ARCH-01 subtask 2 — "the
+# baseline may only shrink"): generated with --generate-baseline, enforced
+# by tests/core/StaticAnalysisGateTest.php — a new error fails the run, a
+# stale entry fails the gate test (the warning phpstan prints for
+# unmatched entries is parsed, not left to scroll by). Regeneration is a
+# conscious act: `vendor/bin/phpstan analyse --generate-baseline`, then
+# review the diff like any baseline edit.
+includes:
+    - phpstan-baseline.neon
+
+parameters:
+    # Level 5, measured not guessed (ARCH-01 subtask 1 — "the baseline
+    # decides"): level 6 was measured at adoption at 477 errors, of which
+    # ~380 are missingType.* (array value types unspecified) — type
+    # documentation, not the contract/seam checks this gate exists for
+    # (the row's note: not a style tool). Level 5 carries the real findings
+    # (79 at adoption, after the first run's fixes — see the task file).
+    # Revisit when the baseline shrinks or the missingType debt is paid.
+    level: 5
+    phpVersion: 80228
+    bootstrapFiles:
+        - phpstan-bootstrap.php
+    paths:
+        - core
+        - modules
+        - extensions
+        - index.php
+        - router.php
+        - router-entry.php
+        - about.php
+        - events.php
+        - news.php
+        - portfolio.php
+    # api/ is deliberately NOT here yet: its endpoints resolve domain classes
+    # through the runtime alias seam (Decision 0038 — 33 names in
+    # api/bootstrap.php), which no static config can see without mirroring
+    # the runtime bootstrap. The endpoints' wire shape is pinned by the
+    # Playwright suite and ApiGateCoverageTest meanwhile. Re-point this gate
+    # at api/ when ARCH-11 pays the seam down (the row's removedBy names it).
+    #
+    # The house autoloads with a custom PSR-4-compatible loader over
+    # lowercase-hyphenated files (core/autoloader.php) — composer's PSR-4
+    # map does not describe the tree, so PHPStan reflects the directories
+    # itself; phpstan-bootstrap.php registers the loader and the global
+    # helpers the extension code calls.
+    scanDirectories:
+        - core
+        - modules
+        - extensions
