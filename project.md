@@ -81,7 +81,7 @@ The architecture is built for growth. Through the three-pillar model—self-cont
 
 ## Roadmap
 
-The roadmap remains deliberately short and is tracked in [roadmap.md](roadmap.md); a capability earns its place only if it serves the core philosophy. One named aspiration is **not** on it: a **Model Context Protocol (MCP)** companion to the REST API has never been started. It would need a decision record before it is built, because it widens the API surface the security rules bound to session, CSRF and tokens.
+The roadmap remains deliberately short: a capability earns its place only if it serves the core philosophy. One named aspiration is **not** on it: a **Model Context Protocol (MCP)** companion to the REST API has never been started. It would need a decision record before it is built, because it widens the API surface the security rules bound to session, CSRF and tokens.
 
 ## Technical Stack
 
