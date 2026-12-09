@@ -70,4 +70,16 @@ interface ContentProvider
      * A page for ($directory, $slug) in $locale, in the shape Core renders.
      */
     public function page(string $directory, string $slug, ?string $locale): ProviderPage;
+
+    /**
+     * The page directories of the content store, absolute and in stable
+     * order — the listing Core used to scan itself (ARCH-02): the directory
+     * layout IS content-domain knowledge, and the listing's cache key
+     * belongs to the module that owns the store, not to the router. Core
+     * must not name the key (CoreBoundaryTest rule 2c); the provider answers
+     * the request, its cache and TTL are the module's own.
+     *
+     * @return list<string>
+     */
+    public function pageDirectories(): array;
 }
