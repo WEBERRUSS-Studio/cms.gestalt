@@ -56,7 +56,7 @@ core/security/ratelimiter.php::attempt 53
 core/security/sanitizer.php::sanitizeSvg 53
 core/update/artifact-verifier.php::verify 63
 core/update/updater.php::applyUpdate 228
-core/update/updater.php::createBackup 52
+core/update/update-backup.php::createBackup 52
 core/update/updater.php::downloadUpdate 81
 core/update/updater.php::isUserOwnedFile 58
 core/utils/path-validator.php::validate 91

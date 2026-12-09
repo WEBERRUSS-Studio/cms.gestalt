@@ -1,6 +1,6 @@
 # QUALITY-08: Split the five largest classes along their existing seams
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 Partial — splits 1+2 landed (PR #91), split 3 (`blueprint`) landed 2026-12-09, split 4 (`entry` filename grammar) landed 2026-12-09, split 5 (`extension-manager` event wiring) landed 2026-12-09, split 6 (`updater` check side) landed 2026-12-09; the `entry` lifecycle cuts and the `updater` apply side are open
+> **Priority:** 🟠 P1 | **Status:** 🟡 Partial — splits 1+2 landed (PR #91), split 3 (`blueprint`) landed 2026-12-09, split 4 (`entry` filename grammar) landed 2026-12-09, split 5 (`extension-manager` event wiring) landed 2026-12-09, split 6 (`updater` check side) landed 2026-12-09, split 7 (`updater` backup seam) landed 2026-12-09; the `entry` lifecycle cuts and the `updater` apply side are open
 > **Created:** 2026-12-07 | **Evidence base:** measured 2026-12-07 on `main` @ `1276762c` —
 > `core/extensions/extension-manager.php` 1 346, `modules/content/src/entries/blueprint.php`
 > 1 313, `core/security/auth.php` 1 288, `modules/content/src/entries/entry.php` 1 237,
@@ -164,6 +164,22 @@ and records it as deferred; the other four have no such decision, only size.
       path that reaches the platform fails fast and a path that does not is provable by
       its payload. The QUALITY-26 config seam is inlined in both (the lesson applies to
       every file that reads config, not just locale tests).
+      — For split 7 the thin coverage was again MEASURED: no test reached
+      `createBackup`/`restoreBackup`/`rollback`/`getBackups` before this row's split
+      (the update tests drive the channel or the guard refusals; the apply side's
+      happy paths are untouched). `UpdateBackupBehaviourTest` (6 tests) was written
+      FIRST — layout of a real backup, the round trip (modify a backed-up file,
+      restore, byte-identical), the rollback orchestration (latest-wins made
+      OBSERVABLE with per-backup markers, the log entry, both guard answers), the
+      backup list — and ran green on the untouched main. `UpdateBackupTest` (4) is
+      the red-first seam net. One finding about the NET, recorded because it cost a
+      measurement: the first run died on a typo'd assertion BETWEEN writing the
+      round-trip marker and restoring it — the marker stayed in the tree and the next
+      run faithfully pinned the dirtied world (the assertions are self-consistent:
+      backup-after-dirt, restore-to-dirt). The net now saves and restores its write
+      targets unconditionally in tearDown — proven with an injected mid-test failure:
+      the test errored, the tree came out clean (PHPUnit runs tearDown after a failed
+      test, so the guard covers the incident class).
       — **Split 5, 2026-12-09:** one class (`extension-manager`), one cut — seam (c),
       the event wiring: `dispatchEvent`/`filterEvent`, the lazy manifest-hook loading
       (`loadManifestHooksForEvent`, `requireHookFile`, `loadHookFile` + the two
@@ -192,6 +208,21 @@ and records it as deferred; the other four have no such decision, only size.
       and delegates to a stateless per-call checker. 1 158 → 1 003. Mutations M1–M4
       (fresh-cache logic, stale flag, notification short-circuit, message) each 2 red
       across BOTH nets, restored green.
+      — **Split 7, 2026-12-09:** one class (`updater`), one cut — the BACKUP seam,
+      the first step into the apply side (the row's note: the updater split is LAST,
+      after behaviour is pinned; split 6 pinned the check side, this one pins and
+      moves the backup tree ops). `createBackup`/`restoreBackup`/`getBackups`/
+      `copyDirectory` + the `backupDir` property and its constructor derivation moved
+      VERBATIM into `UpdateBackup` (203 lines); 6/6 blocks byte-identical against
+      `git show HEAD:` (createBackup: docblock+body verbatim, signature private→public
+      — the store is the collaborator and the manager keeps a PRIVATE delegator, so
+      the behaviour net's reflection helper needed no retarget). The manager keeps the
+      public names — api/update/log.php and rollback.php read through them — and
+      delegates to a stateless per-call store; `rollback` stays in `Updater` (it joins
+      the backup with the update LOG — a different reason to change) and reads the
+      directory through the store's `directory()` accessor, guards verbatim.
+      1 003 → 893. Mutations M1–M4 (directory accessor, restore guard, list rsort,
+      rollback latest-wins rsort) all red, restored green.
 - [ ] 4. **`auth.php` follows 0031 § 3**: if the user domain is split into `modules/users/`,
       that is its own decision record plus a PR — not a drive-by in this row.
 
@@ -334,3 +365,30 @@ it as optional, so that second guard never fires on this path. The guard that DO
 fire is the channel-side requirement filtering (`UpdateChannelTest` pins
 `testRequirementThisEnvironmentDoesNotMeetIsNotOffered`). Split 7 pins the apply side
 as-is and judges the dead read then.
+
+## Progress (2026-12-09, split 7 — `updater` backup seam)
+
+| number | before | after |
+| --- | --- | --- |
+| `core/update/updater.php` | 1 003 lines | **893** |
+| `core/update/update-backup.php` | — | 203 (new, under the 600 ceiling) |
+| moved blocks, verified byte-for-byte | — | **6/6 zero diff** (4 methods + property + constructor derivation, against `git show HEAD:`; createBackup signature private→public, doc+body verbatim) |
+| `code-length.txt` | — | `createBackup 52` re-listed under the new path — the debt entry moves with the code, count unchanged |
+| PHPUnit | 2 187 tests | **2 197** (+10: 6 behaviour + 4 seam), 4 skipped |
+| Mutations, against the seam | — | M1 directory accessor → 3 red; M2 restore guard → 3 red; M3 list rsort → 2 red; M4 rollback latest-wins rsort → 1 red (rollback stays in the manager — only the behaviour net covers it); restored green |
+| HTTP on the branch route | — | `/`, `/about/`, `/news/` 200; `api/update/check`, `api/update/log`, `api/entries` 401; no 500 |
+
+The seam is chosen by **why it changes**: the backup tree ops change for backup-layout
+reasons (what a backup carries, how a restore walks); `rollback` stays in `Updater`
+because it joins the backup with the update LOG — a different reason to change. The
+apply side (`applyUpdate`/`downloadUpdate`) is NOT cut by this split: it calls into the
+seam through the manager's unchanged names, and the dead `php_min_version` read
+(recorded by split 6) is judged when the apply side gets its own cut — the backup seam
+was the first, safest step.
+
+The behaviour net writes to the live tree BY DESIGN (a backup of the real checkout, a
+restore that must bring a file back) — there is no BASE_PATH sandbox (measured:
+TestEnvironment sandboxes content dirs, not BASE_PATH). The safety is the pinning:
+the round-trip target is a tracked file whose constant is already loaded (the
+modification is inert for the running process), the seeded backup directories are
+empty or marker-only, and every write target is saved and restored in tearDown.

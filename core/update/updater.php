@@ -31,12 +31,6 @@ class Updater
      */
     private string $logFile;
 
-    /**
-     * Backup directory.
-     *
-     * @var string
-     */
-    private string $backupDir;
 
     /**
      * Private constructor - use instance() to access.
@@ -46,10 +40,6 @@ class Updater
         $this->logFile = defined('BASE_PATH')
             ? BASE_PATH . DIRECTORY_SEPARATOR . '.logs' . DIRECTORY_SEPARATOR . 'updates.json'
             : __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '.logs' . DIRECTORY_SEPARATOR . 'updates.json';
-
-        $this->backupDir = defined('BASE_PATH')
-            ? BASE_PATH . DIRECTORY_SEPARATOR . '.backups'
-            : __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '.backups';
     }
 
     /**
@@ -73,6 +63,15 @@ class Updater
     private function checker(): \gestalt\UpdateChecker
     {
         return new \gestalt\UpdateChecker();
+    }
+
+    /**
+     * The backup store (QUALITY-08 split #7). Stateless, built per call —
+     * the same shape as the other layer seams.
+     */
+    private function backup(): \gestalt\UpdateBackup
+    {
+        return new \gestalt\UpdateBackup();
     }
 
     /**
@@ -674,92 +673,27 @@ class Updater
 
     /**
      * Create a backup of the current installation.
+     * The backup tree ops live in UpdateBackup (QUALITY-08 split #7); the
+     * name stays — every backup call site reads through here.
      *
      * @return string|false Path to backup or false on failure.
      */
     private function createBackup(): string|false
     {
-        if (!is_dir($this->backupDir)) {
-            @mkdir($this->backupDir, 0755, true);
-        }
-
-        $timestamp = date('Y-m-d_H-i-s');
-        $backupPath = $this->backupDir . DIRECTORY_SEPARATOR . "backup_$timestamp";
-
-        if (!is_dir($backupPath)) {
-            @mkdir($backupPath, 0755, true);
-        }
-
-        $baseDir = defined('BASE_PATH') ? BASE_PATH : __DIR__ . DIRECTORY_SEPARATOR . '..';
-
-        // Validate base directory
-        if (!is_dir($baseDir)) {
-            return false;
-        }
-
-        // Backup core files (exclude .backups directory)
-        $dirsToBackup = ['core', 'api', 'panel', 'site'];
-        foreach ($dirsToBackup as $dir) {
-            $sourceDir = $baseDir . DIRECTORY_SEPARATOR . $dir;
-            $targetDir = $backupPath . DIRECTORY_SEPARATOR . $dir;
-
-            if (is_dir($sourceDir)) {
-                $this->copyDirectory($sourceDir, $targetDir, [$this->backupDir]);
-            }
-        }
-
-        // Backup config
-        $configFile = $baseDir . DIRECTORY_SEPARATOR . 'site' . DIRECTORY_SEPARATOR . 'config.php';
-        if (is_file($configFile)) {
-            $targetConfigDir = $backupPath . DIRECTORY_SEPARATOR . 'site';
-            if (!is_dir($targetConfigDir)) {
-                @mkdir($targetConfigDir, 0755, true);
-            }
-            copy($configFile, $targetConfigDir . DIRECTORY_SEPARATOR . 'config.php');
-        }
-
-        // Backup version file
-        $versionFile = $baseDir . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'version.php';
-        if (is_file($versionFile)) {
-            $targetCoreDir = $backupPath . DIRECTORY_SEPARATOR . 'core';
-            if (!is_dir($targetCoreDir)) {
-                @mkdir($targetCoreDir, 0755, true);
-            }
-            copy($versionFile, $targetCoreDir . DIRECTORY_SEPARATOR . 'version.php');
-        }
-
-        return is_dir($backupPath) ? $backupPath : false;
+        return $this->backup()->createBackup();
     }
 
     /**
      * Restore from a backup.
+     * The backup tree ops live in UpdateBackup (QUALITY-08 split #7); the
+     * name stays — every backup call site reads through here.
      *
      * @param string $backupPath Path to the backup directory.
      * @return bool
      */
     public function restoreBackup(string $backupPath): bool
     {
-        if (!is_dir($backupPath)) {
-            return false;
-        }
-
-        $baseDir = defined('BASE_PATH') ? BASE_PATH : __DIR__ . DIRECTORY_SEPARATOR . '..';
-
-        // Restore core files
-        $dirsToRestore = ['core', 'api', 'panel', 'site'];
-        foreach ($dirsToRestore as $dir) {
-            $sourceDir = $backupPath . DIRECTORY_SEPARATOR . $dir;
-            $targetDir = $baseDir . DIRECTORY_SEPARATOR . $dir;
-
-            if (is_dir($sourceDir)) {
-                $this->copyDirectory($sourceDir, $targetDir);
-            }
-        }
-
-        // Clear cache
-        cache()->flush();
-
-        return true;
+        return $this->backup()->restoreBackup($backupPath);
     }
 
     /**
@@ -770,12 +704,14 @@ class Updater
      */
     public function rollback(string $version): array
     {
-        if (!is_dir($this->backupDir)) {
+        $backupDir = $this->backup()->directory();
+
+        if (!is_dir($backupDir)) {
             return ['success' => false, 'message' => 'No backups found.'];
         }
 
         // Find the latest backup
-        $backups = glob($this->backupDir . DIRECTORY_SEPARATOR . 'backup_*');
+        $backups = glob($backupDir . DIRECTORY_SEPARATOR . 'backup_*');
         if (empty($backups)) {
             return ['success' => false, 'message' => 'No backups available for rollback.'];
         }
@@ -847,63 +783,17 @@ class Updater
         );
     }
 
-    /**
-     * Copy a directory recursively.
-     *
-     * @param string $source Source directory.
-     * @param string $dest Destination directory.
-     * @param array $excludeDirs Directories to exclude (absolute paths).
-     */
-    private function copyDirectory(string $source, string $dest, array $excludeDirs = []): void
-    {
-        // Check if source is in excluded directories
-        $realSource = realpath($source);
-        foreach ($excludeDirs as $excludeDir) {
-            $realExclude = realpath($excludeDir);
-            if ($realSource !== false && $realExclude !== false && strpos($realSource, $realExclude) === 0) {
-                return; // Skip excluded directory
-            }
-        }
-
-        if (!is_dir($dest)) {
-            @mkdir($dest, 0755, true);
-        }
-
-        $dir = opendir($source);
-        if ($dir === false) return;
-
-        while (false !== ($entry = readdir($dir))) {
-            if ($entry === '.' || $entry === '..') {
-                continue;
-            }
-
-            $srcPath = $source . DIRECTORY_SEPARATOR . $entry;
-            $dstPath = $dest . DIRECTORY_SEPARATOR . $entry;
-
-            if (is_dir($srcPath)) {
-                $this->copyDirectory($srcPath, $dstPath, $excludeDirs);
-            } else {
-                copy($srcPath, $dstPath);
-            }
-        }
-        closedir($dir);
-    }
 
     /**
      * Get available backups for rollback.
+     * The backup tree ops live in UpdateBackup (QUALITY-08 split #7); the
+     * name stays — every backup call site reads through here.
      *
      * @return array<int, string>
      */
     public function getBackups(): array
     {
-        if (!is_dir($this->backupDir)) {
-            return [];
-        }
-
-        $backups = glob($this->backupDir . DIRECTORY_SEPARATOR . 'backup_*');
-        rsort($backups);
-
-        return $backups;
+        return $this->backup()->getBackups();
     }
 
     /**
