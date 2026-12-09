@@ -81,6 +81,17 @@ by hand, rerun by rerun, by whoever happens to be watching.
       `chromium present at /opt/ms-playwright/chromium-1243 — baked in the image, no download`
       and the job goes green in ~2 min — where before it fetched ~150 MB from a CDN that could
       stall the job.
+
+      **The cost, measured rather than assumed.** The old image really did carry no browser —
+      `gestalt/php-ci:8.4-prepw` has no `ms-playwright` directory and
+      `PLAYWRIGHT_BROWSERS_PATH` unset, so the ~150 MB fetch happened on every E2E run. But the
+      E2E **job duration** across successful runs says the fetch was usually cheap:
+      146 runs before → median 53 s, max 339 s; 39 runs after → median 44 s, max 127 s. So this
+      change buys ~9 s of median wall time and a shorter tail, and the thing it actually removes
+      is the **failure mode**: a 30 000 ms CDN stall, which no median captures. The price is
+      1.46 GB of image (1.15 → 2.61 GB). Stated plainly because the row's earlier cost framing
+      ("~15 min per rerun") is about the *reruns the stalls caused*, not about a per-run download
+      cost — those are different numbers and reading them as one would overstate the fix.
 - [x] 1c. **The queue jam had another cause, and it was not egress.** Measured 2026-12-09: the
       runner daemon's config carried no `capacity` key, and act_runner's default is **1** — one
       job at a time, so 18 queued runs x 4 jobs serialized on a 24-core host with 19 GB free,
