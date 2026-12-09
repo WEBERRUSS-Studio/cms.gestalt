@@ -4237,14 +4237,18 @@ ${renderPageDeleteTranslationButton(page)}
 	// ── Bulk File Operations ───────────────────────────────────
 
 	window.toggleFileSelection = (filename, checked) => {
-		if (!window._selectedFiles) window._selectedFiles = [];
+		const selected = store.get("selectedFiles");
 
 		if (checked) {
-			if (!window._selectedFiles.includes(filename)) {
-				window._selectedFiles.push(filename);
+			if (!selected.includes(filename)) {
+				store.set("selectedFiles", [...selected, filename], { silent: true });
 			}
 		} else {
-			window._selectedFiles = window._selectedFiles.filter((f) => f !== filename);
+			store.set(
+				"selectedFiles",
+				selected.filter((f) => f !== filename),
+				{ silent: true },
+			);
 		}
 
 		updateBulkActionBar();
@@ -4252,6 +4256,7 @@ ${renderPageDeleteTranslationButton(page)}
 
 	window.toggleSelectAllFiles = (checked) => {
 		const checkboxes = document.querySelectorAll(".file-checkbox");
+		let selected = store.get("selectedFiles");
 		checkboxes.forEach((cb) => {
 			// Hidden cards (search/orphan filter) must never join the selection —
 			// bulk-deleting something the user cannot see is a trap.
@@ -4262,15 +4267,11 @@ ${renderPageDeleteTranslationButton(page)}
 			}
 			cb.checked = checked;
 			const filename = cb.dataset.filename;
-			if (checked) {
-				if (!window._selectedFiles.includes(filename)) {
-					window._selectedFiles.push(filename);
-				}
+			if (checked && !selected.includes(filename)) {
+				selected = [...selected, filename];
 			}
 		});
-		if (!checked) {
-			window._selectedFiles = [];
-		}
+		store.set("selectedFiles", checked ? selected : [], { silent: true });
 		updateBulkActionBar();
 	};
 
@@ -4278,7 +4279,7 @@ ${renderPageDeleteTranslationButton(page)}
 		// Handle file bulk actions
 		const fileBar = document.querySelector(".bulk-action-bar");
 		if (fileBar) {
-			const selectedFiles = window._selectedFiles || [];
+			const selectedFiles = store.get("selectedFiles");
 			if (selectedFiles.length === 0) {
 				fileBar.innerHTML = "";
 				return;
@@ -4294,7 +4295,7 @@ ${renderPageDeleteTranslationButton(page)}
 		// Handle entry bulk actions
 		const entryBar = document.querySelector(".bulk-entry-actions");
 		if (entryBar) {
-			const selectedEntries = window._selectedEntries || [];
+			const selectedEntries = store.get("selectedEntries");
 			if (selectedEntries.length === 0) {
 				entryBar.className = "bulk-entry-actions";
 				entryBar.innerHTML = "";
@@ -4314,7 +4315,7 @@ ${renderPageDeleteTranslationButton(page)}
 	}
 
 	window.bulkCopyUrls = () => {
-		const selected = window._selectedFiles || [];
+		const selected = store.get("selectedFiles");
 		// Project root as seen by the browser (window.BASE_URL is derived from
 		// location.pathname in the panel bootstrap — proxy-proof, decision 0005).
 		const baseUrl = window.location.origin + (window.BASE_URL || "");
@@ -4331,7 +4332,7 @@ ${renderPageDeleteTranslationButton(page)}
 	};
 
 	window.bulkDeleteFiles = async () => {
-		const selected = window._selectedFiles || [];
+		const selected = store.get("selectedFiles");
 		if (selected.length === 0) return;
 
 		const subdir = store.get("currentSubdir");
@@ -4368,7 +4369,7 @@ ${renderPageDeleteTranslationButton(page)}
 	};
 
 	window.clearBulkSelection = () => {
-		window._selectedFiles = [];
+		store.set("selectedFiles", [], { silent: true });
 		// Empty, don't remove — the container is rendered once with the files
 		// view and must survive for the next selection.
 		const bar = document.querySelector(".bulk-action-bar");
@@ -4383,15 +4384,17 @@ ${renderPageDeleteTranslationButton(page)}
 	// ── Bulk Entry Operations ─────────────────────────────────
 
 	window.toggleEntrySelection = (entryId, checked) => {
-		if (!window._selectedEntries) window._selectedEntries = [];
+		const selected = store.get("selectedEntries");
 
 		if (checked) {
-			if (!window._selectedEntries.includes(entryId)) {
-				window._selectedEntries.push(entryId);
+			if (!selected.includes(entryId)) {
+				store.set("selectedEntries", [...selected, entryId], { silent: true });
 			}
 		} else {
-			window._selectedEntries = window._selectedEntries.filter(
-				(e) => e !== entryId,
+			store.set(
+				"selectedEntries",
+				selected.filter((e) => e !== entryId),
+				{ silent: true },
 			);
 		}
 
@@ -4400,21 +4403,20 @@ ${renderPageDeleteTranslationButton(page)}
 
 	window.toggleSelectAllEntries = (checked) => {
 		const checkboxes = document.querySelectorAll(".entry-checkbox");
+		let selected = store.get("selectedEntries");
 		checkboxes.forEach((cb) => {
 			cb.checked = checked;
 			const entryId = cb.dataset.entryId;
-			if (checked && !window._selectedEntries.includes(entryId)) {
-				window._selectedEntries.push(entryId);
+			if (checked && !selected.includes(entryId)) {
+				selected = [...selected, entryId];
 			}
 		});
-		if (!checked) {
-			window._selectedEntries = [];
-		}
+		store.set("selectedEntries", checked ? selected : [], { silent: true });
 		updateBulkActionBar();
 	};
 
 	window.bulkPublishEntries = async () => {
-		const selected = window._selectedEntries || [];
+		const selected = store.get("selectedEntries");
 		if (selected.length === 0) return;
 
 		showLoading();
@@ -4453,7 +4455,7 @@ ${renderPageDeleteTranslationButton(page)}
 	};
 
 	window.bulkUnpublishEntries = async () => {
-		const selected = window._selectedEntries || [];
+		const selected = store.get("selectedEntries");
 		if (selected.length === 0) return;
 
 		showLoading();
@@ -4487,7 +4489,7 @@ ${renderPageDeleteTranslationButton(page)}
 	};
 
 	window.bulkDeleteEntries = async () => {
-		const selected = window._selectedEntries || [];
+		const selected = store.get("selectedEntries");
 		if (selected.length === 0) return;
 
 		if (

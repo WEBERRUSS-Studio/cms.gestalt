@@ -20,7 +20,17 @@ class Store {
 			collectionBlueprint: null,
 			collectionFormSchema: null,
 			entries: [],
+			// Bulk selection state (QUALITY-18 slice 2). These decide which rows
+			// the bulk actions apply to; before this slice they were window-scoped
+			// underscore globals — written from ten places across three files, read
+			// from nine more — while the entries key already existed here and sat
+			// dead. The store owns both now; the writes are silent because no view
+			// subscribes and the bulk bar re-renders imperatively. (The old names
+			// are deliberately not spelled out here: the source scan in
+			// tests/panelSelectionState.test.js refuses them anywhere in panel/js,
+			// comments included — that is the point.)
 			selectedEntries: [],
+			selectedFiles: [],
 			// Editor dirty/save state (QUALITY-18 slice 1). These two decide whether
 			// navigation discards unsaved work and whether a save is running; before
 			// this slice they were window-scoped underscore globals — written from
