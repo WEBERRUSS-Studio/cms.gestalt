@@ -80,6 +80,30 @@ reads" in `entryEditor.js`; re-measured it is **3**. The finding stands, the fig
       (`pageerror: _saveInProgress is not defined`); it is now a store read, the scan matches
       bare identifiers as well as `window.`-qualified ones, and the scan's own non-vacuity is
       pinned. Grep for `window._x` alone is not enough for the selection or picker slots.
+      **Slice 2 (selection pair) — stacked PR on slice 1:** `selectedEntries` becomes
+      alive — the key existed in `Store` state with zero consumers outside the
+      initialization, the dead parallel system the review named — and `selectedFiles`
+      joins it. All 24 sites moved: `app.js` 20, `routes/collections.js` 1,
+      `routes/files.js` 1 — to `store.get`/`store.set`. The writes are `silent`:
+      no view subscribes, the bulk bar still re-renders imperatively through
+      `updateBulkActionBar()`, and a notify per checkbox toggle would wake every
+      subscriber for state nothing watches. Toggle semantics preserved exactly:
+      select-all adds the checkboxes it shows (files: hidden search/orphan cards
+      never join — the trap comment moves with the code), deselect-all clears, and
+      the store replaces the array instead of mutating it in place. New tripwire
+      `tests/panelSelectionState.test.js` — red first, it named all 24 sites before
+      the migration, and the scan matches bare identifiers too (slice 1's lesson).
+      Two characterization tests re-pointed to the new seam:
+      `panelCollectionsRoutes.test.js` pins the
+      `store.set("selectedEntries", [], { silent: true })` reset call instead of
+      the window global; `panelFilesRoute.test.js`'s fake store gained a functional
+      `set`. The file-length baseline corrects app.js 11 155 → 11 161 and
+      store.js 1 296 → 1 320 — the ratchet names them, QUALITY-07's "whoever lands
+      second corrects the numbers". Verification: Jest 513/513 (baseline 509 +
+      4 new pins), E2E 136 passed / 2 skipped (the zero-console-error guard
+      included), worktree route panel/index 200. No changelog entry per slice —
+      the row gets one when the seam is gone (slice 1's precedent): the change is
+      internal, no user-visible behaviour moves.
 - [ ] 3. **Delete the four exports nothing reads** (`addBlock`, `renderIcons`,
       `updateDashboard`, and `insertMarkdown` once its test calls the module directly). No
       alias, no `window.x = store.x` bridge.

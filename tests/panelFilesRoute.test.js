@@ -98,6 +98,11 @@ function makeHarness(overrides = {}) {
 				state.currentSubdir = subdir === "" ? "/" : subdir;
 			},
 			get: (key) => state[key],
+			// QUALITY-18 slice 2: the route resets the bulk selection through
+			// the store — the fake writes so a later get sees the reset.
+			set: (key, value) => {
+				state[key] = value;
+			},
 		},
 		i18n: {
 			t: (key, params) =>
