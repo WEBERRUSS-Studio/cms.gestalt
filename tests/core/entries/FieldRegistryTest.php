@@ -35,25 +35,32 @@ class FieldRegistryTest extends TestCase
     }
 
     // ========================
-    // Default Types
+    // Core carries the mechanism, not the data (ARCH-03, Decision 0031 § 3)
     // ========================
 
-    public function testHasBuiltInTypes(): void
+    public function testTheCoreRegistryCarriesNoBundledTypes(): void
     {
-        $this->assertTrue($this->registry->has('text'));
-        $this->assertTrue($this->registry->has('textarea'));
-        $this->assertTrue($this->registry->has('number'));
-        $this->assertTrue($this->registry->has('markdown'));
-        $this->assertTrue($this->registry->has('blocks'));
-        $this->assertTrue($this->registry->has('section'));
+        // The old DEFAULT_TYPES table lived here and made Core declare what a
+        // content field is. The bundled set is registered by the content
+        // module (modules/content/src/entries/field-types.php); the mechanism
+        // must work with ZERO registrations — this is that assertion.
+        $this->assertSame([], $this->registry->all(), 'a reset core registry must be empty — bundled types belong to the content module');
+        $this->assertFalse($this->registry->has('text'), 'core must not name "text" — the content module registers it');
     }
 
-    public function testGetBuiltInType(): void
+    public function testTheRegistrySourceCarriesNoTypeTable(): void
     {
-        $config = $this->registry->get('text');
-        $this->assertIsArray($config);
-        $this->assertSame('', $config['default']);
-        $this->assertSame('text', $config['input']);
+        // The file itself, not just runtime state: a re-introduced
+        // DEFAULT_TYPES-style table in the core file fails here even if the
+        // runtime tests happen to pass. Narrow on purpose (this file is the
+        // core seam the row names); a repo-wide grep would false-positive on
+        // words like "textarea" in the HTML allow-list.
+        $source = (string) file_get_contents(dirname(__DIR__, 3) . '/core/entries/field-registry.php');
+
+        $this->assertStringNotContainsString('DEFAULT_TYPES', $source);
+        foreach (['multiselect', 'structure', 'blocks', 'markdown'] as $bundledName) {
+            $this->assertStringNotContainsString("'" . $bundledName . "'", $source, 'core/entries/field-registry.php must not name the bundled type ' . $bundledName);
+        }
     }
 
     public function testGetUnknownTypeReturnsNull(): void
@@ -61,12 +68,14 @@ class FieldRegistryTest extends TestCase
         $this->assertNull($this->registry->get('nonexistent'));
     }
 
-    public function testAllReturnsAllTypes(): void
+    public function testAllReturnsRegisteredTypes(): void
     {
+        $this->registry->register('alpha', ['default' => '', 'input' => 'alpha']);
+        $this->registry->register('beta', ['default' => '', 'input' => 'beta']);
+
         $all = $this->registry->all();
-        $this->assertArrayHasKey('text', $all);
-        $this->assertArrayHasKey('markdown', $all);
-        $this->assertIsArray($all);
+        $this->assertArrayHasKey('alpha', $all);
+        $this->assertArrayHasKey('beta', $all);
     }
 
     // ========================
@@ -105,8 +114,9 @@ class FieldRegistryTest extends TestCase
 
     public function testUnregisterExistingType(): void
     {
-        $this->assertTrue($this->registry->unregister('text'));
-        $this->assertFalse($this->registry->has('text'));
+        $this->registry->register('removable', ['default' => '', 'input' => 'text']);
+        $this->assertTrue($this->registry->unregister('removable'));
+        $this->assertFalse($this->registry->has('removable'));
     }
 
     public function testUnregisterNonExistingReturnsFalse(): void
@@ -118,14 +128,15 @@ class FieldRegistryTest extends TestCase
     // Reset
     // ========================
 
-    public function testResetRestoresDefaults(): void
+    public function testResetEmptiesTheRegistry(): void
     {
         $this->registry->register('custom', ['default' => 'x', 'input' => 'x']);
-        $this->registry->unregister('text');
 
         $this->registry->reset();
 
-        $this->assertTrue($this->registry->has('text'));
+        // A reset restores the EMPTY mechanism — re-arming the module types is
+        // the module's own job at its point of need (FieldTypes::register()).
+        $this->assertSame([], $this->registry->all());
         $this->assertFalse($this->registry->has('custom'));
     }
 
