@@ -146,14 +146,26 @@ class BlueprintValidator
      */
     protected function validateDateType(string $label, mixed $value, array &$errors): void
     {
-        if (is_string($value) && $value !== '') {
-            $value = trim($value);
-            // Accept YYYY-MM-DD or ISO 8601 date formats
-            if (!preg_match('/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?)?$/', $value)) {
-                $errors[] = "{$label} must be a valid date in YYYY-MM-DD format.";
-            } elseif (@strtotime($value) === false) {
-                $errors[] = "{$label} is not a valid calendar date.";
-            }
+        if (!is_string($value) || $value === '') {
+            return;
+        }
+
+        $value = trim($value);
+
+        // Accept YYYY-MM-DD or ISO 8601 date formats. The three date parts are
+        // captured, not just matched: the calendar check below needs them.
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})(T\d{2}:\d{2}(:\d{2})?)?$/', $value, $m) !== 1) {
+            $errors[] = "{$label} must be a valid date in YYYY-MM-DD format.";
+            return;
+        }
+
+        // QUALITY-24: this used to be `@strtotime($value) === false`, and
+        // strtotime() answers a different question than "does this day exist" —
+        // it rolls an impossible day over (2024-02-31 became 2024-03-02) and the
+        // entry saved with a date that never happened. `checkdate()` is the
+        // primitive built for the actual claim: (month, day, year).
+        if (!checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+            $errors[] = "{$label} is not a valid calendar date.";
         }
     }
 
