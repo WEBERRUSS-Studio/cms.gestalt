@@ -1,6 +1,6 @@
 # QUALITY-26: The secondary source_id scan searches for a string the CMS never writes
 
-> **Priority:** 🟡 P2 | **Status:** 🔄 In review — fix implemented red-first and mutation-proved; PR open
+> **Priority:** 🟡 P2 | **Status:** ✅ Merged — fix PR #106 (run 5420 green on all four jobs); the follow-up removal of the redundant content-side scan: PR #107
 > **Created:** 2026-12-09 | **Evidence base:** measured 2026-12-09 on `main` @ `098e33a5`
 > (found while doing QUALITY-08 split 4 — the scan body moved verbatim into
 > `EntryFilename::scanByStableId()`, and the test written for it could only pass
@@ -123,3 +123,38 @@ BLOCK fields carry `source_id = {id}` is now a reference. On real content the
 effect is the one the comment always promised: a renamed entry's orphaned
 translations are reported again. The literal-shape search is gone on purpose
 (subtask 1): hand-made files that only carried it are no longer references.
+
+## Follow-up decision (2026-12-09): the content-side scan is REMOVED
+
+The fix recorded a measured finding: the content-side secondary scan
+extracts with the same `index.*` filename patterns as the primary scan, so
+its result is always a SUBSET — it can never add a locale the primary
+missed. Evaluated as a decision (this section is the record):
+
+- **Keep** would buy drift insurance that is not insurance: a divergence
+  between two scans of one directory is a latent second behaviour, not a
+  safety net. It also costs a full directory walk — reading every file —
+  on every `getAvailableLocales()` call, and `hasTranslation()` calls that.
+- **Remove** is behaviour-preserving, and the preservation is proven, not
+  argued: the public-path pin was green before the fix, green after the
+  removal, and the "references do not change what a page reports" pin holds
+  on both sides — a scan that can only ever return a subset cannot change
+  the set. Mutation: break the primary pattern, the pin goes red.
+- The hiding-place argument: a broken scan that can never fail visibly
+  lived here for as long as it did. Dead-but-live code is what these rows
+  hunt; the clean end state is one scan, where it earns its keep.
+
+**Decision: remove.** `Content::findLocalesBySourceId()` and its gated call
+are gone (56 lines; both stacked docblocks leave with the method — the fix
+had stacked its docblock onto the stale one, a cosmetic defect that leaves
+with the code); `Content::getAvailableLocales()` states the
+filename-is-the-signal rule in its docblock. The ENTRY side keeps its
+secondary scan — entry filenames vary, and there the orphans are real
+(pinned by `EntryFilenameTest` and
+`EntryLocaleBehaviourTest::testSaveAsKeepsTheTranslationsReported`).
+
+Tests: `ContentSourceIdScanTest` became `ContentLocaleReportingTest` — two
+pins: the locale set comes from filenames alone (a reference changes
+nothing), and `hasTranslation()` agrees with the report. Mutations: primary
+locale pattern broken → red; the `index.md` default-locale arm silenced →
+red. content.php 568 → 512 lines.
