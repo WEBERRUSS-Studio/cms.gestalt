@@ -89,7 +89,13 @@ panel/js/api.js 768
 # patterns (the back-button delegation comment; the globals-form's dead inline
 # onsubmit replaced by the submit-listener pattern). The 99-name migration is
 # line-neutral: 99 registerAction lines in, 99 list entries out.
-panel/js/app.js 11168
-panel/js/components/entryEditor.js 964
+# 2026-12-09 -12 lines: QUALITY-05 wave 2 — the last 22 names off the global
+# namespace; the auto-register loop + list go with them (the registry is
+# populated by registerAction at the definition sites alone).
+panel/js/app.js 11156
+# 2026-12-09 +4 lines: QUALITY-05 wave 2 — the stale openRevisionHistory
+# registration comment (the name IS in app.js's list; app.js registers it at
+# its definition site now that it is off the global namespace).
+panel/js/components/entryEditor.js 968
 panel/js/store.js 1334
 style.css 4189
