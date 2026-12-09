@@ -211,18 +211,6 @@ class Content
     }
 
     /**
-     * Set the ___i18n_hashes from a hash map.
-     *
-     * @param array $hashes Map of field_name => hash.
-     * @return self For method chaining.
-     */
-    public function setI18nHashes(array $hashes): self
-    {
-        $this->set('___i18n_hashes', $hashes);
-        return $this;
-    }
-
-    /**
      * Clone this content to a new locale.
      *
      * @param string $locale Target locale code.
@@ -504,19 +492,16 @@ class Content
     /**
      * Render the '=== field' block format of the current field set.
      *
+     * Shared grammar: `renderBlockFields()` in core/helpers.php, the writer twin
+     * of `parseBlockFields()`. This method used to carry its own copy, which
+     * imploded every array — a structure field saved through `Page::save()` came
+     * out as `Array, Array` where the entry path stored JSON (QUALITY-25).
+     *
      * @return string File body without the final newline.
      */
     protected function renderFields(): string
     {
-        $output = '';
-        foreach ($this->fields as $key => $value) {
-            if (is_array($value)) {
-                $value = implode(', ', $value);
-            }
-            $output .= '=== ' . $key . "\n" . $value . "\n\n";
-        }
-
-        return $output;
+        return renderBlockFields($this->fields);
     }
 
     public function delete(): bool

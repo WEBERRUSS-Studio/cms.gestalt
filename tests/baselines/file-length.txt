@@ -44,7 +44,11 @@ core/extensions/extension.php 701
 # ratchet keeps refusing any further addition.
 core/extensions/manifest-validator.php 640
 core/files/file-service.php 689
-core/helpers.php 754
+# 2026-12-09 +53 lines: QUALITY-25 put the block-format writer here, next to the
+# parseBlockFields() that already unified the read side. The growth is the shared
+# rule, not new behaviour: Entry's encoder and Content's inline implode were both
+# deleted from their classes in the same change.
+core/helpers.php 807
 core/security/auth.php 1288
 core/update/updater.php 1158
 extensions/password/lib/gate.php 948
@@ -66,7 +70,10 @@ modules/content/src/entries/blueprint.php 891
 # and delete this line in the change that pays it off.
 modules/content/src/pages/page.php 627
 modules/content/src/entries/collection.php 830
-modules/content/src/entries/entry.php 1239
+# 2026-12-09 -23 lines: QUALITY-25 — the entry file's own field encoder and the
+# inline loop in renderFields() are now the shared renderBlockFields() in
+# core/helpers.php. Still over the ceiling: entry.php stays a QUALITY-08 candidate.
+modules/content/src/entries/entry.php 1216
 modules/content/src/entries/search.php 607
 panel/css/admin.css 10473
 # 2026-12-09 +31 lines: QUALITY-23's expected-401 policy is one flag, one method and one
