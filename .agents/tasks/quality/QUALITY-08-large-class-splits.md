@@ -153,6 +153,22 @@ and records it as deferred; the other four have no such decision, only size.
       this branch) skipped 16 on CI like 5415, while a local run with
       site/config.php removed still skipped only 4 — the delta is the CI image
       (PHP 8.4), measured, left alone.
+      — **Split 5, 2026-12-09:** one class (`extension-manager`), one cut — seam (c),
+      the event wiring: `dispatchEvent`/`filterEvent`, the lazy manifest-hook loading
+      (`loadManifestHooksForEvent`, `requireHookFile`, `loadHookFile` + the two
+      process-global caches), and the register/unregister pair moved VERBATIM into
+      `ExtensionHookWiring` (280 lines, under the ceiling); the manager keeps the
+      public entry points — the name stays, every event call site reads through them —
+      and delegates to a wiring instance bound per call, the `stateStore()` shape.
+      1 156 → 972. Pure move: the net is the existing hook tests (22 green on the seam
+      before any mutation), three mutations against the wiring all red (read-once cache
+      removed → 3, guard kept → 2, `Events::on` dropped → 6). Two findings recorded not
+      hidden: the orphaned "Reset the loaded state (for testing)." docblock documented a
+      reset helper that does not exist in the file — the tests' reflection reset
+      retargets to the wiring class, the only test change; and the factory binds the
+      extension snapshot eagerly — observable only if `discover()` wrote settings, which
+      it does not (measured: a pure read plus an idempotent mkdir). Remaining: the
+      `entry` lifecycle cuts + `updater` — row stays open.
 - [ ] 4. **`auth.php` follows 0031 § 3**: if the user domain is split into `modules/users/`,
       that is its own decision record plus a PR — not a drive-by in this row.
 
