@@ -19,6 +19,7 @@ Three pillars (Decision [0031](../decisions/0031-name-the-layers-core-modules-ex
 
 - New features: **only** new files under `modules/` or `extensions/`.
 - A core change a feature forces is its own core PR (usually: a hook is missing) — never inside the feature commit.
+- **This section decides feature placement, not who may work elsewhere.** `core/`, `api/`, `panel/` and `site/` are surfaces agents work in as their own gated task PRs — the six surfaces and the route for each are stated once in `AGENTS.md` § "The surfaces an agent works in" (ARCH-06). What stays forbidden is the silent version: a feature reaching outside its layer, or any surface touched inside an unrelated feature commit.
 - The rules are only satisfied once they are tested (PILLAR-05: `CoreBoundaryTest` makes them executable; rule files are advisory, the test is the boundary).
 
 ## The layer systems' code is core
