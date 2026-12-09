@@ -1,6 +1,6 @@
 # QUALITY-27: The publish rebuild gate refuses since `docs/` went public
 
-> **Priority:** 🟠 P1 | **Status:** 🔴 Open — in progress 2026-12-09 (branch `fix/quality-27-publish-gate-rebuild`)
+> **Priority:** 🟠 P1 | **Status:** 🟡 Partial — fix merged 2026-12-09 (#114); the operator's `published` rebuild + push is the residual act (the same act closes the QUALITY-01 and PILLAR-06 residuals)
 > **Created:** 2026-12-09 | **Evidence base:** measured 2026-12-09 on `main` @ `85c81f8b` — the full `bin/publish-github.sh` dry run, content gate refusing with 3 findings
 > **Source:** the operator's GitHub-publish dry-run request · related row: QUALITY-01 (publish-gate verification) · idiom origin: branch `fix/quality-22-ci-egress` (unmerged at measurement)
 
