@@ -1,6 +1,6 @@
 # QUALITY-10: State the extension trust model — upload is code execution
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 In progress (branch `docs/quality-10-extension-trust-model`, PR → `main`)
+> **Priority:** 🟡 P2 | **Status:** ✅ Merged (PR #82)
 > **Created:** 2026-12-07 | **Evidence base:** `AGENTS.md` § Extensions System, Decisions
 > 0006 and 0031 § 5 — ZIP upload is the only install path, the marketplace is deleted
 > **Source:** second architecture pass, 2026-12-07

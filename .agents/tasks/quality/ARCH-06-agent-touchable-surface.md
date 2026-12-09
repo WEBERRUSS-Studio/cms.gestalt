@@ -1,6 +1,6 @@
 # ARCH-06: State the agent-touchable surface
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 In progress (branch `docs/arch-06-agent-touchable-surface`, PR → `main`)
+> **Priority:** 🟡 P2 | **Status:** ✅ Merged (PR #83)
 > **Created:** 2026-12-08 | **Evidence base:** measured 2026-12-08 on `main` @ `d17aaa00`
 > **Source:** `.agents/notes/architecture-iteration-plan.md` § 4, Iteration 5
 > **Related:** [QUALITY-11](QUALITY-11-lean-core-budget.md), [QUALITY-10](QUALITY-10-extension-trust-model.md), `AGENTS.md` § Session settings

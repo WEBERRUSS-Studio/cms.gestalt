@@ -1,6 +1,6 @@
 # QUALITY-11: Give "lean core" a budget — or drop the word
 
-> **Priority:** 🟡 P2 | **Status:** 🔴 Open
+> **Priority:** 🟡 P2 | **Status:** ✅ Merged (PR #96)
 > **Created:** 2026-12-07 | **Evidence base:** measured 2026-12-07 on `main` @ `1276762c` —
 > `core/` 19 671 LOC in 60 files, the largest layer; largest class 1 346 lines;
 > `CoreBoundaryTest` green with an empty allow-list
@@ -27,9 +27,15 @@ violate it.
 
 ## Definition of Done
 
-- [ ] Either a pinned budget exists and fails on growth, or `project.md` no longer says
-      "lean" without a definition.
-- [ ] The chosen property is the one `CoreBoundaryTest` and the budget test enforce.
+- [x] Either a pinned budget exists and fails on growth, or `project.md` no longer says
+      "lean" without a definition. — Second branch chosen (PR #96, Decision 0042): the
+      self-description now states the enforced property and names its gate; the one size
+      sentence that stays is pinned by `ScaleTripwireTest`.
+- [x] The chosen property is the one `CoreBoundaryTest` and the budget test enforce.
+      — As amended by the resolution: there is no budget test, because Decision 0042 refused
+      the budget. `CoreBoundaryTest` is the gate the sentence names, and
+      `CoreSelfDescriptionTest.php` refuses a sentence that names no gate — or a budget that
+      arrives without a successor to that decision.
 
 ## Notes
 

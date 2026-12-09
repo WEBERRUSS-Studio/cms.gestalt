@@ -1,6 +1,6 @@
 # QUALITY-07: A file-cohesion ratchet — method length is not the whole rule
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 In progress (branch `chore/quality-07-file-cohesion-ratchet`, PR → `main`)
+> **Priority:** 🟠 P1 | **Status:** ✅ Merged — head already an ancestor of `main` (PR #85 closed as contained)
 > **Created:** 2026-12-07 | **Evidence base:** measured 2026-12-07 on `main` @ `1276762c` —
 > `panel/js/app.js` 11 148 lines, `panel/css/admin.css` 10 473 lines,
 > `tests/baselines/code-length.txt` 43 open entries

@@ -1,6 +1,6 @@
 # QUALITY-12: Decide the same-field concurrency semantic
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 In progress (branch `fix/quality-12-same-field-concurrency`, PR → `main`)
+> **Priority:** 🟡 P2 | **Status:** ✅ Merged (PR #84)
 > **Created:** 2026-12-07 | **Evidence base:** `tests/core/ConcurrentSaveTest.php` (C55) —
 > two writers of one content file must not undo each other; the current save merges only the
 > fields the call changed onto the state on disk

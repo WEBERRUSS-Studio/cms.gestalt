@@ -1,6 +1,6 @@
 # QUALITY-06: One CI source — pin `.gitea` and `.github` against drift
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 In progress (branch `chore/quality-06-ci-single-source`, PR → `main`)
+> **Priority:** 🟠 P1 | **Status:** ✅ Merged (PR #81)
 > **Created:** 2026-12-07 | **Evidence base:** measured 2026-12-07 on `main` @ `1276762c` —
 > `.gitea/workflows/ci.yml` 149 lines, `.github/workflows/ci.yml` 173 lines, contents differ
 > **Source:** second architecture pass, 2026-12-07
