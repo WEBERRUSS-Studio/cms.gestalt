@@ -38,3 +38,30 @@ violate it.
   assessment (R4) and is not re-opened here.
 - Do not set the budget at today's `core/` size without deciding whether the 19 671 lines
   are the intended shape; that would ratify the status quo by accident.
+
+
+## Resolution (2026-12-09)
+
+**Chosen: option (a) — re-word, no budget.** The maintainer decided this on
+2026-12-09 when the row was reached; recorded as Decision
+[0042](../../decisions/0042-core-is-decoupled-not-sized.md).
+
+- [x] 1. Decided: the property is **decoupling**, not size. "Lean core" is
+      "Decoupled core" in `project.md` and `README.md`, and the sentence names
+      its gate (`tests/core/CoreBoundaryTest.php`).
+- [ ] 2. Not applicable — no budget was chosen.
+- [x] 3. The concept text now claims only what the tests hold. The two size
+      sentences that stay ("Purpose-Built for Lean Projects", "small to
+      mid-sized") are about the customer's site and are already pinned by
+      `ScaleTripwireTest`.
+- [x] 4. Recorded as Decision 0042, with the rejected budget options and their
+      cost.
+
+The row's own Definition of Done — "`project.md` no longer says `lean` without a
+definition" — is met, and pinned by `tests/core/CoreSelfDescriptionTest.php`
+(5 tests; red-first measured as 2 failures against the old wording, four
+mutations measured red).
+
+The number stays where it was measured: **19 671 lines in 60 files** at
+`main` @ `1276762c` (2026-12-07). A shrinking budget, if it is ever wanted,
+arrives as this decision's successor and re-measures first.
