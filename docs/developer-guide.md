@@ -120,10 +120,19 @@ matter when writing one:
 | Panel JS | `npx jest --ci` | panel logic in isolation |
 | Panel E2E | `npx playwright test --config tests/e2e/playwright.config.js` | real browser against a `php -S` instance of **this** tree (port 8123); asserts zero console errors |
 | Public paths | `bin/check-public-paths.sh <base-url>` (development repository) | the running server refuses protected paths |
+| Dependency audit | `bin/security-audit.sh` (development repository) | no high/critical advisory in `composer.lock` or `package-lock.json` |
 | HTTP smoke | `curl -sf "$DEV_URL/index.php"`, `…/panel/` | no 500 |
 
 CI (`.gitea/workflows/ci.yml`) runs `php -l`, PHPUnit, PHPUnit Coverage (PHP 8.4),
 Jest and the E2E job on every PR.
+
+The dependency audit is deliberately **not** a fifth CI job: both advisory
+sources are network fetches and this forge's runner has no reliable egress
+(task row QUALITY-22 — eight job logs die fetching `actions/checkout`), so a CI
+audit step would be a no-op nobody notices. It runs where there is a route —
+before every release, or cron'd on such a host — and
+`tests/core/SecurityAuditGateTest.php` audits the real lockfiles from inside the
+PHPUnit job as soon as one exists (skipped, with the reason, when not).
 
 Two verification habits the project paid for:
 
