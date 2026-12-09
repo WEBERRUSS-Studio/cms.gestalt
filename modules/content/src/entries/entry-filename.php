@@ -179,12 +179,20 @@ final class EntryFilename
     /**
      * The secondary scan of availableLocales(), extracted because the moved body
      * with it measured 59 lines (over the 50-line rule; the baseline may only
-     * shrink, so the body is split instead of listed). Behaviour identical:
-     * same walk, same literal search, same default-locale fallback.
+     * shrink, so the body is split instead of listed).
      *
-     * The search string is "source_id: {$id}" — a shape the CMS itself never
-     * writes (cloneToLocale() stores a BLOCK, the hash line stores JSON; row
-     * QUALITY-26 records that finding). Pinned as-is by EntryFilenameTest.
+     * A file references the stable id when its BLOCK fields carry
+     * source_id = the id — checked with parseBlockFields(), the reader
+     * Entry::load itself uses, so the reference grammar lives in one place
+     * (QUALITY-25 unified the writers, QUALITY-26 the reference check). The
+     * scan used to search for the literal "source_id: {$id}" — a shape no CMS
+     * writer ever produced, which is why the orphaned-translation protection
+     * its comment promised never worked (row QUALITY-26). The literal shape
+     * is deliberately NOT answered to any more: one grammar, no string luck.
+     * The JSON hash line ("source_id":"{id}") is not scanned either —
+     * cloneToLocale() always writes the block, so a reference file always
+     * carries it; a second shape here would be a second grammar for a case
+     * that does not occur on the path.
      *
      * @param string $directory The collection directory.
      * @param mixed  $stableId  The ___id value to look for.
@@ -199,7 +207,8 @@ final class EntryFilename
 
             $filePath = $directory . '/' . $file;
             $content = @file_get_contents($filePath);
-            if ($content && str_contains($content, "source_id: {$stableId}")) {
+            $fields = $content ? parseBlockFields($content) : [];
+            if (($fields['source_id'] ?? null) === (string) $stableId) {
                 $parsedFile = self::parse($file);
                 if ($parsedFile['locale']) {
                     $locales[] = $parsedFile['locale'];
