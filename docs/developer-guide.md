@@ -79,12 +79,28 @@ matter when writing one:
 
 - **Install path is a ZIP upload** in the panel (or a manual copy into
   `extensions/`). Discovery is local only.
+- **Upload means execution**: installing an extension runs its PHP with the
+  CMS process's privileges — the extension's capabilities are the installing
+  admin's, and there is no sandbox between the upload and the filesystem. The
+  only real control is the package's origin, which is exactly why discovery is
+  local-only and there is no marketplace (Decisions
+  [0006](../.agents/decisions/0006-no-plugin-marketplace.md) and
+  [0031](../.agents/decisions/0031-name-the-layers-core-modules-extensions.md)).
+  The panel names this at the moment of the act, in the upload confirmation.
 - **Deactivated means inert**: no hooks, no routes, no output.
 - A shipped extension that writes a file (settings, cache) carries its own
   `.htaccess`, because the deny set belongs to the product, not to the host
   (`HtaccessSyntaxTest` pins what those guard sets must contain).
 - Zero template code in consuming projects: an extension that needs project
   markup to work has the wrong split (see `.agents/skills/gestalt-extension/SKILL.md`).
+- **One package is privileged in effect, and that is stated, not configured:**
+  `password` gates the whole frontend before routing; its failure modes are
+  "the site is open" or "the owner is locked out". Its four contract properties
+  are pinned as a set (`PasswordGatePrivilegeContractTest`); the lockout
+  recovery path is `/panel/` — panel and API never load the gate, so the owner
+  can always switch it off. No `privileged` manifest marker: nothing enforces
+  one (installed code runs with the admin's capabilities — Decision 0010), and
+  a key nobody reads is decoration (Decision 0039, ARCH-04).
 
 ## Conventions that bite
 

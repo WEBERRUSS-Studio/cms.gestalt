@@ -227,6 +227,46 @@ class ManifestValidatorKindTest extends TestCase
         $this->assertStringContainsString('extension.json', $joined);
     }
 
+    // Decision 0037 / ARCH-07: hooks moved from "refused for modules" to
+    // "shared field, same strictness both kinds".
+
+    public function testModuleManifestCarriesItsOwnHooksSinceDecision0037(): void
+    {
+        $manifest = self::moduleManifest();
+        $manifest['hooks'] = ['content.markdown' => 'hooks/markdown.php'];
+
+        $result = ManifestValidator::validateModuleManifest($manifest);
+
+        $this->assertTrue($result['valid'], implode('|', $result['errors']));
+        $this->assertStringNotContainsString('extension.json', implode('|', $result['errors']));
+    }
+
+    public function testModuleHooksFieldKeepsTheExtensionStrictness(): void
+    {
+        $manifest = self::moduleManifest();
+        $manifest['hooks'] = ['no-dot-name' => '../escape.php'];
+
+        $result = ManifestValidator::validateModuleManifest($manifest);
+
+        $this->assertFalse($result['valid']);
+        $this->assertStringContainsString('no-dot-name', implode('|', $result['errors']));
+    }
+
+    /**
+     * The lifecycle-hook validation used to sit BELOW a `return` in
+     * validateExtensionManifest — dead code since whoever inserted that
+     * return, never executed, never noticed. Pinned now: an empty
+     * activation_hook must be refused, in both directions of the mistake
+     * (refused here; would pass with the dead block restored).
+     */
+    public function testExtensionLifecycleHookNamesAreActuallyValidated(): void
+    {
+        $manifest = self::extensionManifest();
+        $manifest['activation_hook'] = '';
+
+        $this->assertFalse(ManifestValidator::validateExtensionManifest($manifest)['valid']);
+    }
+
     // ========================
     // The module-only fields (PILLAR-02: what a module actually needs)
     // ========================
@@ -295,7 +335,10 @@ class ManifestValidatorKindTest extends TestCase
             'conflicts' => ['conflicts', '*'],
             'multi_user' => ['multi_user', true],
             'allowed_roles' => ['allowed_roles', ['admin']],
-            'hooks' => ['hooks', ['content.markdown' => 'hooks/markdown.php']],
+            // 'hooks' left this list with Decision 0037 (ARCH-07): a module's
+            // own domain-event names are a contribution, not the IoC surface.
+            // The new pair of tests below pins the new side; the loader fields
+            // (activation/deactivation/main…) stay refused.
             'activation_hook' => ['activation_hook', 'hooks/activate.php'],
             'deactivation_hook' => ['deactivation_hook', 'hooks/deactivate.php'],
             'uninstall_hook' => ['uninstall_hook', 'hooks/uninstall.php'],

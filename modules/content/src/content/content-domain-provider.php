@@ -37,4 +37,9 @@ class ContentDomainProvider implements ContentProvider
     {
         return new Page($directory, $slug, null, $locale);
     }
+
+    public function pageDirectories(): array
+    {
+        return Page::contentDirectories();
+    }
 }
