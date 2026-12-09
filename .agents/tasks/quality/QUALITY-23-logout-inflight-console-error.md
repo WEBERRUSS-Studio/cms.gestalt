@@ -1,0 +1,75 @@
+# QUALITY-23: a request still in flight at logout writes a console error
+
+> **Priority:** 🟡 P2 | **Status:** 🔴 Open
+> **Created:** 2026-12-09 | **Evidence base:** CI job log of run 5354 / job 25474 (head
+> `1562920c`, PR #85), mechanism re-read on `main` @ `02a01661`
+> **Related:** [QUALITY-18](QUALITY-18-panel-state-ownership.md) (PR #78 owns the
+> `app.js`/`store.js` churn), [QUALITY-06](QUALITY-06-ci-single-source.md) (one CI truth —
+> the same run's four jobs are what made this visible)
+
+The E2E suite's own rule is that a page must produce **no console errors** — AGENTS.md
+§ Verification treats a console error as "not done", and `tests/e2e/specs/01-auth.spec.js`
+enforces it per test. On 2026-12-09 that guard failed once, on the panel project's logout
+test:
+
+```
+[panel] › tests/e2e/specs/01-auth.spec.js:109:2 › Sign in › logout ends the session, the API answers 401 afterwards
+  Error: unexpected console errors/exceptions:
+    console.error: API Error: Error: Unauthorized
+      at ApiClient.request (panel/js/api.js:208)
+      at async Store.loadLocales (panel/js/store.js:1002)
+      at async initLocaleSwitcher (panel/js/app.js:9881)
+    console.error: Failed to load locales: Error: Unauthorized   (same three frames)
+  Running 137 tests using 1 worker → 1 failed
+```
+
+## What actually happens (read on `main`, not guessed from the log)
+
+1. Boot: `initLocaleSwitcher()` (`panel/js/app.js:9881`) awaits `store.loadLocales()`
+   → `api.getLocales()`.
+2. The user clicks logout while that request is still in flight (or another read is).
+3. `ApiClient.request()` sees `401` on a non-login URL: it routes to
+   `/login?return=…` and `throw new Error("Unauthorized")`.
+4. That throw is caught and **logged as an error twice** — `panel/js/api.js:234`
+   (`console.error("API Error:", error)`) and `panel/js/store.js:1042`
+   (`console.error("Failed to load locales:", err)`).
+
+So the panel writes two red console lines for an outcome it caused itself: an
+**expected** 401 on a request its own boot started. In CI that is a flake (the timing has
+to be unlucky); in a browser it is what a user's devtools shows after every logout with a
+slow boot. The same run's other three jobs were green, and the same tree passed the E2E
+job on eight later heads (runs 5355–5362, 5365 — the stacked queue carried identical
+panel code), which is what makes it a race and not a regression.
+
+## Subtasks
+
+- [ ] 1. Reproduce deterministically in Jest: stub a `GET /api/locales.php` that resolves
+      **after** `logout()` cleared the session, and assert what is written to
+      `console.error`. Jest is the right level — the race is plain JS, no browser needed.
+- [ ] 2. Decide the policy in one sentence, where the code can read it: an expected 401
+      that follows the panel's **own** logout is not an error. (The alternative — keep
+      logging, teach the spec to tolerate it — weakens a guard this repository uses as a
+      done-criterion and is rejected on that ground.)
+- [ ] 3. Implement in `panel/js/api.js` (one seam, no store change needed): a
+      session-ending flag set by logout, checked in the 401 branch and in the catch that
+      logs — suppress the redirect-to-login (the router is already at login) and the
+      error log for that case only. Everything that is not a deliberate logout keeps its
+      current behaviour verbatim.
+- [ ] 4. Keep the Playwright spec untouched, and prove stability: three consecutive green
+      E2E runs on the same head, the guard still refusing any other console error.
+
+## Definition of Done
+
+- [ ] The logout spec cannot be tripped by the panel's own racing request.
+- [ ] A Jest test pins "expected 401 after logout ⇒ no `console.error`" — and fails when
+      the flag is removed (non-vacuity).
+- [ ] The E2E console guard is not weakened: it still refuses every other console error.
+
+## Notes
+
+- Not blocked by PR #78 as scoped: the fix lives in `panel/js/api.js`; only a test that
+  reaches `store.loadLocales` would collide with that branch's `app.js`/`store.js` churn.
+  No visual or copy change, so no design decision is required (gestalt-workflow § Phase 1).
+- Known in kind, already fixed once elsewhere in this board: the PHPUnit "stopwatch" flake
+  (a wall-clock assertion that raced the filesystem) was pinned by mtime instead of time on
+  PR #87. Same lesson: pin the invariant, do not widen the tolerance.

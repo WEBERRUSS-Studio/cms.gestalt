@@ -1,6 +1,6 @@
 # QUALITY-09: A dependency-audit gate in CI
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 In progress (branch `chore/quality-09-sca-gate`, PR → `main`;
+> **Priority:** 🟠 P1 | **Status:** ✅ Merged (PR #93)
 > closes with the merge — the "in CI" part is bounded by QUALITY-22, recorded below)
 > **Created:** 2026-12-07 | **Evidence base:** measured 2026-12-07 on `main` @ `1276762c` —
 > no `composer audit` or `npm audit` job in either workflow; `composer.json` requires only

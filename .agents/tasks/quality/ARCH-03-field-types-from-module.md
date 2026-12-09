@@ -1,6 +1,6 @@
 # ARCH-03: Register the bundled field types from the content module
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 In progress (branch `refactor/arch-03-field-types-from-module`, PR → `main`)
+> **Priority:** 🟠 P1 | **Status:** ✅ Merged (PR #86)
 > **Created:** 2026-12-08 | **Evidence base:** measured 2026-12-08 on `main` @ `d17aaa00`
 > **Source:** `.agents/notes/architecture-iteration-plan.md` § 4, Iteration 1; Decision 0031 § 3
 > **Related:** [QUALITY-08](QUALITY-08-large-class-splits.md) (the content classes it touches)

@@ -1,6 +1,6 @@
 # QUALITY-21: The published mirror's refusal is asserted against the wrong file
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 In progress (branch `fix/quality-21-mirror-detached`, PR → `main`; closes with the merge — placement (a) chosen by the maintainer 2026-12-09, recorded as Decision 0041)
+> **Priority:** 🟠 P1 | **Status:** ✅ Merged — head already an ancestor of `main` (PR #94 closed as contained)
 > **Created:** 2026-12-08 | **Evidence base:** measured 2026-12-08 on `main` @ `c123b305`, live Apache at the app route
 > **Source:** verification of PR #67 after merge · related memory: `.agents/memory/generated-mirror-is-a-served-second-copy.md`
 
