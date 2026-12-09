@@ -213,34 +213,20 @@ class Router
             }
         }
 
-        // Fall back to page routing
+        // Fall back to page routing. The directory listing comes from the
+        // provider (ARCH-02): the content store's layout — and the listing's
+        // cache key and TTL — belong to the module that owns the store; the
+        // router only matches 'NN.slug' names against the request.
         $locale = Locale::current();
-        $contentCacheKey = 'content_directories';
-        $cachedPages = Cache::instance()->get($contentCacheKey);
-        if ($cachedPages === null || !is_array($cachedPages)) {
-            // cache miss or corrupted/legacy data (e.g., JSON string instead of array) - rebuild
-            $pages = [];
-            $contentDir = CONTENT_DIR;
-            if (is_dir($contentDir)) {
-                foreach (scandir($contentDir) as $dirName) {
-                    if ($dirName[0] !== '.' && is_dir($contentDir . '/' . $dirName)) {
-                        $pages[] = $dirName;
-                    }
-                }
-            }
-            Cache::instance()->set($contentCacheKey, $pages, 3600); // cache for 1 hour
-        } else {
-            $pages = $cachedPages;
-        }
+        $pageDirs = $this->contentProvider()?->pageDirectories() ?? [];
 
         $pageDir = null;
         $pageSlug = $slug;
 
         if ($slug === '') {
             // Homepage: first directory in content/
-            foreach ($pages as $dirName) {
-                $dirPath = CONTENT_DIR . '/' . $dirName;
-                $parts = explode('.', $dirName, 2);
+            foreach ($pageDirs as $dirPath) {
+                $parts = explode('.', basename($dirPath), 2);
                 if (isset($parts[1]) && $this->contentProvider()?->hasContentFile($dirPath)) {
                     $pageDir  = $dirPath;
                     $pageSlug = $parts[1];
@@ -249,9 +235,8 @@ class Router
             }
         } else {
             // Match slug against 'NN.slug' directory names
-            foreach ($pages as $dirName) {
-                $dirPath = CONTENT_DIR . '/' . $dirName;
-                $parts = explode('.', $dirName, 2);
+            foreach ($pageDirs as $dirPath) {
+                $parts = explode('.', basename($dirPath), 2);
                 if (isset($parts[1]) && $parts[1] === $slug && $this->contentProvider()?->hasContentFile($dirPath)) {
                     $pageDir = $dirPath;
                     break;

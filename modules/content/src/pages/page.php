@@ -348,6 +348,62 @@ class Page implements ProviderPage
     }
 
     /**
+     * The page directories of the content store, absolute, stable order
+     * (scandir's sort — "NN.slug" prefixes make that order the page order),
+     * cached one hour under this module's own key (ARCH-02).
+     *
+     * This listing moved out of `core/router.php` because the directory
+     * layout is content-domain knowledge: Core asks `pageDirectories()`, it
+     * no longer scans CONTENT_DIR or names the cache key —
+     * `CoreBoundaryTest` rule 2c refuses the key in Core from now on.
+     *
+     * @return list<string>
+     */
+    public static function contentDirectories(): array
+    {
+        $cacheKey = 'content_directories';
+        $cached = Cache::instance()->get($cacheKey);
+        if (is_array($cached) && self::areAbsolutePaths($cached)) {
+            return $cached;
+        }
+
+        // Cache miss or corrupted/legacy data (e.g., a JSON string from an
+        // old writer) — rebuild. Semantics kept identical to the Core-era
+        // scan this replaces: same scandir order, same 1-hour TTL.
+        $pages = [];
+        $contentDir = CONTENT_DIR;
+        if (is_dir($contentDir)) {
+            foreach (scandir($contentDir) as $dirName) {
+                if ($dirName[0] !== '.' && is_dir($contentDir . '/' . $dirName)) {
+                    $pages[] = $contentDir . '/' . $dirName;
+                }
+            }
+        }
+        Cache::instance()->set($cacheKey, $pages, 3600);
+
+        return $pages;
+    }
+
+    /**
+     * The key outlives its own format change: entries written before this
+     * move hold bare directory NAMES, the reader expects absolute paths, and
+     * a one-hour TTL must not spend itself 404-ing pages. A cached list that
+     * is not a list of absolute paths rebuilds.
+     *
+     * @param array<array-key, mixed> $list
+     */
+    private static function areAbsolutePaths(array $list): bool
+    {
+        foreach ($list as $entry) {
+            if (!is_string($entry) || $entry === '' || $entry[0] !== '/') {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * Extract the URL slug from a directory name, e.g. '01.home' → 'home'.
      */
     protected function extractSlug(string $dirname): string
