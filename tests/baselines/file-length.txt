@@ -33,7 +33,10 @@
 # it off. A feature that MOVES code out of a listed file may not add to it:
 # the number changes and the test says so.
 
-core/extensions/extension-manager.php 1346
+# 2026-12-09 re-measured on this branch's tree: PR #91 (QUALITY-08 splits 1+2)
+# paid the manager down by moving the backup ops and the state-file IO out of it,
+# and the ratchet is what noticed - the number tracks reality, it is not a wish.
+core/extensions/extension-manager.php 1156
 core/extensions/extension.php 701
 core/extensions/manifest-validator.php 618
 core/files/file-service.php 689
