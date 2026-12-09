@@ -285,7 +285,6 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
         window.cms_permissions       = <?= json_encode(Auth::getPermissions($userRole)) ?>;
     </script>
     <script nonce="<?= $nonce ?>" src="assets/lucide.min.js?v=<?= filemtime(__DIR__ . '/assets/lucide.min.js') ?>"></script>
-    <script nonce="<?= $nonce ?>" src="js/marked.min.js?v=<?= filemtime(__DIR__ . '/js/marked.min.js') ?>"></script>
     <?php foreach (['csrf', 'api', 'i18n', 'store', 'router', 'icons', 'theme', 'app'] as $js): ?>
     <script nonce="<?= $nonce ?>" src="js/<?= $js ?>.js?v=<?= filemtime(__DIR__ . '/js/' . $js . '.js') ?>"></script>
     <?php endforeach; ?>
