@@ -1,6 +1,6 @@
 # QUALITY-23: a request still in flight at logout writes a console error
 
-> **Priority:** 🟡 P2 | **Status:** 🔴 Open
+> **Priority:** 🟡 P2 | **Status:** 🔄 In review — fix implemented, the E2E stability proof still open
 > **Created:** 2026-12-09 | **Evidence base:** CI job log of run 5354 / job 25474 (head
 > `1562920c`, PR #85), mechanism re-read on `main` @ `02a01661`
 > **Related:** [QUALITY-18](QUALITY-18-panel-state-ownership.md) (PR #78 owns the
@@ -43,20 +43,34 @@ panel code), which is what makes it a race and not a regression.
 
 ## Subtasks
 
-- [ ] 1. Reproduce deterministically in Jest: stub a `GET /api/locales.php` that resolves
+- [x] 1. Reproduce deterministically in Jest: stub a `GET /api/locales.php` that resolves
       **after** `logout()` cleared the session, and assert what is written to
       `console.error`. Jest is the right level — the race is plain JS, no browser needed.
-- [ ] 2. Decide the policy in one sentence, where the code can read it: an expected 401
+      — `tests/panelLogoutInFlight401.test.js`, three tests; red-first measured (the quiet
+      case failed against the old client, the other two passed, i.e. the baseline behaviour
+      was already correct and stayed correct).
+- [x] 2. Decide the policy in one sentence, where the code can read it: an expected 401
       that follows the panel's **own** logout is not an error. (The alternative — keep
       logging, teach the spec to tolerate it — weakens a guard this repository uses as a
-      done-criterion and is rejected on that ground.)
-- [ ] 3. Implement in `panel/js/api.js` (one seam, no store change needed): a
+      done-criterion and is rejected on that ground.) — the sentence is the docblock of
+      `ApiClient.beginSessionEnd()`; the caller receives the server's own
+      `{success: false, …}` body instead of a thrown error, which is what every caller
+      already knows how to read, so no caller had to change.
+- [x] 3. Implement in `panel/js/api.js` (one seam, no store change needed): a
       session-ending flag set by logout, checked in the 401 branch and in the catch that
       logs — suppress the redirect-to-login (the router is already at login) and the
       error log for that case only. Everything that is not a deliberate logout keeps its
-      current behaviour verbatim.
+      current behaviour verbatim. — 31 added lines in `api.js`, zero elsewhere: the flag is
+      set in `logout()` before the request, and the 401 branch returns the body instead of
+      throwing, so the callers' catches (and their `console.error`) are never entered. No
+      `store.js`/`app.js` touch, so no collision with PR #78's churn.
 - [ ] 4. Keep the Playwright spec untouched, and prove stability: three consecutive green
       E2E runs on the same head, the guard still refusing any other console error.
+      — Untouched, yes (the diff is `api.js` + the new Jest file + records). The stability
+      count is the one thing this row will not claim before it is measured: CI answers once
+      per head, and a flake's absence across one run is not evidence. Proof route after the
+      merge: three consecutive `E2E (panel, Playwright)` jobs green on `main`, the logout
+      spec included.
 
 ## Definition of Done
 
@@ -73,3 +87,22 @@ panel code), which is what makes it a race and not a regression.
 - Known in kind, already fixed once elsewhere in this board: the PHPUnit "stopwatch" flake
   (a wall-clock assertion that raced the filesystem) was pinned by mtime instead of time on
   PR #87. Same lesson: pin the invariant, do not widen the tolerance.
+
+## Implementation (2026-12-09, in review)
+
+`panel/js/api.js` only, 31 added lines: `sessionEnding` on the client, set by
+`logout()` **before** the request (the window must cover the reads that were
+already in flight), and one early `return data` in the 401 branch — the server's
+own `{success: false, message: "Authentication required."}` body, which every
+caller already handles. No throw means no `console.error` in `api.js` **or** in
+the caller's catch, and no second login redirect competing with the logout.
+
+Proof measured, not assumed:
+
+| check | result |
+| --- | --- |
+| red-first | the quiet case fails against the old client; the other two tests pass — the untouched baseline was correct before and is correct after |
+| mutation: the `return data` removed | quiet-case test red |
+| mutation: the mute made static/shared across clients | the two behaviour-preservation tests red — the leak is caught |
+| mutation: the mute widened to every 401 | the same two tests red — over-broad muting is caught |
+| local suite | Jest `41 suites / 504 tests passed`; PHPUnit `OK` (no PHP touched) |
