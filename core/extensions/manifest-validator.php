@@ -224,55 +224,7 @@ class ManifestValidator
             }
         }
 
-        // --- hooks (optional, object with event => file path) ---
-        if (isset($manifest['hooks'])) {
-            if (!is_array($manifest['hooks'])) {
-                $errors[] = 'Field "hooks" must be an object with event names as keys and file paths as values.';
-            } else {
-                foreach ($manifest['hooks'] as $eventName => $hookFile) {
-                    // Validate event name format (domain.action pattern)
-                    if (!is_string($eventName) || trim($eventName) === '') {
-                        $errors[] = 'Field "hooks" contains an invalid event name: "' . $eventName . '".';
-                        continue;
-                    }
-
-                    // Event name must match domain.action pattern (e.g., entry.beforeSave)
-                    // Allow alphanumeric, hyphens, and dots (for nested events like blueprint.field-type.register)
-                    if (!preg_match('/^[a-z0-9]+(-[a-z0-9]+)*\.[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*(\.[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*)*$/', trim($eventName))) {
-                        // Simpler check: must contain exactly one dot, no spaces, valid chars
-                        if (!preg_match('/^[a-z0-9.\-]+\.[a-zA-Z0-9.\-]+$/', trim($eventName))) {
-                            $errors[] = 'Field "hooks" contains an invalid event name format: "' . $eventName . '". Expected format: domain.action (e.g., entry.beforeSave).';
-                            continue;
-                        }
-                    }
-
-                    // Validate hook file path
-                    if (!is_string($hookFile) || trim($hookFile) === '') {
-                        $errors[] = 'Field "hooks" has an empty or invalid file path for event "' . $eventName . '".';
-                        continue;
-                    }
-
-                    $trimmedHookFile = trim($hookFile);
-
-                    // Check for directory traversal
-                    if (strpos($trimmedHookFile, '..') !== false) {
-                        $errors[] = 'Field "hooks" contains a path with directory traversal for event "' . $eventName . '": "' . $hookFile . '".';
-                        continue;
-                    }
-
-                    // Validate file path format
-                    if (!preg_match('/^[a-zA-Z0-9_.\/-]*\.php$/', $trimmedHookFile)) {
-                        $errors[] = 'Field "hooks" contains an invalid file path for event "' . $eventName . '": "' . $hookFile . '". Must end with .php.';
-                        continue;
-                    }
-                }
-            }
-        }
-
-        return [
-            'valid' => empty($errors),
-            'errors' => $errors,
-        ];
+        $errors = array_merge($errors, self::validateHooksField($manifest));
 
         // --- lifecycle hook names (optional, non-empty strings) ---
         foreach (['activation_hook', 'deactivation_hook', 'uninstall_hook'] as $field) {
@@ -291,12 +243,78 @@ class ManifestValidator
     }
 
     /**
+     * "hooks" (optional, both manifest kinds since Decision 0037): an object
+     * of event name => hook file. One implementation for both kinds (0031 § 4
+     * — one validator, both manifest kinds): an event name must carry the
+     * domain.action shape, a hook file must be a package-relative .php path
+     * with no traversal. The declaring package's own names then count as
+     * registered for the CoreBoundaryTest hook rule — the HookNames
+     * constants stay the Core seam for events Core itself fires.
+     *
+     * @param array<string, mixed> $manifest The parsed JSON data to validate.
+     * @return array<int, string> Validation errors.
+     */
+    private static function validateHooksField(array $manifest): array
+    {
+        if (!isset($manifest['hooks'])) {
+            return [];
+        }
+
+        if (!is_array($manifest['hooks'])) {
+            return ['Field "hooks" must be an object with event names as keys and file paths as values.'];
+        }
+
+        $errors = [];
+        foreach ($manifest['hooks'] as $eventName => $hookFile) {
+            // Validate event name format (domain.action pattern)
+            if (!is_string($eventName) || trim($eventName) === '') {
+                $errors[] = 'Field "hooks" contains an invalid event name: "' . $eventName . '".';
+                continue;
+            }
+
+            // Event name must match domain.action pattern (e.g., entry.beforeSave)
+            // Allow alphanumeric, hyphens, and dots (for nested events like blueprint.field-type.register)
+            if (!preg_match('/^[a-z0-9]+(-[a-z0-9]+)*\.[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*(\.[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*)*$/', trim($eventName))) {
+                // Simpler check: must contain exactly one dot, no spaces, valid chars
+                if (!preg_match('/^[a-z0-9.\-]+\.[a-zA-Z0-9.\-]+$/', trim($eventName))) {
+                    $errors[] = 'Field "hooks" contains an invalid event name format: "' . $eventName . '". Expected format: domain.action (e.g., entry.beforeSave).';
+                    continue;
+                }
+            }
+
+            // Validate hook file path
+            if (!is_string($hookFile) || trim($hookFile) === '') {
+                $errors[] = 'Field "hooks" has an empty or invalid file path for event "' . $eventName . '".';
+                continue;
+            }
+
+            $trimmedHookFile = trim($hookFile);
+
+            // Check for directory traversal
+            if (strpos($trimmedHookFile, '..') !== false) {
+                $errors[] = 'Field "hooks" contains a path with directory traversal for event "' . $eventName . '": "' . $hookFile . '".';
+                continue;
+            }
+
+            // Validate file path format
+            if (!preg_match('/^[a-zA-Z0-9_.\/-]*\.php$/', $trimmedHookFile)) {
+                $errors[] = 'Field "hooks" contains an invalid file path for event "' . $eventName . '": "' . $hookFile . '". Must end with .php.';
+                continue;
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
      * Validate a module manifest (module.json) — decision 0031 §4.
      *
      * A module is a domain, not an IoC package: it carries the shared base
-     * fields and nothing else. Extension-specific fields are refused, not
-     * ignored — and no module references another module (decision 0031 §2),
-     * so "dependencies" has no meaning here either.
+     * fields, its collections, its provider — and, since Decision 0037, its
+     * own `hooks` declarations (the same shape and strictness as the
+     * extension key, one shared validator). The other extension-specific
+     * fields stay refused, not ignored — and no module references another
+     * module (decision 0031 §2), so "dependencies" has no meaning here either.
      *
      * @param array<string, mixed> $manifest The parsed JSON data to validate.
      * @return array{valid: bool, errors: array<int, string>} Validation result.
@@ -306,9 +324,13 @@ class ManifestValidator
         $errors = self::validateBaseFields($manifest);
         $errors = array_merge($errors, self::validateCollectionsField($manifest));
         $errors = array_merge($errors, self::validateContentProviderField($manifest));
+        $errors = array_merge($errors, self::validateHooksField($manifest));
 
         // --- the IoC surface belongs to extension.json ---
-        foreach (['main', 'dependencies', 'conflicts', 'multi_user', 'allowed_roles', 'hooks', 'activation_hook', 'deactivation_hook', 'uninstall_hook'] as $field) {
+        // "hooks" left this list with Decision 0037: declaring one's own
+        // domain-event names is a module contribution, the loader machinery
+        // (main/activation) is not.
+        foreach (['main', 'dependencies', 'conflicts', 'multi_user', 'allowed_roles', 'activation_hook', 'deactivation_hook', 'uninstall_hook'] as $field) {
             if (array_key_exists($field, $manifest)) {
                 $errors[] = 'Field "' . $field . '" belongs to extension.json — module manifests do not carry it.';
             }
