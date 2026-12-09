@@ -1,0 +1,60 @@
+# File-length baseline — the ratchet for the rule stated in AGENTS.md:
+# "Max 600 lines per file". The ceiling is READ from AGENTS.md by
+# tests/core/FileCohesionRuleTest.php, so the document and the gate cannot
+# drift; this file carries only the debt.
+#
+# What the metric is, stated so the number is not arguable: total PHYSICAL
+# lines of the tracked file, blank lines and comments included, for first-party
+# PHP, JS and CSS under core/, modules/, extensions/, api/, panel/, site/ AND
+# the top-level sources the checkout carries (index.php, router*.php,
+# style.css). Vendored minified assets (*.min.*) are excluded — nobody splits
+# an upstream artifact (panel/assets/lucide.min.js), and counting it would hand
+# this suite an upstream release note.
+#
+# One line per file above the ceiling when the ratchet was made mechanical on
+# 2026-12-08:  <path> <measured lines>
+#
+# Why 600: measured on main the day the row landed, 229 first-party source
+# files exist and 18 of them exceed 600; every larger single file the quality
+# pass names (app.js 11 155, admin.css 10 473, style.css 4 189, store.js 1 296,
+# and the QUALITY-08 class-split list) is in this list, and the healthy
+# majority stays legal untouched. The ceiling is deliberately NOT set at
+# today's app.js size — that would ratify the monolith (the row's own note).
+#
+# Enforced by tests/core/FileCohesionRuleTest.php:
+#   - a file over the ceiling that is NOT listed here fails the suite;
+#   - a listed file that is gone, has come down to the ceiling, or whose number
+#     no longer matches the measurement also fails, naming the line to fix —
+#     this list may only ever shrink, and its numbers track reality.
+#
+# Listing an entry is not approval of its size. Work the list down one file at
+# a time (QUALITY-05 splits the CSS, QUALITY-08 and the panel route waves
+# split the JS), and delete or correct the line in the same change that pays
+# it off. A feature that MOVES code out of a listed file may not add to it:
+# the number changes and the test says so.
+
+# 2026-12-09 re-measured on this branch's tree: PR #91 (QUALITY-08 splits 1+2)
+# paid the manager down by moving the backup ops and the state-file IO out of it,
+# and the ratchet is what noticed - the number tracks reality, it is not a wish.
+core/extensions/extension-manager.php 1156
+core/extensions/extension.php 701
+core/extensions/manifest-validator.php 618
+core/files/file-service.php 689
+core/helpers.php 754
+core/security/auth.php 1288
+core/update/updater.php 1158
+extensions/password/lib/gate.php 948
+# 2026-12-09 +3 lines: ARCH-03 armed the bundled field types at Blueprint
+# (FieldTypes::register() is called from the blueprint path), which is the only
+# growth this file allowed on this branch. blueprint.php stays a QUALITY-08 split
+# candidate - the number records reality, it does not excuse the size.
+modules/content/src/entries/blueprint.php 1324
+modules/content/src/entries/collection.php 830
+modules/content/src/entries/entry.php 1239
+modules/content/src/entries/search.php 607
+panel/css/admin.css 10473
+panel/js/api.js 737
+panel/js/app.js 11155
+panel/js/components/entryEditor.js 964
+panel/js/store.js 1296
+style.css 4189
