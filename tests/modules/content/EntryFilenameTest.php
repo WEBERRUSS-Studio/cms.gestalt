@@ -195,28 +195,38 @@ final class EntryFilenameTest extends TestCase
 
     public function testAvailableLocalesFindsOrphanedTranslationsByStableId(): void
     {
-        // Pinned AS-IS, and this is a finding, not a typo (row QUALITY-26): the
-        // secondary scan searches for the literal string "source_id: {id}" —
-        // but the CMS never writes that shape. cloneToLocale() stores the field
-        // as a BLOCK ("=== source_id\n{id}"), and the i18n hash line stores it
-        // as JSON ("source_id":"{id}"). Measured across the tree: no writer
-        // produces "source_id: " anywhere (grep), and the shipped
-        // content/01.home/index.de.md contains neither shape. So the scan only
-        // reacts to content that happens to carry the literal string — the test
-        // pins exactly that, so the move cannot be accused of changing it.
+        // QUALITY-26 FLIPPED this test: the secondary scan used to search for
+        // the literal "source_id: {id}" — a shape no CMS writer ever produces
+        // (cloneToLocale writes the BLOCK, the hash line writes JSON). It now
+        // parses the block grammar through parseBlockFields() — the reader
+        // Entry::load itself uses — and compares source_id: one grammar, no
+        // string luck. The hand-written literal file below is the measured
+        // casualty of that choice: a file only a human wrote that way is no
+        // longer a reference. The decision is stated where the scan lives.
+        //
+        // Red-first against the pre-fix scan: it found the literal file and
+        // missed the block file, so the set was ['en'] (the literal file's
+        // locale), not ['de'].
         file_put_contents(
             $this->testDir . '/renamed-away.de.md',
-            "=== title\nOld name\n\n<!-- history: source_id: abc-123 -->\n"
+            "=== title\nOld name\n\n=== source_id\nabc-123\n"
         );
-        file_put_contents($this->testDir . '/block-style.de.md', "=== source_id\nabc-123\n=== title\nBlock style\n\n");
+        file_put_contents(
+            $this->testDir . '/legacy-literal.en.md',
+            "=== title\nHand-written\n\n<!-- history: source_id: abc-123 -->\n"
+        );
         file_put_contents($this->testDir . '/unrelated.md', "=== title\nNo id here\n\n");
 
         // The secondary scan only runs when the entry has a stable id.
         $withId = EntryFilename::availableLocales($this->testDir, 'new-slug.md', 'abc-123');
-        $this->assertContains('de', $withId, 'the literal-string shape is what the scan answers to');
+        $this->assertSame(
+            ['de'],
+            $withId,
+            'the BLOCK shape — what cloneToLocale writes — is the reference; the literal shape alone is not'
+        );
 
         $withoutId = EntryFilename::availableLocales($this->testDir, 'new-slug.md', null);
-        $this->assertNotContains('de', $withoutId);
+        $this->assertSame([], $withoutId, 'no stable id, no secondary scan');
     }
 
     public function testAvailableLocalesOnAMissingDirectoryIsEmpty(): void
