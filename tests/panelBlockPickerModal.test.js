@@ -1,16 +1,15 @@
 const fs = require('fs');
 const path = require('path');
 
-const source = fs.readFileSync(
-  path.join(__dirname, '..', 'panel', 'js', 'app.js'),
-  'utf8',
-);
-
 // The picker handler plus the helper functions it builds its DOM with.
+// QUALITY-05 wave 3: the block editor subsystem moved to blockEditor.js —
+// the net reads the module, not app.js (the row's DoD).
 function blockPickerSource() {
+  const source = fs.readFileSync(
+    path.join(__dirname, '..', 'panel', 'js', 'blockEditor.js'),
+    'utf8',
+  );
   const start = source.indexOf('function _blockSvgIcon(');
-  // QUALITY-05 wave 1: the boundary moved off the global namespace —
-  // `const addBlockAt = ` + registerAction, not `window.addBlockAt = `.
   const end = source.indexOf('const addBlockAt =', start);
   if (start < 0 || end < 0) throw new Error('Block picker handlers not found');
   return source.slice(start, end);
