@@ -10,15 +10,20 @@
     </testsuites>
     <!-- Coverage scope: applied whenever a coverage flag is passed on the CLI
          (see tests/README.md for the exact command). Requires pcov or xdebug.
-         CI generates the report in a dedicated job. -->
+         CI generates the report in a dedicated job.
+
+         The scope is the three shipped layers — core/, modules/, extensions/ —
+         because since Decision 0031 the domain lives in modules/ and a
+         core/-only number is the foundation's coverage, not the product's
+         (ARCH-10). api/ is deliberately outside PHPUnit's scope: its endpoint
+         files are transport, their wire behaviour pinned by the Playwright
+         suite (tests/e2e) and their gate shape by ApiGateCoverageTest
+         (PILLAR-07 classification). Pinned by tests/core/CoverageScopeTest.php. -->
     <source>
         <include>
             <directory suffix=".php">core</directory>
+            <directory suffix=".php">modules</directory>
+            <directory suffix=".php">extensions</directory>
         </include>
-        <exclude>
-            <directory suffix=".php">core/extensions</directory>
-            <file>core/helpers.php</file>
-            <file>core/autoloader.php</file>
-        </exclude>
     </source>
 </phpunit>
