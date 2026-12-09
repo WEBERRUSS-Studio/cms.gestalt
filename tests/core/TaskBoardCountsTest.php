@@ -18,11 +18,16 @@ use PHPUnit\Framework\TestCase;
  * (a row is a `| [ID](file.md)` line, its status is the third cell) and refuses any
  * index that disagrees with its own table. The rule is deliberately small: it does not
  * judge what a row's status SHOULD be, only that a stated count matches the rows that
- * exist, that one id has one row, and that a row links to a file that is there.
+ * exist, that one id has one row, that a row links to a file that is there, and that a
+ * row is still a row — it ends with "|" and carries the header's cell count.
  *
  * The duplicate rule is the cheapest line here and the one that pays: PR #97's cleanup
  * measured **14 ids carrying 29 rows** (one id carried three), produced by resolving
  * shared-file conflicts keep-both across the queue.
+ *
+ * The shape rule is the second cheapest, measured the same day: three status flips
+ * appended their note AFTER the closing pipe, and every count gate above read straight
+ * through the stray text — the notes were outside the table nobody was counting.
  */
 final class TaskBoardCountsTest extends TestCase
 {
@@ -218,5 +223,80 @@ final class TaskBoardCountsTest extends TestCase
             "the top-level index restates each board's row count; a stale number there is\n"
                 . "the number most people read first. Recompute it when a row is added or removed."
         );
+    }
+
+    public function testEveryBoardRowIsWellFormedMarkdown(): void
+    {
+        $problems = [];
+        foreach (self::boardIndexes() as $index) {
+            $lines = explode("\n", (string) file_get_contents($index));
+            $board = basename(dirname($index));
+
+            // The table's shape is whatever its header row says: the line above
+            // the separator.
+            $headerCells = null;
+            foreach ($lines as $n => $line) {
+                if ($n > 0 && preg_match('/^\|[\s\-|]+\|$/', rtrim($line)) === 1) {
+                    $headerCells = self::cellCount($lines[$n - 1]);
+                    break;
+                }
+            }
+            if ($headerCells === null) {
+                continue;
+            }
+
+            foreach ($lines as $line) {
+                if (!str_starts_with($line, '| [')) {
+                    continue;
+                }
+                $trimmed = rtrim($line);
+
+                // Measured 2026-12-09: three status flips appended their note
+                // AFTER the closing pipe, leaving the note outside the table —
+                // the row rendered as a short cell plus stray text, and no gate
+                // looked at the shape. A row must end with "|" …
+                if (!str_ends_with($trimmed, '|')) {
+                    $problems[] = sprintf(
+                        '%s: a row does not end with "|" — its tail is outside the table: %s…',
+                        $board,
+                        substr($trimmed, 0, 72)
+                    );
+                    continue;
+                }
+
+                // …and carry exactly the header's cells. A note appended as an
+                // extra cell is the same defect wearing a pipe.
+                if (self::cellCount($trimmed) !== $headerCells) {
+                    $problems[] = sprintf(
+                        '%s: a row carries %d cells, the table header says %d: %s…',
+                        $board,
+                        self::cellCount($trimmed),
+                        $headerCells,
+                        substr($trimmed, 0, 72)
+                    );
+                }
+            }
+        }
+
+        $this->assertSame(
+            [],
+            $problems,
+            "a board row is a table row: it ends with \"|\" and has the header's cell count.\n"
+                . "Append notes INSIDE the description cell — the three flips of 2026-12-09\n"
+                . "that appended after the pipe left their notes outside the table, and the\n"
+                . "count gates above read straight through it."
+        );
+    }
+
+    /**
+     * Cells of a pipe row, outer pipes removed: `| a | b |` → 2.
+     *
+     * `\|` is an escaped literal pipe INSIDE a cell (measured: the QUALITY-14
+     * row lists `html\ | content\ | body\ | markdown\ | richtext` that way) —
+     * it is not a delimiter and must not split the count.
+     */
+    private static function cellCount(string $line): int
+    {
+        return count(explode('|', str_replace('\|', "\0", trim($line, '|'))));
     }
 }
