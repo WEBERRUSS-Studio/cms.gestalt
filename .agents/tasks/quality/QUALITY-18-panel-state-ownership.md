@@ -167,10 +167,17 @@ reads" in `entryEditor.js`; re-measured it is **3**. The finding stands, the fig
       names migrated (`window.NAME = handler` → `const NAME = handler` +
       `registerAction("NAME", NAME);`, list entries removed — line-neutral), one dead list entry
       dropped (`switchPageLocale` — never assigned, the loop skipped it); the tripwire baseline
-      shrank 203 → 104. **Wave 2 (22 names, recorded):** 17 with bare calls in app.js (the
-      `const` shape resolves them, but each call site needs a top-level/TDZ check) and 5 read
-      back through `window.` from other files (`entryEditor.js:930,942` — a cross-module access
-      design the row owes them); the loop keeps serving those 22 until wave 2 lands.
+      shrank 203 → 104. **Wave 2 landed 2026-12-09** (`refactor/quality-05-waves-2`,
+      stacked on wave 1): all 22 migrated — the 15 bare-call names via the const
+      shape (TDZ checked per call site: every call sits in a function body), the
+      2 aliases (`window.X = X` → `registerAction`, the hoisted declaration
+      stays the handler), the 3 in-app readers' sites became bare calls,
+      `switchEntryLocale`'s "reader" was a comment (updated), and
+      `openRevisionHistory`'s entryEditor registration was redundant (stale
+      comment — the name IS in the list; app.js registers it at its definition
+      site). **The auto-register loop + list go** — the registry is populated by
+      registerAction at the definition sites alone; the baseline stands at 82
+      (203 at this subtask's start).
 - [x] 5. **Tripwire so the seam does not regrow**: a Jest or PHPUnit source-scan test that
       fails on a **new** `window.<name> =` in `panel/js` outside an explicit baseline that only
       shrinks — the `CodeLengthRuleTest` shape, applied to the global namespace. — landed:

@@ -76,3 +76,80 @@ built from this worktree), `node --check` clean, the ratchet baselines correct.
 **The DoD (<10 000 lines) is untouched by this wave** — it is line-neutral; the
 megazone cuts (subtasks 1–3: churn re-measurement, characterization nets, one
 zone per PR) remain the path to it.
+
+## Progress (2026-12-09, wave 2 — the loop wave completes)
+
+Wave 1's 22 remaining names migrated (branch `refactor/quality-05-waves-2`,
+stacked on wave 1):
+
+- **15 bare-call names** (`closeModal`, `cancelRename`, `addField`, …): the
+  wave-1 const shape. TDZ checked per call site before the migration: every
+  bare call sits in a function body (2+ tabs — invoked after top-level
+  execution); the two 1-tab sites belong to the aliases below.
+- **2 alias names** (`filterExtensionCards`, `filterTranslationMatrix`):
+  `window.NAME = NAME;` became `registerAction("NAME", NAME);` — the existing
+  function declaration stays the handler (hoisted, TDZ-immune; the bare calls
+  were always resolving to it, the alias only fed the loop).
+- **5 window-reader names**: `closeCreateTokenModal`, `navigateLightbox`,
+  `showTokenResultModal` read back inside app.js — the read sites became bare
+  calls. `switchEntryLocale`'s only "reader" was a COMMENT (entryEditor.js's
+  tx-prefix explanation) — updated. `openRevisionHistory`: entryEditor.js
+  registered `window.openRevisionHistory` because a stale comment claimed the
+  name was "not in app.js's whitelist" — it IS in the list, and app.js now
+  registers it at its definition site; the redundant registration went.
+- **The auto-register loop + list go**: the list emptied, the block was
+  removed — the actionRegistry is populated by `registerAction` at the
+  definition sites alone. All 121 names + wizardBack are off `window.`; the
+  tripwire baseline stands at **82** (203 at wave 1's start).
+
+**Verification**: Jest 522/522, PHPUnit 2208/6750/0 (baselines corrected:
+app.js 11 156, entryEditor.js 968), E2E 136/2, `node --check` clean, worktree
+route 200.
+
+**The DoD (<10 000 lines) still waits on the megazone cuts** (subtasks 1–3):
+app.js stands at 11 156 — the waves removed globals, not mass.
+
+## Progress (2026-12-09, subtask 1 — the churn re-measurement)
+
+Measured on the current file (11 156 lines, waves 1+2 landed) — hunks mapped
+onto today's regions via `git log -L <start>,<end>:panel/js/app.js`, two
+windows: since 2026-10-01 (recent) and full history.
+
+| Zone (today's lines) | lines | hunks recent | hunks full |
+| --- | --- | --- | --- |
+| Dashboard + cards + file usage (344–1135) | 792 | **14** | **65** |
+| Block Editor subsystem (1587–3476) | **1890** | 11 | 51 |
+| Blueprint Form Generation (5498–5921) | 424 | 8 | 58 |
+| Extensions/settings/password (10798–11026) | 229 | 7 | — |
+| Revision History (8053–8472) | 420 | 6 | — |
+| Globals area (1136–1584) | 449 | 5 | 20 |
+| Bulk Entries + Collection Wizard (4428–4961) | 534 | 5 | — |
+| Blueprint Editor Functions (6418–7485) | 1068 | 4 | 36 |
+| Client-Side Validation (7488–8052) | 565 | 4 | — |
+
+**Wave 3 pick: the Block Editor subsystem (1587–3476, 1 890 lines).** The
+reasoning, in order:
+
+1. **It is the row's named megazone** ("block/structure editing subsystem") —
+   the dashboard zone leads the churn table but is not one, and its mass stays
+   in app.js by design: `routes/dashboard.js`'s seam note records that
+   `renderDashboard` stays because the refresh path calls it too.
+2. **It is the only zone that carries the DoD alone**: 1 890 lines > the
+   ~1 156 the DoD needs (11 156 → ~9 266 < 10 000). No other single zone
+   reaches it; the blueprint form generation (424) and the dashboard zone
+   (792) do not.
+3. **Its churn is the highest among the named megazones** in the recent
+   window (11) and third in full history (51) — the zone changes, so a cut
+   pays for itself.
+4. **The seam is usable — measured**: the zone references only the shared
+   utilities (`escapeHtml` 118, `i18n.t` 106, `icon` 43), `store` (a module),
+   `api` (a module, 1 call) and `toast` (3) — **no editor-state coupling**:
+   the zone drives the contentEditable DOM and its own local state. That is
+   the `collectionsRouteCtx()` shape (app.js:688) — injected, not global.
+
+Runner-up recorded: the dashboard zone (highest churn in both windows) — a
+candidate for a later wave IF its refresh-path seam is redesigned; not wave 3.
+
+Next (subtasks 2–3): the characterization net for the block editor zone
+(reads the module, not app.js — the `panelCollectionsRoutes.test.js` pattern),
+then the cut, one zone per PR.

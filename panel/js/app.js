@@ -2738,7 +2738,7 @@ ${renderPageDeleteTranslationButton(page)}
 	/**
 	 * Switch entry to a different locale.
 	 */
-	window.switchEntryLocale = async (collectionName, entryId, targetLocale) => {
+	const switchEntryLocale = async (collectionName, entryId, targetLocale) => {
 		showLoading();
 		try {
 			await store.setLocale(targetLocale);
@@ -2749,6 +2749,7 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("switchEntryLocale", switchEntryLocale);
 
 	/**
 	 * Create a translation for an entry from the editor.
@@ -2945,7 +2946,7 @@ ${renderPageDeleteTranslationButton(page)}
 	};
 	registerAction("showBlockPickerAt", showBlockPickerAt);
 
-	window.closeBlockPicker = () => {
+	const closeBlockPicker = () => {
 		document.getElementById("block-picker-modal")?.remove();
 		store.set("blockPickerTarget", null, { silent: true });
 		const escHandler = store.get("blockPickerEscHandler");
@@ -2957,6 +2958,7 @@ ${renderPageDeleteTranslationButton(page)}
 		if (opener?.isConnected) opener.focus();
 		store.set("blockPickerOpener", null, { silent: true });
 	};
+	registerAction("closeBlockPicker", closeBlockPicker);
 
 	const addBlockAt = (key, type, insertIndex) => {
 		closeBlockPicker();
@@ -3645,7 +3647,7 @@ ${renderPageDeleteTranslationButton(page)}
 	};
 	registerAction("showCreatePageModal", showCreatePageModal);
 
-	window.closeModal = () => {
+	const closeModal = () => {
 		// Injected modals live only in the DOM and are dropped on close; the two
 		// dialogs in index.php (#confirm-dialog, #prompt-dialog) are persistent
 		// and hide themselves via .is-hidden, so they must survive this.
@@ -3656,6 +3658,7 @@ ${renderPageDeleteTranslationButton(page)}
 			.querySelectorAll(".modal-overlay:not(#confirm-dialog):not(#prompt-dialog)")
 			.forEach((modal) => modal.remove());
 	};
+	registerAction("closeModal", closeModal);
 
 	const createPage = async () => {
 		const slug = document.getElementById("new-page-slug").value.trim();
@@ -3958,9 +3961,10 @@ ${renderPageDeleteTranslationButton(page)}
 	};
 	registerAction("showCreateFolderModal", showCreateFolderModal);
 
-	window.closeCreateFolderModal = () => {
+	const closeCreateFolderModal = () => {
 		document.getElementById("create-folder-modal")?.remove();
 	};
+	registerAction("closeCreateFolderModal", closeCreateFolderModal);
 
 	const createFolder = async () => {
 		const nameInput = document.getElementById("new-folder-name");
@@ -4114,7 +4118,7 @@ ${renderPageDeleteTranslationButton(page)}
 	};
 	registerAction("startRename", startRename);
 
-	window.confirmRename = async (originalName, _placeholder) => {
+	const confirmRename = async (originalName, _placeholder) => {
 		const input = document.getElementById(
 			`rename-input-${escapeHtml(originalName)}`,
 		);
@@ -4147,10 +4151,12 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("confirmRename", confirmRename);
 
-	window.cancelRename = (_filename) => {
+	const cancelRename = (_filename) => {
 		router.navigate(filesRoutePath(store.get("currentSubdir")));
 	};
+	registerAction("cancelRename", cancelRename);
 
 	// ── Folder Operations ──────────────────────────────────────
 
@@ -4203,7 +4209,7 @@ ${renderPageDeleteTranslationButton(page)}
 		}
 	};
 
-	window.confirmFolderRename = async (folderPath) => {
+	const confirmFolderRename = async (folderPath) => {
 		const input = document.getElementById("folder-rename-input");
 		if (!input) return;
 
@@ -4234,6 +4240,7 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("confirmFolderRename", confirmFolderRename);
 
 	const deleteFolder = async (folderPath) => {
 		const folderName = folderPath.includes("/")
@@ -4947,9 +4954,10 @@ ${renderPageDeleteTranslationButton(page)}
 		}
 	}
 
-	window.closeCollectionWizard = () => {
+	const closeCollectionWizard = () => {
 		document.getElementById("create-collection-modal")?.remove();
 	};
+	registerAction("closeCollectionWizard", closeCollectionWizard);
 
 	// ── Site Settings ────────────────────────────────────────
 
@@ -5112,9 +5120,10 @@ ${renderPageDeleteTranslationButton(page)}
 	};
 	registerAction("showCreateUserModal", showCreateUserModal);
 
-	window.closeCreateUserModal = () => {
+	const closeCreateUserModal = () => {
 		document.getElementById("create-user-modal")?.remove();
 	};
+	registerAction("closeCreateUserModal", closeCreateUserModal);
 
 	const createUser = async () => {
 		const username = document.getElementById("new-user-username").value.trim();
@@ -5187,9 +5196,10 @@ ${renderPageDeleteTranslationButton(page)}
 	};
 	registerAction("showEditUserModal", showEditUserModal);
 
-	window.closeEditUserModal = () => {
+	const closeEditUserModal = () => {
 		document.getElementById("edit-user-modal")?.remove();
 	};
+	registerAction("closeEditUserModal", closeEditUserModal);
 
 	const updateUser = async (username) => {
 		const newPassword = document.getElementById("edit-user-password").value;
@@ -5341,9 +5351,10 @@ ${renderPageDeleteTranslationButton(page)}
 	};
 	registerAction("showCreateTokenModal", showCreateTokenModal);
 
-	window.closeCreateTokenModal = () => {
+	const closeCreateTokenModal = () => {
 		document.getElementById("create-token-modal")?.remove();
 	};
+	registerAction("closeCreateTokenModal", closeCreateTokenModal);
 
 	const createApiToken = async () => {
 		const name = document.getElementById("token-name")?.value?.trim();
@@ -5372,8 +5383,8 @@ ${renderPageDeleteTranslationButton(page)}
 				expires_at: expiresAt,
 			});
 
-			window.closeCreateTokenModal();
-			window.showTokenResultModal(token);
+			closeCreateTokenModal();
+			showTokenResultModal(token);
 			await store.loadApiTokens();
 			window.renderTokenTable();
 			showToast(i18n.t("toast.api_token_created"), "success");
@@ -5383,7 +5394,7 @@ ${renderPageDeleteTranslationButton(page)}
 	};
 	registerAction("createApiToken", createApiToken);
 
-	window.showTokenResultModal = (token, titleKey = "token.result_title") => {
+	const showTokenResultModal = (token, titleKey = "token.result_title") => {
 		const existing = document.getElementById("token-result-modal");
 		if (existing) existing.remove();
 
@@ -5415,6 +5426,7 @@ ${renderPageDeleteTranslationButton(page)}
 			</div>`,
 		);
 	};
+	registerAction("showTokenResultModal", showTokenResultModal);
 
 	const closeTokenResultModal = () => {
 		document.getElementById("token-result-modal")?.remove();
@@ -5441,7 +5453,7 @@ ${renderPageDeleteTranslationButton(page)}
 		if (!confirmed) return;
 		try {
 			const token = await store.rotateApiToken(tokenId);
-			window.showTokenResultModal(token, "token.rotated_title");
+			showTokenResultModal(token, "token.rotated_title");
 			await store.loadApiTokens();
 			window.renderTokenTable();
 			showToast(i18n.t("toast.api_token_rotated"), "success");
@@ -6085,7 +6097,7 @@ ${renderPageDeleteTranslationButton(page)}
 					: i18n.t("translation.filter_count_found", { count: visible });
 		}
 	}
-	window.filterTranslationMatrix = filterTranslationMatrix;
+	registerAction("filterTranslationMatrix", filterTranslationMatrix);
 
 	// ── Page Translation Overview Renderer ────────────────────
 
@@ -6938,7 +6950,7 @@ ${renderPageDeleteTranslationButton(page)}
 	/**
 	 * Add a new field to the blueprint.
 	 */
-	window.addField = (type) => {
+	const addField = (type) => {
 		closeModal();
 
 		// Generate unique field name
@@ -6989,6 +7001,7 @@ ${renderPageDeleteTranslationButton(page)}
 		if (sidebarH4)
 			sidebarH4.textContent = i18n.t("blueprint.fields_heading", { count: blueprintState.fields.length });
 	};
+	registerAction("addField", addField);
 
 	/**
 	 * Update a field after editing in the config panel.
@@ -8039,7 +8052,7 @@ ${renderPageDeleteTranslationButton(page)}
 
 	// ── Revision History ──────────────────────────────────────
 
-	window.openRevisionHistory = async (collectionName, entryId) => {
+	const openRevisionHistory = async (collectionName, entryId) => {
 		showLoading();
 		try {
 			const revisions = await store.loadRevisions(collectionName, entryId);
@@ -8095,10 +8108,12 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("openRevisionHistory", openRevisionHistory);
 
-	window.closeRevisionHistory = () => {
+	const closeRevisionHistory = () => {
 		document.getElementById("revision-history-modal")?.remove();
 	};
+	registerAction("closeRevisionHistory", closeRevisionHistory);
 
 	/**
 	 * Open revision history for a page.
@@ -8399,9 +8414,10 @@ ${renderPageDeleteTranslationButton(page)}
 		body.innerHTML = await renderFilePickerBody();
 	};
 
-	window.closeFilePicker = () => {
+	const closeFilePicker = () => {
 		document.getElementById("file-picker-modal")?.remove();
 	};
+	registerAction("closeFilePicker", closeFilePicker);
 
 	const selectFileForField = (url, filename) => {
 		// Block image picker takes priority
@@ -8596,7 +8612,7 @@ ${renderPageDeleteTranslationButton(page)}
 	};
 	registerAction("openPageBlueprintEditor", openPageBlueprintEditor);
 
-	window.closePageBlueprintEditor = async () => {
+	const closePageBlueprintEditor = async () => {
 		// Guard unattended escape (X / Esc): confirm before discarding changes.
 		// dispatchAction passes the clicked element as first arg; ignore it.
 		if (pbIsDirty()) {
@@ -8609,6 +8625,7 @@ ${renderPageDeleteTranslationButton(page)}
 		document.getElementById("page-blueprint-modal")?.remove();
 		_pageBpState = null;
 	};
+	registerAction("closePageBlueprintEditor", closePageBlueprintEditor);
 
 	const pbAddField = () => {
 		if (!_pageBpState) return;
@@ -9397,9 +9414,10 @@ ${renderPageDeleteTranslationButton(page)}
 	};
 	registerAction("showCollectionSettings", showCollectionSettings);
 
-	window.closeCollectionSettings = () => {
+	const closeCollectionSettings = () => {
 		document.getElementById("collection-settings-modal")?.remove();
 	};
+	registerAction("closeCollectionSettings", closeCollectionSettings);
 
 	const saveCollectionSettings = async (name) => {
 		const titleEl = document.getElementById("settings-col-title");
@@ -9493,12 +9511,13 @@ ${renderPageDeleteTranslationButton(page)}
 	};
 	registerAction("openImageLightbox", openImageLightbox);
 
-	window.navigateLightbox = (direction) => {
+	const navigateLightbox = (direction) => {
 		if (lightboxImages.length === 0) return;
 		const next =
 			(lightboxIndex + direction + lightboxImages.length) % lightboxImages.length;
 		renderLightboxContent(next);
 	};
+	registerAction("navigateLightbox", navigateLightbox);
 
 	const closeLightbox = () => {
 		document.getElementById("image-lightbox")?.remove();
@@ -9681,10 +9700,11 @@ ${renderPageDeleteTranslationButton(page)}
 		activatePresetModalA11y();
 	}
 
-	window.closePresetModal = () => {
+	const closePresetModal = () => {
 		deactivatePresetModalA11y();
 		document.getElementById("preset-modal")?.remove();
 	};
+	registerAction("closePresetModal", closePresetModal);
 
 	// E5: minimale Barrierefreiheit fuer den Preset-Picker — Fokus in der
 	// Box halten (Tab-Ring), Scroll am Body sperren, Fokus beim Schliessen
@@ -9863,7 +9883,7 @@ ${renderPageDeleteTranslationButton(page)}
 			action: "Navigate lightbox images",
 			handler: (e) => {
 				if (document.getElementById("image-lightbox")) {
-					window.navigateLightbox(e.key === "ArrowLeft" ? -1 : 1);
+					navigateLightbox(e.key === "ArrowLeft" ? -1 : 1);
 				}
 			},
 		},
@@ -9955,7 +9975,7 @@ ${renderPageDeleteTranslationButton(page)}
 			document.getElementById("image-lightbox")
 		) {
 			e.preventDefault();
-			window.navigateLightbox(e.key === "ArrowLeft" ? -1 : 1);
+			navigateLightbox(e.key === "ArrowLeft" ? -1 : 1);
 		}
 		// Ctrl+Z (only when not in input)
 		else if (
@@ -10863,7 +10883,7 @@ ${renderPageDeleteTranslationButton(page)}
 		const empty = document.getElementById("extension-filter-empty");
 		if (empty) empty.hidden = visible > 0;
 	}
-	window.filterExtensionCards = filterExtensionCards;
+	registerAction("filterExtensionCards", filterExtensionCards);
 
 	// A extension that saved its settings in place tells the panel to refresh
 	// the embedded fragment (current values, status boxes, masked inputs).
@@ -11067,38 +11087,6 @@ ${renderPageDeleteTranslationButton(page)}
 		// so that i18n.t() calls in route handlers have translations available.
 	};
 
-	// Auto-register all window functions as dispatchable actions.
-	// This populates the actionRegistry so data-action attributes work.
-	// Only whitelisted actions (not starting with "manual:") are registered.
-	const registeredActions = [
-		"addField",
-		"cancelRename",
-		"closeBlockPicker",
-		"closeCollectionSettings",
-		"closeCollectionWizard",
-		"closeCreateFolderModal",
-		"closeCreateTokenModal",
-		"closeCreateUserModal",
-		"closeEditUserModal",
-		"closeFilePicker",
-		"closeModal",
-		"closePageBlueprintEditor",
-		"closePresetModal",
-		"closeRevisionHistory",
-		"confirmFolderRename",
-		"confirmRename",
-		"filterExtensionCards",
-		"filterTranslationMatrix",
-		"navigateLightbox",
-		"openRevisionHistory",
-		"showTokenResultModal",
-		"switchEntryLocale",
-	];
-	for (const name of registeredActions) {
-		if (typeof window[name] === "function") {
-			actionRegistry.set(name, window[name]);
-		}
-	}
 
 	// Adapters for data-action-change / data-action-input (see the form-event
 	// delegation near the top): the control element arrives as the trailing
