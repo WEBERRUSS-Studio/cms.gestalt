@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace gestalt\tests\modules\content;
 
+use gestalt\Application;
 use gestalt\Entry;
 use gestalt\EntryFilename;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 
 /**
  * QUALITY-08 split 4 — the entry filename grammar, characterised BEFORE it moves.
@@ -27,18 +29,55 @@ final class EntryFilenameTest extends TestCase
 {
     private string $testDir;
 
+    /** @var array<string,mixed> the app config as it was before the pin */
+    private array $savedConfig = [];
+
     protected function setUp(): void
     {
         $this->testDir = sys_get_temp_dir() . '/gestalt-entry-filename-' . uniqid();
         mkdir($this->testDir, 0777, true);
+
+        // The grammar reads the CONFIGURED locales from the app config:
+        // parse() recognises a locale suffix only against
+        // locale.available_locales, and scanByStableId() inherits that through
+        // parse(). site/config.php is gitignored, so CI has none and the
+        // ambient config says ['en'] — measured: this file's three
+        // config-dependent tests passed locally and failed on CI (run 5415).
+        // The locale world is pinned HERE, per test, and restored after:
+        // the file owns its config instead of inheriting one.
+        //
+        // The seam is ClientIpTest's, inlined on purpose: a shared
+        // tests/Support class cannot autoload from a worktree whose vendor is
+        // the main checkout's (PSR-4 $baseDir resolves through the symlink;
+        // measured 2026-12-09), and composer cannot be re-dumped from here
+        // without overwriting the shared autoloader.
+        $this->savedConfig = $this->readAppConfig();
+        $this->writeAppConfig(array_merge($this->savedConfig, [
+            'locale' => ['available_locales' => ['en', 'de'], 'default_locale' => 'en'],
+        ]));
     }
 
     protected function tearDown(): void
     {
+        $this->writeAppConfig($this->savedConfig);
         foreach (glob($this->testDir . '/*') ?: [] as $file) {
             @unlink($file);
         }
         @rmdir($this->testDir);
+    }
+
+    /** Application caches the config in a property — read it, ClientIpTest-style. */
+    private function readAppConfig(): array
+    {
+        $property = new ReflectionProperty(Application::class, 'config');
+        return (array) $property->getValue(Application::instance());
+    }
+
+    /** @param array<string,mixed> $config */
+    private function writeAppConfig(array $config): void
+    {
+        $property = new ReflectionProperty(Application::class, 'config');
+        $property->setValue(Application::instance(), $config);
     }
 
     // ========================
@@ -60,7 +99,8 @@ final class EntryFilenameTest extends TestCase
 
     public function testParseRecognisesAConfiguredLocaleSuffix(): void
     {
-        // The test site configures en + de (site/config.php).
+        // setUp pins the configured locales to en + de — the test's own world,
+        // not the environment's config, which does not exist on CI.
         $this->assertSame(
             ['date' => '2024-07-05', 'slug' => 'my-entry', 'locale' => 'de'],
             EntryFilename::parse('2024-07-05.my-entry.de.md')
