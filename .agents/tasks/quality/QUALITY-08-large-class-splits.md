@@ -1,6 +1,6 @@
 # QUALITY-08: Split the five largest classes along their existing seams
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 Partial — splits 1+2 landed (PR #91), the rest open
+> **Priority:** 🟠 P1 | **Status:** 🟡 Partial — splits 1+2 landed (PR #91), split 3 (`blueprint`) landed 2026-12-09; `entry`, `updater` and the event-wiring cut of `extension-manager` are open
 > **Created:** 2026-12-07 | **Evidence base:** measured 2026-12-07 on `main` @ `1276762c` —
 > `core/extensions/extension-manager.php` 1 346, `modules/content/src/entries/blueprint.php`
 > 1 313, `core/security/auth.php` 1 288, `modules/content/src/entries/entry.php` 1 237,
@@ -33,6 +33,17 @@ and records it as deferred; the other four have no such decision, only size.
       API stay as the manager's actual job. Seams for `blueprint`/`entry`/`updater` are
       written down when their split PR starts (the seam analysis must be read against the
       file as it then is — #86 already touches `blueprint`).
+      — `blueprint` seam table measured 2026-12-09 @ `032efe71` (1 324 lines, 39 methods):
+      **(a) the validation rules** — `validate()` plus 13 `validate*` privates, the two
+      `ACCEPT_*` constant maps and `acceptAllows()`; 448 lines that change when a field
+      type gains a constraint, carrying one piece of state (`$fields`) and one caller →
+      **cut, split 3**; **(b) parse/normalize** — `parse()`, `isSimpleFieldsArray()`,
+      `makeFieldDefinition()`, `humanize()` (the format of a blueprint file changes);
+      **(c) the accessor block** — 14 `field*`/`is*`/`options()` readers, one per field
+      property, which change when a property is added; **(d) form schema** (62 lines,
+       baseline-listed) and **`toFileFormat()`**, which change for the panel/file shape.
+      (b)+(c)+(d) stay in `Blueprint` for now: (b) and (c) are one 891-line file that is
+      still over the 600 ceiling, so the next cut of this class is named, not skipped.
 - [ ] 2. **Characterization tests first** where coverage is thin; the suite is the net, but
       a pure move still needs a test that pins the public behaviour before it moves.
       — For splits 1+2 the net was already owned by `ExtensionDeleteTest` (backup tree
@@ -41,6 +52,14 @@ and records it as deferred; the other four have no such decision, only size.
       with the code it guards (`readSettings()` in `extension-state-store.php` now carries
       the C39 pattern, same strictness). New direct seam tests written red-first:
       `ExtensionBackupTest` (5), `ExtensionStateStoreTest` (4).
+      — For split 3 the net is the existing blueprint suite — `BlueprintTest`,
+      `BlueprintAcceptTest`, `BlueprintFieldErrorsTest`, `BlueprintStructureSchemaTest`,
+      `StructureFieldRoundtripTest`, `PageBlueprintRulesTest` — which already drives the
+      public `Blueprint::validate()`, and it ran UNCHANGED (268 tests green in
+      `tests/modules/content`). Measured, not assumed: a stubbed delegator makes 5 of
+      THOSE tests red, so the net really covers the moved code; a reworded rule message
+      does NOT, which is why `BlueprintValidatorTest` (9 tests, written red-first) pins
+      the messages and the `fieldErrors` shape directly.
 - [ ] 3. **One class per PR, pure moves** — no behaviour change, no rename of public
       methods, FQCNs unchanged where they are contract (Decision 0031 § 2). Each split
       shrinks the baseline by the entries it resolves.
@@ -55,6 +74,14 @@ and records it as deferred; the other four have no such decision, only size.
       recorded in the accessor's comment. `activate 99`/`deactivate 52` baseline entries
       unchanged (their bodies only lost one internal line each). Remaining: (c) event wiring
       + the other three classes — row stays open.
+      — **Split 3, 2026-12-09:** one class (`Blueprint`), one cut. The move is verified
+       verbatim, not claimed: `git show origin/main:...blueprint.php`, the same marker pair,
+       448 lines moved → **0 diff lines**. Public contract untouched, `validate()` is a
+      three-line delegator, `validateEntryData()` keeps its conditional-field filter and
+      calls it. `code-length.txt`: `acceptAllows 54` follows the body to the new path (the
+      stale-entry direction of the ratchet forces the swap, so an unnoticed duplicate or a
+      lost entry both go red). `file-length.txt`: `blueprint.php` 1 324 → 891; the new file
+      is 479 lines, under the ceiling, so it is not listed.
 - [ ] 4. **`auth.php` follows 0031 § 3**: if the user domain is split into `modules/users/`,
       that is its own decision record plus a PR — not a drive-by in this row.
 
@@ -72,3 +99,41 @@ and records it as deferred; the other four have no such decision, only size.
   a mechanical 600/600 cut creates two classes that still need each other.
 - `updater.php` is the highest-risk path (network + filesystem + code replacement); its
   split should be the last, after the behaviour is pinned by the existing update tests.
+
+## Progress (2026-12-09, split 3 — `blueprint`)
+
+| number | before | after |
+| --- | --- | --- |
+| `modules/content/src/entries/blueprint.php` | 1 324 lines | **891** |
+| `modules/content/src/entries/blueprint-validator.php` | — | 479 (new, under the 600 ceiling) |
+| moved lines, verified byte-for-byte | — | **448, zero diff** |
+| `code-length.txt` entries resolved | — | 0 moved path-only (`acceptAllows 54`) |
+| PHPUnit | 2 137 tests | **2 146** (+9 direct seam tests), 4 skipped |
+
+Seam chosen by **why it changes**: a rule here changes for constraint reasons,
+`Blueprint`'s parse code for file-format reasons, its accessors for field-property
+reasons. The rule block carried one piece of state (`$fields`) and one caller — the
+shape this row cuts on. Bodies moved verbatim: `protected` stayed `protected`, the
+messages are the existing contract, `ACCEPT_MEDIA_EXTENSIONS` /
+`ACCEPT_SUBTYPE_EXTENSIONS` moved with the only method that reads them.
+
+The characterization net is the existing suite — `BlueprintTest`, `BlueprintAcceptTest`,
+`BlueprintFieldErrorsTest`, `BlueprintStructureSchemaTest`,
+`StructureFieldRoundtripTest`, `PageBlueprintRulesTest` — all **unchanged**, 268 tests
+green in `tests/modules/content`. The new `BlueprintValidatorTest` covers the seam
+directly, and it is not decoration:
+
+| check | result |
+| --- | --- |
+| red-first | written against the pre-split file: the nine tests describe the seam that did not exist yet — they failed on `BlueprintValidator` not being a class, and the delegation test is the one that could not exist before |
+| move is verbatim | 448 moved lines diffed against `git show origin/main:` → 0 diff lines |
+| mutation: `validate()` returns a stub instead of delegating | 6 red — 1 new + 5 from the **untouched** existing suites (the net is real) |
+| mutation: a rule message reworded | the existing suites stay green (measured, and stated because it is uncomfortable: they do not pin that string) — the new seam test goes red. That is the difference between the net and the new tests |
+| mutation: a private copy of `validateEmail()` left in `Blueprint` | `testTheRulesDoNotLiveInTheBlueprintAnymore` red — a delegator that keeps a duplicate is refused |
+| mutation: validator constructed empty | existing `BlueprintAcceptTest` red — the `$fields` handover is guarded |
+
+Writing the test found a behaviour that is **not** this row's business: `date` accepts
+`2024-02-31`, because the calendar half of the rule is `strtotime() === false` and
+`strtotime()` rolls the day over. The split pins that as-is (with a comment naming the
+new row) instead of quietly fixing it — the hole is **QUALITY-24**, with the fix shape
+and the measured table.
