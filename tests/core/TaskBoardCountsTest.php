@@ -25,9 +25,13 @@ use PHPUnit\Framework\TestCase;
  * measured **14 ids carrying 29 rows** (one id carried three), produced by resolving
  * shared-file conflicts keep-both across the queue.
  *
- * The shape rule is the second cheapest, measured the same day: three status flips
- * appended their note AFTER the closing pipe, and every count gate above read straight
- * through the stray text — the notes were outside the table nobody was counting.
+ * The shape rule is the second cheapest, measured the same day: status flips appended
+ * their notes AFTER the closing pipe (five rows carried such a tail across the board's
+ * history), and every count gate above read straight through the stray text — the notes
+ * were outside the table nobody was counting. This change repaired eight malformed rows
+ * in total: five tails (QUALITY-08, QUALITY-23, QUALITY-24, QUALITY-25, ARCH-11), one
+ * missing closing pipe (QUALITY-18), two rows with unescaped pipes in their text
+ * (QUALITY-14, QUALITY-17).
  */
 final class TaskBoardCountsTest extends TestCase
 {
@@ -282,9 +286,9 @@ final class TaskBoardCountsTest extends TestCase
             [],
             $problems,
             "a board row is a table row: it ends with \"|\" and has the header's cell count.\n"
-                . "Append notes INSIDE the description cell — the three flips of 2026-12-09\n"
-                . "that appended after the pipe left their notes outside the table, and the\n"
-                . "count gates above read straight through it."
+                . "Append notes INSIDE the description cell — the flips that appended after\n"
+                . "the pipe left their notes outside the table, and the count gates above read\n"
+                . "straight through it."
         );
     }
 
