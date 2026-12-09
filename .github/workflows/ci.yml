@@ -1,5 +1,10 @@
 name: CI
 
+# This file is the public mirror of .gitea/workflows/ci.yml — the canonical CI
+# definition is edited THERE, never here (QUALITY-06). Every difference between
+# the two files must be a listed host delta in the HOST_DELTA of
+# tests/core/CIWorkflowParityTest; unlisted drift fails the suite.
+
 # What this file proves, and what it does not: it is the public-facing copy of the
 # private forge's pipeline (four jobs, same commands). The forge runs on a self-hosted
 # runner with `vendor/` baked into its image; GitHub-hosted runners install from
