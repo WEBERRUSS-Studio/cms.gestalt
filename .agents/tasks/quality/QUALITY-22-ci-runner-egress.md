@@ -2,7 +2,7 @@
 
 > **Priority:** 🟡 P2 | **Status:** 🟡 Partial — the four gate jobs no longer fetch their tree or
 > their browser from github.com; the release job and the coverage artifact still do, by choice,
-> named in subtask 3
+> named in subtask 3b (release.yml)
 > **Created:** 2026-12-08 | **Evidence base:** the failures measured 2026-12-08 (job logs pulled
 > through the API — 6 at authoring, 8 by the time the row's own Jest job failed the same way);
 > the fix and the runner's actual queue cause measured 2026-12-09 against the live forge, the
@@ -126,7 +126,7 @@ re-derive (the act cache; a cancelled run read by its jobs and not its run statu
 
 - [ ] 2. **Name the failure class where it is seen.** Still open on the reporting side. The
       four gate jobs cannot fail this way any more, so the retry this row first proposed is no
-      longer wanted for them; the remaining egress surface is subtask 3.
+      longer wanted for them; the remaining egress surface is subtask 3b.
 - [x] 3a. **The last remote action in the gate is vendored.** The three options (keep / drop the
       artifact / vendor) went to the owner, and **vendoring** was chosen — recorded as decision
       [0043](../../decisions/0043-third-party-ci-actions-are-vendored-not-fetched.md).
