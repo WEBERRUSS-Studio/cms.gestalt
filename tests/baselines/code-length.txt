@@ -54,10 +54,13 @@ core/security/headers.php::security 54
 core/security/ratelimiter.php::attempt 53
 core/security/sanitizer.php::sanitizeSvg 53
 core/update/artifact-verifier.php::verify 63
-core/update/updater.php::applyUpdate 228
+# 2026-12-09: QUALITY-08 apply-side cut — the three entries follow the bodies
+# to their new home (the stale-entry direction of the ratchet forces the swap;
+# an unnoticed duplicate or a lost entry both go red — split 7's precedent):
+core/update/update-applier.php::applyUpdate 228
 core/update/update-backup.php::createBackup 52
-core/update/updater.php::downloadUpdate 81
-core/update/updater.php::isUserOwnedFile 58
+core/update/update-applier.php::downloadUpdate 81
+core/update/update-applier.php::isUserOwnedFile 58
 core/utils/path-validator.php::validate 91
 modules/content/src/content/content.php::save 59
 # 2026-12-09, QUALITY-08 split 3: same body, new home — the validation rules moved from
