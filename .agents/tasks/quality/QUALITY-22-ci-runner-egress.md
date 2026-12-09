@@ -87,7 +87,9 @@ by hand, rerun by rerun, by whoever happens to be watching.
       and every red rerun pushed the whole board back ~15 min. The runner's compose service now
       sets `GITEA_RUNNER_CAPACITY=3`; the shared entrypoint templates it into `runner.capacity`
       and defaults to 1, so no other project runner changes behavior. Measured after: two job
-      containers up at once. This one lives on the host, outside the repository — recorded here
+      containers up at once. The drain was counted too: the 24
+      active runs standing at 08:20 were completed or cancelled by 08:52 at capacity 3 — the same
+      queue had sat for hours at capacity 1. This one lives on the host, outside the repository — recorded here
       because this row is where the next session will look for the queue story.
 - [x] 1d. **Superseded runs cannot be cancelled — so they must never be created.** Reading the
       queue on 2026-12-09: 24 active runs, **9 of them queued for commit SHAs no pull request
@@ -130,7 +132,13 @@ by hand, rerun by rerun, by whoever happens to be watching.
 ## Definition of Done
 
 - [x] A job log for a passing run contains no github.com clone **for the gated tree**, for the
-      four gate jobs (this PR's own run is the log).
+      four gate jobs. Counted per job from run 5369 (this PR's head, all four jobs `success`,
+      logs pulled through the API): `cloning https://github.com/actions/checkout` appears
+      **0 times in each** of PHPUnit / Coverage / Jest / E2E, the forge-checkout echo appears 4
+      times in each, and the only github.com clone in the whole run is `actions/upload-artifact`
+      in the coverage job — the named residual of subtask 3. E2E prints
+      `chromium present at /opt/ms-playwright/chromium-1243 — baked in the image, no download`
+      and reports **135 passed / 2 skipped (1.1 m)**.
 - [ ] The same for the release job (subtask 3).
 - [ ] Reruns for egress reasons drop to zero over the following week, or the row records the
       measured remaining rate and the reason it is accepted. First data point: run 5364 needed **no**
