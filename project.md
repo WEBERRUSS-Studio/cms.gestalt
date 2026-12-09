@@ -1,10 +1,10 @@
 # cms.gestalt
 
-## Lean core. Agentic extension.
+## Decoupled core. Agentic extension.
 
 **cms.gestalt** is a calculated response to the unnecessary complexity of modern content management. While the industry has trended toward heavy frameworks and massive database dependencies, this system returns to a foundation of simplicity, latency, and systemic clarity.
 
-The vision is straightforward: a stable, lightweight skeleton that handles the essentials of web orchestration. By keeping the core lean, **cms.gestalt** is designed to be shaped and scaled through agentic engineering—allowing the implementation to evolve through precise, AI-assisted extensions that adhere to strictly defined human standards.
+The vision is straightforward: a stable skeleton that handles the essentials of web orchestration and knows nothing about the domains it serves. The core's promise is a boundary, not a size — `tests/core/CoreBoundaryTest.php` refuses a reference from `core/` into a module, and the domains live in modules and extensions. Because the core stays decoupled, **cms.gestalt** is designed to be shaped and scaled through agentic engineering—allowing the implementation to evolve through precise, AI-assisted extensions that adhere to strictly defined human standards.
 
 ## The Philosophy: Architecture of Ownership
 

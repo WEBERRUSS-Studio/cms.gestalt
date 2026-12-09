@@ -1,6 +1,6 @@
 # cms.gestalt
 
-**Lean core. Agentic extension.**
+**Decoupled core. Agentic extension.**
 
 cms.gestalt is a content management system without a database. Content is plain
 Markdown and YAML, the engine is plain PHP, and the path from URL to rendered
@@ -8,10 +8,11 @@ page is short enough to read in one sitting. It is a deliberate answer to the
 complexity of modern content management: fewer moving parts, no framework to
 outlive, no schema to migrate, no abstraction layer between you and your data.
 
-The core stays small on purpose. Everything that grows does so in two layers
-above it — **Modules** and **Extensions** — so the foundation can stay stable
-while the system is extended, by hand or by an agent, against standards the
-repository itself carries.
+The core stays decoupled on purpose — it knows no module, and
+`tests/core/CoreBoundaryTest.php` is what keeps that true. Everything that grows
+does so in two layers above it — **Modules** and **Extensions** — so the
+foundation can stay stable while the system is extended, by hand or by an agent,
+against standards the repository itself carries.
 
 ## What it is for
 
