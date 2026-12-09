@@ -142,6 +142,23 @@ reads" in `entryEditor.js`; re-measured it is **3**. The finding stands, the fig
       on the container plus `data-action` (the attribute set already exists: `data-action`,
       `data-block-id`, `data-collection`, `data-field`, …). The 10 remaining inline handler
       attributes are the last reason a route module must publish a global function.
+      — **Measured 2026-12-09 (picker-slots branch), the residue shrank while the stack ran:**
+      a whole-tree scan (`onclick=/onchange=/onsubmit=/oninput=` in generated markup, panel/ +
+      site/, PHP + JS) finds **zero live inline handler attributes** — the only hits are comments
+      recording replacements ("CSP blocks inline on*…"). Two handler-by-global-name patterns
+      remain, both app.js-internal: `backBtn.onclick = wizardBack` (app.js:4843, the wizard's
+      dynamically inserted back button) and `<form class="globals-form" onsubmit="return false">`
+      (app.js:1203 — which the nonce CSP should block as an inline attribute, making it dead
+      weight rather than live; verify against the served panel before touching it). The route
+      modules publish no globals at all anymore (ctx injection) — the subtask's original target
+      is gone. The remaining cut is the `registeredActions` loop (app.js:11095 reads
+      `window[name]` into the actionRegistry — the measured seam, 121 `action`-reason entries in
+      the baseline): each name migrates to `registerAction()` from module scope, and the baseline
+      shrinks by one line per migration. That wave belongs with QUALITY-05's megazone cuts —
+      the zones own the markup, the delegation wave owns the call path. **Ordering recorded:**
+      subtask 4's two app.js patterns land after the #78/#118/#119 stack merges (app.js conflicts
+      across a deep stack are the maintainer's tax, not a reason to stack further); the loop wave
+      rides with QUALITY-05.
 - [x] 5. **Tripwire so the seam does not regrow**: a Jest or PHPUnit source-scan test that
       fails on a **new** `window.<name> =` in `panel/js` outside an explicit baseline that only
       shrinks — the `CodeLengthRuleTest` shape, applied to the global namespace. — landed:
