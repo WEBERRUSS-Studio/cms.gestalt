@@ -1,6 +1,6 @@
 # QUALITY-25: Two writers for the `=== field` format, and only one of them encodes arrays
 
-> **Priority:** 🟡 P2 | **Status:** 🔴 Open
+> **Priority:** 🟡 P2 | **Status:** 🔄 In review — writer unified, the endpoint proof still open
 > **Created:** 2026-12-09 | **Evidence base:** measured 2026-12-09 on `main` @ `8424fe9a` —
 > `modules/content/src/entries/entry.php:900` + `:768`, `modules/content/src/content/content.php:509`
 > + `:219`, `core/helpers.php` (`parseBlockFields()`); both writers rendered through
@@ -71,31 +71,61 @@ move of one shared thing instead of two similar ones.
 
 ## Subtasks
 
-- [ ] 1. Give the write side what the read side already has: one
+- [x] 1. Give the write side what the read side already has: one
       `renderBlockFields(array $fields): string` next to `parseBlockFields()` in
       `core/helpers.php`, using `Entry::encodeFieldValue()`'s rule (nested → JSON,
       scalars → comma list) — the rule that round-trips is the one to keep.
-- [ ] 2. Make `Entry::renderFields()` and `Content::renderFields()` both call it; the two
+      — added together with `encodeBlockFieldValue()`, the array rule extracted from
+      `Entry` so it can be named once (`core/helpers.php:449-495`). `Entry`'s
+      `encodeFieldValue()` is gone: measured, `renderFields()` was its only caller.
+- [x] 2. Make `Entry::renderFields()` and `Content::renderFields()` both call it; the two
       inline copies go away. Signatures and public behaviour of both classes unchanged.
-- [ ] 3. Resolve `Content::setI18nHashes()`: it is uncalled, so deleting it is the house
+      — `entry.php` 1 239 → 1 216, `content.php` 565 → 550 (the deleted `setI18nHashes`
+      and the docblocks). Byte-equality through both classes is asserted by the test, not
+      by argument.
+- [x] 3. Resolve `Content::setI18nHashes()`: it is uncalled, so deleting it is the house
       answer (Zero-Debt); if it is kept, it must encode like the others. Say which was done,
       with the measured caller count.
-- [ ] 4. Test both classes' output bytes for a scalar array and a nested array (the current
+      — **deleted.** Caller count measured twice (before and after): the definition only, in
+      `modules/`, `core/`, `api/`, `tests/`. The live path is unchanged and unaffected:
+      `content.php:472` and `:247` pass `json_encode(generateI18nHashes())`, and
+      `BlockFieldWriterTest` asserts `generateI18nHashes()` still returns an array.
+- [x] 4. Test both classes' output bytes for a scalar array and a nested array (the current
       suites put no array into `Content` at all, which is exactly why this is invisible in
       CI — say so in the test comment), plus the static tripwire that no `implode(', ')`
       writer remains in either class. Mutation proof: restore `Content`'s inline `implode`
       and the Content-side test must go red.
+      — `tests/modules/content/BlockFieldWriterTest.php` (6 tests). The tripwire got
+      stronger than asked: an `implode(', ')` ban over whole files is too broad
+      (measured: `content.php:536` renders an array value as markdown for OUTPUT, not for
+      the file), so it counts the block builders instead — **every** file under `core/`,
+      `modules/`, `api/` and `site/` that contains `'=== ' .` is collected and must be
+      exactly `['core/helpers.php']`. `Entry::encodeFieldValue` is asserted by
+      `method_exists()`.
 - [ ] 5. Prove it end-to-end where it would actually hurt: one real page save carrying a
       `structure` field through `api/pages/update.php`, bytes on disk asserted to be JSON.
+      — **still open, and the one honest gap in this change.** What is measured today is the
+      writer path (`Content::save()` → `index.md`, asserted by
+      `testAPageSaveStoresNestedFieldDataAsJson`). The endpoint half is a different question:
+      it is the JSON-string transport, and per
+      [`panel-array-fields-travel-as-json`](../../memory/panel-array-fields-travel-as-json.md)
+      that transport is only visible to the E2E suite — a PHPUnit test cannot see it. So it
+      belongs in `tests/e2e/`, as its own case, and not smuggled into a writer PR.
 
 ## Definition of Done
 
-- [ ] One `=== field` writer in the tree, used by both classes, enforced by a test that
+- [x] One `=== field` writer in the tree, used by both classes, enforced by a test that
       reads both files (the pattern `ExtensionTrustStatementTest` and the other static
-      tripwires use).
-- [ ] The array rule pinned through **both** classes, with the mutation proof measured.
-- [ ] `setI18nHashes()` either gone or correct, and the reason recorded.
-- [ ] A page save carrying nested data leaves JSON on disk — measured, not inferred.
+      tripwires use). — enforced tree-wide: measured, the block-builder pattern now exists in
+      exactly one file, `core/helpers.php`.
+- [x] The array rule pinned through **both** classes, with the mutation proof measured. —
+      `testEntryAndContentProduceIdenticalBytes` + `testAPageSaveStoresNestedFieldDataAsJson`;
+      four mutations measured red (see the implementation section below).
+- [x] `setI18nHashes()` either gone or correct, and the reason recorded. — gone, measured
+      zero callers, reason in subtask 3.
+- [x] A page save carrying nested data leaves JSON on disk — measured, not inferred.
+      — at the writer layer (`Content::save()`, the writer `Page::save()` writes through);
+      the endpoint layer is subtask 5 and stays open.
 
 ## Notes
 
@@ -104,3 +134,40 @@ move of one shared thing instead of two similar ones.
   is precisely the kind of debt a ratchet cannot see.
 - `parseBlockFields()` is also the reason a shared writer is cheap: the field-name
   normalisation (`strtolower`) and the block grammar are already settled in one place.
+
+## Implementation (2026-12-09, in review)
+
+`core/helpers.php` gained the writer half of the grammar:
+
+| what | where |
+| --- | --- |
+| `encodeBlockFieldValue(mixed $value): string` — the array rule | `core/helpers.php` next to `parseBlockFields()` |
+| `renderBlockFields(array $fields): string` — the block writer | same file, right after it |
+| `Entry::renderFields()` | `return renderBlockFields($fields);` |
+| `Entry::encodeFieldValue()` | deleted (measured: `renderFields()` was its only caller) |
+| `Content::renderFields()` | `return renderBlockFields($this->fields);` |
+| `Content::setI18nHashes()` | deleted (measured: zero callers) |
+
+Baselines follow the code: `core/helpers.php` 754 → **807** (+53, the shared rule) and
+`entry.php` 1 239 → **1 216** (−23, its own encoder deleted). `content.php` 565 → 550 (the deleted
+`setI18nHashes`) stays under the 600 ceiling, so it is not listed.
+
+Measured, all of it:
+
+| check | result |
+| --- | --- |
+| red-first | 5 of 6 tests failed before the fix (2 undefined-function errors, 3 assertions about bytes) |
+| round trip | `parseBlockFields(renderBlockFields($fields))` returns the flat list and the JSON block |
+| no warning | a nested value through the writer raises **zero** warnings (the old path raised two) |
+| byte equality | `Content::renderFields()` and `Entry::renderFields()` produce identical bytes for the same fields |
+| on disk | `$content->save()` with a nested field leaves `[{"id":"hero"},{"id":"cta"}]` in `index.md`, never `Array, Array` |
+| mutation: `Content`'s inline `implode` restored | **3 red** + 1 warning |
+| mutation: `Entry` keeps a private encoder | 1 red (`method_exists` tripwire) |
+| mutation: a second file builds the block grammar | 1 red (the tree-wide builder count) |
+| mutation: the shared writer drops the JSON branch | **3 red** |
+| local suite | PHPUnit **OK — 2 156 tests, 6 577 assertions, 4 skipped**; Jest 40 suites / 501 tests |
+| HTTP on this branch's own route | `/`, `/about/`, `/news/` → 200; `api/entries`, `api/search`, `api/cache` → 401; **no 500** |
+
+The behaviour change is exactly the case that was broken: scalar arrays render identically to
+before (`['a','b']` → `a, b`), only nested data changes — from `Array, Array` + warnings to
+JSON, which is what `Entry::toArray()` already decodes on read.
