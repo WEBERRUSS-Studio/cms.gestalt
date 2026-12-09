@@ -104,6 +104,26 @@ reads" in `entryEditor.js`; re-measured it is **3**. The finding stands, the fig
       included), worktree route panel/index 200. No changelog entry per slice —
       the row gets one when the seam is gone (slice 1's precedent): the change is
       internal, no user-visible behaviour moves.
+      **Slice 3 (the seven picker slots) — stacked PR on slice 2:** all seven
+      app.js-only slots moved to `Store` state — `blockPickerTarget`,
+      `blockPickerOpener`, `blockPickerEscHandler`, `blockImageTarget`,
+      `fileInputTarget`, `fileInputAccept`, `filePickerDir` — 24 sites, all in
+      `app.js`, no route module involved. The esc handler is defined locally and
+      stored for `closeBlockPicker` to remove; the focus return reads the opener
+      from the store. With this the state half of the Definition of Done is
+      **met and measured**: 0 reads or writes of a `window._*` slot remain in
+      `panel/js` (whole-tree grep; the only surviving spelling is the
+      2026-12-08 audit record, which is a measurement, not code). Three
+      characterizations re-pointed to the new seam: `PanelPickerPathTest` (PHP)
+      pins the guarded directory write in its new form — the assertion's intent
+      (the guarded value, not the raw argument) is unchanged;
+      `45-file-picker.spec.js` reads `window.store.get("filePickerDir")`;
+      `panelBlockPickerModal.test.js` pins the focus-return line. New tripwire
+      `tests/panelPickerState.test.js` — red first (3 of 4), all seven names
+      refused window-qualified and bare. File-length baseline: app.js
+      11 161 → 11 166, store.js 1 320 → 1 334. Verification: Jest 517/517,
+      PHPUnit 2197 / 6714 / 4 skipped, E2E 136 passed / 2 skipped, worktree
+      route panel/index 200.
 - [ ] 3. **Delete the four exports nothing reads** (`addBlock`, `renderIcons`,
       `updateDashboard`, and `insertMarkdown` once its test calls the module directly). No
       alias, no `window.x = store.x` bridge.

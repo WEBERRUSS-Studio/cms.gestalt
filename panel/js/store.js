@@ -43,6 +43,20 @@ class Store {
 			// anywhere in panel/js, comments included — that is the point.)
 			editorDirty: false,
 			saveInProgress: false,
+			// Picker session state (QUALITY-18 slice 3). The seven slots below
+			// were window-scoped underscore globals too — app.js-only UI ephemera
+			// that decide what a picker targets, what it offers, and where it
+			// navigates. The store owns them now; the writes are silent because
+			// no view subscribes. (The old names are deliberately not spelled out
+			// here: the source scan in tests/panelPickerState.test.js refuses
+			// them anywhere in panel/js, comments included — that is the point.)
+			blockPickerTarget: null,
+			blockPickerOpener: null,
+			blockPickerEscHandler: null,
+			blockImageTarget: null,
+			fileInputTarget: null,
+			fileInputAccept: "",
+			filePickerDir: "",
 			currentEntry: null,
 			users: [],
 			// Locale state

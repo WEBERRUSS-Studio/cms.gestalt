@@ -2867,8 +2867,8 @@ ${renderPageDeleteTranslationButton(page)}
 	// is read back out of a data-params JSON string, so it is normalised here.
 	window.showBlockPickerAt = (key, insertIndex) => {
 		const idx = Number.isFinite(Number(insertIndex)) ? Number(insertIndex) : 0;
-		window._blockPickerTarget = { key, insertIndex: idx };
-		window._blockPickerOpener = document.activeElement;
+		store.set("blockPickerTarget", { key, insertIndex: idx }, { silent: true });
+		store.set("blockPickerOpener", document.activeElement, { silent: true });
 		document.getElementById("block-picker-modal")?.remove();
 		const modal = document.createElement("div");
 		modal.id = "block-picker-modal";
@@ -2886,7 +2886,7 @@ ${renderPageDeleteTranslationButton(page)}
 		});
 		// Escape must work no matter where focus sits (the opener button lives
 		// outside the modal), so listen on document, not the modal.
-		window._blockPickerEscHandler = (e) => {
+		const escHandler = (e) => {
 			if (e.key === "Escape") {
 				closeBlockPicker();
 				return;
@@ -2903,7 +2903,8 @@ ${renderPageDeleteTranslationButton(page)}
 				first.focus();
 			}
 		};
-		document.addEventListener("keydown", window._blockPickerEscHandler);
+		store.set("blockPickerEscHandler", escHandler, { silent: true });
+		document.addEventListener("keydown", escHandler);
 		// Same filter UX the blueprint type picker got: eight cards scan fine,
 		// but typing "cal" beats reading them all.
 		const filter = modal.querySelector("#block-picker-search");
@@ -2927,13 +2928,15 @@ ${renderPageDeleteTranslationButton(page)}
 
 	window.closeBlockPicker = () => {
 		document.getElementById("block-picker-modal")?.remove();
-		window._blockPickerTarget = null;
-		if (window._blockPickerEscHandler) {
-			document.removeEventListener("keydown", window._blockPickerEscHandler);
-			window._blockPickerEscHandler = null;
+		store.set("blockPickerTarget", null, { silent: true });
+		const escHandler = store.get("blockPickerEscHandler");
+		if (escHandler) {
+			document.removeEventListener("keydown", escHandler);
+			store.set("blockPickerEscHandler", null, { silent: true });
 		}
-		if (window._blockPickerOpener?.isConnected) window._blockPickerOpener.focus();
-		window._blockPickerOpener = null;
+		const opener = store.get("blockPickerOpener");
+		if (opener?.isConnected) opener.focus();
+		store.set("blockPickerOpener", null, { silent: true });
 	};
 
 	window.addBlockAt = (key, type, insertIndex) => {
@@ -3057,9 +3060,9 @@ ${renderPageDeleteTranslationButton(page)}
 	};
 
 	window.openBlockImagePicker = async (blockId) => {
-		window._blockImageTarget = blockId;
+		store.set("blockImageTarget", blockId, { silent: true });
 		// A block image is an image: the picker must not offer a pdf.
-		window._fileInputAccept = "image/*";
+		store.set("fileInputAccept", "image/*", { silent: true });
 		await openFilePickerModal();
 	};
 
@@ -8150,12 +8153,14 @@ ${renderPageDeleteTranslationButton(page)}
 
 	window.browseFiles = (fieldName) => {
 		// Store the target field so file selection can populate it
-		window._fileInputTarget = fieldName;
+		store.set("fileInputTarget", fieldName, { silent: true });
 		// The picker must offer what saving will accept. The rendered input
 		// carries the field's accept (formSchema emits it), so read it from
 		// there instead of re-deriving it from the type.
 		const input = document.getElementById(`field-${fieldName}`);
-		window._fileInputAccept = (input && input.getAttribute("accept")) || "";
+		store.set("fileInputAccept", (input && input.getAttribute("accept")) || "", {
+			silent: true,
+		});
 		openFilePickerModal();
 	};
 
@@ -8173,7 +8178,7 @@ ${renderPageDeleteTranslationButton(page)}
 	 *    navigable, and the path bar says which directory is listed.
 	 */
 	async function openFilePickerModal() {
-		window._filePickerDir = "";
+		store.set("filePickerDir", "", { silent: true });
 		const body = await renderFilePickerBody();
 
 		contentArea.insertAdjacentHTML(
@@ -8199,11 +8204,11 @@ ${renderPageDeleteTranslationButton(page)}
 	 * rebuilds the modal.
 	 */
 	async function renderFilePickerBody() {
-		const dir = window._filePickerDir || "";
+		const dir = store.get("filePickerDir") || "";
 		await store.loadFiles(dir);
 		const allFiles = store.get("files") || [];
 		const folders = store.get("folders") || [];
-		const accept = window._fileInputAccept || "";
+		const accept = store.get("fileInputAccept") || "";
 		const files = accept ? allFiles.filter((f) => acceptAllows(accept, f.filename)) : allFiles;
 
 		let gridHtml = "";
@@ -8311,7 +8316,7 @@ ${renderPageDeleteTranslationButton(page)}
 			return;
 		}
 
-		window._filePickerDir = candidate;
+		store.set("filePickerDir", candidate, { silent: true });
 		const body = document.getElementById("file-picker-body");
 		if (!body) return;
 
@@ -8324,9 +8329,9 @@ ${renderPageDeleteTranslationButton(page)}
 
 	window.selectFileForField = (url, filename) => {
 		// Block image picker takes priority
-		if (window._blockImageTarget) {
-			const blockId = window._blockImageTarget;
-			window._blockImageTarget = null;
+		const blockId = store.get("blockImageTarget");
+		if (blockId) {
+			store.set("blockImageTarget", null, { silent: true });
 			// Find block in any editor state and re-render with new src
 			for (const [editorKey, state] of Object.entries(_blockEditors)) {
 				const block = state.blocks.find((b) => b.id === blockId);
@@ -8345,7 +8350,7 @@ ${renderPageDeleteTranslationButton(page)}
 			return;
 		}
 
-		const fieldName = window._fileInputTarget;
+		const fieldName = store.get("fileInputTarget");
 		if (!fieldName) {
 			closeFilePicker();
 			return;
