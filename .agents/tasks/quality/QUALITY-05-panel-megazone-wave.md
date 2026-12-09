@@ -28,10 +28,20 @@ carried 818 hunks, the 6817–11795 region 328).
 
 ## Definition of Done
 
-- [ ] `panel/js/app.js` is below 10 000 lines.
-- [ ] Every moved zone has a Jest spec that reads the module, not `app.js`.
-- [ ] Jest and the full Playwright panel suite are green.
-- [ ] QUALITY-02's DoD note points at this row as the wave that closed the target.
+- [x] `panel/js/app.js` is below 10 000 lines. — **Reached by wave 3** (the
+      block editor cut, PR #127): app.js measures **9 790** (from 11 156; the
+      route wave's accepted endpoint was 11 148).
+- [x] Every moved zone has a Jest spec that reads the module, not `app.js`. —
+      wave 3: `panelBlockEditor.test.js` reads `blockEditor.js` (the wiring
+      contract + genBlockId/makeBlock for real); the four pre-existing block
+      specs retargeted to read the module; panelPickerState reads both
+      sources. Waves 1+2: the tripwire (`panelGlobalSeam.test.js`) reads the
+      whole tree against a shrinking baseline.
+- [x] Jest and the full Playwright panel suite are green. — wave 3 head:
+      Jest 531/531 (46 suites), E2E 136/2, PHPUnit 2208/6750/0.
+- [x] QUALITY-02's DoD note points at this row as the wave that closed the
+      target. — set in this wave's docs commit: the note now points at
+      QUALITY-05's megazone waves, wave 3 named as the one that closed <10 000.
 
 ## Notes
 

@@ -1,6 +1,6 @@
 # QUALITY-02: Decompose `panel/js/app.js` into ES modules, route by route
 
-> **Priority:** 🟠 P1 | **Status:** ✅ Done — route wave **merged** (PR #40, main `94e9ddc6`, 2026-12-06: 22/22 registrations in 10 route modules, app.js 11 148 lines, Jest 39 suites / 493 green). The DoD line target (<10 000) was consciously deferred at merge — 11 148 accepted as the wave endpoint, megazone wave 1 is the recorded path to the target (see the DoD note); churn measurement, line target and extraction pattern live in main's history
+> **Priority:** 🟠 P1 | **Status:** ✅ Done — route wave **merged** (PR #40, main `94e9ddc6`, 2026-12-06: 22/22 registrations in 10 route modules, app.js 11 148 lines, Jest 39 suites / 493 green). The DoD line target (<10 000) was consciously deferred at merge — 11 148 accepted as the wave endpoint, the megazone waves are the recorded path (see the DoD note — **closed 2026-12-09 by QUALITY-05 wave 3**: app.js 9 790); churn measurement, line target and extraction pattern live in main's history
 > **Created:** 2026-12-06 | **Evidence base:** measured 2026-12-05 — `panel/js/app.js` = 12 338 lines
 > **Source:** `.agents/audits/2026-12-05-architecture-assessment.md` § 5, R1
 
@@ -181,6 +181,12 @@ rewrite.
       **Decision applied at merge (2026-12-06)**: the recommendation stands — PR #40
       merged 11 148 as the route-wave endpoint (main `94e9ddc6`) under the standing
       merge authorization; megazone wave 1 is the recorded follow-up path to <10 000.
+      — **Update (2026-12-09): the target is closed — by QUALITY-05, not by this
+      row.** The megazone waves are the recorded path; **wave 3 (the block editor
+      cut, PR #127) is the wave that closed the target**: app.js measures 9 790,
+      below the 10 000 line this row's DoD set. The escape hatch worked as designed:
+      the route wave stopped the accrual at 11 148, and the megazone subsystems'
+      waves (QUALITY-05) carried the rest — see that row's DoD record.
 - [x] Every extracted route has its Jest spec green before and after the move.
 - [x] No build step introduced (or the exception recorded as a decision file).
 
