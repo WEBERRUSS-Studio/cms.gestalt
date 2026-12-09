@@ -776,15 +776,16 @@ final class CoreBoundaryTest extends TestCase
      * class name is gone, the storage layout stays.
      *
      * Deliberately NOT in this list: Core's own keys (Cache::instance()
-     * names, 'content_directories'). 'content_directories' is a separate,
-     * known finding — the page-directory scan itself still lives in Core
-     * (core/router.php) — and moving it is its own change, not a rule to
-     * switch on halfway.
+     * names). 'content_directories' WAS the separate, known finding — the
+     * page-directory scan lived in Core (core/router.php) and the rule was
+     * kept off it so a half-move could not pass; ARCH-02 made the move, so
+     * the key joined the list and Core naming it again fails here.
      */
     private const PACKAGE_CACHE_KEY_ROOTS = [
         'page:content:',
         'site:children',
         'collection:entries:',
+        'content_directories',
     ];
 
     /**
