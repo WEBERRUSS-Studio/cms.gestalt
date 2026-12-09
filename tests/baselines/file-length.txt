@@ -50,7 +50,10 @@ core/files/file-service.php 689
 # deleted from their classes in the same change.
 core/helpers.php 811
 core/security/auth.php 1261
-core/update/updater.php 896
+# 2026-12-09: QUALITY-08 apply-side cut — the apply side (applyUpdate,
+# downloadUpdate + helpers) moved to update-applier.php (574 lines, under the
+# ceiling, not listed); updater.php 896 -> 427, under the ceiling — the line
+# goes with the debt it recorded.
 extensions/password/lib/gate.php 948
 # 2026-12-09 +3 lines: ARCH-03 armed the bundled field types at Blueprint
 # 2026-12-09, QUALITY-08 split 3: 1 324 -> 891. The validation seam (447 lines of field

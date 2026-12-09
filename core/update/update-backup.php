@@ -13,8 +13,10 @@ namespace gestalt;
  * the panel reads, and the recursive copy they share. The backup directory
  * is derived here, exactly where `Updater` derived it before (same
  * BASE_PATH/.backups, same fallback); the manager keeps the public names —
- * createBackup/restoreBackup/getBackups — and delegates to a store instance,
- * the same shape as the other layer seams.
+ * restoreBackup/getBackups — and delegates to a store instance, the same
+ * shape as the other layer seams. createBackup was the apply side's door
+ * and left with it: UpdateApplier owns the store (QUALITY-08 apply-side
+ * cut — the manager's private delegator lost its only caller).
  *
  * What stays in `Updater` and why: `rollback` (it joins the backup with the
  * update LOG, a different reason to change), `logUpdate`/`getUpdateLog`

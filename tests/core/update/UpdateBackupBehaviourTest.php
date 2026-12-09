@@ -4,19 +4,22 @@ declare(strict_types=1);
 
 namespace gestalt\tests\core\update;
 
+use gestalt\UpdateBackup;
 use gestalt\Updater;
 use gestalt\tests\TestCase;
-use ReflectionMethod;
 
 /**
- * The backup-seam behaviour, pinned through Updater's PUBLIC API (plus one
- * recorded reflection — see createBackup() below) — the characterisation net
+ * The backup-seam behaviour, pinned through Updater's PUBLIC API (plus the
+ * createBackup helper — see below) — the characterisation net
  * QUALITY-08 split 7 needs before the backup tree ops move (row subtask 2:
  * coverage here is zero, measured — no test reached createBackup,
  * restoreBackup, rollback or getBackups before this file). Written FIRST and
  * green on the untouched main; after the move the net is unchanged except the
- * one recorded retarget of the createBackup helper (the ImgAltExtensionTest
- * pattern: the reflection follows the code it pins).
+ * createBackup helper's retarget to the store — it predicted exactly this
+ * ("After the split this helper lands on UpdateBackup"). The manager's
+ * private delegator went with the apply side (QUALITY-08 apply-side cut: its
+ * only caller moved), and the store's method is public, so the helper calls
+ * it directly — the reflection that ARCH-01-era code needed is gone.
  *
  * What is pinned, and why it is safe on a live installation:
  *  - the snapshot layout (what a backup carries: the software tree, the
@@ -250,17 +253,18 @@ class UpdateBackupBehaviourTest extends TestCase
     // ── helpers ───────────────────────────────────────────────────────────
 
     /**
-     * createBackup() is private and its only caller is applyUpdate(), which
-     * the dev-environment guard refuses before a backup is reached
-     * (UpdaterGuardTest pins the refusal) — the public path cannot reach it,
-     * so the net reaches it by reflection, the ContentSourceIdScanTest
-     * pattern, with the reason recorded. After the split this helper lands on
-     * UpdateBackup (the retarget is the net's only post-move change).
+     * createBackup() lives on the store — UpdateBackup, the seam split 7
+     * extracted; the manager's private delegator went with the apply side
+     * (QUALITY-08 apply-side cut: its only caller, applyUpdate, moved to
+     * UpdateApplier, which owns the store). This helper predicted the
+     * retarget: "After the split this helper lands on UpdateBackup". The
+     * store's method is public, so the net calls it directly — no
+     * reflection, and the derivation is the same one the manager used
+     * (BASE_PATH/.backups, UpdateBackup's constructor).
      */
     private function createBackup(): string|false
     {
-        $method = new ReflectionMethod(Updater::class, 'createBackup');
-        return $method->invoke(Updater::instance());
+        return (new UpdateBackup())->createBackup();
     }
 
     /**
