@@ -301,76 +301,33 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
     }
 
     /**
-     * Parse `=== field\nvalue` sections from raw entry-file content into an array.
-     * Shared by the main content parser and the default-locale fallback loader.
-     *
-     * @param string $raw Raw file content.
-     * @return array<string, string> Field name (lowercase) => value.
-     */
-    private function extractFields(string $raw): array
-    {
-        $fields = [];
-        if (preg_match_all('/^===\s+(\w+)\s*\n(.*?)(?=\n*===\s+\w+|\z)/ms', $raw, $matches, PREG_SET_ORDER)) {
-            foreach ($matches as $match) {
-                $fieldName = strtolower($match[1]);
-                if ($fieldName !== '') {
-                    $fields[$fieldName] = trim($match[2]);
-                }
-            }
-        }
-        return $fields;
-    }
-
-    /**
      * Resolve the file path of the default-locale variant of this entry, if any.
-     * Tries the suffix-less filename first (e.g. `slug.md`), then the explicit
-     * default-locale suffix (e.g. `slug.en.md`) for setups where the default
-     * locale is still filed with its own suffix.
+     *
+     * Seam keeps the two call sites unchanged (the parseFilename-seam pattern,
+     * split 4): the body lives in EntryLocaleFallback::defaultLocaleFilePath()
+     * (QUALITY-08 split 8).
      *
      * @return string|null Absolute file path, or null if no default-locale file exists.
      */
     private function defaultLocaleFilePath(): ?string
     {
-        $defaultLocale = config('locale.default_locale', 'en');
-        $parsed = $this->parseFilename($this->filename);
-        $date = $parsed['date'];
-        $slug = $parsed['slug'];
-
-        $filename = EntryFilename::withoutLocale($date, $slug);
-        $path = $this->directory . '/' . $filename;
-        if (is_file($path)) {
-            return $path;
-        }
-
-        $filename = EntryFilename::withLocale($date, $slug, $defaultLocale);
-        $path = $this->directory . '/' . $filename;
-        return is_file($path) ? $path : null;
+        return EntryLocaleFallback::defaultLocaleFilePath($this->directory, $this->filename);
     }
 
     /**
      * Load field values from the default-locale file for fallback resolution.
      * Parsed into a temporary array so it never affects $this->fields.
+     *
+     * The flow lives in EntryLocaleFallback::load() (QUALITY-08 split 8); the
+     * two property writes stay here — null answers the early-return paths.
      */
     protected function loadDefaultLocaleFields(): void
     {
         $this->fallbackLoaded = true;
-        $defaultLocale = config('locale.default_locale', 'en');
-
-        if ($this->locale === $defaultLocale) {
-            return;
+        $fields = EntryLocaleFallback::load($this->directory, $this->filename, $this->locale);
+        if ($fields !== null) {
+            $this->defaultLocaleFields = $fields;
         }
-
-        $path = $this->defaultLocaleFilePath();
-        if ($path === null) {
-            return;
-        }
-
-        $raw = @file_get_contents($path);
-        if ($raw === false) {
-            return;
-        }
-
-        $this->defaultLocaleFields = $this->extractFields($raw);
     }
 
     /**
@@ -614,12 +571,12 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
 				// translation file's fields directly (entry files use the "=== field"
 				// format, not YAML frontmatter — a previous version of this code read
 				// them as frontmatter and always fell through to 0%).
-				$transFileForPct = $fileDate !== '' ? "{$fileDate}.{$fileSlug}.{$locale}.md" : "{$fileSlug}.{$locale}.md";
+				$transFileForPct = EntryFilename::withLocale($fileDate, $fileSlug, $locale);
 				$transPathForPct = $this->directory . '/' . $transFileForPct;
 				if (is_file($transPathForPct)) {
 					$transRaw = @file_get_contents($transPathForPct);
 					if ($transRaw !== false) {
-						$transFields = $this->extractFields($transRaw);
+						$transFields = parseBlockFields($transRaw);
 						$transTotalWeight = 0.0;
 						$transFilledWeight = 0.0;
 						foreach ($blueprint->fields() as $fieldName => $fieldConfig) {
@@ -883,29 +840,18 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
      * cloneToLocale()), leaving the default-locale file and all other
      * translations untouched. Collection::entries() only instantiates base
      * entries, so this is called on the base Entry with the target locale.
+     *
+     * The mechanics live in EntryFileRemover::deleteTranslationFile()
+     * (QUALITY-08 split 8); the cache invalidation stays — it is the entry's
+     * state, not the disk's.
      */
     public function deleteTranslationFile(string $locale): bool
     {
-        $parsed = $this->parseFilename($this->filename);
-        $date = $parsed['date'];
-        $slug = $parsed['slug'];
-
-        $translationFilename = EntryFilename::withLocale($date, $slug, $locale);
-
-        $filePath = $this->directory . '/' . $translationFilename;
-        if (!is_file($filePath)) {
-            return false;
-        }
-
-        if (!@unlink($filePath)) {
-            return false;
-        }
-
-        if (cache_enabled()) {
+        $deleted = EntryFileRemover::deleteTranslationFile($this->directory, $this->filename, $locale);
+        if ($deleted && cache_enabled()) {
             $this->invalidateCache();
         }
-
-        return true;
+        return $deleted;
     }
 
     /**
@@ -914,52 +860,20 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
      * Finds files matching the base slug (e.g., "2024-03-15.my-entry.md",
      * "2024-03-15.my-entry.en.md", "2024-03-15.my-entry.de.md") and removes
      * them all to prevent orphaned translation files.
+     *
+     * The mechanics live in EntryFileRemover::deleteAllVariants()
+     * (QUALITY-08 split 8); the `exists` write and the cache invalidation stay
+     * — they are the entry's state, not the disk's.
      */
     protected function deleteAllVariants(): bool
     {
-        $parsed = $this->parseFilename($this->filename);
-        $date = $parsed['date'];
-        $slug = $parsed['slug'];
-
-        // Build regex to match all locale variants of this entry
-        // (grammar: EntryFilename::variantPattern, QUALITY-08 split 4)
-        $pattern = EntryFilename::variantPattern($date, $slug);
-
-        if (!is_dir($this->directory)) {
-            return true;
-        }
-
-        $deleted = false;
-        $scanErrors = 0;
-        foreach (scandir($this->directory) as $file) {
-            if ($file === '.' || $file === '..') {
-                continue;
-            }
-            if (preg_match($pattern, $file)) {
-                $filePath = $this->directory . '/' . $file;
-                if (@unlink($filePath)) {
-                    $deleted = true;
-                } else {
-                    $scanErrors++;
-                }
-            }
-        }
-
-        if ($scanErrors > 0 && !$deleted) {
-            Log::warning('Failed to delete all entry variants', [
-                'directory' => $this->directory,
-                'filename' => $this->filename,
-                'scanErrors' => $scanErrors,
-            ]);
-        }
-
+        $deleted = EntryFileRemover::deleteAllVariants($this->directory, $this->filename);
         if ($deleted) {
             $this->exists = false;
             if (cache_enabled()) {
                 $this->invalidateCache();
             }
         }
-
         return $deleted;
     }
 

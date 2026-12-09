@@ -1,6 +1,6 @@
 # QUALITY-08: Split the five largest classes along their existing seams
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 Partial — splits 1+2 landed (PR #91), split 3 (`blueprint`) landed 2026-12-09, split 4 (`entry` filename grammar) landed 2026-12-09, split 5 (`extension-manager` event wiring) landed 2026-12-09, split 6 (`updater` check side) landed 2026-12-09, split 7 (`updater` backup seam) landed 2026-12-09; the `entry` lifecycle cuts and the `updater` apply side are open
+> **Priority:** 🟠 P1 | **Status:** 🟡 Partial — splits 1+2 landed (PR #91), split 3 (`blueprint`) landed 2026-12-09, split 4 (`entry` filename grammar) landed 2026-12-09, split 5 (`extension-manager` event wiring) landed 2026-12-09, split 6 (`updater` check side) landed 2026-12-09, split 7 (`updater` backup seam) landed 2026-12-09; split 8 (`entry` lifecycle, the stateless file seams) in PR #122; the `updater` apply side is open (resumption point recorded, `.agents/notes/quality-08-apply-side-resumption.md`)
 > **Created:** 2026-12-07 | **Evidence base:** measured 2026-12-07 on `main` @ `1276762c` —
 > `core/extensions/extension-manager.php` 1 346, `modules/content/src/entries/blueprint.php`
 > 1 313, `core/security/auth.php` 1 288, `modules/content/src/entries/entry.php` 1 237,
@@ -392,3 +392,97 @@ TestEnvironment sandboxes content dirs, not BASE_PATH). The safety is the pinnin
 the round-trip target is a tracked file whose constant is already loaded (the
 modification is inert for the running process), the seeded backup directories are
 empty or marker-only, and every write target is saved and restored in tearDown.
+
+## Progress (2026-12-09, split 8 — `entry` lifecycle: the stateless file seams)
+
+| number | before | after |
+| --- | --- | --- |
+| `modules/content/src/entries/entry.php` | 1 139 lines | **1 053** |
+| `modules/content/src/entries/entry-locale-fallback.php` | — | 96 (new, under the 600 ceiling) |
+| `modules/content/src/entries/entry-file-remover.php` | — | 111 (new, under the 600 ceiling) |
+| copies of the `=== field` grammar inside `entry.php` | 2 (`extractFields` + `parseContentFile`'s own regex) | **1** (`parseContentFile`'s — recorded, not fixed; the shared home is `parseBlockFields`, QUALITY-25) |
+| copies of the locale-filename grammar inside `entry.php` | 1 (the one split 4's six left behind — the translations report's) | **0** |
+| phpstan baseline | `notIdentical.alwaysTrue` count 2 on entry.php | count 1 — the ratchet's stale direction forced the discovery: the second always-true comparison WAS the deleted copy's guard |
+| PHPUnit | 2 208 tests | **2 228** (+20: 15 seam + 5 characterisation), 4 skipped |
+| Mutations, against the two collaborators | — | M1 early-return → 1 red; M2 resolution order → 7 red; M3 missing-dir contract → 1 red; M4 wrong-file deletion → 3 red; M5 dedup drift → 5 red + 1 warning; restored green |
+| HTTP on the branch route | — | `/`, `/panel/`, `/about/` 200; `api/search` 401; no 500 |
+
+The row's open half after split 4. Every seam of subtask 1 was re-examined on
+2026-12-09 against the split pattern (net first, then pure move, delegation,
+mutations) — `entry.php` measured at 1 139 lines.
+
+**Cut — the stateless file operations.** Two collaborators, both in split 4's
+`EntryFilename` shape: stateless statics taking the entry's identity
+(directory, filename, locale) as parameters, never touching instance state.
+
+- `EntryLocaleFallback` (new): `defaultLocaleFilePath()` + the
+  `loadDefaultLocaleFields()` flow. The two property writes (`fallbackLoaded`,
+  `defaultLocaleFields`) stay in `Entry` — `load()` answers `null` for the
+  early-return paths and the fields array otherwise. `defaultLocaleFilePath()`
+  stays as a thin private delegation: it has TWO call sites (the fallback
+  loader and the translations report at :598) — split 4's parseFilename-seam
+  pattern keeps them unchanged.
+- `EntryFileRemover` (new): the disk mechanics of `deleteAllVariants()`
+  (pattern, scandir, unlink, error counting, the Log warning) and
+  `deleteTranslationFile()` (path, is_file, unlink). The `exists` write and
+  the cache invalidation stay in `Entry` — they are the entry's state, not the
+  disk's; the collaborators answer whether anything was removed.
+- `extractFields()` deleted as a duplicate: its regex + loop are identical to
+  `parseBlockFields()` (core/helpers.php, QUALITY-25) — measured character-for-
+  character 2026-12-09 (normalised diff: IDENTICAL). The same class already
+  used both parsers for one grammar (`fieldsOnDisk()` → `parseBlockFields()`,
+  `loadDefaultLocaleFields()` → `extractFields()`); the dedup is pinned by a
+  differential seam test. The second call site (translations completion, :622)
+  reads the shared helper directly.
+- The translations report's inline locale filename (:617,
+  `{$date}.{$slug}.{$locale}.md`) is split 4's seventh grammar copy —
+  `EntryFilename::withLocale()` is the same ternary character-for-character
+  (measured); it becomes the delegation.
+
+**Not cut — measured 2026-12-09:**
+
+- `cloneToLocale()` stays: it constructs AND saves an `Entry` and copies the
+  protected `$fields` into the new instance. A collaborator would need either
+  protected access or `set()` — and `set()` is NOT equivalent: it marks dirty,
+  and the save path's dirty loop lowercases (`$merged[strtolower($name)]`), so
+  a mixed-case source key would land in the file twice. A semantic change, not
+  a pure move — the row's "miniature Entry" objection, confirmed by measurement.
+- `delete()`/`trash()`/`isTrashed()`/`saveAs()` stay: they mutate
+  `exists`/`filename`/`slug`, order the revision before the destructive
+  delete, and route to `TrashedEntry` — recoverability policy, the seam's own
+  recorded reason.
+- The cache+revision block (`recordRevision`/`invalidateCache`/
+  `invalidateTemplateCaches`/`getCollectionName`) stays: the key convention is
+  shared with other writers — measured 2026-12-09: `collection:entries:` /
+  `collection:published:` also in `collection.php:382-383`, the
+  `template:<md5>:<slug>` shape also in `renderer.php:134,165`. Cutting it
+  moves a convention, not a block; consolidating it is a cross-class change,
+  outside this row's one-class shape.
+
+**Recorded, not fixed (pure-move discipline):**
+
+- `extractFields()`' docblock claimed "Shared by the main content parser" —
+  false: `parseContentFile()` carries its own copy of the same regex plus a
+  legacy fallback branch — after this split it is the only copy left inside
+  `entry.php`, and the shared home (`parseBlockFields`) already existed.
+- `invalidateTemplateCaches()` :997 — dead guard: `$collectionName === null`
+  can never hold (`getCollectionName()` answers `'unknown'`, never null).
+- `invalidateTemplateCaches()` forgets `collection:entries:<c>` /
+  `collection:published:<c>` WITHOUT the locale suffix, while `invalidateCache()`
+  and `collection.php` use the locale-suffixed shape — no writer of the
+  locale-less keys was found (grep, whole tree).
+- `load()` :63 mints the `entry:` key inline — a third copy of that key shape
+  inside `entry.php` (the other two: `invalidateCache()`, and the slug-shaped
+  pair in `invalidateTemplateCaches()`).
+- `Content::loadDefaultLocaleFields()` (content.php:315) is a parallel
+  implementation in the standalone `Content` class — a Content-class
+  conversation, not this row's.
+
+The net: the fallback chain had NO direct Entry test (measured:
+`ContentI18nTest` drives `Content`, not `Entry`; `EntryLocaleBehaviourTest`
+covers the public deletion/clone surface) — five characterisation tests were
+added to `EntryLocaleBehaviourTest` FIRST and ran green on the untouched tree.
+The deletion mechanics were already pinned there
+(`testDeleteTranslationFileRemovesOnlyThatLocale`,
+`testDeleteRemovesEveryLocaleVariant`). The seam tests
+(`EntryLocaleFallbackTest`, `EntryFileRemoverTest`) are red-first.
