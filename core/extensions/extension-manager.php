@@ -70,6 +70,18 @@ class ExtensionManager
     }
 
     /**
+     * The state store bound to the CURRENT file paths (QUALITY-08 split #2).
+     * Built per call on purpose: tests inject settings paths by reflection on
+     * an instance built without the constructor, and a cached store could
+     * then carry stale paths — the file IO is cheap to bind, and staleness in
+     * a state store is exactly what C39 was about.
+     */
+    private function stateStore(): \gestalt\ExtensionStateStore
+    {
+        return new \gestalt\ExtensionStateStore($this->settingsFile, $this->userStateFile, $this->extensionsDir);
+    }
+
+    /**
      * Get the singleton instance.
      *
      * @return self
@@ -626,15 +638,15 @@ class ExtensionManager
 
         // Backup, then uninstall (settings + hook + event), then the tree.
         // A failed backup is logged, never fatal — the endpoint's contract.
-        $backupPath = $this->backupExtension($slug, $extensionPath);
+        $backupPath = \gestalt\ExtensionBackup::create($this->extensionsDir, $slug, $extensionPath);
         $this->uninstall($slug);
 
-        if (!$this->deleteExtensionTree($extensionPath)) {
+        if (!\gestalt\ExtensionBackup::deleteTree($extensionPath)) {
             return ['success' => false, 'status' => 500, 'message' => 'Failed to delete extension files.'];
         }
 
         // Retention-policy cleanup of .backups/extensions (the endpoint's call).
-        $this->cleanupExtensionBackups();
+        \gestalt\ExtensionBackup::cleanup($this->extensionsDir);
 
         $message = 'Extension deleted successfully.';
         if (is_dir($backupPath)) {
@@ -642,125 +654,6 @@ class ExtensionManager
         }
 
         return ['success' => true, 'status' => 200, 'message' => $message];
-    }
-
-    /**
-     * Copy the extension directory into .backups/extensions before deletion
-     * (the endpoint's backup step, moved). Returns the backup path whether or
-     * not the copy succeeded — the caller reports the backup by the directory's
-     * presence, exactly as the endpoint's message did.
-     */
-    private function backupExtension(string $slug, string $extensionPath): string
-    {
-        $backupDir = dirname($this->extensionsDir) . DIRECTORY_SEPARATOR . '.backups' . DIRECTORY_SEPARATOR . 'extensions';
-
-        if (!is_dir($backupDir)) {
-            @mkdir($backupDir, 0755, true);
-        }
-
-        $timestamp = date('Y-m-d_H-i-s');
-        $backupPath = $backupDir . DIRECTORY_SEPARATOR . $slug . '_' . $timestamp;
-
-        if (!$this->copyExtensionTree($extensionPath, $backupPath)) {
-            Log::warning('Failed to create backup before deleting extension', ['slug' => $slug]);
-            // Continue with deletion even if backup fails, but log the warning.
-        }
-
-        return $backupPath;
-    }
-
-    /**
-     * Recursively delete a directory and all its contents (the endpoint's
-     * deleteDirectory(), moved verbatim).
-     */
-    private function deleteExtensionTree(string $dir): bool
-    {
-        if (!is_dir($dir)) {
-            return false;
-        }
-
-        $files = array_diff(scandir($dir), ['.', '..']);
-        foreach ($files as $file) {
-            $path = $dir . DIRECTORY_SEPARATOR . $file;
-            if (is_dir($path)) {
-                $this->deleteExtensionTree($path);
-            } else {
-                unlink($path);
-            }
-        }
-
-        return rmdir($dir);
-    }
-
-    /**
-     * Recursively copy a directory and all its contents (the endpoint's
-     * copyDirectory(), moved verbatim).
-     */
-    private function copyExtensionTree(string $source, string $dest): bool
-    {
-        if (!is_dir($source)) {
-            return false;
-        }
-
-        if (!mkdir($dest, 0755, true)) {
-            return false;
-        }
-
-        $dir = opendir($source);
-        if ($dir === false) {
-            return false;
-        }
-
-        while (false !== ($entry = readdir($dir))) {
-            if ($entry === '.' || $entry === '..') {
-                continue;
-            }
-
-            $srcPath = $source . DIRECTORY_SEPARATOR . $entry;
-            $dstPath = $dest . DIRECTORY_SEPARATOR . $entry;
-
-            if (is_dir($srcPath)) {
-                if (!$this->copyExtensionTree($srcPath, $dstPath)) {
-                    closedir($dir);
-                    return false;
-                }
-            } else {
-                if (!copy($srcPath, $dstPath)) {
-                    closedir($dir);
-                    return false;
-                }
-            }
-        }
-        closedir($dir);
-
-        return true;
-    }
-
-    /**
-     * Clean up old extension backups under the configured retention policy
-     * (the endpoint's cleanupExtensionBackups(), moved verbatim).
-     */
-    private function cleanupExtensionBackups(): void
-    {
-        $backupDir = dirname($this->extensionsDir) . DIRECTORY_SEPARATOR . '.backups' . DIRECTORY_SEPARATOR . 'extensions';
-
-        // Load retention config from site config
-        $maxCount = 10;
-        $maxAgeDays = 30;
-
-        if (is_file(site_config_file())) {
-            $siteConfig = include site_config_file();
-            if (is_array($siteConfig) && isset($siteConfig['backup_retention'])) {
-                $maxCount = (int) ($siteConfig['backup_retention']['max_count'] ?? 10);
-                $maxAgeDays = (int) ($siteConfig['backup_retention']['max_age_days'] ?? 30);
-            }
-        }
-
-        $result = BackupCleanup::cleanupBackups($backupDir, $maxCount, $maxAgeDays);
-
-        if (!empty($result['errors'])) {
-            Log::error('[Extension Delete] Backup cleanup errors: ' . implode(', ', $result['errors']));
-        }
     }
 
     /**
@@ -1031,75 +924,29 @@ class ExtensionManager
     }
 
     /**
-     * Load activation settings from JSON file.
+     * Load activation settings (IO lives in ExtensionStateStore since
+     * QUALITY-08 split #2; the name stays — every activation call site reads
+     * through here).
      *
      * @return array<string, array<string, mixed>>
      */
     private function getSettings(): array
     {
-        if (!is_file($this->settingsFile)) {
-            return [];
-        }
-
-        // C39: the read below yields false for an unreadable file, and
-        // decoding a bool throws under strict types - one SELinux-labelled
-        // settings file moved into the served tree took down every page and
-        // every endpoint. Read "cannot read" as "nothing activated", the same
-        // shape as the userStateFile read in getUserState().
-        $content = @file_get_contents($this->settingsFile);
-        if ($content === false) {
-            Log::error('Failed to read extension settings file - treating every extension as not activated: ' . $this->settingsFile);
-            return [];
-        }
-
-        $settings = json_decode($content, true);
-
-        return is_array($settings) ? $settings : [];
+        return $this->stateStore()->readSettings();
     }
 
+
     /**
-     * Save activation settings to JSON file using atomic write.
-     *
-     * Writes to a temporary file first, then atomically renames it
-     * to the target path. This prevents corruption on crash during write.
+     * Save activation settings (atomic-write IO in ExtensionStateStore,
+     * QUALITY-08 split #2).
      *
      * @param array<string, array<string, mixed>> $settings
      */
     private function saveSettings(array $settings): void
     {
-        // Ensure directory exists
-        if (!is_dir($this->extensionsDir)) {
-            @mkdir($this->extensionsDir, 0755, true);
-        }
-
-        $content = json_encode($settings, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
-
-        if ($content === false) {
-            Log::error('Failed to encode extension settings as JSON.');
-            return;
-        }
-
-        // Atomic write: temp file + rename. tempnam() in the target's own
-        // directory keeps the rename on one filesystem and the name
-        // unpredictable (C19).
-        $tempFile = tempnam($this->extensionsDir, '.settings.');
-        if ($tempFile === false) {
-            Log::error('Failed to create temporary settings file.');
-            return;
-        }
-
-        if (file_put_contents($tempFile, $content) === false) {
-            Log::error('Failed to write extension settings to temporary file.');
-            return;
-        }
-
-        // Atomic rename (same filesystem guaranteed)
-        if (!rename($tempFile, $this->settingsFile)) {
-            @unlink($tempFile);
-            Log::error('Failed to atomically move extension settings file.');
-            return;
-        }
+        $this->stateStore()->writeSettings($settings);
     }
+
 
     /**
      * Check if a extension is compatible with the current CMS version.
@@ -1285,62 +1132,25 @@ class ExtensionManager
     }
 
     /**
-     * Load user state from the storage file.
+     * Load user state (file IO in ExtensionStateStore, QUALITY-08 split #2).
      *
      * @return array<string, array<string, mixed>>
      */
     protected function loadUserState(): array
     {
-        if (!is_file($this->userStateFile)) {
-            return [];
-        }
-
-        $content = file_get_contents($this->userStateFile);
-        if ($content === false) {
-            return [];
-        }
-
-        $data = json_decode($content, true);
-
-        if (!is_array($data)) {
-            return [];
-        }
-
-        return $data;
+        return $this->stateStore()->readUserState();
     }
 
+
     /**
-     * Save user state to the storage file.
+     * Save user state (file IO in ExtensionStateStore, QUALITY-08 split #2).
      *
      * @param array<string, mixed> $state User state data to persist.
      * @return bool True on success, false on failure.
      */
     protected function saveUserState(array $state): bool
     {
-        // Ensure .data directory exists
-        $dir = dirname($this->userStateFile);
-        if (!is_dir($dir)) {
-            if (@mkdir($dir, 0755, true) === false) {
-                return false;
-            }
-        }
-
-        $tempFile = $this->userStateFile . '.tmp';
-        $json = json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
-
-        if ($json === false) {
-            return false;
-        }
-
-        if (file_put_contents($tempFile, $json) === false) {
-            return false;
-        }
-
-        if (@rename($tempFile, $this->userStateFile) === false) {
-            @unlink($tempFile);
-            return false;
-        }
-
-        return true;
+        return $this->stateStore()->writeUserState($state);
     }
+
 }
