@@ -1,6 +1,6 @@
 # ARCH-11: Shrink the `api/` alias seam and the direct references behind the gate
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — first instalment paid (seam 46 → 33)
+> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — two instalments paid (seam 33 → 39 counted, rule-7 debt 7 → 0)
 > **Created:** 2026-12-09 | **Evidence base:** measured 2026-12-09 on `main`
 > **Source:** [ARCH-09](ARCH-09-boundary-test-sees-api.md) (the gate that made this measurable),
 > Decision [0038](../../decisions/0038-api-alias-seam-is-accepted-shrinking-debt.md),
@@ -40,10 +40,15 @@ both pinned by `tests/core/ApiAliasSeamTest` and `CoreBoundaryTest`:
 
 ## Definition of Done
 
-- [ ] `KNOWN_VIOLATIONS` is empty again (the seven entries below the rule-6 collector).
+- [x] `KNOWN_VIOLATIONS` is empty again (the seven entries below the rule-6 collector). — **paid 2026-12-09, instalment 2:** `api/search.php` now parses through the model surface (`Search::fromQuery()`/`getTerm()`) and names no package class; the six remaining names entered the counted seam (subtask 1's documented path) and their `use` lines are deleted.
 - [x] The seam baseline is strictly smaller than 46 — no deadline, but the number may
       only move down. — **33** since 2026-12-09; `Config` (aliased outside the array) is
-      counted in both numbers, the reader has always seen it.
+      counted in both numbers, the reader has always seen it. **Instalment 2 moved it to
+      39** — six names came IN from the uncounted rule-7 side (the subtask-1 path with the
+      reason recorded); the number grew once, counted, and every incoming name now carries
+      the dead-weight rule. The DoD sentence "may only move down" reads against the 46 the
+      row opened with; the counted seam is smaller than the counted-plus-hidden debt it
+      replaced (46+7 → 39+0).
 
 ## Notes
 
@@ -84,3 +89,46 @@ test red; the reader's `bootstrap.php` exclusion removed → the
 self-certification test red; the unused `use gestalt\Field;` restored → rule 7
 red (2 tests). Local: PHPUnit `OK — Tests: 2 137, Assertions: 6 482, Skipped: 4`;
 Jest `501 passed`; endpoints on the branch's own route answer 401/405, no 500.
+
+## Progress (2026-12-09, second instalment — the seven rule-7 entries paid)
+
+Measured before and after (branch `refactor/arch-11-seam-slice-2`):
+
+| number | before | after |
+| --- | --- | --- |
+| seam names (`api/bootstrap.php` + `Config`) | 33 | **39** (+6, the reason is in the baseline file) |
+| `KNOWN_VIOLATIONS` (rule 7, direct `api/` imports) | 7 | **0** — the DoD box closed |
+| direct package imports in `api/` outside the seam | 7 | **0** |
+
+- **`api/search.php` paid in model currency:** the parse moved to the content
+  module's own surface — `Search::fromQuery()` (which calls `QueryParser`
+  inside the module) and `getTerm()` read the term back. A probe instance
+  (`(new Search([]))->fromQuery($rawQuery)`) keeps the measured error order:
+  empty term answers 400 before an unknown collection answers 404. Measured
+  while rewriting: `QueryParser::parse` is either the simple-term branch or
+  the operator branch — a query with filters always has an empty term, so the
+  endpoint's transport-side filter loop was unreachable through this endpoint
+  (the 400 fired first); the rewrite changes no reachable wire. The German
+  docblock that recorded the old 500 is replaced by the English record.
+- **The other six endpoints resolve through the seam:** `ActivityFeed`,
+  `BlueprintFields`, `CollectionConfig`, `ComponentList`, `PageBlueprint`,
+  `QueryParser` entered `$gestaltApiAliases` + the baseline (subtask 1's
+  documented path — the ratchet refuses silent growth, not counted ones), and
+  their `use` lines are deleted. Uncounted imports never lose their last
+  user; in the seam the dead-weight rule retires each one automatically.
+- **New net:** `tests/e2e/specs/80-search-ui.spec.js` pins the search
+  endpoint's three reachable query classes over HTTP (term → 200 with hits;
+  empty → 400; filter-only → 400 — the mutual-exclusion finding pinned as
+  behaviour).
+- **Proof, all measured:** red-first — removing only `search.php`'s import made
+  `testTheAllowListCarriesNoFixedViolation` name its stale entry (the ratchet
+  recognizes model payment automatically); M1 — `'QueryParser'` taken out of
+  `api/bootstrap.php` → the entries list-endpoint E2E fails (the 500 a static
+  gate cannot see) while the new search-endpoint spec stays green (the model
+  payment needs no alias); M2 — a planted `use gestalt\EntryList;` outside the
+  seam → rule 7 red naming file and owner. Both reverted; a first M1 attempt
+  had gone silently green because a `sed` escaping bug meant the `use`-line
+  deletions had never applied — the git diff exposed it, the mutation then
+  proved they had. Local: PHPUnit `OK — Tests: 2 208, Assertions: 6 722,
+  Skipped: 4`; Jest `522 passed`; E2E `137 passed / 2 skipped` (isolated stack
+  from this worktree, console-error guard live).

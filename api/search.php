@@ -5,7 +5,6 @@ declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Collection;
 use gestalt\JsonResponse;
-use gestalt\QueryParser;
 use gestalt\Request;
 use gestalt\Sanitizer;
 use gestalt\Search;
@@ -17,9 +16,11 @@ use gestalt\Config;
  *
  * Searches across collections with relevance scoring and filtering.
  *
- * QueryParser steht nicht in der Alias-Liste von api/bootstrap.php — ohne
- * dieses use lief der Endpunkt in „Class 'QueryParser' not found" (500),
- * die Panel-Suche blieb ohne Ergebnis-Dropdown.
+ * ARCH-11 (2026-12-09): the query string is parsed by the model, not here.
+ * Search::fromQuery() is the content module's own way into QueryParser and
+ * getTerm() reads the parsed term back — this file names no package class
+ * outside the alias seam. The empty-term guard runs on a probe instance so
+ * the 400 still answers before a bad collection's 404 (measured order).
  */
 
 // Bootstrap gestalt core
@@ -36,12 +37,13 @@ if ($request->method() !== 'GET') {
     exit;
 }
 
-// Sanitize and parse query string
+// Sanitize first, then parse through the model surface (ARCH-11). The
+// probe keeps the measured error order: an empty term answers 400 before an
+// unknown collection answers 404. QueryParser trims the term itself,
+// getTerm() returns it.
 $rawQuery = Sanitizer::string($request->get('q', $request->get('query', '')), Config::MAX_INPUT_LENGTH);
-$parsed = QueryParser::parse($rawQuery);
-
-// Use parsed term as search query
-$term = trim($parsed['term']);
+$probe = (new Search([]))->fromQuery($rawQuery);
+$term = $probe->getTerm();
 
 if ($term === '') {
     JsonResponse::error('Search query is required.', ['q' => 'A search query is required.'], 400);
@@ -71,9 +73,10 @@ if ($collectionName !== '') {
     $collections = Collection::all();
 }
 
-// Create search instance and perform query
+// Create search instance and perform query — fromQuery() applies the parsed
+// term and the parsed filters through the content module's own path.
 $search = new Search($collections);
-$search->query($term)->limit($limit * 3); // Fetch extra for filtering
+$search->fromQuery($rawQuery)->limit($limit * 3); // Fetch extra for filtering
 
 // Apply field filter if specified
 if ($field !== '') {
@@ -83,13 +86,6 @@ if ($field !== '') {
 // Apply date range filter
 if ($dateFrom !== '' || $dateTo !== '') {
     $search->dateRange($dateFrom !== '' ? $dateFrom : null, $dateTo !== '' ? $dateTo : null);
-}
-
-// Apply query string filters (fromQuery also sets the term, but we already set it above)
-if ($rawQuery !== '' && $parsed['filters'] !== []) {
-    foreach ($parsed['filters'] as $filter) {
-        $search->addFilter($filter['field'], $filter['operator'], $filter['value']);
-    }
 }
 
 $results = $search->results();

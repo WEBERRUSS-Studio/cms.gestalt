@@ -33,6 +33,30 @@ test.describe("Global search", () => {
 		await page.fill("#global-search", "zz-this-text-does-not-exist-9f3");
 		await expect(page.locator("#content-area")).toBeVisible();
 	});
+
+	test("the endpoint answers the reachable query classes unchanged", async ({ api }) => {
+		// ARCH-11 instalment 2 rewrote api/search.php's parse path (the model's
+		// Search::fromQuery()/getTerm() replaced the direct QueryParser import).
+		// These pins describe the wire: the term class answers with hits, the
+		// empty and the filter-only class answer 400. The filter-only 400 is
+		// measured behaviour, not invented: QueryParser::parse is either the
+		// simple-term branch or the operator branch — a query with filters has
+		// an empty term, so the transport-side filter application was never
+		// reachable through this endpoint (the 400 fired first).
+		const hit = await api.get(`/api/search.php?q=${encodeURIComponent(SEARCH_TERM)}`);
+		expect(hit.status).toBe(200);
+		expect(hit.body.success, JSON.stringify(hit.body).slice(0, 200)).toBe(true);
+		expect(hit.body.data.query).toBe(SEARCH_TERM);
+		expect(hit.body.data.total_hits).toBeGreaterThan(0);
+
+		const empty = await api.get("/api/search.php?q=");
+		expect(empty.status).toBe(400);
+		expect(empty.body.success).toBe(false);
+
+		const filterOnly = await api.get("/api/search.php?q=status%3Dpublished");
+		expect(filterOnly.status).toBe(400);
+		expect(filterOnly.body.success).toBe(false);
+	});
 });
 
 test.describe("Presentation", () => {
