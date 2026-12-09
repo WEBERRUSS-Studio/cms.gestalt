@@ -69,7 +69,10 @@ modules/content/src/entries/collection.php 830
 modules/content/src/entries/entry.php 1239
 modules/content/src/entries/search.php 607
 panel/css/admin.css 10473
-panel/js/api.js 737
+# 2026-12-09 +31 lines: QUALITY-23's expected-401 policy is one flag, one method and one
+# early return in the 401 branch — the whole fix, no other file. The number follows the
+# measurement; api.js stays a QUALITY-05/QUALITY-08 split candidate.
+panel/js/api.js 768
 panel/js/app.js 11155
 panel/js/components/entryEditor.js 964
 panel/js/store.js 1296

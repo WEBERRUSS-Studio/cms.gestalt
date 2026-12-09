@@ -4,6 +4,10 @@
 
 class ApiClient {
 	constructor() {
+		// QUALITY-23: whether this client's own session is ending (see
+		// beginSessionEnd()). False until logout() says otherwise.
+		this.sessionEnding = false;
+
 		// BASE_URL is injected by panel/index.php, e.g. '/gestalt-dev'
 		// Fallback: derive from current pathname when window.BASE_URL is empty
 		// (happens when the panel is served under a subdirectory and PHP
@@ -30,6 +34,21 @@ class ApiClient {
 	/** Prepend base URL to an absolute path. */
 	path(p) {
 		return this.base + p;
+	}
+
+	/**
+	 * The policy for the 401 that follows the panel's own logout, stated where
+	 * the code reads it (QUALITY-23): **an expected 401 — one the panel caused by
+	 * ending its own session — is an answer, not a failure.** It is neither
+	 * logged nor redirected; the caller gets the server's own JSON, which is
+	 * already `{success: false, …}` and every caller knows how to read.
+	 *
+	 * Set once, by logout(), and never cleared: the client instance dies with the
+	 * page reload that ends the session, and a fresh page builds a fresh client.
+	 * A muted session cannot leak into the next one — pinned by the Jest test.
+	 */
+	beginSessionEnd() {
+		this.sessionEnding = true;
 	}
 
 	/**
@@ -203,6 +222,15 @@ class ApiClient {
 
 			// Handle unauthorized - redirect to login with return URL preserved
 			if (response.status === 401 && !url.includes("/login")) {
+				// One exception, the policy in beginSessionEnd(): the panel ended
+				// this session itself, so this is the expected answer to a read that
+				// was still in flight — not a failure to log, and not a second
+				// redirect fighting the logout already under way.
+
+				if (this.sessionEnding) {
+					return data;
+				}
+
 				const currentPath = window.location.hash || window.location.pathname;
 				router.navigate(`/login?return=${encodeURIComponent(currentPath)}`);
 				throw new Error("Unauthorized");
@@ -296,6 +324,9 @@ class ApiClient {
 	}
 
 	async logout() {
+		// Marked before the request: the quiet window has to cover the reads boot
+		// left in flight, not only the ones started after the click (QUALITY-23).
+		this.beginSessionEnd();
 		return this.post(this.path("/api/logout.php"), {});
 	}
 
