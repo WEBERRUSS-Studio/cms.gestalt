@@ -176,7 +176,7 @@ require_once BASE_PATH . '/core/log/error-handlers.php';
 // content module; SearchResults had no code user left (a dead `use` line), its
 // result set now flows through Site::search()'s return type.
 $gestaltApiAliases = [
-   'ApiTokenManager', 'Auth', 'BackupCleanup', 'Cache', 'Collection', 'Content', 'Csrf', 'Entry', 'Events', 'JsonResponse',
+   'ApiTokenManager', 'Auth', 'Cache', 'Collection', 'Content', 'Csrf', 'Entry', 'Events', 'JsonResponse',
    'Locale', 'Log', 'Page', 'PathValidator', 'Extension', 'ExtensionManager', 'RateLimiter', 'Request', 'Response', 'Sanitizer',
    'Site', 'TrashedEntry', 'Updater', 'Validator',
 ];
