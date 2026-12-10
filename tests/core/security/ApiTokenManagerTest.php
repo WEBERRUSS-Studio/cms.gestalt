@@ -399,6 +399,54 @@ class ApiTokenManagerTest extends TestCase
         $this->assertNull(ApiTokenManager::rotate('tok_unknown'));
     }
 
+    /**
+     * QUALITY-35: a name's life is not only its creation. `rotate()` copied
+     * `$old['name']` and `assertValidName()` had exactly one call site — `create()`
+     * — so a name stored before the character rule (by hand, by an older build, by
+     * any writer that does not go through the manager) survived every rotation
+     * forever. The reachable enforcement point is the rotation itself: the token
+     * keeps working, but it cannot be rotated until its name is acceptable, which
+     * is the one act an admin can take about it.
+     */
+    public function testRotateRefusesAStoredNameTheCreationRuleWouldRefuse(): void
+    {
+        $id = $this->createToken('ci-deploy')['token']->getId();
+        $this->writeStoredName($id, '<script>ci');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('must not contain');
+        ApiTokenManager::rotate($id);
+    }
+
+    public function testRotateRefusesAStoredNameOverTheLimit(): void
+    {
+        $id = $this->createToken('ci-deploy')['token']->getId();
+        $this->writeStoredName($id, str_repeat('x', 129));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('1-128');
+        ApiTokenManager::rotate($id);
+    }
+
+    public function testRotateRefusesAnEmptyStoredName(): void
+    {
+        $id = $this->createToken('ci-deploy')['token']->getId();
+        $this->writeStoredName($id, '   ');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('1-128');
+        ApiTokenManager::rotate($id);
+    }
+
+    /** Writes a name straight into the store — as a hand-edit, an import or an older build would. */
+    private function writeStoredName(string $id, string $name): void
+    {
+        $stored = json_decode((string) file_get_contents($this->storageFile), true);
+        $this->assertIsArray($stored);
+        $stored['tokens'][$id]['name'] = $name;
+        file_put_contents($this->storageFile, json_encode($stored));
+    }
+
     public function testGetUserTokensHidesHashAndFiltersByUser(): void
     {
         $this->createToken('mine');
