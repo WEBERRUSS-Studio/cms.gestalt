@@ -93,7 +93,7 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="csrf-token" content="<?= htmlspecialchars($csrfToken, ENT_QUOTES | ENT_HTML5) ?>">
+    <meta name="csrf-token" content="<?= \gestalt\Html::e($csrfToken) ?>">
     <meta name="robots" content="noindex, nofollow">
     <title>Admin Panel - gestalt</title>
     <link rel="stylesheet" href="css/admin.css?v=<?= filemtime(__DIR__ . '/css/admin.css') ?>">
@@ -111,7 +111,7 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
                     <p class="subtitle" data-i18n="login-subtitle">Sign in to manage your content</p>
 
                 <form id="login-form" action="../api/login" method="POST">
-                    <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES | ENT_HTML5) ?>">
+                    <input type="hidden" name="_csrf_token" value="<?= \gestalt\Html::e($csrfToken) ?>">
                     <div class="form-group">
                         <label for="username" data-i18n="login-username">Username</label>
                         <input type="text" id="username" name="username" required autofocus>
@@ -164,8 +164,8 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
             </nav>
 
             <div class="sidebar-footer">
-                <span class="username"><?= htmlspecialchars($username, ENT_QUOTES | ENT_HTML5) ?></span>
-                <span class="role-badge role-<?= htmlspecialchars($userRole, ENT_QUOTES | ENT_HTML5) ?>"><?= htmlspecialchars(ucfirst($userRole), ENT_QUOTES | ENT_HTML5) ?></span>
+                <span class="username"><?= \gestalt\Html::e($username) ?></span>
+                <span class="role-badge role-<?= \gestalt\Html::e($userRole) ?>"><?= \gestalt\Html::e(ucfirst($userRole)) ?></span>
                 <button id="logout-btn" class="btn btn-sm btn-outline" data-i18n="login-logout">Logout</button>
             </div>
         </aside>
