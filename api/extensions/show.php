@@ -13,6 +13,7 @@ declare(strict_types=1);
 define('EXTENSION_SHOW_MAX_ATTEMPTS', 30);
 define('EXTENSION_SHOW_WINDOW', 900); // 15 minutes in seconds
 
+use gestalt\Auth;
 use gestalt\ExtensionManager;
 use gestalt\RateLimiter;
 use gestalt\Request;
