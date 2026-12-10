@@ -9,10 +9,15 @@ use gestalt\tests\TestCase;
 /**
  * The file-size ratchet (QUALITY-07) — the method rule seen at file scale.
  *
- * CodeLengthRuleTest keeps single bodies under the AGENTS.md limit, and it
- * works: `app.js` passes its JS analogue of that rule with room to spare
- * (~22 lines per function). The file is still 11 155 lines. The house rule
- * this protects is "small context windows" — that is a statement about FILES,
+ * CodeLengthRuleTest keeps single bodies under the AGENTS.md limit — for PHP only
+ * (its ROOTS are core/ and modules/). The JS analogue arrived on 2026-12-10
+ * (tests/panelFunctionLength.test.js, QUALITY-30) and measured app.js at 292
+ * named functions, 85 of them over the 30-line rule, median 17: the average was
+ * healthy, which is how a maximum went unmeasured for the whole life of the panel.
+ * The file is still 9 790 lines (measured on `main` @ 68f9bf3c; it was 11 155 when
+ * this test was written, and the waves that brought it down are recorded in
+ * tests/baselines/file-length.txt). The house rule this protects is "small context
+ * windows" — that is a statement about FILES,
  * not only functions, and until now nothing measured it: nothing failed when
  * someone added a 300-line subsystem to the inside of an existing monolith.
  *
