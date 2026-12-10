@@ -1,6 +1,6 @@
 # ARCH-11: Shrink the `api/` alias seam and the direct references behind the gate
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — four instalments paid (seam 46 → 33 → 39 → 36 → **31** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`)
+> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — five instalments paid (seam 46 → 33 → 39 → 36 → 31 → **29** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`)
 > **Created:** 2026-12-09 | **Evidence base:** measured 2026-12-09 on `main`
 > **Source:** [ARCH-09](ARCH-09-boundary-test-sees-api.md) (the gate that made this measurable),
 > Decision [0038](../../decisions/0038-api-alias-seam-is-accepted-shrinking-debt.md),
@@ -222,7 +222,73 @@ broken → `testComponentsListAnswersTheShape` red. Length ratchets corrected:
 `site.php` stays under the ceiling. Worktree-route probe: index/panel 200, all
 five endpoints 401, no 500. Suite 2 267 / 6 985 / 11 skipped.
 
-**Next instalments, in the order the debt allows:** `Search`/`SearchResults`
-(`api/search.php` already calls the model — the names stay until the endpoint
-stops naming the class); then the 2–4-use names (`File`, `FileUsage`,
-`QueryParser`, `Revision`, …).
+## Progress (2026-12-10, fifth instalment — the two search names)
+
+The instalment the paragraph above named: `Search` and `SearchResults` left the
+seam through the site surface. `api/search.php` was their last endpoint, and —
+unlike instalment 4's five — `SearchResults` had no code user at all left: its
+only mention was a dead `use` line, its result set flowing through
+`Search::results()`'s return type untyped. So the absorption is two members on
+Site, the whole-tree facade:
+
+| name | absorbing surface | the endpoint |
+| --- | --- | --- |
+| `Search` | `Site::searchTerm()` (the empty-term probe) + `Site::search()` (the query run with the field filter and date range) | `api/search.php` |
+| `SearchResults` | none needed — a dead `use` line was its only mention; the result set now flows through `Site::search()`'s return type | `api/search.php` |
+
+The two classes stay in the content module. Site is where they land because
+Site is the whole-system facade rooted at CONTENT_DIR — the same home instalment
+4 gave `activities()`/`stats()`/`components()`.
+
+**The wire net is the E2E suite, not a PHP endpoint test.** `api/search.php` has
+no `ContentBundleEndpointsTest`-style child-process test; its wire is pinned by
+`tests/e2e/specs/80-search-ui.spec.js`, which drives the endpoint directly —
+empty-term 400, filter-only 400, and a real term's `total_hits`. That is the
+behaviour diff this row's DoD names. A local characterisation of both delegators
+ran against the scratch content tree before committing: the probe returns `''`
+for an empty and for a filter-only query (the measured 400 order), and
+`Site::search()` returns the `entry`/`score`/`collection` result shape the
+endpoint's formatting loop reads, with the field filter, the date range and the
+half-empty range (`''` → `null`) all live.
+
+**The string-literal and title obstacles, measured.** `seamNameUses` counts raw
+text, and two prose mentions of `Search` were not code: the error message
+`'Search query is required.'` and the file title `gestalt - API Search`. Both
+were reworded — the message to `'A search query is required.'` (matching the
+field error it already carried, and untested at the message level: the E2E
+asserts the 400 status and `success`, not the wording), the title to lower-case
+`search`. The scanner is case-sensitive, so the `searchTerm`/`search` method
+names and the lower-cased prose do not hold the name alive; `Searches` (in the
+endpoint's opening line) never did — the word boundary refuses it.
+
+**The dead `use` lines in bootstrap, the second face of the same rule.** Removing
+the aliases exposed what instalment 2's precedent predicted: `api/bootstrap.php`
+still carried `use gestalt\Search;` and `use gestalt\SearchResults;` — dead
+imports of package classes, excused only while the seam excused the name.
+`CoreBoundaryTest` refused them the moment the names left the seam
+(`api/bootstrap.php -> gestalt\Search outside the alias seam`), exactly as it
+refused EntryList/Field/PageList before. They went with the aliases. The other
+package names still in the seam (`Revision`, `Site`, `TrashedEntry`, …) carry the
+same dead `use` lines today and will lose them when their names do.
+
+**Measured:** seam **31 → 29** — aliases and baseline lines removed together,
+the pairing test refusing either half. Red-first: the endpoint rewired first →
+`testNoSeamNameIsDeadWeight` red naming both ("aliased for nobody"). Mutations,
+each red before reverting: M1 — an alias removed from `api/bootstrap.php` only →
+the pairing test red, "stale in the baseline: Auth"; M2 — `use gestalt\Search;`
+re-added to `api/search.php` → `CoreBoundaryTest` red, `api/search.php ->
+gestalt\Search (module:content) outside the alias seam` (for a package class the
+rule-7 net is the boundary test, not PHPStan — `Search` is a real class, so
+there is no `class.notFound` to catch here). No length ratchet moved: `site.php`
+is 341 lines, under the ceiling. Worktree-route probe: index/panel 200,
+`api/search.php` 401, no 500. Suite unchanged 2 267 / 6 985 / 11 skipped.
+
+**Next instalments, in the order the debt allows:** the 2–4-use names (`File`,
+`FileUsage`, `QueryParser`, `Revision`, …). `File`/`FileUsage` are core-owned —
+instalment 3's path applies (explicit `use` imports, legal under rule 7), and
+their mentions need no rewording: a core class may be named outside the seam, so
+`api/extensions/upload.php`'s "File upload error:" string literal is harmless
+once `File` is out. `QueryParser` is package-owned and now has a single code
+user (`api/entries/index.php` — this rewire removed its comment mentions from
+`api/search.php`); `Revision` (three endpoints) is package-owned too. Both need
+model surfaces first, as instalment 4 did.
