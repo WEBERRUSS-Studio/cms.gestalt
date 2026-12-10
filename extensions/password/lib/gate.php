@@ -677,7 +677,7 @@ final class Gate
      */
     public static function challengeHtml(array $config, bool $error, string $csrf = ''): string
     {
-        $e = static fn(string $s): string => htmlspecialchars($s, \ENT_QUOTES | \ENT_SUBSTITUTE, 'UTF-8');
+        $e = static fn(string $s): string => \gestalt\Html::e($s);
         $action = $e(self::loginAction());
         $prefix = $e(self::clientPrefix());
         $minutes = (int) ($config['session_minutes'] ?? 720);

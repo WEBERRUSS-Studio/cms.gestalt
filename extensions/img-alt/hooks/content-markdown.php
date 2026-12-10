@@ -96,7 +96,7 @@ return static function (string $html, mixed $data = null): ?string {
                 . mb_substr($name, 1, null, 'UTF-8');
         }
 
-        $alt = htmlspecialchars($name, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $alt = \gestalt\Html::e($name);
 
         // Replacements go through callbacks: the derived text may contain
         // $ or \, which preg_replace would read as replacement syntax.

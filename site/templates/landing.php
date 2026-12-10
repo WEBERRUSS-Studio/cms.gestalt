@@ -91,32 +91,32 @@ if ($footerLinks === []) {
 }
 
 // Hard line breaks are board truth (characters carries \n) -> <br>.
-$landingBr = static fn (string $text): string => nl2br(htmlspecialchars($text, ENT_QUOTES));
+$landingBr = static fn (string $text): string => nl2br(e($text));
 ?>
 <?php echo component('head', [], true) ?>
 <main class="landing">
 
     <nav class="landing-nav" aria-label="Primary">
-        <a class="landing-nav-brand" href="<?= url('') ?>"><?= htmlspecialchars($landingField('nav_brand', 'cms.gestalt'), ENT_QUOTES) ?></a>
+        <a class="landing-nav-brand" href="<?= url('') ?>"><?= e($landingField('nav_brand', 'cms.gestalt')) ?></a>
         <div class="landing-nav-links">
             <?php foreach ($navItems as $item): ?>
-                <a href="<?= htmlspecialchars($landingHref($item), ENT_QUOTES) ?>"><?= htmlspecialchars((string) ($item['label'] ?? ''), ENT_QUOTES) ?></a>
+                <a href="<?= e($landingHref($item)) ?>"><?= e((string) ($item['label'] ?? '')) ?></a>
             <?php endforeach; ?>
         </div>
         <div class="landing-nav-actions">
-            <a class="landing-btn landing-btn-primary" href="<?= htmlspecialchars($landingField('nav_cta_url', '#'), ENT_QUOTES) ?>"><?= htmlspecialchars($landingField('nav_cta_label', 'GitHub'), ENT_QUOTES) ?></a>
+            <a class="landing-btn landing-btn-primary" href="<?= e($landingField('nav_cta_url', '#')) ?>"><?= e($landingField('nav_cta_label', 'GitHub')) ?></a>
         </div>
     </nav>
 
     <section class="landing-hero">
         <div class="landing-hero-topology" aria-hidden="true"></div>
         <div class="landing-hero-copy">
-            <p class="landing-eyebrow"><?= htmlspecialchars($landingField('hero_eyebrow', 'PHP 8.1 · FLAT-FILE · AGENT-READY'), ENT_QUOTES) ?></p>
+            <p class="landing-eyebrow"><?= e($landingField('hero_eyebrow', 'PHP 8.1 · FLAT-FILE · AGENT-READY')) ?></p>
             <h1 class="landing-h1"><?= $landingBr($landingField('hero_title', "Lean core.\nAgentic extension.")) ?></h1>
-            <p class="landing-lead"><?= htmlspecialchars($landingField('hero_lead', 'cms.gestalt provides a stable, lightweight skeleton that handles the essentials of web orchestration. From this lean foundation, the system is designed to be shaped and scaled through agentic engineering—allowing you to build custom extensions that evolve with your specific needs.'), ENT_QUOTES) ?></p>
+            <p class="landing-lead"><?= e($landingField('hero_lead', 'cms.gestalt provides a stable, lightweight skeleton that handles the essentials of web orchestration. From this lean foundation, the system is designed to be shaped and scaled through agentic engineering—allowing you to build custom extensions that evolve with your specific needs.')) ?></p>
             <div class="landing-cta-row">
-                <a class="landing-btn landing-btn-primary" href="<?= htmlspecialchars($landingField('hero_cta_primary_url', '#'), ENT_QUOTES) ?>"><?= htmlspecialchars($landingField('hero_cta_primary_label', 'Read the docs'), ENT_QUOTES) ?></a>
-                <a class="landing-btn landing-btn-outline" href="<?= htmlspecialchars($landingField('hero_cta_secondary_url', '#'), ENT_QUOTES) ?>"><?= htmlspecialchars($landingField('hero_cta_secondary_label', 'View on GitHub'), ENT_QUOTES) ?></a>
+                <a class="landing-btn landing-btn-primary" href="<?= e($landingField('hero_cta_primary_url', '#')) ?>"><?= e($landingField('hero_cta_primary_label', 'Read the docs')) ?></a>
+                <a class="landing-btn landing-btn-outline" href="<?= e($landingField('hero_cta_secondary_url', '#')) ?>"><?= e($landingField('hero_cta_secondary_label', 'View on GitHub')) ?></a>
             </div>
         </div>
     </section>
@@ -124,16 +124,16 @@ $landingBr = static fn (string $text): string => nl2br(htmlspecialchars($text, E
     <section class="landing-loop landing-bordered">
         <div class="landing-split">
             <div class="landing-split-head">
-                <p class="landing-eyebrow"><?= htmlspecialchars($landingField('loop_eyebrow', 'The continuous loop'), ENT_QUOTES) ?></p>
+                <p class="landing-eyebrow"><?= e($landingField('loop_eyebrow', 'The continuous loop')) ?></p>
                 <h2 class="landing-h2"><?= $landingBr($landingField('loop_title', "Design to Code.\nCode to Design.")) ?></h2>
-                <p class="landing-lead"><?= htmlspecialchars($landingField('loop_lead', 'Visual environments connect directly to technical implementation. Designs from MCP-enabled tools transform into structured code, while codebase refinements update design tokens. cms.gestalt ensures a consistent data flow, allowing for rapid iteration while maintaining visual fidelity.'), ENT_QUOTES) ?></p>
+                <p class="landing-lead"><?= e($landingField('loop_lead', 'Visual environments connect directly to technical implementation. Designs from MCP-enabled tools transform into structured code, while codebase refinements update design tokens. cms.gestalt ensures a consistent data flow, allowing for rapid iteration while maintaining visual fidelity.')) ?></p>
             </div>
             <div class="landing-split-main">
                 <div class="landing-loop-grid">
                     <?php foreach ($loopCards as $card): ?>
                         <article class="landing-loop-card">
-                            <h3 class="landing-card-title"><?= htmlspecialchars((string) ($card['title'] ?? ''), ENT_QUOTES) ?></h3>
-                            <p class="landing-card-text"><?= htmlspecialchars((string) ($card['text'] ?? ''), ENT_QUOTES) ?></p>
+                            <h3 class="landing-card-title"><?= e((string) ($card['title'] ?? '')) ?></h3>
+                            <p class="landing-card-text"><?= e((string) ($card['text'] ?? '')) ?></p>
                         </article>
                     <?php endforeach; ?>
                 </div>
@@ -144,28 +144,28 @@ $landingBr = static fn (string $text): string => nl2br(htmlspecialchars($text, E
     <section class="landing-client landing-bordered">
         <div class="landing-split">
             <div class="landing-split-head">
-                <p class="landing-eyebrow"><?= htmlspecialchars($landingField('client_eyebrow', 'Client empowerment'), ENT_QUOTES) ?></p>
+                <p class="landing-eyebrow"><?= e($landingField('client_eyebrow', 'Client empowerment')) ?></p>
                 <h2 class="landing-h2"><?= $landingBr($landingField('client_title', "Professional maintenance.\nMinimized friction.")) ?></h2>
-                <p class="landing-lead"><?= htmlspecialchars($landingField('client_lead', 'A CMS is only as effective as the experience it provides to the content owner. cms.gestalt delivers a focused, decoupled interface that allows clients to manage their presence without technical overhead. Because content is stored as flat files, the system is headless by nature—easily accessible, portable, and independent of the render layer.'), ENT_QUOTES) ?></p>
+                <p class="landing-lead"><?= e($landingField('client_lead', 'A CMS is only as effective as the experience it provides to the content owner. cms.gestalt delivers a focused, decoupled interface that allows clients to manage their presence without technical overhead. Because content is stored as flat files, the system is headless by nature—easily accessible, portable, and independent of the render layer.')) ?></p>
             </div>
             <?php echo component('landing-panel-mockup', [], true) ?>
         </div>
         <div class="landing-benefits">
             <?php foreach ($benefits as $card): ?>
                 <article class="landing-benefit">
-                    <h3 class="landing-card-title"><?= htmlspecialchars((string) ($card['title'] ?? ''), ENT_QUOTES) ?></h3>
-                    <p class="landing-card-text"><?= htmlspecialchars((string) ($card['text'] ?? ''), ENT_QUOTES) ?></p>
+                    <h3 class="landing-card-title"><?= e((string) ($card['title'] ?? '')) ?></h3>
+                    <p class="landing-card-text"><?= e((string) ($card['text'] ?? '')) ?></p>
                 </article>
             <?php endforeach; ?>
         </div>
     </section>
 
     <section class="landing-core">
-        <p class="landing-eyebrow"><?= htmlspecialchars($landingField('core_eyebrow', 'Core infrastructure'), ENT_QUOTES) ?></p>
-        <h2 class="landing-h2" style="margin-bottom:0"><?= htmlspecialchars($landingField('core_title', 'Purpose-built stability.'), ENT_QUOTES) ?></h2>
+        <p class="landing-eyebrow"><?= e($landingField('core_eyebrow', 'Core infrastructure')) ?></p>
+        <h2 class="landing-h2" style="margin-bottom:0"><?= e($landingField('core_title', 'Purpose-built stability.')) ?></h2>
         <div class="landing-core-copy">
-            <p class="landing-lead"><?= htmlspecialchars($landingField('core_text', 'The system provides the essential web foundations to support any specific use case: a high-performance routing engine, role-based security, and a strict, type-safe PHP core.'), ENT_QUOTES) ?></p>
-            <p class="landing-lead"><?= htmlspecialchars($landingField('core_note', 'No databases, no build steps, minimized overhead.'), ENT_QUOTES) ?></p>
+            <p class="landing-lead"><?= e($landingField('core_text', 'The system provides the essential web foundations to support any specific use case: a high-performance routing engine, role-based security, and a strict, type-safe PHP core.')) ?></p>
+            <p class="landing-lead"><?= e($landingField('core_note', 'No databases, no build steps, minimized overhead.')) ?></p>
         </div>
     </section>
 
@@ -173,8 +173,8 @@ $landingBr = static fn (string $text): string => nl2br(htmlspecialchars($text, E
         <div class="landing-features-row">
             <?php foreach ($featureCards as $card): ?>
                 <article class="landing-feature">
-                    <h3 class="landing-card-title"><?= htmlspecialchars((string) ($card['title'] ?? ''), ENT_QUOTES) ?></h3>
-                    <p class="landing-card-text"><?= htmlspecialchars((string) ($card['text'] ?? ''), ENT_QUOTES) ?></p>
+                    <h3 class="landing-card-title"><?= e((string) ($card['title'] ?? '')) ?></h3>
+                    <p class="landing-card-text"><?= e((string) ($card['text'] ?? '')) ?></p>
                 </article>
             <?php endforeach; ?>
         </div>
@@ -182,12 +182,12 @@ $landingBr = static fn (string $text): string => nl2br(htmlspecialchars($text, E
 
     <section class="landing-agentic landing-bordered">
         <div class="landing-agentic-copy">
-            <p class="landing-eyebrow"><?= htmlspecialchars($landingField('agentic_eyebrow', 'Agentic orchestration'), ENT_QUOTES) ?></p>
-            <h2 class="landing-h2" style="margin-bottom:0"><?= htmlspecialchars($landingField('agentic_title', 'Scale the workflow.'), ENT_QUOTES) ?></h2>
-            <p class="landing-lead"><?= htmlspecialchars($landingField('agentic_p1', 'Agents serve as tools for augmentation. By providing a structured “knowledge layer”—comprising decisions, rules, and memory—cms.gestalt allows AI agents to operate within defined constraints.'), ENT_QUOTES) ?></p>
-            <p class="landing-lead"><?= htmlspecialchars($landingField('agentic_p2', 'They act as skilled assistants, maintaining standards and handling repetition while the user maintains control. Next: Native MCP integration to enable direct interaction with any MCP-enabled design or development tool.'), ENT_QUOTES) ?></p>
+            <p class="landing-eyebrow"><?= e($landingField('agentic_eyebrow', 'Agentic orchestration')) ?></p>
+            <h2 class="landing-h2" style="margin-bottom:0"><?= e($landingField('agentic_title', 'Scale the workflow.')) ?></h2>
+            <p class="landing-lead"><?= e($landingField('agentic_p1', 'Agents serve as tools for augmentation. By providing a structured “knowledge layer”—comprising decisions, rules, and memory—cms.gestalt allows AI agents to operate within defined constraints.')) ?></p>
+            <p class="landing-lead"><?= e($landingField('agentic_p2', 'They act as skilled assistants, maintaining standards and handling repetition while the user maintains control. Next: Native MCP integration to enable direct interaction with any MCP-enabled design or development tool.')) ?></p>
             <div class="landing-cta-row">
-                <a class="landing-btn landing-btn-outline" href="<?= htmlspecialchars($landingField('agentic_cta_url', '#'), ENT_QUOTES) ?>"><?= htmlspecialchars($landingField('agentic_cta_label', 'Read the knowledge layer'), ENT_QUOTES) ?></a>
+                <a class="landing-btn landing-btn-outline" href="<?= e($landingField('agentic_cta_url', '#')) ?>"><?= e($landingField('agentic_cta_label', 'Read the knowledge layer')) ?></a>
             </div>
         </div>
     </section>
@@ -195,17 +195,17 @@ $landingBr = static fn (string $text): string => nl2br(htmlspecialchars($text, E
     <section class="landing-ext landing-bordered">
         <div class="landing-ext-inner">
             <div class="landing-ext-head">
-                <p class="landing-eyebrow"><?= htmlspecialchars($landingField('ext_eyebrow', 'Modularity'), ENT_QUOTES) ?></p>
-                <h2 class="landing-h2"><?= htmlspecialchars($landingField('ext_title', 'Built to be extended.'), ENT_QUOTES) ?></h2>
+                <p class="landing-eyebrow"><?= e($landingField('ext_eyebrow', 'Modularity')) ?></p>
+                <h2 class="landing-h2"><?= e($landingField('ext_title', 'Built to be extended.')) ?></h2>
             </div>
             <div class="landing-ext-body">
-                <p class="landing-lead"><?= htmlspecialchars($landingField('ext_text', 'The architecture is designed for growth. Whether covering essential use cases or building a complex custom platform, the system adapts.'), ENT_QUOTES) ?></p>
+                <p class="landing-lead"><?= e($landingField('ext_text', 'The architecture is designed for growth. Whether covering essential use cases or building a complex custom platform, the system adapts.')) ?></p>
             </div>
         </div>
     </section>
 
     <section class="landing-stack landing-bordered">
-        <p class="landing-eyebrow"><?= htmlspecialchars($landingField('stack_eyebrow', 'The stack'), ENT_QUOTES) ?></p>
+        <p class="landing-eyebrow"><?= e($landingField('stack_eyebrow', 'The stack')) ?></p>
         <div class="landing-table">
             <div class="landing-table-row landing-table-head">
                 <span>Component</span>
@@ -214,8 +214,8 @@ $landingBr = static fn (string $text): string => nl2br(htmlspecialchars($text, E
             <?php $lastKey = array_key_last($stackRows); ?>
             <?php foreach ($stackRows as $rowKey => $row): ?>
                 <div class="landing-table-row<?= $rowKey === $lastKey ? ' landing-table-row-last' : '' ?>">
-                    <span class="landing-table-cell"><?= htmlspecialchars((string) ($row['component'] ?? ''), ENT_QUOTES) ?></span>
-                    <span class="landing-table-cell"><?= htmlspecialchars((string) ($row['detail'] ?? ''), ENT_QUOTES) ?></span>
+                    <span class="landing-table-cell"><?= e((string) ($row['component'] ?? '')) ?></span>
+                    <span class="landing-table-cell"><?= e((string) ($row['detail'] ?? '')) ?></span>
                 </div>
             <?php endforeach; ?>
         </div>
@@ -224,23 +224,23 @@ $landingBr = static fn (string $text): string => nl2br(htmlspecialchars($text, E
     <section class="landing-cta">
         <div class="landing-cta-inner">
             <div class="landing-cta-copy">
-                <p class="landing-eyebrow"><?= htmlspecialchars($landingField('cta_eyebrow', 'Ready'), ENT_QUOTES) ?></p>
-                <h2 class="landing-h2-s"><?= htmlspecialchars($landingField('cta_title', 'Control the process.'), ENT_QUOTES) ?></h2>
-                <p class="landing-lead"><?= htmlspecialchars($landingField('cta_text', 'From the first design token to the final client hand-off.'), ENT_QUOTES) ?></p>
+                <p class="landing-eyebrow"><?= e($landingField('cta_eyebrow', 'Ready')) ?></p>
+                <h2 class="landing-h2-s"><?= e($landingField('cta_title', 'Control the process.')) ?></h2>
+                <p class="landing-lead"><?= e($landingField('cta_text', 'From the first design token to the final client hand-off.')) ?></p>
             </div>
             <div class="landing-cta-actions">
-                <a class="landing-btn landing-btn-outline" href="<?= htmlspecialchars($landingField('cta_btn_primary_url', '#'), ENT_QUOTES) ?>"><?= htmlspecialchars($landingField('cta_btn_primary_label', 'Read the docs'), ENT_QUOTES) ?></a>
-                <a class="landing-btn landing-btn-outline" href="<?= htmlspecialchars($landingField('cta_btn_secondary_url', '#'), ENT_QUOTES) ?>"><?= htmlspecialchars($landingField('cta_btn_secondary_label', 'View on GitHub'), ENT_QUOTES) ?></a>
+                <a class="landing-btn landing-btn-outline" href="<?= e($landingField('cta_btn_primary_url', '#')) ?>"><?= e($landingField('cta_btn_primary_label', 'Read the docs')) ?></a>
+                <a class="landing-btn landing-btn-outline" href="<?= e($landingField('cta_btn_secondary_url', '#')) ?>"><?= e($landingField('cta_btn_secondary_label', 'View on GitHub')) ?></a>
             </div>
         </div>
     </section>
 
     <footer class="landing-footer">
         <div class="landing-footer-row">
-            <span><?= htmlspecialchars($landingField('footer_legal', 'cms.gestalt  ·  unreleased'), ENT_QUOTES) ?></span>
+            <span><?= e($landingField('footer_legal', 'cms.gestalt  ·  unreleased')) ?></span>
             <span class="landing-footer-links">
                 <?php foreach ($footerLinks as $item): ?>
-                    <a href="<?= htmlspecialchars($landingHref($item), ENT_QUOTES) ?>"><?= htmlspecialchars((string) ($item['label'] ?? ''), ENT_QUOTES) ?></a>
+                    <a href="<?= e($landingHref($item)) ?>"><?= e((string) ($item['label'] ?? '')) ?></a>
                 <?php endforeach; ?>
             </span>
         </div>
