@@ -44,11 +44,11 @@ try {
     $locale = $request->get('locale', Locale::detect());
 
     // Fallback to default locale if invalid
-    $availableLocales = config('locale.available_locales', ['en']);
+    $availableLocales = Locale::available();
     $defaultLocale = config('locale.default_locale', 'en');
     $fallbackLocale = config('locale.fallback_locale', $defaultLocale);
 
-    if (!in_array($locale, $availableLocales, true)) {
+    if (!Locale::isAvailable($locale)) {
         $locale = $defaultLocale;
     }
 

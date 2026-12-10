@@ -104,7 +104,7 @@ class Application
     public function set(string $key, mixed $value): void
     {
         // If it's a callable (closure), store as factory
-        if ($value instanceof Closure || is_callable($value)) {
+        if ($value instanceof \Closure || is_callable($value)) {
             $this->container[$key] = ['factory' => $value];
         } else {
             $this->container[$key] = ['instance' => $value];

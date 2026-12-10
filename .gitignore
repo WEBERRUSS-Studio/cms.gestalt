@@ -70,6 +70,9 @@ content/.logs/
 *.bak
 *.backup
 *.sql.gz
+# The backup directory itself — its only tracked file is the defensive
+# .backups/.htaccess (a second deny layer, C23 lesson), which stays tracked.
+/.backups/
 
 # Build-Artefakte
 dist/

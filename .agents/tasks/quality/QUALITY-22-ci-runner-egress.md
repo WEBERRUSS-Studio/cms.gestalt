@@ -1,8 +1,9 @@
 # QUALITY-22: CI dies cloning `actions/checkout`, not running the tests
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — the four gate jobs no longer fetch their tree or
-> their browser from github.com; the release job and the coverage artifact still do, by choice,
-> named in subtask 3b (release.yml)
+> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — the gate jobs no longer fetch their tree or
+> their browser from github.com (four when this row was written, **five** at the 2026-12-10
+> merge: `main` added the phpstan job and the merge gave it the same step); the release job
+> and the coverage artifact still do, by choice, named in subtask 3b (release.yml)
 > **Created:** 2026-12-08 | **Evidence base:** the failures measured 2026-12-08 (job logs pulled
 > through the API — 6 at authoring, 8 by the time the row's own Jest job failed the same way);
 > the fix and the runner's actual queue cause measured 2026-12-09 against the live forge, the
@@ -129,7 +130,7 @@ re-derive (the act cache; a cancelled run read by its jobs and not its run statu
       longer wanted for them; the remaining egress surface is subtask 3b.
 - [x] 3a. **The last remote action in the gate is vendored.** The three options (keep / drop the
       artifact / vendor) went to the owner, and **vendoring** was chosen — recorded as decision
-      [0043](../../decisions/0043-third-party-ci-actions-are-vendored-not-fetched.md).
+      [0046](../../decisions/0046-third-party-ci-actions-are-vendored-not-fetched.md).
       `.github/actions/upload-artifact/` carries upstream v3.1.3 @ `a8a3f3ad…` (`action.yml`,
       `dist/index.js`, `LICENSE`, unmodified) and the canonical workflow references it as
       `uses: ./.github/actions/upload-artifact`, so the four gate jobs resolve **no** third-party
@@ -154,7 +155,7 @@ re-derive (the act cache; a cancelled run read by its jobs and not its run statu
         history. A hand-rolled clone there is a separate, tested change — the release path is
         not the place to learn the fetch shape as a side effect. Release runs are manual and
         rare, so this is a small residual, not an open wound.
-      Record further posture changes as numbered decisions — 0043 is the one for vendoring.
+      Record further posture changes as numbered decisions — 0046 is the one for vendoring.
 - [x] 4. **The queue claim is verified** — see 1c: capacity 1 was the queue, and this runner now
       runs 3. A second runner is therefore not needed, and the row stops asking for one.
 
@@ -195,3 +196,24 @@ re-derive (the act cache; a cancelled run read by its jobs and not its run statu
   comments line-wise, so a `#` inside a workflow `run:` body (a shell `${x#y}`) is cut out of the
   compared string and that step quietly stops being compared faithfully. The checkout body is
   written without `#` for that reason and says so in place.
+
+## Merge note (2026-12-10, PR #95 → `main`)
+
+`main` added a fifth job — `phpstan`, ARCH-12 — after this branch was cut, and it still
+carried `uses: actions/checkout@11bd7190…`. The merge gave it the same forge-fetch step as
+the other four, so the counts in this row's body ("four gate jobs") are what the tree
+measured when they were written. The tree measures now:
+
+```text
+uses: actions/checkout@          →  0        git fetch … ${{ github.sha }}  →  5
+GITHUB_TOKEN: ${{ github.token }} →  5
+```
+
+`CIWorkflowParityTest` came with it: the mirror pins the action on all five jobs, the
+canonical fetches on all five, and two HOST_DELTA entries name the phpstan `Checkout`
+difference the same way the other four jobs' are named. The decision this row records is
+**0046** (renumbered from 0043 at the merge: `main` took 0043 for the static-analysis
+decision while this branch was open — two files carrying one number is the collision the
+renumber removes. Nothing in the suite pinned decision numbering, which is how the collision
+was reachable at all; that gate is a follow-up, recorded rather than built inside someone
+else's merge.)

@@ -5,7 +5,6 @@ declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Collection;
 use gestalt\Locale;
-use gestalt\QueryParser;
 use gestalt\Request;
 use gestalt\Response;
 use gestalt\Sanitizer;
@@ -41,8 +40,7 @@ $query = Sanitizer::string($request->get('q', ''), Config::MAX_INPUT_LENGTH);
 // Validate locale if provided
 if ($locale !== null) {
     $locale = Sanitizer::string($locale, 10);
-    $availableLocales = config('locale.available_locales', ['en']);
-    if (!in_array($locale, $availableLocales)) {
+    if (!Locale::isAvailable($locale)) {
         http_response_code(400);
         echo json_encode([
             'success' => false,

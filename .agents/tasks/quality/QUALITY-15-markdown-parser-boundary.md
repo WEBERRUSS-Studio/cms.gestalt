@@ -1,6 +1,6 @@
 # QUALITY-15: Give the Markdown parser a measured boundary — and stop it mangling `_`
 
-> **Priority:** 🟠 P1 | **Status:** 🔴 Open
+> **Priority:** 🟠 P1 | **Status:** ✅ Merged 2026-12-08 — branch `fix/quality-15-markdown-parser-boundary`, merge commit `3e311951` — the line had never been flipped; corrected 2026-12-10 against the board table
 > **Created:** 2026-12-07 | **Evidence base:** measured 2026-12-07 on `main` @ `13795134`
 > **Source:** `.agents/audits/2026-12-07-content-pipeline-sanitizer-markdown-render.md` F6
 

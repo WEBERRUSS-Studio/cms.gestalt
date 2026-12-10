@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use gestalt\Locale;
 
 /**
  * gestalt - API Entries Show
@@ -31,10 +32,8 @@ $slug = $slug ?? '';
 // Validate locale if provided
 if ($locale !== null) {
     $locale = Sanitizer::string($locale, 10);
-    $availableLocales = config('locale.available_locales', ['en']);
-    if (!in_array($locale, $availableLocales)) {
+    if (!Locale::isAvailable($locale)) {
         jsonApiError('Invalid locale.', 400, ['locale' => 'The requested locale is not available.']);
-        exit;
     }
 }
 
@@ -43,7 +42,6 @@ if ($collectionName === '' || ($entryId === '' && $slug === '')) {
         'collection' => 'A collection name is required.',
         'entryId'    => 'An entry ID is required.',
     ]);
-    exit;
 }
 
 Auth::requireResourcePermission('collection', $collectionName);
@@ -52,7 +50,6 @@ $collection = Collection::findByName($collectionName);
 
 if (!$collection) {
     jsonApiError('Collection not found.', 404);
-    exit;
 }
 
 // Try findById first (matches full filename without extension)
@@ -111,7 +108,6 @@ if (!$entry) {
 
 if (!$entry) {
     jsonApiError('Entry not found.', 404);
-    exit;
 }
 
 $entryData = $entry->toArray();

@@ -4,10 +4,10 @@
 
 <main class="container">
     <article class="page-content">
-        <h1><?= htmlspecialchars($page->title(), ENT_QUOTES) ?></h1>
+        <h1><?= e($page->title()) ?></h1>
 
         <?php if ($page->subtitle()): ?>
-            <p class="subtitle"><?= htmlspecialchars($page->subtitle(), ENT_QUOTES) ?></p>
+            <p class="subtitle"><?= e($page->subtitle()) ?></p>
         <?php endif; ?>
 
         <div class="content">

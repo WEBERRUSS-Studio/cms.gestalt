@@ -64,7 +64,8 @@ class ApiTokenManager
     /**
      * Create a new API token.
      *
-     * @param string $name Token name (1-128 chars, for display only)
+     * @param string $name Token name (1-128 chars, for display only; no < > " '
+     *                     or control characters — see assertValidName())
      * @param string[] $permissions Permission names, or ['*'] for all
      * @param int|null $expiresInDays Expiry in days; null/0 = never expires
      * @param string $userId Username the token is bound to
@@ -272,6 +273,21 @@ class ApiTokenManager
         }
 
         $old = $tokens[$tokenId];
+
+        // QUALITY-35: the name has a rule, and the rule used to be checked exactly
+        // once — at creation (`assertValidName()`'s only call site was `create()`).
+        // A name stored before that rule, by hand, by an import or by an older build,
+        // therefore survived every rotation untouched, because rotation copied
+        // `$old['name']` verbatim. Rotation is the reachable enforcement point: the
+        // token keeps working, it just cannot be rotated until its name is
+        // acceptable — which is the one act an admin can take about it, and the
+        // endpoint answers it with 400 and the manager's own message.
+        //
+        // The rejected alternative was validating the store on load: one bad name
+        // would then take every token in the file down, and a credential store is
+        // not the place to be strict about availability.
+        self::assertValidName(trim((string) ($old['name'] ?? '')));
+
         if ($expiresInDays !== null && $expiresInDays < 0) {
             throw new \InvalidArgumentException(
                 'Token expiry must be zero, null, or a positive number of days.'
@@ -363,7 +379,19 @@ class ApiTokenManager
         $length = function_exists('mb_strlen') ? mb_strlen($name) : strlen($name);
         if ($length < 1 || $length > self::MAX_NAME_LENGTH) {
             throw new \InvalidArgumentException(
-                "Token name must be 1-{$length} characters."
+                'Token name must be 1-' . self::MAX_NAME_LENGTH . ' characters.'
+            );
+        }
+
+        // QUALITY-29: the name is display data the panel renders inside a quoted
+        // HTML attribute (panel/js/app.js, renderTokenTable) and the API hands it
+        // back verbatim. Escaping on output is the renderer's job; refusing the
+        // characters that close an attribute or open a tag at creation time is
+        // what stops every other reader (CLI, theme, export) from having to be
+        // clever. `&` is deliberately allowed — it is escaped, not structural.
+        if (preg_match('/[<>"\'\x00-\x1F\x7F]/', $name) === 1) {
+            throw new \InvalidArgumentException(
+                'Token name must not contain < > " \' or control characters.'
             );
         }
     }

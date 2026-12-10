@@ -77,7 +77,7 @@ class PanelPickerPathTest extends TestCase
         $app = self::appJs();
 
         $this->assertMatchesRegularExpression(
-            '/window\._filePickerDir = candidate;/',
+            '/store\.set\("filePickerDir", candidate, \{ silent: true \}\);/',
             $app,
             'the picker stores the guarded value, not the raw argument'
         );

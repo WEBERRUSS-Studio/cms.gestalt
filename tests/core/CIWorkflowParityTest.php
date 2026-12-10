@@ -55,6 +55,7 @@ final class CIWorkflowParityTest extends TestCase
         ['phpunit-coverage', '', 'runs-on: [ci-php]', 'runs-on: ubuntu-latest', 'self-hosted ci-php runner vs GitHub-hosted runner'],
         ['jest', '', 'runs-on: [ci-php]', 'runs-on: ubuntu-latest', 'self-hosted ci-php runner vs GitHub-hosted runner'],
         ['e2e', '', 'runs-on: [ci-php]', 'runs-on: ubuntu-latest', 'self-hosted ci-php runner vs GitHub-hosted runner'],
+        ['phpstan', '', 'runs-on: [ci-php]', 'runs-on: ubuntu-latest', 'self-hosted ci-php runner vs GitHub-hosted runner'],
         ['phpunit', '', 'name: PHPUnit (PHP 8.4)', 'name: PHPUnit (PHP ${{ matrix.php }})', 'mirror runs a 8.2/8.4 matrix, the forge runs its single 8.4 runner'],
 
         // Host-only setup steps (rendered whole: if/uses/with/run order).
@@ -67,7 +68,7 @@ final class CIWorkflowParityTest extends TestCase
         ['phpunit-coverage', 'Restore vendor cache', 'run: cp -a /opt/cms-vendor ./vendor', null, 'baked vendor of the ci-php image'],
         // act_runner (Gitea 1.27.2) cannot do the v4 chunked artifact upload API (PR #53, run 863),
         // and a remote action costs a github.com clone per job (QUALITY-22) — so the forge runs a
-        // vendored copy of the pinned v3 (decision 0043) while GitHub runs the official v4.
+        // vendored copy of the pinned v3 (decision 0046) while GitHub runs the official v4.
         ['phpunit-coverage', 'Upload coverage artifact', 'uses: ./.github/actions/upload-artifact', 'uses: actions/upload-artifact@50769540e7f4bd5e21e526ee35c689e35e0d6874', 'forge resolves the pinned action from the repository (no job-time fetch); GitHub-hosted runners use the official v4 action'],
         ['jest', 'Set up Node', null, 'uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a with: node-version: \'20\' cache: npm', 'GitHub runners need Node; the ci-php image ships it'],
         ['e2e', 'Set up Node', null, 'uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a with: node-version: \'20\' cache: npm', 'GitHub runners need Node'],
@@ -88,6 +89,14 @@ final class CIWorkflowParityTest extends TestCase
             null,
             'forge fetches the tree itself vs the pinned action on GitHub runners (QUALITY-22: act_runner clones the action from github.com per job and job networks die on that TLS handshake)'],
         ['phpunit', 'Checkout',
+            null,
+            'uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683',
+            'forge fetches the tree itself vs the pinned action on GitHub runners (QUALITY-22: act_runner clones the action from github.com per job and job networks die on that TLS handshake)'],
+        ['phpstan', 'Checkout',
+            'run: base="${{ github.server_url }}" ; repo="${{ github.repository }}" ; scheme="${base%%://*}" ; host=$(printf \'%s\' "$base" | cut -d/ -f3) ; origin_url="${scheme}://oauth2:${GITHUB_TOKEN}@${host}/${repo}.git" ; echo "checkout at ${{ github.sha }} from ${base}" ; git init -q . ; git remote add origin "$origin_url" ; git fetch -q --depth=1 origin "${{ github.sha }}" ; git checkout -q --force FETCH_HEAD ; git log --oneline -1',
+            null,
+            'forge fetches the tree itself vs the pinned action on GitHub runners (QUALITY-22: act_runner clones the action from github.com per job and job networks die on that TLS handshake)'],
+        ['phpstan', 'Checkout',
             null,
             'uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683',
             'forge fetches the tree itself vs the pinned action on GitHub runners (QUALITY-22: act_runner clones the action from github.com per job and job networks die on that TLS handshake)'],
@@ -119,6 +128,13 @@ final class CIWorkflowParityTest extends TestCase
             'run: loc=$(npx playwright install --dry-run chromium 2>/dev/null | awk \'/Install location:/ { print $3; exit }\') ; if [ -n "$loc" ] && [ -d "$loc" ]; then ; echo "chromium present at $loc — baked in the image, no download" ; else ; echo "::warning::no baked chromium for this Playwright revision (expected $loc) — downloading" ; npx playwright install --with-deps chromium ; fi',
             'run: npx playwright install --with-deps chromium',
             'forge fetches the tree itself vs the pinned action on GitHub runners (QUALITY-22: act_runner clones the action from github.com per job and job networks die on that TLS handshake)'],
+        // ARCH-01's job: the mirror installs from the lock file (it has
+        // egress), the forge restores the baked vendor. The Run PHPStan step
+        // itself is identical on both sides — the probe is host-agnostic —
+        // so it needs no delta.
+        ['phpstan', 'Set up PHP', null, 'uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 with: php-version: \'8.4\' extensions: mbstring, dom, simplexml, json, curl tools: composer:v2', 'GitHub runners need a PHP install; the ci-php image ships it'],
+        ['phpstan', 'Install dependencies', null, 'run: composer install --no-interaction --prefer-dist --no-progress', 'GitHub runners install from the lock file'],
+        ['phpstan', 'Restore vendor cache', 'run: cp -a /opt/cms-vendor ./vendor', null, 'baked vendor of the ci-php image'],
     ];
 
     public function testBothWorkflowFilesExistWithTheSameJobsInOrder(): void
@@ -127,7 +143,7 @@ final class CIWorkflowParityTest extends TestCase
         $mirror = $this->parse(self::MIRROR);
 
         $this->assertSame(array_keys($canonical), array_keys($mirror), 'the two CI files must gate the same jobs in the same order');
-        $this->assertSame(['phpunit', 'phpunit-coverage', 'jest', 'e2e'], array_keys($canonical));
+        $this->assertSame(['phpunit', 'phpunit-coverage', 'phpstan', 'jest', 'e2e'], array_keys($canonical));
 
         foreach ($canonical as $job => $data) {
             $this->assertSame($data['needs'], $mirror[$job]['needs'], "job '$job': needs must match");
@@ -215,7 +231,7 @@ final class CIWorkflowParityTest extends TestCase
     {
         $mirrorUses = $this->extractUses((string) file_get_contents(self::MIRROR));
         $mirrorCheckouts = array_values(array_filter($mirrorUses, static fn (string $u): bool => str_starts_with($u, 'actions/checkout@')));
-        $this->assertCount(4, $mirrorCheckouts, 'mirror: every one of the four jobs must pin actions/checkout');
+        $this->assertCount(5, $mirrorCheckouts, 'mirror: every one of the five jobs must pin actions/checkout');
         $this->assertCount(1, array_unique($mirrorCheckouts), 'mirror: all checkout pins must be one and the same SHA');
 
         $canonicalSource = (string) file_get_contents(self::CANONICAL);
@@ -227,20 +243,21 @@ final class CIWorkflowParityTest extends TestCase
         );
 
         // Every job still checks out the event commit, from the forge, with the
-        // runner-provided token — four jobs, four fetches of github.sha.
+        // runner-provided token — five jobs, five fetches of github.sha (the phpstan job
+        // joined main after this branch was cut; the merge gave it the same step).
         preg_match_all('/git fetch [^\n]*\$\{\{ github\.sha \}\}/', $canonicalSource, $fetches);
-        $this->assertCount(4, $fetches[0], 'canonical: all four jobs must fetch ${{ github.sha }} from the forge');
-        $this->assertSame(4, substr_count($canonicalSource, 'GITHUB_TOKEN: ${{ github.token }}'), 'canonical: each fetch must authenticate with the runner token, not a stored credential');
+        $this->assertCount(5, $fetches[0], 'canonical: all five jobs must fetch ${{ github.sha }} from the forge');
+        $this->assertSame(5, substr_count($canonicalSource, 'GITHUB_TOKEN: ${{ github.token }}'), 'canonical: each fetch must authenticate with the runner token, not a stored credential');
 
         // Zero remote action references on the canonical side: the tree is fetched from the
         // forge above, and the one action the jobs still need (the artifact upload act_runner has
         // no substitute for) is resolved from the repository itself — a vendored pinned copy,
-        // decision 0043. Anything remote that appears here is a github.com clone in every job and
+        // decision 0046. Anything remote that appears here is a github.com clone in every job and
         // fails the gate; the message names the exact remedy.
         $this->assertSame(
             ['./.github/actions/upload-artifact'],
             array_values(array_unique($canonicalUses)),
-            'canonical: the only `uses:` allowed is the vendored local action — vendor it or replace it, a remote action is a github.com clone per job (QUALITY-22, decision 0043)'
+            'canonical: the only `uses:` allowed is the vendored local action — vendor it or replace it, a remote action is a github.com clone per job (QUALITY-22, decision 0046)'
         );
     }
 

@@ -12,17 +12,24 @@ const path = require('path');
 
 const APP_JS = path.join(__dirname, '..', 'panel', 'js', 'app.js');
 const source = fs.readFileSync(APP_JS, 'utf8');
+// QUALITY-05 wave 3: the pure block-model helpers moved to blockEditor.js —
+// the net reads the module for them, not app.js (the row's DoD). escapeHtml
+// stays in app.js (a shared utility the module borrows via ctx).
+const moduleSource = fs.readFileSync(
+  path.join(__dirname, '..', 'panel', 'js', 'blockEditor.js'),
+  'utf8',
+);
 
-function extractFunction(name) {
-  const needle = `function ${name}(`;
-  const at = source.indexOf(needle);
-  if (at === -1) throw new Error(`${name} not found in app.js`);
-  const open = source.indexOf('{', at);
+function extractFunction(name, src) {
+  const at = (src || source).indexOf(`function ${name}(`);
+  const body = src || source;
+  if (at === -1) throw new Error(`${name} not found in ${src ? 'blockEditor.js' : 'app.js'}`);
+  const open = body.indexOf('{', at);
   let depth = 0;
-  for (let i = open; i < source.length; i++) {
-    if (source[i] === '{') depth++;
-    else if (source[i] === '}' && --depth === 0) {
-      return source.slice(at, i + 1);
+  for (let i = open; i < body.length; i++) {
+    if (body[i] === '{') depth++;
+    else if (body[i] === '}' && --depth === 0) {
+      return body.slice(at, i + 1);
     }
   }
   throw new Error(`unbalanced braces for ${name}`);
@@ -47,7 +54,7 @@ const safeUrl = new Function(
   'document',
   'i18n',
   'escapeHtml',
-  `return ${extractFunction('safeUrl')}`,
+  `return ${extractFunction('safeUrl', moduleSource)}`,
 )(window, document, i18n, escapeHtml);
 
 const decodeHtmlEntities = new Function(
@@ -55,7 +62,7 @@ const decodeHtmlEntities = new Function(
   'document',
   'i18n',
   'escapeHtml',
-  `return ${extractFunction('decodeHtmlEntities')}`,
+  `return ${extractFunction('decodeHtmlEntities', moduleSource)}`,
 )(window, document, i18n, escapeHtml);
 
 const safeMarkdown = new Function(
@@ -65,7 +72,7 @@ const safeMarkdown = new Function(
   'escapeHtml',
   'safeUrl',
   'decodeHtmlEntities',
-  `return ${extractFunction('safeMarkdown')}`,
+  `return ${extractFunction('safeMarkdown', moduleSource)}`,
 )(window, document, i18n, escapeHtml, safeUrl, decodeHtmlEntities);
 
 const blocksToMarkdown = new Function(
@@ -73,7 +80,7 @@ const blocksToMarkdown = new Function(
   'document',
   'i18n',
   'escapeHtml',
-  `return ${extractFunction('blocksToMarkdown')}`,
+  `return ${extractFunction('blocksToMarkdown', moduleSource)}`,
 )(window, document, i18n, escapeHtml);
 
 describe('safeUrl', () => {
@@ -220,10 +227,13 @@ describe('the editor preview path', () => {
   });
 
   test('the live toolbar helper edits the textarea and delegates the render', () => {
-    const at = source.indexOf('window.insertMarkdownBlock = ');
+    // QUALITY-05 wave 3: the toolbar helper moved to blockEditor.js — the
+    // window assignment became a module-local const (its only callers sit
+    // in the zone; the tripwire entry left with it).
+    const at = moduleSource.indexOf('const insertMarkdownBlock = ');
     expect(at).toBeGreaterThan(-1);
 
-    const block = source.slice(at, source.indexOf('};', at));
+    const block = moduleSource.slice(at, moduleSource.indexOf('};', at));
     // It never renders: no raw-HTML assignment, no vendor parser — it dispatches
     // `input`, and the delegated listener refreshes the preview through
     // safeMarkdown. One render path, not two that can drift.
@@ -233,10 +243,10 @@ describe('the editor preview path', () => {
   });
 
   test('the live block preview renders through safeMarkdown', () => {
-    const at = source.indexOf('function blocksToHtml(');
+    const at = moduleSource.indexOf('function blocksToHtml(');
     expect(at).toBeGreaterThan(-1);
 
-    const block = source.slice(at, source.indexOf('\n\t}', at) > at ? source.indexOf('\n\t}', at) : at + 4000);
+    const block = moduleSource.slice(at, moduleSource.indexOf('\n\t}', at) > at ? moduleSource.indexOf('\n\t}', at) : at + 4000);
     expect(block).toMatch(/safeMarkdown\(/);
     expect(block).not.toMatch(/marked/);
   });

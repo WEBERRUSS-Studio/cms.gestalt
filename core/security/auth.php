@@ -104,12 +104,6 @@ class Auth
             return;
         }
 
-        // If session is already destroyed, restart it
-        if (session_status() === \PHP_SESSION_DESTROYED) {
-            session_start();
-            return;
-        }
-
         // Session is not active — configure secure params BEFORE starting
         $sameSite = defined('SESSION_SAMESITE') ? SESSION_SAMESITE : 'Lax';
 
@@ -1264,25 +1258,4 @@ class Auth
         return ['valid' => true];
     }
 
-}
-
-// Global helper function
-function auth(): Auth
-{
-    return new class {
-        public static function check(): bool
-        {
-            return Auth::check();
-        }
-        
-        public static function user(): ?array
-        {
-            return Auth::user();
-        }
-        
-        public static function logout(): void
-        {
-            Auth::logout();
-        }
-    };
 }

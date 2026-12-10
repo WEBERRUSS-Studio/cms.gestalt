@@ -229,8 +229,8 @@ class Revision
     /**
      * Save the current state of an entry as a new Revision.
      *
-     * @param collection $collection The collection the entry belongs to.
-     * @param entry $entry The entry to save a revision for.
+     * @param Collection $collection The collection the entry belongs to.
+     * @param Entry $entry The entry to save a revision for.
      * @param string $by The username of the user making the change.
      * @param string $summary A human-readable summary of what changed.
      * @return Revision The newly created revision instance.
@@ -259,7 +259,7 @@ class Revision
         $revision->pruneOldRevisions();
 
         // Dispatch event
-        Events::dispatch('entry.revisionCreated', [
+        Events::dispatch(HookNames::ENTRY_REVISION_CREATED, [
             'collection' => $collection->slug(),
             'entry' => $entry->slug(),
             'version' => $version,
@@ -294,7 +294,7 @@ class Revision
     /**
      * Get all revisions for an entry, sorted by version descending.
      *
-     * @param collection $collection The collection the entry belongs to.
+     * @param Collection $collection The collection the entry belongs to.
      * @param string $entrySlug The slug of the entry.
      * @return array<int, self> Array of revision instances sorted by version descending.
      */
@@ -335,7 +335,7 @@ class Revision
     /**
      * Get a specific revision version.
      *
-     * @param collection $collection The collection the entry belongs to.
+     * @param Collection $collection The collection the entry belongs to.
      * @param string $entrySlug The slug of the entry.
      * @param int $version The version number to retrieve.
      * @return self|null The revision instance or null if not found.
@@ -370,7 +370,7 @@ class Revision
     /**
      * Count the number of revisions for an entry.
      *
-     * @param collection $collection The collection the entry belongs to.
+     * @param Collection $collection The collection the entry belongs to.
      * @param string $entrySlug The slug of the entry.
      * @return int The revision count.
      */
@@ -429,7 +429,7 @@ class Revision
         $revision->pruneOldRevisions();
 
         // Dispatch event
-        Events::dispatch('page.revisionCreated', [
+        Events::dispatch(HookNames::PAGE_REVISION_CREATED, [
             'page' => $pageSlug,
             'version' => $version,
             'by' => $by,

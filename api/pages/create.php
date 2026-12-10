@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use gestalt\HookNames;
 
 /**
  * gestalt - API Pages Create
@@ -109,7 +110,7 @@ $fieldsYaml = "fields:\n"
 atomicFilePutContents($contentDir . '/_fields.yml', $fieldsYaml);
 
 // Dispatch event
-Events::dispatch('page.created', $newPage);
+Events::dispatch(HookNames::PAGE_CREATED, $newPage);
 
 http_response_code(201);
 echo json_encode([

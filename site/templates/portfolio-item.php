@@ -4,43 +4,43 @@
 
 <main id="main-content" class="container">
     <nav class="breadcrumb">
-        <a href="<?= $collection->url() ?>"><?= htmlspecialchars($collection->name(), ENT_QUOTES) ?></a>
+        <a href="<?= $collection->url() ?>"><?= e($collection->name()) ?></a>
         <span class="breadcrumb-sep">/</span>
-        <span><?= htmlspecialchars($entry->title(), ENT_QUOTES) ?></span>
+        <span><?= e($entry->title()) ?></span>
     </nav>
 
     <article>
         <header class="entry-header">
-            <h1><?= htmlspecialchars($entry->title(), ENT_QUOTES) ?></h1>
+            <h1><?= e($entry->title()) ?></h1>
             <?php if ($entry->excerpt()): ?>
-                <p class="subtitle"><?= htmlspecialchars($entry->excerpt(), ENT_QUOTES) ?></p>
+                <p class="subtitle"><?= e($entry->excerpt()) ?></p>
             <?php endif; ?>
             <div class="entry-meta">
                 <?php if ($entry->get('projectType', '')): ?>
-                    <span class="tag tag-type"><?= htmlspecialchars($entry->get('projectType'), ENT_QUOTES) ?></span>
+                    <span class="tag tag-type"><?= e($entry->get('projectType')) ?></span>
                 <?php endif; ?>
                 <?php if ($entry->get('year', '')): ?>
-                    <span class="card-date"><?= htmlspecialchars($entry->get('year'), ENT_QUOTES) ?></span>
+                    <span class="card-date"><?= e($entry->get('year')) ?></span>
                 <?php endif; ?>
                 <?php if ($entry->get('client', '')): ?>
-                    <span><?= __('client') ?>: <strong><?= htmlspecialchars($entry->get('client'), ENT_QUOTES) ?></strong></span>
+                    <span><?= __('client') ?>: <strong><?= e($entry->get('client')) ?></strong></span>
                 <?php endif; ?>
                 <?php if ($entry->tags()): ?>
                     <?php foreach ($entry->tags() as $tag): ?>
-                        <span class="tag"><?= htmlspecialchars($tag, ENT_QUOTES) ?></span>
+                        <span class="tag"><?= e($tag) ?></span>
                     <?php endforeach; ?>
                 <?php endif; ?>
             </div>
             <?php if ($entry->get('liveUrl', '')): ?>
                 <div class="entry-header-cta">
-                    <a href="<?= htmlspecialchars($entry->get('liveUrl'), ENT_QUOTES) ?>" target="_blank" rel="noopener"><?= __('view-project') ?> →</a>
+                    <a href="<?= e($entry->get('liveUrl')) ?>" target="_blank" rel="noopener"><?= __('view-project') ?> →</a>
                 </div>
             <?php endif; ?>
         </header>
 
         <?php if ($entry->get('image', '')): ?>
             <div class="entry-featured-image">
-                <img src="<?= url($entry->get('image')) ?>" alt="<?= htmlspecialchars($entry->title(), ENT_QUOTES) ?>">
+                <img src="<?= e(url($entry->get('image'))) ?>" alt="<?= e($entry->title()) ?>">
             </div>
         <?php endif; ?>
 
@@ -56,7 +56,7 @@
     <?= component('entry-pagination', [], true) ?>
 
     <div class="entry-back">
-        <a href="<?= $collection->url() ?>">← <?= htmlspecialchars($collection->name(), ENT_QUOTES) ?></a>
+        <a href="<?= $collection->url() ?>">← <?= e($collection->name()) ?></a>
     </div>
 </main>
 

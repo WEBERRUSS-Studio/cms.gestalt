@@ -37,7 +37,7 @@ $navItems = [
             <ul class="nav-menu" id="nav-menu" role="list">
                 <?php foreach ($navItems as $path => $label): ?>
                     <li class="<?= isActiveNav($path, $navUri, $basePath) ? 'active' : '' ?>">
-                        <a href="<?= url(Locale::urlFor($path)) ?>"><?= htmlspecialchars($label, ENT_QUOTES) ?></a>
+                        <a href="<?= url(Locale::urlFor($path)) ?>"><?= e($label) ?></a>
                     </li>
                 <?php endforeach; ?>
                 <!-- Locale switcher — only visible inside mobile menu -->

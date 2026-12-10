@@ -58,10 +58,28 @@ class Locale
     /**
      * Get the list of available locales.
      *
+     * QUALITY-39: when the policy has never been initialised, the configuration *is*
+     * the policy. `Locale::init()` runs on the frontend only (`index.php:119`,
+     * `Application::initI18n()`); `api/bootstrap.php` imports this class and calls
+     * `Locale::set()` but never initialises it, so on an API request the static config
+     * is null and the old `?? ['en']` answered the default while the site was
+     * configured for more — measured 2026-12-10: `Locale::isAvailable('de')` false
+     * against a configuration of `["en","de"]`. Eleven endpoints therefore hand-read
+     * `config('locale.available_locales')` instead, which is the same policy read from
+     * the same place; this makes the home of the policy agree with it.
+     *
+     * An *initialised but empty* config (`Locale::init([])`, reached from
+     * `api/locales/index.php:145`) still means "nothing configured" and answers the
+     * documented default — pinned by `LocalePolicySourceTest`.
+     *
      * @return array List of available locale codes.
      */
     public static function available(): array
     {
+        if (self::$config === null) {
+            return config('locale.available_locales', ['en']);
+        }
+
         return self::$config['available_locales'] ?? ['en'];
     }
 

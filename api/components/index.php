@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use gestalt\Auth;
-use gestalt\ComponentList;
 use gestalt\Request;
 use gestalt\Response;
 

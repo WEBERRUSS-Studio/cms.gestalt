@@ -77,6 +77,62 @@ class ApiTokenManagerTest extends TestCase
         ApiTokenManager::create(str_repeat('a', 129), ['*'], null, 'admin');
     }
 
+    /**
+     * QUALITY-29: the name is display-only data, but the panel renders it inside
+     * a quoted HTML attribute (panel/js/app.js renderTokenTable). Length alone is
+     * not the invariant — the characters that close an attribute or start a tag
+     * have to be refused where the token is created, not only escaped on output.
+     *
+     * Per-name try/catch, not expectException in a loop: expectException() ends
+     * the test method at the first throw, so a loop would test one name only.
+     */
+    public function testCreateRejectsNameThatBreaksAnHtmlAttribute(): void
+    {
+        $this->assertNameRejected("ci'deploy");
+        $this->assertNameRejected('ci"deploy');
+        $this->assertNameRejected('ci<deploy>');
+        $this->assertNameRejected('ci</strong>');
+        $this->assertNameRejected("ci\x00deploy");
+        $this->assertNameRejected("ci\ndeploy");
+        $this->assertNameRejected("ci\tdeploy");
+    }
+
+    private function assertNameRejected(string $name): void
+    {
+        try {
+            ApiTokenManager::create($name, ['*'], null, 'admin');
+            $this->fail("name " . var_export($name, true) . " was accepted");
+        } catch (\InvalidArgumentException $e) {
+            $this->assertNotSame('', $e->getMessage());
+        }
+    }
+
+    /**
+     * The rule is markup-breaking characters, not "no punctuation": an ampersand
+     * is escaped by the renderer and stays valid, so existing names keep working.
+     */
+    public function testCreateAcceptsNamesThatOnlyNeedEscaping(): void
+    {
+        foreach (['Q&A deploy', 'Deploy — Abnahme', 'ci.deploy#1'] as $name) {
+            $result = ApiTokenManager::create($name, ['*'], null, 'admin');
+            $this->assertSame($name, $result['token']->getName());
+        }
+    }
+
+    /**
+     * The over-length message named the measured length instead of the limit
+     * ("must be 1-129 characters" for a 129-char name). Pin the limit.
+     */
+    public function testNameErrorNamesTheLimitNotTheMeasuredLength(): void
+    {
+        try {
+            ApiTokenManager::create(str_repeat('a', 129), ['*'], null, 'admin');
+            $this->fail('expected InvalidArgumentException');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertStringContainsString('1-128', $e->getMessage());
+        }
+    }
+
     public function testCreateRejectsInvalidPermissions(): void
     {
         $this->expectException(\InvalidArgumentException::class);
@@ -341,6 +397,54 @@ class ApiTokenManagerTest extends TestCase
     public function testRotateUnknownTokenReturnsNull(): void
     {
         $this->assertNull(ApiTokenManager::rotate('tok_unknown'));
+    }
+
+    /**
+     * QUALITY-35: a name's life is not only its creation. `rotate()` copied
+     * `$old['name']` and `assertValidName()` had exactly one call site — `create()`
+     * — so a name stored before the character rule (by hand, by an older build, by
+     * any writer that does not go through the manager) survived every rotation
+     * forever. The reachable enforcement point is the rotation itself: the token
+     * keeps working, but it cannot be rotated until its name is acceptable, which
+     * is the one act an admin can take about it.
+     */
+    public function testRotateRefusesAStoredNameTheCreationRuleWouldRefuse(): void
+    {
+        $id = $this->createToken('ci-deploy')['token']->getId();
+        $this->writeStoredName($id, '<script>ci');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('must not contain');
+        ApiTokenManager::rotate($id);
+    }
+
+    public function testRotateRefusesAStoredNameOverTheLimit(): void
+    {
+        $id = $this->createToken('ci-deploy')['token']->getId();
+        $this->writeStoredName($id, str_repeat('x', 129));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('1-128');
+        ApiTokenManager::rotate($id);
+    }
+
+    public function testRotateRefusesAnEmptyStoredName(): void
+    {
+        $id = $this->createToken('ci-deploy')['token']->getId();
+        $this->writeStoredName($id, '   ');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('1-128');
+        ApiTokenManager::rotate($id);
+    }
+
+    /** Writes a name straight into the store — as a hand-edit, an import or an older build would. */
+    private function writeStoredName(string $id, string $name): void
+    {
+        $stored = json_decode((string) file_get_contents($this->storageFile), true);
+        $this->assertIsArray($stored);
+        $stored['tokens'][$id]['name'] = $name;
+        file_put_contents($this->storageFile, json_encode($stored));
     }
 
     public function testGetUserTokensHidesHashAndFiltersByUser(): void

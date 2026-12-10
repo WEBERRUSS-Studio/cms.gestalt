@@ -763,7 +763,7 @@ class Blueprint
      * @param blueprint $other blueprint to merge
      * @return self
      */
-    public function merge(blueprint $other): self
+    public function merge(Blueprint $other): self
     {
         $this->fields = array_merge($this->fields, $other->fields);
         return $this;

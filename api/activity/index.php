@@ -1,7 +1,6 @@
 <?php
 
 declare(strict_types=1);
-use gestalt\ActivityFeed;
 use gestalt\Auth;
 use gestalt\Request;
 
@@ -29,7 +28,6 @@ $request = Request::create();
 if ($request->method() !== 'GET') {
     http_response_code(405);
     jsonApiError('method not allowed.', 405);
-    exit;
 }
 
 $page = max(1, (int) $request->get('page', 1));

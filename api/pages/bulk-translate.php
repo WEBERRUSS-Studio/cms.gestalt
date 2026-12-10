@@ -1,6 +1,8 @@
 <?php
 
 declare(strict_types=1);
+use gestalt\HookNames;
+use gestalt\Locale;
 
 /**
  * gestalt - API Bulk Page Translation Creation
@@ -59,8 +61,7 @@ if ($targetLocale === '' || $targetLocale === null) {
 }
 
 $targetLocale = Sanitizer::string($targetLocale, 10);
-$availableLocales = config('locale.available_locales', ['en']);
-if (!in_array($targetLocale, $availableLocales)) {
+if (!Locale::isAvailable($targetLocale)) {
     http_response_code(400);
     echo json_encode([
         'success' => false,
@@ -138,7 +139,7 @@ foreach ($pageSlugs as $slug) {
         Site::clearCache();
 
         // Dispatch event for the newly created translation
-        Events::dispatch('page.translated', [$sourcePage, $translation, $targetLocale]);
+        Events::dispatch(HookNames::PAGE_TRANSLATED, [$sourcePage, $translation, $targetLocale]);
 
         $translations[] = [
             'slug' => $translation->slug(),

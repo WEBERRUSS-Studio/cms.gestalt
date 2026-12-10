@@ -1,6 +1,6 @@
 # QUALITY-03: Pin the flat-file scale ceiling as one test
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 Implementation verified on branch `sync/quality-03-p1` (2026-12-06) — PR open, merge is the maintainer's act (Decision 0004)
+> **Priority:** 🟠 P1 | **Status:** ✅ Merged 2026-12-06 — branch `sync/quality-03-p1`, merge commit `16dbf42d` — the line had never been flipped; corrected 2026-12-10 against the board table
 > **Created:** 2026-12-06 | **Evidence base:** `project.md` ("small to mid-sized"), `core/router.php:191-203` (1 h page-list cache), search/revisions/entry lists are O(n) filesystem walks
 > **Source:** `.agents/audits/2026-12-05-architecture-assessment.md` § 5, R3
 

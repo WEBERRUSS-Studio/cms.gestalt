@@ -7,6 +7,7 @@ use gestalt\Collection;
 use gestalt\Csrf;
 use gestalt\Entry;
 use gestalt\Events;
+use gestalt\HookNames;
 use gestalt\Request;
 use gestalt\Revision;
 use gestalt\Sanitizer;
@@ -212,7 +213,7 @@ try {
     );
 
     // Dispatch event
-    Events::dispatch('entry.revisionRestored', [
+    Events::dispatch(HookNames::ENTRY_REVISION_RESTORED, [
         'collection' => $collection->slug(),
         'entry' => $slug,
         'fromVersion' => $version,

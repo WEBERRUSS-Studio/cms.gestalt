@@ -1,0 +1,78 @@
+# Panel global seam baseline — the ratchet for QUALITY-18 subtask 5.
+#
+# What the seam is: every `window.<name> =` assignment in panel/js publishes
+# a global. The route wave (QUALITY-02) gave the route modules an injected
+# ctx; the rest of the panel still reaches application code through the
+# global object — 168 names at the measurement that opened this row
+# (2026-12-08, `56bc87b7`), 165 after the dead exports went (addBlock,
+# renderIcons, updateDashboard; insertMarkdown was already gone and pinned
+# by tests/panelBlockHelpers.test.js).
+#
+# Format: <name> <assignment sites> <reason-key>
+#
+# Reason keys — the row's DoD wants every remaining entry to carry a reason:
+#   seam       the file is a classic <script>; the binding is its export
+#              seam. The same instance reaches route modules through the
+#              injected ctx.
+#   action     the action registry resolves it: the registeredActions bulk
+#              list reads window[name], or registerAction() names it.
+#              Subtask 4 (delegation, module-scope registration) is the
+#              recorded path off the global namespace.
+#   cross-file read by other classic-script files through the window
+#              binding (components read it directly; route modules receive
+#              the same instance through ctx). Subtask 4's module boundary
+#              retires these.
+#   internal   app.js's own call path: a bare or explicit window read
+#              inside app.js, or a registerAction wrapper around it.
+#              Subtask 4 replaces the binding with module scope.
+#
+# The list only shrinks — the CodeLengthRuleTest shape applied to the
+# global namespace (tests/core/FileCohesionRuleTest.php is the sibling):
+# a new name fails, a site-count change fails, a stale entry fails. Every
+# migration of a global into module scope removes its line; that removal
+# IS the progress record. tests/panelGlobalSeam.test.js enforces all three.
+#
+# The scan surface matches the slice tripwires: comments included, a name
+# reachable through the global object is the seam regardless of spelling.
+# Regeneration: the scan is the one in tests/panelGlobalSeam.test.js —
+# run it, copy the counts, review the reason of every changed line.
+FormSections 1 seam
+TranslationUX 1 seam
+api 1 seam
+changePassword 1 cross-file
+checkForUpdates 1 cross-file
+clearBulkSelection 1 internal
+escapeHtml 1 cross-file
+filterFilePicker 1 internal
+generateFieldHtml 1 cross-file
+generateFieldsHtml 1 cross-file
+generateFieldsHtmlSplit 1 cross-file
+handleExtensionUpload 1 cross-file
+handleFileUpload 1 internal
+handleFolderRenameKey 1 internal
+hideLoading 1 cross-file
+i18n 1 seam
+icon 1 seam
+invalidateFileUsage 1 internal
+openFilePickerDir 1 action
+openShortcutsModal 1 internal
+panelCsrf 1 seam
+registerAction 1 cross-file
+renderChangePasswordPage 1 cross-file
+renderSectionHtml 1 cross-file
+renderTokenTable 1 cross-file
+saveEntry 1 cross-file
+savePage 1 internal
+setBreadcrumbs 1 cross-file
+showConfirm 1 cross-file
+showLoading 1 cross-file
+showPrompt 1 internal
+showToast 1 cross-file
+showTypeConfirm 1 internal
+sortEntries 1 internal
+store 1 seam
+toggleEntrySelection 1 internal
+toggleFileSelection 1 internal
+toggleSelectAllEntries 1 internal
+toggleSelectAllFiles 1 internal
+updateChannelInfo 1 seam

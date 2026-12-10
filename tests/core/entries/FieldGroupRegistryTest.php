@@ -240,4 +240,46 @@ class FieldGroupRegistryTest extends TestCase
         $this->assertArrayHasKey('author_name', $schema);
         $this->assertArrayHasKey('body', $schema);
     }
+
+    // ========================
+    // File loading (ARCH-01 finding 2)
+    // ========================
+
+    public function testLoadReadsGroupFilesFromDisk(): void
+    {
+        // The shipped tree carries no example groups (the v1.3 board's
+        // note), so this path had never run in a test: a group file on
+        // disk reached YamlParser::parse() spelled as a class that does
+        // not exist in that namespace — a runtime fatal waiting for the
+        // first admin who adds a group. The instance is built around a
+        // scratch directory instead of site/fields/, so no run ever
+        // writes versioned state (decisions 0014/0016).
+        $dir = BASE_PATH . '/tests/tmp/field-group-load-' . uniqid() . '/fields';
+        mkdir($dir, 0o777, true);
+        file_put_contents(
+            $dir . '/test-group.yml',
+            "title: Test Group\nfields:\n  test_field:\n    type: text\n    label: Test\n"
+        );
+
+        try {
+            $ref = new \ReflectionClass(FieldGroupRegistry::class);
+            $registry = $ref->newInstanceWithoutConstructor();
+            $ref->getProperty('groupsDir')->setValue($registry, $dir);
+            $ref->getProperty('loaded')->setValue($registry, false);
+
+            $result = $registry->load();
+
+            $group = $result->get('test-group');
+            $this->assertIsArray($group, 'the group file must be registered under its slug');
+            $this->assertArrayHasKey('fields', $group);
+            $this->assertArrayHasKey('test_field', $group['fields']);
+            $this->assertSame('text', $group['fields']['test_field']['type']);
+        } finally {
+            foreach (glob($dir . '/*') ?: [] as $file) {
+                unlink($file);
+            }
+            rmdir($dir);
+            rmdir(dirname($dir));
+        }
+    }
 }
