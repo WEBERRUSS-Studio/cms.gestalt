@@ -64,7 +64,8 @@ class ApiTokenManager
     /**
      * Create a new API token.
      *
-     * @param string $name Token name (1-128 chars, for display only)
+     * @param string $name Token name (1-128 chars, for display only; no < > " '
+     *                     or control characters — see assertValidName())
      * @param string[] $permissions Permission names, or ['*'] for all
      * @param int|null $expiresInDays Expiry in days; null/0 = never expires
      * @param string $userId Username the token is bound to
@@ -363,7 +364,19 @@ class ApiTokenManager
         $length = function_exists('mb_strlen') ? mb_strlen($name) : strlen($name);
         if ($length < 1 || $length > self::MAX_NAME_LENGTH) {
             throw new \InvalidArgumentException(
-                "Token name must be 1-{$length} characters."
+                'Token name must be 1-' . self::MAX_NAME_LENGTH . ' characters.'
+            );
+        }
+
+        // QUALITY-29: the name is display data the panel renders inside a quoted
+        // HTML attribute (panel/js/app.js, renderTokenTable) and the API hands it
+        // back verbatim. Escaping on output is the renderer's job; refusing the
+        // characters that close an attribute or open a tag at creation time is
+        // what stops every other reader (CLI, theme, export) from having to be
+        // clever. `&` is deliberately allowed — it is escaped, not structural.
+        if (preg_match('/[<>"\'\x00-\x1F\x7F]/', $name) === 1) {
+            throw new \InvalidArgumentException(
+                'Token name must not contain < > " \' or control characters.'
             );
         }
     }
