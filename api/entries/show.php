@@ -34,7 +34,6 @@ if ($locale !== null) {
     $availableLocales = config('locale.available_locales', ['en']);
     if (!in_array($locale, $availableLocales)) {
         jsonApiError('Invalid locale.', 400, ['locale' => 'The requested locale is not available.']);
-        exit;
     }
 }
 
@@ -43,7 +42,6 @@ if ($collectionName === '' || ($entryId === '' && $slug === '')) {
         'collection' => 'A collection name is required.',
         'entryId'    => 'An entry ID is required.',
     ]);
-    exit;
 }
 
 Auth::requireResourcePermission('collection', $collectionName);
@@ -52,7 +50,6 @@ $collection = Collection::findByName($collectionName);
 
 if (!$collection) {
     jsonApiError('Collection not found.', 404);
-    exit;
 }
 
 // Try findById first (matches full filename without extension)
@@ -111,7 +108,6 @@ if (!$entry) {
 
 if (!$entry) {
     jsonApiError('Entry not found.', 404);
-    exit;
 }
 
 $entryData = $entry->toArray();

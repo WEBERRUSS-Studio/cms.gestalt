@@ -28,7 +28,6 @@ $request = Request::create();
 if ($request->method() !== 'GET') {
     http_response_code(405);
     jsonApiError('method not allowed.', 405);
-    exit;
 }
 
 $page = max(1, (int) $request->get('page', 1));
