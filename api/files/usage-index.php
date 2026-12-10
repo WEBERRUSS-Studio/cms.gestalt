@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use gestalt\FileUsage;
+
 /**
  * gestalt - API: file usage index.
  *
