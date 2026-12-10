@@ -338,9 +338,24 @@
 # same. Red-first, the entry removed alone: pairing stale naming
 # RateLimiter + PHPStan red with exactly those 25 class.notFound.
 # With the imports in and the line out: seam 6.
+# 2026-12-10 (ARCH-11 instalment 21): Csrf leaves — the import path,
+# and instalment 19's rule applied at once: grep said 28 files/28
+# refs, the analyser said TWENTY-SEVEN files with exactly 27 bare
+# `Csrf::` sites — one grep hit was prose, the analyser is the
+# measurement. The twenty-seven: cache, csrf-token,
+# collections/{create,delete,duplicate}, entries/{bulk-translate,
+# translate,update}, extensions/{activate,deactivate,settings,
+# user-state}, login, logout, pages/{bulk-translate,create,delete,
+# translate,update}, trash/{delete,restore}, update/{apply,check,
+# download,rollback,schedule}, users/change-password — each gained
+# `use gestalt\Csrf;`. The whole update/* family now carries it —
+# every mutation endpoint reads as a mutation endpoint, gate and all.
+# No lowercase shape; bootstrap's own dead use line stays. Red-first,
+# the entry removed alone: pairing stale naming Csrf + PHPStan red
+# with exactly those 27 class.notFound. With the imports in and the
+# line out: seam 5.
 Auth
 Collection
-Csrf
 Page
 Request
 Site
