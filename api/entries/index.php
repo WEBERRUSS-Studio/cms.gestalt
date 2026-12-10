@@ -103,7 +103,7 @@ $entries = $entries->sortBy($sort, $direction);
 
 // Apply query string filters
 if ($query !== '') {
-    $parsed = QueryParser::parse($query);
+    $parsed = $collection->parseQuery($query);
 
     // Apply term-based filtering (simple search)
     if ($parsed['term'] !== '') {

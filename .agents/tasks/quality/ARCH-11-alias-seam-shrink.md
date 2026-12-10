@@ -1,6 +1,6 @@
 # ARCH-11: Shrink the `api/` alias seam and the direct references behind the gate
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — six instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → **27** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`)
+> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — seven instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → **25** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`)
 > **Created:** 2026-12-09 | **Evidence base:** measured 2026-12-09 on `main`
 > **Source:** [ARCH-09](ARCH-09-boundary-test-sees-api.md) (the gate that made this measurable),
 > Decision [0038](../../decisions/0038-api-alias-seam-is-accepted-shrinking-debt.md),
@@ -332,3 +332,85 @@ instalment 5 removed its comment mentions from `api/search.php`); `Revision`
 has three (`api/revisions/index.php`, `show.php`, `restore.php`). Both need
 model surfaces first, as instalment 4 did — an explicit import is not an
 option for a package class outside the seam (rule 7).
+
+## Progress (2026-12-10, seventh instalment — the package-owned query and revision names)
+
+The instalment the paragraph above named: `QueryParser` and `Revision` left the
+seam through **model surfaces that absorb the call** — instalment 4's path, the
+only one open to a package class (an explicit import would be a rule-7
+violation).
+
+**QueryParser** (one code user: `api/entries/index.php`'s query filter) →
+`Collection::parseQuery()`. The query addresses the collection's entries, so
+the parse rides on the surface that owns them; the grammar itself is
+unchanged — `Search::fromQuery()` has used the same `QueryParser::parse()`
+since instalment 2, and the endpoint keeps applying the parsed shape to its
+entry list itself.
+
+**Revision** (three endpoints, eight static calls) → the subjects that own
+the revisions. The entry side's calls all took the `Collection` as their
+first argument, so they landed on Collection: `resolveRevisionSlug()`,
+`revisionHistory()`, `revision()`, `revisionCount()`, `saveRevision()`. The
+page side landed on Page: static `revisionHistory()`/`revision()` for the
+slug-shaped reads (the endpoints hold no Page instance there, and the 404
+order — revision-not-found before page-not-found — is the measured wire and
+is kept), and the instance `saveRevision(array $fields, …)` for the
+restore's write (the endpoint holds the Page instance there; its
+`slug()` is the request slug by construction — `$site->find($slug)`).
+Every delegator is thin: same arguments, same return shapes, **no guard
+added** — `Revision::save()`'s own guards are the `recordRevision()` pair's,
+not the endpoints', and the endpoints never asked for them; `Entry::`/
+`Page::recordRevision()` stay what they were (the save paths of the write
+endpoints, exception-swallowing included).
+
+**The prose traps** (instalment 5's lesson, eight mentions this time): five
+comments reworded to lower-case "revision" (the scanner is case-sensitive),
+two wire messages reworded — `"Revision version {$version} not found."` →
+`"Version {$version} not found."` (show.php + restore.php) and
+`'Revision could not be written back.'` → `'The revision could not be
+written back.'` — no test asserts either message (checked against
+`tests/api/` and the E2E specs; instalment 5's precedent: the wire shape is
+the keys, not the copy). The dead `use gestalt\Revision;` line in
+`api/bootstrap.php` went with the aliases — a package-class import excused
+only by seam membership, the Search/SearchResults precedent; `QueryParser`
+was never imported there.
+
+**Red-first, the endpoints first:** rewired all four endpoints → zero
+`\bRevision\b`/`\bQueryParser\b` mentions left under `api/` → the dead-weight
+test red naming both "aliased for nobody", PHPStan red with
+`method.notFound`/`staticMethod.notFound` at every new call site. Surfaces
+in → PHPStan green. Aliases and the two baseline lines out together (seam
+**25**) → pairing and dead-weight green, `CoreBoundaryTest` rule 7 green
+(nothing names the retired classes). Two mutations red before reverting:
+`QueryParser` re-added to the array without a baseline line → pairing "Added
+without a decision: QueryParser"; `use gestalt\Revision;` re-added to
+restore.php → rule 7 "outside the alias seam" (for a retired package class
+the boundary test is the net, not PHPStan — instalment 5's M2 shape).
+
+**Nets:** no new tests — the revisions endpoints have no PHP endpoint test
+(instalment 3's precedent; `ContentBundleEndpointsTest` spawns the blueprint/
+activity/components endpoints, not the revisions ones), so the net is
+PHPStan's resolution check, the suite (`RevisionTest`/`QueryParserTest` pin
+the classes the delegators call into), the route probe, and a local
+characterisation of all nine delegators against scratch fixtures: **18/18
+identical** (read shapes, version arithmetic, both write sides), recorded at
+`/tmp/opencode/arch11-7-characterize.php`. Length ratchet corrected
+(page.php 686 → 714, collection.php 863 → 913 — instalment 4's precedent).
+Suite unchanged 2 267 / 6 985 / 11 skipped; PHPStan clean; Jest 560.
+Worktree-route probe: index/panel 200, the four rewired endpoints 401, no
+500.
+
+**Next instalments, in the order the debt allows:** `BackupCleanup` —
+measured this instalment, the last one-or-two-use name: core-owned
+(`core/utils/backup-cleanup.php`) with a **single FQCN user**
+(`api/update/apply.php:113` calls `\gestalt\BackupCleanup::cleanupBackups()`
+— fully qualified, so the endpoint never needed the alias at all; the
+mention is what the raw-text scanner counts). Its exit is the cheapest on
+the row: delete the alias and the baseline line, no endpoint edit, no
+rewording (a core class may be named outside the seam — instalment 6's
+rule). After it, the seam carries only broad-use names (measured: Config,
+Log, PathValidator, TrashedEntry at 4 files each; Cache, Validator at 5;
+the rest at 7+) — retiring those is not instalment work but the endgame
+the Notes name: "the alias mechanism itself is removed with its last
+name", a feature-touch-sized effort per name with the ratchet keeping the
+list honest until then.

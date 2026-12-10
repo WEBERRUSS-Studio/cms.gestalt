@@ -29,7 +29,7 @@ $version = (int) $request->get('version', 0);
 $type = $request->get('type', 'entry');
 
 if ($type === 'page') {
-    // ── Page Revision ────
+    // ── Page revision ────
     if ($slug === '') {
         http_response_code(400);
         echo json_encode(['success' => false, 'message' => 'page slug is required.']);
@@ -45,10 +45,10 @@ if ($type === 'page') {
     try {
         Auth::requireResourcePermission('page', $slug);
 
-        $revision = Revision::getPageVersion($slug, $version);
+        $revision = Page::revision($slug, $version);
         if ($revision === null) {
             http_response_code(404);
-            echo json_encode(['success' => false, 'message' => "Revision version {$version} not found."]);
+            echo json_encode(['success' => false, 'message' => "Version {$version} not found."]);
             exit;
         }
 
@@ -74,7 +74,7 @@ if ($type === 'page') {
     exit;
 }
 
-// ── Entry Revision (existing) ────
+// ── Entry revision (existing) ────
 
 if ($collectionName === '') {
     http_response_code(400);
@@ -122,8 +122,8 @@ try {
     // Get the specific revision
 
     // Panel sends the full entry id; revisions are keyed by Entry::slug()
-    $slug = Revision::resolveEntrySlug($collection, $slug);
-    $revision = Revision::getVersion($collection, $slug, $version);
+    $slug = $collection->resolveRevisionSlug($slug);
+    $revision = $collection->revision($slug, $version);
 
     if ($revision === null) {
         http_response_code(404);

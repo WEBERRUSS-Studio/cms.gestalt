@@ -42,7 +42,7 @@ if ($type === 'page') {
     try {
         Auth::requireResourcePermission('page', $slug);
 
-        $revisions = Revision::getPageHistory($slug);
+        $revisions = Page::revisionHistory($slug);
         $revisionData = [];
 
         foreach ($revisions as $revision) {
@@ -112,7 +112,7 @@ try {
 
 
     // Panel sends the full entry id; revisions are keyed by Entry::slug()
-    $slug = Revision::resolveEntrySlug($collection, $slug);
+    $slug = $collection->resolveRevisionSlug($slug);
     // Check if revisions are enabled for this collection
     if (!$collection->revisionsEnabled()) {
         echo json_encode([
@@ -127,7 +127,7 @@ try {
     }
 
     // Get revision history
-    $revisions = Revision::getHistory($collection, $slug);
+    $revisions = $collection->revisionHistory($slug);
     $revisionData = [];
 
     foreach ($revisions as $revision) {
