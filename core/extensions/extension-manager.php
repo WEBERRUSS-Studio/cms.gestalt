@@ -496,7 +496,7 @@ class ExtensionManager
         $this->saveSettings($settings);
 
         // Dispatch event
-        Events::dispatch('extension.activated', $extension);
+        Events::dispatch(HookNames::EXTENSION_ACTIVATED, $extension);
 
         return ['success' => true, 'message' => 'Extension activated successfully.'];
     }
@@ -556,7 +556,7 @@ class ExtensionManager
         $this->saveSettings($settings);
 
         // Dispatch event
-        Events::dispatch('extension.deactivated', $extension);
+        Events::dispatch(HookNames::EXTENSION_DEACTIVATED, $extension);
 
         return ['success' => true, 'message' => 'Extension deactivated successfully.'];
     }
@@ -594,7 +594,7 @@ class ExtensionManager
         unset($this->extensions[$slug]);
 
         // Dispatch event
-        Events::dispatch('extension.uninstalled', $extension);
+        Events::dispatch(HookNames::EXTENSION_UNINSTALLED, $extension);
 
         return ['success' => true, 'message' => 'Extension uninstalled successfully.'];
     }
@@ -699,7 +699,7 @@ class ExtensionManager
         $this->loaded = true;
 
         // Dispatch CMS events for extensions
-        Events::dispatch('cms.extensions_loaded');
+        Events::dispatch(HookNames::CMS_EXTENSIONS_LOADED);
     }
 
     /**

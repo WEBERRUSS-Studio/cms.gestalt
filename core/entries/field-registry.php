@@ -74,7 +74,7 @@ class FieldRegistry
         ], $config);
 
         // Dispatch event for extension integration
-        Events::dispatch('blueprint.field-type.register', ['type' => $type, 'config' => $config]);
+        Events::dispatch(HookNames::BLUEPRINT_FIELD_TYPE_REGISTER, ['type' => $type, 'config' => $config]);
     }
 
     /**

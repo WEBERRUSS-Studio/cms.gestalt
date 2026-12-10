@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use gestalt\HookNames;
 
 /**
  * gestalt - API Pages Update
@@ -185,7 +186,7 @@ if (!$success) {
 }
 
 // Dispatch event
-Events::dispatch('page.updated', $page);
+Events::dispatch(HookNames::PAGE_UPDATED, $page);
 
 echo json_encode([
     'success' => true,
