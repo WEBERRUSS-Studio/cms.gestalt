@@ -67,20 +67,11 @@ if (!$collection) {
     exit;
 }
 
-// Find the trashed entry
-$trashedEntries = TrashedEntry::getAllTrashed($collectionName);
-$found = null;
-$foundFilename = null;
-
-foreach ($trashedEntries as $trashed) {
-    // getAllTrashed() yields TrashedEntry only — the instanceof this used to
-    // carry was always true (the batch-1 trash/show.php proof, here too).
-    if ($trashed->slug() === $slug) {
-        $found = $trashed;
-        $foundFilename = $trashed->filename();
-        break;
-    }
-}
+// Find the trashed entry by slug. The scan-and-match this used to carry
+// inline moved to the model surface (Collection::findTrashed) — the list
+// yields trashed entries only, so the instanceof this used to carry was
+// always true (the batch-1 trash/show.php proof, here too).
+$found = $collection->findTrashed($slug);
 
 if ($found === null) {
     http_response_code(404);
@@ -90,6 +81,8 @@ if ($found === null) {
     ]);
     exit;
 }
+
+$foundFilename = $found->filename();
 
 // Get the current user for audit trail
 $user = Auth::user();
