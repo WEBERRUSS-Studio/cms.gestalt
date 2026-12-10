@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use gestalt\Csrf;
 use gestalt\JsonResponse;
 use gestalt\RateLimiter;
 use gestalt\Sanitizer;

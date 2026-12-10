@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use gestalt\Csrf;
 use gestalt\RateLimiter;
 use gestalt\Updater;
 
