@@ -5,7 +5,6 @@ declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Collection;
 use gestalt\Csrf;
-use gestalt\Entry;
 use gestalt\Events;
 use gestalt\HookNames;
 use gestalt\Page;
@@ -166,16 +165,14 @@ try {
         exit;
     }
 
-    // Find the entry in the collection
-    $entries = $collection->entries();
-    $entry = null;
-
-    foreach ($entries as $e) {
-        if ($e instanceof entry && $e->slug() === $slug) {
-            $entry = $e;
-            break;
-        }
-    }
+    // Find the entry in the collection. The instanceof-and-slug loop this
+    // used to carry spelled the class lowercase — `entry`, invisible to
+    // the case-sensitive seam reader and to rule 7, and resolved through
+    // the alias at runtime only; PHPStan's case-insensitive resolution
+    // named it the moment the name left the seam. The list's own
+    // findBySlug() is the surface: the same match — instanceof plus slug
+    // equality, first match, null when absent — with no class named.
+    $entry = $collection->entries()->findBySlug($slug);
 
     if (!$entry) {
         http_response_code(404);

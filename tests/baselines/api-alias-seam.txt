@@ -207,10 +207,31 @@
 # entry removed alone: pairing stale naming Content + PHPStan silent —
 # the measurement that proves no endpoint ever resolved the name. The
 # class stays in the content module. Seam 12.
+# 2026-12-10 (ARCH-11 instalment 15): Entry leaves — the direct shape
+# with a twist the measurement found mid-instalment: the case-sensitivity
+# blind spot. FIVE endpoint files carried `use gestalt\Entry;` with zero
+# capitalized-code use — entries/{delete,duplicate,index},
+# locales/translations, revisions/restore — imports excused only by seam
+# membership (instalment 5's dead-use-line rule, the endpoint face of
+# it): the moment the name left the seam they became violations, and
+# rule 7 named all six files (bootstrap included) the instant the entry
+# was removed alone. All six use lines went with the alias and the
+# baseline line. And PHPStan was NOT silent: it reported class.notFound
+# at api/revisions/restore.php — the one real code reference, spelled
+# lowercase (`$e instanceof entry`), invisible to the case-sensitive
+# seam reader, to rule 7 and to every grep that matched `Entry` —
+# resolved through the alias at runtime by PHP's case-insensitive class
+# names, and a silent 404 regression once the alias was gone
+# (instanceof false → entry-not-found). The loop moved to the list's own
+# findBySlug() — the same match (instanceof plus slug equality, first
+# match, null when absent), pinned by the provider contract's tests —
+# and the endpoint names no class. The 30 remaining raw mentions are
+# comments and wire messages ('Entry not found.') — raw text, none
+# resolving the class; they stay: rule 7 is token-based, the analyser
+# reads code, not prose. Seam 11.
 Auth
 Collection
 Csrf
-Entry
 Events
 JsonResponse
 Locale
