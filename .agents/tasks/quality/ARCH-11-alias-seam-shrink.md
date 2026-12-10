@@ -1,6 +1,6 @@
 # ARCH-11: Shrink the `api/` alias seam and the direct references behind the gate
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — thirteen instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → 25 → 24 → 19 → 18 → 15 → 14 → **13** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`), instalment 8 merged 2026-12-10 (PR #159, `6f0cdefd`), instalment 9 merged 2026-12-10 (PR #160, `898d0c44`), instalment 10 merged 2026-12-10 (PR #161, `945f8f1e`), instalment 11 merged 2026-12-10 (PR #163, `0c43ceed`), instalment 12 merged 2026-12-10 (PR #165, `9da24e74`), instalment 13 merged 2026-12-10 (PR #168, `a0c25d2a`)
+> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — fourteen instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → 25 → 24 → 19 → 18 → 15 → 14 → 13 → **12** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`), instalment 8 merged 2026-12-10 (PR #159, `6f0cdefd`), instalment 9 merged 2026-12-10 (PR #160, `898d0c44`), instalment 10 merged 2026-12-10 (PR #161, `945f8f1e`), instalment 11 merged 2026-12-10 (PR #163, `0c43ceed`), instalment 12 merged 2026-12-10 (PR #165, `9da24e74`), instalment 13 merged 2026-12-10 (PR #168, `a0c25d2a`)
 > **Created:** 2026-12-09 | **Evidence base:** measured 2026-12-09 on `main`
 > **Source:** [ARCH-09](ARCH-09-boundary-test-sees-api.md) (the gate that made this measurable),
 > Decision [0038](../../decisions/0038-api-alias-seam-is-accepted-shrinking-debt.md),
@@ -686,3 +686,46 @@ say the prose measurement comes first there too. **Auth, Csrf, Events,
 JsonResponse, Locale, RateLimiter, Request, Sanitizer** may take the
 import path (instalments 3/6/9/11/12 proved it), endgame-scale, each its
 own PR.
+
+## Progress (2026-12-10, fourteenth instalment — Content, the measurement the row flagged)
+
+The instalment instalment 13's next list named with its warning: "Content's
+80 mentions with **1** code ref say the prose measurement comes first
+there too." Measured, the 87 raw lines across 80 files split: **86 are
+`Content-Type` header strings** — wire, not rephraseable — and **one is a
+comment** (`api/pages/update.php:127`, accurate documentation of
+`Content::save()`). Zero code references, measured three ways: no
+`Content::` call, no `new Content`, no `instanceof Content`, no FQCN, no
+`use` in any endpoint.
+
+The shape this forces is one the ratchet has not met before: the
+dead-weight path **can never fire** for this name — the raw-text reader
+counts the headers, so the alias is never "aliased for nobody" while the
+wire spells a header. The exit is therefore the direct one, instalment
+8's shape: alias, dead `use gestalt\Content;` line (bootstrap `:9`) and
+baseline line out together. The comment stays — rule 7 is token-based,
+PHPStan is silent on comments, and naming `Content::save()` in a comment
+is accurate documentation of a class that remains in the content module.
+
+Red-first, the entry removed alone: pairing stale naming Content — and
+PHPStan **silent**, the measurement instalment 9 taught: no bare
+reference exists that could answer `class.notFound`, so no endpoint ever
+resolved the name. With the line out: pairing, dead-weight, rule 7,
+static-analysis gate green; suite unchanged **2270 / 6996 / 11**; PHPStan
+clean; Jest 560. Two mutations red before reverting: `Content` re-added
+to the array without a baseline line → "Added without a decision:
+Content"; `use gestalt\Content;` re-added to `pages/update.php` → rule 7
+red, `api/pages/update.php -> gestalt\Content (module:content) outside
+the alias seam` (the bare-reference face of the same mutation is
+PHPStan's: a planted `Content::exists()` answered `class.notFound` — the
+runtime-500 failure mode the static gate now refuses). Probe: index/panel
+200, three endpoints 401, no 500.
+
+**Next instalments — the package-owned four, then the core-owned
+eight.** Seam **12**: the planning pass's rough count (comments and
+strings excluded by grep, not by tokens — each name still measures
+first, instalment 9's way): Page ~12 code refs (11 files), Entry ~5 (13),
+Site ~26 (15), Collection ~45 (25). Entry is the smallest next exit;
+Collection is the absorber itself, its exit the deepest. Auth, Csrf,
+Events, JsonResponse, Locale, RateLimiter, Request, Sanitizer may take
+the import path, endgame-scale, each its own PR.
