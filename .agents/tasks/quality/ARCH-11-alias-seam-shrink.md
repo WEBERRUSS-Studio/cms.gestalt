@@ -1,6 +1,6 @@
 # ARCH-11: Shrink the `api/` alias seam and the direct references behind the gate
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — fourteen instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → 25 → 24 → 19 → 18 → 15 → 14 → 13 → **12** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`), instalment 8 merged 2026-12-10 (PR #159, `6f0cdefd`), instalment 9 merged 2026-12-10 (PR #160, `898d0c44`), instalment 10 merged 2026-12-10 (PR #161, `945f8f1e`), instalment 11 merged 2026-12-10 (PR #163, `0c43ceed`), instalment 12 merged 2026-12-10 (PR #165, `9da24e74`), instalment 13 merged 2026-12-10 (PR #168, `a0c25d2a`), instalment 14 merged 2026-12-10 (PR #169, `c2968031`)
+> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — fifteen instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → 25 → 24 → 19 → 18 → 15 → 14 → 13 → 12 → **11** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`), instalment 8 merged 2026-12-10 (PR #159, `6f0cdefd`), instalment 9 merged 2026-12-10 (PR #160, `898d0c44`), instalment 10 merged 2026-12-10 (PR #161, `945f8f1e`), instalment 11 merged 2026-12-10 (PR #163, `0c43ceed`), instalment 12 merged 2026-12-10 (PR #165, `9da24e74`), instalment 13 merged 2026-12-10 (PR #168, `a0c25d2a`), instalment 14 merged 2026-12-10 (PR #169, `c2968031`)
 > **Created:** 2026-12-09 | **Evidence base:** measured 2026-12-09 on `main`
 > **Source:** [ARCH-09](ARCH-09-boundary-test-sees-api.md) (the gate that made this measurable),
 > Decision [0038](../../decisions/0038-api-alias-seam-is-accepted-shrinking-debt.md),
@@ -729,3 +729,61 @@ Site ~26 (15), Collection ~45 (25). Entry is the smallest next exit;
 Collection is the absorber itself, its exit the deepest. Auth, Csrf,
 Events, JsonResponse, Locale, RateLimiter, Request, Sanitizer may take
 the import path, endgame-scale, each its own PR.
+
+## Progress (2026-12-10, fifteenth instalment — Entry, and the case-sensitivity blind spot)
+
+The instalment the paragraph above named smallest — and the one whose
+measurement changed shape mid-instalment. Two faces:
+
+**The dead endpoint imports.** Five endpoint files carried
+`use gestalt\Entry;` with zero capitalized-code use —
+`entries/{delete,duplicate,index}`, `locales/translations`,
+`revisions/restore` — imports excused only by seam membership
+(instalment 5's dead-use-line rule, the endpoint face of it). The
+instant the entry was removed alone, rule 7 named all six files
+(bootstrap included): the violations were load-bearing the whole time,
+hidden by the seam. All six use lines went with the alias and the
+baseline line.
+
+**The lowercase reference — the blind spot.** PHPStan was **not**
+silent with the entry removed alone: it reported `class.notFound` at
+`api/revisions/restore.php:173/193`. The one real code reference was
+spelled **lowercase** — `$e instanceof entry` — invisible to the
+case-sensitive seam reader, to rule 7's token scan and to every grep
+that matched `Entry`. At runtime PHP class names are case-insensitive:
+the alias resolved `entry` all along, and once the alias was gone the
+instanceof would answer false — a silent 404 regression (`entry not
+found.` on a restore that should succeed), the exact "runtime failure
+the static gates cannot see" class the Notes name — caught here by the
+one tool whose resolution is case-insensitive.
+
+The loop moved to the list's own `findBySlug()` — the same match
+(instanceof plus slug equality, first match, null when absent), pinned
+by `ContentProviderShapeTest` and `RouterCollectionTemplateTest` — and
+the endpoint names no class. No new test: no new member, and the
+surface is contract-pinned (instalment 4's precedent). The 30 remaining
+raw mentions are comments and wire messages ('Entry not found.') — raw
+text, none resolving the class; they stay (rule 7 is token-based, the
+analyser reads code, not prose).
+
+Red-first, the entry removed alone: pairing stale naming Entry + rule 7
+red naming the six files + PHPStan `class.notFound` at the lowercase
+sites. With the use lines out, the loop on `findBySlug()`, and the
+baseline line out: seam **11** — pairing, dead-weight, rule 7,
+static-analysis gate green; suite unchanged **2270 / 6996 / 11**;
+PHPStan clean; Jest 560. Two mutations red before reverting: `Entry`
+re-added to the array without a baseline line → "Added without a
+decision: Entry"; `use gestalt\Entry;` re-added to `delete.php` → rule 7
+red, `api/entries/delete.php -> gestalt\Entry (module:content) outside
+the alias seam`. Probe: index/panel 200, the five endpoint files 401,
+no 500.
+
+**Next instalments — the package-owned three, then the core-owned
+eight.** Seam **11**: Page, Site, Collection need model surfaces or the
+endpoint wave's own decision — and this instalment adds the measurement
+order they take first: **case-insensitive** code-reference scans
+(`entry::`, `instanceof entry`, the lowercase shapes), because the
+case-sensitive tools are blind to them. Collection is the absorber
+itself, its exit the deepest. Auth, Csrf, Events, JsonResponse, Locale,
+RateLimiter, Request, Sanitizer may take the import path, endgame-scale,
+each its own PR.

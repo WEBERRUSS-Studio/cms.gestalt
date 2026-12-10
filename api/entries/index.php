@@ -9,7 +9,6 @@ use gestalt\Request;
 use gestalt\Response;
 use gestalt\Sanitizer;
 use gestalt\Config;
-use gestalt\Entry;
 
 /**
  * gestalt - API Entries List
