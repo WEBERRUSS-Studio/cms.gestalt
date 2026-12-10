@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use gestalt\HookNames;
 
 /**
  * gestalt - API Bulk Page Translation Creation
@@ -138,7 +139,7 @@ foreach ($pageSlugs as $slug) {
         Site::clearCache();
 
         // Dispatch event for the newly created translation
-        Events::dispatch('page.translated', [$sourcePage, $translation, $targetLocale]);
+        Events::dispatch(HookNames::PAGE_TRANSLATED, [$sourcePage, $translation, $targetLocale]);
 
         $translations[] = [
             'slug' => $translation->slug(),

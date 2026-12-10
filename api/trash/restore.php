@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use gestalt\HookNames;
 
 /**
  * gestalt - API Trash Restore
@@ -97,7 +98,7 @@ $result = $found->restore();
 
 if ($result) {
     // Dispatch event
-    Events::dispatch('entry.restored', [
+    Events::dispatch(HookNames::ENTRY_RESTORED, [
         'collection' => $collectionName,
         'slug' => $slug,
         'filename' => $foundFilename,

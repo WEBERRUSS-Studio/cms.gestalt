@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use gestalt\HookNames;
 
 /**
  * gestalt - API Logout
@@ -21,7 +22,7 @@ if (!Csrf::validateRequest()) {
 }
 
 // Dispatch logout event before destroying session
-Events::dispatch('auth.logout');
+Events::dispatch(HookNames::AUTH_LOGOUT);
 
 Auth::logout();
 
