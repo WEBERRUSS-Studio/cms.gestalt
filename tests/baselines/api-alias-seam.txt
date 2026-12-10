@@ -129,9 +129,24 @@
 # testTheSeamReaderSeesTheSeparateConfigAliasNotJustTheArray; its exit
 # needs the reader-mechanism test redesigned, so it gets its own
 # instalment.
+# 2026-12-10 (ARCH-11 instalment 10): Config leaves the seam — the
+# last name aliased through the separate class_alias() block, not the
+# array. Measured before the cut: all three Config:: references in
+# api/ (entries/create.php, entries/index.php, search.php) already
+# carry `use gestalt\Config;` — the block was dead weight the way the
+# instalment-9 four were, and PHPStan said so by staying silent with
+# the block removed alone. site.php's "API Site Config" header is
+# prose; a core class may be named outside the seam (instalment 6's
+# rule), so it stays and no wire message moves. The reader-mechanism
+# test that pinned Config's live presence moves with it:
+# testTheSeamReaderSeesLiteralClassAliasNamesNotJustTheArray proves
+# the literal branch on a fixture (aliasSeam() gained the optional
+# $path seam, the seamNameUses pattern) — the mechanism outlives its
+# last live witness. Red-first: block removed alone -> pairing stale
+# naming Config + the pinned test red naming the retirement + PHPStan
+# silent. With the line out: seam 18.
 Auth
 Collection
-Config
 Content
 Csrf
 Entry
