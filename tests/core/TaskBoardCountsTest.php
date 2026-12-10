@@ -135,12 +135,23 @@ final class TaskBoardCountsTest extends TestCase
         foreach (self::boardIndexes() as $index) {
             $header = self::statusHeader($index);
             if ($header === null) {
+                // Measured on this very branch: a flip pass wrote the status line
+                // as "> > **Status (…", and the reader below looks for a line that
+                // starts with "> **Status (" — so every count gate for that board
+                // stopped running while the counts in the file stayed plausible.
+                // A header the reader cannot read is reported, never skipped.
+                $unread = self::unreadableHeader(basename(dirname($index)), $index);
+                if ($unread !== null) {
+                    $problems[] = $unread;
+                }
                 continue;
             }
 
             $actual = [];
+            $idsByStatus = [];
             foreach (self::rowsOf($index) as $row) {
                 $actual[$row['status']] = ($actual[$row['status']] ?? 0) + 1;
+                $idsByStatus[$row['status']][] = $row['id'];
             }
             $total = array_sum($actual);
 
@@ -153,10 +164,20 @@ final class TaskBoardCountsTest extends TestCase
                 );
             }
 
-            preg_match_all('/\*\*(\d+) (\S+) ([^*]+)\*\*/', $header, $stated, PREG_SET_ORDER);
+            preg_match_all('/\*\*(\d+) (\S+) ([^*]+)\*\*(?:\s*\(([^)]*)\))?/', $header, $stated, PREG_SET_ORDER);
             $statedByStatus = [];
             foreach ($stated as $part) {
-                $statedByStatus[trim($part[2] . ' ' . $part[3])] = (int) $part[1];
+                $status = trim($part[2] . ' ' . $part[3]);
+                $statedByStatus[$status] = (int) $part[1];
+                $problem = self::idListDisagreement(
+                    basename(dirname($index)),
+                    $status,
+                    $part[4] ?? '',
+                    $idsByStatus[$status] ?? []
+                );
+                if ($problem !== null) {
+                    $problems[] = $problem;
+                }
             }
             foreach ($statedByStatus as $status => $count) {
                 if (($actual[$status] ?? 0) !== $count) {
@@ -182,6 +203,63 @@ final class TaskBoardCountsTest extends TestCase
         }
 
         return $problems;
+    }
+
+    /**
+     * The header's parenthesised id list for one status, compared with the ids the
+     * table carries for that status. Null when the header names no list (the
+     * top-level index states bare counts) or when the two agree.
+     *
+     * Measured 2026-12-10: the quality header said **8 🔴 Open** and named **six**
+     * ids — QUALITY-34 and QUALITY-35 were added by the same commit that raised the
+     * number, and the number gate passed because the number was right. The list is
+     * the half a person actually reads ("which rows are still open?"), so it is the
+     * half that misleads, and until now nothing compared it.
+     */
+    private static function idListDisagreement(string $board, string $status, string $list, array $tableIds): ?string
+    {
+        $named = array_values(array_filter(array_map('trim', explode(',', $list)), static fn (string $id): bool => $id !== ''));
+        if ($named === []) {
+            return null;
+        }
+
+        $expected = $tableIds;
+        sort($named);
+        sort($expected);
+        if ($named === $expected) {
+            return null;
+        }
+
+        return sprintf(
+            '%s: the "%s" count is right but its list is not — the header names (%s), the table has (%s)',
+            $board,
+            $status,
+            implode(', ', $named),
+            implode(', ', $expected)
+        );
+    }
+
+    /**
+     * A board that states its counts in a line the reader cannot find. Null when
+     * the board states no counts at all, which is the only case where skipping the
+     * board is correct.
+     */
+    private static function unreadableHeader(string $board, string $indexFile): ?string
+    {
+        foreach (explode("\n", (string) file_get_contents($indexFile)) as $line) {
+            if (!str_contains($line, 'counted from the table below')) {
+                continue;
+            }
+
+            return sprintf(
+                '%s: a line states counts "counted from the table below" without the "> **Status (" prefix '
+                    . 'the reader looks for, so no count in this board is checked: %s…',
+                $board,
+                substr(trim($line), 0, 60)
+            );
+        }
+
+        return null;
     }
 
     /** The `> **Status (…counted from the table below…)**` line, or null when a board does not state counts. */

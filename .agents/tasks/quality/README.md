@@ -25,16 +25,17 @@ measured @ `56bc87b7`) and with the two rows of the post-merge verification pass
 > **Extended 2026-12-10 (review pass)** with QUALITY-34 and QUALITY-35 — the post-merge review of
 > PRs #130–#132, measured against what those rows claimed rather than against their diffs.
 >
-> > **Status (2026-12-10, counted from the table below — 46 rows):** **40 ✅ Merged** (QUALITY-02, QUALITY-03, QUALITY-04, QUALITY-05, QUALITY-06, QUALITY-07, QUALITY-09, QUALITY-10, QUALITY-11, QUALITY-12, QUALITY-13, QUALITY-14, QUALITY-15, QUALITY-16, QUALITY-17, QUALITY-18, QUALITY-19, QUALITY-20, QUALITY-21, QUALITY-23, QUALITY-24, QUALITY-25, QUALITY-26, QUALITY-28, ARCH-01, ARCH-02, ARCH-03, ARCH-04, ARCH-05, ARCH-06, ARCH-07, ARCH-08, ARCH-09, ARCH-10, QUALITY-29, QUALITY-30, ARCH-12, QUALITY-32, QUALITY-33, QUALITY-34) / **4 🟡 Partial** (QUALITY-01, QUALITY-08, QUALITY-27, ARCH-11) / **2 🔴 Open** (QUALITY-22, QUALITY-35).
+> **Status (2026-12-10, counted from the table below — 47 rows):** **40 ✅ Merged** (QUALITY-02, QUALITY-03, QUALITY-04, QUALITY-05, QUALITY-06, QUALITY-07, QUALITY-09, QUALITY-10, QUALITY-11, QUALITY-12, QUALITY-13, QUALITY-14, QUALITY-15, QUALITY-16, QUALITY-17, QUALITY-18, QUALITY-19, QUALITY-20, QUALITY-21, QUALITY-23, QUALITY-24, QUALITY-25, QUALITY-26, QUALITY-28, ARCH-01, ARCH-02, ARCH-03, ARCH-04, ARCH-05, ARCH-06, ARCH-07, ARCH-08, ARCH-09, ARCH-10, QUALITY-29, QUALITY-30, ARCH-12, QUALITY-32, QUALITY-33, QUALITY-34) / **4 🟡 Partial** (QUALITY-01, QUALITY-08, QUALITY-27, ARCH-11) / **3 🔴 Open** (QUALITY-22, QUALITY-35, QUALITY-36).
 > QUALITY-01's only act left is the operator's: rebuild and push `published`, the
 > credential rotation being independent of it — the QUALITY-27 fix merged 2026-12-09 (#114),
-> its residual is the same rebuild act. QUALITY-08 and QUALITY-22 are the two
-> rows with work in flight (the two 🔴 Open rows of the count above are QUALITY-22 and
-> QUALITY-35 — QUALITY-29 to QUALITY-34 landed and flipped here, their row cells say so): QUALITY-08's splits 1–7 landed, split 8 (the entry
+> its residual is the same rebuild act. Work is in flight on two rows: QUALITY-08
+> (🟡 Partial) — splits 1–7 landed, split 8 (the entry
 > lifecycle's stateless file seams) is PR #122 and the apply side has its
-> resumption point recorded; QUALITY-22 is
-> answered by PR #95 (the runner stops fetching its tree and its browser from
-> github.com) — that PR is another session's and is left to it.
+> resumption point recorded — and QUALITY-22 (🔴 Open), answered by PR #95 (the
+> runner stops fetching its tree and its browser from github.com); that PR is
+> another session's and is left to it. The other 🔴 Open row is QUALITY-35, opened
+> by the review pass of 2026-12-10: QUALITY-29 … QUALITY-34 landed and are flipped
+> in this board's table and in their own row files.
 >
 > **Table cleanup (2026-12-09):** the stacked branch queue merged 14 rows whose
 > shared-file hunks were resolved keep-both, which left **two rows for one id** in the
@@ -108,6 +109,7 @@ measured @ `56bc87b7`) and with the two rows of the post-merge verification pass
 | [QUALITY-33](QUALITY-33-html-escaping-sink.md) | 🟠 P1 | ✅ Merged | HTML escaping is decided at the call site: 213 `htmlspecialchars()` calls in 28 first-party files, five flag dialects, and 191 of them drop `ENT_SUBSTITUTE` — the flag that stops a malformed byte sequence answering an empty string, i.e. a title or alt text vanishing with no error anywhere. One sink (`Html::e()`, template spelling `e()`), one dialect: PHP's own default written out. 207 calls converted, `HtmlEscapingSinkTest` is the refusal (Decision 0045). Merged 2026-12-10 as PR #135 (`08611139`). |
 | [QUALITY-34](QUALITY-34-length-gate-ratchet-both-ways.md) | 🟠 P1 | ✅ Merged | The JS length gate stopped one thing it claimed to stop: the staleness check read `fn.span < listed`, so a listed body could grow — `app.js::renderTokenTable` listed 50, measured 53 on `main`, CI green. Now `!==`, with the mismatch shown red on shipped code; four scanner shapes that measured a false clean (comment inside `${ }` → body measured 1 line; `\|\|=`/`??=` targets and two-keyword members → no name at all) now measure right, each pinned, 0 drift over 24 shipped files. Merged 2026-12-10 as PR #136 (`43ef663d`). |
 | [QUALITY-35](QUALITY-35-token-name-lifetime-is-unvalidated.md) | 🟠 P1 | 🔴 Open | QUALITY-29 guarded the name at creation and at the sink; the rest of its life is unguarded, measured: `rotate()` copies the stored name with no re-validation (`api-token-manager.php:287`), `api/tokens/create.php:50` truncates at 128 before the manager (so an over-long name is created, not refused — and one changelog sentence is not true over HTTP), and the tripwire pattern misses three unescaped shapes while false-flagging `window.escapeHtml(` |
+| [QUALITY-36](QUALITY-36-js-scanner-naming-and-class-units.md) | 🟡 P2 | 🔴 Open | QUALITY-34's naming rule reads a character class in front of `=`, so `!` turns **a comparison into an assignment**: `a != function () {…}` names a unit `a@2=33` (body right, name invented), same for `/=`/`-=`; measured in shipped `panel/js` — 570 comparison and 112 compound operators, **0** with a function literal on their right, nothing mis-measured today. And a named `class` declaration is not a unit at all (a 31-line class body → nothing measured, 4 such classes in the tree): the rule question the JS side never took |
 
 **Not board rows (strategy, recorded 2026-12-07):** the "agentic extension" is the project's
 differentiator but is still a build method, not a visible product feature; the extensions
