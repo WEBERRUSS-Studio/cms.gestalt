@@ -1,6 +1,6 @@
 # ARCH-13: the phpstan baseline pays its debts — batch 1, the two contract-looking files
 
-> **Priority:** 🟠 P1 | **Status:** 🔴 Open — batch 1 in flight on branch `refactor/arch-13-baseline-payment-1`
+> **Priority:** 🟠 P1 | **Status:** ✅ Merged 2026-12-10 — PR #149, merge commit `54566aa5` (batch 1; the remaining 82 entries keep the ratchet's two-way bite)
 > **Created:** 2026-12-10 | **Evidence base:** measured 2026-12-10 on `main` @ `917de67d` —
 > `phpstan-baseline.neon` carries **87 entries**; ARCH-12 subtask 5 named the two files this
 > batch pays "so nobody baselines them into silence".
