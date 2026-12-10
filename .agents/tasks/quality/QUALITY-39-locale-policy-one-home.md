@@ -1,6 +1,6 @@
 # QUALITY-39: The locale policy has one home, and the path that validates request locales never opens it
 
-> **Priority:** 🟠 P1 | **Status:** 🔴 Open (implemented, PR pending)
+> **Priority:** 🟠 P1 | **Status:** ✅ Merged 2026-12-10 — PR #144, merge commit `9045666c`
 > **Created:** 2026-12-10 | **Evidence base:** measured 2026-12-10 on `main` @ `13c16da0` —
 > `Locale::init()` call sites (`index.php:119`, `Application::initI18n()`), `api/bootstrap.php`
 > (imports `Locale`, calls `Locale::set()`, never initialises), `Locale::available()` answering
