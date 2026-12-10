@@ -107,6 +107,8 @@ class Arr
      */
     public static function sortBy(array &$array, string $key, bool $descending = false): array
     {
+        // usort reindexes, so the array is a list already — the array_values
+        // this used to carry was a no-op (ARCH-13 batch 3).
         usort($array, function ($a, $b) use ($key, $descending) {
             $valA = self::get((array)$a, $key);
             $valB = self::get((array)$b, $key);
@@ -126,8 +128,6 @@ class Arr
             $cmp = strcmp((string)$valA, (string)$valB);
             return $descending ? -$cmp : $cmp;
         });
-
-        $array = array_values($array);
 
         // Single element: return scalar value
         if (count($array) === 1) {

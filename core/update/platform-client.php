@@ -344,10 +344,15 @@ class PlatformClient
             'ignore_errors' => true,
         ]]);
 
+        // The http wrapper sets $http_response_header when a response arrives;
+        // a transport failure leaves it unset, so it starts as an empty list
+        // here instead of the `?? []` at the loop (which the analyser saw as
+        // dead — ARCH-13 batch 3).
+        $http_response_header = [];
         $raw = @file_get_contents($url, false, $context);
         $status = 0;
 
-        foreach ($http_response_header ?? [] as $header) {
+        foreach ($http_response_header as $header) {
             if (preg_match('#^HTTP/\S+\s+(\d{3})#', $header, $matches) === 1) {
                 $status = (int) $matches[1];
             }

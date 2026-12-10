@@ -440,9 +440,7 @@ if (!function_exists('parseBlockFields')) {
         if (preg_match_all('/^===\s+(\w+)\s*\n(.*?)(?=\n*===\s+\w+|\z)/ms', $raw, $matches, PREG_SET_ORDER)) {
             foreach ($matches as $match) {
                 $name = strtolower($match[1]);
-                if ($name !== '') {
-                    $fields[$name] = trim($match[2]);
-                }
+                $fields[$name] = trim($match[2]);
             }
         }
 
@@ -729,7 +727,7 @@ if (!function_exists('normalizeFieldErrors')) {
         $out = [];
         foreach ($keyed as $field => $messages) {
             $out[$field] = is_array($messages)
-                ? array_values(array_map('strval', $messages))
+                ? array_map('strval', $messages)
                 : [(string) $messages];
         }
         return $out;

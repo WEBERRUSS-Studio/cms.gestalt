@@ -45,7 +45,7 @@ class Application
         if (file_exists($configFile)) {
             $this->config = include $configFile;
         }
-        $this->config = $this->normalizeLocaleConfig(is_array($this->config) ? $this->config : []);
+        $this->config = $this->normalizeLocaleConfig($this->config);
     }
 
     /**

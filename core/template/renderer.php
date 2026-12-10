@@ -266,7 +266,7 @@ class Renderer
         
         ob_start();
         // Safely expose data variables to layout scope (same pattern as render() and component())
-        $content = $defaultData['content'] ?? '';
+        $content = $defaultData['content'];
         foreach ($defaultData as $key => $value) {
             if (preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $key)) {
                 ${$key} = $value;

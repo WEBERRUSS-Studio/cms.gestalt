@@ -110,7 +110,8 @@ enum ResponseType: string
      *
      * @param string $value The string value.
      * @return self The corresponding ResponseType.
-     * @throws \InvalidArgumentException If the value is not valid.
+     * @throws \ValueError If the value is not a case value (enum's own contract —
+     * the @throws used to name InvalidArgumentException, which nothing throws).
      */
     public static function fromString(string $value): self
     {

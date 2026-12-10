@@ -147,8 +147,10 @@ class Cache
      */
     protected function encodeValue(mixed $value): string
     {
-        // Objects that are not arrays/strings may not serialize well
-        if (is_object($value) && !is_scalar($value) && !is_array($value)) {
+        // Objects may not serialize well — the two extra guards this used to
+        // carry (is_scalar/is_array on an is_object-narrowed value) were
+        // provably dead: an object is neither scalar nor array, by definition.
+        if (is_object($value)) {
             $value = (string)$value;
         }
         return json_encode([

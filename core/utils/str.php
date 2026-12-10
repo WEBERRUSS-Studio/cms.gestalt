@@ -146,23 +146,19 @@ class Str
         $c = '';
         $listItems = [];
         $orderItems = [];
-        $flushPara = function () use (&$p, &$c) { if ($c !== '') { $p[] = '<p>'.trim($c).'</p>'; $c = ''; } };
-        $flushList = function () use (&$p, &$listItems) { if ($listItems !== []) { $p[] = '<ul>'.implode("\n", $listItems).'</ul>'; $listItems = []; } };
-        $flushOrder = function () use (&$p, &$orderItems) { if ($orderItems !== []) { $p[] = '<ol>'.implode("\n", $orderItems).'</ol>'; $orderItems = []; } };
-        $flushAll = function () use (&$flushPara, &$flushList, &$flushOrder) { $flushPara(); $flushList(); $flushOrder(); };
 
         foreach ($lines as $line) {
             $line = trim($line);
-            if ($line === '') { $flushAll(); continue; }
+            if ($line === '') { self::flushAll($p, $c, $listItems, $orderItems); continue; }
 
             if (preg_match('/^#{1,6}\s+(.*)$/', $line, $m)) {
-                $flushAll();
+                self::flushAll($p, $c, $listItems, $orderItems);
                 $level = strlen(preg_replace('/^(#{1,6})\s+.*/', '$1', $line));
                 $p[] = "<h{$level}>".self::parseInlineMarkdown($m[1])."</h{$level}>";
                 continue;
             }
             if (preg_match('/^(---|\*\*\*|___)$/', $line)) {
-                $flushAll();
+                self::flushAll($p, $c, $listItems, $orderItems);
                 $p[] = '<hr>';
                 continue;
             }
@@ -170,17 +166,47 @@ class Str
                 // A type change ends the previous list (CommonMark behaviour);
                 // each list flushes on the blank line or the paragraph that follows.
                 $item = '<li>'.self::parseInlineMarkdown($m[2]).'</li>';
-                if ($m[1] === '-') { $flushPara(); $flushOrder(); $listItems[] = $item; }
-                else { $flushPara(); $flushList(); $orderItems[] = $item; }
+                if ($m[1] === '-') { self::flushPara($p, $c); self::flushOrder($p, $orderItems); $listItems[] = $item; }
+                else { self::flushPara($p, $c); self::flushList($p, $listItems); $orderItems[] = $item; }
                 continue;
             }
 
-            $flushList();
-            $flushOrder();
+            self::flushList($p, $listItems);
+            self::flushOrder($p, $orderItems);
             $c .= self::parseInlineMarkdown($line) . ' ';
         }
-        $flushAll();
+        self::flushAll($p, $c, $listItems, $orderItems);
         return implode("\n", $p);
+    }
+
+    /**
+     * The flush helpers below are the state the inline closures used to
+     * capture. A by-reference capture is typed by PHPStan at closure
+     * creation and its mutations into the loop are invisible to the
+     * analyser, which read the emptiness checks as always-false — the
+     * three baseline entries this retires. Reference parameters keep the
+     * shared state honest (ARCH-13 batch 3).
+     */
+    private static function flushPara(array &$p, string &$c): void
+    {
+        if ($c !== '') { $p[] = '<p>'.trim($c).'</p>'; $c = ''; }
+    }
+
+    private static function flushList(array &$p, array &$listItems): void
+    {
+        if ($listItems !== []) { $p[] = '<ul>'.implode("\n", $listItems).'</ul>'; $listItems = []; }
+    }
+
+    private static function flushOrder(array &$p, array &$orderItems): void
+    {
+        if ($orderItems !== []) { $p[] = '<ol>'.implode("\n", $orderItems).'</ol>'; $orderItems = []; }
+    }
+
+    private static function flushAll(array &$p, string &$c, array &$listItems, array &$orderItems): void
+    {
+        self::flushPara($p, $c);
+        self::flushList($p, $listItems);
+        self::flushOrder($p, $orderItems);
     }
 
     /**

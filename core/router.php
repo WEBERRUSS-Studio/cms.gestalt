@@ -197,7 +197,10 @@ class Router
         // Try collection routing first (e.g. /events or /events/concert)
         if (count($segments) >= 1) {
             $collectionName = $segments[0];
-            $collection = $this->contentProvider()?->collectionByName($collectionName);
+            // The null guard above retires the nullsafe: the provider is
+            // resolved once per registry and cached, so the repeated call
+            // answers the same non-null instance (PHPStan narrows it).
+            $collection = $this->contentProvider()->collectionByName($collectionName);
 
             if ($collection && $collection->exists()) {
                 // Single segment: /events → collection listing
@@ -218,7 +221,7 @@ class Router
         // cache key and TTL — belong to the module that owns the store; the
         // router only matches 'NN.slug' names against the request.
         $locale = Locale::current();
-        $pageDirs = $this->contentProvider()?->pageDirectories() ?? [];
+        $pageDirs = $this->contentProvider()->pageDirectories();
 
         $pageDir = null;
         $pageSlug = $slug;
@@ -227,7 +230,7 @@ class Router
             // Homepage: first directory in content/
             foreach ($pageDirs as $dirPath) {
                 $parts = explode('.', basename($dirPath), 2);
-                if (isset($parts[1]) && $this->contentProvider()?->hasContentFile($dirPath)) {
+                if (isset($parts[1]) && $this->contentProvider()->hasContentFile($dirPath)) {
                     $pageDir  = $dirPath;
                     $pageSlug = $parts[1];
                     break;
@@ -237,7 +240,7 @@ class Router
             // Match slug against 'NN.slug' directory names
             foreach ($pageDirs as $dirPath) {
                 $parts = explode('.', basename($dirPath), 2);
-                if (isset($parts[1]) && $parts[1] === $slug && $this->contentProvider()?->hasContentFile($dirPath)) {
+                if (isset($parts[1]) && $parts[1] === $slug && $this->contentProvider()->hasContentFile($dirPath)) {
                     $pageDir = $dirPath;
                     break;
                 }
@@ -402,7 +405,9 @@ class Router
             // No module declares a content provider — nothing to render.
             return false;
         }
-        $site = $this->contentProvider()?->site();
+        // page() answers a non-null ProviderPage, so a null page can only
+        // mean a null provider — the guard above proved there is none.
+        $site = $this->contentProvider()->site();
 
         $templateName = $page->template();
 

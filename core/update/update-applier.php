@@ -60,7 +60,7 @@ class UpdateApplier
         // needed before anything is fetched.
         $checkResult = $this->updater->checkForUpdates();
 
-        if (!($checkResult['update_available'] ?? false)) {
+        if (!$checkResult['update_available']) {
             return ['success' => false, 'message' => 'No update available to download.'];
         }
 
@@ -331,7 +331,10 @@ class UpdateApplier
         }
 
         // Phase 3: Cleanup and error handling
-        if ($failed || $applied === 0) {
+        // ($applied === 0 is unreachable here: $failed false means the loop
+        // completed, and every completed iteration incremented — the count
+        // guard above proved the list non-empty. ARCH-13 batch 3.)
+        if ($failed) {
             // Swap failed — clean up staging and roll back from backup
             Log::error(
                 'Update swap failed, rolling back',
