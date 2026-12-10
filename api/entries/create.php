@@ -160,15 +160,11 @@ if ($locale !== null) {
 $blueprint = $collection->blueprint();
 
 // Build allowed field list from collection blueprint to prevent arbitrary field injection.
-$allowedCustomFields = [];
-$blueprintFields = [];
-if ($blueprint) {
-    $declared = $blueprint->fields();
-    if (is_array($declared)) {
-        $blueprintFields = $declared;
-        $allowedCustomFields = array_keys($declared);
-    }
-}
+// blueprint() answers a Blueprint and fields() an array — the truthiness and
+// is_array guards this used to carry were dead against both contracts
+// (ARCH-13 batch 4).
+$blueprintFields = $blueprint->fields();
+$allowedCustomFields = array_keys($blueprintFields);
 
 // Add any additional custom fields from POST — whitelist against blueprint-defined fields only.
 $knownFields = ['collection', 'title', 'date', 'slug', 'excerpt', 'content', 'image', 'tags', 'status', '_csrf_token', 'blueprint'];
@@ -222,21 +218,20 @@ if (isset($data['blocks']) && !hasBlocks($data['blocks'])) {
 }
 
 // Validate against collection blueprint
-if ($blueprint) {
-    $validationResult = $blueprint->validate($data);
-    // Guard against unexpected return types from blueprint validation
-    if (!is_array($validationResult) || !array_key_exists('valid', $validationResult)) {
-        JsonResponse::error('Blueprint validation returned an unexpected format.', httpCode: 500);
-        exit;
-    }
-    if (!$validationResult['valid']) {
-        JsonResponse::validationFailure(
-            $validationResult['errors'] ?? ['general' => 'Validation failed.'],
-            'Validation failed.',
-            normalizeFieldErrors($validationResult['fieldErrors'] ?? [])
-        );
-        exit;
-    }
+$validationResult = $blueprint->validate($data);
+// Guard against unexpected shapes: validate() answers array, but 'valid' is
+// its contract, not its type — a missing key is a 500, not a PHP notice.
+if (!array_key_exists('valid', $validationResult)) {
+    JsonResponse::error('Blueprint validation returned an unexpected format.', httpCode: 500);
+    exit;
+}
+if (!$validationResult['valid']) {
+    JsonResponse::validationFailure(
+        $validationResult['errors'] ?? ['general' => 'Validation failed.'],
+        'Validation failed.',
+        normalizeFieldErrors($validationResult['fieldErrors'] ?? [])
+    );
+    exit;
 }
 
 try {
@@ -246,10 +241,6 @@ try {
     // this the global handler answered 500 "An internal error occurred." and the
     // editor never learned which field was wrong.
     JsonResponse::error($e->getMessage(), httpCode: 400);
-    exit;
-}
-if (!$entry) {
-    JsonResponse::error('Failed to create entry.', httpCode: 500);
     exit;
 }
 
