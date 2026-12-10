@@ -589,6 +589,34 @@ class Page implements ProviderPage
         }
     }
 
+    /**
+     * All revisions of one page, sorted by version descending — the read
+     * surface the revisions endpoints use (ARCH-11 instalment 7: Revision
+     * left the api/ alias seam; the history itself is unchanged).
+     *
+     * @return list<Revision>
+     */
+    public static function revisionHistory(string $pageSlug): array
+    {
+        return Revision::getPageHistory($pageSlug);
+    }
+
+    /** One revision version of one page, or null when it does not exist. */
+    public static function revision(string $pageSlug, int $version): ?Revision
+    {
+        return Revision::getPageVersion($pageSlug, $version);
+    }
+
+    /**
+     * Record the given fields as a new revision version of this page. The
+     * write form of recordRevision() for callers that already hold the
+     * fields (a restore writes the revision's own fields back first).
+     */
+    public function saveRevision(array $fields, string $by = 'admin', string $summary = ''): Revision
+    {
+        return Revision::saveForPage($this->slug, $fields, $by, $summary);
+    }
+
     public function delete(): bool
     {
         // Record a backup revision before deletion (capture state from content)

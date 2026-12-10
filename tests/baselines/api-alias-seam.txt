@@ -70,6 +70,34 @@
 # three endpoints ("Call to method ... on an unknown class File"), the
 # pairing test red naming both stale lines; imports in, PHPStan green;
 # lines out, pairing green. The seam is 27 names now.
+# 2026-12-10 (ARCH-11 instalment 7): the two package-owned names left the
+# seam through model surfaces — QueryParser, Revision. QueryParser's last
+# code user was api/entries/index.php's query filter, which now parses
+# through Collection::parseQuery() (the query addresses the collection's
+# entries; the grammar itself is unchanged — Search::fromQuery() has used
+# the same parse since instalment 2). Revision's three endpoints
+# (api/revisions/index.php, show.php, restore.php) now read and write
+# revisions through the subjects that own them: the entry side on
+# Collection (resolveRevisionSlug/revisionHistory/revision/revisionCount/
+# saveRevision — the calls all took the Collection as their first
+# argument), the page side on Page (static revisionHistory/revision for
+# the slug-shaped reads, saveRevision for the restore's write — the
+# endpoint holds the Page instance there). Every delegator is thin: same
+# arguments, same return shapes, no guard added — Revision::save's own
+# guards (revisionsEnabled, exception handling) are the recordRevision()
+# pair's, not the endpoints', and the endpoints never asked for them.
+# Eight prose mentions the raw-text scanner counts were reworded (five
+# comments to lower-case "revision", two wire messages "Revision version
+# {$version} not found." → "Version {$version} not found." and "Revision
+# could not be written back." → "The revision could not be written
+# back." — no test asserts either message, instalment 5's precedent) and
+# the dead `use gestalt\Revision;` line in api/bootstrap.php went with
+# the aliases — a package-class import excused only by seam membership,
+# the EntryList/Field/PageList and Search/SearchResults precedent.
+# Red-first: endpoints rewired → zero `\bRevision\b`/`\bQueryParser\b`
+# mentions left under api/, the dead-weight test red naming both "aliased
+# for nobody", PHPStan red with method.notFound at every new call site;
+# surfaces in → PHPStan green. The seam is 25 names now.
 ApiTokenManager
 Auth
 BackupCleanup
@@ -87,11 +115,9 @@ Locale
 Log
 Page
 PathValidator
-QueryParser
 RateLimiter
 Request
 Response
-Revision
 Sanitizer
 Site
 TrashedEntry
