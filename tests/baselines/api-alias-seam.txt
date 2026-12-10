@@ -287,10 +287,27 @@
 # imported fails it, seam retired or not). Probe: locales/index.php
 # (the FQCN file) and four imported endpoints 401, no 500. With the
 # line out: seam 9.
+# 2026-12-10 (ARCH-11 instalment 18): JsonResponse leaves — the
+# import path again (instalment 16's route), mid-size: 29 files
+# mention the name and 22 bare `JsonResponse::` sites sat in sixteen
+# alias-riding files — collections/{create,delete,duplicate},
+# entries/{bulk-translate,translate,update}, login, pages/{bulk-
+# translate,create,delete,translate,update}, trash/{delete,index,
+# restore}, users/change-password — each gained
+# `use gestalt\JsonResponse;`; thirteen already carried the import
+# (blueprints/update, collections/update, entries/{create,delete,
+# duplicate}, files/{delete,upload}, pages/blueprint, search,
+# tokens/{create,index,revoke,rotate}). No lowercase shape
+# (instalment 15's scan); bootstrap's own dead use line stays
+# (instalment 16's precedent). Red-first, the entry removed alone:
+# pairing stale naming JsonResponse + PHPStan red with exactly 22
+# class.notFound in exactly those sixteen files (pages/create carries
+# five sites, users/change-password three, the rest one each),
+# silent for the thirteen imported ones — the per-name measurement.
+# With the imports in and the line out: seam 8.
 Auth
 Collection
 Csrf
-JsonResponse
 Page
 RateLimiter
 Request
