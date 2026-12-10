@@ -164,9 +164,15 @@ require_once BASE_PATH . '/core/log/error-handlers.php';
 // `use` imports (rule 7, the ARCH-11 subtask-1 path with the reason recorded in
 // tests/baselines/api-alias-seam.txt). Being in the seam is what lets the
 // dead-weight rule retire them — an uncounted import never loses its last user.
+// ARCH-11 instalment 4 (2026-12-10): five package-owned single-use names left
+// the seam — ActivityFeed, BlueprintFields, CollectionConfig, ComponentList,
+// PageBlueprint. Their last endpoint uses moved to model surfaces that absorb
+// the call: Collection::saveBlueprint()/mergeConfig()/saveConfig(), the six
+// blueprint members on Page, Site::activities()/stats()/components(). The
+// classes stay in the content module; the endpoints no longer name them.
 $gestaltApiAliases = [
-   'ActivityFeed', 'ApiTokenManager', 'Auth', 'BackupCleanup', 'BlueprintFields', 'Cache', 'Collection', 'CollectionConfig', 'ComponentList', 'Content', 'Csrf', 'Entry', 'Events', 'File', 'FileUsage', 'JsonResponse',
-   'Locale', 'Log', 'Page', 'PageBlueprint', 'PathValidator', 'Extension', 'ExtensionManager', 'QueryParser', 'RateLimiter', 'Request', 'Response', 'Revision', 'Sanitizer',
+   'ApiTokenManager', 'Auth', 'BackupCleanup', 'Cache', 'Collection', 'Content', 'Csrf', 'Entry', 'Events', 'File', 'FileUsage', 'JsonResponse',
+   'Locale', 'Log', 'Page', 'PathValidator', 'Extension', 'ExtensionManager', 'QueryParser', 'RateLimiter', 'Request', 'Response', 'Revision', 'Sanitizer',
    'Search', 'SearchResults', 'Site', 'TrashedEntry', 'Updater', 'Validator',
 ];
 

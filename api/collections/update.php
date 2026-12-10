@@ -16,9 +16,11 @@ use gestalt\Sanitizer;
  * Updates collection configuration.
  *
  * PILLAR-07 wave 3: the merge rules (what a save may change, what it must
- * carry over — C44) and the write are CollectionConfig's, in the content
- * module. This file stays the URL: gate, resource permission, request
- * reading, CSRF and rate limit, response envelope.
+ * carry over — C44) and the write are the content module's. ARCH-11
+ * instalment 4 gave them the collection surface — `$collection->mergeConfig()`
+ * and `$collection->saveConfig()` reach the module's own config service, so
+ * this file stays the URL without naming it: gate, resource permission,
+ * request reading, CSRF and rate limit, response envelope.
  */
 
 // Bootstrap gestalt core
@@ -85,10 +87,10 @@ if ($request->post('softDeletes', null) !== null) {
     $input['softDeletes'] = $request->post('softDeletes');
 }
 
-$config = CollectionConfig::merge($collection, $input);
+$config = $collection->mergeConfig($input);
 
 try {
-    if (!CollectionConfig::save($collection, $config)) {
+    if (!$collection->saveConfig($config)) {
         throw new \RuntimeException('Failed to write configuration file.');
     }
 

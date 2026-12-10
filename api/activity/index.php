@@ -3,6 +3,7 @@
 declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Request;
+use gestalt\Site;
 
 /**
  * gestalt - API Activity Log
@@ -10,11 +11,12 @@ use gestalt\Request;
  * Returns a list of recent CMS activity events.
  *
  * PILLAR-07 wave 3: the walk over the content tree (revisions, trash, page
- * mtimes) and the content counts are ActivityFeed's — the content module
- * owns that domain. This file stays the URL: it reads the request, answers
- * with the envelope the panel already parses, and keeps the gate. Pagination
- * stays here because it is derived from the request parameters, not from the
- * content.
+ * mtimes) and the content counts are the content module's domain. ARCH-11
+ * instalment 4 gave it the site surface — `Site::activities()`/`Site::stats()`
+ * reach the module's own feed service, so this file stays the URL without
+ * naming it. It reads the request, answers with the envelope the panel
+ * already parses, and keeps the gate. Pagination stays here because it is
+ * derived from the request parameters, not from the content.
  */
 
 // Bootstrap gestalt core
@@ -35,8 +37,8 @@ $limit = min(100, max(1, (int) $request->get('limit', 50)));
 $offset = ($page - 1) * $limit;
 
 try {
-    $activities = ActivityFeed::activities();
-    $stats = ActivityFeed::stats();
+    $activities = Site::activities();
+    $stats = Site::stats();
 
     $total = count($activities);
     $paginated = array_slice($activities, $offset, $limit);
