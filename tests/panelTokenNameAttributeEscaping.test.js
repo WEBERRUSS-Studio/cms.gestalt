@@ -1,0 +1,211 @@
+/**
+ * QUALITY-29 — an API token name must survive the data-params attribute round trip.
+ *
+ * The token table builds its rows by string concatenation and hands them to
+ * `innerHTML`. The rotate/revoke buttons carry the token id AND the token name
+ * in a single-quoted `data-params` attribute, and until this row the name went
+ * in through `JSON.stringify()` with no HTML escaping at all
+ * (panel/js/app.js:3910, :3913). A name containing `'` therefore closed the
+ * attribute in the parser and everything after it became attacker-chosen
+ * markup on a button inside the admin panel. Server-side, the name was only
+ * `strip_tags()` + truncate (api/tokens/create.php:50, Sanitizer::string) and
+ * `ApiTokenManager::assertValidName()` checked length only — so the shape
+ * reached storage and came back unchanged.
+ *
+ * The house idiom already exists twice in the same file — `escapeHtml(JSON.stringify(…))`
+ * at app.js:4867 and :4353, and `btn.dataset.params = JSON.stringify(…)` in
+ * blockEditor.js:249 / blockPicker.js:36, which never reaches the HTML parser at
+ * all. This spec pins the idiom where it was missing and refuses its loss.
+ *
+ * Two legs:
+ *   1. Behaviour — `renderTokenTable` is extracted from app.js (the file is a
+ *      classic-script IIFE and cannot be imported; see tests/README.md) and run
+ *      against a real jsdom tree. The attribute must parse back into the exact
+ *      JSON object, hostile name included. Unescaped, the value is cut at the
+ *      first `'` and this fails.
+ *   2. Tripwire — no shipped panel file may interpolate a bare
+ *      `JSON.stringify(…)` into a quoted `data-params` attribute. The scan is
+ *      proven to see the shape it forbids, so a clean run means something.
+ */
+
+const fs = require("fs");
+const path = require("path");
+
+const PANEL_DIR = path.join(__dirname, "..", "panel", "js");
+const APP_PATH = path.join(PANEL_DIR, "app.js");
+const source = fs.readFileSync(APP_PATH, "utf8");
+
+/**
+ * Brace-match one declaration out of the app.js IIFE.
+ * `start` is the exact declaration text, e.g. "window.renderTokenTable = () => {".
+ */
+function extractBlock(start) {
+	const at = source.indexOf(start);
+	if (at === -1) {
+		throw new Error(`${start} is missing from panel/js/app.js`);
+	}
+	let depth = 0;
+	let started = false;
+	for (let i = at; i < source.length; i++) {
+		const ch = source[i];
+		if (ch === "{") {
+			depth++;
+			started = true;
+		} else if (ch === "}") {
+			depth--;
+			if (started && depth === 0) {
+				return source.slice(at, i + 1);
+			}
+		}
+	}
+	throw new Error(`${start} braces never balanced`);
+}
+
+// escapeHtml exactly as app.js ships it — the spec must not invent its own escaper.
+const escapeHtml = new Function(
+	"document",
+	"return " + extractBlock("function escapeHtml(str) {")
+)(document);
+
+function makeNode() {
+	return { style: {}, textContent: "", innerHTML: "", querySelector: () => null };
+}
+
+/**
+ * Run app.js's renderTokenTable against a stub document and hand back what it
+ * wrote into the tbody. tests/setup.js mocks document.getElementById to null
+ * for every spec, so the panel specs never rely on a live DOM — the markup is
+ * asserted as the string the renderer produced, which is exactly the string the
+ * browser will hand to its HTML parser.
+ */
+function renderRowHtml(tokens) {
+	const nodes = {
+		"api-token-list": makeNode(),
+		"token-tbody": makeNode(),
+		"token-empty": makeNode(),
+		"token-list-header": makeNode(),
+	};
+	const body = extractBlock("window.renderTokenTable = () => {").replace(
+		/^window\.renderTokenTable\s*=\s*/,
+		""
+	);
+	const renderTokenTable = new Function(
+		"store",
+		"i18n",
+		"escapeHtml",
+		"document",
+		"return " + body
+	)(
+		{ state: { apiTokens: tokens } },
+		{ t: (key, vars) => key + (vars && vars.count !== undefined ? ":" + vars.count : "") },
+		escapeHtml,
+		{ getElementById: (id) => nodes[id] || null }
+	);
+	renderTokenTable();
+	return nodes["token-tbody"].innerHTML;
+}
+
+// What an HTML parser reads back out of a single-quoted attribute: entities are
+// decoded, and an undecoded `'` in the source would have ENDED the attribute there.
+function decodeAttribute(raw) {
+	return raw
+		.replace(/&#39;/g, "'")
+		.replace(/&quot;/g, '"')
+		.replace(/&lt;/g, "<")
+		.replace(/&gt;/g, ">")
+		.replace(/&amp;/g, "&");
+}
+
+function tokenWith(name) {
+	return {
+		id: "tok_675f0a4b1c2d3",
+		name,
+		permissions: ["entry.read"],
+		user_id: "admin",
+		created_at: 1_700_000_000,
+		expires_at: 0,
+	};
+}
+
+beforeEach(() => {
+	document.body.innerHTML = "";
+});
+
+describe("QUALITY-29: the token name survives the data-params attribute", () => {
+	const HOSTILE = "ci'deploy\"x <img>";
+
+	function attributeValues(html) {
+		const matches = html.match(/data-params='([^']*)'/g) || [];
+		return matches.map((m) => m.slice("data-params='".length, -1));
+	}
+
+	test("rotate and revoke carry the whole name back out of the attribute", () => {
+		const values = attributeValues(renderRowHtml([tokenWith(HOSTILE)]));
+		expect(values.length).toBe(2);
+		for (const value of values) {
+			// Unescaped, the parser stops at the apostrophe and the read-back
+			// value is the truncated `{"raw":"tok_…","name":"ci`.
+			expect(JSON.parse(decodeAttribute(value))).toEqual({
+				raw: "tok_675f0a4b1c2d3",
+				name: HOSTILE,
+			});
+		}
+	});
+
+	test("the injected tag never reaches the parser as a tag", () => {
+		const html = renderRowHtml([tokenWith(HOSTILE)]);
+		expect(html).not.toContain("<img");
+		// The name is display text, escaped by the file's own escapeHtml().
+		expect(html).toContain("<strong>" + escapeHtml(HOSTILE) + "</strong>");
+	});
+
+	test("an ordinary name still round-trips (the fix is not a name ban)", () => {
+		const values = attributeValues(renderRowHtml([tokenWith("ci-deploy")]));
+		expect(JSON.parse(decodeAttribute(values[0]))).toEqual({
+			raw: "tok_675f0a4b1c2d3",
+			name: "ci-deploy",
+		});
+	});
+});
+
+describe("QUALITY-29: no shipped panel file interpolates raw JSON into a quoted attribute", () => {
+	// The forbidden shape: `data-params='…${JSON.stringify(x)}…'` — a template
+	// interpolation inside a quoted attribute whose value is not escaped.
+	// escapeHtml(JSON.stringify(…)) (app.js:4867, :4353) is the allowed form.
+	const FORBIDDEN = /data-params=(?:"|')\$\{(?!escapeHtml\()[^}]*JSON\.stringify\(/;
+
+	function jsFiles(dir) {
+		let out = [];
+		for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+			const full = path.join(dir, entry.name);
+			if (entry.isDirectory()) {
+				out = out.concat(jsFiles(full));
+			} else if (entry.name.endsWith(".js")) {
+				out.push(full);
+			}
+		}
+		return out;
+	}
+
+	test("the scan sees the shape it forbids (non-vacuity)", () => {
+		// \${ keeps the interpolation literal — the test file must not evaluate it.
+		const planted = `data-params='\${JSON.stringify({ raw: t.id, name: t.name })}'`;
+		expect(FORBIDDEN.test(planted)).toBe(true);
+		// and it accepts the house idiom
+		const allowed = `data-params='\${escapeHtml(JSON.stringify({ name: "news" }))}'`;
+		expect(FORBIDDEN.test(allowed)).toBe(false);
+	});
+
+	test("no shipped file carries it", () => {
+		const offenders = [];
+		for (const file of jsFiles(PANEL_DIR)) {
+			const lines = fs.readFileSync(file, "utf8").split("\n");
+			lines.forEach((line, index) => {
+				if (FORBIDDEN.test(line)) {
+					offenders.push(`${path.relative(path.join(__dirname, ".."), file)}:${index + 1}`);
+				}
+			});
+		}
+		expect(offenders).toEqual([]);
+	});
+});

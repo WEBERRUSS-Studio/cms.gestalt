@@ -24,7 +24,6 @@ $name = Sanitizer::slug($request->get('collection', $request->post('collection',
 
 if ($name === '') {
     jsonApiError('Collection name is required.', 400, ['collection' => 'A collection name is required.']);
-    exit;
 }
 
 try {
@@ -32,7 +31,6 @@ try {
 
     if (!$collection) {
         jsonApiError('Collection not found.', 404);
-        exit;
     }
 
     $bp = $collection->blueprint();

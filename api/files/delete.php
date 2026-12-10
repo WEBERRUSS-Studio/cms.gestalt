@@ -51,7 +51,6 @@ if (!RateLimiter::attempt('file-delete', 30, 60)) {
 $filename = validateFilename($request->post('_filename', '') ?? '');
 if ($filename === null) {
     jsonApiError('Invalid filename.', 400, ['_filename' => 'The filename format is invalid.']);
-    exit;
 }
 
 // Optional subdirectory: files may live in uploads/<subdir>/, the panel
