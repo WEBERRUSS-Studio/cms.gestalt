@@ -1,6 +1,6 @@
 # ARCH-11: Shrink the `api/` alias seam and the direct references behind the gate
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — sixteen instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → 25 → 24 → 19 → 18 → 15 → 14 → 13 → 12 → 11 → **10** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`), instalment 8 merged 2026-12-10 (PR #159, `6f0cdefd`), instalment 9 merged 2026-12-10 (PR #160, `898d0c44`), instalment 10 merged 2026-12-10 (PR #161, `945f8f1e`), instalment 11 merged 2026-12-10 (PR #163, `0c43ceed`), instalment 12 merged 2026-12-10 (PR #165, `9da24e74`), instalment 13 merged 2026-12-10 (PR #168, `a0c25d2a`), instalment 14 merged 2026-12-10 (PR #169, `c2968031`), instalment 15 merged 2026-12-10 (PR #170, `99a5afd8`), instalment 16 merged 2026-12-10 (PR #171, `6f3cd28f`)
+> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — seventeen instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → 25 → 24 → 19 → 18 → 15 → 14 → 13 → 12 → 11 → 10 → **9** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`), instalment 8 merged 2026-12-10 (PR #159, `6f0cdefd`), instalment 9 merged 2026-12-10 (PR #160, `898d0c44`), instalment 10 merged 2026-12-10 (PR #161, `945f8f1e`), instalment 11 merged 2026-12-10 (PR #163, `0c43ceed`), instalment 12 merged 2026-12-10 (PR #165, `9da24e74`), instalment 13 merged 2026-12-10 (PR #168, `a0c25d2a`), instalment 14 merged 2026-12-10 (PR #169, `c2968031`), instalment 15 merged 2026-12-10 (PR #170, `99a5afd8`), instalment 16 merged 2026-12-10 (PR #171, `6f3cd28f`)
 > **Created:** 2026-12-09 | **Evidence base:** measured 2026-12-09 on `main`
 > **Source:** [ARCH-09](ARCH-09-boundary-test-sees-api.md) (the gate that made this measurable),
 > Decision [0038](../../decisions/0038-api-alias-seam-is-accepted-shrinking-debt.md),
@@ -842,4 +842,58 @@ file-by-file first (Locale's 16-file raw count is the smallest, but the
 count is raw text; instalment 9's way measures code references and
 already-imported files before any cut). Page, Site, Collection need the
 surface design above — Page's four surfaces are the measured shortest
+path, Site and Collection the instance-provisioning question first.
+
+## Progress (2026-12-10, seventeenth instalment — Locale, and the guard that pointed at it)
+
+The measurement instalment 16 announced, and the cheapest exit the row
+has had: Locale is a pure dead-weight name. 16 files mention it and
+the alias served nobody — FIFTEEN already carried `use gestalt\Locale;`
+(collections/{index,show}, entries/{create,index,show,translate,update},
+locales/{translations,ui}, pages/{bulk-translate,delete,index,show,
+translate,update}), and the sixteenth, `locales/index.php`, spells its
+three calls fully qualified — `\gestalt\Locale::init()`,
+`\gestalt\Locale::detect()` — instalment 8's BackupCleanup shape: the
+FQCN resolves through the autoloader, the alias was never in the path.
+Zero endpoint edits. Bootstrap's own dead `use gestalt\Locale;` stays
+(instalment 16's precedent).
+
+Red-first, the entry removed alone: pairing stale naming Locale,
+PHPStan silent — and the suite surfaced a third face the row had not
+met: `ApiGlobalAliasTest` went red naming its own retirement. Its live
+witness WAS Locale — the one seam name colliding with an extension
+class (ext-intl ships the global `Locale`, bootstrap's `class_alias`
+is skipped, and a bare call lands on the internal class: the
+2026-09-15 E2E failure that file exists for). With the witness gone the
+guard could no longer claim it proved anything, so the proof moved to
+a fixture instalment 10's way: `collidingAliases()` gained the optional
+`$path` seam, and
+`testTheCollisionGuardBitesOnACollidingFixtureName` pins the mechanism
+on a scratch seam naming Locale — collision found, bare call flagged,
+import and FQCN accepted. The live guard stays pointed at the live
+tree: a colliding name re-entering the seam is refused there.
+
+The mutation told the collision story: with the name out of the seam,
+removing `collections/index.php`'s import does NOT produce
+`class.notFound` — ext-intl resolves the bare global name, and PHPStan
+says `staticMethod.notFound` (the wrong class answers; `Locale::isAvailable()`
+does not exist on it). The method layer is the net for this shape, and
+the file's other test, `testUnqualifiedCoreClassCallsAreAliasedOrImported`,
+is the second: a bare core-class call neither aliased nor imported
+fails it, seam retired or not.
+
+Suite **2271 / 6985 / 11** (+1 test — the fixture test; 11 assertions
+fewer — the per-file live-witness asserts became 4 fixture asserts);
+PHPStan clean; Jest 560; probe: locales/index.php (the FQCN file) and
+four imported endpoints 401, no 500. Two mutations red: pairing
+"Added without a decision: Locale"; import removed → `staticMethod.notFound`.
+
+**Next instalments — the core-owned six, cheapest first; the
+package-owned three await the surface decision.** Seam **9**: Auth,
+Csrf, JsonResponse, RateLimiter, Request, Sanitizer take the import
+path, each its own PR, measured file-by-file first — measured in this
+instalment's planning pass, the endpoint edits each name still needs:
+JsonResponse 16 files, Sanitizer 21, RateLimiter 23, Csrf 28, Request
+32, Auth 41 (files without an import yet). Page, Site, Collection need
+the surface design — Page's four surfaces are the measured shortest
 path, Site and Collection the instance-provisioning question first.

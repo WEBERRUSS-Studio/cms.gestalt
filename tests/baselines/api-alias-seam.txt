@@ -248,11 +248,49 @@
 # for the four already-imported ones: the per-name measurement that
 # four were ride-along-complete. With the imports in and the line out:
 # seam 10.
+# 2026-12-10 (ARCH-11 instalment 17): Locale leaves — the pure
+# dead-weight exit, zero endpoint edits. Measured before the cut,
+# instalment 15's way including the case-insensitive scan (clean): 16
+# files mention Locale, and the alias was serving nobody — FIFTEEN of
+# them already carried `use gestalt\Locale;` (collections/{index,show},
+# entries/{create,index,show,translate,update},
+# locales/{translations,ui}, pages/{bulk-translate,delete,index,show,
+# translate,update}), and the sixteenth (locales/index.php) spells its
+# three calls fully qualified — `\gestalt\Locale::init()`,
+# `\gestalt\Locale::detect()`, instalment 8's BackupCleanup shape: the
+# FQCN resolves to the real class through the autoloader, the alias was
+# never in the path. Bootstrap's own dead `use gestalt\Locale;` stays
+# (instalment 16's precedent). Red-first, the entry removed alone:
+# pairing stale naming Locale + PHPStan SILENT — the dead-weight
+# measurement instalment 14 taught, and here it is the whole story:
+# every code reference was already imported or qualified — and
+# ApiGlobalAliasTest red naming its own retirement: its live witness
+# WAS Locale, the one seam name colliding with an extension class
+# (ext-intl ships `Locale`; the alias is skipped, and a bare call lands
+# on the internal class — the 2026-09-15 E2E failure that file exists
+# for). Locale was why that guard could claim it proved something;
+# with it gone the witness is empty, so the proof moves to a fixture
+# instalment 10's way: collidingAliases() gained the optional $path
+# seam, and testTheCollisionGuardBitesOnACollidingFixtureName pins the
+# mechanism on a scratch seam naming Locale — collision found, bare
+# call flagged, import and FQCN accepted. The live guard stays pointed
+# at the live tree: a colliding name re-entering the seam is refused
+# there. Suite 2271 / 6985 / 11 (+1 test — the fixture test; 11
+# assertions fewer — the per-file live-witness asserts became 4 fixture
+# asserts). Mutations: the entry re-added without a baseline line ->
+# pairing "Added without a decision: Locale"; the import removed from
+# collections/index.php -> PHPStan staticMethod.notFound, NOT
+# class.notFound — ext-intl resolves the global name, and the wrong
+# class answers: the collision shape the guard file documents, caught
+# at the method layer (testUnqualifiedCoreClassCallsAreAliasedOrImported
+# is the second net: a bare core-class call neither aliased nor
+# imported fails it, seam retired or not). Probe: locales/index.php
+# (the FQCN file) and four imported endpoints 401, no 500. With the
+# line out: seam 9.
 Auth
 Collection
 Csrf
 JsonResponse
-Locale
 Page
 RateLimiter
 Request

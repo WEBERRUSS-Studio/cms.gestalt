@@ -20,17 +20,41 @@ use ReflectionClass;
  * rely on the alias for it — it has to import `gestalt\<Name>` explicitly.
  * This is exactly what the E2E suite (tests/e2e) hit on 2026-09-15 in
  * api/pages|collections|entries/index.php and api/locales/ui.php.
+ *
+ * ARCH-11 instalment 17 (2026-12-10) retired the live witness: `Locale` left
+ * the alias seam — every endpoint already imported it or wrote the FQCN — so
+ * the live seam may hold no colliding name today. The live guard stays, it
+ * fires the moment one enters, and the fixture test proves the guard still
+ * bites without a live witness — instalment 10's way, the proof outlives the
+ * witness.
  */
 final class ApiGlobalAliasTest extends TestCase
 {
     /* Typed class constants need PHP 8.3; this project supports PHP 8.1+. */
     private const BOOTSTRAP = __DIR__ . '/../../api/bootstrap.php';
     private const API_DIR = __DIR__ . '/../../api';
+    private const FIXTURE = __DIR__ . '/../tmp/api-global-alias-fixture';
+
+    protected function tearDown(): void
+    {
+        // The scratch seam bootstrap of the fixture test (0014/0016 shape —
+        // the scratch tree under tests/tmp is shared, leftovers mislead).
+        $file = self::FIXTURE . '/bootstrap.php';
+        if (is_file($file)) {
+            unlink($file);
+            @rmdir(self::FIXTURE);
+        }
+        parent::tearDown();
+    }
 
     public function testAliasNamesCollidingWithInternalClassesAreNeverUsedUnqualified(): void
     {
+        // The live guard: scan the live seam, refuse any endpoint that relies
+        // on the alias of a colliding name. Since instalment 17 the live seam
+        // may hold none — that is not vacuity hiding a broken guard, it is the
+        // witness having left; the fixture test below pins that the mechanism
+        // bites.
         $colliding = $this->collidingAliases();
-        $this->assertNotSame([], $colliding, 'Expected at least one colliding alias (Locale via ext-intl) — otherwise this test proves nothing.');
 
         foreach ($this->endpointFiles() as $file) {
             $source = (string) file_get_contents($file);
@@ -40,14 +64,60 @@ final class ApiGlobalAliasTest extends TestCase
         }
     }
 
+    public function testTheCollisionGuardBitesOnACollidingFixtureName(): void
+    {
+        // `Locale` is the fixture because it is the real hazard: ext-intl owns
+        // the global name — the 2026-09-15 E2E failure this file exists for —
+        // and the live seam no longer supplies a witness for it. A scratch
+        // seam naming Locale must produce the collision, and the guard's
+        // three usage shapes must read as documented.
+        $colliding = $this->collidingAliases($this->fixtureSeam(['Locale']));
+        $this->assertSame(
+            ['Locale'],
+            $colliding,
+            'ext-intl must own the global Locale on the test host — without that this guard has no witness anywhere'
+        );
+
+        $this->assertTrue(
+            $this->bareUseWithoutImport("<?php\nLocale::isAvailable('en');\n", 'Locale'),
+            'a bare Locale:: call without the gestalt import is exactly the collision — it must be flagged'
+        );
+        $this->assertFalse(
+            $this->bareUseWithoutImport("<?php\nuse gestalt\\Locale;\nLocale::isAvailable('en');\n", 'Locale'),
+            'the import binds the bare call to the gestalt class — the guard must accept it'
+        );
+        $this->assertFalse(
+            $this->bareUseWithoutImport("<?php\n\\gestalt\\Locale::init([]);\n", 'Locale'),
+            'the fully qualified call never touches the global name — the guard must accept it'
+        );
+    }
+
+    /**
+     * A scratch bootstrap declaring exactly these seam names — the $path
+     * seam instalment 10 put on CoreBoundaryTest::aliasSeam(), same shape.
+     *
+     * @param list<string> $names
+     */
+    private function fixtureSeam(array $names): string
+    {
+        @mkdir(self::FIXTURE, 0777, true);
+        $quoted = implode("', '", $names);
+        file_put_contents(
+            self::FIXTURE . '/bootstrap.php',
+            "<?php\n\$gestaltApiAliases = ['{$quoted}'];\n"
+        );
+
+        return self::FIXTURE . '/bootstrap.php';
+    }
+
     /**
      * Alias names that already exist as an internal class before aliasing.
      *
      * @return list<string>
      */
-    private function collidingAliases(): array
+    private function collidingAliases(?string $bootstrapPath = null): array
     {
-        $source = (string) file_get_contents(self::BOOTSTRAP);
+        $source = (string) file_get_contents($bootstrapPath ?? self::BOOTSTRAP);
         $this->assertMatchesRegularExpression('/\$gestaltApiAliases = \[/', $source, 'Alias list not found in api/bootstrap.php.');
 
         preg_match('/\$gestaltApiAliases = \[(.*?)\];/s', $source, $block);
@@ -94,14 +164,11 @@ final class ApiGlobalAliasTest extends TestCase
      */
     private function assertQualifiedUsage(string $source, string $alias, string $file): void
     {
-        $bareCalls = substr_count(str_replace('\\gestalt\\' . $alias . '::', '', $source), $alias . '::');
-        if ($bareCalls === 0) {
+        if (!$this->bareUseWithoutImport($source, $alias)) {
             return;
         }
-
-        $hasImport = str_contains($source, "use gestalt\\{$alias};");
-        $this->assertTrue(
-            $hasImport,
+        $bareCalls = substr_count(str_replace('\\gestalt\\' . $alias . '::', '', $source), $alias . '::');
+        $this->fail(
             sprintf(
                 '%s: %d bare "%s::" calls without "use gestalt\\%s;". The bootstrap alias is not created when an extension already owns that global name.',
                 basename($file),
@@ -110,6 +177,21 @@ final class ApiGlobalAliasTest extends TestCase
                 $alias
             )
         );
+    }
+
+    /**
+     * The collision shape: a bare `Name::` use the file does not bind to the
+     * gestalt class by import. The FQCN form (\gestalt\Name::) resolves on its
+     * own and is not counted as bare.
+     */
+    private function bareUseWithoutImport(string $source, string $alias): bool
+    {
+        $bareCalls = substr_count(str_replace('\\gestalt\\' . $alias . '::', '', $source), $alias . '::');
+        if ($bareCalls === 0) {
+            return false;
+        }
+
+        return !str_contains($source, "use gestalt\\{$alias};");
     }
 
     /**
