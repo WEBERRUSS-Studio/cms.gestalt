@@ -1,6 +1,156 @@
 parameters:
 	ignoreErrors:
 		-
+			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 2
+			path: api/entries/create.php
+
+		-
+			message: '#^If condition is always true\.$#'
+			identifier: if.alwaysTrue
+			count: 2
+			path: api/entries/create.php
+
+		-
+			message: '#^Negated boolean expression is always false\.$#'
+			identifier: booleanNot.alwaysFalse
+			count: 1
+			path: api/entries/create.php
+
+		-
+			message: '#^Expression on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.expr
+			count: 1
+			path: api/entries/duplicate.php
+
+		-
+			message: '#^Negated boolean expression is always false\.$#'
+			identifier: booleanNot.alwaysFalse
+			count: 1
+			path: api/entries/duplicate.php
+
+		-
+			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: api/entries/update.php
+
+		-
+			message: '#^If condition is always true\.$#'
+			identifier: if.alwaysTrue
+			count: 2
+			path: api/entries/update.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between gestalt\\Collection and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: api/entries/update.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between mixed and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: api/entries/update.php
+
+		-
+			message: '#^Offset ''conflicts'' on array\{success\: false, message\: string\} in isset\(\) does not exist\.$#'
+			identifier: isset.offset
+			count: 1
+			path: api/extensions/activate.php
+
+		-
+			message: '#^Offset ''unmet_dependencies'' on array\{success\: false, message\: string\} in isset\(\) does not exist\.$#'
+			identifier: isset.offset
+			count: 1
+			path: api/extensions/activate.php
+
+		-
+			message: '#^Call to function is_array\(\) with array\{success\: bool, message\?\: string, slug\?\: string, version\?\: string, error\?\: string\} will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: api/extensions/upload.php
+
+		-
+			message: '#^Offset ''status'' on array\{exists\: mixed, completion_percent\: mixed, is_outdated\: mixed, status\: mixed\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: api/locales/translations.php
+
+		-
+			message: '#^Offset ''update_available'' on array\{success\: bool, current_version\: string, latest_version\: string\|null, update_available\: bool, last_checked\: string\|null\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: api/login.php
+
+		-
+			message: '#^Expression on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.expr
+			count: 1
+			path: api/pages/update.php
+
+		-
+			message: '#^Comparison operation "\>" between int\<1, 100\> and 0 is always true\.$#'
+			identifier: greater.alwaysTrue
+			count: 1
+			path: api/search.php
+
+		-
+			message: '#^Offset ''update_available'' on array\{success\: bool, current_version\: string, latest_version\: string\|null, update_available\: bool, last_checked\: string\|null\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: api/site.php
+
+		-
+			message: '#^Instanceof between gestalt\\TrashedEntry and gestalt\\TrashedEntry will always evaluate to true\.$#'
+			identifier: instanceof.alwaysTrue
+			count: 1
+			path: api/trash/delete.php
+
+		-
+			message: '#^Comparison operation "\>" between int\<1, 100\> and 0 is always true\.$#'
+			identifier: greater.alwaysTrue
+			count: 1
+			path: api/trash/index.php
+
+		-
+			message: '#^Instanceof between gestalt\\TrashedEntry and gestalt\\TrashedEntry will always evaluate to true\.$#'
+			identifier: instanceof.alwaysTrue
+			count: 1
+			path: api/trash/restore.php
+
+		-
+			message: '#^Instanceof between gestalt\\TrashedEntry and gestalt\\Entry will always evaluate to false\.$#'
+			identifier: instanceof.alwaysFalse
+			count: 1
+			path: api/trash/show.php
+
+		-
+			message: '#^Instanceof between gestalt\\TrashedEntry and gestalt\\TrashedEntry will always evaluate to true\.$#'
+			identifier: instanceof.alwaysTrue
+			count: 1
+			path: api/trash/show.php
+
+		-
+			message: '#^Result of && is always false\.$#'
+			identifier: booleanAnd.alwaysFalse
+			count: 1
+			path: api/trash/show.php
+
+		-
+			message: '#^Offset ''warnings'' on array\{success\: true, message\: string, backup\?\: string\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: api/update/apply.php
+
+		-
+			message: '#^Offset ''update_available'' on array\{success\: bool, current_version\: string, latest_version\: string\|null, update_available\: bool, channel\: string, release_id\: string\|null, artifact_id\: string\|null, filename\: string\|null, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: api/update/schedule.php
+
+		-
 			message: '#^Call to function is_array\(\) with array\<string, mixed\> will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
 			count: 1
@@ -151,18 +301,6 @@ parameters:
 			path: core/update/platform-client.php
 
 		-
-			message: '#^Offset ''channel'' on array\{success\: bool, current_version\: string, latest_version\: string\|null, update_available\: bool, channel\: string, release_id\: string\|null, artifact_id\: string\|null, filename\: string\|null, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
-			identifier: nullCoalesce.offset
-			count: 2
-			path: core/update/update-checker.php
-
-		-
-			message: '#^Offset ''update_available'' on array\{success\: bool, current_version\: string, latest_version\: string\|null, update_available\: bool, channel\: string, release_id\: string\|null, artifact_id\: string\|null, filename\: string\|null, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
-			identifier: nullCoalesce.offset
-			count: 4
-			path: core/update/update-checker.php
-
-		-
 			message: '#^Offset ''update_available'' on array\{success\: bool, current_version\: string, latest_version\: string\|null, update_available\: bool, channel\: string, release_id\: string\|null, artifact_id\: string\|null, filename\: string\|null, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
 			identifier: nullCoalesce.offset
 			count: 1
@@ -173,6 +311,18 @@ parameters:
 			identifier: identical.alwaysFalse
 			count: 1
 			path: core/update/update-applier.php
+
+		-
+			message: '#^Offset ''channel'' on array\{success\: bool, current_version\: string, latest_version\: string\|null, update_available\: bool, channel\: string, release_id\: string\|null, artifact_id\: string\|null, filename\: string\|null, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: core/update/update-checker.php
+
+		-
+			message: '#^Offset ''update_available'' on array\{success\: bool, current_version\: string, latest_version\: string\|null, update_available\: bool, channel\: string, release_id\: string\|null, artifact_id\: string\|null, filename\: string\|null, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 4
+			path: core/update/update-checker.php
 
 		-
 			message: '#^Parameter \#1 \$array \(list\) of array_values is already a list, call has no effect\.$#'

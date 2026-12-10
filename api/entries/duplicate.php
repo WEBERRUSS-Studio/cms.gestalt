@@ -6,6 +6,7 @@ use gestalt\Collection;
 use gestalt\Csrf;
 use gestalt\Entry;
 use gestalt\Events;
+use gestalt\HookNames;
 use gestalt\JsonResponse;
 use gestalt\Request;
 use gestalt\Sanitizer;
@@ -166,7 +167,7 @@ if (!$newEntry) {
 }
 
 // Dispatch event
-Events::dispatch('entry.duplicated', [
+Events::dispatch(HookNames::ENTRY_DUPLICATED, [
     'source' => $sourceEntry->slug(),
     'target' => $newEntry->slug(),
     'collection' => $collectionName,

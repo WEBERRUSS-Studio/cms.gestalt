@@ -329,7 +329,7 @@ class TrashedEntry
             $trashedEntry->saveMetadata();
 
             // Dispatch event
-            Events::dispatch('entry.trashed', [
+            Events::dispatch(HookNames::ENTRY_TRASHED, [
                 'collection' => $collection->slug(),
                 'entry' => $entry->slug(),
                 'filename' => $entry->filename(),

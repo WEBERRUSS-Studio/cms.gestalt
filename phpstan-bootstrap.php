@@ -15,11 +15,11 @@ declare(strict_types=1);
  *
  * Deliberately NOT here: sessions, headers, rate limiting, error handlers —
  * everything api/bootstrap.php does beyond loading. Analysis must not touch
- * state. The api/ alias seam is not mirrored either: api/ is out of the
- * analysed paths for now (Decision 0038's seam — the analyser cannot see
- * runtime-created aliases, and the endpoints' wire shape is pinned by the
- * Playwright suite and ApiGateCoverageTest); the row records re-pointing
- * this gate at api/ when ARCH-11 pays the seam down.
+ * state. The `api/` alias seam is handled next door, in
+ * phpstan-api-aliases.php, which reads the seam out of api/bootstrap.php
+ * instead of copying it (ARCH-12, 2026-12-10 — the reason Decision 0038 gave
+ * for keeping api/ out of the analysis was the missing mirror, and a mirror is
+ * the one thing this does not need).
  */
 
 if (!defined('BASE_PATH')) {

@@ -54,15 +54,15 @@ $pageSlug = static function (mixed $payload): string {
     return is_string($payload) ? $payload : '';
 };
 
-Events::on('page.created', static function (mixed $page) use ($pageSlug): void {
+Events::on(HookNames::PAGE_CREATED, static function (mixed $page) use ($pageSlug): void {
     Log::info('page created', ['slug' => $pageSlug($page)]);
 });
 
-Events::on('page.updated', static function (mixed $page) use ($pageSlug): void {
+Events::on(HookNames::PAGE_UPDATED, static function (mixed $page) use ($pageSlug): void {
     Log::info('page updated', ['slug' => $pageSlug($page)]);
 });
 
-Events::on('page.deleted', static function (mixed $page) use ($pageSlug): void {
+Events::on(HookNames::PAGE_DELETED, static function (mixed $page) use ($pageSlug): void {
     Log::info('page deleted', ['slug' => $pageSlug($page)]);
 });
 
@@ -70,15 +70,15 @@ Events::on('page.deleted', static function (mixed $page) use ($pageSlug): void {
 // entry events
 // -------------------------------------------------------------------
 
-Events::on('entry.created', function($entry) {
+Events::on(HookNames::ENTRY_CREATED, function($entry) {
     Log::info('entry created', ['entry' => $entry]);
 });
 
-Events::on('entry.updated', function($entry) {
+Events::on(HookNames::ENTRY_UPDATED, function($entry) {
     Log::info('entry updated', ['entry' => $entry]);
 });
 
-Events::on('entry.deleted', function($entry) {
+Events::on(HookNames::ENTRY_DELETED, function($entry) {
     Log::info('entry deleted', ['entry' => $entry]);
 });
 
@@ -86,11 +86,11 @@ Events::on('entry.deleted', function($entry) {
 // Authentication events
 // -------------------------------------------------------------------
 
-Events::on('auth.login', function($user) {
+Events::on(HookNames::AUTH_LOGIN, function($user) {
     Log::info('User logged in', ['username' => $user['username'] ?? 'unknown']);
 });
 
-Events::on('auth.logout', function() {
+Events::on(HookNames::AUTH_LOGOUT, function() {
     Log::info('User logged out');
 });
 
@@ -98,19 +98,19 @@ Events::on('auth.logout', function() {
 // Extension lifecycle events
 // -------------------------------------------------------------------
 
-Events::on('extension.activated', function($extension) {
+Events::on(HookNames::EXTENSION_ACTIVATED, function($extension) {
     Log::info('Extension activated', ['slug' => $extension->slug(), 'version' => $extension->version()]);
 });
 
-Events::on('extension.deactivated', function($extension) {
+Events::on(HookNames::EXTENSION_DEACTIVATED, function($extension) {
     Log::info('Extension deactivated', ['slug' => $extension->slug()]);
 });
 
-Events::on('extension.uninstalled', function($extension) {
+Events::on(HookNames::EXTENSION_UNINSTALLED, function($extension) {
     Log::info('Extension uninstalled', ['slug' => $extension->slug()]);
 });
 
-Events::on('cms.extensions_loaded', function() {
+Events::on(HookNames::CMS_EXTENSIONS_LOADED, function() {
     Log::debug('All activated extensions loaded');
 });
 
@@ -118,17 +118,17 @@ Events::on('cms.extensions_loaded', function() {
 // Update events
 // -------------------------------------------------------------------
 
-Events::on('update.checked', function($data) {
+Events::on(HookNames::UPDATE_CHECKED, function($data) {
     Log::info('Update check completed', [
         'update_available' => $data['update_available'] ?? false,
         'latest_version' => $data['latest_version'] ?? null,
     ]);
 });
 
-Events::on('update.applied', function($version) {
+Events::on(HookNames::UPDATE_APPLIED, function($version) {
     Log::info('CMS update applied', ['version' => $version]);
 });
 
-Events::on('update.failed', function($error) {
+Events::on(HookNames::UPDATE_FAILED, function($error) {
     Log::error('CMS update failed', ['error' => $error]);
 });
