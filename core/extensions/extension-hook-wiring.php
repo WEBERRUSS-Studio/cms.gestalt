@@ -139,7 +139,7 @@ class ExtensionHookWiring
     public function registerExtensionHooks(Extension $extension): void
     {
         foreach ($extension->hooks() as $event => $hookFile) {
-            if (is_string($hookFile) && $hookFile !== '') {
+            if ($hookFile !== '') {
                 $this->requireHookFile($extension, (string) $event, $hookFile);
             }
         }

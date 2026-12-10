@@ -16,7 +16,11 @@ class PathValidator
     /**
      * Allowed base directories for path resolution.
      *
-     * @var array<string, string>
+     * init() appends with `[]=`, so the keys are sequential integers —
+     * the `array<string, string>` this used to declare contradicted the
+     * only write path in the class (ARCH-13 batch 3).
+     *
+     * @var array<int, string>
      */
     protected static array $allowedRoots = [];
 

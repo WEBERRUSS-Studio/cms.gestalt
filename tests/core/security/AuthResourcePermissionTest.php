@@ -171,4 +171,33 @@ class AuthResourcePermissionTest extends TestCase
         $this->assertTrue(Auth::hasResourcePermission('collection', 'legal'));
         $this->assertSame(['news', 'legal'], Auth::filterAccessibleResources('collection', ['news', 'legal']));
     }
+
+    /**
+     * A hand-corrupted block: one well-formed type, one entry that is not an
+     * array. effectiveResourceBlock() drops the malformed record at the
+     * boundary, so the type reads as "not configured" — closed, exactly what
+     * the callers' is_array guards used to decide themselves (ARCH-13 batch 3).
+     */
+    public function testAMalformedBlockEntryIsDroppedAndStaysClosed(): void
+    {
+        $this->configure(
+            [$this->userRow('redakteur', 'redakteur')],
+            ['resource_permissions' => ['users' => ['redakteur' => [
+                'collection' => ['news'],
+                'page' => 'not-an-array',
+            ]]]]
+        );
+        $this->login('redakteur');
+
+        $this->assertTrue(Auth::hasResourcePermission('collection', 'news'));
+        $this->assertFalse(
+            Auth::hasResourcePermission('page', 'about'),
+            'a malformed entry stays closed, not fatal'
+        );
+        $this->assertSame(
+            ['collection' => ['news']],
+            Auth::getResourcePermissions('redakteur'),
+            'the malformed type does not surface to the panel'
+        );
+    }
 }

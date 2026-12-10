@@ -916,7 +916,16 @@ class Auth
 
         $block = self::resourceConfig()['resource_permissions']['users'][$username] ?? null;
 
-        return is_array($block) ? $block : null;
+        if (!is_array($block)) {
+            return null;
+        }
+
+        // The declared shape promises an array per resource type; storage can
+        // disagree (hand-edited config). Records that do not are dropped here
+        // so callers can trust it — a dropped type reads as "not configured",
+        // which is exactly what the callers' is_array guards used to decide
+        // at their own sites (ARCH-13 batch 3).
+        return array_filter($block, 'is_array');
     }
 
     /**
@@ -962,7 +971,9 @@ class Auth
         }
 
         // A configured block restricts: a type it does not name stays closed.
-        if (!isset($block[$resourceType]) || !is_array($block[$resourceType])) {
+        // (The per-type values are arrays by the shape effectiveResourceBlock
+        // enforces — the is_array check this used to carry was dead.)
+        if (!isset($block[$resourceType])) {
             return false;
         }
 
@@ -1016,7 +1027,7 @@ class Auth
             return $allResources;
         }
 
-        if (isset($block[$resourceType]) && is_array($block[$resourceType])) {
+        if (isset($block[$resourceType])) {
             $allowedResources = $block[$resourceType];
             // Wildcard means all resources of this type
             if (in_array('*', $allowedResources, true)) {

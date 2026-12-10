@@ -71,6 +71,32 @@ class ApiTokenManagerTest extends TestCase
         ApiTokenManager::create('', ['*'], null, 'admin');
     }
 
+    /**
+     * A hand-corrupted storage file must not be carried forward. load() drops
+     * non-array records at the boundary, so the next write saves the declared
+     * shape only — the garbage a corrupted file carries was already unusable
+     * (verify() and candidatesForToken() skipped it), and rotating its id
+     * could never build an ApiToken from it (ARCH-13 batch 3).
+     */
+    public function testMalformedStorageRecordsAreCleanedOnTheNextWrite(): void
+    {
+        $this->createToken();
+
+        $stored = json_decode(file_get_contents($this->storageFile), true);
+        $stored['tokens']['broken-record'] = 'not-an-array';
+        file_put_contents($this->storageFile, json_encode($stored));
+
+        $this->createToken('Second Token');
+
+        $stored = json_decode(file_get_contents($this->storageFile), true);
+        $this->assertArrayNotHasKey(
+            'broken-record',
+            $stored['tokens'],
+            'the boundary drops malformed records instead of carrying them'
+        );
+        $this->assertCount(2, $stored['tokens']);
+    }
+
     public function testCreateRejectsNameOver128Chars(): void
     {
         $this->expectException(\InvalidArgumentException::class);

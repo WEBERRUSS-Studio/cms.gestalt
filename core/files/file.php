@@ -357,9 +357,6 @@ class File
             return false;
         }
 
-        // ensure source is always destroyed even if subsequent operations fail
-        $sourceDestroyed = false;
-
         // preserve alpha transparency for png/webp
         imagealphablending($dest, false);
         imagesavealpha($dest, true);
@@ -370,10 +367,10 @@ class File
         // save as jpg
         $result = imagejpeg($dest, $this->thumbnailPath(), 80);
 
-        // cleanup — ensure source is destroyed even if dest creation failed
-        if (!$sourceDestroyed) {
-            imagedestroy($source);
-        }
+        // cleanup — the source is destroyed here and nowhere else on this path
+        // (the $sourceDestroyed flag this used to consult was assigned false
+        // once and never set: the guard always fired, ARCH-13 batch 3).
+        imagedestroy($source);
         imagedestroy($dest);
 
         return (bool) $result;

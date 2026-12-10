@@ -142,7 +142,7 @@ class Validator
 
     protected function validateRequired(string $field, mixed $value, array $params): bool|string
     {
-        if (is_null($value) || ($value === '' && is_string($value)) || (is_array($value) && empty($value))) {
+        if (is_null($value) || $value === '' || (is_array($value) && empty($value))) {
             return $this->getMessage($field, 'required');
         }
         return true;
@@ -174,7 +174,9 @@ class Validator
         if (!is_numeric($value)) {
             return mb_strlen((string)$value) < $min ? $this->getMessage($field, 'min', ['min' => $min]) : true;
         }
-        $num = is_numeric($value) ? (float)$value : (int)$value;
+        // Past the !is_numeric return above, $value is float|int|numeric-string —
+        // the ternary's (int) branch was dead, the float cast covers all three.
+        $num = (float)$value;
         return $num < $min ? $this->getMessage($field, 'min', ['min' => $min]) : true;
     }
 
@@ -188,7 +190,9 @@ class Validator
         if (!is_numeric($value)) {
             return mb_strlen((string)$value) > $max ? $this->getMessage($field, 'max', ['max' => $max]) : true;
         }
-        $num = is_numeric($value) ? (float)$value : (int)$value;
+        // Past the !is_numeric return above, $value is float|int|numeric-string —
+        // the ternary's (int) branch was dead, the float cast covers all three.
+        $num = (float)$value;
         return $num > $max ? $this->getMessage($field, 'max', ['max' => $max]) : true;
     }
 
