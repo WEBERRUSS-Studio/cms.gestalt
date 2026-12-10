@@ -5,7 +5,6 @@ declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Csrf;
 use gestalt\JsonResponse;
-use gestalt\Page;
 use gestalt\RateLimiter;
 use gestalt\Request;
 use gestalt\Sanitizer;
@@ -63,7 +62,7 @@ if ($request->method() === 'GET') {
         'slug'       => $slug,
         'fields'     => $page->rawBlueprintFields(),
         'formSchema' => $page->formSchema(),
-        'allowedTypes' => Page::allowedBlueprintTypes(),
+        'allowedTypes' => $page->allowedBlueprintTypes(),
     ]);
 }
 
@@ -88,14 +87,14 @@ if (json_last_error() !== JSON_ERROR_NONE || !is_array($fields)) {
     jsonApiError('Invalid fields JSON.', 400, ['fields' => 'fields must be valid JSON.']);
 }
 
-$errors = Page::validateBlueprintFields($fields);
+$errors = $page->validateBlueprintFields($fields);
 
 if ($errors !== []) {
     jsonApiError('Blueprint validation failed.', 422, $errors);
 }
 
 // Never write a blueprint our own parser cannot read back.
-$reparsed = Page::serializeSafeBlueprintFields($fields);
+$reparsed = $page->serializeSafeBlueprintFields($fields);
 if ($reparsed === null) {
     jsonApiError('Blueprint could not be serialized safely (unsupported value in a field config).', 422);
 }

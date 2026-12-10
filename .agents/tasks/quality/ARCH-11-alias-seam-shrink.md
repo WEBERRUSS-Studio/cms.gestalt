@@ -1,6 +1,6 @@
 # ARCH-11: Shrink the `api/` alias seam and the direct references behind the gate
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — twenty-three instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → 25 → 24 → 19 → 18 → 15 → 14 → 13 → 12 → 11 → 10 → 9 → 8 → 7 → 6 → 5 → 4 → **3** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`), instalment 8 merged 2026-12-10 (PR #159, `6f0cdefd`), instalment 9 merged 2026-12-10 (PR #160, `898d0c44`), instalment 10 merged 2026-12-10 (PR #161, `945f8f1e`), instalment 11 merged 2026-12-10 (PR #163, `0c43ceed`), instalment 12 merged 2026-12-10 (PR #165, `9da24e74`), instalment 13 merged 2026-12-10 (PR #168, `a0c25d2a`), instalment 14 merged 2026-12-10 (PR #169, `c2968031`), instalment 15 merged 2026-12-10 (PR #170, `99a5afd8`), instalment 16 merged 2026-12-10 (PR #171, `6f3cd28f`), instalment 17 merged 2026-12-10 (PR #172, `2dc3635c`), instalment 18 merged 2026-12-10 (PR #173, `4b8b4d20`), instalment 19 merged 2026-12-10 (PR #174, `0cce8251`), instalment 20 merged 2026-12-10 (PR #175, `b4ec838c`), instalment 21 merged 2026-12-10 (PR #176, `0413595b`), instalment 22 merged 2026-12-11 (PR #177, `6bbf1945`), instalment 23 merged 2026-12-11 (PR #178, `2db492f0`)
+> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — twenty-four instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → 25 → 24 → 19 → 18 → 15 → 14 → 13 → 12 → 11 → 10 → 9 → 8 → 7 → 6 → 5 → 4 → 3 → **2** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`), instalment 8 merged 2026-12-10 (PR #159, `6f0cdefd`), instalment 9 merged 2026-12-10 (PR #160, `898d0c44`), instalment 10 merged 2026-12-10 (PR #161, `945f8f1e`), instalment 11 merged 2026-12-10 (PR #163, `0c43ceed`), instalment 12 merged 2026-12-10 (PR #165, `9da24e74`), instalment 13 merged 2026-12-10 (PR #168, `a0c25d2a`), instalment 14 merged 2026-12-10 (PR #169, `c2968031`), instalment 15 merged 2026-12-10 (PR #170, `99a5afd8`), instalment 16 merged 2026-12-10 (PR #171, `6f3cd28f`), instalment 17 merged 2026-12-10 (PR #172, `2dc3635c`), instalment 18 merged 2026-12-10 (PR #173, `4b8b4d20`), instalment 19 merged 2026-12-10 (PR #174, `0cce8251`), instalment 20 merged 2026-12-10 (PR #175, `b4ec838c`), instalment 21 merged 2026-12-10 (PR #176, `0413595b`), instalment 22 merged 2026-12-11 (PR #177, `6bbf1945`), instalment 23 merged 2026-12-11 (PR #178, `2db492f0`)
 > **Created:** 2026-12-09 | **Evidence base:** measured 2026-12-09 on `main`
 > **Source:** [ARCH-09](ARCH-09-boundary-test-sees-api.md) (the gate that made this measurable),
 > Decision [0038](../../decisions/0038-api-alias-seam-is-accepted-shrinking-debt.md),
@@ -1076,6 +1076,58 @@ package-owned three await the surface decision.** Seam **4**: Auth
 counted by the analyser. Page, Site, Collection need the surface
 design — Page's four surfaces are the measured shortest path, Site
 and Collection the instance-provisioning question first.
+
+## Progress (2026-12-11, twenty-fourth instalment — Page, the model-surface path)
+
+The second package-owned exit (instalment 13's kind) and the bigger
+one: **eleven endpoint sites in seven files**, absorbed by four
+surfaces, every member pinned by tests before it existed —
+`PageLocaleAndBlueprintSurfaceTest` + `SitePageSurfaceTest`, 8
+tests, red-first in a shape worth recording: `Page::__call` is the
+field-accessor magic and `Site extends Page`, so an undefined method
+**answers a string instead of erroring** — the red was wrong values,
+not missing methods.
+
+| name | absorbing surface | the endpoints |
+| --- | --- | --- |
+| `Page` | `allowedBlueprintTypes`/`validateBlueprintFields`/`serializeSafeBlueprintFields` **converted static → instance** (the endpoint already held the page and already called `saveBlueprintFields()` by instance — the file's own docblock named all six members in instance shape; the statics had no other user, measured); `withLocale` (identity in, new locale, fresh content file, original untouched — `Site::loadPageWithLocale` had carried this construction privately all along); `Site::pageRevisionHistory`/`pageRevision` (riding **Site**, not Page: they answer from the revision store whether or not the page directory exists — the slug-keyed semantics instalment 7 recorded travels with the bodies); `Site::newPage` (create.php's factory — the endpoint owns gate, input and directory, the model owns the object) | `api/pages/{blueprint,create,show,update}.php`, `api/revisions/{index,show,restore}.php` |
+
+Wire messages byte-identical. The raw `Page` mentions that remain
+under `api/` are wire strings and prose — rule 7 reads code, and
+`seamNameUses` counting raw text is why dead-weight stayed quiet
+through the rewire: the removal is this instalment's decision, not
+the reader's, and the pairing + rule-7 gates verify it.
+
+One correction the gates forced, recorded against the instalment-16
+"bootstrap import stays" habit: that precedent is for **Core**
+imports. An unused import of a **package** class in bootstrap is
+exactly the coupling rule 7 refuses — it only stayed invisible while
+the name was in the seam. `use gestalt\Page;` left bootstrap with
+the alias (instalment 2's EntryList/Field/PageList precedent, this
+time gate-forced), and the length ratchet corrected page.php 714 →
+708 — the exit deleted more than it added.
+
+Red-first: the entry removed alone → pairing stale naming Page
+(no PHPStan class.notFound is possible — PHPStan never saw the seam;
+the rewire already stands). With the line out: seam **2** —
+pairing, dead-weight, rule 7, static-analysis gate green; suite
+**2279 / 7006 / 11** (+8 / +12); PHPStan clean; Jest 560. Three
+mutations red before reverting: entry re-added → "Added without a
+decision: Page"; `use gestalt\Page;` re-added to `blueprint.php` →
+rule 7 red, `api/pages/blueprint.php -> gestalt\Page (module:content)
+outside the alias seam`; `withLocale` mutated to in-place → the
+surface test red. Probe: index/panel 200, six touched endpoints
+401, no 500.
+
+**Next instalments — Site and Collection, the instance-provisioning
+pair.** Seam **2**. Every endpoint writes `new Site()` /
+`new Collection()` and the static `Collection::` families; their
+exit is the decision this row has deferred: what provisions the
+model roots once the seam is gone (a request-scoped core surface, a
+ModuleRegistry shape, an explicit factory module carries). Measure
+the constructor/static inventory file-by-file before the decision,
+then the surface, then the last line. ARCH-11 is **two names** from
+its exit clause.</oldString>
 
 ## Progress (2026-12-11, twenty-third instalment — Auth)
 

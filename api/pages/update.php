@@ -90,11 +90,11 @@ $defaultLocaleFields = null;
 if ($locale !== null && $locale !== config('locale.default_locale', 'en')) {
     if ($page->hasTranslation($locale)) {
         // Reload page with locale
-        $page = new Page($page->directory(), $slug, $page->parent(), $locale);
+        $page = $page->withLocale($locale);
     } else {
         // Translation doesn't exist — capture default-locale fields as fallback before switching.
         $defaultLocaleFields = $page->content() ? $page->content()->toArray() : [];
-        $page = new Page($page->directory(), $slug, $page->parent(), $locale);
+        $page = $page->withLocale($locale);
     }
 }
 

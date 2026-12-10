@@ -45,7 +45,8 @@ if ($type === 'page') {
     try {
         Auth::requireResourcePermission('page', $slug);
 
-        $revisions = Page::revisionHistory($slug);
+        $site = new Site();
+        $revisions = $site->pageRevisionHistory($slug);
         $revisionData = [];
 
         foreach ($revisions as $revision) {

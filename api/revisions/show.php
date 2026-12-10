@@ -48,7 +48,7 @@ if ($type === 'page') {
     try {
         Auth::requireResourcePermission('page', $slug);
 
-        $revision = Page::revision($slug, $version);
+        $revision = (new Site())->pageRevision($slug, $version);
         if ($revision === null) {
             http_response_code(404);
             echo json_encode(['success' => false, 'message' => "Version {$version} not found."]);
