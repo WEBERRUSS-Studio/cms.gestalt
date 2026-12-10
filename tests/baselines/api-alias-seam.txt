@@ -229,10 +229,28 @@
 # comments and wire messages ('Entry not found.') — raw text, none
 # resolving the class; they stay: rule 7 is token-based, the analyser
 # reads code, not prose. Seam 11.
+# 2026-12-10 (ARCH-11 instalment 16): Events leaves — the first
+# core-owned name out through the import path (instalments 3/6/9/11/12's
+# route; rule 7 judges package classes only, a core class may be named
+# outside the seam). Measured before the cut, instalment 15's way —
+# including the case-insensitive scan, clean for this name: 14 files
+# mention Events, 16 code references (all `Events::dispatch()`), and
+# FOUR of them already carried `use gestalt\Events;` (entries/{create,
+# delete,duplicate}, revisions/restore) — imports the seam had excused
+# but never required. The other ten files' references rode the alias;
+# they gained the import line, no call site changed, no wire message
+# moved. Bootstrap's own `use gestalt\Events;` stays: dead in this file
+# (as Cache's, Validator's, Updater's and the rest are — instalments
+# 9/11/12 left them, no gate reads dead imports) and legal under rule 7
+# regardless. Red-first, the entry removed alone: pairing stale naming
+# Events + PHPStan red with exactly 11 class.notFound — the ten
+# alias-riding files (pages/delete carries two dispatch calls), silent
+# for the four already-imported ones: the per-name measurement that
+# four were ride-along-complete. With the imports in and the line out:
+# seam 10.
 Auth
 Collection
 Csrf
-Events
 JsonResponse
 Locale
 Page

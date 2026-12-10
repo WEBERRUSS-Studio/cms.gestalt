@@ -1,6 +1,6 @@
 # ARCH-11: Shrink the `api/` alias seam and the direct references behind the gate
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — fifteen instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → 25 → 24 → 19 → 18 → 15 → 14 → 13 → 12 → **11** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`), instalment 8 merged 2026-12-10 (PR #159, `6f0cdefd`), instalment 9 merged 2026-12-10 (PR #160, `898d0c44`), instalment 10 merged 2026-12-10 (PR #161, `945f8f1e`), instalment 11 merged 2026-12-10 (PR #163, `0c43ceed`), instalment 12 merged 2026-12-10 (PR #165, `9da24e74`), instalment 13 merged 2026-12-10 (PR #168, `a0c25d2a`), instalment 14 merged 2026-12-10 (PR #169, `c2968031`), instalment 15 merged 2026-12-10 (PR #170, `99a5afd8`)
+> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — sixteen instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → 25 → 24 → 19 → 18 → 15 → 14 → 13 → 12 → 11 → **10** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`), instalment 8 merged 2026-12-10 (PR #159, `6f0cdefd`), instalment 9 merged 2026-12-10 (PR #160, `898d0c44`), instalment 10 merged 2026-12-10 (PR #161, `945f8f1e`), instalment 11 merged 2026-12-10 (PR #163, `0c43ceed`), instalment 12 merged 2026-12-10 (PR #165, `9da24e74`), instalment 13 merged 2026-12-10 (PR #168, `a0c25d2a`), instalment 14 merged 2026-12-10 (PR #169, `c2968031`), instalment 15 merged 2026-12-10 (PR #170, `99a5afd8`)
 > **Created:** 2026-12-09 | **Evidence base:** measured 2026-12-09 on `main`
 > **Source:** [ARCH-09](ARCH-09-boundary-test-sees-api.md) (the gate that made this measurable),
 > Decision [0038](../../decisions/0038-api-alias-seam-is-accepted-shrinking-debt.md),
@@ -787,3 +787,59 @@ case-sensitive tools are blind to them. Collection is the absorber
 itself, its exit the deepest. Auth, Csrf, Events, JsonResponse, Locale,
 RateLimiter, Request, Sanitizer may take the import path, endgame-scale,
 each its own PR.
+
+## Progress (2026-12-10, sixteenth instalment — Events, the first core-owned exit)
+
+The plan had said "the package-owned three, then the core-owned eight"
+— the measurement reordered it. The three package-owned names were
+measured surface-by-surface before the cut, and none of them is cheap:
+Page's ten code references need four model surfaces (a locale-reload
+instance method, a create factory, blueprint-validation instance
+delegators, a page-revision read absorber — its three statics delegate
+to `Revision` with no seam-visible caller left); Site and Collection
+each carry the instance-provisioning question — every endpoint writes
+`new Site()` / `new Collection($name)`, and once the name leaves the
+seam no endpoint may write it again, so the absorber has to be a class
+the endpoints may still name. That is design work, and it gets its own
+instalments.
+
+Events is the cheapest verified exit, and it takes the import path —
+instalments 3/6/9/11/12's route, the one rule 7 leaves open for a
+core-owned name. Measured before the cut, instalment 15's way including
+the case-insensitive scan (clean): 14 files mention `Events`, 16 code
+references — every one an `Events::dispatch()` — and **four already
+carried `use gestalt\Events;`** (entries/{create,delete,duplicate},
+revisions/restore): imports the seam had excused but never required,
+ride-along-complete the way instalment 9's five were. The other ten
+files' references rode the alias; each gained the import line, no call
+site changed, no wire message moved.
+
+Bootstrap's own `use gestalt\Events;` stays: dead in that file — as
+Cache's, Validator's, Updater's and the rest are, instalments 9/11/12
+left them and no gate reads dead imports — and legal under rule 7
+regardless, since rule 7 judges package classes only.
+
+Red-first, the entry removed alone: pairing stale naming Events +
+PHPStan red with **exactly 11 class.notFound** — the ten alias-riding
+files (pages/delete carries two dispatch calls), **silent for the four
+already-imported ones**: the per-name measurement instalment 9 taught,
+proving four were ride-along-complete. With the imports in and the line
+out: seam **10** — pairing, dead-weight, rule 7, static-analysis gate
+green; suite unchanged **2270 / 6996 / 11**; PHPStan clean; Jest 560.
+Two mutations red before reverting: `Events` re-added to the array
+without a baseline line → *"Added without a decision: Events"*; the
+import removed from `login.php` → 1× class.notFound. Mechanics note for
+the second mutation: reverting it with `git checkout <file>` restores
+HEAD, which for a file the instalment itself edited also wipes that
+edit — restore the line, not the file. Probe: index/panel 200,
+login.php 405 (POST-only), logout.php 403, six endpoints 401, no 500.
+
+**Next instalments — the core-owned seven, cheapest first; the
+package-owned three await the surface decision.** Seam **10**: Auth,
+Csrf, JsonResponse, Locale, RateLimiter, Request, Sanitizer may take
+the import path — Events' pattern, each its own PR, measured
+file-by-file first (Locale's 16-file raw count is the smallest, but the
+count is raw text; instalment 9's way measures code references and
+already-imported files before any cut). Page, Site, Collection need the
+surface design above — Page's four surfaces are the measured shortest
+path, Site and Collection the instance-provisioning question first.
