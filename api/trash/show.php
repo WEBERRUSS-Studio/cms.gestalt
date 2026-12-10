@@ -59,17 +59,17 @@ try {
         exit;
     }
 
-    // Find the trashed entry by slug
+    // Find the trashed entry by slug. getAllTrashed() yields TrashedEntry
+    // instances only, so the slug match is the whole test — the instanceof
+    // guards and the TrashedEntry::find() fallback that used to sit here were
+    // provably dead branches (PHPStan's own control-flow proof; the baseline
+    // entries they carried are ARCH-13's first payment).
     $trashedEntries = TrashedEntry::getAllTrashed($collectionName);
     $found = null;
 
     foreach ($trashedEntries as $trashed) {
-        if ($trashed instanceof TrashedEntry && $trashed->slug() === $slug) {
+        if ($trashed->slug() === $slug) {
             $found = $trashed;
-            break;
-        } elseif ($trashed instanceof entry && $trashed->slug() === $slug) {
-            $record = TrashedEntry::find($collectionName, $trashed->filename());
-            $found = $record ?? new TrashedEntry($collectionName, $trashed->filename(), 'unknown', time());
             break;
         }
     }
