@@ -32,6 +32,11 @@ use PHPUnit\Framework\TestCase;
  * in total: five tails (QUALITY-08, QUALITY-23, QUALITY-24, QUALITY-25, ARCH-11), one
  * missing closing pipe (QUALITY-18), two rows with unescaped pipes in their text
  * (QUALITY-14, QUALITY-17).
+ *
+ * The sixth check reads the row's own file, added 2026-12-10: eight quality rows said
+ * ✅ Merged in the table and 🔴 Open / "PR open" / "In review" in the file a person
+ * opens by clicking the row. See testARowFileStatesTheStatusItsTableRowStates() for the
+ * shape rule that keeps that check from flagging boards whose third cell is a priority.
  */
 final class TaskBoardCountsTest extends TestCase
 {
@@ -290,6 +295,111 @@ final class TaskBoardCountsTest extends TestCase
                 . "the pipe left their notes outside the table, and the count gates above read\n"
                 . "straight through it."
         );
+    }
+
+    /**
+     * A row's own file restates the status in its `**Status:**` line, and that
+     * line is the first thing a person reads after clicking the row. Measured
+     * 2026-12-10 while flipping the merged rows: **8 of the 46 quality rows** said
+     * one thing in the table (✅ Merged) and another in their own file —
+     * `🔴 Open` (QUALITY-13, 15, 16), `🟡 PR open — … PR #66/#68` (QUALITY-17, 20,
+     * both merged long ago), `🔄 In review — PR pending` (QUALITY-24, merged as
+     * #101), `🟡 Implementation verified on branch …` (QUALITY-03),
+     * `🟡 Decided, implementation open` (QUALITY-14). Nothing noticed because the
+     * board table is what the counts above read.
+     *
+     * The comparison is deliberately shape-based, not board-based: it applies only
+     * where the table's third cell actually reads as a status. On the other boards
+     * that cell is a priority ("🟠 Medium", "🔴 P0") or an effort ("2 Tage"), and
+     * comparing those to a row file's status would be a false red, so the rule
+     * stays true without naming a single board.
+     */
+    public function testARowFileStatesTheStatusItsTableRowStates(): void
+    {
+        $problems = [];
+        foreach (self::boardIndexes() as $index) {
+            $board = basename(dirname($index));
+            foreach (self::rowsOf($index) as $row) {
+                $tableStatus = self::statusOf(self::tableStatusCell($index, $row['id']));
+                if ($tableStatus === null) {
+                    continue;
+                }
+
+                $file = dirname($index) . '/' . $row['file'];
+                if (!is_file($file)) {
+                    continue; // testEveryRowLinksToARowFileThatExists reports that
+                }
+                $head = substr((string) file_get_contents($file), 0, 1200);
+                if (preg_match('/\*\*Status:\*\*[^\n]*/u', $head, $m) !== 1) {
+                    $problems[] = sprintf('%s/%s: the row file states no **Status:** line', $board, $row['id']);
+                    continue;
+                }
+                $own = self::statusOf($m[0]);
+                if ($own === null) {
+                    $problems[] = sprintf(
+                        '%s/%s: its file states a status without a status marker: %s',
+                        $board,
+                        $row['id'],
+                        mb_substr($m[0], 0, 70)
+                    );
+                    continue;
+                }
+                if ($own !== $tableStatus) {
+                    $problems[] = sprintf(
+                        '%s/%s: the table says %s, its own file says %s — %s',
+                        $board,
+                        $row['id'],
+                        $tableStatus,
+                        $own,
+                        mb_substr($m[0], 0, 70)
+                    );
+                }
+            }
+        }
+
+        $this->assertSame(
+            [],
+            $problems,
+            "a row file that disagrees with its table row is two sources of truth for one row.\n"
+                . "Flip both when the row moves — the table is what the counts read, the file is\n"
+                . "what the person who clicks the row reads."
+        );
+    }
+
+    /**
+     * The status cell of a row: the third cell of its table line (the same cell
+     * `rowsOf()` reads, re-read here to keep the raw text for the shape test).
+     */
+    private static function tableStatusCell(string $index, string $id): string
+    {
+        foreach (explode("\n", (string) file_get_contents($index)) as $line) {
+            if (preg_match('/^\| \[' . preg_quote($id, '/') . '\]\(/', $line) === 1) {
+                $cells = explode('|', $line);
+
+                return trim($cells[3] ?? '');
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * The status a cell states, or null when it does not state one at all.
+     *
+     * A status needs both halves of the claim: the marker (✅ 🟡 🔴 🔄) and the
+     * word. A priority cell has the marker only ("🟠 P1"), an effort cell has
+     * neither ("2 Tage") — neither is a status, so neither is compared.
+     */
+    private static function statusOf(string $text): ?string
+    {
+        if (preg_match('/(✅|🟡|🔴|🔄)/u', $text, $mark) !== 1) {
+            return null;
+        }
+        if (preg_match('/\b(open|merged|partial|fixed|done|complete|review|progress)\b/iu', $text) !== 1) {
+            return null;
+        }
+
+        return $mark[1];
     }
 
     /**

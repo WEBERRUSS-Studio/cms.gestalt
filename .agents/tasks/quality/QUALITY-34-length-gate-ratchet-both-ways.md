@@ -1,6 +1,6 @@
 # QUALITY-34: The JS length gate stopped one thing it claimed to stop — the ratchet only shrank
 
-> **Priority:** 🟠 P1 | **Status:** 🔴 Open (implemented, PR pending)
+> **Priority:** 🟠 P1 | **Status:** ✅ Merged 2026-12-10 — PR #136, merge commit `43ef663d`
 > **Created:** 2026-12-10 | **Evidence base:** measured 2026-12-10 on `main` @ `348d8ddc` —
 > `tests/panelFunctionLength.test.js:567` read `fn.span < listed`, and
 > `tests/baselines/js-code-length.txt:124` listed `panel/js/app.js::renderTokenTable 50`

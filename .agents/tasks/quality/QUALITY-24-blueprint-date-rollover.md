@@ -1,6 +1,6 @@
 # QUALITY-24: A `date` field accepts a day that does not exist
 
-> **Priority:** 🟡 P2 | **Status:** 🔄 In review — fix implemented, PR pending
+> **Priority:** 🟡 P2 | **Status:** ✅ Merged 2026-12-09 — branch `fix/quality-24-date-checkdate`, merge commit `8424fe9a` — the line had never been flipped; corrected 2026-12-10 against the board table
 > **Created:** 2026-12-09 | **Evidence base:** measured 2026-12-09 on `main` @ `032efe71` —
 > `modules/content/src/entries/blueprint.php`, `validateDateType()`; re-read after the
 > QUALITY-08 split 3 move, which is where the method lives now

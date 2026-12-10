@@ -1,6 +1,6 @@
 # QUALITY-20: Shipped copy must name the layer "Extensions" (decision 0031)
 
-> **Priority:** 🟡 P3 | **Status:** 🟡 PR open — `fix/layer-vocabulary-landing`, PR #68
+> **Priority:** 🟡 P3 | **Status:** ✅ Merged 2026-12-08 — branch `fix/layer-vocabulary-landing`, merge commit `c123b305` — the line had never been flipped; corrected 2026-12-10 against the board table
 > **Created:** 2026-12-08 | **Evidence base:** measured 2026-12-08 on `main` @ `56bc87b7`
 > **Source:** `.agents/audits/2026-12-08-pillars-and-panel-refactor-review.md` § 3 F5
 

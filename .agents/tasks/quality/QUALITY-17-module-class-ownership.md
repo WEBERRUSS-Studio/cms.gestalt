@@ -1,6 +1,6 @@
 # QUALITY-17: Two modules must not be able to claim the same class name
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 PR open — `fix/module-class-resolution`, PR #66
+> **Priority:** 🟠 P1 | **Status:** ✅ Merged 2026-12-08 — branch `fix/module-class-resolution`, merge commit `82686705` — the line had never been flipped; corrected 2026-12-10 against the board table
 > **Created:** 2026-12-08 | **Evidence base:** measured 2026-12-08 on `main` @ `56bc87b7`
 > **Source:** `.agents/audits/2026-12-08-pillars-and-panel-refactor-review.md` § 3 F1 + F2
 

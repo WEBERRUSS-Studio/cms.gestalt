@@ -1,6 +1,6 @@
 # ARCH-12: `api/` joins the static-analysis surface — the alias seam is read, not mirrored
 
-> **Priority:** 🟠 P1 | **Status:** 🔴 Open (implemented, PR pending)
+> **Priority:** 🟠 P1 | **Status:** ✅ Merged 2026-12-10 — PR #133, merge commit `94ec8d42`
 > **Created:** 2026-12-10 | **Evidence base:** measured 2026-12-10 on `main` @ `68f9bf3c` —
 > `phpstan.neon.dist` `paths:` lists `core`, `modules`, `extensions`, and the seven root files,
 > **not `api`**; the comment under it gives the reason. With the aliases supplied to the

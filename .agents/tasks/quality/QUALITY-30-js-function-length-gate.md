@@ -1,6 +1,6 @@
 # QUALITY-30: "Max 30 lines per function" gets a gate for the panel, not just for PHP
 
-> **Priority:** 🟡 P2 | **Status:** 🔴 Open (gate landed on a branch, PR pending)
+> **Priority:** 🟡 P2 | **Status:** ✅ Merged 2026-12-10 — PR #132, merge commit `1ae62d2d`
 > **Created:** 2026-12-10 | **Evidence base:** measured 2026-12-10 on `main` @ `68f9bf3c` —
 > `tests/core/CodeLengthRuleTest.php:38` sets `ROOTS = ['core/', 'modules/']`; the rule it
 > enforces is read from AGENTS.md ("Max N lines per method"), and the JavaScript rule at

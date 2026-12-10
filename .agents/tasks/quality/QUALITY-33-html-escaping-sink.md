@@ -1,6 +1,6 @@
 # QUALITY-33: HTML escaping has one sink — 213 `htmlspecialchars()` calls become one policy
 
-> **Priority:** 🟠 P1 | **Status:** 🔴 Open (implemented, PR pending)
+> **Priority:** 🟠 P1 | **Status:** ✅ Merged 2026-12-10 — PR #135, merge commit `08611139`
 > **Created:** 2026-12-10 | **Evidence base:** measured 2026-12-10 on `main` @ `68f9bf3c` —
 > token-level scan of `core/`, `modules/`, `extensions/`, `api/`, `panel/`, `site/` and the
 > top-level PHP files: **213 `htmlspecialchars()` calls in 28 first-party files**
