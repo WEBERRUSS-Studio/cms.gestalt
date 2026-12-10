@@ -55,18 +55,6 @@ parameters:
 			path: api/entries/update.php
 
 		-
-			message: '#^Offset ''conflicts'' on array\{success\: false, message\: string\} in isset\(\) does not exist\.$#'
-			identifier: isset.offset
-			count: 1
-			path: api/extensions/activate.php
-
-		-
-			message: '#^Offset ''unmet_dependencies'' on array\{success\: false, message\: string\} in isset\(\) does not exist\.$#'
-			identifier: isset.offset
-			count: 1
-			path: api/extensions/activate.php
-
-		-
 			message: '#^Call to function is_array\(\) with array\{success\: bool, message\?\: string, slug\?\: string, version\?\: string, error\?\: string\} will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
 			count: 1
@@ -119,24 +107,6 @@ parameters:
 			identifier: instanceof.alwaysTrue
 			count: 1
 			path: api/trash/restore.php
-
-		-
-			message: '#^Instanceof between gestalt\\TrashedEntry and gestalt\\Entry will always evaluate to false\.$#'
-			identifier: instanceof.alwaysFalse
-			count: 1
-			path: api/trash/show.php
-
-		-
-			message: '#^Instanceof between gestalt\\TrashedEntry and gestalt\\TrashedEntry will always evaluate to true\.$#'
-			identifier: instanceof.alwaysTrue
-			count: 1
-			path: api/trash/show.php
-
-		-
-			message: '#^Result of && is always false\.$#'
-			identifier: booleanAnd.alwaysFalse
-			count: 1
-			path: api/trash/show.php
 
 		-
 			message: '#^Offset ''warnings'' on array\{success\: true, message\: string, backup\?\: string\} on left side of \?\? does not exist\.$#'

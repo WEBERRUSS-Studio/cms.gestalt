@@ -397,8 +397,13 @@ class ExtensionManager
     /**
      * Activate a extension.
      *
+     * The failure shapes are a contract: api/extensions/activate.php branches
+     * on `unmet_dependencies` and `conflicts` to pick 422 over 400, so both
+     * keys are part of the return shape, not extras (pinned by
+     * ExtensionActivateFailureShapeTest).
+     *
      * @param string $slug Extension slug.
-     * @return array{success: bool, message: string}
+     * @return array{success: bool, message: string, unmet_dependencies?: array<int, string>, conflicts?: array<int, string>}
      */
     public function activate(string $slug): array
     {
