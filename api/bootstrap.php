@@ -6,7 +6,6 @@ use gestalt\Arr;
 use gestalt\Auth;
 use gestalt\Cache;
 use gestalt\Collection;
-use gestalt\Content;
 use gestalt\Csrf;
 use gestalt\Entry;
 use gestalt\Events;
@@ -175,7 +174,7 @@ require_once BASE_PATH . '/core/log/error-handlers.php';
 // content module; SearchResults had no code user left (a dead `use` line), its
 // result set now flows through Site::search()'s return type.
 $gestaltApiAliases = [
-   'Auth', 'Collection', 'Content', 'Csrf', 'Entry', 'Events', 'JsonResponse',
+   'Auth', 'Collection', 'Csrf', 'Entry', 'Events', 'JsonResponse',
    'Locale', 'Page', 'RateLimiter', 'Request', 'Sanitizer',
    'Site',
 ];
