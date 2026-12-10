@@ -30,7 +30,6 @@ Auth::requirePermission('collection.edit');
 $request = Request::create();
 if ($request->method() !== 'POST') {
     jsonApiError('method not allowed.', 405);
-    exit;
 }
 
 Csrf::require();
@@ -38,7 +37,6 @@ Csrf::require();
 // Rate limit: 30 attempts per 60 seconds
 if (!RateLimiter::attempt('blueprint-update', 30, 60)) {
     jsonApiError('Too many requests.', 429);
-    exit;
 }
 
 $name = Sanitizer::slug($request->post('collection', ''));
@@ -46,18 +44,15 @@ $blueprintJson = $request->post('blueprint', null);
 
 if ($name === '') {
     jsonApiError('Collection name is required.', 400, ['collection' => 'A collection name is required.']);
-    exit;
 }
 
 if ($blueprintJson === null || !is_string($blueprintJson) || trim($blueprintJson) === '') {
     jsonApiError('Blueprint data is required.', 400, ['blueprint' => 'Blueprint JSON is required.']);
-    exit;
 }
 
 $decoded = json_decode($blueprintJson, true);
 if (json_last_error() !== JSON_ERROR_NONE || !is_array($decoded)) {
     jsonApiError('Invalid blueprint JSON.', 400, ['blueprint' => 'Blueprint must be valid JSON.']);
-    exit;
 }
 
 try {
@@ -65,12 +60,10 @@ try {
 
     if (!$collection) {
         jsonApiError('Collection not found.', 404);
-        exit;
     }
 
     if (!BlueprintFields::save($collection, $decoded)) {
         jsonApiError('Failed to save blueprint file.', 500);
-        exit;
     }
 
     // Reload collection to get updated blueprint

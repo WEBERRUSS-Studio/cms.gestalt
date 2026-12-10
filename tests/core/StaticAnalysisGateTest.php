@@ -49,6 +49,49 @@ final class StaticAnalysisGateTest extends TestCase
         $this->assertFileExists(BASE_PATH . '/phpstan-baseline.neon');
     }
 
+    public function testTheApiSurfaceIsInsideTheAnalysedPaths(): void
+    {
+        // ARCH-11/Decision 0038 kept `api/` out of the analysis because the
+        // endpoints resolve classes through the runtime alias seam, which no
+        // static config could see. The seam is declared in exactly one place
+        // (api/bootstrap.php), so the analyser can be given that same
+        // declaration instead of a copy that drifts.
+        $neon = (string) file_get_contents(BASE_PATH . '/phpstan.neon.dist');
+
+        $this->assertMatchesRegularExpression(
+            '/paths:\n(?:\s*-\s+\S.*\n)*\s*-\s+api\n/',
+            $neon,
+            "api/ is the only executable URL surface and it is analysed like everything else —\n"
+                . "the endpoints' wire shape is pinned by the Playwright suite, their types by this gate."
+        );
+
+        $this->assertStringContainsString(
+            'phpstan-api-aliases.php',
+            $neon,
+            'the alias seam must reach the analyser through the file that reads api/bootstrap.php — a mirrored list would drift'
+        );
+    }
+
+    public function testTheAnalyserSeesTheSameSeamAsTheBoundaryGate(): void
+    {
+        // The analyser's seam reader and the boundary gate's seam reader must
+        // agree. If the declaration changes shape and one reader stops seeing
+        // names, that is a silent loss of analysis — refused here, loudly.
+        define('GESTALT_ALIAS_READER_ONLY', true);
+        require_once BASE_PATH . '/phpstan-api-aliases.php';
+
+        $forAnalyser = \gestaltPhpstanAliasNames();
+        $forGate = CoreBoundaryTest::aliasSeam();
+        sort($forAnalyser);
+
+        $this->assertNotSame([], $forAnalyser, 'the analyser-side seam reader found nothing');
+        $this->assertSame(
+            $forGate,
+            $forAnalyser,
+            'the analyser and ApiAliasSeamTest disagree about the seam — one of the two readers is blind'
+        );
+    }
+
     public function testTheGateRunsCleanOnTheTree(): void
     {
         if (!file_exists(self::PHPSTAN)) {
