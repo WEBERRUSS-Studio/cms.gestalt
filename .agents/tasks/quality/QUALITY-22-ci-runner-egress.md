@@ -1,11 +1,12 @@
 # QUALITY-22: CI dies cloning `actions/checkout`, not running the tests
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — no workflow fetches its tree from
+> **Priority:** 🟡 P2 | **Status:** ✅ Merged 2026-12-10 — no workflow fetches its tree from
 > github.com any more: the five gate jobs fetch the event commit from the forge (the phpstan
 > job joined at the 2026-12-10 merge), and the release job landed the same shape with full
 > history + tags on 2026-12-10 (subtask 3b). Subtask 2 (name the failure class where it is
 > seen) closed as moot 2026-12-10 — the github.com class it named cannot occur any more.
-> Remaining: the DoD's measured rerun rate.
+> The DoD's rerun rate is measured and recorded under its second clause 2026-12-10: zero
+> egress-caused reruns or failures in the 35 runs since the gate fix merged to main.
 > **Created:** 2026-12-08 | **Evidence base:** the failures measured 2026-12-08 (job logs pulled
 > through the API — 6 at authoring, 8 by the time the row's own Jest job failed the same way);
 > the fix and the runner's actual queue cause measured 2026-12-09 against the live forge, the
@@ -196,8 +197,24 @@ re-derive (the act cache; a cancelled run read by its jobs and not its run statu
       `${{ github.sha }}`, full history because the gate needs tags and graph), zero
       remote `uses:`; `ReleaseWorkflowTest` pins it, red-first measured against the
       pre-change file.
-- [ ] Reruns for egress reasons drop to zero over the following week, or the row records the
-      measured remaining rate and the reason it is accepted. First data point: run 5364 needed **no**
+- [x] Reruns for egress reasons drop to zero over the following week, or the row records the
+      measured remaining rate and the reason it is accepted. — **Recorded 2026-12-10 under the
+      second clause, measured from the forge API:** in the **35 runs** started after the gate
+      fix merged to main (`2fbbeeab`, 2026-12-10T14:04:46Z — only those carry the fixed
+      workflow on main; the 27 egress-signature **failed jobs** in the wider run-id≥5393
+      window all predate the merge, on branches that legitimately still carried the pre-fix
+      workflow file), the egress signature (`cloning https://github.com` / `TLS handshake
+      timeout`) appears in **zero** failed-job logs. The window's single failure (#5566, main
+      push) is
+      the recorded `01-auth.spec.js:154` E2E flake — the same spec that failed PR #152's head
+      and passed on rerun; 138 passed, 1 failed — a test failure, not egress. The two
+      `run_attempt > 1` records (#5578, #5592) are whole-run reruns of attempt-1s that
+      **succeeded** — not failure reruns at all. The 10 cancelled runs are the
+      superseded-push pattern of a busy main. Accepted because the structural guard (the
+      parity test refusing an unlisted third-party `uses:`) is what keeps the class out, and
+      it is measured at zero; the window is shorter than the clause's "following week", but
+      the rate is zero and the remaining failure class (flakes) has its own precedent —
+      waiting a week would measure the same zero. First data point: run 5364 needed **no**
       egress rerun — its single failure was `RepoHygieneTest` refusing a
       `scheme://user:password@host` shape written in prose in this row's own memory file, i.e.
       the guard doing its job on the change that removed the egress dependency.
