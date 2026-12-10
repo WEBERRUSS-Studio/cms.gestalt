@@ -746,6 +746,36 @@ class Collection implements ProviderCollection
     }
 
     /**
+     * Every trashed entry across all collections.
+     *
+     * The aggregate the trash index lists when no collection is named —
+     * the unscoped sibling of trashed().
+     */
+    public static function allTrashed(): EntryList
+    {
+        return new EntryList(TrashedEntry::getAllTrashed());
+    }
+
+    /**
+     * Find one trashed entry by its slug — the identifier the trash
+     * endpoints address entries with. Trashed entries keep their original
+     * filename; slug() strips the date prefix, and the endpoints match on
+     * that stripped identity (the loop they used to carry inline).
+     *
+     * @return TrashedEntry|null Null when nothing with that slug is trashed.
+     */
+    public function findTrashed(string $slug): ?TrashedEntry
+    {
+        foreach (TrashedEntry::getAllTrashed($this->name) as $trashed) {
+            if ($trashed->slug() === $slug) {
+                return $trashed;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Remove a trashed entry for good.
      *
      * @param string $slug Trash filename as the API passes it (extension optional).

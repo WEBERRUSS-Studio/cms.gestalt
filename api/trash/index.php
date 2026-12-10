@@ -41,29 +41,21 @@ if ($collectionName !== '') {
 
     $trashed = $collection->trashed()->toArray();
 } else {
-    $trashed = TrashedEntry::getAllTrashed();
+    $trashed = Collection::allTrashed()->toArray();
 }
 
 // Apply pagination
 $total = count($trashed);
 $paginated = array_slice($trashed, ($page - 1) * $limit, $limit);
 
-// Convert trashed entries to array format
+// Convert trashed entries to array format. Both branches above yield
+// trashed-entry objects only — the instanceof guards this used to carry
+// were provably dead branches (the trash/show.php proof, here too), and
+// the fallback shape they built matched toArray() key for key, so
+// dropping them moves no wire byte.
 $items = [];
 foreach ($paginated as $entry) {
-    if ($entry instanceof TrashedEntry) {
-        $items[] = $entry->toArray();
-    } elseif ($entry instanceof entry) {
-        $trashedRecord = TrashedEntry::find($entry->collection()->slug(), $entry->filename());
-        $items[] = [
-            'collectionName' => $entry->collection()->slug(),
-            'filename' => $entry->filename(),
-            'slug' => $entry->slug(),
-            'deletedBy' => $trashedRecord ? $trashedRecord->deletedBy() : 'unknown',
-            'deletedAt' => $trashedRecord ? $trashedRecord->deletedAt() : time(),
-            'deletedAtFormatted' => $trashedRecord ? $trashedRecord->deletedAtFormatted() : date('Y-m-d H:i'),
-        ];
-    }
+    $items[] = $entry->toArray();
 }
 
 echo json_encode([
