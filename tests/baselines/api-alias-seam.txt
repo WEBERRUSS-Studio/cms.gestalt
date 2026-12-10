@@ -55,6 +55,21 @@
 # (empty-term 400, filter-only 400, a real term's hits). Red-first: the
 # endpoint rewired, the dead-weight test red naming both, aliases and lines
 # removed together. The seam is 29 names now.
+# 2026-12-10 (ARCH-11 instalment 6): the two file names left the seam —
+# File, FileUsage. Both are Core-owned, so this is the instalment-3 path:
+# the three endpoints that name them (api/files/thumbnail.php,
+# api/files/usage-index.php, api/files/usage.php) carry explicit
+# `use gestalt\...` imports instead — legal for Core classes, the same
+# shape as FileUtil/Preview/Router in instalment 3. upload.php's
+# "File upload error:" string literal is prose, not a class use, and the
+# name is no longer a seam name, so it needs no rewording (instalment 5
+# reworded two because those names stayed in the seam until the last
+# minute). The dead `use gestalt\File;` line in api/bootstrap.php went
+# with the aliases — nothing under bootstrap referenced the class. Red-
+# first: aliases out, PHPStan red with 12 class.notFound errors at the
+# three endpoints ("Call to method ... on an unknown class File"), the
+# pairing test red naming both stale lines; imports in, PHPStan green;
+# lines out, pairing green. The seam is 27 names now.
 ApiTokenManager
 Auth
 BackupCleanup
@@ -67,8 +82,6 @@ Entry
 Events
 Extension
 ExtensionManager
-File
-FileUsage
 JsonResponse
 Locale
 Log
