@@ -3,6 +3,7 @@
 declare(strict_types=1);
 use gestalt\HookNames;
 use gestalt\Locale;
+use gestalt\Validator;
 
 /**
  * gestalt - API Entries Update
