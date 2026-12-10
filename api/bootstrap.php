@@ -178,7 +178,7 @@ require_once BASE_PATH . '/core/log/error-handlers.php';
 $gestaltApiAliases = [
    'Auth', 'Collection', 'Content', 'Csrf', 'Entry', 'Events', 'JsonResponse',
    'Locale', 'Page', 'RateLimiter', 'Request', 'Sanitizer',
-   'Site', 'TrashedEntry', 'Updater',
+   'Site', 'TrashedEntry',
 ];
 
 foreach ($gestaltApiAliases as $alias) {
