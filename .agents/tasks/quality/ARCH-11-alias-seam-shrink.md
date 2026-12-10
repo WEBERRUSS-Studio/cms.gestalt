@@ -1,6 +1,6 @@
 # ARCH-11: Shrink the `api/` alias seam and the direct references behind the gate
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — eight instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → 25 → **24** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`), instalment 8 merged 2026-12-10 (PR #159, `6f0cdefd`)
+> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — nine instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → 25 → 24 → **19** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`), instalment 8 merged 2026-12-10 (PR #159, `6f0cdefd`)
 > **Created:** 2026-12-09 | **Evidence base:** measured 2026-12-09 on `main`
 > **Source:** [ARCH-09](ARCH-09-boundary-test-sees-api.md) (the gate that made this measurable),
 > Decision [0038](../../decisions/0038-api-alias-seam-is-accepted-shrinking-debt.md),
@@ -446,3 +446,48 @@ feature-touch-sized effort per broad-use name, each one's own PR with the
 ratchet keeping the list honest until then. The row stays 🟡 Partial
 until the mechanism goes; until then every instalment is optional
 ride-along work, and the ratchet makes forgetting impossible.
+
+## Progress (2026-12-10, ninth instalment — the ride-along-complete names)
+
+The endgame is not uniformly feature-touch-sized, and this instalment is
+the measurement that corrects the paragraph above: **the ride-alongs had
+already done most of the work.** Five names — ApiTokenManager, Cache,
+Extension, Log, PathValidator — were measured file by file before the cut:
+**every code reference to them in `api/` already carries its own explicit
+`use gestalt\…;` import** (tokens/* ×4, locales/index.php, locales/{diff,
+ui}.php), except PathValidator, whose four calls (`api/collections/
+duplicate.php` ×2, `api/files/thumbnail.php` ×2) still rode the alias —
+those two files gained the import lines, the only endpoint edits of the
+instalment. The aliases were dead weight the prose was keeping alive:
+Extension's seven mentions are all wire messages ('Extension not found.'),
+Cache's are 'Cache-Control' header strings and one 'Cache cleared.'
+message, Log's are file-header comments ("API Activity Log"). A core class
+may be named outside the seam (instalment 6's rule), so no mention needed
+rewording and **no wire message moved**.
+
+**Red-first, the aliases removed alone:** pairing stale naming all five —
+and PHPStan red with `class.notFound` at **exactly** the four PathValidator
+sites and silent for the other four. That asymmetry is the measurement:
+PathValidator's alias was still load-bearing, the other four were not, and
+the analyser said so per name. With the two imports in and the five lines
+out: seam **19**; pairing, dead-weight, rule 7, static-analysis gate,
+suite (2 267 / 6 985 / 11) and PHPStan green. Two mutations red before
+reverting: `Cache` re-added to the array without a baseline line → "Added
+without a decision: Cache"; the PathValidator import removed from
+thumbnail.php → 2× `class.notFound` (the load-bearing-import proof).
+Probes: index/panel 200, the seven touched-or-affected endpoints 401, no
+500. Jest 560.
+
+**Config is deliberately NOT in this instalment.** It is aliased through
+the separate `class_alias()` block in bootstrap (not the array) and pinned
+by `testTheSeamReaderSeesTheSeparateConfigAliasNotJustTheArray` — a test
+that asserts Config's presence in the live seam. Its exit needs that
+mechanism test redesigned (a fixture-based non-vacuity proof of the
+reader's literal branch, since after Config leaves no live literal alias
+remains), which is honest work for its own PR.
+
+**Next instalments:** Config (block + line + the reader-mechanism test
+redesign), then the ride-along-measured mid names — Validator (5 files),
+Response, ExtensionManager, Updater — each measured the same way first:
+the count that matters is **code references without an import**, not file
+mentions. The endgame record corrects itself instalment by instalment.
