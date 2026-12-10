@@ -5,6 +5,7 @@ use gestalt\Events;
 use gestalt\HookNames;
 use gestalt\JsonResponse;
 use gestalt\Locale;
+use gestalt\Sanitizer;
 
 /**
  * gestalt - API Bulk Page Translation Creation

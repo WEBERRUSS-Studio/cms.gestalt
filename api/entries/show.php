@@ -3,6 +3,7 @@
 declare(strict_types=1);
 use gestalt\Locale;
 use gestalt\Preview;
+use gestalt\Sanitizer;
 
 /**
  * gestalt - API Entries Show
