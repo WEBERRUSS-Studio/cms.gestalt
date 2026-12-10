@@ -5,6 +5,7 @@ declare(strict_types=1);
 use gestalt\Csrf;
 use gestalt\FileUtil;
 use gestalt\JsonResponse;
+use gestalt\Request;
 use gestalt\Sanitizer;
 use gestalt\PathValidator;
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use gestalt\File;
 use gestalt\PathValidator;
+use gestalt\Request;
 
 /**
  * gestalt - API Files Thumbnail
