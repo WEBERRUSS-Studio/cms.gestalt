@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use gestalt\File;
+use gestalt\PathValidator;
 
 /**
  * gestalt - API Files Thumbnail

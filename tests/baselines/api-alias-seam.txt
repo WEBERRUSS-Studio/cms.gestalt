@@ -107,22 +107,39 @@
 # (instalment 6's rule) and no endpoint is edited; the alias and the line
 # go together. Red-first, the pairing mutation first: alias removed alone
 # → "stale in the baseline: BackupCleanup". The seam is 24 names now.
-ApiTokenManager
+# 2026-12-10 (ARCH-11 instalment 9): the five ride-along-complete names
+# leave the seam — ApiTokenManager, Cache, Extension, Log, PathValidator.
+# Measured before the cut: the ride-alongs had already done the work —
+# every code reference to these names in api/ carries its own explicit
+# `use gestalt\…;` import (tokens/* ×4 for ApiTokenManager,
+# locales/index.php for Cache, locales/{diff,ui}.php for Log), except
+# PathValidator, whose four calls (collections/duplicate.php ×2,
+# files/thumbnail.php ×2) still rode the alias — those two files gained
+# the import lines, the only endpoint edits of the instalment. The rest
+# of the mentions are wire messages and comments ('Extension not found.',
+# 'Cache-Control', "API Activity Log") — harmless once the name is out of
+# the seam, a core class may be named outside it (instalment 6's rule),
+# and no wire message moves. Red-first, the aliases removed alone:
+# pairing stale naming all five, and PHPStan red with class.notFound at
+# exactly the four PathValidator sites and silent for the other four —
+# the measurement that proves their code references were already
+# imported and the aliases were dead weight. With the lines out: seam
+# 19. Config is NOT here — it is aliased through the separate
+# class_alias() block and pinned by
+# testTheSeamReaderSeesTheSeparateConfigAliasNotJustTheArray; its exit
+# needs the reader-mechanism test redesigned, so it gets its own
+# instalment.
 Auth
-Cache
 Collection
 Config
 Content
 Csrf
 Entry
 Events
-Extension
 ExtensionManager
 JsonResponse
 Locale
-Log
 Page
-PathValidator
 RateLimiter
 Request
 Response
