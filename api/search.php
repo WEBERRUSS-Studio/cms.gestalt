@@ -7,20 +7,19 @@ use gestalt\Collection;
 use gestalt\JsonResponse;
 use gestalt\Request;
 use gestalt\Sanitizer;
-use gestalt\Search;
-use gestalt\SearchResults;
+use gestalt\Site;
 use gestalt\Config;
 
 /**
- * gestalt - API Search
+ * gestalt - API search
  *
  * Searches across collections with relevance scoring and filtering.
  *
- * ARCH-11 (2026-12-09): the query string is parsed by the model, not here.
- * Search::fromQuery() is the content module's own way into QueryParser and
- * getTerm() reads the parsed term back — this file names no package class
- * outside the alias seam. The empty-term guard runs on a probe instance so
- * the 400 still answers before a bad collection's 404 (measured order).
+ * ARCH-11 (2026-12-09, instalment 5): the query parse and the search run are
+ * the content module's — `Site::searchTerm()` reads the parsed term back and
+ * `Site::search()` runs the query over the collections, so this file stays
+ * the URL without naming the search classes. The empty-term guard runs first
+ * so the 400 still answers before a bad collection's 404 (measured order).
  */
 
 // Bootstrap gestalt core
@@ -37,16 +36,14 @@ if ($request->method() !== 'GET') {
     exit;
 }
 
-// Sanitize first, then parse through the model surface (ARCH-11). The
-// probe keeps the measured error order: an empty term answers 400 before an
-// unknown collection answers 404. QueryParser trims the term itself,
-// getTerm() returns it.
+// Sanitize first, then read the term through the site surface (ARCH-11).
+// The probe keeps the measured error order: an empty term answers 400 before
+// an unknown collection answers 404.
 $rawQuery = Sanitizer::string($request->get('q', $request->get('query', '')), Config::MAX_INPUT_LENGTH);
-$probe = (new Search([]))->fromQuery($rawQuery);
-$term = $probe->getTerm();
+$term = Site::searchTerm($rawQuery);
 
 if ($term === '') {
-    JsonResponse::error('Search query is required.', ['q' => 'A search query is required.'], 400);
+    JsonResponse::error('A search query is required.', ['q' => 'A search query is required.'], 400);
     exit;
 }
 
@@ -73,22 +70,10 @@ if ($collectionName !== '') {
     $collections = Collection::all();
 }
 
-// Create search instance and perform query — fromQuery() applies the parsed
-// term and the parsed filters through the content module's own path.
-$search = new Search($collections);
-$search->fromQuery($rawQuery)->limit($limit * 3); // Fetch extra for filtering
-
-// Apply field filter if specified
-if ($field !== '') {
-    $search->whereField($field, '');
-}
-
-// Apply date range filter
-if ($dateFrom !== '' || $dateTo !== '') {
-    $search->dateRange($dateFrom !== '' ? $dateFrom : null, $dateTo !== '' ? $dateTo : null);
-}
-
-$results = $search->results();
+// Run the search through the site surface — the module applies the parsed
+// term, the field filter and the date range. The limit is fetched 3× the page
+// size because the endpoint filters and paginates after the fact.
+$results = Site::search($collections, $rawQuery, $field, $dateFrom, $dateTo, $limit * 3);
 
 // Apply pagination offset and limit
 $totalHits = $results->getTotalHits();

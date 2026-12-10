@@ -262,6 +262,55 @@ class Site extends Page
         return ComponentList::all();
     }
 
+    // Site-level search surface (ARCH-11 instalment 5 — the endpoint-side
+    // absorption): the query parse and the search run are the content
+    // module's own, behind its search service. Callers hold the site surface
+    // and never name the search classes. The wire is pinned by
+    // tests/e2e/specs/80-search-ui.spec.js, which drives api/search.php
+    // directly — empty-term 400, filter-only 400 and a real term's hits.
+
+    /**
+     * The parsed search term of a raw query — '' when the query carries none.
+     *
+     * This is the probe the search endpoint runs before it resolves
+     * collections, so the empty-term 400 still answers before an unknown
+     * collection's 404 (the measured order the endpoint keeps).
+     */
+    public static function searchTerm(string $rawQuery): string
+    {
+        $probe = new Search([]);
+        $probe->fromQuery($rawQuery);
+
+        return $probe->getTerm();
+    }
+
+    /**
+     * Run the search over the given collections, applying the field filter
+     * and the date range. Returns the raw result set — pagination is the
+     * caller's response shaping, not the model's.
+     */
+    public static function search(
+        array $collections,
+        string $rawQuery,
+        string $field,
+        string $dateFrom,
+        string $dateTo,
+        int $limit
+    ): SearchResults {
+        $search = new Search($collections);
+        $search->fromQuery($rawQuery)->limit($limit);
+
+        if ($field !== '') {
+            $search->whereField($field, '');
+        }
+
+        if ($dateFrom !== '' || $dateTo !== '') {
+            $search->dateRange($dateFrom !== '' ? $dateFrom : null, $dateTo !== '' ? $dateTo : null);
+        }
+
+        return $search->results();
+    }
+
     public function config(): array
     {
         $configFile = site_config_file();
