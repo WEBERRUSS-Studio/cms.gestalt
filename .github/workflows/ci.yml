@@ -19,6 +19,16 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # One run per ref, newest wins. Measured 2026-12-09: 9 of 24 active runs were
+  # queued for commit SHAs no PR points at any more — every amendment leaves a
+  # full 4-job run behind, and this Gitea build has **no cancel API**
+  # (`POST …/actions/runs/{id}/cancel` → 404 while the same path with `/rerun` →
+  # 400, so the route does not exist). The pile-up therefore has to be prevented
+  # declaratively instead of cleaned up by hand.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   phpunit:
     name: PHPUnit (PHP ${{ matrix.php }})
@@ -186,7 +196,7 @@ jobs:
       - name: Install npm dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Install the Chromium build this Playwright version expects
+      - name: Ensure the Chromium build this Playwright version expects
         run: npx playwright install --with-deps chromium
 
       - name: Run the E2E suite
