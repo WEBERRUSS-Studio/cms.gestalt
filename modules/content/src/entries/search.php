@@ -349,7 +349,7 @@ class Search
 
         // Sort by relevance score descending
         usort($allResults, function ($a, $b) {
-            return $b['score'] - $a['score'];
+            return $b['score'] <=> $a['score'];
         });
 
         // Apply offset and limit
@@ -375,7 +375,7 @@ class Search
      */
     protected function calculateRelevance(Entry $entry, string $term): float
     {
-        if ($this->term === '' || !$entry instanceof Entry) {
+        if ($this->term === '') {
             return 0.0;
         }
 
@@ -589,7 +589,7 @@ class Search
      * Perform a simple search across collections.
      *
      * @param string $term The search query term.
-     * @param array<int, Collection>|null $collections Collections to search, or null for all.
+     * @param array<int, Collection> $collections Collections to search; empty for all.
      * @param int $limit Maximum number of results.
      * @return SearchResults The search results.
      */
