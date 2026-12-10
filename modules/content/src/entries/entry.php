@@ -188,7 +188,7 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
         }
 
         // Create new entry with same fields (minus excluded ones)
-        $newEntry = new static($this->directory, $newFilename, $this->collection, $locale);
+        $newEntry = new self($this->directory, $newFilename, $this->collection, $locale);
 
         // Propagate stable ID for i18n stability
         if ($this->has('___id')) {
@@ -217,9 +217,7 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
             foreach ($matches as $match) {
                 $fieldName = strtolower($match[1]);
                 $fieldValue = trim($match[2]);
-                if ($fieldName !== '') {
-                    $this->fields[$fieldName] = $fieldValue;
-                }
+                $this->fields[$fieldName] = $fieldValue;
             }
         } else {
             // Fallback for empty files or malformed content
@@ -566,7 +564,7 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
 			$completionPercent = 0;
 			if ($isCurrentLocale && $hasBlueprint) {
 				$completionPercent = $blueprintCompletion;
-			} elseif ($exists && !$isCurrentLocale && $hasBlueprint && $this->directory !== null) {
+			} elseif ($exists && !$isCurrentLocale && $hasBlueprint) {
 				// Calculate actual completion for non-current locale by reading the
 				// translation file's fields directly (entry files use the "=== field"
 				// format, not YAML frontmatter — a previous version of this code read
@@ -583,7 +581,7 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
 							$weight = !empty($fieldConfig['required']) ? 1.0 : 0.5;
 							$transTotalWeight += $weight;
 							$transVal = $transFields[strtolower($fieldName)] ?? null;
-							if ($transVal !== null && $transVal !== '' && $transVal !== false) {
+							if ($transVal !== null && $transVal !== '') {
 								$transFilledWeight += $weight;
 							}
 						}
@@ -745,7 +743,7 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
      * The entry's fields as they are on disk at this moment.
      *
      * @param string $filePath The entry file.
-     * @return array<string,string> [] for a file that does not exist yet.
+     * @return array<string,string> (empty when the file does not exist yet)
      */
     protected function fieldsOnDisk(string $filePath): array
     {
@@ -792,7 +790,7 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
 
         $result = $this->save($data, true); // already validated above
 
-        if ($nameChanges && $result === true && $oldPath !== null && file_exists($oldPath)) {
+        if ($nameChanges && $result === true && file_exists($oldPath)) {
             if (!@unlink($oldPath)) {
                 Log::warning('saveAs: failed to remove old entry file', ['old' => $oldPath]);
             }
@@ -885,7 +883,7 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
     protected function invalidateCache(): void
     {
         $collectionName = $this->getCollectionName();
-        $locale = $this->locale() ?? config('locale.default_locale', 'en');
+        $locale = $this->locale();
         cache()->forget('entry:' . $collectionName . ':' . $this->filename . ':' . $locale);
         // Invalidate collection-level caches for ALL locale variants
         $locales = config('locale.available_locales', ['en']);
@@ -908,9 +906,6 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
         }
 
         $collectionName = $this->getCollectionName();
-        if ($collectionName === null) {
-            return;
-        }
 
         $slug = $this->slug();
 
@@ -964,7 +959,7 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
                 }
             }
 
-            if ($fieldName === 'slug' && $value !== '' && $value !== null) {
+            if ($fieldName === 'slug') {
                 if (!preg_match('/^[a-z0-9_-]+$/', preg_replace('/[^a-z0-9_-]/', '-', strtolower(trim($value))))) {
                     $errors[$fieldName] = 'Slug contains invalid characters.';
                 }
