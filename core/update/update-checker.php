@@ -77,7 +77,7 @@ class UpdateChecker
 
         if (self::cacheIsFresh($cached)) {
             $result = $this->formatCheck((array) $cached);
-            Events::dispatch('update.checked', $result);
+            Events::dispatch(HookNames::UPDATE_CHECKED, $result);
 
             return $result;
         }
@@ -94,7 +94,7 @@ class UpdateChecker
         }
 
         $result = $this->formatCheck($check);
-        Events::dispatch('update.checked', $result);
+        Events::dispatch(HookNames::UPDATE_CHECKED, $result);
 
         return $result;
     }

@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use gestalt\HookNames;
 
 /**
  * gestalt - API Entries Translate
@@ -129,7 +130,7 @@ try {
     }
     
     // Dispatch event
-    Events::dispatch('entry.translated', [$entry, $translation, $targetLocale]);
+    Events::dispatch(HookNames::ENTRY_TRANSLATED, [$entry, $translation, $targetLocale]);
     
     http_response_code(201);
     echo json_encode([

@@ -6,6 +6,7 @@ use gestalt\Collection;
 use gestalt\Csrf;
 use gestalt\Entry;
 use gestalt\Events;
+use gestalt\HookNames;
 use gestalt\JsonResponse;
 use gestalt\RateLimiter;
 use gestalt\Request;
@@ -37,18 +38,15 @@ $collectionName = Sanitizer::slug($request->post('_collection', $request->post('
 $entryId = validateEntryId($request->post('_entryId', $request->post('_slug', $request->post('entryId', '')) ?? '') ?? '');
 if ($entryId === null) {
     jsonApiError('Invalid entry ID.', 400, ['entryId' => 'The entry ID format is invalid.']);
-    exit;
 }
 $locale = $request->post('_locale', $request->post('locale', null)) ?: null;
 
 if ($collectionName === '') {
     jsonApiError('Collection name is required.', 400, ['collection' => 'A collection name is required.']);
-    exit;
 }
 
 if ($entryId === '') {
     jsonApiError('Entry ID is required.', 400, ['entryId' => 'An entry ID is required.']);
-    exit;
 }
 
 // Check resource-based permission (non-admin users can only access allowed collections)
@@ -57,14 +55,12 @@ Auth::requireResourcePermission('collection', $collectionName);
 // Rate limit: 30 attempts per 60 seconds (destructive operations are more sensitive)
 if (!RateLimiter::attempt('entry-delete', 30, 60)) {
     jsonApiError('Too many requests.', 429);
-    exit;
 }
 
 $collection = Collection::findByName($collectionName);
 
 if (!$collection) {
     jsonApiError('Collection not found.', 404);
-    exit;
 }
 
 // Find entry by ID (filename without extension) or slug
@@ -84,7 +80,6 @@ if ($locale !== null) {
 
 if (!$entry) {
     jsonApiError('Entry not found.', 404);
-    exit;
 }
 
 // Translation-only delete: remove just the requested locale's file.
@@ -94,23 +89,19 @@ $translationOnly = filter_var($request->post('_translationOnly', false), FILTER_
 if ($translationOnly) {
     if ($locale === null || $locale === config('locale.default_locale', 'en')) {
         jsonApiError('A non-default locale is required to delete a translation.', 400, ['locale' => 'Provide the translation locale to delete.']);
-        exit;
     }
     if (!$entry->hasTranslation($locale)) {
         jsonApiError('Translation not found.', 404);
-        exit;
     }
     if (!$entry->deleteTranslationFile($locale)) {
         jsonApiError('Failed to delete translation. Check file permissions.', 500);
-        exit;
     }
 
-    Events::dispatch('entry.translation_deleted', [$entry, $locale]);
+    Events::dispatch(HookNames::ENTRY_TRANSLATION_DELETED, [$entry, $locale]);
 
     jsonApiSuccess([
         'message' => 'Translation deleted successfully.',
     ]);
-    exit;
 }
 
 // A collection with softDeletes keeps the entry recoverable: Entry::delete()
@@ -120,7 +111,6 @@ $softDelete = $collection->softDeletesEnabled();
 $deleted = $entry->delete($softDelete);
 if (!$deleted) {
     jsonApiError('Failed to delete entry. Check file permissions.', 500);
-    exit;
 }
 
 // The entry list is served from collection:entries:<name>:<locale>; without
@@ -129,7 +119,7 @@ if (!$deleted) {
 Collection::clearCache($collectionName);
 
 // Dispatch event
-Events::dispatch('entry.deleted', $entry);
+Events::dispatch(HookNames::ENTRY_DELETED, $entry);
 
 jsonApiSuccess([
     'message' => $softDelete ? 'Entry moved to trash.' : 'Entry deleted successfully.',

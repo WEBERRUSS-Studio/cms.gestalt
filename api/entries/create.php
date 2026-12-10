@@ -6,6 +6,7 @@ use gestalt\Collection;
 use gestalt\Config;
 use gestalt\Csrf;
 use gestalt\Events;
+use gestalt\HookNames;
 use gestalt\JsonResponse;
 use gestalt\RateLimiter;
 use gestalt\Request;
@@ -253,7 +254,7 @@ if (!$entry) {
 }
 
 // Dispatch event
-Events::dispatch('entry.created', $entry);
+Events::dispatch(HookNames::ENTRY_CREATED, $entry);
 
 jsonApiSuccess([
     'message' => 'Entry created successfully.',

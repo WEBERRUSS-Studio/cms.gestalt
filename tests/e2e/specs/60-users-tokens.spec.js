@@ -284,4 +284,80 @@ test.describe("API tokens", () => {
 		});
 		expect(blocked).toBe(true);
 	});
+
+	// QUALITY-29 (security): the token name is display data the panel renders
+	// inside a quoted data-params attribute on the rotate/revoke buttons. The API
+	// now refuses the characters that would close that attribute, and a name that
+	// only needs escaping comes back out of the attribute unchanged — so the
+	// handler receives the id it was given and the name stays text.
+	test("a name that would break the attribute is refused, a name that only needs escaping round-trips", async ({
+		page,
+		api,
+		sweep,
+	}) => {
+		const rejected = await api.post("/api/tokens/create.php", {
+			name: "e2e'quoted\"name",
+			permissions: ["page.view"],
+		});
+		expect(rejected.status, JSON.stringify(rejected.body)).toBe(400);
+
+		const name = panel.unique("e2e-a&name");
+		const created = await api.post("/api/tokens/create.php", {
+			name,
+			permissions: ["page.view"],
+		});
+		expect(created.body.success, JSON.stringify(created.body)).toBe(true);
+		const token = created.body.token;
+		sweep.push(async () => {
+			await api.post("/api/tokens/revoke.php", { token_id: token.id });
+		});
+
+		await panel.goto(page, "#/api-tokens");
+		const roundTrip = await page.$$eval(
+			'[data-action="revokeTokenConfirm"]',
+			(nodes, id) => {
+				for (const node of nodes) {
+					const raw = node.getAttribute("data-params");
+					if (!raw) {
+						continue;
+					}
+					let parsed;
+					try {
+						parsed = JSON.parse(raw);
+					} catch (e) {
+						continue;
+					}
+					if (parsed && parsed.raw === id) {
+						return parsed.name;
+					}
+				}
+				return null;
+			},
+			token.id
+		);
+		expect(roundTrip, "the name survives the attribute round trip").toBe(name);
+
+		// The action path, not just the markup: the click delegation JSON.parses
+		// data-params and falls back to an empty object when parsing fails
+		// (app.js:155-159), so a broken attribute would fail silently — the id
+		// would be missing and the rotate would quietly do nothing. Clicking
+		// through proves both values arrive: the dialog shows the NAME and the
+		// result modal only opens when the ID reached the endpoint.
+		const row = page.locator("#token-tbody tr", { hasText: name });
+		await expect(row, "the token is listed in the panel").toBeVisible({
+			timeout: 15000,
+		});
+		await row.locator('[data-action="rotateTokenConfirm"]').click();
+		await expect(
+			page.locator("#confirm-dialog"),
+			"the confirm dialog received the name",
+		).toContainText(name, { timeout: 10000 });
+		await panel.confirmDialog(page, true);
+		await expect(page.locator("#token-result-modal")).toBeVisible({
+			timeout: 15000,
+		});
+		await page.click(
+			"#token-result-modal [data-action='closeTokenResultModal'], #token-result-modal .modal-close",
+		);
+	});
 });

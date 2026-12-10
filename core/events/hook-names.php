@@ -7,10 +7,23 @@ namespace gestalt;
 /**
  * gestalt - Hook Names
  *
- * Central registry of event/hook names used throughout gestalt CMS.
- * Using constants prevents typos and enables IDE autocompletion.
+ * The registry of event/hook names gestalt CMS fires. It is the catalogue an
+ * extension author reads, so it carries two promises, and both are enforced by
+ * `tests/core/HookNameRegistryTest`:
+ *
+ *  - **complete** — every hook a first-party file dispatches or subscribes to is
+ *    declared here, and no call site spells its name as a string literal;
+ *  - **true** — every name declared here is fired by something. A name nothing
+ *    dispatches is not a contract, it is a listener that never wakes up with no
+ *    error anywhere, so it is not advertised: it is either fired or deleted.
  *
  * All event names follow the pattern: {domain}.{action}
+ *
+ * Two values keep an older spelling — `cms.extensions_loaded`,
+ * `entry.translation_deleted`, `page.translation_deleted` use `_` where the
+ * pattern says camelCase. The string is the wire contract extensions bind to,
+ * so renaming it is a compatibility act with its own decision record, not a
+ * drive-by edit here.
  */
 class HookNames
 {
@@ -19,28 +32,52 @@ class HookNames
     // ========================
 
     /**
-     * Dispatched before an entry is saved.
-     * Data: ['entry' => Entry, 'data' => array]
+     * Dispatched after an entry has been created.
+     * Data: Entry
      */
-    public const ENTRY_BEFORE_SAVE = 'entry.beforeSave';
+    public const ENTRY_CREATED = 'entry.created';
 
     /**
-     * Dispatched after an entry is saved.
-     * Data: ['entry' => Entry, 'data' => array]
+     * Dispatched after an entry has been saved.
+     * Data: Entry
      */
-    public const ENTRY_AFTER_SAVE = 'entry.afterSave';
+    public const ENTRY_UPDATED = 'entry.updated';
 
     /**
-     * Dispatched before an entry is deleted.
-     * Data: ['entry' => Entry]
+     * Dispatched after an entry has been deleted or moved to the trash.
+     * Data: Entry
      */
-    public const ENTRY_BEFORE_DELETE = 'entry.beforeDelete';
+    public const ENTRY_DELETED = 'entry.deleted';
 
     /**
-     * Dispatched after an entry is deleted.
-     * Data: ['entry' => Entry]
+     * Dispatched after an entry has been duplicated.
+     * Data: ['source' => string, 'target' => string, 'collection' => string]
      */
-    public const ENTRY_AFTER_DELETE = 'entry.afterDelete';
+    public const ENTRY_DUPLICATED = 'entry.duplicated';
+
+    /**
+     * Dispatched after an entry has been restored from the trash.
+     * Data: ['collection' => string, 'slug' => string, 'filename' => string, 'by' => string]
+     */
+    public const ENTRY_RESTORED = 'entry.restored';
+
+    /**
+     * Dispatched after an entry has been moved to the trash.
+     * Data: ['collection' => string, 'entry' => string, 'filename' => string, 'by' => string]
+     */
+    public const ENTRY_TRASHED = 'entry.trashed';
+
+    /**
+     * Dispatched after a translation of an entry has been created.
+     * Data: [Entry $entry, Entry $translation, string $locale]
+     */
+    public const ENTRY_TRANSLATED = 'entry.translated';
+
+    /**
+     * Dispatched after one locale file of an entry has been deleted.
+     * Data: [Entry $entry, string $locale]
+     */
+    public const ENTRY_TRANSLATION_DELETED = 'entry.translation_deleted';
 
     /**
      * Dispatched after a new entry revision was created.
@@ -49,26 +86,50 @@ class HookNames
     public const ENTRY_REVISION_CREATED = 'entry.revisionCreated';
 
     /**
-     * Dispatched after an entry was moved to the trash.
-     * Data: ['collection' => string, 'entry' => string, 'filename' => string, 'by' => string]
+     * Dispatched after an entry was rolled back to an older revision.
+     * Data: ['collection' => string, 'entry' => string, 'fromVersion' => int, 'by' => string]
      */
-    public const ENTRY_TRASHED = 'entry.trashed';
+    public const ENTRY_REVISION_RESTORED = 'entry.revisionRestored';
 
     // ========================
-    // Collection
+    // Page
     // ========================
 
     /**
-     * Dispatched before a collection is created.
-     * Data: ['config' => array]
+     * Dispatched after a page has been created.
+     * Data: Page
      */
-    public const COLLECTION_BEFORE_CREATE = 'collection.beforeCreate';
+    public const PAGE_CREATED = 'page.created';
 
     /**
-     * Dispatched after a collection is created.
-     * Data: ['collection' => Collection]
+     * Dispatched after a page has been saved.
+     * Data: Page
      */
-    public const COLLECTION_AFTER_CREATE = 'collection.afterCreate';
+    public const PAGE_UPDATED = 'page.updated';
+
+    /**
+     * Dispatched after a page has been deleted.
+     * Data: Page
+     */
+    public const PAGE_DELETED = 'page.deleted';
+
+    /**
+     * Dispatched after a translation of a page has been created.
+     * Data: [Page $source, Page $translation, string $locale]
+     */
+    public const PAGE_TRANSLATED = 'page.translated';
+
+    /**
+     * Dispatched after one locale file of a page has been deleted.
+     * Data: [Page $page, string $locale]
+     */
+    public const PAGE_TRANSLATION_DELETED = 'page.translation_deleted';
+
+    /**
+     * Dispatched after a new page revision was created.
+     * Data: ['page' => string, 'version' => int, 'by' => string, 'summary' => string]
+     */
+    public const PAGE_REVISION_CREATED = 'page.revisionCreated';
 
     // ========================
     // Blueprint
@@ -80,77 +141,69 @@ class HookNames
      */
     public const BLUEPRINT_FIELD_TYPE_REGISTER = 'blueprint.field-type.register';
 
-    /**
-     * Dispatched before a blueprint is parsed.
-     * Data: ['config' => array]
-     */
-    public const BLUEPRINT_BEFORE_PARSE = 'blueprint.beforeParse';
-
-    /**
-     * Dispatched after a blueprint is parsed.
-     * Data: ['blueprint' => Blueprint]
-     */
-    public const BLUEPRINT_AFTER_PARSE = 'blueprint.afterParse';
-
     // ========================
-    // Extension
+    // Extension lifecycle
     // ========================
 
     /**
-     * Dispatched before a extension is activated.
-     * Data: ['extension' => Extension]
+     * Dispatched after an extension has been activated.
+     * Data: Extension
      */
-    public const EXTENSION_BEFORE_ACTIVATE = 'extension.beforeActivate';
+    public const EXTENSION_ACTIVATED = 'extension.activated';
 
     /**
-     * Dispatched after a extension is activated.
-     * Data: ['extension' => Extension]
+     * Dispatched after an extension has been deactivated.
+     * Data: Extension
      */
-    public const EXTENSION_AFTER_ACTIVATE = 'extension.afterActivate';
+    public const EXTENSION_DEACTIVATED = 'extension.deactivated';
 
     /**
-     * Dispatched before a extension is deactivated.
-     * Data: ['extension' => Extension]
+     * Dispatched after an extension has been uninstalled.
+     * Data: Extension
      */
-    public const EXTENSION_BEFORE_DEACTIVATE = 'extension.beforeDeactivate';
-
-    /**
-     * Dispatched after a extension is deactivated.
-     * Data: ['extension' => Extension]
-     */
-    public const EXTENSION_AFTER_DEACTIVATE = 'extension.afterDeactivate';
+    public const EXTENSION_UNINSTALLED = 'extension.uninstalled';
 
     // ========================
-    // Page
+    // Authentication
     // ========================
 
     /**
-     * Dispatched before a page is saved.
-     * Data: ['page' => Page, 'data' => array]
+     * Dispatched after a user has authenticated.
+     * Data: array the user record, or null
      */
-    public const PAGE_BEFORE_SAVE = 'page.beforeSave';
+    public const AUTH_LOGIN = 'auth.login';
 
     /**
-     * Dispatched after a page is saved.
-     * Data: ['page' => Page, 'data' => array]
+     * Dispatched before the session is destroyed on logout.
+     * Data: null
      */
-    public const PAGE_AFTER_SAVE = 'page.afterSave';
+    public const AUTH_LOGOUT = 'auth.logout';
+
+    // ========================
+    // Self-update
+    // ========================
 
     /**
-     * Dispatched after a new page revision was created.
-     * Data: ['page' => string, 'version' => int, 'by' => string, 'summary' => string]
+     * Dispatched after an update check has completed, cached or not.
+     * Data: array {ok, update_available, latest_version, channel, message}
      */
-    public const PAGE_REVISION_CREATED = 'page.revisionCreated';
+    public const UPDATE_CHECKED = 'update.checked';
+
+    /**
+     * Dispatched after an update has been applied.
+     * Data: string the applied version
+     */
+    public const UPDATE_APPLIED = 'update.applied';
+
+    /**
+     * Dispatched after an update attempt has failed.
+     * Data: string the error message
+     */
+    public const UPDATE_FAILED = 'update.failed';
 
     // ========================
     // File
     // ========================
-
-    /**
-     * Dispatched before a file is uploaded.
-     * Data: ['filename' => string, 'mimeType' => string]
-     */
-    public const FILE_BEFORE_UPLOAD = 'file.beforeUpload';
 
     /**
      * Dispatched after a file is uploaded.
@@ -232,31 +285,16 @@ class HookNames
     public const CMS_EXTENSIONS_LOADED = 'cms.extensions_loaded';
 
     /**
-     * Dispatched during CMS bootstrap, before request handling.
-     * Data: null
-     */
-    public const CMS_BOOTSTRAP = 'cms.bootstrap';
-
-    /**
-     * Dispatched at the end of request handling.
-     * Data: null
-     */
-    public const CMS_SHUTDOWN = 'cms.shutdown';
-
-    /**
      * Get a list of all defined hook names.
      *
-     * @return array<string, string> Associative array of doc => event name.
+     * Boundary rules read this list (CoreBoundaryTest's hook rule for
+     * modules/ and extensions/); HookNameRegistryTest is what keeps it a
+     * description of what actually runs.
+     *
+     * @return array<string, string> Constant name => hook name.
      */
     public static function all(): array
     {
-        $reflection = new \ReflectionClass(self::class);
-        $hooks = [];
-        foreach ($reflection->getConstants() as $name => $value) {
-            $doc = $reflection->getConstant($name);
-            // Get the doc comment for this constant
-            $hooks[$name] = $value;
-        }
-        return $hooks;
+        return (new \ReflectionClass(self::class))->getConstants();
     }
 }

@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use gestalt\HookNames;
 
 /**
  * gestalt - API Login
@@ -63,7 +64,7 @@ $isAuthenticated = Auth::attempt($username, $password);
 
 if ($isAuthenticated) {
     // Dispatch login event
-    Events::dispatch('auth.login', Auth::user());
+    Events::dispatch(HookNames::AUTH_LOGIN, Auth::user());
 
     // Check for updates (cached with long TTL to avoid blocking login)
     $updateAvailable = false;
