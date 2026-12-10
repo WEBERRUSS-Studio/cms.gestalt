@@ -26,10 +26,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 8.2 is the floor README.md promises and is what the development host runs;
-        # 8.4 is what the forge's own job runs. composer.json still says >=8.1, which
-        # is wider than anything measured here — that gap is a known inconsistency,
-        # not a claim this pipeline validates.
+        # 8.2 is the floor composer.json requires (">=8.2", measured 2026-12-10 — an
+        # earlier revision of this comment claimed the package said >=8.1, which was
+        # stale) and the oldest runtime this matrix names; 8.4 is what the forge's own
+        # job runs. tests/core/PhpFloorTest.php refuses a floor that no runtime named
+        # here executes, and one the analyser, the README and this matrix disagree on.
         php: ['8.2', '8.4']
     steps:
       - name: Checkout
