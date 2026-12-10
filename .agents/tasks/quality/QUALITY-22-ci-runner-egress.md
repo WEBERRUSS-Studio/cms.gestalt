@@ -1,9 +1,10 @@
 # QUALITY-22: CI dies cloning `actions/checkout`, not running the tests
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — the gate jobs no longer fetch their tree or
-> their browser from github.com (four when this row was written, **five** at the 2026-12-10
-> merge: `main` added the phpstan job and the merge gave it the same step); the release job
-> and the coverage artifact still do, by choice, named in subtask 3b (release.yml)
+> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — no workflow fetches its tree from
+> github.com any more: the five gate jobs fetch the event commit from the forge (the phpstan
+> job joined at the 2026-12-10 merge), and the release job landed the same shape with full
+> history + tags on 2026-12-10 (subtask 3b). Remaining: subtask 2 (name the failure class
+> where it is seen) and the DoD's measured rerun rate.
 > **Created:** 2026-12-08 | **Evidence base:** the failures measured 2026-12-08 (job logs pulled
 > through the API — 6 at authoring, 8 by the time the row's own Jest job failed the same way);
 > the fix and the runner's actual queue cause measured 2026-12-09 against the live forge, the
@@ -148,13 +149,25 @@ re-derive (the act cache; a cancelled run read by its jobs and not its run statu
       `Artifact phpunit-coverage has been successfully uploaded!` So the four gate jobs of the
       canonical workflow now resolve no third-party code over the network at all, which is the
       state this row was written to reach.
-- [ ] 3b. **The release workflow still uses a remote action.**
-      `.gitea/workflows/release.yml` still uses `actions/checkout`. Its own gate depends on
-        checkout semantics this change does not reproduce: `git describe --tags --exact-match
-        HEAD` needs tags fetched, and `git merge-base --is-ancestor HEAD origin/main` needs
-        history. A hand-rolled clone there is a separate, tested change — the release path is
-        not the place to learn the fetch shape as a side effect. Release runs are manual and
-        rare, so this is a small residual, not an open wound.
+- [x] 3b. **The release workflow still used a remote action — landed 2026-12-10.**
+      `.gitea/workflows/release.yml` was the last workflow carrying `actions/checkout`.
+        Its own gate depends on checkout semantics the gate jobs' shallow fetch does not
+        reproduce: `git describe --tags --exact-match HEAD` needs tags fetched, and
+        `git merge-base --is-ancestor HEAD origin/main` needs history. The replacement
+        therefore fetches **full history plus tags** from the forge (`git fetch -q --tags
+        origin main`, then a detached checkout at `${{ github.sha }}`), and the gate step's
+        `--depth=200` re-fetch is gone with it — a shallow re-fetch would re-truncate a full
+        clone and could cut the merge-base path for a tag older than the bound, refusing a
+        valid release as "not on main". Measured against the live forge before committing
+        (2026-12-10): tags+main fetch 6.4 s, checkout at the event sha, `describe` and the
+        ancestry check green, zero github.com traffic. New
+        `tests/core/ReleaseWorkflowTest.php` (3 tests) pins the contract — release.yml is
+        forge-only, so `CIWorkflowParityTest` never saw it: no remote `uses:` (decision
+        0046 applied to the file it did not cover), the forge-fetch shape, and the ancestry
+        gate's survival with no `--depth` anywhere. Red-first measured: all three fail
+        against the pre-change file. Release runs are manual and rare, so this was a small
+        residual — it is now closed, and the release job resolves no third-party code over
+        the network at all.
       Record further posture changes as numbered decisions — 0046 is the one for vendoring.
 - [x] 4. **The queue claim is verified** — see 1c: capacity 1 was the queue, and this runner now
       runs 3. A second runner is therefore not needed, and the row stops asking for one.
@@ -170,7 +183,11 @@ re-derive (the act cache; a cancelled run read by its jobs and not its run statu
       /opt/ms-playwright/chromium-1243 — baked in the image, no download`, and the coverage job
       ends with `Artifact phpunit-coverage has been successfully uploaded!` from the vendored
       action.
-- [ ] The same for the release job (subtask 3b).
+- [x] The same for the release job (subtask 3b) — landed 2026-12-10: the job fetches its
+      tree from the forge (`git fetch -q --tags origin main` + detached checkout at
+      `${{ github.sha }}`, full history because the gate needs tags and graph), zero
+      remote `uses:`; `ReleaseWorkflowTest` pins it, red-first measured against the
+      pre-change file.
 - [ ] Reruns for egress reasons drop to zero over the following week, or the row records the
       measured remaining rate and the reason it is accepted. First data point: run 5364 needed **no**
       egress rerun — its single failure was `RepoHygieneTest` refusing a
