@@ -1,6 +1,6 @@
 # ARCH-11: Shrink the `api/` alias seam and the direct references behind the gate
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — twenty instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → 25 → 24 → 19 → 18 → 15 → 14 → 13 → 12 → 11 → 10 → 9 → 8 → 7 → **6** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`), instalment 8 merged 2026-12-10 (PR #159, `6f0cdefd`), instalment 9 merged 2026-12-10 (PR #160, `898d0c44`), instalment 10 merged 2026-12-10 (PR #161, `945f8f1e`), instalment 11 merged 2026-12-10 (PR #163, `0c43ceed`), instalment 12 merged 2026-12-10 (PR #165, `9da24e74`), instalment 13 merged 2026-12-10 (PR #168, `a0c25d2a`), instalment 14 merged 2026-12-10 (PR #169, `c2968031`), instalment 15 merged 2026-12-10 (PR #170, `99a5afd8`), instalment 16 merged 2026-12-10 (PR #171, `6f3cd28f`), instalment 17 merged 2026-12-10 (PR #172, `2dc3635c`), instalment 18 merged 2026-12-10 (PR #173, `4b8b4d20`), instalment 19 merged 2026-12-10 (PR #174, `0cce8251`), instalment 20 merged 2026-12-10 (PR #175, `b4ec838c`)
+> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — twenty-one instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → 25 → 24 → 19 → 18 → 15 → 14 → 13 → 12 → 11 → 10 → 9 → 8 → 7 → 6 → **5** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`), instalment 8 merged 2026-12-10 (PR #159, `6f0cdefd`), instalment 9 merged 2026-12-10 (PR #160, `898d0c44`), instalment 10 merged 2026-12-10 (PR #161, `945f8f1e`), instalment 11 merged 2026-12-10 (PR #163, `0c43ceed`), instalment 12 merged 2026-12-10 (PR #165, `9da24e74`), instalment 13 merged 2026-12-10 (PR #168, `a0c25d2a`), instalment 14 merged 2026-12-10 (PR #169, `c2968031`), instalment 15 merged 2026-12-10 (PR #170, `99a5afd8`), instalment 16 merged 2026-12-10 (PR #171, `6f3cd28f`), instalment 17 merged 2026-12-10 (PR #172, `2dc3635c`), instalment 18 merged 2026-12-10 (PR #173, `4b8b4d20`), instalment 19 merged 2026-12-10 (PR #174, `0cce8251`), instalment 20 merged 2026-12-10 (PR #175, `b4ec838c`)
 > **Created:** 2026-12-09 | **Evidence base:** measured 2026-12-09 on `main`
 > **Source:** [ARCH-09](ARCH-09-boundary-test-sees-api.md) (the gate that made this measurable),
 > Decision [0038](../../decisions/0038-api-alias-seam-is-accepted-shrinking-debt.md),
@@ -1002,6 +1002,41 @@ no 500.
 **Next instalments — the core-owned three, then the package-owned
 three await the surface decision.** Seam **6**: Csrf (28 files without
 an import), Request (32), Auth (41) take the import path, cheapest
+first, each its own PR. Page, Site, Collection need the surface
+design — Page's four surfaces are the measured shortest path, Site and
+Collection the instance-provisioning question first.
+
+## Progress (2026-12-10, twenty-first instalment — Csrf)
+
+The import path with instalment 19's rule applied at once: the grep
+pass said 28 files / 28 refs, the analyser with the entry removed
+alone said **twenty-seven files with exactly 27 bare `Csrf::`
+sites** — one grep hit was prose, the analyser is the measurement.
+The twenty-seven — cache, csrf-token, collections/{create,delete,
+duplicate}, entries/{bulk-translate,translate,update}, extensions/
+{activate,deactivate,settings,user-state}, login, logout, pages/
+{bulk-translate,create,delete,translate,update}, trash/{delete,
+restore}, update/{apply,check,download,rollback,schedule},
+users/change-password — each gained `use gestalt\Csrf;`. The whole
+update/* family now carries the gate import — every mutation endpoint
+reads as a mutation endpoint. Case-insensitive scan clean;
+bootstrap's own dead `use gestalt\Csrf;` stays (instalment 16's
+precedent).
+
+Red-first, the entry removed alone: pairing stale naming Csrf +
+PHPStan red with exactly those 27 class.notFound. With the imports in
+and the line out: seam **5** — pairing, dead-weight, rule 7,
+static-analysis gate green; suite unchanged **2271 / 6985 / 11**;
+PHPStan clean. Two mutations red before reverting: `Csrf` re-added
+without a baseline line → "Added without a decision: Csrf"; the import
+removed from `update/schedule.php` → 1× class.notFound. Probe:
+index/panel 200, csrf-token.php 200 (the public token endpoint — by
+design, no 500), logout 403 (CSRF on GET), cache/update-schedule/
+extension-activate 401.
+
+**Next instalments — the core-owned two, then the package-owned
+three await the surface decision.** Seam **5**: Request (32 files
+without an import) and Auth (41) take the import path, cheapest
 first, each its own PR. Page, Site, Collection need the surface
 design — Page's four surfaces are the measured shortest path, Site and
 Collection the instance-provisioning question first.

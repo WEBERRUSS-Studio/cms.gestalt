@@ -13,6 +13,7 @@ declare(strict_types=1);
 define('EXTENSION_ACTIVATE_MAX_ATTEMPTS', 10);
 define('EXTENSION_ACTIVATE_WINDOW', 900); // 15 minutes in seconds
 
+use gestalt\Csrf;
 use gestalt\ExtensionManager;
 use gestalt\RateLimiter;
 
