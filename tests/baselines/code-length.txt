@@ -50,15 +50,17 @@ core/router.php::routeFrontend 96
 core/router.php::routePanel 60
 core/security/auth.php::attempt 66
 core/security/auth.php::changePassword 90
-core/security/auth.php::startSession 55
 core/security/headers.php::security 54
 core/security/ratelimiter.php::attempt 53
 core/security/sanitizer.php::sanitizeSvg 53
 core/update/artifact-verifier.php::verify 63
-core/update/updater.php::applyUpdate 228
-core/update/updater.php::createBackup 52
-core/update/updater.php::downloadUpdate 81
-core/update/updater.php::isUserOwnedFile 58
+# 2026-12-09: QUALITY-08 apply-side cut — the three entries follow the bodies
+# to their new home (the stale-entry direction of the ratchet forces the swap;
+# an unnoticed duplicate or a lost entry both go red — split 7's precedent):
+core/update/update-applier.php::applyUpdate 228
+core/update/update-backup.php::createBackup 52
+core/update/update-applier.php::downloadUpdate 81
+core/update/update-applier.php::isUserOwnedFile 58
 core/utils/path-validator.php::validate 91
 modules/content/src/content/content.php::save 59
 # 2026-12-09, QUALITY-08 split 3: same body, new home — the validation rules moved from
@@ -68,8 +70,6 @@ modules/content/src/entries/blueprint-validator.php::acceptAllows 54
 modules/content/src/entries/blueprint.php::formSchema 62
 modules/content/src/entries/blueprint.php::parse 53
 modules/content/src/entries/collection.php::all 51
-modules/content/src/entries/entry.php::deleteAllVariants 51
-modules/content/src/entries/entry.php::getAvailableLocales 56
 modules/content/src/entries/entry.php::sanitizeFields 59
 modules/content/src/entries/entry.php::save 96
 modules/content/src/entries/entry.php::toArray 109

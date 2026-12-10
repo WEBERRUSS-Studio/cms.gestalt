@@ -59,7 +59,10 @@ class Events
      * listener does not abort the entire dispatch chain.
      *
      * @param string $event Event name.
-     * @param array $data Optional data to pass to listeners.
+     * @param mixed $data Optional data to pass to listeners — any type the
+     *     listeners accept; the signature is mixed and the docblock used to
+     *     claim array, which is what the extension dispatches (objects) and
+     *     the page.html filter (strings) actually pass (ARCH-01 finding 5).
      * @return array Array of all listener results.
      */
     public static function dispatch(string $event, mixed $data = null): array

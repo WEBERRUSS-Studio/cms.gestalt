@@ -139,7 +139,9 @@ describe('the block preview toggle is hidden, not removed', () => {
   });
 
   test('the handler and the preview pane are still there to switch back on', () => {
-    expect(appJs).toContain('window.toggleBlockPreview = ');
+    // QUALITY-05 wave 1: off the global namespace — `const NAME = ` +
+    // registerAction, not `window.NAME = `.
+    expect(appJs).toContain('const toggleBlockPreview = ');
     expect(appJs).toContain('block-preview-pane');
   });
 });

@@ -1,6 +1,8 @@
 <?php
 
 declare(strict_types=1);
+use gestalt\HookNames;
+use gestalt\Locale;
 
 /**
  * gestalt - API Entries Update
@@ -27,7 +29,6 @@ $collectionName = Sanitizer::slug($request->post('collection', ''));
 $entryId = validateEntryId($request->post('entryId', $request->post('_slug', '')) ?? '');
 if ($entryId === null) {
     jsonApiError('Invalid entry ID.', 400, ['entryId' => 'The entry ID format is invalid.']);
-    exit;
 }
 $locale = $request->post('locale', null);
 // Read each POST value once to avoid double-fetch and TOCTOU on $_POST mutation
@@ -53,10 +54,8 @@ $status = in_array($postStatus, ['draft', 'published', 'archived'], true) ? $pos
 // Validate locale if provided
 if ($locale !== null && $locale !== '') {
     $locale = Sanitizer::string($locale, 10);
-    $availableLocales = config('locale.available_locales', ['en']);
-    if (!in_array($locale, $availableLocales)) {
+    if (!Locale::isAvailable($locale)) {
         jsonApiError('Invalid locale.', 400, ['locale' => 'The requested locale is not available.']);
-        exit;
     }
 } else {
     $locale = null;
@@ -64,12 +63,10 @@ if ($locale !== null && $locale !== '') {
 
 if ($collectionName === '') {
     jsonApiError('Collection name is required.', 400, ['collection' => 'A collection name is required.']);
-    exit;
 }
 
 if ($entryId === '') {
     jsonApiError('Entry ID is required.', 400, ['entryId' => 'An entry ID is required.']);
-    exit;
 }
 
 // Check resource-based permission (non-admin users can only access allowed collections)
@@ -89,7 +86,6 @@ if (!empty($validationData)) {
     $fieldValidator = new Validator($validationData, $validationRules);
     if ($fieldValidator->fails()) {
         jsonApiError('Validation failed.', 400, $fieldValidator->errors(), normalizeFieldErrors($fieldValidator->errors()));
-        exit;
     }
 }
 
@@ -101,14 +97,12 @@ if ($status !== null) {
 // Rate limit: 60 attempts per 60 seconds
 if (!RateLimiter::attempt('entry-update', 60, 60)) {
     jsonApiError('Too many requests.', 429);
-    exit;
 }
 
 $collection = Collection::findByName($collectionName);
 
 if (!$collection) {
     jsonApiError('Collection not found.', 404);
-    exit;
 }
 
 // Find entry by ID (filename without extension) or slug
@@ -130,7 +124,6 @@ if ($locale !== null) {
 
 if (!$entry) {
     jsonApiError('Entry not found.', 404);
-    exit;
 }
 
 // Build update data — include all provided fields (even empty strings).
@@ -179,7 +172,6 @@ foreach ($_POST as $key => $value) {
         $decoded = json_decode($value, true);
         if (!is_array($decoded)) {
             jsonApiError('Validation failed.', 400);
-            exit;
         }
         $data[$key] = $decoded;
         continue;
@@ -220,7 +212,6 @@ if (!empty($data)) {
         $validationResult = $blueprint->validate($validationData);
         if (!$validationResult['valid']) {
             jsonApiError('Validation failed.', 400, $validationResult['errors'], normalizeFieldErrors($validationResult['fieldErrors'] ?? []));
-            exit;
         }
     }
 }
@@ -261,26 +252,22 @@ if ($slug !== null && trim($slug) !== '' && trim($slug) !== $currentSlug) {
     if (is_array($success)) {
         // Validation error returned before file was touched — no data loss
         jsonApiError('Validation failed.', 422, $success['errors'] ?? [], normalizeFieldErrors($success['errors'] ?? []));
-        exit;
     }
     if (!$success) {
         jsonApiError('Failed to save entry to disk. Check file permissions.', 500);
-        exit;
     }
 } else {
     $result = $entry->save($data, true); // blueprint already validated above
     if (is_array($result)) {
         jsonApiError('Validation failed.', 422, $result['errors'] ?? [], normalizeFieldErrors($result['errors'] ?? []));
-        exit;
     }
     if (!$result) {
         jsonApiError('Failed to save entry to disk. Check file permissions.', 500);
-        exit;
     }
 }
 
 // Dispatch event
-Events::dispatch('entry.updated', $entry);
+Events::dispatch(HookNames::ENTRY_UPDATED, $entry);
 
 // A globals singleton can be read on ANY page via globals(); after a save,
 // flush the whole cache so the frontpage shows the new values without a

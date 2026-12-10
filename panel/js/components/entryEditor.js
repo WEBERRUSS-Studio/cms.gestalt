@@ -551,7 +551,7 @@
 	 * Switch entry locale - reloads the entry in the selected locale.
 	 */
 	async function switchEntryLocale(_collectionName, _entryId, targetLocale) {
-		if (window._isDirty && !window._saveInProgress) {
+		if (store.get("editorDirty") && !store.get("saveInProgress")) {
 			if (!(await showConfirm(i18n.t("confirm.unsaved_changes_locale")))) {
 				return;
 			}
@@ -612,7 +612,7 @@
 		entryId,
 		targetLocale,
 	) {
-		if (window._isDirty && !window._saveInProgress) {
+		if (store.get("editorDirty") && !store.get("saveInProgress")) {
 			if (!(await showConfirm(i18n.t("confirm.unsaved_changes_locale")))) {
 				return;
 			}
@@ -716,7 +716,7 @@
 				_previousLocaleCode = null;
 				// Clear the dirty flag so the locale switch below doesn't prompt
 				// about unsaved changes on a translation that no longer exists.
-				window._isDirty = false;
+				store.set("editorDirty", false, { silent: true });
 				await store.setLocale(defaultLocale);
 			} else {
 				showToast(
@@ -927,8 +927,8 @@
 	}
 
 	// Register data-action handlers (prefixed "tx" to avoid colliding with
-	// same-named global actions in app.js, e.g. window.switchEntryLocale,
-	// which navigates the whole page rather than switching locale in place).
+	// same-named actions in app.js, e.g. its switchEntryLocale, which
+	// navigates the whole page rather than switching locale in place).
 	window.registerAction("txToggleSourcePanel", toggleSourcePanel);
 	window.registerAction("txCopyAllFromSource", copyAllFromSource);
 	window.registerAction("txToggleReferencePanel", toggleReferencePanel);
@@ -938,8 +938,12 @@
 	window.registerAction("txCopyFromDefaultLocale", copyFromDefaultLocale);
 	window.registerAction("txDeleteTranslation", deleteTranslation);
 	window.registerAction("txToggleSplitView", toggleSplitView);
-	// Not in app.js's registeredActions whitelist — register it here instead.
-	window.registerAction("openRevisionHistory", window.openRevisionHistory);
+	// openRevisionHistory is NOT registered here: app.js registers it at its
+	// definition site (QUALITY-05 wave 2 moved the name off the global
+	// namespace — this file's old `window.registerAction("openRevisionHistory",
+	// window.openRevisionHistory)` read the window property back; the comment
+	// that motivated it ("not in app.js's whitelist") was stale — the name is
+	// in the list and the registry is populated either way.
 
 	window.TranslationUX = {
 		renderEntryForm,

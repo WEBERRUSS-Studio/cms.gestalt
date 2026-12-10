@@ -1,0 +1,212 @@
+# JS function-length baseline — the ratchet for the rule AGENTS.md states under
+# "Admin Panel (JavaScript)": "Max 30 lines per function — split otherwise"
+# (AGENTS.md:452; .agents/rules/javascript.md:8 repeats it as "Max. 30 lines per
+# function"). tests/panelFunctionLength.test.js reads the number out of AGENTS.md,
+# so the rule and the gate cannot drift — the same no-drift shape as
+# tests/core/CodeLengthRuleTest.php, which until this row measured PHP only
+# (its ROOTS are core/ and modules/).
+#
+# One line per function already over the limit when the rule was made mechanical
+# on 2026-12-10:  <path>::<name> <measured lines>
+#
+# The measure is the body's brace span — the line of the opening { through the line of
+# the matching }, inclusive; the signature, doc block and comments above it are not
+# counted. Same definition the PHP ratchet states, so the two numbers mean the same
+# thing.
+#
+# Measured on main @ 68f9bf3c: 571 named functions under panel/js, 135 of them over
+# the limit, in 22 of the 24 files. Per file:
+#     1  panel/js/api.js
+#    85  panel/js/app.js
+#     2  panel/js/blockDragDrop.js
+#     7  panel/js/blockEditor.js
+#     5  panel/js/blockMenu.js
+#     2  panel/js/blockPicker.js
+#    13  panel/js/components/entryEditor.js
+#     1  panel/js/csrf.js
+#     1  panel/js/i18n.js
+#     1  panel/js/icons.js
+#     1  panel/js/router.js
+#     1  panel/js/routes/admin.js
+#     3  panel/js/routes/collections.js
+#     1  panel/js/routes/dashboard.js
+#     1  panel/js/routes/extensions.js
+#     1  panel/js/routes/files.js
+#     1  panel/js/routes/globals.js
+#     1  panel/js/routes/pages.js
+#     1  panel/js/routes/site.js
+#     1  panel/js/routes/trash.js
+#     1  panel/js/routes/updates.js
+#     4  panel/js/store.js
+#
+# The four largest are module factories, not methods —
+#   panel/js/blockEditor.js::initBlockEditor 980
+#   panel/js/components/entryEditor.js::EntryEditorModule 960
+#   panel/js/routes/collections.js::register 539
+#   panel/js/routes/files.js::register 269
+# they are the file's whole scope as one body, and they are decomposition work already
+# on the board (QUALITY-05, panel/js/app.js decomposition). They are listed anyway:
+# a ratchet that quietly skips its biggest numbers is a ratchet nobody believes.
+#
+# Enforced by tests/panelFunctionLength.test.js:
+#   - a named function over the limit that is NOT listed here fails the suite;
+#   - a listed function that is gone, has come down to the limit, or whose number no
+#     longer matches also fails, naming the line to fix — this list may only shrink.
+#
+# Listing an entry is a debt record, not an approval. The rule was prose for the
+# whole life of the repository and nothing measured it; work one entry off per
+# change and delete its line in the same commit. app.js alone carries 85 entries
+# (median 17 lines, so the file's average is healthy — the rule is a maximum).
+#
+# Not measured, deliberately, mirroring the PHP ratchet: callbacks passed straight
+# into a call have no name to navigate to, so they are invisible here; site/js (the
+# frontend, not covered by the admin-panel rule) and panel/assets/lucide.min.js
+# (upstream artifact) are outside the scope.
+#
+# A named `class` declaration is not a unit either, and that is a decision rather than
+# an oversight (QUALITY-36): the rule is about functions, a class's members are units
+# in their own right, and the file carries its own ceiling. Measured 2026-12-10: a
+# 31-line class body measures as **nothing**, and @babel/parser finds 4 class
+# declarations in shipped panel/js — none of them named by the scanner, none of them
+# listed here.
+#
+# The operator set is a whitelist (`= += -= *= /= %= **= |= &= ^= <<= >>= ||= &&= ??=`)
+# because a comparison hands no value to a target and therefore names no unit:
+# `a != function () {…}` measured `a@2=3` on main @ 7201105e — body right, name
+# invented (QUALITY-36).
+
+panel/js/api.js::request 126
+panel/js/app.js::addCustomLocale 38
+panel/js/app.js::addField 51
+panel/js/app.js::bulkCreateTranslations 73
+panel/js/app.js::bulkDeleteEntries 38
+panel/js/app.js::bulkDeleteFiles 36
+panel/js/app.js::bulkPublishEntries 38
+panel/js/app.js::bulkUnpublishEntries 33
+panel/js/app.js::changePassword 35
+panel/js/app.js::checkForUpdates 51
+panel/js/app.js::clearFieldError 33
+panel/js/app.js::clearPageCache 31
+panel/js/app.js::confirmFolderRename 31
+panel/js/app.js::confirmRename 33
+panel/js/app.js::createApiToken 36
+panel/js/app.js::deleteFolder 32
+panel/js/app.js::deletePageTranslation 41
+panel/js/app.js::dispatchAction 62
+panel/js/app.js::generateFieldHtml 229
+panel/js/app.js::generateFieldsHtml 33
+panel/js/app.js::generateFieldsHtmlSplit 47
+panel/js/app.js::getFileTypeCategory 31
+panel/js/app.js::handleFileUpload 74
+panel/js/app.js::init 38
+panel/js/app.js::initFileDragAndDrop 79
+panel/js/app.js::initGlobalSearch 79
+panel/js/app.js::initLocaleDragDrop 69
+panel/js/app.js::initLocaleSwitcher 40
+panel/js/app.js::initRoutes 77
+panel/js/app.js::loadGlobalComponents 42
+panel/js/app.js::loadGlobalsCard 52
+panel/js/app.js::loadPreset 55
+panel/js/app.js::markGlobalsFieldErrors 35
+panel/js/app.js::openPageBlueprintEditor 63
+panel/js/app.js::openPageRevisionHistory 59
+panel/js/app.js::openPresetModal 61
+panel/js/app.js::openRevisionHistory 56
+panel/js/app.js::pbSaveBlueprint 36
+panel/js/app.js::previewBlueprintForm 58
+panel/js/app.js::refreshStructureChrome 43
+panel/js/app.js::removeField 41
+panel/js/app.js::renderBlueprintEditor 55
+panel/js/app.js::renderChangePasswordPage 42
+panel/js/app.js::renderCollectionCard 125
+panel/js/app.js::renderCollectionTranslationOverview 147
+panel/js/app.js::renderDashboard 99
+panel/js/app.js::renderFieldConfigPanel 168
+panel/js/app.js::renderFieldList 41
+panel/js/app.js::renderFilePickerBody 72
+panel/js/app.js::renderGlobalsFields 42
+panel/js/app.js::renderLanguagesSettingsTab 99
+panel/js/app.js::renderLightboxContent 42
+panel/js/app.js::renderLocaleDropdown 61
+panel/js/app.js::renderPageEditor 250
+panel/js/app.js::renderPageLocaleTabs 44
+panel/js/app.js::renderPageTranslationOverview 99
+panel/js/app.js::renderSearchResults 32
+panel/js/app.js::renderStructureBlock 56
+panel/js/app.js::renderTokenTable 53
+panel/js/app.js::renderWizardStep3 35
+panel/js/app.js::restoreRevision 31
+panel/js/app.js::saveBlueprint 63
+panel/js/app.js::saveEntry 156
+panel/js/app.js::savePage 92
+panel/js/app.js::selectFileForField 49
+panel/js/app.js::showCollectionSettings 44
+panel/js/app.js::showCreateCollectionModal 78
+panel/js/app.js::showCreateFolderModal 35
+panel/js/app.js::showCreatePageModal 46
+panel/js/app.js::showCreateTokenModal 48
+panel/js/app.js::showCreateUserModal 37
+panel/js/app.js::showEditUserModal 39
+panel/js/app.js::showFieldError 38
+panel/js/app.js::showFieldTypeSelector 50
+panel/js/app.js::showToast 60
+panel/js/app.js::showTokenResultModal 32
+panel/js/app.js::sortEntries 62
+panel/js/app.js::startFolderRename 35
+panel/js/app.js::startRename 36
+panel/js/app.js::switchPageToLocaleWithCreate 52
+panel/js/app.js::updateBulkActionBar 38
+panel/js/app.js::updateField 108
+panel/js/app.js::updateToastLiveRegion 36
+panel/js/app.js::updateWizardUI 97
+panel/js/app.js::validateForm 154
+panel/js/app.js::wizardNext 34
+panel/js/blockDragDrop.js::_initDragDrop 102
+panel/js/blockDragDrop.js::initBlockDragDrop 117
+panel/js/blockEditor.js::_collectFromDom 42
+panel/js/blockEditor.js::_renderBlockCard 31
+panel/js/blockEditor.js::_renderBlockList 52
+panel/js/blockEditor.js::blocksToHtml 77
+panel/js/blockEditor.js::initBlockEditor 980
+panel/js/blockEditor.js::renderBlockEditForm 192
+panel/js/blockEditor.js::safeMarkdown 69
+panel/js/blockMenu.js::_showBubbleMenu 36
+panel/js/blockMenu.js::_showSlashPicker 109
+panel/js/blockMenu.js::initBlockMenu 266
+panel/js/blockMenu.js::pick 43
+panel/js/blockMenu.js::showBlockMenu 38
+panel/js/blockPicker.js::initBlockPicker 155
+panel/js/blockPicker.js::showBlockPickerAt 60
+panel/js/components/entryEditor.js::EntryEditorModule 960
+panel/js/components/entryEditor.js::calculateTranslationProgress 33
+panel/js/components/entryEditor.js::copyAllFromSource 36
+panel/js/components/entryEditor.js::copyFromDefaultLocale 37
+panel/js/components/entryEditor.js::deleteTranslation 45
+panel/js/components/entryEditor.js::generateFieldsHtmlWithSource 45
+panel/js/components/entryEditor.js::initEventDelegation 39
+panel/js/components/entryEditor.js::renderEntryForm 138
+panel/js/components/entryEditor.js::renderEntryLocaleTabs 105
+panel/js/components/entryEditor.js::switchEntryLocale 42
+panel/js/components/entryEditor.js::switchEntryLocaleWithCreate 69
+panel/js/components/entryEditor.js::updateMissingFieldsIndicator 50
+panel/js/components/entryEditor.js::updateTranslationProgress 38
+panel/js/csrf.js::post 37
+panel/js/i18n.js::applyDataI18n 40
+panel/js/icons.js::icon 35
+panel/js/router.js::handleRoute 50
+panel/js/routes/admin.js::register 168
+panel/js/routes/collections.js::register 539
+panel/js/routes/collections.js::renderEntriesTable 42
+panel/js/routes/collections.js::renderTranslationsBadges 37
+panel/js/routes/dashboard.js::register 32
+panel/js/routes/extensions.js::register 157
+panel/js/routes/files.js::register 269
+panel/js/routes/globals.js::register 75
+panel/js/routes/pages.js::register 165
+panel/js/routes/site.js::register 80
+panel/js/routes/trash.js::register 95
+panel/js/routes/updates.js::register 40
+panel/js/store.js::constructor 77
+panel/js/store.js::loadEntry 122
+panel/js/store.js::loadLocales 46
+panel/js/store.js::updateEntry 31

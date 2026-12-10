@@ -4,40 +4,40 @@
 
 <main class="container">
     <nav class="breadcrumb">
-        <a href="<?= $collection->url() ?>"><?= htmlspecialchars($collection->name(), ENT_QUOTES) ?></a>
+        <a href="<?= $collection->url() ?>"><?= e($collection->name()) ?></a>
         <span class="breadcrumb-sep">/</span>
-        <span><?= htmlspecialchars($entry->title(), ENT_QUOTES) ?></span>
+        <span><?= e($entry->title()) ?></span>
     </nav>
 
     <article>
         <header class="entry-header">
             <div class="entry-meta">
                 <?php if ($entry->get('date', '')): ?>
-                    <time datetime="<?= htmlspecialchars($entry->get('date'), ENT_QUOTES) ?>">
+                    <time datetime="<?= e($entry->get('date')) ?>">
                         <?= formatDate($entry->get('date')) ?>
                     </time>
                 <?php endif; ?>
                 <?php if ($entry->get('location', '')): ?>
-                    <span>— <?= htmlspecialchars($entry->get('location'), ENT_QUOTES) ?></span>
+                    <span>— <?= e($entry->get('location')) ?></span>
                 <?php endif; ?>
                 <?php if ($entry->get('startTime', '') && $entry->get('endTime', '')): ?>
-                    <span>· <?= htmlspecialchars($entry->get('startTime'), ENT_QUOTES) ?>–<?= htmlspecialchars($entry->get('endTime'), ENT_QUOTES) ?></span>
+                    <span>· <?= e($entry->get('startTime')) ?>–<?= e($entry->get('endTime')) ?></span>
                 <?php endif; ?>
                 <?php if ($entry->tags()): ?>
                     <?php foreach ($entry->tags() as $tag): ?>
-                        <span class="tag"><?= htmlspecialchars($tag, ENT_QUOTES) ?></span>
+                        <span class="tag"><?= e($tag) ?></span>
                     <?php endforeach; ?>
                 <?php endif; ?>
             </div>
-            <h1><?= htmlspecialchars($entry->title(), ENT_QUOTES) ?></h1>
+            <h1><?= e($entry->title()) ?></h1>
             <?php if ($entry->excerpt()): ?>
-                <p class="subtitle"><?= htmlspecialchars($entry->excerpt(), ENT_QUOTES) ?></p>
+                <p class="subtitle"><?= e($entry->excerpt()) ?></p>
             <?php endif; ?>
         </header>
 
         <?php if ($entry->get('image', '')): ?>
             <div class="entry-featured-image">
-                <img src="<?= url($entry->get('image')) ?>" alt="<?= htmlspecialchars($entry->title(), ENT_QUOTES) ?>">
+                <img src="<?= e(url($entry->get('image'))) ?>" alt="<?= e($entry->title()) ?>">
             </div>
         <?php endif; ?>
 
@@ -54,13 +54,13 @@
                 <?php if ($entry->get('organizer', '')): ?>
                     <div class="entry-fact">
                         <dt><?= __('organizer') ?></dt>
-                        <dd><?= htmlspecialchars($entry->get('organizer'), ENT_QUOTES) ?></dd>
+                        <dd><?= e($entry->get('organizer')) ?></dd>
                     </div>
                 <?php endif; ?>
                 <?php if ($entry->get('price', '') !== ''): ?>
                     <div class="entry-fact">
                         <dt><?= __('admission') ?></dt>
-                        <dd><?= $entry->get('price') == 0 ? __('free-admission') : htmlspecialchars($entry->get('price') . ' €', ENT_QUOTES) ?></dd>
+                        <dd><?= $entry->get('price') == 0 ? __('free-admission') : e($entry->get('price') . ' €') ?></dd>
                     </div>
                 <?php endif; ?>
             </dl>

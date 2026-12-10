@@ -110,22 +110,15 @@ final class CoreBoundaryTest extends TestCase
      * The diff test refuses new violations AND stale entries, so this list is
      * a ratchet, not a parking lot.
      *
-     * The seven below are rule 7 (ARCH-09, decision 0038): direct `api/`
-     * references to package classes measured the day the gate went up. None
-     * can move through the alias seam — these classes were never aliased —
-     * so each disappears when the endpoint next touches the class through a
-     * provider surface. Removing an endpoint's `use` line clears the entry
-     * automatically; nobody has to remember the list.
+     * The seven rule-7 entries (ARCH-09, decision 0038) were paid 2026-12-09,
+     * ARCH-11 instalment 2: `api/search.php` parses through the model surface
+     * (`Search::fromQuery()`/`getTerm()`) and names no package class at all;
+     * the other six names entered the counted alias seam (the ARCH-11
+     * subtask-1 path, reason recorded in tests/baselines/api-alias-seam.txt)
+     * and their direct imports are gone. The synthetic-data test below is
+     * what proves the empty list still bites — a clean tree proves nothing.
      */
-    private const KNOWN_VIOLATIONS = [
-        'api/activity/index.php -> gestalt\ActivityFeed (module:content) outside the alias seam' => ['removedBy' => 'ARCH-11', 'why' => 'direct import measured when rule 7 went up (ARCH-09); PILLAR-07 wave 3 delegation class, never aliased — remove when the endpoint is next touched'],
-        'api/blueprints/update.php -> gestalt\BlueprintFields (module:content) outside the alias seam' => ['removedBy' => 'ARCH-11', 'why' => 'direct import measured when rule 7 went up (ARCH-09); PILLAR-07 wave 3 delegation class, never aliased — remove when the endpoint is next touched'],
-        'api/collections/update.php -> gestalt\CollectionConfig (module:content) outside the alias seam' => ['removedBy' => 'ARCH-11', 'why' => 'direct import measured when rule 7 went up (ARCH-09); PILLAR-07 wave 3 delegation class, never aliased — remove when the endpoint is next touched'],
-        'api/components/index.php -> gestalt\ComponentList (module:content) outside the alias seam' => ['removedBy' => 'ARCH-11', 'why' => 'direct import measured when rule 7 went up (ARCH-09); PILLAR-07 wave 3 delegation class, never aliased — remove when the endpoint is next touched'],
-        'api/entries/index.php -> gestalt\QueryParser (module:content) outside the alias seam' => ['removedBy' => 'ARCH-11', 'why' => 'direct import measured when rule 7 went up (ARCH-09); collection query parsing used straight from the endpoint — remove when the endpoint is next touched'],
-        'api/pages/blueprint.php -> gestalt\PageBlueprint (module:content) outside the alias seam' => ['removedBy' => 'ARCH-11', 'why' => 'direct import measured when rule 7 went up (ARCH-09); PILLAR-07 wave 3 delegation class, never aliased — remove when the endpoint is next touched'],
-        'api/search.php -> gestalt\QueryParser (module:content) outside the alias seam' => ['removedBy' => 'ARCH-11', 'why' => 'direct import measured when rule 7 went up (ARCH-09); collection query parsing used straight from the endpoint — remove when the endpoint is next touched'],
-    ];
+    private const KNOWN_VIOLATIONS = [];
 
     /** `Events::` methods whose first argument is an event/hook name. */
     private const HOOK_CARRYING_METHODS = [

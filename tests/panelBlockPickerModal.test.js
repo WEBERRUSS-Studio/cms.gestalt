@@ -1,17 +1,17 @@
 const fs = require('fs');
 const path = require('path');
 
-const source = fs.readFileSync(
-  path.join(__dirname, '..', 'panel', 'js', 'app.js'),
-  'utf8',
-);
-
 // The picker handler plus the helper functions it builds its DOM with.
+// QUALITY-05 block sub-split: the picker moved to its own module — the net
+// reads blockPicker.js (the whole module is the picker now).
 function blockPickerSource() {
+  const source = fs.readFileSync(
+    path.join(__dirname, '..', 'panel', 'js', 'blockPicker.js'),
+    'utf8',
+  );
   const start = source.indexOf('function _blockSvgIcon(');
-  const end = source.indexOf('window.addBlockAt =', start);
-  if (start < 0 || end < 0) throw new Error('Block picker handlers not found');
-  return source.slice(start, end);
+  if (start < 0) throw new Error('Block picker handlers not found');
+  return source.slice(start);
 }
 
 describe('block picker modal accessibility', () => {
@@ -55,6 +55,6 @@ describe('block picker modal accessibility', () => {
     expect(handlers).toContain(':not([hidden])');
     expect(handlers).toContain('e.shiftKey && document.activeElement === first');
     expect(handlers).toContain('!e.shiftKey && document.activeElement === last');
-    expect(handlers).toContain('window._blockPickerOpener.focus()');
+    expect(handlers).toContain('if (opener?.isConnected) opener.focus();');
   });
 });

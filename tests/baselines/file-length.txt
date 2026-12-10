@@ -36,17 +36,24 @@
 # 2026-12-09 re-measured on this branch's tree: PR #91 (QUALITY-08 splits 1+2)
 # paid the manager down by moving the backup ops and the state-file IO out of it,
 # and the ratchet is what noticed - the number tracks reality, it is not a wish.
-core/extensions/extension-manager.php 1156
-core/extensions/extension.php 701
+core/extensions/extension-manager.php 972
+core/extensions/extension.php 696
 # 2026-12-09 +22 lines: ARCH-07 let a module manifest declare its own hook names,
 # which means ONE shared validateHooksField() now serves both manifest kinds instead
 # of the extension-only copy - the growth is the deduplication, recorded here so the
 # ratchet keeps refusing any further addition.
-core/extensions/manifest-validator.php 640
+core/extensions/manifest-validator.php 648
 core/files/file-service.php 689
-core/helpers.php 754
-core/security/auth.php 1288
-core/update/updater.php 1158
+# 2026-12-09 +53 lines: QUALITY-25 put the block-format writer here, next to the
+# parseBlockFields() that already unified the read side. The growth is the shared
+# rule, not new behaviour: Entry's encoder and Content's inline implode were both
+# deleted from their classes in the same change.
+core/helpers.php 811
+core/security/auth.php 1261
+# 2026-12-09: QUALITY-08 apply-side cut — the apply side (applyUpdate,
+# downloadUpdate + helpers) moved to update-applier.php (574 lines, under the
+# ceiling, not listed); updater.php 896 -> 427, under the ceiling — the line
+# goes with the debt it recorded.
 extensions/password/lib/gate.php 948
 # 2026-12-09 +3 lines: ARCH-03 armed the bundled field types at Blueprint
 # 2026-12-09, QUALITY-08 split 3: 1 324 -> 891. The validation seam (447 lines of field
@@ -66,14 +73,48 @@ modules/content/src/entries/blueprint.php 891
 # and delete this line in the change that pays it off.
 modules/content/src/pages/page.php 627
 modules/content/src/entries/collection.php 830
-modules/content/src/entries/entry.php 1239
+# 2026-12-09 -23 lines: QUALITY-25 — the entry file's own field encoder and the
+# inline loop in renderFields() are now the shared renderBlockFields() in
+# core/helpers.php. Still over the ceiling: entry.php stays a QUALITY-08 candidate.
+# 2026-12-09 -77 lines: QUALITY-08 split 4 — the filename grammar (parse,
+# availableLocales scan, locale-filename builders, variant pattern) moved to
+# entry-filename.php; the six inline copies became delegations. Still over the
+# ceiling: the locale LIFECYCLE (cloneToLocale/loadDefaultLocaleFields) mutates
+# instance state and stays, recorded on the row — next cuts are named there.
+# 2026-12-09 -86 lines: QUALITY-08 split 8 — the STATELESS half of the lifecycle
+# moved: the fallback flow to entry-locale-fallback.php (extractFields deleted
+# as a character-identical copy of parseBlockFields — the phpstan baseline's
+# count-2 entry forced the discovery), the deletion mechanics to
+# entry-file-remover.php. The instance-state halves stay, recorded on the row.
+modules/content/src/entries/entry.php 1053
 modules/content/src/entries/search.php 607
 panel/css/admin.css 10473
 # 2026-12-09 +31 lines: QUALITY-23's expected-401 policy is one flag, one method and one
 # early return in the 401 branch — the whole fix, no other file. The number follows the
 # measurement; api.js stays a QUALITY-05/QUALITY-08 split candidate.
 panel/js/api.js 768
-panel/js/app.js 11155
-panel/js/components/entryEditor.js 964
-panel/js/store.js 1296
+# 2026-12-09 +8 lines: QUALITY-05 wave 1 — QUALITY-18 subtask 4's two app.js
+# patterns (the back-button delegation comment; the globals-form's dead inline
+# onsubmit replaced by the submit-listener pattern). The 99-name migration is
+# line-neutral: 99 registerAction lines in, 99 list entries out.
+# 2026-12-09 -12 lines: QUALITY-05 wave 2 — the last 22 names off the global
+# namespace; the auto-register loop + list go with them (the registry is
+# populated by registerAction at the definition sites alone).
+# 2026-12-09 -1366 lines: QUALITY-05 wave 3 — the block editor subsystem
+# moved to blockEditor.js (the row's DoD: app.js below 10 000). The state map
+# and core helpers are shared with the zones that stayed — the module exports
+# them, app.js aliases them at init.
+panel/js/app.js 9793
+# 2026-12-09: QUALITY-05 wave 3 + block sub-split — the block editor core
+# (state, model, rendering, the block actions). Over the ceiling by design —
+# the sub-split moved the picker (169), the popovers (284) and the drag &
+# drop (131) to their own modules, each under the ceiling and unlisted; the
+# core shrank 1 487 -> 1 030. The remaining mass is the block model +
+# rendering + the edit form — the named follow-up.
+panel/js/blockEditor.js 1030
+# 2026-12-09 +4 lines: QUALITY-05 wave 2 — the stale openRevisionHistory
+# registration comment (the name IS in app.js's list; app.js registers it at
+# its definition site now that it is off the global namespace).
+panel/js/components/entryEditor.js 968
+panel/js/store.js 1334
 style.css 4189

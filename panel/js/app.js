@@ -197,10 +197,11 @@
 	});
 
 	// ── Dirty State Tracking ─────────────────────────────────
-
-	window._isDirty = false;
+	// The state lives in the store (QUALITY-18 slice 1): `editorDirty` and
+	// `saveInProgress`. Writes are silent — no view subscribes to them, and
+	// checkDirty() fires from every input event. The guards below read them
+	// with `store.get`.
 	let _formDataSnapshot = null;
-	window._saveInProgress = false;
 
 	function captureFormSnapshot() {
 		const formEl = document.querySelector(
@@ -216,7 +217,7 @@
 			data[inp.id || inp.name] = inp.value;
 		});
 		_formDataSnapshot = JSON.stringify(data);
-		window._isDirty = false;
+		store.set("editorDirty", false, { silent: true });
 	}
 
 	function checkDirty() {
@@ -224,7 +225,7 @@
 			"#entry-form, .editor-fields, .entry-form",
 		);
 		if (!formEl || _formDataSnapshot === null) {
-			window._isDirty = false;
+			store.set("editorDirty", false, { silent: true });
 			return;
 		}
 		const inputs = formEl.querySelectorAll("input, textarea, select");
@@ -232,16 +233,16 @@
 		inputs.forEach((inp) => {
 			data[inp.id || inp.name] = inp.value;
 		});
-		window._isDirty = JSON.stringify(data) !== _formDataSnapshot;
+		store.set("editorDirty", JSON.stringify(data) !== _formDataSnapshot, { silent: true });
 	}
 
 	function markClean() {
 		captureFormSnapshot();
-		window._isDirty = false;
+		store.set("editorDirty", false, { silent: true });
 	}
 
 	function setSaveInProgress(inProgress) {
-		window._saveInProgress = inProgress;
+		store.set("saveInProgress", inProgress, { silent: true });
 		const saveBtn = document.getElementById("save-entry-btn");
 		if (saveBtn) {
 			saveBtn.classList.toggle("loading", inProgress);
@@ -252,7 +253,7 @@
 
 	// Warn before navigating away with unsaved changes
 	window.addEventListener("beforeunload", (e) => {
-		if (window._isDirty && !window._saveInProgress) {
+		if (store.get("editorDirty") && !store.get("saveInProgress")) {
 			e.preventDefault();
 			e.returnValue = "";
 		}
@@ -447,7 +448,7 @@
 	// size keeps the activity list from dominating the quick-action cards above.
 	const DASHBOARD_ACTIVITY_LIMIT = 12;
 
-	window.loadDashboardPage = async (page) => {
+	const loadDashboardPage = async (page) => {
 		showLoading();
 		try {
 			const res = await api.getActivityLog(page, DASHBOARD_ACTIVITY_LIMIT);
@@ -458,6 +459,7 @@
 			hideLoading();
 		}
 	};
+	registerAction("loadDashboardPage", loadDashboardPage);
 
 	function getActivityIcon(type) {
 		switch (type) {
@@ -683,6 +685,34 @@
 		setBreadcrumbs: (crumbs) => window.setBreadcrumbs(crumbs),
 	});
 
+	// ── Block editor module (QUALITY-05 wave 3) ─────────────────────────
+	// The subsystem moved to panel/js/blockEditor.js. The state map and the
+	// core helpers are shared with the zones that stayed (page editor, live
+	// preview, autosave, validation, revision history) — these aliases are
+	// assigned at init from the module's return; the call sites below keep
+	// their bare names (same object reference, same semantics).
+	let _blockEditors;
+	let _makeBlockState;
+	let _renderBlockList;
+	let _collectFromDom;
+	let _syncBlocks;
+	let initAllEntryBlockFields;
+	let genBlockId;
+	let safeMarkdown;
+	let blocksToMarkdown;
+	let blocksToHtml;
+
+	const blockEditorCtx = () => ({
+		store,
+		i18n,
+		icon,
+		escapeHtml,
+		showConfirm,
+		scheduleAutosave: _scheduleAutosave,
+		schedulePreviewUpdate: _schedulePreviewUpdate,
+		openFilePickerModal,
+	});
+
 	const collectionsRouteCtx = () => ({
 		store,
 		i18n,
@@ -886,7 +916,7 @@
 	}
 
 	// Registry dispatch spreads params: {file} arrives as the plain string.
-	window.showFileUsage = async (file) => {
+	const showFileUsage = async (file) => {
 		if (!file || typeof file !== "string") return;
 		const res = await api.get(api.path(`/api/files/usage.php?file=${encodeURIComponent(file)}`));
 		const usages = (res && res.usages) || [];
@@ -913,13 +943,14 @@
 		);
 		wireEscClose();
 	};
+	registerAction("showFileUsage", showFileUsage);
 
 	// The /trash route moved verbatim to panel/js/routes/trash.js (QUALITY-02
 	// route wave); its dependency closure is injected via trashRouteCtx() above,
 	// and initRoutes() awaits the module's import(). The window.* trash actions
 	// below stay in app.js — they are data-action handlers, not the route.
 
-	window.restoreTrashItem = async (collection, slug) => {
+	const restoreTrashItem = async (collection, slug) => {
 		if (
 			!(await showConfirm(i18n.t("confirm.restore_entry").replace("{slug}", slug)))
 		)
@@ -939,8 +970,9 @@
 			store.set("loading", false);
 		}
 	};
+	registerAction("restoreTrashItem", restoreTrashItem);
 
-	window.deleteTrashItem = async (collection, slug) => {
+	const deleteTrashItem = async (collection, slug) => {
 		if (
 			!(await showConfirm(`Permanently delete "${slug}"? This cannot be undone.`))
 		)
@@ -960,8 +992,9 @@
 			store.set("loading", false);
 		}
 	};
+	registerAction("deleteTrashItem", deleteTrashItem);
 
-	window.emptyTrashAll = async () => {
+	const emptyTrashAll = async () => {
 		if (!(await showConfirm(i18n.t("confirm.empty_trash")))) return;
 		store.set("loading", true);
 		try {
@@ -983,6 +1016,7 @@
 			store.set("loading", false);
 		}
 	};
+	registerAction("emptyTrashAll", emptyTrashAll);
 
 	// The /site route moved verbatim to panel/js/routes/site.js (QUALITY-02
 	// route wave); its dependency closure is injected via siteRouteCtx() above,
@@ -1199,7 +1233,7 @@
 			}
 			const entryId = entry.id || entry.slug || "globals";
 			slot.innerHTML = `
-				<form class="globals-form" onsubmit="return false">
+				<form class="globals-form">
 					${renderGlobalsFields(formSchema, entry)}
 					${
 						editable
@@ -1212,6 +1246,12 @@
 							: `<p class="globals-readonly-note">${escapeHtml(i18n.t("globals.readonly"))}</p>`
 					}
 				</form>`;
+			// Replaces the dead inline onsubmit="return false" (CSP blocks
+			// inline handlers — measured: script-src carries no unsafe-inline,
+			// so the attribute never ran), the same pattern the entry form and
+			// the password form use. QUALITY-18 subtask 4.
+			slot.querySelector(".globals-form")
+				?.addEventListener("submit", (e) => e.preventDefault());
 			if (!editable) {
 				slot.querySelectorAll("input, select, textarea").forEach((el) => {
 					el.disabled = true;
@@ -1516,7 +1556,7 @@
 		).element;
 	}
 
-	window.switchSettingsTab = (tabName, el) => {
+	const switchSettingsTab = (tabName, el) => {
 		// Card layout: "switching a tab" expands (or collapses) its card.
 		const card =
 			el?.closest(".extension-card") ||
@@ -1533,10 +1573,11 @@
 			}
 		}
 	};
+	registerAction("switchSettingsTab", switchSettingsTab);
 
 	// E13: Seiten-Cache leeren. Nur bei cache.clear, mit Bestaetigung und
 	// Erfolgs-/Fehlermeldung (inline + Toast).
-	window.clearPageCache = async () => {
+	const clearPageCache = async () => {
 		if (!store.can("cache.clear")) return;
 		const ok = await showConfirm(i18n.t("cache.confirm"), i18n.t("cache.confirm_title"));
 		if (!ok) return;
@@ -1567,726 +1608,9 @@
 			showToast(err?.message || i18n.t("cache.clear_failed"), "error");
 		}
 	};
+	registerAction("clearPageCache", clearPageCache);
 
 	// ── Page Editor ──────────────────────────────────────────
-
-	// ── Block Editor ─────────────────────────────────────────────
-
-	const BLOCK_TYPES = [
-		{
-			type: "text",
-			label: "block.text",
-			icon: "pilcrow",
-			desc: "block.text_desc",
-		},
-		{
-			type: "heading",
-			label: "block.heading",
-			icon: "heading-2", // the picker offers H2–H4; the H1 glyph promised more
-			desc: "block.heading_desc",
-		},
-		{
-			type: "image",
-			label: "block.image",
-			icon: "image",
-			desc: "block.image_desc",
-		},
-		{
-			type: "quote",
-			label: "block.quote",
-			icon: "quote",
-			desc: "block.quote_desc",
-		},
-		{
-			type: "divider",
-			label: "block.divider",
-			icon: "minus",
-			desc: "block.divider_desc",
-		},
-		{
-			type: "code",
-			label: "block.code",
-			icon: "code",
-			desc: "block.code_desc",
-		},
-		{
-			type: "callout",
-			label: "block.callout",
-			icon: "info",
-			desc: "block.callout_desc",
-		},
-		{
-			type: "video",
-			label: "block.video",
-			icon: "play-circle",
-			desc: "block.video_desc",
-		},
-	];
-
-	// Unified editor state keyed by editorKey.
-	// Page editor uses '__page__'; entry fields use the field name.
-	// Shape: { blocks, containerId, syncInputId }
-	const _blockEditors = {};
-
-	// With native CSS field-sizing support, textareas grow on their own and
-	// the JS autoGrow fallback must stay inert — an inline height would
-	// permanently override the CSS behavior.
-	const SUPPORTS_FIELD_SIZING =
-		typeof CSS !== "undefined" && CSS.supports("field-sizing", "content");
-
-	function _makeBlockState(containerId, syncInputId = null) {
-		// containerEl/syncInputEl are set for entry-style fields: the page
-		// translation source panel duplicates the whole form (same IDs), so
-		// getElementById would hit the source panel's copy instead of the
-		// editable one. Element refs are re-established on every init.
-		return {
-			blocks: [],
-			containerId,
-			syncInputId,
-			containerEl: null,
-			syncInputEl: null,
-		};
-	}
-
-	function _blockContainerOf(state) {
-		if (state.containerEl?.isConnected) return state.containerEl;
-		return document.getElementById(state.containerId);
-	}
-
-	function _syncBlocks(state) {
-		const el = state.syncInputEl?.isConnected
-			? state.syncInputEl
-			: state.syncInputId
-				? document.getElementById(state.syncInputId)
-				: null;
-		if (el) el.value = JSON.stringify(state.blocks);
-	}
-
-	function _collectFromDom(state) {
-		state.blocks.forEach((block) => {
-			const id = block.id;
-			if (block.type === "text") {
-				const ta = document.getElementById(`block-content-${id}`);
-				if (ta) block.content = ta.value;
-			} else if (block.type === "heading") {
-				const lvl = document.getElementById(`block-level-${id}`);
-				const txt = document.getElementById(`block-text-${id}`);
-				if (lvl) block.level = parseInt(lvl.value, 10);
-				if (txt) block.text = txt.value;
-			} else if (block.type === "image") {
-				const src = document.getElementById(`block-src-${id}`);
-				const alt = document.getElementById(`block-alt-${id}`);
-				const cap = document.getElementById(`block-caption-${id}`);
-				if (src) block.src = src.value;
-				if (alt) block.alt = alt.value;
-				if (cap) block.caption = cap.value;
-			} else if (block.type === "quote") {
-				const txt = document.getElementById(`block-text-${id}`);
-				const cite = document.getElementById(`block-cite-${id}`);
-				if (txt) block.text = txt.value;
-				if (cite) block.cite = cite.value;
-			} else if (block.type === "code") {
-				const lang = document.getElementById(`block-lang-${id}`);
-				const code = document.getElementById(`block-content-${id}`);
-				if (lang) block.language = lang.value;
-				if (code) block.content = code.value;
-			} else if (block.type === "callout") {
-				const container = document.getElementById(`block-callout-${id}`);
-				const text = document.getElementById(`block-text-${id}`);
-				if (container?.dataset.variant) block.variant = container.dataset.variant;
-				if (text) block.text = text.value;
-			} else if (block.type === "video") {
-				const url = document.getElementById(`block-url-${id}`);
-				const cap = document.getElementById(`block-caption-${id}`);
-				if (url) block.url = url.value;
-				if (cap) block.caption = cap.value;
-			}
-		});
-		_syncBlocks(state);
-	}
-
-	function _renderBlockCard(editorKey, _state, block, index) {
-		const typeInfo = BLOCK_TYPES.find((t) => t.type === block.type) || {
-			label: block.type,
-			icon: "square",
-			desc: "",
-		};
-		const k = escapeHtml(editorKey);
-		const id = escapeHtml(block.id);
-		return `
-            <div class="block-wrapper" data-block-id="${id}" data-editor-key="${k}">
-                <button type="button" class="block-between-add" data-action="showBlockPickerAt" data-params='{"key":"${k}","insertIndex":${index}}' title="${escapeHtml(i18n.t("block.add_block_btn"))}" aria-label="${escapeHtml(i18n.t("block.add_after"))}">
-                    <span class="block-between-line"></span>
-                    <span class="block-between-plus">${icon("plus", 14)}</span>
-                    <span class="block-between-line"></span>
-                </button>
-                <div class="block-card block-inline" data-block-id="${id}" data-editor-key="${k}" id="block-card-${id}">
-                    <div class="block-card-gutter">
-                        <span class="block-drag-handle" title="${escapeHtml(i18n.t("block.drag_sort"))}" aria-hidden="true">${icon("grip-vertical", 14)}</span>
-                    </div>
-                    <div class="block-card-inner">
-                        <div class="block-card-body block-inline-body">
-                            ${renderBlockEditForm(block, editorKey)}
-                        </div>
-                    </div>
-                    <div class="block-inline-actions">
-                        <span class="block-type-chip block-type-${block.type}" title="${escapeHtml(i18n.t(typeInfo.label))}">${icon(typeInfo.icon, 13)}<span class="sr-only">${escapeHtml(i18n.t(typeInfo.label))}</span></span>
-                        <button type="button" class="block-kebab-btn" data-action="showBlockMenu" data-params='{"key":"${k}","id":"${id}"}' title="${escapeHtml(i18n.t("block.options"))}" aria-haspopup="menu" aria-label="${escapeHtml(i18n.t("block.options"))}">${icon("more-horizontal", 16)}</button>
-                    </div>
-                </div>
-            </div>`;
-	}
-
-	function _renderBlockList(editorKey, state) {
-		const container = _blockContainerOf(state);
-		if (!container) return;
-		if (state.blocks.length === 0) {
-			// Built with DOM methods (no innerHTML): this branch renders user-facing
-			// copy and must stay free of HTML-string assembly. The icon is a
-			// trusted static SVG from icons.js, imported via DOMParser.
-			const btn = document.createElement("button");
-			btn.type = "button";
-			btn.className = "block-empty-state";
-			btn.dataset.action = "showBlockPickerAt";
-			btn.dataset.params = JSON.stringify({ key: editorKey, insertIndex: 0 });
-			const iconHtml = icon("layout-grid", 40);
-			if (iconHtml) {
-				const parsed = new DOMParser().parseFromString(iconHtml, "image/svg+xml");
-				const svg = parsed.documentElement;
-				if (svg && svg.tagName.toLowerCase() === "svg") {
-					btn.appendChild(document.importNode(svg, true));
-				}
-			}
-			const emptyP = document.createElement("p");
-			emptyP.textContent = i18n.t("block.empty_state");
-			btn.appendChild(emptyP);
-			container.replaceChildren(btn);
-			_initDragDrop(editorKey);
-			_initBlockInputListeners(editorKey);
-			return;
-		}
-		container.innerHTML = state.blocks
-			.map((b, i) => _renderBlockCard(editorKey, state, b, i))
-			.join("");
-		// Final "add block" button after the last block
-		container.insertAdjacentHTML(
-			"beforeend",
-			`
-            <button type="button" class="block-add-bottom" data-action="showBlockPickerAt" data-params='{"key":"${escapeHtml(editorKey)}","insertIndex":${state.blocks.length}}'>
-                ${icon("plus", 14)} ${escapeHtml(i18n.t("block.add_block"))}
-            </button>`,
-		);
-		_initDragDrop(editorKey);
-		_initBlockInputListeners(editorKey);
-		_schedulePreviewUpdate(editorKey);
-		if (!SUPPORTS_FIELD_SIZING) {
-			container.querySelectorAll("textarea").forEach((ta) => {
-				// scrollHeight is 0 while the container is hidden (e.g. inactive
-				// locale tab) — sizing then would collapse the textarea.
-				if (!ta.scrollHeight) return;
-				ta.style.height = "auto";
-				ta.style.height = ta.scrollHeight + "px";
-			});
-		}
-	}
-
-	function _initBlockInputListeners(editorKey) {
-		const state = _blockEditors[editorKey];
-		if (!state) return;
-		const container = _blockContainerOf(state);
-		if (!container || container._blockListenersAttached) return;
-		container._blockListenersAttached = true;
-		// Delegated replacement for the former inline oninput="" handlers —
-		// the CSP (script-src without 'unsafe-inline') silently blocks those.
-		const handler = (e) => {
-			const t = e.target;
-			if (e.type === "input" && t instanceof HTMLTextAreaElement) {
-				autoGrow(t);
-				if (t.dataset.blockId) {
-					handleSlashCommand(t.dataset.editorKey || editorKey, t.dataset.blockId, e);
-				}
-			}
-			_schedulePreviewUpdate(editorKey);
-			_scheduleAutosave(editorKey);
-		};
-		container.addEventListener("input", handler);
-		container.addEventListener("change", handler);
-	}
-
-	window.initEntryBlockField = (fieldName, rawJson, rootEl = null) => {
-		let blocks = [];
-		try {
-			if (rawJson) blocks = JSON.parse(rawJson);
-		} catch {
-			blocks = [];
-		}
-		const root =
-			rootEl ||
-			document.querySelector(
-				`#entry-form .entry-block-editor[data-field="${CSS.escape(fieldName)}"]`,
-			) ||
-			document.querySelector(
-				`.entry-block-editor[data-field="${CSS.escape(fieldName)}"]`,
-			);
-		const state = _makeBlockState(
-			"entry-block-list-" + fieldName,
-			"entry-blocks-json-" + fieldName,
-		);
-		if (root) {
-			state.containerEl = root.querySelector(".block-list");
-			state.syncInputEl = root.querySelector('input[type="hidden"]');
-		}
-		state.blocks = blocks;
-		_blockEditors[fieldName] = state;
-		_renderBlockList(fieldName, state);
-		_syncBlocks(state);
-	};
-
-	function initAllEntryBlockFields() {
-		// Scope to the editable form: the page translation source panel renders
-		// a second copy of every field with identical IDs — it must stay inert.
-		const scope = document.getElementById("entry-form") || document;
-		scope.querySelectorAll(".entry-block-editor[data-field]").forEach((el) => {
-			const fieldName = el.dataset.field;
-			const input = el.querySelector('input[type="hidden"]');
-			initEntryBlockField(fieldName, input?.value || "", el);
-		});
-	}
-
-	function genBlockId() {
-		return "b" + Math.random().toString(36).slice(2, 9);
-	}
-
-	function makeBlock(type) {
-		const base = { id: genBlockId(), type };
-		if (type === "text") return { ...base, content: "" };
-		if (type === "heading") return { ...base, level: 2, text: "" };
-		if (type === "image") return { ...base, src: "", alt: "", caption: "" };
-		if (type === "quote") return { ...base, text: "", cite: "" };
-		if (type === "divider") return { ...base };
-		if (type === "code") return { ...base, language: "", content: "" };
-		if (type === "callout") return { ...base, variant: "info", text: "" };
-		if (type === "video") return { ...base, url: "", caption: "" };
-		return { ...base, content: "" };
-	}
-
-	/**
-	 * Decode the entities escapeHtml added (mirrors htmlspecialchars_decode
-	 * in Str::markdown's link/image callbacks).
-	 */
-	function decodeHtmlEntities(str) {
-		return String(str ?? "")
-			.replace(/&amp;/g, "&")
-			.replace(/&lt;/g, "<")
-			.replace(/&gt;/g, ">")
-			.replace(/&quot;/g, '"')
-			.replace(/&#39;/g, "'");
-	}
-
-	/**
-	 * Validate a URL for href/src use. Scheme-bearing URLs are only allowed
-	 * for http/https/mailto (the same policy Str::markdown applies to its
-	 * links and images, plus the video/image blocks which used a bare
-	 * escapeHtml — a `javascript:` URL would have passed through).
-	 * Protocol-relative and relative paths carry no scheme and are allowed.
-	 * @param {string} url
-	 * @returns {string} the URL if safe, else ""
-	 */
-	function safeUrl(url) {
-		const u = String(url ?? "").trim();
-		if (!u) return "";
-		// Decide the scheme on the control-char-stripped form: URL parsers
-		// delete tab/newline before parsing, so "java\tscript:" would
-		// otherwise slip through (same C16 reasoning as Str::markdown).
-		const norm = u.replace(/[\x00-\x1F\x7F]/g, "");
-		const scheme = norm.match(/^([a-z][a-z0-9+.-]*):/i);
-		if (scheme) {
-			const s = scheme[1].toLowerCase();
-			if (s === "http" || s === "https" || s === "mailto") return u;
-			return "";
-		}
-		return u;
-	}
-
-	/**
-	 * Render the Markdown subset the site renderer supports (Str::markdown)
-	 * — headings, hr, paragraphs, unordered lists, bold/italic/strike/code,
-	 * images and links — with raw HTML always escaped. The panel preview
-	 * must show the same safe story as the live site, not raw markup.
-	 * @param {string} text
-	 * @returns {string} HTML
-	 */
-	function safeMarkdown(text) {
-		const t = escapeHtml(String(text ?? ""));
-		const lines = t.split(/\r?\n/);
-		const out = [];
-		let para = [];
-		let list = [];
-		const flushPara = () => {
-			if (para.length) out.push(`<p>${para.join(" ")}</p>`);
-			para = [];
-		};
-		const flushList = () => {
-			if (list.length) out.push(`<ul>${list.join("")}</ul>`);
-			list = [];
-		};
-		const inline = (s) => {
-			s = s.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
-			s = s.replace(/__(.+?)__/g, "<strong>$1</strong>");
-			s = s.replace(/\*(.+?)\*/g, "<em>$1</em>");
-			s = s.replace(/_(.+?)_/g, "<em>$1</em>");
-			s = s.replace(/~~(.+?)~~/g, "<del>$1</del>");
-			s = s.replace(/`(.+?)`/g, "<code>$1</code>");
-			// Images before links so ![alt](src) is not parsed as a link
-			s = s.replace(/!\[(.+?)\]\((.+?)\)/g, (_m, alt, src) => {
-				const raw = decodeHtmlEntities(src);
-				const safe = safeUrl(raw);
-				if (!safe) return escapeHtml(decodeHtmlEntities(alt));
-				return `<img src="${escapeHtml(safe)}" alt="${escapeHtml(decodeHtmlEntities(alt))}">`;
-			});
-			s = s.replace(/\[(.+?)\]\((.+?)\)/g, (_m, label, href) => {
-				const raw = decodeHtmlEntities(href);
-				const safe = safeUrl(raw);
-				if (!safe) return escapeHtml(decodeHtmlEntities(label));
-				return `<a href="${escapeHtml(safe)}">${escapeHtml(decodeHtmlEntities(label))}</a>`;
-			});
-			return s;
-		};
-		for (const rawLine of lines) {
-			const line = rawLine.trim();
-			if (line === "") {
-				flushPara();
-				flushList();
-				continue;
-			}
-			const heading = line.match(/^(#{1,6})\s+(.*)$/);
-			if (heading) {
-				flushPara();
-				flushList();
-				out.push(`<h${heading[1].length}>${inline(heading[2])}</h${heading[1].length}>`);
-				continue;
-			}
-			if (/^(---|\*\*\*|___)$/.test(line)) {
-				flushPara();
-				flushList();
-				out.push("<hr>");
-				continue;
-			}
-			const item = line.match(/^-\s+(.*)$/);
-			if (item) {
-				flushPara();
-				list.push(`<li>${inline(item[1])}</li>`);
-				continue;
-			}
-			flushList();
-			para.push(inline(line));
-		}
-		flushPara();
-		flushList();
-		return out.join("\n");
-	}
-
-	function blocksToMarkdown(blocks) {
-		return blocks
-			.map((b) => {
-				if (b.type === "text") return b.content || "";
-				if (b.type === "heading")
-					return "#".repeat(b.level || 2) + " " + (b.text || "");
-				if (b.type === "image") {
-					const md = b.src ? `![${b.alt || ""}](${b.src})` : "";
-					return b.caption ? md + "\n*" + b.caption + "*" : md;
-				}
-				if (b.type === "quote") {
-					const lines = (b.text || "")
-						.split("\n")
-						.map((l) => "> " + l)
-						.join("\n");
-					return b.cite ? lines + "\n>\n> — " + b.cite : lines;
-				}
-				if (b.type === "divider") return "---";
-				if (b.type === "code")
-					return "```" + (b.language || "") + "\n" + (b.content || "") + "\n```";
-				if (b.type === "callout")
-					return (
-						"> **" + (b.variant || "Info").toUpperCase() + "**: " + (b.text || "")
-					);
-				if (b.type === "video") return b.url ? `[Video](${b.url})` : "";
-				return b.content || "";
-			})
-			.filter(Boolean)
-			.join("\n\n");
-	}
-
-	function blocksToHtml(blocks) {
-		const parse = (t) => safeMarkdown(t);
-		const CALLOUT_ICONS = { info: "ℹ", warning: "⚠", tip: "💡" };
-		return blocks
-			.map((b) => {
-				if (b.type === "text") {
-					return `<div class="block-text">${parse(b.content || "")}</div>`;
-				}
-				if (b.type === "heading") {
-					const lvl = Math.max(2, Math.min(6, b.level || 2));
-					return `<h${lvl}>${escapeHtml(b.text || "")}</h${lvl}>`;
-				}
-				if (b.type === "image") {
-					const safeSrc = safeUrl(b.src);
-					if (!safeSrc) return "";
-					const fig = `<img src="${escapeHtml(safeSrc)}" alt="${escapeHtml(b.alt || "")}">`;
-					const cap = b.caption
-						? `<figcaption>${escapeHtml(b.caption)}</figcaption>`
-						: "";
-					return `<figure class="block-image">${fig}${cap}</figure>`;
-				}
-				if (b.type === "quote") {
-					const cite = b.cite ? `<cite>— ${escapeHtml(b.cite)}</cite>` : "";
-					return `<blockquote class="block-quote"><p>${escapeHtml(b.text || "")}</p>${cite}</blockquote>`;
-				}
-				if (b.type === "divider") {
-					return '<hr class="block-divider">';
-				}
-				if (b.type === "code") {
-					const lang = escapeHtml(b.language || "");
-					const cls = lang ? ` class="language-${lang}"` : "";
-					const langCap = lang
-						? `<figcaption class="block-code-lang">${lang}</figcaption>`
-						: "";
-					return `<figure class="block-code">${langCap}<pre><code${cls}>${escapeHtml(b.content || "")}</code></pre></figure>`;
-				}
-				if (b.type === "callout") {
-					const v = escapeHtml(b.variant || "info");
-					const ico = CALLOUT_ICONS[b.variant] || "ℹ";
-					return `<div class="block-callout block-callout--${v}">
-                    <span class="block-callout-icon">${ico}</span>
-                    <div class="block-callout-text">${parse(b.text || "")}</div>
-                </div>`;
-				}
-				if (b.type === "video") {
-					const safeVideoUrl = safeUrl(b.url);
-					if (!safeVideoUrl) return "";
-					const ytM = safeVideoUrl.match(
-						/(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/,
-					);
-					const vimeoM = safeVideoUrl.match(/vimeo\.com\/(\d+)/);
-					const cap = b.caption
-						? `<figcaption>${escapeHtml(b.caption)}</figcaption>`
-						: "";
-					// No iframes in the editor preview: the panel CSP has no frame-src
-					// (default-src 'self'), so embeds render as blank boxes. Show a
-					// placeholder instead — the real embed happens on the live site.
-					const providerBox = (provider, vid) => `
-                    <figure class="block-video"><div class="block-video-wrapper block-video-placeholder">
-                        <span class="block-video-play">▶</span>
-                        <span class="block-video-provider">${provider}</span>
-                        <span class="block-video-vid">${escapeHtml(vid)}</span>
-                        <span class="block-video-hint">${escapeHtml(i18n.t("block.video_embed_hint"))}</span>
-                    </div>${cap}</figure>`;
-					if (ytM) {
-						return providerBox("YouTube", ytM[1]);
-					}
-					if (vimeoM) {
-						return providerBox("Vimeo", vimeoM[1]);
-					}
-					return `<figure class="block-video"><a href="${escapeHtml(safeVideoUrl)}" class="block-video-link" target="_blank" rel="noopener">▶ ${escapeHtml(safeVideoUrl)}</a>${cap}</figure>`;
-				}
-				return "";
-			})
-			.filter(Boolean)
-			.join("\n");
-	}
-
-	function renderBlockEditForm(block, editorKey) {
-		const ek = escapeHtml(editorKey || "__page__");
-		const bid = block.id;
-
-		if (block.type === "text") {
-			const content = escapeHtml(block.content || "");
-			return `<textarea
-                id="block-content-${bid}"
-                class="block-inline-textarea"
-                data-block-id="${bid}"
-                data-editor-key="${ek}"
-                aria-label="${escapeHtml(i18n.t("block.text"))}"
-                placeholder="${i18n.t("block.textarea_placeholder")}"
-            >${content}</textarea>`;
-		}
-
-		if (block.type === "heading") {
-			const lvl = block.level || 2;
-			const lvlOptions = [2, 3, 4]
-				.map(
-					(n) => `<option value="${n}" ${lvl === n ? "selected" : ""}>${n}</option>`,
-				)
-				.join("");
-			// The H2/H3/H4 button group is the control the author operates; the
-			// select below is only the state mirror _collectFromDom() reads. Left
-			// as a plain select it reaches the a11y tree as an unnamed dropdown, so
-			// it is taken out of the tree and the tab order.
-			return `
-                <div class="block-inline-heading-wrap">
-                    <div class="block-inline-level-bar" id="lvlpick-${bid}" role="group" aria-label="${escapeHtml(i18n.t("block.heading_level"))}">
-                        ${[2, 3, 4]
-																									.map(
-																										(n) =>
-																											`<button type="button"
-                                     data-action="setHeadingLevel" data-params='{"bid":"${bid}","level":${n}}'
-                                     aria-pressed="${lvl === n}"
-                                     class="${lvl === n ? "active" : ""}">H${n}</button>`,
-																									)
-																									.join("")}
-                    </div>
-                    <select id="block-level-${bid}" class="sr-only" tabindex="-1" aria-hidden="true">${lvlOptions}</select>
-                    <input type="text" id="block-text-${bid}"
-                           class="block-inline-heading level-${lvl}"
-                           value="${escapeHtml(block.text || "")}"
-                           aria-label="${escapeHtml(i18n.t("block.heading"))}"
-                           placeholder="${i18n.t("block.heading_placeholder")}">
-                </div>`;
-		}
-
-		if (block.type === "image") {
-			if (!block.src) {
-				return `
-                    <div class="block-inline-image-empty" data-action="openBlockImagePicker" data-params='{"raw":"${bid}"}'>
-                        ${icon("image", 32)}
-                        <span>${escapeHtml(i18n.t("block.image_placeholder"))}</span>
-                        <input type="hidden" id="block-src-${bid}" value="">
-                        <input type="hidden" id="block-alt-${bid}" value="">
-                        <input type="hidden" id="block-caption-${bid}" value="">
-                    </div>`;
-			}
-			return `
-                <figure class="block-inline-image-figure">
-                    <div class="block-inline-image-container">
-                        <img src="${escapeHtml(block.src)}" alt="${escapeHtml(block.alt || "")}">
-                        <div class="block-inline-image-overlay" data-action="openBlockImagePicker" data-params='{"raw":"${bid}"}'>
-                            ${icon("image", 16)} ${escapeHtml(i18n.t("block.image_change"))}
-                        </div>
-                    </div>
-                    <label class="block-field-label" for="block-alt-${bid}">${escapeHtml(i18n.t("block.image_alt_placeholder"))}</label>
-                    <input id="block-alt-${bid}" type="text"
-                           class="block-inline-caption block-inline-alt"
-                           aria-label="${escapeHtml(i18n.t("block.image_alt_placeholder"))}"
-                           placeholder="${i18n.t("block.image_alt_placeholder")}"
-                           value="${escapeHtml(block.alt || "")}">
-                    <label class="block-field-label" for="block-caption-${bid}">${escapeHtml(i18n.t("block.image_caption_placeholder"))}</label>
-                    <input id="block-caption-${bid}" type="text"
-                           class="block-inline-caption"
-                           aria-label="${escapeHtml(i18n.t("block.image_caption_placeholder"))}"
-                           placeholder="${i18n.t("block.image_caption_placeholder")}"
-                           value="${escapeHtml(block.caption || "")}">
-                    <input type="hidden" id="block-src-${bid}" value="${escapeHtml(block.src || "")}">
-                </figure>`;
-		}
-
-		if (block.type === "quote") {
-			return `
-                <blockquote class="block-inline-quote">
-                    <textarea id="block-text-${bid}"
-                              class="block-inline-textarea"
-                              aria-label="${escapeHtml(i18n.t("block.quote"))}"
-                              placeholder="${i18n.t("block.quote_placeholder")}">${escapeHtml(block.text || "")}</textarea>
-                    <footer class="block-inline-quote-footer">
-                        <span class="quote-dash">—</span>
-                        <input id="block-cite-${bid}" type="text"
-                               class="block-inline-cite"
-                               aria-label="${escapeHtml(i18n.t("block.quote_cite_placeholder"))}"
-                               placeholder="${i18n.t("block.quote_cite_placeholder")}"
-                               value="${escapeHtml(block.cite || "")}">
-                    </footer>
-                </blockquote>`;
-		}
-
-		if (block.type === "divider") {
-			return '<hr class="block-inline-divider">';
-		}
-
-		if (block.type === "code") {
-			const langs = [
-				"",
-				"php",
-				"javascript",
-				"typescript",
-				"html",
-				"css",
-				"json",
-				"yaml",
-				"bash",
-				"python",
-				"sql",
-				"rust",
-				"go",
-			];
-			const langOptions = langs
-				.map(
-					(l) =>
-						`<option value="${l}" ${block.language === l ? "selected" : ""}>${l || escapeHtml(i18n.t("block.code_lang_placeholder"))}</option>`,
-				)
-				.join("");
-			return `
-                <div class="block-inline-code">
-                    <div class="block-inline-code-header">
-                        <select id="block-lang-${bid}" class="block-inline-lang-select" aria-label="${escapeHtml(i18n.t("block.code_lang_placeholder"))}">${langOptions}</select>
-                    </div>
-                    <textarea id="block-content-${bid}"
-                              class="block-inline-code-textarea"
-                              aria-label="${escapeHtml(i18n.t("block.code"))}"
-                              placeholder="${i18n.t("block.code_placeholder")}"
-                              spellcheck="false" autocorrect="off" autocapitalize="off">${escapeHtml(block.content || "")}</textarea>
-                </div>`;
-		}
-
-		if (block.type === "callout") {
-			const v = block.variant || "info";
-			const ICONS = { info: "ℹ", warning: "⚠", tip: "💡" };
-			return `
-                <div class="block-inline-callout block-callout--${v}"
-                     id="block-callout-${bid}" data-variant="${v}">
-                    <div class="block-inline-callout-header">
-                        <span class="block-callout-icon">${ICONS[v] || "ℹ"}</span>
-                        <div class="block-inline-callout-types" role="group" aria-label="${escapeHtml(i18n.t("block.callout_variant"))}">
-                            <button type="button" class="${v === "info" ? "active" : ""}"
-                                    data-action="setCalloutVariant" data-params='{"bid":"${bid}","variant":"info"}'
-                                    aria-pressed="${v === "info"}"
-                                    title="Info">ℹ</button>
-                            <button type="button" class="${v === "warning" ? "active" : ""}"
-                                    data-action="setCalloutVariant" data-params='{"bid":"${bid}","variant":"warning"}'
-                                    aria-pressed="${v === "warning"}"
-                                    title="Warnung">⚠</button>
-                            <button type="button" class="${v === "tip" ? "active" : ""}"
-                                    data-action="setCalloutVariant" data-params='{"bid":"${bid}","variant":"tip"}'
-                                    aria-pressed="${v === "tip"}"
-                                    title="Tipp">💡</button>
-                        </div>
-                    </div>
-                    <textarea id="block-text-${bid}"
-                              class="block-inline-textarea block-inline-callout-text-area"
-                              aria-label="${escapeHtml(i18n.t("block.callout"))}"
-                              placeholder="${i18n.t("block.callout_placeholder")}">${escapeHtml(block.text || "")}</textarea>
-                </div>`;
-		}
-
-		if (block.type === "video") {
-			return `
-                <div class="block-inline-video">
-                    <div class="block-inline-video-url-row">
-                        ${icon("play-circle", 16)}
-                        <input id="block-url-${bid}" type="url"
-                               class="block-inline-url-input"
-                               aria-label="${escapeHtml(i18n.t("block.video"))}"
-                               placeholder="${i18n.t("block.video_placeholder")}"
-                               value="${escapeHtml(block.url || "")}">
-                    </div>
-                    <input id="block-caption-${bid}" type="text"
-                           class="block-inline-caption"
-                           aria-label="${escapeHtml(i18n.t("block.caption_placeholder"))}"
-                           placeholder="${i18n.t("block.caption_placeholder")}"
-                           value="${escapeHtml(block.caption || "")}">
-                </div>`;
-		}
-
-		return "";
-	}
 
 	function renderPageEditor(page, defaultPage = null) {
 		const formSchema = page?.formSchema ?? {};
@@ -2554,7 +1878,7 @@ ${renderPageDeleteTranslationButton(page)}
 		return `<button class="btn btn-outline btn-delete-translation" data-action="deletePageTranslation" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="${label}">${icon("trash-2", 14)} ${label}</button>`;
 	}
 
-	window.deletePageTranslation = async (slug) => {
+	const deletePageTranslation = async (slug) => {
 		const currentLocale = store.get("currentLocale");
 		const defaultLocale = store.get("defaultLocale") || "en";
 		if (!currentLocale || currentLocale === defaultLocale) return;
@@ -2578,7 +1902,7 @@ ${renderPageDeleteTranslationButton(page)}
 				showToast(i18n.t("translation.deleted"), "success");
 				// Clear the dirty flag so the locale switch below doesn't prompt
 				// about unsaved changes on a translation that no longer exists.
-				window._isDirty = false;
+				store.set("editorDirty", false, { silent: true });
 				// setLocale triggers router.refresh(), re-rendering the editor
 				// in the default locale.
 				await store.setLocale(defaultLocale);
@@ -2595,6 +1919,7 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("deletePageTranslation", deletePageTranslation);
 
 	function renderPageLocaleTabs(page) {
 		const locales = store.get("availableLocales") || [];
@@ -2644,8 +1969,8 @@ ${renderPageDeleteTranslationButton(page)}
 	/**
 	 * Switch page to a different locale.
 	 */
-	window.switchPageToLocale = async (_slug, targetLocale) => {
-		if (window._isDirty && !window._saveInProgress) {
+	const switchPageToLocale = async (_slug, targetLocale) => {
+		if (store.get("editorDirty") && !store.get("saveInProgress")) {
 			if (!(await showConfirm(i18n.t("confirm.unsaved_changes_locale")))) {
 				return;
 			}
@@ -2660,13 +1985,14 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("switchPageToLocale", switchPageToLocale);
 
 	/**
 	 * Create a missing page translation, then switch to it — mirrors
 	 * switchEntryLocaleWithCreate for collection entries.
 	 */
-	window.switchPageToLocaleWithCreate = async (pageSlug, targetLocale) => {
-		if (window._isDirty && !window._saveInProgress) {
+	const switchPageToLocaleWithCreate = async (pageSlug, targetLocale) => {
+		if (store.get("editorDirty") && !store.get("saveInProgress")) {
 			if (!(await showConfirm(i18n.t("confirm.unsaved_changes_locale")))) {
 				return;
 			}
@@ -2717,11 +2043,12 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("switchPageToLocaleWithCreate", switchPageToLocaleWithCreate);
 
 	/**
 	 * Switch entry to a different locale.
 	 */
-	window.switchEntryLocale = async (collectionName, entryId, targetLocale) => {
+	const switchEntryLocale = async (collectionName, entryId, targetLocale) => {
 		showLoading();
 		try {
 			await store.setLocale(targetLocale);
@@ -2732,11 +2059,12 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("switchEntryLocale", switchEntryLocale);
 
 	/**
 	 * Create a translation for an entry from the editor.
 	 */
-	window.createEntryTranslationFromEditor = async (
+	const createEntryTranslationFromEditor = async (
 		collectionName,
 		entryId,
 		targetLocale,
@@ -2761,692 +2089,7 @@ ${renderPageDeleteTranslationButton(page)}
 			showToast(`Error creating translation: ${err.message}`, "error");
 		}
 	};
-
-	// ── Block Editor Actions (unified) ─────────────────────────────────
-
-	window.removeBlock = async (key, id) => {
-		if (!(await showConfirm(i18n.t("confirm.block_remove")))) return;
-		const state = _blockEditors[key];
-		if (!state) return;
-		_collectFromDom(state);
-		const idx = state.blocks.findIndex((b) => b.id === id);
-		state.blocks = state.blocks.filter((b) => b.id !== id);
-		_renderBlockList(key, state);
-		_syncBlocks(state);
-		_scheduleAutosave(key);
-		// Keep focus inside the editor: the removed block's field is gone,
-		// so focus its former neighbor (or the empty-state button) instead of
-		// dropping focus to <body>.
-		setTimeout(() => {
-			const neighbor = state.blocks[Math.max(0, idx - 1)];
-			if (neighbor) {
-				const card = document.getElementById(`block-card-${neighbor.id}`);
-				const field = card?.querySelector("textarea,input:not([type=hidden])");
-				field?.focus();
-				return;
-			}
-			const emptyState = _blockContainerOf(state)?.querySelector(".block-empty-state");
-			emptyState?.focus();
-		}, 40);
-	};
-
-	// icons.js returns an SVG string; importing it into the document gives a
-	// real node, so a block UI built with DOM methods can still use Lucide.
-	function _blockSvgIcon(name, size) {
-		const parsed = new DOMParser().parseFromString(icon(name, size), "image/svg+xml")
-			.documentElement;
-		return parsed && parsed.tagName.toLowerCase() === "svg"
-			? document.importNode(parsed, true)
-			: null;
-	}
-
-	// The picker is built with DOM methods rather than an HTML string: its copy
-	// is translated and its data-params carry an editor key, and textContent +
-	// JSON.stringify keep both out of the HTML parser entirely.
-	function _blockPickerCard(key, insertIndex, type) {
-		const btn = document.createElement("button");
-		btn.type = "button";
-		btn.className = "block-picker-card";
-		btn.dataset.action = "addBlockAt";
-		btn.dataset.params = JSON.stringify({ key, type: type.type, insertIndex });
-		const glyph = document.createElement("span");
-		glyph.className = "block-picker-icon";
-		const svg = _blockSvgIcon(type.icon, 28);
-		if (svg) glyph.appendChild(svg);
-		const label = document.createElement("span");
-		label.className = "block-picker-label";
-		label.textContent = i18n.t(type.label);
-		const desc = document.createElement("span");
-		desc.className = "block-picker-desc";
-		desc.textContent = i18n.t(type.desc);
-		btn.append(glyph, label, desc);
-		return btn;
-	}
-
-	function _blockPickerBody(key, insertIndex) {
-		const search = document.createElement("input");
-		search.type = "search";
-		search.id = "block-picker-search";
-		search.className = "field-type-search";
-		search.placeholder = i18n.t("block.filter_placeholder");
-		search.autocomplete = "off";
-		const none = document.createElement("p");
-		none.className = "field-type-no-match";
-		none.hidden = true;
-		none.textContent = i18n.t("block.no_match");
-		const filter = document.createElement("div");
-		filter.className = "block-picker-filter";
-		filter.append(search, none);
-		const grid = document.createElement("div");
-		grid.className = "block-picker-grid";
-		grid.append(...BLOCK_TYPES.map((t) => _blockPickerCard(key, insertIndex, t)));
-		const body = document.createElement("div");
-		body.className = "modal-body";
-		body.append(filter, grid);
-		return body;
-	}
-
-	function _blockPickerHeader() {
-		const close = document.createElement("button");
-		close.type = "button";
-		close.className = "modal-close";
-		close.dataset.action = "closeBlockPicker";
-		close.setAttribute("aria-label", i18n.t("modal.close"));
-		const glyph = _blockSvgIcon("x", 18);
-		if (glyph) close.appendChild(glyph);
-		const title = document.createElement("h3");
-		title.textContent = i18n.t("block.add_block");
-		const header = document.createElement("div");
-		header.className = "modal-header";
-		header.append(title, close);
-		return header;
-	}
-
-	// insertIndex only ever comes from an array length or index, but the value
-	// is read back out of a data-params JSON string, so it is normalised here.
-	window.showBlockPickerAt = (key, insertIndex) => {
-		const idx = Number.isFinite(Number(insertIndex)) ? Number(insertIndex) : 0;
-		window._blockPickerTarget = { key, insertIndex: idx };
-		window._blockPickerOpener = document.activeElement;
-		document.getElementById("block-picker-modal")?.remove();
-		const modal = document.createElement("div");
-		modal.id = "block-picker-modal";
-		modal.className = "modal-overlay";
-		const dialog = document.createElement("div");
-		dialog.className = "modal block-picker-dialog";
-		dialog.setAttribute("role", "dialog");
-		dialog.setAttribute("aria-modal", "true");
-		dialog.setAttribute("aria-label", i18n.t("block.add_block"));
-		dialog.append(_blockPickerHeader(), _blockPickerBody(key, idx));
-		modal.append(dialog);
-		document.body.appendChild(modal);
-		modal.addEventListener("click", (e) => {
-			if (e.target === modal) closeBlockPicker();
-		});
-		// Escape must work no matter where focus sits (the opener button lives
-		// outside the modal), so listen on document, not the modal.
-		window._blockPickerEscHandler = (e) => {
-			if (e.key === "Escape") {
-				closeBlockPicker();
-				return;
-			}
-			if (e.key !== "Tab") return;
-			const focusable = [...modal.querySelectorAll("button:not([disabled]):not([hidden]), input:not([disabled]):not([hidden])")];
-			const first = focusable[0];
-			const last = focusable[focusable.length - 1];
-			if (e.shiftKey && document.activeElement === first) {
-				e.preventDefault();
-				last.focus();
-			} else if (!e.shiftKey && document.activeElement === last) {
-				e.preventDefault();
-				first.focus();
-			}
-		};
-		document.addEventListener("keydown", window._blockPickerEscHandler);
-		// Same filter UX the blueprint type picker got: eight cards scan fine,
-		// but typing "cal" beats reading them all.
-		const filter = modal.querySelector("#block-picker-search");
-		if (filter) {
-			filter.addEventListener("input", () => {
-				const q = filter.value.trim().toLowerCase();
-				let hits = 0;
-				modal.querySelectorAll(".block-picker-card").forEach((card) => {
-					const on = q === "" || card.textContent.toLowerCase().includes(q);
-					card.hidden = !on;
-					if (on) hits++;
-				});
-				const none = modal.querySelector(".field-type-no-match");
-				if (none) none.hidden = hits !== 0;
-			});
-			filter.focus();
-		} else {
-			modal.querySelector(".block-picker-card")?.focus();
-		}
-	};
-
-	window.closeBlockPicker = () => {
-		document.getElementById("block-picker-modal")?.remove();
-		window._blockPickerTarget = null;
-		if (window._blockPickerEscHandler) {
-			document.removeEventListener("keydown", window._blockPickerEscHandler);
-			window._blockPickerEscHandler = null;
-		}
-		if (window._blockPickerOpener?.isConnected) window._blockPickerOpener.focus();
-		window._blockPickerOpener = null;
-	};
-
-	window.addBlockAt = (key, type, insertIndex) => {
-		closeBlockPicker();
-		const state = _blockEditors[key];
-		if (!state) return;
-		_collectFromDom(state);
-		const newBlock = makeBlock(type);
-		state.blocks.splice(insertIndex, 0, newBlock);
-		_renderBlockList(key, state);
-		_syncBlocks(state);
-		_scheduleAutosave(key);
-		setTimeout(() => {
-			const card = document.getElementById(`block-card-${newBlock.id}`);
-			card?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-			card?.querySelector("textarea,input:not([type=hidden])")?.focus();
-		}, 40);
-	};
-
-	window.addBlock = (key, type) => {
-		const state = _blockEditors[key];
-		if (!state) return;
-		addBlockAt(key, type, state.blocks.length);
-	};
-
-	window.showBlockMenu = (key, id, btn) => {
-		document.querySelectorAll(".block-context-menu").forEach((m) => m.remove());
-		const state = _blockEditors[key];
-		if (!state) return;
-		const index = state.blocks.findIndex((block) => block.id === id);
-		const menu = document.createElement("div");
-		menu.className = "block-context-menu";
-		menu.setAttribute("role", "menu");
-		menu.innerHTML = `
-            <button type="button" role="menuitem" data-action="moveBlock" data-params='{"key":"${escapeHtml(key)}","id":"${escapeHtml(id)}","dir":-1}'${index <= 0 ? " disabled" : ""} aria-label="${escapeHtml(i18n.t("block.move_up_block"))}">
-                ${icon("arrow-up", 14)} ${escapeHtml(i18n.t("block.move_up"))}
-            </button>
-            <button type="button" role="menuitem" data-action="moveBlock" data-params='{"key":"${escapeHtml(key)}","id":"${escapeHtml(id)}","dir":1}'${index < 0 || index >= state.blocks.length - 1 ? " disabled" : ""} aria-label="${escapeHtml(i18n.t("block.move_down_block"))}">
-                ${icon("arrow-down", 14)} ${escapeHtml(i18n.t("block.move_down"))}
-            </button>
-            <hr class="block-menu-divider" role="separator">
-            <button type="button" role="menuitem" data-action="duplicateBlock" data-params='{"key":"${escapeHtml(key)}","id":"${escapeHtml(id)}"}' aria-label="${escapeHtml(i18n.t("block.duplicate_block"))}">
-                ${icon("copy", 14)} ${escapeHtml(i18n.t("block.duplicate"))}
-            </button>
-            <hr class="block-menu-divider" role="separator">
-            <button type="button" class="danger" role="menuitem" data-action="removeBlock" data-params='{"key":"${escapeHtml(key)}","id":"${escapeHtml(id)}"}' aria-label="${escapeHtml(i18n.t("block.remove_block"))}">
-                ${icon("trash-2", 14)} ${escapeHtml(i18n.t("block.remove"))}
-            </button>`;
-		// Append to body and position fixed below the button
-		document.body.appendChild(menu);
-		const rect = btn.getBoundingClientRect();
-		menu.style.position = "fixed";
-		menu.style.top = rect.bottom + 4 + "px";
-		menu.style.right = window.innerWidth - rect.right + "px";
-		menu.style.left = "auto";
-		const close = (e) => {
-			if (!menu.contains(e.target) && e.target !== btn) {
-				menu.remove();
-				document.removeEventListener("click", close);
-			}
-		};
-		setTimeout(() => document.addEventListener("click", close), 0);
-	};
-
-	window.duplicateBlock = (key, id) => {
-		document.querySelectorAll(".block-context-menu").forEach((m) => m.remove());
-		const state = _blockEditors[key];
-		if (!state) return;
-		_collectFromDom(state);
-		const idx = state.blocks.findIndex((b) => b.id === id);
-		if (idx < 0) return;
-		const copy = JSON.parse(JSON.stringify(state.blocks[idx]));
-		copy.id = genBlockId();
-		state.blocks.splice(idx + 1, 0, copy);
-		_renderBlockList(key, state);
-		_syncBlocks(state);
-		_scheduleAutosave(key);
-		// Focus the duplicated block so assistive tech announces the new one.
-		setTimeout(() => {
-			const card = document.getElementById(`block-card-${copy.id}`);
-			card?.querySelector("textarea,input:not([type=hidden])")?.focus();
-		}, 40);
-	};
-
-	// Keyboard-accessible alternative to drag & drop reordering.
-	window.moveBlock = (key, id, dir) => {
-		document.querySelectorAll(".block-context-menu").forEach((m) => m.remove());
-		const state = _blockEditors[key];
-		if (!state) return;
-		_collectFromDom(state);
-		const idx = state.blocks.findIndex((b) => b.id === id);
-		const to = idx + (typeof dir === "string" ? parseInt(dir, 10) : dir);
-		if (idx < 0 || to < 0 || to >= state.blocks.length) return;
-		const [moved] = state.blocks.splice(idx, 1);
-		state.blocks.splice(to, 0, moved);
-		_renderBlockList(key, state);
-		_syncBlocks(state);
-		_scheduleAutosave(key);
-		setTimeout(() => {
-			const card = document.getElementById(`block-card-${id}`);
-			card?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-			// Move by keyboard: keep focus on the moved block's field.
-			const field = card?.querySelector("textarea,input:not([type=hidden])");
-			field?.focus();
-		}, 0);
-	};
-
-	window.insertMarkdownBlock = (blockId, before, after) => {
-		const ta = document.getElementById(`block-content-${blockId}`);
-		if (!ta) return;
-		const s = ta.selectionStart,
-			e = ta.selectionEnd;
-		const sel = ta.value.substring(s, e);
-		ta.value =
-			ta.value.substring(0, s) + before + sel + after + ta.value.substring(e);
-		ta.setSelectionRange(s + before.length, s + before.length + sel.length);
-		ta.focus();
-		// Programmatic value changes fire no events — dispatch input so the
-		// delegated listeners run (auto-grow, preview refresh, autosave).
-		ta.dispatchEvent(new Event("input", { bubbles: true }));
-	};
-
-	window.openBlockImagePicker = async (blockId) => {
-		window._blockImageTarget = blockId;
-		// A block image is an image: the picker must not offer a pdf.
-		window._fileInputAccept = "image/*";
-		await openFilePickerModal();
-	};
-
-	// ── Drag & Drop ───────────────────────────────────────────────────────────
-
-	function _initDragDrop(editorKey) {
-		const initState = _blockEditors[editorKey];
-		if (!initState) return;
-		const container = _blockContainerOf(initState);
-		// Guard: only attach once per container element lifetime
-		if (!container || container._dndAttached) return;
-		container._dndAttached = true;
-
-		// Listeners survive re-inits of the editor (initEntryBlockField replaces
-		// _blockEditors[editorKey] with a fresh object, the container element
-		// stays). Never close over the state object — resolve it per event, and
-		// keep transient drag bookkeeping local to this attachment.
-		const drag = { id: null, target: null };
-
-		// Cards are NOT draggable by default: a draggable ancestor suppresses
-		// native mouse text selection inside its textareas/inputs (Chromium),
-		// which broke selecting text to format it. Instead, draggable is armed
-		// only while the pointer is down on the drag handle.
-		container.addEventListener("mousedown", (e) => {
-			const handle = e.target.closest(".block-drag-handle");
-			if (!handle) return;
-			const card = handle.closest(".block-card");
-			if (card) card.draggable = true;
-		});
-		const disarmDrag = () => {
-			container
-				.querySelectorAll('.block-card[draggable="true"]')
-				.forEach((c) => (c.draggable = false));
-		};
-		container.addEventListener("mouseup", disarmDrag);
-
-		container.addEventListener("dragstart", (e) => {
-			// Block drag initiation from text inputs
-			if (e.target.closest("textarea, input, select")) {
-				e.preventDefault();
-				return;
-			}
-			const card = e.target.closest(".block-card[draggable]");
-			if (!card || card.dataset.editorKey !== editorKey) return;
-			drag.id = card.dataset.blockId;
-			e.dataTransfer.effectAllowed = "move";
-			e.dataTransfer.setData("text/plain", drag.id);
-			card.classList.add("block-dragging");
-		});
-
-		container.addEventListener("dragend", () => {
-			container
-				.querySelectorAll(".block-dragging")
-				.forEach((el) => el.classList.remove("block-dragging"));
-			container
-				.querySelectorAll(".drop-before,.drop-after")
-				.forEach((el) => el.classList.remove("drop-before", "drop-after"));
-			drag.id = null;
-			drag.target = null;
-			disarmDrag();
-		});
-
-		container.addEventListener("dragover", (e) => {
-			e.preventDefault();
-			e.dataTransfer.dropEffect = "move";
-			const wrapper = e.target.closest(".block-wrapper");
-			if (!wrapper || wrapper.dataset.blockId === drag.id) return;
-			if (drag.target && drag.target !== wrapper) {
-				drag.target.classList.remove("drop-before", "drop-after");
-			}
-			drag.target = wrapper;
-			const rect = wrapper.getBoundingClientRect();
-			const isTop = e.clientY < rect.top + rect.height / 2;
-			wrapper.classList.toggle("drop-before", isTop);
-			wrapper.classList.toggle("drop-after", !isTop);
-		});
-
-		container.addEventListener("dragleave", (e) => {
-			if (!container.contains(e.relatedTarget)) {
-				drag.target?.classList.remove("drop-before", "drop-after");
-				drag.target = null;
-			}
-		});
-
-		container.addEventListener("drop", (e) => {
-			e.preventDefault();
-			const state = _blockEditors[editorKey];
-			if (!state) return;
-			const fromId = drag.id || e.dataTransfer.getData("text/plain");
-			const wrapper = e.target.closest(".block-wrapper");
-			if (!wrapper || !fromId) return;
-			const toId = wrapper.dataset.blockId;
-			if (!toId || fromId === toId) return;
-			const before = wrapper.classList.contains("drop-before");
-			wrapper.classList.remove("drop-before", "drop-after");
-			_collectFromDom(state);
-			const fromIdx = state.blocks.findIndex((b) => b.id === fromId);
-			let toIdx = state.blocks.findIndex((b) => b.id === toId);
-			if (fromIdx < 0 || toIdx < 0) return;
-			const [moved] = state.blocks.splice(fromIdx, 1);
-			toIdx = state.blocks.findIndex((b) => b.id === toId);
-			state.blocks.splice(before ? toIdx : toIdx + 1, 0, moved);
-			_renderBlockList(editorKey, state);
-			_syncBlocks(state);
-			_scheduleAutosave(editorKey);
-		});
-	}
-
-	// ── Bubble Menu ───────────────────────────────────────────────────────────
-
-	function _showBubbleMenu(blockId, rect) {
-		const existing = document.getElementById("block-bubble-menu");
-		if (existing) existing.remove();
-		const menu = document.createElement("div");
-		menu.id = "block-bubble-menu";
-		menu.className = "block-bubble-menu";
-		// data-attributes + one delegated listener — inline on*= handlers are
-		// silently blocked by the nonce CSP (script-src without 'unsafe-inline').
-		menu.innerHTML = `
-            <button type="button" data-md-before="**" data-md-after="**" title="${escapeHtml(i18n.t("bubble.bold"))}"><strong>B</strong></button>
-            <button type="button" data-md-before="*" data-md-after="*" title="${escapeHtml(i18n.t("bubble.italic"))}"><em>I</em></button>
-            <button type="button" data-md-before="~~" data-md-after="~~" title="${escapeHtml(i18n.t("bubble.strikethrough"))}"><s>S</s></button>
-            <button type="button" data-md-before="[" data-md-after="](url)" title="${escapeHtml(i18n.t("bubble.link"))}">↗</button>
-            <span class="bubble-sep"></span>
-            <button type="button" data-md-before="## " data-md-after="" title="H2">H2</button>
-            <button type="button" data-md-before="### " data-md-after="" title="H3">H3</button>`;
-		menu.addEventListener("mousedown", (e) => {
-			const btn = e.target.closest("button[data-md-before]");
-			if (!btn) return;
-			// Keep focus (and the selection) in the textarea
-			e.preventDefault();
-			insertMarkdownBlock(blockId, btn.dataset.mdBefore, btn.dataset.mdAfter);
-		});
-		document.body.appendChild(menu);
-		const mRect = menu.getBoundingClientRect();
-		const top = Math.max(8, rect.top + window.scrollY - mRect.height - 6);
-		const left = Math.max(
-			8,
-			Math.min(
-				rect.left + window.scrollX + (rect.width - mRect.width) / 2,
-				window.innerWidth - mRect.width - 8,
-			),
-		);
-		menu.style.top = top + "px";
-		menu.style.left = left + "px";
-	}
-
-	document.addEventListener("mouseup", (e) => {
-		// Only show bubble menu for text blocks (not code blocks)
-		const ta = e.target.closest(
-			'textarea.block-inline-textarea[id^="block-content-"]',
-		);
-		if (!ta) {
-			if (!e.target.closest("#block-bubble-menu")) {
-				document.getElementById("block-bubble-menu")?.remove();
-			}
-			return;
-		}
-		setTimeout(() => {
-			if (ta.selectionStart === ta.selectionEnd) {
-				document.getElementById("block-bubble-menu")?.remove();
-				return;
-			}
-			const blockId = ta.id.replace("block-content-", "");
-			const rect = ta.getBoundingClientRect();
-			_showBubbleMenu(blockId, {
-				top: rect.top,
-				left: rect.left,
-				width: rect.width,
-			});
-		}, 10);
-	});
-
-	document.addEventListener("keyup", (e) => {
-		const ta = e.target.closest('textarea[id^="block-content-"]');
-		if (!ta) return;
-		if (ta.selectionStart === ta.selectionEnd) {
-			document.getElementById("block-bubble-menu")?.remove();
-		}
-	});
-
-	// ── Slash Command ─────────────────────────────────────────────────────────
-
-	window.handleSlashCommand = (editorKey, blockId, event) => {
-		const ta = event.target;
-		const pos = ta.selectionStart;
-		const val = ta.value;
-		if (val[pos - 1] !== "/") {
-			_hideSlashPicker();
-			return;
-		}
-		const before = val.substring(0, pos - 1);
-		if (before !== "" && !/[\n\s]$/.test(before)) {
-			_hideSlashPicker();
-			return;
-		}
-		_showSlashPicker(editorKey, blockId, ta, pos);
-	};
-
-	function _showSlashPicker(editorKey, blockId, ta, slashPos) {
-		_hideSlashPicker();
-		const picker = document.createElement("div");
-		picker.id = "slash-picker";
-		picker.className = "slash-picker";
-		picker.innerHTML = BLOCK_TYPES.filter((t) => t.type !== "text")
-			.map(
-				(t) => `
-            <button type="button" class="slash-picker-item" data-type="${t.type}">
-                ${icon(t.icon, 16)}
-                <span class="slash-picker-name">${escapeHtml(i18n.t(t.label))}</span>
-                <span class="slash-picker-desc">${escapeHtml(i18n.t(t.desc))}</span>
-            </button>`,
-			)
-			.join("");
-		const rect = ta.getBoundingClientRect();
-		document.body.appendChild(picker);
-		picker.style.top = rect.bottom + window.scrollY + 4 + "px";
-		picker.style.left = rect.left + window.scrollX + "px";
-
-		const pick = (type) => {
-			ta.value =
-				ta.value.substring(0, slashPos - 1) + ta.value.substring(slashPos);
-			const state = _blockEditors[editorKey];
-			if (!state) return;
-			_collectFromDom(state);
-			const idx = state.blocks.findIndex((b) => b.id === blockId);
-			const insertIdx = idx >= 0 ? idx + 1 : state.blocks.length;
-			// If the source text block is left empty (the slash was its only
-			// content), the new block replaces it — otherwise it reads as a
-			// phantom empty paragraph right above the new block.
-			const source = idx >= 0 ? state.blocks[idx] : null;
-			if (
-				source &&
-				source.type === "text" &&
-				!String(source.content || "").trim()
-			) {
-				state.blocks.splice(idx, 1);
-				// The inserted block now sits directly after the predecessor.
-				const adjusted = idx >= state.blocks.length ? state.blocks.length : idx;
-				state.blocks.splice(adjusted, 0, makeBlock(type));
-				const newId = state.blocks[adjusted].id;
-				_renderBlockList(editorKey, state);
-				_syncBlocks(state);
-				_scheduleAutosave(editorKey);
-				_hideSlashPicker();
-				setTimeout(() => {
-					const card = document.getElementById(`block-card-${newId}`);
-					card?.querySelector("textarea,input:not([type=hidden])")?.focus();
-				}, 40);
-				return;
-			}
-			const newBlock = makeBlock(type);
-			state.blocks.splice(insertIdx, 0, newBlock);
-			_renderBlockList(editorKey, state);
-			_syncBlocks(state);
-			_scheduleAutosave(editorKey);
-			_hideSlashPicker();
-			setTimeout(() => {
-				const card = document.getElementById(`block-card-${newBlock.id}`);
-				card?.querySelector("textarea,input:not([type=hidden])")?.focus();
-			}, 40);
-		};
-
-		picker.querySelectorAll("button").forEach((btn) => {
-			btn.addEventListener("mousedown", (e) => {
-				e.preventDefault();
-				pick(btn.dataset.type);
-			});
-		});
-
-		// Keyboard navigation — focus stays in the textarea, so intercept keys
-		// there: ↑/↓ move the highlight, Enter picks, Escape closes.
-		const items = [...picker.querySelectorAll(".slash-picker-item")];
-		let activeIdx = 0;
-		const setActive = (i) => {
-			activeIdx = (i + items.length) % items.length;
-			items.forEach((el, n) => {
-				el.classList.toggle("active", n === activeIdx);
-			});
-			items[activeIdx].scrollIntoView({ block: "nearest" });
-		};
-		setActive(0);
-		const keyHandler = (e) => {
-			if (e.key === "ArrowDown") {
-				e.preventDefault();
-				setActive(activeIdx + 1);
-			} else if (e.key === "ArrowUp") {
-				e.preventDefault();
-				setActive(activeIdx - 1);
-			} else if (e.key === "Enter") {
-				e.preventDefault();
-				pick(items[activeIdx].dataset.type);
-			} else if (e.key === "Escape") {
-				e.preventDefault();
-				_hideSlashPicker();
-			}
-		};
-		ta.addEventListener("keydown", keyHandler);
-		picker._cleanup = () => ta.removeEventListener("keydown", keyHandler);
-
-		const close = (e) => {
-			if (!picker.contains(e.target)) {
-				_hideSlashPicker();
-				document.removeEventListener("click", close);
-			}
-		};
-		setTimeout(() => document.addEventListener("click", close), 0);
-	}
-
-	function _hideSlashPicker() {
-		const picker = document.getElementById("slash-picker");
-		if (picker) {
-			picker._cleanup?.();
-			picker.remove();
-		}
-	}
-
-	// ── Inline Block Helpers ──────────────────────────────────────────────────
-
-	window.autoGrow = (ta) => {
-		if (SUPPORTS_FIELD_SIZING) return;
-		ta.style.height = "auto";
-		// scrollHeight excludes the border; offsetHeight - clientHeight adds it
-		// back so bordered form textareas don't stay 2px short (scrollbar flicker).
-		ta.style.height =
-			ta.scrollHeight + (ta.offsetHeight - ta.clientHeight) + "px";
-	};
-
-	// Fallback auto-grow for regular form textareas in browsers without CSS
-	// field-sizing (the primary path lives in admin.css). Delegated because
-	// forms re-render constantly; focusin fixes fields that start out clipped.
-	if (!SUPPORTS_FIELD_SIZING) {
-		const growFormTextarea = (e) => {
-			const t = e.target;
-			if (
-				t instanceof HTMLTextAreaElement &&
-				t.closest(".form-field, .editor-field, .form-group, .config-field")
-			) {
-				autoGrow(t);
-			}
-		};
-		document.addEventListener("input", growFormTextarea);
-		document.addEventListener("focusin", growFormTextarea);
-	}
-
-	window.setHeadingLevel = (blockId, level, btn) => {
-		const sel = document.getElementById(`block-level-${blockId}`);
-		if (sel) sel.value = level;
-		const input = document.getElementById(`block-text-${blockId}`);
-		if (input)
-			input.className = input.className.replace(/level-\d/, `level-${level}`);
-		btn
-			?.closest(".block-inline-level-bar")
-			?.querySelectorAll("button")
-			?.forEach((b) => {
-				b.classList.toggle("active", b === btn);
-			});
-		input?.focus();
-		// Trigger preview + autosave
-		const editorKey =
-			input?.closest("[data-editor-key]")?.dataset.editorKey || "__page__";
-		_schedulePreviewUpdate(editorKey);
-		_scheduleAutosave(editorKey);
-	};
-
-	window.setCalloutVariant = (blockId, variant, btn) => {
-		const container = document.getElementById(`block-callout-${blockId}`);
-		if (!container) return;
-		container.dataset.variant = variant;
-		container.className = container.className.replace(
-			/block-callout--\S+/,
-			`block-callout--${variant}`,
-		);
-		const ICONS = { info: "ℹ", warning: "⚠", tip: "💡" };
-		const iconEl = container.querySelector(".block-callout-icon");
-		if (iconEl) iconEl.textContent = ICONS[variant] || "ℹ";
-		btn
-			?.closest(".block-inline-callout-types")
-			?.querySelectorAll("button")
-			?.forEach((b) => {
-				b.classList.toggle("active", b === btn);
-			});
-		// Trigger preview update
-		const editorKey =
-			container.closest("[data-editor-key]")?.dataset.editorKey || "__page__";
-		_schedulePreviewUpdate(editorKey);
-		_scheduleAutosave(editorKey);
-	};
+	registerAction("createEntryTranslationFromEditor", createEntryTranslationFromEditor);
 
 	// ── Live Preview ─────────────────────────────────────────────────────────
 
@@ -3468,7 +2111,7 @@ ${renderPageDeleteTranslationButton(page)}
 		_previewTimers[editorKey] = setTimeout(() => _updatePreview(editorKey), 200);
 	}
 
-	window.toggleBlockPreview = (editorKey) => {
+	const toggleBlockPreview = (editorKey) => {
 		const pane = document.getElementById(`block-preview-pane-${editorKey}`);
 		const area = document.getElementById(`editor-area-${editorKey}`);
 		const btn = document.getElementById(`preview-toggle-btn-${editorKey}`);
@@ -3480,8 +2123,9 @@ ${renderPageDeleteTranslationButton(page)}
 		btn?.setAttribute("aria-expanded", willShow ? "true" : "false");
 		if (willShow) _updatePreview(editorKey);
 	};
+	registerAction("toggleBlockPreview", toggleBlockPreview);
 
-	window.setPreviewWidth = (editorKey, width, btn) => {
+	const setPreviewWidth = (editorKey, width, btn) => {
 		const content = document.getElementById(`block-preview-content-${editorKey}`);
 		if (content) content.style.maxWidth = width === "mobile" ? "375px" : "";
 		btn
@@ -3491,6 +2135,7 @@ ${renderPageDeleteTranslationButton(page)}
 				b.classList.toggle("active", b === btn);
 			});
 	};
+	registerAction("setPreviewWidth", setPreviewWidth);
 
 	// ── Autosave ──────────────────────────────────────────────────────────────
 
@@ -3571,7 +2216,7 @@ ${renderPageDeleteTranslationButton(page)}
 			.replace(/^-+|-+$/g, ""); // trim hyphens from start/end
 	}
 
-	window.showCreatePageModal = () => {
+	const showCreatePageModal = () => {
 		contentArea.insertAdjacentHTML(
 			"beforeend",
 			`
@@ -3617,8 +2262,9 @@ ${renderPageDeleteTranslationButton(page)}
 			});
 		}
 	};
+	registerAction("showCreatePageModal", showCreatePageModal);
 
-	window.closeModal = () => {
+	const closeModal = () => {
 		// Injected modals live only in the DOM and are dropped on close; the two
 		// dialogs in index.php (#confirm-dialog, #prompt-dialog) are persistent
 		// and hide themselves via .is-hidden, so they must survive this.
@@ -3629,8 +2275,9 @@ ${renderPageDeleteTranslationButton(page)}
 			.querySelectorAll(".modal-overlay:not(#confirm-dialog):not(#prompt-dialog)")
 			.forEach((modal) => modal.remove());
 	};
+	registerAction("closeModal", closeModal);
 
-	window.createPage = async () => {
+	const createPage = async () => {
 		const slug = document.getElementById("new-page-slug").value.trim();
 		const title = document.getElementById("new-page-title").value.trim();
 
@@ -3658,6 +2305,7 @@ ${renderPageDeleteTranslationButton(page)}
 			showToast(result?.message || "Failed to create page.", "error");
 		}
 	};
+	registerAction("createPage", createPage);
 
 	window.savePage = async (options = {}) => {
 		const silent = options.silent === true;
@@ -3752,7 +2400,7 @@ ${renderPageDeleteTranslationButton(page)}
 		}
 	};
 
-	window.deletePage = async (slug) => {
+	const deletePage = async (slug) => {
 		if (
 			!(await showTypeConfirm(
 				slug,
@@ -3770,6 +2418,7 @@ ${renderPageDeleteTranslationButton(page)}
 			showToast(result?.message || "Failed to delete page.", "error");
 		}
 	};
+	registerAction("deletePage", deletePage);
 
 	// ── File Actions ─────────────────────────────────────────
 
@@ -3848,7 +2497,7 @@ ${renderPageDeleteTranslationButton(page)}
 		router.navigate(filesRoutePath(subdir));
 	};
 
-	window.deleteFile = async (filename) => {
+	const deleteFile = async (filename) => {
 		if (
 			!(await showConfirm(
 				i18n.t("confirm.delete_file").replace("{filename}", filename),
@@ -3872,6 +2521,7 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("deleteFile", deleteFile);
 
 	// ── Folder Navigation ─────────────────────────────────────
 
@@ -3886,11 +2536,12 @@ ${renderPageDeleteTranslationButton(page)}
 			: "/files";
 	}
 
-	window.navigateToFolder = (subdir) => {
+	const navigateToFolder = (subdir) => {
 		router.navigate(filesRoutePath(subdir));
 	};
+	registerAction("navigateToFolder", navigateToFolder);
 
-	window.showCreateFolderModal = () => {
+	const showCreateFolderModal = () => {
 		const currentSubdir = store.get("currentSubdir") || "/";
 		contentArea.insertAdjacentHTML(
 			"beforeend",
@@ -3925,12 +2576,14 @@ ${renderPageDeleteTranslationButton(page)}
 		const input = document.getElementById("new-folder-name");
 		if (input) input.focus();
 	};
+	registerAction("showCreateFolderModal", showCreateFolderModal);
 
-	window.closeCreateFolderModal = () => {
+	const closeCreateFolderModal = () => {
 		document.getElementById("create-folder-modal")?.remove();
 	};
+	registerAction("closeCreateFolderModal", closeCreateFolderModal);
 
-	window.createFolder = async () => {
+	const createFolder = async () => {
 		const nameInput = document.getElementById("new-folder-name");
 		if (!nameInput) return;
 		const name = nameInput.value.trim();
@@ -3955,6 +2608,7 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("createFolder", createFolder);
 
 	// ── Drag and Drop Upload ───────────────────────────────────
 	// Named distinctly from the blueprint field-reordering initDragAndDrop()
@@ -4043,7 +2697,7 @@ ${renderPageDeleteTranslationButton(page)}
 
 	// ── File Rename ────────────────────────────────────────────
 
-	window.startRename = (filename, btn) => {
+	const startRename = (filename, btn) => {
 		const fileItem = btn.closest(".file-item");
 		const nameEl = fileItem.querySelector(".file-name");
 		const currentName = filename;
@@ -4079,8 +2733,9 @@ ${renderPageDeleteTranslationButton(page)}
 			}
 		});
 	};
+	registerAction("startRename", startRename);
 
-	window.confirmRename = async (originalName, _placeholder) => {
+	const confirmRename = async (originalName, _placeholder) => {
 		const input = document.getElementById(
 			`rename-input-${escapeHtml(originalName)}`,
 		);
@@ -4113,14 +2768,16 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("confirmRename", confirmRename);
 
-	window.cancelRename = (_filename) => {
+	const cancelRename = (_filename) => {
 		router.navigate(filesRoutePath(store.get("currentSubdir")));
 	};
+	registerAction("cancelRename", cancelRename);
 
 	// ── Folder Operations ──────────────────────────────────────
 
-	window.startFolderRename = (folderPath, currentName) => {
+	const startFolderRename = (folderPath, currentName) => {
 		const folderName = folderPath.includes("/")
 			? folderPath.substring(folderPath.lastIndexOf("/") + 1)
 			: folderPath;
@@ -4155,6 +2812,7 @@ ${renderPageDeleteTranslationButton(page)}
             `;
 		}
 	};
+	registerAction("startFolderRename", startFolderRename);
 
 	window.handleFolderRenameKey = (e, folderPath) => {
 		if (e.key === "Enter") {
@@ -4168,7 +2826,7 @@ ${renderPageDeleteTranslationButton(page)}
 		}
 	};
 
-	window.confirmFolderRename = async (folderPath) => {
+	const confirmFolderRename = async (folderPath) => {
 		const input = document.getElementById("folder-rename-input");
 		if (!input) return;
 
@@ -4199,8 +2857,9 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("confirmFolderRename", confirmFolderRename);
 
-	window.deleteFolder = async (folderPath) => {
+	const deleteFolder = async (folderPath) => {
 		const folderName = folderPath.includes("/")
 			? folderPath.substring(folderPath.lastIndexOf("/") + 1)
 			: folderPath;
@@ -4232,18 +2891,23 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("deleteFolder", deleteFolder);
 
 	// ── Bulk File Operations ───────────────────────────────────
 
 	window.toggleFileSelection = (filename, checked) => {
-		if (!window._selectedFiles) window._selectedFiles = [];
+		const selected = store.get("selectedFiles");
 
 		if (checked) {
-			if (!window._selectedFiles.includes(filename)) {
-				window._selectedFiles.push(filename);
+			if (!selected.includes(filename)) {
+				store.set("selectedFiles", [...selected, filename], { silent: true });
 			}
 		} else {
-			window._selectedFiles = window._selectedFiles.filter((f) => f !== filename);
+			store.set(
+				"selectedFiles",
+				selected.filter((f) => f !== filename),
+				{ silent: true },
+			);
 		}
 
 		updateBulkActionBar();
@@ -4251,6 +2915,7 @@ ${renderPageDeleteTranslationButton(page)}
 
 	window.toggleSelectAllFiles = (checked) => {
 		const checkboxes = document.querySelectorAll(".file-checkbox");
+		let selected = store.get("selectedFiles");
 		checkboxes.forEach((cb) => {
 			// Hidden cards (search/orphan filter) must never join the selection —
 			// bulk-deleting something the user cannot see is a trap.
@@ -4261,15 +2926,11 @@ ${renderPageDeleteTranslationButton(page)}
 			}
 			cb.checked = checked;
 			const filename = cb.dataset.filename;
-			if (checked) {
-				if (!window._selectedFiles.includes(filename)) {
-					window._selectedFiles.push(filename);
-				}
+			if (checked && !selected.includes(filename)) {
+				selected = [...selected, filename];
 			}
 		});
-		if (!checked) {
-			window._selectedFiles = [];
-		}
+		store.set("selectedFiles", checked ? selected : [], { silent: true });
 		updateBulkActionBar();
 	};
 
@@ -4277,7 +2938,7 @@ ${renderPageDeleteTranslationButton(page)}
 		// Handle file bulk actions
 		const fileBar = document.querySelector(".bulk-action-bar");
 		if (fileBar) {
-			const selectedFiles = window._selectedFiles || [];
+			const selectedFiles = store.get("selectedFiles");
 			if (selectedFiles.length === 0) {
 				fileBar.innerHTML = "";
 				return;
@@ -4293,7 +2954,7 @@ ${renderPageDeleteTranslationButton(page)}
 		// Handle entry bulk actions
 		const entryBar = document.querySelector(".bulk-entry-actions");
 		if (entryBar) {
-			const selectedEntries = window._selectedEntries || [];
+			const selectedEntries = store.get("selectedEntries");
 			if (selectedEntries.length === 0) {
 				entryBar.className = "bulk-entry-actions";
 				entryBar.innerHTML = "";
@@ -4312,8 +2973,8 @@ ${renderPageDeleteTranslationButton(page)}
 		}
 	}
 
-	window.bulkCopyUrls = () => {
-		const selected = window._selectedFiles || [];
+	const bulkCopyUrls = () => {
+		const selected = store.get("selectedFiles");
 		// Project root as seen by the browser (window.BASE_URL is derived from
 		// location.pathname in the panel bootstrap — proxy-proof, decision 0005).
 		const baseUrl = window.location.origin + (window.BASE_URL || "");
@@ -4328,9 +2989,10 @@ ${renderPageDeleteTranslationButton(page)}
 				showToast(i18n.t("toast.failed_copy_urls"), "error");
 			});
 	};
+	registerAction("bulkCopyUrls", bulkCopyUrls);
 
-	window.bulkDeleteFiles = async () => {
-		const selected = window._selectedFiles || [];
+	const bulkDeleteFiles = async () => {
+		const selected = store.get("selectedFiles");
 		if (selected.length === 0) return;
 
 		const subdir = store.get("currentSubdir");
@@ -4365,9 +3027,10 @@ ${renderPageDeleteTranslationButton(page)}
 		);
 		router.navigate(filesRoutePath(subdir));
 	};
+	registerAction("bulkDeleteFiles", bulkDeleteFiles);
 
 	window.clearBulkSelection = () => {
-		window._selectedFiles = [];
+		store.set("selectedFiles", [], { silent: true });
 		// Empty, don't remove — the container is rendered once with the files
 		// view and must survive for the next selection.
 		const bar = document.querySelector(".bulk-action-bar");
@@ -4382,15 +3045,17 @@ ${renderPageDeleteTranslationButton(page)}
 	// ── Bulk Entry Operations ─────────────────────────────────
 
 	window.toggleEntrySelection = (entryId, checked) => {
-		if (!window._selectedEntries) window._selectedEntries = [];
+		const selected = store.get("selectedEntries");
 
 		if (checked) {
-			if (!window._selectedEntries.includes(entryId)) {
-				window._selectedEntries.push(entryId);
+			if (!selected.includes(entryId)) {
+				store.set("selectedEntries", [...selected, entryId], { silent: true });
 			}
 		} else {
-			window._selectedEntries = window._selectedEntries.filter(
-				(e) => e !== entryId,
+			store.set(
+				"selectedEntries",
+				selected.filter((e) => e !== entryId),
+				{ silent: true },
 			);
 		}
 
@@ -4399,21 +3064,20 @@ ${renderPageDeleteTranslationButton(page)}
 
 	window.toggleSelectAllEntries = (checked) => {
 		const checkboxes = document.querySelectorAll(".entry-checkbox");
+		let selected = store.get("selectedEntries");
 		checkboxes.forEach((cb) => {
 			cb.checked = checked;
 			const entryId = cb.dataset.entryId;
-			if (checked && !window._selectedEntries.includes(entryId)) {
-				window._selectedEntries.push(entryId);
+			if (checked && !selected.includes(entryId)) {
+				selected = [...selected, entryId];
 			}
 		});
-		if (!checked) {
-			window._selectedEntries = [];
-		}
+		store.set("selectedEntries", checked ? selected : [], { silent: true });
 		updateBulkActionBar();
 	};
 
-	window.bulkPublishEntries = async () => {
-		const selected = window._selectedEntries || [];
+	const bulkPublishEntries = async () => {
+		const selected = store.get("selectedEntries");
 		if (selected.length === 0) return;
 
 		showLoading();
@@ -4450,9 +3114,10 @@ ${renderPageDeleteTranslationButton(page)}
 		);
 		await router.refresh();
 	};
+	registerAction("bulkPublishEntries", bulkPublishEntries);
 
-	window.bulkUnpublishEntries = async () => {
-		const selected = window._selectedEntries || [];
+	const bulkUnpublishEntries = async () => {
+		const selected = store.get("selectedEntries");
 		if (selected.length === 0) return;
 
 		showLoading();
@@ -4484,9 +3149,10 @@ ${renderPageDeleteTranslationButton(page)}
 		);
 		await router.refresh();
 	};
+	registerAction("bulkUnpublishEntries", bulkUnpublishEntries);
 
-	window.bulkDeleteEntries = async () => {
-		const selected = window._selectedEntries || [];
+	const bulkDeleteEntries = async () => {
+		const selected = store.get("selectedEntries");
 		if (selected.length === 0) return;
 
 		if (
@@ -4523,6 +3189,7 @@ ${renderPageDeleteTranslationButton(page)}
 		);
 		await router.refresh();
 	};
+	registerAction("bulkDeleteEntries", bulkDeleteEntries);
 
 	// ── Collection Create Wizard ──────────────────────────────
 
@@ -4536,7 +3203,7 @@ ${renderPageDeleteTranslationButton(page)}
 		fields: [],
 	};
 
-	window.showCreateCollectionModal = () => {
+	const showCreateCollectionModal = () => {
 		collectionWizardState = {
 			step: 1,
 			name: "",
@@ -4614,6 +3281,7 @@ ${renderPageDeleteTranslationButton(page)}
             </div>`,
 		);
 	};
+	registerAction("showCreateCollectionModal", showCreateCollectionModal);
 
 	function renderWizardStep1() {
 		return `
@@ -4711,7 +3379,7 @@ ${renderPageDeleteTranslationButton(page)}
             </div>`;
 	}
 
-	window.wizardNext = () => {
+	const wizardNext = () => {
 		const state = collectionWizardState;
 
 		if (state.step === 1) {
@@ -4745,13 +3413,15 @@ ${renderPageDeleteTranslationButton(page)}
 		// Re-render
 		updateWizardUI();
 	};
+	registerAction("wizardNext", wizardNext);
 
-	window.wizardBack = () => {
+	const wizardBack = () => {
 		if (collectionWizardState.step > 1) {
 			collectionWizardState.step--;
 			updateWizardUI();
 		}
 	};
+	registerAction("wizardBack", wizardBack);
 
 	function updateWizardUI() {
 		const content = document.getElementById("wizard-content");
@@ -4840,7 +3510,9 @@ ${renderPageDeleteTranslationButton(page)}
 				backBtn.className = "btn btn-outline";
 				backBtn.id = "wizard-back-btn";
 				backBtn.textContent = i18n.t("collection.wizard_back");
-				backBtn.onclick = wizardBack;
+				// Delegation, not onclick (QUALITY-18 subtask 4): the action
+				// registry dispatches it like every other data-action control.
+				backBtn.setAttribute("data-action", "wizardBack");
 				footer.insertBefore(backBtn, footer.querySelector("#wizard-next-btn"));
 			}
 		} else if (footer) {
@@ -4849,7 +3521,7 @@ ${renderPageDeleteTranslationButton(page)}
 		}
 	}
 
-	window.wizardAddField = (type) => {
+	const wizardAddField = (type) => {
 		const baseName = type.toLowerCase();
 		let fieldName = baseName;
 		let counter = 1;
@@ -4861,11 +3533,13 @@ ${renderPageDeleteTranslationButton(page)}
 		updateWizardUI();
 		showToast(`Added "${fieldName}" field.`, "success", 1500);
 	};
+	registerAction("wizardAddField", wizardAddField);
 
-	window.wizardRemoveField = (index) => {
+	const wizardRemoveField = (index) => {
 		collectionWizardState.fields.splice(index, 1);
 		updateWizardUI();
 	};
+	registerAction("wizardRemoveField", wizardRemoveField);
 
 	async function createCollectionFromWizard() {
 		const state = collectionWizardState;
@@ -4897,13 +3571,14 @@ ${renderPageDeleteTranslationButton(page)}
 		}
 	}
 
-	window.closeCollectionWizard = () => {
+	const closeCollectionWizard = () => {
 		document.getElementById("create-collection-modal")?.remove();
 	};
+	registerAction("closeCollectionWizard", closeCollectionWizard);
 
 	// ── Site Settings ────────────────────────────────────────
 
-	window.saveSiteSettings = async () => {
+	const saveSiteSettings = async () => {
 		const title = document.getElementById("site-title").value.trim();
 		const description = document.getElementById("site-description").value.trim();
 
@@ -4919,10 +3594,11 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("saveSiteSettings", saveSiteSettings);
 
 	// ── Locale Actions ────────────────────────────────────────
 
-	window.quickAddLocale = async (code, name) => {
+	const quickAddLocale = async (code, name) => {
 		showLoading();
 		try {
 			const formData = new FormData();
@@ -4947,8 +3623,9 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("quickAddLocale", quickAddLocale);
 
-	window.removeLocale = async (code) => {
+	const removeLocale = async (code) => {
 		if (
 			!(await showConfirm(i18n.t("confirm.remove_locale").replace("{code}", code)))
 		)
@@ -4977,8 +3654,9 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("removeLocale", removeLocale);
 
-	window.addCustomLocale = async () => {
+	const addCustomLocale = async () => {
 		const codeInput = document.getElementById("custom-locale-code");
 		const nameInput = document.getElementById("custom-locale-name");
 		const code = codeInput?.value?.trim() || "";
@@ -5016,10 +3694,11 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("addCustomLocale", addCustomLocale);
 
 	// ── User Actions ─────────────────────────────────────────
 
-	window.showCreateUserModal = () => {
+	const showCreateUserModal = () => {
 		contentArea.insertAdjacentHTML(
 			"beforeend",
 			`
@@ -5056,12 +3735,14 @@ ${renderPageDeleteTranslationButton(page)}
             </div>`,
 		);
 	};
+	registerAction("showCreateUserModal", showCreateUserModal);
 
-	window.closeCreateUserModal = () => {
+	const closeCreateUserModal = () => {
 		document.getElementById("create-user-modal")?.remove();
 	};
+	registerAction("closeCreateUserModal", closeCreateUserModal);
 
-	window.createUser = async () => {
+	const createUser = async () => {
 		const username = document.getElementById("new-user-username").value.trim();
 		const password = document.getElementById("new-user-password").value;
 		const role = document.getElementById("new-user-role").value;
@@ -5089,8 +3770,9 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("createUser", createUser);
 
-	window.showEditUserModal = (username, role) => {
+	const showEditUserModal = (username, role) => {
 		// Map legacy role names from older configs to the canonical set
 		const normalizedRole = { editor: "autor", user: "mitarbeiter" }[role] || role;
 		contentArea.insertAdjacentHTML(
@@ -5129,12 +3811,14 @@ ${renderPageDeleteTranslationButton(page)}
             </div>`,
 		);
 	};
+	registerAction("showEditUserModal", showEditUserModal);
 
-	window.closeEditUserModal = () => {
+	const closeEditUserModal = () => {
 		document.getElementById("edit-user-modal")?.remove();
 	};
+	registerAction("closeEditUserModal", closeEditUserModal);
 
-	window.updateUser = async (username) => {
+	const updateUser = async (username) => {
 		const newPassword = document.getElementById("edit-user-password").value;
 		const newRole = document.getElementById("edit-user-role").value;
 
@@ -5157,8 +3841,9 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("updateUser", updateUser);
 
-	window.deleteUserConfirm = async (username) => {
+	const deleteUserConfirm = async (username) => {
 		if (
 			!(await showConfirm(
 				i18n.t("confirm.delete_user").replace("{username}", username),
@@ -5179,6 +3864,7 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("deleteUserConfirm", deleteUserConfirm);
 
 	// ── API Token Actions ────────────────────────────────────────────────────────
 	window.renderTokenTable = () => {
@@ -5206,6 +3892,9 @@ ${renderPageDeleteTranslationButton(page)}
 
 		if (table) table.style.display = "";
 		if (emptyEl) emptyEl.style.display = "none";
+		// The token name is author-supplied text: JSON.stringify alone is not safe
+		// in a quoted attribute (a `'` closes it). QUALITY-29 pins the escapeHtml(
+		// JSON.stringify(…)) idiom this file already uses for the same reason.
 		tbody.innerHTML = tokens
 			.map(
 				(t) => `
@@ -5221,10 +3910,10 @@ ${renderPageDeleteTranslationButton(page)}
 			<td>
 				<div class="row-actions">
 					<button class="btn btn-outline btn-sm" data-action="rotateTokenConfirm"
-						data-params='${JSON.stringify({ raw: t.id, name: t.name })}'
+						data-params='${escapeHtml(JSON.stringify({ raw: t.id, name: t.name }))}'
 						title="${escapeHtml(i18n.t("token.rotate_title"))}">↻ ${i18n.t("token.rotate")}</button>
 					<button class="btn btn-danger btn-sm" data-action="revokeTokenConfirm"
-						data-params='${JSON.stringify({ raw: t.id, name: t.name })}'>${i18n.t("token.revoke")}</button>
+						data-params='${escapeHtml(JSON.stringify({ raw: t.id, name: t.name }))}'>${i18n.t("token.revoke")}</button>
 				</div>
 			</td>
 		</tr>`,
@@ -5232,7 +3921,7 @@ ${renderPageDeleteTranslationButton(page)}
 			.join("");
 	};
 
-	window.showCreateTokenModal = () => {
+	const showCreateTokenModal = () => {
 		const existing = document.getElementById("create-token-modal");
 		if (existing) existing.remove();
 
@@ -5280,12 +3969,14 @@ ${renderPageDeleteTranslationButton(page)}
 			</div>`,
 		);
 	};
+	registerAction("showCreateTokenModal", showCreateTokenModal);
 
-	window.closeCreateTokenModal = () => {
+	const closeCreateTokenModal = () => {
 		document.getElementById("create-token-modal")?.remove();
 	};
+	registerAction("closeCreateTokenModal", closeCreateTokenModal);
 
-	window.createApiToken = async () => {
+	const createApiToken = async () => {
 		const name = document.getElementById("token-name")?.value?.trim();
 		if (!name) {
 			showToast(i18n.t("token.name_required"), "error");
@@ -5312,8 +4003,8 @@ ${renderPageDeleteTranslationButton(page)}
 				expires_at: expiresAt,
 			});
 
-			window.closeCreateTokenModal();
-			window.showTokenResultModal(token);
+			closeCreateTokenModal();
+			showTokenResultModal(token);
 			await store.loadApiTokens();
 			window.renderTokenTable();
 			showToast(i18n.t("toast.api_token_created"), "success");
@@ -5321,8 +4012,9 @@ ${renderPageDeleteTranslationButton(page)}
 			showToast(err.message, "error");
 		}
 	};
+	registerAction("createApiToken", createApiToken);
 
-	window.showTokenResultModal = (token, titleKey = "token.result_title") => {
+	const showTokenResultModal = (token, titleKey = "token.result_title") => {
 		const existing = document.getElementById("token-result-modal");
 		if (existing) existing.remove();
 
@@ -5354,12 +4046,14 @@ ${renderPageDeleteTranslationButton(page)}
 			</div>`,
 		);
 	};
+	registerAction("showTokenResultModal", showTokenResultModal);
 
-	window.closeTokenResultModal = () => {
+	const closeTokenResultModal = () => {
 		document.getElementById("token-result-modal")?.remove();
 	};
+	registerAction("closeTokenResultModal", closeTokenResultModal);
 
-	window.copyTokenValue = async () => {
+	const copyTokenValue = async () => {
 		const input = document.getElementById("token-plaintext");
 		if (!input) return;
 		try {
@@ -5370,15 +4064,16 @@ ${renderPageDeleteTranslationButton(page)}
 			showToast(i18n.t("token.copy_failed"), "error");
 		}
 	};
+	registerAction("copyTokenValue", copyTokenValue);
 
-	window.rotateTokenConfirm = async (tokenId, name, _el) => {
+	const rotateTokenConfirm = async (tokenId, name, _el) => {
 		const confirmed = await showConfirm(
 			i18n.t("confirm.rotate_token").replace("{name}", name),
 		);
 		if (!confirmed) return;
 		try {
 			const token = await store.rotateApiToken(tokenId);
-			window.showTokenResultModal(token, "token.rotated_title");
+			showTokenResultModal(token, "token.rotated_title");
 			await store.loadApiTokens();
 			window.renderTokenTable();
 			showToast(i18n.t("toast.api_token_rotated"), "success");
@@ -5386,8 +4081,9 @@ ${renderPageDeleteTranslationButton(page)}
 			showToast(err.message, "error");
 		}
 	};
+	registerAction("rotateTokenConfirm", rotateTokenConfirm);
 
-	window.revokeTokenConfirm = async (tokenId, name, _el) => {
+	const revokeTokenConfirm = async (tokenId, name, _el) => {
 		const confirmed = await showConfirm(
 			i18n.t("confirm.revoke_token").replace("{name}", name),
 		);
@@ -5401,6 +4097,7 @@ ${renderPageDeleteTranslationButton(page)}
 			showToast(err.message, "error");
 		}
 	};
+	registerAction("revokeTokenConfirm", revokeTokenConfirm);
 
 	// ── Markdown Toolbar ─────────────────────────────────────
 
@@ -6020,7 +4717,7 @@ ${renderPageDeleteTranslationButton(page)}
 					: i18n.t("translation.filter_count_found", { count: visible });
 		}
 	}
-	window.filterTranslationMatrix = filterTranslationMatrix;
+	registerAction("filterTranslationMatrix", filterTranslationMatrix);
 
 	// ── Page Translation Overview Renderer ────────────────────
 
@@ -6180,16 +4877,17 @@ ${renderPageDeleteTranslationButton(page)}
 
 	// ── Quick Create Toggle ───────────────────────────────────
 
-	window.toggleQuickCreate = (btn) => {
+	const toggleQuickCreate = (btn) => {
 		const menu = btn.nextElementSibling;
 		if (menu) {
 			menu.classList.toggle("open");
 		}
 	};
+	registerAction("toggleQuickCreate", toggleQuickCreate);
 
 	// ── Bulk Create Action ────────────────────────────────────
 
-	window.bulkCreateTranslations = async (type) => {
+	const bulkCreateTranslations = async (type) => {
 		const localeSelect = document.getElementById("bulk-translate-locale");
 		if (!localeSelect) return;
 		const targetLocale = localeSelect.value;
@@ -6262,10 +4960,11 @@ ${renderPageDeleteTranslationButton(page)}
 			);
 		}
 	};
+	registerAction("bulkCreateTranslations", bulkCreateTranslations);
 
 	// ── Single Entry Translation Creation ─────────────────────
 
-	window.createEntryTranslation = async (
+	const createEntryTranslation = async (
 		collectionName,
 		entrySlug,
 		targetLocale,
@@ -6299,10 +4998,11 @@ ${renderPageDeleteTranslationButton(page)}
 			showToast(result?.message || i18n.t("translation.create_failed"), "error");
 		}
 	};
+	registerAction("createEntryTranslation", createEntryTranslation);
 
 	// ── Single Page Translation Creation ──────────────────────
 
-	window.createPageTranslation = async (pageSlug, targetLocale) => {
+	const createPageTranslation = async (pageSlug, targetLocale) => {
 		const result = await store.translateEntry("pages", pageSlug, targetLocale);
 		if (result?.success) {
 			showToast(
@@ -6320,10 +5020,11 @@ ${renderPageDeleteTranslationButton(page)}
 			showToast(result?.message || i18n.t("translation.create_failed"), "error");
 		}
 	};
+	registerAction("createPageTranslation", createPageTranslation);
 
 	// ── Edit Existing Translation ─────────────────────────────
 
-	window.editExistingTranslation = async (
+	const editExistingTranslation = async (
 		collectionName,
 		entrySlug,
 		targetLocale,
@@ -6332,6 +5033,7 @@ ${renderPageDeleteTranslationButton(page)}
 		router.navigate("/collections/" + collectionName + "/entries/" + entrySlug);
 		await store.setLocale(targetLocale);
 	};
+	registerAction("editExistingTranslation", editExistingTranslation);
 
 	// ── Blueprint Editor Functions ───────────────────────────
 
@@ -6736,7 +5438,7 @@ ${renderPageDeleteTranslationButton(page)}
 	/**
 	 * Select a field to edit in the config panel.
 	 */
-	window.selectField = (index) => {
+	const selectField = (index) => {
 		blueprintState.activeFieldIndex = index;
 		const field = blueprintState.fields[index];
 		if (!field) return;
@@ -6750,6 +5452,7 @@ ${renderPageDeleteTranslationButton(page)}
 		document.getElementById("blueprint-editor-main").innerHTML =
 			renderFieldConfigPanel(field, index);
 	};
+	registerAction("selectField", selectField);
 
 	/**
 	 * Show the field type selector modal — searchable, icon-led, Esc-closeable.
@@ -6867,7 +5570,7 @@ ${renderPageDeleteTranslationButton(page)}
 	/**
 	 * Add a new field to the blueprint.
 	 */
-	window.addField = (type) => {
+	const addField = (type) => {
 		closeModal();
 
 		// Generate unique field name
@@ -6918,11 +5621,12 @@ ${renderPageDeleteTranslationButton(page)}
 		if (sidebarH4)
 			sidebarH4.textContent = i18n.t("blueprint.fields_heading", { count: blueprintState.fields.length });
 	};
+	registerAction("addField", addField);
 
 	/**
 	 * Update a field after editing in the config panel.
 	 */
-	window.updateField = (index) => {
+	const updateField = (index) => {
 		const field = blueprintState.fields[index];
 		if (!field) return;
 
@@ -7030,11 +5734,12 @@ ${renderPageDeleteTranslationButton(page)}
 
 		showToast(i18n.t("toast.field_updated"), "success", 2000);
 	};
+	registerAction("updateField", updateField);
 
 	/**
 	 * Remove a field from the blueprint.
 	 */
-	window.removeField = async (index) => {
+	const removeField = async (index) => {
 		const field = blueprintState.fields[index];
 		if (!field) return;
 
@@ -7075,11 +5780,12 @@ ${renderPageDeleteTranslationButton(page)}
 
 		showToast(`Field "${field.label || field.name}" removed.`, "success", 2000);
 	};
+	registerAction("removeField", removeField);
 
 	/**
 	 * Add an option to a select/multiselect field.
 	 */
-	window.addOption = (fieldIndex) => {
+	const addOption = (fieldIndex) => {
 		const field = blueprintState.fields[fieldIndex];
 		if (!field || !["select", "multiselect"].includes(field.type)) return;
 
@@ -7090,11 +5796,12 @@ ${renderPageDeleteTranslationButton(page)}
 		document.getElementById("blueprint-editor-main").innerHTML =
 			renderFieldConfigPanel(field, fieldIndex);
 	};
+	registerAction("addOption", addOption);
 
 	/**
 	 * Remove an option from a select/multiselect field.
 	 */
-	window.removeOption = (fieldIndex, optionIndex) => {
+	const removeOption = (fieldIndex, optionIndex) => {
 		const field = blueprintState.fields[fieldIndex];
 		if (!field || !Array.isArray(field.options)) return;
 
@@ -7104,6 +5811,7 @@ ${renderPageDeleteTranslationButton(page)}
 		document.getElementById("blueprint-editor-main").innerHTML =
 			renderFieldConfigPanel(field, fieldIndex);
 	};
+	registerAction("removeOption", removeOption);
 
 	/**
 	 * Initialize drag and drop for field reordering.
@@ -7184,7 +5892,7 @@ ${renderPageDeleteTranslationButton(page)}
 	 * Keyboard-accessible alternative to drag-and-drop reordering.
 	 * Moves the field at `index` one slot up (direction -1) or down (direction 1).
 	 */
-	window.moveField = (index, direction) => {
+	const moveField = (index, direction) => {
 		const newIndex = index + direction;
 		if (newIndex < 0 || newIndex >= blueprintState.fields.length) return;
 
@@ -7213,6 +5921,7 @@ ${renderPageDeleteTranslationButton(page)}
 			)
 			?.focus();
 	};
+	registerAction("moveField", moveField);
 
 	/**
 	 * Save the blueprint to the server.
@@ -7750,8 +6459,11 @@ ${renderPageDeleteTranslationButton(page)}
 	}
 
 	window.saveEntry = async (collectionName, entryId) => {
-		// Debounce: prevent double-submission
-		if (_saveInProgress) return;
+		// Debounce: prevent double-submission. Reads the store, not the underscore
+		// global this slice removed: the bare read used to work only because the
+		// assignment created an implicit global, and the E2E console-error probe
+		// caught the ReferenceError before it could ship.
+		if (store.get("saveInProgress")) return;
 
 		// Collect all expanded entry block data before reading FormData
 		Object.entries(_blockEditors).forEach(([key, state]) => {
@@ -7903,7 +6615,7 @@ ${renderPageDeleteTranslationButton(page)}
 		}
 	};
 
-	window.deleteEntry = async (collectionName, entryId) => {
+	const deleteEntry = async (collectionName, entryId) => {
 		if (!(await showConfirm(`Delete entry "${entryId}"? This cannot be undone.`)))
 			return;
 
@@ -7926,8 +6638,9 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("deleteEntry", deleteEntry);
 
-	window.duplicateEntry = async (collectionName, entryId) => {
+	const duplicateEntry = async (collectionName, entryId) => {
 		const newTitle = await showPrompt(
 			`Enter a title for the duplicate of "${entryId}":`,
 			`${entryId}-copy`,
@@ -7955,10 +6668,11 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("duplicateEntry", duplicateEntry);
 
 	// ── Revision History ──────────────────────────────────────
 
-	window.openRevisionHistory = async (collectionName, entryId) => {
+	const openRevisionHistory = async (collectionName, entryId) => {
 		showLoading();
 		try {
 			const revisions = await store.loadRevisions(collectionName, entryId);
@@ -8014,15 +6728,17 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("openRevisionHistory", openRevisionHistory);
 
-	window.closeRevisionHistory = () => {
+	const closeRevisionHistory = () => {
 		document.getElementById("revision-history-modal")?.remove();
 	};
+	registerAction("closeRevisionHistory", closeRevisionHistory);
 
 	/**
 	 * Open revision history for a page.
 	 */
-	window.openPageRevisionHistory = async (pageSlug) => {
+	const openPageRevisionHistory = async (pageSlug) => {
 		showLoading();
 		try {
 			const res = await api.getRevisionsWithType("", pageSlug, "page");
@@ -8081,11 +6797,12 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("openPageRevisionHistory", openPageRevisionHistory);
 
 	/**
 	 * Restore a page revision.
 	 */
-	window.restorePageRevision = async (pageSlug, revisionId) => {
+	const restorePageRevision = async (pageSlug, revisionId) => {
 		if (
 			!(await showConfirm(
 				"Restore this revision? Current changes will be saved as a new revision.",
@@ -8109,8 +6826,9 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("restorePageRevision", restorePageRevision);
 
-	window.restoreRevision = async (collectionName, entryId, revisionId) => {
+	const restoreRevision = async (collectionName, entryId, revisionId) => {
 		if (
 			!(await showConfirm(
 				"Restore this revision? Current changes will be saved as a new revision.",
@@ -8141,17 +6859,21 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("restoreRevision", restoreRevision);
 
-	window.browseFiles = (fieldName) => {
+	const browseFiles = (fieldName) => {
 		// Store the target field so file selection can populate it
-		window._fileInputTarget = fieldName;
+		store.set("fileInputTarget", fieldName, { silent: true });
 		// The picker must offer what saving will accept. The rendered input
 		// carries the field's accept (formSchema emits it), so read it from
 		// there instead of re-deriving it from the type.
 		const input = document.getElementById(`field-${fieldName}`);
-		window._fileInputAccept = (input && input.getAttribute("accept")) || "";
+		store.set("fileInputAccept", (input && input.getAttribute("accept")) || "", {
+			silent: true,
+		});
 		openFilePickerModal();
 	};
+	registerAction("browseFiles", browseFiles);
 
 	/**
 	 * Open a modal file picker for selecting files to populate form fields.
@@ -8167,7 +6889,7 @@ ${renderPageDeleteTranslationButton(page)}
 	 *    navigable, and the path bar says which directory is listed.
 	 */
 	async function openFilePickerModal() {
-		window._filePickerDir = "";
+		store.set("filePickerDir", "", { silent: true });
 		const body = await renderFilePickerBody();
 
 		contentArea.insertAdjacentHTML(
@@ -8193,11 +6915,11 @@ ${renderPageDeleteTranslationButton(page)}
 	 * rebuilds the modal.
 	 */
 	async function renderFilePickerBody() {
-		const dir = window._filePickerDir || "";
+		const dir = store.get("filePickerDir") || "";
 		await store.loadFiles(dir);
 		const allFiles = store.get("files") || [];
 		const folders = store.get("folders") || [];
-		const accept = window._fileInputAccept || "";
+		const accept = store.get("fileInputAccept") || "";
 		const files = accept ? allFiles.filter((f) => acceptAllows(accept, f.filename)) : allFiles;
 
 		let gridHtml = "";
@@ -8305,22 +7027,23 @@ ${renderPageDeleteTranslationButton(page)}
 			return;
 		}
 
-		window._filePickerDir = candidate;
+		store.set("filePickerDir", candidate, { silent: true });
 		const body = document.getElementById("file-picker-body");
 		if (!body) return;
 
 		body.innerHTML = await renderFilePickerBody();
 	};
 
-	window.closeFilePicker = () => {
+	const closeFilePicker = () => {
 		document.getElementById("file-picker-modal")?.remove();
 	};
+	registerAction("closeFilePicker", closeFilePicker);
 
-	window.selectFileForField = (url, filename) => {
+	const selectFileForField = (url, filename) => {
 		// Block image picker takes priority
-		if (window._blockImageTarget) {
-			const blockId = window._blockImageTarget;
-			window._blockImageTarget = null;
+		const blockId = store.get("blockImageTarget");
+		if (blockId) {
+			store.set("blockImageTarget", null, { silent: true });
 			// Find block in any editor state and re-render with new src
 			for (const [editorKey, state] of Object.entries(_blockEditors)) {
 				const block = state.blocks.find((b) => b.id === blockId);
@@ -8339,7 +7062,7 @@ ${renderPageDeleteTranslationButton(page)}
 			return;
 		}
 
-		const fieldName = window._fileInputTarget;
+		const fieldName = store.get("fileInputTarget");
 		if (!fieldName) {
 			closeFilePicker();
 			return;
@@ -8365,6 +7088,7 @@ ${renderPageDeleteTranslationButton(page)}
 		closeFilePicker();
 		showToast(`Selected "${filename}"`, "success", 2000);
 	};
+	registerAction("selectFileForField", selectFileForField);
 
 	// ── Page Blueprint Editor (admin only) ─────────────────────────────
 	// Simple structured editor for a page's _fields.yml: add/remove/reorder
@@ -8443,7 +7167,7 @@ ${renderPageDeleteTranslationButton(page)}
 		el.classList.toggle("is-dirty", dirty);
 	}
 
-	window.openPageBlueprintEditor = async (slug) => {
+	const openPageBlueprintEditor = async (slug) => {
 		showLoading();
 		wireEscClose();
 		try {
@@ -8506,8 +7230,9 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("openPageBlueprintEditor", openPageBlueprintEditor);
 
-	window.closePageBlueprintEditor = async () => {
+	const closePageBlueprintEditor = async () => {
 		// Guard unattended escape (X / Esc): confirm before discarding changes.
 		// dispatchAction passes the clicked element as first arg; ignore it.
 		if (pbIsDirty()) {
@@ -8520,8 +7245,9 @@ ${renderPageDeleteTranslationButton(page)}
 		document.getElementById("page-blueprint-modal")?.remove();
 		_pageBpState = null;
 	};
+	registerAction("closePageBlueprintEditor", closePageBlueprintEditor);
 
-	window.pbAddField = () => {
+	const pbAddField = () => {
 		if (!_pageBpState) return;
 		const nameInput = document.getElementById("pb-new-name");
 		const name = nameInput.value.trim();
@@ -8546,8 +7272,9 @@ ${renderPageDeleteTranslationButton(page)}
 		document.getElementById("pb-new-label").value = "";
 		pbRender();
 	};
+	registerAction("pbAddField", pbAddField);
 
-	window.pbRemoveField = (index) => {
+	const pbRemoveField = (index) => {
 		if (!_pageBpState) return;
 		const name = _pageBpState.order[index];
 		if (!name || name === "title") return;
@@ -8556,8 +7283,9 @@ ${renderPageDeleteTranslationButton(page)}
 		delete _pageBpState.configs[name];
 		pbRender();
 	};
+	registerAction("pbRemoveField", pbRemoveField);
 
-	window.pbMoveField = (index, dir) => {
+	const pbMoveField = (index, dir) => {
 		if (!_pageBpState) return;
 		const target = index + dir;
 		if (target < 0 || target >= _pageBpState.order.length) return;
@@ -8566,8 +7294,9 @@ ${renderPageDeleteTranslationButton(page)}
 		[o[index], o[target]] = [o[target], o[index]];
 		pbRender();
 	};
+	registerAction("pbMoveField", pbMoveField);
 
-	window.pbSaveBlueprint = async () => {
+	const pbSaveBlueprint = async () => {
 		if (!_pageBpState) return;
 		pbCollectFromDom();
 		const fields = {};
@@ -8603,6 +7332,7 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("pbSaveBlueprint", pbSaveBlueprint);
 
 	window.filterFilePicker = (query) => {
 		const q = query.toLowerCase().trim();
@@ -8763,7 +7493,7 @@ ${renderPageDeleteTranslationButton(page)}
         </div>`;
 	}
 
-	window.addStructureBlock = (fieldName, structureId) => {
+	const addStructureBlock = (fieldName, structureId) => {
 		const container = document.getElementById(`${structureId}-blocks`);
 		if (!container) return;
 		// The field schema travels on the container itself (dataset below); the
@@ -8786,8 +7516,9 @@ ${renderPageDeleteTranslationButton(page)}
 		const newBlock = container.lastElementChild;
 		newBlock.scrollIntoView({ behavior: "smooth", block: "center" });
 	};
+	registerAction("addStructureBlock", addStructureBlock);
 
-	window.removeStructureBlock = (fieldName, blockIndex) => {
+	const removeStructureBlock = (fieldName, blockIndex) => {
 		const container = document.querySelector(
 			`[data-field-name="${escapeHtml(fieldName)}"] .structure-blocks`,
 		);
@@ -8802,8 +7533,9 @@ ${renderPageDeleteTranslationButton(page)}
 		// click delegation also fires, so one click removed two blocks.
 		refreshStructureChrome(fieldName);
 	};
+	registerAction("removeStructureBlock", removeStructureBlock);
 
-	window.moveStructureBlock = (fieldName, blockIndex, direction) => {
+	const moveStructureBlock = (fieldName, blockIndex, direction) => {
 		const container = document.querySelector(
 			`[data-field-name="${escapeHtml(fieldName)}"] .structure-blocks`,
 		);
@@ -8831,8 +7563,9 @@ ${renderPageDeleteTranslationButton(page)}
 		});
 		refreshStructureChrome(fieldName);
 	};
+	registerAction("moveStructureBlock", moveStructureBlock);
 
-	window.updateStructureBlockTitle = (fieldName, el) => {
+	const updateStructureBlockTitle = (fieldName, el) => {
 		const block = el.closest(".structure-block");
 		const fieldEl = el.closest(".structure-field");
 		if (!block || !fieldEl) return;
@@ -8845,6 +7578,7 @@ ${renderPageDeleteTranslationButton(page)}
 			);
 		}
 	};
+	registerAction("updateStructureBlockTitle", updateStructureBlockTitle);
 
 	// ── Utilities ────────────────────────────────────────────
 
@@ -9186,16 +7920,17 @@ ${renderPageDeleteTranslationButton(page)}
 	window.showLoading = showLoading;
 	window.hideLoading = hideLoading;
 
-	window.cancelLoading = () => {
+	const cancelLoading = () => {
 		hideLoading();
 	};
+	registerAction("cancelLoading", cancelLoading);
 
 	/**
 	 * Copy a URL to clipboard and show visual feedback.
 	 * @param {string} url - The URL to copy
 	 * @param {HTMLElement} btn - The button element for feedback
 	 */
-	window.copyUrl = async (url, btn) => {
+	const copyUrl = async (url, btn) => {
 		try {
 			await navigator.clipboard.writeText(url);
 			btn.classList.add("copied");
@@ -9219,10 +7954,11 @@ ${renderPageDeleteTranslationButton(page)}
 			setTimeout(() => btn.classList.remove("copied"), 1500);
 		}
 	};
+	registerAction("copyUrl", copyUrl);
 
 	// ── Collection Actions ─────────────────────────────────────
 
-	window.deleteCollection = async (name) => {
+	const deleteCollection = async (name) => {
 		// Destructive: require typing the exact name to confirm. Applies to
 		// both collections and blueprints (a blueprint IS a collection) so an
 		// accidental click cannot delete a whole collection.
@@ -9250,8 +7986,9 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("deleteCollection", deleteCollection);
 
-	window.showCollectionSettings = async (name) => {
+	const showCollectionSettings = async (name) => {
 		// Load collection data
 		await store.loadCollection(name);
 		const collection = store.get("currentCollection") || {};
@@ -9295,12 +8032,14 @@ ${renderPageDeleteTranslationButton(page)}
             </div>`,
 		);
 	};
+	registerAction("showCollectionSettings", showCollectionSettings);
 
-	window.closeCollectionSettings = () => {
+	const closeCollectionSettings = () => {
 		document.getElementById("collection-settings-modal")?.remove();
 	};
+	registerAction("closeCollectionSettings", closeCollectionSettings);
 
-	window.saveCollectionSettings = async (name) => {
+	const saveCollectionSettings = async (name) => {
 		const titleEl = document.getElementById("settings-col-title");
 		const templateEl = document.getElementById("settings-col-template");
 		const entryTemplateEl = document.getElementById(
@@ -9327,6 +8066,7 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("saveCollectionSettings", saveCollectionSettings);
 
 	// ── Image Lightbox ─────────────────────────────────────────
 
@@ -9378,7 +8118,7 @@ ${renderPageDeleteTranslationButton(page)}
             </div>`;
 	}
 
-	window.openImageLightbox = (index) => {
+	const openImageLightbox = (index) => {
 		if (!lightboxImages[index]) return;
 		contentArea.insertAdjacentHTML(
 			"beforeend",
@@ -9389,22 +8129,25 @@ ${renderPageDeleteTranslationButton(page)}
 		);
 		renderLightboxContent(index);
 	};
+	registerAction("openImageLightbox", openImageLightbox);
 
-	window.navigateLightbox = (direction) => {
+	const navigateLightbox = (direction) => {
 		if (lightboxImages.length === 0) return;
 		const next =
 			(lightboxIndex + direction + lightboxImages.length) % lightboxImages.length;
 		renderLightboxContent(next);
 	};
+	registerAction("navigateLightbox", navigateLightbox);
 
-	window.closeLightbox = () => {
+	const closeLightbox = () => {
 		document.getElementById("image-lightbox")?.remove();
 		lightboxIndex = -1;
 	};
+	registerAction("closeLightbox", closeLightbox);
 
 	// ── Collection Duplication ─────────────────────────────────
 
-	window.duplicateCollection = async (name) => {
+	const duplicateCollection = async (name) => {
 		const newName = await showPrompt(
 			`Enter a name for the duplicate of "${name}":`,
 			`${name}-copy`,
@@ -9431,6 +8174,7 @@ ${renderPageDeleteTranslationButton(page)}
 			showToast(i18n.t("toast.failed_duplicate_collection"), "error");
 		}
 	};
+	registerAction("duplicateCollection", duplicateCollection);
 
 	// ── Blueprint Presets ──────────────────────────────────────
 
@@ -9576,10 +8320,11 @@ ${renderPageDeleteTranslationButton(page)}
 		activatePresetModalA11y();
 	}
 
-	window.closePresetModal = () => {
+	const closePresetModal = () => {
 		deactivatePresetModalA11y();
 		document.getElementById("preset-modal")?.remove();
 	};
+	registerAction("closePresetModal", closePresetModal);
 
 	// E5: minimale Barrierefreiheit fuer den Preset-Picker — Fokus in der
 	// Box halten (Tab-Ring), Scroll am Body sperren, Fokus beim Schliessen
@@ -9618,7 +8363,7 @@ ${renderPageDeleteTranslationButton(page)}
 		presetLastFocus = null;
 	}
 
-	window.loadPreset = async (presetKey) => {
+	const loadPreset = async (presetKey) => {
 		const preset = BLUEPRINT_PRESETS[presetKey];
 		if (!preset) return;
 
@@ -9673,6 +8418,7 @@ ${renderPageDeleteTranslationButton(page)}
 			"success",
 		);
 	};
+	registerAction("loadPreset", loadPreset);
 
 	// ── Entry Sort ─────────────────────────────────────────────
 
@@ -9757,7 +8503,7 @@ ${renderPageDeleteTranslationButton(page)}
 			action: "Navigate lightbox images",
 			handler: (e) => {
 				if (document.getElementById("image-lightbox")) {
-					window.navigateLightbox(e.key === "ArrowLeft" ? -1 : 1);
+					navigateLightbox(e.key === "ArrowLeft" ? -1 : 1);
 				}
 			},
 		},
@@ -9849,7 +8595,7 @@ ${renderPageDeleteTranslationButton(page)}
 			document.getElementById("image-lightbox")
 		) {
 			e.preventDefault();
-			window.navigateLightbox(e.key === "ArrowLeft" ? -1 : 1);
+			navigateLightbox(e.key === "ArrowLeft" ? -1 : 1);
 		}
 		// Ctrl+Z (only when not in input)
 		else if (
@@ -10374,7 +9120,7 @@ ${renderPageDeleteTranslationButton(page)}
 
 	// ── Mobile Sidebar Toggle ────────────────────────────────
 
-	window.toggleSidebar = () => {
+	const toggleSidebar = () => {
 		const sidebar = document.querySelector(".sidebar");
 		const overlay = document.getElementById("sidebar-overlay");
 		if (!sidebar) return;
@@ -10386,6 +9132,7 @@ ${renderPageDeleteTranslationButton(page)}
 		// Trap focus / prevent body scroll when open on mobile
 		document.body.style.overflow = isOpen ? "hidden" : "";
 	};
+	registerAction("toggleSidebar", toggleSidebar);
 
 	function closeSidebar() {
 		const sidebar = document.querySelector(".sidebar");
@@ -10414,7 +9161,7 @@ ${renderPageDeleteTranslationButton(page)}
 	// =====================
 	// Extension Action Functions (global)
 	// =====================
-	window.activateExtension = async (slug) => {
+	const activateExtension = async (slug) => {
 		try {
 			showLoading();
 			await api.post(api.path("/api/extensions/activate.php"), { slug });
@@ -10426,8 +9173,9 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("activateExtension", activateExtension);
 
-	window.deactivateExtension = async (slug) => {
+	const deactivateExtension = async (slug) => {
 		try {
 			showLoading();
 			await api.post(api.path("/api/extensions/deactivate.php"), { slug });
@@ -10439,8 +9187,9 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("deactivateExtension", deactivateExtension);
 
-	window.deleteExtension = async (slug, name) => {
+	const deleteExtension = async (slug, name) => {
 		if (
 			!(await showConfirm(i18n.t("extension.delete_confirm", { name })))
 		)
@@ -10456,6 +9205,7 @@ ${renderPageDeleteTranslationButton(page)}
 			hideLoading();
 		}
 	};
+	registerAction("deleteExtension", deleteExtension);
 
 	// ZIP upload — decision 0006's one install path, wired into the #/extensions
 	// header (router.register("/extensions")). navigate() on the current hash
@@ -10595,7 +9345,7 @@ ${renderPageDeleteTranslationButton(page)}
         `;
 	};
 
-	window.downloadUpdate = async (version) => {
+	const downloadUpdate = async (version) => {
 		const statusEl = document.getElementById("update-status");
 		if (!statusEl) return;
 		statusEl.innerHTML =
@@ -10616,6 +9366,7 @@ ${renderPageDeleteTranslationButton(page)}
 			statusEl.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_download_update", { error: err.message }))}</div>`;
 		}
 	};
+	registerAction("downloadUpdate", downloadUpdate);
 
 	// Migration outcome of an applied update: the file swap succeeded, but a
 	// post-update migration may have failed — that must not read as "all good".
@@ -10632,7 +9383,7 @@ ${renderPageDeleteTranslationButton(page)}
 		return `<div class="alert alert-info">Migrations applied: ${escapeHtml(migrations.applied.join(", "))}</div>`;
 	};
 
-	window.applyUpdate = async (version) => {
+	const applyUpdate = async (version) => {
 		if (
 			!(await showConfirm(
 				`Apply update v${version}? A backup will be created automatically.`,
@@ -10659,6 +9410,7 @@ ${renderPageDeleteTranslationButton(page)}
 			statusEl.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_apply_update", { error: err.message }))}</div>`;
 		}
 	};
+	registerAction("applyUpdate", applyUpdate);
 
 	// =====================
 	// Extensions Page
@@ -10751,7 +9503,7 @@ ${renderPageDeleteTranslationButton(page)}
 		const empty = document.getElementById("extension-filter-empty");
 		if (empty) empty.hidden = visible > 0;
 	}
-	window.filterExtensionCards = filterExtensionCards;
+	registerAction("filterExtensionCards", filterExtensionCards);
 
 	// A extension that saved its settings in place tells the panel to refresh
 	// the embedded fragment (current values, status boxes, masked inputs).
@@ -10895,6 +9647,23 @@ ${renderPageDeleteTranslationButton(page)}
 	// ── Register Routes ─────────────────────────────────────
 
 	const initRoutes = async () => {
+		// The block editor module (QUALITY-05 wave 3): init before the first
+		// route resolves — the five exported functions and the core API arrive
+		// as the IIFE-scope aliases above; the subsystem's own wiring
+		// (registerAction, addEventListener) fires inside initBlockEditor.
+		const blockEditorApi = (await import("./blockEditor.js")).initBlockEditor(blockEditorCtx());
+		({
+			initAllEntryBlockFields,
+			genBlockId,
+			safeMarkdown,
+			blocksToMarkdown,
+			blocksToHtml,
+		} = blockEditorApi);
+		_blockEditors = blockEditorApi.state;
+		_makeBlockState = blockEditorApi.makeBlockState;
+		_renderBlockList = blockEditorApi.renderBlockList;
+		_collectFromDom = blockEditorApi.collectFromDom;
+		_syncBlocks = blockEditorApi.syncBlocks;
 		// Extracted route modules (QUALITY-02). Awaited here — init() awaits
 		// initRoutes() before its router.handleRoute() — so an extracted route
 		// is registered before the first resolution, like every route below.
@@ -10955,137 +9724,6 @@ ${renderPageDeleteTranslationButton(page)}
 		// so that i18n.t() calls in route handlers have translations available.
 	};
 
-	// Auto-register all window functions as dispatchable actions.
-	// This populates the actionRegistry so data-action attributes work.
-	// Only whitelisted actions (not starting with "manual:") are registered.
-	const registeredActions = [
-		"activateExtension",
-		"addBlockAt",
-		"addCustomLocale",
-		"addField",
-		"addOption",
-		"addStructureBlock",
-		"applyUpdate",
-		"browseFiles",
-		"bulkCopyUrls",
-		"bulkCreateTranslations",
-		"bulkDeleteEntries",
-		"bulkDeleteFiles",
-		"bulkPublishEntries",
-		"bulkUnpublishEntries",
-		"cancelLoading",
-		"cancelRename",
-		"clearPageCache",
-		"closeBlockPicker",
-		"closeCollectionSettings",
-		"closeCollectionWizard",
-		"closeCreateFolderModal",
-		"closeCreateTokenModal",
-		"closeCreateUserModal",
-		"closeEditUserModal",
-		"closeFilePicker",
-		"closeLightbox",
-		"closeModal",
-		"closePageBlueprintEditor",
-		"closePresetModal",
-		"closeRevisionHistory",
-		"closeTokenResultModal",
-		"confirmFolderRename",
-		"confirmRename",
-		"copyTokenValue",
-		"copyUrl",
-		"createApiToken",
-		"createEntryTranslation",
-		"createEntryTranslationFromEditor",
-		"createFolder",
-		"createPage",
-		"createPageTranslation",
-		"createUser",
-		"deactivateExtension",
-		"deleteCollection",
-		"deleteEntry",
-		"deleteFile",
-		"deleteFolder",
-		"deletePage",
-		"deletePageTranslation",
-		"deleteExtension",
-		"deleteTrashItem",
-		"deleteUserConfirm",
-		"downloadUpdate",
-		"duplicateBlock",
-		"duplicateCollection",
-		"duplicateEntry",
-		"editExistingTranslation",
-		"emptyTrashAll",
-		"filterExtensionCards",
-		"filterTranslationMatrix",
-		"loadDashboardPage",
-		"loadPreset",
-		"moveBlock",
-		"moveField",
-		"navigateLightbox",
-		"navigateToFolder",
-		"showFileUsage",
-		"openBlockImagePicker",
-		"openImageLightbox",
-		"openPageBlueprintEditor",
-		"openPageRevisionHistory",
-		"openRevisionHistory",
-		"pbAddField",
-		"pbMoveField",
-		"pbRemoveField",
-		"pbSaveBlueprint",
-		"quickAddLocale",
-		"removeBlock",
-		"removeField",
-		"removeLocale",
-		"removeOption",
-		"removeStructureBlock",
-		"moveStructureBlock",
-		"updateStructureBlockTitle",
-		"restorePageRevision",
-		"restoreRevision",
-		"restoreTrashItem",
-		"revokeTokenConfirm",
-		"rotateTokenConfirm",
-		"saveCollectionSettings",
-		"saveSiteSettings",
-		"selectField",
-		"selectFileForField",
-		"setCalloutVariant",
-		"setHeadingLevel",
-		"setPreviewWidth",
-		"showBlockMenu",
-		"showBlockPickerAt",
-		"showCollectionSettings",
-		"showCreateCollectionModal",
-		"showCreateFolderModal",
-		"showCreatePageModal",
-		"showCreateTokenModal",
-		"showCreateUserModal",
-		"showEditUserModal",
-		"showTokenResultModal",
-		"startFolderRename",
-		"startRename",
-		"switchEntryLocale",
-		"switchPageLocale",
-		"switchPageToLocale",
-		"switchPageToLocaleWithCreate",
-		"switchSettingsTab",
-		"toggleBlockPreview",
-		"toggleQuickCreate",
-		"toggleSidebar",
-		"updateField",
-		"updateUser",
-		"wizardAddField",
-		"wizardNext",
-		"wizardRemoveField",
-	];
-	for (const name of registeredActions) {
-		if (typeof window[name] === "function") {
-			actionRegistry.set(name, window[name]);
-		}
-	}
 
 	// Adapters for data-action-change / data-action-input (see the form-event
 	// delegation near the top): the control element arrives as the trailing

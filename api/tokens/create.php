@@ -20,7 +20,6 @@ use gestalt\Csrf;
 use gestalt\JsonResponse;
 use gestalt\RateLimiter;
 use gestalt\Request;
-use gestalt\Sanitizer;
 
 require_once __DIR__ . '/../bootstrap.php';
 
@@ -47,7 +46,14 @@ $name = $request->post('name', '');
 if (!is_string($name)) {
     $name = '';
 }
-$name = trim(Sanitizer::string($name, 128));
+// QUALITY-35: this line used to be `trim(Sanitizer::string($name, 128))`, which
+// truncated **before** the manager saw the value — so a 129-character name was
+// silently shortened and created (measured over HTTP: 201, not the 400 the rule
+// quotes), and `strip_tags()` shortened names containing markup for the same
+// reason. A surprising success is worse than a refusal: the operator sees a token
+// named something they did not type. The manager owns the rule now — length and
+// characters — and answers 400 with its own message, which names the limit.
+$name = trim($name);
 
 if ($name === '') {
     http_response_code(400);

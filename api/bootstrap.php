@@ -160,9 +160,13 @@ require_once BASE_PATH . '/core/log/error-handlers.php';
 // so the list cannot refill with dead weight. The remaining names are the ones
 // endpoints actually resolve through this seam; each one still retires when its
 // last endpoint use goes (Decision 0038).
+// ARCH-11 instalment 2 (2026-12-09): six names moved IN from uncounted direct
+// `use` imports (rule 7, the ARCH-11 subtask-1 path with the reason recorded in
+// tests/baselines/api-alias-seam.txt). Being in the seam is what lets the
+// dead-weight rule retire them — an uncounted import never loses its last user.
 $gestaltApiAliases = [
-   'ApiTokenManager', 'Auth', 'BackupCleanup', 'Cache', 'Collection', 'Content', 'Csrf', 'Entry', 'Events', 'File', 'FileUtil', 'FileUsage', 'JsonResponse',
-   'Locale', 'Log', 'Page', 'PathValidator', 'Extension', 'ExtensionManager', 'Preview', 'RateLimiter', 'Request', 'Response', 'Revision', 'Router', 'Sanitizer',
+   'ActivityFeed', 'ApiTokenManager', 'Auth', 'BackupCleanup', 'BlueprintFields', 'Cache', 'Collection', 'CollectionConfig', 'ComponentList', 'Content', 'Csrf', 'Entry', 'Events', 'File', 'FileUtil', 'FileUsage', 'JsonResponse',
+   'Locale', 'Log', 'Page', 'PageBlueprint', 'PathValidator', 'Extension', 'ExtensionManager', 'Preview', 'QueryParser', 'RateLimiter', 'Request', 'Response', 'Revision', 'Router', 'Sanitizer',
    'Search', 'SearchResults', 'Site', 'TrashedEntry', 'Updater', 'Validator',
 ];
 

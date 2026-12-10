@@ -6,8 +6,8 @@
 
     <!-- Hero: Minimalist -->
     <section class="essay-hero container">
-        <p class="essay-hero-sub"><?= htmlspecialchars($page->hero_subtitle() ?: 'gestalt.page', ENT_QUOTES) ?></p>
-        <h1 class="essay-hero-headline"><?= htmlspecialchars($page->hero_headline() ?: 'Depth requires space.', ENT_QUOTES) ?></h1>
+        <p class="essay-hero-sub"><?= e($page->hero_subtitle() ?: 'gestalt.page') ?></p>
+        <h1 class="essay-hero-headline"><?= e($page->hero_headline() ?: 'Depth requires space.') ?></h1>
     </section>
 
     <!-- Die Beobachtung -->
@@ -18,7 +18,7 @@
     ?>
     <section class="essay-section container">
         <?php if ($obsHeadline): ?>
-            <h2 class="essay-headline"><?= htmlspecialchars($obsHeadline, ENT_QUOTES) ?></h2>
+            <h2 class="essay-headline"><?= e($obsHeadline) ?></h2>
         <?php endif; ?>
         <?php if ($obsText): ?>
             <div class="essay-body"><?= Str::markdown($obsText) ?></div>
@@ -37,7 +37,7 @@
     ?>
     <section class="essay-section container">
         <?php if ($principlesLabel): ?>
-            <p class="essay-label"><?= htmlspecialchars($principlesLabel, ENT_QUOTES) ?></p>
+            <p class="essay-label"><?= e($principlesLabel) ?></p>
         <?php endif; ?>
         <?php if ($principlesItems): ?>
             <div class="essay-principles">
@@ -45,7 +45,7 @@
                     <article class="essay-principle">
                         <span class="essay-principle-num">0<?= $i ?></span>
                         <?php if (!empty($item['name'])): ?>
-                            <h3 class="essay-principle-name"><?= htmlspecialchars($item['name'], ENT_QUOTES) ?></h3>
+                            <h3 class="essay-principle-name"><?= e($item['name']) ?></h3>
                         <?php endif; ?>
                         <?php if (!empty($item['text'])): ?>
                             <div class="essay-principle-text"><?= Str::markdown($item['text']) ?></div>
@@ -64,7 +64,7 @@
     ?>
     <section class="essay-section container">
         <?php if ($manHeadline): ?>
-            <h2 class="essay-headline"><?= htmlspecialchars($manHeadline, ENT_QUOTES) ?></h2>
+            <h2 class="essay-headline"><?= e($manHeadline) ?></h2>
         <?php endif; ?>
         <?php if ($manText): ?>
             <div class="essay-body"><?= Str::markdown($manText) ?></div>
@@ -80,7 +80,7 @@
     ?>
     <section class="essay-closing container">
         <?php if ($closeHeadline): ?>
-            <h2 class="essay-closing-headline"><?= htmlspecialchars($closeHeadline, ENT_QUOTES) ?></h2>
+            <h2 class="essay-closing-headline"><?= e($closeHeadline) ?></h2>
         <?php endif; ?>
         <?php if ($closeText): ?>
             <div class="essay-body"><?= Str::markdown($closeText) ?></div>

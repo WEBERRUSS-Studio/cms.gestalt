@@ -1,8 +1,14 @@
 const fs = require('fs');
 const path = require('path');
 
+// QUALITY-05 block sub-split: the menu handler moved to blockMenu.js, the
+// alt-text markup pin stays in blockEditor.js (renderBlockEditForm) — the
+// source reads both.
 const source = fs.readFileSync(
-  path.join(__dirname, '..', 'panel', 'js', 'app.js'),
+  path.join(__dirname, '..', 'panel', 'js', 'blockEditor.js'),
+  'utf8',
+) + fs.readFileSync(
+  path.join(__dirname, '..', 'panel', 'js', 'blockMenu.js'),
   'utf8',
 );
 const styles = fs.readFileSync(
@@ -11,15 +17,19 @@ const styles = fs.readFileSync(
 );
 
 function blockMenuHandler(state) {
-  const start = source.indexOf('window.showBlockMenu =');
+  // QUALITY-05 block sub-split: the handler moved to blockMenu.js, where the
+  // state map arrives as the `blockEditors` dep (the moved code declares its
+  // own `state` locals — a dep named `state` would collide).
+  const needle = 'const showBlockMenu =';
+  const start = source.indexOf(needle);
   const open = source.indexOf('{', start);
   let depth = 0;
   for (let end = open; end < source.length; end++) {
     if (source[end] === '{') depth++;
     if (source[end] === '}' && --depth === 0) {
       return new Function(
-        'window', 'document', '_blockEditors', 'escapeHtml', 'icon', 'i18n',
-        `return (${source.slice(start, end + 1)})`,
+        'window', 'document', 'blockEditors', 'escapeHtml', 'icon', 'i18n',
+        `return (${source.slice(start + needle.length, end + 1)})`,
       )(window, document, { editor: state }, (value) => value, () => '', {
         t: (key) => key,
       });

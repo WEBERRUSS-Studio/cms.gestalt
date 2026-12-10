@@ -28,8 +28,13 @@ const rawCss = fs.readFileSync(
 // above a rule cannot become part of that rule's selector.
 const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
 
+// QUALITY-05 block sub-split: the picker markup moved to blockPicker.js,
+// the block card controls stay in blockEditor.js — the pins read both.
 const appJs = fs.readFileSync(
-  path.join(__dirname, '..', 'panel', 'js', 'app.js'),
+  path.join(__dirname, '..', 'panel', 'js', 'blockEditor.js'),
+  'utf8',
+) + fs.readFileSync(
+  path.join(__dirname, '..', 'panel', 'js', 'blockPicker.js'),
   'utf8',
 );
 

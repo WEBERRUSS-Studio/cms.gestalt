@@ -54,7 +54,7 @@ export function register(router, ctx) {
 		const currentSubdir = store.get("currentSubdir") || "/";
 
 		// reset bulk selection state
-		window._selectedFiles = [];
+		store.set("selectedFiles", [], { silent: true });
 
 		// Build the image list for lightbox keyboard navigation (arrow left/right)
 		const lightboxList = files

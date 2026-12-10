@@ -140,7 +140,11 @@ if (!function_exists('logger')) {
      */
     function logger(string $level, string $message, array $context = []): void
     {
-        $allowedLevels = ['emergency', 'alert', 'critical', 'error', 'warning', 'notice', 'info', 'debug'];
+        // Exactly the levels Log implements (ARCH-01 finding 1): the old
+        // list promised eight, Log answers five — logger('notice') was a
+        // runtime fatal. LoggerLevelContractTest pins the set in both
+        // directions, so neither half drifts alone again.
+        $allowedLevels = ['debug', 'info', 'warning', 'error', 'critical'];
         $level = strtolower($level);
         if (!in_array($level, $allowedLevels, true)) {
             $level = 'error'; // Default to error for unknown levels
@@ -443,6 +447,59 @@ if (!function_exists('parseBlockFields')) {
         }
 
         return $fields;
+    }
+}
+
+if (!function_exists('encodeBlockFieldValue')) {
+    /**
+     * One field value as the block format stores it.
+     *
+     * Nested data (an array holding arrays or objects) becomes JSON, which is
+     * what `Entry::toArray()` decodes back on read; a flat list of scalars stays
+     * the comma-separated list the panel and the plain form fields produce. The
+     * rule used to live in `Entry::encodeFieldValue()` while `Content` imploded
+     * every array — see QUALITY-25 and `BlockFieldWriterTest`.
+     *
+     * @param mixed $value The field value.
+     * @return string The value as it is written between the `===` markers.
+     */
+    function encodeBlockFieldValue(mixed $value): string
+    {
+        if (!is_array($value)) {
+            return (string) $value;
+        }
+
+        foreach ($value as $item) {
+            if (is_array($item) || is_object($item)) {
+                return json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            }
+        }
+
+        return implode(', ', array_map(static fn($v) => is_scalar($v) ? (string) $v : '', $value));
+    }
+}
+
+if (!function_exists('renderBlockFields')) {
+    /**
+     * Write a field array in the '=== field' block format that parseBlockFields()
+     * reads back.
+     *
+     * The writer half of the grammar `parseBlockFields()` already unified. It had
+     * two copies — `Entry::renderFields()` and `Content::renderFields()` — which
+     * disagreed about arrays, and only the JSON half round-trips (QUALITY-25).
+     * Both classes call this now; neither may keep an inline rule.
+     *
+     * @param array<string,mixed> $fields Field name => value.
+     * @return string The block format, without the final newline.
+     */
+    function renderBlockFields(array $fields): string
+    {
+        $output = '';
+        foreach ($fields as $key => $value) {
+            $output .= '=== ' . $key . "\n" . encodeBlockFieldValue($value) . "\n\n";
+        }
+
+        return $output;
     }
 }
 

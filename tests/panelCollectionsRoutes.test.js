@@ -18,9 +18,11 @@
  * The module is exercised through its real seam — register(router, ctx)
  * with a fake router and a fake dependency closure, jsdom as usual for the
  * panel specs. The window.* globals the handlers use (api, TranslationUX,
- * saveEntry, window._selectedEntries) are faked on globalThis — they are
- * bare references in app.js and stay bare in the module, resolved at call
- * time exactly as before. The moved handlers' own module state
+ * saveEntry) are faked on globalThis — they are bare references in app.js
+ * and stay bare in the module, resolved at call time exactly as before.
+ * The bulk selection reset no longer travels through a window global:
+ * QUALITY-18 slice 2 moved it into the store, so the spec pins the
+ * store.set call instead. The moved handlers' own module state
  * (_slugManuallyEdited) travels with the module.
  */
 
@@ -152,7 +154,6 @@ beforeEach(() => {
 		updateTranslationProgress: jest.fn(),
 	};
 	global.saveEntry = jest.fn();
-	window._selectedEntries = [{ stale: true }];
 });
 
 describe("collections route group module", () => {
@@ -222,7 +223,7 @@ describe("collections route group module", () => {
 		await findRoute(registrations, "/collections/:name").handler({ name: "news" });
 		expect(store.loadCollection).toHaveBeenCalledWith("news");
 		expect(store.loadLocales).toHaveBeenCalled();
-		expect(window._selectedEntries).toEqual([]);
+		expect(store.set).toHaveBeenCalledWith("selectedEntries", [], { silent: true });
 		const html = ctx.safeRender.mock.calls[0][1];
 		expect(html).toContain("entry-table");
 		expect(html).toContain("#/collections/news/entries/hello");

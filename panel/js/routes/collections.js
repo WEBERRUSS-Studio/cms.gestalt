@@ -147,7 +147,7 @@ export function register(router, ctx) {
 		const _blueprint = store.get("collectionBlueprint") || {};
 
 		// reset bulk selection state
-		window._selectedEntries = [];
+		store.set("selectedEntries", [], { silent: true });
 
 		const locales = store.get("availableLocales") || [];
 

@@ -292,6 +292,20 @@ class StrTest extends TestCase
         $this->assertStringContainsString('alt="Alt text"', $result);
     }
 
+    public function testMarkdownApostropheSurvivesTheEscapeDecodeReEscapeRoundTrip(): void
+    {
+        // markdown() escapes, decodes its captures, then re-escapes them — so the
+        // dialect is load-bearing (Decision 0045). With ENT_HTML5 the apostrophe
+        // became `&apos;`, htmlspecialchars_decode(…, ENT_QUOTES) does not decode
+        // that, and the re-escape turned its `&` into `&amp;`. Measured on main:
+        // `<a href="/x">it&amp;apos;s here</a>` — a visible entity in the label.
+        $result = Str::markdown("Read [it's here](/x) and see ![alt 'tag](/i.png)");
+        $this->assertStringContainsString(">it&#039;s here</a>", $result);
+        $this->assertStringContainsString('alt="alt &#039;tag"', $result);
+        $this->assertStringNotContainsString('&amp;apos;', $result);
+        $this->assertStringNotContainsString('&amp;#039;', $result);
+    }
+
     public function testMarkdownLinkWithBasePath(): void
     {
         // When BASE_URL is defined, root-relative links should be prefixed
