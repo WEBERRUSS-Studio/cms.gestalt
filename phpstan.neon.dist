@@ -14,8 +14,10 @@
 # The level is a proposal, not a promise — the baseline decides where it
 # lands (the row's subtask 1). The baseline is tests-less by design: a
 # permanent ignore list is not allowed (subtask 5); every error the tree
-# carries today is in phpstan-baseline.neon, and that file only shrinks —
-# the CodeLengthRuleTest ratchet shape applied to type errors.
+# carries lives in phpstan-baseline.neon, and that file only shrinks —
+# the CodeLengthRuleTest ratchet shape applied to type errors. It reached
+# zero on 2026-12-10 (ARCH-13, batches 1–6, all 87 entries paid) and stays
+# as the ratchet's floor: any new error fails the run.
 #
 # Run: vendor/bin/phpstan analyse (CI: the "PHPStan" job; locally the same
 # command). The gate test is tests/core/StaticAnalysisGateTest.php — it
@@ -39,6 +41,10 @@ parameters:
     # (the row's note: not a style tool). Level 5 carries the real findings
     # (79 at adoption, after the first run's fixes — see the task file).
     # Revisit when the baseline shrinks or the missingType debt is paid.
+    # Revisited 2026-12-10 at zero (ARCH-13 batch 6): the level stays 5 —
+    # the missingType debt (~380 errors at the level-6 measurement) is type
+    # documentation on its own schedule, and the gate's stated value —
+    # contracts, seams, boundaries — is fully carried at level 5.
     level: 5
     phpVersion: 80228
     bootstrapFiles:
