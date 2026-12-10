@@ -72,7 +72,7 @@ modules/content/src/entries/blueprint.php 891
 # (page discovery: numbered-prefix scandir, TTL cache, slug resolution) — split it
 # and delete this line in the change that pays it off.
 modules/content/src/pages/page.php 627
-modules/content/src/entries/collection.php 830
+modules/content/src/entries/collection.php 828
 # 2026-12-09 -23 lines: QUALITY-25 — the entry file's own field encoder and the
 # inline loop in renderFields() are now the shared renderBlockFields() in
 # core/helpers.php. Still over the ceiling: entry.php stays a QUALITY-08 candidate.
@@ -86,7 +86,7 @@ modules/content/src/entries/collection.php 830
 # as a character-identical copy of parseBlockFields — the phpstan baseline's
 # count-2 entry forced the discovery), the deletion mechanics to
 # entry-file-remover.php. The instance-state halves stay, recorded on the row.
-modules/content/src/entries/entry.php 1053
+modules/content/src/entries/entry.php 1048
 modules/content/src/entries/search.php 607
 panel/css/admin.css 10473
 # 2026-12-09 +31 lines: QUALITY-23's expected-401 policy is one flag, one method and one
