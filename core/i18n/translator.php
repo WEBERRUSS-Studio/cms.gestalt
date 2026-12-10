@@ -16,7 +16,7 @@ class Translator
     public const SCOPE_PANEL = 'panel';
     public const SCOPE_BOTH = 'both';
 
-    private static ?array $strings = [];
+    private static array $strings = [];
     private static ?string $locale = null;
 
     /**

@@ -1,6 +1,6 @@
 # ARCH-13: the phpstan baseline pays its debts — batch by batch
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 Partial — batch 1 merged 2026-12-10 (PR #149, `54566aa5`), batch 2 merged 2026-12-10 (PR #150, `60d957a4`); 60 entries left, batch 3 open
+> **Priority:** 🟠 P1 | **Status:** 🟡 Partial — batch 1 merged 2026-12-10 (PR #149, `54566aa5`), batch 2 merged 2026-12-10 (PR #150, `60d957a4`); batch 3 in flight on branch `refactor/arch-13-baseline-payment-3`; 25 entries left
 > **Created:** 2026-12-10 | **Evidence base:** measured 2026-12-10 on `main` @ `917de67d` —
 > `phpstan-baseline.neon` carried **87 entries**; ARCH-12 subtask 5 named the two files batch 1
 > pays "so nobody baselines them into silence".
@@ -94,23 +94,48 @@ over the ceiling, the file-length baseline's numbers corrected to the measuremen
 🟡 Partial (ARCH-11's instalment-row precedent), and this batch restores it. A row's status
 describes the row, not its last merged piece.
 
-## Remaining batches — the other 60 entries
+## Batch 3 — the `core/` family (35 entries, 46 errors)
 
-Re-measured 2026-12-10 after batch 2, by file family:
+The family is larger than batch 2's table said (33 → measured **35**; the prefix
+`core/` also covers the singleton files template/response/i18n/files/entries). Red-first
+measured: the 35 entries removed before any code change → PHPStan red with **exactly 46
+errors** over 24 files. The fixes, by shape:
+
+| shape | sites | what the fix was |
+| --- | --- | --- |
+| dead guards on guaranteed shapes | ~20 | `is_array()` on a config that `normalizeLocaleConfig` typed, `is_string()` on a `string` hook path, `is_scalar`/`is_array` on an `is_object`-narrowed value (`cache.php`), the `\w+`-match-vs-`''` test (`helpers.php`, the batch-2 pattern again), `strlen($basePath) > 0` next to `$basePath !== '.'`, `is_array($messages)`-adjacent `array_values()` on a `list`, `is_string('')` and the dead `is_numeric` ternary ×2 (`validator.php` — past the `!is_numeric` return the value *is* numeric), `?? ''` on `json_encode(…JSON_THROW_ON_ERROR)` (`sanitizer.php` — the throw contract, and the file sits at exactly 600 lines, so the explanation lives here, not in a comment), `?? false`/`?? DEFAULT_CHANNEL` on `checkForUpdates()`'s declared shape ×7 (`update-checker.php`, `update-applier.php`), `$parts[0] ?? 0` on `explode()`'s never-empty list ×3 (`extension.php`, `manifest-validator.php`, `version-comparator.php`), `array_values()` after `usort` — usort reindexes, the call was a no-op (`arr.php`), the `?? ''` on an offset `array_merge` always carries (`renderer.php`) |
+| dead branches with a proof | 3 | `$sourceDestroyed` (`file.php`) — assigned `false` once, never set: the guard always fired; `spl_autoload_register([self::class, 'load'])` — `load(): bool` against a `(string): void` contract, now a static closure; `$applied === 0` after `if ($failed || …)` (`update-applier.php`) — `$failed` false means the loop completed, and every completed iteration incremented (the count guard above proved the list non-empty) |
+| `?->` on a proven non-null | 6 | `router.php`: the `=== null` guard at the top of dispatch retires the nullsafe on the repeated call (the provider resolves once per registry and is cached); in `renderPage()` the `$page === null` return proves the provider non-null, because `page()` answers a non-null `ProviderPage` |
+| a docblock lie | 1 | `path-validator.php`: `@var array<string, string>` on `$allowedRoots` — `init()` only ever appends with `[]=`, so the keys are sequential integers; the declaration contradicted the class's only write path |
+| an analyser blind spot, paid by restructuring | 3 | `str.php`: the four inline flush closures capture state **by reference**; PHPStan types a capture at closure creation and cannot see the loop's mutations into it, so the emptiness checks read as always-false. The closures became reference-parameter helpers (`flushPara`/`flushList`/`flushOrder`/`flushAll`) — same state, same order, visible to the analyser; the 60 `Str::markdown` assertions in `StrTest` are the net |
+| boundary enforcement ×2 | 2+2 | the only observable changes, both on malformed data only: `ApiTokenManager::load()` now drops non-array records (six callers; the two `is_array` guards at their call sites became dead — and `getUserTokens()`/`create()`/`rotate()` stop meeting garbage they could not use anyway), `Auth::effectiveResourceBlock()` now drops non-array block values (the two call-site `is_array` guards became dead; a malformed type reads as "not configured" — closed, exactly what the guards decided). **Both nets mutation-proven red**: removing the filter turns `testMalformedStorageRecordsAreCleanedOnTheNextWrite` and `testAMalformedBlockEntryIsDroppedAndStaysClosed` red. The QUALITY-35 note ("a credential store is not the place to be strict about availability") rejected *name-content* validation at load — this drops only records that were already unusable; valid tokens are untouched |
+| a runtime truth the analyser idealised | 1 | `platform-client.php`: `$http_response_header ?? []` — the http wrapper sets the variable when a response arrives, a transport failure leaves it unset; the `?? []` moved to an initialisation before the call, so the loop reads a defined variable and the unset case still answers status 0 |
+
+**Measured:** baseline **60 → 25**, PHPStan `No errors`, suite **2 267 / 6 985 / 11 skipped**
+(+2 tests / +6 assertions — the two boundary nets), worktree-route probe: `index.php` and
+`panel/` **200** (the router dispatch renders), `api/login.php` **405**, entries/search
+**401** — no 500. Length ratchets corrected to the measurements:
+`file.php::generateThumbnail` 116 → 113 (code-length), `helpers.php` 811 → 809 and
+`auth.php` 1261 → 1272 (file-length); `sanitizer.php` stays at exactly 600 — the ceiling.
+
+## Remaining batches — the other 25 entries
+
+Re-measured 2026-12-10 after batch 3, by file family:
 
 | entries | where | what the identifiers say |
 | --- | --- | --- |
-| 33 | `core/` (utils 6, security 6, update 5, extensions 4, cache 2, singletons 6+) | `function.alreadyNarrowedType` and `nullCoalesce.*` dominate — redundant guards and shapes |
-| 9 | `api/entries/` (`update.php` 4, `create.php` 3, …) | the endpoint side of the same two families |
-| 8 | `api/` + `api/update/` + `api/trash/` + `api/pages/` + `api/locales/` + `api/extensions/` | — |
-| 3 | `modules/content/src/content/` | — |
-| 7 | `extensions/password/`, `core/template/`, `core/response/`, `core/i18n/`, `core/files/`, `core/entries/` | singletons |
+| 9 | `api/entries/` (`update.php` 4, `create.php` 3, `duplicate.php` 2) | the endpoint side of the `nullCoalesce.*`/`alreadyNarrowedType` families batch 2 paid on the producer side |
+| 6 | `api/` singletons (`site.php`, `search.php`, `login.php`, `pages/update.php`, `locales/translations.php`, `extensions/upload.php`) | — |
+| 5 | `api/update/` (2) + `api/trash/` (3) | — |
+| 4 | `modules/content/src/` (`content.php` 3, `page.php` 1) | carries the two remaining `new.static` entries and the `Content::fieldsOnDisk` `return.type` — the next judgment calls |
+| 1 | `extensions/password/settings.php` | — |
 
 The batch order that respects the ratchet in both directions: pay a family where one
 producer's shape correction retires several entries at once, and never remove an entry
 without the fix that empties it — the staleness test refuses either half alone, exactly as
-ARCH-12 designed it. The two `new.static` entries left (one per file) and the
-`return.type` pair are the next judgment calls after the mechanical families.
+ARCH-12 designed it. Next: `api/entries/` (9), then the `api/` singletons + trash/update (11),
+then `modules/content/` (4, where the `new.static` pair and the `return.type` live) and the
+`password` singleton (1).
 
 ## Recorded observations (not fixed here)
 

@@ -48,7 +48,9 @@ class Autoloader
         if (self::$registered) {
             return;
         }
-        spl_autoload_register([self::class, 'load']);
+        spl_autoload_register(static function (string $class): void {
+            self::load($class);
+        });
         self::$registered = true;
     }
 

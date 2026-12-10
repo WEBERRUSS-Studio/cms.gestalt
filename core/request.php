@@ -68,7 +68,7 @@ class Request
             $scriptName = parse_url($_SERVER['SCRIPT_NAME'], PHP_URL_PATH);
             if ($scriptName && $scriptName !== '/' && strpos($this->pathInfo, $scriptName) === 0) {
                 $basePath = dirname($scriptName);
-                if ($basePath !== '.' && strlen($basePath) > 0) {
+                if ($basePath !== '.') {
                     $this->pathInfo = substr($this->pathInfo, strlen($basePath)) ?: '/';
                 } else {
                     $this->pathInfo = str_replace($scriptName, '', $this->pathInfo) ?: '/';

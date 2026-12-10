@@ -355,7 +355,7 @@ class Sanitizer
         if ($input === '') return '';
         $decoded = json_decode($input, true);
         if (json_last_error() !== JSON_ERROR_NONE) return '';
-        return json_encode($decoded, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) ?? '';
+        return json_encode($decoded, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
     }
 
     public static function number(mixed $input, float|int $default = 0): float|int
