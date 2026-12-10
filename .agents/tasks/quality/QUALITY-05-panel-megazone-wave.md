@@ -1,6 +1,6 @@
 # QUALITY-05: Panel megazone wave 1 — the recorded path from 11 148 to <10 000 lines
 
-> **Priority:** 🟠 P1 | **Status:** 🔴 Open
+> **Priority:** 🟠 P1 | **Status:** ✅ Merged — waves 1–3 + the block sub-split, PRs #125 → #126 → #127 → #128, merged 2026-12-09 via the stacked queue; the DoD (<10 000) closed at 9 790
 > **Created:** 2026-12-07 | **Evidence base:** measured 2026-12-07 on `main` @ `1276762c` —
 > `panel/js/app.js` = 11 148 lines, `panel/js/routes/*.js` = 1 811 lines
 > **Source:** second architecture pass, 2026-12-07; continues QUALITY-02
