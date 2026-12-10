@@ -168,11 +168,57 @@ describe("QUALITY-29: the token name survives the data-params attribute", () => 
 	});
 });
 
-describe("QUALITY-29: no shipped panel file interpolates raw JSON into a quoted attribute", () => {
-	// The forbidden shape: `data-params='…${JSON.stringify(x)}…'` — a template
-	// interpolation inside a quoted attribute whose value is not escaped.
-	// escapeHtml(JSON.stringify(…)) (app.js:4867, :4353) is the allowed form.
-	const FORBIDDEN = /data-params=(?:"|')\$\{(?!escapeHtml\()[^}]*JSON\.stringify\(/;
+describe("QUALITY-29 + QUALITY-35: no shipped panel file builds a data-params attribute from unescaped JSON", () => {
+	// The forbidden shape: a `data-params` attribute whose value carries JSON that
+	// did not go through the escaper. Measured holes in the single regex this used
+	// to be — `/data-params=(?:"|')\$\{(?!escapeHtml\()[^}]*JSON\.stringify\(/`:
+	//
+	//   data-params='${escapeHtml(JSON.stringify(x))}'        not flagged   correct
+	//   data-params='${window.escapeHtml(JSON.stringify(x))}' FLAGGED       false red
+	//   data-params='p${JSON.stringify(v)}'                   not flagged   false clean
+	//   data-params='{"a":1}${JSON.stringify(v)}'             not flagged   false clean
+	//   data-params="' + JSON.stringify(v) + "'"              not flagged   false clean
+	//
+	// The old pattern required the interpolation to start immediately after the
+	// opening quote and knew exactly one spelling of the escape. A guard whose
+	// false-clean cases are the shapes nobody has written yet reports the present
+	// and protects nothing (QUALITY-35).
+	const ESCAPED = /^\s*(?:window\.)?escapeHtml\s*\(/;
+
+	/** Every way one `data-params=` occurrence on this line builds its value unsafely. */
+	function violations(line) {
+		const found = [];
+		const open = /data-params\s*=\s*(["'`])/g;
+		let m;
+		while ((m = open.exec(line)) !== null) {
+			const quote = m[1];
+			let end = m.index + m[0].length;
+			while (end < line.length) {
+				if (line[end] === "\\") {
+					end += 2;
+					continue;
+				}
+				if (line[end] === quote) break;
+				end++;
+			}
+			const value = line.slice(m.index + m[0].length, end);
+
+			// Raw JSON must live inside an interpolation that escapes it — wherever
+			// that interpolation sits in the value, and however the value is built.
+			for (const jm of value.matchAll(/JSON\.stringify\s*\(/g)) {
+				const last = value.slice(0, jm.index).lastIndexOf("${");
+				if (last === -1 || !ESCAPED.test(value.slice(last + 2))) {
+					found.push(`JSON.stringify not inside an escaped interpolation: ${value.slice(0, 60)}`);
+				}
+			}
+
+			// The concatenation form: `data-params="' + JSON.stringify(v) + '"'`.
+			if (/\s*\+\s*JSON\.stringify\s*\(/.test(line.slice(end + 1, end + 48))) {
+				found.push("JSON concatenated into the attribute");
+			}
+		}
+		return found;
+	}
 
 	function jsFiles(dir) {
 		let out = [];
@@ -190,10 +236,37 @@ describe("QUALITY-29: no shipped panel file interpolates raw JSON into a quoted 
 	test("the scan sees the shape it forbids (non-vacuity)", () => {
 		// \${ keeps the interpolation literal — the test file must not evaluate it.
 		const planted = `data-params='\${JSON.stringify({ raw: t.id, name: t.name })}'`;
-		expect(FORBIDDEN.test(planted)).toBe(true);
+		expect(violations(planted)).not.toEqual([]);
 		// and it accepts the house idiom
 		const allowed = `data-params='\${escapeHtml(JSON.stringify({ name: "news" }))}'`;
-		expect(FORBIDDEN.test(allowed)).toBe(false);
+		expect(violations(allowed)).toEqual([]);
+	});
+
+	test("the five shapes the old pattern got wrong are now right", () => {
+		const probes = [
+			[`data-params='\${escapeHtml(JSON.stringify({ name }))}'`, "the house idiom", false],
+			[`data-params='\${window.escapeHtml(JSON.stringify({ name }))}'`, "the same escape behind a namespace", false],
+			[`data-params='p\${JSON.stringify(v)}'`, "text before the interpolation", true],
+			[`data-params='{"a":1}\${JSON.stringify(v)}'`, "JSON of its own before the interpolation", true],
+			[`html += 'data-params="' + JSON.stringify(v) + '"'`, "string concatenation", true],
+		];
+		const rows = probes.map(([source, label]) => ({ label, flagged: violations(source).length > 0 }));
+		expect(rows).toEqual([
+			{ label: "the house idiom", flagged: false },
+			{ label: "the same escape behind a namespace", flagged: false },
+			{ label: "text before the interpolation", flagged: true },
+			{ label: "JSON of its own before the interpolation", flagged: true },
+			{ label: "string concatenation", flagged: true },
+		]);
+	});
+
+	test("a plain interpolation without JSON is not this row's business", () => {
+		// The scan is about JSON reaching an attribute unescaped. A numeric or
+		// already-escaped interpolation into data-params is a different question and
+		// must not turn this gate into a wall of false reds (measured: shipped
+		// panel/js carries ~100 such attributes, e.g. app.js:424 '{"raw":"${currentPage - 1}"}').
+		expect(violations(`data-params='{"raw":"\${currentPage - 1}"}'`)).toEqual([]);
+		expect(violations(`data-params='{"index":\${index}}'`)).toEqual([]);
 	});
 
 	test("no shipped file carries it", () => {
@@ -201,8 +274,9 @@ describe("QUALITY-29: no shipped panel file interpolates raw JSON into a quoted 
 		for (const file of jsFiles(PANEL_DIR)) {
 			const lines = fs.readFileSync(file, "utf8").split("\n");
 			lines.forEach((line, index) => {
-				if (FORBIDDEN.test(line)) {
-					offenders.push(`${path.relative(path.join(__dirname, ".."), file)}:${index + 1}`);
+				const found = violations(line);
+				if (found.length > 0) {
+					offenders.push(`${path.relative(path.join(__dirname, ".."), file)}:${index + 1} — ${found[0]}`);
 				}
 			});
 		}
