@@ -1,31 +1,6 @@
+# The debt list reached zero on 2026-12-10 — ARCH-13 batches 1–6 paid all
+# 87 entries. The file stays as the ratchet's floor: a new error is not
+# listed here and fails the run (StaticAnalysisGateTest); regenerating is
+# the conscious act phpstan.neon.dist describes.
 parameters:
 	ignoreErrors:
-		-
-			message: '#^Strict comparison using \!\=\= between non\-falsy\-string and ''0'' will always evaluate to true\.$#'
-			identifier: notIdentical.alwaysTrue
-			count: 1
-			path: extensions/password/settings.php
-
-		-
-			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 1
-			path: modules/content/src/content/content.php
-
-		-
-			message: '#^Method gestalt\\Content\:\:fieldsOnDisk\(\) should return array\<array\<string, string\>\> but returns array\<string, string\>\.$#'
-			identifier: return.type
-			count: 1
-			path: modules/content/src/content/content.php
-
-		-
-			message: '#^Unsafe usage of new static\(\)\.$#'
-			identifier: new.static
-			count: 1
-			path: modules/content/src/content/content.php
-
-		-
-			message: '#^Unsafe usage of new static\(\)\.$#'
-			identifier: new.static
-			count: 1
-			path: modules/content/src/pages/page.php

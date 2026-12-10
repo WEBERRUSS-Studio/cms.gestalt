@@ -158,8 +158,13 @@ class Page implements ProviderPage
             throw new \RuntimeException("Failed to create translation file.");
         }
 
-        // Return new page instance with same directory but target locale
-        return new static($this->directory, $this->slug, $this->parent, $locale);
+        // Return new page instance with same directory but target locale.
+        // Page's one subclass, Site, declares a constructor that takes no
+        // arguments — new static on a Site would have silently ignored the
+        // locale — and the four callers (api/pages/translate, bulk-translate)
+        // reach this on named pages, never on the root (measured). new self is
+        // the method's actual contract: the new PAGE instance (ARCH-13 batch 6).
+        return new self($this->directory, $this->slug, $this->parent, $locale);
     }
 
     protected function loadBlueprint(): void
