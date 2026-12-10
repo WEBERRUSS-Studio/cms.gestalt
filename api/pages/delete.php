@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use gestalt\HookNames;
 
 /**
  * gestalt - API Pages Delete
@@ -67,7 +68,7 @@ if ($locale !== null && $locale !== '' && $locale !== config('locale.default_loc
     }
 
     Site::clearCache();
-    Events::dispatch('page.translation_deleted', [$page, $locale]);
+    Events::dispatch(HookNames::PAGE_TRANSLATION_DELETED, [$page, $locale]);
 
     jsonApiSuccess([
         'message' => 'Translation deleted successfully.',
@@ -81,7 +82,7 @@ if (!$deleted) {
 }
 
 // Dispatch event with the Page object for consistency with other events
-Events::dispatch('page.deleted', $page);
+Events::dispatch(HookNames::PAGE_DELETED, $page);
 
 jsonApiSuccess([
     'message' => 'Page deleted successfully.',
