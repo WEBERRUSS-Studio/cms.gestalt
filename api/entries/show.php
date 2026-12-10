@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use gestalt\Locale;
 
 /**
  * gestalt - API Entries Show
@@ -31,8 +32,7 @@ $slug = $slug ?? '';
 // Validate locale if provided
 if ($locale !== null) {
     $locale = Sanitizer::string($locale, 10);
-    $availableLocales = config('locale.available_locales', ['en']);
-    if (!in_array($locale, $availableLocales)) {
+    if (!Locale::isAvailable($locale)) {
         jsonApiError('Invalid locale.', 400, ['locale' => 'The requested locale is not available.']);
     }
 }

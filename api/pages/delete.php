@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 use gestalt\HookNames;
+use gestalt\Locale;
 
 /**
  * gestalt - API Pages Delete
@@ -53,8 +54,7 @@ if (!$page) {
 $locale = $request->post('_locale', null);
 if ($locale !== null && $locale !== '' && $locale !== config('locale.default_locale', 'en')) {
     $locale = Sanitizer::string($locale, 10);
-    $availableLocales = config('locale.available_locales', ['en']);
-    if (!in_array($locale, $availableLocales)) {
+    if (!Locale::isAvailable($locale)) {
         jsonApiError('Invalid locale.', 400, ['locale' => 'The requested locale is not available.']);
     }
 

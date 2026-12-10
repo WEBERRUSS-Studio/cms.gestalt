@@ -8,6 +8,7 @@ use gestalt\Csrf;
 use gestalt\Events;
 use gestalt\HookNames;
 use gestalt\JsonResponse;
+use gestalt\Locale;
 use gestalt\RateLimiter;
 use gestalt\Request;
 use gestalt\Sanitizer;
@@ -61,8 +62,7 @@ $validator = new Validator([
 // Validate locale if provided
 if ($locale !== null && $locale !== '') {
     $locale = Sanitizer::string($locale, 10);
-    $availableLocales = config('locale.available_locales', ['en']);
-    if (!in_array($locale, $availableLocales)) {
+    if (!Locale::isAvailable($locale)) {
         JsonResponse::error('Invalid locale.', ['locale' => 'The requested locale is not available.'], 400);
         exit;
     }

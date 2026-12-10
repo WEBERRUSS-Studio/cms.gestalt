@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 use gestalt\Auth;
 use gestalt\Collection;
+use gestalt\Entry;
+use gestalt\Locale;
 use gestalt\Request;
 use gestalt\Sanitizer;
 use gestalt\Site;
-use gestalt\Entry;
 
 /**
  * gestalt - API Translation Status
@@ -73,7 +74,7 @@ if ($type === 'entries' && $collection !== null) {
             $parsed = pathinfo($entry->filename(), PATHINFO_FILENAME);
             $baseSlug = $parsed;
             if (preg_match('/^(.+)\.([a-z]{2}(?:-[a-z]{2})?)$/', $parsed, $match)) {
-                if (in_array($match[2], $availableLocales)) {
+                if (Locale::isAvailable($match[2])) {
                     $baseSlug = $match[1];
                 }
             }
