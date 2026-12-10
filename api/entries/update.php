@@ -139,15 +139,12 @@ if ($tags !== null) $data['tags'] = trim($tags);
 if ($status !== null) $data['status'] = trim($status);
 
 // Build allowed field list from collection blueprint to prevent arbitrary field injection.
+// blueprint() answers a Blueprint and fields() an array — the truthiness and
+// is_array guards this used to carry were dead against both contracts
+// (ARCH-13 batch 4).
 $blueprint = $collection->blueprint();
-$allowedCustomFields = [];
-$blueprintFields = [];
-if ($blueprint) {
-    $blueprintFields = $blueprint->fields();
-    if (is_array($blueprintFields)) {
-        $allowedCustomFields = array_keys($blueprintFields);
-    }
-}
+$blueprintFields = $blueprint->fields();
+$allowedCustomFields = array_keys($blueprintFields);
 
 // Add any additional custom fields from POST — whitelist against blueprint-defined fields only.
 $knownFields = ['collection', 'entryId', '_slug', 'title', 'date', 'slug', 'excerpt', 'content', 'image', 'tags', 'status', '_csrf_token', 'blueprint'];
@@ -205,14 +202,11 @@ if (isset($data['blocks']) && !hasBlocks($data['blocks'])) {
 // Validate against collection blueprint
 // Merge with existing fields so required fields that aren't being updated don't fail validation
 if (!empty($data)) {
-    $blueprint = $collection->blueprint();
-    if ($blueprint) {
-        $existingFields = $entry->toArray()['fields'] ?? [];
-        $validationData = array_merge($existingFields, $data);
-        $validationResult = $blueprint->validate($validationData);
-        if (!$validationResult['valid']) {
-            jsonApiError('Validation failed.', 400, $validationResult['errors'], normalizeFieldErrors($validationResult['fieldErrors'] ?? []));
-        }
+    $existingFields = $entry->toArray()['fields'] ?? [];
+    $validationData = array_merge($existingFields, $data);
+    $validationResult = $blueprint->validate($validationData);
+    if (!$validationResult['valid']) {
+        jsonApiError('Validation failed.', 400, $validationResult['errors'], normalizeFieldErrors($validationResult['fieldErrors'] ?? []));
     }
 }
 
@@ -226,7 +220,8 @@ if (!empty($data)) {
 // save that never touched the slug field look like a rename, silently renaming
 // the file on every save and orphaning locale translation files.
 $existingSlugField = $entry->toArray()['fields']['slug'] ?? '';
-$currentSlug = ($existingSlugField !== '' && $existingSlugField !== null)
+// The `?? ''` above makes a null check dead — a string is never null.
+$currentSlug = ($existingSlugField !== '')
     ? Sanitizer::slug($existingSlugField)
     : $entry->slug();
 if ($slug !== null && trim($slug) !== '' && trim($slug) !== $currentSlug) {
@@ -273,7 +268,7 @@ Events::dispatch(HookNames::ENTRY_UPDATED, $entry);
 // flush the whole cache so the frontpage shows the new values without a
 // manual cache clear. (A normal entry only needs its own cache invalidated,
 // which Entry::save() already does.)
-if ($collection !== null && $collection->isGlobals()) {
+if ($collection->isGlobals()) {
     cache()->flush();
 }
 

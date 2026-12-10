@@ -1,6 +1,6 @@
 # ARCH-13: the phpstan baseline pays its debts — batch by batch
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 Partial — batch 1 merged 2026-12-10 (PR #149, `54566aa5`), batch 2 merged 2026-12-10 (PR #150, `60d957a4`), batch 3 merged 2026-12-10 (PR #151, `2ac12a3b`); 25 entries left, batch 4 open
+> **Priority:** 🟠 P1 | **Status:** 🟡 Partial — batch 1 merged 2026-12-10 (PR #149, `54566aa5`), batch 2 merged 2026-12-10 (PR #150, `60d957a4`), batch 3 merged 2026-12-10 (PR #151, `2ac12a3b`); batch 4 in flight on branch `refactor/arch-13-baseline-payment-4`; 16 entries left
 > **Created:** 2026-12-10 | **Evidence base:** measured 2026-12-10 on `main` @ `917de67d` —
 > `phpstan-baseline.neon` carried **87 entries**; ARCH-12 subtask 5 named the two files batch 1
 > pays "so nobody baselines them into silence".
@@ -118,13 +118,32 @@ errors** over 24 files. The fixes, by shape:
 `file.php::generateThumbnail` 116 → 113 (code-length), `helpers.php` 811 → 809 and
 `auth.php` 1261 → 1272 (file-length); `sanitizer.php` stays at exactly 600 — the ceiling.
 
-## Remaining batches — the other 25 entries
+## Batch 4 — `api/entries/` (9 entries, 12 errors)
 
-Re-measured 2026-12-10 after batch 3, by file family:
+The endpoint side of the families batch 2 paid on the producer side. Red-first measured:
+the 9 entries removed before any code change → PHPStan red with **exactly 12 errors** over
+the three files. Every fix rests on a signature measured in `modules/content/src/`:
+`Collection::blueprint(): Blueprint`, `Collection::create(): Entry`,
+`Blueprint::fields(): array`, `Blueprint::validate(): array`, `Entry::slug(): string` —
+none nullable.
+
+| file | errors | what the fix was |
+| --- | --- | --- |
+| `create.php` | 5 | the `if ($blueprint)` wrapper ×2 (an object is always truthy) and the `is_array($declared)`/`is_array($validationResult)` guards ×2 around `fields()`/`validate()`'s `array` contracts — the `array_key_exists('valid', …)` guard stays: `validate()` answers a bare `array`, so the key check is the shape guard that remains meaningful. `if (!$entry)` after `create()` — the method throws on failure (the catch above reports it as 400) and answers `Entry`, so the 500 branch was dead |
+| `update.php` | 5 | the same two wrapper/guard pairs; the validation block's `$blueprint = $collection->blueprint()` re-resolution folded into the one at the top (the wrapper made it redundant). `$existingSlugField !== null` after `?? ''` — a string is never null (the batch-2 `entry.php` pattern). `$collection !== null` after the `if (!$collection)` 404 guard |
+| `duplicate.php` | 2 | `slug() ?? 'untitled'` — `slug(): string`, the tail was dead. `if (!$newEntry)` after `create()` — same dead 500 branch as create.php |
+
+**Measured:** baseline **25 → 16**, PHPStan `No errors`, suite **2 267 / 6 985 / 11 skipped**
+(unchanged — pure guard removal against measured contracts), worktree-route probe: all five
+`api/entries/` endpoints **401**, no 500. No endpoint file is listed in the length
+baselines; none moved over the ceiling.
+
+## Remaining batches — the other 16 entries
+
+Re-measured 2026-12-10 after batch 4, by file family:
 
 | entries | where | what the identifiers say |
 | --- | --- | --- |
-| 9 | `api/entries/` (`update.php` 4, `create.php` 3, `duplicate.php` 2) | the endpoint side of the `nullCoalesce.*`/`alreadyNarrowedType` families batch 2 paid on the producer side |
 | 6 | `api/` singletons (`site.php`, `search.php`, `login.php`, `pages/update.php`, `locales/translations.php`, `extensions/upload.php`) | — |
 | 5 | `api/update/` (2) + `api/trash/` (3) | — |
 | 4 | `modules/content/src/` (`content.php` 3, `page.php` 1) | carries the two remaining `new.static` entries and the `Content::fieldsOnDisk` `return.type` — the next judgment calls |
@@ -133,8 +152,8 @@ Re-measured 2026-12-10 after batch 3, by file family:
 The batch order that respects the ratchet in both directions: pay a family where one
 producer's shape correction retires several entries at once, and never remove an entry
 without the fix that empties it — the staleness test refuses either half alone, exactly as
-ARCH-12 designed it. Next: `api/entries/` (9), then the `api/` singletons + trash/update (11),
-then `modules/content/` (4, where the `new.static` pair and the `return.type` live) and the
+ARCH-12 designed it. Next: the `api/` singletons + trash/update (11), then
+`modules/content/` (4, where the `new.static` pair and the `return.type` live) and the
 `password` singleton (1).
 
 ## Recorded observations (not fixed here)
