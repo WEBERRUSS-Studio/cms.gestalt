@@ -33,7 +33,7 @@ try {
     // Check for updates
     $checkResult = $updater->checkForUpdates();
 
-    if (!($checkResult['update_available'] ?? false)) {
+    if (!$checkResult['update_available']) {
         echo json_encode([
             'success' => true,
             'message' => 'No updates available.',
