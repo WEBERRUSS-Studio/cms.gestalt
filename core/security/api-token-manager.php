@@ -273,6 +273,21 @@ class ApiTokenManager
         }
 
         $old = $tokens[$tokenId];
+
+        // QUALITY-35: the name has a rule, and the rule used to be checked exactly
+        // once — at creation (`assertValidName()`'s only call site was `create()`).
+        // A name stored before that rule, by hand, by an import or by an older build,
+        // therefore survived every rotation untouched, because rotation copied
+        // `$old['name']` verbatim. Rotation is the reachable enforcement point: the
+        // token keeps working, it just cannot be rotated until its name is
+        // acceptable — which is the one act an admin can take about it, and the
+        // endpoint answers it with 400 and the manager's own message.
+        //
+        // The rejected alternative was validating the store on load: one bad name
+        // would then take every token in the file down, and a credential store is
+        // not the place to be strict about availability.
+        self::assertValidName(trim((string) ($old['name'] ?? '')));
+
         if ($expiresInDays !== null && $expiresInDays < 0) {
             throw new \InvalidArgumentException(
                 'Token expiry must be zero, null, or a positive number of days.'
