@@ -43,7 +43,9 @@ parameters:
     phpVersion: 80228
     bootstrapFiles:
         - phpstan-bootstrap.php
+        - phpstan-api-aliases.php
     paths:
+        - api
         - core
         - modules
         - extensions
@@ -54,12 +56,19 @@ parameters:
         - events.php
         - news.php
         - portfolio.php
-    # api/ is deliberately NOT here yet: its endpoints resolve domain classes
-    # through the runtime alias seam (Decision 0038 — 33 names in
-    # api/bootstrap.php), which no static config can see without mirroring
-    # the runtime bootstrap. The endpoints' wire shape is pinned by the
-    # Playwright suite and ApiGateCoverageTest meanwhile. Re-point this gate
-    # at api/ when ARCH-11 pays the seam down (the row's removedBy names it).
+    # api/ joined the analysed paths on 2026-12-10 (ARCH-12). Decision 0038 had
+    # kept it out because the endpoints resolve classes through the runtime alias
+    # seam (39 names declared in api/bootstrap.php) "which no static config can
+    # see without mirroring the runtime bootstrap". The mirror was never written;
+    # instead phpstan-api-aliases.php reads the seam out of api/bootstrap.php —
+    # one declaration, no copy, so nothing can drift — and the seam stays counted
+    # and shrinking under ApiAliasSeamTest. What the exclusion cost while it
+    # stood, measured the day it went: 86 errors over 24 endpoint files, 57 of
+    # them a provably redundant `exit;` after a helper already declared `: never`
+    # (deleted, not baselined), and 29 real findings now recorded in
+    # phpstan-baseline.neon — among them api/extensions/activate.php:68/71
+    # reading offsets its producer never returns, and api/trash/show.php:70 with
+    # an `instanceof gestalt\Entry` that cannot be true.
     #
     # The house autoloads with a custom PSR-4-compatible loader over
     # lowercase-hyphenated files (core/autoloader.php) — composer's PSR-4

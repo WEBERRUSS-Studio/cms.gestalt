@@ -39,7 +39,6 @@ $slug = Sanitizer::slug(
 
 if ($slug === '') {
     jsonApiError('page slug is required.', 400, ['slug' => 'A page slug is required.']);
-    exit;
 }
 
 $site = new Site();
@@ -49,7 +48,6 @@ $page = $site->find($slug);
 
 if (!$page) {
     jsonApiError('page not found.', 404);
-    exit;
 }
 
 if ($request->method() === 'GET') {
@@ -61,7 +59,6 @@ if ($request->method() === 'GET') {
         'formSchema' => $page->formSchema(),
         'allowedTypes' => PageBlueprint::ALLOWED_TYPES,
     ]);
-    exit;
 }
 
 if ($request->method() !== 'POST') {
@@ -73,38 +70,32 @@ Csrf::require();
 
 if (!RateLimiter::attempt('page-blueprint-update', 30, 60)) {
     jsonApiError('Too many requests.', 429);
-    exit;
 }
 
 $fieldsJson = $request->post('fields', null);
 if (!is_string($fieldsJson) || trim($fieldsJson) === '') {
     jsonApiError('fields data is required.', 400, ['fields' => 'fields JSON is required.']);
-    exit;
 }
 
 $fields = json_decode($fieldsJson, true);
 if (json_last_error() !== JSON_ERROR_NONE || !is_array($fields)) {
     jsonApiError('Invalid fields JSON.', 400, ['fields' => 'fields must be valid JSON.']);
-    exit;
 }
 
 $errors = PageBlueprint::validate($fields);
 
 if ($errors !== []) {
     jsonApiError('Blueprint validation failed.', 422, $errors);
-    exit;
 }
 
 // Never write a blueprint our own parser cannot read back.
 $reparsed = PageBlueprint::serializeSafe($fields);
 if ($reparsed === null) {
     jsonApiError('Blueprint could not be serialized safely (unsupported value in a field config).', 422);
-    exit;
 }
 
 if (!PageBlueprint::save($page, $fields)) {
     jsonApiError('Failed to save blueprint file.', 500);
-    exit;
 }
 
 // Page content caches embed the blueprint-driven form schema indirectly;
