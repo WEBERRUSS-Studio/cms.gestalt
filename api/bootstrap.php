@@ -181,13 +181,6 @@ $gestaltApiAliases = [
    'Site', 'TrashedEntry', 'Updater', 'Validator',
 ];
 
-// Config is loaded via autoloader (utils/config.php)
-if (!class_exists('Config', false)) {
-    class_exists('gestalt\Config', true);
-    if (class_exists('gestalt\Config')) {
-        class_alias('gestalt\Config', 'Config');
-    }
-}
 foreach ($gestaltApiAliases as $alias) {
    if (!class_exists($alias, false)) {
        // Trigger autoloading to load the class first, then create alias
