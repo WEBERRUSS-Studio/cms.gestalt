@@ -145,21 +145,35 @@
 # last live witness. Red-first: block removed alone -> pairing stale
 # naming Config + the pinned test red naming the retirement + PHPStan
 # silent. With the line out: seam 18.
+# 2026-12-10 (ARCH-11 instalment 11): the measured mid names —
+# ExtensionManager, Response, Validator. Measured before the cut, the
+# way instalment 9 taught: Response's 13 code refs (7 files) and
+# ExtensionManager's 8 (7 files) ALL carry their own import — pure
+# dead-weight exits, zero endpoint edits, and PHPStan said so by
+# staying silent with the entries removed alone. Validator's five
+# `new Validator(` sites (collections/create, entries/create,
+# entries/update, pages/create, login) rode the alias except
+# entries/create.php — those four files gained the import line; the
+# chained method calls (fails(), toJsonResponse(), …) resolve through
+# the same import. Red-first, the three entries removed alone:
+# pairing stale naming all three, PHPStan red with 12 class.notFound
+# — every one Validator (4 instantiation sites + 8 chained calls),
+# none Response/ExtensionManager. With the imports in and the lines
+# out: seam 15. Updater is NOT here — 8 of its 9 files still ride the
+# alias (`Updater::instance()` bare); it takes its own instalment as
+# the update/* family.
 Auth
 Collection
 Content
 Csrf
 Entry
 Events
-ExtensionManager
 JsonResponse
 Locale
 Page
 RateLimiter
 Request
-Response
 Sanitizer
 Site
 TrashedEntry
 Updater
-Validator

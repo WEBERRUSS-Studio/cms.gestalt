@@ -1,6 +1,6 @@
 # ARCH-11: Shrink the `api/` alias seam and the direct references behind the gate
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — ten instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → 25 → 24 → 19 → **18** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`), instalment 8 merged 2026-12-10 (PR #159, `6f0cdefd`), instalment 9 merged 2026-12-10 (PR #160, `898d0c44`), instalment 10 merged 2026-12-10 (PR #161, `945f8f1e`)
+> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — eleven instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → 25 → 24 → 19 → 18 → **15** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`), instalment 8 merged 2026-12-10 (PR #159, `6f0cdefd`), instalment 9 merged 2026-12-10 (PR #160, `898d0c44`), instalment 10 merged 2026-12-10 (PR #161, `945f8f1e`)
 > **Created:** 2026-12-09 | **Evidence base:** measured 2026-12-09 on `main`
 > **Source:** [ARCH-09](ARCH-09-boundary-test-sees-api.md) (the gate that made this measurable),
 > Decision [0038](../../decisions/0038-api-alias-seam-is-accepted-shrinking-debt.md),
@@ -541,3 +541,45 @@ package-owned names need model surfaces (instalment 7's path): TrashedEntry
 **1** code ref — measure the 79 mentions before believing the count),
 Locale, Events. The endgame record keeps correcting itself instalment by
 instalment; the ratchet keeps the list honest between them.
+
+## Progress (2026-12-10, eleventh instalment — the measured mid names)
+
+The mid names measured the way instalment 9 taught — the count that
+matters is **code references without an import**, not file mentions — and
+the measurement split them cleanly:
+
+- **Response** (7 files, 13 code refs) and **ExtensionManager** (7 files,
+  8 refs): **every code reference already carries its own import** —
+  pure dead-weight exits, zero endpoint edits. PHPStan said so by staying
+  silent with the entries removed alone.
+- **Validator** (5 files, 5 `new Validator(` sites): only
+  `entries/create.php` had the import; `collections/create.php`,
+  `entries/update.php`, `pages/create.php` and `login.php` gained it —
+  the chained calls (`fails()`, `toJsonResponse()`) resolve through the
+  same import.
+
+Seam **15**. Red-first, the three entries removed alone: pairing stale
+naming all three; PHPStan red with **12** `class.notFound` — every one
+Validator (4 instantiation sites + 8 chained method calls), none
+Response/ExtensionManager. The asymmetry is the per-name measurement
+again: two names were dead weight, one was load-bearing, and the analyser
+said so per name. With the imports in and the lines out: pairing,
+dead-weight, rule 7, static-analysis gate, suite (**2 267 / 6 986 / 11**
+unchanged) and PHPStan green. Two mutations red before reverting:
+`Response` re-added without a baseline line → "Added without a decision:
+Response"; the Validator import removed from login.php → 3×
+`class.notFound` at its sites (the load-bearing-import proof). Probe:
+index/panel 200, the six touched-or-affected endpoints 401 — plus
+`login.php` **405** (POST-only endpoint, GET refused at the transport
+layer; the shape a GET probe of a mutating endpoint always shows), no
+500. Jest 560.
+
+**Updater is deliberately NOT here** — measured in the same pass: 8 of
+its 9 files still ride the alias (`Updater::instance()` bare in
+`update/{apply,check,download,info,log,rollback,schedule}.php` +
+`login.php`; only `site.php` imported it). It takes its own instalment as
+the update/* family — eight import lines in one coherent sweep. After
+it, what remains is the package-owned remainder, which needs model
+surfaces (instalment 7's path), not imports: TrashedEntry, Page, Entry,
+Site, Collection, Content, Locale, Events — and Content's 80 mentions
+with **1** code ref say the prose measurement comes first there too.

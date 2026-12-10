@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 use gestalt\HookNames;
+use gestalt\Validator;
 
 /**
  * gestalt - API Pages Create
