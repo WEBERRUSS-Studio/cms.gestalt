@@ -305,11 +305,26 @@
 # five sites, users/change-password three, the rest one each),
 # silent for the thirteen imported ones — the per-name measurement.
 # With the imports in and the line out: seam 8.
+# 2026-12-10 (ARCH-11 instalment 19): Sanitizer leaves — the import
+# path, broad: PHPStan names TWENTY alias-riding files with exactly
+# 60 bare `Sanitizer::` sites — collections/{create,delete,duplicate},
+# entries/{bulk-translate,show,translate,update}, login, pages/{bulk-
+# translate,create,delete,show,translate,update}, revisions/{index,
+# show}, trash/{delete,index,restore,show} — each gained
+# `use gestalt\Sanitizer;`; a further twenty-one already carried the
+# import. The grep count said 21 files/61 refs and PHPStan said 20/60:
+# the difference is ONE COMMENT in tokens/create.php ("used to be
+# `trim(Sanitizer::string(...))`", the QUALITY-35 note) — grep reads
+# raw text, the analyser reads code, and the analyser is the
+# measurement (instalment 14's lesson, quantified). No lowercase
+# shape; bootstrap's dead use line stays. Red-first, the entry
+# removed alone: pairing stale naming Sanitizer + PHPStan red with
+# exactly those 60 class.notFound, silent elsewhere. With the
+# imports in and the line out: seam 7.
 Auth
 Collection
 Csrf
 Page
 RateLimiter
 Request
-Sanitizer
 Site

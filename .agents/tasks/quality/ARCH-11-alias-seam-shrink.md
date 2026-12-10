@@ -1,6 +1,6 @@
 # ARCH-11: Shrink the `api/` alias seam and the direct references behind the gate
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — eighteen instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → 25 → 24 → 19 → 18 → 15 → 14 → 13 → 12 → 11 → 10 → 9 → **8** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`), instalment 8 merged 2026-12-10 (PR #159, `6f0cdefd`), instalment 9 merged 2026-12-10 (PR #160, `898d0c44`), instalment 10 merged 2026-12-10 (PR #161, `945f8f1e`), instalment 11 merged 2026-12-10 (PR #163, `0c43ceed`), instalment 12 merged 2026-12-10 (PR #165, `9da24e74`), instalment 13 merged 2026-12-10 (PR #168, `a0c25d2a`), instalment 14 merged 2026-12-10 (PR #169, `c2968031`), instalment 15 merged 2026-12-10 (PR #170, `99a5afd8`), instalment 16 merged 2026-12-10 (PR #171, `6f3cd28f`), instalment 17 merged 2026-12-10 (PR #172, `2dc3635c`), instalment 18 merged 2026-12-10 (PR #173, `4b8b4d20`)
+> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — nineteen instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → 25 → 24 → 19 → 18 → 15 → 14 → 13 → 12 → 11 → 10 → 9 → 8 → **7** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`), instalment 8 merged 2026-12-10 (PR #159, `6f0cdefd`), instalment 9 merged 2026-12-10 (PR #160, `898d0c44`), instalment 10 merged 2026-12-10 (PR #161, `945f8f1e`), instalment 11 merged 2026-12-10 (PR #163, `0c43ceed`), instalment 12 merged 2026-12-10 (PR #165, `9da24e74`), instalment 13 merged 2026-12-10 (PR #168, `a0c25d2a`), instalment 14 merged 2026-12-10 (PR #169, `c2968031`), instalment 15 merged 2026-12-10 (PR #170, `99a5afd8`), instalment 16 merged 2026-12-10 (PR #171, `6f3cd28f`), instalment 17 merged 2026-12-10 (PR #172, `2dc3635c`), instalment 18 merged 2026-12-10 (PR #173, `4b8b4d20`)
 > **Created:** 2026-12-09 | **Evidence base:** measured 2026-12-09 on `main`
 > **Source:** [ARCH-09](ARCH-09-boundary-test-sees-api.md) (the gate that made this measurable),
 > Decision [0038](../../decisions/0038-api-alias-seam-is-accepted-shrinking-debt.md),
@@ -932,5 +932,39 @@ package-owned three await the surface decision.** Seam **8**: Sanitizer
 (21 files without an import), RateLimiter (23), Csrf (28), Request
 (32), Auth (41) take the import path, each its own PR, measured
 file-by-file first. Page, Site, Collection need the surface design —
+Page's four surfaces are the measured shortest path, Site and
+Collection the instance-provisioning question first.
+
+## Progress (2026-12-10, nineteenth instalment — Sanitizer, and the
+analyser as the measurement)
+
+The import path, broad — and the instalment that turns instalment 14's
+raw-text lesson into the rule: **the analyser counts, grep does not.**
+The grep pass over `api/` said 21 files / 61 references; PHPStan with
+the entry removed alone said **20 files / exactly 60 `class.notFound`**
+— the difference was ONE comment (`tokens/create.php`, the QUALITY-35
+note "this line used to be `trim(Sanitizer::string($name, 128))`"):
+grep reads raw text, the analyser reads code. The twenty alias-riding
+files — collections/{create,delete,duplicate}, entries/{bulk-translate,
+show,translate,update}, login, pages/{bulk-translate,create,delete,
+show,translate,update}, revisions/{index,show}, trash/{delete,index,
+restore,show} — each gained `use gestalt\Sanitizer;`; a further
+twenty-one already carried the import; the comment stays.
+
+Red-first, the entry removed alone: pairing stale naming Sanitizer +
+PHPStan red with exactly those 60 sites, silent for the imported
+twenty-one. With the imports in and the line out: seam **7** —
+pairing, dead-weight, rule 7, static-analysis gate green; suite
+unchanged **2271 / 6985 / 11**; PHPStan clean. Two mutations red
+before reverting: `Sanitizer` re-added without a baseline line →
+"Added without a decision: Sanitizer"; the import removed from
+`revisions/show.php` → 2× class.notFound. Probe: index/panel 200,
+five show-endpoints 401, no 500.
+
+**Next instalments — the core-owned four, cheapest first; the
+package-owned three await the surface decision.** Seam **7**:
+RateLimiter (23 files without an import), Csrf (28), Request (32),
+Auth (41) take the import path, each its own PR, measured by the
+analyser not by grep. Page, Site, Collection need the surface design —
 Page's four surfaces are the measured shortest path, Site and
 Collection the instance-provisioning question first.

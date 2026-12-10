@@ -4,6 +4,7 @@ declare(strict_types=1);
 use gestalt\Events;
 use gestalt\HookNames;
 use gestalt\JsonResponse;
+use gestalt\Sanitizer;
 use gestalt\Updater;
 use gestalt\Validator;
 
