@@ -192,9 +192,23 @@
 # the core-owned eight (Auth, Csrf, Events, JsonResponse, Locale,
 # RateLimiter, Request, Sanitizer) may take the import path — each its
 # own PR.
+# 2026-12-10 (ARCH-11 instalment 14): Content leaves — the measurement
+# the row flagged: 80 files "mention" it, but the mentions are 86
+# Content-Type header strings (wire — not rephraseable) and one comment
+# (pages/update.php:127, accurate documentation of Content::save();
+# rule 7 is token-based, PHPStan silent on comments). Zero code
+# references, measured three ways: no `Content::` call, no `new
+# Content`, no `instanceof Content`, no FQCN, no `use` in any endpoint.
+# The alias was dead weight the headers kept "alive" for the raw-text
+# reader — the dead-weight path can never fire for this name (a
+# rephrase-to-zero is impossible while the wire spells a header), so
+# the exit is the direct one, instalment 8's shape: alias, dead `use
+# gestalt\Content;` line and baseline line out together. Red-first, the
+# entry removed alone: pairing stale naming Content + PHPStan silent —
+# the measurement that proves no endpoint ever resolved the name. The
+# class stays in the content module. Seam 12.
 Auth
 Collection
-Content
 Csrf
 Entry
 Events
