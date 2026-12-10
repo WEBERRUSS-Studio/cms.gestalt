@@ -74,7 +74,7 @@ echo json_encode([
             'current_page' => $page,
             'per_page' => $limit,
             'total' => $total,
-            'total_pages' => $limit > 0 ? (int) ceil($total / $limit) : 0,
+            'total_pages' => (int) ceil($total / $limit),
             'has_more' => ($page * $limit) < $total,
         ],
     ],

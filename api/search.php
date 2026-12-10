@@ -121,7 +121,7 @@ echo json_encode([
             'current_page' => $page,
             'per_page' => $limit,
             'total' => $totalHits,
-            'total_pages' => $limit > 0 ? (int) ceil($totalHits / $limit) : 0,
+            'total_pages' => (int) ceil($totalHits / $limit),
             'has_more' => ($page * $limit) < $totalHits,
         ],
     ],

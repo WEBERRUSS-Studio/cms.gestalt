@@ -73,7 +73,9 @@ $found = null;
 $foundFilename = null;
 
 foreach ($trashedEntries as $trashed) {
-    if ($trashed instanceof TrashedEntry && $trashed->slug() === $slug) {
+    // getAllTrashed() yields TrashedEntry only — the instanceof this used to
+    // carry was always true (the batch-1 trash/show.php proof, here too).
+    if ($trashed->slug() === $slug) {
         $found = $trashed;
         $foundFilename = $trashed->filename();
         break;

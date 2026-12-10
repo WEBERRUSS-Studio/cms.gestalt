@@ -87,7 +87,7 @@ if ($isAuthenticated) {
         try {
             $updater = Updater::instance();
             $updateStatus = $updater->checkForUpdatesCached($checkInterval);
-            $updateAvailable = $updateStatus['update_available'] ?? false;
+            $updateAvailable = $updateStatus['update_available'];
             $latestVersion = $updateStatus['latest_version'] ?? null;
         } catch (\Throwable $e) {
             // Silently fail — update check should not block login
