@@ -111,7 +111,11 @@ function password_gate_apply_form(array $raw, array $current): array
     $errors = [];
 
     if (array_key_exists('enabled', $raw)) {
-        $clean['enabled'] = !empty($raw['enabled']) && (string) $raw['enabled'] !== '0';
+        // '0' is falsy in PHP, so !empty() already excludes it — the
+        // `(string) … !== '0'` clause this used to carry could never flip the
+        // result for any value (measured across the form-value space:
+        // '', '0', null, false, 0, '1', 1, arrays) (ARCH-13 batch 6).
+        $clean['enabled'] = !empty($raw['enabled']);
     }
 
     if (array_key_exists('password', $raw)) {
