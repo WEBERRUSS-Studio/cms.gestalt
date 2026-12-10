@@ -1,6 +1,6 @@
 # QUALITY-38: An attribute is a place where a value becomes markup — and eight of them took content straight in
 
-> **Priority:** 🟠 P1 | **Status:** 🔴 Open (implemented, PR pending)
+> **Priority:** 🟠 P1 | **Status:** ✅ Merged 2026-12-10 — PR #142, merge commit `9858bf28`
 > **Created:** 2026-12-10 | **Evidence base:** measured 2026-12-10 on `main` @ `82db95a3` —
 > 101 `<?= … ?>` echoes inside quoted attributes over every PHP file under `site/`, classified by
 > hand and by the gate in `tests/core/AttributeContextEscapingTest.php`; `url()` read at

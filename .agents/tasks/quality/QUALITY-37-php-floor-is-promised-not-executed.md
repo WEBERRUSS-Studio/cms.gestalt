@@ -1,6 +1,6 @@
 # QUALITY-37: The PHP floor is promised in four places, executed in one — and one test read a stat cache
 
-> **Priority:** 🟠 P1 | **Status:** 🔴 Open (measured; the runtime leg is an operator act)
+> **Priority:** 🟠 P1 | **Status:** ✅ Merged 2026-12-10 — PR #141, merge commit `44cacc53`
 > **Created:** 2026-12-10 | **Evidence base:** measured 2026-12-10 — `php -v` in the agent
 > container (**8.5.13**), `php:8.2-cli` pulled from Docker Hub (**8.2.36**) and the suite run
 > inside it, `php:8.4-cli` (**8.4.28**) as the control, `php -l` over 209 first-party files on
