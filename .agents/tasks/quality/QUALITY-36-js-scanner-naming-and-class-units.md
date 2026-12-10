@@ -69,34 +69,53 @@ number is one the gate itself prints.
 
 ## Subtasks
 
-- [ ] 1. **Decide the operator set**, then pin it: the assignment-to-a-unit set is `=`, `||=`,
-      `&&=`, `??=` (and, if the existing fixture is kept, `+=`). `!=` must never name — the guard
-      for it cannot be "the character before `=`", it has to be the operator token: `!=`, `==`,
-      `===`, `!==`, `<=`, `>=` are comparisons. Write the fixtures for all eight shapes above, red
-      first for `!=`/`/=`/`-=`, green for `||=`/`??=`/`+=`.
-- [ ] 2. **Collision behaviour stated.** Two units named alike in one file currently get `#N`
-      suffixes; a phantom entry shifting a real entry's key must fail as *stale*, not as "gone".
-      Pin one fixture with a duplicate name and one with a phantom plus a real unit of the same name.
-- [ ] 3. **Answer the class question** and record it: if a `class` declaration is a unit, measure
-      it, baseline the 4 shipped classes by their measured spans, and say what happens to their
-      members (measured twice? excluded?); if it is not, write that sentence in the gate's header
-      and in `tests/baselines/js-code-length.txt`'s header, the way the callback exclusion is written.
-      Either answer is fine; the unanswered state is not.
-- [ ] 4. **Re-run the babel cross-check** (`cross-check-a-hand-written-code-scanner-against-a-real-parser`)
-      and paste both sides' counts into the gate header, with the tree's sha. Its numbers were true
-      when written (571/571) and the memory says how; after any naming change they must be re-measured
-      rather than quoted.
+- [x] 1. **The operator set is a whitelist, decided and pinned** (`nameFromTarget`). The
+      assignment operators that hand a value to a target are `= += -= *= /= %= **= |= &= ^=
+      <<= >>= ||= &&= ??=`; a comparison hands nothing to anyone, so `!=` (and `<=`/`>=`,
+      which were refused only by accident of the same guard) names no unit. Fixtures for all
+      21 spellings — **red first with main's rule: 3 of the 18 tests fail** (`a@2=3` phantom,
+      `<<=`/`>>=` unnamed), green after. `!=` was the only *false name*; `/=`/`-=` are real
+      assignments and stay named, which is what QUALITY-34's own fixture asks for.
+- [x] 2. **Collision behaviour pinned.** Two units of one name in a file get `dup` and `dup#2`
+      (fixture); a phantom entry therefore surfaces as a *stale* baseline entry rather than as a
+      vanishing one — the direction that fails loudly.
+- [x] 3. **The class question answered: a named `class` declaration is not a unit.** The rule is
+      about functions (AGENTS.md), a class body is not one, its members are units in their own
+      right and are measured individually, and the file has its own ceiling
+      (`FileCohesionRuleTest`). Measured: a 31-line class body → **nothing measured**; 4 class
+      declarations in shipped `panel/js` per `@babel/parser`, none named by the scanner, none in
+      the baseline. Recorded in the gate header, in the baseline header, and pinned by a fixture —
+      the decision is now written where a reader of either file meets it.
+- [x] 4. **The cross-check re-run and the figure re-measured.** Not quoted from the old header:
+      an independent `@babel/parser` walk of all 24 shipped files finds **all 571 scanner units at
+      the same line with the same span — 0 disagreements**, on the tree this branch was cut from.
+      The gate header now says the figure was re-measured on `348d8ddc`, `43ef663d` and
+      `7201105e` and re-verified by parse, and the memory's requirement (record the figure with the
+      sha) is what the header does.
+- [x] 5. **Hardening measured, not asserted** (QUALITY-34's rule for a gate change): old rule
+      against new rule side by side over all 24 shipped `panel/js` files — **571 named units and
+      135 over the limit on both sides, drift 0, no throw**. The baseline does not move.
 
-## Definition of Done (for whoever takes it)
+## Definition of Done
 
-- [ ] Red first for each phantom name, green after, one fixture per operator; zero drift over
-      shipped `panel/js` proved old-scanner-against-new-scanner, the way QUALITY-34 did it.
-- [ ] The class answer recorded in the gate header and the baseline header, and — if classes are
-      measured — the baseline regenerated and the count in the header recomputed.
-- [ ] Jest green on the branch, `TaskBoardCountsTest` green, this row flipped in table **and** file.
+- [x] Red first for each phantom name, green after, one fixture per operator: the fixtures fail on
+      `main`'s rule (3 of 18) and pass on this branch's; zero drift over shipped `panel/js` proved
+      old-rule-against-new-rule over all 24 files (571/135 both sides, 0 drift, no throw).
+- [x] The class answer recorded in the gate header and in the baseline header (classes are **not**
+      units; members are; the file has its own ceiling), pinned by a fixture — so no baseline
+      regeneration was needed, and the baseline's own numbers do not move.
+- [x] Jest green on the branch (18 tests in this file, 48 suites overall), `TaskBoardCountsTest`
+      green, and the row's status flipped in table **and** file in the follow-up docs pass — the
+      board's convention: a row keeps its Open cell in its own PR, because at push time the merge
+      has not happened yet.
 
 ## Limits of this row
 
+- The whitelist has a direction and the row keeps it: an operator nobody has added to
+  `ASSIGNMENT` in `nameFromTarget()` **names no unit**, so a future JS assignment form would be
+  invisible until someone adds it. That is the safe direction for a gate that reports debt (it
+  under-reports rather than inventing a name), and it is now written in the code where the set is
+  decided.
 - Nothing here is a live mis-measurement: shipped `panel/js` contains none of the phantom shapes
   (measured), so no debt is hidden today. The row exists because the gate is the product here, and
   a name that points at nothing is how a baseline becomes archaeology.
