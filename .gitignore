@@ -78,6 +78,13 @@ content/.logs/
 dist/
 build/
 
+# Exception: .github/actions/upload-artifact/dist/index.js is not a build
+# artifact of this repository — it IS the dependency. The vendored action is
+# unusable without its bundle, and a silently-ignored 388 KB file turns the
+# coverage job into a step that resolves and then cannot run.
+# Provenance and update policy: .github/actions/upload-artifact/VENDORED.md.
+!.github/actions/upload-artifact/dist/
+
 # Docker (optional)
 docker-compose.override.yml
 # Local Pi runtime state
