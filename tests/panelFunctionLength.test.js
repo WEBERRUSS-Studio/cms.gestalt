@@ -11,7 +11,10 @@
  * 571 named functions, **135 of them over the limit**, spread over 22 of the 24
  * files. The five largest bodies: blockEditor.js::initBlockEditor 980,
  * components/entryEditor.js::EntryEditorModule 960, routes/collections.js::register
- * 539, app.js::renderPageEditor 250, app.js::generateFieldHtml 229. The average
+ * 539, routes/files.js::register 269, blockMenu.js::initBlockMenu 266. (An earlier
+ * revision of this header named renderPageEditor 250 and generateFieldHtml 229 as
+ * #4 and #5 — those are #6 and #7; the list is sorted from the baseline, which is
+ * the scanner's own measurement.) The average
  * named function in app.js is 27 lines and the median is 17 — the file's average
  * is healthy, which is exactly why nobody noticed: the rule is a maximum, not an
  * average. (This also corrects the sentence in FileCohesionRuleTest.php's header
@@ -53,6 +56,27 @@
  * over the limit that is NOT listed in tests/baselines/js-code-length.txt fails;
  * a listed function that is gone, has come down to the limit, or whose number no
  * longer matches the measurement fails too, naming the line to fix.
+ *
+ * QUALITY-34 (2026-12-10) is the post-merge review of this gate, and it found the
+ * claim above was **not what the code did**. The staleness check read
+ * `fn.span < listed`, so a listed body could **grow** silently: `panel/js/app.js
+ * ::renderTokenTable` was listed at 50 and measured 53 on `main` (PR #131 added
+ * three comment lines inside the body) and CI was green. That is the failure class
+ * a ratchet exists for, and it had been open since the row landed. The check is now
+ * `fn.span !== listed`; the baseline carries the measured 53.
+ *
+ * The same review looked for shapes the scanner misreads, and each fix below is
+ * measured against the shipped tree with the old and the new scanner side by side
+ * (`mask_cmp` pattern): **no measurement of any shipped file moved**, while four
+ * synthetic shapes changed behaviour — a comment inside a `${ }` interpolation used
+ * to report a four-line body as **1 line** (the mask lost the body: the one failure
+ * mode a length gate must not have, because it passes), a unit assigned through
+ * `||=`/`??=`/`+=` had no name and was invisible, a member with two modifier
+ * keywords (`static async get value()`) was invisible, and an uncloseable body now
+ * fails loudly instead of measuring 1. The `/` ambiguity after `}` (division or
+ * regex) was examined and left alone: 22 occurrences in shipped `panel/js`, every
+ * one template text, and removing `}` from the value-start set changed no
+ * measurement — a guess there would be churn, so the ambiguity stays a named limit.
  */
 
 const fs = require("fs");
@@ -91,21 +115,41 @@ function mask(src) {
 		while (k >= 0 && /[A-Za-z0-9_$]/.test(src[k])) k--;
 		return src.slice(k + 1, end + 1);
 	};
-	let i = 0;
-	while (i < n) {
-		const ch = src[i];
-		if (ch === "/" && src[i + 1] === "/") {
+	/** The index of the `/` that closes a regex literal opened at `i`, or -1. */
+	const closeRegex = (i) => {
+		let j = i + 1;
+		let inClass = false;
+		while (j < n) {
+			if (src[j] === "\\") {
+				j += 2;
+				continue;
+			}
+			if (src[j] === "[") inClass = true;
+			else if (src[j] === "]") inClass = false;
+			else if (src[j] === "/" && !inClass) return j;
+			else if (src[j] === "\n") return -1;
+			j++;
+		}
+		return -1;
+	};
+	/** A `//` or `/* … *\/` starting at `i`; returns the index after it. */
+	const blankComment = (i) => {
+		if (src[i + 1] === "/") {
 			let j = i;
 			while (j < n && src[j] !== "\n") j++;
 			blank(i, j);
-			i = j;
-			continue;
+			return j;
 		}
-		if (ch === "/" && src[i + 1] === "*") {
-			let j = i + 2;
-			while (j < n && !(src[j] === "*" && src[j + 1] === "/")) j++;
-			blank(i, Math.min(j + 2, n));
-			i = j + 2;
+		let j = i + 2;
+		while (j < n && !(src[j] === "*" && src[j + 1] === "/")) j++;
+		blank(i, Math.min(j + 2, n));
+		return Math.min(j + 2, n);
+	};
+	let i = 0;
+	while (i < n) {
+		const ch = src[i];
+		if (ch === "/" && (src[i + 1] === "/" || src[i + 1] === "*")) {
+			i = blankComment(i);
 			continue;
 		}
 		if (ch === '"' || ch === "'") {
@@ -137,6 +181,13 @@ function mask(src) {
 					let k = j + 2;
 					let depth = 1;
 					while (k < n && depth > 0) {
+						if (src[k] === "/" && (src[k + 1] === "/" || src[k + 1] === "*")) {
+							// a comment inside an interpolation is not code: a `{` inside it
+							// moves the interpolation's end, and with it the end of the body.
+							// Measured before this was fixed: such a body measured 1 line.
+							k = blankComment(k);
+							continue;
+						}
 						if (src[k] === "{") depth++;
 						else if (src[k] === "}") {
 							depth--;
@@ -171,7 +222,12 @@ function mask(src) {
 			continue;
 		}
 		if (ch === "/") {
-			// a `/` opens a regex literal only where a value may start
+			// a `/` opens a regex literal only where a value may start. A `/` right
+			// after `}` is the ambiguous case (division or regex — only a parser knows
+			// which). Measured 2026-12-10: 22 occurrences of `}` then `/` in shipped
+			// panel/js, every one of them template text, and dropping `}` from this
+			// set changed no measurement in the tree — so the heuristic stays, and the
+			// ambiguity is named as a limit of the gate in the row, not fixed by guess.
 			const before = prevSignificant(i);
 			const word = prevWord(i);
 			const canStartValue =
@@ -182,22 +238,10 @@ function mask(src) {
 					"do", "else", "case", "yield", "await", "throw",
 				].includes(word);
 			if (canStartValue) {
-				let j = i + 1;
-				let inClass = false;
-				while (j < n) {
-					if (src[j] === "\\") {
-						j += 2;
-						continue;
-					}
-					if (src[j] === "[") inClass = true;
-					else if (src[j] === "]") inClass = false;
-					else if (src[j] === "/" && !inClass) break;
-					else if (src[j] === "\n") break;
-					j++;
-				}
-				if (j < n && src[j] === "/") {
-					blank(i + 1, j);
-					i = j + 1;
+				const end = closeRegex(i);
+				if (end !== -1) {
+					blank(i + 1, end);
+					i = end + 1;
 					continue;
 				}
 			}
@@ -304,6 +348,12 @@ function nameFromTarget(text, start) {
 		return name;
 	}
 	if (text[k] !== "=" || text[k - 1] === "=" || text[k + 1] === "=") return null;
+	// compound assignment: `panel.save ||= function …`, `store.onDone ??= () => …`.
+	// The operator sits in front of the `=`; one character (`+=`), or a doubled one
+	// (`||=`, `&&=`, `??=`, `**=`).
+	if ("|&+-*/%^?!".includes(text[k - 1])) {
+		k -= text[k - 2] === text[k - 1] || "|&".includes(text[k - 2]) ? 2 : 1;
+	}
 	const end = prevSignificant(text, k - 1);
 	if (end < 0 || !/[A-Za-z0-9_$]/.test(text[end])) return null;
 	let from = end;
@@ -317,7 +367,18 @@ function functionsIn(relPath, text, starts) {
 	const found = [];
 	const push = (name, brace) => {
 		const start = lineOf(starts, brace);
-		found.push({ file: relPath, name, line: start, span: lineOf(starts, matching(text, brace, "}")) - start + 1 });
+		const end = matching(text, brace, "}");
+		if (end === -1) {
+			// The old behaviour measured lineOf(-1) = 1: a body the mask lost became
+			// a one-line function, which is the one failure mode a length gate must
+			// not have — it passes. Fail loudly instead, and say what to fix.
+			throw new Error(
+				`${relPath}: the body of "${name}" opened at line ${start} has no closing brace in the ` +
+				"masked source — the scanner lost the body and would have measured it as 1 line. " +
+				"Fix the mask or pin the case in a fixture; do not paper over it with a baseline entry."
+			);
+		}
+		found.push({ file: relPath, name, line: start, span: lineOf(starts, end) - start + 1 });
 	};
 
 	// 1. `function name(…) { }` and `name = function (…) { }`
@@ -353,8 +414,10 @@ function functionsIn(relPath, text, starts) {
 		push(name, brace);
 	}
 
-	// 3. class and object-literal members: `name(…) { }` at member position
-	for (const m of text.matchAll(new RegExp(`(?:^|[{};,])[ \\t\\n]*(?:(?:async|static|get|set)[ \\t]+)?(?:\\*[ \\t]*)?(${ID})[ \\t]*\\(`, "gm"))) {
+	// 3. class and object-literal members: `name(…) { }` at member position. Any
+	// number of modifier keywords may sit in front of the name — `static async get
+	// value() {` was invisible to a single-keyword pattern.
+	for (const m of text.matchAll(new RegExp(`(?:^|[{};,])[ \\t\\n]*(?:(?:async|static|get|set)[ \\t]+)*(?:\\*[ \\t]*)?(${ID})[ \\t]*\\(`, "gm"))) {
 		const name = m[1];
 		if (CONTROL.has(name)) continue;
 		const openParen = m.index + m[0].length - 1;
@@ -463,6 +526,65 @@ describe("the JS function-length rule", () => {
 		expect(measured(src)).toEqual(["f@1=9"]);
 	});
 
+	it("does not lose a body through a comment inside an interpolation", () => {
+		// The hole this row found: the interpolation scan masked quotes but not
+		// comments, so the `{` in a comment there moved the interpolation's end —
+		// and the body's end with it. Measured on the old scanner: **f@1=1**, a
+		// four-line function reported as one line, i.e. a body that disappears
+		// from a length gate. (The nested-template case on the line below was
+		// already measured correctly; it is pinned so a future mask change cannot
+		// regress it.)
+		const src = [
+			"function f(x) {", //                          1
+			"\tconst t = `a ${ /* { */ x} b`;", //         2
+			"\tconst u = `n ${x.replace(/\\d{2}/, \"\")}`;", // 3
+			"\treturn t + u;", //                          4
+			"}", //                                        5
+		].join("\n");
+		expect(measured(src)).toEqual(["f@1=5"]);
+	});
+
+	it("names a unit assigned through a compound operator", () => {
+		// `panel.save ||= function …` names the unit `save`. The old scanner read
+		// the target as the operator character and returned no name, so the unit
+		// was invisible to the gate: measured on the old scanner, nothing at all.
+		const src = [
+			"const panel = {};", //           1
+			"panel.save ||= function () {", // 2
+			"\treturn 1;", //                 3
+			"};", //                          4
+			"store.onDone ??= () => {", //    5
+			"\treturn 2;", //                 6
+			"};", //                          7
+		].join("\n");
+		expect(measured(src)).toEqual(["save@2=3", "onDone@5=3"]);
+	});
+
+	it("names a member carrying more than one modifier keyword", () => {
+		// `static async get value()` — the member pattern allowed ONE keyword, so
+		// this unit was invisible (measured on the old scanner: nothing at all).
+		const src = [
+			"class S {", //                    1
+			"\tstatic async get value() {", // 2
+			"\t\treturn 1;", //               3
+			"\t}", //                         4
+			"\tset name(v) {", //             5
+			"\t\tthis.v = v;", //             6
+			"\t}", //                         7
+			"}", //                           8
+		].join("\n");
+		expect(measured(src)).toEqual(["value@2=3", "name@5=3"]);
+	});
+
+	it("refuses to measure a body whose end the mask lost", () => {
+		// A body that cannot be closed used to measure lineOf(-1) = 1 — the one
+		// failure mode a length gate must not have, because it passes. Now it
+		// fails, and says which scanner part to fix.
+		expect(() => measured("function broken() {\n\tif (x) {\n")).toThrow(
+			/no closing brace in the masked source/
+		);
+	});
+
 	it("names the units a person navigates to, and skips callbacks", () => {
 		const src = [
 			"function decl(a) { return a; }", //                    1
@@ -564,7 +686,7 @@ describe("the ratchet", () => {
 				stale.push(`${key} — no longer exists; delete its line in tests/baselines/js-code-length.txt`);
 			} else if (fn.span <= limit) {
 				stale.push(`${key} — now ${fn.span} lines, inside the limit; delete its line in tests/baselines/js-code-length.txt`);
-			} else if (fn.span < listed) {
+			} else if (fn.span !== listed) {
 				stale.push(`${key} — measured ${fn.span}, listed ${listed}; correct the number in tests/baselines/js-code-length.txt`);
 			}
 		}
