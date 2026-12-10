@@ -41,6 +41,16 @@ class PreviewTest extends TestCase
 
     private function mode(): int
     {
+        // The stat cache is part of the measurement, not an implementation detail:
+        // measured 2026-12-10, PHP 8.2.36 keeps a file's cached mode after another
+        // process (here: the code under test) chmods it, while 8.4.28 invalidates
+        // it. Without this call the assertion below reads the mode from *before*
+        // the tightening on the floor and the test fails there while the product is
+        // correct — measured directly: `Preview::token()` leaves the key 0600 on
+        // 8.2.36 (a third read after clearstatcache() confirms it), and the test
+        // still reported 0644. QUALITY-37.
+        clearstatcache(true, $this->keyFile);
+
         $perms = @fileperms($this->keyFile);
         $this->assertNotFalse($perms, 'the preview key file must exist');
 
