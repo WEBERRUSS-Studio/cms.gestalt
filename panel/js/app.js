@@ -3892,6 +3892,9 @@ ${renderPageDeleteTranslationButton(page)}
 
 		if (table) table.style.display = "";
 		if (emptyEl) emptyEl.style.display = "none";
+		// The token name is author-supplied text: JSON.stringify alone is not safe
+		// in a quoted attribute (a `'` closes it). QUALITY-29 pins the escapeHtml(
+		// JSON.stringify(…)) idiom this file already uses for the same reason.
 		tbody.innerHTML = tokens
 			.map(
 				(t) => `
@@ -3907,10 +3910,10 @@ ${renderPageDeleteTranslationButton(page)}
 			<td>
 				<div class="row-actions">
 					<button class="btn btn-outline btn-sm" data-action="rotateTokenConfirm"
-						data-params='${JSON.stringify({ raw: t.id, name: t.name })}'
+						data-params='${escapeHtml(JSON.stringify({ raw: t.id, name: t.name }))}'
 						title="${escapeHtml(i18n.t("token.rotate_title"))}">↻ ${i18n.t("token.rotate")}</button>
 					<button class="btn btn-danger btn-sm" data-action="revokeTokenConfirm"
-						data-params='${JSON.stringify({ raw: t.id, name: t.name })}'>${i18n.t("token.revoke")}</button>
+						data-params='${escapeHtml(JSON.stringify({ raw: t.id, name: t.name }))}'>${i18n.t("token.revoke")}</button>
 				</div>
 			</td>
 		</tr>`,
