@@ -3,8 +3,9 @@
 > **Priority:** 🟡 P2 | **Status:** 🟡 Partial — no workflow fetches its tree from
 > github.com any more: the five gate jobs fetch the event commit from the forge (the phpstan
 > job joined at the 2026-12-10 merge), and the release job landed the same shape with full
-> history + tags on 2026-12-10 (subtask 3b). Remaining: subtask 2 (name the failure class
-> where it is seen) and the DoD's measured rerun rate.
+> history + tags on 2026-12-10 (subtask 3b). Subtask 2 (name the failure class where it is
+> seen) closed as moot 2026-12-10 — the github.com class it named cannot occur any more.
+> Remaining: the DoD's measured rerun rate.
 > **Created:** 2026-12-08 | **Evidence base:** the failures measured 2026-12-08 (job logs pulled
 > through the API — 6 at authoring, 8 by the time the row's own Jest job failed the same way);
 > the fix and the runner's actual queue cause measured 2026-12-09 against the live forge, the
@@ -126,9 +127,16 @@ re-derive (the act cache; a cancelled run read by its jobs and not its run statu
       `conclusion=cancelled` — while the **run** row still reports `status=completed`, not
       `cancelled`. A cancelled run is recognized by its jobs, not by its run status.
 
-- [ ] 2. **Name the failure class where it is seen.** Still open on the reporting side. The
-      four gate jobs cannot fail this way any more, so the retry this row first proposed is no
-      longer wanted for them; the remaining egress surface is subtask 3b.
+- [x] 2. **Name the failure class where it is seen — closed as moot 2026-12-10.** The failure
+      class this named (the github.com `actions/checkout` clone TLS timeout) cannot occur any
+      more: subtasks 1 and 3a removed it from the four gate jobs and 3b from the release job,
+      measured at **zero** `cloning https://github.com` lines in every job log of a passing run.
+      There is no longer a "where it is seen" to name it at, and the structural half — the
+      parity test refusing an unlisted third-party `uses:` — is what keeps the class from
+      returning. A reporting-side record was considered and **not** built: it would be machinery
+      for a failure class with no measured occurrence, against this repo's no-speculative-
+      machinery grain. If a future egress surface (the forge fetch, say) starts failing in a
+      measured way, it gets its own row.
 - [x] 3a. **The last remote action in the gate is vendored.** The three options (keep / drop the
       artifact / vendor) went to the owner, and **vendoring** was chosen — recorded as decision
       [0046](../../decisions/0046-third-party-ci-actions-are-vendored-not-fetched.md).
@@ -193,9 +201,10 @@ re-derive (the act cache; a cancelled run read by its jobs and not its run statu
       egress rerun — its single failure was `RepoHygieneTest` refusing a
       `scheme://user:password@host` shape written in prose in this row's own memory file, i.e.
       the guard doing its job on the change that removed the egress dependency.
-- [ ] A reviewer can tell egress failure from test failure without opening a log. The parity
-      test now refuses an unlisted third-party `uses:` on the canonical side — the structural
-      half; the reporting half stays with subtask 2.
+- [x] A reviewer can tell egress failure from test failure without opening a log — closed as
+      moot 2026-12-10 with subtask 2. The structural half (the parity test refusing an unlisted
+      third-party `uses:`) is the defense and is in place; the reporting half named a failure
+      class that subtasks 1/3a/3b removed, so there is nothing left to report.
 
 ## Notes
 
