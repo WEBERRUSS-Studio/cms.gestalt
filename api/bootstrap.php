@@ -24,8 +24,6 @@ use gestalt\Response;
 use gestalt\Revision;
 use gestalt\Router;
 use gestalt\Sanitizer;
-use gestalt\Search;
-use gestalt\SearchResults;
 use gestalt\Site;
 use gestalt\TrashedEntry;
 use gestalt\Updater;
@@ -37,7 +35,10 @@ use gestalt\Validator;
 // unused import of a `modules/` class is exactly the coupling rule 7 refuses —
 // it only stayed invisible because the alias seam excused the name. Imports of
 // Core classes above stayed: they are legal under rule 7 and deleting them is
-// churn no gate asked for.
+// churn no gate asked for. Search and SearchResults took the same exit on
+// 2026-12-10 (ARCH-11 instalment 5): their names left the seam, so their dead
+// `use` lines — excused only by seam membership — became the rule-7 violations
+// CoreBoundaryTest refuses, and went with them.
 
 /**
  * gestalt - API Bootstrap
@@ -170,10 +171,16 @@ require_once BASE_PATH . '/core/log/error-handlers.php';
 // the call: Collection::saveBlueprint()/mergeConfig()/saveConfig(), the six
 // blueprint members on Page, Site::activities()/stats()/components(). The
 // classes stay in the content module; the endpoints no longer name them.
+// ARCH-11 instalment 5 (2026-12-10): the two search names left the seam —
+// Search, SearchResults. api/search.php's parse and run moved to the site
+// surface — Site::searchTerm() (the empty-term probe) and Site::search() (the
+// query run) — so the endpoint names no search class. The classes stay in the
+// content module; SearchResults had no code user left (a dead `use` line), its
+// result set now flows through Site::search()'s return type.
 $gestaltApiAliases = [
    'ApiTokenManager', 'Auth', 'BackupCleanup', 'Cache', 'Collection', 'Content', 'Csrf', 'Entry', 'Events', 'File', 'FileUsage', 'JsonResponse',
    'Locale', 'Log', 'Page', 'PathValidator', 'Extension', 'ExtensionManager', 'QueryParser', 'RateLimiter', 'Request', 'Response', 'Revision', 'Sanitizer',
-   'Search', 'SearchResults', 'Site', 'TrashedEntry', 'Updater', 'Validator',
+   'Site', 'TrashedEntry', 'Updater', 'Validator',
 ];
 
 // Config is loaded via autoloader (utils/config.php)

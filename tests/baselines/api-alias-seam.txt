@@ -42,6 +42,19 @@
 # all five endpoints through the real code path, write paths included — is the
 # wire net (red-first: the endpoints rewired, the dead-weight test red naming
 # all five, aliases and lines removed together). The seam is 31 names now.
+# 2026-12-10 (ARCH-11 instalment 5): the two search names left the seam —
+# Search, SearchResults. api/search.php's parse and run moved to the site
+# surface — Site::searchTerm() (the empty-term probe, kept ahead of the
+# collection 404 by the measured order) and Site::search() (the query run with
+# the field filter and date range) — so the endpoint names no search class.
+# SearchResults had no code user left: a dead `use` line was its only mention,
+# and its result set now flows through Site::search()'s return type (the
+# endpoint calls getTotalHits()/toArray() on it without naming it). The classes
+# stay in the content module; the wire is pinned by
+# tests/e2e/specs/80-search-ui.spec.js, which drives api/search.php directly
+# (empty-term 400, filter-only 400, a real term's hits). Red-first: the
+# endpoint rewired, the dead-weight test red naming both, aliases and lines
+# removed together. The seam is 29 names now.
 ApiTokenManager
 Auth
 BackupCleanup
@@ -67,8 +80,6 @@ Request
 Response
 Revision
 Sanitizer
-Search
-SearchResults
 Site
 TrashedEntry
 Updater
