@@ -91,7 +91,8 @@ if (!$sourceEntry) {
 
 // Get source data
 $sourceData = $sourceEntry->toArray();
-$sourceTitle = $sourceData['title'] ?? $sourceEntry->slug() ?? 'untitled';
+// slug() answers string — the `?? 'untitled'` tail was dead (ARCH-13 batch 4).
+$sourceTitle = $sourceData['title'] ?? $sourceEntry->slug();
 
 // Determine new title
 if ($newTitle === '') {
@@ -157,12 +158,6 @@ try {
     // error instead of answering 500 without a reason.
     http_response_code(400);
     echo json_encode(['success' => false, 'message' => $e->getMessage()]);
-    exit;
-}
-
-if (!$newEntry) {
-    http_response_code(500);
-    echo json_encode(['success' => false, 'message' => 'Failed to duplicate entry. Check file permissions.']);
     exit;
 }
 
