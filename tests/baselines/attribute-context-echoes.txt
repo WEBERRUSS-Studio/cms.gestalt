@@ -1,0 +1,75 @@
+# Attribute-context echoes that are not escaped and not a developer literal.
+#
+# The gate is tests/core/AttributeContextEscapingTest.php (QUALITY-38), measured 2026-12-10
+# over every PHP file under site/: 101 echoes inside quoted attributes — 28 through the
+# sink (e() / Html::e(), Decision 0045), 23 developer literals (url('/'), url('panel/'),
+# Locale::urlFor('/about')), 8 content-derived (fixed by this row: an <img src> built from
+# a content field's image path, now e(url(…))), and the 44 below.
+#
+# This list is a debt record, not an approval. It may only shrink: a line whose site is
+# gone, or that has come to the sink, fails as stale and is deleted in the same commit; a
+# new unescaped echo fails naming the line to add. The classes, and why each is recorded
+# rather than escaped:
+#
+#   ui            __('key') — a string from the locale files, developer-trusted content,
+#                 rendered into aria-label/title/data-label. Escaping it would double-encode
+#                 the translation machinery's own output.
+#   entity-url    $collection->url(), $item->url() — a URL the model builds from a slug;
+#                 slugs are filename-validated on write (PathValidator), not free text.
+#   locale/router $locale, $altLocale, url(Locale::urlFor($path)), url('/' . $altLocale .
+#                 $relativePath) — locale codes from site config and the router's own path.
+#   site-config   $description — site config text an admin set in the panel; the panel is
+#                 the same privilege level as the template.
+#   modifier      a class/dir/variant decided by a comparison, or a value already escaped
+#                 inside the ternary ($bodyClass ? ' ' . e($bodyClass) : '').
+#
+# The blind spot is named in the test's docblock: an echo whose variable was escaped
+# somewhere else looks unescaped here, and a getter that only *decides* between constants
+# (product.php [class] … === 'true' ? … : …) is not counted as content-derived.
+#
+# One line per measured occurrence, repeated when a site occurs more than once:
+#   <path> [<attr>] <?= <body> ?>
+site/components/entry-pagination.php [href] $newer->url()
+site/components/entry-pagination.php [href] $older->url()
+site/templates/event.php [href] $collection->url()
+site/templates/event.php [href] $collection->url()
+site/templates/events.php [href] $item->url()
+site/templates/news-item.php [href] $collection->url()
+site/templates/news.php [href] $item->url()
+site/templates/portfolio-item.php [href] $collection->url()
+site/templates/portfolio-item.php [href] $collection->url()
+site/templates/portfolio.php [href] $item->url()
+site/templates/product.php [href] $collection->url()
+site/templates/product.php [href] $collection->url()
+site/templates/products.php [href] $item->url()
+site/templates/team-member.php [href] $collection->url()
+site/templates/team-member.php [href] $collection->url()
+site/templates/team.php [href] $member->url()
+site/components/head.php [hreflang] $altLocale
+site/components/head.php [lang] $locale
+site/components/header.php [class] $locale === $altLocale ? 'locale-btn--active' : ''
+site/components/header.php [class] $locale === $altLocale ? 'locale-btn--active' : ''
+site/components/header.php [href] url('/' . $altLocale . $relativePath)
+site/components/header.php [href] url('/' . $altLocale . $relativePath)
+site/components/header.php [href] url(Locale::urlFor($path))
+site/templates/demo.php [href] url(gestalt\Locale::urlFor($item['url'] ?? '/'))
+site/components/blocks.php [class] $langClass
+site/components/blocks.php [class] $variant
+site/components/essay-section-head.php [class] $bodyClass ? ' ' . e($bodyClass) : ''
+site/components/head.php [dir] $isRtl ? 'rtl' : 'ltr'
+site/components/header.php [class] isActiveNav($path, $navUri, $basePath) ? 'active' : ''
+site/templates/events.php [class] $i === 0 ? ' collection-card--featured' : ''
+site/templates/landing.php [class] $rowKey === $lastKey ? ' landing-table-row-last' : ''
+site/templates/news.php [class] $i === 0 ? ' collection-card--featured' : ''
+site/templates/portfolio.php [class] $i === 0 ? ' collection-card--featured' : ''
+site/templates/product.php [class] $entry->get('inStock') === 'true' ? 'entry-availability--in' : 'entry-availability--out'
+site/templates/products.php [class] $i === 0 ? ' collection-card--featured' : ''
+site/components/head.php [content] $description
+site/components/entry-pagination.php [aria-label] __('pagination-newer')
+site/components/entry-pagination.php [aria-label] __('pagination-older')
+site/components/header.php [aria-label] __('locale-switcher')
+site/components/header.php [aria-label] __('locale-switcher')
+site/components/header.php [aria-label] __('open-menu')
+site/components/header.php [data-label-close] __('close-menu')
+site/components/header.php [data-label-open] __('open-menu')
+site/templates/product.php [href] __('contact-email')
