@@ -98,9 +98,17 @@
 # mentions left under api/, the dead-weight test red naming both "aliased
 # for nobody", PHPStan red with method.notFound at every new call site;
 # surfaces in → PHPStan green. The seam is 25 names now.
+# 2026-12-10 (ARCH-11 instalment 8): BackupCleanup left the seam — the
+# cheapest exit on the row, and the reason it is an exit rather than a
+# rewire: its single user (api/update/apply.php:113) calls
+# \gestalt\BackupCleanup::cleanupBackups() fully qualified, so the
+# endpoint never needed the alias at all — the raw-text mention is all
+# the seam ever had. Core-owned, so nothing under api/ needs rewording
+# (instalment 6's rule) and no endpoint is edited; the alias and the line
+# go together. Red-first, the pairing mutation first: alias removed alone
+# → "stale in the baseline: BackupCleanup". The seam is 24 names now.
 ApiTokenManager
 Auth
-BackupCleanup
 Cache
 Collection
 Config
