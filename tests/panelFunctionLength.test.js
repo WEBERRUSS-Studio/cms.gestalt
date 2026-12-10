@@ -46,7 +46,13 @@
  *    @babel/parser and walked with its naming rules — **571 named functions on
  *    both sides, none missing, none extra, no span difference**, after one real
  *    disagreement was fixed (`async delete(endpoint)` in api.js is a method named
- *    `delete`, and a keyword-only filter would have skipped it);
+ *    `delete`, and a keyword-only filter would have skipped it). Re-measured
+ *    2026-12-10 on three trees (`348d8ddc`, `43ef663d`, `7201105e`): the figure
+ *    still holds — see the QUALITY-36 note at the end of this header. And re-verified
+ *    the same day the way the ratchet needs it: an independent `@babel/parser` walk
+ *    of all 24 files finds **every one of the 571 units at the same line with the
+ *    same span — 0 disagreements**, so the numbers the baseline acts on are the
+ *    parser's numbers, not the scanner's opinion;
  *  - the fixtures in this file, which pin the cases a brace counter gets wrong:
  *    braces in strings, template text, `${ }` expressions that contain strings,
  *    regex character classes, comments, `if/for/while/switch/catch` headers, and
@@ -77,6 +83,38 @@
  * regex) was examined and left alone: 22 occurrences in shipped `panel/js`, every
  * one template text, and removing `}` from the value-start set changed no
  * measurement — a guess there would be churn, so the ambiguity stays a named limit.
+ *
+ * QUALITY-36 (2026-12-10) is the review of that review, and it fixed two claims this
+ * header had made too generously.
+ *
+ *  - **A comparison is not an assignment.** The operator rule tested the *character*
+ *    in front of the `=` against a class that contains `!`, so
+ *    `a != function () {…}` named the unit `a`: the body measured right, the name
+ *    pointed at nothing (measured on main @ `7201105e`: `a@2=3`). `<=`/`>=` were
+ *    refused only by accident of the same guard, and `<<=`/`>>=` — assignments like
+ *    every other compound operator — were unnamed. The rule is now a **whitelist** of
+ *    the operators that hand a value to a target (`= += -= *= /= %= **= |= &= ^=
+ *    <<= >>= ||= &&= ??=`) and nothing else, so an operator nobody has thought about
+ *    stays invisible until someone adds it: the safe direction for a gate that
+ *    reports debt. All 21 spellings are pinned by fixtures, red first for the three
+ *    that were wrong.
+ *  - **A class declaration is not a unit.** The rule is about functions, and a class
+ *    body is not one. Its members are units (measured individually, fixture above),
+ *    the file has its own ceiling (`FileCohesionRuleTest`), and a field initializer
+ *    inside the class is not measured. Measured: a 31-line class body → **nothing
+ *    measured**; @babel/parser finds 4 class declarations in shipped `panel/js`, the
+ *    scanner names none and none is in the baseline. A decision, recorded here and
+ *    pinned by a fixture, not an oversight.
+ *
+ * Hardening measured again, not asserted: old rule against new rule over all 24
+ * shipped files — **571 named units, 135 over the limit, on both sides, drift 0**.
+ *
+ * Two numbers a review reported for this gate did **not** reproduce, and are recorded
+ * as not-reproduced in QUALITY-36 rather than chased: 675 named units, and a
+ * template-text `}` collapsing a six-line body to 1 line. Both trees printed 571 and
+ * measured that body 6. The harness that printed the others applied its own naming
+ * rule, not `measureFile`. Quote the figure the shipped gate prints, with the sha it
+ * was printed on, or quote nothing.
  */
 
 const fs = require("fs");
@@ -348,12 +386,26 @@ function nameFromTarget(text, start) {
 		return name;
 	}
 	if (text[k] !== "=" || text[k - 1] === "=" || text[k + 1] === "=") return null;
-	// compound assignment: `panel.save ||= function …`, `store.onDone ??= () => …`.
-	// The operator sits in front of the `=`; one character (`+=`), or a doubled one
-	// (`||=`, `&&=`, `??=`, `**=`).
-	if ("|&+-*/%^?!".includes(text[k - 1])) {
-		k -= text[k - 2] === text[k - 1] || "|&".includes(text[k - 2]) ? 2 : 1;
-	}
+	// The operator in front of the `=` must be an assignment: it hands a value to the
+	// target, which is what makes the target the unit. A comparison hands nothing to
+	// anyone, so `a != function () {…}` names nobody — QUALITY-36, measured on main @
+	// `7201105e`: the character test below's predecessor matched `!` and produced the
+	// unit `a@2=3`, a name pointing at nothing while the body measured right.
+	//
+	// Whitelisted rather than blacklisted, so the set *is* the rule instead of a list
+	// of exceptions: an operator nobody has thought about stays invisible here until
+	// someone adds it, which is the safe direction for a gate that reports debt.
+	// (`<<=`/`>>=` were the measured inconsistency: assignments like every other
+	// compound operator, yet unnamed.)
+	const ASSIGNMENT = new Set([
+		"=", "+=", "-=", "*=", "/=", "%=", "**=", "|=", "&=", "^=",
+		"<<=", ">>=", "||=", "&&=", "??=",
+	]);
+	const OP = /[+\-*/%&|^?<>=!]/;
+	const prev = k >= 1 && OP.test(text[k - 1]) ? text[k - 1] : "";
+	const prev2 = k >= 2 && OP.test(text[k - 2]) ? text[k - 2] : "";
+	if (!ASSIGNMENT.has(prev2 + prev + "=")) return null;
+	k -= prev === "" ? 0 : prev2 === prev ? 2 : 1;
 	const end = prevSignificant(text, k - 1);
 	if (end < 0 || !/[A-Za-z0-9_$]/.test(text[end])) return null;
 	let from = end;
@@ -558,6 +610,92 @@ describe("the JS function-length rule", () => {
 			"};", //                          7
 		].join("\n");
 		expect(measured(src)).toEqual(["save@2=3", "onDone@5=3"]);
+	});
+
+	it("does not read a comparison as an assignment", () => {
+		// QUALITY-34 taught the gate to look at the operator in front of the `=`;
+		// it did that by testing a *character* against a class that contains `!`, so
+		// `a != function () {…}` named the unit `a` (measured on main @ 7201105e:
+		// `a@2=3` — the body measured right, the name invented). A comparison hands
+		// nothing to the target, so it cannot name one. `a /= function …` is an
+		// assignment and stays named, which is what QUALITY-34's fixture asks for.
+		const src = [
+			"const a = 0;", //            1
+			"if (a != function () {", // 2  a comparison: no unit
+			"\treturn 1;", //           3
+			"});", //                   4
+			"a /= function () {", //    5  an assignment: named
+			"\treturn 2;", //           6
+			"};", //                    7
+			"let b = 1;", //            8
+			"if (b <= function () {", // 9  a comparison: no unit
+			"\treturn 3;", //          10
+			"});", //                  11
+		].join("\n");
+		expect(measured(src)).toEqual(["a@5=3"]);
+	});
+
+	it("names a unit handed a function by every assignment operator", () => {
+		// The set is a whitelist on purpose: an operator is a unit assignment or it
+		// is not, and a new operator stays invisible until someone adds it to the
+		// set in nameFromTarget(). Measured before the fix on main @ 7201105e:
+		// `!=` was named (defect), `<<=`/`>>=` were not (inconsistent with the
+		// other bitwise/compound operators), everything else behaved.
+		const ops = [
+			"=", "+=", "-=", "*=", "/=", "%=", "**=", "|=", "&=", "^=",
+			"<<=", ">>=", "||=", "&&=", "??=",
+		];
+		const rows = ops.map((op) => ({
+			op,
+			measured: measured(["let v = 0;", `v ${op} function () {`, "\treturn 1;", "};"].join("\n")),
+		}));
+		expect(rows).toEqual(ops.map((op) => ({ op, measured: ["v@2=3"] })));
+	});
+
+	it("does not name a comparison for any of its spellings", () => {
+		const ops = ["==", "===", "!=", "!==", "<=", ">="];
+		const rows = ops.map((op) => ({
+			op,
+			measured: measured(["let v = 0;", `if (v ${op} function () {`, "\treturn 1;", "});"].join("\n")),
+		}));
+		expect(rows).toEqual(ops.map((op) => ({ op, measured: [] })));
+	});
+
+	it("measures a class's members and not the class as a unit", () => {
+		// The rule is "Max 30 lines per function" (AGENTS.md), and a class body is
+		// not a function. Its members are units (the case above), the file has its
+		// own ceiling (`tests/core/FileCohesionRuleTest.php`), and a field
+		// initializer inside the class is not measured — recorded as a decision here
+		// because the review of QUALITY-34 raised it: measured on main @ 7201105e, a
+		// 31-line class body measures as nothing, and @babel/parser finds 4 class
+		// declarations in shipped panel/js that the scanner does not name.
+		const src = [
+			"class TokenTable {", //           1
+			"\trender() {", //                2
+			"\t\treturn 1;", //               3
+			"\t}", //                         4
+			"}", //                           5
+		].join("\n");
+		expect(measured(src)).toEqual(["render@2=3"]);
+	});
+
+	it("numbers two units of one name in one file apart", () => {
+		// The `#N` suffix is how a repeated name stays navigable instead of
+		// overwriting its twin in the keyed map — and how a phantom entry (a
+		// comparison naming a unit, QUALITY-36) shows up as a *stale* baseline entry
+		// rather than as a vanishing one.
+		const src = [
+			"function dup() {", //        1
+			"\treturn 1;", //            2
+			"}", //                      3
+			"window.dup = () => {", //   4
+			"\treturn 2;", //            5
+			"};", //                     6
+		].join("\n");
+		expect([...measureFile("fixture.js", src).keys()]).toEqual([
+			"fixture.js::dup",
+			"fixture.js::dup#2",
+		]);
 	});
 
 	it("names a member carrying more than one modifier keyword", () => {
