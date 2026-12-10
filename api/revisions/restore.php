@@ -8,8 +8,8 @@ use gestalt\Csrf;
 use gestalt\Entry;
 use gestalt\Events;
 use gestalt\HookNames;
+use gestalt\Page;
 use gestalt\Request;
-use gestalt\Revision;
 use gestalt\Sanitizer;
 use gestalt\Site;
 
@@ -42,7 +42,7 @@ $version = (int) $request->post('version', 0);
 $type = $request->post('type', 'entry');
 
 if ($type === 'page') {
-    // ── Page Revision Restore ────
+    // ── Page revision restore ────
     if ($slug === '') {
         http_response_code(400);
         echo json_encode(['success' => false, 'message' => 'page slug is required.']);
@@ -59,10 +59,10 @@ if ($type === 'page') {
         // Get the revision
         Auth::requireResourcePermission('page', $slug);
 
-        $revision = Revision::getPageVersion($slug, $version);
+        $revision = Page::revision($slug, $version);
         if ($revision === null) {
             http_response_code(404);
-            echo json_encode(['success' => false, 'message' => "Revision version {$version} not found."]);
+            echo json_encode(['success' => false, 'message' => "Version {$version} not found."]);
             exit;
         }
 
@@ -85,8 +85,7 @@ if ($type === 'page') {
         }
 
         // Record a new revision for the restore action
-        Revision::saveForPage(
-            $slug,
+        $page->saveRevision(
             $revisionFields,
             Auth::username() ?? 'admin',
             "restored from version {$version}"
@@ -107,7 +106,7 @@ if ($type === 'page') {
     exit;
 }
 
-// ── Entry Revision Restore (existing) ────
+// ── Entry revision restore (existing) ────
 
 if ($collectionName === '') {
     http_response_code(400);
@@ -155,8 +154,8 @@ try {
     // Get the specific revision
 
     // Panel sends the full entry id; revisions are keyed by Entry::slug()
-    $slug = Revision::resolveEntrySlug($collection, $slug);
-    $revision = Revision::getVersion($collection, $slug, $version);
+    $slug = $collection->resolveRevisionSlug($slug);
+    $revision = $collection->revision($slug, $version);
 
     if ($revision === null) {
         http_response_code(404);
@@ -198,15 +197,14 @@ try {
         http_response_code(422);
         echo json_encode([
             'success' => false,
-            'message' => 'Revision could not be written back.',
+            'message' => 'The revision could not be written back.',
             'errors' => is_array($saved) ? $saved : null,
         ]);
         exit;
     }
 
-    // Create a new Revision for the restore action
-    Revision::save(
-        $collection,
+    // Create a new revision for the restore action
+    $collection->saveRevision(
         $entry,
         Auth::username() ?? 'admin',
         "restored from version {$version}"
@@ -225,7 +223,7 @@ try {
         'message' => "entry restored to version {$version}.",
         'data' => [
             'version' => $version,
-            'newVersion' => Revision::count($collection, $slug),
+            'newVersion' => $collection->revisionCount($slug),
         ],
     ]);
 } catch (\Exception $e) {

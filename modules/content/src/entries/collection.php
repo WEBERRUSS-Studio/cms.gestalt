@@ -769,6 +769,56 @@ class Collection implements ProviderCollection
         return (bool) ($this->config['revisions'] ?? true);
     }
 
+    /**
+     * Parse a query string into the shape the entries index filters with:
+     * ['term' => string, 'filters' => list<array{field, operator, value}>].
+     *
+     * The entries-index endpoint's query addresses the collection's entries —
+     * the parse rides on the surface that owns them (ARCH-11 instalment 7:
+     * QueryParser left the api/ alias seam; the grammar itself is unchanged).
+     */
+    public function parseQuery(string $queryString): array
+    {
+        return QueryParser::parse($queryString);
+    }
+
+    /**
+     * Resolve an entry id or slug to the slug its revisions are keyed by —
+     * the panel sends the full entry id, revisions live under Entry::slug().
+     */
+    public function resolveRevisionSlug(string $idOrSlug): string
+    {
+        return Revision::resolveEntrySlug($this, $idOrSlug);
+    }
+
+    /**
+     * All revisions of one entry, sorted by version descending.
+     *
+     * @return list<Revision>
+     */
+    public function revisionHistory(string $entrySlug): array
+    {
+        return Revision::getHistory($this, $entrySlug);
+    }
+
+    /** One revision version of one entry, or null when it does not exist. */
+    public function revision(string $entrySlug, int $version): ?Revision
+    {
+        return Revision::getVersion($this, $entrySlug, $version);
+    }
+
+    /** How many revision versions one entry carries. */
+    public function revisionCount(string $entrySlug): int
+    {
+        return Revision::count($this, $entrySlug);
+    }
+
+    /** Record one entry's current state as a new revision version. */
+    public function saveRevision(Entry $entry, string $by = 'admin', string $summary = ''): Revision
+    {
+        return Revision::save($this, $entry, $by, $summary);
+    }
+
     public static function findByName(string $name): ?self
     {
         foreach (self::all() as $collection) {

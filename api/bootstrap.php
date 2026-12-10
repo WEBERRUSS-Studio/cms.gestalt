@@ -20,7 +20,6 @@ use gestalt\ExtensionManager;
 use gestalt\RateLimiter;
 use gestalt\Request;
 use gestalt\Response;
-use gestalt\Revision;
 use gestalt\Router;
 use gestalt\Sanitizer;
 use gestalt\Site;
@@ -178,7 +177,7 @@ require_once BASE_PATH . '/core/log/error-handlers.php';
 // result set now flows through Site::search()'s return type.
 $gestaltApiAliases = [
    'ApiTokenManager', 'Auth', 'BackupCleanup', 'Cache', 'Collection', 'Content', 'Csrf', 'Entry', 'Events', 'JsonResponse',
-   'Locale', 'Log', 'Page', 'PathValidator', 'Extension', 'ExtensionManager', 'QueryParser', 'RateLimiter', 'Request', 'Response', 'Revision', 'Sanitizer',
+   'Locale', 'Log', 'Page', 'PathValidator', 'Extension', 'ExtensionManager', 'RateLimiter', 'Request', 'Response', 'Sanitizer',
    'Site', 'TrashedEntry', 'Updater', 'Validator',
 ];
 
