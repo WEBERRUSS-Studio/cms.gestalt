@@ -1,6 +1,6 @@
 # ARCH-13: the phpstan baseline pays its debts — batch by batch
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 Partial — batch 1 merged 2026-12-10 (PR #149, `54566aa5`), batch 2 merged 2026-12-10 (PR #150, `60d957a4`), batch 3 merged 2026-12-10 (PR #151, `2ac12a3b`), batch 4 merged 2026-12-10 (PR #152, `b2aded88`), batch 5 merged 2026-12-10 (PR #153, `87d8c822`); 5 entries left, batch 6 open
+> **Priority:** 🟠 P1 | **Status:** 🟡 Partial — batches 1–5 merged 2026-12-10 (PR #149–#153); batch 6 in flight on branch `refactor/arch-13-baseline-payment-6`; **0 entries left — the baseline is empty**
 > **Created:** 2026-12-10 | **Evidence base:** measured 2026-12-10 on `main` @ `917de67d` —
 > `phpstan-baseline.neon` carried **87 entries**; ARCH-12 subtask 5 named the two files batch 1
 > pays "so nobody baselines them into silence".
@@ -157,20 +157,36 @@ Red-first measured: the 11 entries removed before any code change → PHPStan re
 (unchanged — pure guard removal against measured contracts), worktree-route probe: all
 eleven endpoints **401** (login.php **405** — the method gate), no 500.
 
-## Remaining batches — the other 5 entries
+## Batch 6 — the last five: `modules/content/` (4) + the `password` singleton (1)
 
-Re-measured 2026-12-10 after batch 5:
+Red-first measured: the 5 entries removed before any code change → PHPStan red with
+**exactly 5 errors** over the four files. Three judgment calls, each with its measurement:
 
-| entries | where | what the identifiers say |
+| file | errors | what the fix was |
 | --- | --- | --- |
-| 4 | `modules/content/src/` (`content.php` 3, `page.php` 1) | carries the two remaining `new.static` entries and the `Content::fieldsOnDisk` `return.type` — the judgment calls |
-| 1 | `extensions/password/settings.php` | — |
+| `content.php` | 3 | `new static` → `new self` in `cloneToLocale()` — Content has **zero subclasses** (measured), and the method's `: self` return type already bound to Content, so `new self` is what `new static` always meant. `is_array($fmData)` around `YamlParser::parse()`'s declared `array` — the batch-2 pattern, dead. The `fieldsOnDisk()` docblock lie: the prose `[] for a file that does not exist yet.` was parsed by PHPStan as a **type suffix**, declaring `array<array<string,string>>` against the body's `array<string,string>`; the reworded parenthetical is the fix |
+| `page.php` | 1 | `new static` → `new self` in `cloneToLocale()` — the twist: Page's one subclass, `Site`, declares a constructor that takes **no arguments**, so `new static` on a Site would have silently dropped the locale argument; the four callers (pages translate / bulk-translate) reach the path on named pages, never on the root (measured). `new self` is the method's actual contract |
+| `password/settings.php` | 1 | `!empty(…) && (string) … !== '0'` — `!empty()` already excludes `'0'` (it is falsy), so the second clause could never flip the result for any value (measured across the form-value space: `''`, `'0'`, null, false, 0, `'1'`, 1, arrays) |
 
-The batch order that respects the ratchet in both directions: pay a family where one
-producer's shape correction retires several entries at once, and never remove an entry
-without the fix that empties it — the staleness test refuses either half alone, exactly as
-ARCH-12 designed it. Batch 6 is the last one: `modules/content/` (4) + the `password`
-singleton (1).
+**Measured:** baseline **5 → 0** — the file stays, empty: the ratchet's floor where any
+new error fails the run. PHPStan `No errors` at zero entries; suite **2 267 / 6 985 /
+11 skipped** (unchanged — guard removal and two `new self` substitutions against
+measured subclass facts); `page.php` length ratchet corrected 627 → 632 (the added
+comments); worktree-route probe green. `phpstan.neon.dist` records the milestone and the
+level revisit: **the level stays 5** — the missingType debt (~380 errors at the level-6
+measurement) is type documentation on its own schedule, and the gate's stated value —
+contracts, seams, boundaries — is fully carried at level 5.
+
+## The schedule is complete
+
+87 entries at creation (2026-12-10, `917de67d`), paid in six batches the same day:
+**87 → 82** (batch 1, the contract-looking pair) **→ 60** (batch 2, the entries
+cluster) **→ 25** (batch 3, the `core/` family) **→ 16** (batch 4, the entries
+endpoints) **→ 5** (batch 5, the endpoint singletons + trash/update) **→ 0** (batch 6,
+the judgment calls). Every batch was red-first measured — entries removed before the
+fix, PHPStan naming exactly the errors — and the staleness test refused any half-removal
+on the way. The baseline file stays as the ratchet's floor; regenerating it is the
+conscious act `phpstan.neon.dist` describes.
 
 ## Recorded observations (not fixed here)
 

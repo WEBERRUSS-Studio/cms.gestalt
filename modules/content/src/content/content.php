@@ -185,8 +185,10 @@ class Content
             throw new \RuntimeException("Translation already exists for locale: {$locale}");
         }
 
-        // Create new content instance for target locale
-        $newContent = new static($this->directory, $locale);
+        // Create new content instance for target locale. Content is subclassed
+        // nowhere (measured), so new self is what new static always meant here
+        // (ARCH-13 batch 6).
+        $newContent = new self($this->directory, $locale);
 
         // Propagate stable ID for i18n stability
         if ($this->has('___id')) {
@@ -235,10 +237,10 @@ class Content
 
             try {
                 $fmData = \gestalt\utils\YamlParser::parse($frontmatterYaml);
-                if (is_array($fmData)) {
-                    foreach ($fmData as $key => $value) {
-                        $this->fields[strtolower((string)$key)] = $value;
-                    }
+                // parseYaml()'s return type is array — the is_array guard this
+                // used to carry was dead (the batch-2 collection.php pattern).
+                foreach ($fmData as $key => $value) {
+                    $this->fields[strtolower((string)$key)] = $value;
                 }
             } catch (\Throwable $e) {
                 // If YAML parsing fails, fall through to === parsing with the full raw content
@@ -440,7 +442,8 @@ class Content
     /**
      * The file's fields as they are on disk at this moment.
      *
-     * @return array<string,string> [] for a file that does not exist yet.
+     * @param string $filePath The content file.
+     * @return array<string,string> (empty when the file does not exist yet)
      */
     protected function fieldsOnDisk(string $filePath): array
     {
