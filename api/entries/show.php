@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 use gestalt\Locale;
+use gestalt\Preview;
 
 /**
  * gestalt - API Entries Show

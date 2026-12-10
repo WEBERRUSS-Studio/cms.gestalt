@@ -15,6 +15,19 @@
 # parses through Search::fromQuery()/getTerm(), the model's own surface, and names
 # no package class at all. The seam grows once, counted and mutation-checked, and
 # every new name carries the dead-weight rule an uncounted import never had.
+# 2026-12-10 (ARCH-11 instalment 3): three CORE-owned single-use names left
+# the seam — FileUtil (api/collections/duplicate.php), Preview
+# (api/entries/show.php) and Router (api/entries/show.php, whose only
+# remaining mention is a comment naming core/router.php as documentation;
+# the seamNameUses scanner counts raw text, so a comment kept the alias
+# alive with zero code users). Core classes may be imported by endpoints
+# legally (rule 7 refuses package classes only — pinned by
+# ApiAliasSeamTest::testCoreClassesReferencedByApiFilesStayLegal), so the
+# two endpoints that call them now carry `use gestalt\…;` and the aliases
+# are gone. The M1 mutation was measured before the change: names removed
+# from bootstrap only → the pairing test red naming the three stale lines,
+# and PHPStan red with exactly two class.notFound errors at the two call
+# sites (Router produced none — the comment-only proof).
 ActivityFeed
 ApiTokenManager
 Auth
@@ -33,20 +46,17 @@ Extension
 ExtensionManager
 File
 FileUsage
-FileUtil
 JsonResponse
 Locale
 Log
 Page
 PageBlueprint
 PathValidator
-Preview
 QueryParser
 RateLimiter
 Request
 Response
 Revision
-Router
 Sanitizer
 Search
 SearchResults

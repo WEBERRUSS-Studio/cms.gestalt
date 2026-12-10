@@ -165,8 +165,8 @@ require_once BASE_PATH . '/core/log/error-handlers.php';
 // tests/baselines/api-alias-seam.txt). Being in the seam is what lets the
 // dead-weight rule retire them — an uncounted import never loses its last user.
 $gestaltApiAliases = [
-   'ActivityFeed', 'ApiTokenManager', 'Auth', 'BackupCleanup', 'BlueprintFields', 'Cache', 'Collection', 'CollectionConfig', 'ComponentList', 'Content', 'Csrf', 'Entry', 'Events', 'File', 'FileUtil', 'FileUsage', 'JsonResponse',
-   'Locale', 'Log', 'Page', 'PageBlueprint', 'PathValidator', 'Extension', 'ExtensionManager', 'Preview', 'QueryParser', 'RateLimiter', 'Request', 'Response', 'Revision', 'Router', 'Sanitizer',
+   'ActivityFeed', 'ApiTokenManager', 'Auth', 'BackupCleanup', 'BlueprintFields', 'Cache', 'Collection', 'CollectionConfig', 'ComponentList', 'Content', 'Csrf', 'Entry', 'Events', 'File', 'FileUsage', 'JsonResponse',
+   'Locale', 'Log', 'Page', 'PageBlueprint', 'PathValidator', 'Extension', 'ExtensionManager', 'QueryParser', 'RateLimiter', 'Request', 'Response', 'Revision', 'Sanitizer',
    'Search', 'SearchResults', 'Site', 'TrashedEntry', 'Updater', 'Validator',
 ];
 
