@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use gestalt\Auth;
 
 /**
  * gestalt - API Users Me
