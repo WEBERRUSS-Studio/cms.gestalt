@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use gestalt\Auth;
 use gestalt\File;
 use gestalt\PathValidator;
 use gestalt\Request;

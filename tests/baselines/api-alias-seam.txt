@@ -371,7 +371,26 @@
 # removed alone: pairing stale naming Request + PHPStan red with
 # exactly those 32 class.notFound, silent for the imported files.
 # With the imports in and the line out: seam 4.
-Auth
+# 2026-12-11 (ARCH-11 instalment 23): Auth leaves — the import path,
+# the LAST core-owned name and the largest: 41 alias-riding files,
+# exactly 71 bare `Auth::` sites (analyser and grep agree) — cache,
+# collections/{create,delete,duplicate}, entries/{bulk-translate,
+# show,translate,update}, extensions/{activate,deactivate,settings,
+# show,user-state}, files/{thumbnail,usage,usage-index}, login,
+# logout, pages/{bulk-translate,create,delete,show,translate,
+# update}, rate-limit-stats, revisions/{index,show}, trash/{delete,
+# index,restore,show}, update/{apply,check,download,info,log,
+# rollback,schedule}, users/{change-password,index,me} — each gained
+# `use gestalt\Auth;`, alphabetically first in every use block; the
+# auth guard now reads as a guard in every endpoint file. files/
+# {usage,usage-index}, update/{info,log} and users/{index,me} enter
+# the touched set — first sightings of those endpoints on this road.
+# No lowercase shape; bootstrap's OWN `use gestalt\Auth;` is ALIVE —
+# startSession/needsPasswordChange/blocksRequestFor... (instalment
+# 20's kind, not 22's) — and stays, legal under rule 7. Red-first,
+# the entry removed alone: pairing stale naming Auth + PHPStan red
+# with exactly those 71 class.notFound. With the imports in and the
+# line out: seam 3 — only the package-owned three remain.
 Collection
 Page
 Site
