@@ -174,7 +174,7 @@ class ExtensionManager
             $this->extensions[$slug] = $extension;
 
             if ($activated) {
-                $this->warnOnContentDrift($extension, $settings[$slug] ?? []);
+                $this->warnOnContentDrift($extension, $settings[$slug]);
             }
         }
 

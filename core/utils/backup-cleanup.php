@@ -253,10 +253,12 @@ class BackupCleanup
             return false;
         }
 
-        $files = array_diff(scandir($dir), ['.', '..']);
-        if ($files === false) {
+        $scanned = @scandir($dir);
+        if ($scanned === false) {
             return false;
         }
+
+        $files = array_diff($scanned, ['.', '..']);
 
         foreach ($files as $file) {
             $path = $dir . DIRECTORY_SEPARATOR . $file;

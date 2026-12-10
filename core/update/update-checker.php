@@ -138,8 +138,8 @@ class UpdateChecker
 
         $cacheData = [
             'latest_version' => $result['latest_version'] ?? null,
-            'update_available' => $result['update_available'] ?? false,
-            'channel' => $result['channel'] ?? \gestalt\UpdateChannel::DEFAULT_CHANNEL,
+            'update_available' => $result['update_available'],
+            'channel' => $result['channel'],
             'checked_at' => date('c'),
         ];
         cache()->set($notificationCacheKey, $cacheData, $ttl);
@@ -148,8 +148,8 @@ class UpdateChecker
             'success' => true,
             'current_version' => $this->currentVersion(),
             'latest_version' => $result['latest_version'] ?? null,
-            'update_available' => $result['update_available'] ?? false,
-            'channel' => $result['channel'] ?? UpdateChannel::DEFAULT_CHANNEL,
+            'update_available' => $result['update_available'],
+            'channel' => $result['channel'],
             'last_checked' => $cacheData['checked_at'],
         ];
     }
@@ -160,7 +160,7 @@ class UpdateChecker
     public function hasUpdateAvailable(): bool
     {
         $result = $this->checkForUpdates();
-        return $result['update_available'] ?? false;
+        return $result['update_available'];
     }
 
     /**
@@ -171,7 +171,7 @@ class UpdateChecker
     public function latestVersion(): ?array
     {
         $result = $this->checkForUpdates();
-        if ($result['update_available'] ?? false) {
+        if ($result['update_available']) {
             return [
                 'version' => $result['latest_version'],
                 'channel' => $result['channel'],

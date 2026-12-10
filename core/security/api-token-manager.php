@@ -138,7 +138,7 @@ class ApiTokenManager
         $dirty = false;
 
         foreach ($tokens as $id => $data) {
-            if (!is_array($data) || !self::isCandidate($data, $index)) {
+            if (!self::isCandidate($data, $index)) {
                 continue;
             }
             if (!password_verify($token, (string) $data['token'])) {
@@ -227,7 +227,7 @@ class ApiTokenManager
         $ids = [];
 
         foreach (self::load() as $id => $data) {
-            if (is_array($data) && self::isCandidate($data, $index)) {
+            if (self::isCandidate($data, $index)) {
                 $ids[] = (string) $id;
             }
         }
@@ -459,7 +459,12 @@ class ApiTokenManager
             return [];
         }
 
-        return $data['tokens'];
+        // The declared shape promises every record is an array; storage can
+        // disagree (hand-edited or truncated file). Records that do not are
+        // dropped here so all six callers can trust the shape — the
+        // per-caller is_array guards this retires defended the same data at
+        // their own call sites (ARCH-13 batch 3).
+        return array_filter($data['tokens'], 'is_array');
     }
 
     /**

@@ -113,7 +113,7 @@ class FieldGroupRegistry
             }
 
             $parsed = YamlParser::parse($content);
-            if (is_array($parsed) && isset($parsed['fields']) && is_array($parsed['fields'])) {
+            if (isset($parsed['fields']) && is_array($parsed['fields'])) {
                 $this->groups[$slug] = ['fields' => $parsed['fields']];
             }
         }

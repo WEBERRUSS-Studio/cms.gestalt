@@ -206,7 +206,7 @@ class Extension
     public function versionCode(): int
     {
         $parts = array_map('intval', explode('.', $this->version()));
-        return ($parts[0] ?? 0) * 10000 + ($parts[1] ?? 0) * 100 + ($parts[2] ?? 0);
+        return $parts[0] * 10000 + ($parts[1] ?? 0) * 100 + ($parts[2] ?? 0);
     }
 
     /**

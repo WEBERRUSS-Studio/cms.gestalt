@@ -268,8 +268,10 @@ class VersionComparator
      */
     public static function toCode(string $version): int
     {
+        // explode always answers a non-empty list, so $parts[0] always exists
+        // (the `?? 0` this used to carry was dead — ARCH-13 batch 3).
         $parts = array_map('intval', explode('.', trim($version)));
-        return ($parts[0] ?? 0) * 10000 + ($parts[1] ?? 0) * 100 + ($parts[2] ?? 0);
+        return $parts[0] * 10000 + ($parts[1] ?? 0) * 100 + ($parts[2] ?? 0);
     }
 
     /**
