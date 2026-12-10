@@ -206,6 +206,60 @@ class Page implements ProviderPage
         return $this->blueprint()->formSchema();
     }
 
+    // The page-blueprint rules and write surface — the six members the
+    // blueprint editor needs, on the page they act on. The rules themselves
+    // are PageBlueprint's, in the content module (the editor's validation,
+    // the round-trip guard, the write and its cache consequences); these are
+    // the page's surface for them: callers hold a Page and never name the
+    // rules class (ARCH-11 instalment 4 — the endpoint-side absorption). The
+    // wire is pinned by ContentBundleEndpointsTest, which drives
+    // api/pages/blueprint.php through every one of them.
+
+    /** The stored `_fields.yml` structure, unexpanded. */
+    public function rawBlueprintFields(): array
+    {
+        return PageBlueprint::rawFields($this);
+    }
+
+    /** The field types the blueprint editor accepts. */
+    public static function allowedBlueprintTypes(): array
+    {
+        return PageBlueprint::ALLOWED_TYPES;
+    }
+
+    /**
+     * Validate a field map against the editor's rules.
+     *
+     * @return array<string, string> field => message, empty when valid
+     */
+    public static function validateBlueprintFields(array $fields): array
+    {
+        return PageBlueprint::validate($fields);
+    }
+
+    /**
+     * The round-trip guard: the field map as it survives a serialize → parse
+     * cycle, null when a value cannot make it back.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function serializeSafeBlueprintFields(array $fields): ?array
+    {
+        return PageBlueprint::serializeSafe($fields);
+    }
+
+    /** Write the field map to this page's `_fields.yml`. */
+    public function saveBlueprintFields(array $fields): bool
+    {
+        return PageBlueprint::save($this, $fields);
+    }
+
+    /** Drop the caches that embed the blueprint-driven form schema. */
+    public function clearBlueprintCache(): void
+    {
+        PageBlueprint::clearCache($this);
+    }
+
     /**
      * Get the content object, or a specific field value when $field is given.
      */

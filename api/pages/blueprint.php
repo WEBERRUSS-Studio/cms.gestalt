@@ -5,6 +5,7 @@ declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Csrf;
 use gestalt\JsonResponse;
+use gestalt\Page;
 use gestalt\RateLimiter;
 use gestalt\Request;
 use gestalt\Sanitizer;
@@ -21,8 +22,13 @@ use gestalt\Site;
  *
  * PILLAR-07 wave 3: what a blueprint is — its stored shape, the editor's
  * validation rules, the round-trip guard, the write and its cache
- * consequences — is PageBlueprint's, in the content module. This file stays
- * the URL: gate, request reading, CSRF and rate limit, response envelope.
+ * consequences — is the content module's. ARCH-11 instalment 4 gave it the
+ * page surface: the six blueprint members (`rawBlueprintFields()`,
+ * `allowedBlueprintTypes()`, `validateBlueprintFields()`,
+ * `serializeSafeBlueprintFields()`, `saveBlueprintFields()`,
+ * `clearBlueprintCache()`) reach the module's own rules class, so this file
+ * stays the URL without naming it: gate, request reading, CSRF and rate
+ * limit, response envelope.
  */
 
 require_once __DIR__ . '/../bootstrap.php';
@@ -55,9 +61,9 @@ if ($request->method() === 'GET') {
     // every field with normalized defaults and bloat the file on re-save).
     jsonApiSuccess([
         'slug'       => $slug,
-        'fields'     => PageBlueprint::rawFields($page),
+        'fields'     => $page->rawBlueprintFields(),
         'formSchema' => $page->formSchema(),
-        'allowedTypes' => PageBlueprint::ALLOWED_TYPES,
+        'allowedTypes' => Page::allowedBlueprintTypes(),
     ]);
 }
 
@@ -82,25 +88,25 @@ if (json_last_error() !== JSON_ERROR_NONE || !is_array($fields)) {
     jsonApiError('Invalid fields JSON.', 400, ['fields' => 'fields must be valid JSON.']);
 }
 
-$errors = PageBlueprint::validate($fields);
+$errors = Page::validateBlueprintFields($fields);
 
 if ($errors !== []) {
     jsonApiError('Blueprint validation failed.', 422, $errors);
 }
 
 // Never write a blueprint our own parser cannot read back.
-$reparsed = PageBlueprint::serializeSafe($fields);
+$reparsed = Page::serializeSafeBlueprintFields($fields);
 if ($reparsed === null) {
     jsonApiError('Blueprint could not be serialized safely (unsupported value in a field config).', 422);
 }
 
-if (!PageBlueprint::save($page, $fields)) {
+if (!$page->saveBlueprintFields($fields)) {
     jsonApiError('Failed to save blueprint file.', 500);
 }
 
 // Page content caches embed the blueprint-driven form schema indirectly;
 // clear them so the editor reflects the new fields immediately.
-PageBlueprint::clearCache($page);
+$page->clearBlueprintCache();
 
 // Reload to return the effective schema
 $freshPage = (new Site())->find($slug);

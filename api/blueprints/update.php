@@ -16,9 +16,11 @@ use gestalt\Sanitizer;
  * Updates the blueprint for a collection.
  *
  * PILLAR-07 wave 3: writing `_fields.yml` and invalidating what a blueprint
- * change touches is BlueprintFields' job, in the content module. This file
- * stays the URL: gate, request reading, CSRF and rate limit, response
- * envelope, and the reloaded blueprint it answers with.
+ * change touches is the content module's job. ARCH-11 instalment 4 gave it
+ * the collection surface — `$collection->saveBlueprint()` reaches the
+ * module's own write service, so this file stays the URL without naming it:
+ * gate, request reading, CSRF and rate limit, response envelope, and the
+ * reloaded blueprint it answers with.
  */
 
 require_once __DIR__ . '/../bootstrap.php';
@@ -62,7 +64,7 @@ try {
         jsonApiError('Collection not found.', 404);
     }
 
-    if (!BlueprintFields::save($collection, $decoded)) {
+    if (!$collection->saveBlueprint($decoded)) {
         jsonApiError('Failed to save blueprint file.', 500);
     }
 

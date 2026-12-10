@@ -1,6 +1,6 @@
 # ARCH-11: Shrink the `api/` alias seam and the direct references behind the gate
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — three instalments paid (seam 46 → 33 → 39 → **36** counted, rule-7 debt 7 → 0)
+> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — four instalments paid (seam 46 → 33 → 39 → 36 → **31** counted, rule-7 debt 7 → 0)
 > **Created:** 2026-12-09 | **Evidence base:** measured 2026-12-09 on `main`
 > **Source:** [ARCH-09](ARCH-09-boundary-test-sees-api.md) (the gate that made this measurable),
 > Decision [0038](../../decisions/0038-api-alias-seam-is-accepted-shrinking-debt.md),
@@ -174,3 +174,55 @@ stay until the endpoint stops naming the class); then the 2–4-use names
 (`File`, `FileUsage`, `QueryParser`, `Revision`, …). The ratchet makes any
 order safe: a name with no mention left is refused by the dead-weight test
 until alias and baseline line are deleted together.
+
+## Progress (2026-12-10, fourth instalment — the five package-owned single-use names)
+
+The instalment the paragraph above named: the five package-owned single-use
+names exited through **model surfaces that absorb the call**. Unlike instalment
+3's core-owned names — which endpoints could import legally once out of the
+seam — a package class outside the seam is a rule-7 violation, so each endpoint
+got a surface on a class it already holds:
+
+| name | absorbing surface | the endpoint |
+| --- | --- | --- |
+| `BlueprintFields` | `Collection::saveBlueprint()` — the service's subject is a Collection | `api/blueprints/update.php` |
+| `CollectionConfig` | `Collection::mergeConfig()` + `Collection::saveConfig()` — the two-step flow preserved (merge outside the try, save inside) | `api/collections/update.php` |
+| `PageBlueprint` | the six blueprint members on Page: `rawBlueprintFields()`, `allowedBlueprintTypes()`, `validateBlueprintFields()`, `serializeSafeBlueprintFields()`, `saveBlueprintFields()`, `clearBlueprintCache()` | `api/pages/blueprint.php` |
+| `ActivityFeed` | `Site::activities()` + `Site::stats()` — Site is the whole-tree facade (CONTENT_DIR is its directory) | `api/activity/index.php` |
+| `ComponentList` | `Site::components()` | `api/components/index.php` |
+
+The five classes stay in the content module — the absorption is the endpoint
+side, not a move. **No new test classes**, deliberately: every one of the
+twelve delegators is exercised through the real endpoint by
+`ContentBundleEndpointsTest` — write paths included (`testPageBlueprintPostWritesAndReloads`,
+`testBlueprintsUpdateWritesTheFieldsFile`,
+`testCollectionsUpdateWritesAndPreservesTheBaseConfig` assert the files landed
+on disk) — which is the existing wire net the row's subtask 3 names, and
+instalment 3's precedent added no tests either.
+
+**The docblock trap, measured:** the first rewire left the seam name
+`BlueprintFields` alive — a docblock in `api/pages/blueprint.php` wrote
+"…BlueprintFields()…" and `seamNameUses`'s `\bNAME\b` match counts prose
+(instalment 3's Router lesson, in the other direction: a comment can keep an
+alias alive with zero code users). The dead-weight test named four of five; the
+fifth stayed green until the docblock was rewritten. Method names like
+`rawBlueprintFields()` are safe — the word boundary refuses them — prose is not.
+
+**Measured:** seam **36 → 31** — alias array and baseline lines removed
+together, the pairing test refusing either half. Red-first: the five endpoints
+rewired first → `testNoSeamNameIsDeadWeight` red naming all five ("aliased for
+nobody"). Wire net: `ContentBundleEndpointsTest` 24 tests green through the
+whole rewire — no byte of the wire moved. Mutations, each red before reverting:
+M1 — an alias removed from `api/bootstrap.php` only → the pairing test red,
+"stale in the baseline: Auth"; M2 — an endpoint reverted to naming
+`PageBlueprint` → PHPStan red, `class.notFound` at the call site (the
+runtime-500 failure mode the static gate now refuses); M3 — `Site::components()`
+broken → `testComponentsListAnswersTheShape` red. Length ratchets corrected:
+`page.php` 632 → 686 (the six members), `collection.php` 828 → 863 (the three);
+`site.php` stays under the ceiling. Worktree-route probe: index/panel 200, all
+five endpoints 401, no 500. Suite 2 267 / 6 985 / 11 skipped.
+
+**Next instalments, in the order the debt allows:** `Search`/`SearchResults`
+(`api/search.php` already calls the model — the names stay until the endpoint
+stops naming the class); then the 2–4-use names (`File`, `FileUsage`,
+`QueryParser`, `Revision`, …).

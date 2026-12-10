@@ -28,15 +28,25 @@
 # from bootstrap only → the pairing test red naming the three stale lines,
 # and PHPStan red with exactly two class.notFound errors at the two call
 # sites (Router produced none — the comment-only proof).
-ActivityFeed
+# 2026-12-10 (ARCH-11 instalment 4): five PACKAGE-owned single-use names left
+# the seam — ActivityFeed, BlueprintFields, CollectionConfig, ComponentList,
+# PageBlueprint. Unlike instalment 3's core-owned names (which endpoints could
+# import legally), a package class outside the seam is a rule-7 violation — so
+# their exits were model surfaces that absorb the call, not imports:
+# Collection::saveBlueprint()/mergeConfig()/saveConfig() (the two services take
+# a Collection as their subject), the six blueprint members on Page
+# (rawBlueprintFields, allowedBlueprintTypes, validateBlueprintFields,
+# serializeSafeBlueprintFields, saveBlueprintFields, clearBlueprintCache), and
+# Site::activities()/stats()/components() (the two tree scanners). The five
+# classes stay in the content module; ContentBundleEndpointsTest — which drives
+# all five endpoints through the real code path, write paths included — is the
+# wire net (red-first: the endpoints rewired, the dead-weight test red naming
+# all five, aliases and lines removed together). The seam is 31 names now.
 ApiTokenManager
 Auth
 BackupCleanup
-BlueprintFields
 Cache
 Collection
-CollectionConfig
-ComponentList
 Config
 Content
 Csrf
@@ -50,7 +60,6 @@ JsonResponse
 Locale
 Log
 Page
-PageBlueprint
 PathValidator
 QueryParser
 RateLimiter
