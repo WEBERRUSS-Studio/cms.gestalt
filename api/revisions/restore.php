@@ -7,7 +7,6 @@ use gestalt\Collection;
 use gestalt\Csrf;
 use gestalt\Events;
 use gestalt\HookNames;
-use gestalt\Page;
 use gestalt\Request;
 use gestalt\Sanitizer;
 use gestalt\Site;
@@ -58,7 +57,8 @@ if ($type === 'page') {
         // Get the revision
         Auth::requireResourcePermission('page', $slug);
 
-        $revision = Page::revision($slug, $version);
+        $site = new Site();
+        $revision = $site->pageRevision($slug, $version);
         if ($revision === null) {
             http_response_code(404);
             echo json_encode(['success' => false, 'message' => "Version {$version} not found."]);
@@ -66,7 +66,6 @@ if ($type === 'page') {
         }
 
         // Find the page
-        $site = new Site();
         $page = $site->find($slug);
         if (!$page) {
             http_response_code(404);

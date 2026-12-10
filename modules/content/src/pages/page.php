@@ -49,6 +49,18 @@ class Page implements ProviderPage
     }
 
     /**
+     * The same page in another locale, loaded fresh: same directory, slug
+     * and parent, the locale's own content file. locale() only re-tags an
+     * instance — callers that need the locale's content (the page endpoints'
+     * translation reload) reload through here instead of rebuilding the
+     * constructor call themselves. ARCH-11 instalment 24 made it the surface.
+     */
+    public function withLocale(string $locale): self
+    {
+        return new self($this->directory, $this->slug, $this->parent, $locale);
+    }
+
+    /**
      * Load content from cache or from disk.
      */
     protected function loadContent(): Content
@@ -222,7 +234,7 @@ class Page implements ProviderPage
     }
 
     /** The field types the blueprint editor accepts. */
-    public static function allowedBlueprintTypes(): array
+    public function allowedBlueprintTypes(): array
     {
         return PageBlueprint::ALLOWED_TYPES;
     }
@@ -232,7 +244,7 @@ class Page implements ProviderPage
      *
      * @return array<string, string> field => message, empty when valid
      */
-    public static function validateBlueprintFields(array $fields): array
+    public function validateBlueprintFields(array $fields): array
     {
         return PageBlueprint::validate($fields);
     }
@@ -243,7 +255,7 @@ class Page implements ProviderPage
      *
      * @return array<string, mixed>|null
      */
-    public static function serializeSafeBlueprintFields(array $fields): ?array
+    public function serializeSafeBlueprintFields(array $fields): ?array
     {
         return PageBlueprint::serializeSafe($fields);
     }
@@ -587,24 +599,6 @@ class Page implements ProviderPage
             error_log('[gestalt] Failed to record page revision: ' . $e->getMessage());
             return null;
         }
-    }
-
-    /**
-     * All revisions of one page, sorted by version descending — the read
-     * surface the revisions endpoints use (ARCH-11 instalment 7: Revision
-     * left the api/ alias seam; the history itself is unchanged).
-     *
-     * @return list<Revision>
-     */
-    public static function revisionHistory(string $pageSlug): array
-    {
-        return Revision::getPageHistory($pageSlug);
-    }
-
-    /** One revision version of one page, or null when it does not exist. */
-    public static function revision(string $pageSlug, int $version): ?Revision
-    {
-        return Revision::getPageVersion($pageSlug, $version);
     }
 
     /**

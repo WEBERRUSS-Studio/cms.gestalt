@@ -236,6 +236,38 @@ class Site extends Page
         return $this->findBySlug($homepageSlug) ?? $this->children()->first();
     }
 
+    /**
+     * A page instance for a directory that already exists — the surface
+     * api/pages/create.php's own constructor call became (ARCH-11
+     * instalment 24, Page left the alias seam). The endpoint owns the
+     * gate, the input and the directory; this owns the model object.
+     */
+    public function newPage(string $directory, string $slug): Page
+    {
+        return new Page($directory, $slug);
+    }
+
+    /**
+     * All revisions of one page, sorted by version descending — the read
+     * surface the revisions endpoints use (ARCH-11 instalment 7: Revision
+     * left the api/ alias seam; the history itself is unchanged). Keyed by
+     * slug, not by a Page instance: it answers whether or not the page
+     * directory still exists, exactly as the Page statics it replaced did
+     * when Page left the seam in instalment 24.
+     *
+     * @return list<Revision>
+     */
+    public function pageRevisionHistory(string $pageSlug): array
+    {
+        return Revision::getPageHistory($pageSlug);
+    }
+
+    /** One revision version of one page, or null when it does not exist. */
+    public function pageRevision(string $pageSlug, int $version): ?Revision
+    {
+        return Revision::getPageVersion($pageSlug, $version);
+    }
+
     // Site-level queries whose scans live in the content module's own
     // services (ARCH-11 instalment 4 — the endpoint-side absorption):
     // ActivityFeed walks the content tree (revisions, trash, page mtimes,
