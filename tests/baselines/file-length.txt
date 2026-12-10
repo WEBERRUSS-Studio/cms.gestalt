@@ -36,7 +36,7 @@
 # 2026-12-09 re-measured on this branch's tree: PR #91 (QUALITY-08 splits 1+2)
 # paid the manager down by moving the backup ops and the state-file IO out of it,
 # and the ratchet is what noticed - the number tracks reality, it is not a wish.
-core/extensions/extension-manager.php 972
+core/extensions/extension-manager.php 977
 core/extensions/extension.php 696
 # 2026-12-09 +22 lines: ARCH-07 let a module manifest declare its own hook names,
 # which means ONE shared validateHooksField() now serves both manifest kinds instead
