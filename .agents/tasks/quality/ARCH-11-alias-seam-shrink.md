@@ -1,6 +1,6 @@
 # ARCH-11: Shrink the `api/` alias seam and the direct references behind the gate
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — twelve instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → 25 → 24 → 19 → 18 → 15 → **14** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`), instalment 8 merged 2026-12-10 (PR #159, `6f0cdefd`), instalment 9 merged 2026-12-10 (PR #160, `898d0c44`), instalment 10 merged 2026-12-10 (PR #161, `945f8f1e`), instalment 11 merged 2026-12-10 (PR #163, `0c43ceed`), instalment 12 merged 2026-12-10 (PR #165, `9da24e74`)
+> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — thirteen instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → 25 → 24 → 19 → 18 → 15 → 14 → **13** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`), instalment 8 merged 2026-12-10 (PR #159, `6f0cdefd`), instalment 9 merged 2026-12-10 (PR #160, `898d0c44`), instalment 10 merged 2026-12-10 (PR #161, `945f8f1e`), instalment 11 merged 2026-12-10 (PR #163, `0c43ceed`), instalment 12 merged 2026-12-10 (PR #165, `9da24e74`)
 > **Created:** 2026-12-09 | **Evidence base:** measured 2026-12-09 on `main`
 > **Source:** [ARCH-09](ARCH-09-boundary-test-sees-api.md) (the gate that made this measurable),
 > Decision [0038](../../decisions/0038-api-alias-seam-is-accepted-shrinking-debt.md),
@@ -620,3 +620,69 @@ the import path (instalments 3/6/9/11 proved it), but they are the
 endgame scale the Notes name: Auth alone carries 141 references across
 79 files, and each is its own PR. The mechanism leaves with its last
 name; the ratchet keeps the list honest until then.
+
+## Progress (2026-12-10, thirteenth instalment — TrashedEntry, the first package-owned exit)
+
+The instalment the paragraphs above named first, and the first
+package-owned exit — instalment 7's path, model surfaces that absorb the
+call. Measured before the cut: the four `api/trash/` endpoints carried
+**six bare code references** — `index.php` three (the aggregate
+`getAllTrashed()`, an `instanceof` guard, a `find()` fallback inside the
+dead branch), `show.php`/`delete.php`/`restore.php` one each (the
+per-collection scan-and-match loop) — plus four prose mentions the
+rewire took with them.
+
+| name | absorbing surface | the endpoints |
+| --- | --- | --- |
+| `TrashedEntry` | `Collection::allTrashed()` (the unscoped sibling of `trashed()`) + `Collection::findTrashed()` (the slug match the loops carried inline) | `api/trash/{index,show,delete,restore}.php` |
+
+The slug lookup mirrors what the endpoints did inline: match `slug()`,
+not filename — trashed entries keep their original filename, and the
+date prefix the trash listing strips is the identity the trash UI
+addresses (`tests/e2e/specs/30-entries.spec.js` pins it). `index.php`'s
+dead `instanceof` branch went with the rewire: both sources yield
+trashed entries only (the batch-1 proof, there too), and the fallback
+shape it built matched `toArray()` key for key — no wire byte moved.
+
+The two members are new, so they are pinned first: `CollectionTrashedTest`
+(3 tests) red before the surfaces existed — the aggregate spans
+collections and keeps the most-recent-first sort; the lookup matches the
+slug, not the filename, and never crosses collections. **Two fixture
+lessons measured while writing it:** every `TrashedEntry` construction
+runs `pruneExpiredTrash()` (30-day retention), so an older fixture is
+deleted from under the scan reading it — the fixtures carry recent
+timestamps; and a leftover `CONTENT_DIR/trash` shows up in
+`Page::contentDirectories()`, shifting `ContentDirectoryListingTest`'s
+per-entry assertions (measured +2) — the tearDown removes the trash base
+when it became empty.
+
+Red-first, the endpoints first: the four rewired → zero `\bTrashedEntry\b`
+mentions left under `api/` → the dead-weight test red, "aliased for
+nobody: TrashedEntry". Alias, dead `use gestalt\TrashedEntry;` line and
+baseline line out together: seam **13** — pairing, dead-weight, rule 7,
+static-analysis gate green. Two mutations red before reverting:
+`TrashedEntry` re-added to the array without a baseline line → "Added
+without a decision: TrashedEntry"; `use gestalt\TrashedEntry;` re-added
+to `delete.php` → rule 7 red, `api/trash/delete.php ->
+gestalt\TrashedEntry (module:content) outside the alias seam` (for a
+retired package class the boundary test is the net, not PHPStan —
+instalment 5/7's M2 shape).
+
+**Nets:** `CollectionTrashedTest` is the only new test, and it is the
+characterisation of both members (instalment 4's "no new test classes"
+precedent covers delegators to exercised ones, not new members). The
+endpoints' wire net is the panel E2E — the trash specs in
+`30-entries.spec.js` drive the trash screen against these endpoints.
+Length ratchet corrected: `collection.php` 913 → 943 (instalment 4/7's
+precedent). Suite **2270 / 6996 / 11** (+3 tests, +10 assertions);
+PHPStan clean; Jest 560. Worktree-route probe: index/panel 200, the four
+trash endpoints 401, no 500.
+
+**Next instalments — the package-owned five, then the core-owned
+eight.** What remains (13 names) divides by ownership as instalment 12
+measured: **Page, Entry, Site, Collection, Content** need model surfaces
+(this instalment's path) — and Content's 80 mentions with **1** code ref
+say the prose measurement comes first there too. **Auth, Csrf, Events,
+JsonResponse, Locale, RateLimiter, Request, Sanitizer** may take the
+import path (instalments 3/6/9/11/12 proved it), endgame-scale, each its
+own PR.

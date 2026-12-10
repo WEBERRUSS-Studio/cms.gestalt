@@ -59,20 +59,12 @@ try {
         exit;
     }
 
-    // Find the trashed entry by slug. getAllTrashed() yields TrashedEntry
-    // instances only, so the slug match is the whole test — the instanceof
-    // guards and the TrashedEntry::find() fallback that used to sit here were
-    // provably dead branches (PHPStan's own control-flow proof; the baseline
-    // entries they carried are ARCH-13's first payment).
-    $trashedEntries = TrashedEntry::getAllTrashed($collectionName);
-    $found = null;
-
-    foreach ($trashedEntries as $trashed) {
-        if ($trashed->slug() === $slug) {
-            $found = $trashed;
-            break;
-        }
-    }
+    // Find the trashed entry by slug. The scan-and-match this used to
+    // carry inline moved to the model surface (Collection::findTrashed):
+    // the list yields trashed entries only, so the slug match is the
+    // whole test — the instanceof guards and the find() fallback that
+    // used to sit here were provably dead branches.
+    $found = $collection->findTrashed($slug);
 
     if ($found === null) {
         http_response_code(404);

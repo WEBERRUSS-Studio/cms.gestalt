@@ -175,6 +175,23 @@
 # (TrashedEntry, Page, Entry, Site, Collection, Content, Locale,
 # Events, JsonResponse, Csrf, Request, Auth, ...), which needs model
 # surfaces or the endpoint wave's own decision, not import lines.
+# 2026-12-10 (ARCH-11 instalment 13): TrashedEntry leaves — the first
+# package-owned exit, through model surfaces (instalment 7's path). The
+# four api/trash/ endpoints carried six bare code references: the
+# aggregate getAllTrashed(), the three per-collection scan-and-match
+# loops, and index.php's instanceof guards. Collection gained the
+# absorbers — allTrashed() (the unscoped sibling of trashed()) and
+# findTrashed() (the slug match the loops carried inline, pinned by
+# CollectionTrashedTest) — and the endpoints name no trash class now.
+# index.php's dead instanceof branch went with the rewire: both sources
+# yield trashed entries only, and the fallback shape it built matched
+# toArray() key for key. Red-first, the four endpoints rewired first ->
+# dead-weight red "aliased for nobody: TrashedEntry". With the line
+# out: seam 13. The remainder splits by ownership: the package-owned
+# five (Page, Entry, Site, Collection, Content) need model surfaces;
+# the core-owned eight (Auth, Csrf, Events, JsonResponse, Locale,
+# RateLimiter, Request, Sanitizer) may take the import path — each its
+# own PR.
 Auth
 Collection
 Content
@@ -188,4 +205,3 @@ RateLimiter
 Request
 Sanitizer
 Site
-TrashedEntry
