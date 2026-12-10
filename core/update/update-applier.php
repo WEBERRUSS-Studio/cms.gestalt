@@ -361,7 +361,7 @@ class UpdateApplier
         $migrations = (new Migrator())->run($fromCode, Migrator::versionCode($version));
 
         // Dispatch event
-        Events::dispatch('update.applied', $version);
+        Events::dispatch(HookNames::UPDATE_APPLIED, $version);
 
         $message = "Update applied successfully ($applied files updated).";
         if ($migrations['message'] !== '') {

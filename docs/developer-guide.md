@@ -104,6 +104,20 @@ matter when writing one:
   `tests/core/ExtensionTrustStatementTest.php` fails if any of the three
   statements — this guide, the panel copy, `AGENTS.md` — goes quiet.
 - **Deactivated means inert**: no hooks, no routes, no output.
+- **The vocabulary is `core/events/hook-names.php`.** It is complete in both
+  directions: every event the software dispatches is declared there, and every
+  declared event is dispatched by something — a name nothing fires is not a
+  contract, it is a listener that never wakes up. `HookNameRegistryTest` refuses a
+  call site that spells its event as a string literal and refuses a declared name
+  nothing dispatches; `HookNamesTest` pins the strings themselves, because the
+  string is what an extension binds to. Subscribe through the constant:
+  `\gestalt\Events::on(\gestalt\HookNames::ENTRY_UPDATED, $listener)`.
+- **A package may add to the vocabulary** (Decision
+  [0037](../.agents/decisions/0037-module-manifests-may-declare-hook-names.md)): its
+  manifest's `hooks` key names the events it fires. `CoreBoundaryTest` checks every
+  hook string in `modules/` and `extensions/` against the Core registry plus that
+  package's own declarations, so a misspelled event name is a red test rather than
+  an event nobody receives.
 - A shipped extension that writes a file (settings, cache) carries its own
   `.htaccess`, because the deny set belongs to the product, not to the host
   (`HtaccessSyntaxTest` pins what those guard sets must contain).
