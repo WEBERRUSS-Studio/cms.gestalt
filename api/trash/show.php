@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use gestalt\Sanitizer;
 
 /**
  * gestalt - API Trash Show

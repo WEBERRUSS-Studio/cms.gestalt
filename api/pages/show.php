@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 use gestalt\Locale;
+use gestalt\Sanitizer;
 
 /**
  * gestalt - API Pages Show
