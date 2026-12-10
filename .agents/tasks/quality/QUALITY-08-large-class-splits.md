@@ -1,6 +1,6 @@
 # QUALITY-08: Split the five largest classes along their existing seams
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 Partial — splits 1+2 landed (PR #91), split 3 (`blueprint`) landed 2026-12-09, split 4 (`entry` filename grammar) landed 2026-12-09, split 5 (`extension-manager` event wiring) landed 2026-12-09, split 6 (`updater` check side) landed 2026-12-09, split 7 (`updater` backup seam) landed 2026-12-09; split 8 (`entry` lifecycle, the stateless file seams) in PR #122; the `updater` apply side is open (resumption point recorded, `.agents/notes/quality-08-apply-side-resumption.md`)
+> **Priority:** 🟠 P1 | **Status:** 🟡 Partial — splits 1+2 landed (PR #91), split 3 (`blueprint`) landed 2026-12-09, split 4 (`entry` filename grammar) landed 2026-12-09, split 5 (`extension-manager` event wiring) landed 2026-12-09, split 6 (`updater` check side) landed 2026-12-09, split 7 (`updater` backup seam) landed 2026-12-09, split 8 (`entry` lifecycle, the stateless file seams) merged 2026-12-09 (PR #122), the `updater` apply side landed 2026-12-09 (PR #124, net-first harness per the resumption point); what remains named: the apply side's download-network phases (UPDATE-01, platform/keys = operator act)
 > **Created:** 2026-12-07 | **Evidence base:** measured 2026-12-07 on `main` @ `1276762c` —
 > `core/extensions/extension-manager.php` 1 346, `modules/content/src/entries/blueprint.php`
 > 1 313, `core/security/auth.php` 1 288, `modules/content/src/entries/entry.php` 1 237,
