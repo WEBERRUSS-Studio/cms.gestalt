@@ -66,10 +66,10 @@ try {
         // Clean up old update backups after successful update
         $cleanupResult = cleanupUpdateBackups();
         if (!empty($cleanupResult['errors'])) {
-            $result['warnings'] = array_merge(
-                $result['warnings'] ?? [],
-                ['Backup cleanup encountered some errors. Check logs for details.']
-            );
+            // applyUpdate()'s shape carries no 'warnings' key, so the merge's
+            // left side was always [] — the assignment is the whole story
+            // (ARCH-13 batch 5).
+            $result['warnings'] = ['Backup cleanup encountered some errors. Check logs for details.'];
         }
 
         http_response_code(200);

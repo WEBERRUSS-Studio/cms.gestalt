@@ -102,5 +102,7 @@ $result = $installer->installFromZip((string) $file['tmp_name']);
 // Application-level rejections (bad archive, oversized package, manifest
 // invalid) stay 200 with success=false: panel/js/components/extensions.js shows
 // res.message, and api.js throws on any non-2xx, which would replace the
-// specific reason with a generic transport error.
-Response::json(is_array($result) ? $result : ['success' => false, 'message' => 'Extension installation failed.'])->send();
+// specific reason with a generic transport error. installFromZip()'s contract
+// answers the shape below — the non-array fallback this used to carry was dead
+// (ARCH-13 batch 5).
+Response::json($result)->send();
