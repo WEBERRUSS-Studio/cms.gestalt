@@ -1,6 +1,6 @@
 # ARCH-11: Shrink the `api/` alias seam and the direct references behind the gate
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — seventeen instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → 25 → 24 → 19 → 18 → 15 → 14 → 13 → 12 → 11 → 10 → **9** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`), instalment 8 merged 2026-12-10 (PR #159, `6f0cdefd`), instalment 9 merged 2026-12-10 (PR #160, `898d0c44`), instalment 10 merged 2026-12-10 (PR #161, `945f8f1e`), instalment 11 merged 2026-12-10 (PR #163, `0c43ceed`), instalment 12 merged 2026-12-10 (PR #165, `9da24e74`), instalment 13 merged 2026-12-10 (PR #168, `a0c25d2a`), instalment 14 merged 2026-12-10 (PR #169, `c2968031`), instalment 15 merged 2026-12-10 (PR #170, `99a5afd8`), instalment 16 merged 2026-12-10 (PR #171, `6f3cd28f`), instalment 17 merged 2026-12-10 (PR #172, `2dc3635c`)
+> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — eighteen instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → 25 → 24 → 19 → 18 → 15 → 14 → 13 → 12 → 11 → 10 → 9 → **8** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`), instalment 8 merged 2026-12-10 (PR #159, `6f0cdefd`), instalment 9 merged 2026-12-10 (PR #160, `898d0c44`), instalment 10 merged 2026-12-10 (PR #161, `945f8f1e`), instalment 11 merged 2026-12-10 (PR #163, `0c43ceed`), instalment 12 merged 2026-12-10 (PR #165, `9da24e74`), instalment 13 merged 2026-12-10 (PR #168, `a0c25d2a`), instalment 14 merged 2026-12-10 (PR #169, `c2968031`), instalment 15 merged 2026-12-10 (PR #170, `99a5afd8`), instalment 16 merged 2026-12-10 (PR #171, `6f3cd28f`), instalment 17 merged 2026-12-10 (PR #172, `2dc3635c`)
 > **Created:** 2026-12-09 | **Evidence base:** measured 2026-12-09 on `main`
 > **Source:** [ARCH-09](ARCH-09-boundary-test-sees-api.md) (the gate that made this measurable),
 > Decision [0038](../../decisions/0038-api-alias-seam-is-accepted-shrinking-debt.md),
@@ -897,3 +897,40 @@ JsonResponse 16 files, Sanitizer 21, RateLimiter 23, Csrf 28, Request
 32, Auth 41 (files without an import yet). Page, Site, Collection need
 the surface design — Page's four surfaces are the measured shortest
 path, Site and Collection the instance-provisioning question first.
+
+## Progress (2026-12-10, eighteenth instalment — JsonResponse)
+
+The cheapest of the remaining core-owned names as the planning pass
+measured it, and instalment 16's import path applied unchanged. 29
+files mention `JsonResponse`, 22 bare `JsonResponse::` sites sat in
+sixteen alias-riding files — collections/{create,delete,duplicate},
+entries/{bulk-translate,translate,update}, login, pages/{bulk-translate,
+create,delete,translate,update}, trash/{delete,index,restore},
+users/change-password — and thirteen already carried the import
+(blueprints/update, collections/update, entries/{create,delete,
+duplicate}, files/{delete,upload}, pages/blueprint, search, tokens/
+{create,index,revoke,rotate}). Each of the sixteen gained
+`use gestalt\JsonResponse;`; no call site changed, no wire message
+moved. Case-insensitive scan (instalment 15's way): clean. Bootstrap's
+own dead `use gestalt\JsonResponse;` stays (instalment 16's
+precedent).
+
+Red-first, the entry removed alone: pairing stale naming JsonResponse +
+PHPStan red with **exactly 22 class.notFound** in exactly those sixteen
+files — pages/create carries five sites, users/change-password three,
+the rest one each — silent for the thirteen imported ones: the
+per-name measurement. With the imports in and the line out: seam **8**
+— pairing, dead-weight, rule 7, static-analysis gate green; suite
+unchanged **2271 / 6985 / 11**; PHPStan clean; Jest 560. Two mutations
+red before reverting: `JsonResponse` re-added to the array without a
+baseline line → "Added without a decision: JsonResponse"; the import
+removed from `trash/index.php` → class.notFound. Probe: index/panel
+200, login 405, five of the touched endpoints 401, no 500.
+
+**Next instalments — the core-owned five, cheapest first; the
+package-owned three await the surface decision.** Seam **8**: Sanitizer
+(21 files without an import), RateLimiter (23), Csrf (28), Request
+(32), Auth (41) take the import path, each its own PR, measured
+file-by-file first. Page, Site, Collection need the surface design —
+Page's four surfaces are the measured shortest path, Site and
+Collection the instance-provisioning question first.
