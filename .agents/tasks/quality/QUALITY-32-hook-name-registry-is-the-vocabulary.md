@@ -1,6 +1,6 @@
 # QUALITY-32: the hook registry described a vocabulary that is not the one the software fires
 
-> **Priority:** 🟠 P1 | **Status:** 🔴 Open (implemented, PR pending)
+> **Priority:** 🟠 P1 | **Status:** ✅ Merged 2026-12-10 — PR #134, merge commit `348d8ddc`
 > **Created:** 2026-12-10 | **Evidence base:** measured 2026-12-10 on `main` @ `68f9bf3c` —
 > a scan of every hook call site in `core/`, `modules/`, `extensions/`, `api/`, `site/` and the
 > root entry points (215 PHP files): **42 call sites spelling their event as a string literal,

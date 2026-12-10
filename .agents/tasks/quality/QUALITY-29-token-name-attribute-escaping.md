@@ -1,6 +1,6 @@
 # QUALITY-29: A token name must not be able to close its own HTML attribute
 
-> **Priority:** 🔴 P0 | **Status:** 🔴 Open (fix implemented, PR pending)
+> **Priority:** 🔴 P0 | **Status:** ✅ Merged 2026-12-10 — PR #131, merge commit `9e375ac9`
 > **Created:** 2026-12-10 | **Evidence base:** measured 2026-12-10 on `main` @ `68f9bf3c` —
 > `panel/js/app.js:3910` and `:3913` interpolate `JSON.stringify({ raw: t.id, name: t.name })`
 > into a single-quoted `data-params` attribute; `core/security/api-token-manager.php:361`

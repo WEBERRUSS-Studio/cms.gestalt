@@ -1,6 +1,6 @@
 # QUALITY-14: Carry decision 0035 — a content field is Markdown, not HTML
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 Decided, implementation open
+> **Priority:** 🟠 P1 | **Status:** ✅ Merged 2026-12-08 — branch `fix/quality-14-content-field-markdown`, merge commit `e4cc4126` — the line had never been flipped; corrected 2026-12-10 against the board table
 > **Created:** 2026-12-07 | **Decision:** [0035](../../decisions/0035-content-field-is-markdown-not-html.md) (owner, 2026-12-07)
 > **Evidence base:** measured 2026-12-07 on `main` @ `13795134`
 > **Source:** `.agents/audits/2026-12-07-content-pipeline-sanitizer-markdown-render.md` F5

@@ -1,6 +1,6 @@
 # QUALITY-34: The JS length gate stopped one thing it claimed to stop — the ratchet only shrank
 
-> **Priority:** 🟠 P1 | **Status:** 🔴 Open (implemented, PR pending)
+> **Priority:** 🟠 P1 | **Status:** ✅ Merged 2026-12-10 — PR #136, merge commit `43ef663d`
 > **Created:** 2026-12-10 | **Evidence base:** measured 2026-12-10 on `main` @ `348d8ddc` —
 > `tests/panelFunctionLength.test.js:567` read `fn.span < listed`, and
 > `tests/baselines/js-code-length.txt:124` listed `panel/js/app.js::renderTokenTable 50`
@@ -68,7 +68,11 @@ the one failure mode a length gate must not have, because it passes.
 - [x] Four scanner shapes that produced a false clean now measure correctly, each pinned by a
       fixture, and no shipped measurement moved (side-by-side old/new over 24 files: 0 drift).
 - [x] Jest **48 suites / 553 tests** on the branch (main same harness: 549), PHPUnit
-      **2 225 / 6 779 / 11 skipped** unchanged (no PHP touched).
+      **2 225 / 6 779 / 11 skipped** unchanged (no PHP touched). Corrected 2026-12-10: those
+      totals were read against `main @ 348d8ddc`, before this branch's sync; the synced branch
+      measures **2 233 / 6 830 / 11 skipped**, the 8-test difference being exactly the methods
+      PR #135 added (`git diff 348d8ddc..08611139 -- tests`: 2 files, 8 new test methods). The
+      claim that matters holds — the count does not move on either tree.
 - [x] Row, board counts and `changelog.md` true against the table.
 
 ## Limits of this row
@@ -79,6 +83,14 @@ the one failure mode a length gate must not have, because it passes.
   callback case means deciding whether the rule counts call-site arguments at all, which is a
   rule question, not a scanner question.
 - The `/`-after-`}` ambiguity stays (subtask 8).
+- The compound-operator naming this row added **over-names**, measured on `main @ 43ef663d`:
+  `a != function () {…}` yields the unit `a@2=33` — `!` sits in the operator character class at
+  `tests/panelFunctionLength.test.js:354`, so a comparison reads as an assignment — and `/=`/`-=`
+  do the same. The body is measured correctly; the name is invented. Shipped `panel/js` holds none
+  of these shapes (570 comparison operators, 112 compound ones, **0** with a function literal on
+  their right), so nothing is mis-measured today. Opened as **QUALITY-36** with the second question
+  this row's review raised: a named `class` declaration is no unit at all (measured: a 31-line
+  class body → nothing measured), a rule decision the JS side has never taken.
 - Found by the same review, **not** this row's scope, opened as QUALITY-35: a stored API token
   name is never re-validated — `ApiTokenManager::rotate()` copies the stored name
   (`core/security/api-token-manager.php:287`), so a hostile name stored before QUALITY-29's

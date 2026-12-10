@@ -1,6 +1,6 @@
 # QUALITY-13: One sanitising policy — repair the shipped path, delete the unreachable one
 
-> **Priority:** 🔴 P0 | **Status:** 🔴 Open
+> **Priority:** 🔴 P0 | **Status:** ✅ Merged 2026-12-08 — branch `fix/quality-13-sanitizer-single-policy`, merge commit `322a1a1c` — the line had never been flipped; corrected 2026-12-10 against the board table
 > **Created:** 2026-12-07 | **Evidence base:** measured 2026-12-07 on `main` @ `13795134`
 > **Source:** `.agents/audits/2026-12-07-content-pipeline-sanitizer-markdown-render.md`
 > findings F1, F2, F4 · decision

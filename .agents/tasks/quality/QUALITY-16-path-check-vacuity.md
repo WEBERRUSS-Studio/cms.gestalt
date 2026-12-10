@@ -1,6 +1,6 @@
 # QUALITY-16: Make the path-refusal check fail when the site does not serve
 
-> **Priority:** 🟡 P2 | **Status:** 🔴 Open
+> **Priority:** 🟡 P2 | **Status:** ✅ Merged 2026-12-08 — branch `fix/quality-16-path-check-vacuity`, merge commit `814a8228` — the line had never been flipped; corrected 2026-12-10 against the board table
 > **Created:** 2026-12-07 | **Evidence base:** measured 2026-12-07 on `main` @ `13795134`
 > **Source:** `.agents/audits/2026-12-07-content-pipeline-sanitizer-markdown-render.md` § 8
 
