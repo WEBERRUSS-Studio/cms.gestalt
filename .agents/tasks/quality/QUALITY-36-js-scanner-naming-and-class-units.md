@@ -1,6 +1,6 @@
 # QUALITY-36: The JS length scanner names things it did not name — and never measures a class
 
-> **Priority:** 🟡 P2 | **Status:** 🔴 Open
+> **Priority:** 🟡 P2 | **Status:** ✅ Merged 2026-12-10 — PR #138, merge commit `5c4ce2c3`
 > **Created:** 2026-12-10 | **Evidence base:** measured 2026-12-10 on `main` @ `43ef663d` with the
 > shipped scanner (`tests/panelFunctionLength.test.js`, extracted and run standalone — the same
 > harness that reproduces the committed fixtures and the tree's 571 named units / 135 over the limit)
