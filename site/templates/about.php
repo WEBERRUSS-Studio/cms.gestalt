@@ -6,8 +6,8 @@
 
     <!-- Hero -->
     <section class="essay-hero container">
-        <p class="essay-hero-sub"><?= htmlspecialchars($page->hero_subtitle() ?: 'About', ENT_QUOTES) ?></p>
-        <h1 class="essay-hero-headline"><?= htmlspecialchars($page->hero_headline() ?: 'Content that counts.', ENT_QUOTES) ?></h1>
+        <p class="essay-hero-sub"><?= e($page->hero_subtitle() ?: 'About') ?></p>
+        <h1 class="essay-hero-headline"><?= e($page->hero_headline() ?: 'Content that counts.') ?></h1>
         <?php if ($page->hero_text()): ?>
             <div class="essay-body hero-intro"><?= Str::markdown($page->hero_text()) ?></div>
         <?php endif; ?>
@@ -30,7 +30,7 @@
                 <?php foreach ($audienceItems as $item): ?>
                     <div class="entry-fact">
                         <?php if (!empty($item['name'])): ?>
-                            <dt><?= htmlspecialchars($item['name'], ENT_QUOTES) ?></dt>
+                            <dt><?= e($item['name']) ?></dt>
                         <?php endif; ?>
                         <?php if (!empty($item['text'])): ?>
                             <dd><?= Str::markdown($item['text']) ?></dd>
@@ -60,9 +60,9 @@
                     <div class="entry-fact">
                         <?php if (!empty($item['name'])): ?>
                             <dt>
-                                <?= htmlspecialchars($item['name'], ENT_QUOTES) ?>
+                                <?= e($item['name']) ?>
                                 <?php if (!empty($item['planned'])): ?>
-                                    <span class="tag"><?= htmlspecialchars($item['planned'], ENT_QUOTES) ?></span>
+                                    <span class="tag"><?= e($item['planned']) ?></span>
                                 <?php endif; ?>
                             </dt>
                         <?php endif; ?>
@@ -93,7 +93,7 @@
                 <?php foreach ($diffItems as $item): ?>
                     <article class="feature-card">
                         <?php if (!empty($item['name'])): ?>
-                            <h3 class="feature-card-name"><?= htmlspecialchars($item['name'], ENT_QUOTES) ?></h3>
+                            <h3 class="feature-card-name"><?= e($item['name']) ?></h3>
                         <?php endif; ?>
                         <?php if (!empty($item['text'])): ?>
                             <div class="feature-card-text"><?= Str::markdown($item['text']) ?></div>
@@ -109,14 +109,14 @@
     <?php if ($page->closing_headline() || $page->closing_text()): ?>
     <section class="essay-closing container">
         <?php if ($page->closing_headline()): ?>
-            <h2 class="essay-closing-headline"><?= htmlspecialchars($page->closing_headline(), ENT_QUOTES) ?></h2>
+            <h2 class="essay-closing-headline"><?= e($page->closing_headline()) ?></h2>
         <?php endif; ?>
         <?php if ($page->closing_text()): ?>
             <div class="essay-body"><?= Str::markdown($page->closing_text()) ?></div>
         <?php endif; ?>
         <div class="closing-actions">
             <?php if ($page->contact_email()): ?>
-                <a href="mailto:<?= htmlspecialchars($page->contact_email(), ENT_QUOTES) ?>" class="btn btn-outline"><?= htmlspecialchars($page->contact_email(), ENT_QUOTES) ?></a>
+                <a href="mailto:<?= e($page->contact_email()) ?>" class="btn btn-outline"><?= e($page->contact_email()) ?></a>
             <?php endif; ?>
             <a href="<?= url(gestalt\Locale::urlFor('/product')) ?>" class="back-link"><?= __('nav-product') ?></a>
         </div>

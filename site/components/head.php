@@ -2,11 +2,11 @@
 use gestalt\Locale;
 
 $locale = $locale ?? $site->option('site.language', 'en');
-$pageTitle = isset($page) ? htmlspecialchars($page->title(), ENT_QUOTES) : (isset($collection) ? htmlspecialchars($collection->name(), ENT_QUOTES) : '');
-$siteTitle = htmlspecialchars($site->option('site.title', 'gestalt'), ENT_QUOTES);
+$pageTitle = isset($page) ? e($page->title()) : (isset($collection) ? e($collection->name()) : '');
+$siteTitle = e($site->option('site.title', 'gestalt'));
 $description = isset($collection)
-    ? htmlspecialchars($collection->name() . ' — ' . $site->option('site.description', ''), ENT_QUOTES)
-    : htmlspecialchars($site->option('site.description', ''), ENT_QUOTES);
+    ? e($collection->name() . ' — ' . $site->option('site.description', ''))
+    : e($site->option('site.description', ''));
 
 // Build the current URL path for hreflang alternates
 $currentPath = rtrim(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/');

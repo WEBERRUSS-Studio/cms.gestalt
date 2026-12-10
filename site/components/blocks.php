@@ -27,7 +27,7 @@ if (empty($blockList)) {
     <?php if ($type === 'heading'): ?>
         <?php
         $level = max(2, min(6, (int)($block['level'] ?? 2)));
-        $text = htmlspecialchars($block['text'] ?? '', ENT_QUOTES);
+        $text = e($block['text'] ?? '');
         echo "<h{$level}>{$text}</h{$level}>\n";
         ?>
 
@@ -53,19 +53,19 @@ if (empty($blockList)) {
         ?>
         <?php if ($blockSrc !== ''): ?>
             <figure class="block-image">
-                <img src="<?= htmlspecialchars($blockSrc, ENT_QUOTES) ?>"
-                     alt="<?= htmlspecialchars($block['alt'] ?? '', ENT_QUOTES) ?>">
+                <img src="<?= e($blockSrc) ?>"
+                     alt="<?= e($block['alt'] ?? '') ?>">
                 <?php if (!empty($block['caption'])): ?>
-                    <figcaption><?= htmlspecialchars($block['caption'], ENT_QUOTES) ?></figcaption>
+                    <figcaption><?= e($block['caption']) ?></figcaption>
                 <?php endif; ?>
             </figure>
         <?php endif; ?>
 
     <?php elseif ($type === 'quote'): ?>
         <blockquote class="block-quote">
-            <p><?= htmlspecialchars($block['text'] ?? '', ENT_QUOTES) ?></p>
+            <p><?= e($block['text'] ?? '') ?></p>
             <?php if (!empty($block['cite'])): ?>
-                <cite>— <?= htmlspecialchars($block['cite'], ENT_QUOTES) ?></cite>
+                <cite>— <?= e($block['cite']) ?></cite>
             <?php endif; ?>
         </blockquote>
 
@@ -74,8 +74,8 @@ if (empty($blockList)) {
 
     <?php elseif ($type === 'code'): ?>
         <?php
-        $lang = htmlspecialchars($block['language'] ?? '', ENT_QUOTES);
-        $code = htmlspecialchars($block['content'] ?? '', ENT_QUOTES);
+        $lang = e($block['language'] ?? '');
+        $code = e($block['content'] ?? '');
         $langClass = $lang ? " language-{$lang}" : '';
         ?>
         <figure class="block-code">
@@ -85,7 +85,7 @@ if (empty($blockList)) {
 
     <?php elseif ($type === 'callout'): ?>
         <?php
-        $variant = htmlspecialchars($block['variant'] ?? 'info', ENT_QUOTES);
+        $variant = e($block['variant'] ?? 'info');
         $icons = ['info' => 'ℹ', 'warning' => '⚠', 'tip' => '💡'];
         $calloutIcon = $icons[$block['variant'] ?? 'info'] ?? 'ℹ';
         ?>
@@ -112,18 +112,18 @@ if (empty($blockList)) {
             <figure class="block-video">
                 <?php if ($embedUrl): ?>
                     <div class="block-video-wrapper">
-                        <iframe src="<?= htmlspecialchars($embedUrl, ENT_QUOTES) ?>"
+                        <iframe src="<?= e($embedUrl) ?>"
                                 frameborder="0" allowfullscreen loading="lazy"
                                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture">
                         </iframe>
                     </div>
                 <?php else: ?>
-                    <a href="<?= htmlspecialchars($url, ENT_QUOTES) ?>" class="block-video-link" target="_blank" rel="noopener">
-                        ▶ <?= htmlspecialchars($url, ENT_QUOTES) ?>
+                    <a href="<?= e($url) ?>" class="block-video-link" target="_blank" rel="noopener">
+                        ▶ <?= e($url) ?>
                     </a>
                 <?php endif; ?>
                 <?php if (!empty($block['caption'])): ?>
-                    <figcaption><?= htmlspecialchars($block['caption'], ENT_QUOTES) ?></figcaption>
+                    <figcaption><?= e($block['caption']) ?></figcaption>
                 <?php endif; ?>
             </figure>
         <?php endif; ?>

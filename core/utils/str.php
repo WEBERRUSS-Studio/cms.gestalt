@@ -195,7 +195,7 @@ class Str
         // the editor role) can never reach the output as live markup. The
         // callbacks below therefore decode their captures before processing
         // and re-escape the result.
-        $text = htmlspecialchars($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = Html::e($text);
         $text = preg_replace('/\*\*(.+?)\*\*/', '<strong>$1</strong>', $text);
         $text = preg_replace('/__(.+?)__/', '<strong>$1</strong>', $text);
         $text = preg_replace('/\*(.+?)\*/', '<em>$1</em>', $text);
@@ -203,32 +203,32 @@ class Str
         // characters an underscore is part of an identifier (entry_name).
         $text = preg_replace('/(?<![A-Za-z0-9_])_(?=\S)(.+?)(?<=\S)_(?![A-Za-z0-9_])/', '<em>$1</em>', $text);
         $text = preg_replace('/~~(.+?)~~/', '<del>$1</del>', $text);
-        // Content is already escaped by the htmlspecialchars() above
+        // Content is already escaped by the sink above (Html::e(), Decision 0045)
         $text = preg_replace_callback('/`(.+?)`/', fn($m) => '<code>' . $m[1] . '</code>', $text);
         // Images BEFORE links so ![Alt](src) is not parsed as a link
         $text = preg_replace_callback('/!\[(.+?)\]\((.+?)\)/', function($m) {
             $alt = htmlspecialchars_decode($m[1], ENT_QUOTES);
             $src = trim(htmlspecialchars_decode($m[2], ENT_QUOTES));
             if (!self::markdownUrlIsSafe($src)) {
-                return htmlspecialchars($alt, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                return Html::e($alt);
             }
             // Prepend BASE_URL to root-relative image paths (starting with /)
             if (strlen($src) > 0 && $src[0] === '/' && defined('BASE_URL') && BASE_URL !== '') {
                 $src = BASE_URL . $src;
             }
-            return '<img src="'.htmlspecialchars($src, ENT_QUOTES | ENT_HTML5, 'UTF-8').'" alt="'.htmlspecialchars($alt, ENT_QUOTES | ENT_HTML5, 'UTF-8').'">';
+            return '<img src="'.Html::e($src).'" alt="'.Html::e($alt).'">';
         }, $text);
         $text = preg_replace_callback('/\[(.+?)\]\((.+?)\)/', function($m) {
             $label = htmlspecialchars_decode($m[1], ENT_QUOTES);
             $href = trim(htmlspecialchars_decode($m[2], ENT_QUOTES));
             if (!self::markdownUrlIsSafe($href)) {
-                return htmlspecialchars($label, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                return Html::e($label);
             }
             // Prepend BASE_URL to root-relative links (starting with /)
             if (strlen($href) > 0 && $href[0] === '/' && defined('BASE_URL') && BASE_URL !== '') {
                 $href = BASE_URL . $href;
             }
-            return '<a href="'.htmlspecialchars($href, ENT_QUOTES | ENT_HTML5, 'UTF-8').'">'.htmlspecialchars($label, ENT_QUOTES | ENT_HTML5, 'UTF-8').'</a>';
+            return '<a href="'.Html::e($href).'">'.Html::e($label).'</a>';
         }, $text);
         return $text;
     }
