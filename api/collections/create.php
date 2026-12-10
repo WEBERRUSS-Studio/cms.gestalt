@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use gestalt\JsonResponse;
+use gestalt\RateLimiter;
 use gestalt\Sanitizer;
 use gestalt\Validator;
 

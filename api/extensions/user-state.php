@@ -15,6 +15,7 @@ define('EXTENSION_USER_STATE_MAX_ATTEMPTS', 20);
 define('EXTENSION_USER_STATE_WINDOW', 900); // 15 minutes in seconds
 
 use gestalt\ExtensionManager;
+use gestalt\RateLimiter;
 
 require_once __DIR__ . '/../bootstrap.php';
 

@@ -321,10 +321,26 @@
 # removed alone: pairing stale naming Sanitizer + PHPStan red with
 # exactly those 60 class.notFound, silent elsewhere. With the
 # imports in and the line out: seam 7.
+# 2026-12-10 (ARCH-11 instalment 20): RateLimiter leaves — the import
+# path; the analyser count and the grep count agreed for once: 23
+# alias-riding files, exactly 25 `RateLimiter::` sites —
+# collections/{create,delete}, entries/{bulk-translate,translate,
+# update}, extensions/{activate,deactivate,settings,show,user-state},
+# login, pages/{bulk-translate,create,delete,translate,update},
+# rate-limit-stats, trash/{delete,restore}, update/{apply,check,
+# download,rollback} — each gained `use gestalt\RateLimiter;`. The
+# extensions/* and update/* families enter the touched set — the
+# rate-limit guard reaches every write surface, not just content. No
+# lowercase shape; bootstrap's OWN `RateLimiter::check/applyHeaders/
+# handleExceeded` (its global rate-limit block) is a live user, its
+# use line stays alive — first instalment where the bootstrap import
+# is not dead weight but load-bearing, and legal under rule 7 all the
+# same. Red-first, the entry removed alone: pairing stale naming
+# RateLimiter + PHPStan red with exactly those 25 class.notFound.
+# With the imports in and the line out: seam 6.
 Auth
 Collection
 Csrf
 Page
-RateLimiter
 Request
 Site
