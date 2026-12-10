@@ -1,6 +1,6 @@
 # ARCH-11: Shrink the `api/` alias seam and the direct references behind the gate
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — nine instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → 25 → 24 → **19** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`), instalment 8 merged 2026-12-10 (PR #159, `6f0cdefd`), instalment 9 merged 2026-12-10 (PR #160, `898d0c44`)
+> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — ten instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → 25 → 24 → 19 → **18** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`), instalment 8 merged 2026-12-10 (PR #159, `6f0cdefd`), instalment 9 merged 2026-12-10 (PR #160, `898d0c44`)
 > **Created:** 2026-12-09 | **Evidence base:** measured 2026-12-09 on `main`
 > **Source:** [ARCH-09](ARCH-09-boundary-test-sees-api.md) (the gate that made this measurable),
 > Decision [0038](../../decisions/0038-api-alias-seam-is-accepted-shrinking-debt.md),
@@ -491,3 +491,53 @@ redesign), then the ride-along-measured mid names — Validator (5 files),
 Response, ExtensionManager, Updater — each measured the same way first:
 the count that matters is **code references without an import**, not file
 mentions. The endgame record corrects itself instalment by instalment.
+
+## Progress (2026-12-10, tenth instalment — Config, the last literal alias)
+
+The instalment the paragraph above named first, and the shape instalment 9
+predicted: the separate `class_alias()` block left bootstrap, the baseline
+line left with it — seam **18**. Measured before the cut, as the mid names
+must be: all three `Config::` references in `api/` (`entries/create.php`,
+`entries/index.php`, `search.php`) already carry `use gestalt\Config;` —
+the block was dead weight the way instalment 9's four were, and PHPStan
+said so by **staying silent with the block removed alone**. `site.php`'s
+"API Site Config" header is prose; a core class may be named outside the
+seam (instalment 6's rule), so it stays and **no wire message moved**.
+
+**The reader-mechanism test moves with the name.**
+`testTheSeamReaderSeesTheSeparateConfigAliasNotJustTheArray` asserted
+Config's presence in the *live* seam — a test that cannot survive the
+retirement it was witnessing. It becomes
+`testTheSeamReaderSeesLiteralClassAliasNamesNotJustTheArray`: the literal
+`class_alias()` branch of the seam reader is the mechanism worth pinning
+(a future separate alias must not be invisible to one of the two readers),
+and after Config no live witness exists — so the proof moves to a fixture
+(the 0014/0016 shape the file already uses): a scratch declaration with
+one array name and one literal alias, both must come back.
+`CoreBoundaryTest::aliasSeam()` gained the optional `$path` seam for it —
+the `seamNameUses()` pattern, default unchanged.
+
+**Red-first, the block removed alone:** pairing stale naming Config; the
+pinned test red, *"Failed asserting that an array contains 'Config'"* —
+the test naming its own retirement; PHPStan silent (the measurement above).
+With the line out and the test redesigned: pairing, dead-weight, rule 7,
+static-analysis gate (the two readers still agree — both lost Config
+together) and the suite green (**2 267 / 6 986 / 11** — one assertion
+more, the redesigned test's second `assertContains`). Two mutations red
+before reverting: the literal `class_alias('gestalt\Config', 'Config')`
+re-added without a baseline line → pairing *"Added without a decision:
+Config"* (the literal branch is still load-bearing, not vestigial); the
+reader's literal branch disabled → the redesigned test red, *"the literal
+class_alias branch must be seen"* (the fixture test is non-vacuous — it
+bites when the mechanism breaks). Probe: index/panel 200, the three
+Config endpoints + `site.php` 401, no 500. Jest 560.
+
+**Next instalments:** the ride-along-measured mid names — Validator (5
+files / 5 code refs), Response (7 / 13), ExtensionManager (7 / 8), Updater
+(9 / 9) — each measured the same way first: the count that matters is
+**code references without an import**, not file mentions. Then the
+package-owned names need model surfaces (instalment 7's path): TrashedEntry
+(4 files), Page, Entry, Site, Collection, Content (80 files mention it,
+**1** code ref — measure the 79 mentions before believing the count),
+Locale, Events. The endgame record keeps correcting itself instalment by
+instalment; the ratchet keeps the list honest between them.

@@ -706,9 +706,15 @@ final class CoreBoundaryTest extends TestCase
         return $files;
     }
 
-    public static function aliasSeam(): array
+    public static function aliasSeam(?string $path = null): array
     {
-        $src = (string) file_get_contents(self::repoRoot() . '/api/bootstrap.php');
+        // The $path seam exists for the fixture tests — the same pattern as
+        // seamNameUses: the live bootstrap is the default, and a scratch
+        // declaration proves the reader's literal class_alias branch without
+        // a live literal alias to point at (ARCH-11 instalment 10: Config
+        // was the last one, and it left).
+        $path ??= self::repoRoot() . '/api/bootstrap.php';
+        $src = (string) file_get_contents($path);
         $names = [];
 
         if (preg_match('/\$gestaltApiAliases\s*=\s*\[(.*?)\];/s', $src, $m)) {

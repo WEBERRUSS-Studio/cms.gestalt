@@ -63,11 +63,23 @@ final class ApiAliasSeamTest extends TestCase
         );
     }
 
-    public function testTheSeamReaderSeesTheSeparateConfigAliasNotJustTheArray(): void
+    public function testTheSeamReaderSeesLiteralClassAliasNamesNotJustTheArray(): void
     {
-        // Config is aliased outside $gestaltApiAliases (api/bootstrap.php:198).
-        // A reader that only parses the array would silently drop it.
-        $this->assertContains('Config', CoreBoundaryTest::aliasSeam());
+        // A reader that only parses $gestaltApiAliases would silently drop a
+        // name aliased through a literal class_alias() call. Config was the
+        // live witness of that shape until instalment 10 retired it — the
+        // mechanism stays, so the proof moves to a fixture (the 0014/0016
+        // shape the rest of this file uses): a scratch declaration with one
+        // array name and one literal alias, both must come back.
+        $bootstrap = $this->fixtureRoot . '/bootstrap.php';
+        file_put_contents(
+            $bootstrap,
+            "<?php\n\$gestaltApiAliases = ['ArrayAliased'];\n"
+                . "class_alias('gestalt\\LiteralAliased', 'LiteralAliased');\n"
+        );
+        $seam = CoreBoundaryTest::aliasSeam($bootstrap);
+        $this->assertContains('ArrayAliased', $seam, 'the array branch must be seen');
+        $this->assertContains('LiteralAliased', $seam, 'the literal class_alias branch must be seen');
     }
 
     public function testAnApiFileReachingAPackageClassOutsideTheSeamViolatesTheRule(): void
