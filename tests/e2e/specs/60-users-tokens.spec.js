@@ -360,4 +360,19 @@ test.describe("API tokens", () => {
 			"#token-result-modal [data-action='closeTokenResultModal'], #token-result-modal .modal-close",
 		);
 	});
+
+	// QUALITY-35: the endpoint ran `trim(Sanitizer::string($name, 128))` BEFORE the
+	// manager saw the value, so an over-long name was silently shortened and
+	// created — a surprising success, and the reason one sentence of the QUALITY-29
+	// changelog entry was not true over HTTP (a 129-character name was answered
+	// with 201, not with the message it quotes). The manager's own rule is the one
+	// that answers, and it names the limit.
+	test("an over-long token name is refused, not truncated into existence", async ({ api }) => {
+		const rejected = await api.post("/api/tokens/create.php", {
+			name: "x".repeat(129),
+			permissions: ["page.view"],
+		});
+		expect(rejected.status, JSON.stringify(rejected.body)).toBe(400);
+		expect(rejected.body.message).toMatch(/1-128/);
+	});
 });
