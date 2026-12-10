@@ -1,6 +1,6 @@
 # ARCH-11: Shrink the `api/` alias seam and the direct references behind the gate
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — two instalments paid (seam 33 → 39 counted, rule-7 debt 7 → 0)
+> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — three instalments paid (seam 46 → 33 → 39 → **36** counted, rule-7 debt 7 → 0)
 > **Created:** 2026-12-09 | **Evidence base:** measured 2026-12-09 on `main`
 > **Source:** [ARCH-09](ARCH-09-boundary-test-sees-api.md) (the gate that made this measurable),
 > Decision [0038](../../decisions/0038-api-alias-seam-is-accepted-shrinking-debt.md),
@@ -132,3 +132,45 @@ Measured before and after (branch `refactor/arch-11-seam-slice-2`):
   proved they had. Local: PHPUnit `OK — Tests: 2 208, Assertions: 6 722,
   Skipped: 4`; Jest `522 passed`; E2E `137 passed / 2 skipped` (isolated stack
   from this worktree, console-error guard live).
+
+## Progress (2026-12-10, third instalment — the three core single-use names)
+
+The remaining single-use names split by owner: the six PILLAR-07 delegation
+classes plus `Search`/`SearchResults`/`QueryParser` are **package-owned** —
+rule 7 refuses an endpoint import, so their exit is a model surface that
+absorbs the call (instalment 2's `Search::fromQuery()` shape), not an edit.
+The **core-owned** single-use names could be retired now: a core import in an
+endpoint is legal under rule 7 (pinned by
+`ApiAliasSeamTest::testCoreClassesReferencedByApiFilesStayLegal`), and
+QUALITY-32 already established explicit imports as ARCH-11's direction.
+
+| name | last user | exit |
+| --- | --- | --- |
+| `FileUtil` | `api/collections/duplicate.php:82` | `use gestalt\FileUtil;` added |
+| `Preview` | `api/entries/show.php:119` | `use gestalt\Preview;` added beside the existing `use gestalt\Locale;` |
+| `Router` | `api/entries/show.php:116` — **a comment** naming `core/router.php` as documentation | alias deleted, no code change: `seamNameUses` counts raw text, so the comment had kept a zero-code-use alias alive |
+
+Seam **39 → 36**; alias array and baseline lines deleted together (the pairing
+test refuses either half alone). M1 mutation measured before the change: the
+three names removed from `api/bootstrap.php` only → the pairing test red
+naming the three stale baseline lines, and PHPStan red with **exactly two**
+`class.notFound` errors at the two call sites — `Router` produced none, the
+comment-only proof. After the change: seam/boundary/static-analysis gates
+27 tests green, PHPStan `No errors`, suite `2 259 / 6 957 / 11 skipped`.
+
+**Recorded, not fixed** (instalment 1's precedent — core imports stay, "churn
+no gate asked for"): `api/bootstrap.php` carries 29 `use gestalt\…` lines of
+which **26 have no code use in the file** (measured token-wise — comments and
+the `use` lines themselves excluded, every identifier counted; only `Headers`,
+`Auth` and `RateLimiter` are called). `use gestalt\Router;` at `:25` is now
+doubly orphaned (its seam name is gone too). A cleanup pass belongs to a gate
+that refuses unused imports, not to a drive-by inside a seam instalment.
+
+**Next instalments, in the order the debt allows:** the package-owned
+single-use names need model surfaces first (`ActivityFeed`, `BlueprintFields`,
+`CollectionConfig`, `ComponentList`, `PageBlueprint` — one endpoint each;
+`Search`/`SearchResults` — `api/search.php` already calls the model, the names
+stay until the endpoint stops naming the class); then the 2–4-use names
+(`File`, `FileUsage`, `QueryParser`, `Revision`, …). The ratchet makes any
+order safe: a name with no mention left is refused by the dead-weight test
+until alias and baseline line are deleted together.
