@@ -6,6 +6,7 @@ use gestalt\Events;
 use gestalt\HookNames;
 use gestalt\JsonResponse;
 use gestalt\RateLimiter;
+use gestalt\Request;
 use gestalt\Sanitizer;
 use gestalt\Validator;
 
