@@ -56,10 +56,8 @@ class Collection implements ProviderCollection
             $raw = @file_get_contents($configFile);
             if ($raw !== false) {
                 $parsed = $this->parseYaml($raw);
-                if (is_array($parsed)) {
-                    $this->config = $parsed;
-                    $this->fileConfig = $parsed;
-                }
+                $this->config = $parsed;
+                $this->fileConfig = $parsed;
             } else {
                 Log::warning('Cannot read collection config file', ['file' => $configFile]);
             }

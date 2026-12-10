@@ -99,13 +99,10 @@ class SearchResults implements \IteratorAggregate, \Countable
     {
         $flat = [];
         foreach ($this->results as $result) {
-            $entry = $result['entry'] ?? null;
-            $collection = $result['collection'] ?? null;
-
             $flat[] = [
-                'score' => $result['score'] ?? 0,
-                'entry' => $entry instanceof Entry ? $entry->toArray() : [],
-                'collection' => $collection instanceof Collection ? $collection->slug() : '',
+                'score' => $result['score'],
+                'entry' => $result['entry']->toArray(),
+                'collection' => $result['collection']->slug(),
             ];
         }
 
@@ -123,7 +120,7 @@ class SearchResults implements \IteratorAggregate, \Countable
 
         $max = 0.0;
         foreach ($this->results as $result) {
-            if (($result['score'] ?? 0) > $max) {
+            if ($result['score'] > $max) {
                 $max = $result['score'];
             }
         }
@@ -142,7 +139,7 @@ class SearchResults implements \IteratorAggregate, \Countable
 
         $min = 100.0;
         foreach ($this->results as $result) {
-            if (($result['score'] ?? 0) < $min) {
+            if ($result['score'] < $min) {
                 $min = $result['score'];
             }
         }
@@ -157,9 +154,7 @@ class SearchResults implements \IteratorAggregate, \Countable
     {
         $grouped = [];
         foreach ($this->results as $result) {
-            $collection = $result['collection'] instanceof Collection
-                ? $result['collection']->slug()
-                : 'unknown';
+            $collection = $result['collection']->slug();
 
             if (!isset($grouped[$collection])) {
                 $grouped[$collection] = [

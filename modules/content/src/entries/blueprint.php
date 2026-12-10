@@ -729,7 +729,7 @@ class Blueprint
      */
     public static function fromSimpleFields(array $fieldNames): self
     {
-        $blueprint = new static();
+        $blueprint = new self();
         foreach ($fieldNames as $name) {
             if (is_string($name)) {
                 $blueprint->fields[$name] = $blueprint->makeFieldDefinition($name, ['type' => 'text']);
@@ -745,7 +745,7 @@ class Blueprint
      */
     public static function default(): self
     {
-        return new static([
+        return new self([
             'fields' => [
                 'title'   => ['type' => 'text', 'label' => 'Title', 'required' => true],
                 'date'    => ['type' => 'date', 'label' => 'Date'],
@@ -760,7 +760,7 @@ class Blueprint
      *
      * Fields from $other override existing fields with the same name.
      *
-     * @param blueprint $other blueprint to merge
+     * @param Blueprint $other blueprint to merge
      * @return self
      */
     public function merge(Blueprint $other): self

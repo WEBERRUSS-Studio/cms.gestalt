@@ -49,10 +49,7 @@ class QueryParser
                 continue;
             }
 
-            $filter = self::parseFilter($part);
-            if ($filter !== null) {
-                $filters[] = $filter;
-            }
+            $filters[] = self::parseFilter($part);
         }
 
         return ['filters' => $filters, 'term' => ''];
@@ -135,9 +132,9 @@ class QueryParser
     /**
      * Parse a single filter expression.
      *
-     * @return array{field: string, operator: string, value: mixed}|null
+     * @return array{field: string, operator: string, value: mixed}
      */
-    private static function parseFilter(string $part): ?array
+    private static function parseFilter(string $part): array
     {
         $field = '';
         $operator = '=';
@@ -230,15 +227,6 @@ class QueryParser
         }
 
         return null;
-    }
-
-    /**
-     * Find and extract value starting from a given position.
-     */
-    private static function findAndExtractValue(string $part, int $startPos): mixed
-    {
-        $value = substr($part, $startPos);
-        return self::sanitizeValue($value);
     }
 
     /**
