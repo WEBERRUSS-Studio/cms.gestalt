@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use gestalt\FileUtil;
 use gestalt\JsonResponse;
+use gestalt\Sanitizer;
 use gestalt\PathValidator;
 
 /**
