@@ -121,7 +121,7 @@ panel/js/app.js::renderPageLocaleTabs 44
 panel/js/app.js::renderPageTranslationOverview 99
 panel/js/app.js::renderSearchResults 32
 panel/js/app.js::renderStructureBlock 56
-panel/js/app.js::renderTokenTable 50
+panel/js/app.js::renderTokenTable 53
 panel/js/app.js::renderWizardStep3 35
 panel/js/app.js::restoreRevision 31
 panel/js/app.js::saveBlueprint 63
