@@ -1,6 +1,6 @@
 # ARCH-11: Shrink the `api/` alias seam and the direct references behind the gate
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — five instalments paid (seam 46 → 33 → 39 → 36 → 31 → **29** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`)
+> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — six instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → **27** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`)
 > **Created:** 2026-12-09 | **Evidence base:** measured 2026-12-09 on `main`
 > **Source:** [ARCH-09](ARCH-09-boundary-test-sees-api.md) (the gate that made this measurable),
 > Decision [0038](../../decisions/0038-api-alias-seam-is-accepted-shrinking-debt.md),
@@ -292,3 +292,43 @@ once `File` is out. `QueryParser` is package-owned and now has a single code
 user (`api/entries/index.php` — this rewire removed its comment mentions from
 `api/search.php`); `Revision` (three endpoints) is package-owned too. Both need
 model surfaces first, as instalment 4 did.
+
+## Progress (2026-12-10, sixth instalment — the two file names)
+
+The instalment the paragraph above named: `File` and `FileUsage` left the seam
+the **core-owned way** — instalment 3's path, explicit `use` imports in the
+three endpoints that name them (`api/files/thumbnail.php` → `gestalt\File`,
+`api/files/usage-index.php` and `api/files/usage.php` → `gestalt\FileUsage`),
+legal under rule 7, which judges package classes only. No rewording was needed
+anywhere (instalment 5 reworded two prose obstacles): a core class may be named
+outside the seam, so `api/extensions/upload.php`'s "File upload error:" string
+literal — the raw-text trap this row has met twice — is harmless once the name
+is not a seam name. One dead line went with the aliases: `api/bootstrap.php`'s
+`use gestalt\File;` had no code reference left (measured token-wise), and
+`FileUsage` was never imported there at all — both names resolved purely
+through the seam.
+
+Red-first, the seam reader first: the two names removed from
+`$gestaltApiAliases` alone → PHPStan red with **12 `class.notFound` errors** at
+exactly the three endpoints ("Call to method exists() … thumbnailPath() on an
+unknown class File", "Call to static method index() on an unknown class
+FileUsage") and the pairing test red naming both stale baseline lines. The
+imports went in before the lines came out: PHPStan green, then the two baseline
+lines deleted with the instalment-6 record comment — pairing green, dead-weight
+green, seam **27**. Two mutations red before reverting: `File` re-added to the
+alias array without a baseline line → pairing "Added without a decision: File";
+`use gestalt\FileUsage;` removed from `usage-index.php` → PHPStan
+`class.notFound` at the call. No new tests: the endpoints have no PHP endpoint
+tests (instalment 3's precedent — the net is PHPStan's resolution check, the
+suite and the route probe), and no wire byte moved.
+
+Worktree-route probe: index/panel 200, the three file endpoints +
+`api/extensions/upload.php` 401, no 500. Suite unchanged 2 267 / 6 985 / 11
+skipped; PHPStan clean; Jest 560.
+
+**Next instalments, in the order the debt allows:** the package-owned 2–4-use
+names. `QueryParser` has a single code user (`api/entries/index.php` —
+instalment 5 removed its comment mentions from `api/search.php`); `Revision`
+has three (`api/revisions/index.php`, `show.php`, `restore.php`). Both need
+model surfaces first, as instalment 4 did — an explicit import is not an
+option for a package class outside the seam (rule 7).
