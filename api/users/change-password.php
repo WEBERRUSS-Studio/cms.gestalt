@@ -3,6 +3,7 @@
 declare(strict_types=1);
 use gestalt\Csrf;
 use gestalt\JsonResponse;
+use gestalt\Request;
 
 /**
  * gestalt - API Users Change Password

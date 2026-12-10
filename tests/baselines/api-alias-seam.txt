@@ -354,8 +354,24 @@
 # the entry removed alone: pairing stale naming Csrf + PHPStan red
 # with exactly those 27 class.notFound. With the imports in and the
 # line out: seam 5.
+# 2026-12-10 (ARCH-11 instalment 22): Request leaves — the import
+# path, the largest exit so far: the analyser named THIRTY-TWO
+# alias-riding files with exactly 32 bare `Request::` sites — cache,
+# collections/{create,delete,duplicate}, entries/{bulk-translate,
+# show,translate,update}, extensions/{activate,deactivate,settings,
+# show,user-state}, files/thumbnail, login, pages/{bulk-translate,
+# create,delete,show,translate,update}, revisions/{index,show},
+# trash/{delete,index,restore,show}, update/{apply,check,download,
+# rollback}, users/change-password — each gained `use gestalt\
+# Request;`; a further set already carried the import. Analyser and
+# grep agreed (32/32). No lowercase shape; bootstrap's own
+# `use gestalt\Request;` is dead weight again — bootstrap reads
+# superglobals directly, only `blocksRequestFor...` mentions the
+# word — and stays (instalment 16's precedent). Red-first, the entry
+# removed alone: pairing stale naming Request + PHPStan red with
+# exactly those 32 class.notFound, silent for the imported files.
+# With the imports in and the line out: seam 4.
 Auth
 Collection
 Page
-Request
 Site
