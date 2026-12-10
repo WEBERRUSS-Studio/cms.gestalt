@@ -17,7 +17,7 @@
                 <a href="<?= $item->url() ?>" class="collection-card<?= $i === 0 ? ' collection-card--featured' : '' ?>">
                     <div class="card-image">
                         <?php if ($item->get('image', '')): ?>
-                            <img src="<?= url($item->get('image')) ?>" alt="<?= e($item->title()) ?>">
+                            <img src="<?= e(url($item->get('image'))) ?>" alt="<?= e($item->title()) ?>">
                         <?php else: ?>
                             <div class="card-image-placeholder">
                                 <?= $item->get('category', '') ? e($item->get('category')) : 'Produkt' ?>
