@@ -162,6 +162,19 @@
 # out: seam 15. Updater is NOT here — 8 of its 9 files still ride the
 # alias (`Updater::instance()` bare); it takes its own instalment as
 # the update/* family.
+# 2026-12-10 (ARCH-11 instalment 12): Updater leaves — the update/*
+# family, measured in instalment 11's pass: 8 of its 9 files still rode
+# the alias (`Updater::instance()` bare in update/{apply,check,
+# download,info,log,rollback,schedule}.php + login.php; only site.php
+# imported it). All nine references are the same bare static call — the
+# eight files gained `use gestalt\Updater;`, no call site changed, no
+# wire message moved. Red-first, the entry removed alone: pairing stale
+# naming Updater + PHPStan red with exactly 8 class.notFound — the
+# eight instantiation sites, none elsewhere. With the imports in and
+# the line out: seam 14. What remains is the package-owned remainder
+# (TrashedEntry, Page, Entry, Site, Collection, Content, Locale,
+# Events, JsonResponse, Csrf, Request, Auth, ...), which needs model
+# surfaces or the endpoint wave's own decision, not import lines.
 Auth
 Collection
 Content
@@ -176,4 +189,3 @@ Request
 Sanitizer
 Site
 TrashedEntry
-Updater

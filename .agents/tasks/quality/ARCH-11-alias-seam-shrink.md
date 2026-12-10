@@ -1,6 +1,6 @@
 # ARCH-11: Shrink the `api/` alias seam and the direct references behind the gate
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — eleven instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → 25 → 24 → 19 → 18 → **15** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`), instalment 8 merged 2026-12-10 (PR #159, `6f0cdefd`), instalment 9 merged 2026-12-10 (PR #160, `898d0c44`), instalment 10 merged 2026-12-10 (PR #161, `945f8f1e`), instalment 11 merged 2026-12-10 (PR #163, `0c43ceed`)
+> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — twelve instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → 25 → 24 → 19 → 18 → 15 → **14** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`), instalment 8 merged 2026-12-10 (PR #159, `6f0cdefd`), instalment 9 merged 2026-12-10 (PR #160, `898d0c44`), instalment 10 merged 2026-12-10 (PR #161, `945f8f1e`), instalment 11 merged 2026-12-10 (PR #163, `0c43ceed`)
 > **Created:** 2026-12-09 | **Evidence base:** measured 2026-12-09 on `main`
 > **Source:** [ARCH-09](ARCH-09-boundary-test-sees-api.md) (the gate that made this measurable),
 > Decision [0038](../../decisions/0038-api-alias-seam-is-accepted-shrinking-debt.md),
@@ -583,3 +583,40 @@ it, what remains is the package-owned remainder, which needs model
 surfaces (instalment 7's path), not imports: TrashedEntry, Page, Entry,
 Site, Collection, Content, Locale, Events — and Content's 80 mentions
 with **1** code ref say the prose measurement comes first there too.
+
+## Progress (2026-12-10, twelfth instalment — Updater, the update/* family)
+
+The instalment instalment 11 named and deferred, measured in the same
+pass: all nine `Updater` references in `api/` are the same bare static
+call (`Updater::instance()`), eight of them riding the alias — the seven
+`update/*` endpoints plus `login.php`; only `site.php` had imported it.
+The eight files gained `use gestalt\Updater;`; **no call site changed,
+no wire message moved**. Seam **14**.
+
+Red-first, the entry removed alone: pairing stale naming Updater;
+PHPStan red with **exactly 8** `class.notFound` — the eight
+instantiation sites, none elsewhere. The count is the measurement: the
+alias was load-bearing for exactly the eight files the import sweep
+covered. With the imports in and the line out: pairing, dead-weight,
+rule 7, static-analysis gate, suite (**2 267 / 6 986 / 11** unchanged)
+and PHPStan green. Two mutations red before reverting: `Updater`
+re-added without a baseline line → "Added without a decision: Updater";
+the import removed from `apply.php` → 1× `class.notFound` at its site.
+Probe: index/panel 200, the seven update endpoints + `site.php` 401 —
+including `schedule.php`, the dead endpoint QUALITY-04 resurrected —
+`login.php` 405 (POST-only), no 500. Jest 560.
+
+**Next instalments — the remainder splits in two.** What is left in the
+seam (14 names) divides by ownership, and the ownership decides the
+exit. The **package-owned** six — TrashedEntry, Page, Entry, Site,
+Collection, Content — have the import path closed by rule 7: their exits
+are model surfaces (instalment 7's path), and the measurement that plans
+them is **code references without a model-surface absorber**, not file
+mentions — Content's 80 mentions with **1** code ref are the proof that
+the raw-text count overstates the debt. TrashedEntry (4 files, 7 code
+refs) is the first candidate. The **core-owned** eight — Auth, Csrf,
+Events, JsonResponse, Locale, RateLimiter, Request, Sanitizer — may take
+the import path (instalments 3/6/9/11 proved it), but they are the
+endgame scale the Notes name: Auth alone carries 141 references across
+79 files, and each is its own PR. The mechanism leaves with its last
+name; the ratchet keeps the list honest until then.
