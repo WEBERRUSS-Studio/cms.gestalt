@@ -1,6 +1,6 @@
 # ARCH-11: Shrink the `api/` alias seam and the direct references behind the gate
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — seven instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → **25** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`)
+> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — eight instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → 25 → **24** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`)
 > **Created:** 2026-12-09 | **Evidence base:** measured 2026-12-09 on `main`
 > **Source:** [ARCH-09](ARCH-09-boundary-test-sees-api.md) (the gate that made this measurable),
 > Decision [0038](../../decisions/0038-api-alias-seam-is-accepted-shrinking-debt.md),
@@ -414,3 +414,35 @@ the rest at 7+) — retiring those is not instalment work but the endgame
 the Notes name: "the alias mechanism itself is removed with its last
 name", a feature-touch-sized effort per name with the ratchet keeping the
 list honest until then.
+
+## Progress (2026-12-10, eighth instalment — BackupCleanup, the cheapest exit)
+
+The instalment the paragraph above named, and it needed no rewire at all:
+`BackupCleanup` is core-owned and its single user —
+`api/update/apply.php:113` — calls `\gestalt\BackupCleanup::cleanupBackups()`
+**fully qualified**. The endpoint never resolved the name through the seam;
+the raw-text mention is all the alias ever had (the dead-weight test's
+"used" verdict for it was the mention itself). Core-owned, so nothing under
+`api/` needed rewording (instalment 6's rule) and no endpoint was edited:
+the alias left `$gestaltApiAliases` and the baseline line left with it —
+seam **24**.
+
+Red-first was the pairing mutation itself: the alias removed alone →
+"stale in the baseline: BackupCleanup". With the line out: pairing,
+dead-weight, rule 7 and the static-analysis gate green; PHPStan green —
+the FQCN resolves through the autoloader without the seam entry, which is
+the measurement that proves the endpoint never needed the alias. Suite
+unchanged 2 267 / 6 985 / 11 skipped. Worktree-route probe:
+`api/update/apply.php` 401, no 500.
+
+**Next instalments:** the 2–4-use lineage is complete — no name under the
+seam has fewer than four files mentioning it (measured after this
+instalment, `grep -rl '\bNAME\b' api/` minus bootstrap:
+ApiTokenManager, Config, Log, PathValidator, TrashedEntry at 4;
+Cache, Validator at 5; Extension, ExtensionManager, Response at 7; the rest
+at 9+ or broad by nature). What remains is the endgame the Notes name: "the
+alias mechanism itself is removed with its last name" — a
+feature-touch-sized effort per broad-use name, each one's own PR with the
+ratchet keeping the list honest until then. The row stays 🟡 Partial
+until the mechanism goes; until then every instalment is optional
+ride-along work, and the ratchet makes forgetting impossible.
