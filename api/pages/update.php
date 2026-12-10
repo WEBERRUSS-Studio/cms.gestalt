@@ -166,7 +166,7 @@ $data = portableUploadPaths($data);
 // Leerer Block-Editor darf kein "blocks: []"-Rauschen persistieren
 // (gleiche Regel wie api/entries/update.php).
 if (isset($data['blocks']) && !hasBlocks($data['blocks'])) {
-    $existingBlocks = (string) ($page->content('blocks') ?? '');
+    $existingBlocks = (string) $page->content('blocks');
     if ($existingBlocks === '') {
         unset($data['blocks']);
     } else {

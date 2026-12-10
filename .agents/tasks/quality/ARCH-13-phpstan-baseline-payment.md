@@ -1,6 +1,6 @@
 # ARCH-13: the phpstan baseline pays its debts — batch by batch
 
-> **Priority:** 🟠 P1 | **Status:** 🟡 Partial — batch 1 merged 2026-12-10 (PR #149, `54566aa5`), batch 2 merged 2026-12-10 (PR #150, `60d957a4`), batch 3 merged 2026-12-10 (PR #151, `2ac12a3b`), batch 4 merged 2026-12-10 (PR #152, `b2aded88`); 16 entries left, batch 5 open
+> **Priority:** 🟠 P1 | **Status:** 🟡 Partial — batch 1 merged 2026-12-10 (PR #149, `54566aa5`), batch 2 merged 2026-12-10 (PR #150, `60d957a4`), batch 3 merged 2026-12-10 (PR #151, `2ac12a3b`), batch 4 merged 2026-12-10 (PR #152, `b2aded88`); batch 5 in flight on branch `refactor/arch-13-baseline-payment-5`; 5 entries left
 > **Created:** 2026-12-10 | **Evidence base:** measured 2026-12-10 on `main` @ `917de67d` —
 > `phpstan-baseline.neon` carried **87 entries**; ARCH-12 subtask 5 named the two files batch 1
 > pays "so nobody baselines them into silence".
@@ -138,23 +138,39 @@ none nullable.
 `api/entries/` endpoints **401**, no 500. No endpoint file is listed in the length
 baselines; none moved over the ceiling.
 
-## Remaining batches — the other 16 entries
+## Batch 5 — the `api/` singletons + trash/update (11 entries, 12 errors)
 
-Re-measured 2026-12-10 after batch 4, by file family:
+Red-first measured: the 11 entries removed before any code change → PHPStan red with
+**exactly 12 errors** over the eleven endpoint files.
+
+| file | errors | what the fix was |
+| --- | --- | --- |
+| `login.php`, `site.php`, `update/schedule.php` | 3 | `?? false` on `checkForUpdatesCached()`/`checkForUpdates()`'s declared `update_available: bool` — the batch-3 shape proof, endpoint side; the `?? null` on `latest_version` stays (nullable in the shape) |
+| `trash/delete.php`, `trash/restore.php` | 2 | `$trashed instanceof TrashedEntry` — `getAllTrashed(): array<int, self>` yields the class only; the batch-1 `trash/show.php` proof, here too |
+| `search.php`, `trash/index.php` | 2 | `$limit > 0 ? … : 0` — `$limit = min(100, max(1, …))` clamps to `int<1, 100>`, the zero branch was unreachable |
+| `extensions/upload.php` | 1 | `is_array($result) ? $result : [fallback]` around `installFromZip()`'s declared shape — the non-array fallback was dead |
+| `locales/translations.php` | 2 | `?? ''` on the `status` offset the grouping shape always carries |
+| `pages/update.php` | 1 | `?? ''` on `content('blocks')` — the concrete `Page::content()` answers `Content\|string`, never null |
+| `update/apply.php` | 1 | `$result['warnings'] ?? []` inside `array_merge` — `applyUpdate()`'s shape (`array{success: bool, message: string, backup?: string}`) carries no `warnings` key, so the left side was always `[]`; the direct assignment is the whole story |
+
+**Measured:** baseline **16 → 5**, PHPStan `No errors`, suite **2 267 / 6 985 / 11 skipped**
+(unchanged — pure guard removal against measured contracts), worktree-route probe: all
+eleven endpoints **401** (login.php **405** — the method gate), no 500.
+
+## Remaining batches — the other 5 entries
+
+Re-measured 2026-12-10 after batch 5:
 
 | entries | where | what the identifiers say |
 | --- | --- | --- |
-| 6 | `api/` singletons (`site.php`, `search.php`, `login.php`, `pages/update.php`, `locales/translations.php`, `extensions/upload.php`) | — |
-| 5 | `api/update/` (2) + `api/trash/` (3) | — |
-| 4 | `modules/content/src/` (`content.php` 3, `page.php` 1) | carries the two remaining `new.static` entries and the `Content::fieldsOnDisk` `return.type` — the next judgment calls |
+| 4 | `modules/content/src/` (`content.php` 3, `page.php` 1) | carries the two remaining `new.static` entries and the `Content::fieldsOnDisk` `return.type` — the judgment calls |
 | 1 | `extensions/password/settings.php` | — |
 
 The batch order that respects the ratchet in both directions: pay a family where one
 producer's shape correction retires several entries at once, and never remove an entry
 without the fix that empties it — the staleness test refuses either half alone, exactly as
-ARCH-12 designed it. Next: the `api/` singletons + trash/update (11), then
-`modules/content/` (4, where the `new.static` pair and the `return.type` live) and the
-`password` singleton (1).
+ARCH-12 designed it. Batch 6 is the last one: `modules/content/` (4) + the `password`
+singleton (1).
 
 ## Recorded observations (not fixed here)
 

@@ -119,8 +119,8 @@ if ($type === 'entries' && $collection !== null) {
             $hasOutdated = false;
             $hasUntranslated = false;
             foreach ($item['translations'] as $trans) {
-                if (($trans['status'] ?? '') === 'outdated') $hasOutdated = true;
-                if (($trans['status'] ?? '') === 'untranslated') $hasUntranslated = true;
+                if ($trans['status'] === 'outdated') $hasOutdated = true;
+                if ($trans['status'] === 'untranslated') $hasUntranslated = true;
             }
             $item['overall_status'] = $hasUntranslated ? 'untranslated' : ($hasOutdated ? 'outdated' : 'complete');
         }
