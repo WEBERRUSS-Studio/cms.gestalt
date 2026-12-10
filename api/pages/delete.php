@@ -32,13 +32,11 @@ $slug = Sanitizer::slug($request->post('_slug', ''));
 
 if (empty($slug)) {
     jsonApiError('Slug is required.', 400, ['slug' => 'A page slug is required.']);
-    exit;
 }
 
 // Rate limit: 30 attempts per 60 seconds
 if (!RateLimiter::attempt('page-delete', 30, 60)) {
     jsonApiError('Too many requests.', 429);
-    exit;
 }
 
 $site = new Site();
@@ -48,7 +46,6 @@ $page = $site->find($slug);
 
 if (!$page) {
     jsonApiError('Page not found.', 404);
-    exit;
 }
 
 // Locale-only delete: remove a single translation file, keep the page
@@ -58,18 +55,15 @@ if ($locale !== null && $locale !== '' && $locale !== config('locale.default_loc
     $availableLocales = config('locale.available_locales', ['en']);
     if (!in_array($locale, $availableLocales)) {
         jsonApiError('Invalid locale.', 400, ['locale' => 'The requested locale is not available.']);
-        exit;
     }
 
     $translationFile = $page->directory() . '/index.' . $locale . '.md';
     if (!is_file($translationFile)) {
         jsonApiError('Translation not found.', 404);
-        exit;
     }
 
     if (!unlink($translationFile)) {
         jsonApiError('Failed to delete translation. Check file permissions.', 500);
-        exit;
     }
 
     Site::clearCache();
@@ -78,14 +72,12 @@ if ($locale !== null && $locale !== '' && $locale !== config('locale.default_loc
     jsonApiSuccess([
         'message' => 'Translation deleted successfully.',
     ]);
-    exit;
 }
 
 // Delete the page
 $deleted = $page->delete();
 if (!$deleted) {
     jsonApiError('Failed to delete page. Check file permissions.', 500);
-    exit;
 }
 
 // Dispatch event with the Page object for consistency with other events
