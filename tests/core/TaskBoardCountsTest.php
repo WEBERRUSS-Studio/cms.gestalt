@@ -37,6 +37,12 @@ use PHPUnit\Framework\TestCase;
  * ✅ Merged in the table and 🔴 Open / "PR open" / "In review" in the file a person
  * opens by clicking the row. See testARowFileStatesTheStatusItsTableRowStates() for the
  * shape rule that keeps that check from flagging boards whose third cell is a priority.
+ *
+ * The seventh check, added 2026-12-10 after PR #95's merge resolution: a board states
+ * its counts once. Resolving #142's conflict kept both sides' `> **Status (` lines, and
+ * statusHeader() below reads the FIRST match — so the stale second line (a 48-row count
+ * for a 50-row board) was invisible to every count gate while plain to every reader. It
+ * survived on main from f6001f6d (#142's merge resolution) to 2fbbeeab (#95's).
  */
 final class TaskBoardCountsTest extends TestCase
 {
@@ -441,6 +447,42 @@ final class TaskBoardCountsTest extends TestCase
             "a row file that disagrees with its table row is two sources of truth for one row.\n"
                 . "Flip both when the row moves — the table is what the counts read, the file is\n"
                 . "what the person who clicks the row reads."
+        );
+    }
+
+    /**
+     * A board states its counts once. Measured 2026-12-10: resolving the #142 conflict
+     * kept both sides' `> **Status (` lines — the branch's and main's — and the reader
+     * above returns the FIRST match, so the stale line (a 48-row count for a 50-row
+     * board) passed every count gate while contradicting the one below it. It stayed on
+     * main from f6001f6d to 2fbbeeab; only #95's merge resolution dropped it, and only
+     * because a person noticed. A second status line is now a failure, not a skip.
+     */
+    public function testABoardStatesItsCountsInAtMostOneLine(): void
+    {
+        $problems = [];
+        foreach (self::boardIndexes() as $index) {
+            $lines = array_values(array_filter(
+                explode("\n", (string) file_get_contents($index)),
+                static fn (string $line): bool => str_starts_with($line, '> **Status (')
+            ));
+            if (count($lines) > 1) {
+                $problems[] = sprintf(
+                    '%s: %d lines start "> **Status (" — a board states its counts once, and the reader '
+                        . 'takes the first, so the rest are claims nothing checks: %s…',
+                    basename(dirname($index)),
+                    count($lines),
+                    mb_substr($lines[1], 0, 72)
+                );
+            }
+        }
+
+        $this->assertSame(
+            [],
+            $problems,
+            "two status lines are two claims about one table, and the count gates read only\n"
+                . "the first. A merge resolution that keeps both sides is how this happens —\n"
+                . "resolve the header to one line, recomputed from the table."
         );
     }
 
