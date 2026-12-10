@@ -174,7 +174,7 @@ require_once BASE_PATH . '/core/log/error-handlers.php';
 // result set now flows through Site::search()'s return type.
 $gestaltApiAliases = [
    'Auth', 'Collection',
-   'Page', 'Request',
+   'Page',
    'Site',
 ];
 

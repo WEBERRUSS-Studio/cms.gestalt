@@ -7,6 +7,7 @@ use gestalt\HookNames;
 use gestalt\JsonResponse;
 use gestalt\Locale;
 use gestalt\RateLimiter;
+use gestalt\Request;
 use gestalt\Sanitizer;
 
 /**
