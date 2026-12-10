@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use gestalt\Auth;
 use gestalt\Collection;
+use gestalt\Locale;
 use gestalt\Request;
 use gestalt\Sanitizer;
 
@@ -28,8 +29,7 @@ $locale = $request->get('locale', null);
 // Validate locale if provided
 if ($locale !== null) {
     $locale = Sanitizer::string($locale, 10);
-    $availableLocales = config('locale.available_locales', ['en']);
-    if (!in_array($locale, $availableLocales)) {
+    if (!Locale::isAvailable($locale)) {
         http_response_code(400);
         echo json_encode([
             'success' => false,

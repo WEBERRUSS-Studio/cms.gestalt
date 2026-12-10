@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 use gestalt\HookNames;
+use gestalt\Locale;
 
 /**
  * gestalt - API Pages Update
@@ -36,8 +37,7 @@ $template = Sanitizer::string($request->post('template', 'default'), 50);
 // Validate locale if provided
 if ($locale !== null && $locale !== '') {
     $locale = Sanitizer::string($locale, 10);
-    $availableLocales = config('locale.available_locales', ['en']);
-    if (!in_array($locale, $availableLocales)) {
+    if (!Locale::isAvailable($locale)) {
         http_response_code(400);
         echo json_encode([
             'success' => false,
