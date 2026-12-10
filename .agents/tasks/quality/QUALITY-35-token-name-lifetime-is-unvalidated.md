@@ -1,6 +1,6 @@
 # QUALITY-35: A stored API token name is never looked at again — rotate, truncate, and a tripwire with holes
 
-> **Priority:** 🟠 P1 | **Status:** 🔴 Open
+> **Priority:** 🟠 P1 | **Status:** ✅ Merged 2026-12-10 — PR #139, merge commit `08ebc977`
 > **Created:** 2026-12-10 | **Evidence base:** measured 2026-12-10 on `main` @ `08611139` —
 > `core/security/api-token-manager.php:287` (`'name' => $old['name']` inside `rotate()`, no
 > validation), `api/tokens/create.php:50` (`trim(Sanitizer::string($name, 128))` before the
