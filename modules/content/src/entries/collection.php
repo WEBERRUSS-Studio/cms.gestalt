@@ -204,6 +204,20 @@ class Collection implements ProviderCollection
         return Blueprint::fromSimpleFields($fields);
     }
 
+    /**
+     * Write the blueprint fields file (`_fields.yml`) and invalidate what a
+     * blueprint change touches.
+     *
+     * The write itself is BlueprintFields' — the content module's own service,
+     * which takes this collection as its subject. This is the collection's
+     * surface for it: callers hold a Collection and never name the service
+     * (ARCH-11 instalment 4 — the endpoint-side absorption).
+     */
+    public function saveBlueprint(array $blueprint): bool
+    {
+        return BlueprintFields::save($this, $blueprint);
+    }
+
     public function get(string $key, mixed $default = null): mixed { return $this->config[$key] ?? $default; }
 
     /**
@@ -220,6 +234,27 @@ class Collection implements ProviderCollection
     public function fileConfig(): array
     {
         return $this->fileConfig;
+    }
+
+    /**
+     * Merge a config update into this collection's file config, applying the
+     * carry-over rules (what a save may change, what it must carry over — C44).
+     * The rules are CollectionConfig's; this is the collection's surface for
+     * them (ARCH-11 instalment 4).
+     */
+    public function mergeConfig(array $input): array
+    {
+        return CollectionConfig::merge($this, $input);
+    }
+
+    /**
+     * Write a merged config to this collection's `_config.yml`. The write is
+     * CollectionConfig's; this is the collection's surface for it
+     * (ARCH-11 instalment 4).
+     */
+    public function saveConfig(array $config): bool
+    {
+        return CollectionConfig::save($this, $config);
     }
 
     public function entries(): EntryList

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Request;
 use gestalt\Response;
+use gestalt\Site;
 
 /**
  * gestalt - API Components List
@@ -15,8 +16,10 @@ use gestalt\Response;
  * Pure GET, read-only — no CSRF token required. Admin-only: the panel's
  * components overview is an admin feature.
  *
- * PILLAR-07 wave 3: the scan is ComponentList's, in the content module. The
- * ETag / conditional-request handling is transport, so it stays here.
+ * PILLAR-07 wave 3: the scan is the content module's. ARCH-11 instalment 4
+ * gave it the site surface — `Site::components()` reaches the module's own
+ * scan service, so this file stays the URL without naming it. The ETag /
+ * conditional-request handling is transport, so it stays here.
  */
 
 // Bootstrap gestalt core
@@ -27,7 +30,7 @@ header('Content-Type: application/json');
 // Admin-only (panel components overview is admin-only)
 Auth::requirePermission('admin');
 
-$components = ComponentList::all();
+$components = Site::components();
 
 $responseData = [
     'success' => true,

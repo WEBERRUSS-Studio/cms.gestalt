@@ -236,6 +236,32 @@ class Site extends Page
         return $this->findBySlug($homepageSlug) ?? $this->children()->first();
     }
 
+    // Site-level queries whose scans live in the content module's own
+    // services (ARCH-11 instalment 4 — the endpoint-side absorption):
+    // ActivityFeed walks the content tree (revisions, trash, page mtimes,
+    // media counts), ComponentList scans site/components against the template
+    // tree. Callers hold the site surface and never name the services. The
+    // wire is pinned by ContentBundleEndpointsTest, which drives
+    // api/activity/index.php and api/components/index.php through them.
+
+    /** The merged activity list, newest first — unpaginated. */
+    public static function activities(): array
+    {
+        return ActivityFeed::activities();
+    }
+
+    /** Real content counts for the dashboard header. */
+    public static function stats(): array
+    {
+        return ActivityFeed::stats();
+    }
+
+    /** Every component file, sorted by path, each with the templates using it. */
+    public static function components(): array
+    {
+        return ComponentList::all();
+    }
+
     public function config(): array
     {
         $configFile = site_config_file();
