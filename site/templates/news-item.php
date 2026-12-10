@@ -7,26 +7,26 @@
     <article class="entry-single--narrow">
         <header class="entry-header">
             <?php if ($entry->get('category', '')): ?>
-                <p class="entry-category-label"><?= htmlspecialchars($entry->get('category'), ENT_QUOTES) ?></p>
+                <p class="entry-category-label"><?= e($entry->get('category')) ?></p>
             <?php endif; ?>
 
-            <h1><?= htmlspecialchars($entry->get('title', ''), ENT_QUOTES) ?></h1>
+            <h1><?= e($entry->get('title', '')) ?></h1>
 
             <?php if ($entry->get('excerpt', '')): ?>
-                <p class="entry-excerpt"><?= htmlspecialchars($entry->get('excerpt', ''), ENT_QUOTES) ?></p>
+                <p class="entry-excerpt"><?= e($entry->get('excerpt', '')) ?></p>
             <?php endif; ?>
 
             <div class="entry-meta">
                 <?php if ($entry->get('date', '')): ?>
-                    <time datetime="<?= htmlspecialchars($entry->get('date'), ENT_QUOTES) ?>">
+                    <time datetime="<?= e($entry->get('date')) ?>">
                         <?= formatDate($entry->get('date')) ?>
                     </time>
                 <?php endif; ?>
                 <?php if ($entry->get('author', '')): ?>
-                    <span>— <?= htmlspecialchars($entry->get('author'), ENT_QUOTES) ?></span>
+                    <span>— <?= e($entry->get('author')) ?></span>
                 <?php endif; ?>
                 <?php if ($entry->get('readTime', '')): ?>
-                    <span>· <?= __('read-time', ['n' => htmlspecialchars($entry->get('readTime'), ENT_QUOTES)]) ?></span>
+                    <span>· <?= __('read-time', ['n' => e($entry->get('readTime'))]) ?></span>
                 <?php endif; ?>
             </div>
         </header>
@@ -43,7 +43,7 @@
             <div class="entry-tags-section">
                 <div class="tags-list">
                     <?php foreach ($entry->tags() as $tag): ?>
-                        <span class="tag"><?= htmlspecialchars($tag, ENT_QUOTES) ?></span>
+                        <span class="tag"><?= e($tag) ?></span>
                     <?php endforeach; ?>
                 </div>
             </div>

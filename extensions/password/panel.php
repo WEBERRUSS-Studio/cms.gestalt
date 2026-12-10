@@ -50,7 +50,7 @@ $status = Gate::status();
 $values = \password_gate_form_values(Gate::config());
 $schema = \password_gate_settings_schema();
 
-$e = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+$e = static fn(string $s): string => \gestalt\Html::e($s);
 
 /**
  * Render one schema field as form HTML. Toggles ship a hidden "0" so an
@@ -65,7 +65,7 @@ $e = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBST
  */
 function password_panel_field(string $key, array $field, array $values): string
 {
-    $e = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $e = static fn(string $s): string => \gestalt\Html::e($s);
     $label = (string) ($field['label'] ?? $key);
     $help = (string) ($field['help'] ?? '');
     $name = $e('settings[' . $key . ']');

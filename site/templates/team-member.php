@@ -4,43 +4,43 @@
 
 <main id="main-content" class="container">
     <nav class="breadcrumb">
-        <a href="<?= $collection->url() ?>"><?= htmlspecialchars($collection->name(), ENT_QUOTES) ?></a>
+        <a href="<?= $collection->url() ?>"><?= e($collection->name()) ?></a>
         <span class="breadcrumb-sep">/</span>
-        <span><?= htmlspecialchars($entry->title(), ENT_QUOTES) ?></span>
+        <span><?= e($entry->title()) ?></span>
     </nav>
 
     <article>
         <header class="entry-header">
             <?php if ($entry->get('image', '')): ?>
                 <div class="member-avatar">
-                    <img src="<?= url($entry->get('image')) ?>" alt="<?= htmlspecialchars($entry->title(), ENT_QUOTES) ?>">
+                    <img src="<?= url($entry->get('image')) ?>" alt="<?= e($entry->title()) ?>">
                 </div>
             <?php endif; ?>
 
-            <h1><?= htmlspecialchars($entry->title(), ENT_QUOTES) ?></h1>
+            <h1><?= e($entry->title()) ?></h1>
 
             <div class="entry-meta">
                 <?php if ($entry->get('role', '')): ?>
-                    <span><?= htmlspecialchars($entry->get('role'), ENT_QUOTES) ?></span>
+                    <span><?= e($entry->get('role')) ?></span>
                 <?php endif; ?>
                 <?php if ($entry->get('department', '')): ?>
-                    <span class="tag"><?= htmlspecialchars($entry->get('department'), ENT_QUOTES) ?></span>
+                    <span class="tag"><?= e($entry->get('department')) ?></span>
                 <?php endif; ?>
             </div>
 
             <?php if ($entry->excerpt()): ?>
-                <p class="subtitle"><?= htmlspecialchars($entry->excerpt(), ENT_QUOTES) ?></p>
+                <p class="subtitle"><?= e($entry->excerpt()) ?></p>
             <?php endif; ?>
 
             <div class="member-actions">
                 <?php if ($entry->get('email', '')): ?>
-                    <a class="btn btn-outline btn-sm" href="mailto:<?= htmlspecialchars($entry->get('email'), ENT_QUOTES) ?>">
+                    <a class="btn btn-outline btn-sm" href="mailto:<?= e($entry->get('email')) ?>">
                         <?= __('send-email') ?>
                     </a>
                 <?php endif; ?>
                 <?php if ($entry->get('phone', '')): ?>
-                    <a class="btn btn-outline btn-sm" href="tel:<?= htmlspecialchars($entry->get('phone'), ENT_QUOTES) ?>">
-                        <?= htmlspecialchars($entry->get('phone'), ENT_QUOTES) ?>
+                    <a class="btn btn-outline btn-sm" href="tel:<?= e($entry->get('phone')) ?>">
+                        <?= e($entry->get('phone')) ?>
                     </a>
                 <?php endif; ?>
             </div>
@@ -59,7 +59,7 @@
                 <p class="skills-label"><?= __('skills') ?></p>
                 <div class="tags-list">
                     <?php foreach ($entry->tags() as $tag): ?>
-                        <span class="tag"><?= htmlspecialchars($tag, ENT_QUOTES) ?></span>
+                        <span class="tag"><?= e($tag) ?></span>
                     <?php endforeach; ?>
                 </div>
             </div>

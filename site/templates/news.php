@@ -3,7 +3,7 @@
 
 <main id="main-content" class="container">
     <header class="collection-header">
-        <h1><?= htmlspecialchars($collection->name(), ENT_QUOTES) ?></h1>
+        <h1><?= e($collection->name()) ?></h1>
         <p><?= __('news-subtitle') ?></p>
     </header>
 
@@ -18,22 +18,22 @@
                     <div class="card-body">
                         <div class="card-meta">
                             <?php if ($item->get('date', '')): ?>
-                                <time class="card-date" datetime="<?= htmlspecialchars($item->get('date'), ENT_QUOTES) ?>">
+                                <time class="card-date" datetime="<?= e($item->get('date')) ?>">
                                     <?= formatDate($item->get('date')) ?>
                                 </time>
                             <?php endif; ?>
                             <?php if ($item->get('author', '')): ?>
-                                <span class="card-date">— <?= htmlspecialchars($item->get('author'), ENT_QUOTES) ?></span>
+                                <span class="card-date">— <?= e($item->get('author')) ?></span>
                             <?php endif; ?>
                         </div>
-                        <h2><?= htmlspecialchars($item->title(), ENT_QUOTES) ?></h2>
+                        <h2><?= e($item->title()) ?></h2>
                         <?php if ($item->get('excerpt', '')): ?>
-                            <p class="card-excerpt"><?= htmlspecialchars($item->get('excerpt'), ENT_QUOTES) ?></p>
+                            <p class="card-excerpt"><?= e($item->get('excerpt')) ?></p>
                         <?php endif; ?>
                         <?php if ($item->tags()): ?>
                             <div class="tags-list">
                                 <?php foreach ($item->tags() as $tag): ?>
-                                    <span class="tag"><?= htmlspecialchars($tag, ENT_QUOTES) ?></span>
+                                    <span class="tag"><?= e($tag) ?></span>
                                 <?php endforeach; ?>
                             </div>
                         <?php endif; ?>

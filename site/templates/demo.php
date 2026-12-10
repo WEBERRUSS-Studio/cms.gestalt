@@ -6,8 +6,8 @@
 
     <!-- Hero -->
     <section class="essay-hero container">
-        <p class="essay-hero-sub"><?= htmlspecialchars($page->hero_subtitle() ?: 'The Showcase', ENT_QUOTES) ?></p>
-        <h1 class="essay-hero-headline"><?= htmlspecialchars($page->hero_headline() ?: 'Built with gestalt.', ENT_QUOTES) ?></h1>
+        <p class="essay-hero-sub"><?= e($page->hero_subtitle() ?: 'The Showcase') ?></p>
+        <h1 class="essay-hero-headline"><?= e($page->hero_headline() ?: 'Built with gestalt.') ?></h1>
         <?php if ($page->hero_text()): ?>
             <div class="essay-body hero-intro"><?= Str::markdown($page->hero_text()) ?></div>
         <?php endif; ?>
@@ -30,7 +30,7 @@
                 <?php foreach ($exhibitsItems as $item): ?>
                     <a class="feature-card feature-card--link" href="<?= url(gestalt\Locale::urlFor($item['url'] ?? '/')) ?>">
                         <?php if (!empty($item['name'])): ?>
-                            <h3 class="feature-card-name"><?= htmlspecialchars($item['name'], ENT_QUOTES) ?></h3>
+                            <h3 class="feature-card-name"><?= e($item['name']) ?></h3>
                         <?php endif; ?>
                         <?php if (!empty($item['text'])): ?>
                             <div class="feature-card-text"><?= Str::markdown($item['text']) ?></div>
@@ -59,7 +59,7 @@
                 <?php foreach ($makingItems as $item): ?>
                     <div class="entry-fact">
                         <?php if (!empty($item['name'])): ?>
-                            <dt><?= htmlspecialchars($item['name'], ENT_QUOTES) ?></dt>
+                            <dt><?= e($item['name']) ?></dt>
                         <?php endif; ?>
                         <?php if (!empty($item['text'])): ?>
                             <dd><?= Str::markdown($item['text']) ?></dd>
@@ -75,7 +75,7 @@
     <?php if ($page->closing_headline() || $page->closing_text()): ?>
     <section class="essay-closing container">
         <?php if ($page->closing_headline()): ?>
-            <h2 class="essay-closing-headline"><?= htmlspecialchars($page->closing_headline(), ENT_QUOTES) ?></h2>
+            <h2 class="essay-closing-headline"><?= e($page->closing_headline()) ?></h2>
         <?php endif; ?>
         <?php if ($page->closing_text()): ?>
             <div class="essay-body"><?= Str::markdown($page->closing_text()) ?></div>

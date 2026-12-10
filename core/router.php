@@ -501,7 +501,7 @@ class Router
     <div class="c">
         <h1>404</h1>
         <p>' . __('page-not-found') . '</p>
-        <p><a href="' . htmlspecialchars($base, ENT_QUOTES) . '/index.php">' . __('return-home') . '</a></p>
+        <p><a href="' . Html::e($base) . '/index.php">' . __('return-home') . '</a></p>
     </div>
 </body>
 </html>';

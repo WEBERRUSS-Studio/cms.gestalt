@@ -26,7 +26,7 @@ $older = $currentIndex !== null && $currentIndex < count($paginationEntries) - 1
         <?php if ($older): ?>
             <a class="entry-pagination-link" href="<?= $older->url() ?>">
                 <span class="entry-pagination-label">← <?= __('pagination-older') ?></span>
-                <span class="entry-pagination-title"><?= htmlspecialchars($older->title(), ENT_QUOTES) ?></span>
+                <span class="entry-pagination-title"><?= e($older->title()) ?></span>
             </a>
         <?php else: ?>
             <span></span>
@@ -34,7 +34,7 @@ $older = $currentIndex !== null && $currentIndex < count($paginationEntries) - 1
         <?php if ($newer): ?>
             <a class="entry-pagination-link entry-pagination-link--newer" href="<?= $newer->url() ?>">
                 <span class="entry-pagination-label"><?= __('pagination-newer') ?> →</span>
-                <span class="entry-pagination-title"><?= htmlspecialchars($newer->title(), ENT_QUOTES) ?></span>
+                <span class="entry-pagination-title"><?= e($newer->title()) ?></span>
             </a>
         <?php endif; ?>
     </nav>

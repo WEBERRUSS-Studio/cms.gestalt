@@ -13,11 +13,28 @@ namespace gestalt;
 class Html
 {
     /**
-     * Escape output for safe HTML display
+     * Escape output for safe HTML display — the one escaping sink of the product.
+     *
+     * The flag set is PHP's own default (`ENT_QUOTES | ENT_SUBSTITUTE`, UTF-8)
+     * written out, so the sink answers exactly what `htmlspecialchars($s)` would
+     * answer: a reader brings no assumptions, and the difference between using the
+     * sink and not using it is nothing but the policy being in one place.
+     *
+     * `ENT_SUBSTITUTE` is not decoration. `ENT_QUOTES` alone — the shape most call
+     * sites used before this was the rule — answers an empty string for a malformed
+     * byte sequence: a title, an alt text or a filename vanishes from the page with
+     * no error, no log line and no failing test. With substitution the value stays,
+     * and the broken byte is visible as U+FFFD.
+     *
+     * `ENT_HTML5` is deliberately NOT set. It spells the apostrophe as `&apos;`,
+     * which `htmlspecialchars_decode()` does not decode back — and the Markdown
+     * pipeline in `Str::markdown()` escapes, decodes and re-escapes, so `&apos;`
+     * comes back double-encoded as `&amp;apos;` in a link label or an alt text.
+     * `&#039;` (the default) survives that round trip.
      */
     public static function e(?string $value): string
     {
-        return htmlspecialchars($value ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        return htmlspecialchars($value ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 
     /**
@@ -32,7 +49,7 @@ class Html
                     $attrString .= ' ' . $key;
                 }
             } else {
-                $attrString .= ' ' . $key . '="' . htmlspecialchars((string)$value, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '"';
+                $attrString .= ' ' . $key . '="' . self::e((string)$value) . '"';
             }
         }
 
@@ -145,7 +162,7 @@ class Html
                     $attrString .= ' ' . $key;
                 }
             } else {
-                $attrString .= ' ' . $key . '="' . htmlspecialchars((string)$value, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '"';
+                $attrString .= ' ' . $key . '="' . self::e((string)$value) . '"';
             }
         }
 
@@ -192,7 +209,7 @@ class Html
     public static function textarea(string $name, string $content = '', array $attributes = []): string
     {
         $attributes['name'] = $name;
-        return self::tag('textarea', htmlspecialchars($content, ENT_QUOTES | ENT_HTML5, 'UTF-8'), $attributes);
+        return self::tag('textarea', self::e($content), $attributes);
     }
 
     /**
@@ -244,13 +261,13 @@ class Html
         foreach ($items as $item) {
             if (isset($item['children'])) {
                 $html .= str_repeat('  ', $depth) . '  <li>';
-                $html .= htmlspecialchars($item['label'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $html .= self::e($item['label'] ?? '');
                 $html .= self::ul($item['children'], $depth + 1);
                 $html .= str_repeat('  ', $depth) . '  </li>' . "\n";
             } else {
                 $url = isset($item['url']) ? $item['url'] : '#';
                 $active = isset($item['active']) && $item['active'] ? ' class="active"' : '';
-                $label = htmlspecialchars($item['label'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $label = self::e($item['label'] ?? '');
                 $html .= str_repeat('  ', $depth) . '  <li' . $active . '>' . self::link($url, $label) . "</li>\n";
             }
         }

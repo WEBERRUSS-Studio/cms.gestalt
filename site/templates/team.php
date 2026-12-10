@@ -3,7 +3,7 @@
 
 <main id="main-content" class="container">
     <header class="collection-header">
-        <h1><?= htmlspecialchars($collection->name(), ENT_QUOTES) ?></h1>
+        <h1><?= e($collection->name()) ?></h1>
         <p><?= __('team-subtitle') ?></p>
     </header>
 
@@ -17,23 +17,23 @@
                 <a href="<?= $member->url() ?>" class="collection-card member-card">
                     <div class="card-image">
                         <?php if ($member->get('image', '')): ?>
-                            <img src="<?= url($member->get('image')) ?>" alt="<?= htmlspecialchars($member->title(), ENT_QUOTES) ?>">
+                            <img src="<?= url($member->get('image')) ?>" alt="<?= e($member->title()) ?>">
                         <?php else: ?>
-                            <div class="card-image-placeholder"><?= htmlspecialchars(mb_substr($member->title(), 0, 2), ENT_QUOTES) ?></div>
+                            <div class="card-image-placeholder"><?= e(mb_substr($member->title(), 0, 2)) ?></div>
                         <?php endif; ?>
                     </div>
                     <div class="card-body">
-                        <h2><?= htmlspecialchars($member->title(), ENT_QUOTES) ?></h2>
+                        <h2><?= e($member->title()) ?></h2>
                         <?php if ($member->get('role', '')): ?>
-                            <p class="member-card-role"><?= htmlspecialchars($member->get('role'), ENT_QUOTES) ?></p>
+                            <p class="member-card-role"><?= e($member->get('role')) ?></p>
                         <?php endif; ?>
                         <?php if ($member->get('department', '')): ?>
                             <div class="tags-list">
-                                <span class="tag"><?= htmlspecialchars($member->get('department'), ENT_QUOTES) ?></span>
+                                <span class="tag"><?= e($member->get('department')) ?></span>
                             </div>
                         <?php endif; ?>
                         <?php if ($member->get('excerpt', '')): ?>
-                            <p class="card-excerpt"><?= htmlspecialchars($member->get('excerpt'), ENT_QUOTES) ?></p>
+                            <p class="card-excerpt"><?= e($member->get('excerpt')) ?></p>
                         <?php endif; ?>
                     </div>
                 </a>
