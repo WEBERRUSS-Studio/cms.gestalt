@@ -145,8 +145,7 @@ matter when writing one:
 - **Namespaced files must qualify global classes.** `catch (Throwable $e)` inside
   `namespace gestalt` refers to `gestalt\Throwable` and never matches;
   `string|DateTime` fatals on return. Write `\Throwable`, `\DateTime`, or
-  import. Guarded by `tests/core/NamespaceRelativeGlobalTypeTest.php` — this
-  repository configures no static analyser, so the gate is a test.
+  import. Guarded by `tests/core/NamespaceRelativeGlobalTypeTest.php`.
 - **Method length is measured**: the limit (50 lines) is read from `AGENTS.md`
   and existing offenders are listed in `tests/baselines/code-length.txt`. Add a
   long method → red. Split a listed one → delete its line in the same commit.
@@ -154,6 +153,14 @@ matter when writing one:
   by `tests/core/FileCohesionRuleTest.php`; existing debt sits in
   `tests/baselines/file-length.txt` and the list may only shrink. The ceiling is
   deliberately not `app.js`-sized — that would ratify the monolith.
+- **HTML escaping has one sink.** Print through `Html::e()` (PHP) or `e()`
+  (templates) — never `htmlspecialchars()` at the call site. The sink spells out
+  PHP's own default, `ENT_QUOTES | ENT_SUBSTITUTE` with UTF-8, so
+  `Html::e($s) === htmlspecialchars($s)`: `ENT_SUBSTITUTE` is the flag that stops
+  a malformed value answering an empty string, and `ENT_HTML5` is deliberately out
+  because it breaks `Str::markdown()`'s escape→decode→re-escape round trip
+  (Decision 0045). Refused by `tests/core/HtmlEscapingSinkTest.php` at token
+  level — one call in the whole tree, inside `Html::e()`.
 
 ## Testing
 
@@ -190,9 +197,13 @@ Two verification habits the project paid for:
 
 ## Known gaps, stated plainly
 
-- **No static analyser is configured.** `php -l` parses; nothing resolves types.
-  Defects fixed in #52 are exactly what PHPStan/psalm report mechanically.
-  Adopting one is an open owner decision.
+- **Static analysis runs, and the baseline is the debt ledger.** PHPStan 2.4 at
+  level 5 (`phpstan.neon.dist`, run as the `PHPStan` CI job and pinned by
+  `tests/core/StaticAnalysisGateTest.php`); every type error the tree carries
+  lives in `phpstan-baseline.neon` and that file only shrinks — a new error fails
+  the run, a stale entry fails the gate test. What it paid for on its first run
+  is listed in `changelog.md` (ARCH-01): `php -l` parses, it does not resolve
+  types.
 - **41 method bodies exceed the 50-line limit** and sit in the baseline
   (`tests/baselines/code-length.txt`) — debt worked off one entry per change,
   largest first: `core/update/updater.php::applyUpdate` at 228 lines. The count
