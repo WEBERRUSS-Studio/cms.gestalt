@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use gestalt\RateLimiter;
 use gestalt\Updater;
 
 /**
