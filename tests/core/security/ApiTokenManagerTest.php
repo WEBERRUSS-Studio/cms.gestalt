@@ -77,6 +77,62 @@ class ApiTokenManagerTest extends TestCase
         ApiTokenManager::create(str_repeat('a', 129), ['*'], null, 'admin');
     }
 
+    /**
+     * QUALITY-29: the name is display-only data, but the panel renders it inside
+     * a quoted HTML attribute (panel/js/app.js renderTokenTable). Length alone is
+     * not the invariant — the characters that close an attribute or start a tag
+     * have to be refused where the token is created, not only escaped on output.
+     *
+     * Per-name try/catch, not expectException in a loop: expectException() ends
+     * the test method at the first throw, so a loop would test one name only.
+     */
+    public function testCreateRejectsNameThatBreaksAnHtmlAttribute(): void
+    {
+        $this->assertNameRejected("ci'deploy");
+        $this->assertNameRejected('ci"deploy');
+        $this->assertNameRejected('ci<deploy>');
+        $this->assertNameRejected('ci</strong>');
+        $this->assertNameRejected("ci\x00deploy");
+        $this->assertNameRejected("ci\ndeploy");
+        $this->assertNameRejected("ci\tdeploy");
+    }
+
+    private function assertNameRejected(string $name): void
+    {
+        try {
+            ApiTokenManager::create($name, ['*'], null, 'admin');
+            $this->fail("name " . var_export($name, true) . " was accepted");
+        } catch (\InvalidArgumentException $e) {
+            $this->assertNotSame('', $e->getMessage());
+        }
+    }
+
+    /**
+     * The rule is markup-breaking characters, not "no punctuation": an ampersand
+     * is escaped by the renderer and stays valid, so existing names keep working.
+     */
+    public function testCreateAcceptsNamesThatOnlyNeedEscaping(): void
+    {
+        foreach (['Q&A deploy', 'Deploy — Abnahme', 'ci.deploy#1'] as $name) {
+            $result = ApiTokenManager::create($name, ['*'], null, 'admin');
+            $this->assertSame($name, $result['token']->getName());
+        }
+    }
+
+    /**
+     * The over-length message named the measured length instead of the limit
+     * ("must be 1-129 characters" for a 129-char name). Pin the limit.
+     */
+    public function testNameErrorNamesTheLimitNotTheMeasuredLength(): void
+    {
+        try {
+            ApiTokenManager::create(str_repeat('a', 129), ['*'], null, 'admin');
+            $this->fail('expected InvalidArgumentException');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertStringContainsString('1-128', $e->getMessage());
+        }
+    }
+
     public function testCreateRejectsInvalidPermissions(): void
     {
         $this->expectException(\InvalidArgumentException::class);

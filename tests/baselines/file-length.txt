@@ -104,7 +104,7 @@ panel/js/api.js 768
 # moved to blockEditor.js (the row's DoD: app.js below 10 000). The state map
 # and core helpers are shared with the zones that stayed — the module exports
 # them, app.js aliases them at init.
-panel/js/app.js 9790
+panel/js/app.js 9793
 # 2026-12-09: QUALITY-05 wave 3 + block sub-split — the block editor core
 # (state, model, rendering, the block actions). Over the ceiling by design —
 # the sub-split moved the picker (169), the popovers (284) and the drag &
