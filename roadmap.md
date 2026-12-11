@@ -4,7 +4,7 @@ This page is the short version of where the architecture is going. The settled
 choices are [`.agents/decisions/`](.agents/decisions/); what shipped is
 `changelog.md`. When this page and those disagree, they win.
 
-Current as of main `dae05978`, 2026-12-07. Version `0.1.0` is the first public
+Current as of main `13231ba9`, 2026-12-11. Version `0.1.0` is the first public
 release and is not published yet (decision
 [0023](.agents/decisions/0023-first-public-release-is-0-1-0.md)).
 
@@ -70,6 +70,15 @@ versions of this page is **complete in its structural part**:
 - **The panel rule "max 30 lines per function" is unmeasured**, the same failure
   mode the PHP rule had. Cost of fixing: a baseline of its own and new red
   findings; cost of not fixing: the rule stays decorative.
+- **Full panel keyboard operability** (maintainer request, 2026-12-11). QUALITY-46
+  proved the panel's core jobs keyboard-only on the screens it swept — sign-in,
+  entry edit + save, trash + restore, dialogs trapped, merged 2026-12-11. The
+  remaining routes (globals, updates, change-password, the page and blueprint
+  editors, translations, block editor, keyboard-path upload) have no completion
+  proof yet. Cost: extending the sweep to every registered route plus one
+  keyboard completion job per editor and operation, verified by reading the
+  result back; focus-ring and hit-target changes stay designer decisions. The
+  claim "fully operable keyboard-only" is made only with that evidence behind it.
 
 ## Not on the roadmap (stated so it stops being assumed)
 
