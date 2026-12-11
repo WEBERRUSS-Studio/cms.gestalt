@@ -128,6 +128,14 @@ matter when writing one:
   the same slug in `site/fields/` wins — packages add structure, they do
   not hijack it. Module manifests (`module.json`) do not carry the key:
   the content domain declares fields in its collections' blueprints.
+- **A package can join the locale detection chain**: `LocaleDetector::
+  registerStrategy($name, $callable, $priority)` adds a detection step
+  above or below the built-ins (url 100, session 90, browser 80) — the
+  callable receives the available locales and answers a locale or null to
+  abstain. The availability gate belongs to the chain, so no strategy can
+  smuggle in an unconfigured locale, and a failing strategy is logged and
+  skipped rather than taking the request down. `Locale::detect()` is this
+  chain; there is no second order to fork.
 - **A package may declare settings the panel can edit**: the optional
   `settings` key maps setting keys to typed declarations
   (`text | textarea | number | boolean | select`, with `label`, `default`,
