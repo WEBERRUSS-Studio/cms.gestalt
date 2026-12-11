@@ -47,6 +47,13 @@ versions of this page is **complete in its structural part**:
   same move one endpoint at a time.
 - **Quality passes** (`quality-01` and successors) — coverage and rule gates
   rather than features.
+- **MCP editorial interface** — decided 2026-12-11: an editor-facing MCP companion
+  scoped to draft writes and read-only analysis (find, edit, revise, check the
+  corpus), authenticated by a token per user bound to the panel role. Publishing
+  stays a human act in the panel; templates, structure/blueprints and site
+  configuration are out of scope. The first step records the decision and norms
+  the tool catalog — no endpoint before that, and nothing ships as MCP until the
+  token-scope seam (scope ∩ role, expiry mandatory) is proven.
 
 ## Open decisions, with the cost of each
 
@@ -82,11 +89,6 @@ versions of this page is **complete in its structural part**:
 
 ## Not on the roadmap (stated so it stops being assumed)
 
-- **MCP interface** — named in earlier versions of this page and never started.
-  It is an aspiration, not a shipped or scheduled interface; nothing in the tree
-  implements it. If it is wanted, it needs a decision record first, because it
-  widens the API attack surface that the security rules currently bound to
-  session + CSRF + tokens.
 - **Marketplace** — decided against, machinery deleted.
 - **Runtime dependencies** — the product requires PHP and nothing else
   (`composer.json` `require` is `"php": ">=8.3"`); "vanilla-first" is the prime

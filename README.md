@@ -198,10 +198,12 @@ three layers described in the architecture section are **built**: the `modules/`
 domains and the `extensions/` layer exist, and their separation is enforced by a
 test rather than by prose. What is actually open — including whether to add a
 static analyser, and the remaining Core content knowledge — is named here.
-**MCP** (Model Context Protocol) as a companion to the
-REST API is an aspiration that has not been started and needs a decision record
-before it is built, because it widens the API surface the security rules bound
-to session, CSRF and tokens. Notable changes are recorded in
+**MCP** (Model Context Protocol) as an editorial companion to the
+REST API was decided on 2026-12-11 — scoped to draft writes and read-only
+analysis for editors, token per user bound to the panel role, publishing left
+to humans in the panel, templates and structure out of scope — and is planned
+behind a decision record and a normed tool catalog; it is not built yet.
+Notable changes are recorded in
 [changelog.md](changelog.md); contributing is described in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
