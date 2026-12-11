@@ -16,7 +16,7 @@ Auth::requireRole('admin');
 
 $stats = RateLimiter::getStats();
 
-echo json_encode([
+jsonApiResponse([
     'success' => true,
     'stats' => $stats,
 ]);

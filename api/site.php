@@ -46,9 +46,7 @@ try {
         });
 
         if ($written === false) {
-            http_response_code(500);
-            echo json_encode(['success' => false, 'message' => 'Failed to save site configuration.']);
-            exit;
+            jsonApiResponse(['success' => false, 'message' => 'Failed to save site configuration.'], 500);
         }
 
         // Read the document back: $config above is the state from before the
@@ -58,7 +56,7 @@ try {
         $saved = (include site_config_file());
         $site = $saved['site'] ?? [];
 
-        echo json_encode([
+        jsonApiResponse([
             'success' => true,
             'message' => 'Site settings saved successfully.',
             'data' => [
@@ -69,7 +67,6 @@ try {
                 ]
             ]
         ]);
-        exit;
     }
 
     // GET - return site config
@@ -108,28 +105,24 @@ try {
         }
     }
 
-    echo json_encode([
-        'success' => true,
-        'data' => [
-            'site' => [
-                'title' => $config['site']['title'] ?? '',
-                'description' => $config['site']['description'] ?? '',
-                'language' => $config['site']['language'] ?? 'en'
-            ],
-            'templates' => $templates,
-            'upload' => [
-                'maxSize' => $config['upload']['maxSize'] ?? '10M',
-                'allowedExtensions' => $config['upload']['allowedExtensions'] ?? []
-            ],
-            'update_available' => $updateAvailable,
-            'latest_version' => $latestVersion,
-        ]
+    jsonApiSuccess([
+        'site' => [
+            'title' => $config['site']['title'] ?? '',
+            'description' => $config['site']['description'] ?? '',
+            'language' => $config['site']['language'] ?? 'en'
+        ],
+        'templates' => $templates,
+        'upload' => [
+            'maxSize' => $config['upload']['maxSize'] ?? '10M',
+            'allowedExtensions' => $config['upload']['allowedExtensions'] ?? []
+        ],
+        'update_available' => $updateAvailable,
+        'latest_version' => $latestVersion,
     ]);
 } catch (\Exception $e) {
-    http_response_code(500);
-    echo json_encode([
+    jsonApiResponse([
         'success' => false,
         'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
         'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null
-    ]);
+    ], 500);
 }

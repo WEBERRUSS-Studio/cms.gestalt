@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use gestalt\Auth;
 use gestalt\Collection;
-use gestalt\JsonResponse;
 use gestalt\Request;
 use gestalt\Sanitizer;
 use gestalt\Site;
@@ -31,8 +30,7 @@ Auth::require();
 
 $request = Request::create();
 if ($request->method() !== 'GET') {
-    JsonResponse::methodNotAllowed();
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 // Sanitize first, then read the term through the site surface (ARCH-11).
@@ -42,8 +40,7 @@ $rawQuery = Sanitizer::string($request->get('q', $request->get('query', '')), Co
 $term = Site::searchTerm($rawQuery);
 
 if ($term === '') {
-    JsonResponse::error('A search query is required.', ['q' => 'A search query is required.'], 400);
-    exit;
+    jsonApiError('A search query is required.', 400, ['q' => 'A search query is required.']);
 }
 
 $page = max(1, (int) $request->get('page', 1));
@@ -57,12 +54,10 @@ $dateTo = $request->get('to', '');
 if ($collectionName !== '') {
     $collection = Collection::findByName($collectionName);
     if (!$collection) {
-        http_response_code(404);
-        echo json_encode([
+        jsonApiResponse([
             'success' => false,
             'message' => 'collection not found.',
-        ]);
-        exit;
+        ], 404);
     }
     $collections = [$collection];
 } else {
@@ -95,18 +90,15 @@ foreach ($paginatedResults as $result) {
     ];
 }
 
-echo json_encode([
-    'success' => true,
-    'data' => [
-        'query' => $term,
-        'results' => $formattedResults,
-        'total_hits' => $totalHits,
-        'pagination' => [
-            'current_page' => $page,
-            'per_page' => $limit,
-            'total' => $totalHits,
-            'total_pages' => (int) ceil($totalHits / $limit),
-            'has_more' => ($page * $limit) < $totalHits,
-        ],
+jsonApiSuccess([
+    'query' => $term,
+    'results' => $formattedResults,
+    'total_hits' => $totalHits,
+    'pagination' => [
+        'current_page' => $page,
+        'per_page' => $limit,
+        'total' => $totalHits,
+        'total_pages' => (int) ceil($totalHits / $limit),
+        'has_more' => ($page * $limit) < $totalHits,
     ],
 ]);

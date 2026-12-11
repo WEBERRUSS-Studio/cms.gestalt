@@ -5,7 +5,6 @@ use gestalt\Auth;
 use gestalt\Csrf;
 use gestalt\Events;
 use gestalt\HookNames;
-use gestalt\JsonResponse;
 use gestalt\RateLimiter;
 use gestalt\Request;
 use gestalt\Sanitizer;
@@ -26,8 +25,7 @@ require_once __DIR__ . '/bootstrap.php';
 // Only allow POST requests
 $request = Request::create();
 if ($request->method() !== 'POST') {
-    JsonResponse::methodNotAllowed();
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 // Validate CSRF token
@@ -47,9 +45,7 @@ $validator = new Validator([
 ]);
 
 if ($validator->fails()) {
-    http_response_code(400);
-    echo json_encode($validator->toJsonResponse());
-    exit;
+    jsonApiResponse($validator->toJsonResponse(), 400);
 }
 
 // Rate limiting - prevent brute force attacks. The key is the address the
@@ -58,13 +54,11 @@ if ($validator->fails()) {
 // one bucket, so the first five failed attempts anywhere lock out everyone.
 $rateKey = 'login:' . RateLimiter::clientIp();
 if (!RateLimiter::attempt($rateKey, 5, 300)) {
-    http_response_code(429);
-    echo json_encode([
+    jsonApiResponse([
         'success' => false,
         'message' => 'Too many login attempts. Please try again later.',
         'retryAfter' => RateLimiter::resetTime($rateKey)
-    ]);
-    exit;
+    ], 429);
 }
 
 // Attempt authentication
@@ -102,7 +96,7 @@ if ($isAuthenticated) {
         }
     }
 
-    echo json_encode([
+    jsonApiResponse([
         'success' => true,
         'message' => 'Login successful.',
         'user' => [
@@ -113,12 +107,7 @@ if ($isAuthenticated) {
         'latest_version' => $latestVersion,
     ]);
 } else {
-    http_response_code(401);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Invalid credentials.',
-       'errors' => [
-            'username' => 'The username or password were incorrect.'
-        ]
+    jsonApiError('Invalid credentials.', 401, [
+        'username' => 'The username or password were incorrect.'
     ]);
 }

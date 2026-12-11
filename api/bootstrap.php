@@ -124,13 +124,11 @@ if (Auth::needsPasswordChange()
         (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'),
         (string) ($_SERVER['SCRIPT_NAME'] ?? '')
     )) {
-    http_response_code(403);
-    echo json_encode([
+    jsonApiResponse([
         'success' => false,
         'code' => 'force_password_change',
         'message' => 'A password change is required before performing this action.',
-    ]);
-    exit;
+    ], 403);
 }
 
 // Set default Content-Type for all API responses

@@ -21,8 +21,7 @@ $request = Request::create();
 if ($request->method() === 'DELETE' || ($request->method() === 'POST' && $request->post('_action', '') === 'flush')) {
     Csrf::require();
     cache()->flush();
-    echo json_encode(['success' => true, 'message' => 'Cache cleared.']);
+    jsonApiResponse(['success' => true, 'message' => 'Cache cleared.']);
 } else {
-    http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
