@@ -61,7 +61,9 @@ core/files/file-service.php 689
 # parseBlockFields() that already unified the read side. The growth is the shared
 # rule, not new behaviour: Entry's encoder and Content's inline implode were both
 # deleted from their classes in the same change.
-core/helpers.php 809
+# 2026-12-11 -5 lines: FORMAT-01 — parseBlockFields() delegates to ContentReader,
+# the one grammar (Decision 0050); the read regex left this file.
+core/helpers.php 804
 core/security/auth.php 1272
 # 2026-12-09: QUALITY-08 apply-side cut — the apply side (applyUpdate,
 # downloadUpdate + helpers) moved to update-applier.php (574 lines, under the
@@ -110,7 +112,10 @@ modules/content/src/entries/collection.php 943
 # 2026-12-11 +34 lines: v1.3 TASK-10 — the blueprint opt-out gate in get()
 # plus the once-per-entry opt-out map (Collection::blueprint() rebuilds per
 # call; get() is the hot read, so the map is the cost shape here).
-modules/content/src/entries/entry.php 1082
+# 2026-12-11 -17 lines: FORMAT-01 — parseContentFile() delegates to
+# ContentReader (Decision 0050); the last-resort legacy branch left with the
+# copies the unified grammar replaces.
+modules/content/src/entries/entry.php 1065
 modules/content/src/entries/search.php 607
 panel/css/admin.css 10473
 # 2026-12-09 +31 lines: QUALITY-23's expected-401 policy is one flag, one method and one

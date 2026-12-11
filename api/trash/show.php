@@ -88,24 +88,10 @@ try {
     $entryFilePath = $trashDir . '/' . $found->filename();
     if (file_exists($entryFilePath)) {
         $rawContent = file_get_contents($entryFilePath);
-        // Parse the entry fields from raw content
-        $sections = preg_split('/^===\s+/m', $rawContent);
-        $fields = [];
-        foreach ($sections as $section) {
-            $section = ltrim($section, "\r\n");
-            if ($section === '') continue;
-            $newlinePos = strpos($section, "\n");
-            if ($newlinePos === false) {
-                $fieldName = trim($section);
-                $fieldValue = '';
-            } else {
-                $fieldName = trim(substr($section, 0, $newlinePos));
-                $fieldValue = trim(substr($section, $newlinePos + 1));
-            }
-            if ($fieldName !== '') {
-                $fields[strtolower($fieldName)] = $fieldValue;
-            }
-        }
+        // One grammar (Decision 0050, FORMAT-01): the preview reads through
+        // the unified reader instead of carrying its own copy of the read
+        // grammar — the wire shape (a field map) is unchanged.
+        $fields = parseBlockFields($rawContent);
         $result['data']['content'] = $fields;
         $result['data']['restorable'] = true;
     } else {
