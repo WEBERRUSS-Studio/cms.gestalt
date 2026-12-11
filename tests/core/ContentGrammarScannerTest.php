@@ -21,8 +21,15 @@ use gestalt\tests\TestCase;
  * emits the fence shape. The writer legitimately carries the fence signature
  * (it writes what the reader reads); it must never carry the `===` signature
  * — the === writer is deleted with FORMAT-02, not kept in parallel (Zero-Debt).
- * So the home rule is per-signature, not per-file: the reader owns both, the
- * writer owns the fence, everything else owns neither.
+ *
+ * FORMAT-03 gave the `===` grammar a frozen home:
+ * core/utils/legacy-format-reader.php — the migration converter's reader.
+ * During the stack the reader's fallback delegates to it (one copy); after
+ * FORMAT-04 removes the fallback branch it is the grammar's only home, which
+ * is exactly what this scanner tightens to (FORMAT-04 AC 1). So the home
+ * rule is per-signature: the reader owns both (the === side until the cut),
+ * the frozen reader owns ===, the writer owns the fence, everything else
+ * owns nothing.
  *
  * The scanner is the tripwire: any other first-party PHP file whose source
  * carries a grammar signature fails the build. Two signatures, measured to be
@@ -42,6 +49,9 @@ final class ContentGrammarScannerTest extends TestCase
 {
     /** The file that owns the read grammar — both its signatures are the grammar. */
     private const READER = 'core/utils/content-reader.php';
+
+    /** The frozen `===` reader (FORMAT-03) — the grammar's permanent === home. */
+    private const LEGACY = 'core/utils/legacy-format-reader.php';
 
     /** The file that owns the write grammar (FORMAT-02) — the fence signature only. */
     private const WRITER = 'core/utils/frontmatter-writer.php';
@@ -75,14 +85,19 @@ final class ContentGrammarScannerTest extends TestCase
 
     /**
      * True when the signature is the file's own business, not a second copy:
-     * the reader reads both shapes so it owns both signatures, the writer
-     * emits the fence so it owns that one — and the === signature belongs to
-     * no file anymore (the === writer is deleted, FORMAT-02).
+     * the reader reads both shapes so it owns both signatures (the === side
+     * until FORMAT-04 removes the fallback), the frozen reader owns the ===
+     * grammar it carries for the migration, the writer emits the fence so it
+     * owns that one — and the === signature belongs to no other file (the
+     * === writer is deleted, FORMAT-02).
      */
     private function signatureIsHome(string $path, string $needle): bool
     {
         if ($path === self::READER) {
             return true;
+        }
+        if ($path === self::LEGACY) {
+            return $needle === '===\\s';
         }
 
         return $path === self::WRITER && $needle === '---\\';
