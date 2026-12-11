@@ -37,7 +37,7 @@ try {
     $checkResult = $updater->checkForUpdates();
 
     if (!$checkResult['update_available']) {
-        echo json_encode([
+        jsonApiResponse([
             'success' => true,
             'message' => 'No updates available.',
             'data' => [
@@ -45,7 +45,6 @@ try {
                 'update_available' => false,
             ],
         ]);
-        exit;
     }
 
     $latestVersion = $checkResult['latest_version'];
@@ -55,24 +54,22 @@ try {
         $downloadResult = $updater->downloadUpdate($latestVersion);
 
         if (!$downloadResult['success']) {
-            echo json_encode([
+            jsonApiResponse([
                 'success' => false,
                 'message' => 'Failed to download update: ' . $downloadResult['message'],
             ]);
-            exit;
         }
 
         $applyResult = $updater->applyUpdate($latestVersion);
 
         if (!$applyResult['success']) {
-            echo json_encode([
+            jsonApiResponse([
                 'success' => false,
                 'message' => 'Failed to apply update: ' . $applyResult['message'],
             ]);
-            exit;
         }
 
-        echo json_encode([
+        jsonApiResponse([
             'success' => true,
             'message' => 'Update applied successfully.',
             'data' => [
@@ -82,7 +79,7 @@ try {
         ]);
     } else {
         // Just report availability
-        echo json_encode([
+        jsonApiResponse([
             'success' => true,
             'message' => 'Update available. Send {"apply": true} to install.',
             'data' => [
@@ -93,10 +90,9 @@ try {
         ]);
     }
 } catch (\Exception $e) {
-    http_response_code(500);
-    echo json_encode([
+    jsonApiResponse([
         'success' => false,
         'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
         'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
-    ]);
+    ], 500);
 }

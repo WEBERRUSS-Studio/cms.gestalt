@@ -28,12 +28,7 @@ Auth::requirePermission('admin');
 $userId = session_id();
 $rateKey = 'update_download_' . $userId;
 if (!RateLimiter::attempt($rateKey, UPDATE_DOWNLOAD_MAX_ATTEMPTS, UPDATE_DOWNLOAD_WINDOW)) {
-    http_response_code(429);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Too many requests. Please wait before downloading updates again.',
-    ]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Too many requests. Please wait before downloading updates again.'], 429);
 }
 
 Csrf::require();
@@ -41,9 +36,7 @@ Csrf::require();
 $request = Request::create();
 // Only allow POST requests
 if ($request->method() !== 'POST') {
-    http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 try {
@@ -52,16 +45,12 @@ try {
     $version = $body['version'] ?? null;
 
     if (empty($version)) {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'message' => 'Version parameter is required.']);
-        exit;
+        jsonApiResponse(['success' => false, 'message' => 'Version parameter is required.'], 400);
     }
 
     // Validate version format
     if (!preg_match('/^\d+\.\d+\.\d+$/', $version)) {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'message' => 'Invalid version format.']);
-        exit;
+        jsonApiResponse(['success' => false, 'message' => 'Invalid version format.'], 400);
     }
 
     $updater = Updater::instance();
@@ -71,12 +60,11 @@ try {
         unset($result['path']); // Don't expose internal paths
     }
 
-    echo json_encode($result);
+    jsonApiResponse($result);
 } catch (\Exception $e) {
-    http_response_code(500);
-    echo json_encode([
+    jsonApiResponse([
         'success' => false,
         'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
         'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
-    ]);
+    ], 500);
 }
