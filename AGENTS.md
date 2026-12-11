@@ -105,7 +105,7 @@ distribution unit of workflows). A skill is read **before** work and
 | ------ | -------- |
 | PHP version | 8.3+ minimum (`composer.json`: `">=8.3"`), raised from 8.2 on 2026-12-11 — the QUALITY-45 decision: 8.2's security support ends 2026-12-31, 8.3 is what the live site runs and the site-parity image is built for, and 8.3's security support runs to 2027-12-31 (php.net supported-versions, read 2026-12-11), so the same question is due again before that date. Measured 2026-12-11: the agent container runs **8.5.13** (with `mbstring`), the CI matrix executes **8.3 + 8.4** on every PR head, the site-parity image **8.3**, the live site **8.3.33** (measured 2026-12-10). `tests/core/PhpFloorTest.php` keeps the floor one number in every place that states it |
 | Namespace | `gestalt\` for all core classes |
-| Autoloading | Custom PSR-4 at `core/autoloader.php` + Composer |
+| Autoloading | `core/autoloader.php` is the real contract — namespace path + lowercase/kebab-case filenames, a load counts only if the file declares the class, duplicate module basenames refused at build. Composer's PSR-4 block is **nominal** (the tree's kebab-case filenames are not PSR-4 names); see the file header (QUALITY-42) |
 | Test framework | PHPUnit 10.5 (`vendor/bin/phpunit`) |
 | Run tests | `php vendor/bin/phpunit` (from project root) |
 | PHP binary | `php` — measure it (`php -v`) before quoting a version in a record; measured 2026-12-10 it is 8.5.13 in the agent container, not 8.2 |

@@ -35,7 +35,10 @@
 # reported it as it was meant to — the method was split (instantiateProvider,
 # logNoProvider) and its line deleted. That is the ratchet working against its
 # author, which is the only way this list means anything.
-core/autoloader.php::load 93
+# 2026-12-11: QUALITY-42 — the autoloader's load() lost its dead shapes (simple,
+# snake), the dead FQCN-path fallbacks and the hand-kept subdirectory list; it is
+# 46 lines now, inside the 50-line limit, so its baseline line is deleted (the
+# ratchet shrinking, as it must).
 core/extensions/extension-installer.php::extractZip 62
 core/extensions/extension-installer.php::processInstallation 111
 core/extensions/extension-manager.php::activate 99

@@ -5,7 +5,27 @@ declare(strict_types=1);
 /**
  * gestalt - autoloader
  *
- * psr-4 compatible autoloader for the gestalt core classes.
+ * The autoload contract (QUALITY-42). Classes in the `gestalt\` namespace
+ * resolve against `core/`: the namespace path maps to a directory path, and the
+ * filename is matched exactly (the PSR-4-nominal front door) and lowercased (the
+ * house convention — every core file is lowercase). For a class whose file lives
+ * in a `core/` subdirectory or a module `src/` tree, the basename is matched by
+ * lowercase and kebab-case — kebab-case being the one canonical second shape,
+ * the file convention (content-reader.php, extension-manager.php). The
+ * StudlyCaps and snake_case guesses were dropped by the 2026-12-11
+ * characterization: of 106 first-party classes, zero were served by either.
+ *
+ * composer.json's PSR-4 block (`gestalt\` => `core/`) is NOMINAL: the tree's
+ * kebab-case filenames are not PSR-4 names, so Composer's autoloader cannot
+ * resolve them — this loader is the real contract, and it says so here rather
+ * than advertising a map the tree does not follow.
+ *
+ * A load counts only if the loaded file declares the requested symbol: a shape
+ * match that does not declare the class is a warned miss, never a delayed
+ * fatal. The module map refuses a basename shipped by two modules at build
+ * time — loud, and independent of ModuleRegistry having run. The core
+ * subdirectory set is derived from the filesystem, so a hand-kept list cannot
+ * name a directory that no longer exists (the list this replaced named three).
  */
 
 namespace gestalt;
@@ -26,6 +46,12 @@ class Autoloader
      * Guard against duplicate registration.
      */
     private static bool $registered = false;
+
+    /**
+     * The core/ subdirectory set, derived from the filesystem on first use.
+     * @var list<string>|null
+     */
+    private static ?array $coreSubdirs = null;
 
     /**
      * Check if a file exists, using a static cache to avoid repeated filesystem calls.
@@ -55,11 +81,14 @@ class Autoloader
     }
 
     /**
-     * Load a class based on its namespace
+     * Load a class. Returns true only when a file that DECLARES the class was
+     * loaded; a shape match that does not declare it is a warned miss, and the
+     * search continues. The two loops are the contract's two shapes: the
+     * namespace path (prefix loop), then the basename (subdirectory + module).
      */
     public static function load(string $class): bool
     {
-        // Determine the prefix and the rest of the class name
+        // Namespace path: gestalt\ => core/, exact (PSR-4-nominal) then lower.
         foreach (self::$prefixes as $prefix => $baseDir) {
             $len = strlen($prefix);
 
@@ -67,87 +96,92 @@ class Autoloader
                 continue;
             }
 
-            // Get the relative class name
-            $relativeClass = substr($class, $len);
-
-            // Replace namespace separator with directory separator
-            // and add .php extension. Convert filename to lowercase for case-insensitive matching
-            // since all core files have been renamed to lowercase (e.g., application.php instead of application.php)
-            $relativePath = str_replace('\\', '/', $relativeClass);
-            $file = $baseDir . $relativePath . '.php';
-
-            if (self::fileExists($file)) {
-                require_once $file;
-                return true;
-            }
-
-            // Fallback: try lowercase filename for case-insensitive filesystems
-            $fileLower = $baseDir . strtolower($relativePath) . '.php';
-            if (self::fileExists($fileLower)) {
-                require_once $fileLower;
-                return true;
-            }
-        }
-
-        // Fallback: try to load from core/ without namespace
-        $fallbackFile = __DIR__ . '/' . str_replace('\\', '/', $class) . '.php';
-        if (self::fileExists($fallbackFile)) {
-            $realPath = realpath($fallbackFile);
-            if ($realPath && strpos($realPath, realpath(__DIR__)) === 0) {
-                require_once $fallbackFile;
-                return true;
-            }
-        }
-
-        // Fallback: try lowercase filename for case-insensitive filesystems
-        $fallbackFileLower = __DIR__ . '/' . strtolower(str_replace('\\', '/', $class)) . '.php';
-        if (self::fileExists($fallbackFileLower)) {
-            $realPath = realpath($fallbackFileLower);
-            if ($realPath && strpos($realPath, realpath(__DIR__)) === 0) {
-                require_once $fallbackFileLower;
-                return true;
-            }
-        }
-
-        // Fallback 2: Search in core subdirectories (ordered by frequency of use)
-        // Strip namespace prefix so we search with just the base class name
-        $simpleClass = ($pos = strrpos($class, '\\')) !== false ? substr($class, $pos + 1) : $class;
-        // StudlyCaps → kebab-case (e.g. ExtensionManager → extension-manager) and snake_case
-        $kebabClass = strtolower(preg_replace('/(?<!^)[A-Z]/', '-$0', $simpleClass));
-        $snakeClass = str_replace('-', '_', $kebabClass);
-
-        // Ordered by frequency: utils(11), entries(11), security(6), extensions(5) are most common
-        $coreSubdirs = ['utils', 'entries', 'security', 'extensions', 'modules', 'pages', 'content', 'fields', 'files', 'template', 'events', 'cache', 'log', 'update', 'helpers', 'i18n', 'response'];
-        foreach ($coreSubdirs as $subdir) {
-            foreach ([$simpleClass, strtolower($simpleClass), $kebabClass, $snakeClass] as $candidate) {
-                $subdirFile = __DIR__ . '/' . $subdir . '/' . $candidate . '.php';
-                if (self::fileExists($subdirFile)) {
-                    require_once $subdirFile;
+            $relativePath = str_replace('\\', '/', substr($class, $len));
+            foreach ([
+                $baseDir . $relativePath . '.php',
+                $baseDir . strtolower($relativePath) . '.php',
+            ] as $file) {
+                if (self::fileExists($file) && self::requireIfDeclares($class, $file)) {
                     return true;
                 }
             }
         }
 
-        // Fallback 3: module source directories (decision 0031 § 2/§ 3 — the
-        // content bundle lives under modules/<slug>/src/). Discovery follows the
-        // same rule ModuleRegistry uses — the directory is the identity, a
-        // directory without module.json is not a module — and the lookup is by
-        // file shape, never by module name: every manifest-discovered module's
-        // src/ tree is walked once per request and keyed by basename.
-        //
-        // Keyed by basename means a duplicate basename between two modules
-        // cannot be decided here — it would be decided by directory order. It
-        // is therefore refused where refusals are visible: ModuleRegistry
-        // refuses the second module that ships a class name the first one
-        // owns (tests/core/modules/ModuleRegistryTest). This map only ever sees
-        // a clean, disjoint set.
-        $moduleMap = self::moduleClassMap();
-        foreach ([$simpleClass, strtolower($simpleClass), $kebabClass, $snakeClass] as $candidate) {
-            if (isset($moduleMap[$candidate])) {
-                require_once $moduleMap[$candidate];
+        // Basename search: lowercase then kebab-case (the file convention).
+        $simple = ($pos = strrpos($class, '\\')) !== false ? substr($class, $pos + 1) : $class;
+        $kebab = strtolower((string) preg_replace('/(?<!^)[A-Z]/', '-$0', $simple));
+        $candidates = [strtolower($simple), $kebab];
+
+        foreach (self::coreSubdirs() as $subdir) {
+            foreach ($candidates as $candidate) {
+                $file = __DIR__ . '/' . $subdir . '/' . $candidate . '.php';
+                if (self::fileExists($file) && self::requireIfDeclares($class, $file)) {
+                    return true;
+                }
+            }
+        }
+
+        // Module source directories (decision 0031 § 2/§ 3 — the content bundle
+        // lives under modules/<slug>/src/). The map refuses a duplicate basename
+        // at build time, so the lookup below never sees a collision.
+        $map = self::moduleClassMap();
+        foreach ($candidates as $candidate) {
+            if (isset($map[$candidate]) && self::requireIfDeclares($class, $map[$candidate])) {
                 return true;
             }
         }
+
+        return false;
+    }
+
+    /**
+     * The core/ subdirectories, derived from the filesystem and cached. The
+     * hand-kept list this replaced named three directories that no longer exist
+     * under core/ (pages, content, fields — they predate the PILLAR-04 move);
+     * deriving means a dead name cannot accumulate, and the search space is
+     * exactly the tree that is there.
+     *
+     * @return list<string>
+     */
+    private static function coreSubdirs(): array
+    {
+        if (self::$coreSubdirs !== null) {
+            return self::$coreSubdirs;
+        }
+
+        $dirs = [];
+        foreach (scandir(__DIR__) ?: [] as $entry) {
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+            if (is_dir(__DIR__ . '/' . $entry)) {
+                $dirs[] = $entry;
+            }
+        }
+        sort($dirs);
+
+        return self::$coreSubdirs = $dirs;
+    }
+
+    /**
+     * Require a candidate file and report whether it declares the class. A load
+     * counts only if the symbol exists afterwards (autouse off) — the wrong-file
+     * load becomes a warned miss, not a delayed fatal. The loader's unit seam
+     * (QUALITY-42 subtask 3), public for the contract test.
+     */
+    public static function requireIfDeclares(string $class, string $file): bool
+    {
+        require_once $file;
+
+        if (class_exists($class, false) || interface_exists($class, false)
+            || enum_exists($class, false) || trait_exists($class, false)) {
+            return true;
+        }
+
+        self::warn(
+            'autoloader: ' . $file . ' does not declare ' . $class . ' — load refused',
+            ['class' => $class, 'file' => $file]
+        );
 
         return false;
     }
@@ -156,10 +190,10 @@ class Autoloader
     private static ?array $moduleClassMap = null;
 
     /**
-     * Every PHP file under modules/<slug>/src/ of a manifest-discovered module,
-     * keyed by basename. A basename collision between two modules is refused at
-     * discovery (ModuleRegistry::firstClassCollision) before either is accepted,
-     * so the first-wins line below is a guard, not the decision point.
+     * The module class map, built once per process. A basename shipped by two
+     * modules is refused at build time (absent from the map, warned loudly) —
+     * the refusal does not depend on ModuleRegistry having run, so the map is
+     * the backstop the discovery-time refusal promises.
      *
      * @return array<string, string>
      */
@@ -169,25 +203,51 @@ class Autoloader
             return self::$moduleClassMap;
         }
 
+        $built = self::buildModuleClassMap(__DIR__ . '/../modules');
+        foreach ($built['refused'] as $basename => $paths) {
+            self::warn(
+                'autoloader: module basename "' . $basename . '" is shipped by more '
+                    . 'than one module — refused: ' . implode(', ', $paths),
+                ['basename' => $basename, 'paths' => $paths]
+            );
+        }
+
+        return self::$moduleClassMap = $built['map'];
+    }
+
+    /**
+     * Build the module class map from a modules root. Every PHP file under a
+     * manifest-discovered module's src/ tree is keyed by basename; a basename
+     * shipped twice is refused — absent from the map, recorded in `refused`.
+     * The loader's unit seam (QUALITY-42 subtask 4), public for the contract
+     * test, which builds a scratch tree (never a fixture under tracked
+     * modules/ — decisions 0014/0016).
+     *
+     * @return array{map: array<string, string>, refused: array<string, list<string>>}
+     */
+    public static function buildModuleClassMap(string $modulesDir): array
+    {
         $map = [];
-        $modulesDir = __DIR__ . '/../modules';
+        $refused = [];
+
         foreach (glob($modulesDir . '/*', GLOB_ONLYDIR) ?: [] as $moduleDir) {
             if (!is_file($moduleDir . '/module.json')) {
                 continue;
             }
             $srcDir = $moduleDir . '/src';
             if (is_dir($srcDir)) {
-                self::collectModuleSrc($srcDir, $map);
+                self::collectModuleSrc($srcDir, $map, $refused);
             }
         }
 
-        return self::$moduleClassMap = $map;
+        return ['map' => $map, 'refused' => $refused];
     }
 
     /**
-     * @param array<string, string> $map
+     * @param array<string, string>      $map
+     * @param array<string, list<string>> $refused
      */
-    private static function collectModuleSrc(string $dir, array &$map): void
+    private static function collectModuleSrc(string $dir, array &$map, array &$refused): void
     {
         foreach (scandir($dir) ?: [] as $entry) {
             if ($entry === '.' || $entry === '..') {
@@ -195,13 +255,33 @@ class Autoloader
             }
             $path = $dir . '/' . $entry;
             if (is_dir($path)) {
-                self::collectModuleSrc($path, $map);
+                self::collectModuleSrc($path, $map, $refused);
             } elseif (str_ends_with($entry, '.php')) {
                 $basename = substr($entry, 0, -4);
-                if (!isset($map[$basename])) {
+                if (isset($refused[$basename])) {
+                    $refused[$basename][] = $path;
+                } elseif (isset($map[$basename])) {
+                    $refused[$basename] = [$map[$basename], $path];
+                    unset($map[$basename]);
+                } else {
                     $map[$basename] = $path;
                 }
             }
+        }
+    }
+
+    /**
+     * Warn without recursing into loading the logger it warns with: if
+     * gestalt\Log is not loaded yet (an early miss), fall back to error_log so
+     * the miss is still recorded. class_exists(..., false) never triggers the
+     * autoloader, so this cannot re-enter load().
+     */
+    private static function warn(string $message, array $context = []): void
+    {
+        if (class_exists(Log::class, false)) {
+            Log::warning($message, $context);
+        } else {
+            error_log('gestalt ' . $message);
         }
     }
 
