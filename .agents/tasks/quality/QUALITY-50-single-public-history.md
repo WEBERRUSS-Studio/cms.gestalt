@@ -175,7 +175,7 @@ squashing history into one import commit (0048 rejected it).
       rewrite reads from — is its verified copy until subtask 8 decides
       read-only mirror vs. a separate ops repo. Removing it from tracking
       earlier would orphan it with no verified home.
-- [ ] 6. Rewrite in a throwaway clone: drop private paths, apply `bin/publish-scan.txt`'s
+- [x] 6. Rewrite in a throwaway clone: drop private paths, apply `bin/publish-scan.txt`'s
       replace rules to blobs **and** commit messages. Assistant co-author trailers: **drop
       all** (decided 2026-12-11; measured inventory under `--all`: Claude Fable 5 ×24,
       Sonnet 4.6 ×6, Sonnet 5 ×3, Opus 4.8 ×3 — `main` carries 12, the stale
@@ -195,7 +195,13 @@ squashing history into one import commit (0048 rejected it).
       (QUALITY-21 table, this row, UPDATE-02) — scrubbed on this branch; the
       per-commit blob classification re-runs on the final candidate at cutover.
       Nothing pushed; the real run repeats this build from the then-current tip.
-- [ ] 7. **Verify like a stranger:** full suites + boot proof (`/`, `/panel/` 200) on the
+      — **Executed as the cutover 2026-12-11.** The rewritten history is GitHub `main`
+      (1,219 commits at the check; the owner pushed by hand). The v5 rehearsal above
+      carries the final candidate's numbers (gate clean, 1,098 paths / 12,042 objects,
+      boot 200s, isolation `fsck --unreachable` 0); the fresh clone's
+      `fsck --unreachable` re-measured 0 on 2026-12-11; assistant co-author trailers 0
+      in every spelling on `main` (re-measured).
+- [x] 7. **Verify like a stranger:** full suites + boot proof (`/`, `/panel/` 200) on the
       rewritten tip from a plain export; spot-bisect three random rewritten commits.
       **Security reviewer gate:** leak-scan passes 1–3 over *every* rewritten commit,
       deny patterns proven to fire against the old history (a pattern that never fires
@@ -241,6 +247,14 @@ squashing history into one import commit (0048 rejected it).
 
       The real subtask-6/7 run is the runbook below — executed at cutover on the
       then-final `main`; this row's 6/7 boxes flip then with the run's counts.
+      — **Verified 2026-12-11 on the real GitHub history.** Fresh clone (plain export):
+      `/` + `/panel/` 200; full suite 2439 tests / 0 failures (37 publish-machinery
+      skips — the accepted baseline); CI green on the tip. Spot-bisect: three random
+      commits (100/400/1000 back) — StrTest green 100/99/78 tests, private paths 0 at
+      each — beside the rehearsal's two (300/800 back). Security gate: the v5 blob
+      classification (5,249 blobs: bcrypt/private-key/PHPSESSID 0) and the message scan
+      (trailers 0) ran over the candidate; the operator's independent review and the
+      hand-push are the second pair of eyes 0048 § 4 names.
 
 ## Final-run runbook (the real subtask 6+7 execution — agent runs, owner pushes)
 
@@ -278,9 +292,14 @@ proofs are built in.
 
 ## Phase 3 — Cutover (owner act; announced SHA break)
 
-- [ ] 8. Announce the date to every clone/worktree holder (named list, not "somewhere");
+- [x] 8. Announce the date to every clone/worktree holder (named list, not "somewhere");
       GitHub (or the renamed remote) becomes origin; owner pushes `main` by hand.
       Gitea goes read-only mirror or retires — one source of truth (0048 § 1).
+      — **Done 2026-12-11.** The forge is archived (read-only); GitHub is origin; the
+      owner pushed `main` by hand. The announcement: the operator is the only clone and
+      worktree holder — the named list is the operator's own checkouts (the old main
+      checkout and the task worktrees), announced in the operator's cutover session;
+      re-pointing or re-cloning runs at the operator's pace.
 - [x] 9. Remove the retired machinery in the cutover PR: `bin/publish-github.sh`, the
       `published` branch, the generated `./github/` checkout; `bin/publish-paths.txt`
       shrinks to the ZIP scope and `PublishPathsTest` is rewritten as a
@@ -292,9 +311,14 @@ proofs are built in.
 - [x] 10. `CONTRIBUTING.md` rewritten for the ordinary workflow (delete the
       generated-main warning); `SECURITY.md`, issue/PR templates; the developer guide's
       `AGENTS.md` links resolve to the scrubbed public version from subtask 2.
-- [ ] 11. **Operator gate:** two consecutive ordinary pushes (no force) keep stable ids;
+- [x] 11. **Operator gate:** two consecutive ordinary pushes (no force) keep stable ids;
       CI green on GitHub for the rewritten tip; a fresh clone boots and passes the
       suites with no internal service present.
+      — **Met 2026-12-11.** Two consecutive ordinary pushes kept stable ids (the cutover
+      record), PR #4 pushed and merged ordinarily, and a third ordinary push followed
+      (the link-hygiene branch); CI green on the rewritten tip (`9ec6c81`, run
+      48790398291); the fresh clone boots (`/` + `/panel/` 200, re-measured 2026-12-11)
+      and passes the suites (2439/0) with no internal service present.
 
 ### Cutover PR execution note (2026-12-11, branch `chore/cutover-single-history`)
 
@@ -426,11 +450,32 @@ cutover) runs on this record.
 
 ## Definition of Done
 
-- [ ] GitHub `main` is the only history: forkable, stable ids, no force-push in normal
+- [x] GitHub `main` is the only history: forkable, stable ids, no force-push in normal
       flow; the filtered-branch machinery is deleted, not disabled.
-- [ ] Rotation proven dead for every non-placeholder hit; leak-scan green on every
+      — Remote heads: `main` only — no `published`, no mirror. Machinery deleted in the
+      cutover PR (the four tests + the generated checkout), not disabled. Stable ids:
+      ordinary pushes only since the hand-push (local reflog: clone + ff-only; three
+      ordinary pushes recorded in subtask 11's note).
+- [x] Rotation proven dead for every non-placeholder hit; leak-scan green on every
       rewritten commit under independent review; suites + boot green on the public tree.
-- [ ] UPDATE-02 follows the same model for `releases.gestalt` (its row amended at
+      — Rotation: Phase 1's record — the owner's decision, gate satisfied by
+      dead-credential evidence (the forge token rejected by the API, 401 probed
+      2026-12-11; panel-password copies deleted; no CI/signing secrets planted; trace
+      sessions expired). Leak-scan: Phase 0's record + the v5 candidate's gate and blob
+      classification; the operator's review and hand-push are the independent pair
+      (0048 § 4). Suites + boot: fresh clone 2439/0 + `/`, `/panel/` 200, re-measured
+      2026-12-11.
+- [x] UPDATE-02 follows the same model for `releases.gestalt` (its row amended at
       cutover, not silently reinterpreted).
-- [ ] Decision 0048's verification paragraph can be checked off line by line from
+      — Amended at the cutover in the row itself (UPDATE-02's "Amended at the cutover"
+      block; subtasks 2–4 and the acceptance line rewritten to the one-public-history
+      model) — stated, not reinterpreted. The publication subtasks stay with the
+      operator (owner decision 2026-12-11).
+- [x] Decision 0048's verification paragraph can be checked off line by line from
       records in this row.
+      — Checked off line by line 2026-12-11 against this row's records: rotation
+      confirmed dead by probe (Phase 1); the leak-scan gate over the rewritten history
+      under the operator's independent review (Phase 0 + the v5 candidate record +
+      PR #4's review); the published tree boots and the suites pass (fresh clone,
+      re-measured); stable ids across consecutive ordinary pushes (cutover record +
+      PR #4 + the link-hygiene push).
