@@ -10,7 +10,7 @@
 
 **Stack**: PHP 8.2+ (minimum), Apache (dev host), flat-file storage (Markdown + YAML), vanilla JS frontend.
 
-**Deployment target — two rules, and they are not the same rule.** (Split 2026-11-28; the paragraph used to say "must work with a **default nginx configuration**", which contradicted `nginx.conf`'s own header — `REQUIRED on nginx!` — and invited a deploy that serves the content directory as plain text. Security audit finding 11, `.agents/audits/2026-11-28-security-audit-full-tree.md`.)
+**Deployment target — two rules, and they are not the same rule.** (Split 2026-11-28; the paragraph used to say "must work with a **default nginx configuration**", which contradicted `nginx.conf`'s own header — `REQUIRED on nginx!` — and invited a deploy that serves the content directory as plain text. Security audit finding 11.)
 
 1. **Routing needs no rewrites.** No application path may depend on a rewrite rule. Every URL must map to an actual `.php` file on disk; if a route cannot be served that way, create the direct `.php` file (`/api/search` → `/api/search.php`). The only routing directive the shipped config carries is the front-controller fallback for human-readable frontend URLs (`location / { try_files $uri $uri/ /index.php?$query_string; }`), plus the panel SPA fallback. Hard constraint for production.
 2. **Confidentiality needs the shipped server rules.** A default nginx — or default Apache — install serves `content/` (every page, draft, blueprint and revision, as readable Markdown/YAML), `.env`, `.logs/`, `.backups/`, `.git/` and the dependency inventory. The deny sets live in `nginx.conf` and `.htaccess` and belong to the **product**, not the host: this directory carries its own `.htaccess` because a parent guard is not final (finding C23, closed 2026-10-16 — measured there: `GET /.git/objects/pack/pack-….pack` answered 200 with 75 719 101 B, the project's whole history).
@@ -21,7 +21,7 @@
    bin/check-public-paths.sh "$DEV_URL"   # exit 1 if any protected path answers,
                                           # or if the site does not serve at all
                                           # (a refusal result on a dead host is vacuous)
-   bin/check-worktree-routes.sh           # every worktree route + the generated mirror
+   bin/check-worktree-routes.sh           # every worktree route answers, none leaks its .git
    ```
 
    The second one exists because a single-url probe cannot see the worktree shape: each
@@ -42,7 +42,9 @@
 
 > **Read these at the start of every session. They override any conflicting general instructions.**
 
-Curated rule set (16 files, one per topic) — maintenance and revision history in `.agents/rules/README.md`.
+Curated rule set — one file per topic. This repository carries the rules a
+contributor needs to build the product; maintenance and revision history live in
+`.agents/rules/README.md`.
 
 | Category | File | Purpose |
 | ---------- | ------ | --------- |
@@ -53,17 +55,15 @@ Curated rule set (16 files, one per topic) — maintenance and revision history 
 | **CSS & UI** | `.agents/rules/css.md` | Scoped styles, no frameworks, 4/8-px ladder |
 | **Security** | `.agents/rules/security.md` | Sanitize input, output encoding, CSRF, auth, rate limiting |
 | **Robustness** | `.agents/rules/robustness.md` | Iron Loop at runtime, atomic IO, error handling, caching, efficiency |
-| **Version Control** | `.agents/rules/version-control.md` | Conventional Commits, feature branch → PR → `main` (decision 0004) |
 | **Changelog** | Git history (agent) & `changelog.md` (human) | Agents use git history for the technical record; humans get a summarized list in `changelog.md` |
-| **Release Process** | `.agents/rules/release-process.md` | Version bump, changelog, tag, CI |
 | **Content & i18n** | `.agents/rules/content-and-i18n.md` | Markdown + YAML frontmatter, locale files, translation keys |
 | **Debugging** | `.agents/rules/debugging.md` | Logs first, reproduce, root-cause, verify |
 | **Core, Modules, Extensions** | `.agents/rules/core-separation.md` | The three pillars: what belongs in Core vs. a module vs. an extension (decision 0031) |
 | **Extensions** | `.agents/rules/extensions.md` | Extension API, ZIP upload only — no marketplace, no marketplace machinery (decisions 0006 as changed by 0031) |
-| **Agent Orchestration** | `.agents/rules/agent-orchestration.md` | Task panel, subtasks, model routing, knowledge separation |
-| **lean-ctx** | `.agents/LEAN-CTX.md` + [lean-ctx section](#lean-ctx) below | **Always** prefer `ctx_read`/`ctx_search`/`ctx_shell`/`ctx_tree` over native Read/Grep/Bash/find |
 
-Also read: `SYSTEM.md` (workflow, security, credentials), `.agents/docs/troubleshooting.md` (common errors), and `.agents/LEAN-CTX.md` (lean-ctx tool preferences — see [lean-ctx section](#lean-ctx) below).
+Version control, the release process and agent orchestration follow the
+conventions stated in this document and in `CONTRIBUTING.md`; the internal rule
+files that carry them are not part of the public tree.
 
 ### Session settings (recorded — a later session reads these instead of asking again)
 
@@ -76,7 +76,7 @@ and externally consequential acts) stay in force.
 Decision autonomy: scoped      <!-- scoped | ask-every-time | autonomous — low-risk reversible in-repo choices are made with reasons; unresolved requirements, design authority, destructive and external acts keep their gates -->
 Push authority: standing       <!-- commit of this task's own named paths, task-branch push, PR open — taken without re-asking once the project's canonical check (phpunit) ran; never merge, release, tag, version, publish, force-push, or main -->
 Merge authority: gated         <!-- the maintainer merges (decision 0004); recorded so no session re-derives it from the PR workflow above -->
-Working language: English      <!-- already mandated by SYSTEM.md § Workflow; dialogue follows the language of the user's prompt -->
+Working language: English      <!-- the project's working language; dialogue follows the language of the user's prompt -->
 Output shaping: none           <!-- no ruleset shapes replies; the switch is the host's, not a file in this repository -->
 Question channel: ask tool     <!-- every question to the user goes through the host's question tool, not as the last line of a reply -->
 Session heartbeat: on          <!-- idle keepalive + idle goal while an increment is unfinished; every fire is a real model turn, so clear it at the done/blocked boundary -->
@@ -88,21 +88,13 @@ Recurring workflows are fixed as skills (Decision
 [0011](.agents/decisions/0011-agentic-cms-learning-loop.md): skills are the
 distribution unit of workflows). A skill is read **before** work and
 **iterated during** work; every skill carries a line "Verified against
-<sha>/date" — without that line it is considered potentially stale. One skill is
-deliberately **not** in this checkout: the history leak scan is a user-level
-skill (`~/.config/opencode/skills/`), because the scan surface is the same in
-every repository — only the values, publish files and counts are re-measured per
-project, and those live here.
+<sha>/date" — without that line it is considered potentially stale.
 
 | Skill | Workflow |
 | --- | --- |
-| `.agents/skills/gestalt-workflow/SKILL.md` | Project workflow phases 0–4: discover → define → prepare → implement/verify → review/integrate; task board, verification ladder, PR gate, knowledge routing |
 | `.agents/skills/gestalt-template/SKILL.md` | Template work as CMS structure: page vs. collection vs. globals, blueprint + verified field types, link fields, components, i18n, URL policy, extension branch |
 | `.agents/skills/penpot-to-gestalt/SKILL.md` | Penpot board → code: measured values, calibration, spacing ladder, verification (diff ≥ 97 or geometry proof) |
 | `.agents/skills/gestalt-extension/SKILL.md` | Extension development: zero template code (Decision 0010), hooks, config, tests, semver, packaging |
-| `.agents/skills/cms-gestalt-portability/SKILL.md` | Third-party portability (workflow covers the whole gestalt series, facts measured in cms.gestalt): find absolute/hardcoded values, triage by blast radius through the delivery list, replace via `url()`/`BASE_PATH`/`config()`/env, keep fixtures and deny logic, portability tripwire test |
-| `.agents/skills/cms-gestalt-documentation-hygiene/SKILL.md` | Documentation hygiene: classify every tracked `.md` by lifecycle (living / historical / immutable) and publication tier, check measurable claims against code/tests/rules/decisions, hunt contradictions and duplications, fresh-reader passes (editor/designer/developer/operator), default endpoint is the audit report + prioritised remediation plan — fixes only after approval; writing voice stays with `cms-docs`, process with `gestalt-workflow` |
-| `~/.config/opencode/skills/git-history-leak-scan/SKILL.md` *(user-level, not in this repo)* | History leak scan: search every commit (blobs in all revisions, messages, trailers, ref names, tags) for values that must not reach a public repo, triage by credential *shape* not keyword, route findings into `bin/publish-scan.txt` / `bin/publish-paths.txt`, verify with `bin/publish-github.sh --gate`. The project's own artifacts stay in this checkout: the filter and allowlist files `bin/publish-scan.txt` / `bin/publish-paths.txt`, the pipeline `bin/publish-github.sh`, and Decision [0029](.agents/decisions/0029-public-source-history-is-a-filtered-branch.md) |
 
 
 ---
@@ -117,7 +109,7 @@ project, and those live here.
 | Test framework | PHPUnit 10.5 (`vendor/bin/phpunit`) |
 | Run tests | `php vendor/bin/phpunit` (from project root) |
 | PHP binary | `php` — measure it (`php -v`) before quoting a version in a record; measured 2026-12-10 it is 8.5.13 in the agent container, not 8.2 |
-| Version | `0.1.0` — defined in `core/version.php`; `0.1.0` **is the first public release** and is not published yet (Decision 0023), so `changelog.md` carries its section as `[Unreleased]` until the publish act |
+| Version | `0.1.0` — defined in `core/version.php`; `0.1.0` **is the first public release** and is not published yet, so `changelog.md` carries its section as `[Unreleased]` until the publish act |
 | **Dev URL** | See `.env.example` → `DEV_URL` (set it for your environment; no fixed host) |
 | **Chrome API** | Optional dev-machine service — set `CHROME_API_URL` in your local `.env` if you use the browser snippets below. It is not in `.env.example` |
 | **Credentials** | See `.env.example` file |
@@ -159,24 +151,23 @@ Two rules decide what sits at the root and what may move — neither is folder d
    maps to a real file. `index.php`, `api/`, `panel/`, `core/`, `site/`, `content/` sit
    where the server expects them; moving a path moves a URL. The runtime half is flat by
    constraint, not by drift.
-2. **The allowlist** (`bin/publish-paths.txt`, Decision 0029): what reaches the public
-   install ZIP and the public source repository is named there, path by path. A tracked
-   path named nowhere in that list is **private by default** — the flat checkout never
-   decides what is public. `PublishPathsTest` and `ReleaseArtifactTest` guard the boundary
-   in both directions.
+2. **The release boundary** (Decision 0025): a release ships what git tracks, cut to the
+   delivery areas the build names — never from a development machine's filesystem, which
+   holds that machine's credentials, caches and content. This repository is the single
+   public history; the install ZIP is cut from it.
 
 The top-level entries, by group:
 
 | Group | Entries | Why they sit here |
 | --- | --- | --- |
-| Runtime — the served app | `index.php`, `router.php`, `router-entry.php`, `about.php`, `events.php`, `news.php`, `portfolio.php` (demo routes), `.htaccess`, `nginx.conf`, `style.css`, `core/`, `api/`, `panel/`, `assets/`, `extensions/`, `modules/`, `content/`, `site/`, `uploads/` | URL → file mapping; the docroot is the repo root |
-| Public product docs | `README.md`, `project.md`, `changelog.md`, `CONTRIBUTING.md`, `LICENSE`, `THIRD-PARTY-NOTICES.md`, `docs/` | named `public`/`release` in the allowlist |
-| Public check surface | `tests/`, `ci/` | named `public` — the means to check the software ship with it |
-| Internal docs (private) | `AGENTS.md`, `SYSTEM.md`, `roadmap.md`, `RELEASE_PLAN.md` | session-start reading and release mechanics; named nowhere in the allowlist |
-| Private dev tooling | `bin/`, `design/` | named nowhere: release signing, maintenance scripts; design source and measurement dumps |
-| Tooling (root-pinned by convention) | `composer.json`, `composer.lock`, `package.json`, `package-lock.json`, `jest.config.js`, `phpunit.xml.dist`, `wt-pilot.json`, `penpot-sync.config.json`, `.env.example`, `.gitignore` | the tools read these exact paths from the root |
-| Forge + agent knowledge | `.gitea/` (private CI), `.github/` (workflows public — CI parity with the forge; hooks private), `.agents/` (two zones — the published foundation is named in the allowlist) | the forge and the shared agent store |
-| Gitignored dev state | `.cache/`, `.logs/`, `.backups/`, `.e2e/`, `.penpot-sync/`, `dist/`, `tmp/`, `test-results/`, `node_modules/`, `vendor/`, `.env` | never public goods; `.backups/.htaccess` is the one tracked file there — a second deny layer for the backup directory |
+| Runtime — the served app | `index.php`, `router.php`, `router-entry.php`, `.htaccess`, `nginx.conf`, `style.css`, `core/`, `api/`, `panel/`, `assets/`, `extensions/`, `modules/`, `content/`, `site/`, `uploads/` | URL → file mapping; the docroot is the repo root |
+| Public product docs | `README.md`, `project.md`, `changelog.md`, `CONTRIBUTING.md`, `SECURITY.md`, `LICENSE`, `THIRD-PARTY-NOTICES.md`, `docs/` | the public product and contributor documentation |
+| Agent + project guidance | `AGENTS.md`, `roadmap.md`, `.agents/` (rules, skills, decisions, task boards) | the agent instructions and the public knowledge foundation |
+| Public check surface | `tests/`, `ci/` | the means to check the software ship with it |
+| Operator tooling | `bin/` | backup, release signing, deployment checks, security audit |
+| Tooling (root-pinned by convention) | `composer.json`, `composer.lock`, `package.json`, `package-lock.json`, `jest.config.js`, `phpunit.xml.dist`, `.env.example`, `.gitignore` | the tools read these exact paths from the root |
+| CI | `.github/workflows/` | the CI that runs on the public remote |
+| Gitignored dev state | `.cache/`, `.logs/`, `.backups/`, `.e2e/`, `dist/`, `tmp/`, `test-results/`, `node_modules/`, `vendor/`, `.env` | never public goods; `.backups/.htaccess` is the one tracked file there — a second deny layer for the backup directory |
 
 The tree below maps the inside of the main directories. What an agent may change where is
 the six-surface table under "The surfaces an agent works in (ARCH-06)".
@@ -352,7 +343,7 @@ curl -d '{"script":"const page = await browser.newPage(); ..."}'
 
 Always verify after changes. A page returning 500 or JS console errors means the task is **not done**.
 
-> **Human-viewable stack:** A stack a human should review must be reachable on the machine's LAN address, not loopback only — the person is on the network, not at the agent's keyboard. In the E2E harness this is a variable: `E2E_HOST=<LAN_ADDRESS>` (the default stays `127.0.0.1`; CI and plain `npx playwright test` keep the loopback listener). **The Playwright suite still runs on loopback** — on a non-localhost HTTP origin the panel specs fail on Chrome's COOP console error (`http` + non-localhost origin), not on the app; do not weaken the console-error assertion. Rationale, commands, and measurement: [`.agents/memory/serve-the-verification-stack-on-the-lan-address.md`](.agents/memory/serve-the-verification-stack-on-the-lan-address.md).
+> **Human-viewable stack:** A stack a human should review must be reachable on the machine's LAN address, not loopback only — the person is on the network, not at the agent's keyboard. In the E2E harness this is a variable: `E2E_HOST=<LAN_ADDRESS>` (the default stays `127.0.0.1`; CI and plain `npx playwright test` keep the loopback listener). **The Playwright suite still runs on loopback** — on a non-localhost HTTP origin the panel specs fail on Chrome's COOP console error (`http` + non-localhost origin), not on the app; do not weaken the console-error assertion.
 
 ### HTTP smoke test
 
@@ -412,7 +403,7 @@ require_once "tests/bootstrap.php";
 
 ## Coding Conventions
 
-> **Code comments, docblocks, and developer documentation (READMEs, test names, `.agents/**`) are English** — mandated by `SYSTEM.md` § Workflow. GitHub artifacts are English too: issue titles and bodies, pull-request titles and descriptions, whatever the conversation language. Dialogue with the user follows the language of the user's prompt — never default to German (or any other language) regardless of the conversation's history; answer in the language the current prompt is written in.
+> **Code comments, docblocks, and developer documentation (READMEs, test names, `.agents/**`) are English.** GitHub artifacts are English too: issue titles and bodies, pull-request titles and descriptions, whatever the conversation language. Dialogue with the user follows the language of the user's prompt — never default to German (or any other language) regardless of the conversation's history; answer in the language the current prompt is written in.
 
 ### PHP Core Classes
 
@@ -544,7 +535,7 @@ routes, stated once:
 | `extensions/` | cross-cutting hook behaviour | **Open.** New behaviour lives here; remember the trust boundary above — an installed package is code. |
 | `core/` | mechanics, incl. both package runtimes | **Task work only, never feature placement.** A change is its own `fix/`/`refactor/`/`chore/` PR (Decision 0031: a core change a feature forces is a separate core PR). `CoreBoundaryTest` is the gate. |
 | `api/` | the only executable URL surface (PILLAR-07: transport accepted as-is, domain lives behind the endpoint) | **Task work.** Endpoints keep their URL, auth/CSRF gates and wire shape verbatim unless the task names a change; `ApiGateCoverageTest` refuses a missing gate. |
-| `panel/` | the admin SPA (vanilla JS, no build step) | **Task work.** Functions split behind the injected-`ctx` seam; state belongs in `store.js` (QUALITY-18). **New or changed design decisions need the designer** (gestalt-workflow § Phase 1); Jest + the Playwright suite are the net. |
+| `panel/` | the admin SPA (vanilla JS, no build step) | **Task work.** Functions split behind the injected-`ctx` seam; state belongs in `store.js` (QUALITY-18). **New or changed design decisions need the designer**; Jest + the Playwright suite are the net. |
 | `site/` | templates, components, snippets (frontend) | **Task work** under the `gestalt-template` skill: content through fields/blueprints, design values from the Penpot board (`penpot-to-gestalt`), never invented values. |
 
 The board is what proves the reading: route waves in `panel/js/routes/`, endpoint
@@ -589,7 +580,7 @@ an unrelated feature commit.
 ### Bumping the version
 
 1. Edit `core/version.php`:
-   - `GESTALT_VERSION` → new semver string (e.g. `'0.1.1'`; the first public release is `0.1.0` — Decision 0023)
+   - `GESTALT_VERSION` → new semver string (e.g. `'0.1.1'`; the first public release is `0.1.0`)
    - `GESTALT_VERSION_CODE` → `MAJOR * 10000 + MINOR * 100 + PATCH`
    - `CMS_RELEASE_DATE` → today's date (`YYYY-MM-DD`)
 2. Add release entry to `changelog.md`
@@ -607,8 +598,6 @@ an unrelated feature commit.
 - **Cache stale**: Flush via `POST /api/cache.php`
 
 ## Troubleshooting
-
-Common errors and fixes: [`.agents/docs/troubleshooting.md`](.agents/docs/troubleshooting.md)
 
 - **nginx 404**: Use direct `.php` paths — no rewriting needed; every URL must map to a real file
 - **403/404 on `content/`, `site/`, `.env`, `.git`**: the shipped deny rules working, not a bug. Missing rules = content, credentials and the dependency inventory served as plain text; check with `bin/check-public-paths.sh <base-url>` (§ Deployment target)
@@ -651,7 +640,7 @@ Common errors and fixes: [`.agents/docs/troubleshooting.md`](.agents/docs/troubl
   git push origin chore/repo-cleanup
   ```
 
-  - **Every PR traces back to an issue** (Decision [0049](.agents/decisions/0049-every-pull-request-traces-back-to-a-forge-issue.md)): the issue is opened before the PR, in English, and carries the problem, scope and acceptance criteria; the board row stays the internal record, the issue is the forge-side artifact.
+  - **Every PR traces back to an issue** (Decision [0049](.agents/decisions/0049-every-pull-request-traces-back-to-a-forge-issue.md)): the issue is opened before the PR, in English, and carries the problem, scope and acceptance criteria; the board row stays the internal record, the issue is the public record.
   - Stage specific files by name — avoid `git add -A` to prevent accidentally staging `.env` or unrelated files.
   - After the PR is merged: `git checkout main && git pull`, then delete the merged feature branch locally and on the remote.
 
@@ -674,7 +663,7 @@ pi-extension (herdr); the table is the part the tool cannot state.
 | --- | ----------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | 1   | Start       | `/wt <board-id> [type]` (ids below) or `/wt <type>/<topic>` / `worktree_pilot {branch}` (types `feat\|fix\|refactor\|chore\|docs`) | worktree at `<worktreeRoot>/cms.gestalt/<branch-slug>`, branched from an up-to-date `main`; **never** a branch cut in this checkout |
 | 2   | Boot        | `ln -s <main-checkout>/vendor . && ln -s <main-checkout>/node_modules .`                          | both are gitignored, so a fresh worktree has neither and **no test command runs** (measured 2026-10-21)                  |
-| 3   | Verify      | the ladder in `.agents/skills/gestalt-workflow/SKILL.md` § Phase 3, on the **worktree's** route    | never `$DEV_URL` — that serves the main checkout, a different tree                                                      |
+| 3   | Verify      | the verification ladder (PHPUnit, Jest, HTTP smoke + console-error check), on the **worktree's** route    | never `$DEV_URL` — that serves the main checkout, a different tree                                                      |
 | 4   | Issue + Push + PR | Open the issue first (Decision [0049](.agents/decisions/0049-every-pull-request-traces-back-to-a-forge-issue.md)), then § Feature-PR workflow above       | CI green on the PR head (`PHPUnit`, `PHPUnit Coverage`, `Jest`, `E2E (panel, Playwright)`)                                                         |
 | 5   | Merge       | the maintainer (decision 0004)                                                                    | an agent opens the PR and stops there — it does not merge its own work                                                  |
 | 6   | Clean       | `herdr worktree remove --workspace <id>` then `herdr workspace close <id>`                         | only after the merge is confirmed and the task session handed back; the herdr tab closes last                           |
@@ -690,7 +679,7 @@ pi-extension (herdr); the table is the part the tool cannot state.
   `content/` (only the 10 tracked default files are there), `uploads/`, `.cache/`.
   Panel/API verification that needs the host's users or content symlinks those paths
   in from the main checkout — read-mostly: a write then lands in the host's copy, so
-  anything that writes stays in `tests/tmp/` (decisions 0014/0016).
+  anything that writes stays in `tests/tmp/` (decision 0014).
 - **`/wt <task-id>` resolves this board — and one id must be qualified.** `wt-pilot`
   reads a **directory** board since 2026-11-26 (an index `README.md` at the top level and
   in each subdirectory), so `tasks` points at `.agents/tasks`. Measured against this board
@@ -702,22 +691,10 @@ pi-extension (herdr); the table is the part the tool cannot state.
   read as task ids — that is deliberate, a date or a version in prose must not look like a
   task — so that board is started by branch name unless its rows get lettered ids.
   The other recorded gap, the extension's hard-coded runtime-config list naming the
-  *site* repository's paths, is **still open**; see `.agents/notes/wt-pilot-flow-config-gaps.md`,
-  and step 2 above is the workaround it leaves behind.
+  *site* repository's paths, is **still open**; step 2 above is the workaround it
+  leaves behind.
 
 ---
-
-## Agent Memory
-
-All agents share a common memory store in **`.agents/memory/`** (committed to git, relative to the repo root). Each memory is a self-contained file with YAML frontmatter (`name`, `description`, `type`, `date` — see the existing file for the shape) leading with the fact, then **Why:** and **How to apply:**. **No central index** — list the directory to see what exists.
-
-| Environment | Memory path |
-| ------------- | -------------- |
-| Host (VSCodium / KiloCode / Claude Code) | `<HOST_ROOT>/.agents/memory/` |
-| Container | `<CONTAINER_ROOT>/.agents/memory/` |
-| Container (daniel) | `<CONTAINER_ROOT>/.agents/memory/` |
-
-**Save a memory** for a constraint, gotcha, or pattern worth remembering across sessions — when it is not already in AGENTS.md / SYSTEM.md, not derivable from code or git history, and not temporary task state (use a todo list for that).
 
 ## Design Decisions
 
@@ -726,16 +703,7 @@ Durable decisions (architecture, workflow, formats, tooling) are recorded as num
 - Naming: `NNNN-short-kebab-slug.md`, numbers strictly increasing and never reused
 - Status: `accepted` or `superseded by NNNN` — records are **never edited in place**; a change is a new record
 - Record a decision when a choice should not be re-litigated later — including user decisions and mandates
-- **Not** for: temporary task state, facts derivable from code, one-off findings (→ `.agents/memory/` or `.agents/notes/`)
-
-<!-- lean-ctx -->
-## lean-ctx
-
-Prefer lean-ctx MCP tools over native equivalents for token savings:
-`ctx_read` > Read/cat, `ctx_search` > Grep/rg, `ctx_shell` > bash, `ctx_tree` > ls/find.
-Native Edit/Write/Glob stay as-is; use `ctx_edit` only when Edit needs an unavailable Read.
-Full rules: .agents/LEAN-CTX.md (open on demand — do not auto-load).
-<!-- /lean-ctx -->
+- **Not** for: temporary task state, facts derivable from code, one-off findings (those belong in working notes, not in a decision record)
 
 <!-- taskflow -->
 ## taskflow
