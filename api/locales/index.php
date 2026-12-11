@@ -20,13 +20,14 @@ use gestalt\Sanitizer;
  * the URL, the gates, the site-config lock, the request reading and the wire
  * shape: every result it encodes is the one LocaleConfig answered before the
  * move, message and status included.
+ *
+ * Emission: Decision 0052's single path (jsonApi* helpers) — status, headers
+ * and encoding in one call; the manual cache headers are gone (the session
+ * limiter and the helpers cover every path, gate refusals included).
  */
 
 // Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
-
-header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
-header('Pragma: no-cache');
 
 // Require authentication
 Auth::requirePermission('page.view');
@@ -47,9 +48,7 @@ try {
             if ($result['success']) {
                 $_SESSION['locale'] = $locale;
             }
-            http_response_code($result['status'] ?? 200);
-            echo json_encode($result);
-            exit;
+            jsonApiResponse($result, $result['status'] ?? 200);
         }
 
         // All other actions modify site config — require admin permission
@@ -100,8 +99,8 @@ try {
                     break;
 
                 default:
-                    // status 400 lives in the result: the http_response_code()
-                    // call below is the only one that decides the response.
+                    // status 400 lives in the result: the emission below takes
+                    // the status from the result — it is the only decider.
                     $result = [
                         'success' => false,
                         'message' => 'Invalid action. Must be: add, remove, set-default, set-fallback, update-all, set.',
@@ -114,21 +113,17 @@ try {
 
         if ($result === null) {
             // withSiteConfigLock ran no mutator — the config file is gone.
-            http_response_code(500);
-            echo json_encode([
+            jsonApiResponse([
                 'success' => false,
                 'message' => 'Failed to save locale configuration.'
-            ]);
-            exit;
+            ], 500);
         }
 
         if ($result['success'] && $written === false) {
-            http_response_code(500);
-            echo json_encode([
+            jsonApiResponse([
                 'success' => false,
                 'message' => 'Failed to save locale configuration.'
-            ]);
-            exit;
+            ], 500);
         }
 
         if ($result['success']) {
@@ -144,9 +139,7 @@ try {
             \gestalt\Locale::init($config['locale'] ?? []);
         }
 
-        http_response_code($result['status'] ?? 200);
-        echo json_encode($result);
-        exit;
+        jsonApiResponse($result, $result['status'] ?? 200);
     }
 
     // GET - return locale configuration
@@ -174,20 +167,16 @@ try {
         ];
     }
 
-    echo json_encode([
-        'success' => true,
-        'data' => [
-            'locales' => $locales,
-            'default_locale' => $defaultLocale,
-            'locale' => $detectedLocale,
-        ]
+    jsonApiSuccess([
+        'locales' => $locales,
+        'default_locale' => $defaultLocale,
+        'locale' => $detectedLocale,
     ]);
 
 } catch (\Throwable $e) {
-    http_response_code(500);
-    echo json_encode([
+    jsonApiResponse([
         'success' => false,
         'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
         'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null
-    ]);
+    ], 500);
 }

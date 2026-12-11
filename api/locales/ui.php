@@ -6,7 +6,6 @@ use gestalt\Auth;
 use gestalt\Locale;
 use gestalt\Log;
 use gestalt\Request;
-use gestalt\Response;
 use gestalt\Translator;
 
 /**
@@ -22,6 +21,10 @@ use gestalt\Translator;
  * validation against the configuration, the locale list, the cache-busting
  * version and the nesting i18n.js expects.
  *
+ * Emission: Decision 0052's single path (jsonApi* helpers) — status, headers
+ * and encoding in one call; the manual cache headers are gone (the session
+ * limiter and the helpers cover every path, gate refusals included).
+ *
  * Imported explicitly rather than relying on the api/bootstrap.php alias:
  * ext-intl occupies the global name `Locale`, which would have sent
  * Locale::detect() to the internal class.
@@ -29,9 +32,6 @@ use gestalt\Translator;
 
 // Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
-
-header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
-header('Pragma: no-cache');
 
 // Require authentication
 Auth::requirePermission('page.view');
@@ -88,25 +88,22 @@ try {
         $nestedTranslations[$fallbackLocale] = $fallbackFullTranslations;
     }
 
-    Response::json([
-        'success' => true,
-        'data' => [
-            'locale' => $locale,
-            'translations' => $nestedTranslations,
-            'locales' => $locales,
-            'default_locale' => $defaultLocale,
-            'fallback_locale' => $fallbackLocale,
-            'using_fallback_for' => $loaded['from_fallback'],
-            'version' => $version,
-        ],
-    ])->send();
+    jsonApiSuccess([
+        'locale' => $locale,
+        'translations' => $nestedTranslations,
+        'locales' => $locales,
+        'default_locale' => $defaultLocale,
+        'fallback_locale' => $fallbackLocale,
+        'using_fallback_for' => $loaded['from_fallback'],
+        'version' => $version,
+    ]);
 
 } catch (Exception $e) {
     // Log error internally, return generic message externally
     Log::error('UI Translations API Error: ' . $e->getMessage());
 
-    Response::json([
+    jsonApiResponse([
         'success' => false,
         'error' => 'Failed to load translations.',
-    ], 500)->send();
+    ], 500);
 }
