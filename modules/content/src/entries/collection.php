@@ -173,6 +173,8 @@ class Collection implements ProviderCollection
     /**
      * Get the collection directory path.
      *
+     * Serialisation detail of the file driver (Decision 0055), not identity.
+     *
      * @return string Absolute directory path.
      */
     public function directory(): string { return $this->directory; }

@@ -97,8 +97,12 @@ modules/content/src/entries/blueprint.php 940
 # 627 lines is debt, not a blessing. The cut is recorded in QUALITY-08's seam table
 # (page discovery: numbered-prefix scandir, TTL cache, slug resolution) — split it
 # and delete this line in the change that pays it off.
-modules/content/src/pages/page.php 708
-modules/content/src/entries/collection.php 943
+# 2026-12-11 +4 lines: Decision 0055 — the directory() docblock marks the path
+# as a serialisation detail, not identity. Documentation growth only.
+modules/content/src/pages/page.php 712
+# 2026-12-11 +2 lines: Decision 0055 — the directory() docblock marks the path
+# as a serialisation detail, not identity. Documentation growth only.
+modules/content/src/entries/collection.php 945
 # 2026-12-09 -23 lines: QUALITY-25 — the entry file's own field encoder and the
 # inline loop in renderFields() are now the shared renderBlockFields() in
 # core/helpers.php. Still over the ceiling: entry.php stays a QUALITY-08 candidate.
@@ -121,7 +125,9 @@ modules/content/src/entries/collection.php 943
 # 2026-12-11 -1 line: FORMAT-04 — the merge-read call sites (fieldsOnDisk, the
 # completion weight scan) read through ContentReader::read(); the parseContentFile
 # comment loses one line with the fallback sentence.
-modules/content/src/entries/entry.php 1064
+# 2026-12-11 +7 lines: Decision 0055 — getFilePath()/directory() docblocks mark
+# the path as a serialisation detail, not identity. Documentation growth only.
+modules/content/src/entries/entry.php 1071
 modules/content/src/entries/search.php 607
 panel/css/admin.css 10473
 # 2026-12-09 +31 lines: QUALITY-23's expected-401 policy is one flag, one method and one

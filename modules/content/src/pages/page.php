@@ -303,6 +303,10 @@ class Page implements ProviderPage
         return $this->slug;
     }
 
+    /**
+     * Serialisation detail of the file driver (Decision 0055) — a page's
+     * identity is its slug/locale, never this directory.
+     */
     public function directory(): string
     {
         return $this->directory;

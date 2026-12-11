@@ -1,0 +1,89 @@
+# Storage-coupling baseline — the ratchet for Decision 0055:
+# "a future database driver attaches inside modules/content; nothing outside
+# the module may build on filesystem details (paths, directory listings,
+# mtime) as content identity."
+#
+# One line per measured coupling site:  <path> <marker> <matching lines>
+# Markers (matching lines counted, comment-only lines skipped):
+#   scandir       a directory listing answering "what content exists"
+#   glob          the same, counted inside modules/content/src only
+#   content-const a CONTENT_* constant spelled at this site
+#   path-accessor ->directory() / ->getFilePath() called here
+#
+# Measured on main @ 4d5ccfb7 (2026-12-11) by tests/core/StorageBoundaryTest,
+# which scans api/, site/, extensions/, cli/ and modules/. The two files that
+# DEFINE the constants (api/bootstrap.php, cli/bootstrap.php) are exempt in
+# the test, with reasons. core/ is not scanned: its directory walks serve
+# module/extension discovery, and CoreBoundaryTest already refuses it
+# content names.
+#
+# Enforced in both directions:
+#   - a site measured above its listed count (or not listed) fails;
+#   - a listed count that no longer matches the measurement fails too —
+#     the baseline only shrinks, and a shrink lands in the same change that
+#     removes the site (opportunistic extraction, Decision 0055 §3).
+# Listing an entry is not approval of the coupling. New features route
+# through the content module and add no line here; an exception carries its
+# reason in the comment above its group.
+
+# --- Outside the content module: endpoints and commands reaching paths ---
+# api/collections/duplicate.php copies a collection directory on disk —
+# there is no module-level "duplicate collection" operation to route through.
+api/collections/duplicate.php content-const 2
+# api/collections/index.php reads the collection directory for its payload.
+api/collections/index.php path-accessor 1
+# api/pages/create.php derives the new page's directory name and path itself.
+api/pages/create.php content-const 1
+api/pages/create.php path-accessor 1
+# api/pages/delete.php builds a translation file path from the page directory.
+api/pages/delete.php path-accessor 1
+# api/trash/show.php reads the trash store through its derived constant.
+api/trash/show.php content-const 1
+# cli/commands/content-migrate-command.php defaults --dir to the content tree.
+cli/commands/content-migrate-command.php content-const 1
+# cli/commands/make-collection-command.php prints the created directory.
+cli/commands/make-collection-command.php path-accessor 1
+
+# --- Inside the store's home: the file implementation itself ---
+# Activity feed: five tree walks (revisions, trash, pages, collections, trash again).
+modules/content/src/content/activity-feed.php content-const 6
+modules/content/src/content/activity-feed.php scandir 11
+# Component list: globs SITE (template/component) directories — a template
+# listing, not a content-store listing; frozen so it cannot quietly grow.
+modules/content/src/content/component-list.php glob 2
+# Legacy Content class: one directory walk for locale variants.
+modules/content/src/content/content.php scandir 1
+# Blueprint/config writers build their files from the collection directory.
+modules/content/src/entries/blueprint-fields.php path-accessor 3
+modules/content/src/entries/collection-config.php path-accessor 3
+# Collection: config files via CONTENT_COLLECTIONS_DIR; one directory() call site.
+modules/content/src/entries/collection.php content-const 2
+modules/content/src/entries/collection.php path-accessor 1
+# Entry deletion removes locale variant files out of the entry directory.
+modules/content/src/entries/entry-file-remover.php scandir 1
+# EntryFilename: locale-variant scans (availableLocales, completion weights).
+modules/content/src/entries/entry-filename.php scandir 2
+# Entry: template-dir glob for field rendering; getFilePath() is its own spine.
+modules/content/src/entries/entry.php glob 1
+modules/content/src/entries/entry.php path-accessor 5
+# Revisions: per-collection revision directories under CONTENT_REVISIONS_DIR.
+modules/content/src/entries/revision.php content-const 7
+modules/content/src/entries/revision.php scandir 5
+# Trash: trashed-entry store under CONTENT_TRASH_DIR, entry-dir based moves.
+modules/content/src/entries/trashed-entry.php content-const 8
+modules/content/src/entries/trashed-entry.php path-accessor 2
+modules/content/src/entries/trashed-entry.php scandir 4
+# TXT importer lists its source directory (the import door, not the store).
+modules/content/src/imports/txt-importer.php scandir 1
+# Content migrator walks every store tree it rewrites (legacy format cut, 0050).
+modules/content/src/migrations/content-migrator.php glob 5
+modules/content/src/migrations/content-migrator.php scandir 2
+# Page blueprint writer builds its file from the page directory.
+modules/content/src/pages/page-blueprint.php path-accessor 3
+# Page: content-directory listing (order + TTL live here, ARCH-02).
+modules/content/src/pages/page.php content-const 2
+modules/content/src/pages/page.php path-accessor 2
+modules/content/src/pages/page.php scandir 3
+# Site/PageList: walks page directories to build the page tree.
+modules/content/src/pages/site.php content-const 1
+modules/content/src/pages/site.php path-accessor 4
