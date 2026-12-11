@@ -66,8 +66,12 @@ squashing history into one import commit (0048 rejected it).
       `AGENTS.md` → scrubbed public version at cutover (private original to the ops
       repo; session-settings/internal-infra sections removed) ⚠️;
       `.agents/` foundation subset already public (named rules, skills, decisions
-      list) → stays public under the replace rules; task boards → stay public from
-      cutover (scrubbed; they are the working roadmap contributors see) ⚠️;
+      list) → stays public under the replace rules; task boards → **public (owner
+      decision 2026-12-11)** — `bin/publish-paths.txt` gains `public .agents/tasks`
+      and `PublishPathsTest` moves with it (private-area pin removed; the English
+      tripwire is scoped to the foundation — boards are working records with quoted
+      German decisions, measured 843 hits on inclusion, so the mandate binds the
+      guidance set, not the records);
       notes/memory/audits private zone → ops repo, drops from history;
       `bin/` → publish machinery (`publish-github.sh`, `publish-scan.txt`,
       `publish-paths.txt`, detach/check-published helpers) deleted at cutover
