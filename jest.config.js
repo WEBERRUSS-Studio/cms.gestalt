@@ -19,10 +19,11 @@ module.exports = {
 		"panel/js/i18n.js",
 		"panel/js/theme.js",
 	],
-	// Aspirational gate (v1.2 target). Measured baseline 2026-09-15: 23.86 %
-	// statements / 22 % branches / 31.35 % functions / 23.68 % lines — a
-	// `--coverage` run therefore fails on thresholds while all tests pass.
-	// CI runs Jest without --coverage (see tests/README.md).
+	// Enforced in CI (`npx jest --ci --coverage`, .gitea/workflows/ci.yml) since
+	// v1.2 TASK-07 closed 2026-12-11. Measured that day: 87.33 % statements /
+	// 72.90 % branches / 92.63 % functions / 87.85 % lines. The floor sits
+	// under the branch number with room; it may be raised to a measured
+	// value, never lowered below one.
 	coverageThreshold: {
 		global: {
 			branches: 70,
