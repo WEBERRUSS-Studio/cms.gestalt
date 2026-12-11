@@ -1,0 +1,82 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use gestalt\CLI\BackupCommand;
+use gestalt\CLI\ClearCacheCommand;
+use gestalt\CLI\Commands;
+use gestalt\CLI\Console;
+use gestalt\CLI\CreateAdminCommand;
+use gestalt\CLI\MakeCollectionCommand;
+use gestalt\CLI\MakeEntryCommand;
+use gestalt\CLI\MakeExtensionCommand;
+use gestalt\CLI\RestoreCommand;
+
+/**
+ * gestalt - command line entry point
+ *
+ * The CLI boots the core only (row risk table: "CLI needs panel
+ * dependencies" — no session, no CSRF, no Request here; domain work rides
+ * the same module classes the endpoints ride). Every constant mirrors
+ * index.php so a command sees the same installation the web does.
+ *
+ * The file is two refusal layers away from the web: the server configs deny
+ * cli/ at the URL layer (pinned by HtaccessSyntaxTest, probed by
+ * bin/check-public-paths.sh), and a non-CLI SAPI leaves immediately — a
+ * misconfigured host must not turn this file into an endpoint.
+ */
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
+if (!defined('BASE_PATH')) {
+    define('BASE_PATH', dirname(__DIR__));
+}
+if (!defined('CONTENT_DIR')) {
+    define('CONTENT_DIR', BASE_PATH . '/content');
+}
+if (!defined('SITE_DIR')) {
+    define('SITE_DIR', BASE_PATH . '/site');
+}
+if (!defined('SITE_CONFIG_FILE')) {
+    define('SITE_CONFIG_FILE', SITE_DIR . '/config.php');
+}
+if (!defined('UPLOADS_DIR')) {
+    define('UPLOADS_DIR', BASE_PATH . '/uploads');
+}
+if (!defined('MEDIA_DIR')) {
+    define('MEDIA_DIR', BASE_PATH . '/media');
+}
+if (!defined('CONTENT_COLLECTIONS_DIR')) {
+    define('CONTENT_COLLECTIONS_DIR', CONTENT_DIR . '/collections');
+}
+if (!defined('CONTENT_TRASH_DIR')) {
+    define('CONTENT_TRASH_DIR', CONTENT_DIR . '/trash');
+}
+if (!defined('CONTENT_REVISIONS_DIR')) {
+    define('CONTENT_REVISIONS_DIR', CONTENT_DIR . '/revisions');
+}
+if (!defined('SITE_TEMPLATES_DIR')) {
+    define('SITE_TEMPLATES_DIR', SITE_DIR . '/templates');
+}
+if (!defined('SITE_COMPONENTS_DIR')) {
+    define('SITE_COMPONENTS_DIR', SITE_DIR . '/components');
+}
+
+require_once BASE_PATH . '/core/autoloader.php';
+require_once BASE_PATH . '/core/version.php';
+require_once BASE_PATH . '/core/helpers.php';
+
+$commands = new Commands();
+$commands->register(new ClearCacheCommand());
+$commands->register(new CreateAdminCommand());
+$commands->register(new MakeCollectionCommand());
+$commands->register(new MakeEntryCommand());
+$commands->register(new MakeExtensionCommand());
+$commands->register(new BackupCommand());
+$commands->register(new RestoreCommand());
+
+exit((new Console($commands))->run());

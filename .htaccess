@@ -130,6 +130,11 @@ RewriteRule (^|/)\. - [F,L]
 RewriteRule ^vendor/ - [F,L]
 RewriteRule ^node_modules/ - [F,L]
 RewriteRule ^tests/ - [F,L]
+# The CLI entry point: a tool run from the shell, never a URL surface. The
+# file refuses a non-CLI SAPI itself, but a hidden file being refused at the
+# URL layer must not depend on that one line — both shipped configs deny it,
+# pinned by tests/core/HtaccessSyntaxTest.php and probed below.
+RewriteRule ^cli/ - [F,L]
 
 # Extension per-install state — a product deny, not a host one. Measured
 # 2026-12-11 on the live stack with every rule above in place:
