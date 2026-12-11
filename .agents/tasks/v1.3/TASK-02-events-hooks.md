@@ -1,6 +1,6 @@
 # TASK-02: Events/Hooks Formalisierung
 
-> **Priorität:** 🔴 Kritisch | **Status:** 🟡 In Progress | **Erstellt:** 2026-07-10
+> **Priorität:** 🔴 Kritisch | **Status:** ✅ Completed (2026-12-11 — Re-Check, Verifikation unten) | **Erstellt:** 2026-07-10
 > **Abhängigkeiten:** Keine | **Vorgänger:** Keine
 > **Geschätzt:** 4 Tage | **Impact:** Foundation — Plugins können in Core-Events eingreifen
 
@@ -334,11 +334,11 @@ class Plugin
 
 ## Definition of Done
 
-- [ ] HookManager implementiert
-- [ ] HookNames-Konstanten definiert
-- [ ] Hooks in Core-Operationen eingefügt
-- [ ] Plugin-Integration funktioniert
-- [ ] Tests vorhanden
+- [x] Hook-Mechanismus implementiert — real als `gestalt\Events` (Abweichung unten)
+- [x] HookNames-Konstanten definiert (36, Registry-Gate grün)
+- [x] Hooks in Core-Operationen eingefügt (alle 36 Namen gefeuert/abgehört)
+- [x] Plugin-Integration funktioniert (Manifest-`hooks`, img-alt als echter Benutzer)
+- [x] Tests vorhanden
 
 ---
 
@@ -356,3 +356,51 @@ class Plugin
 **Urteil: PARTIAL.** `core/events/events.php` (on/dispatch/**before/after/filter/filterApply**, Priority, try/catch pro Listener); `core/events/hook-names.php` (24 Konstanten + all()); `event()`-Helper; Plugin-Hooks; Tests: EventsTest/HookNamesTest/PluginHooksTest.
 
 **Offen:** HookNames werden im Core **nicht** gefeuert (Entry/Page-Lifezyklen nutzen andere String-Namen); keine before_-Events bei save/delete; `filterApply()` nirgends auf den Datenfluss angewendet.
+
+---
+
+## Verifikation (2026-12-11, re-check — die Zeile schließt)
+
+**Urteil: DONE.** Die PARTIAL-Verifikation von 2026-09-10 nannte drei
+offene Punkte; **alle drei sind gemessen nicht mehr wahr**, und die
+Events-Welle seither (Decision 0037, QUALITY-32, PILLAR-Wellen) hat sie
+geschlossen — gemessen, nicht gelesen:
+
+- **»HookNames werden im Core nicht gefeuert«** — heute falsch. Scan über
+  alles Erst-Party-PHP (ohne `tests/`): **36 deklarierte Namen, 0 unbenutzt.**
+  Die Endpunkte feuern über Konstanten (`api/entries/create.php:247`
+  `Events::dispatch(HookNames::ENTRY_CREATED, …)`), die Domäne feuert die
+  Revisions-/Trash-/Page-Namen (`revision.php:262`, `trashed-entry.php:332`),
+  die Dateiabteilung feuert `file.beforeDelete`/`file.afterUpload` über beide
+  Wege (`core/files/file-service.php:130,515`, `core/files/file.php:199`).
+  QUALITY-32 hat das festgemacht: `HookNameRegistryTest` Regel 1 verbietet
+  Hook-Aufrufe mit String-Literal (Baseline 26 → **0**, die Datei existiert
+  nicht mehr), Regel 2 ratchet die Ungefeuerten-Liste (`hook-names-unfired.txt`)
+  — auch die ist auf **0** geleert und die Datei gelöscht. Ein Name, den
+  nichts feuert, ist heute eine rote Testsuite.
+- **»keine before_-Events bei save/delete«** — `file.beforeDelete` existiert
+  und wird vor dem Löschen gefeuert. Ein **cancelable** veto-hook bei
+  `entry.save` gibt es weiterhin nicht; die AC-Skizze (2.1, Hook-Typen
+  action/filter/priority) verlangt kein Veto, und die intervenierende Form,
+  die das Produkt liefert, ist der Filter (`content.markdown`, `page.html`)
+  — verzeichnet als Rest, nicht als Requirement-Lücke.
+- **»`filterApply()` nirgends auf den Datenfluss angewendet«** — der
+  Filter-Mechanismus ist angewendet, nur unter dem anderen Namen:
+  `ExtensionManager::filterEvent()` → `Events::filterChain()` (Kette statt
+  first-non-null, damit mehrere Extensions denselben Wert umbauen dürfen),
+  real auf dem Datenfluss in `Str::markdown()` (`core/utils/str.php:124`)
+  und der `page.html`-Response. `img-alt` ist der lebende Beweis: manifest
+  `hooks: {"content.markdown": "hooks/content-markdown.php"}` →
+  `registerExtensionHooks()` beim Aktivieren + lazyer Pfad bei Dispatch.
+  **Verzeichnet, nicht gefixt:** `Events::before()`, `Events::after()` und
+  `Events::filterApply()` sind erst-party nirgends aufrufen — tote
+  helfer-öffentliche-API neben dem genutzten `dispatch`/`filterChain`.
+  Entfernen ist ein Core-API-Akt für sich; die Zeile verlangt ihn nicht.
+- **DoD, ehrlich gelesen:** »HookManager« existiert als `gestalt\Events`
+  (on/dispatch/before/after/filter/filterChain, Priority, try/catch pro
+  Listener) — der Skizzen-Name ist eine Abweichung, die Mechanik ist da.
+  Tests: `EventsTest`, `HookNamesTest`, `HookNameRegistryTest` (beide Regeln),
+  `ExtensionHooksTest`, `ExtensionHookLoadOnceTest`,
+  `ExtensionLifecycleHookTest`, `ModuleHookDeclarationTest`.
+- Diese Zeile ist eine Re-Check-Inversion (Doku nur) — wie beim v1.2-Pass
+  (#182) wird geflippt, was der Stand gemessen hergibt, ohne Code zu ändern.
