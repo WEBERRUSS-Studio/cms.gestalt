@@ -524,6 +524,16 @@ class Extension
     }
 
     /**
+     * Get the field groups declared in the manifest (v1.3 TASK-05).
+     *
+     * @return array<string, string> Associative array of group slug => package-relative .yml path.
+     */
+    public function fieldGroups(): array
+    {
+        return $this->manifest['field_groups'] ?? [];
+    }
+
+    /**
      * Register a hook listener for this extension.
      *
      * @param string $event The event name.
