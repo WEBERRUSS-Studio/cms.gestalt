@@ -1,0 +1,10 @@
+{
+    "name": "Demo Theme",
+    "slug": "demo-theme",
+    "version": "1.0.0",
+    "license": "MIT",
+    "description": "Reference theme: overrides one template and serves its own stylesheet, through the manifest templates directory. Inert when deactivated — the theme is just an extension.",
+    "author": "WEBERRUSS Studio",
+    "gestalt_min_version": "0.1.0",
+    "templates": "templates"
+}
