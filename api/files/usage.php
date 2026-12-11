@@ -22,13 +22,11 @@ Auth::requirePermission('file.view');
 
 $file = basename((string) ($_GET['file'] ?? ''));
 if ($file === '' || !preg_match('/^[a-zA-Z0-9._-]+$/', $file)) {
-    http_response_code(400);
-    echo json_encode(['success' => false, 'message' => 'Invalid file name.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Invalid file name.'], 400);
 }
 
 $index = FileUsage::index();
-echo json_encode([
+jsonApiResponse([
     'success' => true,
     'file' => $file,
     'usages' => $index[$file] ?? [],

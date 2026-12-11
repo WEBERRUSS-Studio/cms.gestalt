@@ -19,7 +19,6 @@ declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Csrf;
 use gestalt\FileService;
-use gestalt\JsonResponse;
 use gestalt\RateLimiter;
 use gestalt\Request;
 
@@ -32,8 +31,7 @@ Auth::requirePermission('file.create');
 
 $request = Request::create();
 if ($request->method() !== 'POST') {
-    JsonResponse::methodNotAllowed();
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 // Validate CSRF token
@@ -50,19 +48,11 @@ Csrf::require();
 // limit. The tripwire reads this file for the first call-shaped mention of the
 // delegation, so prose here names it without the call parentheses.
 if (!RateLimiter::attempt('file-upload', 20, 60)) {
-    http_response_code(429);
-    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Too many requests.'], 429);
 }
 
 if (!isset($_FILES['file']) || $_FILES['file']['error'] !== UPLOAD_ERR_OK) {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'No file uploaded or upload error.',
-        'errors' => ['file' => $_FILES['file']['error'] ?? 'file upload failed.']
-    ]);
-    exit;
+    jsonApiError('No file uploaded or upload error.', 400, ['file' => $_FILES['file']['error'] ?? 'file upload failed.']);
 }
 
 $file = $_FILES['file'];
@@ -73,5 +63,4 @@ $config = (include site_config_file())['upload'] ?? [];
 $subdir = basename($request->get('subdir', $request->post('subdir', '')));
 
 $result = FileService::store(UPLOADS_DIR, $file, $subdir, $config);
-http_response_code($result['status']);
-echo json_encode($result['body']);
+jsonApiResponse($result['body'], $result['status']);

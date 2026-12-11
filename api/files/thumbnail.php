@@ -24,12 +24,7 @@ $request = Request::create();
 $filename = $request->get('filename', '');
 
 if (empty($filename)) {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'filename parameter is required.'
-    ]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'filename parameter is required.'], 400);
 }
 
 try {
@@ -52,21 +47,11 @@ try {
 
     // Check if file exists and is an image
     if (!$file->exists()) {
-        http_response_code(404);
-        echo json_encode([
-            'success' => false,
-            'message' => 'file not found.'
-        ]);
-        exit;
+        jsonApiResponse(['success' => false, 'message' => 'file not found.'], 404);
     }
 
     if (!$file->isImage()) {
-        http_response_code(400);
-        echo json_encode([
-            'success' => false,
-            'message' => 'file is not an image.'
-        ]);
-        exit;
+        jsonApiResponse(['success' => false, 'message' => 'file is not an image.'], 400);
     }
 
     // Skip thumbnail for svg (vector format)
@@ -94,10 +79,9 @@ try {
         readfile($file->path());
     }
 } catch (\Exception $e) {
-    http_response_code(500);
-    echo json_encode([
+    jsonApiResponse([
         'success' => false,
         'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'an internal error occurred.',
         'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null
-    ]);
+    ], 500);
 }
