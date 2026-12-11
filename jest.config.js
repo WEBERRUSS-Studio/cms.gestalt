@@ -15,6 +15,10 @@ module.exports = {
 	collectCoverageFrom: [
 		"panel/js/api.js",
 		"panel/js/store.js",
+		// QUALITY-43: the store's domain slices — the code the store specs
+		// exercise lives here now; keeping it out of the report would hide
+		// it from the thresholds the façade's coverage claims to measure.
+		"panel/js/store/*.js",
 		"panel/js/router.js",
 		"panel/js/i18n.js",
 		"panel/js/theme.js",

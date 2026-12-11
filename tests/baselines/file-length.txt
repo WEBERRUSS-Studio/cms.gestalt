@@ -165,5 +165,7 @@ panel/js/blockEditor.js 1030
 # registration comment (the name IS in app.js's list; app.js registers it at
 # its definition site now that it is off the global namespace).
 panel/js/components/entryEditor.js 968
-panel/js/store.js 1334
+# 2026-12-11: QUALITY-43 — store.js (1 334) split into the eleven domain
+# slices behind the façade; the façade measures 165 and every slice stays
+# under the ceiling, so the debt line leaves the list (19 -> 18 entries).
 style.css 4174

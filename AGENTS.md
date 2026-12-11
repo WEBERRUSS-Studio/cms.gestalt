@@ -221,7 +221,8 @@ the six-surface table under "The surfaces an agent works in (ARCH-06)".
 │   ├── js/
 │   │   ├── app.js          # Main application logic (~9000 lines)
 │   │   ├── api.js          # API client wrapper
-│   │   ├── store.js        # State management + subscriptions
+│   │   ├── store.js        # State management — the façade (QUALITY-43)
+│   │   ├── store/          # Domain slices the façade assembles (QUALITY-43)
 │   │   ├── router.js       # Hash-based router (#/route pattern)
 │   │   ├── i18n.js         # Panel translations (t() function)
 │   │   ├── icons.js        # Icon helper (lucide)
