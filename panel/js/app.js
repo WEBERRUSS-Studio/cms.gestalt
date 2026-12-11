@@ -9248,6 +9248,34 @@ ${renderPageDeleteTranslationButton(page)}
 		}
 	};
 
+	// v1.3 TASK-11 — create form on #/extensions (window.ExtensionGenerator
+	// renders it). The act posts to the panel door onto the one PHP
+	// generator; the new package lands INERT and the list re-renders it as
+	// an inactive card, so activating stays a separate deliberate act.
+	// On refusal the view stays put — the typed name is not thrown away.
+	const generateExtension = async () => {
+		const form = window.ExtensionGenerator?.readForm(document.getElementById("extension-generator"));
+		if (!form || !form.name) {
+			showToast(i18n.t("extension.generate_name_required"), "error");
+			return;
+		}
+		showLoading();
+		try {
+			const res = await api.post(api.path("/api/extensions/generate.php"), form);
+			if (res.success) {
+				showToast(i18n.t("extension.generated_ok", { name: form.name }), "success");
+				router.navigate("#/extensions");
+			} else {
+				showToast(res.message || i18n.t("extension.generate_failed"), "error");
+			}
+		} catch (err) {
+			showToast(i18n.t("error.occurred_detail", { error: err.message }), "error");
+		} finally {
+			hideLoading();
+		}
+	};
+	registerAction("generateExtension", generateExtension);
+
 	// =====================
 	// Update Action Functions (global)
 	// =====================

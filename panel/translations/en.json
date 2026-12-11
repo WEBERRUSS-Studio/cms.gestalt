@@ -710,5 +710,14 @@
     "block.move_up_block": "Move up",
     "block.move_down_block": "Move down",
     "confirm.blocks_overwrite_content": "The blocks replace the text in the “Inhalt (Markdown)” field on save. The Markdown field currently holds text that is not in the blocks. Overwrite it?",
-    "field.markdown_help": "Markdown is supported: headings, bold, italic, strikethrough, inline code, links, images, unordered and ordered lists, horizontal rules. Not supported: nested lists (shown flat), tables, blockquotes, fenced code blocks. HTML is shown as typed, not rendered."
+    "field.markdown_help": "Markdown is supported: headings, bold, italic, strikethrough, inline code, links, images, unordered and ordered lists, horizontal rules. Not supported: nested lists (shown flat), tables, blockquotes, fenced code blocks. HTML is shown as typed, not rendered.",
+    "extension.generate_btn": "Create extension",
+    "extension.generate_title": "Create a new extension",
+    "extension.generate_name_label": "Slug",
+    "extension.generate_name_help": "kebab-case, e.g. acme-tools — the package is created inert",
+    "extension.generate_title_label": "Display name",
+    "extension.generate_description_label": "Description",
+    "extension.generated_ok": "Extension \"{name}\" created — configure and activate it in the list",
+    "extension.generate_failed": "Failed to create the extension",
+    "extension.generate_name_required": "Enter a slug first"
 }

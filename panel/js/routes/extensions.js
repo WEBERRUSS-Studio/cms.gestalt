@@ -63,6 +63,14 @@ export function register(router, ctx) {
                 <button class="btn btn-sm extension-filter-btn${filter === "all" ? " active" : ""}" data-filter="${filter}" data-action="filterExtensionCards" data-params='{"raw":"${filter}"}'>${escapeHtml(i18n.t(key, { count }))}</button>
             `;
 
+			// v1.3 TASK-11 — the create form. The component ships as
+			// window.ExtensionGenerator (panel/js/components/ auto-load);
+			// the GENERATOR is the PHP class behind both doors, this is the
+			// form only. Without the component the list still renders.
+			const generatorForm = window.ExtensionGenerator
+				? window.ExtensionGenerator.formHtml((key, vars) => i18n.t(key, vars))
+				: "";
+
 			let html = `
                 <div class="page-list-header">
                     <h3>${escapeHtml(i18n.t("extension.count", { count: sorted.length }))}</h3>
@@ -83,6 +91,7 @@ export function register(router, ctx) {
                     ${icon("package", 48)}
                     <p>${escapeHtml(i18n.t("extension.filter_empty"))}</p>
                 </div>
+                ${generatorForm}
             `;
 
 			if (sorted.length === 0) {

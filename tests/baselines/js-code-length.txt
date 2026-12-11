@@ -204,7 +204,7 @@ panel/js/routes/collections.js::register 549
 panel/js/routes/collections.js::renderEntriesTable 42
 panel/js/routes/collections.js::renderTranslationsBadges 37
 panel/js/routes/dashboard.js::register 32
-panel/js/routes/extensions.js::register 168
+panel/js/routes/extensions.js::register 177
 panel/js/routes/files.js::register 269
 panel/js/routes/globals.js::register 75
 panel/js/routes/pages.js::register 165

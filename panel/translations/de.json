@@ -710,5 +710,14 @@
     "block.move_up_block": "Nach oben verschieben",
     "block.move_down_block": "Nach unten verschieben",
     "confirm.blocks_overwrite_content": "Die Blöcke ersetzen beim Speichern den Text im Feld „Inhalt (Markdown)“. Das Markdown-Feld enthält Text, der nicht in den Blöcken steht. Überschreiben?",
-    "field.markdown_help": "Markdown wird unterstützt: Überschriften, fett, kursiv, durchgestrichen, Inline-Code, Links, Bilder, ungeordnete und geordnete Listen, horizontale Linien. Nicht unterstützt: verschachtelte Listen (flach dargestellt), Tabellen, Zitate, Code-Blöcke (nur inline Backticks). HTML wird wie eingegeben angezeigt, nicht gerendert."
+    "field.markdown_help": "Markdown wird unterstützt: Überschriften, fett, kursiv, durchgestrichen, Inline-Code, Links, Bilder, ungeordnete und geordnete Listen, horizontale Linien. Nicht unterstützt: verschachtelte Listen (flach dargestellt), Tabellen, Zitate, Code-Blöcke (nur inline Backticks). HTML wird wie eingegeben angezeigt, nicht gerendert.",
+    "extension.generate_btn": "Extension erstellen",
+    "extension.generate_title": "Neue Extension anlegen",
+    "extension.generate_name_label": "Slug",
+    "extension.generate_name_help": "kebab-case, z. B. acme-tools — die Paketgeruest wird inaktiv angelegt",
+    "extension.generate_title_label": "Anzeigename",
+    "extension.generate_description_label": "Beschreibung",
+    "extension.generated_ok": "Extension \"{name}\" erstellt — konfigurieren und aktivieren Sie sie in der Liste",
+    "extension.generate_failed": "Extension konnte nicht erstellt werden",
+    "extension.generate_name_required": "Zuerst einen Slug eingeben"
 }
