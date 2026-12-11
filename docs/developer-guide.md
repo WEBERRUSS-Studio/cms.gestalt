@@ -120,6 +120,14 @@ matter when writing one:
   hook string in `modules/` and `extensions/` against the Core registry plus that
   package's own declarations, so a misspelled event name is a red test rather than
   an event nobody receives.
+- **A package may declare reusable field groups**: the optional
+  `field_groups` key maps group slugs to package-relative `.yml` files
+  (same shape as `site/fields/` — a `fields:` block). An activated
+  package's groups register with `FieldGroupRegistry`; a deactivated
+  package contributes nothing, and a group the project already has under
+  the same slug in `site/fields/` wins — packages add structure, they do
+  not hijack it. Module manifests (`module.json`) do not carry the key:
+  the content domain declares fields in its collections' blueprints.
 - A shipped extension that writes a file (settings, cache) carries its own
   `.htaccess`, because the deny set belongs to the product, not to the host
   (`HtaccessSyntaxTest` pins what those guard sets must contain).

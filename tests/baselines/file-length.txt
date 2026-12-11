@@ -37,12 +37,17 @@
 # paid the manager down by moving the backup ops and the state-file IO out of it,
 # and the ratchet is what noticed - the number tracks reality, it is not a wish.
 core/extensions/extension-manager.php 977
-core/extensions/extension.php 696
+# 2026-12-11 +10 lines: v1.3 TASK-05 — Extension::fieldGroups(), the
+# manifest-side accessor for the new `field_groups` key.
+core/extensions/extension.php 706
 # 2026-12-09 +22 lines: ARCH-07 let a module manifest declare its own hook names,
 # which means ONE shared validateHooksField() now serves both manifest kinds instead
 # of the extension-only copy - the growth is the deduplication, recorded here so the
 # ratchet keeps refusing any further addition.
-core/extensions/manifest-validator.php 648
+# 2026-12-11 +51 lines: v1.3 TASK-05 — validateFieldGroupsField(), the manifest
+# key the row's AC 5 names. New field, new validator, same gate shape as hooks;
+# recorded, and this file stays a split candidate.
+core/extensions/manifest-validator.php 699
 core/files/file-service.php 689
 # 2026-12-09 +53 lines: QUALITY-25 put the block-format writer here, next to the
 # parseBlockFields() that already unified the read side. The growth is the shared

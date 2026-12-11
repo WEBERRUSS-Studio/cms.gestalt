@@ -49,6 +49,15 @@ class FieldGroupRegistry
     private string $groupsDir;
 
     /**
+     * Directory of installed packages (extensions). Their manifests may
+     * declare `field_groups` (v1.3 TASK-05); activated packages contribute
+     * their groups at load() time.
+     *
+     * @var string
+     */
+    private string $packagesDir = '';
+
+    /**
      * Whether groups have been loaded from disk.
      *
      * @var bool
@@ -61,6 +70,7 @@ class FieldGroupRegistry
     private function __construct()
     {
         $this->groupsDir = defined('SITE_DIR') ? SITE_DIR . '/fields' : '';
+        $this->packagesDir = defined('BASE_PATH') ? BASE_PATH . '/extensions' : '';
     }
 
     /**
@@ -87,39 +97,158 @@ class FieldGroupRegistry
             return $this;
         }
 
-        if ($this->groupsDir === '' || !is_dir($this->groupsDir)) {
-            $this->loaded = true;
-            return $this;
-        }
+        if ($this->groupsDir !== '' && is_dir($this->groupsDir)) {
+            foreach (scandir($this->groupsDir) as $file) {
+                if (!str_ends_with($file, '.yml') && !str_ends_with($file, '.yaml')) {
+                    continue;
+                }
 
-        foreach (scandir($this->groupsDir) as $file) {
-            if (!str_ends_with($file, '.yml') && !str_ends_with($file, '.yaml')) {
-                continue;
-            }
+                // Sanitize filename to prevent path traversal
+                $safeName = basename($file);
+                $slug = preg_replace('/\.(yml|yaml)$/', '', $safeName);
+                if ($slug === null || $slug === '') {
+                    continue;
+                }
 
-            // Sanitize filename to prevent path traversal
-            $safeName = basename($file);
-            $slug = rtrim(substr($safeName, 0, -4), 'a'); // Remove .yml or .yaml
-            // Actually, just remove the extension properly
-            $slug = preg_replace('/\.(yml|yaml)$/', '', $safeName);
-            if ($slug === null || $slug === '') {
-                continue;
-            }
+                $filePath = $this->groupsDir . '/' . $safeName;
+                $content = @file_get_contents($filePath);
+                if ($content === false) {
+                    continue;
+                }
 
-            $filePath = $this->groupsDir . '/' . $safeName;
-            $content = @file_get_contents($filePath);
-            if ($content === false) {
-                continue;
-            }
-
-            $parsed = YamlParser::parse($content);
-            if (isset($parsed['fields']) && is_array($parsed['fields'])) {
-                $this->groups[$slug] = ['fields' => $parsed['fields']];
+                $parsed = YamlParser::parse($content);
+                if (isset($parsed['fields']) && is_array($parsed['fields'])) {
+                    $this->groups[$slug] = ['fields' => $parsed['fields']];
+                }
             }
         }
+
+        $this->loadPackageGroups();
 
         $this->loaded = true;
         return $this;
+    }
+
+    /**
+     * Register field groups declared by ACTIVATED packages (v1.3 TASK-05).
+     *
+     * A package's extension.json carries `field_groups: { slug: path.yml }`
+     * (ManifestValidator::validateFieldGroupsField gates the shape at
+     * install); the files use the same YAML shape as site/fields/. Three
+     * rules, each pinned in FieldGroupPackagesTest:
+     *   - deactivated means inert: only slugs with `activated` in the state
+     *     file contribute;
+     *   - the project wins: a site/fields file of the same slug is already
+     *     registered, and a package may add structure, not hijack it;
+     *   - the loader re-gates the path (containment inside the package
+     *     directory, .yml/.yaml tail) — a hand-copied package bypassed the
+     *     install validator, and blueprint parsing must not become the
+     *     place an escaped path opens a file.
+     *
+     * Iron Loop: a broken package manifest or group file logs and skips —
+     * this runs inside Blueprint::parse, and one bad package must not take
+     * every form in the CMS down.
+     */
+    private function loadPackageGroups(): void
+    {
+        if ($this->packagesDir === '' || !is_dir($this->packagesDir)) {
+            return;
+        }
+
+        $settings = [];
+        $settingsFile = $this->packagesDir . '/.settings.json';
+        if (is_file($settingsFile)) {
+            $decoded = json_decode((string) @file_get_contents($settingsFile), true);
+            $settings = is_array($decoded) ? $decoded : [];
+        }
+
+        foreach (scandir($this->packagesDir) ?: [] as $entry) {
+            if ($entry === '.' || $entry === '..' || str_starts_with($entry, '.')) {
+                continue;
+            }
+            $packageDir = $this->packagesDir . '/' . $entry;
+            $manifest = $this->readPackageManifest($packageDir);
+            if ($manifest === null || empty($settings[$entry]['activated'])) {
+                continue; // deactivated means inert
+            }
+            $this->registerPackageGroups($entry, $packageDir, (array) ($manifest['field_groups'] ?? []));
+        }
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function readPackageManifest(string $packageDir): ?array
+    {
+        foreach (['extension.json', 'module.json'] as $name) {
+            if (!is_file($packageDir . '/' . $name)) {
+                continue;
+            }
+            $decoded = json_decode((string) @file_get_contents($packageDir . '/' . $name), true);
+            return is_array($decoded) ? $decoded : null;
+        }
+        return null;
+    }
+
+    /**
+     * @param array<string, mixed> $groups slug => package-relative path
+     */
+    private function registerPackageGroups(string $slug, string $packageDir, array $groups): void
+    {
+        foreach ($groups as $groupSlug => $groupFile) {
+            // Runtime shape guard: the install validator never saw this file
+            // if it was hand-copied, and JSON turns numeric-looking keys into
+            // ints — re-check the slug pattern here, not with is_string().
+            if (
+                !is_string($groupFile)
+                || !preg_match('#^[a-z0-9]+(-[a-z0-9]+)*$#', (string) $groupSlug)
+                || $this->has((string) $groupSlug)
+            ) {
+                continue; // bad shape is skipped here, hijack is the project's own file
+            }
+
+            $target = $this->safePackageFile($packageDir, $groupFile);
+            if ($target === null) {
+                Log::warning('Extension field group refused - path outside the package or not YAML', [
+                    'extension' => $slug,
+                    'group' => $groupSlug,
+                ]);
+                continue;
+            }
+
+            $parsed = YamlParser::parse((string) @file_get_contents($target));
+            if (!isset($parsed['fields']) || !is_array($parsed['fields'])) {
+                Log::warning('Extension field group refused - no fields: block', [
+                    'extension' => $slug,
+                    'group' => $groupSlug,
+                ]);
+                continue;
+            }
+
+            $this->groups[(string) $groupSlug] = ['fields' => $parsed['fields']];
+        }
+    }
+
+    /**
+     * Resolve a manifest path strictly inside the package directory.
+     *
+     * @return string|null the real path, or null when it escapes or is not YAML
+     */
+    private function safePackageFile(string $packageDir, string $groupFile): ?string
+    {
+        $trimmed = trim($groupFile);
+        if ($trimmed === '' || str_contains($trimmed, '..') || !preg_match('#^[a-zA-Z0-9_./-]+\.(yml|yaml)$#', $trimmed)) {
+            return null;
+        }
+
+        $candidate = $packageDir . '/' . $trimmed;
+        $real = realpath($candidate);
+        $root = realpath($packageDir);
+        if ($real === false || $root === false || !str_starts_with($real, $root . DIRECTORY_SEPARATOR)) {
+            return null;
+        }
+
+        return $real;
     }
 
     /**

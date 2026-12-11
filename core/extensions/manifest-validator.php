@@ -233,6 +233,7 @@ class ManifestValidator
         }
 
         $errors = array_merge($errors, self::validateHooksField($manifest));
+        $errors = array_merge($errors, self::validateFieldGroupsField($manifest));
 
         // --- lifecycle hook names (optional, non-empty strings) ---
         foreach (['activation_hook', 'deactivation_hook', 'uninstall_hook'] as $field) {
@@ -315,6 +316,54 @@ class ManifestValidator
     }
 
     /**
+     * Validate the optional `field_groups` field (v1.3 TASK-05).
+     *
+     * Object of group slug => package-relative YAML path. The slug is what a
+     * blueprint names in `extends:`, so it carries the slug pattern; the
+     * path gate mirrors hooks (no traversal, package-relative) with a
+     * .yml/.yaml tail — the same file shape site/fields/ uses, one format
+     * for groups wherever they come from.
+     *
+     * @param array<string, mixed> $manifest
+     * @return array<int, string>
+     */
+    private static function validateFieldGroupsField(array $manifest): array
+    {
+        if (!isset($manifest['field_groups'])) {
+            return [];
+        }
+
+        if (!is_array($manifest['field_groups'])) {
+            return ['Field "field_groups" must be an object with group slug keys and .yml/.yaml file paths as values.'];
+        }
+
+        $errors = [];
+        foreach ($manifest['field_groups'] as $groupSlug => $groupFile) {
+            if (!is_string($groupSlug) || !self::isValidSlug($groupSlug)) {
+                $errors[] = 'Field "field_groups" contains an invalid group slug: "' . $groupSlug . '".';
+                continue;
+            }
+
+            if (!is_string($groupFile) || trim($groupFile) === '') {
+                $errors[] = 'Field "field_groups" has an empty or invalid file path for group "' . $groupSlug . '".';
+                continue;
+            }
+
+            $trimmed = trim($groupFile);
+            if (strpos($trimmed, '..') !== false) {
+                $errors[] = 'Field "field_groups" contains a path with directory traversal for group "' . $groupSlug . '": "' . $groupFile . '".';
+                continue;
+            }
+
+            if (!preg_match('#^[a-zA-Z0-9_./-]+\.(yml|yaml)$#', $trimmed)) {
+                $errors[] = 'Field "field_groups" contains an invalid file path for group "' . $groupSlug . '": "' . $groupFile . '". Must be a package-relative .yml/.yaml path.';
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
      * Validate a module manifest (module.json) — decision 0031 §4.
      *
      * A module is a domain, not an IoC package: it carries the shared base
@@ -337,8 +386,10 @@ class ManifestValidator
         // --- the IoC surface belongs to extension.json ---
         // "hooks" left this list with Decision 0037: declaring one's own
         // domain-event names is a module contribution, the loader machinery
-        // (main/activation) is not.
-        foreach (['main', 'dependencies', 'conflicts', 'multi_user', 'allowed_roles', 'activation_hook', 'deactivation_hook', 'uninstall_hook'] as $field) {
+        // (main/activation) is not. "field_groups" joins the list: reusable
+        // field groups are a package add-on (v1.3 TASK-05); the content
+        // domain declares its fields in its collections' blueprints.
+        foreach (['main', 'dependencies', 'conflicts', 'multi_user', 'allowed_roles', 'activation_hook', 'deactivation_hook', 'uninstall_hook', 'field_groups'] as $field) {
             if (array_key_exists($field, $manifest)) {
                 $errors[] = 'Field "' . $field . '" belongs to extension.json — module manifests do not carry it.';
             }

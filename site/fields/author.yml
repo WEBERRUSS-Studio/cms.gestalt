@@ -1,0 +1,16 @@
+# Bundled example field group: Author (v1.3 TASK-05, AC 5.2).
+# Blueprint usage: extends: [author]
+fields:
+  author_name:
+    type: text
+    label: Author Name
+    required: true
+  author_email:
+    type: email
+    label: Author Email
+  author_bio:
+    type: textarea
+    label: Author Bio
+  author_avatar:
+    type: image
+    label: Author Avatar
