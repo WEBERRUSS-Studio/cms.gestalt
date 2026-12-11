@@ -322,6 +322,21 @@ operator. What landed:
 - **Subtask 11 (operator gate).** Handed to the operator: two consecutive ordinary
   pushes, CI green on the rewritten tip, a fresh clone boots and passes the suites.
 
+**CI brought green in the same PR (two `ci:` commits).** The rewritten tip was not
+green on arrival; the two red jobs were diagnosed and one was a real fix:
+
+- **Jest — deterministic, pre-existing, fixed.** The workflow pinned Node 20, but the
+  CI image (`ci/php-ci.Dockerfile`) ships Node 22 LTS and already documents this exact
+  failure class — panel suites that "cannot even start on v20" with "a TypeError in
+  jsdom's HTMLCollection-impl via the window named-property path". Reproduced with the
+  exact lockfile: 808/808 on Node 22; on Node 20 the named-property suites fail to load.
+  Both JS jobs move to Node 22 (what the developers run); the stale mirror/parity header
+  in `ci.yml` is retired with it, GitHub being the canonical CI now.
+- **E2E — flaky, no code change.** The first PR run failed one test
+  (`30-entries.spec.js › create, edit and delete an entry`: the read-back returned the
+  pre-edit title); the rerun was green, and this PR changes nothing under `tests/e2e/`,
+  `api/`, `modules/` or `panel/`. Noted as CI-triage terrain, not a code defect.
+
 **Follow-up noted, not blocking:** roughly 70 dangling markdown links remain in working
 records (the changelog and the task boards) pointing at decisions and the
 `.agents/features/` specs that sit outside the public subset — a consequence of the
