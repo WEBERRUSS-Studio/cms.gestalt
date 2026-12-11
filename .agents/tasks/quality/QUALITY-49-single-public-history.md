@@ -68,6 +68,24 @@ squashing history into one import commit (0048 rejected it).
       half); revoke and reissue `GIT_REMOTE_TOKEN`; re-check `update_signing` material
       and CI secrets against the scan's hit list. **Gate:** each hit from subtask 1 is
       either proven placeholder/fixture (recorded) or rotated (recorded with probe).
+      Owner checklist (2026-12-11, from the scan's classified hits):
+      1. **Panel admin password** — every host/container that ever held this checkout
+         (`site/config.php` copies): set a new password, then probe: login with the old
+         one must fail, with the new one must pass. Record date + probe outcome here,
+         never the passwords. This kills the bcrypt/argon2id blobs' value (3 + 4 paths).
+      2. **Forge tokens** — list tokens in the Gitea user settings; revoke any token
+         that ever sat in a clone URL or `.env` (`GIT_REMOTE_TOKEN` measured already
+         rejected by the API on 2026-12-11 — confirm consciously whether that is a
+         completed rotation or a dead end, and record which), reissue, update
+         `~/.git-credentials` and `.env`. The credential-helper entries the agent
+         pushes with are separate stored credentials — inventoried, not assumed live.
+      3. **CI/update signing secrets** — measured: none planted yet (platform product
+         and `UPDATE_SIGNING_KEY` are UPDATE-01 prerequisites); confirm in forge
+         settings rather than trusting the measurement.
+      4. **Trace sessions** — no action: all 21 containers are local test-instance
+         traces (see scan record), sessions long expired; the paths drop at subtask 6.
+      5. **Default credentials** — commit `61b0c54` ("admin:admin123") means: verify no
+         host still runs the default admin password anywhere this checkout landed.
 
 ## Phase 2 — Rewrite (scratch clone; nothing published yet)
 
@@ -121,6 +139,38 @@ squashing history into one import commit (0048 rejected it).
       public; incident prose with real topology/customers goes to the ops repo;
       public audits are scrubbed at writing time. `AGENTS.md` (public version) carries
       the sentence; the private `AGENTS.md` in the ops repo carries the rest.
+
+## Phase-0 scan record (2026-12-11, passes 1–4 + containers + scrub inventory)
+
+Path, numbers, machines named. The 0048 path-B decision (operator instruction
+2026-12-11: rotation + rewrite *before* any GitHub publish; Gitea archives only after
+cutover) runs on this record.
+
+- **Pass 1 (messages):** 3,580 commits / 130 refs under `--all`, 0 tags, one author
+  identity. `Reviewed-on:` in 130 commits, a `10.0.0.` range in 67 messages,
+  `git.example.com` in 18.
+- **Pass 3 (content, per shape):** full-shape argon2id 3 paths, bcrypt 4, private-key
+  headers 0, URL-credential shape 17; one combined pass named 27 distinct paths —
+  `site/config.php` (historical revisions), audits *quoting* the hashes,
+  `core/security/auth.php`, `tests/core/AuthTest.php` (prefix fixtures),
+  `bin/publish-scan.txt` (the deny patterns themselves), CI workflows, docs and
+  changelog revisions. Masked triage throughout; per-shape path split still owed
+  under subtask 1.
+- **Pass 4 (raw objects):** 10,970 blobs in the object database; 110 hit the
+  hash/key/session shapes; reachable paths: the 11 above (incl. pre-rename `.agent/`
+  paths). Unreachable-object census (`fsck`) is subtask 6's prune-proof, not done here.
+- **Containers:** 21 distinct `.zip` blobs, all Playwright `trace.zip` under
+  `tests/e2e/.e2e-artifacts/`; unpacked and scanned — every one carries
+  `PHPSESSID` hits (10–47 per trace, local test-instance sessions, long expired) and
+  no Authorization/argon/bcrypt/URL-credential/private-key hits. They drop by path
+  set at subtask 6 regardless.
+- **Scrub inventory (tracked tree on `main`, excluding the decided-deleted `design/`):**
+  37 files name internal identifiers (`git.example.com`, LAN ranges, `/home/docker|daniel`,
+  `~/.local/share`): the `.agents/` private zone (notes/memory/audits/tasks —
+  incl. `bin/publish-scan.txt`'s 13 rule lines that *are* the values, `.github/hooks/hooks.json`
+  ×6, `wt-pilot.json`, `tests/core/ClientIpTest.php` ×11 fixture ranges,
+  `site/config.example.php`, `.htaccess`, two update tests). Per-file replacements are
+  subtask 3's work; the count is the Phase-0 exit proof.
 
 ## Definition of Done
 
