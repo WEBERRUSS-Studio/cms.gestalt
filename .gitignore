@@ -128,3 +128,6 @@ design/
 # Local measurement harness: seeded site/config.php (password hash), php -S instances,
 # screenshots taken against them. Regenerable, and it holds credentials — never commit.
 .local-harness/
+
+# Removed from history on owner instruction 2026-12-11 — never re-track
+site/assets/landing/topology.png
