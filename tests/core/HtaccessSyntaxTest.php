@@ -869,4 +869,78 @@ class HtaccessSyntaxTest extends TestCase
             'the wide shape re-opens the row on nginx too'
         );
     }
+
+    /**
+     * An extension's runtime state directory is an internal, on every host.
+     *
+     * Measured 2026-12-11 on the live Apache stack, with every shipped deny rule
+     * in place and CI green on the same commit:
+     *
+     *   GET /extensions/password/runtime/config.json   200  (~300 B, argon2id)
+     *   GET /extensions/.settings.json                 403
+     *
+     * The dot rule closed the dot state file; `extensions/<slug>/runtime/` —
+     * gitignored per-install state, and the password gate keeps its ARGON2ID
+     * GATE HASH there — was never a dot path and no rule named it. Serving it
+     * hands out the offline-cracking target for the site lockdown. An
+     * extension's own secrets land in the same shape (the webhooks package
+     * stores HMAC signing secrets there), so the deny belongs to the product:
+     *   - `extensions/.htaccess` — one guard under the packages' own
+     *     directory, so it travels with any install that ships the layer
+     *     (the C23 lesson: a guard someone else must write is not a
+     *     protection) and stays tracked, unlike the gitignored runtime
+     *     directories it protects;
+     *   - the two shipped configs refuse the shape as defense in depth;
+     *   - the runnable probe names the FILE, not just the directory — a
+     *     directory can answer 403 from -Indexes while the file inside
+     *     answers 200 (QUALITY-16's vacuity shape).
+     */
+    public function testExtensionRuntimeStateIsRefusedByBothConfigs(): void
+    {
+        $htaccess = (string) file_get_contents(dirname(__DIR__, 2) . '/.htaccess');
+        $this->assertStringContainsString(
+            'RewriteRule ^extensions/[^/]+/runtime/ - [F,L]',
+            $htaccess,
+            'the Apache deny must name the runtime shape, relative so it reaches worktree depths'
+        );
+
+        $nginx = (string) file_get_contents(dirname(__DIR__, 2) . '/nginx.conf');
+        $this->assertStringContainsString(
+            'location ~ ^/extensions/[^/]+/runtime/ {',
+            $nginx,
+            'the nginx reference must carry the same shape'
+        );
+
+        // The package layer carries its own guard — the rule that works on a
+        // host that ships neither config above. It sits in extensions/ itself
+        // because the runtime directories are per-install state and fully
+        // gitignored: nothing guard-shaped may live inside what the guard
+        // denies, or the release pipeline's instance-state find trips on it.
+        $guardPath = dirname(__DIR__, 2) . '/extensions/.htaccess';
+        $this->assertFileExists($guardPath, 'the extension layer must carry its own runtime guard');
+        $guard = (string) file_get_contents($guardPath);
+        $this->assertMatchesRegularExpression(
+            '/RewriteRule \S*runtime\/.*\[F/',
+            $guard,
+            'the layer guard must refuse the runtime shape'
+        );
+
+        // Runtime CONTENT stays untracked — the guard lives above the ignore,
+        // not inside it.
+        $this->assertMatchesRegularExpression(
+            '/^extensions\/\*\/runtime\//m',
+            (string) file_get_contents(dirname(__DIR__, 2) . '/.gitignore'),
+            'extension runtime state must stay gitignored whole'
+        );
+
+        // And the runnable check probes the file shape, not only the directory.
+        $source = (string) file_get_contents(dirname(__DIR__, 2) . '/bin/check-public-paths.sh');
+        foreach (['/extensions/password/runtime/', '/extensions/password/runtime/config.json'] as $path) {
+            $this->assertStringContainsString(
+                '"' . $path . '"',
+                $source,
+                'the probe must name ' . $path . ' — the directory alone is the vacuous half'
+            );
+        }
+    }
 }

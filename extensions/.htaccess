@@ -1,0 +1,12 @@
+# The extension layer guards its own internals — this file travels with the
+# installed layer, so the deny holds on hosts that ship neither the root
+# .htaccess nor the nginx reference (the C23 lesson: a guard someone else
+# must write is not a protection).
+#
+# runtime/ is per-install package state: extensions/password keeps its
+# argon2id gate hash there, and measured 2026-12-11 on the live stack it was
+# served 200 with every root rule in place — nobody had named the shape.
+# HtaccessSyntaxTest pins this guard, both shipped configs and the probe
+# list in bin/check-public-paths.sh together.
+RewriteEngine On
+RewriteRule (^|/)runtime/ - [F,L]
