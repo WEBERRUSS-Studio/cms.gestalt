@@ -75,7 +75,9 @@ extensions/password/lib/gate.php 948
 # subsystem lives in condition-evaluator.php (491, under the ceiling), not
 # here; blueprint.php only wires the two call sites. Still a QUALITY-08 split
 # candidate.
-modules/content/src/entries/blueprint.php 921
+# 2026-12-11 +19 lines: v1.3 TASK-10 — the `fallback` key in
+# makeFieldDefinition and Blueprint::fieldFallback(), the AC 10.2 opt-out.
+modules/content/src/entries/blueprint.php 940
 # 2026-12-09, ARCH-02: this file was LEGAL (571) until the move landed — taking the
 # content-directory scan out of core/pages had to put it somewhere, and page.php is
 # where the page layer already reads the tree. The ratchet named it immediately:
@@ -97,7 +99,10 @@ modules/content/src/entries/collection.php 943
 # as a character-identical copy of parseBlockFields — the phpstan baseline's
 # count-2 entry forced the discovery), the deletion mechanics to
 # entry-file-remover.php. The instance-state halves stay, recorded on the row.
-modules/content/src/entries/entry.php 1048
+# 2026-12-11 +34 lines: v1.3 TASK-10 — the blueprint opt-out gate in get()
+# plus the once-per-entry opt-out map (Collection::blueprint() rebuilds per
+# call; get() is the hot read, so the map is the cost shape here).
+modules/content/src/entries/entry.php 1082
 modules/content/src/entries/search.php 607
 panel/css/admin.css 10473
 # 2026-12-09 +31 lines: QUALITY-23's expected-401 policy is one flag, one method and one
