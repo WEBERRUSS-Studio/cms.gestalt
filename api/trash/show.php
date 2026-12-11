@@ -5,6 +5,7 @@ use gestalt\Auth;
 use gestalt\Collection;
 use gestalt\Request;
 use gestalt\Sanitizer;
+use gestalt\utils\ContentReader;
 
 /**
  * gestalt - API Trash Show
@@ -91,7 +92,7 @@ try {
         // One grammar (Decision 0050, FORMAT-01): the preview reads through
         // the unified reader instead of carrying its own copy of the read
         // grammar — the wire shape (a field map) is unchanged.
-        $fields = parseBlockFields($rawContent);
+        $fields = ContentReader::read($rawContent);
         $result['data']['content'] = $fields;
         $result['data']['restorable'] = true;
     } else {

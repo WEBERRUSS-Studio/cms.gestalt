@@ -38,9 +38,9 @@ final class EntryFileRemoverTest extends TestCase
 
     public function testDeleteAllVariantsRemovesTheWholeFamily(): void
     {
-        file_put_contents($this->testDir . '/2024-07-05.news-item.md', "=== title\nBase\n");
-        file_put_contents($this->testDir . '/2024-07-05.news-item.de.md', "=== title\nBasis\n");
-        file_put_contents($this->testDir . '/2024-07-05.news-item.en.md', "=== title\nSuffix\n");
+        file_put_contents($this->testDir . '/2024-07-05.news-item.md', "---\ntitle: Base\n---\n");
+        file_put_contents($this->testDir . '/2024-07-05.news-item.de.md', "---\ntitle: Basis\n---\n");
+        file_put_contents($this->testDir . '/2024-07-05.news-item.en.md', "---\ntitle: Suffix\n---\n");
 
         $this->assertTrue(
             EntryFileRemover::deleteAllVariants($this->testDir, '2024-07-05.news-item.md')
@@ -52,8 +52,8 @@ final class EntryFileRemoverTest extends TestCase
 
     public function testDeleteAllVariantsHandlesUndatedEntries(): void
     {
-        file_put_contents($this->testDir . '/news-item.md', "=== title\nBase\n");
-        file_put_contents($this->testDir . '/news-item.de.md', "=== title\nBasis\n");
+        file_put_contents($this->testDir . '/news-item.md', "---\ntitle: Base\n---\n");
+        file_put_contents($this->testDir . '/news-item.de.md', "---\ntitle: Basis\n---\n");
 
         $this->assertTrue(EntryFileRemover::deleteAllVariants($this->testDir, 'news-item.md'));
         $this->assertFileDoesNotExist($this->testDir . '/news-item.md');
@@ -62,10 +62,10 @@ final class EntryFileRemoverTest extends TestCase
 
     public function testDeleteAllVariantsLeavesOtherEntriesAlone(): void
     {
-        file_put_contents($this->testDir . '/news-item.md', "=== title\nBase\n");
-        file_put_contents($this->testDir . '/news-item.de.md', "=== title\nBasis\n");
-        file_put_contents($this->testDir . '/other-entry.md', "=== title\nOther\n");
-        file_put_contents($this->testDir . '/news-item2.md', "=== title\nLookalike\n");
+        file_put_contents($this->testDir . '/news-item.md', "---\ntitle: Base\n---\n");
+        file_put_contents($this->testDir . '/news-item.de.md', "---\ntitle: Basis\n---\n");
+        file_put_contents($this->testDir . '/other-entry.md', "---\ntitle: Other\n---\n");
+        file_put_contents($this->testDir . '/news-item2.md', "---\ntitle: Lookalike\n---\n");
 
         EntryFileRemover::deleteAllVariants($this->testDir, 'news-item.md');
 
@@ -87,7 +87,7 @@ final class EntryFileRemoverTest extends TestCase
 
     public function testDeleteAllVariantsIsFalseWithoutMatchingFiles(): void
     {
-        file_put_contents($this->testDir . '/other-entry.md', "=== title\nOther\n");
+        file_put_contents($this->testDir . '/other-entry.md', "---\ntitle: Other\n---\n");
 
         $this->assertFalse(
             EntryFileRemover::deleteAllVariants($this->testDir, 'news-item.md'),
@@ -98,9 +98,9 @@ final class EntryFileRemoverTest extends TestCase
 
     public function testDeleteTranslationFileRemovesOnlyThatVariant(): void
     {
-        file_put_contents($this->testDir . '/news-item.md', "=== title\nBase\n");
-        file_put_contents($this->testDir . '/news-item.de.md', "=== title\nBasis\n");
-        file_put_contents($this->testDir . '/news-item.fr.md', "=== title\nFrench\n");
+        file_put_contents($this->testDir . '/news-item.md', "---\ntitle: Base\n---\n");
+        file_put_contents($this->testDir . '/news-item.de.md', "---\ntitle: Basis\n---\n");
+        file_put_contents($this->testDir . '/news-item.fr.md', "---\ntitle: French\n---\n");
 
         $this->assertTrue(
             EntryFileRemover::deleteTranslationFile($this->testDir, 'news-item.md', 'de')
@@ -112,7 +112,7 @@ final class EntryFileRemoverTest extends TestCase
 
     public function testDeleteTranslationFileIsFalseWithoutTheFile(): void
     {
-        file_put_contents($this->testDir . '/news-item.md', "=== title\nBase\n");
+        file_put_contents($this->testDir . '/news-item.md', "---\ntitle: Base\n---\n");
 
         $this->assertFalse(
             EntryFileRemover::deleteTranslationFile($this->testDir, 'news-item.md', 'de'),

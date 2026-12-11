@@ -163,18 +163,21 @@ supported; the base path is detected.
 ## Content structure
 
 Content lives in **collections**: a directory holding one blueprint
-(`_config.yml`) and one file per entry.
+(`_config.yml`) and one file per entry. Every content file is YAML
+frontmatter — fields in a `---` fence, the Markdown body after it:
 
 ```markdown
-=== title
-My First Post
-
-=== content
+---
+title: My First Post
+status: published
+---
 This content is written in **Markdown**.
-
-=== status
-published
 ```
+
+(The body is the `content` field; a file without the fence at byte 0 carries
+no fields. Content written by older versions used a `=== field` block format —
+`php cli/gestalt content:migrate` converts it, the window documented in the
+[developer guide](docs/developer-guide.md).)
 
 Translations are sibling files by locale (`my-first-post.de.md`,
 `my-first-post.en.md`); page trees use an ordered prefix (`01.home/`).

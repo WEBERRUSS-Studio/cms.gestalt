@@ -35,7 +35,7 @@ class CollectionMissingConfigTest extends TestCase
         $this->name = 'c45-phantom-' . substr(md5(uniqid('', true)), 0, 8);
         $this->dir = CONTENT_COLLECTIONS_DIR . '/' . $this->name;
         mkdir($this->dir, 0777, true);
-        file_put_contents($this->dir . '/einem.md', "=== title\nErster Eintrag\n=== content\nText\n");
+        file_put_contents($this->dir . '/einem.md', "---\ntitle: Erster Eintrag\n---\nText");
         if (function_exists('cache')) {
             cache()->flush();
         }

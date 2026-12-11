@@ -52,7 +52,7 @@ class EntryTest extends TestCase
     public function testEntryCreatesWithCorrectFilename(): void
     {
         $filePath = $this->testDir . '/test-entry.md';
-        file_put_contents($filePath, "=== title\nTest\n\n");
+        file_put_contents($filePath, "---\ntitle: Test\n---\n");
         
         $entry = new Entry($this->testDir, 'test-entry.md');
         $this->assertEquals('test-entry.md', $entry->filename());
@@ -61,7 +61,7 @@ class EntryTest extends TestCase
     public function testEntryReturnsCorrectFilePath(): void
     {
         $filePath = $this->testDir . '/test-entry.md';
-        file_put_contents($filePath, "=== title\nTest\n\n");
+        file_put_contents($filePath, "---\ntitle: Test\n---\n");
         
         $entry = new Entry($this->testDir, 'test-entry.md');
         $this->assertEquals($filePath, $entry->getFilePath());
@@ -70,7 +70,7 @@ class EntryTest extends TestCase
     public function testEntryDetectsExists(): void
     {
         $filePath = $this->testDir . '/test-entry.md';
-        file_put_contents($filePath, "=== title\nTest\n\n");
+        file_put_contents($filePath, "---\ntitle: Test\n---\n");
         
         $entry = new Entry($this->testDir, 'test-entry.md');
         $this->assertTrue($entry->exists());
@@ -89,7 +89,7 @@ class EntryTest extends TestCase
     public function testEntryGetsField(): void
     {
         $filePath = $this->testDir . '/test-entry.md';
-        file_put_contents($filePath, "=== title\nMy Title\n\n=== author\nJohn\n\n");
+        file_put_contents($filePath, "---\ntitle: My Title\nauthor: John\n---\n");
         
         $entry = new Entry($this->testDir, 'test-entry.md');
         $this->assertEquals('My Title', $entry->get('title'));
@@ -99,7 +99,7 @@ class EntryTest extends TestCase
     public function testEntryReturnsNullForMissingField(): void
     {
         $filePath = $this->testDir . '/test-entry.md';
-        file_put_contents($filePath, "=== title\nMy Title\n\n");
+        file_put_contents($filePath, "---\ntitle: My Title\n---\n");
         
         $entry = new Entry($this->testDir, 'test-entry.md');
         $this->assertNull($entry->get('nonexistent'));
@@ -108,7 +108,7 @@ class EntryTest extends TestCase
     public function testEntryReturnsDefaultForMissingField(): void
     {
         $filePath = $this->testDir . '/test-entry.md';
-        file_put_contents($filePath, "=== title\nMy Title\n\n");
+        file_put_contents($filePath, "---\ntitle: My Title\n---\n");
         
         $entry = new Entry($this->testDir, 'test-entry.md');
         $this->assertEquals('default', $entry->get('nonexistent', 'default'));
@@ -117,7 +117,7 @@ class EntryTest extends TestCase
     public function testEntrySetsField(): void
     {
         $filePath = $this->testDir . '/test-entry.md';
-        file_put_contents($filePath, "=== title\nMy Title\n\n");
+        file_put_contents($filePath, "---\ntitle: My Title\n---\n");
         
         $entry = new Entry($this->testDir, 'test-entry.md');
         $entry->set('author', 'Jane');
@@ -127,7 +127,7 @@ class EntryTest extends TestCase
     public function testEntryHasField(): void
     {
         $filePath = $this->testDir . '/test-entry.md';
-        file_put_contents($filePath, "=== title\nMy Title\n\n=== author\nJohn\n\n");
+        file_put_contents($filePath, "---\ntitle: My Title\nauthor: John\n---\n");
         
         $entry = new Entry($this->testDir, 'test-entry.md');
         $this->assertTrue($entry->has('title'));
@@ -142,7 +142,7 @@ class EntryTest extends TestCase
     public function testEntrySavesContentToFile(): void
     {
         $filePath = $this->testDir . '/test-entry.md';
-        file_put_contents($filePath, "=== title\nOld Title\n\n");
+        file_put_contents($filePath, "---\ntitle: Old Title\n---\n");
         
         $entry = new Entry($this->testDir, 'test-entry.md');
         $entry->set('title', 'New Title');
@@ -170,7 +170,7 @@ class EntryTest extends TestCase
     public function testEntryDeletesFile(): void
     {
         $filePath = $this->testDir . '/test-entry.md';
-        file_put_contents($filePath, "=== title\nTest\n\n");
+        file_put_contents($filePath, "---\ntitle: Test\n---\n");
         
         $entry = new Entry($this->testDir, 'test-entry.md');
         $entry->delete();
@@ -185,7 +185,7 @@ class EntryTest extends TestCase
     public function testEntryGetsSlug(): void
     {
         $filePath = $this->testDir . '/my-test-entry.md';
-        file_put_contents($filePath, "=== title\nTest\n\n");
+        file_put_contents($filePath, "---\ntitle: Test\n---\n");
         
         $entry = new Entry($this->testDir, 'my-test-entry.md');
         $this->assertEquals('my-test-entry', $entry->slug());
@@ -194,7 +194,7 @@ class EntryTest extends TestCase
     public function testEntryGetsSlugFromFilename(): void
     {
         $filePath = $this->testDir . '/2024-01-15.my-post.md';
-        file_put_contents($filePath, "=== title\nTest\n\n");
+        file_put_contents($filePath, "---\ntitle: Test\n---\n");
         
         $entry = new Entry($this->testDir, '2024-01-15.my-post.md');
         // The slug is extracted from the filename, excluding the date prefix
@@ -210,7 +210,7 @@ class EntryTest extends TestCase
     public function testEntryGetsCreatedAt(): void
     {
         $filePath = $this->testDir . '/test-entry.md';
-        file_put_contents($filePath, "=== title\nTest\n\n=== created_at\n2024-01-15\n\n");
+        file_put_contents($filePath, "---\ntitle: Test\ncreated_at: 2024-01-15\n---\n");
         
         $entry = new Entry($this->testDir, 'test-entry.md');
         $this->assertEquals('2024-01-15', $entry->get('created_at'));
@@ -219,7 +219,7 @@ class EntryTest extends TestCase
     public function testEntryGetsUpdatedAt(): void
     {
         $filePath = $this->testDir . '/test-entry.md';
-        file_put_contents($filePath, "=== title\nTest\n\n=== updated_at\n2024-02-20\n\n");
+        file_put_contents($filePath, "---\ntitle: Test\nupdated_at: 2024-02-20\n---\n");
         
         $entry = new Entry($this->testDir, 'test-entry.md');
         $this->assertEquals('2024-02-20', $entry->get('updated_at'));
@@ -232,7 +232,7 @@ class EntryTest extends TestCase
     public function testEntryGetsLocale(): void
     {
         $filePath = $this->testDir . '/test-entry.en.md';
-        file_put_contents($filePath, "=== title\nTest\n\n");
+        file_put_contents($filePath, "---\ntitle: Test\n---\n");
         
         $entry = new Entry($this->testDir, 'test-entry.en.md');
         $this->assertEquals('en', $entry->locale());
@@ -241,7 +241,7 @@ class EntryTest extends TestCase
     public function testEntrySetsLocale(): void
     {
         $filePath = $this->testDir . '/test-entry.md';
-        file_put_contents($filePath, "=== title\nTest\n\n");
+        file_put_contents($filePath, "---\ntitle: Test\n---\n");
         
         $entry = new Entry($this->testDir, 'test-entry.md');
         $entry->locale('de');
@@ -255,7 +255,7 @@ class EntryTest extends TestCase
     public function testEntryGetsCollection(): void
     {
         $filePath = $this->testDir . '/test-entry.md';
-        file_put_contents($filePath, "=== title\nTest\n\n");
+        file_put_contents($filePath, "---\ntitle: Test\n---\n");
         
         $collection = new Collection($this->testDir);
         $entry = new Entry($this->testDir, 'test-entry.md', $collection);
@@ -269,7 +269,7 @@ class EntryTest extends TestCase
     public function testEntryMagicMethodGetsField(): void
     {
         $filePath = $this->testDir . '/test-entry.md';
-        file_put_contents($filePath, "=== title\nMy Title\n\n=== status\npublished\n\n");
+        file_put_contents($filePath, "---\ntitle: My Title\nstatus: published\n---\n");
         
         $entry = new Entry($this->testDir, 'test-entry.md');
         $this->assertEquals('My Title', $entry->title());
@@ -279,7 +279,7 @@ class EntryTest extends TestCase
     public function testEntryMagicMethodReturnsNullForMissingField(): void
     {
         $filePath = $this->testDir . '/test-entry.md';
-        file_put_contents($filePath, "=== title\nMy Title\n\n");
+        file_put_contents($filePath, "---\ntitle: My Title\n---\n");
         
         $entry = new Entry($this->testDir, 'test-entry.md');
         $this->assertNull($entry->nonexistent());
@@ -292,7 +292,7 @@ class EntryTest extends TestCase
     public function testEntryIsPublished(): void
     {
         $filePath = $this->testDir . '/test-entry.md';
-        file_put_contents($filePath, "=== title\nTest\n\n=== status\npublished\n\n");
+        file_put_contents($filePath, "---\ntitle: Test\nstatus: published\n---\n");
         
         $entry = new Entry($this->testDir, 'test-entry.md');
         $this->assertTrue($entry->isPublished());
@@ -301,7 +301,7 @@ class EntryTest extends TestCase
     public function testEntryIsNotPublished(): void
     {
         $filePath = $this->testDir . '/test-entry.md';
-        file_put_contents($filePath, "=== title\nTest\n\n=== status\ndraft\n\n");
+        file_put_contents($filePath, "---\ntitle: Test\nstatus: draft\n---\n");
         
         $entry = new Entry($this->testDir, 'test-entry.md');
         $this->assertFalse($entry->isPublished());
@@ -310,7 +310,7 @@ class EntryTest extends TestCase
     public function testEntryGetsStatus(): void
     {
         $filePath = $this->testDir . '/test-entry.md';
-        file_put_contents($filePath, "=== title\nTest\n\n=== status\npublished\n\n");
+        file_put_contents($filePath, "---\ntitle: Test\nstatus: published\n---\n");
         
         $entry = new Entry($this->testDir, 'test-entry.md');
         $this->assertEquals('published', $entry->status());
@@ -323,7 +323,7 @@ class EntryTest extends TestCase
     public function testEntryGetsId(): void
     {
         $filePath = $this->testDir . '/my-entry.md';
-        file_put_contents($filePath, "=== title\nTest\n\n");
+        file_put_contents($filePath, "---\ntitle: Test\n---\n");
         
         $entry = new Entry($this->testDir, 'my-entry.md');
         $this->assertEquals('my-entry', $entry->id());
@@ -336,7 +336,7 @@ class EntryTest extends TestCase
     public function testEntryGetsTags(): void
     {
         $filePath = $this->testDir . '/test-entry.md';
-        file_put_contents($filePath, "=== title\nTest\n\n=== tags\nphp,testing,unit\n\n");
+        file_put_contents($filePath, "---\ntitle: Test\ntags: php,testing,unit\n---\n");
         
         $entry = new Entry($this->testDir, 'test-entry.md');
         $tags = $entry->tags();
@@ -353,7 +353,7 @@ class EntryTest extends TestCase
     {
         $filename = 'entry-array-test-' . uniqid() . '.md';
         $filePath = $this->testDir . '/' . $filename;
-        file_put_contents($filePath, "=== title\nTest\n\n=== author\nJohn\n\n=== status\npublished\n\n");
+        file_put_contents($filePath, "---\ntitle: Test\nauthor: John\nstatus: published\n---\n");
         
         $entry = new Entry($this->testDir, $filename);
         $array = $entry->toArray();
@@ -371,7 +371,7 @@ class EntryTest extends TestCase
     public function testEntryParsesCustomFormat(): void
     {
         $filePath = $this->testDir . '/test-entry.md';
-        file_put_contents($filePath, "=== title\nTest Title\n\n=== author\nJohn Doe\n\n");
+        file_put_contents($filePath, "---\ntitle: Test Title\nauthor: John Doe\n---\n");
         
         $entry = new Entry($this->testDir, 'test-entry.md');
         $this->assertEquals('Test Title', $entry->get('title'));
@@ -403,7 +403,7 @@ class EntryTest extends TestCase
     public function testEntryGetsDirectory(): void
     {
         $filePath = $this->testDir . '/test-entry.md';
-        file_put_contents($filePath, "=== title\nTest\n\n");
+        file_put_contents($filePath, "---\ntitle: Test\n---\n");
         
         $entry = new Entry($this->testDir, 'test-entry.md');
         $this->assertEquals($this->testDir, $entry->directory());

@@ -6,6 +6,7 @@ namespace gestalt\tests\modules\content;
 
 use gestalt\Content;
 use gestalt\Entry;
+use gestalt\utils\ContentReader;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -69,7 +70,7 @@ final class BlockFieldWriterTest extends TestCase
         );
         $this->assertStringNotContainsString('=== ', $rendered, 'the === writer is deleted, not kept in parallel');
 
-        $readBack = parseBlockFields($rendered);
+        $readBack = ContentReader::read($rendered);
         $this->assertSame('Proof', $readBack['title']);
         $this->assertSame('a, b', $readBack['tags']);
         $this->assertSame('[{"id":"hero"},{"id":"cta"}]', $readBack['blocks']);
@@ -102,7 +103,7 @@ final class BlockFieldWriterTest extends TestCase
     {
         // Reflection because the point is the two classes' OUTPUT, not their
         // constructors: neither may keep its own encoding rule.
-        file_put_contents($this->testDir . '/index.md', "=== title\nProof\n\n");
+        file_put_contents($this->testDir . '/index.md', "---\ntitle: Proof\n---\n");
 
         $content = new Content($this->testDir);
         $property = new \ReflectionProperty(Content::class, 'fields');
@@ -120,7 +121,7 @@ final class BlockFieldWriterTest extends TestCase
     {
         // The end-to-end half: this is the path a real page save takes, so the
         // claim is about bytes on disk, not about a helper in isolation.
-        file_put_contents($this->testDir . '/index.md', "=== title\nProof\n\n");
+        file_put_contents($this->testDir . '/index.md', "---\ntitle: Proof\n---\n");
 
         $content = new Content($this->testDir);
         $content->set('blocks', [['id' => 'hero'], ['id' => 'cta']]);
@@ -213,7 +214,7 @@ final class BlockFieldWriterTest extends TestCase
 
     private function writeFile(): string
     {
-        file_put_contents($this->testDir . '/index.md', "=== title\nProof\n\n");
+        file_put_contents($this->testDir . '/index.md', "---\ntitle: Proof\n---\n");
 
         return $this->testDir;
     }

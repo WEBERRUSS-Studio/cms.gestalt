@@ -59,7 +59,7 @@ class ConcurrentSaveTest extends TestCase
         $filename = 'news-item.md';
         file_put_contents(
             $this->testDir . '/' . $filename,
-            "=== title\nOld title\n\n=== body\nOld body\n\n=== ___id\nstable-id\n\n"
+            "---\ntitle: Old title\nbody: Old body\n___id: stable-id\n---\n"
         );
 
         $writerA = new Entry($this->testDir, $filename);
@@ -86,7 +86,7 @@ class ConcurrentSaveTest extends TestCase
     {
         file_put_contents(
             $this->testDir . '/index.md',
-            "=== title\nOld title\n\n=== body\nOld body\n\n=== ___id\nstable-id\n\n"
+            "---\ntitle: Old title\nbody: Old body\n___id: stable-id\n---\n"
         );
 
         $writerA = new Content($this->testDir);
@@ -114,7 +114,7 @@ class ConcurrentSaveTest extends TestCase
         $filename = 'original.md';
         file_put_contents(
             $this->testDir . '/' . $filename,
-            "=== title\nOld title\n\n=== body\nOld body\n\n=== ___id\nstable-id\n\n"
+            "---\ntitle: Old title\nbody: Old body\n___id: stable-id\n---\n"
         );
 
         $entry = new Entry($this->testDir, $filename);

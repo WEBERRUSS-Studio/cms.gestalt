@@ -217,6 +217,7 @@ there is one creation path per domain, never one per door.
 ```
 php cli/gestalt                       # the command list, with version
 php cli/gestalt clear:cache           # the same flush the API endpoint reaches
+php cli/gestalt content:migrate [--dry-run] [--dir=]   # frontmatter migration (window below)
 php cli/gestalt create:admin --user=NAME --password=SECRET [--role=admin] [--email=]
 php cli/gestalt make:collection --name=blog --fields=title,body
 php cli/gestalt make:entry blog --title="First Word"
@@ -252,6 +253,32 @@ deny `cli/` at the URL layer (pinned by `tests/core/HtaccessSyntaxTest.php`,
 probed by `bin/check-public-paths.sh`), and the entry point exits 404 under
 a non-CLI SAPI. Interactive prompts exist, but a non-interactive run gets a
 refusal and a flag instead of a hang — CI can run every command.
+
+### Migrating content to frontmatter
+
+The runtime reads and writes YAML frontmatter only (Decision 0050): fields
+live in a `---` fence at byte 0 of the file, the Markdown body follows the
+closing fence. Content files written by older versions use the `=== field`
+block format, and after the hard cut (FORMAT-04) those are unreadable by
+design — no fence at byte 0 means no fields. The window between pull and
+migrate is one command wide, and it has an order: **pull → backup → dry-run
+→ migrate → verify.**
+
+```
+php cli/gestalt backup /var/backups/pre-migrate   # one backup policy, the panel's too
+php cli/gestalt content:migrate --dry-run          # plan only: lists files, zero writes
+php cli/gestalt content:migrate                    # rewrite in place
+php cli/gestalt content:migrate                    # idempotent: a second run reports skips
+```
+
+Verify after the run: browse the frontend, save one entry through the panel —
+the saved file comes back frontmatter byte-for-byte (an E2E assertion pins
+it). Scope: collection entries and their locale variants, page `index*.md`
+files (nested pages included) and trashed entries; revisions, `_fields.yml`,
+uploads and the lock sidecars are left alone. The old grammar's frozen home
+is `core/utils/legacy-format-reader.php` — the converter's read, deleted once
+no installation can hold old content (the scanner test pins that it is the
+last copy).
 
 ## Conventions that bite
 

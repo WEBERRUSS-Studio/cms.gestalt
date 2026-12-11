@@ -67,6 +67,18 @@ use gestalt\tests\TestCase;
  * | Entry list, warm              |   4.1 ms | 25 ms  |   6×   |
  * | Revision history 30 × 8       |   2.0 ms | 15 ms  |   7×   |
  *
+ * ## Re-measurement — 2026-12-11, FORMAT-04 hard cut
+ *
+ * The fixture moved from `===` blocks to frontmatter, and with it the parse
+ * path the cold paths sit on. Measured directly at N = 300 (PHP 8.5.13 CLI,
+ * 20 iterations each, same host as the baseline): frontmatter parse 0.75 ms
+ * per 300 entries (0.0025 ms/entry) against the `===` regex path's 1.47 ms
+ * (0.0049 ms/entry) — the YAML path is ~2× faster, so the cold-path baselines
+ * move DOWN and the bounds hold as they are; none is raised. Suite run after
+ * the cut: 8 tests, 22 assertions, green, ~1.1 s total. If a future bound
+ * breaks, the database-hook promise is reopened by decision — the row above
+ * is the record, not a threshold to nudge.
+ *
  * Structural gate: the cached page-list path must stay at least 2× faster than the
  * uncached path (measured best-of-5 ratio: 3.3×). This is what makes "disabling the
  * page-list cache" fail the test — without the cache, every frontend request pays
@@ -153,10 +165,10 @@ final class ScaleTripwireTest extends TestCase
 
         for ($i = 1; $i <= self::N_ENTRIES; $i++) {
             $slug = sprintf('entry-%03d', $i);
-            $body = "=== title\nScale Tripwire Entry {$i}\n=== slug\n{$slug}\n"
-                . '=== date\n2026-01-' . sprintf('%02d', 1 + ($i % 28)) . "\n=== status\npublished\n"
-                . "=== excerpt\nEntry {$i} excerpt about " . self::$term . ".\n"
-                . "=== content\nBody text of entry {$i}. The " . self::$term . ' appears in every entry body.' . "\n";
+            $body = "---\ntitle: Scale Tripwire Entry {$i}\nslug: {$slug}\n"
+                . 'date: 2026-01-' . sprintf('%02d', 1 + ($i % 28)) . "\nstatus: published\n"
+                . 'excerpt: Entry ' . $i . ' excerpt about ' . self::$term . ".\n"
+                . "---\nBody text of entry {$i}. The " . self::$term . ' appears in every entry body.';
             if (file_put_contents(self::$collectionDir . "/{$slug}.md", $body) === false) {
                 throw new \RuntimeException('scale fixture: cannot write entry ' . $slug);
             }
@@ -190,7 +202,7 @@ final class ScaleTripwireTest extends TestCase
             if (!mkdir($dir, 0777, true) && !is_dir($dir)) {
                 throw new \RuntimeException('scale fixture: cannot create ' . $dir);
             }
-            file_put_contents($dir . '/index.md', "=== title\nScale Page {$i}\n=== content\nPage body {$i}.\n");
+            file_put_contents($dir . '/index.md', "---\ntitle: Scale Page {$i}\n---\nPage body {$i}.\n");
             self::$pageDirs[] = $dir;
         }
     }

@@ -219,12 +219,11 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
 
     protected function parseContentFile(string $raw): void
     {
-        // One grammar (Decision 0050, FORMAT-01): ContentReader owns the read —
-        // frontmatter at byte 0, the `===` fallback during the migration stack.
-        // The last-resort branch this replaces (a field named after the file's
-        // first line for content carrying no blocks) is gone with the copies it
-        // shared with: non-block, non-fence content reads as no fields, which
-        // is what the unified merge-read (parseBlockFields) always did.
+        // One grammar (Decision 0050, FORMAT-01; hard cut FORMAT-04):
+        // ContentReader owns the read — frontmatter at byte 0. The
+        // last-resort branch this replaces (a field named after the file's
+        // first line for content carrying no blocks) is gone with the copies
+        // it shared with: content without the fence reads as no fields.
         $this->fields = ContentReader::read($raw);
     }
 
@@ -591,7 +590,7 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
 				if (is_file($transPathForPct)) {
 					$transRaw = @file_get_contents($transPathForPct);
 					if ($transRaw !== false) {
-						$transFields = parseBlockFields($transRaw);
+						$transFields = ContentReader::read($transRaw);
 						$transTotalWeight = 0.0;
 						$transFilledWeight = 0.0;
 						foreach ($blueprint->fields() as $fieldName => $fieldConfig) {
@@ -768,11 +767,11 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
         clearstatcache(true, $filePath);
         $raw = @file_get_contents($filePath);
 
-        return $raw === false ? [] : parseBlockFields($raw);
+        return $raw === false ? [] : ContentReader::read($raw);
     }
 
     /**
-     * Render the '=== field' block format.
+     * Render the frontmatter file shape.
      *
      * The grammar lives in `renderBlockFields()` (core/helpers.php), shared with
      * `Content` — the two copies used to disagree about arrays, and only the JSON

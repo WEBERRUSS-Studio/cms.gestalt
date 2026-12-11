@@ -239,6 +239,55 @@ test.describe("Entries", () => {
 		});
 	});
 
+	test("saving an entry writes frontmatter byte-for-byte", async ({
+		page,
+		api,
+		sweep,
+	}) => {
+		// FORMAT-04 AC 3: the runtime reads and writes frontmatter only — the
+		// panel's save path is the product promise, so the file it leaves on the
+		// instance disk is asserted byte-for-byte, not through an endpoint that
+		// could re-render the shape. A `===` marker anywhere in the fence would
+		// mean a second grammar survived the cut.
+		const walk = (root, acc = []) => {
+			for (const item of fs.readdirSync(root, { withFileTypes: true })) {
+				const full = path.join(root, item.name);
+				if (item.isDirectory()) walk(full, acc);
+				else if (item.name.endsWith(".md")) acc.push(full);
+			}
+			return acc;
+		};
+		const beforeAll = new Set(walk(instancePath("content")));
+
+		const title = panel.unique("E2E Wire");
+		await createEntry(page, NEWS, title);
+		await expect
+			.poll(
+				async () =>
+					walk(instancePath("content", "collections", NEWS)).filter(
+						(f) => !beforeAll.has(f),
+					),
+				{ timeout: 15000, interval: 1000 },
+			)
+			.toHaveLength(1);
+		const entryPath = walk(instancePath("content", "collections", NEWS)).find(
+			(f) => !beforeAll.has(f),
+		);
+		const raw = fs.readFileSync(entryPath, "utf8");
+
+		expect(raw.startsWith("---\n"), `the file starts with:\n${raw.slice(0, 80)}`).toBe(true);
+		expect(raw).toMatch(/^---\n[\s\S]*?\n---\n/);
+		expect(raw).toContain(`title: ${title}`);
+		expect(raw).not.toMatch(/^=== /m);
+
+		sweep.push(async () =>
+			api.del("/api/entries/delete.php", {
+				collection: NEWS,
+				_entryId: path.basename(entryPath).replace(/\.md$/, ""),
+			}),
+		);
+	});
+
 	test("bulk selection offers the bulk actions", async ({ page }) => {
 		await panel.goto(page, `#/collections/${TEAM}`);
 		// The seeded team entries have to be there before select-all means anything.

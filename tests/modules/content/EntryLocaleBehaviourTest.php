@@ -76,8 +76,8 @@ final class EntryLocaleBehaviourTest extends TestCase
         // Dated on purpose: the primary scan only contributes the configured
         // default locale for a DATED base file (pinned as-is — an undated base
         // file adds nothing, the locale variants are all it sees).
-        file_put_contents($this->testDir . '/2024-07-05.news-item.md', "=== title\nBase\n\n");
-        file_put_contents($this->testDir . '/2024-07-05.news-item.de.md', "=== title\nBasis\n\n");
+        file_put_contents($this->testDir . '/2024-07-05.news-item.md', "---\ntitle: Base\n---\n");
+        file_put_contents($this->testDir . '/2024-07-05.news-item.de.md', "---\ntitle: Basis\n---\n");
 
         $entry = new Entry($this->testDir, '2024-07-05.news-item.md');
         $locales = $entry->getAvailableLocales();
@@ -88,7 +88,7 @@ final class EntryLocaleBehaviourTest extends TestCase
 
     public function testCloneToLocaleWritesTheLocaleFileAndPropagatesTheStableId(): void
     {
-        file_put_contents($this->testDir . '/news-item.md', "=== title\nBase\n=== date\n2024-07-05\n\n");
+        file_put_contents($this->testDir . '/news-item.md', "---\ntitle: Base\ndate: 2024-07-05\n---\n");
         $entry = new Entry($this->testDir, 'news-item.md');
         $entry->save(); // ensures ___id exists
 
@@ -110,8 +110,8 @@ final class EntryLocaleBehaviourTest extends TestCase
 
     public function testDeleteTranslationFileRemovesOnlyThatLocale(): void
     {
-        file_put_contents($this->testDir . '/news-item.md', "=== title\nBase\n\n");
-        file_put_contents($this->testDir . '/news-item.de.md', "=== title\nBasis\n\n");
+        file_put_contents($this->testDir . '/news-item.md', "---\ntitle: Base\n---\n");
+        file_put_contents($this->testDir . '/news-item.de.md', "---\ntitle: Basis\n---\n");
         $entry = new Entry($this->testDir, 'news-item.md');
 
         $this->assertTrue($entry->deleteTranslationFile('de'));
@@ -130,7 +130,7 @@ final class EntryLocaleBehaviourTest extends TestCase
         // (different slug) and only the secondary scan can find it. Red
         // before the fix: the scan searched for the literal "source_id: {id}"
         // shape, which no CMS writer produces, so the set was empty.
-        file_put_contents($this->testDir . '/news-item.md', "=== title\nBase\n\n");
+        file_put_contents($this->testDir . '/news-item.md', "---\ntitle: Base\n---\n");
         $entry = new Entry($this->testDir, 'news-item.md');
         $entry->save(); // ensures ___id exists
         $entry->cloneToLocale('de'); // writes news-item.de.md with the source_id block
@@ -151,8 +151,8 @@ final class EntryLocaleBehaviourTest extends TestCase
 
     public function testDeleteRemovesEveryLocaleVariant(): void
     {
-        file_put_contents($this->testDir . '/news-item.md', "=== title\nBase\n\n");
-        file_put_contents($this->testDir . '/news-item.de.md', "=== title\nBasis\n\n");
+        file_put_contents($this->testDir . '/news-item.md', "---\ntitle: Base\n---\n");
+        file_put_contents($this->testDir . '/news-item.de.md', "---\ntitle: Basis\n---\n");
         $entry = new Entry($this->testDir, 'news-item.md');
 
         $this->assertTrue($entry->delete());
@@ -176,9 +176,9 @@ final class EntryLocaleBehaviourTest extends TestCase
     {
         file_put_contents(
             $this->testDir . '/2024-07-05.news-item.md',
-            "=== title\nBase title\n=== content\nBase content\n"
+            "---\ntitle: Base title\n---\nBase content\n"
         );
-        file_put_contents($this->testDir . '/2024-07-05.news-item.de.md', "=== title\nBasis titel\n");
+        file_put_contents($this->testDir . '/2024-07-05.news-item.de.md', "---\ntitle: Basis titel\n---\n");
 
         $entry = new Entry($this->testDir, '2024-07-05.news-item.de.md');
 
@@ -188,8 +188,8 @@ final class EntryLocaleBehaviourTest extends TestCase
 
     public function testGetFallsBackWhenTheFieldIsEmptyInThisLocale(): void
     {
-        file_put_contents($this->testDir . '/news-item.md', "=== title\nBase\n=== content\nBase content\n");
-        file_put_contents($this->testDir . '/news-item.de.md', "=== title\nBasis\n=== content\n\n");
+        file_put_contents($this->testDir . '/news-item.md', "---\ntitle: Base\n---\nBase content\n");
+        file_put_contents($this->testDir . '/news-item.de.md', "---\ntitle: Basis\n---\n");
 
         $entry = new Entry($this->testDir, 'news-item.de.md');
 
@@ -202,8 +202,8 @@ final class EntryLocaleBehaviourTest extends TestCase
 
     public function testGetReturnsTheProvidedDefaultWhenNoLocaleHasTheField(): void
     {
-        file_put_contents($this->testDir . '/news-item.md', "=== title\nBase\n");
-        file_put_contents($this->testDir . '/news-item.de.md', "=== title\nBasis\n");
+        file_put_contents($this->testDir . '/news-item.md', "---\ntitle: Base\n---\n");
+        file_put_contents($this->testDir . '/news-item.de.md', "---\ntitle: Basis\n---\n");
 
         $entry = new Entry($this->testDir, 'news-item.de.md');
 
@@ -214,13 +214,13 @@ final class EntryLocaleBehaviourTest extends TestCase
     {
         file_put_contents(
             $this->testDir . '/news-item.md',
-            "=== title\nBase\n=== content\nFrom the base file\n"
+            "---\ntitle: Base\n---\nFrom the base file\n"
         );
         file_put_contents(
             $this->testDir . '/news-item.en.md',
-            "=== title\nSuffix\n=== content\nFrom the suffixed file\n"
+            "---\ntitle: Suffix\n---\nFrom the suffixed file\n"
         );
-        file_put_contents($this->testDir . '/news-item.de.md', "=== title\nBasis\n");
+        file_put_contents($this->testDir . '/news-item.de.md', "---\ntitle: Basis\n---\n");
 
         $entry = new Entry($this->testDir, 'news-item.de.md');
 
@@ -233,8 +233,8 @@ final class EntryLocaleBehaviourTest extends TestCase
 
     public function testNoFallbackWhenTheEntryIsInTheDefaultLocale(): void
     {
-        file_put_contents($this->testDir . '/news-item.md', "=== title\nBase\n=== content\nBase content\n");
-        file_put_contents($this->testDir . '/news-item.en.md', "=== title\nSuffix title\n");
+        file_put_contents($this->testDir . '/news-item.md', "---\ntitle: Base\n---\nBase content\n");
+        file_put_contents($this->testDir . '/news-item.en.md', "---\ntitle: Suffix title\n---\n");
 
         $entry = new Entry($this->testDir, 'news-item.en.md');
 

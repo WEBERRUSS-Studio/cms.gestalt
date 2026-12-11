@@ -422,30 +422,9 @@ if (!function_exists('atomicFilePutContents')) {
     }
 }
 
-if (!function_exists('parseBlockFields')) {
-    /**
-     * Read one content file into a field array — the unified grammar.
-     *
-     * The read lives in gestalt\utils\ContentReader (Decision 0050, FORMAT-01):
-     * frontmatter at byte 0, the `===` fallback during the migration stack.
-     * This seam keeps the merge-read call sites (fieldsOnDisk, the locale
-     * scans, the completion reading) unchanged — a writer that has to merge
-     * onto what is on disk needs those fields without touching an object's
-     * already-loaded state, and during the stack a file on disk may be in
-     * either shape.
-     *
-     * @param string $raw The file contents.
-     * @return array<string,string> Field name => trimmed value, names lowercased as on disk.
-     */
-    function parseBlockFields(string $raw): array
-    {
-        return \gestalt\utils\ContentReader::read($raw);
-    }
-}
-
 if (!function_exists('encodeBlockFieldValue')) {
     /**
-     * One field value as the block format stores it.
+     * One field value as the content format stores it.
      *
      * Nested data (an array holding arrays or objects) becomes JSON, which is
      * what `Entry::toArray()` decodes back on read; a flat list of scalars stays
@@ -454,7 +433,7 @@ if (!function_exists('encodeBlockFieldValue')) {
      * every array — see QUALITY-25 and `BlockFieldWriterTest`.
      *
      * @param mixed $value The field value.
-     * @return string The value as it is written between the `===` markers.
+     * @return string The value as FrontmatterWriter emits it.
      */
     function encodeBlockFieldValue(mixed $value): string
     {
@@ -476,7 +455,7 @@ if (!function_exists('renderBlockFields')) {
     /**
      * Write a field array as a frontmatter file — the unified grammar.
      *
-     * The write half of the grammar `parseBlockFields()` reads (Decision
+     * The write half of the grammar `ContentReader::read()` reads (Decision
      * 0050, FORMAT-02): fields into the `---` fence, the `content` value
      * out into the body. encodeBlockFieldValue() keeps the wire encoding
      * (QUALITY-25), FrontmatterWriter the YAML emission; both classes call

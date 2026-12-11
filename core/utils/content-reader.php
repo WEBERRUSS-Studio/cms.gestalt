@@ -10,23 +10,25 @@ namespace gestalt\utils;
  *
  * A content file is YAML frontmatter: the fields live in a `---` fence at byte
  * 0, the Markdown body follows the closing fence, and the body maps to the
- * `content` field when the fence carries none. During the migration stack the
- * reader also accepts the `=== field` block format as a fallback (files not
- * migrated yet) — the fallback grammar lives in LegacyFormatReader (FORMAT-03),
- * the migration converter's frozen read; FORMAT-04 removes the fallback and
- * with it the second grammar from the runtime.
+ * `content` field when the fence carries none. FORMAT-04 made it the only
+ * shape the runtime reads: the `===` fallback left the reader — a file without
+ * the fence at byte 0 carries no fields. Un-migrated content between pull and
+ * migrate is unreadable by design; the window is one command wide
+ * (`content:migrate`, FORMAT-06). The frozen `===` grammar lives in
+ * LegacyFormatReader, the migration converter's read — after this cut it is
+ * the only copy left in the tree (the scanner pins that).
  *
  * The reader replaces the copies of the read grammar it collapses:
- * parseBlockFields() (the unified merge-read — now a seam onto this class),
- * Entry::parseContentFile(), Content::parseContentFile() (whose half-landed
- * frontmatter path re-scanned the body and produced a garbage field named
- * after the body's first line), Content::loadDefaultLocaleFields(),
+ * parseBlockFields() (the merge-read seam — deleted with the hard cut,
+ * FORMAT-04), Entry::parseContentFile(), Content::parseContentFile() (whose
+ * half-landed frontmatter path re-scanned the body and produced a garbage
+ * field named after the body's first line), Content::loadDefaultLocaleFields(),
  * api/trash/show.php's preview and FileUsage::titleOf(). The scanner test
  * tests/core/ContentGrammarScannerTest.php pins that no second copy remains.
  *
  * Field values keep their wire shape (Decision 0050 sub-decision 2): every
  * value reads back as a string — YAML booleans as 'true'/'false' (their YAML
- * spelling, the form the block format always carried as text), native lists as
+ * spelling, the form the field map has always carried as text), native lists as
  * the comma form or JSON encodeBlockFieldValue() writes, an empty value as ''
  * — so the field map stays array<string,string> across both shapes. Field
  * names are lowercased on read (sub-decision 4); internal fields (___id,
@@ -55,7 +57,10 @@ class ContentReader
             return self::fromFence($fence[1], (string) substr($raw, strlen($fence[0])));
         }
 
-        return LegacyFormatReader::read($raw);
+        // The hard cut (FORMAT-04): no fence at byte 0 means no fields. The
+        // `===` fallback left the runtime; un-migrated content is unreadable
+        // by design and the window is one command wide (content:migrate).
+        return [];
     }
 
     /**

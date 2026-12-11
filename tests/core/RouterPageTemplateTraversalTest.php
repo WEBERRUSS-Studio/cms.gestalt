@@ -239,7 +239,7 @@ final class RouterPageTemplateTraversalTest extends TestCase
         file_put_contents($dir . '/_config.yml', $config);
         file_put_contents(
             $dir . '/einem.md',
-            "=== title\nErster Eintrag\n=== content\nText\n=== status\npublished\n"
+            "---\ntitle: Erster Eintrag\nstatus: published\n---\nText"
         );
 
         if (function_exists('cache')) {
@@ -258,7 +258,7 @@ final class RouterPageTemplateTraversalTest extends TestCase
     }
 
     /**
-     * Page content is the `=== <field>` block format in index.md — the shape
+     * Page content is the frontmatter format in index.md — the shape
      * api/pages/update.php writes, and the only shape Page::hasContentFile()
      * (index.md / index.<locale>.md) accepts.
      */
@@ -266,7 +266,7 @@ final class RouterPageTemplateTraversalTest extends TestCase
     {
         file_put_contents(
             $this->pageDir . '/index.md',
-            "=== title\nTraversal page\n\n=== slug\n{$this->slug}\n\n=== template\n{$templateValue}\n\n=== content\nText\n"
+            "---\ntitle: Traversal page\nslug: {$this->slug}\ntemplate: {$templateValue}\n---\nText"
         );
     }
 

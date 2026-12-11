@@ -12,13 +12,16 @@ use PHPUnit\Framework\TestCase;
  *
  * A content file is YAML frontmatter: fields in a `---` fence at byte 0, the
  * Markdown body after the closing fence, the body mapped to the `content`
- * field when the fence carries none. During the migration stack the reader also
- * accepts the `=== field` block format as a fallback; FORMAT-04 removes it.
+ * field when the fence carries none. FORMAT-04 made it the only shape the
+ * runtime reads: the `===` fallback left the reader, a file without the fence
+ * at byte 0 carries no fields (un-migrated content between pull and migrate
+ * is unreadable by design — the window is one command wide, FORMAT-06).
  *
  * The acceptance criteria map onto this file like so:
  * - criterion 1 (fence fields + body → content): the frontmatter tests;
- * - criterion 2 (`===` byte-identical): the block-format tests, pinned against
- *   the behaviour parseBlockFields() measured before the collapse;
+ * - criterion 2 (`===` byte-identical during the stack): superseded by the
+ *   hard-cut pins — the block format reads as no fields (the frozen reader
+ *   keeps the grammar for the migration, LegacyFormatReaderTest);
  * - criterion 3 (no body garbage): the marker-in-body test (the Content-level
  *   pin lives in tests/modules/content/ContentFrontmatterBodyDefectTest.php);
  * - criterion 4 (hostile content): the fidelity tests — bodies with `---`,
@@ -64,35 +67,28 @@ final class ContentReaderTest extends TestCase
     }
 
     // ========================
-    // Criterion 2: the `===` fallback, byte-identical
+    // FORMAT-04: the hard cut — the `===` shape left the runtime
     // ========================
 
-    public function testBlockFormatParsesByteIdenticallyToThePreCollapseMergeRead(): void
+    public function testABlockFileReadsAsNoFieldsAfterTheCut(): void
     {
-        // The fixture and the expected map are what parseBlockFields() measured
-        // on main before the collapse (2026-12-11): padded values trimmed, an
-        // empty block reads as '', a multi-line value keeps its newline, and a
-        // marker whose name carries spaces matches no block at all.
-        $raw = "=== title\n  Padded  \n=== empty\n\n=== multi\nA\nB\n\n=== spaced name ignored\nx\n";
+        // The fixture and the expected map are what the stack-phase fallback
+        // used to read (pinned by FORMAT-01, FORMAT-04 supersedes): padded
+        // values, an empty block, a multi-line value, a marker whose name
+        // carries spaces — and a dash line inside a value. After the cut none
+        // of it reads: no fence at byte 0 means no fields.
+        $raw = "=== title\n  Padded  \n=== empty\n\n=== multi\nA\nB\n\n=== spaced name ignored\nx\n=== note\nsee --- below\n";
 
-        $this->assertSame(
-            ['title' => 'Padded', 'empty' => '', 'multi' => "A\nB"],
-            ContentReader::read($raw),
-            'the fallback must not change what the stack reads'
-        );
+        $this->assertSame([], ContentReader::read($raw));
     }
 
-    public function testTheMergeReadSeamResolvesThroughTheSameGrammar(): void
+    public function testTheMergeReadSeamIsGone(): void
     {
-        $block = "=== title\nT\n\n=== content\nB\n";
-        $fence = "---\ntitle: T\n---\n\nB\n";
-
-        $this->assertSame(ContentReader::read($block), parseBlockFields($block), 'the seam delegates — both shapes answer identically');
-        $this->assertSame(
-            ContentReader::read($fence),
-            parseBlockFields($fence),
-            'during the stack the merge-read accepts frontmatter too'
-        );
+        // The seam was the format-era alias onto the reader. With the format
+        // gone, the alias goes with it (Zero-Debt): the call sites read
+        // through ContentReader::read() directly — no second name for the
+        // grammar to hide behind.
+        $this->assertFalse(function_exists('parseBlockFields'), 'the format-era alias is back');
     }
 
     // ========================
@@ -130,7 +126,7 @@ final class ContentReaderTest extends TestCase
         // anchor: a fence exists only at byte 0.
         $fields = ContentReader::read("Plain start.\n\n---\ntitle: not a fence\n---\n");
 
-        $this->assertSame([], $fields, 'no fence at byte 0 and no === blocks: no fields');
+        $this->assertSame([], $fields, 'no fence at byte 0: no fields');
     }
 
     public function testDashRunInsideAFenceValueDoesNotCloseTheFence(): void
@@ -150,26 +146,21 @@ final class ContentReaderTest extends TestCase
         $this->assertSame('Body line.', $fields['content'], 'the trim semantics the block format always carried');
     }
 
-    public function testBlockFileWithDashLinesInValuesIsUnaffected(): void
-    {
-        $raw = "=== title\nT\n\n=== note\nsee --- below\n";
-
-        $this->assertSame(['title' => 'T', 'note' => 'see --- below'], ContentReader::read($raw));
-    }
-
     // ========================
     // Criterion 6: internal fields
     // ========================
 
-    public function testInternalFieldsSurviveBothShapes(): void
+    public function testInternalFieldsSurviveTheFence(): void
     {
         $fence = ContentReader::read("---\ntitle: T\n___id: 1196407ada\n___i18n_hashes: '{\"en\":\"abc\"}'\n---\n");
         $this->assertSame('1196407ada', $fence['___id']);
         $this->assertSame('{"en":"abc"}', $fence['___i18n_hashes'], 'the JSON wire shape reads back as the string it was written as');
 
-        $block = ContentReader::read("=== ___id\n1196407ada\n\n=== ___i18n_hashes\n{\"en\":\"abc\"}\n");
-        $this->assertSame('1196407ada', $block['___id']);
-        $this->assertSame('{"en":"abc"}', $block['___i18n_hashes']);
+        $this->assertSame(
+            [],
+            ContentReader::read("=== ___id\n1196407ada\n\n=== ___i18n_hashes\n{\"en\":\"abc\"}\n"),
+            'the === shape left the runtime (FORMAT-04)'
+        );
     }
 
     // ========================

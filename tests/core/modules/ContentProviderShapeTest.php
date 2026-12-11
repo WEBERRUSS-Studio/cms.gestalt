@@ -117,11 +117,11 @@ final class ContentProviderShapeTest extends TestCase
             'template: zz-shape-' . $this->run,
             '',
         ]));
-        file_put_contents($this->collectionDir . '/one.md', "=== title\nShape Entry\n=== status\npublished\n");
+        file_put_contents($this->collectionDir . '/one.md', "---\ntitle: Shape Entry\nstatus: published\n---\n");
 
         $this->pageDir = CONTENT_DIR . '/99.zz-shape-' . $this->run;
         mkdir($this->pageDir, 0777, true);
-        file_put_contents($this->pageDir . '/index.md', "=== title\nShape Page\n");
+        file_put_contents($this->pageDir . '/index.md', "---\ntitle: Shape Page\n---\n");
 
         $collection = $provider->collectionByName('zz-shape-' . $this->run);
         $this->assertInstanceOf(ProviderCollection::class, $collection, 'a real collection satisfies ProviderCollection');

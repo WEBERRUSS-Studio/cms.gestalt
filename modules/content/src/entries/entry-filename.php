@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace gestalt;
 
+use gestalt\utils\ContentReader;
+
 /**
  * The entry filename grammar, in one place.
  *
@@ -181,8 +183,8 @@ final class EntryFilename
      * with it measured 59 lines (over the 50-line rule; the baseline may only
      * shrink, so the body is split instead of listed).
      *
-     * A file references the stable id when its BLOCK fields carry
-     * source_id = the id — checked with parseBlockFields(), the reader
+     * A file references the stable id when its fields carry
+     * source_id = the id — checked with ContentReader::read(), the reader
      * Entry::load itself uses, so the reference grammar lives in one place
      * (QUALITY-25 unified the writers, QUALITY-26 the reference check). The
      * scan used to search for the literal "source_id: {$id}" — a shape no CMS
@@ -190,7 +192,7 @@ final class EntryFilename
      * its comment promised never worked (row QUALITY-26). The literal shape
      * is deliberately NOT answered to any more: one grammar, no string luck.
      * The JSON hash line ("source_id":"{id}") is not scanned either —
-     * cloneToLocale() always writes the block, so a reference file always
+     * cloneToLocale() always writes the field, so a reference file always
      * carries it; a second shape here would be a second grammar for a case
      * that does not occur on the path.
      *
@@ -207,7 +209,7 @@ final class EntryFilename
 
             $filePath = $directory . '/' . $file;
             $content = @file_get_contents($filePath);
-            $fields = $content ? parseBlockFields($content) : [];
+            $fields = $content ? ContentReader::read($content) : [];
             if (($fields['source_id'] ?? null) === (string) $stableId) {
                 $parsedFile = self::parse($file);
                 if ($parsedFile['locale']) {

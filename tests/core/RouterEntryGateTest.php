@@ -53,8 +53,8 @@ final class RouterEntryGateTest extends TestCase
             'entryTemplate: zz-gate-entry-' . $this->run,
             '',
         ]));
-        file_put_contents($this->collectionDir . '/pub.md', "=== title\nGate Pub\n=== content\nGate body pub\n=== status\npublished\n");
-        file_put_contents($this->collectionDir . '/draft.md', "=== title\nGate Draft\n=== content\nGate body draft\n=== status\ndraft\n");
+        file_put_contents($this->collectionDir . '/pub.md', "---\ntitle: Gate Pub\nstatus: published\n---\nGate body pub");
+        file_put_contents($this->collectionDir . '/draft.md', "---\ntitle: Gate Draft\nstatus: draft\n---\nGate body draft");
 
         // Collection listing template: marks the render and iterates the entries.
         $this->writeTemplate('zz-gate-' . $this->run, "<?php echo 'GATE-COLL:'; foreach (\$entries as \$e) { echo \$e->slug() . ','; }");
@@ -66,7 +66,7 @@ final class RouterEntryGateTest extends TestCase
         // A page directory the content-file check must accept.
         $this->pageDir = CONTENT_DIR . '/99.zz-home-' . $this->run;
         mkdir($this->pageDir, 0777, true);
-        file_put_contents($this->pageDir . '/index.md', "=== title\nGate Home\n=== template\nzz-home-" . $this->run . "\n");
+        file_put_contents($this->pageDir . '/index.md', "---\ntitle: Gate Home\ntemplate: zz-home-" . $this->run . "\n---\n");
 
         if (function_exists('cache')) {
             cache()->flush();

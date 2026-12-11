@@ -147,7 +147,7 @@ final class RendererPageApiTest extends TestCase
         $dir = CONTENT_DIR . '/99.' . $slug;
         mkdir($dir, 0777, true);
         $this->scratchDirs[] = $dir;
-        file_put_contents($dir . '/index.md', "=== title\n" . $title . "\n=== template\n" . $templateName . "\n");
+        file_put_contents($dir . '/index.md', "---\ntitle: " . $title . "\ntemplate: " . $templateName . "\n---\n");
 
         return new Page($dir, $slug, null, 'en');
     }
