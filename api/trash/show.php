@@ -22,32 +22,18 @@ Auth::requirePermission('entry.view');
 
 $request = Request::create();
 if ($request->method() !== 'GET') {
-    http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'method not allowed.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'method not allowed.'], 405);
 }
 
 $collectionName = Sanitizer::slug($request->get('collection', ''));
 $slug = Sanitizer::slug($request->get('slug', $request->get('_slug', '')));
 
 if ($collectionName === '') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'collection name is required.',
-        'errors' => ['collection' => 'A collection name is required.'],
-    ]);
-    exit;
+    jsonApiError('collection name is required.', 400, ['collection' => 'A collection name is required.']);
 }
 
 if ($slug === '') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'entry slug is required.',
-        'errors' => ['slug' => 'An entry slug is required.'],
-    ]);
-    exit;
+    jsonApiError('entry slug is required.', 400, ['slug' => 'An entry slug is required.']);
 }
 
 try {
@@ -55,12 +41,7 @@ try {
 
     $collection = Collection::findByName($collectionName);
     if (!$collection) {
-        http_response_code(404);
-        echo json_encode([
-            'success' => false,
-            'message' => 'collection not found.',
-        ]);
-        exit;
+        jsonApiResponse(['success' => false, 'message' => 'collection not found.'], 404);
     }
 
     // Find the trashed entry by slug. The scan-and-match this used to
@@ -71,18 +52,10 @@ try {
     $found = $collection->findTrashed($slug);
 
     if ($found === null) {
-        http_response_code(404);
-        echo json_encode([
-            'success' => false,
-            'message' => 'Trashed entry not found.',
-        ]);
-        exit;
+        jsonApiResponse(['success' => false, 'message' => 'Trashed entry not found.'], 404);
     }
 
-    $result = [
-        'success' => true,
-        'data' => $found->toArray(),
-    ];
+    $data = $found->toArray();
 
     // Try to load the actual entry content if it exists in trash
     $trashDir = CONTENT_TRASH_DIR . '/' . $collectionName;
@@ -93,18 +66,17 @@ try {
         // the unified reader instead of carrying its own copy of the read
         // grammar — the wire shape (a field map) is unchanged.
         $fields = ContentReader::read($rawContent);
-        $result['data']['content'] = $fields;
-        $result['data']['restorable'] = true;
+        $data['content'] = $fields;
+        $data['restorable'] = true;
     } else {
-        $result['data']['restorable'] = false;
+        $data['restorable'] = false;
     }
 
-    echo json_encode($result);
+    jsonApiSuccess($data);
 } catch (\Exception $e) {
-    http_response_code(500);
-    echo json_encode([
+    jsonApiResponse([
         'success' => false,
         'message' => 'Failed to retrieve trashed entry.',
         'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
-    ]);
+    ], 500);
 }
