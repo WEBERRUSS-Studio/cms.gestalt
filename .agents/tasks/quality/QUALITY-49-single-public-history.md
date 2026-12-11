@@ -35,13 +35,19 @@ squashing history into one import commit (0048 rejected it).
 
 ## Phase 0 — Inventory (read-only; started 2026-12-11)
 
-- [ ] 1. **Finish the leak scan** per the `git-history-leak-scan` skill (user-level):
+- [x] 1. **Finish the leak scan** per the `git-history-leak-scan` skill (user-level):
       pass 3 path lists for the hash shapes (masked triage — counts and shapes, never
       credential values in output), the URL-credential shape, pass 4's raw-object pass
       for blobs no path names, and the binary-container inventory (distinct compressed
       blobs unpacked and scanned, or dropped by the path set with the reason named).
       Record the re-measured numbers here — the skill's verified-against line predates
       this tree (1,282 commits then; 3,580 under `--all` now).
+      — **Done 2026-12-11** (record below): per-shape lists argon2-full 3 / bcrypt-full
+      4 / url-credential 17 over 7,021 reachable blobs (blob-dedup classification,
+      values never printed); pass 4: 110 hit blobs of 10,970; containers: 21 trace
+      zips unpacked, `PHPSESSID` counts only. The skill was iterated in the same pass
+      (combined-pattern pass, masked triage, ref scoping, two-model rewrite path,
+      role gates) — its verified-against line now carries this tree's numbers.
 - [ ] 2. **Public set, decided path by path:** start from `bin/publish-paths.txt`'s
       release+public set; then decide, by name: `AGENTS.md` (scrubbed public version),
       `.agents/` private zone (task boards, notes, audits, memory — scrubbed subset or
@@ -171,6 +177,33 @@ cutover) runs on this record.
   ×6, `wt-pilot.json`, `tests/core/ClientIpTest.php` ×11 fixture ranges,
   `site/config.example.php`, `.htaccess`, two update tests). Per-file replacements are
   subtask 3's work; the count is the Phase-0 exit proof.
+- **Per-shape path lists (full-shape regex, reachable blobs, masked):**
+  argon2-full — `site/config.php`, `core/security/auth.php`, `bin/publish-scan.txt`
+  (the deny pattern itself); bcrypt-full — `site/config.php` + the audit report under
+  `.agent/`, `.agents/` and `docs/` spellings (prose quoting the former config's
+  hashes — the skill's lesson: quoted credentials leak like stored ones);
+  url-credential — 17 paths (`AGENTS.md`, `SYSTEM.md`, `README.md`, `changelog.md`,
+  `PROJEKT_INFO.md`, `docs/agent-knowledge.md`, `docs/getting-started.md`,
+  `.gitea/workflows/{ci,release}.yml`, `bin/publish-scan.txt`,
+  `tests/core/CIWorkflowParityTest.php`, two `.agents/memory/` notes,
+  QUALITY-01/22/27 + quality README). Looser prefix patterns hit additionally the
+  suite's own fixtures (`AuthTest`, `ReleaseArtifactTest`) — classified fixture, the
+  full-shape list above is the leak set.
+- **Trial rewrite verification (2026-12-11, on the scratch-built `published` history
+  `7fb155f2` from `main` @ `c635948b` — mechanics proof, nothing pushed):** the same
+  blob classification over all 1,056 rewritten commits (4,453 distinct blobs):
+  bcrypt-full **0**, private-key 0, PHPSESSID 0, assistant trailers 0 (every spelling,
+  counted separately); argon2-full 1 path — `core/security/auth.php`, a historical
+  test-vector blob (commits `2dc88673`/`b589c948`; no argon2 prefix line at the tip),
+  subtask 6's verifier pinpoints it masked before accepting; url-credential 2 paths —
+  `changelog.md` quoting the checkout idiom and `CIWorkflowParityTest.php` carrying
+  the idiom with shell variables (`${scheme}://…@${host}` — shape hit, no literal
+  credential; the exact-string `allow` already records this in `bin/publish-scan.txt`).
+  Internal identifiers at the rewritten tip: 7 files remain (`.htaccess`,
+  `changelog.md`, `core/security/ratelimiter.php`, `site/config.example.php`,
+  `ClientIpTest`, `HtaccessSyntaxTest`, `UpdateChannelHttpTest`) — subtask 3's scrub
+  list for the single-history tree, down from 37 private-tree files. Gate on the
+  trial stand was already green at build (945 paths / 9,947 objects).
 
 ## Definition of Done
 
