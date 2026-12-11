@@ -6,7 +6,10 @@ declare(strict_types=1);
  * gestalt - API Extension Settings
  *
  * Update extension settings.
- * POST /api/extensions/{slug}/settings
+ * POST /api/extensions/settings.php  — body JSON: { slug, settings }
+ * (or ?slug= on the query). The old docblock spelling
+ * /api/extensions/{slug}/settings named a URL no file answers — see the
+ * slug-extraction comment below.
  */
 
 // Rate limiting constants
@@ -47,31 +50,29 @@ if ($request->method() !== 'POST') {
 Csrf::require();
 
 try {
-    // Extract slug from the request path
-    $path = $request->path();
-    $segments = array_filter(explode('/', ltrim($path, '/')));
-    // Expected: api/extensions/{slug}/settings
-    if (count($segments) < 4) {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'message' => 'Extension slug is required.']);
-        exit;
+    // Parse the JSON body; fall back to POST fields when there is no JSON
+    // body. The panel sends typed JSON (postJson), but a form-encoded
+    // client hits the same contract — and the CSRF layer already speaks
+    // $_POST, so both transports have to be answered the same way.
+    $body = json_decode((string) file_get_contents('php://input'), true);
+    if (!is_array($body)) {
+        $body = $_POST;
     }
 
-    $slug = $segments[2];
+    // Extract the slug from the request (body or query) — v1.3 TASK-13.
+    // The docblock used to promise `POST /api/extensions/{slug}/settings`;
+    // measured 2026-12-11 that URL answers 404 "API endpoint not found"
+    // (no file on disk carries a slug segment — deployment rule 1: every
+    // URL maps to a real file), while the file's own URL reached the code
+    // and answered 400 because the old extraction demanded four path
+    // segments. The endpoint was unreachable in both spellings; the slug
+    // now travels with the request that is actually reachable.
+    $slug = trim((string) ($body['slug'] ?? $request->get('slug', '')));
 
     // Validate slug
-    if (!preg_match('/^[a-zA-Z0-9_-]+$/', $slug)) {
+    if ($slug === '' || !preg_match('/^[a-zA-Z0-9_-]+$/', $slug)) {
         http_response_code(400);
-        echo json_encode(['success' => false, 'message' => 'Invalid extension slug.']);
-        exit;
-    }
-
-    // Parse JSON body
-    $body = json_decode(file_get_contents('php://input'), true);
-
-    if (!is_array($body)) {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'message' => 'Invalid JSON body.']);
+        echo json_encode(['success' => false, 'message' => 'A valid extension slug is required (body "slug" or query ?slug=).']);
         exit;
     }
 
@@ -94,6 +95,12 @@ try {
     }
 
     $result = $manager->updateSettings($slug, $settings);
+
+    // A validation refusal from the manifest schema is a bad request, not
+    // a success-shaped 200 (the wire lesson of the schedule.php row).
+    if (empty($result['success'])) {
+        http_response_code(400);
+    }
 
     echo json_encode($result);
 } catch (\Exception $e) {

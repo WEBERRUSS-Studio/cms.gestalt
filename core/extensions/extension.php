@@ -534,6 +534,16 @@ class Extension
     }
 
     /**
+     * Get the settings declared in the manifest (v1.3 TASK-13).
+     *
+     * @return array<string, array<string, mixed>> Setting key => typed declaration.
+     */
+    public function settings(): array
+    {
+        return $this->manifest['settings'] ?? [];
+    }
+
+    /**
      * Register a hook listener for this extension.
      *
      * @param string $event The event name.

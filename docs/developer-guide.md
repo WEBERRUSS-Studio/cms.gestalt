@@ -128,6 +128,15 @@ matter when writing one:
   the same slug in `site/fields/` wins — packages add structure, they do
   not hijack it. Module manifests (`module.json`) do not carry the key:
   the content domain declares fields in its collections' blueprints.
+- **A package may declare settings the panel can edit**: the optional
+  `settings` key maps setting keys to typed declarations
+  (`text | textarea | number | boolean | select`, with `label`, `default`,
+  `options`, `help`). The declaration is also the save endpoint's
+  contract: `ExtensionSettingsValidator` refuses undeclared keys by name
+  and type-mismatched values, so the panel can generate a form (the
+  extensions page does, from the schema the list API ships) and hand-edit
+  writes hit the same gate. hello-world ships a `log_level` select to
+  show the whole path. Module manifests do not carry the key.
 - A shipped extension that writes a file (settings, cache) carries its own
   `.htaccess`, because the deny set belongs to the product, not to the host
   (`HtaccessSyntaxTest` pins what those guard sets must contain).

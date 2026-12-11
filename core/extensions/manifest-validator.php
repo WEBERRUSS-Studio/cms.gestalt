@@ -234,6 +234,7 @@ class ManifestValidator
 
         $errors = array_merge($errors, self::validateHooksField($manifest));
         $errors = array_merge($errors, self::validateFieldGroupsField($manifest));
+        $errors = array_merge($errors, self::validateSettingsField($manifest));
 
         // --- lifecycle hook names (optional, non-empty strings) ---
         foreach (['activation_hook', 'deactivation_hook', 'uninstall_hook'] as $field) {
@@ -364,6 +365,72 @@ class ManifestValidator
     }
 
     /**
+     * Validate the optional `settings` field (v1.3 TASK-13).
+     *
+     * Object of setting key => typed declaration. The types are the five the
+     * panel can render without per-extension design work — text, textarea,
+     * number, boolean, select — and the declaration is what makes the
+     * generic save endpoint checkable: ExtensionSettingsValidator validates
+     * every write against this schema, so declaring settings is declaring
+     * the endpoint's contract. A default that contradicts its own type is
+     * refused at install, where a form could otherwise render it forever.
+     *
+     * @param array<string, mixed> $manifest
+     * @return array<int, string>
+     */
+    private static function validateSettingsField(array $manifest): array
+    {
+        if (!isset($manifest['settings'])) {
+            return [];
+        }
+
+        if (!is_array($manifest['settings'])) {
+            return ['Field "settings" must be an object of setting keys to typed declarations.'];
+        }
+
+        $errors = [];
+        foreach ($manifest['settings'] as $key => $declaration) {
+            if (!is_string($key) || !preg_match('/^[a-z][a-z0-9_]*$/', $key)) {
+                $errors[] = 'Field "settings" contains an invalid setting key: "' . $key . '". Use snake_case.';
+                continue;
+            }
+
+            if (!is_array($declaration)) {
+                $errors[] = 'Field "settings" entry "' . $key . '" must be an object with a type.';
+                continue;
+            }
+
+            $type = $declaration['type'] ?? '';
+            if (!in_array($type, ['text', 'textarea', 'number', 'boolean', 'select'], true)) {
+                $errors[] = 'Field "settings" entry "' . $key . '" has type "' . $type . '" — must be text, textarea, number, boolean or select.';
+                continue;
+            }
+
+            if ($type === 'select' && (!isset($declaration['options']) || !is_array($declaration['options']) || $declaration['options'] === [])) {
+                $errors[] = 'Field "settings" entry "' . $key . '" is a select but declares no options.';
+            }
+
+            if (array_key_exists('default', $declaration)) {
+                $default = $declaration['default'];
+                $ok = match ($type) {
+                    'text', 'textarea' => is_string($default),
+                    'number' => is_int($default) || is_float($default),
+                    'boolean' => is_bool($default),
+                    'select' => is_string($default)
+                        && isset($declaration['options'])
+                        && is_array($declaration['options'])
+                        && array_key_exists($default, $declaration['options']),
+                };
+                if (!$ok) {
+                    $errors[] = 'Field "settings" entry "' . $key . '" has a default that contradicts its type.';
+                }
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
      * Validate a module manifest (module.json) — decision 0031 §4.
      *
      * A module is a domain, not an IoC package: it carries the shared base
@@ -389,7 +456,7 @@ class ManifestValidator
         // (main/activation) is not. "field_groups" joins the list: reusable
         // field groups are a package add-on (v1.3 TASK-05); the content
         // domain declares its fields in its collections' blueprints.
-        foreach (['main', 'dependencies', 'conflicts', 'multi_user', 'allowed_roles', 'activation_hook', 'deactivation_hook', 'uninstall_hook', 'field_groups'] as $field) {
+        foreach (['main', 'dependencies', 'conflicts', 'multi_user', 'allowed_roles', 'activation_hook', 'deactivation_hook', 'uninstall_hook', 'field_groups', 'settings'] as $field) {
             if (array_key_exists($field, $manifest)) {
                 $errors[] = 'Field "' . $field . '" belongs to extension.json — module manifests do not carry it.';
             }
