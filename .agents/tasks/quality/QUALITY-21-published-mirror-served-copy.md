@@ -20,7 +20,7 @@ after PR #67 put the general dot rule into `main`:
 | --- | --- |
 | `GET /github/` | **200, 8 156 B** — a second, stale CMS instance |
 | `GET /github/panel/` | **200, 11 702 B** — a second admin panel |
-| `GET /github/.git` | **200, 66 B** — `gitdir: /home/docker/pi.dev/www/cms.gestalt/.git/worktrees/github` |
+| `GET /github/.git` | **200, 66 B** — `gitdir: <checkout>/.git/worktrees/github` (absolute path scrubbed 2026-12-11) |
 | `GET /github/.github/workflows/ci.yml` | **200, 6 518 B** — the CI configuration, runner labels, internal service names |
 | `GET /content/` at the same root | 403 — the root-anchored rules work **at the root** |
 

@@ -94,9 +94,11 @@ squashing history into one import commit (0048 rejected it).
       private zone — notes/memory/audits — leaves with subtask 2's ops move, and the
       rewrite's `bin/publish-scan.txt` replace rules neutralise the known values in
       every historical blob). Working-tree scrubs applied where the tip itself names
-      this machine: the three `/home/docker/pi.dev/www/…` gitdir quotes
+      this machine: the three dev-root gitdir quotes
       (`.htaccess`, `HtaccessSyntaxTest` docblock, the changelog mirror entry) now
-      read `<checkout>/.git/worktrees/github`. Left standing, each with its reason:
+      read `<checkout>/.git/worktrees/github` (the same scrub then reached the two
+      board quotes in QUALITY-21 and UPDATE-02 — boards are public since #208).
+      Left standing, each with its reason:
       RFC1918 example ranges in `ratelimiter.php` docblock, `site/config.example.php`
       and the client-IP/updater tests (generic documentation ranges, already
       exact-allowed in `bin/publish-scan.txt`); `weberruss.studio` references (the
@@ -164,6 +166,13 @@ squashing history into one import commit (0048 rejected it).
       (`filter-repo` + `gc --prune=now`) and prove no
       pre-rewrite blob survives in the clone's object database (`fsck` unreachable = 0
       or named).
+      — **Candidate rehearsal 2026-12-11 (v4, from post-merge `main` @ `8ce0ca22`):**
+      `published` rebuilt → `a33ed318`, 1,206 commits / 873 files at tip, gate clean
+      (1,093 paths / 11,998 objects), boot 200s, trailers 0, task boards present
+      (138 files). Dev-path quotes at the tip: 3, all in public board files
+      (QUALITY-21 table, this row, UPDATE-02) — scrubbed on this branch; the
+      per-commit blob classification re-runs on the final candidate at cutover.
+      Nothing pushed; the real run repeats this build from the then-current tip.
 - [ ] 7. **Verify like a stranger:** full suites + boot proof (`/`, `/panel/` 200) on the
       rewritten tip from a plain export; spot-bisect three random rewritten commits.
       **Security reviewer gate:** leak-scan passes 1–3 over *every* rewritten commit,
