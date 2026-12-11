@@ -6,7 +6,6 @@ use gestalt\Auth;
 use gestalt\LocaleConfig;
 use gestalt\Log;
 use gestalt\Request;
-use gestalt\Response;
 
 /**
  * gestalt - API Translation Diff
@@ -20,13 +19,14 @@ use gestalt\Response;
  * to absent here: in the rules an unusable value behaves exactly like a
  * missing one (it fails the availability check and falls back), and that
  * equivalence is this endpoint's, kept.
+ *
+ * Emission: Decision 0052's single path (jsonApi* helpers) — status, headers
+ * and encoding in one call; the manual cache headers are gone (the session
+ * limiter and the helpers cover every path, gate refusals included).
  */
 
 // Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
-
-header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
-header('Pragma: no-cache');
 
 // Require authentication (Admin only for translation management)
 Auth::requirePermission('site.settings');
@@ -41,18 +41,18 @@ try {
     // Load configuration
     $config = (include site_config_file());
 
-    Response::json(LocaleConfig::diff(
+    jsonApiResponse(LocaleConfig::diff(
         $config,
         is_string($sourceLocale) ? $sourceLocale : null,
         is_string($targetLocale) ? $targetLocale : null
-    ))->send();
+    ));
 
 } catch (Exception $e) {
     // Log error internally, return generic message externally
     Log::error('Translation Diff API Error: ' . $e->getMessage());
 
-    Response::json([
+    jsonApiResponse([
         'success' => false,
         'error' => 'Failed to compare translations.',
-    ], 500)->send();
+    ], 500);
 }

@@ -13,6 +13,9 @@ use gestalt\Site;
  * gestalt - API Translation Status
  *
  * Returns translation status for entries in a collection or pages.
+ *
+ * Emission: Decision 0052's single path (jsonApi* helpers) — status, headers
+ * and encoding in one call.
  */
 
 // Bootstrap gestalt core
@@ -189,7 +192,4 @@ if ($type === 'entries' && $collection !== null) {
 	$result['items'] = $collectionCoverage;
 }
 
-echo json_encode([
-    'success' => true,
-    'data' => $result,
-]);
+jsonApiSuccess($result);
