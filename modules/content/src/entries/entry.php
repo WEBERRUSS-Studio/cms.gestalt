@@ -102,6 +102,11 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
         }
     }
 
+    /**
+     * Serialisation detail of the file driver (Decision 0055) — an entry's
+     * identity is (collection, slug, locale, ___id), never this path.
+     * Consumers outside the content module must not key on it.
+     */
     public function getFilePath(): string
     {
         return $this->directory . '/' . $this->filename;
@@ -401,6 +406,8 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
 
     /**
      * Get the entry directory path.
+     *
+     * Serialisation detail of the file driver (Decision 0055), not identity.
      *
      * @return string Directory path.
      */
