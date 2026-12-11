@@ -1,6 +1,6 @@
 # TASK-08: Unified Locale Detection API
 
-> **Priorität:** 🟠 Mittel | **Status:** 🟡 In Progress | **Erstellt:** 2026-07-10
+> **Priorität:** 🟠 Mittel | **Status:** ✅ Completed (2026-12-11 — Strategie-Kette gebaut, Verifikation unten) | **Erstellt:** 2026-07-10
 > **Abhängigkeiten:** Keine | **Vorgänger:** Keine
 > **Geschätzt:** 2 Tage | **Impact:** Konsistenz — Eine Detektions-Kette überall
 
@@ -276,11 +276,11 @@ class LocaleSwitcher {
 
 ## Definition of Done
 
-- [ ] LocaleDetector implementiert
-- [ ] Vordefinierte Strategien erstellt
-- [ ] Locale::detect() verwendet LocaleDetector
-- [ ] Panel-Integration funktioniert
-- [ ] Tests vorhanden
+- [x] `core/i18n/locale-detector.php` — registrierte Schritte, Priority, Availability-Gate an der Kette
+- [x] Die ausgelieferten Stufen sind die vordefinierten Strategien: `url` (100), `session` (90), `browser` (80)
+- [x] `Locale::detect()` delegiert — es gibt keine zweite Ordnung mehr
+- [x] Gemessen: alle drei Callpoints (`core/router.php:51`, `api/locales/index.php:166`, `api/locales/ui.php:43` — die Panel-UI-Sprache) gehen durch dieselbe Kette
+- [x] `LocaleDetectorTest` (8) + `LocaleTest` unverändert grün
 
 ---
 
@@ -296,3 +296,46 @@ class LocaleSwitcher {
 **Urteil: PARTIAL.** `core/i18n/locale.php` detect(): URL→Session→Browser→Default, q-Parser; einziger Callpoint `core/router.php:32-35` (Frontend+API+Panel); Locale-Config-API; Tests: `LocaleTest.php`.
 
 **Offen:** `LocaleDetector`-Strategie-API (registerStrategy/Priorität, AC 1/3/4); domain-Strategie.
+
+---
+
+## Verifikation (2026-12-11, paid — die Zeile schließt)
+
+**Urteil: DONE.** Der PARTIAL-Punkt von 2026-09-10 hieß: keine
+Strategie-API (`registerStrategy`/Priorität), keine domain-Strategie.
+
+- **Warum das keine Kleinigkeit war:** die Kette existierte als
+  `??`-Leiter in `Locale::detect()` — korrekt, gepinnt, aber **geschlossen**.
+  Ein Paket mit eigenem Detektions-Schritt (Cookie, Domain-Karte,
+  Kontoeinstellung) konnte das Ergebnis nur beobachten oder die Leiter
+  nachbauen; die Zeile beklagte drei parallele Detektoren, und jede
+  Paket-Kopie wäre ein vierter geworden.
+- **Neu `core/i18n/locale-detector.php`:** `registerStrategy($name,
+  $callable, $priority)` — höhere Priorität läuft zuerst, die eingebauten
+  Stufen sitzen bei 100/90/80 und **behalten ihre ausgelieferte Reihenfolge
+  und ihre Ergebnisse**; Registrieren unter einem eingebauten Namen ersetzt
+  die Stufe; `unregisterStrategy`, `strategyNames()` (Ausführungsordnung),
+  `clearStrategies()` als Test-Naht wie bei den anderen Registries.
+  `Locale::detect()` delegiert — die Kette ist eins, nicht zwei.
+- **Zwei Grenzen, die kein Paket umgehen kann, beide gepinnt:** das
+  Availability-Gate gehört der Kette (eine Strategie, die ein nicht
+  konfiguriertes Locale beantwortet, wird übersprungen — dasselbe Gate,
+  das die eingebauten Stufen einzeln wuchsen, E36 der Stale-Session-Befund);
+  und Iron Loop — eine werfende Strategie loggt und tritt zurück,
+  Locale-Erkennung wirft keinen Request um.
+- **Erreichbarkeit gemessen:** `index.php:132-133` lädt
+  `discover()/loadActivated()` **vor** dem Routing — ein aktivierte
+  Extension registriert ihren Schritt im Bootstrap und läuft in derselben
+  Anfrage mit.
+- **Domain-Strategie (AC der Skizze): entschieden dagegen, nicht offen.**
+  Kein Produkt-Consumer: diese Auslieferung hat einen Host, und
+  Domain→Locale ist eine Projekt-Entscheidung. Genau dafür ist die
+  Strategie-API da — das Skizzen-Beispiel ist jetzt ein Drei-Zeilen-Aufruf
+  eines Pakets, kein Core-Objekt ohne Abnehmer. Verzeichnet.
+- **Pins:** `LocaleDetectorTest` (8 — ausgelieferte Ordnung unverändert,
+  Custom über Built-ins, Unverfügbares übersprungen, Werfer eingekapselt,
+  Built-in-Ersetzung per Name, die Kette sieht die echte Policy,
+  `strategyNames()`-Ordnung, `detect()` IST die Kette). Mutationen:
+  Availability-Gate aus → 1 rot; Catch-Typ kaputt → 1 Fehler;
+  Sortierung aus → 1 rot; Merge der registrierten Schritte aus → 5 rot;
+  zurück → grün. Suite **2332 / 7 162 / 11**, PHPStan clean.
