@@ -61,6 +61,26 @@ squashing history into one import commit (0048 rejected it).
       rewrite; `site/assets/landing/topology.png` — likewise deleted from the tree
       (PR #205), never in any published stand (`site/assets` subtracted), its two
       private-history blobs (`a3426e5b`, `4fa236df`; 593,759 bytes) drop at subtask 6.
+      **Proposal (2026-12-11, agent-prepared; ⚠️ = owner confirms before Phase 2):**
+      base = `release` + `public` scopes of `bin/publish-paths.txt` unchanged;
+      `AGENTS.md` → scrubbed public version at cutover (private original to the ops
+      repo; session-settings/internal-infra sections removed) ⚠️;
+      `.agents/` foundation subset already public (named rules, skills, decisions
+      list) → stays public under the replace rules; task boards → stay public from
+      cutover (scrubbed; they are the working roadmap contributors see) ⚠️;
+      notes/memory/audits private zone → ops repo, drops from history;
+      `bin/` → publish machinery (`publish-github.sh`, `publish-scan.txt`,
+      `publish-paths.txt`, detach/check-published helpers) deleted at cutover
+      (subtask 9); forge-bound scripts (`migrate-forge.sh`,
+      `export-gitea-pulls.php`) → ops repo; operator tooling (`backup.sh`,
+      `build-release.sh`, `publish-release.sh`, `check-*.sh`, `security-audit.sh`,
+      `generate-update-keys.php`, `sign-artifact.php`) → public;
+      `SYSTEM.md` → ops repo ⚠️; `RELEASE_PLAN.md` → ops repo (public release
+      instructions already live in the developer guide + rules) ⚠️;
+      `roadmap.md` → public, scrubbed ⚠️; `wt-pilot.json` → untracked local tooling,
+      drops from history; `penpot-sync.config.json` → drops with `design/` ⚠️;
+      `.gitea/` → drops at cutover (`.github/` is the surviving CI) ⚠️;
+      `.github/hooks/` absolute paths → subtask 3 scrub list.
 - [ ] 3. **Scrub inventory** (working tree, portability skill): every absolute path,
       internal host and customer name in tracked files, with its replacement
       (`LAN-HOST`-style placeholders or config/resource, per the portability taxonomy;
@@ -204,6 +224,16 @@ cutover) runs on this record.
   `ClientIpTest`, `HtaccessSyntaxTest`, `UpdateChannelHttpTest`) — subtask 3's scrub
   list for the single-history tree, down from 37 private-tree files. Gate on the
   trial stand was already green at build (945 paths / 9,947 objects).
+- **Trial v2 (2026-12-11, after PRs #200/#203/#204/#205 merged):** `published` rebuilt
+  from `origin/main` @ `91f5a2df` → `e2b5171c`, 1,070 commits, gate clean (945 paths /
+  10,010 objects), boot `/` + `/panel/` 200; trailers 0 (all spellings), footer credit
+  absent (PR #203 in), `design/` 0 paths, `topology.png` 0. The rewrite mechanics are
+  proven on the post-merge tree; the real run (subtask 6) repeats this build from the
+  post-rotation tip under the security reviewer's per-commit re-scan.
+- **Rotation status at trial v2:** not yet executed — `.env` token fingerprint
+  unchanged since the morning measurement (`ef797c8118f0`, `.env` mtime 2026-09-09);
+  Phase 1 remains the gate before subtask 6. Nothing in Phase 2 runs for real until
+  subtask 4's gate is recorded.
 
 ## Definition of Done
 
