@@ -5,7 +5,6 @@ declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Collection;
 use gestalt\Csrf;
-use gestalt\JsonResponse;
 use gestalt\RateLimiter;
 use gestalt\Request;
 use gestalt\Sanitizer;
@@ -25,17 +24,14 @@ Auth::requirePermission('collection.create');
 
 $request = Request::create();
 if ($request->method() !== 'POST') {
-    JsonResponse::methodNotAllowed();
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 Csrf::require();
 
 // Rate limit: 30 attempts per 60 seconds
 if (!RateLimiter::attempt('collection-create', 30, 60)) {
-    http_response_code(429);
-    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Too many requests.'], 429);
 }
 
 // Validate input using validator class
@@ -52,9 +48,7 @@ $validator = new Validator([
 ]);
 
 if ($validator->fails()) {
-    http_response_code(400);
-    echo json_encode($validator->toJsonResponse());
-    exit;
+    jsonApiResponse($validator->toJsonResponse(), 400);
 }
 
 $name     = Sanitizer::slug($request->post('name', ''));
@@ -67,13 +61,7 @@ $type   = Sanitizer::string($request->post('type', ''), 16);
 $type   = $type === 'globals' ? 'globals' : 'collection';
 
 if ($name === '') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'collection name is required.',
-        'errors' => ['name' => 'A unique name (slug) is required.'],
-    ]);
-    exit;
+    jsonApiError('collection name is required.', 400, ['name' => 'A unique name (slug) is required.']);
 }
 
 // Sanitize name
@@ -81,9 +69,7 @@ $name = preg_replace('/[^a-z0-9_-]/', '-', strtolower($name));
 $name = trim($name, '-');
 
 if ($name === '') {
-    http_response_code(400);
-    echo json_encode(['success' => false, 'message' => 'Invalid collection name.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Invalid collection name.'], 400);
 }
 
 $collection = new Collection($name);
@@ -95,12 +81,10 @@ $collection = new Collection($name);
 // globals collection, no singleton. Writing the config is what createDirectory()
 // does when the file is absent, so completing the collection needs no new path.
 if ($collection->exists() && !$collection->hasMissingConfig()) {
-    http_response_code(409);
-    echo json_encode([
+    jsonApiResponse([
         'success' => false,
         'message' => 'A collection with this name already exists.',
-    ]);
-    exit;
+    ], 409);
 }
 
 // Ensure fields is an array
@@ -128,9 +112,7 @@ $collection->setConfig($collectionConfig);
 
 $success = $collection->createDirectory();
 if (!$success) {
-    http_response_code(500);
-    echo json_encode(['success' => false, 'message' => 'Failed to create collection directory. Check file permissions.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Failed to create collection directory. Check file permissions.'], 500);
 }
 
 // A globals collection is a singleton: create the one entry up front so the
@@ -147,9 +129,8 @@ foreach ($locales as $loc) {
 }
 cache()->forget('collections:list');
 
-http_response_code(201);
-echo json_encode([
+jsonApiResponse([
     'success' => true,
     'message' => 'Collection created successfully.',
     'data' => $collection->toArray(),
-]);
+], 201);

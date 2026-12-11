@@ -4,7 +4,6 @@ declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Collection;
 use gestalt\Csrf;
-use gestalt\JsonResponse;
 use gestalt\RateLimiter;
 use gestalt\Request;
 use gestalt\Sanitizer;
@@ -23,29 +22,20 @@ Auth::requirePermission('collection.delete');
 
 $request = Request::create();
 if ($request->method() !== 'POST' && $request->method() !== 'DELETE') {
-    JsonResponse::methodNotAllowed();
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 Csrf::require();
 
 // Rate limit: 10 attempts per 60 seconds (strict — deletion is destructive)
 if (!RateLimiter::attempt('collection-delete', 10, 60)) {
-    http_response_code(429);
-    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Too many requests.'], 429);
 }
 
 $name = Sanitizer::slug($request->post('_name', $request->post('name', '')));
 
 if ($name === '') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Collection name is required.',
-        'errors' => ['name' => 'A collection name is required.'],
-    ]);
-    exit;
+    jsonApiError('Collection name is required.', 400, ['name' => 'A collection name is required.']);
 }
 
 // Check resource-based permission (non-admin users can only access allowed collections)
@@ -54,12 +44,7 @@ Auth::requireResourcePermission('collection', $name);
 $collection = Collection::findByName($name);
 
 if (!$collection) {
-    http_response_code(404);
-    echo json_encode([
-        'success' => false,
-        'message' => 'collection not found.',
-    ]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'collection not found.'], 404);
 }
 
 $collection->delete();
@@ -72,7 +57,7 @@ foreach ($locales as $loc) {
 }
 cache()->forget('collections:list');
 
-echo json_encode([
+jsonApiResponse([
     'success' => true,
     'message' => 'collection deleted successfully.',
 ]);
