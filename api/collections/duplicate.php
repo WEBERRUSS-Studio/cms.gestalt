@@ -5,7 +5,6 @@ declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Csrf;
 use gestalt\FileUtil;
-use gestalt\JsonResponse;
 use gestalt\Request;
 use gestalt\Sanitizer;
 use gestalt\PathValidator;
@@ -25,8 +24,7 @@ Auth::requirePermission('collection.create');
 
 $request = Request::create();
 if ($request->method() !== 'POST') {
-    JsonResponse::methodNotAllowed();
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 // Validate CSRF token
@@ -36,13 +34,7 @@ $name = Sanitizer::slug($request->post('name', ''));
 $newName = Sanitizer::slug($request->post('newName', ''));
 
 if (empty($name) || empty($newName)) {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Both name and newName are required.',
-        'errors' => ['name' => 'source and target collection names are required.']
-    ]);
-    exit;
+    jsonApiError('Both name and newName are required.', 400, ['name' => 'source and target collection names are required.']);
 }
 
 // Validate collection names
@@ -69,20 +61,12 @@ $targetDir = CONTENT_DIR . '/collections/' . $newName;
 
 // Check source exists
 if (!is_dir($sourceDir)) {
-    http_response_code(404);
-    echo json_encode(['success' => false, 'message' => 'source collection not found.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'source collection not found.'], 404);
 }
 
 // Check target does not exist
 if (is_dir($targetDir)) {
-    http_response_code(409);
-    echo json_encode([
-        'success' => false,
-        'message' => 'A collection with that name already exists.',
-        'errors' => ['newName' => 'collection name already in use.']
-    ]);
-    exit;
+    jsonApiError('A collection with that name already exists.', 409, ['newName' => 'collection name already in use.']);
 }
 
 // Recursive directory copy
@@ -106,7 +90,7 @@ if (file_exists($configFile)) {
     atomicFilePutContents($configFile, $configContent);
 }
 
-echo json_encode([
+jsonApiResponse([
     'success' => true,
     'message' => 'collection duplicated successfully.',
     'data' => [

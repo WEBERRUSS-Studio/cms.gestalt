@@ -32,13 +32,7 @@ $locale = $request->get('locale', null);
 if ($locale !== null) {
     $locale = Sanitizer::string($locale, 10);
     if (!Locale::isAvailable($locale)) {
-        http_response_code(400);
-        echo json_encode([
-            'success' => false,
-            'message' => 'Invalid locale.',
-            'errors' => ['locale' => 'The requested locale is not available.'],
-        ]);
-        exit;
+        jsonApiError('Invalid locale.', 400, ['locale' => 'The requested locale is not available.']);
     }
 }
 
@@ -131,4 +125,7 @@ if (!headers_sent()) {
     }
 }
 
-echo json_encode($responseData);
+jsonApiSuccess([
+    'collections' => $data,
+    'count' => count($data),
+]);

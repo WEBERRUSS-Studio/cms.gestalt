@@ -29,24 +29,12 @@ $locale = $request->get('locale', null);
 if ($locale !== null) {
     $locale = Sanitizer::string($locale, 10);
     if (!Locale::isAvailable($locale)) {
-        http_response_code(400);
-        echo json_encode([
-            'success' => false,
-            'message' => 'Invalid locale.',
-            'errors' => ['locale' => 'The requested locale is not available.'],
-        ]);
-        exit;
+        jsonApiError('Invalid locale.', 400, ['locale' => 'The requested locale is not available.']);
     }
 }
 
 if ($name === '') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'collection name is required.',
-        'errors' => ['name' => 'A collection name is required.']
-    ]);
-    exit;
+    jsonApiError('collection name is required.', 400, ['name' => 'A collection name is required.']);
 }
 
 // Check resource-based permission (non-admin users can only access allowed collections)
@@ -55,12 +43,7 @@ Auth::requireResourcePermission('collection', $name);
 $collection = Collection::findByName($name);
 
 if (!$collection) {
-    http_response_code(404);
-    echo json_encode([
-        'success' => false,
-        'message' => 'collection not found.',
-    ]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'collection not found.'], 404);
 }
 
 // Use locale-aware entries if locale is provided
@@ -71,13 +54,10 @@ if ($locale !== null) {
 }
 $total = count($entries);
 
-echo json_encode([
-    'success' => true,
-    'data' => [
-        'collection' => $collection->toArray(),
-        'entries' => $entries->toArrayData(),
-        'pagination' => ['current_page' => 1, 'per_page' => 100, 'total' => $total, 'total_pages' => ceil($total / 100), 'has_more' => false, 'has_prev' => false],
-        'blueprint' => $collection->blueprint()->export(),
-        'formSchema' => $collection->blueprint()->formSchema(),
-    ]
+jsonApiSuccess([
+    'collection' => $collection->toArray(),
+    'entries' => $entries->toArrayData(),
+    'pagination' => ['current_page' => 1, 'per_page' => 100, 'total' => $total, 'total_pages' => ceil($total / 100), 'has_more' => false, 'has_prev' => false],
+    'blueprint' => $collection->blueprint()->export(),
+    'formSchema' => $collection->blueprint()->formSchema(),
 ]);

@@ -5,7 +5,6 @@ declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Collection;
 use gestalt\Csrf;
-use gestalt\JsonResponse;
 use gestalt\RateLimiter;
 use gestalt\Request;
 use gestalt\Sanitizer;
@@ -31,17 +30,14 @@ Auth::requirePermission('collection.edit');
 
 $request = Request::create();
 if ($request->method() !== 'POST' && $request->method() !== 'PUT') {
-    JsonResponse::methodNotAllowed();
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 Csrf::require();
 
 // Rate limit: 30 attempts per 60 seconds
 if (!RateLimiter::attempt('collection-update', 30, 60)) {
-    http_response_code(429);
-    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Too many requests.'], 429);
 }
 
 $name     = Sanitizer::slug($request->post('name', ''));
@@ -50,13 +46,7 @@ $template = Sanitizer::string($request->post('template', ''), 255);
 $entryTemplate = Sanitizer::string($request->post('entryTemplate', ''), 255);
 
 if ($name === '') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Collection name is required.',
-        'errors' => ['name' => 'A collection name is required.'],
-    ]);
-    exit;
+    jsonApiError('Collection name is required.', 400, ['name' => 'A collection name is required.']);
 }
 
 // Check resource-based permission (non-admin users can only access allowed collections)
@@ -65,12 +55,7 @@ Auth::requireResourcePermission('collection', $name);
 $collection = Collection::findByName($name);
 
 if (!$collection) {
-    http_response_code(404);
-    echo json_encode([
-        'success' => false,
-        'message' => 'collection not found.',
-    ]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'collection not found.'], 404);
 }
 
 // The request values, as the transport received them. Presence matters: a
@@ -93,16 +78,15 @@ try {
         throw new \RuntimeException('Failed to write configuration file.');
     }
 
-    echo json_encode([
+    jsonApiResponse([
         'success' => true,
         'message' => 'collection updated successfully.',
         'data' => $collection->toArray(),
     ]);
 
 } catch (\Throwable $e) {
-    http_response_code(500);
-    echo json_encode([
+    jsonApiResponse([
         'success' => false,
         'message' => $e->getMessage(),
-    ]);
+    ], 500);
 }
