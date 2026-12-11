@@ -3667,16 +3667,6 @@ select:focus-visible {
 	min-height: 750px;
 	padding: 40px var(--ld-gutter) 64px;
 }
-.landing-hero-topology {
-	position: absolute;
-	top: -120px; /* Board: RECT y-55, Hero startet bei y65 */
-	right: -33px; /* Board: RECT endet 33px hinter der rechten Kante */
-	width: 808px;
-	height: 1010px;
-	background: url("site/assets/landing/topology.png") no-repeat;
-	background-size: 808px 1010px; /* Original 736x920, Board-Anzeige 808x1010 */
-	pointer-events: none;
-}
 .landing-hero-copy {
 	position: relative;
 	width: var(--ld-col-hero);
@@ -4162,11 +4152,6 @@ select:focus-visible {
 	/* Mobile-Frame (390): Nav reduz sich auf Brand + Button, die Link-Zeile
 	   überläuft sonst (gemessen: scrollWidth 692 bei 390). */
 	.landing-nav-links {
-		display: none;
-	}
-	/* Topology-Artwork liegt im Mobile-Frame hinter dem Copy — ausgeblendet,
-	   sonst kreuzt es Lead und Buttons (Screenshot 2026-12-04). */
-	.landing-hero-topology {
 		display: none;
 	}
 	.landing-mock-sidebar {
