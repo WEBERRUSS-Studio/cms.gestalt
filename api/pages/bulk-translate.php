@@ -5,7 +5,6 @@ use gestalt\Auth;
 use gestalt\Csrf;
 use gestalt\Events;
 use gestalt\HookNames;
-use gestalt\JsonResponse;
 use gestalt\Locale;
 use gestalt\RateLimiter;
 use gestalt\Request;
@@ -25,8 +24,7 @@ require_once __DIR__ . '/../bootstrap.php';
 // Only POST allowed for state-changing operations
 $request = Request::create();
 if ($request->method() !== 'POST') {
-    JsonResponse::methodNotAllowed();
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 // CSRF protection
@@ -37,12 +35,7 @@ Auth::requirePermission('page.create');
 
 // Rate limiting: 10 bulk operations per minute (stricter due to multi-processing)
 if (!RateLimiter::attempt('page-bulk-translate', 10, 60)) {
-    http_response_code(429);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Too many requests. Please try again later.',
-    ]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Too many requests. Please try again later.'], 429);
 }
 
 // Parse and validate input
@@ -59,23 +52,12 @@ if (!is_array($pageSlugsRaw)) {
 
 // Validate target locale
 if ($targetLocale === '' || $targetLocale === null) {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Target locale is required.',
-    ]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Target locale is required.'], 400);
 }
 
 $targetLocale = Sanitizer::string($targetLocale, 10);
 if (!Locale::isAvailable($targetLocale)) {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Invalid locale.',
-        'errors' => ['locale' => 'The requested locale is not available.'],
-    ]);
-    exit;
+    jsonApiError('Invalid locale.', 400, ['locale' => 'The requested locale is not available.']);
 }
 
 // Validate and sanitize page slugs
@@ -94,12 +76,7 @@ foreach ($pageSlugs as $bulkPageSlug) {
 }
 
 if (empty($pageSlugs)) {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'No valid page slugs provided.',
-    ]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'No valid page slugs provided.'], 400);
 }
 
 $site = new Site();
@@ -159,8 +136,7 @@ foreach ($pageSlugs as $slug) {
     }
 }
 
-http_response_code(200);
-echo json_encode([
+jsonApiResponse([
     'success' => $created > 0,
     'created' => $created,
     'skipped' => $skipped,

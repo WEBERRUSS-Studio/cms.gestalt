@@ -5,7 +5,6 @@ use gestalt\Auth;
 use gestalt\Csrf;
 use gestalt\Events;
 use gestalt\HookNames;
-use gestalt\JsonResponse;
 use gestalt\Locale;
 use gestalt\RateLimiter;
 use gestalt\Request;
@@ -26,8 +25,7 @@ Auth::requirePermission('page.create');
 
 $request = Request::create();
 if ($request->method() !== 'POST') {
-    JsonResponse::methodNotAllowed();
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 Csrf::require();
@@ -36,45 +34,24 @@ $pageSlug = Sanitizer::slug($request->post('pageSlug', ''));
 $targetLocale = $request->post('targetLocale', '');
 
 if ($pageSlug === '') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Page slug is required.',
-    ]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Page slug is required.'], 400);
 }
 
 Auth::requireResourcePermission('page', $pageSlug);
 
 if ($targetLocale === '' || $targetLocale === null) {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Target locale is required.',
-    ]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Target locale is required.'], 400);
 }
 
 // Validate target locale against available locales
 $targetLocale = Sanitizer::string($targetLocale, 10);
 if (!Locale::isAvailable($targetLocale)) {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Invalid locale.',
-        'errors' => ['locale' => 'The requested locale is not available.'],
-    ]);
-    exit;
+    jsonApiError('Invalid locale.', 400, ['locale' => 'The requested locale is not available.']);
 }
 
 // Rate limit: 30 attempts per 60 seconds
 if (!RateLimiter::attempt('page-translate', 30, 60)) {
-    http_response_code(429);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Too many requests. Please try again later.',
-    ]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Too many requests. Please try again later.'], 429);
 }
 
 $site = new Site();
@@ -91,23 +68,12 @@ foreach ($allPages as $page) {
 }
 
 if (!$sourcePage) {
-    http_response_code(404);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Page not found.',
-    ]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Page not found.'], 404);
 }
 
 // Check if translation already exists
 if ($sourcePage->hasTranslation($targetLocale)) {
-    http_response_code(409);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Translation already exists.',
-        'errors' => ['locale' => 'A translation in this locale already exists for this page.'],
-    ]);
-    exit;
+    jsonApiError('Translation already exists.', 409, ['locale' => 'A translation in this locale already exists for this page.']);
 }
 
 // Clone the page content to the target locale
@@ -126,15 +92,13 @@ try {
     // Dispatch event
     Events::dispatch(HookNames::PAGE_TRANSLATED, [$sourcePage, $translation, $targetLocale]);
 
-    http_response_code(201);
-    echo json_encode([
+    jsonApiResponse([
         'success' => true,
         'message' => 'Translation created successfully.',
-    ]);
+    ], 201);
 } catch (\Exception $e) {
-    http_response_code(500);
-    echo json_encode([
+    jsonApiResponse([
         'success' => false,
         'message' => 'Failed to create translation.',
-    ]);
+    ], 500);
 }

@@ -49,17 +49,10 @@ api/extensions/settings.php 7 0 7 0
 api/extensions/show.php 6 0 5 0
 api/extensions/upload.php 2 0 2 5
 api/extensions/user-state.php 13 0 12 0
-api/pages/blueprint.php 0 1 0 0
-api/pages/bulk-translate.php 5 1 5 0
-api/pages/create.php 2 5 2 0
-api/pages/delete.php 0 1 0 0
 # allow-listed (named reason, QUALITY-41 DoD): the Response::json column is the ETag/conditional-GET
 # machinery (withEtag + the 304 branch — HTTP 304 carries no body; the single path always emits one).
 # The other columns still shrink with the waves. Decision 0052.
-api/pages/index.php 2 0 2 1
-api/pages/show.php 4 0 3 0
-api/pages/translate.php 8 1 8 0
-api/pages/update.php 7 1 6 0
+api/pages/index.php 0 0 1 1
 api/revisions/index.php 10 0 7 0
 api/revisions/restore.php 17 0 15 0
 api/revisions/show.php 13 0 11 0

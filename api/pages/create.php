@@ -5,7 +5,6 @@ use gestalt\Auth;
 use gestalt\Csrf;
 use gestalt\Events;
 use gestalt\HookNames;
-use gestalt\JsonResponse;
 use gestalt\RateLimiter;
 use gestalt\Request;
 use gestalt\Sanitizer;
@@ -26,8 +25,7 @@ Auth::requirePermission('page.create');
 
 $request = Request::create();
 if ($request->method() !== 'POST') {
-    JsonResponse::methodNotAllowed();
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 Csrf::require();
@@ -58,15 +56,12 @@ $slug = preg_replace('/[^a-z0-9_-]/', '-', strtolower($slug));
 $slug = trim($slug, '-');
 
 if ($slug === '') {
-    JsonResponse::error('Invalid slug.', ['slug' => 'A unique slug is required.'], 400);
-    exit;
+    jsonApiError('Invalid slug.', 400, ['slug' => 'A unique slug is required.']);
 }
 
 // Rate limit: 30 attempts per 60 seconds
 if (!RateLimiter::attempt('page-create', 30, 60)) {
-    http_response_code(429);
-    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Too many requests.'], 429);
 }
 
 $site          = new Site();
@@ -87,13 +82,11 @@ $dirName = $prefix . '.' . $slug;
 $contentDir = CONTENT_DIR . '/' . $dirName;
 
 if (is_dir($contentDir)) {
-    JsonResponse::conflict('A page with this slug already exists.');
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'A page with this slug already exists.'], 409);
 }
 
 if (!mkdir($contentDir, 0755, true)) {
-    JsonResponse::error('Failed to create page directory. Check file permissions.', httpCode: 500);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Failed to create page directory. Check file permissions.'], 500);
 }
 
 // Use the model's save() to write the correct frontmatter format
@@ -104,8 +97,7 @@ $success = $newPage->save([
     'content'  => $content,
 ]);
 if (!$success) {
-    JsonResponse::error('Failed to save page to disk. Check file permissions.', httpCode: 500);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Failed to save page to disk. Check file permissions.'], 500);
 }
 
 // Create default _fields.yml blueprint
@@ -120,9 +112,8 @@ atomicFilePutContents($contentDir . '/_fields.yml', $fieldsYaml);
 // Dispatch event
 Events::dispatch(HookNames::PAGE_CREATED, $newPage);
 
-http_response_code(201);
-echo json_encode([
+jsonApiResponse([
     'success' => true,
     'message' => 'Page created successfully.',
     'data'    => $newPage->toArray(),
-]);
+], 201);
