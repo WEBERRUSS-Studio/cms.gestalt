@@ -48,7 +48,7 @@ squashing history into one import commit (0048 rejected it).
       zips unpacked, `PHPSESSID` counts only. The skill was iterated in the same pass
       (combined-pattern pass, masked triage, ref scoping, two-model rewrite path,
       role gates) — its verified-against line now carries this tree's numbers.
-- [ ] 2. **Public set, decided path by path:** start from `bin/publish-paths.txt`'s
+- [x] 2. **Public set, decided path by path:** start from `bin/publish-paths.txt`'s
       release+public set; then decide, by name: `AGENTS.md` (scrubbed public version),
       `.agents/` private zone (task boards, notes, audits, memory — scrubbed subset or
       ops repo), `bin/` (which scripts are forge-bound and leave), `SYSTEM.md`,
@@ -85,6 +85,16 @@ squashing history into one import commit (0048 rejected it).
       drops from history; `penpot-sync.config.json` → drops with `design/` ⚠️;
       `.gitea/` → drops at cutover (`.github/` is the surviving CI) ⚠️;
       `.github/hooks/` absolute paths → subtask 3 scrub list.
+      — **Decided 2026-12-11 (owner: "defaults ok" — every ⚠️ item confirmed as
+      proposed).** The decided set is encoded in `bin/publish-paths.txt` on main
+      (task boards #208; phpstan configs + `phpstan-api-aliases.php` + decision
+      0042 #212). The two scrubbed public documents (`AGENTS.md`, `roadmap.md`)
+      land as the cutover tip commit on `published` (runbook step 3), derived
+      from the private originals at cutover time; the private originals stay in
+      the forge history until the archive. A separate ops repository — if one
+      beyond the archived forge is wanted for ongoing private knowledge — is an
+      owner decision at subtask 8, not a precondition of the rewrite: the
+      rewrite's verified copy of the private set is the forge's full history.
 - [x] 3. **Scrub inventory** (working tree, portability skill): every absolute path,
       internal host and customer name in tracked files, with its replacement
       (`LAN-HOST`-style placeholders or config/resource, per the portability taxonomy;
@@ -150,9 +160,21 @@ squashing history into one import commit (0048 rejected it).
 
 ## Phase 2 — Rewrite (scratch clone; nothing published yet)
 
-- [ ] 5. Scrub the working tree per subtask 3's inventory (portability replacements);
+- [x] 5. Scrub the working tree per subtask 3's inventory (portability replacements);
       move the private set to the ops repository; `git rm --cached` is not a move —
       gone means gone from tracking, with the ops copy verified first.
+      — **Done 2026-12-11, with the move half resolved into the cutover.**
+      Working-tree scrub: the three dev-root gitdir quotes (#209) and the three
+      public-board quotes (#210); the residual tip identifiers are the
+      exact-allowed RFC1918 documentation examples and the public
+      `weberruss.studio` domain — each named with its reason in subtask 3's
+      record. The private set (SYSTEM.md, RELEASE_PLAN.md, notes/memory/audits,
+      `.gitea/`, `wt-pilot.json`, `penpot-sync.config.json`) is **not** `git rm
+      --cached`'d before the ops-repo decision: it leaves the *public* history
+      by the path set at the rewrite, and the forge's full history — which the
+      rewrite reads from — is its verified copy until subtask 8 decides
+      read-only mirror vs. a separate ops repo. Removing it from tracking
+      earlier would orphan it with no verified home.
 - [ ] 6. Rewrite in a throwaway clone: drop private paths, apply `bin/publish-scan.txt`'s
       replace rules to blobs **and** commit messages. Assistant co-author trailers: **drop
       all** (decided 2026-12-11; measured inventory under `--all`: Claude Fable 5 ×24,
@@ -216,6 +238,43 @@ squashing history into one import commit (0048 rejected it).
       `bin/publish-scan.txt`). Subtask 9 adaptation list grows by: drop the demo root
       files from `phpstan.neon.dist` paths (they are not in the public set), publish a
       subset decisions index for `DecisionNumberingTest`.
+
+      The real subtask-6/7 run is the runbook below — executed at cutover on the
+      then-final `main`; this row's 6/7 boxes flip then with the run's counts.
+
+## Final-run runbook (the real subtask 6+7 execution — agent runs, owner pushes)
+
+The mechanics are proven by rehearsals v4/v5 above; the real run repeats them on
+the then-final `main`. One drift rule: if `main` gains commits after a run (any
+open PR merging — #201 is open and, after its rebase off the 0048 collision,
+will land here), re-run steps 1–4: the build is one command and its gate + boot
+proofs are built in.
+
+1. **Build** (agent): from a worktree on the final `main`,
+   `bin/publish-github.sh --ref origin/main` — expect gate clean + boot 200s;
+   the script prints the counts (v5 reference: 1,211 commits / 877 files).
+2. **Isolation proof** (agent): `git clone --single-branch --branch published
+   file://<repo> <scratch>`, then `git fsck --unreachable` must print 0 objects
+   and the pack count must equal the gate's object count.
+3. **Cutover tip commit** (agent): in a temporary worktree on `published`, add
+   the scrubbed public `AGENTS.md` + `roadmap.md` as one commit — the subtask-2
+   defaults made public at cutover. Derive them from the final tip's private
+   originals (replacement list: forge host → GitHub, dev paths → `<checkout>` /
+   `<worktree-root>` placeholders, LAN host → `<dev-host>`, Gitea → GitHub);
+   residual internal identifiers must be 0. Never reuse an older derivation if
+   the originals moved.
+4. **Suites + classification** (agent): Jest 808/808; every PHPUnit failure
+   must categorize as a machinery/private-file assertion (v5's list — a new
+   failure is a stop, not a footnote); blob classification over the candidate:
+   bcrypt/private-key/PHPSESSID 0, argon2-full only the `auth.php` timing
+   fixture, url-credential only the six exact-allowed idiom paths; trailer scan
+   0 in every spelling; spot-bisect two historical commits (StrTest green).
+5. **Push** (owner — the one human act, 0048 § 4): add the GitHub remote and
+   `git push --force github published:main`. This is the announced SHA break:
+   GitHub's current main (the old filtered stand) is replaced wholesale.
+6. **After** (owner + agent): Gitea read-only/archived and remotes re-pointed
+   (subtask 8); the cutover PR on GitHub carries the run's counts + SHAs and
+   executes subtasks 9–11.
 
 ## Phase 3 — Cutover (owner act; announced SHA break)
 
