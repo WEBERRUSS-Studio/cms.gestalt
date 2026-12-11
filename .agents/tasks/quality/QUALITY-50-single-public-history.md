@@ -178,6 +178,24 @@ squashing history into one import commit (0048 rejected it).
       **Security reviewer gate:** leak-scan passes 1–3 over *every* rewritten commit,
       deny patterns proven to fire against the old history (a pattern that never fires
       is untested), `allow` lines exact strings only.
+      — **Candidate verification rehearsal 2026-12-11 (scratch `/tmp/opencode/cms-candidate`,
+      unpushed):** candidate built from `main` @ `74999652` (1,208 commits), isolated by
+      a `file://` single-branch clone — `fsck --unreachable` **0 objects**, pack exactly
+      the gate's 12,008. Jest on the candidate tip: **808/808 green**. PHPUnit: 57
+      failures, categorized — 56 assert files the public set deliberately excludes
+      (publish machinery in `bin/`, `.gitea/` canonical workflows, the full decisions
+      index, absent `phpstan*.neon` configs) and 1 timing bound (`ScaleTripwireTest`
+      cached-page-list) that passes standalone. No product-logic failure. Subtask 9's
+      adaptation list from this rehearsal: add `phpstan.neon.dist` +
+      `phpstan-baseline.neon` + `phpstan-bootstrap.php` to the public set (the PHPStan
+      gate and `PhpFloorTest` need them on GitHub); keep `bin/security-audit.sh`,
+      `bin/backup.sh`, `bin/check-public-paths.sh` public per subtask 2 (their tests
+      then pass unchanged); delete or adapt the machinery tests
+      (`PublishedRulesGuardTest`, `PublishedMirrorDetachmentTest`,
+      `ReleaseWorkflowTest`, `CIWorkflowParityTest` forge half,
+      `DecisionNumberingTest` against a published subset index) in the cutover PR.
+      Spot-bisect and the security reviewer's independent re-scan run on the final
+      candidate at cutover (subtask 8), not on this rehearsal.
 
 ## Phase 3 — Cutover (owner act; announced SHA break)
 
