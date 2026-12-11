@@ -26,9 +26,7 @@ Auth::requirePermission('entry.edit');
 
 $request = Request::create();
 if ($request->method() !== 'POST') {
-    http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'method not allowed.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'method not allowed.'], 405);
 }
 
 Csrf::require();
@@ -41,15 +39,11 @@ $type = $request->post('type', 'entry');
 if ($type === 'page') {
     // ── Page revision restore ────
     if ($slug === '') {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'message' => 'page slug is required.']);
-        exit;
+        jsonApiResponse(['success' => false, 'message' => 'page slug is required.'], 400);
     }
 
     if ($version <= 0) {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'message' => 'version number is required.']);
-        exit;
+        jsonApiResponse(['success' => false, 'message' => 'version number is required.'], 400);
     }
 
     try {
@@ -59,26 +53,20 @@ if ($type === 'page') {
         $site = new Site();
         $revision = $site->pageRevision($slug, $version);
         if ($revision === null) {
-            http_response_code(404);
-            echo json_encode(['success' => false, 'message' => "Version {$version} not found."]);
-            exit;
+            jsonApiResponse(['success' => false, 'message' => "Version {$version} not found."], 404);
         }
 
         // Find the page
         $page = $site->find($slug);
         if (!$page) {
-            http_response_code(404);
-            echo json_encode(['success' => false, 'message' => 'page not found.']);
-            exit;
+            jsonApiResponse(['success' => false, 'message' => 'page not found.'], 404);
         }
 
         // Save the revision fields back to the page
         $revisionFields = $revision->fields();
         $success = $page->save($revisionFields);
         if (!$success) {
-            http_response_code(500);
-            echo json_encode(['success' => false, 'message' => 'Failed to restore page revision.']);
-            exit;
+            jsonApiResponse(['success' => false, 'message' => 'Failed to restore page revision.'], 500);
         }
 
         // Record a new revision for the restore action
@@ -88,51 +76,31 @@ if ($type === 'page') {
             "restored from version {$version}"
         );
 
-        echo json_encode([
+        jsonApiResponse([
             'success' => true,
             'message' => "page restored to version {$version}.",
         ]);
     } catch (\Exception $e) {
-        http_response_code(500);
-        echo json_encode([
+        jsonApiResponse([
             'success' => false,
             'message' => 'Failed to restore page revision.',
             'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
-        ]);
+        ], 500);
     }
-    exit;
 }
 
 // ── Entry revision restore (existing) ────
 
 if ($collectionName === '') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'collection name is required.',
-        'errors' => ['collection' => 'A collection name is required.'],
-    ]);
-    exit;
+    jsonApiError('collection name is required.', 400, ['collection' => 'A collection name is required.']);
 }
 
 if ($slug === '') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'entry slug is required.',
-        'errors' => ['slug' => 'An entry slug is required.'],
-    ]);
-    exit;
+    jsonApiError('entry slug is required.', 400, ['slug' => 'An entry slug is required.']);
 }
 
 if ($version <= 0) {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'version number is required.',
-        'errors' => ['version' => 'A valid version number is required.'],
-    ]);
-    exit;
+    jsonApiError('version number is required.', 400, ['version' => 'A valid version number is required.']);
 }
 
 try {
@@ -140,12 +108,7 @@ try {
 
     $collection = Collection::findByName($collectionName);
     if (!$collection) {
-        http_response_code(404);
-        echo json_encode([
-            'success' => false,
-            'message' => 'collection not found.',
-        ]);
-        exit;
+        jsonApiResponse(['success' => false, 'message' => 'collection not found.'], 404);
     }
 
     // Get the specific revision
@@ -155,12 +118,7 @@ try {
     $revision = $collection->revision($slug, $version);
 
     if ($revision === null) {
-        http_response_code(404);
-        echo json_encode([
-            'success' => false,
-            'message' => "revision version {$version} not found.",
-        ]);
-        exit;
+        jsonApiResponse(['success' => false, 'message' => "revision version {$version} not found."], 404);
     }
 
     // Find the entry in the collection. The instanceof-and-slug loop this
@@ -173,12 +131,7 @@ try {
     $entry = $collection->entries()->findBySlug($slug);
 
     if (!$entry) {
-        http_response_code(404);
-        echo json_encode([
-            'success' => false,
-            'message' => 'entry not found.',
-        ]);
-        exit;
+        jsonApiResponse(['success' => false, 'message' => 'entry not found.'], 404);
     }
 
     // Write the revision's fields back. Entry::update() does not exist — the
@@ -189,13 +142,11 @@ try {
     $saved = $entry->save($revisionFields);
 
     if ($saved !== true) {
-        http_response_code(422);
-        echo json_encode([
+        jsonApiResponse([
             'success' => false,
             'message' => 'The revision could not be written back.',
             'errors' => is_array($saved) ? $saved : null,
-        ]);
-        exit;
+        ], 422);
     }
 
     // Create a new revision for the restore action
@@ -213,7 +164,7 @@ try {
         'by' => Auth::username() ?? 'admin',
     ]);
 
-    echo json_encode([
+    jsonApiResponse([
         'success' => true,
         'message' => "entry restored to version {$version}.",
         'data' => [
@@ -222,10 +173,9 @@ try {
         ],
     ]);
 } catch (\Exception $e) {
-    http_response_code(500);
-    echo json_encode([
+    jsonApiResponse([
         'success' => false,
         'message' => 'Failed to restore revision.',
         'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
-    ]);
+    ], 500);
 }
