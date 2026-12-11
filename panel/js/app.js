@@ -9478,6 +9478,13 @@ ${renderPageDeleteTranslationButton(page)}
 				})
 				.then(() => lucide.createIcons());
 		}
+		// v1.3 TASK-13: a package that declares manifest `settings` instead of
+		// shipping a panel.php gets the generated form — the schema and the
+		// stored values travel on the slot from routes/extensions.js.
+		if (open && slot?.dataset.settingsSchema && slot.dataset.loaded !== "1") {
+			slot.dataset.loaded = "1";
+			window.ExtensionSettings?.render(slot, (key, vars) => i18n.t(key, vars));
+		}
 	}
 
 	function bindExtensionCardToggles() {

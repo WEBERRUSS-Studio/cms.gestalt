@@ -1,12 +1,25 @@
 {
     "name": "Hello World",
     "slug": "hello-world",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "license": "MIT",
-    "description": "Example extension demonstrating the gestalt extension system: lifecycle hooks and event listeners. Logs each rendered page at debug level while active.",
+    "description": "Example extension demonstrating the gestalt extension system: lifecycle hooks, event listeners and manifest-declared settings. Logs each rendered page while active, at the log level its settings choose.",
     "author": "gestalt",
     "website": "https://gestalt.dev",
     "gestalt_min_version": "0.1.0",
+    "settings": {
+        "log_level": {
+            "type": "select",
+            "label": "Page log level",
+            "help": "Severity used when logging each rendered page.",
+            "default": "debug",
+            "options": {
+                "debug": "Debug",
+                "info": "Info",
+                "warning": "Warning"
+            }
+        }
+    },
     "activation_hook": "activate",
     "deactivation_hook": "deactivate",
     "uninstall_hook": "uninstall"

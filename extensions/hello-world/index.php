@@ -51,7 +51,14 @@ function hello_world_activate(): void
     // carried, so the demo never fired outside its own test.
     $onHtml = static function (string $html, mixed $data = null): ?string {
         // Observe only: null means "no change" to the filter chain.
-        logger('debug', '[Hello World] Page rendered: ' . strlen($html) . ' bytes of HTML');
+        // The severity comes from this extension's declared settings —
+        // the shipped example USES the settings feature it demonstrates,
+        // exactly as it uses the hooks and the filter chain it shows.
+        $level = \gestalt\ExtensionManager::instance()->getSettingsForExtension('hello-world')['log_level'] ?? 'debug';
+        if (!in_array($level, ['debug', 'info', 'warning'], true)) {
+            $level = 'debug'; // a hand-edited state file never picks a level the logger refuses
+        }
+        logger($level, '[Hello World] Page rendered: ' . strlen($html) . ' bytes of HTML');
 
         return null;
     };

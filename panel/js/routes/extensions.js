@@ -97,13 +97,18 @@ export function register(router, ctx) {
 				sorted.forEach((p) => {
 					const isActive = p.active;
 					const isCompatible = p.compatible !== false;
-					const hasSettings = Boolean(p.panel_url);
+					// v1.3 TASK-13: settings can arrive two ways — the package's
+					// own panel.php fragment, or a manifest-declared `settings`
+					// schema the panel renders (window.ExtensionSettings).
+					const settingsSchema =
+						p.settings_schema && Object.keys(p.settings_schema).length ? p.settings_schema : null;
+					const hasSettings = Boolean(p.panel_url) || Boolean(settingsSchema);
 					// C35: a card whose description holds more than its first sentence
 					// opens for the full text - even without a settings page, so nothing
 					// that gets clamped becomes unreachable.
 					const descriptionParts = extensionDescriptionParts(p.description);
 					const hasMore = Boolean(descriptionParts.rest);
-					const settingsUrl = hasSettings
+					const settingsUrl = p.panel_url
 						? `${window.BASE_URL || ""}/${p.panel_url}?fragment=1`
 						: "";
 					// Meta (Autor, Lizenz, CMS-Min-Versions) ist keine sichtbare
@@ -148,7 +153,13 @@ export function register(router, ctx) {
                                 </div>
                             </div>
                             ${p.description ? `<p class="extension-description">${escapeHtml(descriptionParts.teaser)}${hasMore ? `<span class="extension-description-more"> ${escapeHtml(descriptionParts.rest)}</span>` : ""}</p>` : ""}
-                            ${hasSettings ? `<div class="extension-settings" data-settings-url="${escapeHtml(settingsUrl)}" hidden></div>` : ""}
+                            ${hasSettings
+                                ? `<div class="extension-settings" ${
+                                        settingsSchema
+                                            ? `data-settings-slug="${escapeHtml(p.slug)}" data-settings-schema="${escapeHtml(JSON.stringify(settingsSchema))}" data-settings-values="${escapeHtml(JSON.stringify(p.settings || {}))}"`
+                                            : `data-settings-url="${escapeHtml(settingsUrl)}"`
+                                    } hidden></div>`
+                                : ""}
                         </div>
                     `;
 				});

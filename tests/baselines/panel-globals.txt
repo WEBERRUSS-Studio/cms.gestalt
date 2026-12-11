@@ -38,6 +38,9 @@
 # run it, copy the counts, review the reason of every changed line.
 FormSections 1 seam
 FieldConditions 1 seam
+# 2026-12-11: v1.3 TASK-13 — the schema settings form; classic script seam,
+# loaded by panel/index.php's component glob like its siblings.
+ExtensionSettings 1 seam
 TranslationUX 1 seam
 api 1 seam
 changePassword 1 cross-file
