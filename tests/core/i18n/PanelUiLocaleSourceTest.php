@@ -32,7 +32,10 @@ use gestalt\Locale;
 final class PanelUiLocaleSourceTest extends TestCase
 {
     private const ENDPOINT = __DIR__ . '/../../../api/locales/index.php';
-    private const STORE = __DIR__ . '/../../../panel/js/store.js';
+    // QUALITY-43: loadLocales() moved from store.js (1 334 lines) into the
+    // locales domain slice behind the façade — the pin follows the code it
+    // pins, and the assertions below are unchanged.
+    private const STORE = __DIR__ . '/../../../panel/js/store/locales.js';
 
     /** @var array<string,mixed>|null */
     private ?array $savedSession = null;

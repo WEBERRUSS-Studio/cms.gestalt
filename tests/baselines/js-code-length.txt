@@ -39,6 +39,14 @@
 #     1  panel/js/routes/updates.js
 #     4  panel/js/store.js
 #
+# 2026-12-11, QUALITY-43: store.js split into the eleven domain slices behind
+# the façade. The three over-limit bodies that moved keep their measured spans
+# and change path: loadEntry 122 and updateEntry 31 to panel/js/store/entries.js,
+# loadLocales 46 to panel/js/store/locales.js; constructor 77 stays. Read the
+# per-file counts above against the pre-split tree — after the split store.js
+# carries 1, store/entries.js 2, store/locales.js 1; the totals are the same
+# 135 bodies at new paths.
+#
 # The four largest are module factories, not methods —
 #   panel/js/blockEditor.js::initBlockEditor 980
 #   panel/js/components/entryEditor.js::EntryEditorModule 960
@@ -212,6 +220,6 @@ panel/js/routes/site.js::register 80
 panel/js/routes/trash.js::register 95
 panel/js/routes/updates.js::register 40
 panel/js/store.js::constructor 77
-panel/js/store.js::loadEntry 122
-panel/js/store.js::loadLocales 46
-panel/js/store.js::updateEntry 31
+panel/js/store/entries.js::loadEntry 122
+panel/js/store/entries.js::updateEntry 31
+panel/js/store/locales.js::loadLocales 46

@@ -285,7 +285,33 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
         window.cms_permissions       = <?= json_encode(Auth::getPermissions($userRole)) ?>;
     </script>
     <script nonce="<?= $nonce ?>" src="assets/lucide.min.js?v=<?= filemtime(__DIR__ . '/assets/lucide.min.js') ?>"></script>
-    <?php foreach (['csrf', 'api', 'i18n', 'store', 'router', 'icons', 'theme', 'app'] as $js): ?>
+    <?php
+    // QUALITY-43: the store slices follow the façade in load order — each
+    // extends the global Store class at load time (the load contract lives
+    // in panel/js/store.js's header and in every slice's header).
+    $panelScripts = [
+        'csrf',
+        'api',
+        'i18n',
+        'store',
+        'store/auth',
+        'store/pages',
+        'store/files',
+        'store/site',
+        'store/collections',
+        'store/entries',
+        'store/users',
+        'store/tokens',
+        'store/trash',
+        'store/revisions',
+        'store/locales',
+        'router',
+        'icons',
+        'theme',
+        'app',
+    ];
+    ?>
+    <?php foreach ($panelScripts as $js): ?>
     <script nonce="<?= $nonce ?>" src="js/<?= $js ?>.js?v=<?= filemtime(__DIR__ . '/js/' . $js . '.js') ?>"></script>
     <?php endforeach; ?>
     <?php foreach (glob(__DIR__ . '/js/components/*.js') as $component): ?>
