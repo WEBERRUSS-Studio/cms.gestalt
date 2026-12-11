@@ -47,6 +47,11 @@ foreach ($extensions as $extension) {
     // License is declared in the extension manifest (extension.json) — surfaced for
     // the card meta line next to the author.
     $extensionData['license'] = (string) ($extension->manifest()['license'] ?? '');
+    // v1.3 TASK-13: a package may DECLARE settings instead of shipping a
+    // panel.php of its own — the schema is the declaration, the stored
+    // values the current state; the panel generates the form from these.
+    $extensionData['settings_schema'] = $extension->settings();
+    $extensionData['settings'] = $manager->getSettingsForExtension($extension->slug());
     $data[] = $extensionData;
 }
 
