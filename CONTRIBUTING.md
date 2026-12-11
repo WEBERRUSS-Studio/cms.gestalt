@@ -17,7 +17,7 @@ truth. Clone it, branch, open a pull request — that is the whole workflow.
   Jest for panel JS (`npx jest`), Playwright for the panel end to end
   (`npx playwright test`, single worker by design — the content base is a flat file
   tree). A change to behaviour without a test will not pass review.
-- **PHP 8.2+**, `declare(strict_types=1);`, PSR-12, no framework. Utilities are
+- **PHP 8.3+**, `declare(strict_types=1);`, PSR-12, no framework. Utilities are
   static helpers in `core/`, one class per file.
 - **Vanilla JS only** in `panel/` — no build step, no framework.
 - **A changelog line** under `[Unreleased]` in `changelog.md`, which is the

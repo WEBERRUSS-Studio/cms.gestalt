@@ -307,8 +307,9 @@ refusal and a flag instead of a hang — CI can run every command.
 | Dependency audit | `bin/security-audit.sh` (development repository) | no high/critical advisory in `composer.lock` or `package-lock.json` |
 | HTTP smoke | `curl -sf "$DEV_URL/index.php"`, `…/panel/` | no 500 |
 
-CI (`.gitea/workflows/ci.yml`) runs `php -l`, PHPUnit (PHP 8.4), PHPUnit
-Coverage (PHP 8.4), Jest (panel JS) and E2E (panel, Playwright) on every PR.
+CI (`.github/workflows/ci.yml`) runs `php -l`, PHPUnit on the floor matrix (PHP 8.3
+and 8.4), PHPUnit Coverage (PHP 8.4), PHPStan (PHP 8.4), Jest (panel JS), E2E (panel,
+Playwright) and the secret scan on every PR and every push to main.
 
 The dependency audit is deliberately **not** a fifth CI job: both advisory
 sources are network fetches and this forge's runner has no reliable egress (task

@@ -1,6 +1,6 @@
 # PHP standards
 
-- **PHP ≥ 8.1** (host and container run 8.2). `declare(strict_types=1);` in **every** file — status: 58/58.
+- **PHP ≥ 8.3** (the floor, raised 2026-12-11 — QUALITY-45; the agent container runs 8.5.13, the CI matrix executes 8.3 + 8.4). `declare(strict_types=1);` in **every** file — status: 58/58.
 - **PSR-12.** Autoloading: PSR-4 `gestalt\` → `core/` (`composer.json`) plus the custom fallback `core/autoloader.php` (lowercase-file support).
 - **Max. 50 lines per method** — split the longer ones.
 - Keep nesting flat (target ≤ 3 levels below the signature).

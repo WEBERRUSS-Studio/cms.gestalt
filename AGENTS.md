@@ -2,13 +2,13 @@
 
 ## Project Overview
 
-**cms.gestalt** is a flat-file CMS written in PHP 8.2+ with no database. All content lives as Markdown files. It has:
+**cms.gestalt** is a flat-file CMS written in PHP 8.3+ with no database. All content lives as Markdown files. It has:
 
 - **Frontend**: Pure PHP rendering (no Twig/framework) at `index.php`
 - **Admin Panel**: Single-page app at `/panel/` (vanilla JS, no build step)
 - **REST API**: Stateless-ish endpoints under `/api/` with session-based auth
 
-**Stack**: PHP 8.2+ (minimum), Apache (dev host), flat-file storage (Markdown + YAML), vanilla JS frontend.
+**Stack**: PHP 8.3+ (minimum), Apache (dev host), flat-file storage (Markdown + YAML), vanilla JS frontend.
 
 **Deployment target — two rules, and they are not the same rule.** (Split 2026-11-28; the paragraph used to say "must work with a **default nginx configuration**", which contradicted `nginx.conf`'s own header — `REQUIRED on nginx!` — and invited a deploy that serves the content directory as plain text. Security audit finding 11.)
 
@@ -103,7 +103,7 @@ distribution unit of workflows). A skill is read **before** work and
 
 | Item | Detail |
 | ------ | -------- |
-| PHP version | 8.2+ minimum (`composer.json`: `">=8.2"`). Measured 2026-12-10: the agent container runs **8.5.13**, the CI image **8.4**, the site-parity image **8.3**, the live site **8.3.33** — the sentence "host & container run 8.2.31" that used to stand here was stale. `tests/core/PhpFloorTest.php` keeps the floor one number in every place that states it |
+| PHP version | 8.3+ minimum (`composer.json`: `">=8.3"`), raised from 8.2 on 2026-12-11 — the QUALITY-45 decision: 8.2's security support ends 2026-12-31, 8.3 is what the live site runs and the site-parity image is built for, and 8.3's security support runs to 2027-12-31 (php.net supported-versions, read 2026-12-11), so the same question is due again before that date. Measured 2026-12-11: the agent container runs **8.5.13** (with `mbstring`), the CI matrix executes **8.3 + 8.4** on every PR head, the site-parity image **8.3**, the live site **8.3.33** (measured 2026-12-10). `tests/core/PhpFloorTest.php` keeps the floor one number in every place that states it |
 | Namespace | `gestalt\` for all core classes |
 | Autoloading | Custom PSR-4 at `core/autoloader.php` + Composer |
 | Test framework | PHPUnit 10.5 (`vendor/bin/phpunit`) |
@@ -275,7 +275,7 @@ php vendor/bin/phpunit -v                                 # Verbose output
 > if (!function_exists('mb_substr')) { function mb_substr($s, $st, $l=null, $e='UTF-8') { return substr($s, $st, $l); } }
 > ```
 >
-> On the host (PHP 8.2), `mbstring` is available — no polyfills needed.
+> On the agent container (PHP 8.5.13, measured 2026-12-11), `mbstring` is available — no polyfills needed.
 
 ---
 

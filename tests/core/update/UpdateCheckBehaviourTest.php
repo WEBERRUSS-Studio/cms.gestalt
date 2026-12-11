@@ -76,7 +76,7 @@ class UpdateCheckBehaviourTest extends TestCase
             'filename' => 'cms-9.9.9.zip',
             'sha256' => 'abc123',
             'key_id' => 'key-1',
-            'requirements' => ['php' => '>=8.2'],
+            'requirements' => ['php' => '>=8.3'],
             'release_notes' => "Line one\n\n   Line two   \n",
             'published_at' => '2026-12-01T00:00:00+00:00',
         ], 300);
@@ -100,7 +100,7 @@ class UpdateCheckBehaviourTest extends TestCase
         self::assertSame('rel-1', $result['release_id']);
         self::assertSame('abc123', $result['sha256']);
         self::assertSame('key-1', $result['signing_key_id']);
-        self::assertSame(['php' => '>=8.2'], $result['requirements']);
+        self::assertSame(['php' => '>=8.3'], $result['requirements']);
         // The notes arrive as Markdown lines; the panel reads a list: trimmed,
         // empties dropped, order kept.
         self::assertSame(['Line one', 'Line two'], $result['release_notes']);

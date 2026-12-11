@@ -9,44 +9,39 @@ use PHPUnit\Framework\TestCase;
 /**
  * The PHP floor is promised in four places and measured here to be the same number.
  *
- * QUALITY-37 (2026-12-10), measured because the promise had never been checked:
+ * The floor is 8.3, raised from 8.2 on 2026-12-11 — QUALITY-45's decision, recorded
+ * in the task row and the changelog. The two clocks that forced it: PHP 8.2's security
+ * support ends 31 December 2026 (php.net supported-versions table, read 2026-12-11 —
+ * 19 days out at the decision), and every day the floor is not executed, a
+ * dependency-free product can silently acquire an 8.3+ idiom. 8.3 is what the live
+ * site runs (8.3.33, measured 2026-12-10) and what the site-parity image is built
+ * for; the floor raised to it needs no code change because the suite was already
+ * 8.2-clean (the 8.2 matrix leg was green on every PR head before the raise).
+ * The support horizon bought: 8.3's security support runs to 31 December 2027 —
+ * the same question is due again before that date, and by then the live site is
+ * expected to have moved on (the floor follows the live site, not the newest branch).
  *
- *  - `composer.json`  → `"php": ">=8.2"`
- *  - `README.md`      → "PHP 8.2+ (strict types, PSR-12) — developed on 8.2, the CI
- *                       image is built from 8.4"
- *  - `phpstan.neon.dist` → `phpVersion: 80228` — the analyser is told the floor, not
+ * The four places:
+ *
+ *  - `composer.json`  → `"php": ">=8.3"`
+ *  - `README.md`      → "PHP 8.3+ (strict types, PSR-12) — the CI matrix executes
+ *                       8.3 (the floor) and 8.4"
+ *  - `phpstan.neon.dist` → `phpVersion: 80300` — the analyser is told the floor, not
  *                       the version its runner happens to have
- *  - `.github/workflows/ci.yml` → the public mirror's matrix `php: ['8.2', '8.4']`
+ *  - `.github/workflows/ci.yml` → the matrix `php: ['8.3', '8.4']` — the floor leg
+ *                       runs on every PR head and on main; no custom image is needed
+ *                       (GitHub-hosted runners install the matrix version), which is
+ *                       why the Gitea-era `ci/ensure-ci-image.sh` act this test used
+ *                       to name is gone from the critical path
  *
- * What is NOT checked here, and why: the canonical forge pipeline (`.gitea/workflows/ci.yml`)
- * runs one job on the `ci-php` runner label, whose image ships a single PHP (8.4). A
- * floor leg there needs a second image — `ci/ensure-ci-image.sh 8.2` builds
- * `gestalt/php-ci:8.2` from the same Dockerfile, and the runner label is host-side
- * configuration, so it is an operator act, not a repository change. That act is
- * recorded in the row with the measurement that makes it worth taking.
- *
- * The measurement behind this row (re-runnable, no daemon config needed):
- *
- *     tar --exclude=node_modules --exclude=.cache -cf - . \
- *       | docker run --rm -i php:8.2-cli sh -c 'mkdir -p /w && tar -xf - -C /w \
- *         && apt-get update -qq && apt-get install -y -qq git libicu-dev \
- *         && docker-php-ext-install -j4 intl && git config --global --add safe.directory "*" \
- *         && cd /w && php vendor/bin/phpunit'
- *
- * Measured 2026-12-10 on PHP 8.2.36: 2 237 tests, and the only failure was
- * `PreviewTest::testAnExistingWorldReadableKeyIsTightenedOnNextUse` — a test that
- * read the file mode from PHP's stat cache, which 8.2.36 does not invalidate on
- * chmod while 8.4.28 does (the product tightened the key correctly on both; a
- * third read after `clearstatcache()` proves it). Fixed in that row. `SecurityAuditGateTest`
- * fails in this harness on 8.2 **and** on 8.4 alike: the bare image has no composer,
- * which is the harness's missing tool, not the floor.
- *
- * PHP 8.2's security support ends 31 December 2026 (php.net supported-versions
- * table, read 2026-12-10) — 21 days after this measurement. Keeping the floor at
- * 8.2 and raising it to 8.3 (what the live site runs: 8.3.33, and what the
- * `ci-php-site` image is built for) are both defensible; the choice is the
- * owner's, and this test keeps whichever one is chosen from being stated twice
- * with two different numbers.
+ * What is NOT checked here, and why: whether the suite passes on the floor runtime —
+ * that is the matrix leg's job, and the PR head's run is the evidence. The
+ * re-runnable container harness (tar the tree into `php:8.3-cli`, install git + intl,
+ * run the suite) stays available for a runtime the matrix does not name — e.g. the
+ * agent container's 8.5. The measurement that justified keeping the code floor-ready
+ * through the raise: 2026-12-10 on PHP 8.2.36, 2,237 tests with one failure
+ * (`PreviewTest` stat-cache read, fixed in QUALITY-37's row) — recorded here because
+ * it is the evidence that a floor move needs no code change, not a current promise.
  */
 final class PhpFloorTest extends TestCase
 {
@@ -142,10 +137,11 @@ final class PhpFloorTest extends TestCase
     public function testTheFloorIsNotWiderThanWhatIsMeasured(): void
     {
         // A floor below the oldest version anything executes is a promise nobody
-        // checks. Measured 2026-12-10: the mirror matrix and the site-parity image
-        // are the two runtimes the repository can name, and 8.2 is the oldest of
-        // them — so the floor may not drop below it. (Raising it is the owner's
-        // decision; this assertion only refuses a floor that no artifact tests.)
+        // checks. Measured 2026-12-11: the matrix (8.3, 8.4) and the site-parity
+        // image (8.3) are the runtimes the repository can name, and 8.3 is the
+        // oldest of them — so the floor may not drop below it. (The 2026-12-11
+        // raise 8.2→8.3 was QUALITY-45's decision, recorded in the task row; this
+        // assertion only refuses a floor that no artifact tests.)
         [$major, $minor] = $this->composerFloor();
         $workflow = (string) file_get_contents(BASE_PATH . '/.github/workflows/ci.yml');
         preg_match_all('/[\'"](\d+)\.(\d+)[\'"]/', $workflow, $versions, PREG_SET_ORDER);
