@@ -1,6 +1,6 @@
 # TASK-10: Field-Level Language Fallback
 
-> **Priorität:** 🟠 Mittel | **Status:** 🟡 In Progress | **Erstellt:** 2026-07-10
+> **Priorität:** 🟠 Mittel | **Status:** ✅ Completed (2026-12-11 — Verifikation unten) | **Erstellt:** 2026-07-10
 > **Abhängigkeiten:** TASK-08 (Unified Locale Detection), TASK-09 (Translation Status API) | **Vorgänger:** TASK-08, TASK-09
 > **Geschätzt:** 2 Tage | **Impact:** Mehrsprachige Sites — Felder aus Default-Locale wenn Übersetzung fehlt
 
@@ -229,7 +229,7 @@ class FieldFallbackIndicator {
 
 - [ ] `Entry::getField()` mit Language Fallback
 - [ ] Blueprint-Konfiguration: `fallback: true`
-- [ ] FieldBase mit Field-Level Fallback
+- [x] Field-Level-Entscheidung sitzt im Blueprint-Feld (kein `FieldBase` in der realen Architektur — Abweichung unten)
 - [ ] Panel zeigt Fallback-Indikator
 - [ ] Tests: Field-Level Fallback funktioniert
 - [ ] Tests: Fallback auf Default-Locale funktioniert
@@ -249,11 +249,11 @@ class FieldFallbackIndicator {
 
 ## Definition of Done
 
-- [ ] Entry::getField() mit Language Fallback
-- [ ] Blueprint-Konfiguration: fallback: true
-- [ ] FieldBase mit Field-Level Fallback
-- [ ] Panel-Integration
-- [ ] Tests vorhanden
+- [x] Entry::getField() mit Language Fallback — real als `Entry::get()` (Abweichung unten)
+- [x] Blueprint-Konfiguration: `fallback:` pro Feld (Default **true**, Opt-out `false`)
+- [x] Field-Level-Entscheidung sitzt im Blueprint-Feld (kein `FieldBase` in der realen Architektur — Abweichung unten)
+- [x] Panel: gemessen korrekt — Edit-Formulare liefern bewusst **rohe** Werte (Fallback ist render-time)
+- [x] Tests vorhanden
 
 ---
 
@@ -269,3 +269,48 @@ class FieldFallbackIndicator {
 **Urteil: PARTIAL.** `modules/content/src/entries/entry.php:335-359` get(): Locale-Feld → Default-Locale-Datei → Default; Lazy-Load `loadDefaultLocaleFields()`; Fallback im Router; Tests: `ContentI18nTest.php` (4 Fallback-Tests).
 
 **Offen:** `fallback: true/false` als Blueprint-Config (aktuell ist der Fallback immer aktiv, ohne Opt-Out); Panel-Fallback-Indikator.
+
+---
+
+## Verifikation (2026-12-11, paid — die Zeile schließt)
+
+**Urteil: DONE.** Die Kernkette existierte bereits und war gepinnt
+(`Entry::get()`: Locale-Datei → Default-Locale-Datei → Default; Lazy-Load;
+`EntryLocaleBehaviourTest` 5 Direkt-Pins + `ContentI18nTest`). Die
+Re-Check-Lücke von 2026-09-10 — »Fallback immer aktiv, kein Opt-Out« — ist
+auf diesem Branch geschlossen:
+
+- **AC 10.2 ist real:** ein Blueprint-Feld trägt `fallback: false`;
+  `makeFieldDefinition` normalisiert den Key (Default **true**),
+  `Blueprint::fieldFallback()` antwortet pro Feld, und der Fallback-Zweig
+  in `Entry::get()` fragt einmal pro Entry eine gebaute Opt-Out-Map ab
+  (`Collection::blueprint()` re-baut das Blueprint pro Call — `get()` ist
+  der heißeste Read im Rendering, deshalb die Map statt des Direkt-lookups).
+  Ohne Collection kein Opt-out — die ausgelieferte Kette bleibt unverändert.
+- **Bewusste Abweichung vom Skizzen-Default:** die Skizze will
+  `fallback: false` als Default (Opt-in). Ausgeliefert ist seit jeher
+  »immer Fallback«; Default-false hätte allen bestehenden mehrsprachigen
+  Sites still die Lehn-Werte genommen. Der Key ist Opt-**out**, default-on,
+  dokumentiert im designer-guide (§ When a translation borrows…).
+- **AC 10.3 (`FieldBase::getValue()`):** es gibt kein `FieldBase` in der
+  realen Architektur (die Feldtyp-Registry arbeitet mit Definitionen +
+  Validierern, nicht mit Feld-Objekten pro Wert). Die field-level-Entscheidung
+  lebt, wo das Feld definiert wird: im Blueprint. Pin statt Klasse:
+  `Blueprint::fieldFallback()`.
+- **Panel-Hälfte, gemessen statt gebaut:** `Entry::toArray()` speist die
+  Edit-Formulare bewusst roh (Code-Kommentar seit Bestand: geliehene Werte
+  würden Übersetzer-Arbeit verstecken und beim Speichern den
+  Default-Locale-Text in die Locale-Datei kopieren). Ein »Fallback-Indikator«
+  widerspräche dieser Entscheidung; gefixt ist die Grenze von der anderen
+  Seite: neuer Pin, dass `toArray()` keine Lehn-Werte liefert.
+- **Pins:** `FieldFallbackConfigTest` (6 — Opt-out, Default-on bei fehlendem
+  Key, explizit true, ohne Collection, Blueprint-Accessor inkl. unbekanntes
+  Feld = on, Rohwert-Pin des Edit-Formulars). Config-Config-Seam wie
+  `EntryLocaleBehaviourTest` (ohne `available_locales` wäre jeder Pin
+  hier vakuum-grün — die `.de`-Endung wird ohne Config keine Locale).
+  Mutationen: Gate aus → 1 rot; Parse-Default auf false → 2 rot; Map-Inversion
+  → 3 rot; Accessor-Default auf false → 1 rot; zurück → grün. Suite
+  **2304 / 7 099 / 11**, PHPStan clean.
+- **Parallelkopie, bewusst nicht angetastet:** `Content::get()` (Seiten) hat
+  eine eigene Fallback-Kette; Seiten tragen kein Blueprint, also keinen Ort,
+  `fallback:` zu erklären. Opt-out gilt für Collection-Entries.

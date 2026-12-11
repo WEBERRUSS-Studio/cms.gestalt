@@ -132,6 +132,25 @@ fields:
 Comparisons are type-aware (`===`, `!==`, `>`, `<`, `>=`, `<=`, `in`,
 `not_in`), clauses combine with `and:` / `or:` and invert with `not:`.
 
+### When a translation borrows, and when it must not
+
+A locale variant of an entry (`news.de.md` next to `news.md`) shows the base
+file's value for any field it does not carry — the fallback keeps a partly
+translated page readable. For a field whose default-language text must never
+masquerade as the translated one (a locale-specific phone number, an
+address, a legal notice), the blueprint opts that field out:
+
+```yaml
+fields:
+  phone:
+    type: text
+    fallback: false
+```
+
+The opt-out is render-time only: the editor always shows what the file
+itself contains, so an empty field stays visibly empty there — that is
+what tells the editor the field still needs translating.
+
 ## Page, collection, or globals
 
 Decide this before drawing, because it decides who can edit what later:
