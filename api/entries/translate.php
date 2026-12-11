@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 use gestalt\Auth;
+use gestalt\Collection;
 use gestalt\Csrf;
 use gestalt\Events;
 use gestalt\HookNames;
