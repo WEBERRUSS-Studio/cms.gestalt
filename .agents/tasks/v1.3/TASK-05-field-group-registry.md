@@ -1,6 +1,6 @@
 # TASK-05: Global Field Group Registry
 
-> **Priorität:** 🟠 Mittel | **Status:** ✅ Completed | **Erstellt:** 2026-07-10
+> **Priorität:** 🟠 Mittel | **Status:** 🟡 In Progress (Core-Mechanismus ✅ und gepinnt; AC-Lücken: Beispiel-Gruppen, Manifest-Key, Doku — Re-Check 2026-12-11) | **Erstellt:** 2026-07-10
 > **Abhängigkeiten:** TASK-01 (Field Type Registry) | **Vorgänger:** TASK-01
 > **Geschätzt:** 2 Tage | **Impact:** DRY in Blueprints — Wiederverwendbare Feld-Gruppen
 
@@ -334,3 +334,24 @@ class FieldRenderer
 **Urteil: IMPLEMENTED.** `core/entries/field-group-registry.php` (load aus `site/fields/*.yml`, register() für Plugins, expand() mit Inline-Override); Integration via `extends:` in `Blueprint::parse` (`blueprint.php:107-108`); Tests: `FieldGroupRegistryTest.php`.
 
 Rest: keine mitgelieferten Beispiel-Gruppen (SEO/Author/Social) in `site/fields/` (nur `.gitkeep`).
+
+---
+
+## Verifikation (2026-12-11, board-recheck — von ✅ auf 🟡 zurückgenommen)
+
+**Urteil: PARTIAL.** Am 2026-09-10 als IMPLEMENTED getragen; der Kern stimmt
+und ist gepinnt: `core/entries/field-group-registry.php:27`
+(register/get/all/unregister/`expand()`/`load()` aus `site/fields/*.yml`
+`:80`), Integration über top-level `extends:`
+(`modules/content/src/entries/blueprint.php:110-111`), 16 Tests in
+`FieldGroupRegistryTest.php` (u. a. `testRegisterGroup:42` — der
+Plugin-Seam —, `testExpandInlineOverridesGroup:114`, `testLoadReadsGroupFilesFromDisk:248`).
+
+Offen sind die AC-Ränder, die die Zeile selbst nennt: **mitgelieferte
+Beispiel-Gruppen** (SEO/Author/Social) — `site/fields/` enthält nur
+`.gitkeep`; **Manifest-Key** für Gruppen (validierte Keys in
+`core/extensions/manifest-validator.php:341/:362/:394` kennen kein
+`field_groups`); **öffentliche Doku** (docs/ erwähnt `site/fields/` nicht).
+Der Verifier von 2026-09-10 hatte die Gruppen-Lücke bereits notiert und
+trotzdem IMPLEMENTED gesetzt — die Tabellen-Zeile zog mit. Daher 🟡, mit
+dem Mechanismus als erledigtem Kern.

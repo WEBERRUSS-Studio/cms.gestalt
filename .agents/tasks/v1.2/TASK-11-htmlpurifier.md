@@ -1,6 +1,6 @@
 # TASK-11: HTMLPurifier vollständig für HTML-Felder aktivieren
 
-> **Priorität:** 🟠 Mittel | **Status:** 🟡 Partial | **Erstellt:** 2026-07-10
+> **Priorität:** 🟠 Mittel | **Status:** ✅ Completed (2026-12-11 — paid by decision: die HTMLPurifier-Pflicht ist durch Decision 0034 / QUALITY-13 entschieden-gegen, die Policy ist eine einzige und dependency-free; siehe Verifikation unten) | **Erstellt:** 2026-07-10
 > **Abhängigkeiten:** TASK-05 (XSS-Sicherstellung bei Str::markdown()) | **Vorgänger:** TASK-05
 > **Geschätzt:** 1 Tag | **Impact:** XSS-Schutz — ersetzt `strip_tags()` durch bewährte Sanitization
 
@@ -172,3 +172,30 @@ HTMLPurifier ist langsam (~10-50ms pro Render). Für gute Performance:
 **Urteil: PARTIAL.** HTMLPurifier mit Allowlist/URI-Schemes/SafeIframe + DOMDocument-Fallback in `core/security/sanitizer.php`; 135 Sanitizer-Tests.
 
 **Offen:** `ezyang/htmlpurifier` fehlt in `composer.json`/`composer.lock` — nur manuell in `vendor/` (gitignored). Frische `composer install` → stummer Fallback auf den schwächeren DOMDocument-Sanitizer.
+
+---
+
+## Verifikation (2026-12-11, paid-by-decision — die Zeile schließt)
+
+**Urteil: DONE by Decision 0034.** Die Offen-Kategorie von 2026-09-10
+(„vendor fehlt → stummer Fallback auf den schwächeren DOMDocument-Sanitizer")
+existiert nicht mehr — sie ist **entschieden gegen HTMLPurifier**:
+Decision [0034](../../decisions/0034-sanitising-policy-is-single-and-dependency-free.md)
+und QUALITY-13 (gemergt als PR #61) haben `ezyang/htmlpurifier` aus dem
+Produkt **entfernt**, nicht übergangen. Eine einzige Policy, DOMDocument:
+`Sanitizer::html()` (`core/security/sanitizer.php:144`) → `htmlDomDocument()`
+(`:162`), Allowlist `HTML_ALLOWED_ELEMENTS:86-97`, Kill-List
+`HTML_REMOVED_ELEMENTS:64-79` (inkl. `iframe`, `svg`, `template`),
+per-Tag-Attribute `:106-114`, `HTML_BLOCKED_SCHEMES:125`
+(`javascript: vbscript: data:`), Policy-Name `:53` + `policy():130`
+(auch zur Laufzeit aussprechbar — `testThePolicyIsStatedAtRuntime`).
+
+Die zwei Rest-Kriterien der Zeile sind damit entschieden-gegen, nicht offen:
+Safe-IFrame (AC) — `iframe` steht bewusst in der Kill-List; Caching der
+Purifier-Config — gegenstandslos ohne Purifier. Gepinnt inklusive der
+Anti-Dependency-Richtung: `SanitizerPolicyTest::testNoEventHandlerSurvivesAtAnyNestingDepth`
+`:61`, `testNoExecutableUrlSchemeSurvives:98`,
+`testScriptStyleAndSvgAreRemovedWithTheirSubtree:359`,
+**`testThePolicyHasNoDependencyOnAVendorDirectory:409`** — ein Vendor-Zweig
+unter `vendor/htmlpurifier` macht den Test rot, der „stumme Fallback" ist
+umgekehrt: die Abwesenheit ist der Vertrag.

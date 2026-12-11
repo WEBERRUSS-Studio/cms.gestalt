@@ -348,3 +348,23 @@ switch ($action) {
 
 - TASK-05: Global Field Group Registry (unabhängig)
 - TASK-07: Webhooks (abhängig von HOOKS-02)
+
+---
+
+## Verifikation (2026-12-11, board-recheck — Tabelle richtiggestellt: die Datei sagte längst ✅, die Tabelle 🔵)
+
+**Urteil: DONE, mit dokumentierter Abweichung vom Skizzen-Design.** Modell
+`core/security/api-token.php:17`, Manager `core/security/api-token-manager.php:20`
+(Store `content/api_tokens.json` `:61`, gehärtet durch
+`core/migrations/10200_to_10201-harden-api-tokens.php`). Die **§4.3-Skizze
+wollte die Token-Auflösung in `Request`** — real sitzt sie in **`Auth`**:
+`apiToken():430`, `isApiTokenAuth():452`, `tokenHeaderValue():467`
+(X-API-Token, `Authorization: Bearer`), `userForToken():495+` mit
+`'auth' => 'api-token'`; Token vor Session in `Auth::user():400-415`.
+Das ist die bessere Stelle — der Nutzer- Kontext inkl. Role-Resolving bleibt
+an einem Ort, und `Request` bleibt Transport. Endpunkte
+`api/tokens/{index,create,revoke,rotate}.php` (Gate `user.manage`,
+`Csrf::require()`, `RateLimiter::attempt('token-create',10,60)`);
+Panel `#/api-tokens` (`panel/index.php:161`, `app.js:3871-3898`).
+Gepinnt: `ApiTokenTest`, `ApiTokenManagerTest`, `AuthApiTokenTest`, e2e
+`60-users-tokens.spec.js:219-370`, `panelTokenNameAttributeEscaping.test.js:134`.
