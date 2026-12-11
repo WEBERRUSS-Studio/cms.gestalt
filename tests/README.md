@@ -117,9 +117,10 @@ php -d pcov.enabled=1 vendor/bin/phpunit \
   domain to `modules/content` and a `core/`-only percentage no longer measures
   the product. `api/` stays out of PHPUnit's scope by decision: its endpoints
   are transport, pinned as wire by the Playwright suite and as gates by
-  `ApiGateCoverageTest`. The Jest job does not collect coverage — the 70 %
-  threshold in `jest.config.js` is not met (baseline 23.9 %), so its gate
-  reports test failures, not coverage. `tests/core/CoverageScopeTest.php`
+  `ApiGateCoverageTest`. The Jest job collects coverage and enforces the 70 %
+  global threshold in `jest.config.js` (since v1.2 TASK-07 closed 2026-12-11;
+  measured that day: 87.3 % stmts / 72.9 % branches over `panel/js/{api,store,router,i18n,theme}.js`).
+  `tests/core/CoverageScopeTest.php`
   pins the scope both ways: a layer leaving `<include>` and an unreasoned
   `<exclude>` both fail the suite.
 - The CI Docker image (`ci/php-ci.Dockerfile`) bakes `vendor/` into
