@@ -40,6 +40,12 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
      */
     protected bool $fallbackLoaded = false;
 
+    /**
+     * Field names the blueprint excludes from i18n fallback (`fallback:
+     * false`, v1.3 TASK-10). Null until first fallback decision per entry.
+     */
+    protected ?array $fallbackOptOuts = null;
+
     public function __construct(string $directory, string $filename, ?Collection $collection = null, ?string $locale = null)
     {
         $this->directory = rtrim($directory, '/\\');
@@ -282,7 +288,7 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
 
         // 2. Fallback to default locale if this entry is not already the default locale
         $defaultLocale = config('locale.default_locale', 'en');
-        if ($this->locale !== null && $this->locale !== $defaultLocale) {
+        if ($this->locale !== null && $this->locale !== $defaultLocale && $this->fieldFallbackAllowed($name)) {
             if (!$this->fallbackLoaded) {
                 $this->loadDefaultLocaleFields();
             }
@@ -310,6 +316,34 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
     private function defaultLocaleFilePath(): ?string
     {
         return EntryLocaleFallback::defaultLocaleFilePath($this->directory, $this->filename);
+    }
+
+    /**
+     * Field-level i18n fallback opt-out (v1.3 TASK-10, AC 10.2): a blueprint
+     * field may declare `fallback: false` to forbid borrowing the
+     * default-locale value. No collection means no blueprint to opt out in —
+     * the shipped always-on chain stays untouched for entries without one.
+     *
+     * The map is built once per entry: Collection::blueprint() rebuilds the
+     * Blueprint from config on every call, and get() is the hottest read in
+     * rendering — one build per entry, not one per field access.
+     */
+    private function fieldFallbackAllowed(string $name): bool
+    {
+        if ($this->collection === null) {
+            return true;
+        }
+        if ($this->fallbackOptOuts === null) {
+            $map = [];
+            foreach ($this->collection->blueprint()->fields() as $fieldName => $config) {
+                if (empty($config['fallback'])) {
+                    $map[strtolower((string) $fieldName)] = true;
+                }
+            }
+            $this->fallbackOptOuts = $map;
+        }
+
+        return !isset($this->fallbackOptOuts[strtolower($name)]);
     }
 
     /**
