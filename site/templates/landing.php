@@ -1,12 +1,12 @@
 <?php
 /**
  * Landing template — SOT: FigCraft "page.landing" (03 · Landing).
- * Messprotokoll: design/measurements/landing-page-2026-12-04.md
+ * Messprotokoll: removed with design/ on 2026-12-11; values stand in style.css.
  *
  * Every string is a page field with the board text as design fallback;
  * every number in the markup lives in style.css (landing block).
- * Decorative, non-editable chrome: topology artwork (CSS background) and
- * the panel mockup component — both are pictures of the product, not content.
+ * Decorative, non-editable chrome: the panel mockup component — a picture
+ * of the product, not content. (The topology artwork was removed 2026-12-11.)
  */
 /** @var \gestalt\Page $page Injected by the page renderer for page templates. */
 $page = $page ?? new \gestalt\Page('', 'landing');
@@ -109,7 +109,6 @@ $landingBr = static fn (string $text): string => nl2br(e($text));
     </nav>
 
     <section class="landing-hero">
-        <div class="landing-hero-topology" aria-hidden="true"></div>
         <div class="landing-hero-copy">
             <p class="landing-eyebrow"><?= e($landingField('hero_eyebrow', 'PHP 8.1 · FLAT-FILE · AGENT-READY')) ?></p>
             <h1 class="landing-h1"><?= $landingBr($landingField('hero_title', "Lean core.\nAgentic extension.")) ?></h1>

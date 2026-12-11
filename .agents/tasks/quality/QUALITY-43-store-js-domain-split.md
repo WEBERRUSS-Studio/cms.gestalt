@@ -1,4 +1,4 @@
-# QUALITY-42: `store.js` splits by domain — the façade stays, the file goes under the ceiling
+# QUALITY-43: `store.js` splits by domain — the façade stays, the file goes under the ceiling
 
 > **Priority:** 🟡 P2 | **Status:** 🔴 Open
 > **Created:** 2026-12-11 | **Evidence base:** measured 2026-12-11 on `main` @ `c635948b`

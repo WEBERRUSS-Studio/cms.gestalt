@@ -1,4 +1,4 @@
-# QUALITY-43: `admin.css` token debt — one ratchet, one inventory, the designer's token calls
+# QUALITY-44: `admin.css` token debt — one ratchet, one inventory, the designer's token calls
 
 > **Priority:** 🟡 P2 | **Status:** 🔴 Open
 > **Created:** 2026-12-11 | **Evidence base:** measured 2026-12-11 on `main` @ `c635948b`

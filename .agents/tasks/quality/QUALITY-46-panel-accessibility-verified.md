@@ -1,4 +1,4 @@
-# QUALITY-45: Panel accessibility is verified, not assumed
+# QUALITY-46: Panel accessibility is verified, not assumed
 
 > **Priority:** 🟠 P1 | **Status:** 🔴 Open
 > **Created:** 2026-12-11 | **Evidence base:** measured 2026-12-11 — 30 `aria-label`/`role=`
@@ -6,7 +6,7 @@
 > no board row, audit record or test states a measured accessibility result for the panel
 > (the panel-ui board's a11y mentions are single-element decisions, e.g. PANELUI-03's logo)
 > **Source:** third multi-role pass, redactor/UX lens
-> (`.agents/notes/revision-plan-2026-12-11.md` § 6); pair with QUALITY-43 (token debt) —
+> (`.agents/notes/revision-plan-2026-12-11.md` § 6); pair with QUALITY-44 (token debt) —
 > contrast findings land on the designer's desk, not the agent's
 
 The panel is the product's only editing surface, and nothing in the tree says whether a
@@ -20,7 +20,7 @@ the panel is the row.
 Design authority stays where it is (gestalt-workflow Phase 1): mechanical fixes (accessible
 names, focus visibility, focus order, dialog focus handling) are agent work; anything that
 changes the visual language — contrast tokens, focus-ring design, hit targets — is the
-designer's decision, sequenced with QUALITY-43's token inventory.
+designer's decision, sequenced with QUALITY-44's token inventory.
 
 Non-goals: no framework/UI-kit adoption, no ARIA sprinkled without a user job behind it, no
 `site/` template redesign under this row.
@@ -38,7 +38,7 @@ Non-goals: no framework/UI-kit adoption, no ARIA sprinkled without a user job be
       using existing tokens, dialog focus-trap/return, `prefers-reduced-motion` respected
       where animation exists. Each fix names the sweep finding it closes.
 - [ ] 3. **Designer decisions, batched:** contrast pairs that fail, focus-ring and target-size
-      questions — one list to the designer with the measured pairs, decided with QUALITY-43's
+      questions — one list to the designer with the measured pairs, decided with QUALITY-44's
       token pass so a token changes once. No token or layout change ships unapproved.
 - [ ] 4. **Pins:** Jest/Playwright assertions for the sweep's regression class (every icon
       button in the swept screens has an accessible name; the entry editor's primary actions

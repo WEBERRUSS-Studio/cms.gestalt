@@ -1,4 +1,4 @@
-# QUALITY-48: The latency claim gets numbers, or gets softer words
+# QUALITY-49: The latency claim gets numbers, or gets softer words
 
 > **Priority:** 🟡 P2 | **Status:** 🔴 Open
 > **Created:** 2026-12-11 | **Evidence base:** measured 2026-12-11 — `project.md` promises

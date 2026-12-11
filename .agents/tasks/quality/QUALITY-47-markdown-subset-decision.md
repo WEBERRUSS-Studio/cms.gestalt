@@ -1,4 +1,4 @@
-# QUALITY-46: The Markdown subset gets a decision — freeze or grow, construct by construct
+# QUALITY-47: The Markdown subset gets a decision — freeze or grow, construct by construct
 
 > **Priority:** 🟡 P2 | **Status:** 🔴 Open
 > **Created:** 2026-12-11 | **Evidence base:** measured 2026-12-11 — the content field is a

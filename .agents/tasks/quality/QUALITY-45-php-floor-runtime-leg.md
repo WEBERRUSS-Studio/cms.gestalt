@@ -1,4 +1,4 @@
-# QUALITY-44: The PHP 8.2 floor gets a runtime leg — or a new floor by 2026-12-31
+# QUALITY-45: The PHP 8.2 floor gets a runtime leg — or a new floor by 2026-12-31
 
 > **Priority:** 🔴 P0 | **Status:** 🔴 Open
 > **Created:** 2026-12-11 | **Evidence base:** measured 2026-12-11 — `composer.json` requires

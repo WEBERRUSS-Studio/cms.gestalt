@@ -1,4 +1,4 @@
-# QUALITY-49: Migrate to one public history on GitHub — the filtered branch retires
+# QUALITY-50: Migrate to one public history on GitHub — the filtered branch retires
 
 > **Priority:** 🔴 P0 (sequencing, not urgency of code) | **Status:** 🔴 Open
 > **Created:** 2026-12-11 | **Decision:** [0048](../../decisions/0048-one-public-history-no-filtered-branch.md)

@@ -1,4 +1,4 @@
-# QUALITY-47: A deployment preflight that proves the shipped deny rules are in effect
+# QUALITY-48: A deployment preflight that proves the shipped deny rules are in effect
 
 > **Priority:** 🟠 P1 | **Status:** 🔴 Open
 > **Created:** 2026-12-11 | **Evidence base:** measured 2026-12-11 — confidentiality depends on
@@ -8,7 +8,7 @@
 > `HtaccessSyntaxTest`) but nothing at install or first-run time tells an operator: PHP floor
 > unmet, directory unwritable, deny rules not loaded.
 > **Source:** third multi-role pass, operator lens
-> (`.agents/notes/revision-plan-2026-12-11.md` § 6); pairs with QUALITY-44 (floor leg) and
+> (`.agents/notes/revision-plan-2026-12-11.md` § 6); pairs with QUALITY-45 (floor leg) and
 > UPDATE-01 (the `0.1.0` pass is its first user)
 
 Routing needs no rewrites; confidentiality needs the shipped server rules — and the second

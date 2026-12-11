@@ -8,7 +8,6 @@
     "nav-files": "Files",
     "nav-trash": "Trash",
     "confirm-title": "Are you sure?",
-    "built-with": "Built with gestalt",
     "back-to-collection": "Back to {name}",
     "entry-count-singular": "A total of {count} entry",
     "entry-count-plural": "A total of {count} entries",

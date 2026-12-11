@@ -1,4 +1,4 @@
-# QUALITY-41: The autoloader follows its contract — no dead paths, no silent guesses
+# QUALITY-42: The autoloader follows its contract — no dead paths, no silent guesses
 
 > **Priority:** 🟠 P1 | **Status:** 🔴 Open
 > **Created:** 2026-12-11 | **Evidence base:** measured 2026-12-11 on `main` @ `c635948b`

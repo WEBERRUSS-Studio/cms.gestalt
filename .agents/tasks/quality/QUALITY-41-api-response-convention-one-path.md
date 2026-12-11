@@ -1,4 +1,4 @@
-# QUALITY-40: One API response path — the emission idiom is one, the wire shape stays
+# QUALITY-41: One API response path — the emission idiom is one, the wire shape stays
 
 > **Priority:** 🟠 P1 | **Status:** 🔴 Open
 > **Created:** 2026-12-11 | **Evidence base:** measured 2026-12-11 on `main` @ `c635948b`
