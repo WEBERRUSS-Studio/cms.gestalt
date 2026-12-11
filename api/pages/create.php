@@ -9,6 +9,7 @@ use gestalt\JsonResponse;
 use gestalt\RateLimiter;
 use gestalt\Request;
 use gestalt\Sanitizer;
+use gestalt\Site;
 use gestalt\Validator;
 
 /**

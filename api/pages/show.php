@@ -5,6 +5,7 @@ use gestalt\Auth;
 use gestalt\Locale;
 use gestalt\Request;
 use gestalt\Sanitizer;
+use gestalt\Site;
 
 /**
  * gestalt - API Pages Show

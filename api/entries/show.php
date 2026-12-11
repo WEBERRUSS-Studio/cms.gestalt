@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 use gestalt\Auth;
+use gestalt\Collection;
 use gestalt\Locale;
 use gestalt\Preview;
 use gestalt\Request;
