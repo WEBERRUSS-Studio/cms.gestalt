@@ -201,4 +201,32 @@ describe("extensions route module", () => {
 		expect(ctx.safeRender).not.toHaveBeenCalled();
 		expect(ctx.hideLoading).toHaveBeenCalled();
 	});
+
+	// v1.3 TASK-11 — the create form lives on this page. The component
+	// (panel/js/components/extensionGenerator.js) ships as window.
+	// ExtensionGenerator; the route renders its formHtml below the filter
+	// row and must degrade to "no form" if the component did not load —
+	// the page stays listable even without the generator.
+	describe("the extension generator form is offered on the page", () => {
+		test("with the component loaded, the rendered page carries the create form", async () => {
+			const { registrations, ctx } = captureHandlers(payloadOf(EXTENSIONS));
+			global.window.ExtensionGenerator = {
+				formHtml: (t) => `<div id="extension-generator"><button data-action="generateExtension">${t("extension.generate_btn")}</button></div>`,
+			};
+			await findRoute(registrations).handler();
+			const html = ctx.safeRender.mock.calls[0][1];
+			expect(html).toContain('data-action="generateExtension"');
+			expect(html).toContain("extension.generate_btn");
+			delete global.window.ExtensionGenerator;
+		});
+
+		test("without the component the list still renders, minus the form", async () => {
+			const { registrations, ctx } = captureHandlers(payloadOf(EXTENSIONS));
+			delete global.window.ExtensionGenerator;
+			await findRoute(registrations).handler();
+			const html = ctx.safeRender.mock.calls[0][1];
+			expect(html).toContain('data-extension="zebra"');
+			expect(html).not.toContain('data-action="generateExtension"');
+		});
+	});
 });

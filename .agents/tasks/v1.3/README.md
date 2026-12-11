@@ -2,7 +2,7 @@
 
 > **Voraussetzung:** v1.2 Testing-Baseline (70% Abdeckung, alle P0 behoben) — ⚠️ noch nicht erfüllt (offen: v1.2 TASK-07 Abdeckung; TASK-01 ✅, TASK-05 ✅ 2026-12-11)
 > **Erstellt:** 2026-07-10 | **Deadline:** 2026-12-01 (14 Wochen)
-> **Status:** 12 ✅ / 0 🟡 In Progress / 4 🔵 Open | **Fortschritt:** ~35%
+> **Status:** 13 ✅ / 0 🟡 In Progress / 3 🔵 Open | **Fortschritt:** ~35%
 > **Letzte Verifikation:** 2026-09-10 (codebase-analyzer); **Board-Re-Check 2026-12-11** gegen `c1d75598` (18 Zeilen gegen den Stand gemessen): TASK-04 ✅ — API-Tokens sind fertig und gepinnt (`core/security/api-token*.php`, `Auth::apiToken()/isApiTokenAuth()` `auth.php:430+`, `api/tokens/{index,create,revoke,rotate}.php`, Panel-Route `#/api-tokens`, `ApiToken*Test` + e2e `60-users-tokens.spec.js`) — die Tabelle war seit der Erstellung falsch, die Datei sagte längst ✅; TASK-05 → 🟡 — Core-Mechanismus ✅ gepinnt (16 Tests), aber AC-teile offen (Beispiel-Gruppen in `site/fields/` = nur `.gitkeep`, kein Manifest-Key, keine öffentliche Doku); TASK-05 ✅ paid 2026-12-11 — Manifest-Key `field_groups` + Gruppen aktiverter Pakete (deaktiviert = inert, Projektdatei gewinnt) + die drei Beispiel-Gruppen in `site/fields/` + öffentliche Doku; TASK-06 ✅ paid 2026-12-11 — Panel wertet `if:` jetzt aus (`fieldConditions.js`, vier Formulare) und die Server-Hälfte bekam, was die AC verlangt: Map-Form-Normalisierung, `not:`, typbewusste Auswertung (der Checkbox-String `"1"` strippte bisher den Feldwert des bedingten Feldes bei jedem Save)
 >
 > **Nummern-Hinweis (2026-11-26):** `v1.3` ist ein internes Arbeits-Label, keine veröffentlichte
@@ -40,7 +40,7 @@
 
 | ID | Task | Geschätzt | Abhängigkeiten | Status |
 | ---- | ------ | ----------- | ---------------- | -------- |
-| [TASK-11](./TASK-11-plugin-generator.md) | Plugin Generator im Panel | 4 Tage | TASK-01, TASK-02 | 🔵 Open |
+| [TASK-11](./TASK-11-plugin-generator.md) | Plugin Generator im Panel | 4 Tage | TASK-01, TASK-02 | ✅ Completed |
 | [TASK-12](./TASK-12-plugin-dependencies.md) | Plugin-Abhängigkeiten | 3 Tage | TASK-11 | ✅ Completed |
 | [TASK-13](./TASK-13-plugin-settings-ui.md) | Plugin-Einstellungen-UI | 3 Tage | TASK-11 | ✅ Completed |
 | [TASK-14](./TASK-14-theme-system-plugin.md) | Theme-System als Plugin | 4 Tage | TASK-11 | 🔵 Open |
@@ -53,9 +53,9 @@
 
 | Urteil | Tasks | Offene Lücken |
 | -------- | ------- | --------------- |
-| ✅ Completed (12) | 01 (Field Type Registry), 02 (Events/Hooks), 03 (CLI Tool), 04 (API-Tokens), 05 (Field Group Registry), 06 (Conditional Field Visibility), 07 (Webhooks), 08 (Unified Locale Detection), 09 (Translation Status API), 10 (Field-Level Language Fallback), 12 (Plugin Dependencies), 13 (Plugin Settings UI) | TASK-09: keine dedizierte `TranslationStatus`-Klasse / PHP-Tests · TASK-04: Re-Check 2026-12-11: Modell + Manager + Endpoint-Gate + Panel-Route + Tests (PHPUnit und e2e) vorhanden |
+| ✅ Completed (13) | 01 (Field Type Registry), 02 (Events/Hooks), 03 (CLI Tool), 04 (API-Tokens), 05 (Field Group Registry), 06 (Conditional Field Visibility), 07 (Webhooks), 08 (Unified Locale Detection), 09 (Translation Status API), 10 (Field-Level Language Fallback), 11 (Plugin Generator), 12 (Plugin Dependencies), 13 (Plugin Settings UI) | TASK-09: keine dedizierte `TranslationStatus`-Klasse / PHP-Tests · TASK-04: Re-Check 2026-12-11: Modell + Manager + Endpoint-Gate + Panel-Route + Tests (PHPUnit und e2e) vorhanden |
 | 🟡 In Progress (0) | — | TASK-01 ✅ paid 2026-12-11 — Paket-Feldtyp-Pin am Seam; Skizzen-Klassen durch config-Design abgelöst · TASK-02 ✅ re-check paid 2026-12-11 — alle 36 Registry-Namen gefeuert (beide Ratchet-Listen auf 0), Filter auf dem Datenfluss via `filterChain`, img-alt als Manifest-Hook-Benutzer · TASK-08 ✅ paid 2026-12-11 — `LocaleDetector`-Strategie-Kette: Pakete registrieren Schritte, `Locale::detect()` IST die Kette; TASK-10 ✅ paid 2026-12-11 — `fallback: false` pro Feld, Default-on · TASK-12 ✅ re-check 2026-12-11 — Mechanik + Panel-Toast vorhanden; Auto-Install gegen Decision 0006/0031 entschieden; TASK-13 ✅ paid 2026-12-11 — Manifest-Key `settings` + Schema-Gate auf Saves + generiertes Panel-Formular; der Settings-Endpoint war in beiden URL-Schreibweisen unerreichbar (404/400, gemessen) und ist jetzt aufrufbar |
-| 🔵 Open (4) | 11 (Plugin Generator), 14 (Theme-System), 15 (Blueprint-Docs), 16 (Migration Import) | komplett nicht begonnen |
+| 🔵 Open (3) | 14 (Theme-System), 15 (Blueprint-Docs), 16 (Migration Import) | komplett nicht begonnen |
 
 ---
 

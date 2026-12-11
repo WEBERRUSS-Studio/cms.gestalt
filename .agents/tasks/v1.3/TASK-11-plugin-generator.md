@@ -1,6 +1,6 @@
 # TASK-11: Plugin Generator im Panel
 
-> **Priorität:** 🟡 Niedrig | **Status:** Open | **Erstellt:** 2026-07-10
+> **Priorität:** 🟡 Niedrig | **Status:** ✅ Completed (2026-12-11 — gebaut als Extension-Generator auf dem TASK-03-Generator, Skizze korrigiert, Verifikation unten) | **Erstellt:** 2026-07-10
 > **Abhängigkeiten:** TASK-01 (Field Type Registry), TASK-02 (Events/Hooks) | **Vorgänger:** TASK-01, TASK-02
 > **Geschätzt:** 4 Tage | **Impact:** Senkt Einstiegshürde für Plugin-Entwickler
 
@@ -194,13 +194,13 @@ try {
 
 ## Acceptance Criteria
 
-- [ ] `PluginGenerator`-Klasse erstellt
-- [ ] API-Endpoint für Plugin-Generierung
-- [ ] Panel-UI für Plugin-Generator
-- [ ] Plugin-Template mit korrekter Struktur
-- [ ] Plugin-Validierung (Name, Description)
-- [ ] Tests: Plugin-Generierung funktioniert
-- [ ] Tests: Plugin-Validierung funktioniert
+- [x] `ExtensionGenerator` (Vokabular Decision 0031) in `core/extensions/extension-generator.php` — der Generator kennt die Paketform, nie einen Namen; die Doors heißen `cli/gestalt make:extension` und `api/extensions/generate.php`
+- [x] `api/extensions/generate.php` — Gates wie die Upload-Door: admin, CSRF, Rate-Limit nach auth+CSRF (C22), 405/400/409/419 gemessen; die Skizze (`api/plugins/`, `requireRole`) wurde gegen die Gate-Grammatik des Produkts getauscht
+- [x] `#/extensions` trägt das Create-Form (`panel/js/components/extensionGenerator.js`, Action-Delegation statt Vue-Template der Skizze) — das erzeugte Paket landet INAKTIV in der Liste
+- [x] Scaffold = das TASK-03-Template (Manifest besteht `ManifestValidator` live, README-Sektionssatz, changelog ab 0.1.0). Die Skizze (`extends Plugin`, `HookManager::listen`, `plugin.json`, 1.0.0) beschreibt Formate, die das Produkt nicht liest — bewusst nicht gebaut
+- [x] Kebab-Slug-Regel als `SLUG_PATTERN`-Konstante (eine Regel für beide Doors + den Upload-Scanner), Title/Description-Defaults, Überschreib-Schutz; Endpoint antwortet Validierungs-Verweigerung mit 400, nicht 500 wie die Skizze
+- [x] 8 PHPUnit-Generator- + 8 Endpunkt-Pins, 5 Jest Pins, E2E-Flow (Form → Karte inaktiv im Listenbild)
+- [x] Slug-Verweigerung (beide Doors + Path-Escape), Duplikat → 409 ohne Schreibänderung, Manifest-Gate live
 
 ---
 
@@ -216,10 +216,10 @@ try {
 
 ## Definition of Done
 
-- [ ] PluginGenerator implementiert
-- [ ] API-Endpoint erstellt
-- [ ] Panel-UI für Plugin-Generator
-- [ ] Tests vorhanden
+- [x] ExtensionGenerator implementiert
+- [x] API-Endpoint erstellt
+- [x] Panel-UI (Form auf #/extensions)
+- [x] Tests vorhanden
 
 ---
 
@@ -228,3 +228,49 @@ try {
 - TASK-12: Plugin Dependencies (abhängig von PLUGIN-11)
 - TASK-13: Plugin Settings UI (abhängig von PLUGIN-11)
 - TASK-14: Theme System (abhängig von PLUGIN-11)
+
+---
+
+## Verifikation (2026-12-11, paid — die Zeile schließt)
+
+**Urteil: DONE, mit der Schicht korrigiert.** Die Row schrieb »Plugin«; das
+Produkt liefert Extension-Pakete (Decision 0031), und TASK-03 hatte den
+Generator schon — diese Row setzt ihn **vor** den Panel-Besucher, ohne
+zweiten Scaffold zu ziehen.
+
+- **Ein Generator, zwei Doors:** `core/extensions/extension-generator.php`
+  (Mechanik, Core — kennt Form, nie Namen). `cli/commands/make-extension-command.php`
+  wurde zur dünnen Door umgebaut; `ExtensionGeneratorTest` vergleicht die
+  Paket-Bytes beider Doors (Manifest + README identisch). Der Generator
+  validiert seinen Manifest **gegen die Form auf der Platte** (json-Rundlauf) —
+  gemessen 2026-12-11: ein leeres `stdClass` fällt in-memory durch die
+  Hooks-Regel; die dekodierte Form `{}` ist die, die das Upload-Gate sieht.
+- **Endpunkt:** `api/extensions/generate.php`, Gates kopiert von der
+  Upload-Door (admin only P1-2, CSRF, Rate-Limit danach C22, Budget 5/900 —
+  es schreibt PHP ins Dokument-Root). Antwort: Paket **inert**, Aktivieren
+  bleibt der eigene Akt. 405/400/409/419 gemessen; live auf der
+  Worktree-Route: unauth GET/POST → 401, `check-public-paths.sh` 28/28.
+- **Panel:** Form unter den Filter-Chips auf `#/extensions`
+  (window.ExtensionGenerator, Komponenten-Glob mit nonce — kein Framework,
+  kein form-submit; Action `generateExtension` in app.js). Katalog-Schlüssel
+  en+de. **Naht-Verletzung beim ersten Live-Lauf:** `formHtml(i18n.t)` verlor
+  das `this` → `_getTranslation`-Fehler auf der Seite; Fix wie bei
+  ExtensionSettings: Bound-Closure `(key, vars) => i18n.t(key, vars)`.
+  E2E beweist es jetzt (Form → Toast → Karte `data-state="inactive"` →
+  API-list `active:false`).
+- **Gates, die gebissen haben:** ExtensionEndpointsAdminGateTest (scannt die
+  DIRECTORY — die Skizze ohne admin-Gate wäre durchgerutscht), panelGlobalSeam
+  (neues window-Global braucht Baseline-Zeile), CodeLengthRuleTest
+  (generate() 51 Zeilen → Manifest extrahiert), panelFunctionLength +
+  file-length Baselines korrigiert (register 177, app.js 9839 mit Datumskommentar).
+- **Mutationen (11):** Slug-Regex raus → 4 rot; Selbst-Check raus → **überlebt**
+  (Verteidigung in der Tiefe, von außen nicht beobachtbar; das bad-Semver-Pin
+  fängt die Wirkung über die Platten-Validierung — ehrlich notiert);
+  bad-Semver → 10 rot; exists-Schutz raus → 2; CSRF raus → 1; admin-Gate raus
+  → Guard rot (erst nach echter Löschung — als Kommentar war der Mutant für
+  den Regex unsichtbar, Notiz); 409→500 → 1; Rate-Limit raus → 1; Form
+  raus → Jest rot; trim raus → rot; host-Wache raus → rot.
+- **Zahlen:** Suite **2421 / 7 453 / 11**, Jest **808** (Coverage grün),
+  PHPStan clean, E2E Extensions+Updates 10/10 lokal. v1.3 Board: TASK-11 → ✅
+  — **13 ✅ / 0 🟡 / 3 🔵**. Die Row-Abhängigkeit von TASK-12/13 war schon vor
+  ihr aufgelöst (beide fertig); TASK-14 bleibt der Abhängige.
