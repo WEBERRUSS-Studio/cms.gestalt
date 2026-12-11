@@ -1,6 +1,6 @@
 # TASK-05: Global Field Group Registry
 
-> **Priorität:** 🟠 Mittel | **Status:** 🟡 In Progress (Core-Mechanismus ✅ und gepinnt; AC-Lücken: Beispiel-Gruppen, Manifest-Key, Doku — Re-Check 2026-12-11) | **Erstellt:** 2026-07-10
+> **Priorität:** 🟠 Mittel | **Status:** ✅ Completed (2026-12-11 — die drei AC-Lücken des Re-Checks sind geschlossen; Verifikation unten) | **Erstellt:** 2026-07-10
 > **Abhängigkeiten:** TASK-01 (Field Type Registry) | **Vorgänger:** TASK-01
 > **Geschätzt:** 2 Tage | **Impact:** DRY in Blueprints — Wiederverwendbare Feld-Gruppen
 
@@ -355,3 +355,48 @@ Beispiel-Gruppen** (SEO/Author/Social) — `site/fields/` enthält nur
 Der Verifier von 2026-09-10 hatte die Gruppen-Lücke bereits notiert und
 trotzdem IMPLEMENTED gesetzt — die Tabellen-Zeile zog mit. Daher 🟡, mit
 dem Mechanismus als erledigtem Kern.
+
+---
+
+## Verifikation (2026-12-11, paid — die Zeile schließt)
+
+**Urteil: DONE.** Der Re-Check vom selben Tag nannte drei offene AC-Lücken;
+alle drei sind auf diesem Branch geschlossen.
+
+- **Manifest-Key (AC 5.1, der Plugin-Teil):** `field_groups` ist jetzt ein
+  validierter Manifest-Key — `ManifestValidator::validateFieldGroupsField()`
+  (slug-Pflicht = das, was `extends:` nennt; Pfad-Gate wie `hooks`, .yml/-yaml-
+  Ende, Traversal refusal). Modul-Manifeste tragen den Key nicht
+  (module.json verweigert ihn — Domains definieren Felder in ihren
+  Collection-Blueprints). Accessor: `Extension::fieldGroups()`.
+- **Registry-Seam:** `FieldGroupRegistry::load()` registriert nach den
+  Projekt-Dateien die Gruppen **aktivierter** Pakete (deaktiviert = inert,
+  wie bei Hooks); das Projekt-File unter gleichem Slug gewinnt; der Loader
+  re-gated den Pfad gegen Ausbruch aus dem Paket (realpath-Containment),
+  weil handkopierte Pakete am Install-Validator vorbeikommen. Iron Loop:
+  kaputtes Manifest/kaputte Gruppe → Log + Skip, nie ein 500 im
+  Blueprint-Parser. Nebenbei die Dead-Code-Zeile im Slug-Padder von
+  `load()` entfernt (die `rtrim(..., 'a')`-Zeile, die die nächste Zeile
+  sofort korrigierte).
+- **Beispiel-Gruppen (AC 5.2):** `site/fields/seo.yml`, `author.yml`,
+  `social.yml` — ausgeliefert (`bin/publish-paths.txt`: `release
+  site/fields`), Rohformate identisch zu Paket-Gruppen. `site/fields/`
+  enthielt vorher nur `.gitkeep` — der Mechanismus hatte im ausgelieferten
+  Produkt keinen Benutzer.
+- **Öffentliche Doku:** designer-guide (§ Reusing fields: field groups —
+  der `extends:`-Key, Inline-Gewinn, die drei mitgelieferten Gruppen) und
+  developer-guide (Extension-§ `field_groups`). Vorher: `grep -rn
+  field_groups docs/` = 0.
+- **Pins:** `ManifestFieldGroupsTest` (6), `FieldGroupPackagesTest` (6 —
+  aktiviert/deaktiviert, Projekt-Gewinn, Traversal, die drei Gruppen,
+  `extends: [seo]` expandiert real). Mutationen: inert-Regel weg → 1 rot;
+  Projekt-Gewinn weg → 1 rot; Containment weg → 5 Errors (der Escape-Test
+  erwischt es); Validator-Traversal-Gate weg → 1 rot. Suite
+  **2298 / 7 088 / 11**, PHPStan clean.
+- **Abweichung von der Skizze, dokumentiert:** AC 5.1 sketchte
+  `core/fields/field-group-registry.php` mit statischer
+  `registerGroup()/loadFromPlugins()`; real ist die Registry seit ARCH-01
+  eine Instanz-Singleton mit `register()/load()` und Dateiquelle
+  `site/fields/` — die Plugin-Hälfte ist kein separater
+  `loadFromPlugins()`-Aufruf, sondern Teil von `load()` (ein Choke-Point
+  für Frontend, API und CLI, weil `loadActivated()` nur im Frontend läuft).

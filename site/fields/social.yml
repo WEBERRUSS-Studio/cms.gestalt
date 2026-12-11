@@ -1,0 +1,14 @@
+# Bundled example field group: Social (v1.3 TASK-05, AC 5.2).
+# Blueprint usage: extends: [social]
+fields:
+  social_image:
+    type: image
+    label: Social Share Image
+    help: Open Graph / Twitter card image
+  social_description:
+    type: textarea
+    label: Social Share Description
+    max_length: 200
+  social_handle:
+    type: text
+    label: Author Social Handle

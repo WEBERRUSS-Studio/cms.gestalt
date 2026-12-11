@@ -2,8 +2,8 @@
 
 > **Voraussetzung:** v1.2 Testing-Baseline (70% Abdeckung, alle P0 behoben) — ⚠️ noch nicht erfüllt (offen: v1.2 TASK-07 Abdeckung; TASK-01 ✅, TASK-05 ✅ 2026-12-11)
 > **Erstellt:** 2026-07-10 | **Deadline:** 2026-12-01 (14 Wochen)
-> **Status:** 3 ✅ / 7 🟡 In Progress / 6 🔵 Open | **Fortschritt:** ~35%
-> **Letzte Verifikation:** 2026-09-10 (codebase-analyzer); **Board-Re-Check 2026-12-11** gegen `c1d75598` (18 Zeilen gegen den Stand gemessen): TASK-04 ✅ — API-Tokens sind fertig und gepinnt (`core/security/api-token*.php`, `Auth::apiToken()/isApiTokenAuth()` `auth.php:430+`, `api/tokens/{index,create,revoke,rotate}.php`, Panel-Route `#/api-tokens`, `ApiToken*Test` + e2e `60-users-tokens.spec.js`) — die Tabelle war seit der Erstellung falsch, die Datei sagte längst ✅; TASK-05 → 🟡 — Core-Mechanismus ✅ gepinnt (16 Tests), aber AC-teile offen (Beispiel-Gruppen in `site/fields/` = nur `.gitkeep`, kein Manifest-Key, keine öffentliche Doku); TASK-06 ✅ paid 2026-12-11 — Panel wertet `if:` jetzt aus (`fieldConditions.js`, vier Formulare) und die Server-Hälfte bekam, was die AC verlangt: Map-Form-Normalisierung, `not:`, typbewusste Auswertung (der Checkbox-String `"1"` strippte bisher den Feldwert des bedingten Feldes bei jedem Save)
+> **Status:** 4 ✅ / 6 🟡 In Progress / 6 🔵 Open | **Fortschritt:** ~35%
+> **Letzte Verifikation:** 2026-09-10 (codebase-analyzer); **Board-Re-Check 2026-12-11** gegen `c1d75598` (18 Zeilen gegen den Stand gemessen): TASK-04 ✅ — API-Tokens sind fertig und gepinnt (`core/security/api-token*.php`, `Auth::apiToken()/isApiTokenAuth()` `auth.php:430+`, `api/tokens/{index,create,revoke,rotate}.php`, Panel-Route `#/api-tokens`, `ApiToken*Test` + e2e `60-users-tokens.spec.js`) — die Tabelle war seit der Erstellung falsch, die Datei sagte längst ✅; TASK-05 → 🟡 — Core-Mechanismus ✅ gepinnt (16 Tests), aber AC-teile offen (Beispiel-Gruppen in `site/fields/` = nur `.gitkeep`, kein Manifest-Key, keine öffentliche Doku); TASK-05 ✅ paid 2026-12-11 — Manifest-Key `field_groups` + Gruppen aktiverter Pakete (deaktiviert = inert, Projektdatei gewinnt) + die drei Beispiel-Gruppen in `site/fields/` + öffentliche Doku; TASK-06 ✅ paid 2026-12-11 — Panel wertet `if:` jetzt aus (`fieldConditions.js`, vier Formulare) und die Server-Hälfte bekam, was die AC verlangt: Map-Form-Normalisierung, `not:`, typbewusste Auswertung (der Checkbox-String `"1"` strippte bisher den Feldwert des bedingten Feldes bei jedem Save)
 >
 > **Nummern-Hinweis (2026-11-26):** `v1.3` ist ein internes Arbeits-Label, keine veröffentlichte
 > Versionsnummer — das Projekt war nie öffentlich released (kein Tag, kein signiertes Manifest),
@@ -29,7 +29,7 @@
 
 | ID | Task | Geschätzt | Abhängigkeiten | Status |
 | ---- | ------ | ----------- | ---------------- | -------- |
-| [TASK-05](./TASK-05-field-group-registry.md) | Global Field Group Registry | 2 Tage | TASK-01 | 🟡 In Progress |
+| [TASK-05](./TASK-05-field-group-registry.md) | Global Field Group Registry | 2 Tage | TASK-01 | ✅ Completed |
 | [TASK-06](./TASK-06-conditional-field-visibility.md) | Conditional Field Visibility | 3 Tage | TASK-01, TASK-05 | ✅ Completed |
 | [TASK-07](./TASK-07-webhooks.md) | Webhooks | 3 Tage | TASK-02 | 🔵 Open |
 | [TASK-08](./TASK-08-unified-locale-detection.md) | Unified Locale Detection API | 2 Tage | — | 🟡 In Progress |
@@ -53,8 +53,8 @@
 
 | Urteil | Tasks | Offene Lücken |
 | -------- | ------- | --------------- |
-| ✅ Completed (3) | 04 (API-Tokens), 06 (Conditional Field Visibility), 09 (Translation Status API) | TASK-09: keine dedizierte `TranslationStatus`-Klasse / PHP-Tests · TASK-04: Re-Check 2026-12-11: Modell + Manager + Endpoint-Gate + Panel-Route + Tests (PHPUnit und e2e) vorhanden |
-| 🟡 In Progress (7) | 01, 02, 05, 08, 10, 12, 13 | TASK-01: FieldInterface/FieldBase + `loadFromPlugins()` · TASK-02: HookNames im Core nicht gefeuert, `filterApply()` ungenutzt · TASK-05: keine mitgelieferten Beispiel-Gruppen in `site/fields/` (nur `.gitkeep`), kein Manifest-Key, keine öffentliche Doku · TASK-08: keine Strategie-API (LocaleDetector) · TASK-10: kein `fallback:`-Blueprint-Config · TASK-12: kein Auto-Install, kein Dependency-UI · TASK-13: keine Panel-Settings-UI |
+| ✅ Completed (4) | 04 (API-Tokens), 05 (Field Group Registry), 06 (Conditional Field Visibility), 09 (Translation Status API) | TASK-09: keine dedizierte `TranslationStatus`-Klasse / PHP-Tests · TASK-04: Re-Check 2026-12-11: Modell + Manager + Endpoint-Gate + Panel-Route + Tests (PHPUnit und e2e) vorhanden |
+| 🟡 In Progress (6) | 01, 02, 08, 10, 12, 13 | TASK-01: FieldInterface/FieldBase + `loadFromPlugins()` · TASK-02: HookNames im Core nicht gefeuert, `filterApply()` ungenutzt · TASK-08: keine Strategie-API (LocaleDetector) · TASK-10: kein `fallback:`-Blueprint-Config · TASK-12: kein Auto-Install, kein Dependency-UI · TASK-13: keine Panel-Settings-UI |
 | 🔵 Open (6) | 03 (CLI), 07 (Webhooks), 11 (Plugin Generator), 14 (Theme-System), 15 (Blueprint-Docs), 16 (Migration Import) | komplett nicht begonnen |
 
 ---
