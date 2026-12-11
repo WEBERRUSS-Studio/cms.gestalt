@@ -33,5 +33,4 @@ $search = $request->get('search', '');
 // scan; the response is its status/body pair, verbatim what this endpoint
 // answered before the move.
 $result = FileService::list(UPLOADS_DIR, $subdir, $search);
-http_response_code($result['status']);
-echo json_encode($result['body']);
+jsonApiResponse($result['body'], $result['status']);

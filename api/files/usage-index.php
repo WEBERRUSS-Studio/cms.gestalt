@@ -41,11 +41,10 @@ if (isset($_GET['orphans'])) {
             'modified' => (int) @filemtime($path),
         ];
     }
-    echo json_encode(['success' => true, 'files' => $files, 'total' => count($files)]);
-    exit;
+    jsonApiResponse(['success' => true, 'files' => $files, 'total' => count($files)]);
 }
 
-echo json_encode([
+jsonApiResponse([
     'success' => true,
     'counts' => array_map(static fn(array $u): int => count($u), $index),
     'total' => count($index),

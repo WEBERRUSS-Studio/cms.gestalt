@@ -29,9 +29,7 @@ Auth::requirePermission('file.edit');
 
 $request = Request::create();
 if ($request->method() !== 'POST') {
-    http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 // Validate CSRF token
@@ -41,13 +39,7 @@ $oldName = Sanitizer::string($request->post('oldName', ''), 255);
 $newName = Sanitizer::string($request->post('newName', ''), 255);
 
 if (empty($oldName) || empty($newName)) {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Both oldName and newName are required.',
-        'errors' => ['name' => 'Both old and new filenames are required.']
-    ]);
-    exit;
+    jsonApiError('Both oldName and newName are required.', 400, ['name' => 'Both old and new filenames are required.']);
 }
 
 try {
@@ -56,13 +48,11 @@ try {
     // The service throws on PathValidator refusals; this endpoint's catch
     // answers them the DEBUG-aware 500, exactly as before the move.
     $result = FileService::rename(UPLOADS_DIR, $subdir, $oldName, $newName);
-    http_response_code($result['status']);
-    echo json_encode($result['body']);
+    jsonApiResponse($result['body'], $result['status']);
 } catch (\Exception $e) {
-    http_response_code(500);
-    echo json_encode([
+    jsonApiResponse([
         'success' => false,
         'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
         'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null
-    ]);
+    ], 500);
 }

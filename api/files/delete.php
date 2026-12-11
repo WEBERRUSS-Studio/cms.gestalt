@@ -19,7 +19,6 @@ declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Csrf;
 use gestalt\FileService;
-use gestalt\JsonResponse;
 use gestalt\RateLimiter;
 use gestalt\Request;
 use gestalt\Sanitizer;
@@ -33,8 +32,7 @@ Auth::requirePermission('file.delete');
 
 $request = Request::create();
 if ($request->method() !== 'POST' && $request->method() !== 'DELETE') {
-    JsonResponse::methodNotAllowed();
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 // Validate CSRF token
@@ -42,9 +40,7 @@ Csrf::require();
 
 // Rate limit: 30 attempts per 60 seconds
 if (!RateLimiter::attempt('file-delete', 30, 60)) {
-    http_response_code(429);
-    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Too many requests.'], 429);
 }
 
 $filename = validateFilename($request->post('_filename', '') ?? '');
@@ -57,5 +53,4 @@ if ($filename === null) {
 $subdir = trim(Sanitizer::string($request->post('_subdir', ''), 255), '/');
 
 $result = FileService::delete(UPLOADS_DIR, $subdir, $filename);
-http_response_code($result['status']);
-echo json_encode($result['body']);
+jsonApiResponse($result['body'], $result['status']);

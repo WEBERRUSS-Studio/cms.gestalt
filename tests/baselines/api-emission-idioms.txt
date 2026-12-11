@@ -49,16 +49,6 @@ api/extensions/settings.php 7 0 7 0
 api/extensions/show.php 6 0 5 0
 api/extensions/upload.php 2 0 2 5
 api/extensions/user-state.php 13 0 12 0
-api/files/delete.php 2 1 2 0
-api/files/folder-delete.php 3 0 3 0
-api/files/folder-rename.php 3 0 3 0
-api/files/folders.php 3 0 3 0
-api/files/index.php 1 0 1 0
-api/files/rename.php 4 0 4 0
-api/files/thumbnail.php 4 0 4 0
-api/files/upload.php 3 1 3 0
-api/files/usage-index.php 2 0 0 0
-api/files/usage.php 2 0 1 0
 api/pages/blueprint.php 0 1 0 0
 api/pages/bulk-translate.php 5 1 5 0
 api/pages/create.php 2 5 2 0

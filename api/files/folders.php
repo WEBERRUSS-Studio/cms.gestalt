@@ -31,9 +31,7 @@ Auth::requirePermission('file.create');
 $request = Request::create();
 // Only allow POST requests
 if ($request->method() !== 'POST') {
-    http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 // Validate CSRF token
@@ -44,13 +42,11 @@ $subdir = trim($request->post('subdir', ''), '/');
 
 try {
     $result = FileService::makeFolder(UPLOADS_DIR, $subdir, $name);
-    http_response_code($result['status']);
-    echo json_encode($result['body']);
+    jsonApiResponse($result['body'], $result['status']);
 } catch (\Exception $e) {
-    http_response_code(500);
-    echo json_encode([
+    jsonApiResponse([
         'success' => false,
         'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'an internal error occurred.',
         'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null
-    ]);
+    ], 500);
 }

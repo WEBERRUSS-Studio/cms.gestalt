@@ -67,8 +67,11 @@ final class UploadRateLimitOrderTest extends TestCase
 
     public function testTheLimitStillAnswers429(): void
     {
+        // The 429 answer moved from `http_response_code(429); echo json_encode(…)`
+        // to the single response path (Decision 0052) — the pin tracks the
+        // idiom, the intent (the moved block answers 429) is unchanged.
         $this->assertMatchesRegularExpression(
-            '/RateLimiter::attempt\(\s*\'file-upload\'\s*,\s*20\s*,\s*60\s*\)\s*\)\s*\{\s*http_response_code\(429\)/',
+            '/RateLimiter::attempt\(\s*\'file-upload\'\s*,\s*20\s*,\s*60\s*\)\s*\)\s*\{\s*jsonApiResponse\(\s*\[\s*\'success\'\s*=>\s*false,\s*\'message\'\s*=>\s*\'Too many requests\.\'\s*\],\s*429\s*\)/',
             $this->source('api/files/upload.php'),
             'the moved block must keep its 429 answer'
         );

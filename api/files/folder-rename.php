@@ -27,9 +27,7 @@ Auth::requirePermission('file.edit');
 $request = Request::create();
 // Only allow POST requests
 if ($request->method() !== 'POST') {
-    http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 // Validate CSRF token
@@ -42,13 +40,11 @@ try {
     // Containment stays segment-comparing inside the service (security audit
     // 2026-11-28, finding 3); the catch below is the endpoint's safety net.
     $result = FileService::renameFolder(UPLOADS_DIR, $oldPath, $newName);
-    http_response_code($result['status']);
-    echo json_encode($result['body']);
+    jsonApiResponse($result['body'], $result['status']);
 } catch (\Exception $e) {
-    http_response_code(500);
-    echo json_encode([
+    jsonApiResponse([
         'success' => false,
         'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'an internal error occurred.',
         'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null
-    ]);
+    ], 500);
 }
