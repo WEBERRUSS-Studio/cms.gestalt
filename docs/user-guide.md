@@ -124,6 +124,22 @@ translation slot shows text in another language rather than nothing.
   development checkout reports the channel instead of offering to update. That
   refusal is a deliberate safety gate, not a bug.
 
+## Before going live
+
+The site administrator runs a deployment preflight on the server before the
+site is announced:
+
+```bash
+php cli/gestalt doctor --url=https://your-site.example/
+```
+
+It answers every check by name — the PHP version floor, required extensions,
+the writable directories, the site configuration — and probes the server that
+actually serves the site against the product's protected-path list: content,
+drafts, credentials and the dependency inventory must be refused there. A
+check that cannot reach the server is a failure, never a silent pass. Until
+the preflight answers green, the site is not ready to announce.
+
 ## When something looks wrong
 
 | What you see | What it usually means |

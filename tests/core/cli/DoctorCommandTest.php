@@ -1,0 +1,243 @@
+<?php
+
+declare(strict_types=1);
+
+namespace gestalt\tests\core\cli;
+
+use gestalt\CLI\Commands;
+use gestalt\CLI\Console;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * The `doctor` command (QUALITY-48): a deployment preflight that answers every
+ * check by name with a truthful exit code.
+ *
+ * The shape follows the house pattern of one policy with several doors: the
+ * `backup` command runs `bin/backup.sh` instead of reimplementing it, so the
+ * doctor runs `bin/check-public-paths.sh` for the probe instead of copying the
+ * path list — one probe list, one source (a second list is QUALITY-37's drift
+ * class). The checks themselves are install-level: the PHP floor (read from
+ * composer.json, the floor's stated source), mbstring (the product requires
+ * it), gd (absence stated as the thumbnail consequence it is, never a
+ * failure), the four writable directories named per directory, the site
+ * config, and the shipped deny rules — probed live with --url, file-level
+ * with the printed instruction without.
+ *
+ * Every check is proven by one test here, red-first: an unwritable-directory
+ * fixture, a floor unmet via a stubbed composer.json, a dead URL refused as a
+ * failure (never a vacuous pass — the probe script's own rule).
+ */
+final class DoctorCommandTest extends TestCase
+{
+    /** @var resource */
+    private $out;
+
+    /** @var resource */
+    private $err;
+
+    private string $root = '';
+
+    protected function setUp(): void
+    {
+        require_once BASE_PATH . '/cli/bootstrap.php';
+        $this->out = fopen('php://memory', 'r+');
+        $this->err = fopen('php://memory', 'r+');
+
+        $this->root = sys_get_temp_dir() . '/gestalt-cli-doctor-' . uniqid('', true);
+        $this->buildFixture();
+    }
+
+    protected function tearDown(): void
+    {
+        fclose($this->out);
+        fclose($this->err);
+        $this->removeDir($this->root);
+    }
+
+    /**
+     * A complete, healthy install fixture: floor met, every directory
+     * writable, config present, both shipped configs and the probe script.
+     */
+    private function buildFixture(): void
+    {
+        mkdir($this->root . '/site', 0777, true);
+        mkdir($this->root . '/bin', 0777, true);
+        foreach (['content', 'uploads', '.backups', '.cache'] as $dir) {
+            mkdir($this->root . '/' . $dir, 0777, true);
+        }
+        file_put_contents($this->root . '/composer.json', '{"require":{"php":">=8.3"}}');
+        file_put_contents($this->root . '/site/config.php', "<?php\n\nreturn [];\n");
+        file_put_contents($this->root . '/.htaccess', "# shipped config\n");
+        file_put_contents($this->root . '/nginx.conf', "# shipped config\n");
+        file_put_contents(
+            $this->root . '/bin/check-public-paths.sh',
+            "#!/usr/bin/env bash\necho 'OK — probe stub'\nexit 0\n"
+        );
+        chmod($this->root . '/bin/check-public-paths.sh', 0755);
+    }
+
+    private function runCli(string ...$args): array
+    {
+        $commands = new Commands();
+        $commands->register(new \gestalt\CLI\DoctorCommand());
+        $exit = (new Console($commands, $this->out, $this->err))
+            ->run(array_merge(['gestalt', 'doctor'], $args));
+        rewind($this->out);
+        rewind($this->err);
+
+        return [$exit, (string) stream_get_contents($this->out), (string) stream_get_contents($this->err)];
+    }
+
+    // ========================
+    // The happy path
+    // ========================
+
+    public function testAFixtureThatPassesEveryCheckExitsZero(): void
+    {
+        [$exit, $out] = $this->runCli('--root=' . $this->root);
+
+        $this->assertSame(0, $exit, $out);
+        // Every check answers by name — floor, extensions, each directory,
+        // config, shipped configs.
+        foreach ([
+            'PHP', 'mbstring', 'content/', 'uploads/', '.backups/', '.cache/',
+            'site/config.php', '.htaccess', 'nginx.conf',
+        ] as $named) {
+            $this->assertStringContainsString($named, $out);
+        }
+        $this->assertStringNotContainsString('FAIL', $out);
+    }
+
+    public function testTheFileLevelModePrintsTheProbeInstruction(): void
+    {
+        [$exit, $out] = $this->runCli('--root=' . $this->root);
+
+        $this->assertSame(0, $exit, $out);
+        $this->assertStringContainsString('--url', $out, 'the file-level mode must tell the operator how to probe live');
+        $this->assertStringContainsString('check-public-paths.sh', $out);
+    }
+
+    public function testAMissingDirectoryWithAWritableParentIsANoteNotAFailure(): void
+    {
+        rmdir($this->root . '/.cache');
+
+        [$exit, $out] = $this->runCli('--root=' . $this->root);
+
+        $this->assertSame(0, $exit, $out);
+        $this->assertStringContainsString('.cache', $out, 'the missing directory is still named');
+    }
+
+    // ========================
+    // The floor
+    // ========================
+
+    public function testTheFloorIsReadFromComposerJsonAndUnmetIsNamed(): void
+    {
+        file_put_contents($this->root . '/composer.json', '{"require":{"php":">=99.0"}}');
+
+        [$exit, $out] = $this->runCli('--root=' . $this->root);
+
+        $this->assertSame(1, $exit);
+        $this->assertStringContainsString('99.0', $out, 'the refusal names the floor it measured');
+        $this->assertStringContainsString(PHP_VERSION, $out, 'the refusal names what this process runs');
+    }
+
+    // ========================
+    // Writability
+    // ========================
+
+    public function testAnUnwritableDirectoryIsNamedAsAFailure(): void
+    {
+        chmod($this->root . '/uploads', 0555);
+
+        [$exit, $out] = $this->runCli('--root=' . $this->root);
+
+        $this->assertSame(1, $exit);
+        $this->assertStringContainsString('uploads', $out, 'the refusal names the directory');
+    }
+
+    // ========================
+    // The site config
+    // ========================
+
+    public function testAMissingConfigIsANamedRefusalCarryingTheCopyInstruction(): void
+    {
+        unlink($this->root . '/site/config.php');
+
+        [$exit, $out] = $this->runCli('--root=' . $this->root);
+
+        $this->assertSame(1, $exit);
+        $this->assertStringContainsString('site/config.php', $out);
+        $this->assertStringContainsString('config.example.php', $out, 'the refusal carries the fix');
+    }
+
+    // ========================
+    // The probe: one list, one source
+    // ========================
+
+    public function testTheUrlModeRunsTheProbeScriptAndStreamsItsAnswer(): void
+    {
+        [$exit, $out] = $this->runCli('--root=' . $this->root, '--url=http://127.0.0.1:9/');
+
+        $this->assertSame(0, $exit, $out);
+        $this->assertStringContainsString('OK — probe stub', $out, 'the script\'s own output is streamed, not reworded');
+    }
+
+    public function testAFailingProbeFailsTheDoctor(): void
+    {
+        file_put_contents(
+            $this->root . '/bin/check-public-paths.sh',
+            "#!/usr/bin/env bash\necho 'FAIL — 3 of 28 protected paths are reachable'\nexit 1\n"
+        );
+        chmod($this->root . '/bin/check-public-paths.sh', 0755);
+
+        [$exit, $out] = $this->runCli('--root=' . $this->root, '--url=http://127.0.0.1:9/');
+
+        $this->assertSame(1, $exit);
+        $this->assertStringContainsString('FAIL — 3 of 28', $out);
+    }
+
+    public function testADeadUrlIsAFailureNeverAVacuousPass(): void
+    {
+        // The real probe script against a closed port: its own liveness rule
+        // must fire — a refusal result on a dead host is vacuous.
+        [$exit, $out] = $this->runCli('--url=http://127.0.0.1:1/');
+
+        $this->assertSame(1, $exit);
+        $this->assertStringContainsString('does not serve', $out);
+    }
+
+    public function testAMissingProbeScriptInUrlModeIsANamedFailure(): void
+    {
+        unlink($this->root . '/bin/check-public-paths.sh');
+
+        [$exit, $out] = $this->runCli('--root=' . $this->root, '--url=http://127.0.0.1:9/');
+
+        $this->assertSame(1, $exit);
+        $this->assertStringContainsString('check-public-paths.sh', $out);
+    }
+
+    // ========================
+    // Helpers
+    // ========================
+
+    private function removeDir(string $dir): void
+    {
+        if (!is_dir($dir)) {
+            return;
+        }
+        foreach (scandir($dir) ?: [] as $entry) {
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+            $path = $dir . '/' . $entry;
+            if (is_dir($path)) {
+                $this->removeDir($path);
+            } else {
+                chmod($path, 0666);
+                unlink($path);
+            }
+        }
+        rmdir($dir);
+    }
+}

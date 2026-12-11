@@ -688,6 +688,68 @@ class HtaccessSyntaxTest extends TestCase
     }
 
     /**
+     * The probe list is the product's one list of protected URLs: the shell
+     * probe runs it, the doctor command runs the script (QUALITY-48 — one
+     * policy, several doors, no copy in PHP), and this test pins it. A path
+     * removed here loosens the confidentiality promise silently, which is the
+     * drift class QUALITY-37 named; any change — shrinking OR growing — must
+     * be an act visible in a diff, so the set is snapshotted exactly.
+     *
+     * @var list<string>
+     */
+    private const PROBE_LIST_SNAPSHOT = [
+        '/content/',
+        '/content/pages/',
+        '/site/',
+        '/site/config.php',
+        '/.env',
+        '/.git',
+        '/.git/HEAD',
+        '/.cache/',
+        '/.logs/',
+        '/.backups/',
+        '/.github/',
+        '/.github/workflows/ci.yml',
+        '/vendor/',
+        '/vendor/composer/installed.json',
+        '/node_modules/',
+        '/tests/',
+        '/tests/core/',
+        '/cli/',
+        '/cli/gestalt',
+        '/composer.json',
+        '/composer.lock',
+        '/package.json',
+        '/package-lock.json',
+        '/extensions/password/runtime/',
+        '/extensions/password/runtime/config.json',
+        '/github/',
+        '/github/panel/',
+        '/github/.git',
+    ];
+
+    public function testTheProbeListIsSnapshotPinned(): void
+    {
+        $script = (string) file_get_contents(dirname(__DIR__, 2) . '/bin/check-public-paths.sh');
+
+        $this->assertMatchesRegularExpression(
+            '/PROTECTED_PATHS=\(.*?\n\)/s',
+            $script,
+            'the probe list must live in the PROTECTED_PATHS array'
+        );
+        $block = substr($script, (int) strpos($script, 'PROTECTED_PATHS=('));
+        $block = substr($block, 0, (int) strpos($block, "\n)"));
+        preg_match_all('/"([^"]+)"/', $block, $matches);
+
+        $this->assertSame(
+            self::PROBE_LIST_SNAPSHOT,
+            $matches[1],
+            'the probe list changed — shrinking it loosens the confidentiality promise '
+                . 'silently; any change is an act, so this snapshot must move with it'
+        );
+    }
+
+    /**
      * The deny set is anchored at the served root, so a nested copy of the
      * application is a hole in it — measured, not theorised.
      *
