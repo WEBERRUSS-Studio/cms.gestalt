@@ -21,7 +21,6 @@ define('UPDATE_DOWNLOAD_WINDOW', 900); // 15 minutes in seconds
 
 require_once __DIR__ . '/../bootstrap.php';
 
-header('Content-Type: application/json');
 
 Auth::requirePermission('admin');
 

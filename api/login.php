@@ -22,7 +22,6 @@ use gestalt\Validator;
 // Bootstrap gestalt core
 require_once __DIR__ . '/bootstrap.php';
 
-header('Content-Type: application/json');
 
 // Only allow POST requests
 $request = Request::create();

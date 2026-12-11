@@ -151,7 +151,7 @@ class Csrf
             // 419 (not 403) so the frontend's CSRF-expiry retry logic (which
             // only triggers on 419) can refresh the token and retry automatically.
             http_response_code(419);
-            header('Content-Type: application/json');
+            header('Content-Type: application/json; charset=utf-8');
 
             echo json_encode([
                 'success' => false,

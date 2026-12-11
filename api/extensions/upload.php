@@ -33,7 +33,6 @@ define('EXTENSION_UPLOAD_WINDOW', 900);
 
 require_once __DIR__ . '/../bootstrap.php';
 
-header('Content-Type: application/json');
 
 Auth::require();
 // Extension uploads write executable code into extensions/ — admin only (audit 2026-09-22, P1-2).

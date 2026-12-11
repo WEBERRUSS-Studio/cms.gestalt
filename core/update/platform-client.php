@@ -234,7 +234,7 @@ class PlatformClient
 
         if ($json !== null) {
             $encoded = json_encode($json, JSON_THROW_ON_ERROR);
-            $headers[] = 'Content-Type: application/json';
+            $headers[] = 'Content-Type: application/json; charset=utf-8';
             $body = $encoded;
         }
 

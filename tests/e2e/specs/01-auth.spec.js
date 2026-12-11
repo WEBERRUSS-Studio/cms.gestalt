@@ -100,7 +100,14 @@ test.describe("Sign in", () => {
 			res.url().endsWith("/api/login.php"),
 		);
 		await panel.loginViaUi(page, "ab", "E2eTooShort!Password1");
-		const body = await (await pending).json();
+		const resp = await pending;
+		// v1.2 TASK-12's wire shape, end to end: every JSON answer names its
+		// charset — api/bootstrap.php declares it, and since 2026-12-11 no
+		// endpoint cancels that declaration with its own charset-less header.
+		expect(resp.headers()["content-type"]).toBe(
+			"application/json; charset=utf-8",
+		);
+		const body = await resp.json();
 		expect(body.success).toBe(false);
 		expect(body.errors?.username).toBeTruthy();
 		await context.close();

@@ -118,7 +118,7 @@ class RateLimiter
         $window = $isWrite ? self::DEFAULT_WRITE_WINDOW : self::DEFAULT_READ_WINDOW;
 
         http_response_code(429);
-        header('Content-Type: application/json');
+        header('Content-Type: application/json; charset=utf-8');
         echo json_encode([
             'success' => false,
             'message' => 'Too many requests. Please try again later.',

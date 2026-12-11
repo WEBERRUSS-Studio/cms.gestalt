@@ -56,7 +56,7 @@ final class ErrorHandlers
 
         self::discardBuffers();
         http_response_code(500);
-        header('Content-Type: application/json');
+        header('Content-Type: application/json; charset=utf-8');
 
         $debug = defined('DEBUG') && DEBUG;
         echo json_encode([
@@ -94,7 +94,7 @@ final class ErrorHandlers
 
         if (!headers_sent()) {
             self::discardBuffers();
-            header('Content-Type: application/json', true, 500);
+            header('Content-Type: application/json; charset=utf-8', true, 500);
             echo json_encode([
                 'success' => false,
                 'message' => 'A server error occurred.',
@@ -121,7 +121,7 @@ final class ErrorHandlers
 
         if (!headers_sent()) {
             self::discardBuffers();
-            header('Content-Type: application/json', true, 500);
+            header('Content-Type: application/json; charset=utf-8', true, 500);
             echo json_encode([
                 'success' => false,
                 'message' => 'A fatal server error occurred.',
@@ -142,7 +142,7 @@ final class ErrorHandlers
 
         if (!headers_sent()) {
             self::discardBuffers();
-            header('Content-Type: application/json', true, 500);
+            header('Content-Type: application/json; charset=utf-8', true, 500);
             echo json_encode([
                 'success' => false,
                 'message' => $debug ? $e->getMessage() : 'An internal error occurred.',
