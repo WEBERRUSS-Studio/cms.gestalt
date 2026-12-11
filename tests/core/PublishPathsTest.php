@@ -76,6 +76,7 @@ class PublishPathsTest extends TestCase
         '.agents/decisions/0021-gate-coverage-is-one-tracked-config-list.md',
         '.agents/decisions/0025-release-ships-what-git-tracks.md',
         '.agents/decisions/0031-name-the-layers-core-modules-extensions.md',
+        '.agents/decisions/0042-core-is-decoupled-not-sized.md',
         // The task boards are public since 2026-12-11 (owner decision, QUALITY-50
         // subtask 2): the working roadmap contributors should see. Directory entry —
         // the board lives by rows being added, a file list would rot on the first row.
