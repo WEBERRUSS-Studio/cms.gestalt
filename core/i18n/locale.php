@@ -198,18 +198,19 @@ class Locale
     }
 
     /**
-     * Detect the best locale using the full detection chain.
+     * Detect the best locale using the unified chain (v1.3 TASK-08).
      *
-     * Order: URL path prefix → Session → Browser → Default.
+     * This IS LocaleDetector's chain — not a second order. The built-in
+     * steps (URL prefix → session → browser → default) keep their shipped
+     * sequence; packages join it with
+     * `LocaleDetector::registerStrategy($name, $callable, $priority)`
+     * instead of growing a parallel detector.
      *
      * @return string The detected locale code.
      */
     public static function detect(): string
     {
-        return self::detectFromUrl()
-            ?? self::detectFromSession()
-            ?? self::detectFromBrowser()
-            ?? self::default();
+        return LocaleDetector::detect();
     }
 
     /**
