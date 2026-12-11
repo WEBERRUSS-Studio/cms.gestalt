@@ -1747,6 +1747,12 @@ ${renderPageDeleteTranslationButton(page)}
 				document.getElementById("entry-form"),
 				`page:${page?.slug || "new"}`,
 			);
+			// Conditional fields (v1.3 TASK-06) — page blueprints carry `if:`
+			// the same way collections do.
+			window.FieldConditions?.enhance(
+				document.getElementById("entry-form"),
+				formSchema,
+			);
 		} else {
 			// Existing hardcoded block editor — unchanged
 			_blockEditors["__page__"] = _makeBlockState("block-list");
@@ -6100,6 +6106,11 @@ ${renderPageDeleteTranslationButton(page)}
 		window.FormSections?.enhance(
 			document.getElementById("blueprint-preview-modal"),
 			`preview:${collectionName}`,
+		);
+		window.FieldConditions?.enhance(
+			document.getElementById("blueprint-preview-modal")?.querySelector("form")
+				|| document.getElementById("blueprint-preview-modal"),
+			formSchema,
 		);
 	}
 
