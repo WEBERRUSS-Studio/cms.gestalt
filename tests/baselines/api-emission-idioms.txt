@@ -70,9 +70,3 @@ api/update/info.php 2 0 1 0
 api/update/log.php 2 0 1 0
 api/update/rollback.php 11 0 11 0
 api/update/schedule.php 6 0 1 0
-api/users/change-password.php 2 3 1 0
-api/users/create.php 9 0 8 0
-api/users/delete.php 9 0 8 0
-api/users/index.php 1 0 0 0
-api/users/me.php 2 0 1 0
-api/users/update.php 8 0 7 0

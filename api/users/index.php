@@ -27,10 +27,7 @@ foreach ($users as $user) {
     ];
 }
 
-echo json_encode([
-    'success' => true,
-    'data'    => [
-        'users' => $safeUsers,
-        'count' => count($safeUsers),
-    ]
+jsonApiSuccess([
+    'users' => $safeUsers,
+    'count' => count($safeUsers),
 ]);

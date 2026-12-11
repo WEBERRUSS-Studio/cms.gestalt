@@ -17,18 +17,14 @@ Auth::require();
 try {
     $user = Auth::user();
 
-    echo json_encode([
-        'success' => true,
-        'data'    => [
-            'username' => $user['username'] ?? '',
-            'role'     => $user['role'] ?? 'user',
-        ],
+    jsonApiSuccess([
+        'username' => $user['username'] ?? '',
+        'role'     => $user['role'] ?? 'user',
     ]);
 } catch (\Exception $e) {
-    http_response_code(500);
-    echo json_encode([
+    jsonApiResponse([
         'success' => false,
         'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
         'error'   => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
-    ]);
+    ], 500);
 }
