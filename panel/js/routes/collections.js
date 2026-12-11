@@ -212,7 +212,7 @@ export function register(router, ctx) {
 					: "";
 				tableHtml += `
                     <tr>
-                        <td><input type="checkbox" class="entry-checkbox" data-entry-id="${escapeHtml(entryId)}" data-action-change="entryCheckboxChanged" data-params='{"raw":"${escapeHtml(entryId)}"}'></td>
+                        <td><input type="checkbox" class="entry-checkbox" data-entry-id="${escapeHtml(entryId)}" data-action-change="entryCheckboxChanged" data-params='{"raw":"${escapeHtml(entryId)}"}' aria-label="${escapeHtml(i18n.t("bulk.select_entry", { id: entryId }))}"></td>
                         <td>
                             ${thumbHtml}<a href="#/collections/${escapeHtml(name)}/entries/${escapeHtml(entryId)}" class="page-title-link">${escapeHtml(title)}</a>
                         </td>
@@ -268,7 +268,7 @@ export function register(router, ctx) {
             <table class="entry-table">
                 <thead>
                     <tr>
-                        <th style="width:36px;"><input type="checkbox" id="select-all-entries" data-action-change="selectAllEntriesChanged"></th>
+                        <th style="width:36px;"><input type="checkbox" id="select-all-entries" data-action-change="selectAllEntriesChanged" aria-label="${escapeHtml(i18n.t("bulk.select_all"))}"></th>
                         <th>${escapeHtml(i18n.t("table.title"))}</th>
                         <th>${escapeHtml(i18n.t("table.date"))}</th>
                         <th>${escapeHtml(i18n.t("table.status"))}</th>

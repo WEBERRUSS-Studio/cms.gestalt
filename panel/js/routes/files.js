@@ -102,7 +102,7 @@ export function register(router, ctx) {
                 <h3 class="sr-only" data-i18n="heading.uploads" data-i18n-params='{"count":${headingCount}}'>${escapeHtml(i18n.t("heading.uploads", { count: headingCount }))}</h3>
                 <div class="file-search">
                     ${icon("search", 18, { class: "search-icon" })}
-                    <input type="text" id="file-search-input" data-i18n-attr="placeholder:files.search_placeholder" placeholder="${escapeHtml(i18n.t("files.search_placeholder"))}">
+                    <input type="text" id="file-search-input" data-i18n-attr="placeholder:files.search_placeholder" placeholder="${escapeHtml(i18n.t("files.search_placeholder"))}" aria-label="${escapeHtml(i18n.t("files.search_placeholder"))}">
                 </div>
                 <div style="display:flex;gap:var(--space-8px);align-items:center;">
                     ${
@@ -231,7 +231,7 @@ export function register(router, ctx) {
 
 				html += `
                     <div class="file-item" data-filename="${escapeHtml(file.filename).toLowerCase()}">
-                        ${store.can("file.edit") ? `<input type="checkbox" class="file-checkbox" data-filename="${escapeHtml(file.filename)}" data-action-change="fileCheckboxChanged" data-params='{"raw":"${escapeHtml(file.filename)}"}'>` : ""}
+                        ${store.can("file.edit") ? `<input type="checkbox" class="file-checkbox" data-filename="${escapeHtml(file.filename)}" data-action-change="fileCheckboxChanged" data-params='{"raw":"${escapeHtml(file.filename)}"}' aria-label="${escapeHtml(i18n.t("files.select_file", { name: file.filename }))}">` : ""}
                         ${fileType === "image" ? `<div class="file-thumbnail" data-action="openImageLightbox" data-params='{"raw":${lightboxIndex}}' style="cursor:pointer;">${thumbnailHtml}</div>` : `<div class="file-thumbnail">${thumbnailHtml}</div>`}
                         <div class="file-info">
                             <div class="file-name" title="${escapeHtml(file.filename)}">${escapeHtml(file.filename)}</div>

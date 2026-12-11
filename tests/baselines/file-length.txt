@@ -147,7 +147,13 @@ panel/js/api.js 768
 # 2026-12-11 +28 lines: v1.3 TASK-11 — the generateExtension action on
 # #/extensions (door onto the one PHP generator; the form itself lives in
 # components/extensionGenerator.js, the handler needs app.js closure ctx).
-panel/js/app.js 9839
+# 2026-12-11 +56 lines: QUALITY-46 — the dialog focus trap (trapDialogFocus +
+# trapTab, wired into showConfirm/showPrompt/showTypeConfirm with the release
+# in each cleanup) and the handleEscapeShortcut exclusion of the three
+# persistent dialogs; the sweep finding F2–F4. The number follows the
+# measurement; the trap is the fix's whole body — the split candidate stays
+# app.js itself (QUALITY-05's row).
+panel/js/app.js 9895
 # 2026-12-09: QUALITY-05 wave 3 + block sub-split — the block editor core
 # (state, model, rendering, the block actions). Over the ceiling by design —
 # the sub-split moved the picker (169), the popovers (284) and the drag &
