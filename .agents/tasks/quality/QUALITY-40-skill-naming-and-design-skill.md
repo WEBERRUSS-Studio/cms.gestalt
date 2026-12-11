@@ -43,7 +43,7 @@ The skill set names the product it belongs to — `cms.gestalt` — instead of t
       Figma, design handoff).
 - [ ] `design-to-cms-gestalt` carries the generic pipeline core + the source sections; the
       "Verified against" line updated for the changed content.
-- [ ] Decision 0048 exists, status `accepted`.
+- [ ] A decision record exists (next free number — 0048 is the single-public-history decision), status `accepted`.
 - [ ] `AGENTS.md` skill table, ARCH-06 table and Phase-3 pointer, `docs/designer-guide.md`,
       `docs/developer-guide.md`, `.agents/README.md`, the two rules files and the extension
       READMEs point at the new paths.
@@ -58,7 +58,7 @@ The skill set names the product it belongs to — `cms.gestalt` — instead of t
        the same commit — the two gate each other.
 - [ ] 4. Update the live references listed in the plan (AGENTS.md, docs/, rules/, .agents/README,
        task-board rows, extensions' READMEs).
-- [ ] 5. Decision 0048: skill IDs carry the product name of the series; the design skill is
+- [ ] 5. Decision (next free number): skill IDs carry the product name of the series; the design skill is
        tool-agnostic.
 - [ ] 6. Verification ladder below; commit `docs: …`; PR to `main` (merge = maintainer's act).
 
