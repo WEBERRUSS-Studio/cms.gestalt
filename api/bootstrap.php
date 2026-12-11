@@ -5,7 +5,6 @@ declare(strict_types=1);
 use gestalt\Arr;
 use gestalt\Auth;
 use gestalt\Cache;
-use gestalt\Collection;
 use gestalt\Csrf;
 use gestalt\Events;
 use gestalt\Headers;
@@ -19,7 +18,6 @@ use gestalt\Request;
 use gestalt\Response;
 use gestalt\Router;
 use gestalt\Sanitizer;
-use gestalt\Site;
 use gestalt\Updater;
 use gestalt\Locale;
 use gestalt\Validator;
@@ -148,45 +146,14 @@ require_once BASE_PATH . '/core/log/error-handlers.php';
 \gestalt\ErrorHandlers::register();
 
 // Since API files are loaded directly by Apache (not through the Router),
-// they run in the global namespace. Create global class aliases so
-// API endpoints can reference gestalt classes without namespace prefix.
-// 2026-12-09 (ARCH-11): the 13 names no file under `api/` mentions were deleted
-// — `tests/core/ApiAliasSeamTest.php` now refuses a seam name that nothing calls,
-// so the list cannot refill with dead weight. The remaining names are the ones
-// endpoints actually resolve through this seam; each one still retires when its
-// last endpoint use goes (Decision 0038).
-// ARCH-11 instalment 2 (2026-12-09): six names moved IN from uncounted direct
-// `use` imports (rule 7, the ARCH-11 subtask-1 path with the reason recorded in
-// tests/baselines/api-alias-seam.txt). Being in the seam is what lets the
-// dead-weight rule retire them — an uncounted import never loses its last user.
-// ARCH-11 instalment 4 (2026-12-10): five package-owned single-use names left
-// the seam — ActivityFeed, BlueprintFields, CollectionConfig, ComponentList,
-// PageBlueprint. Their last endpoint uses moved to model surfaces that absorb
-// the call: Collection::saveBlueprint()/mergeConfig()/saveConfig(), the six
-// blueprint members on Page, Site::activities()/stats()/components(). The
-// classes stay in the content module; the endpoints no longer name them.
-// ARCH-11 instalment 5 (2026-12-10): the two search names left the seam —
-// Search, SearchResults. api/search.php's parse and run moved to the site
-// surface — Site::searchTerm() (the empty-term probe) and Site::search() (the
-// query run) — so the endpoint names no search class. The classes stay in the
-// content module; SearchResults had no code user left (a dead `use` line), its
-// result set now flows through Site::search()'s return type.
-$gestaltApiAliases = [
-   'Collection',
-   'Site',
-];
-
-foreach ($gestaltApiAliases as $alias) {
-   if (!class_exists($alias, false)) {
-       // Trigger autoloading to load the class first, then create alias
-       class_exists('gestalt\\' . $alias, true);
-       if (class_exists('gestalt\\' . $alias)) {
-           class_alias('gestalt\\' . $alias, $alias);
-       }
-   }
-}
-
-unset($gestaltApiAliases, $alias);
+// they run in the global namespace. Until 2026-12-11 this is where they picked
+// up global class aliases — the seam of Decision 0038. ARCH-11 emptied it name
+// by name (46 → 0) and Decision 0047 retired the mechanism with its last two
+// names, Site and Collection: an endpoint now binds every class it uses with
+// its own `use` line or the FQCN, which PHP, the autoloader and PHPStan all
+// resolve identically. A bare name here would be a runtime "Class not found"
+// or, for extension-owned names like Locale, the wrong class — ApiGlobalAliasTest
+// refuses both shapes before they ship.
 
 // Apply rate limiting to all API endpoints (unless already handled in the endpoint)
 // This provides defense-in-depth against abuse and DDoS attacks.

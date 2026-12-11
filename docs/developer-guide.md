@@ -24,12 +24,14 @@ The boundary is not prose: `tests/core/CoreBoundaryTest.php` fails when Core
 names a package — at token level, and since the PILLAR-08 review fixes (#52,
 merged) including a package's **cache-key roots** (`page:content:`,
 `site:children`, `collection:entries:`): storage layout belongs to the package.
-Rule 7 covers `api/`: an endpoint may reference a package-owned class only
-through the names `api/bootstrap.php` re-aliases into the global namespace. That
-seam is parsed from the bootstrap itself, pinned in
-`tests/baselines/api-alias-seam.txt`, and may only shrink (Decision
-[0038](../.agents/decisions/0038-api-alias-seam-is-accepted-shrinking-debt.md);
-the first payment, ARCH-11, took it from 46 names to 33).
+Rule 7 covered `api/`: an endpoint could reference a package-owned class only
+through the seam `api/bootstrap.php` re-aliased into the global namespace. That
+seam was emptied name by name (ARCH-11) and its mechanism removed on 2026-12-11
+(Decision [0047](../.agents/decisions/0047-api-alias-seam-empty-and-retired-endpoints-bind-by-import.md)):
+an endpoint now binds every class it names with its own `use` line or the FQCN,
+and `tests/api/ApiGlobalAliasTest.php` refuses a bare unbound name — it would be
+a runtime "Class not found", or for extension-owned names like `Locale`, the
+wrong class.
 
 ### How a module is discovered
 

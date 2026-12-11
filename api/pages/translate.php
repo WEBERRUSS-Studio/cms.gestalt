@@ -10,6 +10,7 @@ use gestalt\Locale;
 use gestalt\RateLimiter;
 use gestalt\Request;
 use gestalt\Sanitizer;
+use gestalt\Site;
 
 /**
  * gestalt - API Page Translation Creation

@@ -8,73 +8,70 @@ use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 
 /**
- * Guard for the class aliases created by api/bootstrap.php.
+ * Guard for the global-namespace shape of the endpoints.
  *
- * The endpoints run in the global namespace and reach core classes without a
- * `use` statement (`Auth::`, `Locale::`, …) because api/bootstrap.php registers
- * aliases for them. That silently breaks as soon as a PHP extension already
- * owns the global name: ext-intl ships `Locale`, the alias is skipped, and the
- * call lands on the internal class.
+ * The endpoints run in the global namespace. Until 2026-12-11 they reached
+ * gestalt classes bare (`Auth::`, `Locale::`, …) because api/bootstrap.php
+ * re-aliased them — the alias seam of Decision 0038. ARCH-11 emptied the seam
+ * name by name and Decision 0047 retired the mechanism with its last name:
+ * since then, every gestalt class an endpoint touches is bound by an in-file
+ * `use gestalt\<Name>;` or written as the FQCN. A bare name is no longer a
+ * style slip — it is a runtime break, and this file pins both of its shapes:
  *
- * Invariant: if an alias name collides with an internal class, no endpoint may
- * rely on the alias for it — it has to import `gestalt\<Name>` explicitly.
- * This is exactly what the E2E suite (tests/e2e) hit on 2026-09-15 in
- * api/pages|collections|entries/index.php and api/locales/ui.php.
+ *  - a name a PHP extension already owns (ext-intl ships `Locale`) silently
+ *    binds to the WRONG class — the E2E suite hit exactly this on 2026-09-15
+ *    in api/pages|collections|entries/index.php and api/locales/ui.php;
+ *  - any other bare name is a "Class not found" fatal the moment the branch
+ *    runs — /api/search.php died on this with QueryParser, and the panel only
+ *    showed an empty search dropdown.
  *
- * ARCH-11 instalment 17 (2026-12-10) retired the live witness: `Locale` left
- * the alias seam — every endpoint already imported it or wrote the FQCN — so
- * the live seam may hold no colliding name today. The live guard stays, it
- * fires the moment one enters, and the fixture test proves the guard still
- * bites without a live witness — instalment 10's way, the proof outlives the
- * witness.
+ * The analyser is the same net statically (ARCH-12 put `api/` in the analysed
+ * paths; with no alias to register, PHPStan reads exactly the file's imports),
+ * and StaticAnalysisGateTest keeps the run green. What lives here is the
+ * runtime-side witness: PHPStan proves names, this file proves the names PHP
+ * resolves without asking anyone — the collision half is the part the type
+ * system cannot see, because `\Locale` exists and merely means the wrong class.
  */
 final class ApiGlobalAliasTest extends TestCase
 {
-    /* Typed class constants need PHP 8.3; this project supports PHP 8.1+. */
-    private const BOOTSTRAP = __DIR__ . '/../../api/bootstrap.php';
     private const API_DIR = __DIR__ . '/../../api';
-    private const FIXTURE = __DIR__ . '/../tmp/api-global-alias-fixture';
 
-    protected function tearDown(): void
+    public function testCollidingNamesAreNeverUsedUnqualifiedInEndpoints(): void
     {
-        // The scratch seam bootstrap of the fixture test (0014/0016 shape —
-        // the scratch tree under tests/tmp is shared, leftovers mislead).
-        $file = self::FIXTURE . '/bootstrap.php';
-        if (is_file($file)) {
-            unlink($file);
-            @rmdir(self::FIXTURE);
-        }
-        parent::tearDown();
-    }
+        // The live guard: a gestalt class whose bare global name is already
+        // owned by a loaded PHP extension must never be called bare by an
+        // endpoint — the call would land on the internal class. No live
+        // endpoint relies on this today (every use carries its import), so the
+        // scan is green by binding, not by absence of endpoints using it; the
+        // test below pins that the guard still bites.
+        $colliding = $this->collidingGestaltNames();
 
-    public function testAliasNamesCollidingWithInternalClassesAreNeverUsedUnqualified(): void
-    {
-        // The live guard: scan the live seam, refuse any endpoint that relies
-        // on the alias of a colliding name. Since instalment 17 the live seam
-        // may hold none — that is not vacuity hiding a broken guard, it is the
-        // witness having left; the fixture test below pins that the mechanism
-        // bites.
-        $colliding = $this->collidingAliases();
-
+        $scanned = 0;
         foreach ($this->endpointFiles() as $file) {
+            $scanned++;
             $source = (string) file_get_contents($file);
             foreach ($colliding as $alias) {
                 $this->assertQualifiedUsage($source, $alias, $file);
             }
         }
+
+        $this->assertGreaterThan(
+            40,
+            $scanned,
+            'Only ' . $scanned . ' endpoint files were scanned — the guard does not reach the endpoints.'
+        );
     }
 
-    public function testTheCollisionGuardBitesOnACollidingFixtureName(): void
+    public function testTheCollisionGuardKnowsExtIntlLocaleAndBitesOnAllThreeShapes(): void
     {
-        // `Locale` is the fixture because it is the real hazard: ext-intl owns
-        // the global name — the 2026-09-15 E2E failure this file exists for —
-        // and the live seam no longer supplies a witness for it. A scratch
-        // seam naming Locale must produce the collision, and the guard's
-        // three usage shapes must read as documented.
-        $colliding = $this->collidingAliases($this->fixtureSeam(['Locale']));
-        $this->assertSame(
-            ['Locale'],
-            $colliding,
+        // `Locale` is the witness because it is the real hazard: ext-intl owns
+        // the global name — the 2026-09-15 E2E failure this file exists for.
+        // The seam left without taking it out of the guard: the collision does
+        // not care where the name is declared, only that `Locale` bare means
+        // the wrong class.
+        $this->assertContains(
+            'Locale',
+            $this->collidingGestaltNames(),
             'ext-intl must own the global Locale on the test host — without that this guard has no witness anywhere'
         );
 
@@ -93,45 +90,72 @@ final class ApiGlobalAliasTest extends TestCase
     }
 
     /**
-     * A scratch bootstrap declaring exactly these seam names — the $path
-     * seam instalment 10 put on CoreBoundaryTest::aliasSeam(), same shape.
-     *
-     * @param list<string> $names
+     * Every root-namespace gestalt class an endpoint mentions bare — core or
+     * package-owned — has to be bound in that file by `use gestalt\<Name>;`
+     * or written as the FQCN. The alias seam used to resolve these at runtime
+     * (and PHPStan could not see it); the seam is gone, so an unbound name is
+     * the fatal the seam used to prevent. /api/search.php died on exactly
+     * this shape with QueryParser before the seam existed — the panel only
+     * showed an empty search dropdown, which is how the E2E suite caught it.
      */
-    private function fixtureSeam(array $names): string
+    public function testUnqualifiedClassCallsAreImportedOrFullyQualified(): void
     {
-        @mkdir(self::FIXTURE, 0777, true);
-        $quoted = implode("', '", $names);
-        file_put_contents(
-            self::FIXTURE . '/bootstrap.php',
-            "<?php\n\$gestaltApiAliases = ['{$quoted}'];\n"
-        );
+        $classes = $this->gestaltClassNames();
+        $this->assertNotEmpty($classes, 'No gestalt classes discovered — this test proves nothing.');
 
-        return self::FIXTURE . '/bootstrap.php';
-    }
+        $checked = 0;
+        foreach ($this->endpointFiles() as $file) {
+            $source = (string) file_get_contents($file);
+            $scan = $this->stripInertText($source);
 
-    /**
-     * Alias names that already exist as an internal class before aliasing.
-     *
-     * @return list<string>
-     */
-    private function collidingAliases(?string $bootstrapPath = null): array
-    {
-        $source = (string) file_get_contents($bootstrapPath ?? self::BOOTSTRAP);
-        $this->assertMatchesRegularExpression('/\$gestaltApiAliases = \[/', $source, 'Alias list not found in api/bootstrap.php.');
-
-        preg_match('/\$gestaltApiAliases = \[(.*?)\];/s', $source, $block);
-        preg_match_all("/'([A-Za-z_]+)'/", (string) ($block[1] ?? ''), $names);
-
-        return array_values(array_filter(
-            $names[1],
-            static function (string $name): bool {
-                if (!class_exists($name, false)) {
-                    return false;
-                }
-                return (new ReflectionClass($name))->getExtension() !== null;
+            // Fully qualified uses resolve on their own and must not be read
+            // as a bare one; removing them first keeps the patterns free of
+            // backslash-heavy lookarounds. Dropping the whole `gestalt\Name`
+            // span, not just `gestalt\Name::`, also hides the FQCN `new` form.
+            foreach ($classes as $class) {
+                $scan = str_replace('\\gestalt\\' . $class, '', $scan);
             }
-        ));
+
+            preg_match_all('/([A-Z][A-Za-z0-9_]*)::/', $scan, $statics);
+            preg_match_all('/\bnew\s+([A-Z][A-Za-z0-9_]*)\s*\(/', $scan, $constructs);
+            $used = array_unique(array_merge($statics[1], $constructs[1]));
+            if ($used === []) {
+                continue;
+            }
+
+            preg_match_all('/^use\s+gestalt\\\\([A-Za-z0-9_\\\\]+);/m', $source, $imports);
+            $imported = array_map(
+                static function (string $path): string {
+                    $parts = explode('\\', $path);
+
+                    return end($parts);
+                },
+                $imports[1]
+            );
+
+            foreach ($used as $class) {
+                if (!in_array($class, $classes, true)) {
+                    continue;
+                }
+                $checked++;
+                $this->assertTrue(
+                    in_array($class, $imported, true),
+                    sprintf(
+                        '%s mentions %s but the file has no "use gestalt\\%s;" — the alias seam is gone '
+                            . '(Decision 0047), so this is a runtime "Class not found" waiting for the branch.',
+                        substr($file, (int) strrpos($file, '/api/') + 5),
+                        $class,
+                        $class
+                    )
+                );
+            }
+        }
+
+        $this->assertGreaterThan(
+            40,
+            $checked,
+            'Only ' . $checked . ' call sites were checked — the scan does not reach the endpoints.'
+        );
     }
 
     /**
@@ -144,7 +168,7 @@ final class ApiGlobalAliasTest extends TestCase
         // The previous version globbed api/*/*.php and then called glob() on the
         // files it received, which yields false — so the guard walked one
         // directory level only and never looked inside api/pages/ or
-        // api/entries/, where an endpoint can call a class the alias list does
+        // api/entries/, where an endpoint can call a class the alias list did
         // not register.
         $walker = new \RecursiveIteratorIterator(
             new \RecursiveDirectoryIterator(self::API_DIR, \FilesystemIterator::SKIP_DOTS)
@@ -170,7 +194,7 @@ final class ApiGlobalAliasTest extends TestCase
         $bareCalls = substr_count(str_replace('\\gestalt\\' . $alias . '::', '', $source), $alias . '::');
         $this->fail(
             sprintf(
-                '%s: %d bare "%s::" calls without "use gestalt\\%s;". The bootstrap alias is not created when an extension already owns that global name.',
+                '%s: %d bare "%s::" calls without "use gestalt\\%s;". The global name is owned by a loaded extension — the call would land on the wrong class.',
                 basename($file),
                 $bareCalls,
                 $alias,
@@ -195,108 +219,52 @@ final class ApiGlobalAliasTest extends TestCase
     }
 
     /**
-     * Every core class an endpoint calls without a namespace prefix has to be
-     * resolvable at runtime: api/bootstrap.php registers an alias for it, or the
-     * file imports gestalt\<Name> itself. A name that is neither is a
-     * "Class not found" error as soon as that branch runs — /api/search.php died
-     * on exactly this with QueryParser, and the panel only showed an empty search
-     * dropdown, which is how the E2E suite caught it.
-     */
-    public function testUnqualifiedCoreClassCallsAreAliasedOrImported(): void
-    {
-        $aliases = $this->aliasNames();
-        $coreClasses = $this->coreClassNames();
-        $this->assertNotEmpty($coreClasses, 'No core classes discovered — this test proves nothing.');
-
-        $checked = 0;
-        foreach ($this->endpointFiles() as $file) {
-            $source = (string) file_get_contents($file);
-            $scan = $this->stripInertText($source);
-
-            // Fully qualified calls resolve on their own and must not be read as
-            // a bare one; removing them first keeps the pattern free of
-            // backslash-heavy lookarounds.
-            foreach ($coreClasses as $class) {
-                $scan = str_replace('\\gestalt\\' . $class . '::', '', $scan);
-            }
-
-            preg_match_all('/([A-Z][A-Za-z0-9_]*)::/', $scan, $calls);
-            if ($calls[1] === []) {
-                continue;
-            }
-
-            preg_match_all('/^use\s+gestalt\\\\([A-Za-z0-9_\\\\]+);/m', $source, $imports);
-            $imported = array_map(
-                static function (string $path): string {
-                    $parts = explode('\\', $path);
-
-                    return end($parts);
-                },
-                $imports[1]
-            );
-
-            foreach (array_unique($calls[1]) as $class) {
-                if (!in_array($class, $coreClasses, true)) {
-                    continue;
-                }
-                $checked++;
-                $this->assertTrue(
-                    in_array($class, $aliases, true) || in_array($class, $imported, true),
-                    sprintf(
-                        '%s calls %s:: but api/bootstrap.php registers no alias for it and the file has no "use gestalt\\%s;".',
-                        substr((string) strrpos($file, '/api/'), 5),
-                        $class,
-                        $class
-                    )
-                );
-            }
-        }
-
-        $this->assertGreaterThan(
-            20,
-            $checked,
-            'Only ' . $checked . ' call sites were checked — the scan does not reach the endpoints.'
-        );
-    }
-
-    /**
-     * The names api/bootstrap.php turns into global aliases.
+     * gestalt class names whose bare global form is already owned by a loaded
+     * internal class — read off the declared names, not off a bootstrap list
+     * that no longer exists.
      *
      * @return list<string>
      */
-    private function aliasNames(): array
+    private function collidingGestaltNames(): array
     {
-        $source = (string) file_get_contents(self::BOOTSTRAP);
-        preg_match('/\$gestaltApiAliases = \[(.*?)\];/s', $source, $block);
-        preg_match_all("/'([A-Za-z0-9_]+)'/", (string) ($block[1] ?? ''), $names);
+        return array_values(array_filter(
+            $this->gestaltClassNames(),
+            static function (string $name): bool {
+                if (!class_exists($name, false)) {
+                    return false;
+                }
 
-        return $names[1];
+                return (new ReflectionClass($name))->getExtension() !== null;
+            }
+        ));
     }
 
     /**
-     * Classes declared in the root gestalt namespace — the ones the alias list
-     * covers. Sub-namespaced classes (gestalt\utils\…) are always reached
+     * Classes declared in the root gestalt namespace — core, modules and
+     * extensions. Sub-namespaced classes (gestalt\utils\…) are always reached
      * through an import, so they are out of scope here.
      *
      * @return list<string>
      */
-    private function coreClassNames(): array
+    private function gestaltClassNames(): array
     {
-        $coreDir = dirname(self::API_DIR) . '/core';
+        $root = dirname(self::API_DIR);
         $classes = [];
-        $walker = new \RecursiveIteratorIterator(
-            new \RecursiveDirectoryIterator($coreDir, \FilesystemIterator::SKIP_DOTS)
-        );
-        foreach ($walker as $file) {
-            if (!$file->isFile() || $file->getExtension() !== 'php') {
-                continue;
-            }
-            $source = (string) file_get_contents($file->getPathname());
-            if (!preg_match('/^namespace\s+gestalt\s*;/m', $source)) {
-                continue;
-            }
-            if (preg_match_all('/^(?:final |abstract )?class\s+([A-Z][A-Za-z0-9_]*)/m', $source, $found)) {
-                $classes = array_merge($classes, $found[1]);
+        foreach (['core', 'modules', 'extensions'] as $dir) {
+            $walker = new \RecursiveIteratorIterator(
+                new \RecursiveDirectoryIterator($root . '/' . $dir, \FilesystemIterator::SKIP_DOTS)
+            );
+            foreach ($walker as $file) {
+                if (!$file->isFile() || $file->getExtension() !== 'php') {
+                    continue;
+                }
+                $source = (string) file_get_contents($file->getPathname());
+                if (!preg_match('/^namespace\s+gestalt\s*;/m', $source)) {
+                    continue;
+                }
+                if (preg_match_all('/^(?:final |abstract )?class\s+([A-Z][A-Za-z0-9_]*)/m', $source, $found)) {
+                    $classes = array_merge($classes, $found[1]);
+                }
             }
         }
         sort($classes);

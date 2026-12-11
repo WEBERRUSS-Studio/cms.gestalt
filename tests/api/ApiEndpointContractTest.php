@@ -57,22 +57,27 @@ final class ApiEndpointContractTest extends TestCase
     }
 
     /**
-     * Statische Aufrufe der gealiaseten Core-Klassen: `Auth::x()` muss x() haben.
+     * Statische Aufrufe der Klassen, die der Endpunkt selbst importiert:
+     * `Auth::x()` muss x() haben. Vor ARCH-11/Decision 0047 kam die Namenliste
+     * aus dem Alias-Block von api/bootstrap.php; der ist weg, also liest der
+     * Test die Imports der Datei selbst — dieselbe Bindung, die auch PHP
+     * und der Analyser jetzt sehen.
      */
-    public function testStaticCallsOnAliasedCoreClassesExist(): void
+    public function testStaticCallsOnImportedClassesExist(): void
     {
         $problems = [];
-        $aliases = $this->bootstrapAliases();
 
         foreach ($this->endpointFiles() as $file) {
-            $lines = explode("\n", (string) file_get_contents($file));
+            $source = (string) file_get_contents($file);
+            preg_match_all('/^use\s+gestalt\\\\([A-Za-z0-9_]+);/m', $source, $imports);
+            $lines = explode("\n", $source);
             foreach ($lines as $index => $line) {
                 $code = $this->codeOnly($line);
                 if ($code === '') {
                     continue;
                 }
-                foreach ($aliases as $alias) {
-                    $problems = array_merge($problems, $this->missingStaticCalls($code, $alias, $index + 1, $file));
+                foreach ($imports[1] as $name) {
+                    $problems = array_merge($problems, $this->missingStaticCalls($code, $name, $index + 1, $file));
                 }
             }
         }
@@ -124,19 +129,6 @@ final class ApiEndpointContractTest extends TestCase
             }
         }
         return $problems;
-    }
-
-    /**
-     * Alias-Namen aus api/bootstrap.php (dort gepflegt, hier nicht dupliziert).
-     *
-     * @return list<string>
-     */
-    private function bootstrapAliases(): array
-    {
-        $source = (string) file_get_contents(dirname(__DIR__, 2) . '/api/bootstrap.php');
-        preg_match('/\$gestaltApiAliases = \[(.*?)\];/s', $source, $block);
-        preg_match_all("/'([A-Za-z_]+)'/", (string) ($block[1] ?? ''), $names);
-        return $names[1];
     }
 
     /**
