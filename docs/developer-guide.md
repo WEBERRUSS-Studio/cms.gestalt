@@ -223,8 +223,11 @@ module (the blueprint format, trash declaration and cache invalidation are
 the shipped ones, not a hand-rolled file); `backup` runs `bin/backup.sh` —
 one backup policy in the product, this command keeps its exit code.
 `make:extension` generates a package that passes the same manifest gate a
-ZIP upload runs, and it is also the generator the panel's extension
-management builds on.
+ZIP upload runs, and it is the same generator the extensions panel page
+offers: its create form posts to `api/extensions/generate.php` — one
+generator behind both doors (the two produce byte-identical packages, which
+is a test), and the panel's package arrives inert, activation staying the
+separate act.
 
 Three things the feature sketch asked for were decided against, recorded so
 they are not re-sketched: an `init` command (the checkout is the product —

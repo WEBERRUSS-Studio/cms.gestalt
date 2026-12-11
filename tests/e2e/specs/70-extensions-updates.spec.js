@@ -33,8 +33,32 @@ test.describe("Extensions", () => {
 		);
 	});
 
-	test("a extension can be activated and deactivated", async ({ page, api }) => {
-		// The bundled hello-world extension ships inactive, so the first click has to
+	// v1.3 TASK-11 — the panel door onto the one scaffold generator: the
+	// create form on #/extensions POSTs api/extensions/generate.php, and
+	// the new package must arrive in the SAME list, INERT — generation
+	// never activates (activation stays the separate deliberate act the
+	// card buttons above pin).
+	test("the create form generates an inactive package that appears in the list", async ({ page, api }) => {
+		const slug = "e2e-gen-" + Date.now().toString(36);
+
+		await panel.goto(page, "#/extensions");
+		await expect(page.locator("#extension-generator")).toBeVisible({ timeout: 15000 });
+		await page.fill("#extension-generator-slug", slug);
+		await page.fill("#extension-generator-title", "E2E Generated");
+		await page.click('[data-action="generateExtension"]');
+		await panel.waitForToast(page);
+
+		const card = page.locator(`.extension-card[data-extension="${slug}"]`);
+		await expect(card).toBeVisible({ timeout: 15000 });
+		await expect(card).toHaveAttribute("data-state", "inactive");
+
+		const list = await api.get("/api/extensions/index.php");
+		const made = (list.body?.data?.extensions || []).find((extension) => extension.slug === slug);
+		expect(made, "the generated package is in the API list").toBeTruthy();
+		expect(made.active, "generation never activates").toBe(false);
+	});
+
+	test("a extension can be activated and deactivated", async ({ page, api }) => {		// The bundled hello-world extension ships inactive, so the first click has to
 		// be Activate — assuming the other way round made this test depend on the
 		// order extensions happen to be listed in.
 		await panel.goto(page, "#/extensions");
