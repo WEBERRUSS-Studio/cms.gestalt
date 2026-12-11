@@ -609,6 +609,13 @@ an unrelated feature commit.
 
 ## Git & Commit Rules
 
+- **Every commit is public.** The tracked history of this repository *is* the
+  published history. Incident prose with real topology, credentials or customer
+  data belongs in the ops repository outside this tree, never in a commit here;
+  public-facing audits and notes are scrubbed at writing time, not afterwards.
+  Two guards keep it true: `bin/secret-scan.sh` (CI job "Secret scan") refuses
+  credential shapes in the tree, the reachable history and the commit messages;
+  `tests/core/PortabilityTest.php` trips on new internal values in tracked files.
 - **Conventional commits**: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`
 - **Branches**:
   - `main` — the only long-lived branch, receives PRs from feature branches
