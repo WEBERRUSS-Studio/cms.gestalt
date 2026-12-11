@@ -1,6 +1,6 @@
 # v1.3 — Developer Platform: Task-Index
 
-> **Voraussetzung:** v1.2 Testing-Baseline (70% Abdeckung, alle P0 behoben) — ⚠️ noch nicht erfüllt (v1.2 TASK-01/-05/-07 offen)
+> **Voraussetzung:** v1.2 Testing-Baseline (70% Abdeckung, alle P0 behoben) — ⚠️ noch nicht erfüllt (offen: v1.2 TASK-07 Abdeckung; TASK-01 ✅, TASK-05 ✅ 2026-12-11)
 > **Erstellt:** 2026-07-10 | **Deadline:** 2026-12-01 (14 Wochen)
 > **Status:** 2 ✅ / 7 🟡 In Progress / 7 🔵 Open | **Fortschritt:** ~35%
 > **Letzte Verifikation:** 2026-09-10 (codebase-analyzer)
