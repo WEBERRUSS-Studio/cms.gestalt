@@ -133,7 +133,10 @@ panel/js/api.js 768
 # routes/collections.js).
 # 2026-12-11 +7 lines: v1.3 TASK-13 — the schema-form branch of
 # toggleExtensionCard (window.ExtensionSettings.render for declared settings).
-panel/js/app.js 9811
+# 2026-12-11 +28 lines: v1.3 TASK-11 — the generateExtension action on
+# #/extensions (door onto the one PHP generator; the form itself lives in
+# components/extensionGenerator.js, the handler needs app.js closure ctx).
+panel/js/app.js 9839
 # 2026-12-09: QUALITY-05 wave 3 + block sub-split — the block editor core
 # (state, model, rendering, the block actions). Over the ceiling by design —
 # the sub-split moved the picker (169), the popovers (284) and the drag &
