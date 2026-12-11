@@ -212,6 +212,7 @@ class PublishPathsTest extends TestCase
             '.agents/skills/gestalt-workflow' => 'the project workflow bound to our task board and forge',
             '.agents/skills/cms-docs' => 'documentation voice of this project',
             '.agents/skills/cms-gestalt-portability' => 'our own publish filter and delivery list',
+            '.agents/skills/cms-gestalt-documentation-hygiene' => 'documentation audit bound to this project\'s task board and audits',
             'design' => 'the Figcraft design source and measurement dumps',
             'bin' => 'release signing, backups, maintenance scripts',
             'AGENTS.md' => 'internal agent instructions, dev hosts, worktree mechanics',

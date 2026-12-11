@@ -2,8 +2,8 @@
 /**
  * Decorative panel mockup from the landing board (mod.landing-client ›
  * panel-window). It is a PICTURE of the admin panel, not editable content:
- * every number and label is a measured board value, see
- * design/measurements/landing-page-2026-12-04.md. No $data by design.
+ * every number and label is a measured board value (the measurement
+ * record was removed with design/ on 2026-12-11). No $data by design.
  */
 ?>
 <div class="landing-mock" aria-hidden="true">

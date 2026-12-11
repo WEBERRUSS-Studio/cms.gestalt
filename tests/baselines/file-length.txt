@@ -149,4 +149,4 @@ panel/js/blockEditor.js 1030
 # its definition site now that it is off the global namespace).
 panel/js/components/entryEditor.js 968
 panel/js/store.js 1334
-style.css 4189
+style.css 4174

@@ -413,7 +413,13 @@ final class TaskBoardCountsTest extends TestCase
                 if (!is_file($file)) {
                     continue; // testEveryRowLinksToARowFileThatExists reports that
                 }
-                $head = substr((string) file_get_contents($file), 0, 1200);
+                // Character-safe head, measured 2026-12-11: a byte substr can cut a
+                // UTF-8 character in half (QUALITY-40's own row file tripped this at
+                // byte 1200), and the /u regexes below then see invalid bytes and
+                // return false — a row that HAS a **Status:** line was reported as
+                // having none. mb_substr is what this file already uses for its own
+                // truncations.
+                $head = mb_substr((string) file_get_contents($file), 0, 1200, 'UTF-8');
                 if (preg_match('/\*\*Status:\*\*[^\n]*/u', $head, $m) !== 1) {
                     $problems[] = sprintf('%s/%s: the row file states no **Status:** line', $board, $row['id']);
                     continue;
