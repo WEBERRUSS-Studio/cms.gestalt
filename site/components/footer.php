@@ -29,7 +29,6 @@
         </div>
         <div class="footer-bottom">
             <p>&copy; <?= date('Y') ?> gestalt</p>
-            <p><?= __('built-with') ?></p>
         </div>
     </div>
 </footer>
