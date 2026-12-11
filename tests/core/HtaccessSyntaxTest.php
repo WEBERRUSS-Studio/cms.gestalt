@@ -609,6 +609,10 @@ class HtaccessSyntaxTest extends TestCase
         'vendor/' => 'RewriteRule ^vendor/ - [F,L]',
         'node_modules/' => 'RewriteRule ^node_modules/ - [F,L]',
         'tests/' => 'RewriteRule ^tests/ - [F,L]',
+        // The CLI entry point: a shell tool. cli/gestalt has no .php suffix,
+        // so an ungoverned web read would serve it as text; the file also
+        // refuses a non-CLI SAPI, and the URL layer does not rely on that.
+        'cli/' => 'RewriteRule ^cli/ - [F,L]',
         // bin/publish-github.sh attaches the published branch as a generated
         // worktree at ./github — a second, complete copy of the application
         // inside the served root. See the block in .htaccess.
@@ -647,7 +651,7 @@ class HtaccessSyntaxTest extends TestCase
 
         // Each of these blocks is written on one line, so one line must carry
         // both the location and the refusal.
-        foreach (['content/', 'site/', 'tests/', 'vendor/', 'node_modules/', 'github/'] as $path) {
+        foreach (['content/', 'site/', 'tests/', 'vendor/', 'node_modules/', 'github/', 'cli/'] as $path) {
             $this->assertMatchesRegularExpression(
                 '/^\s*location\s+\^~\s+\/' . preg_quote($path, '/') . '.*deny all.*$/m',
                 $nginx,
