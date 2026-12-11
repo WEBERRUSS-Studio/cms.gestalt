@@ -392,6 +392,7 @@ p {
 
 /* Utility: hide elements (CSP-safe alternative to inline style="display:none;") */
 .is-hidden {
+	/* keep: utility — .is-hidden beats any component display rule (e.g. .sidebar-nav a) */
 	display: none !important;
 }
 
@@ -3449,7 +3450,7 @@ display: none;
 	align-items: center;
 	gap: var(--space-4px);
 	font-size: var(--font-size-xs);
-	color: var(--color-text-light, #777);
+	color: var(--color-text-light);
 	cursor: pointer;
 }
 
@@ -3461,12 +3462,12 @@ display: none;
 }
 
 .usage-badge.is-used {
-	background: var(--color-success-bg, #f0f9f2);
-	color: var(--color-success, #2e7d32);
+	background: var(--color-success-bg);
+	color: var(--color-success);
 }
 
 .usage-badge.is-orphan {
-	background: var(--color-danger, #c0392b);
+	background: var(--color-danger);
 	color: #fff;
 }
 
@@ -3481,17 +3482,18 @@ display: none;
 	justify-content: space-between;
 	gap: var(--space-12px);
 	padding: var(--space-8px) 0;
-	border-bottom: 1px solid var(--color-border, #ddd);
+	border-bottom: 1px solid var(--color-border);
 }
 
 .usage-row-path {
-	color: var(--color-text-light, #777);
+	color: var(--color-text-light);
 	font-size: var(--font-size-xs);
 	word-break: break-all;
 }
 
 .usage-none {
-	color: var(--color-text-light, #777);
+	color: var(--color-text-light);
+	/* keep: beats .usage-list li (0,1,1) border-bottom — li.usage-none renders inside it */
 	border-bottom: none !important;
 }
 
@@ -3513,10 +3515,10 @@ display: none;
 	gap: var(--space-4px);
 	padding: 0 var(--space-8px);
 	border-radius: 999px;
-	background: var(--color-bg-light, #f2f2f2);
+	background: var(--color-bg-light);
 	font-size: var(--font-size-xs);
 	line-height: 20px;
-	color: var(--color-text, #333);
+	color: var(--color-text);
 }
 
 .preset-chip svg {
@@ -3548,7 +3550,7 @@ display: none;
 }
 
 .field-type-search::placeholder {
-	color: var(--color-text-muted, #888);
+	color: var(--color-text-muted);
 	opacity: 1;
 }
 
@@ -5574,9 +5576,11 @@ display: none;
 	   damit war "Tap ausserhalb" als Schliess-Aktion unentdeckbar. 85 vw / max.
 	   320 px laisst den Overlay-Schatten sichtbar bleiben. */
 	.sidebar {
+		/* keep: E16 — drawer stays 85vw/max-320px so the dim overlay stays visible */
 		width: min(85vw, 320px) !important;
 		height: 100vh;
 		transform: translateX(-100%);
+		/* keep: E16 — drawer is flex; locks the slide-in geometry */
 		display: flex !important;
 		flex-direction: column;
 	}
@@ -5593,15 +5597,18 @@ display: none;
 	.sidebar-nav li a,
 	.sidebar-footer,
 	.sidebar-footer .username {
+		/* keep: sidebar content stays visible when open — overrides earlier hide rules */
 		display: flex !important;
 	}
 
 	.sidebar-nav li a {
+		/* keep: beats .sidebar-nav li a.active (0,2,2) @719 — rows keep 16/24 padding */
 		padding: var(--space-16px) var(--space-24px) !important;
-		justify-content: flex-start !important;
+		justify-content: flex-start;
 	}
 
 	.sidebar-nav a svg {
+		/* keep: nav icon spacing locked at mobile width — cascade audit: design leg */
 		margin: 0 var(--space-8px) 0 0 !important;
 	}
 
@@ -5665,8 +5672,8 @@ display: none;
 
 	/* ── Content Area ── */
 	.content-area {
-		padding: var(--space-16px) !important;
-		margin-left: 0 !important;
+		padding: var(--space-16px);
+		margin-left: 0;
 	}
 
 	/* ── Tables: Horizontal scroll ── */
@@ -5683,79 +5690,94 @@ display: none;
        with a simpler horizontal scroll approach */
 	.page-table,
 	.entry-table {
+		/* keep: mobile table chain — locks display:table; audit: design leg (QUALITY-44) */
 		display: table !important;
 		min-width: 600px;
 		overflow-x: auto;
-		white-space: normal !important;
+		white-space: normal;
 	}
 
 	.page-table thead,
 	.entry-table thead {
+		/* keep: mobile table chain — locks header-group display; audit: design leg */
 		display: table-header-group !important;
 	}
 
 	.page-table tbody,
 	.entry-table tbody {
+		/* keep: mobile table chain — locks body-group display; audit: design leg */
 		display: table-row-group !important;
 	}
 
 	.page-table tr,
 	.entry-table tr {
+		/* keep: mobile table chain — locks row display; audit: design leg */
 		display: table-row !important;
-		margin: 0 !important;
-		border: none !important;
-		border-radius: 0 !important;
+		margin: 0;
+		border: none;
+		border-radius: 0;
 	}
 
 	.page-table td,
 	.entry-table td,
 	.page-table th,
 	.entry-table th {
+		/* keep: mobile table chain — locks cell display; audit: design leg */
 		display: table-cell !important;
 		min-height: 44px;
+		/* keep: cell padding — the 480px block re-declares it (@5969) with its own flag */
 		padding: var(--space-8px) var(--space-12px) !important;
-		text-align: left !important;
+		text-align: left;
 	}
 
 	/* Remove the data-label pseudo-elements from earlier block */
 	.page-table td::before,
 	.entry-table td::before {
+		/* keep: kills the data-label pseudo-elements an earlier block renders */
 		display: none !important;
 	}
 
 	/* ── File Grid: 2 columns on mobile ── */
 	.file-grid {
+		/* keep: file-grid track floor on mobile — pairs with the 480px variant (@5937) */
 		grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)) !important;
-		gap: var(--space-8px) !important;
+		gap: var(--space-8px);
 	}
 
 	.file-item {
+		/* keep: mobile file-tile padding lock; audit: design leg */
 		padding: var(--space-12px) !important;
 	}
 
 	.file-item .file-thumbnail {
+		/* keep: mobile thumbnail height lock; audit: design leg */
 		height: 80px !important;
 	}
 
 	/* ── Modals: Full-screen on mobile ── */
 	.modal {
+		/* keep: modal viewport fit — beats higher-specificity modal width rules */
 		width: calc(100vw - var(--space-16px)) !important;
+		/* keep: beats .page-bp-modal.modal (0,2,0) @1127 — no modal exceeds the viewport */
 		max-width: calc(100vw - var(--space-16px)) !important;
+		/* keep: modal viewport fit — 8px gutter; audit: design leg */
 		margin: var(--space-8px) !important;
+		/* keep: modal viewport fit — modal scrolls instead of overflowing */
 		max-height: calc(100vh - var(--space-16px)) !important;
+		/* keep: modal viewport fit — tall modals scroll */
 		overflow-y: auto !important;
 	}
 
 	.modal-body {
-		padding: var(--space-16px) !important;
+		padding: var(--space-16px);
 	}
 
 	.modal-header {
-		padding: var(--space-16px) !important;
+		padding: var(--space-16px);
 	}
 
 	.modal-footer {
-		padding: var(--space-12px) var(--space-16px) !important;
+		padding: var(--space-12px) var(--space-16px);
 	}
 
 	/* ── Touch-Friendly Controls ── */
@@ -5779,6 +5801,7 @@ display: none;
 	.form-field input[type="password"],
 	.form-field textarea,
 	.form-field select {
+		/* keep: iOS zoom floor — beats .pf-field input:not() (0,3,1) @8173 */
 		font-size: var(--font-size-ios-input) !important;
 		min-height: 44px;
 	}
@@ -5797,27 +5820,28 @@ display: none;
 
 	/* ── Collection Cards ── */
 	.collection-grid {
-		grid-template-columns: 1fr !important;
-		gap: var(--space-16px) !important;
+		grid-template-columns: 1fr;
+		gap: var(--space-16px);
 	}
 
 	/* ── Editor ── */
 	.editor-body {
-		flex-direction: column !important;
+		flex-direction: column;
 	}
 
 	.editor-preview {
-		border-left: none !important;
-		border-top: var(--space-4px) solid var(--color-border) !important;
+		border-left: none;
+		border-top: var(--space-4px) solid var(--color-border);
 	}
 
 	/* ── Form Grid ── */
 	.form-grid {
-		grid-template-columns: 1fr !important;
+		grid-template-columns: 1fr;
 	}
 
 	/* ── Blueprint Editor ── */
 	.blueprint-editor {
+		/* keep: blueprint editor stacks on mobile; audit: design leg */
 		flex-direction: column !important;
 	}
 
@@ -5826,7 +5850,7 @@ display: none;
 	   sichtbar aus der Karte heraus. Gestoepftes Stack-Layout zurueck:
 	   Sidebar als Spalte, Liste volle Breite mit eigener Scroll-Hohe. */
 	.blueprint-editor-sidebar {
-		border-right: none !important;
+		border-right: none;
 		border-bottom: 1px solid var(--color-border);
 		flex-direction: column;
 		max-height: none;
@@ -5866,29 +5890,32 @@ display: none;
 
 	/* ── Dashboard Stats ── */
 	.dashboard-stats {
+		/* keep: E16 — stats stay 2×2 on mobile (1 column = ~800px dead height) */
 		grid-template-columns: repeat(2, 1fr) !important;
-		gap: var(--space-12px) !important;
+		gap: var(--space-12px);
 	}
 
 	/* ── Lightbox ── */
 	.lightbox {
+		/* keep: lightbox fits the mobile viewport; audit: design leg */
 		width: calc(100vw - var(--space-16px)) !important;
 	}
 
 	.lightbox-details {
-		flex-direction: column !important;
-		gap: var(--space-4px) !important;
+		flex-direction: column;
+		gap: var(--space-4px);
 	}
 
 	/* ── Toast ── */
 	.toast-container {
-		top: var(--space-8px) !important;
-		right: var(--space-8px) !important;
-		left: var(--space-8px) !important;
-		max-width: none !important;
+		top: var(--space-8px);
+		right: var(--space-8px);
+		left: var(--space-8px);
+		max-width: none;
 	}
 
 	.toast {
+		/* keep: mobile type floor — same iOS-zoom family as @5782 */
 		font-size: var(--font-size-ios-input) !important;
 	}
 
@@ -5934,6 +5961,7 @@ display: none;
 @media (max-width: 480px) {
 	/* ── File Grid: 1 column on very small screens ── */
 	.file-grid {
+		/* keep: beats the flagged 768px-block tracks (@5728) — 1fr below 480px */
 		grid-template-columns: 1fr !important;
 	}
 
@@ -5941,6 +5969,7 @@ display: none;
 	   E16: 4 Karten in Einer-Spalte = ~800 px tote Hoehe; 2x2 haelt die
 	   Schnellaktionen in einem Blick. */
 	.dashboard-stats {
+		/* keep: E16 — 2×2 stat grid; 1 column = ~800px dead height */
 		grid-template-columns: repeat(2, 1fr) !important;
 	}
 
@@ -5959,13 +5988,14 @@ display: none;
 	   in 390 px. */
 	.page-table,
 	.entry-table {
-		min-width: 0 !important;
+		min-width: 0;
 	}
 
 	.page-table th,
 	.page-table td,
 	.entry-table th,
 	.entry-table td {
+		/* keep: beats the flagged 768px-block cell padding (@5716) */
 		padding: var(--space-8px) !important;
 	}
 
@@ -5990,29 +6020,33 @@ display: none;
 
 	/* ── Collection Card Actions ── */
 	.collection-card .actions {
-		flex-direction: column !important;
+		flex-direction: column;
 	}
 
 	.collection-card .actions .btn {
+		/* keep: full-width tap targets on mobile card actions */
 		width: 100% !important;
 	}
 
 	/* ── Lightbox ── */
 	.lightbox-image-container {
-		min-height: 120px !important;
+		min-height: 120px;
+		/* keep: lightbox image cap — fits the mobile viewport; audit: design leg */
 		max-height: 30vh !important;
 	}
 
 	.lightbox-image-container img {
+		/* keep: lightbox img cap — fits the mobile viewport; audit: design leg */
 		max-height: 30vh !important;
 	}
 
 	/* ── Confirm Modal ── */
 	.confirm-modal-actions {
-		flex-direction: column !important;
+		flex-direction: column;
 	}
 
 	.confirm-modal-actions .btn {
+		/* keep: dead selector (.confirm-actions renders) — removal is design-leg material */
 		width: 100% !important;
 	}
 
@@ -6024,7 +6058,7 @@ display: none;
 
 	/* ── Sidebar Footer ── */
 	.sidebar-footer {
-		padding: var(--space-12px) var(--space-16px) !important;
+		padding: var(--space-12px) var(--space-16px);
 	}
 }
 
@@ -7447,13 +7481,13 @@ display: none;
 	color: var(--color-text-muted);
 }
 .autosave-saving {
-	color: var(--color-info, #1d4ed8);
+	color: var(--color-info);
 }
 .autosave-saved {
-	color: var(--color-success, #1b7a3d);
+	color: var(--color-success);
 }
 .autosave-error {
-	color: var(--color-error, #c0392b);
+	color: var(--color-error);
 }
 
 /* ── Preview Toggle Button ── */
@@ -8634,9 +8668,13 @@ der Confirm-Dialog bleibt die eigentliche Sicherung. */
 	*,
 	*::before,
 	*::after {
+		/* keep: reduced-motion a11y — overrides every animation rule in the file */
 		animation-duration: 0.01ms !important;
+		/* keep: reduced-motion a11y — overrides every animation rule in the file */
 		animation-iteration-count: 1 !important;
+		/* keep: reduced-motion a11y — overrides every transition rule in the file */
 		transition-duration: 0.01ms !important;
+		/* keep: reduced-motion a11y — overrides every scroll-behavior rule */
 		scroll-behavior: auto !important;
 	}
 }
@@ -8727,7 +8765,7 @@ h3 {
 
 .locale-item.dragging {
 	opacity: 0.4;
-	background: var(--color-bg-hover, #f5f5f5);
+	background: var(--color-bg-hover);
 	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 	transform: scale(1.02);
 }
@@ -8739,13 +8777,13 @@ h3 {
 	gap: var(--space-4px);
 	padding: var(--space-8px) var(--space-8px);
 	cursor: grab;
-	color: var(--color-muted, #999);
+	color: var(--color-muted);
 	user-select: none;
 	touch-action: none;
 }
 
 .locale-drag-handle:hover {
-	color: var(--color-text, #333);
+	color: var(--color-text);
 }
 
 .locale-drag-handle span {
@@ -8929,7 +8967,7 @@ h3 {
 }
 
 .locale-tab.outdated .locale-tab-indicator {
-	color: var(--color-warning, #b45309);
+	color: var(--color-warning);
 }
 
 .locale-tab.outdated {
@@ -8937,6 +8975,7 @@ h3 {
 }
 
 .locale-tab.active .locale-tab-indicator {
+	/* keep: beats .locale-tab.in-progress indicator (0,3,0) @10056 — active wins */
 	color: white !important;
 }
 
@@ -8954,7 +8993,7 @@ h3 {
 .locale-back-link button {
 	background: none;
 	border: none;
-	color: var(--color-primary, #000000);
+	color: var(--color-primary);
 	font-size: var(--font-size-xs);
 	cursor: pointer;
 	padding: var(--space-4px) 0;
@@ -9076,7 +9115,7 @@ h3 {
 }
 
 .translation-badge.outdated {
-	color: var(--color-warning, #b45309);
+	color: var(--color-warning);
 	background: rgba(245, 158, 11, 0.1);
 }
 
@@ -9246,12 +9285,12 @@ h3 {
 
 /* T2-1: In-progress translation status badge */
 .translation-status-badge.in-progress {
-	color: var(--color-warning, #b45309);
+	color: var(--color-warning);
 	background: rgba(180, 83, 9, 0.1);
 }
 
 .translation-status-badge.outdated {
-	color: var(--color-warning, #b45309);
+	color: var(--color-warning);
 	background: rgba(245, 158, 11, 0.12);
 	gap: var(--space-4px);
 	padding: var(--space-2px) var(--space-8px);
@@ -9416,7 +9455,7 @@ h3 {
    =================================== */
 
 .translation-missing {
-	outline: 2px solid var(--color-danger, #ef4444) !important;
+	outline: 2px solid var(--color-danger);
 	outline-offset: 2px;
 	position: relative;
 }
@@ -9427,7 +9466,7 @@ h3 {
 	top: -100%;
 	left: 50%;
 	transform: translateX(-50%);
-	background: var(--color-danger, #ef4444);
+	background: var(--color-danger);
 	color: white;
 	padding: var(--space-2px) var(--space-8px);
 	border-radius: 3px;
@@ -9455,15 +9494,15 @@ h3 {
 }
 
 .translation-stat-card {
-	background: var(--color-bg-secondary, #f9fafb);
-	border: 1px solid var(--color-border, #e5e7eb);
+	background: var(--color-bg-secondary);
+	border: 1px solid var(--color-border);
 	border-radius: var(--radius-default, 6px);
 	padding: var(--space-16px);
 }
 
 .translation-stat-card .stat-label {
 	font-size: var(--font-size-sm);
-	color: var(--color-text-muted, #6b7280);
+	color: var(--color-text-muted);
 	text-transform: uppercase;
 	letter-spacing: 0.5px;
 }
@@ -9476,7 +9515,7 @@ h3 {
 
 .translation-stat-card .stat-bar {
 	height: 4px;
-	background: var(--color-border, #e5e7eb);
+	background: var(--color-border);
 	border-radius: 2px;
 	margin-top: var(--space-8px);
 	overflow: hidden;
@@ -9484,7 +9523,7 @@ h3 {
 
 .translation-stat-card .stat-bar-fill {
 	height: 100%;
-	background: var(--color-primary, #3b82f6);
+	background: var(--color-primary);
 	border-radius: 2px;
 	transition: width 0.3s ease;
 }
@@ -9498,7 +9537,7 @@ h3 {
 	justify-content: space-between;
 	align-items: center;
 	padding: var(--space-8px) var(--space-12px);
-	border-bottom: 1px solid var(--color-border, #e5e7eb);
+	border-bottom: 1px solid var(--color-border);
 }
 
 .translation-missing-item:last-child {
@@ -9508,12 +9547,12 @@ h3 {
 .translation-key {
 	font-family: "Martian Mono", monospace;
 	font-size: var(--font-size-base);
-	color: var(--color-text, #1f2937);
+	color: var(--color-text);
 }
 
 .translation-source-value {
 	font-size: var(--font-size-sm);
-	color: var(--color-text-muted, #6b7280);
+	color: var(--color-text-muted);
 	max-width: 300px;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -9544,12 +9583,12 @@ h3 {
 .coverage-percent {
 	font-size: var(--font-size-heading-m);
 	font-weight: 700;
-	color: var(--color-primary, #3b82f6);
+	color: var(--color-primary);
 }
 
 .progress-bar {
 	height: 8px;
-	background: var(--color-border, #e5e7eb);
+	background: var(--color-border);
 	border-radius: 4px;
 	margin-top: var(--space-8px);
 	overflow: hidden;
@@ -9557,7 +9596,7 @@ h3 {
 
 .progress-fill {
 	height: 100%;
-	background: var(--color-primary, #3b82f6);
+	background: var(--color-primary);
 	border-radius: 4px;
 	transition: width 0.3s ease;
 }
@@ -9610,18 +9649,18 @@ h3 {
 }
 
 .translation-filter-btn[data-filter="outdated"].active {
-	background: var(--color-warning, #b45309);
-	border-color: var(--color-warning, #b45309);
+	background: var(--color-warning);
+	border-color: var(--color-warning);
 }
 
 .translation-filter-btn[data-filter="untranslated"].active {
-	background: var(--color-danger, #ef4444);
-	border-color: var(--color-danger, #ef4444);
+	background: var(--color-danger);
+	border-color: var(--color-danger);
 }
 
 .translation-filter-btn[data-filter="complete"].active {
-	background: var(--color-success, #22c55e);
-	border-color: var(--color-success, #22c55e);
+	background: var(--color-success);
+	border-color: var(--color-success);
 }
 
 .translation-filter-count {
@@ -9632,16 +9671,16 @@ h3 {
 
 /* Farbcodierte Coverage-Balken */
 .coverage-bar-fill {
-	background: var(--color-success, #22c55e);
+	background: var(--color-success);
 	transition: background 0.3s ease;
 }
 
 .coverage-bar-fill.low {
-	background: var(--color-danger, #ef4444);
+	background: var(--color-danger);
 }
 
 .coverage-bar-fill.medium {
-	background: var(--color-warning, #b45309);
+	background: var(--color-warning);
 }
 
 .translation-stat-details {
@@ -9649,7 +9688,7 @@ h3 {
 	gap: var(--space-12px);
 	margin-top: var(--space-8px);
 	font-size: var(--font-size-sm);
-	color: var(--color-text-muted, #6b7280);
+	color: var(--color-text-muted);
 }
 
 .missing-keys-details {
@@ -9659,7 +9698,7 @@ h3 {
 .missing-keys-details summary {
 	cursor: pointer;
 	font-size: var(--font-size-base);
-	color: var(--color-primary, #3b82f6);
+	color: var(--color-primary);
 	padding: var(--space-4px) 0;
 }
 
@@ -9678,7 +9717,7 @@ h3 {
 .missing-keys-list li {
 	padding: var(--space-4px) var(--space-8px);
 	font-size: var(--font-size-base);
-	border-bottom: 1px solid var(--color-border, #e5e7eb);
+	border-bottom: 1px solid var(--color-border);
 }
 
 .missing-keys-list li:last-child {
@@ -9687,15 +9726,15 @@ h3 {
 
 .missing-keys-list code {
 	font-family: "Martian Mono", monospace;
-	color: var(--color-text, #1f2937);
-	background: var(--color-bg-secondary, #f3f4f6);
+	color: var(--color-text);
+	background: var(--color-bg-secondary);
 	padding: var(--space-2px) var(--space-8px);
 	border-radius: 3px;
 	font-size: var(--font-size-sm);
 }
 
 .missing-keys-list .more-keys {
-	color: var(--color-text-muted, #6b7280);
+	color: var(--color-text-muted);
 	font-style: italic;
 }
 
@@ -9704,10 +9743,10 @@ h3 {
 /* Source panel container */
 .translation-source-panel {
 	margin-bottom: var(--space-16px);
-	border: 1px solid var(--color-border, #e5e7eb);
+	border: 1px solid var(--color-border);
 	border-radius: var(--radius-md, 8px);
 	overflow: hidden;
-	background: var(--color-bg-secondary, #f9fafb);
+	background: var(--color-bg-secondary);
 }
 
 /* Source panel header */
@@ -9717,7 +9756,7 @@ h3 {
 	gap: var(--space-8px);
 	padding: var(--space-12px) var(--space-16px);
 	background: var(--color-bg-tertiary, #f3f4f6);
-	border-bottom: 1px solid var(--color-border, #e5e7eb);
+	border-bottom: 1px solid var(--color-border);
 	cursor: pointer;
 	user-select: none;
 	transition: background 0.15s ease;
@@ -9731,7 +9770,7 @@ h3 {
 	margin: 0;
 	font-size: var(--font-size-base);
 	font-weight: var(--font-weight, 600);
-	color: var(--color-text, #111827);
+	color: var(--color-text);
 	flex: 1;
 }
 
@@ -9739,7 +9778,7 @@ h3 {
 .translation-source-toggle {
 	font-size: var(--font-size-sm);
 	transition: transform 0.2s ease;
-	color: var(--color-muted, #6b7280);
+	color: var(--color-muted);
 }
 
 .translation-source-panel.collapsed .translation-source-toggle {
@@ -9774,10 +9813,10 @@ h3 {
 
 .translation-reference-panel {
 	margin-bottom: var(--space-16px);
-	border: 1px solid var(--color-border, #e5e7eb);
+	border: 1px solid var(--color-border);
 	border-radius: var(--radius-md, 8px);
 	overflow: hidden;
-	background: var(--color-bg-secondary, #f9fafb);
+	background: var(--color-bg-secondary);
 }
 
 .translation-reference-header {
@@ -9786,7 +9825,7 @@ h3 {
 	gap: var(--space-8px);
 	padding: var(--space-12px) var(--space-16px);
 	background: var(--color-bg-tertiary, #f3f4f6);
-	border-bottom: 1px solid var(--color-border, #e5e7eb);
+	border-bottom: 1px solid var(--color-border);
 	cursor: pointer;
 	user-select: none;
 	transition: background 0.15s ease;
@@ -9800,7 +9839,7 @@ h3 {
 	margin: 0;
 	font-size: var(--font-size-base);
 	font-weight: var(--font-weight-semibold, 600);
-	color: var(--color-text, #111827);
+	color: var(--color-text);
 	flex: 1;
 }
 
@@ -9822,7 +9861,7 @@ h3 {
 
 .translation-reference-name {
 	font-size: var(--font-size-base);
-	color: var(--color-text, #374151);
+	color: var(--color-text);
 }
 
 /* ── Field Row (Source + Editable) ──────────────────────── */
@@ -9834,9 +9873,9 @@ h3 {
 	gap: var(--space-16px);
 	margin-bottom: var(--space-16px);
 	padding: var(--space-12px);
-	border: 1px solid var(--color-border, #e5e7eb);
+	border: 1px solid var(--color-border);
 	border-radius: var(--radius-md, 8px);
-	background: var(--color-bg, #ffffff);
+	background: var(--color-bg);
 	transition: box-shadow 0.2s ease;
 }
 
@@ -9854,23 +9893,23 @@ h3 {
 	flex-direction: column;
 	gap: var(--space-4px);
 	padding: var(--space-8px);
-	background: var(--color-bg-secondary, #f9fafb);
+	background: var(--color-bg-secondary);
 	border-radius: var(--radius-sm, 4px);
-	border: 1px dashed var(--color-border, #d1d5db);
+	border: 1px dashed var(--color-border);
 	position: relative;
 }
 
 .field-source-label {
 	font-size: var(--font-size-xs);
 	font-weight: 600;
-	color: var(--color-muted, #6b7280);
+	color: var(--color-muted);
 	text-transform: uppercase;
 	letter-spacing: 0.05em;
 }
 
 .field-source-value {
 	font-size: var(--font-size-base);
-	color: var(--color-text, #111827);
+	color: var(--color-text);
 	line-height: 1.5;
 	word-break: break-word;
 }
@@ -9887,8 +9926,8 @@ h3 {
 	height: 24px;
 	padding: 0;
 	font-size: var(--font-size-sm);
-	background: var(--color-bg, #ffffff);
-	border: 1px solid var(--color-border, #d1d5db);
+	background: var(--color-bg);
+	border: 1px solid var(--color-border);
 	border-radius: var(--radius-sm, 4px);
 	cursor: pointer;
 	transition: all 0.15s ease;
@@ -9897,9 +9936,9 @@ h3 {
 
 .btn-copy-source:hover {
 	opacity: 1;
-	background: var(--color-primary, #000000);
+	background: var(--color-primary);
 	color: white;
-	border-color: var(--color-primary, #000000);
+	border-color: var(--color-primary);
 }
 
 /* Editable column */
@@ -9912,16 +9951,16 @@ h3 {
 .field-editable label {
 	font-size: var(--font-size-base);
 	font-weight: 500;
-	color: var(--color-text, #111827);
+	color: var(--color-text);
 }
 
 .field-editable .field-input {
 	width: 100%;
 	padding: var(--space-8px);
 	font-size: var(--font-size-base);
-	border: 1px solid var(--color-border, #d1d5db);
+	border: 1px solid var(--color-border);
 	border-radius: var(--radius-sm, 4px);
-	background: var(--color-bg, #ffffff);
+	background: var(--color-bg);
 	transition:
 		border-color 0.15s ease,
 		box-shadow 0.15s ease;
@@ -9929,7 +9968,7 @@ h3 {
 
 .field-editable .field-input:focus {
 	outline: none;
-	border-color: var(--color-primary, #000000);
+	border-color: var(--color-primary);
 	box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.1);
 }
 
@@ -9940,12 +9979,12 @@ h3 {
 
 @keyframes field-highlight {
 	0% {
-		background: var(--color-success-bg, #f0f9f2);
-		border-color: var(--color-success, #1b7a3d);
+		background: var(--color-success-bg);
+		border-color: var(--color-success);
 	}
 	100% {
-		background: var(--color-bg, #ffffff);
-		border-color: var(--color-border, #d1d5db);
+		background: var(--color-bg);
+		border-color: var(--color-border);
 	}
 }
 
@@ -9953,7 +9992,7 @@ h3 {
 
 .translation-progress-bar {
 	height: 6px;
-	background: var(--color-border, #e5e7eb);
+	background: var(--color-border);
 	border-radius: 3px;
 	overflow: hidden;
 	margin-top: var(--space-8px);
@@ -9961,7 +10000,7 @@ h3 {
 
 .translation-progress-fill {
 	height: 100%;
-	background: var(--color-success, #1b7a3d);
+	background: var(--color-success);
 	border-radius: 3px;
 	transition:
 		width 0.3s ease,
@@ -9969,16 +10008,16 @@ h3 {
 }
 
 .translation-progress-fill.level-danger {
-	background: var(--color-danger, #dc2626);
+	background: var(--color-danger);
 }
 
 .translation-progress-fill.level-warning {
-	background: var(--color-warning, #f59e0b);
+	background: var(--color-warning);
 }
 
 .translation-progress-bar .translation-progress-label {
 	font-size: var(--font-size-xs);
-	color: var(--color-muted, #6b7280);
+	color: var(--color-muted);
 	margin-bottom: var(--space-4px);
 }
 
@@ -10032,10 +10071,10 @@ h3 {
 	}
 
 	.field-source {
-		background: var(--color-bg-secondary, #f9fafb);
+		background: var(--color-bg-secondary);
 		padding: var(--space-8px) var(--space-8px);
 		border-radius: var(--radius-sm, 4px);
-		border-left: 3px solid var(--color-primary, #000000);
+		border-left: 3px solid var(--color-primary);
 	}
 
 	.field-editable {
@@ -10054,17 +10093,18 @@ h3 {
 /* ── In-Progress Locale Tab ─────────────────────────────── */
 
 .locale-tab.in-progress .locale-tab-indicator {
-	color: var(--color-warning, #b45309);
+	color: var(--color-warning);
 }
 
 .locale-tab.in-progress.active .locale-tab-indicator {
+	/* keep: in-progress + active indicator stays white — completes @8940 */
 	color: white !important;
 }
 
 /* ── In-Progress Translation Badge ──────────────────────── */
 
 .translation-badge.in-progress {
-	color: var(--color-warning, #b45309);
+	color: var(--color-warning);
 	background: rgba(180, 83, 9, 0.1);
 }
 
@@ -10083,17 +10123,17 @@ h3 {
 	border-radius: var(--radius-sm, 4px);
 	font-size: var(--font-size-xs);
 	background: rgba(34, 197, 94, 0.1);
-	color: var(--color-success, #16a34a);
+	color: var(--color-success);
 }
 
 .translation-coverage-badge.level-danger {
 	background: rgba(239, 68, 68, 0.1);
-	color: var(--color-danger, #dc2626);
+	color: var(--color-danger);
 }
 
 .translation-coverage-badge.level-warning {
 	background: rgba(180, 83, 9, 0.1);
-	color: var(--color-warning, #b45309);
+	color: var(--color-warning);
 }
 
 .translation-coverage-icon {
