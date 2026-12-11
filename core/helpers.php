@@ -424,27 +424,22 @@ if (!function_exists('atomicFilePutContents')) {
 
 if (!function_exists('parseBlockFields')) {
     /**
-     * Read one content file's '=== field' blocks into a field array.
+     * Read one content file into a field array — the unified grammar.
      *
-     * The grammar Entry::parseContentFile() and Content::parseContentFile()
-     * read. A writer that has to merge onto what is on disk needs those fields
-     * without touching an object's already-loaded state, so the read lives here
-     * once.
+     * The read lives in gestalt\utils\ContentReader (Decision 0050, FORMAT-01):
+     * frontmatter at byte 0, the `===` fallback during the migration stack.
+     * This seam keeps the merge-read call sites (fieldsOnDisk, the locale
+     * scans, the completion reading) unchanged — a writer that has to merge
+     * onto what is on disk needs those fields without touching an object's
+     * already-loaded state, and during the stack a file on disk may be in
+     * either shape.
      *
      * @param string $raw The file contents.
      * @return array<string,string> Field name => trimmed value, names lowercased as on disk.
      */
     function parseBlockFields(string $raw): array
     {
-        $fields = [];
-        if (preg_match_all('/^===\s+(\w+)\s*\n(.*?)(?=\n*===\s+\w+|\z)/ms', $raw, $matches, PREG_SET_ORDER)) {
-            foreach ($matches as $match) {
-                $name = strtolower($match[1]);
-                $fields[$name] = trim($match[2]);
-            }
-        }
-
-        return $fields;
+        return \gestalt\utils\ContentReader::read($raw);
     }
 }
 

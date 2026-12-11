@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace gestalt;
 
-use gestalt\utils\YamlParser;
+use gestalt\utils\ContentReader;
 
 /**
  * gestalt - content Manager
@@ -207,71 +207,18 @@ class Content
     }
 
     /**
-     * Parse content from a file, supporting both YAML frontmatter and
-     * the '=== fieldname' delimited format. YAML frontmatter (between
-     * leading --- delimiters) is parsed first; === sections override
-     * any duplicate keys.
+     * Parse a content file into the field map.
      *
-     * YAML frontmatter:
-     *   ---
-     *   title: My Title
-     *   template: default
-     *   ---
-     *   === content
-     *   Body text here
-     *
-     * === delimited format:
-     *   === title
-     *   My Title
-     *
-     *   === content
-     *   Body text here
+     * The grammar lives in gestalt\utils\ContentReader (Decision 0050,
+     * FORMAT-01): frontmatter at byte 0, the `===` fallback during the
+     * migration stack. The half-landed path this replaces tried the fence
+     * first and then re-scanned the body for `===` sections, so a pure
+     * frontmatter+body file yielded a garbage field named after the body's
+     * first line — pinned red-first by ContentFrontmatterBodyDefectTest.
      */
     protected function parseContentFile(string $raw): void
     {
-        // 1. Try to extract and parse YAML frontmatter
-        $bodyAfterFrontmatter = $raw;
-        if (preg_match('/^---\s*\n(.*?)^---\s*$/ms', $raw, $fmMatch)) {
-            $frontmatterYaml = $fmMatch[1];
-            $bodyAfterFrontmatter = ltrim(substr($raw, strlen($fmMatch[0])), "\r\n");
-
-            try {
-                $fmData = \gestalt\utils\YamlParser::parse($frontmatterYaml);
-                // parseYaml()'s return type is array — the is_array guard this
-                // used to carry was dead (the batch-2 collection.php pattern).
-                foreach ($fmData as $key => $value) {
-                    $this->fields[strtolower((string)$key)] = $value;
-                }
-            } catch (\Throwable $e) {
-                // If YAML parsing fails, fall through to === parsing with the full raw content
-                $bodyAfterFrontmatter = $raw;
-            }
-        }
-
-        // 2. Parse '=== fieldname' sections from remaining body
-        $sections = preg_split('/^===\s+/m', $bodyAfterFrontmatter);
-
-        foreach ($sections as $section) {
-            // Skip leading empty content before first marker
-            $section = ltrim($section, "\r\n");
-            if ($section === '') {
-                continue;
-            }
-
-            // First line = field name, remainder = value
-            $newlinePos = strpos($section, "\n");
-            if ($newlinePos === false) {
-                $fieldName = trim($section);
-                $fieldValue = '';
-            } else {
-                $fieldName = trim(substr($section, 0, $newlinePos));
-                $fieldValue = trim(substr($section, $newlinePos + 1));
-            }
-
-            if ($fieldName !== '') {
-                $this->fields[strtolower($fieldName)] = $fieldValue;
-            }
-        }
+        $this->fields = ContentReader::read($raw);
     }
 
     /**
@@ -328,13 +275,9 @@ class Content
             $content = @file_get_contents($defaultFile);
             if ($content !== false) {
                 // Parse into temporary fields without affecting $this->fields
-                $tmpFields = [];
-                if (preg_match_all('/^===\s+(\w+)\s*\n(.*?)(?=\n*===\s+\w+|\z)/ms', $content, $matches, PREG_SET_ORDER)) {
-                    foreach ($matches as $match) {
-                        $tmpFields[strtolower($match[1])] = trim($match[2]);
-                    }
-                }
-                $this->defaultLocaleFields = $tmpFields;
+                // — through the one grammar (Decision 0050, FORMAT-01); this
+                // site carried its own copy of the `===` regex.
+                $this->defaultLocaleFields = parseBlockFields($content);
             }
         }
     }

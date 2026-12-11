@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace gestalt;
 
+use gestalt\utils\ContentReader;
+
 /**
  * gestalt - entry
  *
@@ -217,32 +219,13 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
 
     protected function parseContentFile(string $raw): void
     {
-        // Robustly parse the custom === delimiter format, handling multi-line values correctly.
-        // Matches: === key\nvalue (until next === key or end of string)
-        if (preg_match_all('/^===\s+(\w+)\s*\n(.*?)(?=\n*===\s+\w+|\z)/ms', $raw, $matches, PREG_SET_ORDER)) {
-            foreach ($matches as $match) {
-                $fieldName = strtolower($match[1]);
-                $fieldValue = trim($match[2]);
-                $this->fields[$fieldName] = $fieldValue;
-            }
-        } else {
-            // Fallback for empty files or malformed content
-            if (trim($raw) === '') {
-                return;
-            }
-            // Last-resort legacy parsing
-            $sections = preg_split('/^===\s+/m', $raw);
-            foreach ($sections as $section) {
-                $section = ltrim($section, "\r\n");
-                if ($section === '') continue;
-                $newlinePos = strpos($section, "\n");
-                $fieldName = $newlinePos === false ? trim($section) : trim(substr($section, 0, $newlinePos));
-                $fieldValue = $newlinePos === false ? '' : trim(substr($section, $newlinePos + 1));
-                if ($fieldName !== '') {
-                    $this->fields[strtolower($fieldName)] = $fieldValue;
-                }
-            }
-        }
+        // One grammar (Decision 0050, FORMAT-01): ContentReader owns the read —
+        // frontmatter at byte 0, the `===` fallback during the migration stack.
+        // The last-resort branch this replaces (a field named after the file's
+        // first line for content carrying no blocks) is gone with the copies it
+        // shared with: non-block, non-fence content reads as no fields, which
+        // is what the unified merge-read (parseBlockFields) always did.
+        $this->fields = ContentReader::read($raw);
     }
 
     protected function parseFilename(string $filename): array
@@ -600,9 +583,9 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
 				$completionPercent = $blueprintCompletion;
 			} elseif ($exists && !$isCurrentLocale && $hasBlueprint) {
 				// Calculate actual completion for non-current locale by reading the
-				// translation file's fields directly (entry files use the "=== field"
-				// format, not YAML frontmatter — a previous version of this code read
-				// them as frontmatter and always fell through to 0%).
+				// translation file's fields directly (entry files are read through
+				// the unified grammar — a previous version of this code read them
+				// as frontmatter only and always fell through to 0%).
 				$transFileForPct = EntryFilename::withLocale($fileDate, $fileSlug, $locale);
 				$transPathForPct = $this->directory . '/' . $transFileForPct;
 				if (is_file($transPathForPct)) {

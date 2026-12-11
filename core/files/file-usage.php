@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace gestalt;
 
+use gestalt\utils\ContentReader;
+
 /**
  * FileUsage — maps uploaded files to the content that references them.
  *
@@ -72,24 +74,18 @@ class FileUsage
     /**
      * Document title for human-readable usage rows.
      *
-     * gestalt's own frontmatter is block-style ("=== title\nValue");
-     * YAML ("title: Value" between --- fences) is accepted too.
+     * The title is a field of the unified read grammar (Decision 0050,
+     * FORMAT-01): block-style and frontmatter files both answer through
+     * ContentReader, so the two inline shapes this replaces are gone.
      *
      * @param string $body Raw Markdown document.
      * @return string Title or ''.
      */
     public static function titleOf(string $body): string
     {
-        if (preg_match('/^===\s*title\s*\r?\n(.+?)\s*$/mi', $body, $t) === 1) {
-            return trim($t[1]);
-        }
-        if (preg_match('/^---\r?\n(.*?)\r?\n---/s', $body, $fm) === 1) {
-            if (preg_match('/^title:\s*["\']?(.+?)["\']?\s*$/m', $fm[1], $t) === 1) {
-                return trim($t[1]);
-            }
-        }
+        $fields = ContentReader::read($body);
 
-        return '';
+        return isset($fields['title']) ? (string) $fields['title'] : '';
     }
 
     /**
