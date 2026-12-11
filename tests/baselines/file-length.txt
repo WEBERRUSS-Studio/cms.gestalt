@@ -64,7 +64,13 @@ extensions/password/lib/gate.php 948
 # (FieldTypes::register() is called from the blueprint path), which is the only
 # growth this file allowed on this branch. blueprint.php stays a QUALITY-08 split
 # candidate - the number records reality, it does not excuse the size.
-modules/content/src/entries/blueprint.php 891
+# 2026-12-11 +30 lines: v1.3 TASK-06 — conditional `if:` is evaluated with the
+# field's declared type (a checked checkbox posts "1"; the old raw comparison
+# stripped the dependent field's value on every save). The normalize/cast
+# subsystem lives in condition-evaluator.php (491, under the ceiling), not
+# here; blueprint.php only wires the two call sites. Still a QUALITY-08 split
+# candidate.
+modules/content/src/entries/blueprint.php 921
 # 2026-12-09, ARCH-02: this file was LEGAL (571) until the move landed — taking the
 # content-directory scan out of core/pages had to put it somewhere, and page.php is
 # where the page layer already reads the tree. The ratchet named it immediately:
@@ -104,7 +110,10 @@ panel/js/api.js 768
 # moved to blockEditor.js (the row's DoD: app.js below 10 000). The state map
 # and core helpers are shared with the zones that stayed — the module exports
 # them, app.js aliases them at init.
-panel/js/app.js 9793
+# 2026-12-11 +11 lines: v1.3 TASK-06 — FieldConditions.enhance wiring at the
+# page editor and the blueprint-preview modal (the entry-form sites live in
+# routes/collections.js).
+panel/js/app.js 9804
 # 2026-12-09: QUALITY-05 wave 3 + block sub-split — the block editor core
 # (state, model, rendering, the block actions). Over the ceiling by design —
 # the sub-split moved the picker (169), the popovers (284) and the drag &

@@ -113,7 +113,9 @@ panel/js/app.js::openPageRevisionHistory 59
 panel/js/app.js::openPresetModal 61
 panel/js/app.js::openRevisionHistory 56
 panel/js/app.js::pbSaveBlueprint 36
-panel/js/app.js::previewBlueprintForm 58
+# 2026-12-11 +5 lines: v1.3 TASK-06 — FieldConditions.enhance wiring in the
+# blueprint preview modal.
+panel/js/app.js::previewBlueprintForm 63
 panel/js/app.js::refreshStructureChrome 43
 panel/js/app.js::removeField 41
 panel/js/app.js::renderBlueprintEditor 55
@@ -128,7 +130,8 @@ panel/js/app.js::renderGlobalsFields 42
 panel/js/app.js::renderLanguagesSettingsTab 99
 panel/js/app.js::renderLightboxContent 42
 panel/js/app.js::renderLocaleDropdown 61
-panel/js/app.js::renderPageEditor 250
+# 2026-12-11 +6 lines: v1.3 TASK-06 — FieldConditions.enhance wiring in the page editor.
+panel/js/app.js::renderPageEditor 256
 panel/js/app.js::renderPageLocaleTabs 44
 panel/js/app.js::renderPageTranslationOverview 99
 panel/js/app.js::renderSearchResults 32
@@ -195,7 +198,9 @@ panel/js/i18n.js::applyDataI18n 40
 panel/js/icons.js::icon 35
 panel/js/router.js::handleRoute 50
 panel/js/routes/admin.js::register 168
-panel/js/routes/collections.js::register 539
+# 2026-12-11 +10 lines: v1.3 TASK-06 — FieldConditions.enhance at the entry
+# form's two render sites.
+panel/js/routes/collections.js::register 549
 panel/js/routes/collections.js::renderEntriesTable 42
 panel/js/routes/collections.js::renderTranslationsBadges 37
 panel/js/routes/dashboard.js::register 32
