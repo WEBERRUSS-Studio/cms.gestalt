@@ -37,20 +37,13 @@ Auth::requirePermission('admin');
 $userId = session_id();
 $rateKey = 'extension_delete_' . $userId;
 if (!RateLimiter::attempt($rateKey, EXTENSION_DELETE_MAX_ATTEMPTS, EXTENSION_DELETE_WINDOW)) {
-    http_response_code(429);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Too many requests. Please wait before deleting extensions again.',
-    ]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Too many requests. Please wait before deleting extensions again.'], 429);
 }
 
 $request = Request::create();
 // Accept POST requests (frontend sends POST)
 if ($request->method() !== 'POST') {
-    http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 Csrf::require();
@@ -60,9 +53,7 @@ try {
     $slug = $request->post('slug', '');
 
     if (empty($slug)) {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'message' => 'Extension slug is required.']);
-        exit;
+        jsonApiResponse(['success' => false, 'message' => 'Extension slug is required.'], 400);
     }
 
     // The manager owns the lifecycle now: 400 slug shape, 404 unknown slug,
@@ -71,13 +62,12 @@ try {
     $manager = ExtensionManager::instance();
     $result = $manager->delete($slug);
 
-    http_response_code($result['status']);
-    echo json_encode(['success' => $result['success'], 'message' => $result['message']]);
+    // Passthrough family: the manager's status/message pair rides out verbatim.
+    jsonApiResponse(['success' => $result['success'], 'message' => $result['message']], $result['status']);
 } catch (\Exception $e) {
-    http_response_code(500);
-    echo json_encode([
+    jsonApiResponse([
         'success' => false,
         'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
         'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
-    ]);
+    ], 500);
 }

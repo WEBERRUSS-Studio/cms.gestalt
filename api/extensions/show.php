@@ -27,12 +27,7 @@ Auth::requirePermission('admin');
 $userId = session_id();
 $rateKey = 'extension_show_' . $userId;
 if (!RateLimiter::attempt($rateKey, EXTENSION_SHOW_MAX_ATTEMPTS, EXTENSION_SHOW_WINDOW)) {
-    http_response_code(429);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Too many requests. Please wait before checking extension details again.',
-    ]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Too many requests. Please wait before checking extension details again.'], 429);
 }
 
 try {
@@ -42,36 +37,21 @@ try {
     $segments = array_filter(explode('/', ltrim($path, '/')));
     // Expected: api/extensions/{slug}
     if (count($segments) < 3) {
-        http_response_code(400);
-        echo json_encode([
-            'success' => false,
-            'message' => 'Extension slug is required.',
-        ]);
-        exit;
+        jsonApiResponse(['success' => false, 'message' => 'Extension slug is required.'], 400);
     }
 
     $slug = $segments[2];
 
     // Validate slug - must be valid kebab-case (lowercase, numbers, and hyphens)
     if (!preg_match('/^[a-z0-9]+(-[a-z0-9]+)*$/', $slug)) {
-        http_response_code(400);
-        echo json_encode([
-            'success' => false,
-            'message' => 'Invalid extension slug. Must be kebab-case.',
-        ]);
-        exit;
+        jsonApiResponse(['success' => false, 'message' => 'Invalid extension slug. Must be kebab-case.'], 400);
     }
 
     $manager = ExtensionManager::instance();
     $extension = $manager->get($slug);
 
     if (!$extension) {
-        http_response_code(404);
-        echo json_encode([
-            'success' => false,
-            'message' => 'Extension not found.',
-        ]);
-        exit;
+        jsonApiResponse(['success' => false, 'message' => 'Extension not found.'], 404);
     }
 
     // Calculate dependency and conflict status against currently active extensions
@@ -84,15 +64,11 @@ try {
     $data['unmet_dependencies'] = $unmetDependencies;
     $data['conflicts_found'] = $conflictsFound;
 
-    echo json_encode([
-        'success' => true,
-        'data' => $data,
-    ]);
+    jsonApiSuccess($data);
 } catch (\Exception $e) {
-    http_response_code(500);
-    echo json_encode([
+    jsonApiResponse([
         'success' => false,
         'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
         'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
-    ]);
+    ], 500);
 }

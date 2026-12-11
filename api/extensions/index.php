@@ -26,12 +26,7 @@ Auth::requirePermission('admin');
 $userId = session_id();
 $rateKey = 'extension_index_' . $userId;
 if (!RateLimiter::attempt($rateKey, EXTENSION_INDEX_MAX_ATTEMPTS, EXTENSION_INDEX_WINDOW)) {
-    http_response_code(429);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Too many requests. Please wait before checking the extension list again.',
-    ]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Too many requests. Please wait before checking the extension list again.'], 429);
 }
 
 $manager = ExtensionManager::instance();
@@ -55,11 +50,8 @@ foreach ($extensions as $extension) {
     $data[] = $extensionData;
 }
 
-echo json_encode([
-    'success' => true,
-    'data' => [
-        'extensions' => $data,
-        'count' => count($data),
-        'cms_version' => defined('GESTALT_VERSION') ? GESTALT_VERSION : 'unknown',
-    ]
+jsonApiSuccess([
+    'extensions' => $data,
+    'count' => count($data),
+    'cms_version' => defined('GESTALT_VERSION') ? GESTALT_VERSION : 'unknown',
 ]);

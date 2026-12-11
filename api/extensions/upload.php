@@ -6,7 +6,6 @@ use gestalt\Csrf;
 use gestalt\extensions\ExtensionInstaller;
 use gestalt\RateLimiter;
 use gestalt\Request;
-use gestalt\Response;
 
 /**
  * gestalt - API Extension Upload (ZIP)
@@ -40,12 +39,7 @@ Auth::requirePermission('admin');
 
 $request = Request::create();
 if ($request->method() !== 'POST') {
-    http_response_code(405);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Method not allowed. Use POST with a multipart form.',
-    ]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed. Use POST with a multipart form.'], 405);
 }
 
 // Csrf::require() answers 419 by itself and hands the next token back; the panel
@@ -57,17 +51,11 @@ Csrf::require();
 // — and before any file work, because the reject must not cost the disk or CPU.
 $rateKey = 'extension_upload_' . session_id();
 if (!RateLimiter::attempt($rateKey, EXTENSION_UPLOAD_MAX_ATTEMPTS, EXTENSION_UPLOAD_WINDOW)) {
-    http_response_code(429);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Too many requests. Please wait before uploading extensions again.',
-    ]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Too many requests. Please wait before uploading extensions again.'], 429);
 }
 
 if (!isset($_FILES['extension']) || !is_array($_FILES['extension'])) {
-    Response::json(['success' => false, 'message' => 'No extension file uploaded.'])->send();
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'No extension file uploaded.']);
 }
 
 $file = $_FILES['extension'];
@@ -75,24 +63,18 @@ $file = $_FILES['extension'];
 // A failed upload can carry a partial tmp_name; the error code says what happened
 // (2 = over upload_max_filesize, 1 = over post_max_size for the whole request).
 if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-    Response::json([
-        'success' => false,
-        'message' => 'File upload error: ' . $file['error'],
-    ])->send();
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'File upload error: ' . $file['error']]);
 }
 
 if (empty($file['name']) || pathinfo((string) $file['name'], PATHINFO_EXTENSION) !== 'zip') {
-    Response::json(['success' => false, 'message' => 'Only ZIP files are allowed.'])->send();
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Only ZIP files are allowed.']);
 }
 
 // The documented guard for a path that came from a browser: installFromZip()
 // opens this file, so it must be a file PHP received in this request and nothing
 // the caller pointed at on disk.
 if (!is_uploaded_file((string) ($file['tmp_name'] ?? ''))) {
-    Response::json(['success' => false, 'message' => 'The uploaded file could not be verified.'])->send();
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'The uploaded file could not be verified.']);
 }
 
 $installer = new ExtensionInstaller();
@@ -104,4 +86,4 @@ $result = $installer->installFromZip((string) $file['tmp_name']);
 // specific reason with a generic transport error. installFromZip()'s contract
 // answers the shape below — the non-array fallback this used to carry was dead
 // (ARCH-13 batch 5).
-Response::json($result)->send();
+jsonApiResponse($result);

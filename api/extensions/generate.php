@@ -39,12 +39,7 @@ Auth::requirePermission('admin');
 
 $request = Request::create();
 if ($request->method() !== 'POST') {
-    http_response_code(405);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Method not allowed. Use POST with a JSON body.',
-    ]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed. Use POST with a JSON body.'], 405);
 }
 
 // Csrf::require() answers 419 by itself and hands the next token back.
@@ -52,12 +47,7 @@ Csrf::require();
 
 $rateKey = 'extension_generate_' . session_id();
 if (!RateLimiter::attempt($rateKey, EXTENSION_GENERATE_MAX_ATTEMPTS, EXTENSION_GENERATE_WINDOW)) {
-    http_response_code(429);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Too many requests. Please wait before generating extensions again.',
-    ]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Too many requests. Please wait before generating extensions again.'], 429);
 }
 
 // The panel sends JSON; a form-encoded POST is answered the same way
@@ -72,9 +62,7 @@ $title = Sanitizer::string((string) ($body['title'] ?? ''), 120);
 $description = Sanitizer::string((string) ($body['description'] ?? ''), 300);
 
 if ($name === '') {
-    http_response_code(400);
-    echo json_encode(['success' => false, 'message' => 'Extension name is required.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Extension name is required.'], 400);
 }
 
 try {
@@ -82,17 +70,15 @@ try {
 } catch (InvalidArgumentException $error) {
     // The sketch answered every Throwable as 500; a refused name is the
     // caller's mistake and answers as input validation, like the CLI door.
-    http_response_code(400);
-    echo json_encode(['success' => false, 'message' => $error->getMessage()]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => $error->getMessage()], 400);
 } catch (RuntimeException $error) {
     $exists = str_contains($error->getMessage(), 'already exists');
-    http_response_code($exists ? 409 : 500);
-    echo json_encode(['success' => false, 'message' => $error->getMessage()]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => $error->getMessage()], $exists ? 409 : 500);
 }
 
-echo json_encode([
+// success + data + message — the message key makes this a raw envelope
+// (jsonApiSuccess emits the bare success+data pair).
+jsonApiResponse([
     'success' => true,
     'data' => [
         'slug' => $name,

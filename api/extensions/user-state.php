@@ -29,12 +29,7 @@ Auth::requirePermission('admin');
 $userId = session_id();
 $rateKey = 'extension_user_state_' . $userId;
 if (!RateLimiter::attempt($rateKey, EXTENSION_USER_STATE_MAX_ATTEMPTS, EXTENSION_USER_STATE_WINDOW)) {
-    http_response_code(429);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Too many requests. Please wait before modifying extension user state again.',
-    ]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Too many requests. Please wait before modifying extension user state again.'], 429);
 }
 
 $request = Request::create();
@@ -48,34 +43,19 @@ try {
         $targetUserId = $request->get('user_id', null);
 
         if (!is_string($slug) || trim($slug) === '') {
-            http_response_code(400);
-            echo json_encode([
-                'success' => false,
-                'message' => 'Extension slug is required.',
-            ]);
-            exit;
+            jsonApiResponse(['success' => false, 'message' => 'Extension slug is required.'], 400);
         }
 
         $slug = trim($slug);
 
         if (!preg_match('/^[a-zA-Z0-9_-]+$/', $slug)) {
-            http_response_code(400);
-            echo json_encode([
-                'success' => false,
-                'message' => 'Invalid extension slug.',
-            ]);
-            exit;
+            jsonApiResponse(['success' => false, 'message' => 'Invalid extension slug.'], 400);
         }
 
         $extension = $manager->get($slug);
 
         if (!$extension) {
-            http_response_code(404);
-            echo json_encode([
-                'success' => false,
-                'message' => 'Extension not found.',
-            ]);
-            exit;
+            jsonApiResponse(['success' => false, 'message' => 'Extension not found.'], 404);
         }
 
         // Parse user_id if provided
@@ -90,17 +70,13 @@ try {
         // Get full user state data
         $userState = $manager->getExtensionUserState($slug);
 
-        echo json_encode([
-            'success' => true,
-            'data' => [
-                'slug' => $slug,
-                'multi_user' => $extension->isMultiUser(),
-                'allowed_roles' => $extension->getAllowedRoles(),
-                'active_for_user' => $isActiveForUser,
-                'user_state' => $userState,
-            ],
+        jsonApiSuccess([
+            'slug' => $slug,
+            'multi_user' => $extension->isMultiUser(),
+            'allowed_roles' => $extension->getAllowedRoles(),
+            'active_for_user' => $isActiveForUser,
+            'user_state' => $userState,
         ]);
-        exit;
     }
 
     // --- POST: Set user state for a extension ---
@@ -113,45 +89,25 @@ try {
 
         // Validate slug
         if (!is_string($slug) || trim($slug) === '') {
-            http_response_code(400);
-            echo json_encode([
-                'success' => false,
-                'message' => 'Extension slug is required.',
-            ]);
-            exit;
+            jsonApiResponse(['success' => false, 'message' => 'Extension slug is required.'], 400);
         }
 
         $slug = trim($slug);
 
         if (!preg_match('/^[a-zA-Z0-9_-]+$/', $slug)) {
-            http_response_code(400);
-            echo json_encode([
-                'success' => false,
-                'message' => 'Invalid extension slug.',
-            ]);
-            exit;
+            jsonApiResponse(['success' => false, 'message' => 'Invalid extension slug.'], 400);
         }
 
         // Validate user_id
         if ($targetUserId === null || !is_numeric($targetUserId)) {
-            http_response_code(400);
-            echo json_encode([
-                'success' => false,
-                'message' => 'User ID is required and must be a number.',
-            ]);
-            exit;
+            jsonApiResponse(['success' => false, 'message' => 'User ID is required and must be a number.'], 400);
         }
 
         $parsedUserId = (int) $targetUserId;
 
         // Validate active parameter
         if ($active === null) {
-            http_response_code(400);
-            echo json_encode([
-                'success' => false,
-                'message' => 'Active parameter is required.',
-            ]);
-            exit;
+            jsonApiResponse(['success' => false, 'message' => 'Active parameter is required.'], 400);
         }
 
         $isActive = filter_var($active, FILTER_VALIDATE_BOOLEAN);
@@ -159,9 +115,10 @@ try {
         // Set user state
         $result = $manager->setExtensionUserState($slug, $parsedUserId, $isActive);
 
+        // The success envelope carries message + data — a raw shape (the
+        // helpers emit either the bare success+data pair or the error trio).
         if ($result['success']) {
-            http_response_code(200);
-            echo json_encode([
+            jsonApiResponse([
                 'success' => true,
                 'message' => $result['message'],
                 'data' => [
@@ -169,28 +126,18 @@ try {
                     'user_id' => $parsedUserId,
                     'active' => $isActive,
                 ],
-            ]);
+            ], 200);
         } else {
-            http_response_code(400);
-            echo json_encode([
-                'success' => false,
-                'message' => $result['message'],
-            ]);
+            jsonApiResponse(['success' => false, 'message' => $result['message']], 400);
         }
-        exit;
     }
 
     // Method not allowed
-    http_response_code(405);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Method not allowed. Use GET or POST.',
-    ]);
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed. Use GET or POST.'], 405);
 } catch (\Exception $e) {
-    http_response_code(500);
-    echo json_encode([
+    jsonApiResponse([
         'success' => false,
         'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
         'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
-    ]);
+    ], 500);
 }
