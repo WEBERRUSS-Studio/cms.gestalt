@@ -16,6 +16,6 @@
   literal — with the reason stated in the audit.
 - **Dark/light** through CSS variables; the toggle lives in `panel/js/theme.js`.
 - New panel UI components as their own section in `admin.css` (keep the prefix/convention of the surrounding blocks), logic in `panel/js/components/`.
-- UI decisions (layout, tonality) are documented in `.agents/plans/` and `.agents/features/` — look there before re-implementing (those areas are workshop records, not shipped here).
+- UI decisions (layout, tonality) are working records about internal operations — they are not part of this tree; the shipped `panel/css/admin.css` is the reference.
 
 **Formerly:** `.pi/rules/40-css-and-ui.md`

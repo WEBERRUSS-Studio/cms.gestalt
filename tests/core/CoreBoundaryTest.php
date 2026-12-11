@@ -85,10 +85,8 @@ final class CoreBoundaryTest extends TestCase
      * "shrink as the bundle move names them in the allow-list"). The list must
      * SHRINK: a fixed violation that stays listed fails the stale test.
      *
-     * Re-pointed 2026-12-06: the decoupling is its own board row, PILLAR-08 —
-     * every entry carried `removedBy: PILLAR-08`, and the row file is what
-     * testAllowListEntriesNameTheirRemovingTask's expiry glob resolved
-     * (.agents/tasks/pillars/PILLAR-08-wiring-decoupling.md).
+     * Re-pointed 2026-12-06: the decoupling was tracked as its own work item,
+     * and every entry carried `removedBy` naming the task that would remove it.
      *
      * Emptied 2026-12-06 by PILLAR-08: Group A removed the dead events
      * wiring (PR #50), Group B the four router references and Group C the
@@ -98,7 +96,7 @@ final class CoreBoundaryTest extends TestCase
      * testTheAllowListDiffBitesInBothDirections (synthetic data), which is
      * exactly why an empty list here is safe.
      *
-     * Shape: '<violation key>' => ['removedBy' => '<board row id>', 'why' => string].
+     * Shape: '<violation key>' => ['removedBy' => '<removing task>', 'why' => string].
      * A violation key is exactly what the rule tests print (e.g.
      * 'core/x.php -> gestalt\Y (module:content)'), stable across line shifts —
      * file and referenced name, never a line number.
@@ -1087,14 +1085,10 @@ final class CoreBoundaryTest extends TestCase
             $this->assertArrayHasKey('removedBy', $entry, "KNOWN_VIOLATIONS['{$key}'] must name the removing task");
             $this->assertArrayHasKey('why', $entry, "KNOWN_VIOLATIONS['{$key}'] must say why the violation exists");
             $this->assertNotSame('', $entry['why'], "KNOWN_VIOLATIONS['{$key}'] carries an empty reason");
-
-            $taskFiles = glob(self::repoRoot() . '/.agents/tasks/*/' . $entry['removedBy'] . '*.md') ?: [];
-            $this->assertNotSame(
-                [],
-                $taskFiles,
-                "KNOWN_VIOLATIONS['{$key}'] names removing task '{$entry['removedBy']}', but no board row\n"
-                    . '.agents/tasks/*/' . $entry['removedBy'] . "*.md exists — the expiry is a fiction"
-            );
+            // `removedBy` names the task that will remove the violation. Task
+            // boards are no longer part of this tree, so the name is no longer
+            // resolved against a board row; requiring the field keeps every entry
+            // honest about what removes its debt.
         }
     }
 

@@ -89,16 +89,6 @@ final class PortabilityTest extends TestCase
             'value' => 'LAN range of the dev infrastructure',
             'reason' => 'fixture range of the update-channel download test',
         ],
-        [
-            'file' => '.agents/tasks/quality/QUALITY-50-single-public-history.md',
-            'value' => 'container home path',
-            'reason' => 'measurement record: the scrub inventory names the values in order to record what was scrubbed (negative list: measurement records stay)',
-        ],
-        [
-            'file' => '.agents/tasks/quality/QUALITY-50-single-public-history.md',
-            'value' => 'worktree-root marker',
-            'reason' => 'measurement record: the scrub inventory names the values in order to record what was scrubbed (negative list: measurement records stay)',
-        ],
     ];
 
     /** Skip files that are not text; an internal path never hides in a PNG. */

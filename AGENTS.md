@@ -162,7 +162,7 @@ The top-level entries, by group:
 | --- | --- | --- |
 | Runtime — the served app | `index.php`, `router.php`, `router-entry.php`, `.htaccess`, `nginx.conf`, `style.css`, `core/`, `api/`, `panel/`, `assets/`, `extensions/`, `modules/`, `content/`, `site/`, `uploads/` | URL → file mapping; the docroot is the repo root |
 | Public product docs | `README.md`, `project.md`, `changelog.md`, `CONTRIBUTING.md`, `SECURITY.md`, `LICENSE`, `THIRD-PARTY-NOTICES.md`, `docs/` | the public product and contributor documentation |
-| Agent + project guidance | `AGENTS.md`, `roadmap.md`, `.agents/` (rules, skills, decisions, task boards) | the agent instructions and the public knowledge foundation |
+| Agent + project guidance | `AGENTS.md`, `roadmap.md`, `.agents/` (rules, skills, decisions) | the agent instructions and the public knowledge foundation |
 | Public check surface | `tests/`, `ci/` | the means to check the software ship with it |
 | Operator tooling | `bin/` | backup, release signing, deployment checks, security audit |
 | Tooling (root-pinned by convention) | `composer.json`, `composer.lock`, `package.json`, `package-lock.json`, `jest.config.js`, `phpunit.xml.dist`, `.env.example`, `.gitignore` | the tools read these exact paths from the root |
@@ -243,7 +243,7 @@ the six-surface table under "The surfaces an agent works in (ARCH-06)".
 ├── uploads/                # User-uploaded files
 ├── .cache/                 # Runtime cache (invalidate via POST /api/cache.php)
 ├── .logs/                  # Log files
-├── .agents/                   # Agent & project knowledge: memory, decisions, rules, notes, docs, features, tasks (committed to git)
+├── .agents/                   # Public knowledge foundation: decisions, rules, skills (committed to git)
 ├── changelog.md            # Project changelog (project root)
 ├── composer.json           # Dependencies + autoload config
 └── phpunit.xml.dist        # PHPUnit configuration
@@ -524,10 +524,9 @@ Three pillars — `core/` (mechanics), `modules/` (domains), `extensions/` (hook
 ### The surfaces an agent works in (ARCH-06)
 
 The agent rule above decides where a **new feature** lives. It is not a statement
-that the rest of the tree is closed — the boards themselves are worked in `panel/`,
-`api/` and `site/` (PANELUI, QUALITY, PILLAR rows all are). To answer "may an
-agent change this file?" without reading the code, the six surfaces and their
-routes, stated once:
+that the rest of the tree is closed — much of the work lands in `panel/`, `api/`
+and `site/`. To answer "may an agent change this file?" without reading the code,
+the six surfaces and their routes, stated once:
 
 | Surface | What it is | Route for agent work |
 | --- | --- | --- |
@@ -538,11 +537,10 @@ routes, stated once:
 | `panel/` | the admin SPA (vanilla JS, no build step) | **Task work.** Functions split behind the injected-`ctx` seam; state belongs in `store.js` (QUALITY-18). **New or changed design decisions need the designer**; Jest + the Playwright suite are the net. |
 | `site/` | templates, components, snippets (frontend) | **Task work** under the `gestalt-template` skill: content through fields/blueprints, design values from the Penpot board (`penpot-to-gestalt`), never invented values. |
 
-The board is what proves the reading: route waves in `panel/js/routes/`, endpoint
-waves in `api/` (PILLAR-07), the content bundle's move through `core/`
-(PILLAR-04) — all were normal, gated task work, each as its own PR with its own
-CI gate. What stays closed is the silent version: any of these touched **inside**
-an unrelated feature commit.
+The reading is proved by the history: route waves in `panel/js/routes/`, endpoint
+waves in `api/`, the content bundle's move through `core/` — all were normal,
+gated task work, each as its own PR with its own CI gate. What stays closed is the
+silent version: any of these touched **inside** an unrelated feature commit.
 
 ---
 
@@ -611,8 +609,9 @@ an unrelated feature commit.
 
 - **Every commit is public.** The tracked history of this repository *is* the
   published history. Incident prose with real topology, credentials or customer
-  data belongs outside this tree, never in a commit here;
-  public-facing audits and notes are scrubbed at writing time, not afterwards.
+  data belongs outside this tree, never in a commit here — working records about
+  internal operations are not part of this tree. Public-facing audits and notes
+  are scrubbed at writing time, not afterwards.
   Two guards keep it true: `bin/secret-scan.sh` (CI job "Secret scan") refuses
   credential shapes in the tree, the reachable history and the commit messages;
   `tests/core/PortabilityTest.php` trips on new internal values in tracked files.
@@ -623,9 +622,6 @@ an unrelated feature commit.
   - `main-development` — **deprecated** (retired 2026-09-09, see `.agents/decisions/0004`) — do not use
 - **Remote**: use the remote configured in `git remote` and the credentials in `.env` (`GIT_REMOTE_TOKEN`); do not hard-code a host in docs. Push with the git credential helper or that token. If the remote answers a redirect (e.g. after an owner rename), use the final owner or `curl -L` on every call.
 - **Feature-PR workflow (mandatory)**: every task is developed on its own feature branch and merged into `main` via pull request:
-
-  Steps 1–2 are what the worktree pilot does for you (§ Task worktrees below) — a
-  task never starts by branching inside this checkout.
 
   ```bash
   # 1. Start from an up-to-date main
@@ -650,56 +646,6 @@ an unrelated feature commit.
   - **Every PR traces back to an issue** (Decision [0049](.agents/decisions/0049-every-pull-request-traces-back-to-a-forge-issue.md)): the issue is opened before the PR, in English, and carries the problem, scope and acceptance criteria; the board row stays the internal record, the issue is the public record.
   - Stage specific files by name — avoid `git add -A` to prevent accidentally staging `.env` or unrelated files.
   - After the PR is merged: `git checkout main && git pull`, then delete the merged feature branch locally and on the remote.
-
-### Task worktrees (wt-pilot)
-
-One task = one git worktree. No tracked file — board rows and decision records
-included — is ever edited in this checkout, and one session holds one mutation
-workspace. The block below is the machine-readable part, read by the `wt-pilot`
-pi-extension (herdr); the table is the part the tool cannot state.
-
-<!-- wt-pilot
-{
-  "worktreeRoot": "<WORKTREE_ROOT>",
-  "tasks": ".agents/tasks",
-  "runner": "session"
-}
--->
-
-| #   | Step        | How                                                                                             | Boundary                                                                                                              |
-| --- | ----------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| 1   | Start       | `/wt <board-id> [type]` (ids below) or `/wt <type>/<topic>` / `worktree_pilot {branch}` (types `feat\|fix\|refactor\|chore\|docs`) | worktree at `<worktreeRoot>/cms.gestalt/<branch-slug>`, branched from an up-to-date `main`; **never** a branch cut in this checkout |
-| 2   | Boot        | `ln -s <main-checkout>/vendor . && ln -s <main-checkout>/node_modules .`                          | both are gitignored, so a fresh worktree has neither and **no test command runs** (measured 2026-10-21)                  |
-| 3   | Verify      | the verification ladder (PHPUnit, Jest, HTTP smoke + console-error check), on the **worktree's** route    | never `$DEV_URL` — that serves the main checkout, a different tree                                                      |
-| 4   | Issue + Push + PR | Open the issue first (Decision [0049](.agents/decisions/0049-every-pull-request-traces-back-to-a-forge-issue.md)), then § Feature-PR workflow above       | CI green on the PR head (`PHPUnit`, `PHPUnit Coverage`, `Jest`, `E2E (panel, Playwright)`)                                                         |
-| 5   | Merge       | the maintainer (decision 0004)                                                                    | an agent opens the PR and stops there — it does not merge its own work                                                  |
-| 6   | Clean       | `herdr worktree remove --workspace <id>` then `herdr workspace close <id>`                         | only after the merge is confirmed and the task session handed back; the herdr tab closes last                           |
-
-- **`runner: "session"`** — the task runs as its own Pi session in the worktree pane
-  and hands its report back to the session that started it. Same as `re.gestalt` and
-  `weberruss.studio`; flip this one key for the `subagent` runner.
-- **A worktree is a clean install, not a copy of the dev host.** Everything gitignored
-  is missing, and that changes behaviour: `site/config.php` (panel users, locales),
-  `extensions/*/runtime/config.json` (this is what **arms the `password` gate** — its
-  absence is why a worktree route serves the site while `$DEV_URL/index.php` answers
-  **401** “This site is protected”, measured 2026-10-21), the host-only half of
-  `content/` (only the 10 tracked default files are there), `uploads/`, `.cache/`.
-  Panel/API verification that needs the host's users or content symlinks those paths
-  in from the main checkout — read-mostly: a write then lands in the host's copy, so
-  anything that writes stays in `tests/tmp/` (decision 0014).
-- **`/wt <task-id>` resolves this board — and one id must be qualified.** `wt-pilot`
-  reads a **directory** board since 2026-11-26 (an index `README.md` at the top level and
-  in each subdirectory), so `tasks` points at `.agents/tasks`. Measured against this board
-  that day: 3 index files, **53** rows, **30** distinct ids — and **23** of them sit on
-  more than one index (`TASK-01` is v1.2's *and* v1.3's), so only **7** resolve bare. For those the tool
-  **refuses** instead of picking a milestone by directory order, and the id has to be
-  written qualified: `/wt v1.3/TASK-05`. A bare `/wt TASK-16` works only where it is
-  unique. `v1.features/README.md` numbers its rows `01`, `02`, …; bare numbers are not
-  read as task ids — that is deliberate, a date or a version in prose must not look like a
-  task — so that board is started by branch name unless its rows get lettered ids.
-  The other recorded gap, the extension's hard-coded runtime-config list naming the
-  *site* repository's paths, is **still open**; step 2 above is the workaround it
-  leaves behind.
 
 ---
 
