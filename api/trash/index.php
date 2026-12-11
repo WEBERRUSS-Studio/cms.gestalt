@@ -3,7 +3,6 @@
 declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Collection;
-use gestalt\JsonResponse;
 use gestalt\Request;
 use gestalt\Sanitizer;
 
@@ -22,8 +21,7 @@ Auth::requirePermission('entry.view');
 
 $request = Request::create();
 if ($request->method() !== 'GET') {
-    JsonResponse::methodNotAllowed();
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 $collectionName = Sanitizer::slug($request->get('collection', ''));
@@ -35,12 +33,7 @@ if ($collectionName !== '') {
 
     $collection = Collection::findByName($collectionName);
     if (!$collection) {
-        http_response_code(404);
-        echo json_encode([
-            'success' => false,
-            'message' => 'collection not found.',
-        ]);
-        exit;
+        jsonApiResponse(['success' => false, 'message' => 'collection not found.'], 404);
     }
 
     $trashed = $collection->trashed()->toArray();
@@ -62,16 +55,13 @@ foreach ($paginated as $entry) {
     $items[] = $entry->toArray();
 }
 
-echo json_encode([
-    'success' => true,
-    'data' => [
-        'entries' => $items,
-        'pagination' => [
-            'current_page' => $page,
-            'per_page' => $limit,
-            'total' => $total,
-            'total_pages' => (int) ceil($total / $limit),
-            'has_more' => ($page * $limit) < $total,
-        ],
+jsonApiSuccess([
+    'entries' => $items,
+    'pagination' => [
+        'current_page' => $page,
+        'per_page' => $limit,
+        'total' => $total,
+        'total_pages' => (int) ceil($total / $limit),
+        'has_more' => ($page * $limit) < $total,
     ],
 ]);

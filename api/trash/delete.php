@@ -4,7 +4,6 @@ declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Collection;
 use gestalt\Csrf;
-use gestalt\JsonResponse;
 use gestalt\RateLimiter;
 use gestalt\Request;
 use gestalt\Sanitizer;
@@ -24,8 +23,7 @@ Auth::requirePermission('entry.delete');
 
 $request = Request::create();
 if ($request->method() !== 'POST') {
-    JsonResponse::methodNotAllowed();
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 Csrf::require();
@@ -34,42 +32,23 @@ $collectionName = Sanitizer::slug($request->post('collection', ''));
 $slug = Sanitizer::slug($request->post('slug', $request->post('_slug', '')));
 
 if ($collectionName === '') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'collection name is required.',
-        'errors' => ['collection' => 'A collection name is required.'],
-    ]);
-    exit;
+    jsonApiError('collection name is required.', 400, ['collection' => 'A collection name is required.']);
 }
 
 if ($slug === '') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'entry slug is required.',
-        'errors' => ['slug' => 'An entry slug is required.'],
-    ]);
-    exit;
+    jsonApiError('entry slug is required.', 400, ['slug' => 'An entry slug is required.']);
 }
 
 // Rate limit: 30 permanent deletes per 60 seconds
 if (!RateLimiter::attempt('trash-delete', 30, 60)) {
-    http_response_code(429);
-    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Too many requests.'], 429);
 }
 
 Auth::requireResourcePermission('collection', $collectionName);
 
 $collection = Collection::findByName($collectionName);
 if (!$collection) {
-    http_response_code(404);
-    echo json_encode([
-        'success' => false,
-        'message' => 'collection not found.',
-    ]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'collection not found.'], 404);
 }
 
 // Find the trashed entry by slug. The scan-and-match this used to carry
@@ -79,12 +58,7 @@ if (!$collection) {
 $found = $collection->findTrashed($slug);
 
 if ($found === null) {
-    http_response_code(404);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Trashed entry not found.',
-    ]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Trashed entry not found.'], 404);
 }
 
 // Permanently delete the entry
@@ -94,7 +68,7 @@ if ($result) {
     // Clear cache for this collection
     Collection::clearCache($collectionName);
 
-    echo json_encode([
+    jsonApiResponse([
         'success' => true,
         'message' => 'entry permanently deleted.',
         'data' => [
@@ -103,9 +77,5 @@ if ($result) {
         ],
     ]);
 } else {
-    http_response_code(500);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Failed to permanently delete entry.',
-    ]);
+    jsonApiResponse(['success' => false, 'message' => 'Failed to permanently delete entry.'], 500);
 }
