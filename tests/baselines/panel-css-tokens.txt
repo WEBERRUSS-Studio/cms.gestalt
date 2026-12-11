@@ -1,0 +1,32 @@
+# panel/css token ratchet — QUALITY-44 (admin.css token debt)
+#
+# The two counts the gate in tests/panelCssTokenRatchet.test.js acts on:
+#
+#   hex        rule hex literals in panel/css/*.css — hexes in code, excluding
+#              the values of custom-property definitions inside the three
+#              token scope blocks (:root, :root[data-theme="light"],
+#              :root[data-theme="dark"]); hexes inside comments do not count.
+#   important  !important declarations in code (comments excluded).
+#
+# Measured 2026-12-11 on the pre-migration tree (main @ 34daddf7):
+# 306 raw hex occurrences = 175 definition positions + 121 rule hexes + 10
+# comment hexes; 77 raw !important occurrences = 75 declarations + 2 comment
+# mentions. The row's opening numbers (306/76) were raw greps; these are the
+# gate's debt numbers.
+#
+# The baseline only moves down: a lower measured count is debt paid — update
+# the number and say what paid it in the commit; a higher one is new debt.
+# A stale line in either direction fails the test naming this file.
+#
+# 2026-12-11 migration (QUALITY-44 agent half): hex 121 → 32 — the 89 removed
+# were unreachable var() fallbacks (var(--token, #hex) where the token is
+# defined at :root, so the fallback can never resolve; behaviour-identical,
+# proven per site by the token map). The 32 that stay: 28 standalone rule
+# hexes + 4 fallbacks naming UNDEFINED tokens (--color-bg-tertiary,
+# --color-bg-quaternary) — live literals, designer material.
+# important 75 → 43 — 32 flags removed where the specificity math proves the
+# declaration wins without the flag (the mobile spec 97 pins the resolved
+# styles before and after); 43 kept, every one carrying a one-line reason.
+
+hex 32
+important 43
