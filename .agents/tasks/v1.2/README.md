@@ -2,8 +2,8 @@
 
 > **QA-Review Urteil:** 6.5/10 → Ziel: 8.5/10
 > **Erstellt:** 2026-07-10 | **Deadline:** 2026-09-01 (8 Wochen) — **überzogen**
-> **Status:** 10 ✅ / 5 🟡 Partial | **Fortschritt:** ~98%
-> **Letzte Verifikation:** 2026-09-15 (PR #57 — **1055 PHPUnit** + **110 Jest** Tests grün; TASK-07 damit Infrastruktur ✅, Abdeckung weiter 🟡)
+> **Status:** 11 ✅ / 4 🟡 Partial | **Fortschritt:** ~99%
+> **Letzte Verifikation:** 2026-09-15 (PR #57 — **1055 PHPUnit** + **110 Jest** Tests grün; TASK-07 damit Infrastruktur ✅, Abdeckung weiter 🟡); **Board-Re-Check 2026-12-11** gegen `c1d75598`: TASK-05 ✅ — die Roh-HTML-Lücke ist durch die Escape-before-Syntax-Regel (Decision 0045) geschlossen und jetzt mit nackten Payload-Fällen in `StrTest` gepinnt (Mutation: Escape entfernt → 4 rot)
 >
 > **Nummern-Hinweis (2026-11-26):** `v1.2` ist ein internes Arbeits-Label, keine veröffentlichte
 > Versionsnummer — das Projekt war nie öffentlich released (Decision
@@ -24,7 +24,7 @@
 | [TASK-02](./TASK-02-password-hashing-argon2id.md) | Password-Hashing auf ARGON2ID | 0.5 Tage | TASK-01 | ✅ Verified |
 | [TASK-03](./TASK-03-atomic-file-writes.md) | Atomic File Writes konsequent | 1 Tag | — | ✅ Verified |
 | [TASK-04](./TASK-04-session-regeneration-password-change.md) | Session-Regeneration nach Password-Change | 0.5 Tage | — | ✅ Verified |
-| [TASK-05](./TASK-05-xss-sicherstellung-str-markdown.md) | XSS-Sicherstellung bei Str::markdown() | 1 Tag | — | 🟡 Partial |
+| [TASK-05](./TASK-05-xss-sicherstellung-str-markdown.md) | XSS-Sicherstellung bei Str::markdown() | 1 Tag | — | ✅ Verified |
 | [TASK-06](./TASK-06-core-tests.md) | Core-Tests (Auth, Sanitizer, Csrf, Validator, Entry) | 5 Tage | TASK-01 | ✅ Verified |
 | [TASK-07](./TASK-07-frontend-js-tests.md) | Frontend JS-Tests | 3 Tage | — | 🟡 Partial |
 
@@ -62,8 +62,8 @@
 
 | Urteil | Tasks | Offene Lücken |
 | -------- | ------- | --------------- |
-| ✅ Verified (9) | 02, 03, 04, 06, 08, 09, 10, 14, 15 | — |
-| 🟡 Partial (5) | 05, 07, 11, 12, 13 | TASK-05: Roh-HTML geht unsanitized durch `Str::markdown()` (nur CSP als Backstop) · TASK-07: seit PR #57 in CI (`jest`-Job, `jest` als devDependency, `npm test` korrekt) — offen bleibt die Abdeckung: 110 Tests in 5 Suites, aber nur `api`/`i18n`/`router`/`store`/`theme`, gemessene 23,9 % gegen 70 % Ziel · TASK-11: `ezyang/htmlpurifier` nicht in `composer.json` (frische Clone → DOMDocument-Fallback) · TASK-12: `jsonApi`-Helper nur in 11/78 Endpoints, kein globales `Cache-Control: no-store` · TASK-13: Sandbox-Doku nur in `.agents/docs/`, keine Trust-Level-Warnung im Panel |
+| ✅ Verified (10) | 02, 03, 04, 05, 06, 08, 09, 10, 14, 15 | — |
+| 🟡 Partial (4) | 07, 11, 12, 13 | TASK-07: seit PR #57 in CI (`jest`-Job, `jest` als devDependency, `npm test` korrekt) — offen bleibt die Abdeckung: 110 Tests in 5 Suites, aber nur `api`/`i18n`/`router`/`store`/`theme`, gemessene 23,9 % gegen 70 % Ziel · TASK-11: `ezyang/htmlpurifier` nicht in `composer.json` (frische Clone → DOMDocument-Fallback) · TASK-12: `jsonApi`-Helper nur in 11/78 Endpoints, kein globales `Cache-Control: no-store` · TASK-13: Sandbox-Doku nur in `.agents/docs/`, keine Trust-Level-Warnung im Panel |
 | 🔵 Open (1) | 01 | ~~Infrastruktur steht faktisch~~ — **geschlossen am 2026-09-11**: PHPUnit 11 (via `^10.5 \|\| ^11.0`), Coverage-Report (CI-Job `phpunit-coverage`, pcov, Baseline 41,8 % Zeilen), `tests/README.md` |
 
 *Hinweis: `tests/core/SanitizerTest.php` und `tests/core/utils/SanitizerTest.php` koexistieren (unterschiedliche Namespaces, beide aktiv) — Überlappung auflösen.*
@@ -171,10 +171,10 @@ Diese Tasks können **parallel** bearbeitet werden:
 
 ### Security
 
-- [ ] Alle P0-Tasks abgeschlossen *(TASK-05/-07 mit Lücken)*
+- [ ] Alle P0-Tasks abgeschlossen *(TASK-07-Lücke: Jest-Abdeckung)*
 - [x] ARGON2ID als Password-Hashing
 - [x] Atomic File Writes überall
-- [ ] XSS-Schutz bei Str::markdown() *(Links/Images blockiert, Roh-HTML offen — TASK-05)*
+- [x] XSS-Schutz bei Str::markdown() *(Escape-before-Syntax, Decision 0045; nackte Payloads in `StrTest` gepinnt — TASK-05)*
 - [x] CSP Nonces statt 'unsafe-inline'
 - [x] CSRF-Token-Regeneration
 - [x] Rate-Limiter Logging
@@ -198,7 +198,7 @@ Diese Tasks können **parallel** bearbeitet werden:
 
 ## Definition of Done für v1.2
 
-- [ ] Alle P0-Tasks abgeschlossen *(TASK-05/-07-Lücken)*
+- [ ] Alle P0-Tasks abgeschlossen *(TASK-07-Lücke: Jest-Abdeckung; TASK-05 ✅ 2026-12-11)*
 - [ ] Alle P1-Tasks abgeschlossen *(TASK-11/-12-Lücken)*
 - [x] P2-Tasks: mindestens 50% abgeschlossen *(TASK-14/-15 ✅, TASK-13 🟡)*
 - [ ] QA-Review: 8.5/10+

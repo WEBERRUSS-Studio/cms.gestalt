@@ -1,6 +1,6 @@
 # TASK-05: XSS-Sicherstellung bei Str::markdown()
 
-> **Priorität:** 🔴 Kritisch | **Status:** 🟡 Partial | **Erstellt:** 2026-07-10 | **Abgeschlossen:** 2026-07-10
+> **Priorität:** 🔴 Kritisch | **Status:** ✅ Completed (2026-12-11 — die Roh-HTML-Lücke der Verifikation 2026-09-10 ist geschlossen; siehe Verifikation unten) | **Erstellt:** 2026-07-10 | **Abgeschlossen:** 2026-07-10
 > **Abhängigkeiten:** Keine | **Vorgänger:** Keine
 > **Geschätzt:** 1 Tag | **Impact:** XSS-Lücke — ermöglicht arbitrary JS Execution im Frontend
 
@@ -212,3 +212,26 @@ public static function security(): void
 **Urteil: PARTIAL.** `javascript:`/`data:text/html`-Links & Images blockiert (`core/utils/str.php:148,158`, Test `StrTest.php:309`); CSP-Nonce ohne `unsafe-inline` (script-src) als Backstop.
 
 **Offen (Kern-Criterion):** Roh-HTML geht unsanitized durch `Str::markdown()` (`<script>`/`<img onerror>` landen unverändert im Output) — Sanitizing wie in den Anforderungen vorgesehen fehlt.
+
+---
+
+## Verifikation (2026-12-11, paid — die Zeile schließt)
+
+**Urteil: DONE.** Die Kernlücke von 2026-09-10 existiert nicht mehr:
+`Str::markdown()` maskiert die Eingabe **vor** jeder Syntax — `core/utils/str.php:224`
+`$text = Html::e($text);` (Decision 0045, One-Sink-Regel). Gemessen:
+`<script>alert(1)</script>` → `&lt;script&gt;…`; `<img src=x onerror=alert(1)>`
+→ kein Tag; `![x](https://x/a.png" onerror="alert(1))` → `src="…&quot;
+onerror=&quot;…"` (Attribut-Ausbruch schließt); `javascript:`/`data:` bleiben
+durch `markdownUrlIsSafe()` (str.php:267-271) blockiert. Die HTMLPurifier-AC
+dieser Zeile ist durch Decision 0034 / QUALITY-13 abgelöst (Schutz-policy ist
+DOMDocument, `Sanitizer::html()`).
+
+Pins: die nackten Payload-Formen, die 2026-09-10 offen waren, sind jetzt
+explizit getestet — `StrTest::testMarkdownEscapesBareScriptTag`,
+`testMarkdownEscapesBareImgOnerrorTag`,
+`testMarkdownImageUrlCannotBreakOutOfItsAttribute` (auf diesem Branch
+hinzugefügt). Mutationsbeweis: Escape in `str.php:224` entfernt → **4** Fälle
+rot (drei neue + der bestehende Code-Span-Fall), zurück → 103/163 grün.
+CSP-Nonce bleibt der Backstop (`core/security/headers.php:170`,
+`CspPolicyTest`, e2e `95-security.spec.js:108`).
