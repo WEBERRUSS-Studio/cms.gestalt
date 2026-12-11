@@ -1,5 +1,5 @@
 ---
-name: gestalt-extension
+name: cms-gestalt-extension
 description: >-
   Build, extend, or review a cms.gestalt extension the house way — zero template
   code, config-driven, portable across projects. Behavior is delivered through
@@ -16,7 +16,7 @@ description: >-
   quality.
 ---
 
-# gestalt-extension: develop cms.gestalt extensions
+# cms-gestalt-extension: develop cms.gestalt extensions
 
 Standardize extension development for cms.gestalt so that extensions are flexible
 enough to run in **other projects without any template change**. Governed by

@@ -1,44 +1,72 @@
 ---
-name: penpot-to-gestalt
+name: design-to-cms-gestalt
 description: >-
-  Implement a Penpot design into the cms.gestalt codebase as a CMS page/entry
-  type: Penpot is the single source of truth, every value is read from the board
-  (never estimated), content flows through fields/variables instead of hardcoded
-  values, CSS uses design tokens where they exist, and the result is verified by
-  rendering + pixel-diff against the board export. Use when a Penpot board should
-  become a new template, collection, component or page in this repository.
-  Structure decisions (page vs. collection vs. globals, blueprint, field types,
-  link fields) are owned by the gestalt-template skill; this skill owns measured
+  Implement a design into the cms.gestalt codebase as a CMS page/entry type,
+  from any design source: Penpot (the most verified path), FigCraft, Figma
+  exports, or a designer handoff. The design source is the single source of
+  truth — every value is measured from it, never estimated; content flows
+  through fields/variables instead of hardcoded values; CSS uses design tokens
+  where they exist; the result is verified by rendering + pixel-diff against
+  the source's export. Use when a board, mockup or handoff should become a new
+  template, collection, component or page in this repository. Structure
+  decisions (page vs. collection vs. globals, blueprint, field types, link
+  fields) are owned by the cms-gestalt-template skill; this skill owns measured
   design values, the spacing ladder and the proof.
 ---
 
-# Penpot → gestalt: Design Implementation
+# Design → cms.gestalt: Design Implementation
 
-Turn a Penpot board into working CMS code in `cms.gestalt`, with Penpot as the
-single source of truth (SOT). This skill standardizes the whole pipeline:
-spec extraction → architecture mapping → implementation → measurement → docs.
+Turn a design into working CMS code in `cms.gestalt`. The design source — a
+Penpot board, a FigCraft design, a Figma export, or a designer handoff — is the
+**single source of truth (SOT)**: every value is measured from it, never
+estimated. The pipeline is one for any source: **measured values → structure
+(owned by [`cms-gestalt-template`](../cms-gestalt-template/SKILL.md)) →
+implementation → verification → docs**.
 
-> **Verified against:** core `2f3e93fe` (main, 2026-12-07); the Penpot extension-API
-> section § Writing back into the board is measured against Penpot build **2.19** and
-> was not re-measured on 2026-12-07 — re-check it against the connected build before
-> relying on a row of its table. This is a drift marker: without it the skill counts as
-> potentially stale (one such drift, proven: the internal audit record of 2026-10-01).
+Penpot is the most verified path: § Workflow and § Writing back into the board
+are measured against it end to end and stay the reference route. The other
+sources carry the same pipeline with their own extraction rules (§ Design
+sources).
+
+> **Verified against:** core `13231ba9` (main, 2026-12-11) for the restructure
+> — the generic pipeline core and the design-sources section. The Penpot
+> reference path keeps its 2026-12-07 verification (core `2f3e93fe`); the Penpot
+> extension-API section § Writing back into the board is measured against Penpot
+> build **2.19** and was not re-measured on 2026-12-11 — re-check it against the
+> connected build before relying on a row of its table. This is a drift marker:
+> without it the skill counts as potentially stale (one such drift, proven: the
+> internal audit record of 2026-10-01).
 > The § Writing back into the board rules and the two corrected rules (audit language,
 > `?v=` stamps) come from a 2026-10-23 board-iteration audit of the studio project,
 > recorded in its own repository (not shipped here).
 > **The structure level** (page vs. collection vs. globals, blueprint, field types,
-> link fields, i18n) belongs to [`gestalt-template`](../gestalt-template/SKILL.md) and
+> link fields, i18n) belongs to [`cms-gestalt-template`](../cms-gestalt-template/SKILL.md) and
 > is not duplicated here — cross-reference instead of copy.
 
 ## When to use
 
-- A Penpot board represents a new **detail page type** (e.g. an essay/entry page).
+- A design board (Penpot, FigCraft), a Figma export or a designer handoff
+  represents a new **detail page type** (e.g. an essay/entry page).
 - A board represents a **collection list page** or a new site section.
-- A component in the board should become a shared **component (Part)**.
-- An existing template must be re-aligned to an updated board (SOT drift).
+- A component in the design should become a shared **component (Part)**.
+- An existing template must be re-aligned to an updated design (SOT drift).
 
 Do **not** use this for core engine changes (routing, panel, API) — those follow
 the core process in `AGENTS.md`. Design implementation is frontend work.
+
+## Design sources — the SOT per tool
+
+The pipeline is source-agnostic; what differs is how a value is measured. A
+source that cannot deliver a value produces a **named gap** in the audit — the
+spacing ladder and the calibration playbook apply to whatever is measured, and
+an estimated value is a finding, not a fallback.
+
+| Source | How values are measured | Status |
+| --- | --- | --- |
+| **Penpot** (reference path) | MCP stepwise shape queries (§ Workflow 0): geometry + typography per shape, the board PNG as the diff reference; board writes through the guarded extension API (§ Writing back into the board) | The most verified path — the reference-route rules below were measured against Penpot build 2.19 and a live board iteration (2026-10-23 audit, studio record, not shipped here) |
+| **FigCraft** | Read the design through the figcraft MCP tools; **code is the measurement authority, FigCraft the verified model** (studio Decision 0028 — record not shipped here); verify the render against the board | Use when the project carries a .figcraft design |
+| **Figma / exports** | Export the frame as PNG at the sample width; read the type scale, spacing and colors from the inspector; where no inspector exists, measure ink geometry from the export | The export is the diff reference; a value nobody can read is named in the audit, not estimated |
+| **Designer handoff** | Screenshot + written specs (type scale, spacing, colors): the screenshot is the diff reference, the specs the measured values | Gaps between screenshot and specs are named in the audit — never silently resolved |
 
 ## Roles — one role per phase, never mixed
 
@@ -64,13 +92,17 @@ the core process in `AGENTS.md`. Design implementation is frontend work.
 | Collection blueprint | `content/collections/<name>/_config.yml` — `blueprint: fields:` + `template:` + `entryTemplate:`; `_fields.yml` wins when both exist |
 | Globals | `content/collections/<name>/_config.yml` with `type: globals` — read with `globals($col, $field, $default)` (never throws) |
 | Asset URLs | **Core/generic:** `url('path')` / `asset('path')` — root-relative, `BASE_URL`-aware; **every** `<link>`/`<img>`/`<script>` goes through it (a relative path silently 404s on nested routes: `/collection/slug` + `site/css/x.css`). **Site snapshot:** `studio_url()` / `studio_asset()` — **relative**, because a production proxy that maps a subpath onto the document root applies the path twice to a root-relative URL (the site repository records this as its own decision; it is not a record of this repository). Never both systems in one repo |
-| Content rendering | `Str::markdown()` (`core/utils/str.php`) — headings, `- ` lists, bold/italic/strike/code/links/images; **no blockquote, no tables, no nested lists** (core change territory). Fires the `content.markdown` hook (extension entry point, e.g. image derivatives) |
+| Content rendering | `Str::markdown()` (`core/utils/str.php`) — headings, `- ` lists, bold/italic/strike/code/links/images; **no blockquote, no tables, no nested lists** (the subset is frozen by Decision 0053 — a construct joins only through its criterion). Fires the `content.markdown` hook (extension entry point, e.g. image derivatives) |
 | Blocks | `site/components/blocks.php`: `component('blocks', ['blocks' => $json])` renders `heading` / `text` / `image` / `quote` / `code` / `divider`; `hasBlocks($blocks)` guards the markdown fallback (the panel stores an empty editor as `"[]"`, which is truthy) |
 | CSS | Single design system: `style.css` + `site/**/*.css`; tokens on `:root`; dark mode via `html.dark` + inverted tokens |
 | Docs | `docs/features/` (spec + acceptance), `docs/audits/` (measured is-state), `docs/decisions/`, `docs/process/` — **English** (the repo-wide rule for `.agents/**` records; dialogue with the user follows the language of the user's prompt, never a fixed default) |
 | Code comments | **English, ASCII only** (new rule; existing German comments stay until the file is touched again) |
 
-## Workflow
+## Workflow — the Penpot reference path
+
+The extraction steps (0–2) are Penpot-specific; the mapping, implementation,
+verification and documentation steps (3–6) are the generic pipeline and apply to
+every source (§ Design sources).
 
 ### 0. Penpot MCP: query the data stepwise (context protection)
 
@@ -235,7 +267,7 @@ Additional implementation conventions:
   imprint/privacy, CTA, card target) is a `url` field per target or a `structure`
   list of `{label, url}`, rendered through the repo's href policy
   (`studio_href()` in the site snapshot, `Sanitizer::url()` in core). Field
-  shapes and the full rule: `gestalt-template` § 1.3.
+  shapes and the full rule: `cms-gestalt-template` § 1.3.
 - **Escape everything** rendered from content; keep per-template helper
   definitions behind a `function_exists` guard (components share scope).
 

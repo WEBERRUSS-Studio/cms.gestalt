@@ -45,3 +45,4 @@ new record, never an in-place edit.
 | [0050](0050-content-format-is-yaml-frontmatter.md) | 2026-12-11 | The content format is YAML frontmatter; hard cut, migrated by one CLI | `accepted` |
 | [0052](0052-one-api-response-path-the-jsonapi-helpers-emit.md) | 2026-12-11 | One API response path: the `jsonApi*` helpers emit; the other idioms retire under a ratchet | `accepted` |
 | [0053](0053-the-markdown-subset-is-frozen.md) | 2026-12-11 | The Markdown subset is frozen — tables, fenced code, blockquotes and nested lists stay refused | `accepted` |
+| [0054](0054-skill-ids-carry-the-product-name.md) | 2026-12-11 | Skill IDs carry the product name of the series; the design skill is tool-agnostic | `accepted` |

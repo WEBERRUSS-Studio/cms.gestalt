@@ -8,9 +8,9 @@ Current as of main `59ea1bfb`, 2026-12-09. The workflow rules quoted here are
 the project's own: `.agents/rules/css.md` and Decision
 [0012](../.agents/decisions/0012-spacing-ladder-variables-and-optical-corrections.md);
 the design-to-code procedure is the skill
-[`.agents/skills/penpot-to-gestalt/SKILL.md`](../.agents/skills/penpot-to-gestalt/SKILL.md),
+[`.agents/skills/design-to-cms-gestalt/SKILL.md`](../.agents/skills/design-to-cms-gestalt/SKILL.md),
 and the structure decisions are the skill
-[`.agents/skills/gestalt-template/SKILL.md`](../.agents/skills/gestalt-template/SKILL.md).
+[`.agents/skills/cms-gestalt-template/SKILL.md`](../.agents/skills/cms-gestalt-template/SKILL.md).
 
 ## Design in Penpot
 
@@ -51,7 +51,7 @@ is applied in CSS. This is a known limitation, not an oversight.
 ## From board to code, and how it is checked
 
 1. Design the board with tokens.
-2. The board is extracted (`penpot-to-gestalt` skill) into a normalized export:
+2. The board is extracted (`design-to-cms-gestalt` skill) into a normalized export:
    geometry, fills, strokes, radii, shadows, layout, typography.
 3. The implementation is built from the measured values — plus the CMS side,
    because a page is content first: fields, blueprint, template.
