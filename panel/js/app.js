@@ -1407,6 +1407,60 @@
 		return data;
 	}
 
+	/**
+	 * Nest one structure input (field[idx].sub) into the payload's block
+	 * list. Returns whether the key was a structure input.
+	 */
+	function nestStructureInput(data, structureKeys, key, value) {
+		const m = key.match(/^([a-z0-9_]+)\[(\d+)\]\.([a-z0-9_]+)$/i);
+		if (!m) return false;
+		const [, field, index, sub] = m;
+		const i = Number(index);
+		data[field] = data[field] || [];
+		data[field][i] = data[field][i] || {};
+		data[field][i][sub] = value;
+		structureKeys.add(field);
+		return true;
+	}
+
+	/**
+	 * Assemble a form payload from FormData, nesting structure-field inputs.
+	 *
+	 * Structure inputs are named field[idx].sub; FormData flattens them into
+	 * literal bracket keys, and PHP's form parser collapses those to one string
+	 * per index (measured: nav_items[0].label + nav_items[0].url arrived as
+	 * nav_items = ['/'], so every block failed "must be a block of fields" —
+	 * QUALITY-52 wave A, page-editor save job). Nesting them here sends the
+	 * blocks as a real array: api.post JSON-stringifies non-scalars and the
+	 * endpoints decode — the E32 transport contract. Empty blocks are dropped,
+	 * the rule the globals card has always applied. Everything else keeps
+	 * FormData's exact semantics (same entries, same values, same order).
+	 */
+	function assembleFormDataPayload(formData) {
+		const data = {};
+		const structureKeys = new Set();
+		for (const [key, value] of formData.entries()) {
+			if (nestStructureInput(data, structureKeys, key, value)) continue;
+			if (key.endsWith("[]")) {
+				const baseKey = key.slice(0, -2);
+				if (!Array.isArray(data[baseKey])) data[baseKey] = [];
+				data[baseKey].push(value);
+			} else if (Object.hasOwn(data, key)) {
+				// Duplicate keys (shouldn't happen with FormData but be safe)
+				if (!Array.isArray(data[key])) data[key] = [data[key]];
+				data[key].push(value);
+			} else {
+				data[key] = value;
+			}
+		}
+		for (const key of structureKeys) {
+			data[key] = data[key].filter((block) =>
+				block && Object.values(block).some((v) => String(v ?? "").trim() !== "")
+			);
+		}
+		return data;
+	}
+
 	window.registerAction("saveGlobalsCard", async (name, entryId, el) => {
 		if (!name || !entryId) return;
 		const card = el?.closest(".globals-card");
@@ -2327,7 +2381,10 @@ ${renderPageDeleteTranslationButton(page)}
 			});
 			const form = document.getElementById("entry-form");
 			const fd = new FormData(form);
-			const payload = Object.fromEntries(fd.entries());
+			// Structure-aware assembly: the bracket-dot keys FormData yields
+			// for structure inputs would reach PHP collapsed to strings
+			// (assembleFormDataPayload's header names the measurement).
+			const payload = assembleFormDataPayload(fd);
 
 			// Handle multiselect arrays manually (FormData flattens them)
 			for (const [name, schema] of Object.entries(formSchema)) {
@@ -5270,16 +5327,16 @@ ${renderPageDeleteTranslationButton(page)}
                     <h4>Section Settings</h4>
                     <div class="config-row">
                         <div class="config-field">
-                            <label>Section Name</label>
+                            <label for="config-name">Section Name</label>
                             <input type="text" id="config-name" value="${escapeHtml(field.name)}" placeholder="section-name">
                         </div>
                         <div class="config-field">
-                            <label>Section Label</label>
+                            <label for="config-label">Section Label</label>
                             <input type="text" id="config-label" value="${escapeHtml(field.label || "")}" placeholder="section header text">
                         </div>
                     </div>
                     <div class="config-field">
-                        <label>${escapeHtml(i18n.t("settings.description"))}</label>
+                        <label for="config-help">${escapeHtml(i18n.t("settings.description"))}</label>
                         <textarea id="config-help" rows="2" placeholder="${escapeHtml(i18n.t("field.help_placeholder"))}">${escapeHtml(field.help || "")}</textarea>
                     </div>
                 </div>
@@ -5302,9 +5359,11 @@ ${renderPageDeleteTranslationButton(page)}
 																									.map(
 																										(opt, i) => `
                             <div class="option-row">
-                                <input type="text" class="option-value" value="${escapeHtml(opt.value || "")}" placeholder="value" data-index="${i}">
-                                <input type="text" class="option-label" value="${escapeHtml(opt.label || "")}" placeholder="label" data-index="${i}">
-                                <button class="remove-option-btn" data-action="removeOption" data-params='{"index":${index}, "i":${i}}'>
+                                <label class="sr-only" for="option-value-${i}">Option ${i + 1} value</label>
+                                <input type="text" id="option-value-${i}" class="option-value" value="${escapeHtml(opt.value || "")}" placeholder="value" data-index="${i}">
+                                <label class="sr-only" for="option-label-${i}">Option ${i + 1} label</label>
+                                <input type="text" id="option-label-${i}" class="option-label" value="${escapeHtml(opt.label || "")}" placeholder="label" data-index="${i}">
+                                <button class="remove-option-btn" data-action="removeOption" data-params='{"index":${index}, "i":${i}}' aria-label="${escapeHtml(i18n.t("blueprint.remove_option", { number: i + 1 }))}">
                                     ${icon("x", 14)}
                                 </button>
                             </div>
@@ -5326,17 +5385,17 @@ ${renderPageDeleteTranslationButton(page)}
                     <h4>Basic</h4>
                     <div class="config-row">
                         <div class="config-field">
-                            <label>Field Name</label>
+                            <label for="config-name">Field Name</label>
                             <input type="text" id="config-name" value="${escapeHtml(field.name)}" placeholder="field-name">
                         </div>
                         <div class="config-field">
-                            <label>Label</label>
+                            <label for="config-label">Label</label>
                             <input type="text" id="config-label" value="${escapeHtml(field.label || "")}" placeholder="display label">
                         </div>
                     </div>
                     <div class="config-row">
                         <div class="config-field">
-                            <label>Type</label>
+                            <label for="config-type">Type</label>
                             <select id="config-type">
                                 ${BLUEPRINT_FIELD_TYPES.map(
 																																	(t) =>
@@ -5345,7 +5404,7 @@ ${renderPageDeleteTranslationButton(page)}
                             </select>
                         </div>
                         <div class="config-field">
-                            <label>Default Value</label>
+                            <label for="config-default">Default Value</label>
                             <input type="text" id="config-default" value="${escapeHtml(String(field.default ?? ""))}" placeholder="default value">
                         </div>
                     </div>
@@ -5355,11 +5414,11 @@ ${renderPageDeleteTranslationButton(page)}
                     <h4>Appearance</h4>
                     <div class="config-row">
                         <div class="config-field">
-                            <label>Placeholder</label>
+                            <label for="config-placeholder">Placeholder</label>
                             <input type="text" id="config-placeholder" value="${escapeHtml(field.placeholder || "")}" placeholder="hint text">
                         </div>
                         <div class="config-field">
-                            <label>Width</label>
+                            <label for="config-width">Width</label>
                             <select id="config-width">
                                 <option value="100%" ${(field.width || "100%") === "100%" ? "selected" : ""}>Full (100%)</option>
                                 <option value="50%" ${(field.width || "100%") === "50%" ? "selected" : ""}>Half (50%)</option>
@@ -5368,7 +5427,7 @@ ${renderPageDeleteTranslationButton(page)}
                         </div>
                     </div>
                     <div class="config-field">
-                        <label>Help Text</label>
+                        <label for="config-help">Help Text</label>
                         <textarea id="config-help" rows="2" placeholder="helper text shown below the field">${escapeHtml(field.help || "")}</textarea>
                     </div>
                 </div>
@@ -5393,30 +5452,30 @@ ${renderPageDeleteTranslationButton(page)}
                     <h4>Validation</h4>
                     <div class="config-row">
                         <div class="config-field">
-                            <label>Min Length</label>
+                            <label for="config-minlength">Min Length</label>
                             <input type="number" id="config-minlength" min="0" value="${field.minLength || ""}" placeholder="none">
                         </div>
                         <div class="config-field">
-                            <label>Max Length</label>
+                            <label for="config-maxlength">Max Length</label>
                             <input type="number" id="config-maxlength" min="0" value="${field.maxLength || ""}" placeholder="none">
                         </div>
                     </div>
                     <div class="config-row">
                         <div class="config-field">
-                            <label>Min Value</label>
+                            <label for="config-min">Min Value</label>
                             <input type="text" id="config-min" value="${field.min === undefined ? "" : field.min}" placeholder="none">
                         </div>
                         <div class="config-field">
-                            <label>Max Value</label>
+                            <label for="config-max">Max Value</label>
                             <input type="text" id="config-max" value="${field.max === undefined ? "" : field.max}" placeholder="none">
                         </div>
                     </div>
                     <div class="config-field">
-                        <label>Pattern (Regex)</label>
+                        <label for="config-pattern">Pattern (Regex)</label>
                         <input type="text" id="config-pattern" value="${escapeHtml(field.pattern || "")}" placeholder="e.g. ^[A-Z]{3}$">
                     </div>
                     <div class="config-field">
-                        <label>Pattern Error Message</label>
+                        <label for="config-pattern-error">Pattern Error Message</label>
                         <input type="text" id="config-pattern-error" value="${escapeHtml(field.patternError || "")}" placeholder="custom error message">
                     </div>
                 </div>
@@ -5444,7 +5503,13 @@ ${renderPageDeleteTranslationButton(page)}
 	/**
 	 * Select a field to edit in the config panel.
 	 */
-	const selectField = (index) => {
+	const selectField = (rawIndex) => {
+		// Same delegation shape as updateField: the index arrives as a string,
+		// and the sidebar's active-class check (i === index) plus the stored
+		// activeFieldIndex both compare strictly — a string index silently
+		// dropped the active state and poisoned later === comparisons.
+		const index = Number(rawIndex);
+		if (!Number.isInteger(index)) return;
 		blueprintState.activeFieldIndex = index;
 		const field = blueprintState.fields[index];
 		if (!field) return;
@@ -5632,7 +5697,15 @@ ${renderPageDeleteTranslationButton(page)}
 	/**
 	 * Update a field after editing in the config panel.
 	 */
-	const updateField = (index) => {
+	const updateField = (rawIndex) => {
+		// The delegated index arrives as a string (data-params '{"raw":"0"}').
+		// The duplicate check below compares with !== — a string index never
+		// equals the loop's number, so the field was compared against itself
+		// and every update was rejected as a duplicate (measured: the
+		// QUALITY-52 wave A job's relabel died on `Field name "title" is
+		// already in use.` for a field named title). Normalize once, here.
+		const index = Number(rawIndex);
+		if (!Number.isInteger(index)) return;
 		const field = blueprintState.fields[index];
 		if (!field) return;
 
@@ -6522,26 +6595,9 @@ ${renderPageDeleteTranslationButton(page)}
 		}
 
 		const formData = new FormData(form);
-		const data = {};
-
-		// Process form data - handle multi-select and other special fields
-		for (const [key, value] of formData.entries()) {
-			if (key.endsWith("[]")) {
-				const baseKey = key.slice(0, -2);
-				if (!Array.isArray(data[baseKey])) {
-					data[baseKey] = [];
-				}
-				data[baseKey].push(value);
-			} else if (Object.hasOwn(data, key)) {
-				// Handle duplicate keys (shouldn't happen with FormData but be safe)
-				if (!Array.isArray(data[key])) {
-					data[key] = [data[key]];
-				}
-				data[key].push(value);
-			} else {
-				data[key] = value;
-			}
-		}
+		// Same assembly as the page editor: structure inputs nest into real
+		// arrays, duplicate keys and name[] keys keep their FormData handling.
+		const data = assembleFormDataPayload(formData);
 
 		// For blocks fields: also auto-generate content markdown
 		for (const [key, state] of Object.entries(_blockEditors)) {
@@ -7441,6 +7497,36 @@ ${renderPageDeleteTranslationButton(page)}
 		return `${i18n.t("structure.block_label")} ${index + 1}`;
 	}
 
+	/**
+	 * One structure sub-field's input element. The <label for> lives in
+	 * renderStructureBlock's wrapper — this builder owns only the input, so
+	 * the label/input pair is assembled in one place. An unknown type falls
+	 * back to text: the shape every consumer saw before the flow-mapping
+	 * parser fix (QUALITY-52) delivered declared sub-field types.
+	 */
+	function renderStructureFieldInput(fieldName, index, field, val, inputId) {
+		const name = `${escapeHtml(fieldName)}[${index}].${escapeHtml(field.name)}`;
+		const id = `id="${escapeHtml(inputId)}"`;
+		const ph = `placeholder="${escapeHtml(field.label || field.name)}"`;
+		switch (field.type) {
+			case "textarea":
+			case "markdown":
+				return `<textarea ${id} name="${name}" rows="3" ${ph}>${escapeHtml(val)}</textarea>`;
+			case "number":
+				return `<input type="number" ${id} name="${name}" value="${escapeHtml(val)}" ${ph}>`;
+			case "date":
+				return `<input type="date" ${id} name="${name}" value="${escapeHtml(val)}">`;
+			case "time":
+				return `<input type="time" ${id} name="${name}" value="${escapeHtml(val)}">`;
+			case "url":
+				return `<input type="url" ${id} name="${name}" value="${escapeHtml(val)}" ${ph}>`;
+			case "email":
+				return `<input type="email" ${id} name="${name}" value="${escapeHtml(val)}" ${ph}>`;
+			default:
+				return `<input type="text" ${id} name="${name}" value="${escapeHtml(val)}" ${ph}>`;
+		}
+	}
+
 	function renderStructureBlock(
 		fieldName,
 		structureFields,
@@ -7452,6 +7538,12 @@ ${renderPageDeleteTranslationButton(page)}
 		let fieldsHtml = "";
 		structureFields.forEach((field, fieldIndex) => {
 			const val = blockData[field.name] || "";
+			// The label/input association follows the house pattern
+			// (generateFieldHtml: <label for> + id="field-…") — without it the
+			// sub-field inputs carried placeholder-only accessible names
+			// (measured: 52 name findings on the page editor, a11y sweep
+			// 2026-12-11, QUALITY-52).
+			const inputId = `field-${fieldName}-${index}-${field.name}`;
 			// The first sub-field titles the block, so its edits must refresh the
 			// header. The attribute sits on the wrapper: input events bubble and the
 			// delegation resolves them with closest() — no markup splicing.
@@ -7459,31 +7551,8 @@ ${renderPageDeleteTranslationButton(page)}
 				fieldIndex === 0
 					? ` data-action-input="updateStructureBlockTitle" data-params='{"raw":"${escapeHtml(fieldName)}"}'`
 					: "";
-			let inputHtml = "";
-			switch (field.type) {
-				case "textarea":
-				case "markdown":
-					inputHtml = `<textarea name="${escapeHtml(fieldName)}[${index}].${escapeHtml(field.name)}" rows="3" placeholder="${escapeHtml(field.label || field.name)}">${escapeHtml(val)}</textarea>`;
-					break;
-				case "number":
-					inputHtml = `<input type="number" name="${escapeHtml(fieldName)}[${index}].${escapeHtml(field.name)}" value="${escapeHtml(val)}" placeholder="${escapeHtml(field.label || field.name)}">`;
-					break;
-				case "date":
-					inputHtml = `<input type="date" name="${escapeHtml(fieldName)}[${index}].${escapeHtml(field.name)}" value="${escapeHtml(val)}">`;
-					break;
-				case "time":
-					inputHtml = `<input type="time" name="${escapeHtml(fieldName)}[${index}].${escapeHtml(field.name)}" value="${escapeHtml(val)}">`;
-					break;
-				case "url":
-					inputHtml = `<input type="url" name="${escapeHtml(fieldName)}[${index}].${escapeHtml(field.name)}" value="${escapeHtml(val)}" placeholder="${escapeHtml(field.label || field.name)}">`;
-					break;
-				case "email":
-					inputHtml = `<input type="email" name="${escapeHtml(fieldName)}[${index}].${escapeHtml(field.name)}" value="${escapeHtml(val)}" placeholder="${escapeHtml(field.label || field.name)}">`;
-					break;
-				default:
-					inputHtml = `<input type="text" name="${escapeHtml(fieldName)}[${index}].${escapeHtml(field.name)}" value="${escapeHtml(val)}" placeholder="${escapeHtml(field.label || field.name)}">`;
-				}
-			fieldsHtml += `<div class="structure-field-item"${syncAttr}><label>${escapeHtml(field.label || field.name)}</label>${inputHtml}</div>`;
+			const inputHtml = renderStructureFieldInput(fieldName, index, field, val, inputId);
+			fieldsHtml += `<div class="structure-field-item"${syncAttr}><label for="${escapeHtml(inputId)}">${escapeHtml(field.label || field.name)}</label>${inputHtml}</div>`;
 		});
 		// Same control pattern the blueprint editor already uses for field reorder
 		// (.field-reorder-controls): chevron buttons, disabled at the ends.
