@@ -1,6 +1,6 @@
 # TASK-12: Plugin-Abhängigkeiten
 
-> **Priorität:** 🟡 Niedrig | **Status:** 🟡 In Progress | **Erstellt:** 2026-07-10
+> **Priorität:** 🟡 Niedrig | **Status:** ✅ Completed (2026-12-11 — Re-Check; Auto-Install entschieden dagegen, Verifikation unten) | **Erstellt:** 2026-07-10
 > **Abhängigkeiten:** TASK-11 (Plugin Generator) | **Vorgänger:** TASK-11
 > **Geschätzt:** 3 Tage | **Impact:** Dependency-Management für Plugins
 
@@ -271,12 +271,12 @@ class PluginManager
 
 ## Definition of Done
 
-- [ ] PluginDependencyResolver implementiert
-- [ ] Version-Constraint-Checking
-- [ ] Dependency-Resolution für Plugins
-- [ ] Auto-Install von fehlenden Dependencies
-- [ ] Panel-UI für Dependency-Management
-- [ ] Tests vorhanden
+- [x] Mechanik implementiert — `Extension::checkDependencies()/checkConflicts()` + `ExtensionManager` (Abweichung: kein eigener Resolver-Klasse)
+- [x] `VersionComparator` (=, ^, ~, >=, <=, zusammengesetzt), `VersionComparatorTest`
+- [x] Aktivierungs-Blocking (422, Namen in der Nachricht) + cascading Deactivation
+- [ ] **Entschieden dagegen** (nicht offen — Begründung unten)
+- [x] Karten-Badge `status_incompatible` + deaktivierte Aktivierung; Ab-Lehnung toastet die API-Nachricht („Unmet dependencies: …“)
+- [x] `VersionComparatorTest`, `ExtensionActivateFailureShapeTest`
 
 ---
 
@@ -292,3 +292,34 @@ class PluginManager
 **Urteil: PARTIAL.** Manifest-`dependencies`/`conflicts`; `checkDependencies()`/`checkConflicts()`/`isCompatible()` (`plugin.php`); `VersionComparator` (=, ^, ~, >=, <=, compound); Aktivierungs-Blocking + Cascading-Deactivation (`plugin-manager.php:233-249,326-345`); Tests: `VersionComparatorTest.php`.
 
 **Offen:** Auto-Install fehlender Dependencies (aktuell nur Blockierung); Panel-UI; dedizierter DependencyResolver.
+
+---
+
+## Verifikation (2026-12-11, re-check — die Zeile schließt)
+
+**Urteil: DONE, mit einer AC entschieden dagegen.**
+
+- **Was existiert und gepinnt ist:** Manifest-`dependencies`/`conflicts`
+  (install-Validator, Extension-only-Keys), `checkDependencies()`/
+  `checkConflicts()`/`isCompatible()` mit `VersionComparator` (Test-Datei
+  seit 2026-07), Aktivierung blockiert mit **422** und der Nachricht
+  `Unmet dependencies: …` (Namen + Constraint), cascading Deactivation im
+  Manager, und das Panel zeigt beides: inkompatible Karten tragen das
+  Warn-Badge und einen deaktivierten Aktivierungs-Knopf
+  (`routes/extensions.js`), und `activateExtension` toastet im Fehlerfall
+  die API-Nachricht (`app.js:9185`, `err.message` aus dem Envelope —
+  gemessen am Handler, nicht am Schirm).
+- **Auto-Install fehlt nicht — es ist gegen das Produkt entschieden:**
+  es gibt keine Install-Quelle. Decision 0006 (kein Marketplace) und 0031
+  (Installation = ZIP-Upload des Admins, kein Remote-Katalog) lassen dem
+  Core nichts, woraus er eine fehlende Dependency holen dürfte, und der
+  Upload ist by design willkürliche PHP-Ausführung (QUALITY-10-
+  Trust-Statement: „an installed package is code“). Auto-Install wäre
+  Ausführung ohne die Zustimmung des Admins. Die Zeile verlangt ihn —
+  das Produkt verweigert ihn aus seiner eigenen Sicherheitsarchitektur
+  heraus; das ist hiermit entschieden und dokumentiert, nicht offen.
+- **„Dedicated DependencyResolver“:** die Auflösungs-Mechanik lebt, wo die
+  Pakete leben (`Extension` prüft gegen die aktive Menge, der Manager
+  orchestriert Reihenfolge und Kaskade). Eine Extra-Klasse wäre ein Name,
+  keine Funktion — verzeichnet als Abweichung von der Skizze.
+- Diese Zeile ist eine reine Re-Check-Inversion (Doku, kein Code).

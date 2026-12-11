@@ -1,6 +1,6 @@
 # TASK-01: Field Type Registry
 
-> **Priorität:** 🔴 Kritisch | **Status:** 🟡 In Progress | **Erstellt:** 2026-07-10
+> **Priorität:** 🔴 Kritisch | **Status:** ✅ Completed (2026-12-11 — Re-Check + Seam-Pin, Verifikation unten) | **Erstellt:** 2026-07-10
 > **Abhängigkeiten:** Keine | **Vorgänger:** Keine
 > **Geschätzt:** 3 Tage | **Impact:** Foundation — Plugins können eigene Feldtypen registrieren
 
@@ -336,12 +336,12 @@ class Plugin
 
 ## Definition of Done
 
-- [ ] FieldRegistry implementiert
-- [ ] FieldInterface definiert
-- [ ] FieldBase-Basis-Klasse erstellt
-- [ ] Bestehende Feldtypen migriert
-- [ ] Plugin-Integration funktioniert
-- [ ] Tests vorhanden
+- [x] `FieldRegistry` implementiert (Singleton, register/get/has/all/unregister)
+- [x] ~~FieldInterface~~ — abgelöst: ausgeliefertes Design ist **config-basiert** (Abweichung unten)
+- [x] ~~FieldBase~~ — abgelöst: config-basiert, keine Feld-Objekte pro Wert (Abweichung unten)
+- [x] 17 Typen im content-Modul (`field-types.php`), bewaffnen die Registry am Ort des Bedarfs
+- [x] Seam `blueprint.field-type.register` + Paket-Typ erreicht das Blueprint-Formular — **in diesem Branch gepinnt**
+- [x] `FieldRegistryTest`, `FieldTypesTest`, neu: `FieldRegistryPackageSeamTest`
 
 ---
 
@@ -358,3 +358,34 @@ class Plugin
 **Urteil: PARTIAL.** `core/entries/field-registry.php` (Singleton, register/get/has/all/unregister, 17 Default-Types, Event bei register); Blueprint-Validierung via Registry (`blueprint.php:22-46`); Tests: `FieldRegistryTest.php`.
 
 **Offen:** `FieldInterface`/`FieldBase` (Design config-basiert statt class-basiert); `loadFromPlugins()` (Plugins registrieren direkt per `FieldRegistry::register()`).
+
+---
+
+## Verifikation (2026-12-11, paid — die Zeile schließt)
+
+**Urteil: DONE.** Die PARTIAL-Punkte von 2026-09-10 waren zwei:
+`FieldInterface`/`FieldBase` (Klassen-Design) und `loadFromPlugins()`.
+
+- **Beides sind Skizzen-Artefakte.** Das ausgelieferte Design ist
+  config-basiert: ein Feldtyp ist ein Konfig-Eintrag in `FieldRegistry`
+  (`default`/`input`/`class`), validiert an einem Haltepunkt
+  (`Blueprint::hasFieldType/fieldTypeConfig`, die das Modul am Ort des
+  Bedarfs bewaffnet — ARCH-03), nicht ein Objekt pro Wert. Die
+  Skizzen-Klassen wären ein zweiter Grund der Wahrheit neben der Registry.
+- **`loadFromPlugins()` ist real — unter dem Seam-Namen:** `register()`
+  disptacht `HookNames::BLUEPRINT_FIELD_TYPE_REGISTER` pro Typ
+  (`field-registry.php:77`); Pakete beobachten den Event oder registrieren
+  im eigenen Bootstrap — dasselbe Muster wie Manifest-`hooks`
+  (Decision 0037), und ein separates `loadFromPlugins()` gäbe es zwei
+  Bewaffnungs-Pfade.
+- **Die echte Lücke, die dieser Branch schließt:** der Seam war für die
+  eigenen 17 Typen des Moduls gepinnt, aber **nie für einen Typ von einem
+  Paket** — die Zusicherung, auf die ein Extension-Autor baut, war unpinnt.
+  Neu `FieldRegistryPackageSeamTest` (2): ein außerhalb des Moduls
+  registrierter Typ ist ein Typ, den `Blueprint` kennt — `formSchema()`
+  trägt das eingetragene Formular-Widget (`input: number`) und den
+  semantischen Typ (`fieldType: rating`) — und die Registrierung meldet
+  sich selbst durch den Seam. Mutation: Speichern in `register()`
+  deaktiviert → 1 rot; zurück → grün.
+- Suite-Beitrag: 2 Tests. Diese Zeile ist der einzige Code-artige Anteil
+  (Test-Pin); die Umkehr selbst ist Doku — Muster wie beim v1.2-Pass (#182).
