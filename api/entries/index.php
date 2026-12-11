@@ -39,24 +39,12 @@ $query = Sanitizer::string($request->get('q', ''), Config::MAX_INPUT_LENGTH);
 if ($locale !== null) {
     $locale = Sanitizer::string($locale, 10);
     if (!Locale::isAvailable($locale)) {
-        http_response_code(400);
-        echo json_encode([
-            'success' => false,
-            'message' => 'Invalid locale.',
-            'errors' => ['locale' => 'The requested locale is not available.'],
-        ]);
-        exit;
+        jsonApiError('Invalid locale.', 400, ['locale' => 'The requested locale is not available.']);
     }
 }
 
 if ($collectionName === '') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'collection name is required.',
-        'errors' => ['collection' => 'A collection name is required.'],
-    ]);
-    exit;
+    jsonApiError('collection name is required.', 400, ['collection' => 'A collection name is required.']);
 }
 
 Auth::requireResourcePermission('collection', $collectionName);
@@ -64,12 +52,7 @@ Auth::requireResourcePermission('collection', $collectionName);
 $collection = Collection::findByName($collectionName);
 
 if (!$collection) {
-    http_response_code(404);
-    echo json_encode([
-        'success' => false,
-        'message' => 'collection not found.',
-    ]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'collection not found.'], 404);
 }
 
 // Set locale globally so caching keys align with the requested locale
@@ -200,4 +183,8 @@ if (!headers_sent()) {
     }
 }
 
-echo json_encode($responseData);
+jsonApiSuccess([
+    'collection' => $collection->toArray(),
+    'entries' => $entries->toArrayData(),
+    'pagination' => ['current_page' => $page, 'per_page' => $limit, 'total' => $total, 'total_pages' => ceil($total / $limit), 'has_more' => $page < ceil($total / $limit), 'has_prev' => $page > 1],
+]);

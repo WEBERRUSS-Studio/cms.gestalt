@@ -6,7 +6,6 @@ use gestalt\Collection;
 use gestalt\Csrf;
 use gestalt\Events;
 use gestalt\HookNames;
-use gestalt\JsonResponse;
 use gestalt\Locale;
 use gestalt\RateLimiter;
 use gestalt\Request;
@@ -27,8 +26,7 @@ Auth::requirePermission('entry.edit');
 
 $request = Request::create();
 if ($request->method() !== 'POST' && $request->method() !== 'PUT') {
-    JsonResponse::methodNotAllowed();
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 Csrf::require();

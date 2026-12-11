@@ -7,7 +7,6 @@ use gestalt\Config;
 use gestalt\Csrf;
 use gestalt\Events;
 use gestalt\HookNames;
-use gestalt\JsonResponse;
 use gestalt\Locale;
 use gestalt\RateLimiter;
 use gestalt\Request;
@@ -28,8 +27,7 @@ Auth::requirePermission('entry.create');
 
 $request = Request::create();
 if ($request->method() !== 'POST') {
-    JsonResponse::methodNotAllowed();
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 Csrf::require();
@@ -62,16 +60,14 @@ $validator = new Validator([
 if ($locale !== null && $locale !== '') {
     $locale = Sanitizer::string($locale, 10);
     if (!Locale::isAvailable($locale)) {
-        JsonResponse::error('Invalid locale.', ['locale' => 'The requested locale is not available.'], 400);
-        exit;
+        jsonApiError('Invalid locale.', 400, ['locale' => 'The requested locale is not available.']);
     }
 } else {
     $locale = null;
 }
 
 if ($validator->fails()) {
-    JsonResponse::validationFailure($validator->errors());
-    exit;
+    jsonApiError('Validation failed.', 422, $validator->errors());
 }
 
 $collectionName = Sanitizer::slug($request->post('collection', ''));
@@ -102,8 +98,7 @@ $tags = Sanitizer::string($request->post('tags', ''), 255);
 $status = in_array($request->post('status', 'published'), ['draft', 'published'], true) ? $request->post('status', 'published') : 'published';
 
 if ($collectionName === '') {
-    JsonResponse::error('Collection name is required.', ['collection' => 'A collection name is required.'], 400);
-    exit;
+    jsonApiError('Collection name is required.', 400, ['collection' => 'A collection name is required.']);
 }
 
 // Check resource-based permission (non-admin users can only access allowed collections)
@@ -111,15 +106,13 @@ Auth::requireResourcePermission('collection', $collectionName);
 
 // Rate limit: 60 attempts per 60 seconds
 if (!RateLimiter::attempt('entry-create', Config::RATE_LIMIT_API, Config::RATE_LIMIT_API_WINDOW)) {
-    JsonResponse::tooManyRequests('Too many requests.');
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Too many requests.'], 429);
 }
 
 $collection = Collection::findByName($collectionName);
 
 if (!$collection) {
-    JsonResponse::notFound('Collection not found.');
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Collection not found.'], 404);
 }
 
 // Ensure collection directory exists
@@ -127,15 +120,13 @@ if (!$collection->exists()) {
     try {
         $collection->createDirectory();
     } catch (\Throwable $e) {
-        JsonResponse::error('Failed to create collection directory: ' . $e->getMessage(), httpCode: 500);
-        exit;
+        jsonApiResponse(['success' => false, 'message' => 'Failed to create collection directory: ' . $e->getMessage()], 500);
     }
 }
 
 // Validate date format
 if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
-    JsonResponse::error('Invalid date format.', ['date' => 'Date must be in YYYY-MM-DD format.'], 400);
-    exit;
+    jsonApiError('Invalid date format.', 400, ['date' => 'Date must be in YYYY-MM-DD format.']);
 }
 
 // Build entry data
@@ -221,16 +212,15 @@ $validationResult = $blueprint->validate($data);
 // Guard against unexpected shapes: validate() answers array, but 'valid' is
 // its contract, not its type — a missing key is a 500, not a PHP notice.
 if (!array_key_exists('valid', $validationResult)) {
-    JsonResponse::error('Blueprint validation returned an unexpected format.', httpCode: 500);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Blueprint validation returned an unexpected format.'], 500);
 }
 if (!$validationResult['valid']) {
-    JsonResponse::validationFailure(
-        $validationResult['errors'] ?? ['general' => 'Validation failed.'],
+    jsonApiError(
         'Validation failed.',
+        422,
+        $validationResult['errors'] ?? ['general' => 'Validation failed.'],
         normalizeFieldErrors($validationResult['fieldErrors'] ?? [])
     );
-    exit;
 }
 
 try {
@@ -239,8 +229,7 @@ try {
     // A rejected field value is the caller's input, not a server fault: without
     // this the global handler answered 500 "An internal error occurred." and the
     // editor never learned which field was wrong.
-    JsonResponse::error($e->getMessage(), httpCode: 400);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => $e->getMessage()], 400);
 }
 
 // Dispatch event

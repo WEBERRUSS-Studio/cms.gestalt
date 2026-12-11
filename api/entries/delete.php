@@ -6,7 +6,6 @@ use gestalt\Collection;
 use gestalt\Csrf;
 use gestalt\Events;
 use gestalt\HookNames;
-use gestalt\JsonResponse;
 use gestalt\RateLimiter;
 use gestalt\Request;
 use gestalt\Sanitizer;
@@ -25,8 +24,7 @@ Auth::requirePermission('entry.delete');
 
 $request = Request::create();
 if ($request->method() !== 'POST' && $request->method() !== 'DELETE') {
-    JsonResponse::methodNotAllowed();
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 Csrf::require();

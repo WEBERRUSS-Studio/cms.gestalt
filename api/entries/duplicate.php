@@ -6,7 +6,6 @@ use gestalt\Collection;
 use gestalt\Csrf;
 use gestalt\Events;
 use gestalt\HookNames;
-use gestalt\JsonResponse;
 use gestalt\Request;
 use gestalt\Sanitizer;
 
@@ -24,8 +23,7 @@ Auth::requirePermission('entry.create');
 
 $request = Request::create();
 if ($request->method() !== 'POST') {
-    JsonResponse::methodNotAllowed();
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 Csrf::require();
@@ -35,23 +33,11 @@ $entryId = Sanitizer::entryId($request->post('entryId', ''));
 $newTitle = Sanitizer::string($request->post('newTitle', ''), 255);
 
 if ($collectionName === '') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'collection name is required.',
-        'errors' => ['collection' => 'A collection name is required.'],
-    ]);
-    exit;
+    jsonApiError('collection name is required.', 400, ['collection' => 'A collection name is required.']);
 }
 
 if ($entryId === '') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Entry ID is required.',
-        'errors' => ['entryId' => 'An entry ID is required.'],
-    ]);
-    exit;
+    jsonApiError('Entry ID is required.', 400, ['entryId' => 'An entry ID is required.']);
 }
 
 Auth::requireResourcePermission('collection', $collectionName);
@@ -59,12 +45,7 @@ Auth::requireResourcePermission('collection', $collectionName);
 $collection = Collection::findByName($collectionName);
 
 if (!$collection) {
-    http_response_code(404);
-    echo json_encode([
-        'success' => false,
-        'message' => 'collection not found.',
-    ]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'collection not found.'], 404);
 }
 
 // Find source entry.
@@ -79,12 +60,7 @@ $sourceEntry = $entries->findById($entryId)
     ?? $entries->findByFilename($entryId);
 
 if (!$sourceEntry) {
-    http_response_code(404);
-    echo json_encode([
-        'success' => false,
-        'message' => 'entry not found.',
-    ]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'entry not found.'], 404);
 }
 
 // Get source data
@@ -154,9 +130,7 @@ try {
     // Collection::create() raises when a copied value fails validation (the news
     // entries carried categories their blueprint never listed). Report the field
     // error instead of answering 500 without a reason.
-    http_response_code(400);
-    echo json_encode(['success' => false, 'message' => $e->getMessage()]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => $e->getMessage()], 400);
 }
 
 // Dispatch event
@@ -166,7 +140,7 @@ Events::dispatch(HookNames::ENTRY_DUPLICATED, [
     'collection' => $collectionName,
 ]);
 
-echo json_encode([
+jsonApiResponse([
     'success' => true,
     'message' => 'entry duplicated successfully.',
     'data' => [
