@@ -122,6 +122,9 @@ site/config.php.lock
 # Penpot sync scratch: pipeline scripts, captured state, exports (regenerable, may hold session cookies)
 .penpot-sync/
 
+# Design source removed from the repository (owner decision 2026-12-11) — never re-track
+design/
+
 # Local measurement harness: seeded site/config.php (password hash), php -S instances,
 # screenshots taken against them. Regenerable, and it holds credentials — never commit.
 .local-harness/
