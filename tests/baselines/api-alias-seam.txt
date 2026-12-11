@@ -391,6 +391,34 @@
 # the entry removed alone: pairing stale naming Auth + PHPStan red
 # with exactly those 71 class.notFound. With the imports in and the
 # line out: seam 3 — only the package-owned three remain.
+# 2026-12-11 (ARCH-11 instalment 24): Page leaves — the model-surface
+# path (instalment 13's kind, the second package-owned exit). Eleven
+# endpoint sites in seven files, absorbed by four surfaces, each
+# pinned by tests BEFORE it existed (PageLocaleAndBlueprintSurfaceTest
+# + SitePageSurfaceTest, 8 tests — red as __call-swallowed strings
+# first, since Page's field-accessor magic answers any undefined
+# method, and Site extends Page): allowedBlueprintTypes/
+# validateBlueprintFields/serializeSafeBlueprintFields convert from
+# statics to instance members (the endpoint already held the page
+# and already called saveBlueprintFields() through the instance —
+# the docblock named all six members in instance shape; the statics
+# had NO other user, measured, so they convert rather than multiply);
+# withLocale absorbs the three inline locale-reload constructors in
+# pages/{show,update} — identity in, new locale, fresh content file,
+# the original instance untouched (Site::loadPageWithLocale has
+# carried the same construction privately since forever);
+# Site::pageRevisionHistory/pageRevision replace the two slug-keyed
+# Page statics — they ride SITE because they answer from the
+# revision store whether or not the page directory exists, and that
+# slug-keyed semantics is exactly why they read that way (instalment
+# 7's note travels with the body); Site::newPage is create.php's
+# factory — the endpoint owns gate, input and directory, the model
+# owns the object. Wire messages byte-identical; the surviving
+# raw 'Page' mentions under api/ are wire strings and prose, not
+# class references (rule 7 reads code, PHPStan agrees). The entry
+# out alone: pairing stale naming Page (no PHPStan class.notFound is
+# possible for it — the rewire already stands, PHPStan never saw the
+# seam). With the line out: seam 2 — Site and Collection, the
+# instance-provisioning pair, are what the surface decision holds.
 Collection
-Page
 Site

@@ -14,7 +14,7 @@ use gestalt\Validator;
 /**
  * gestalt - API Pages Create
  *
- * Creates a new Page with input validation.
+ * Creates a new page with input validation.
  */
 
 // Bootstrap gestalt core
@@ -96,8 +96,8 @@ if (!mkdir($contentDir, 0755, true)) {
     exit;
 }
 
-// Use Page::save() to write the correct '=== fieldname' format
-$newPage = new Page($contentDir, $slug);
+// Use the model's save() to write the correct '=== fieldname' format
+$newPage = $site->newPage($contentDir, $slug);
 $success = $newPage->save([
     'title'    => $title ?: $slug,
     'template' => $template,

@@ -54,7 +54,7 @@ if ($page && $locale !== null && $locale !== config('locale.default_locale', 'en
     // Check if a translation exists for this locale
     if ($page->hasTranslation($locale)) {
         // Reload page with locale
-        $page = new Page($page->directory(), $slug, $page->parent(), $locale);
+        $page = $page->withLocale($locale);
     }
 }
 
