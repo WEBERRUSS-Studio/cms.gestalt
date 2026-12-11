@@ -4,7 +4,6 @@ declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Collection;
 use gestalt\Csrf;
-use gestalt\JsonResponse;
 use gestalt\RateLimiter;
 use gestalt\Request;
 use gestalt\Sanitizer;
@@ -20,8 +19,7 @@ require_once __DIR__ . '/../bootstrap.php';
 
 $request = Request::create();
 if ($request->method() !== 'POST') {
-    JsonResponse::methodNotAllowed();
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 Auth::requirePermission('entry.create');
@@ -29,9 +27,7 @@ Csrf::require();
 
 // Rate limit: 10 bulk operations per 60 seconds
 if (!RateLimiter::attempt('entry-bulk-translate', 10, 60)) {
-    http_response_code(429);
-    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Too many requests.'], 429);
 }
 
 $collectionName = Sanitizer::slug($request->post('collection', $request->get('collection', '')));
@@ -39,22 +35,19 @@ $targetLocale = Sanitizer::slug($request->post('targetLocale', $request->get('ta
 $itemsJson = $request->post('items', $request->get('items', '[]'));
 
 if (empty($collectionName) || empty($targetLocale)) {
-    echo json_encode(['success' => false, 'message' => 'Missing collection or target locale.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Missing collection or target locale.'], 200);
 }
 
 $items = json_decode($itemsJson, true);
 if (!is_array($items)) {
-    echo json_encode(['success' => false, 'message' => 'Invalid items data.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Invalid items data.'], 200);
 }
 
 Auth::requireResourcePermission('collection', $collectionName);
 
 $collection = Collection::findByName($collectionName);
 if (!$collection) {
-    echo json_encode(['success' => false, 'message' => 'Collection not found.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Collection not found.'], 200);
 }
 
 $created = 0;
@@ -131,7 +124,7 @@ foreach ($items as $item) {
     }
 }
 
-echo json_encode([
+jsonApiResponse([
     'success' => $created > 0,
     'created' => $created,
     'failed' => $failed,

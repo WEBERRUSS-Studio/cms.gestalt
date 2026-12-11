@@ -36,16 +36,10 @@ api/collections/index.php 0 0 1 1
 # The other columns still shrink with the waves. Decision 0052. Wave 2 converted the plain emission
 # (echo json_encode → jsonApiSuccess); the two allow-listed columns remain.
 api/components/index.php 0 0 1 1
-api/entries/bulk-translate.php 5 1 1 0
-api/entries/create.php 0 11 0 0
-api/entries/delete.php 0 1 0 0
-api/entries/duplicate.php 6 1 5 0
 # allow-listed (named reason, QUALITY-41 DoD): the Response::json column is the ETag/conditional-GET
 # machinery (withEtag + the 304 branch — HTTP 304 carries no body; the single path always emits one).
 # The other columns still shrink with the waves. Decision 0052.
-api/entries/index.php 4 0 4 1
-api/entries/translate.php 10 1 10 0
-api/entries/update.php 0 1 0 0
+api/entries/index.php 0 0 1 1
 api/extensions/activate.php 6 0 9 0
 api/extensions/deactivate.php 6 0 7 0
 api/extensions/delete.php 5 0 5 0
