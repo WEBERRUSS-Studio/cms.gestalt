@@ -46,8 +46,15 @@ squashing history into one import commit (0048 rejected it).
       release+public set; then decide, by name: `AGENTS.md` (scrubbed public version),
       `.agents/` private zone (task boards, notes, audits, memory — scrubbed subset or
       ops repo), `bin/` (which scripts are forge-bound and leave), `SYSTEM.md`,
-      `RELEASE_PLAN.md`, `design/`, `roadmap.md`. The list lands in this row before any
+      `RELEASE_PLAN.md`, `roadmap.md`. The list lands in this row before any
       file moves; "private by default" remains the rule for anything undecided.
+      **Already decided by owner instruction (2026-12-11), recorded so the rewrite does
+      not re-decide them:** `design/` — deleted from the tree entirely (PR #204;
+      physical copies removed from the checkouts, tarball backup outside the repo at
+      `/tmp/opencode/design-backup-2026-12-11.tar.gz`), its blobs drop at subtask 6's
+      rewrite; `site/assets/landing/topology.png` — likewise deleted from the tree
+      (PR #205), never in any published stand (`site/assets` subtracted), its two
+      private-history blobs (`a3426e5b`, `4fa236df`; 593,759 bytes) drop at subtask 6.
 - [ ] 3. **Scrub inventory** (working tree, portability skill): every absolute path,
       internal host and customer name in tracked files, with its replacement
       (`LAN-HOST`-style placeholders or config/resource, per the portability taxonomy;
