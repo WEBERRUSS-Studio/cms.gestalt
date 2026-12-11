@@ -698,8 +698,7 @@ class HtaccessSyntaxTest extends TestCase
      *
      *   GET /github/index.php   200  8 156 B   a second, stale CMS instance
      *   GET /github/panel/      200 11 702 B   a second admin panel
-     *   GET /github/.git         200     66 B   "gitdir: /home/docker/pi.dev/www/
-     *                                           cms.gestalt/.git/worktrees/github"
+     *   GET /github/.git         200     66 B   "gitdir: <checkout>/.git/worktrees/github"
      *
      * while /content/pages answered 403 at the same depth. The dot-path rule is
      * `^\.git/` — with a slash — so the worktree pointer file, which carries no
