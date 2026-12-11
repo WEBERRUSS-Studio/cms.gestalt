@@ -23,7 +23,7 @@ not for its size.
 - [x] 2. **Decide the history question** — this is a maintainer decision, record it as a decision
       file (`.agents/decisions/`) either way:
       - **Purge:** `git filter-repo --path site/config.php --invert-paths`, everyone re-clones,
-        the public filtered branch (Decision [0029](../../decisions/0029-public-source-history-is-a-filtered-branch.md))
+        the public filtered branch (Decision 0029 — superseded at the cutover)
         is rebuilt from the rewritten history. Cost: every clone is invalidated; the `published`
         branch rebuild is already pending for PILLAR-06 — do both in one act if possible.
       - **Declare dead:** pre-`e757d34` history is declared non-public and old clones are stopped

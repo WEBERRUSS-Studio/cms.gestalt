@@ -5,7 +5,7 @@
 > the sister repository `releases.gestalt` under its own workflow; this row is the cms.gestalt
 > side of the commitment and stays the place the outcome is recorded.
 > **Sister repo:** `releases.gestalt`, checked out next to this one (Laravel 13 platform behind
-> `releases.weberruss.studio`, Decision [0032](../decisions/0032-update-channel-is-the-release-platform.md))
+> `releases.weberruss.studio`, Decision [0032](../../decisions/0032-update-channel-is-the-release-platform.md))
 > **Evidence base:** measured 2026-12-11 in the sister repo — no `LICENSE` file exists; its
 > README states "Go-Live steht aus (T-406)"; the app is a Laravel monolith with an admin UI,
 > a publishing pipeline (`publishing/`) and a WordPress client (`wp-plugin/`)

@@ -38,7 +38,7 @@ The repository already carries the precedent for the *conclusion* — `.agents/m
 that these TLS timeouts are runner egress, not test findings — but the conclusion is applied
 by hand, rerun by rerun, by whoever happens to be watching.
 
-**Handoff (2026-12-09):** [`.agents/notes/handoff-2026-12-09-quality-22-ci-runner.md`](../../notes/handoff-2026-12-09-quality-22-ci-runner.md)
+**Handoff (2026-12-09):** `.agents/notes/handoff-2026-12-09-quality-22-ci-runner.md` (not in the public tree)
 — state, ownership, checks with results, the safe resume point, and the two things not to
 re-derive (the act cache; a cancelled run read by its jobs and not its run status).
 

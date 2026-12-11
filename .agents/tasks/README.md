@@ -4,7 +4,8 @@ One directory per board, one Markdown file per task, indexed by the `README.md` 
 directory. `wt-pilot` resolves a task id from these indexes (`/wt PILLAR-02`); an id that
 appears on more than one index has to be qualified (`/wt v1.3/TASK-05` — measured 2026-11-26:
 53 rows, 30 distinct ids, 23 of them on more than one index, see
-[the note](../notes/wt-pilot-flow-config-gaps.md)). Ids of new boards are lettered on
+the note `.agents/notes/wt-pilot-flow-config-gaps.md` (that zone is not in the
+public tree)). Ids of new boards are lettered on
 purpose, so a date or a version in prose can never look like a task id.
 
 | Board | What it holds | Status |

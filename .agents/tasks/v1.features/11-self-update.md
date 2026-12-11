@@ -18,9 +18,9 @@ Der Update-Quell ist kein statisches Manifest mehr, sondern ein Kanal auf
 `releases.weberruss.studio` (Produkt `cms-gestalt`, `update.channel` = `stable`/`beta`).
 Decision [0032](../../decisions/0032-update-channel-is-the-release-platform.md);
 Mechanismus, Konfiguration und Vertrauenskette stehen in
-[self-update.md](../../features/self-update.md); die **von außen offenen Punkte**
+self-update.md (Feature-Spec, nicht im öffentlichen Baum); die **von außen offenen Punkte**
 (Produkt fehlt, `POST /download` verlangt ein Credential) mit Messwerten in
-[update-channel-platform-prerequisites.md](../../notes/update-channel-platform-prerequisites.md).
+update-channel-platform-prerequisites.md (Notiz, nicht im öffentlichen Baum).
 Stand der Tests unten; `CMS_UPDATE_TRUSTED_KEYS` ist ausgeliefert **leer** — ohne
 hinterlegten Schlüssel installiert keine Installation irgendetwas.
 
