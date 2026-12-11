@@ -31,20 +31,13 @@ Auth::requirePermission('admin');
 $userId = session_id();
 $rateKey = 'extension_settings_' . $userId;
 if (!RateLimiter::attempt($rateKey, EXTENSION_SETTINGS_MAX_ATTEMPTS, EXTENSION_SETTINGS_WINDOW)) {
-    http_response_code(429);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Too many requests. Please wait before updating extension settings again.',
-    ]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Too many requests. Please wait before updating extension settings again.'], 429);
 }
 
 $request = Request::create();
 // Only allow POST requests
 if ($request->method() !== 'POST') {
-    http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 Csrf::require();
@@ -71,17 +64,13 @@ try {
 
     // Validate slug
     if ($slug === '' || !preg_match('/^[a-zA-Z0-9_-]+$/', $slug)) {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'message' => 'A valid extension slug is required (body "slug" or query ?slug=).']);
-        exit;
+        jsonApiResponse(['success' => false, 'message' => 'A valid extension slug is required (body "slug" or query ?slug=).'], 400);
     }
 
     $settings = $body['settings'] ?? [];
 
     if (!is_array($settings)) {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'message' => 'Settings must be an object.']);
-        exit;
+        jsonApiResponse(['success' => false, 'message' => 'Settings must be an object.'], 400);
     }
 
     $manager = ExtensionManager::instance();
@@ -89,25 +78,18 @@ try {
     // Verify extension exists
     $extension = $manager->get($slug);
     if (!$extension) {
-        http_response_code(404);
-        echo json_encode(['success' => false, 'message' => 'Extension not found.']);
-        exit;
+        jsonApiResponse(['success' => false, 'message' => 'Extension not found.'], 404);
     }
 
     $result = $manager->updateSettings($slug, $settings);
 
     // A validation refusal from the manifest schema is a bad request, not
     // a success-shaped 200 (the wire lesson of the schedule.php row).
-    if (empty($result['success'])) {
-        http_response_code(400);
-    }
-
-    echo json_encode($result);
+    jsonApiResponse($result, empty($result['success']) ? 400 : 200);
 } catch (\Exception $e) {
-    http_response_code(500);
-    echo json_encode([
+    jsonApiResponse([
         'success' => false,
         'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
         'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
-    ]);
+    ], 500);
 }

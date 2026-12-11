@@ -40,15 +40,6 @@ api/components/index.php 0 0 1 1
 # machinery (withEtag + the 304 branch — HTTP 304 carries no body; the single path always emits one).
 # The other columns still shrink with the waves. Decision 0052.
 api/entries/index.php 0 0 1 1
-api/extensions/activate.php 6 0 9 0
-api/extensions/deactivate.php 6 0 7 0
-api/extensions/delete.php 5 0 5 0
-api/extensions/generate.php 6 0 5 0
-api/extensions/index.php 2 0 1 0
-api/extensions/settings.php 7 0 7 0
-api/extensions/show.php 6 0 5 0
-api/extensions/upload.php 2 0 2 5
-api/extensions/user-state.php 13 0 12 0
 # allow-listed (named reason, QUALITY-41 DoD): the Response::json column is the ETag/conditional-GET
 # machinery (withEtag + the 304 branch — HTTP 304 carries no body; the single path always emits one).
 # The other columns still shrink with the waves. Decision 0052.
