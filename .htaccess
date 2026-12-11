@@ -131,6 +131,19 @@ RewriteRule ^vendor/ - [F,L]
 RewriteRule ^node_modules/ - [F,L]
 RewriteRule ^tests/ - [F,L]
 
+# Extension per-install state — a product deny, not a host one. Measured
+# 2026-12-11 on the live stack with every rule above in place:
+#
+#   GET /extensions/password/runtime/config.json   200  (~300 B, argon2id gate hash)
+#
+# The dot rule refuses the dot state file (`extensions/.settings.json`, 403);
+# this shape was never a dot path and no rule named it — the served file is
+# the offline-cracking target for the site lockdown. Every package writes its
+# own `runtime/.htaccess` (the guard travels with the package — the C23
+# lesson), this rule is the shipped-config defense in depth, relative so it
+# reaches worktree depths. Pinned by tests/core/HtaccessSyntaxTest.php.
+RewriteRule ^extensions/[^/]+/runtime/ - [F,L]
+
 # The published mirror, for the same reason as the three above — and it is the
 # case that shows what "anchored at the root" costs. bin/publish-github.sh
 # attaches the published branch as a generated worktree at ./github so the
