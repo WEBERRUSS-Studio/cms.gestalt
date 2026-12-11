@@ -2,8 +2,8 @@
 
 > **QA-Review Urteil:** 6.5/10 → Ziel: 8.5/10
 > **Erstellt:** 2026-07-10 | **Deadline:** 2026-09-01 (8 Wochen) — **überzogen**
-> **Status:** 13 ✅ / 2 🟡 Partial | **Fortschritt:** ~99%
-> **Letzte Verifikation:** 2026-09-15 (PR #57 — **1055 PHPUnit** + **110 Jest** Tests grün; TASK-07 damit Infrastruktur ✅, Abdeckung weiter 🟡); **Board-Re-Check 2026-12-11** gegen `c1d75598`: TASK-05 ✅ — die Roh-HTML-Lücke ist durch die Escape-before-Syntax-Regel (Decision 0045) geschlossen und jetzt mit nackten Payload-Fällen in `StrTest` gepinnt (Mutation: Escape entfernt → 4 rot); TASK-11 ✅ paid-by-decision — HTMLPurifier ist durch Decision 0034 / QUALITY-13 entschieden-gegen (Policy eine einzige, DOMDocument; Anti-Vendor-Pin `SanitizerPolicyTest::testThePolicyHasNoDependencyOnAVendorDirectory`); TASK-12 ✅ paid 2026-12-11 — die Re-Deklarations-Lücke: 83 Endpunkt-`header('Content-Type: application/json')`-Zeilen löschten die globale charset-Deklaration (header() ersetzt), gelöscht; 16 Core-Emitters tragen charset; Gate `tests/api/ApiJsonContentTypeTest.php` + e2e-Wire-Assertion in `01-auth.spec.js`)
+> **Status:** 14 ✅ / 1 🟡 Partial | **Fortschritt:** ~99%
+> **Letzte Verifikation:** 2026-09-15 (PR #57 — **1055 PHPUnit** + **110 Jest** Tests grün; TASK-07 damit Infrastruktur ✅, Abdeckung weiter 🟡); **Board-Re-Check 2026-12-11** gegen `c1d75598`: TASK-05 ✅ — die Roh-HTML-Lücke ist durch die Escape-before-Syntax-Regel (Decision 0045) geschlossen und jetzt mit nackten Payload-Fällen in `StrTest` gepinnt (Mutation: Escape entfernt → 4 rot); TASK-11 ✅ paid-by-decision — HTMLPurifier ist durch Decision 0034 / QUALITY-13 entschieden-gegen (Policy eine einzige, DOMDocument; Anti-Vendor-Pin `SanitizerPolicyTest::testThePolicyHasNoDependencyOnAVendorDirectory`); TASK-12 ✅ paid 2026-12-11 — die Re-Deklarations-Lücke: 83 Endpunkt-`header('Content-Type: application/json')`-Zeilen löschten die globale charset-Deklaration (header() ersetzt), gelöscht; 16 Core-Emitters tragen charset; Gate `tests/api/ApiJsonContentTypeTest.php` + e2e-Wire-Assertion in `01-auth.spec.js`); TASK-13 ✅ paid 2026-12-11 — Härtungs-Doku jetzt öffentlich in `docs/developer-guide.md` und gepinnt (`ExtensionTrustStatementTest`), Badge-AC entschieden-gegen via SEC-3 (Panel-Upload-Bestätigung als Ersatz))
 >
 > **Nummern-Hinweis (2026-11-26):** `v1.2` ist ein internes Arbeits-Label, keine veröffentlichte
 > Versionsnummer — das Projekt war nie öffentlich released (Decision
@@ -50,7 +50,7 @@
 
 | ID | Task | Geschätzt | Abhängigkeiten | Status |
 | ---- | ------ | ----------- | ---------------- | -------- |
-| [TASK-13](./TASK-13-plugin-sandbox.md) | Plugin-Sandbox Dokumentation | 0.5 Tage | — | 🟡 Partial |
+| [TASK-13](./TASK-13-plugin-sandbox.md) | Plugin-Sandbox Dokumentation | 0.5 Tage | — | ✅ Verified |
 | [TASK-14](./TASK-14-n1-query-problem.md) | N+1 Query-Problem in Templates | 2 Tage | — | ✅ Verified |
 | [TASK-15](./TASK-15-input-validation-entryid.md) | Input-Validierung entryId standardisieren | 0.5 Tage | — | ✅ Verified |
 
@@ -62,8 +62,8 @@
 
 | Urteil | Tasks | Offene Lücken |
 | -------- | ------- | --------------- |
-| ✅ Verified (11) | 02, 03, 04, 05, 06, 08, 09, 10, 11, 14, 15 | — |
-| 🟡 Partial (2) | 07, 13 | TASK-07: seit PR #57 in CI (`jest`-Job, `jest` als devDependency, `npm test` korrekt) — offen bleibt die Abdeckung: 110 Tests in 5 Suites, aber nur `api`/`i18n`/`router`/`store`/`theme`, gemessene 23,9 % gegen 70 % Ziel · TASK-13: Sandbox-Doku nur in `.agents/docs/`, keine Trust-Level-Warnung im Panel |
+| ✅ Verified (13) | 02, 03, 04, 05, 06, 08, 09, 10, 11, 12, 13, 14, 15 | — |
+| 🟡 Partial (1) | 07 | TASK-07: seit PR #57 in CI (`jest`-Job, `jest` als devDependency, `npm test` korrekt) — offen bleibt die Abdeckung: 110 Tests in 5 Suites, aber nur `api`/`i18n`/`router`/`store`/`theme`, gemessene 23,9 % gegen 70 % Ziel |
 | 🔵 Open (1) | 01 | ~~Infrastruktur steht faktisch~~ — **geschlossen am 2026-09-11**: PHPUnit 11 (via `^10.5 \|\| ^11.0`), Coverage-Report (CI-Job `phpunit-coverage`, pcov, Baseline 41,8 % Zeilen), `tests/README.md` |
 
 *Hinweis: `tests/core/SanitizerTest.php` und `tests/core/utils/SanitizerTest.php` koexistieren (unterschiedliche Namespaces, beide aktiv) — Überlappung auflösen.*
@@ -199,8 +199,8 @@ Diese Tasks können **parallel** bearbeitet werden:
 ## Definition of Done für v1.2
 
 - [ ] Alle P0-Tasks abgeschlossen *(TASK-07-Lücke: Jest-Abdeckung; TASK-05 ✅ 2026-12-11)*
-- [ ] Alle P1-Tasks abgeschlossen *(P1-Rest: TASK-13-Rest; TASK-11 ✅ paid-by-decision 0034, TASK-12 ✅ 2026-12-11)*
-- [x] P2-Tasks: mindestens 50% abgeschlossen *(TASK-14/-15 ✅, TASK-13 🟡)*
+- [x] Alle P1-Tasks abgeschlossen *(TASK-13 ✅ 2026-12-11 — Rest der Zeile: Badge entschieden-gegen via SEC-3, Ersatz Upload-Bestätigung; TASK-11 ✅ paid-by-decision 0034, TASK-12 ✅ 2026-12-11)*
+- [x] P2-Tasks: mindestens 50% abgeschlossen *(TASK-13/-14/-15 ✅)*
 - [ ] QA-Review: 8.5/10+
 - [ ] Testabdeckung: 70%+
 - [x] CI-Pipeline grün
