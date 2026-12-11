@@ -31,12 +31,10 @@ Auth::requirePermission('collection.view');
 
 $request = Request::create();
 if ($request->method() !== 'GET') {
-    http_response_code(405);
-    echo json_encode([
+    jsonApiResponse([
         'success' => false,
         'message' => 'Method not allowed. Use GET — the documentation is rendered, never written here.',
-    ]);
-    exit;
+    ], 405);
 }
 
 jsonApiSuccess([

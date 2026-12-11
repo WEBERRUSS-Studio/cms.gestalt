@@ -27,8 +27,6 @@
 # Measured 2026-12-11 on main @ 44e5b388: 79 of 83 files carry hits; totals
 # echo=332, JsonResponse=45, http_response_code=282, Response::json=13. The four
 # files with zero hits are on the single path already (or emit nothing JSON).
-api/activity/index.php 0 0 1 0
-api/blueprints/docs.php 1 0 1 0
 api/bootstrap.php 1 0 1 0
 api/cache.php 2 0 1 0
 api/collections/create.php 7 1 7 0
@@ -42,8 +40,9 @@ api/collections/show.php 4 0 3 0
 api/collections/update.php 5 1 4 0
 # allow-listed (named reason, QUALITY-41 DoD): the Response::json column is the ETag/conditional-GET
 # machinery (withEtag + the 304 branch — HTTP 304 carries no body; the single path always emits one).
-# The other columns still shrink with the waves. Decision 0052.
-api/components/index.php 1 0 1 1
+# The other columns still shrink with the waves. Decision 0052. Wave 2 converted the plain emission
+# (echo json_encode → jsonApiSuccess); the two allow-listed columns remain.
+api/components/index.php 0 0 1 1
 api/csrf-token.php 1 0 0 0
 api/entries/bulk-translate.php 5 1 1 0
 api/entries/create.php 0 11 0 0
