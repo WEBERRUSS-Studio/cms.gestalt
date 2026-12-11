@@ -112,12 +112,13 @@ test.describe("Operation", () => {
 		await expect(page.locator("#global-search")).toBeFocused();
 	});
 
-	test.fixme("Escape closes an open modal", async ({ page }) => {
-		// Finding: handleEscapeShortcut() removes the LAST node matching
-		// ".modal-overlay, .lightbox" — in practice the always-present hidden
-		// #confirm-dialog/#prompt-dialog — so the visible modal stays open and a
-		// shared dialog is destroyed. Fix: filter to visible overlays and hide
-		// rather than remove.
+	test("Escape closes an open modal", async ({ page }) => {
+		// Was a fixme with the finding written down: handleEscapeShortcut()
+		// removed the LAST node matching ".modal-overlay, .lightbox" — the
+		// always-present hidden dialogs — so the visible modal stayed open and
+		// a shared dialog was destroyed. Fixed (QUALITY-46 F3/F4): the
+		// persistent dialogs are excluded from the removal set and own their
+		// Escape via the focus trap; dynamic overlays are still removed.
 		await panel.goto(page, "#/users");
 		await page.click('[data-action="showCreateUserModal"]');
 		await expect(page.locator("#create-user-modal")).toBeVisible();
@@ -125,6 +126,10 @@ test.describe("Operation", () => {
 		await expect(page.locator("#create-user-modal")).toBeHidden({
 			timeout: 10000,
 		});
+		// The persistent dialogs survive every Escape (the old bug destroyed
+		// the last one in DOM order for good).
+		await expect(page.locator("#confirm-dialog")).toHaveCount(1);
+		await expect(page.locator("#typeconfirm-dialog")).toHaveCount(1);
 	});
 
 	test("sidebar navigation switches the route", async ({ page }) => {

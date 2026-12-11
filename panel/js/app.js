@@ -8541,7 +8541,15 @@ ${renderPageDeleteTranslationButton(page)}
 	}
 
 	function handleEscapeShortcut(e) {
-		const modals = document.querySelectorAll(".modal-overlay, .lightbox");
+		// The three persistent dialogs are toggled by is-hidden and own their
+		// Escape (the focus trap cancels them). Removing nodes here destroyed
+		// them for good — measured: a bare Escape removed #typeconfirm-dialog,
+		// and every later type-to-confirm delete aborted silently
+		// (QUALITY-46 F3/F4). Only dynamic overlays and the lightbox are
+		// removed here.
+		const modals = document.querySelectorAll(
+			".modal-overlay:not(#confirm-dialog):not(#prompt-dialog):not(#typeconfirm-dialog), .lightbox",
+		);
 		if (modals.length > 0) {
 			e.preventDefault();
 			modals[modals.length - 1].remove();
@@ -8815,6 +8823,48 @@ ${renderPageDeleteTranslationButton(page)}
 	// ── Confirmation Dialog ─────────────────────────────────────
 
 	/**
+	 * Focus trap for a modal dialog (QUALITY-46 F2/F3): while `dialog` is
+	 * open, Tab cycles inside its focusables and Escape calls `onEscape`.
+	 * Returns the release the caller's cleanup() must run.
+	 *
+	 * Capture phase on document: Escape fires before any element-level
+	 * handler, and stopPropagation keeps the cancel path single.
+	 */
+	function trapDialogFocus(dialog, onEscape) {
+		const focusables = () =>
+			Array.from(
+				dialog.querySelectorAll(
+					'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+				),
+			).filter((el) => !el.disabled && el.getClientRects().length > 0);
+		const onKeydown = (e) => {
+			if (e.key === "Escape") {
+				e.preventDefault();
+				e.stopPropagation();
+				onEscape();
+			} else if (e.key === "Tab") {
+				trapTab(e, dialog, focusables());
+			}
+		};
+		document.addEventListener("keydown", onKeydown, true);
+		return () => document.removeEventListener("keydown", onKeydown, true);
+	}
+
+	/** One Tab stop inside the trap: wrap at the edges, reclaim escaped focus. */
+	function trapTab(e, dialog, els) {
+		if (els.length === 0) return;
+		const first = els[0];
+		const last = els[els.length - 1];
+		const go = (to) => {
+			e.preventDefault();
+			to.focus();
+		};
+		if (!dialog.contains(document.activeElement)) go(first);
+		else if (e.shiftKey && document.activeElement === first) go(last);
+		else if (!e.shiftKey && document.activeElement === last) go(first);
+	}
+
+	/**
 	 * Show a styled confirmation dialog (replaces native confirm()).
 	 * Returns a Promise<boolean>.
 	 *
@@ -8842,6 +8892,7 @@ ${renderPageDeleteTranslationButton(page)}
 
 			const cleanup = () => {
 				dialog.classList.add("is-hidden");
+				releaseTrap();
 				okBtn.removeEventListener("click", onOk);
 				cancelBtn.removeEventListener("click", onCancel);
 				triggerEl?.focus();
@@ -8858,6 +8909,9 @@ ${renderPageDeleteTranslationButton(page)}
 
 			okBtn.addEventListener("click", onOk);
 			cancelBtn.addEventListener("click", onCancel);
+			// QUALITY-46 F2/F3: Tab cycles inside the dialog, Escape cancels —
+			// measured before: Tab walked out and Escape did nothing here.
+			const releaseTrap = trapDialogFocus(dialog, onCancel);
 
 			// Close on overlay click
 			dialog.addEventListener(
@@ -8897,6 +8951,7 @@ ${renderPageDeleteTranslationButton(page)}
 
 			const cleanup = () => {
 				dialog.classList.add("is-hidden");
+				releaseTrap();
 				okBtn.removeEventListener("click", onOk);
 				cancelBtn.removeEventListener("click", onCancel);
 				inputEl.removeEventListener("keydown", onKeydown);
@@ -8912,19 +8967,19 @@ ${renderPageDeleteTranslationButton(page)}
 				cleanup();
 				resolve(null);
 			};
+			// Escape is the trap's (capture phase, stopPropagation) — this
+			// handler keeps only Enter; the old Escape branch never fires.
 			const onKeydown = (e) => {
 				if (e.key === "Enter") {
 					e.preventDefault();
 					onOk();
-				} else if (e.key === "Escape") {
-					e.preventDefault();
-					onCancel();
 				}
 			};
 
 			okBtn.addEventListener("click", onOk);
 			cancelBtn.addEventListener("click", onCancel);
 			inputEl.addEventListener("keydown", onKeydown);
+			const releaseTrap = trapDialogFocus(dialog, onCancel);
 
 			// Close on overlay click
 			dialog.addEventListener(
@@ -8968,6 +9023,7 @@ ${renderPageDeleteTranslationButton(page)}
 
 			const cleanup = () => {
 				dialog.classList.add("is-hidden");
+				releaseTrap();
 				okBtn.removeEventListener("click", onOk);
 				cancelBtn.removeEventListener("click", onCancel);
 				inputEl.removeEventListener("input", onInput);
@@ -8987,13 +9043,12 @@ ${renderPageDeleteTranslationButton(page)}
 			const onInput = () => {
 				okBtn.disabled = inputEl.value !== name;
 			};
+			// Escape is the trap's (capture phase, stopPropagation) — this
+			// handler keeps only Enter; the old Escape branch never fires.
 			const onKeydown = (e) => {
 				if (e.key === "Enter") {
 					e.preventDefault();
 					onOk(); // no-op while the name has not been typed
-				} else if (e.key === "Escape") {
-					e.preventDefault();
-					onCancel();
 				}
 			};
 
@@ -9001,6 +9056,7 @@ ${renderPageDeleteTranslationButton(page)}
 			cancelBtn.addEventListener("click", onCancel);
 			inputEl.addEventListener("input", onInput);
 			inputEl.addEventListener("keydown", onKeydown);
+			const releaseTrap = trapDialogFocus(dialog, onCancel);
 
 			dialog.addEventListener(
 				"click",
