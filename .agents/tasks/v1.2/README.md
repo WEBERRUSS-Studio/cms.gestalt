@@ -2,8 +2,8 @@
 
 > **QA-Review Urteil:** 6.5/10 → Ziel: 8.5/10
 > **Erstellt:** 2026-07-10 | **Deadline:** 2026-09-01 (8 Wochen) — **überzogen**
-> **Status:** 11 ✅ / 4 🟡 Partial | **Fortschritt:** ~99%
-> **Letzte Verifikation:** 2026-09-15 (PR #57 — **1055 PHPUnit** + **110 Jest** Tests grün; TASK-07 damit Infrastruktur ✅, Abdeckung weiter 🟡); **Board-Re-Check 2026-12-11** gegen `c1d75598`: TASK-05 ✅ — die Roh-HTML-Lücke ist durch die Escape-before-Syntax-Regel (Decision 0045) geschlossen und jetzt mit nackten Payload-Fällen in `StrTest` gepinnt (Mutation: Escape entfernt → 4 rot)
+> **Status:** 12 ✅ / 3 🟡 Partial | **Fortschritt:** ~99%
+> **Letzte Verifikation:** 2026-09-15 (PR #57 — **1055 PHPUnit** + **110 Jest** Tests grün; TASK-07 damit Infrastruktur ✅, Abdeckung weiter 🟡); **Board-Re-Check 2026-12-11** gegen `c1d75598`: TASK-05 ✅ — die Roh-HTML-Lücke ist durch die Escape-before-Syntax-Regel (Decision 0045) geschlossen und jetzt mit nackten Payload-Fällen in `StrTest` gepinnt (Mutation: Escape entfernt → 4 rot); TASK-11 ✅ paid-by-decision — HTMLPurifier ist durch Decision 0034 / QUALITY-13 entschieden-gegen (Policy eine einzige, DOMDocument; Anti-Vendor-Pin `SanitizerPolicyTest::testThePolicyHasNoDependencyOnAVendorDirectory`)
 >
 > **Nummern-Hinweis (2026-11-26):** `v1.2` ist ein internes Arbeits-Label, keine veröffentlichte
 > Versionsnummer — das Projekt war nie öffentlich released (Decision
@@ -39,7 +39,7 @@
 | [TASK-08](./TASK-08-csp-nonces.md) | CSP Nonces statt 'unsafe-inline' | 1 Tag | — | ✅ Verified |
 | [TASK-09](./TASK-09-csrf-token-regeneration.md) | CSRF-Token-Regeneration (Multi-Tab) | 1 Tag | — | ✅ Verified |
 | [TASK-10](./TASK-10-rate-limiter-logging.md) | Rate-Limiter Logging bei Lock-Failure | 0.5 Tage | — | ✅ Verified |
-| [TASK-11](./TASK-11-htmlpurifier.md) | HTMLPurifier für HTML-Felder | 1 Tag | TASK-05 | 🟡 Partial |
+| [TASK-11](./TASK-11-htmlpurifier.md) | HTMLPurifier für HTML-Felder | 1 Tag | TASK-05 | ✅ Verified |
 | [TASK-12](./TASK-12-content-type-json.md) | Content-Type: application/json standardisieren | 0.5 Tage | — | 🟡 Partial |
 
 **Subtotal P1:** ~4 Tage | **Impact:** Wichtiger Release-Kandidat
@@ -62,8 +62,8 @@
 
 | Urteil | Tasks | Offene Lücken |
 | -------- | ------- | --------------- |
-| ✅ Verified (10) | 02, 03, 04, 05, 06, 08, 09, 10, 14, 15 | — |
-| 🟡 Partial (4) | 07, 11, 12, 13 | TASK-07: seit PR #57 in CI (`jest`-Job, `jest` als devDependency, `npm test` korrekt) — offen bleibt die Abdeckung: 110 Tests in 5 Suites, aber nur `api`/`i18n`/`router`/`store`/`theme`, gemessene 23,9 % gegen 70 % Ziel · TASK-11: `ezyang/htmlpurifier` nicht in `composer.json` (frische Clone → DOMDocument-Fallback) · TASK-12: `jsonApi`-Helper nur in 11/78 Endpoints, kein globales `Cache-Control: no-store` · TASK-13: Sandbox-Doku nur in `.agents/docs/`, keine Trust-Level-Warnung im Panel |
+| ✅ Verified (11) | 02, 03, 04, 05, 06, 08, 09, 10, 11, 14, 15 | — |
+| 🟡 Partial (3) | 07, 12, 13 | TASK-07: seit PR #57 in CI (`jest`-Job, `jest` als devDependency, `npm test` korrekt) — offen bleibt die Abdeckung: 110 Tests in 5 Suites, aber nur `api`/`i18n`/`router`/`store`/`theme`, gemessene 23,9 % gegen 70 % Ziel · TASK-12: `jsonApi`-Helper nur in 11/78 Endpoints, kein globales `Cache-Control: no-store` · TASK-13: Sandbox-Doku nur in `.agents/docs/`, keine Trust-Level-Warnung im Panel |
 | 🔵 Open (1) | 01 | ~~Infrastruktur steht faktisch~~ — **geschlossen am 2026-09-11**: PHPUnit 11 (via `^10.5 \|\| ^11.0`), Coverage-Report (CI-Job `phpunit-coverage`, pcov, Baseline 41,8 % Zeilen), `tests/README.md` |
 
 *Hinweis: `tests/core/SanitizerTest.php` und `tests/core/utils/SanitizerTest.php` koexistieren (unterschiedliche Namespaces, beide aktiv) — Überlappung auflösen.*
@@ -199,7 +199,7 @@ Diese Tasks können **parallel** bearbeitet werden:
 ## Definition of Done für v1.2
 
 - [ ] Alle P0-Tasks abgeschlossen *(TASK-07-Lücke: Jest-Abdeckung; TASK-05 ✅ 2026-12-11)*
-- [ ] Alle P1-Tasks abgeschlossen *(TASK-11/-12-Lücken)*
+- [ ] Alle P1-Tasks abgeschlossen *(TASK-12-Lücke; TASK-11 ✅ paid-by-decision 0034, 2026-12-11)*
 - [x] P2-Tasks: mindestens 50% abgeschlossen *(TASK-14/-15 ✅, TASK-13 🟡)*
 - [ ] QA-Review: 8.5/10+
 - [ ] Testabdeckung: 70%+
