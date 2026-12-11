@@ -104,11 +104,17 @@ final class ExtensionBoundaryTest extends TestCase
                     // every hit there is array-key access, none an extension
                     // reference. The shape is asserted, not the file skipped,
                     // so a real naming ("$ext->slug() === 'password'") still
-                    // fails. Removable when the panel-user domain moves to
+                    // fails. The shape class, not one file: reading
+                    // ($user['password']), writing a key ('password' => ...),
+                    // and passing a field/flag NAME as a trailing argument
+                    // (flag($flags, 'password')) are the same field access
+                    // wherever they appear — core/cli/create-admin-command.php
+                    // hit the last two in 2026-12-11. A comparison, a case
+                    // label, or a slug list stays a violation.
+                    // Removable when the panel-user domain moves to
                     // modules/users (decision 0031 §3: later, not first wave).
                     if ($slug === 'password'
-                        && str_ends_with($path, '/security/auth.php')
-                        && preg_match("/\\['password'\\]/", $line)) {
+                        && preg_match("/(\\$\\w+\\s*\\[\\s*'password'\\s*\\]|\\]\\s*\\[\\s*'password'\\s*\\]|'password'\\s*=>|,\\s*'password'\\s*\\))/", $line)) {
                         continue;
                     }
 

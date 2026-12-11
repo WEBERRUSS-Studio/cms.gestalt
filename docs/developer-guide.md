@@ -199,6 +199,46 @@ needed on PHP 8.x; the measures above are the current answer.
 `tests/core/ExtensionTrustStatementTest.php` fails if this guidance or the
 trust statement around it goes quiet in the public guide.
 
+## Command line
+
+`cli/gestalt` is the shell door: it boots the core only — no session, no
+CSRF, no Request — and rides the same module classes the endpoints ride, so
+there is one creation path per domain, never one per door.
+
+```
+php cli/gestalt                       # the command list, with version
+php cli/gestalt clear:cache           # the same flush the API endpoint reaches
+php cli/gestalt create:admin --user=NAME --password=SECRET [--role=admin] [--email=]
+php cli/gestalt make:collection --name=blog --fields=title,body
+php cli/gestalt make:entry blog --title="First Word"
+php cli/gestalt make:extension --name=acme-tools [--title=] [--target=]
+php cli/gestalt backup /var/backups/gestalt
+php cli/gestalt restore --archive=…tar.gz    # lists; writes only with --yes [--into=]
+```
+
+The rules live where they already live: `create:admin` applies the password
+strength check, the argon2id hash and the config write-lock of the users
+endpoint; `make:collection` and `make:entry` write through the content
+module (the blueprint format, trash declaration and cache invalidation are
+the shipped ones, not a hand-rolled file); `backup` runs `bin/backup.sh` —
+one backup policy in the product, this command keeps its exit code.
+`make:extension` generates a package that passes the same manifest gate a
+ZIP upload runs, and it is also the generator the panel's extension
+management builds on.
+
+Three things the feature sketch asked for were decided against, recorded so
+they are not re-sketched: an `init` command (the checkout is the product —
+there is no installer concept to build), a separate `make:field` command
+(a custom field type joins the FieldRegistry through a package, which
+`make:extension` creates; a loose PHP file outside a package is dead code),
+and a second PHP archiver behind `backup`.
+
+Two refusal layers keep the CLI out of the web: both shipped server configs
+deny `cli/` at the URL layer (pinned by `tests/core/HtaccessSyntaxTest.php`,
+probed by `bin/check-public-paths.sh`), and the entry point exits 404 under
+a non-CLI SAPI. Interactive prompts exist, but a non-interactive run gets a
+refusal and a flag instead of a hang — CI can run every command.
+
 ## Conventions that bite
 
 - **Every URL maps to a real file.** No route may depend on a rewrite rule:
