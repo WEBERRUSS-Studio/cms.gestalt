@@ -53,17 +53,17 @@ final class ContentLocaleReportingTest extends TestCase
 
     /**
      * A page directory: index.md + index.de.md, the translation carrying a
-     * source_id block reference or not.
+     * source_id field reference or not.
      */
     private function writePage(string $dir, bool $withReference): string
     {
         mkdir($dir, 0777, true);
-        file_put_contents($dir . '/index.md', "=== ___id\nsrc-123\n=== title\nDefault\n");
-        $de = "=== ___id\nsrc-123\n";
+        file_put_contents($dir . '/index.md', "---\n___id: src-123\ntitle: Default\n---\n");
+        $de = "---\n___id: src-123\n";
         if ($withReference) {
-            $de .= "=== source_id\nsrc-123\n";
+            $de .= "source_id: src-123\n";
         }
-        $de .= "=== title\nBasis\n";
+        $de .= "title: Basis\n---\n";
         file_put_contents($dir . '/index.de.md', $de);
         return $dir;
     }

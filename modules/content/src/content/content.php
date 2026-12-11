@@ -210,11 +210,11 @@ class Content
      * Parse a content file into the field map.
      *
      * The grammar lives in gestalt\utils\ContentReader (Decision 0050,
-     * FORMAT-01): frontmatter at byte 0, the `===` fallback during the
-     * migration stack. The half-landed path this replaces tried the fence
-     * first and then re-scanned the body for `===` sections, so a pure
-     * frontmatter+body file yielded a garbage field named after the body's
-     * first line — pinned red-first by ContentFrontmatterBodyDefectTest.
+     * FORMAT-01; hard cut FORMAT-04): frontmatter at byte 0 is the only
+     * shape. The half-landed path this replaces tried the fence first and
+     * then re-scanned the body for `===` sections, so a pure frontmatter+body
+     * file yielded a garbage field named after the body's first line — pinned
+     * red-first by ContentFrontmatterBodyDefectTest.
      */
     protected function parseContentFile(string $raw): void
     {
@@ -277,7 +277,7 @@ class Content
                 // Parse into temporary fields without affecting $this->fields
                 // — through the one grammar (Decision 0050, FORMAT-01); this
                 // site carried its own copy of the `===` regex.
-                $this->defaultLocaleFields = parseBlockFields($content);
+                $this->defaultLocaleFields = ContentReader::read($content);
             }
         }
     }
@@ -319,7 +319,7 @@ class Content
     }
 
     /**
-     * Write content back to index.md (or index.{locale}.md) in '=== fieldname' format.
+     * Write content back to index.md (or index.{locale}.md) in frontmatter format.
      */
     public function save(): bool
     {
@@ -394,16 +394,17 @@ class Content
         clearstatcache(true, $filePath);
         $raw = @file_get_contents($filePath);
 
-        return $raw === false ? [] : parseBlockFields($raw);
+        return $raw === false ? [] : ContentReader::read($raw);
     }
 
     /**
-     * Render the '=== field' block format of the current field set.
+     * Render the frontmatter file shape of the current field set.
      *
-     * Shared grammar: `renderBlockFields()` in core/helpers.php, the writer twin
-     * of `parseBlockFields()`. This method used to carry its own copy, which
-     * imploded every array — a structure field saved through `Page::save()` came
-     * out as `Array, Array` where the entry path stored JSON (QUALITY-25).
+     * Shared grammar: `renderBlockFields()` in core/helpers.php, which emits
+     * through `FrontmatterWriter` (FORMAT-02). This method used to carry its
+     * own copy, which imploded every array — a structure field saved through
+     * `Page::save()` came out as `Array, Array` where the entry path stored
+     * JSON (QUALITY-25).
      *
      * @return string File body without the final newline.
      */

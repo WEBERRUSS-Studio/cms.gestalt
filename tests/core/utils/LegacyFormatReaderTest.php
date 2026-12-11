@@ -11,41 +11,79 @@ use PHPUnit\Framework\TestCase;
 /**
  * FORMAT-03 — the frozen `===` reader (Decision 0050, plan § 4).
  *
- * The migration converter carries the frozen old-format reader: during the
- * stack phase ContentReader::read() falls back to the `===` grammar, and the
- * converter reads the same grammar — one copy, the reader's fallback
- * delegating to this class. After FORMAT-04 removes the fallback branch this
- * reader is the only copy of the `===` grammar left in the tree (the tripwire
- * pins that); it is migration debt by design, deleted once no installation
- * can hold old content.
+ * The migration converter carries the frozen old-format reader. FORMAT-04
+ * made this class the `===` grammar's only home: the runtime reader's
+ * fallback branch is gone (a `===` file reads as no fields — pinned in
+ * ContentReaderTest), so this read is no longer a mirror of anything and
+ * carries the grammar verbatim on its own. It is migration debt by design,
+ * deleted once no installation can hold old content; the scanner test
+ * tests/core/ContentGrammarScannerTest.php pins that no second copy exists.
  *
- * The claim pinned here: the frozen read IS the stack-phase fallback read —
- * byte-identical results on the fixture set, grammar and semantics verbatim.
+ * The claim pinned here: the frozen read answers the fixture set exactly —
+ * trimmed values, multi-line values, the no-fields shapes.
  */
 final class LegacyFormatReaderTest extends TestCase
 {
-    /** @return array<string,string> shapes the fallback has to agree on */
+    /** @return array<string,string> the fixture set and what the frozen grammar answers */
     private function fixtures(): array
     {
         return [
-            'basic' => "=== title\nHello World\n\n=== content\nBody text.\n\n",
-            'multi-line value' => "=== notes\nFirst line\nSecond line\n\n=== title\nT\n\n",
-            'empty value' => "=== title\n\n=== content\nBody.\n\n",
-            'padded value' => "=== title\n   Padded   \n\n",
-            'marker inside' => "=== title\nHostile\n\n=== content\nBody.\n\n=== marker\nQuote.\n\n",
-            'pure markdown' => "Just a paragraph, no fields at all.\n",
-            'empty file' => '',
-            'multi-word header' => "=== my field\nNot a field by the grammar\n\n=== title\nT\n\n",
+            'basic' => [
+                "=== title\nHello World\n\n=== content\nBody text.\n\n",
+                ['title' => 'Hello World', 'content' => 'Body text.'],
+            ],
+            'multi-line value' => [
+                "=== notes\nFirst line\nSecond line\n\n=== title\nT\n\n",
+                ['notes' => "First line\nSecond line", 'title' => 'T'],
+            ],
+            'empty value' => [
+                "=== title\n\n=== content\nBody.\n\n",
+                ['title' => '', 'content' => 'Body.'],
+            ],
+            'padded value' => [
+                "=== title\n   Padded   \n\n",
+                ['title' => 'Padded'],
+            ],
+            'marker inside' => [
+                "=== title\nHostile\n\n=== content\nBody.\n\n=== marker\nQuote.\n\n",
+                ['title' => 'Hostile', 'content' => 'Body.', 'marker' => 'Quote.'],
+            ],
+            'pure markdown' => [
+                "Just a paragraph, no fields at all.\n",
+                [],
+            ],
+            'empty file' => [
+                '',
+                [],
+            ],
+            'multi-word header' => [
+                "=== my field\nNot a field by the grammar\n\n=== title\nT\n\n",
+                ['title' => 'T'],
+            ],
         ];
     }
 
-    public function testTheFrozenReadAgreesWithTheStackPhaseFallback(): void
+    public function testTheFrozenReadAnswersTheFixtureSet(): void
     {
-        foreach ($this->fixtures() as $label => $raw) {
+        foreach ($this->fixtures() as $label => [$raw, $expected]) {
             $this->assertSame(
-                ContentReader::read($raw),
+                $expected,
                 LegacyFormatReader::read($raw),
-                "the frozen read diverged from the stack-phase fallback: {$label}"
+                "the frozen grammar's answer changed: {$label}"
+            );
+        }
+    }
+
+    public function testTheRuntimeReaderNoLongerMirrorsTheFrozenRead(): void
+    {
+        // The other side of the hard cut: the frozen read still answers, the
+        // runtime reader does not. Both halves are pins — if the fallback
+        // branch ever returns, the ContentReaderTest side turns red first.
+        foreach ($this->fixtures() as $label => [$raw, $expected]) {
+            $this->assertSame(
+                [],
+                ContentReader::read($raw),
+                "the runtime reader answers the frozen grammar again: {$label}"
             );
         }
     }

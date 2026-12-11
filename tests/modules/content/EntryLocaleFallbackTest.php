@@ -6,6 +6,7 @@ namespace gestalt\tests\modules\content;
 
 use gestalt\Application;
 use gestalt\EntryLocaleFallback;
+use gestalt\utils\ContentReader;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
 
@@ -67,8 +68,8 @@ final class EntryLocaleFallbackTest extends TestCase
 
     public function testDefaultLocaleFilePathPrefersTheSuffixlessBase(): void
     {
-        file_put_contents($this->testDir . '/news-item.md', "=== title\nBase\n");
-        file_put_contents($this->testDir . '/news-item.en.md', "=== title\nSuffix\n");
+        file_put_contents($this->testDir . '/news-item.md', "---\ntitle: Base\n---\n");
+        file_put_contents($this->testDir . '/news-item.en.md', "---\ntitle: Suffix\n---\n");
 
         $this->assertSame(
             $this->testDir . '/news-item.md',
@@ -79,7 +80,7 @@ final class EntryLocaleFallbackTest extends TestCase
 
     public function testDefaultLocaleFilePathFallsBackToTheSuffixedDefault(): void
     {
-        file_put_contents($this->testDir . '/news-item.en.md', "=== title\nSuffix\n");
+        file_put_contents($this->testDir . '/news-item.en.md', "---\ntitle: Suffix\n---\n");
 
         $this->assertSame(
             $this->testDir . '/news-item.en.md',
@@ -90,7 +91,7 @@ final class EntryLocaleFallbackTest extends TestCase
 
     public function testDefaultLocaleFilePathIsNullWithoutEitherFile(): void
     {
-        file_put_contents($this->testDir . '/news-item.de.md', "=== title\nBasis\n");
+        file_put_contents($this->testDir . '/news-item.de.md', "---\ntitle: Basis\n---\n");
 
         $this->assertNull(
             EntryLocaleFallback::defaultLocaleFilePath($this->testDir, 'news-item.md'),
@@ -100,7 +101,7 @@ final class EntryLocaleFallbackTest extends TestCase
 
     public function testDefaultLocaleFilePathHandlesDatedFilenames(): void
     {
-        file_put_contents($this->testDir . '/2024-07-05.news-item.md', "=== title\nBase\n");
+        file_put_contents($this->testDir . '/2024-07-05.news-item.md', "---\ntitle: Base\n---\n");
 
         $this->assertSame(
             $this->testDir . '/2024-07-05.news-item.md',
@@ -111,7 +112,7 @@ final class EntryLocaleFallbackTest extends TestCase
 
     public function testLoadReturnsNullForTheDefaultLocale(): void
     {
-        file_put_contents($this->testDir . '/news-item.md', "=== title\nBase\n");
+        file_put_contents($this->testDir . '/news-item.md', "---\ntitle: Base\n---\n");
 
         $this->assertNull(
             EntryLocaleFallback::load($this->testDir, 'news-item.en.md', 'en'),
@@ -121,7 +122,7 @@ final class EntryLocaleFallbackTest extends TestCase
 
     public function testLoadReturnsNullWithoutADefaultLocaleFile(): void
     {
-        file_put_contents($this->testDir . '/news-item.de.md', "=== title\nBasis\n");
+        file_put_contents($this->testDir . '/news-item.de.md', "---\ntitle: Basis\n---\n");
 
         $this->assertNull(
             EntryLocaleFallback::load($this->testDir, 'news-item.de.md', 'de'),
@@ -133,7 +134,7 @@ final class EntryLocaleFallbackTest extends TestCase
     {
         file_put_contents(
             $this->testDir . '/news-item.md',
-            "=== title\nBase title\n=== content\nMulti\nline value\n=== UPPER\nMixed case\n"
+            "---\ntitle: Base title\nupper: Mixed case\n---\nMulti\nline value"
         );
 
         $fields = EntryLocaleFallback::load($this->testDir, 'news-item.de.md', 'de');
@@ -145,17 +146,17 @@ final class EntryLocaleFallbackTest extends TestCase
         $this->assertSame('Mixed case', $fields['upper']);
     }
 
-    public function testLoadAgreesWithParseBlockFields(): void
+    public function testLoadAgreesWithTheUnifiedReader(): void
     {
         // The dedup pin: Entry's private extractFields() was a character-identical
-        // copy of parseBlockFields() (measured 2026-12-09). The loader now reads
-        // the shared helper — this test pins the agreement on awkward content,
-        // so the dedup can never silently drift.
-        $raw = "=== title\n  Padded  \n=== empty\n\n=== multi\nA\nB\n\n=== spaced name ignored\nx\n";
+        // copy of the block-format reader (measured 2026-12-09). The loader reads
+        // through the unified reader — this test pins the agreement on awkward
+        // content, so the dedup can never silently drift.
+        $raw = "---\ntitle: Plain\nempty: \"\"\nmulti: |-\n  A\n  B\n---\nBody line.\n";
         file_put_contents($this->testDir . '/news-item.md', $raw);
 
         $fields = EntryLocaleFallback::load($this->testDir, 'news-item.de.md', 'de');
 
-        $this->assertSame(parseBlockFields($raw), $fields);
+        $this->assertSame(ContentReader::read($raw), $fields);
     }
 }

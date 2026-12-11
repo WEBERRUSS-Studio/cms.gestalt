@@ -170,7 +170,7 @@ class EntryTest extends TestCase
     {
         // Entry nutzt ===-Delimiter (nicht YAML-Frontmatter)
         $entryFile = $this->testDir . '/draft.md';
-        file_put_contents($entryFile, "=== title\nDraft\n=== status\ndraft\n=== content\nContent.");
+        file_put_contents($entryFile, "---\ntitle: Draft\nstatus: draft\n---\nContent.");
 
         $collection = Collection::fromConfig('news', []);
         $entry = new Entry($this->testDir, 'draft.md', $collection);
@@ -202,7 +202,7 @@ class EntryTest extends TestCase
     {
         // Entry nutzt ===-Delimiter (nicht YAML-Frontmatter)
         $entryFile = $this->testDir . '/test.md';
-        file_put_contents($entryFile, "=== title\nHello\n=== excerpt\nA brief intro\n=== content\nContent.");
+        file_put_contents($entryFile, "---\ntitle: Hello\nexcerpt: A brief intro\n---\nContent.");
 
         $collection = Collection::fromConfig('news', []);
         $entry = new Entry($this->testDir, 'test.md', $collection);
@@ -214,7 +214,7 @@ class EntryTest extends TestCase
     public function testEntryHasField(): void
     {
         $entryFile = $this->testDir . '/test.md';
-        file_put_contents($entryFile, "=== title\nHello\n=== content\nContent.");
+        file_put_contents($entryFile, "---\ntitle: Hello\n---\nContent.");
 
         $collection = Collection::fromConfig('news', []);
         $entry = new Entry($this->testDir, 'test.md', $collection);
@@ -226,7 +226,7 @@ class EntryTest extends TestCase
     public function testEntryGetDefault(): void
     {
         $entryFile = $this->testDir . '/test.md';
-        file_put_contents($entryFile, "=== title\nHello\n=== content\nContent.");
+        file_put_contents($entryFile, "---\ntitle: Hello\n---\nContent.");
 
         $collection = Collection::fromConfig('news', []);
         $entry = new Entry($this->testDir, 'test.md', $collection);

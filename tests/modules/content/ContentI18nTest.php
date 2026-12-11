@@ -27,12 +27,12 @@ class ContentI18nTest extends TestCase
 
         // Default locale index.md mit allen Feldern
         file_put_contents($this->testDir . '/index.md',
-            "=== ___id\nsrc-123\n=== title\nDefault Title\n=== content\nDefault body text\n=== status\npublished\n"
+            "---\n___id: src-123\ntitle: Default Title\nstatus: published\n---\nDefault body text\n"
         );
 
         // Deutsche Übersetzung — nur title gesetzt, content fehlt
         file_put_contents($this->testDir . '/index.de.md',
-            "=== ___id\nsrc-123\n=== source_id\nsrc-123\n=== title\nDeutscher Titel\n=== status\npublished\n"
+            "---\n___id: src-123\nsource_id: src-123\ntitle: Deutscher Titel\nstatus: published\n---\n"
         );
     }
 
@@ -72,7 +72,7 @@ class ContentI18nTest extends TestCase
     {
         // index.de.md hat content mit leerem Wert
         file_put_contents($this->testDir . '/index.de.md',
-            "=== ___id\nsrc-123\n=== source_id\nsrc-123\n=== title\nDeutscher Titel\n=== content\n\n=== status\npublished\n"
+            "---\n___id: src-123\nsource_id: src-123\ntitle: Deutscher Titel\nstatus: published\n---\n"
         );
 
         $content = new Content($this->testDir, 'de');
@@ -164,7 +164,7 @@ class ContentI18nTest extends TestCase
         $dir = sys_get_temp_dir() . '/gestalt-completion-test-' . uniqid();
         mkdir($dir, 0777, true);
         file_put_contents($dir . '/index.md',
-            "=== ___id\ncpl-001\n=== title\nOnly Title\n=== status\npublished\n"
+            "---\n___id: cpl-001\ntitle: Only Title\nstatus: published\n---\n"
         );
 
         $content = new Content($dir, 'en');
@@ -189,7 +189,7 @@ class ContentI18nTest extends TestCase
         $dir = sys_get_temp_dir() . '/gestalt-completion-weight-' . uniqid();
         mkdir($dir, 0777, true);
         file_put_contents($dir . '/index.md',
-            "=== ___id\ncpl-002\n=== title\nTitle\n=== content\nBody\n=== status\npublished\n"
+            "---\n___id: cpl-002\ntitle: Title\nstatus: published\n---\nBody\n"
         );
 
         $content = new Content($dir, 'en');

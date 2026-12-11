@@ -96,7 +96,7 @@ if (!mkdir($contentDir, 0755, true)) {
     exit;
 }
 
-// Use the model's save() to write the correct '=== fieldname' format
+// Use the model's save() to write the correct frontmatter format
 $newPage = $site->newPage($contentDir, $slug);
 $success = $newPage->save([
     'title'    => $title ?: $slug,

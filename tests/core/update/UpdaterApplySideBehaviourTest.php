@@ -221,7 +221,7 @@ final class UpdaterApplySideBehaviourTest extends TestCase
         $this->buildFixture();
         $this->buildZip('99.0.0', [
             'core/fine.php' => "<?php // fine\n",
-            'content/should-not-exist.md' => "=== title\nNo\n",
+            'content/should-not-exist.md' => "---\ntitle: No\n---\n",
         ]);
 
         $report = $this->runScenario("\$result = \$updater->applyUpdate('99.0.0');");

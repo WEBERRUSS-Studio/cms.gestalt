@@ -36,7 +36,7 @@ final class RouterCollectionTemplateTest extends TestCase
         mkdir($this->dir, 0777, true);
         file_put_contents(
             $this->dir . '/einem.md',
-            "=== title\nErster Eintrag\n=== content\nText\n=== status\npublished\n"
+            "---\ntitle: Erster Eintrag\nstatus: published\n---\nText"
         );
         if (function_exists('cache')) {
             cache()->flush();

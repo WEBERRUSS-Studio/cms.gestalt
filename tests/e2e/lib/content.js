@@ -8,9 +8,9 @@
  * content, and failed on a fresh one. A core PR then reads as a regression.
  *
  * The seed is created through the panel's own endpoints, not by writing .md
- * files: the flat-file format (the `=== key` sections, `___id`, the i18n hash
- * block) is core-owned, and a fixture that hand-copied it would drift the
- * moment the format changes.
+ * files: the flat-file format (frontmatter, `___id`, the i18n hash field) is
+ * core-owned, and a fixture that hand-copied it would drift the moment the
+ * format changes.
  *
  * Specs read the names from here. A literal "Werkzeug" in a spec and a literal
  * in a seed file are two places that must agree by accident; one list makes

@@ -43,7 +43,7 @@ class FileUsageTest extends PHPUnit\Framework\TestCase
 
     public function testTitleOfReadsGestaltBlockStyleTitle(): void
     {
-        $body = "=== ___id\n1196407ada\n\n=== title\nDas ist ein Test\n\n=== date\n2026-09-20\n";
+        $body = "---\n___id: 1196407ada\ntitle: Das ist ein Test\ndate: 2026-09-20\n---\n";
         $this->assertSame('Das ist ein Test', FileUsage::titleOf($body));
     }
 

@@ -156,14 +156,14 @@ final class FrontendThrowableParityTest extends TestCase
         $config = var_export(['site' => ['title' => 'Fixture', 'debug' => $debug, 'homepage' => 'broken']], true);
         file_put_contents($this->scratch . '/site/config.php', "<?php return {$config};");
 
-        // The `=== field` content format the flat-file parser reads.
+        // The frontmatter content format the unified reader reads.
         file_put_contents(
             $this->scratch . '/content/01.broken/index.md',
-            "=== title\nBroken\n\n=== template\nbroken\n"
+            "---\ntitle: Broken\ntemplate: broken\n---\n"
         );
         file_put_contents(
             $this->scratch . '/content/02.fine/index.md',
-            "=== title\nFine\n\n=== template\nfine\n"
+            "---\ntitle: Fine\ntemplate: fine\n---\n"
         );
 
         // The template that renders first, then raises a TypeError.

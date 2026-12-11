@@ -63,7 +63,10 @@ core/files/file-service.php 689
 # deleted from their classes in the same change.
 # 2026-12-11 -5 lines: FORMAT-01 — parseBlockFields() delegates to ContentReader,
 # the one grammar (Decision 0050); the read regex left this file.
-core/helpers.php 804
+# 2026-12-11 -21 lines: FORMAT-04 — the hard cut: the parseBlockFields() seam
+# itself is deleted (format-era alias, Zero-Debt); its call sites read through
+# ContentReader::read() directly.
+core/helpers.php 783
 core/security/auth.php 1272
 # 2026-12-09: QUALITY-08 apply-side cut — the apply side (applyUpdate,
 # downloadUpdate + helpers) moved to update-applier.php (574 lines, under the
@@ -115,7 +118,10 @@ modules/content/src/entries/collection.php 943
 # 2026-12-11 -17 lines: FORMAT-01 — parseContentFile() delegates to
 # ContentReader (Decision 0050); the last-resort legacy branch left with the
 # copies the unified grammar replaces.
-modules/content/src/entries/entry.php 1065
+# 2026-12-11 -1 line: FORMAT-04 — the merge-read call sites (fieldsOnDisk, the
+# completion weight scan) read through ContentReader::read(); the parseContentFile
+# comment loses one line with the fallback sentence.
+modules/content/src/entries/entry.php 1064
 modules/content/src/entries/search.php 607
 panel/css/admin.css 10473
 # 2026-12-09 +31 lines: QUALITY-23's expected-401 policy is one flag, one method and one

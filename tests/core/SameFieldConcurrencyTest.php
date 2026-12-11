@@ -59,7 +59,7 @@ final class SameFieldConcurrencyTest extends TestCase
         );
         file_put_contents(
             $this->collectionDir . '/story.md',
-            "=== title\nOriginal title\n\n=== body\nOriginal body\n\n=== ___id\nstable-id\n\n"
+            "---\ntitle: Original title\nbody: Original body\n___id: stable-id\n---\n"
         );
     }
 
@@ -127,7 +127,7 @@ final class SameFieldConcurrencyTest extends TestCase
             "name: {$name}\nrevisions: false\n"
             . "blueprint:\n  fields:\n    title:\n      type: text\n"
         );
-        file_put_contents($dir . '/story.md', "=== title\nOriginal title\n\n=== ___id\nstable-id\n\n");
+        file_put_contents($dir . '/story.md', "---\ntitle: Original title\n___id: stable-id\n---\n");
 
         $collection = new Collection($name);
         $writerA = new Entry($dir, 'story.md', $collection);

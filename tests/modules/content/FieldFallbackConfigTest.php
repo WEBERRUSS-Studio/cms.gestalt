@@ -102,8 +102,8 @@ final class FieldFallbackConfigTest extends TestCase
             "name: FF\nblueprint:\n  fields:\n    phone:\n      type: text\n      fallback: false\n"
         );
 
-        file_put_contents($this->dir . '/entry.md', "=== title\nBase\n=== phone\n+1 555 0100\n");
-        file_put_contents($this->dir . '/entry.de.md', "=== title\nBasis\n");
+        file_put_contents($this->dir . '/entry.md', "---\ntitle: Base\nphone: +1 555 0100\n---\n");
+        file_put_contents($this->dir . '/entry.de.md', "---\ntitle: Basis\n---\n");
 
         $entry = new Entry($this->dir, 'entry.de.md', $collection, 'de');
 
@@ -118,8 +118,8 @@ final class FieldFallbackConfigTest extends TestCase
             "name: FF\nblueprint:\n  fields:\n    excerpt:\n      type: text\n"
         );
 
-        file_put_contents($this->dir . '/entry.md', "=== excerpt\nBase excerpt\n");
-        file_put_contents($this->dir . '/entry.de.md', "=== title\nBasis\n");
+        file_put_contents($this->dir . '/entry.md', "---\nexcerpt: Base excerpt\n---\n");
+        file_put_contents($this->dir . '/entry.de.md', "---\ntitle: Basis\n---\n");
 
         $entry = new Entry($this->dir, 'entry.de.md', $collection, 'de');
 
@@ -136,8 +136,8 @@ final class FieldFallbackConfigTest extends TestCase
             "name: FF\nblueprint:\n  fields:\n    excerpt:\n      type: text\n      fallback: true\n"
         );
 
-        file_put_contents($this->dir . '/entry.md', "=== excerpt\nBase excerpt\n");
-        file_put_contents($this->dir . '/entry.de.md', "=== title\nBasis\n");
+        file_put_contents($this->dir . '/entry.md', "---\nexcerpt: Base excerpt\n---\n");
+        file_put_contents($this->dir . '/entry.de.md', "---\ntitle: Basis\n---\n");
 
         $entry = new Entry($this->dir, 'entry.de.md', $collection, 'de');
 
@@ -146,8 +146,8 @@ final class FieldFallbackConfigTest extends TestCase
 
     public function testAnEntryWithoutACollectionStillFallsBack(): void
     {
-        file_put_contents($this->dir . '/entry.md', "=== excerpt\nBase excerpt\n");
-        file_put_contents($this->dir . '/entry.de.md', "=== title\nBasis\n");
+        file_put_contents($this->dir . '/entry.md', "---\nexcerpt: Base excerpt\n---\n");
+        file_put_contents($this->dir . '/entry.de.md', "---\ntitle: Basis\n---\n");
 
         $entry = new Entry($this->dir, 'entry.de.md');
 
@@ -178,8 +178,8 @@ final class FieldFallbackConfigTest extends TestCase
             "name: FF\nblueprint:\n  fields:\n    phone:\n      type: text\n"
         );
 
-        file_put_contents($this->dir . '/entry.md', "=== phone\n+1 555 0100\n");
-        file_put_contents($this->dir . '/entry.de.md', "=== title\nBasis\n");
+        file_put_contents($this->dir . '/entry.md', "---\nphone: +1 555 0100\n---\n");
+        file_put_contents($this->dir . '/entry.de.md', "---\ntitle: Basis\n---\n");
 
         $entry = new Entry($this->dir, 'entry.de.md', $collection, 'de');
         $data = $entry->toArray();

@@ -131,7 +131,7 @@ if ($bp->count() > 0) {
     }
 
     // Structure fields are stored as JSON strings — the page content format is
-    // '=== field' text and Content::save() implodes arrays — while the blueprint
+    // frontmatter text and Content::save() implodes arrays — while the blueprint
     // validates a list of blocks. Validate the decoded list; storage keeps the
     // string. Garbage decodes to nothing and is skipped, so a bad stored value
     // can never block an unrelated save.

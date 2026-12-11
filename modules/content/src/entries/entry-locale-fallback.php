@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace gestalt;
 
+use gestalt\utils\ContentReader;
+
 /**
  * gestalt - entry locale fallback
  *
@@ -16,12 +18,13 @@ namespace gestalt;
  * null for the early-return paths and the fields array otherwise, and the
  * delegating caller in Entry applies the writes.
  *
- * The field grammar is parseBlockFields() (core/helpers.php, QUALITY-25):
- * Entry's private extractFields() was a character-identical copy of it
- * (measured 2026-12-09, normalised diff: IDENTICAL) and is deleted with this
- * move — the same class already used both parsers for one grammar
- * (fieldsOnDisk() read the shared helper, loadDefaultLocaleFields() the copy).
- * The agreement is pinned by EntryLocaleFallbackTest::testLoadAgreesWithParseBlockFields.
+ * The field grammar is ContentReader::read() (core/utils/content-reader.php,
+ * FORMAT-01): Entry's private extractFields() was a character-identical copy
+ * of the block-era read (measured 2026-12-09, normalised diff: IDENTICAL) and
+ * is deleted with this move — the same class already used both parsers for
+ * one grammar (fieldsOnDisk() read the shared helper,
+ * loadDefaultLocaleFields() the copy). The agreement is pinned by
+ * EntryLocaleFallbackTest::testLoadAgreesWithTheUnifiedReader.
  */
 class EntryLocaleFallback
 {
@@ -91,6 +94,6 @@ class EntryLocaleFallback
             return null;
         }
 
-        return parseBlockFields($raw);
+        return ContentReader::read($raw);
     }
 }

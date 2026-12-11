@@ -108,7 +108,7 @@ final class ContentProviderContractTest extends TestCase
         $dir = CONTENT_DIR . '/99.zz-provider-' . $this->run;
         mkdir($dir, 0777, true);
         $this->scratchDirs[] = $dir;
-        file_put_contents($dir . '/index.md', "=== title\nProvider Pin\n");
+        file_put_contents($dir . '/index.md', "---\ntitle: Provider Pin\n---\n");
 
         $this->assertTrue($provider->hasContentFile($dir), 'index.md is a content file (Page::hasContentFile)');
         $this->assertFalse($provider->hasContentFile(sys_get_temp_dir()), 'a directory without index.md is not');

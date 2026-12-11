@@ -9,9 +9,9 @@ use gestalt\tests\TestCase;
 /**
  * FORMAT-01 / Decision 0050 — one grammar, one home (acceptance criterion 5).
  *
- * The read grammar — the frontmatter fence and the `=== field` block format —
- * lives in exactly one file: core/utils/content-reader.php. Before the collapse
- * it was measured in seven places carrying the field-grammar regex plus two
+ * The frontmatter read grammar lives in exactly one runtime file:
+ * core/utils/content-reader.php. Before the collapse it was measured in seven
+ * places carrying the field-grammar regex plus two carrying a fence regex
  * carrying a fence regex (parseBlockFields, Entry::parseContentFile with its
  * last-resort branch, Content::parseContentFile with its half-landed fence and
  * its body re-scan, Content::loadDefaultLocaleFields, api/trash/show.php's
@@ -24,12 +24,11 @@ use gestalt\tests\TestCase;
  *
  * FORMAT-03 gave the `===` grammar a frozen home:
  * core/utils/legacy-format-reader.php — the migration converter's reader.
- * During the stack the reader's fallback delegates to it (one copy); after
- * FORMAT-04 removes the fallback branch it is the grammar's only home, which
- * is exactly what this scanner tightens to (FORMAT-04 AC 1). So the home
- * rule is per-signature: the reader owns both (the === side until the cut),
- * the frozen reader owns ===, the writer owns the fence, everything else
- * owns nothing.
+ * FORMAT-04 made that home the only one: the runtime reader lost its fallback
+ * branch, so the `===` regex exists in exactly one first-party file — the
+ * scanner's tightening is the hard cut's tripwire (FORMAT-04 AC 1). The home
+ * rule is per-signature: the reader owns the fence, the frozen reader owns
+ * ===, the writer owns the fence, everything else owns nothing.
  *
  * The scanner is the tripwire: any other first-party PHP file whose source
  * carries a grammar signature fails the build. Two signatures, measured to be
@@ -47,7 +46,7 @@ use gestalt\tests\TestCase;
  */
 final class ContentGrammarScannerTest extends TestCase
 {
-    /** The file that owns the read grammar — both its signatures are the grammar. */
+    /** The file that owns the read grammar — the fence signature is its own. */
     private const READER = 'core/utils/content-reader.php';
 
     /** The frozen `===` reader (FORMAT-03) — the grammar's permanent === home. */
@@ -70,8 +69,12 @@ final class ContentGrammarScannerTest extends TestCase
                     continue;
                 }
                 if (str_contains($source, $needle)) {
-                    $violations[] = $path . ' carries "' . $needle . '" — the grammar lives in '
-                        . self::READER . ' (read) and ' . self::WRITER . ' (write, Decision 0050)';
+                    $violations[] = $path . ' carries "' . $needle . '" — '
+                        . ($needle === '===\\s'
+                            ? 'the frozen grammar lives in ' . self::LEGACY
+                                . ' alone (the migration read; FORMAT-04 hard cut)'
+                            : 'the fence grammar lives in ' . self::READER . ' (read)'
+                                . ' and ' . self::WRITER . ' (write, Decision 0050)');
                 }
             }
         }
@@ -85,16 +88,16 @@ final class ContentGrammarScannerTest extends TestCase
 
     /**
      * True when the signature is the file's own business, not a second copy:
-     * the reader reads both shapes so it owns both signatures (the === side
-     * until FORMAT-04 removes the fallback), the frozen reader owns the ===
-     * grammar it carries for the migration, the writer emits the fence so it
-     * owns that one — and the === signature belongs to no other file (the
+     * the reader reads frontmatter so it owns the fence signature, the frozen
+     * reader owns the === grammar it carries for the migration (the hard cut
+     * made it the only home — FORMAT-04 AC 1), the writer emits the fence so
+     * it owns that one — and the === signature belongs to no other file (the
      * === writer is deleted, FORMAT-02).
      */
     private function signatureIsHome(string $path, string $needle): bool
     {
         if ($path === self::READER) {
-            return true;
+            return $needle === '---\\';
         }
         if ($path === self::LEGACY) {
             return $needle === '===\\s';

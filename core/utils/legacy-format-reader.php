@@ -23,7 +23,11 @@ namespace gestalt\utils;
  */
 class LegacyFormatReader
 {
-    /** The `=== field` grammar, verbatim from parseBlockFields() via ContentReader. */
+    /**
+     * The `=== field` grammar — after the hard cut (FORMAT-04) the only copy
+     * left in the tree: the runtime reader's fallback is gone, the migration
+     * converter reads through this class. The scanner pins the home rule.
+     */
     private const BLOCKS = '/^===\s+(\w+)\s*\n(.*?)(?=\n*===\s+\w+|\z)/ms';
 
     /**
