@@ -22,9 +22,7 @@ Auth::require();
 
 $request = Request::create();
 if ($request->method() !== 'GET') {
-    http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'method not allowed.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'method not allowed.'], 405);
 }
 
 $collectionName = Sanitizer::slug($request->get('collection', ''));
@@ -35,15 +33,11 @@ $type = $request->get('type', 'entry');
 if ($type === 'page') {
     // ── Page revision ────
     if ($slug === '') {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'message' => 'page slug is required.']);
-        exit;
+        jsonApiResponse(['success' => false, 'message' => 'page slug is required.'], 400);
     }
 
     if ($version <= 0) {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'message' => 'Version number is required.']);
-        exit;
+        jsonApiResponse(['success' => false, 'message' => 'Version number is required.'], 400);
     }
 
     try {
@@ -51,63 +45,38 @@ if ($type === 'page') {
 
         $revision = (new Site())->pageRevision($slug, $version);
         if ($revision === null) {
-            http_response_code(404);
-            echo json_encode(['success' => false, 'message' => "Version {$version} not found."]);
-            exit;
+            jsonApiResponse(['success' => false, 'message' => "Version {$version} not found."], 404);
         }
 
-        echo json_encode([
-            'success' => true,
-            'data' => [
-                'version' => $revision->version(),
-                'changedBy' => $revision->changedBy(),
-                'changeSummary' => $revision->changeSummary(),
-                'createdAt' => $revision->createdAt(),
-                'createdAtFormatted' => $revision->createdAtFormatted('Y-m-d H:i:s'),
-                'fields' => $revision->fields(),
-            ],
+        jsonApiSuccess([
+            'version' => $revision->version(),
+            'changedBy' => $revision->changedBy(),
+            'changeSummary' => $revision->changeSummary(),
+            'createdAt' => $revision->createdAt(),
+            'createdAtFormatted' => $revision->createdAtFormatted('Y-m-d H:i:s'),
+            'fields' => $revision->fields(),
         ]);
     } catch (\Exception $e) {
-        http_response_code(500);
-        echo json_encode([
+        jsonApiResponse([
             'success' => false,
             'message' => 'Failed to retrieve page revision.',
             'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
-        ]);
+        ], 500);
     }
-    exit;
 }
 
 // ── Entry revision (existing) ────
 
 if ($collectionName === '') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'collection name is required.',
-        'errors' => ['collection' => 'A collection name is required.'],
-    ]);
-    exit;
+    jsonApiError('collection name is required.', 400, ['collection' => 'A collection name is required.']);
 }
 
 if ($slug === '') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'entry slug is required.',
-        'errors' => ['slug' => 'An entry slug is required.'],
-    ]);
-    exit;
+    jsonApiError('entry slug is required.', 400, ['slug' => 'An entry slug is required.']);
 }
 
 if ($version <= 0) {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Version number is required.',
-        'errors' => ['version' => 'A valid version number is required.'],
-    ]);
-    exit;
+    jsonApiError('Version number is required.', 400, ['version' => 'A valid version number is required.']);
 }
 
 try {
@@ -115,12 +84,7 @@ try {
 
     $collection = Collection::findByName($collectionName);
     if (!$collection) {
-        http_response_code(404);
-        echo json_encode([
-            'success' => false,
-            'message' => 'collection not found.',
-        ]);
-        exit;
+        jsonApiResponse(['success' => false, 'message' => 'collection not found.'], 404);
     }
 
     // Get the specific revision
@@ -130,12 +94,7 @@ try {
     $revision = $collection->revision($slug, $version);
 
     if ($revision === null) {
-        http_response_code(404);
-        echo json_encode([
-            'success' => false,
-            'message' => "revision version {$version} not found.",
-        ]);
-        exit;
+        jsonApiResponse(['success' => false, 'message' => "revision version {$version} not found."], 404);
     }
 
     $data = [
@@ -147,15 +106,11 @@ try {
         'fields' => $revision->fields(),
     ];
 
-    echo json_encode([
-        'success' => true,
-        'data' => $data,
-    ]);
+    jsonApiSuccess($data);
 } catch (\Exception $e) {
-    http_response_code(500);
-    echo json_encode([
+    jsonApiResponse([
         'success' => false,
         'message' => 'Failed to retrieve revision.',
         'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
-    ]);
+    ], 500);
 }

@@ -53,6 +53,3 @@ api/extensions/user-state.php 13 0 12 0
 # machinery (withEtag + the 304 branch — HTTP 304 carries no body; the single path always emits one).
 # The other columns still shrink with the waves. Decision 0052.
 api/pages/index.php 0 0 1 1
-api/revisions/index.php 10 0 7 0
-api/revisions/restore.php 17 0 15 0
-api/revisions/show.php 13 0 11 0

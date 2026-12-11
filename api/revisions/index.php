@@ -22,9 +22,7 @@ Auth::require();
 
 $request = Request::create();
 if ($request->method() !== 'GET') {
-    http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'method not allowed.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'method not allowed.'], 405);
 }
 
 $collectionName = Sanitizer::slug($request->get('collection', ''));
@@ -34,13 +32,7 @@ $type = $request->get('type', 'entry');
 if ($type === 'page') {
     // ── Page Revisions ────
     if ($slug === '') {
-        http_response_code(400);
-        echo json_encode([
-            'success' => false,
-            'message' => 'page slug is required.',
-            'errors' => ['slug' => 'A page slug is required.'],
-        ]);
-        exit;
+        jsonApiError('page slug is required.', 400, ['slug' => 'A page slug is required.']);
     }
 
     try {
@@ -61,45 +53,28 @@ if ($type === 'page') {
             ];
         }
 
-        echo json_encode([
-            'success' => true,
-            'data' => [
-                'revisions' => $revisionData,
-                'count' => count($revisionData),
-                'enabled' => true,
-            ],
+        jsonApiSuccess([
+            'revisions' => $revisionData,
+            'count' => count($revisionData),
+            'enabled' => true,
         ]);
     } catch (\Exception $e) {
-        http_response_code(500);
-        echo json_encode([
+        jsonApiResponse([
             'success' => false,
             'message' => 'Failed to retrieve page revision history.',
             'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
-        ]);
+        ], 500);
     }
-    exit;
 }
 
 // ── Entry Revisions (existing) ────
 
 if ($collectionName === '') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'collection name is required.',
-        'errors' => ['collection' => 'A collection name is required.'],
-    ]);
-    exit;
+    jsonApiError('collection name is required.', 400, ['collection' => 'A collection name is required.']);
 }
 
 if ($slug === '') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'entry slug is required.',
-        'errors' => ['slug' => 'An entry slug is required.'],
-    ]);
-    exit;
+    jsonApiError('entry slug is required.', 400, ['slug' => 'An entry slug is required.']);
 }
 
 try {
@@ -107,12 +82,7 @@ try {
 
     $collection = Collection::findByName($collectionName);
     if (!$collection) {
-        http_response_code(404);
-        echo json_encode([
-            'success' => false,
-            'message' => 'collection not found.',
-        ]);
-        exit;
+        jsonApiResponse(['success' => false, 'message' => 'collection not found.'], 404);
     }
 
 
@@ -120,15 +90,11 @@ try {
     $slug = $collection->resolveRevisionSlug($slug);
     // Check if revisions are enabled for this collection
     if (!$collection->revisionsEnabled()) {
-        echo json_encode([
-            'success' => true,
-            'data' => [
-                'revisions' => [],
-                'count' => 0,
-                'enabled' => false,
-            ],
+        jsonApiSuccess([
+            'revisions' => [],
+            'count' => 0,
+            'enabled' => false,
         ]);
-        exit;
     }
 
     // Get revision history
@@ -146,19 +112,15 @@ try {
         ];
     }
 
-    echo json_encode([
-        'success' => true,
-        'data' => [
-            'revisions' => $revisionData,
-            'count' => count($revisionData),
-            'enabled' => true,
-        ],
+    jsonApiSuccess([
+        'revisions' => $revisionData,
+        'count' => count($revisionData),
+        'enabled' => true,
     ]);
 } catch (\Exception $e) {
-    http_response_code(500);
-    echo json_encode([
+    jsonApiResponse([
         'success' => false,
         'message' => 'Failed to retrieve revision history.',
         'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
-    ]);
+    ], 500);
 }
