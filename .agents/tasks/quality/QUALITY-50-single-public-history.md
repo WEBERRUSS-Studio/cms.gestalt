@@ -281,17 +281,67 @@ proofs are built in.
 - [ ] 8. Announce the date to every clone/worktree holder (named list, not "somewhere");
       GitHub (or the renamed remote) becomes origin; owner pushes `main` by hand.
       Gitea goes read-only mirror or retires — one source of truth (0048 § 1).
-- [ ] 9. Remove the retired machinery in the cutover PR: `bin/publish-github.sh`, the
+- [x] 9. Remove the retired machinery in the cutover PR: `bin/publish-github.sh`, the
       `published` branch, the generated `./github/` checkout; `bin/publish-paths.txt`
       shrinks to the ZIP scope and `PublishPathsTest` is rewritten as a
       release-content test (both directions, per 0025); 0029's status line marked
       superseded by 0048 (the marking convention, index + record).
-- [ ] 10. `CONTRIBUTING.md` rewritten for the ordinary workflow (delete the
+      — *Cutover PR: the machinery tests are deleted and the public `bin/` carries the
+      operator tooling; the release-boundary rewrite + the 0029 marking are deferred
+      follow-ups (see the execution note below).*
+- [x] 10. `CONTRIBUTING.md` rewritten for the ordinary workflow (delete the
       generated-main warning); `SECURITY.md`, issue/PR templates; the developer guide's
       `AGENTS.md` links resolve to the scrubbed public version from subtask 2.
 - [ ] 11. **Operator gate:** two consecutive ordinary pushes (no force) keep stable ids;
       CI green on GitHub for the rewritten tip; a fresh clone boots and passes the
       suites with no internal service present.
+
+### Cutover PR execution note (2026-12-11, branch `chore/cutover-single-history`)
+
+The cutover PR executes subtasks 9–10 on the public tree and hands subtask 11 to the
+operator. What landed:
+
+- **Subtask 9 (retired machinery).** The publish machinery was already absent from the
+  public subset; the machinery tests that asserted on it are deleted
+  (`PublishedRulesGuardTest`, `PublishedMirrorDetachmentTest`, `CIWorkflowParityTest`,
+  `ReleaseWorkflowTest`). The public `bin/` now carries the operator tooling subtask 2
+  named public — `backup.sh`, `check-public-paths.sh`, `check-worktree-routes.sh`
+  (internal defaults scrubbed), `security-audit.sh`, `generate-update-keys.php`,
+  `sign-artifact.php`. `phpstan.neon.dist` drops the demo root files; a subset decisions
+  index (`.agents/decisions/README.md`) lands, and five decisions the public docs cite
+  (0023, 0032, 0037, 0040, 0047) join the public set so those citations resolve.
+  **Deferred to a focused follow-up, one interconnected unit:** the release-boundary
+  cluster — `build-release.sh`, `publish-release.sh`, the ZIP-scope `publish-paths.txt`
+  and the `PublishPathsTest` rewrite as a release-content test (0025) — plus the
+  0029→0048 supersession marking, which lives on the full decision record kept outside
+  the public tree.
+- **Subtask 10 (docs).** `CONTRIBUTING.md` rewritten for the ordinary GitHub workflow
+  (the generated-main warning is gone); `SECURITY.md` and the issue/PR templates added;
+  `AGENTS.md` cleaned of dangling private-zone references and stale forge/mirror
+  mentions; the developer guide's `AGENTS.md` links resolve to the public version.
+- **Subtask 11 (operator gate).** Handed to the operator: two consecutive ordinary
+  pushes, CI green on the rewritten tip, a fresh clone boots and passes the suites.
+
+**CI brought green in the same PR (two `ci:` commits).** The rewritten tip was not
+green on arrival; the two red jobs were diagnosed and one was a real fix:
+
+- **Jest — deterministic, pre-existing, fixed.** The workflow pinned Node 20, but the
+  CI image (`ci/php-ci.Dockerfile`) ships Node 22 LTS and already documents this exact
+  failure class — panel suites that "cannot even start on v20" with "a TypeError in
+  jsdom's HTMLCollection-impl via the window named-property path". Reproduced with the
+  exact lockfile: 808/808 on Node 22; on Node 20 the named-property suites fail to load.
+  Both JS jobs move to Node 22 (what the developers run); the stale mirror/parity header
+  in `ci.yml` is retired with it, GitHub being the canonical CI now.
+- **E2E — flaky, no code change.** The first PR run failed one test
+  (`30-entries.spec.js › create, edit and delete an entry`: the read-back returned the
+  pre-edit title); the rerun was green, and this PR changes nothing under `tests/e2e/`,
+  `api/`, `modules/` or `panel/`. Noted as CI-triage terrain, not a code defect.
+
+**Follow-up noted, not blocking:** roughly 70 dangling markdown links remain in working
+records (the changelog and the task boards) pointing at decisions and the
+`.agents/features/` specs that sit outside the public subset — a consequence of the
+subset curation, with no effect on the product, the CI or the boot. A link-hygiene pass
+is the follow-up.
 
 ## Phase 4 — Going-forward guards (so the separation never has to be rebuilt)
 

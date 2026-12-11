@@ -47,7 +47,8 @@ desktop.ini
 .settings/
 
 # Node.js
-/node_modules/
+# (no trailing slash: a symlinked node_modules/ must stay ignored too, as vendor is)
+/node_modules
 
 # Lokale Konfiguration
 config/.env

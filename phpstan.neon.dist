@@ -57,10 +57,6 @@ parameters:
         - index.php
         - router.php
         - router-entry.php
-        - about.php
-        - events.php
-        - news.php
-        - portfolio.php
     # api/ joined the analysed paths on 2026-12-10 (ARCH-12). Decision 0038 had
     # kept it out because the endpoints resolve classes through the runtime alias
     # seam "which no static config can see without mirroring the runtime
