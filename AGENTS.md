@@ -446,8 +446,8 @@ Follow a strict Test-Driven Development workflow:
 
 ### Content Files
 
-- **Pages**: Markdown files in `content/<page-slug>/` directories
-- **Entries**: Markdown with YAML frontmatter in `content/collections/<collection>/<slug>.md`
+- **Pages**: frontmatter files in `content/<page-slug>/` directories (`index.md`, locale variants `index.<locale>.md`)
+- **Entries**: frontmatter files in `content/collections/<collection>/<slug>.md` — fields in the `---` fence at byte 0, the Markdown body after the closing fence is the `content` field
 - **Locales**: `<slug>.<locale>.md` for translations (e.g., `2024-01-15.news.en.md`)
 - **Blueprints**: `_config.yml` in each collection directory
 
@@ -488,9 +488,9 @@ blueprint:
 
 ### Content Model
 
-- **Page**: Static content pages (`content/01.home/page.md`)
+- **Page**: Static content pages (`content/01.home/index.md`)
 - **Collection**: Grouped entries with shared blueprint (`content/collections/news/`)
-- **Entry**: Single item in a collection (Markdown + YAML frontmatter)
+- **Entry**: Single item in a collection (frontmatter + body)
 - **Blueprint**: Field definitions stored in `_config.yml` per collection
 - **Locale**: Content can have `.de.md`, `.en.md` variants
 

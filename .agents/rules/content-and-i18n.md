@@ -2,8 +2,8 @@
 
 ## Content (flat file)
 
-- **Pages:** Markdown in `content/<slug>/` (e.g. `content/02.about/page.md`).
-- **Entries:** Markdown + YAML frontmatter in `content/collections/<collection>/<slug>.md`.
+- **Pages:** frontmatter files in `content/<slug>/` (`index.md`; locale variants `index.<locale>.md`).
+- **Entries:** frontmatter files in `content/collections/<collection>/<slug>.md` — fields in the `---` fence at byte 0, the Markdown body after the closing fence is the `content` field.
 - **Blueprint** per collection: `_config.yml` (fields, types, defaults, options) — format: the project's agent instruction file, § "Blueprint format".
 - **Revisions:** `content/revisions/`; **media:** `content/media/`; **uploads:** `uploads/`.
 - Frontmatter is YAML, 2-space indentation; date fields `YYYY-MM-DD`.
