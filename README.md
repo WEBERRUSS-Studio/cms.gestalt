@@ -148,6 +148,15 @@ supported; the base path is detected.
    and set the site settings and the admin credentials. `site/config.php` holds
    password hashes: it is gitignored and must never be committed.
 4. **Open the panel** at `/panel/` and log in.
+5. **Run the preflight before announcing the site:**
+   ```bash
+   php cli/gestalt doctor --url=https://your-site.example/
+   ```
+   It answers every check by name — PHP floor, `mbstring`, the writable
+   directories, the site config — and probes the server that actually serves
+   the site with the product's protected-path list. A check that cannot reach
+   the server is a failure, never a silent pass. Without `--url` it checks the
+   shipped configs at file level and prints the instruction to probe.
 
 ## Server configuration
 

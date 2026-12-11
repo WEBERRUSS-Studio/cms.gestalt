@@ -226,6 +226,7 @@ php cli/gestalt docs                          # blueprint docs to stdout (--out=
 php cli/gestalt import wordpress --file=export.xml --collection=blog   # content import (see docs/migrations/)
 php cli/gestalt backup /var/backups/gestalt
 php cli/gestalt restore --archive=…tar.gz    # lists; writes only with --yes [--into=]
+php cli/gestalt doctor [--url=<base-url>]    # deployment preflight — step 0 of going live
 ```
 
 The rules live where they already live: `create:admin` applies the password
@@ -253,6 +254,19 @@ deny `cli/` at the URL layer (pinned by `tests/core/HtaccessSyntaxTest.php`,
 probed by `bin/check-public-paths.sh`), and the entry point exits 404 under
 a non-CLI SAPI. Interactive prompts exist, but a non-interactive run gets a
 refusal and a flag instead of a hang — CI can run every command.
+
+`doctor` (QUALITY-48) is the deployment preflight, and it follows the same
+one-policy-several-doors rule: the probe half of it runs
+`bin/check-public-paths.sh` — the `backup` command's pattern — instead of
+keeping a second path list in PHP (a second list is QUALITY-37's drift
+class). With `--url=` it probes the server that actually serves the site and
+keeps the script's words and exit code; a dead or unservable URL is a
+failure, never a vacuous pass. Without `--url` it answers at file level —
+both shipped configs, the probe script — and prints the instruction to probe.
+The checks around the probe: the PHP floor (read from `composer.json`, the
+floor's stated source), `mbstring` (required), `gd` (absence stated as the
+thumbnail consequence it is, never a failure), the four writable directories
+named per directory, and `site/config.php`.
 
 ### Migrating content to frontmatter
 

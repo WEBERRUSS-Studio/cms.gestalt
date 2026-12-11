@@ -1,0 +1,184 @@
+<?php
+
+declare(strict_types=1);
+
+namespace gestalt\CLI;
+
+/**
+ * The doctor's checks — the mechanics of the deployment preflight
+ * (QUALITY-48). Each check answers with a result shape and every line names
+ * the check it is about; the command is the door that assembles them.
+ *
+ * One policy, several doors: the probe half of the preflight is NOT here.
+ * The doctor command runs `bin/check-public-paths.sh` for it (the `backup`
+ * command's pattern — the door runs the shipped policy, never a copy of it),
+ * so the path list stays single-sourced in the script and pinned by
+ * `HtaccessSyntaxTest`. A second list in PHP would be QUALITY-37's drift
+ * class waiting to happen.
+ *
+ * The result shape is the same for every check: `ok` feeds the exit code,
+ * `lines` are the named answers. NOTE lines never fail — the gd absence is
+ * stated as the consequence it is (thumbnails skipped, original stored and
+ * served — core/files/file.php), not judged.
+ */
+final class DoctorChecks
+{
+    /** @var list<string> the writable directories, named per directory */
+    public const WRITABLE_DIRS = ['content', 'uploads', '.backups', '.cache'];
+
+    /**
+     * @return array{ok: bool, lines: list<string>}
+     */
+    public static function phpFloor(string $root): array
+    {
+        $composer = $root . '/composer.json';
+        if (!is_file($composer)) {
+            return ['ok' => false, 'lines' => ['FAIL — composer.json is missing: the PHP floor cannot be verified']];
+        }
+
+        $data = json_decode((string) file_get_contents($composer), true);
+        $constraint = is_array($data) ? (string) ($data['require']['php'] ?? '') : '';
+        if (!preg_match('/>=\s*(\d+)\.(\d+)/', $constraint, $m)) {
+            return [
+                'ok' => false,
+                'lines' => ['FAIL — composer.json states no ">=X.Y" PHP floor: "' . $constraint . '" cannot be measured'],
+            ];
+        }
+
+        $floor = $m[1] . '.' . $m[2];
+        $floorId = ((int) $m[1]) * 10000 + ((int) $m[2]) * 100;
+        if (PHP_VERSION_ID < $floorId) {
+            return [
+                'ok' => false,
+                'lines' => ['FAIL — PHP floor ' . $floor . ' is unmet: this process runs ' . PHP_VERSION],
+            ];
+        }
+
+        return ['ok' => true, 'lines' => ['OK — PHP ' . PHP_VERSION . ' meets the floor ' . $floor]];
+    }
+
+    /**
+     * @return array{ok: bool, lines: list<string>}
+     */
+    public static function mbstring(): array
+    {
+        if (extension_loaded('mbstring')) {
+            return ['ok' => true, 'lines' => ['OK — mbstring is present']];
+        }
+
+        return [
+            'ok' => false,
+            'lines' => [
+                'FAIL — mbstring is missing: the product requires it '
+                    . '(core/security and core/utils call mb_* functions at runtime)',
+            ],
+        ];
+    }
+
+    /**
+     * gd is optional by design (core/files/file.php checks every function up
+     * front); its absence is stated as the consequence it is, never judged.
+     *
+     * @return array{ok: bool, lines: list<string>}
+     */
+    public static function gd(): array
+    {
+        if (extension_loaded('gd')) {
+            return ['ok' => true, 'lines' => ['OK — gd is present: upload thumbnails are generated']];
+        }
+
+        return [
+            'ok' => true,
+            'lines' => [
+                'NOTE — gd is absent: upload thumbnails are skipped — the original is '
+                    . 'stored and served, and derived variants can be built later via a CLI back-end',
+            ],
+        ];
+    }
+
+    /**
+     * @return array{ok: bool, lines: list<string>}
+     */
+    public static function writableDirs(string $root): array
+    {
+        $lines = [];
+        $ok = true;
+
+        foreach (self::WRITABLE_DIRS as $dir) {
+            $path = $root . '/' . $dir;
+            if (is_dir($path)) {
+                if (is_writable($path)) {
+                    $lines[] = 'OK — ' . $dir . '/ is writable';
+                    continue;
+                }
+                $lines[] = 'FAIL — ' . $dir . '/ exists but is not writable';
+                $ok = false;
+                continue;
+            }
+            if (is_writable($root)) {
+                $lines[] = 'NOTE — ' . $dir . '/ is missing; the parent is writable, it is created at runtime';
+                continue;
+            }
+            $lines[] = 'FAIL — ' . $dir . '/ is missing and its parent is not writable';
+            $ok = false;
+        }
+
+        return ['ok' => $ok, 'lines' => $lines];
+    }
+
+    /**
+     * @return array{ok: bool, lines: list<string>}
+     */
+    public static function siteConfig(string $root): array
+    {
+        if (is_file($root . '/site/config.php')) {
+            return ['ok' => true, 'lines' => ['OK — site/config.php exists']];
+        }
+
+        return [
+            'ok' => false,
+            'lines' => [
+                'FAIL — site/config.php is missing: copy site/config.example.php to '
+                    . 'site/config.php and set the site settings and the admin credentials',
+            ],
+        ];
+    }
+
+    /**
+     * The file-level half of the deny-rules check: both shipped configs and
+     * the probe script are present. Whether the rules are IN EFFECT is a
+     * question only a running server answers — the NOTE line points at the
+     * probe door, and the pinned set stays pinned by HtaccessSyntaxTest.
+     *
+     * @return array{ok: bool, lines: list<string>}
+     */
+    public static function shippedConfigs(string $root): array
+    {
+        $lines = [];
+        $ok = true;
+
+        foreach (['.htaccess', 'nginx.conf'] as $config) {
+            if (is_file($root . '/' . $config)) {
+                $lines[] = 'OK — ' . $config . ' is shipped';
+                continue;
+            }
+            $lines[] = 'FAIL — ' . $config . ' is missing: it carries the deny rules';
+            $ok = false;
+        }
+
+        $script = $root . '/bin/check-public-paths.sh';
+        if (is_file($script) && is_executable($script)) {
+            $lines[] = 'OK — bin/check-public-paths.sh is shipped and executable';
+        } else {
+            $lines[] = 'FAIL — bin/check-public-paths.sh is missing or not executable';
+            $ok = false;
+        }
+
+        $lines[] = 'NOTE — file-level only: the shipped rules are in effect on the server '
+            . 'that serves the site. Probe it with: cli/gestalt doctor --url=<base-url> '
+            . '(the probe list lives in bin/check-public-paths.sh; '
+            . 'tests/core/HtaccessSyntaxTest.php pins it against both configs).';
+
+        return ['ok' => $ok, 'lines' => $lines];
+    }
+}
