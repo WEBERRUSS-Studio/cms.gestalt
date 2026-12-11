@@ -330,6 +330,12 @@ export function register(router, ctx) {
 			document.getElementById("entry-form"),
 			`entry:${name}:new`,
 		);
+		// Conditional fields (v1.3 TASK-06): hide/disable what the save path
+		// would strip — same conditions, same semantics, evaluated live.
+		window.FieldConditions?.enhance(
+			document.getElementById("entry-form"),
+			formSchema,
+		);
 
 		// Slug auto-generation from title field
 		_slugManuallyEdited = false;
@@ -407,6 +413,10 @@ export function register(router, ctx) {
 				window.FormSections?.enhance(
 					document.getElementById("entry-form"),
 					`entry:${name}:${entryId}`,
+				);
+				window.FieldConditions?.enhance(
+					document.getElementById("entry-form"),
+					formSchema,
 				);
 
 				// Slug auto-generation from title field.

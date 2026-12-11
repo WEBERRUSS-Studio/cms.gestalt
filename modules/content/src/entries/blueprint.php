@@ -138,7 +138,7 @@ class Blueprint
                 if (is_array($definition)) {
                     // Extract 'if' condition before building field definition
                     if (isset($definition['if'])) {
-                        $this->fieldConditions[$name] = $definition['if'];
+                        $this->fieldConditions[$name] = ConditionEvaluator::normalize($definition['if']);
                     }
                     $this->fields[$name] = $this->makeFieldDefinition($name, $definition);
                 }
@@ -351,7 +351,36 @@ class Blueprint
         if (!isset($this->fieldConditions[$name])) {
             return true;
         }
-        return ConditionEvaluator::evaluate($this->fieldConditions[$name], $data);
+        return ConditionEvaluator::evaluate($this->fieldConditions[$name], $this->conditionData($data));
+    }
+
+    /**
+     * Cast posted values to the field's declared type before evaluation.
+     *
+     * The same condition is evaluated against two shapes: a saved entry
+     * carries YAML-typed values (true, 7), a panel save posts FormData
+     * strings ("1" for a checked checkbox, "7"). Without the cast,
+     * `show_author === true` reads false on the posted shape and the save
+     * path silently strips the conditionally-shown field's value — measured
+     * 2026-12-11. The cast is about form encoding only: string fields stay
+     * strict, and the ConditionEvaluator comparisons are untouched.
+     * (The cast itself lives in ConditionEvaluator::castValue() so the
+     * panel's JS mirror has one contract table to match — blueprint.php is
+     * a QUALITY-08 split candidate and must not gain a subsystem.)
+     *
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
+     */
+    private function conditionData(array $data): array
+    {
+        $typed = [];
+        foreach ($data as $name => $value) {
+            $field = $this->fields[$name] ?? null;
+            $typed[$name] = $field === null
+                ? $value
+                : ConditionEvaluator::castValue($value, (string) $field['type']);
+        }
+        return $typed;
     }
 
     /**
@@ -465,13 +494,14 @@ class Blueprint
      */
     public function filterConditionalFields(array $data): array
     {
+        $typed = $this->conditionData($data);
         foreach ($this->fieldConditions as $fieldName => $condition) {
             if (!isset($data[$fieldName])) {
                 continue;
             }
 
-            // Evaluate the condition against the current data
-            if (!ConditionEvaluator::evaluate($condition, $data)) {
+            // Evaluate the condition against the type-aware data
+            if (!ConditionEvaluator::evaluate($condition, $typed)) {
                 // Field is conditionally hidden — strip its value
                 unset($data[$fieldName]);
             }
