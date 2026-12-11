@@ -158,7 +158,12 @@ jobs:
         # v4.2.0 — pinned by commit.
         uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a
         with:
-          node-version: '20'
+          # Node 22 LTS — what the developers run and what the CI image ships
+          # (ci/php-ci.Dockerfile). Node 20 is EOL (2026-04); two panel Jest
+          # suites cannot even start under it (a jsdom HTMLCollection TypeError
+          # via the window named-property path), which is why this job was red on
+          # every run. CI tests the environment that is used, not one nobody uses.
+          node-version: '22'
           cache: npm
 
       - name: Install npm dependencies
@@ -181,7 +186,8 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a
         with:
-          node-version: '20'
+          # Node 22 LTS, matching the Jest job and the CI image (ci/php-ci.Dockerfile).
+          node-version: '22'
           cache: npm
 
       - name: Set up PHP
