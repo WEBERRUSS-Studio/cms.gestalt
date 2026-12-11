@@ -1,6 +1,6 @@
 # TASK-03: CLI Tool
 
-> **Priorität:** 🔴 Kritisch | **Status:** Open | **Erstellt:** 2026-07-10
+> **Priorität:** 🔴 Kritisch | **Status:** ✅ Completed (2026-12-11 — gebaut, Skizze korrigiert, Verifikation unten) | **Erstellt:** 2026-07-10
 > **Abhängigkeiten:** TASK-01 (Field Type Registry) | **Vorgänger:** Keine
 > **Geschätzt:** 5 Tage | **Impact:** Developer Experience — Scaffolding ohne Panel
 
@@ -349,19 +349,19 @@ class MakeCollectionCommand extends Command
 
 ## Acceptance Criteria
 
-- [ ] CLI-Entry-Point (`cli/gestalt`) erstellt
-- [ ] `Console`-Klasse mit Help/Version
-- [ ] `Commands`-Klasse mit Command-Registry
-- [ ] `init`-Command: Erstellt Projekt-Struktur
-- [ ] `make:collection`-Command: Erstellt Collection mit Feldern
-- [ ] `make:entry`-Command: Erstellt Entry
-- [ ] `make:plugin`-Command: Erstellt Plugin-Struktur
-- [ ] `make:field`-Command: Erstellt Feldtyp
-- [ ] `create:admin`-Command: Erstellt Admin-User
-- [ ] `backup`-Command: Erstellt Backup
-- [ ] `restore`-Command: Stellt Backup wieder her
+- [x] CLI-Entry-Point (`cli/gestalt`) erstellt — ausführbar, SAPI-Wache, URL-Layer deny in beiden configs
+- [x] `Console` (Help/Version, Exit-Codes, Catch-all, Non-Interactive-Verweigerung statt Hängen)
+- [x] `Commands`-Registry (name → command, sortierte Liste)
+- [ ] `init` — **entschieden-gegen**: das Checkout ist das Produkt (keine Installer-Idee, Decisions 0023/0024); die Skizze erzeugt zudem Verzeichnisse und Formate (`about.yml`, `collections/<name>.yml`), die das Produkt nicht liest. Im Task-Record unten.
+- [x] `make:collection` — über `Collection::setConfig()/createDirectory()` (nicht die handgeschriebene YAML der Skizze — genau das war v1.2 TASK-05-Ursache)
+- [x] `make:entry` — über `Collection::create()`
+- [x] `make:extension` (Vokabular Decision 0031) — Manifest besteht `ManifestValidator`, Sektionssatz (README/changelog) wird mit erzeugt; ist zugleich der Generator, auf dem TASK-11 aufsetzt
+- [ ] `make:field` — **entschieden-gegen**: Feldtypen registrieren sich über die FieldRegistry-Naht **in einem Paket** (`make:extension`); eine lose PHP-Datei außerhalb eines Pakets ist toter Code. README-Notiz im Scaffold.
+- [x] `create:admin` — Strength-Check, argon2id, `withSiteConfigLock`; keinePolicy-Kopie, sondern die des Endpoints
+- [x] `backup` — führt `bin/backup.sh` aus (eine Backup-Policy im Produkt, Exit-Code bleibt erhalten)
+- [x] `restore` — listet das Archiv zuerst, schreibt nur mit `--yes`; `--into=` für die Drill
 - [ ] `clear:cache`-Command: Löscht Cache
-- [ ] Tests: CLI-Commands funktionieren
+- [x] Tests: 35 PHPUnit in `tests/core/cli/` + 9 Mutationen, siehe Verifikation
 
 ---
 
@@ -377,10 +377,10 @@ class MakeCollectionCommand extends Command
 
 ## Definition of Done
 
-- [ ] CLI-Tool erstellt
-- [ ] Alle Grund-Commands implementiert
-- [ ] Tests vorhanden
-- [ ] Dokumentation: CLI-Usage
+- [x] CLI-Tool erstellt
+- [x] Alle Grund-Commands (7 gebaut, 2 entschieden-gegen — oben begründet)
+- [x] Tests vorhanden
+- [x] Dokumentation: `docs/developer-guide.md` § Command line
 
 ---
 
@@ -388,3 +388,58 @@ class MakeCollectionCommand extends Command
 
 - TASK-04: API-Tokens (unabhängig)
 - TASK-16: Content-Migration Import (abhängig von CLI-03)
+
+---
+
+## Verifikation (2026-12-11, paid — die Zeile schließt)
+
+**Urteil: DONE, mit der Schicht korrigiert.** Gebaut: `cli/gestalt` (Entry,
+Ausführbarkeits-Bit gepinnt — die BackupScriptTest-Lektion), Mechanik in
+`core/cli/` (Console, Commands-Registry, Command-Basis mit Flag-Parsing),
+die sieben Domänen-Commands in `cli/commands/` hinter `cli/bootstrap.php`.
+
+Diese Teilung war kein Plan, sondern ein Befund: die Commands lagen zuerst
+in `core/cli/` und **`CoreBoundaryTest` schlug in CI** — Core darf eine
+Klassen- und Cache-Key-Form der content-Domäne nicht beim Namen nennen
+(Decision 0031 §2). Lokal war die Suite grün, weil derselbe Test nur
+**getrackte** Dateien scannt: vor dem Commit war `core/cli/` untracked und
+unsichtbar. (Merkwürdigkeit im Gate: die Grün-Lüge entsteht durch die
+Reihenfolge Commit→Test; die CI-Stufe hat gebissen, wie gedacht.) Umzug
+der Commands an die Transport-Position wie `api/`; Core bleibt Mechanik;
+Autoloader-Änderung zurückgenommen — core/ ist in diesem PR unberührt.
+
+- **Ein Pfad pro Domain:** `create:admin` (Strength, Hash, Lock wie
+  `api/users/create.php`), `make:collection` (Blueprint-Format,
+  `softDeletes`-Erklärung, Cache-Ungültigmachung wie der Endpoint),
+  `make:entry` (`Collection::create()`), `backup` (bin/backup.sh,
+  App-Dir-Default gegen die O8-Falle gesetzt), `restore` (Liste zuerst,
+  `--yes`-Pflicht, `--into` als Drill-Naht).
+- **Tor nach außen zu:** `^cli/` deny in `.htaccess` und nginx-Mirror,
+  `/cli/` + `/cli/gestalt` in der Probeliste (HtaccessSyntaxTest pinnt
+  beide configs + das Skript), Datei selbst verwirft Nicht-CLI-SAPI.
+  Live gemessen: `cli/gestalt` **403** auf der Worktree-Route,
+  `check-public-paths.sh` 28/28 refused, root 200.
+- **ExtensionBoundaryTest verbreitert, nicht aufgeweicht:** die
+  `password`-Ausnahme ist jetzt formbasiert statt dateibasiert
+  (Lese-/Schreib-/Flag-Argument-Zugriff aufs Feld); Nicht-Vakuitäts-Beweis
+  mit eingebauter echter Benennung (`const EXAMPLE_SLUG = 'password'` in
+  core/cli) → rot, zurück → grün.
+- **Pins (35):** Console (Dispatch, Exit-Code-Durchreichung, unbekannter
+  Command benannt + Liste, Help/Version, Catch-all, ask() → null am Pipe),
+  Commands-Registry, ClearCache (echte Cache-Datei weg), CreateAdmin
+  (argon2id-Präfix, echtes `Auth::attempt`, schwaches Passwort schreibt
+  nichts, Duplikat, fehlendes `--user`), MakeCollection (findByName findet,
+  `story` im Blueprint, Duplikat-Verweigerung, fehlendes `--name`),
+  MakeEntry (Entry im Modell sichtbar, unbekannte Collection, fehlender
+  Titel), MakeExtension (Manifest besteht den Validator-Gate live,
+  Sektionssatz, Zielverzeichnis existiert → Verweigerung, Slug-Regel),
+  Backup/Restore (Archiv entsteht über das echte Skript, ohne `--yes` wird
+  nichts geschrieben, mit `--yes` + `--into` landet die Datei, fehlendes
+  Archiv), EntryPoint (Kindprozess: Liste/Exit 1/Exec-Bit/SAPI-Wache im
+  Quelltext, echtes clear:cache).
+- **Mutationen (9):** flush raus → 2 rot; Strength raus → 1; Konflikt raus
+  → 1; exists-Verweigerung raus → 1; Catch kaputt → Fehler (Entkommen);
+  `--yes`-Pflicht raus → 1; Slug-Regel raus → 1; SAPI-Wache raus → 1;
+  Dispatch raus → 24 rot; zurück → grün.
+- **Zahlen:** Suite **2407 / 7 395 / 11**, Jest unverändert **800**, PHPStan clean. v1.3 Board: TASK-03 → ✅ — **12 ✅ / 0 🟡 /
+  4 🔵**. TASK-15 und TASK-16 verlieren ihren CLI-Blocker.

@@ -1,0 +1,29 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use gestalt\CLI\Console;
+
+/**
+ * gestalt - command line entry point
+ *
+ * The thin half of the CLI: refuse the web, boot through cli/bootstrap.php
+ * (constants, core-only requires, the shipped command set), run, exit with
+ * the command's code. The boot loads the core only — no session, no CSRF,
+ * no Request; domain work rides the same module classes the endpoints ride.
+ *
+ * The file is two refusal layers away from the web: the server configs deny
+ * cli/ at the URL layer (pinned by HtaccessSyntaxTest, probed by
+ * bin/check-public-paths.sh), and a non-CLI SAPI leaves immediately — a
+ * misconfigured host must not turn this file into an endpoint.
+ */
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
+$commands = require __DIR__ . '/bootstrap.php';
+
+exit((new Console($commands))->run());
