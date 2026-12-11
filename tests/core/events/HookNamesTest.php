@@ -67,6 +67,7 @@ class HookNamesTest extends TestCase
             // rendered output (filters)
             'CONTENT_MARKDOWN' => 'content.markdown',
             'PAGE_HTML' => 'page.html',
+            'TEMPLATE_FILE' => 'template.file',
             // API tokens
             'API_TOKEN_CREATED' => 'api-token.created',
             'API_TOKEN_REVOKED' => 'api-token.revoked',
