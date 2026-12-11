@@ -564,7 +564,7 @@ class Auth
     {
         if (!self::check()) {
             http_response_code(401);
-            header('Content-Type: application/json');
+            header('Content-Type: application/json; charset=utf-8');
             
             echo json_encode([
                 'success' => false,
@@ -704,7 +704,7 @@ class Auth
         self::require();
         if (self::role() !== $role) {
             http_response_code(403);
-            header('Content-Type: application/json');
+            header('Content-Type: application/json; charset=utf-8');
             echo json_encode([
                 'success' => false,
                 'message' => 'Insufficient privileges.'
@@ -721,7 +721,7 @@ class Auth
         self::require();
         if (!self::hasPermission($permission)) {
             http_response_code(403);
-            header('Content-Type: application/json');
+            header('Content-Type: application/json; charset=utf-8');
             echo json_encode([
                 'success' => false,
                 'message' => 'Insufficient privileges.'
@@ -995,7 +995,7 @@ class Auth
         self::require();
         if (!self::hasResourcePermission($resourceType, $resourceName)) {
             http_response_code(403);
-            header('Content-Type: application/json');
+            header('Content-Type: application/json; charset=utf-8');
             echo json_encode([
                 'success' => false,
                 'message' => 'Access denied. You do not have permission to access this resource.',

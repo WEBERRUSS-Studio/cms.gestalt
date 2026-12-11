@@ -17,7 +17,6 @@ use gestalt\FileUsage;
 
 require_once __DIR__ . '/../bootstrap.php';
 
-header('Content-Type: application/json');
 
 Auth::requirePermission('file.view');
 

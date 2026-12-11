@@ -25,7 +25,7 @@ class JsonResponse
         $status = $overrideStatus > 0 ? $overrideStatus : $type->statusCode();
 
         http_response_code($status);
-        header('Content-Type: application/json');
+        header('Content-Type: application/json; charset=utf-8');
 
         $response = ['success' => !$type->isError()];
         if ($message !== '') $response['message'] = $message;
@@ -140,7 +140,7 @@ class JsonResponse
         if ($debug) $response['error'] = $message;
 
         http_response_code(500);
-        header('Content-Type: application/json');
+        header('Content-Type: application/json; charset=utf-8');
         echo json_encode($response, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
@@ -153,7 +153,7 @@ class JsonResponse
     public static function tooManyRequests(string $message = 'Too many requests.', ?int $retryAfter = null): void
     {
         http_response_code(429);
-        header('Content-Type: application/json');
+        header('Content-Type: application/json; charset=utf-8');
         header('Retry-After: ' . ($retryAfter ?? 60));
         $response = ['success' => false, 'message' => $message];
         if ($retryAfter !== null) $response['retryAfter'] = $retryAfter;
@@ -169,7 +169,7 @@ class JsonResponse
     public static function make(array $data, int $httpCode = 200): void
     {
         http_response_code($httpCode);
-        header('Content-Type: application/json');
+        header('Content-Type: application/json; charset=utf-8');
         echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 

@@ -23,7 +23,6 @@ use gestalt\Request;
 
 require_once __DIR__ . '/../bootstrap.php';
 
-header('Content-Type: application/json');
 
 Auth::requirePermission('user.manage');
 
