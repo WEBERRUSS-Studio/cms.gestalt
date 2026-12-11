@@ -18,7 +18,6 @@ use gestalt\Updater;
 
 require_once __DIR__ . '/../bootstrap.php';
 
-header('Content-Type: application/json');
 
 // Require admin permission
 Auth::requirePermission('admin');

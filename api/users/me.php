@@ -11,7 +11,6 @@ use gestalt\Auth;
 
 require_once __DIR__ . '/../bootstrap.php';
 
-header('Content-Type: application/json');
 
 Auth::require();
 

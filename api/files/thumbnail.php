@@ -25,7 +25,6 @@ $filename = $request->get('filename', '');
 
 if (empty($filename)) {
     http_response_code(400);
-    header('Content-Type: application/json');
     echo json_encode([
         'success' => false,
         'message' => 'filename parameter is required.'
@@ -54,7 +53,6 @@ try {
     // Check if file exists and is an image
     if (!$file->exists()) {
         http_response_code(404);
-        header('Content-Type: application/json');
         echo json_encode([
             'success' => false,
             'message' => 'file not found.'
@@ -64,7 +62,6 @@ try {
 
     if (!$file->isImage()) {
         http_response_code(400);
-        header('Content-Type: application/json');
         echo json_encode([
             'success' => false,
             'message' => 'file is not an image.'
@@ -98,7 +95,6 @@ try {
     }
 } catch (\Exception $e) {
     http_response_code(500);
-    header('Content-Type: application/json');
     echo json_encode([
         'success' => false,
         'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'an internal error occurred.',

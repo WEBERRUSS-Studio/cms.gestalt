@@ -21,7 +21,6 @@ use gestalt\Validator;
 // Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('Content-Type: application/json');
 
 Auth::requirePermission('page.create');
 

@@ -44,7 +44,7 @@ class Response
     {
         $response = new self();
         $response->status = $status;
-        $response->headers['content-Type'] = 'application/json';
+        $response->headers['content-Type'] = 'application/json; charset=utf-8';
         $flags = defined('DEBUG') && DEBUG ? JSON_PRETTY_PRINT : JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
         $response->body = json_encode($data, $flags);
         
