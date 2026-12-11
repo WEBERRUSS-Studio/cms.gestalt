@@ -5,6 +5,7 @@ declare(strict_types=1);
 use gestalt\CLI\BackupCommand;
 use gestalt\CLI\ClearCacheCommand;
 use gestalt\CLI\Commands;
+use gestalt\CLI\ContentMigrateCommand;
 use gestalt\CLI\CreateAdminCommand;
 use gestalt\CLI\DocsCommand;
 use gestalt\CLI\ImportCommand;
@@ -69,6 +70,7 @@ require_once BASE_PATH . '/core/version.php';
 require_once BASE_PATH . '/core/helpers.php';
 
 require_once __DIR__ . '/commands/clear-cache-command.php';
+require_once __DIR__ . '/commands/content-migrate-command.php';
 require_once __DIR__ . '/commands/create-admin-command.php';
 require_once __DIR__ . '/commands/docs-command.php';
 require_once __DIR__ . '/commands/import-command.php';
@@ -80,6 +82,7 @@ require_once __DIR__ . '/commands/restore-command.php';
 
 $commands = new Commands();
 $commands->register(new ClearCacheCommand());
+$commands->register(new ContentMigrateCommand());
 $commands->register(new CreateAdminCommand());
 $commands->register(new DocsCommand());
 $commands->register(new ImportCommand());

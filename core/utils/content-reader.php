@@ -12,7 +12,9 @@ namespace gestalt\utils;
  * 0, the Markdown body follows the closing fence, and the body maps to the
  * `content` field when the fence carries none. During the migration stack the
  * reader also accepts the `=== field` block format as a fallback (files not
- * migrated yet); FORMAT-04 removes the fallback and with it the second grammar.
+ * migrated yet) — the fallback grammar lives in LegacyFormatReader (FORMAT-03),
+ * the migration converter's frozen read; FORMAT-04 removes the fallback and
+ * with it the second grammar from the runtime.
  *
  * The reader replaces the copies of the read grammar it collapses:
  * parseBlockFields() (the unified merge-read — now a seam onto this class),
@@ -41,9 +43,6 @@ class ContentReader
      */
     private const FENCE = '/\A---[ \t]*\r?\n(.*?)^---[ \t]*(?:\r?\n|\z)/ms';
 
-    /** The `=== field` grammar, moved verbatim from parseBlockFields(). */
-    private const BLOCKS = '/^===\s+(\w+)\s*\n(.*?)(?=\n*===\s+\w+|\z)/ms';
-
     /**
      * Read one content file into its field map.
      *
@@ -56,7 +55,20 @@ class ContentReader
             return self::fromFence($fence[1], (string) substr($raw, strlen($fence[0])));
         }
 
-        return self::fromBlockFields($raw);
+        return LegacyFormatReader::read($raw);
+    }
+
+    /**
+     * True when the file carries the frontmatter fence at byte 0.
+     *
+     * The detection door for the migration converter (FORMAT-03): "already
+     * frontmatter" must mean exactly what this class reads as frontmatter —
+     * the fence regex lives here, so the converter asks instead of keeping
+     * its own copy.
+     */
+    public static function hasFence(string $raw): bool
+    {
+        return preg_match(self::FENCE, $raw) === 1;
     }
 
     /**
@@ -74,23 +86,6 @@ class ContentReader
         $body = trim($afterFence);
         if ($body !== '' && !array_key_exists('content', $fields)) {
             $fields['content'] = $body;
-        }
-
-        return $fields;
-    }
-
-    /**
-     * The stack-phase fallback: the `=== field` blocks, grammar and semantics
-     * verbatim from parseBlockFields() (acceptance criterion 2 — byte-identical
-     * read; FORMAT-04 removes this branch).
-     */
-    private static function fromBlockFields(string $raw): array
-    {
-        $fields = [];
-        if (preg_match_all(self::BLOCKS, $raw, $matches, PREG_SET_ORDER)) {
-            foreach ($matches as $match) {
-                $fields[strtolower($match[1])] = trim($match[2]);
-            }
         }
 
         return $fields;
