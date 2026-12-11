@@ -1,6 +1,6 @@
 # TASK-07: Webhooks
 
-> **Priorität:** 🟠 Mittel | **Status:** Open | **Erstellt:** 2026-07-10
+> **Priorität:** 🟠 Mittel | **Status:** ✅ Completed (2026-12-11 — gebaut als Extension, Verifikation unten) | **Erstellt:** 2026-07-10
 > **Abhängigkeiten:** TASK-02 (Events/Hooks) | **Vorgänger:** TASK-02
 > **Geschätzt:** 3 Tage | **Impact:** Integrationen mit externen Services
 
@@ -417,12 +417,12 @@ switch ($action) {
 
 ## Definition of Done
 
-- [ ] Webhook-Model implementiert
-- [ ] WebhookManager implementiert
-- [ ] Hooks in Core-Operationen eingefügt
-- [ ] API-Endpoints erstellt
-- [ ] Panel-UI für Webhook-Verwaltung
-- [ ] Tests vorhanden
+- [x] Record + Store (`lib/store.php`) — kein Klassengrab, ein Zustand
+- [x] `lib/dispatcher.php` + `lib/url-guard.php` (Abweichung: Extension-Layer statt `core/webhooks`, unten)
+- [x] Nichts eingefügt — die Core-Operationen feuern seit TASK-02; Manifest-`hooks` reitet sie (Abweichung unten)
+- [x] `extensions/webhooks/api.php` — Auth + Permission + CSRF + Rate-Limit
+- [x] `panel.php` (Karten-Fragment + Standalone): Liste, Abo-Formular, Löschen, Secret einmal
+- [x] PHPUnit 36 (Store/Dispatch/Manifest/Endpoint), 6 Mutationen
 
 ---
 
@@ -430,3 +430,54 @@ switch ($action) {
 
 - TASK-08: Unified Locale Detection (unabhängig)
 - TASK-09: Translation Status API (abhängig von LOCALE-08)
+
+---
+
+## Verifikation (2026-12-11, paid — die Zeile schließt)
+
+**Urteil: DONE, mit der Schicht korrigiert.** Die Skizze wollte
+`core/webhooks/` und `WebhookManager::fire()`-Aufrufe in `Entry::save()`.
+Beides ist gegen Decision 0031: Hook-verhalten gehört in eine Extension,
+und die Core-Operationen feuern seit TASK-02 selbst (alle Registry-Namen,
+Ratchet auf 0) — ein `fire()`-Aufruf im Domain-Code wäre ein zweiter
+Sende-Pfad neben dem Event-System. Gebaut als **`extensions/webhooks/`**:
+Manifest-`hooks` für genau die zehn Content-/Datei-Events, die das Produkt
+dispatcht (Drift-Pin gegen `HookNames`), ein Listener pro Event, C46-korrekt
+abgekoppelt — deaktiviert ist inert, von der Mechanik garantiert und von
+`WebhookManifestTest` in beiden Zuständen gemessen.
+
+- **Contract pro Auslieferung:** JSON-POST `{webhook_id, event, timestamp,
+  data}` mit `X-Webhook-Signature` = hex HMAC-SHA256 über die exakten
+  Body-Bytes (Known-Vector-Pin), Event/ID/Delivery-Header. `data` ist
+  normalisiert: Entry → id/slug/collection/title, Page → slug/url/title,
+  Datei → Name. Nie Objektgraphen, nie absolute Pfade (gepinnt).
+- **Secret:** 64 Hex pro Webhook, erzeugt beim Anlegen, **einmal** geantwortet;
+  Liste und Panel strippen ihn (Endpoint-Pin). State: eine JSON-Datei im
+  runtime-Verzeichnis — das #192 vorab den deny verpasst hat, gemessen 403.
+- **SSRF (Risiko-Tabelle der Zeile, Hoch):** `UrlGuard` beim Anlegen —
+  http(s) nur, keine Credentials, loopback/RFC1918/link-local (der
+  Metadata-Hop)/CGNAT/unspecified/IPv6-loopback refusable;
+  `allow_private_hosts` als Dev-Schalter, in **beiden** Zuständen getestet.
+  DNS-Rebinding nach Anlegen ist dokumentierte Grenze (README).
+- **Blocking (Risiko Hoch):** pro Versuch `delivery_timeout` (1..15), pro
+  Ereignis eine Wand `delivery_budget_ms` — danach werden Rest-Abos
+  übersprungen und geloggt. Eine Queue existiert in diesem Produkt nicht,
+  und die Zeile erfindet hier keine; „übersprungen statt versteckt
+  nachgewartet" ist die ehrliche Entsprechung ihrer Retry-Queue-Notiz.
+  Iron-Loop-Pin: werfender Transport stoppt die übrigen Abos nicht.
+- **Pins:** `WebhookStoreTest` (12: Roundtrip, Secret einmal, Liste ohne
+  Secret, URL-/Event-Gate, SSRF-Matrix beide Schalter-Zustände, Clamps,
+  Ganz-Datei-Atomik, HookNames-Drift), `WebhookDispatchTest` (8: nur das
+  abonnierte Event, Signatur über exakte Bytes + Known Vector, Werfer
+  eingekapselt, 5xx retry-Grenze, Budget-Hardstop, Stempel, Datei ohne
+  Pfad-Leak), `WebhookManifestTest` (5: Installer-Gate, jedes angebotene
+  Event hat Hook-Datei, Dateien liefern Closures, verdrahtet=liefert /
+  abgekoppelt=inert), `WebhookApiEndpointTest` (3: 401 anonym, 4xx ohne
+  CSRF, 200 mit Record — Child-Prozess, BASE_PATH-Spiegel, Repo-State
+  unberührt). Mutationen: Event-Gate aus → 1 rot; SSRF-Guard aus → 7 rot;
+  Secret-Strip aus → 2 rot; Budget aus → 1 rot; Signatur aus → 2 rot;
+  Retry aus → 1 rot; zurück → grün. Suite **2372 / 7 293 / 11**,
+  Jest unverändert **583**, PHPStan clean.
+- **Re-Check der Risiken/Tabelle:** Rate-Limiting der Risiko-Tabelle ist
+  der Schreib-Limit des Endpoints (20/min). Auto-Queue: gegen das Produkt
+  entschieden (kein Worker), dokumentiert.
