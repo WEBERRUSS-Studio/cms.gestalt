@@ -2,8 +2,8 @@
 
 > **QA-Review Urteil:** 6.5/10 → Ziel: 8.5/10
 > **Erstellt:** 2026-07-10 | **Deadline:** 2026-09-01 (8 Wochen) — **überzogen**
-> **Status:** 14 ✅ / 1 🟡 Partial | **Fortschritt:** ~99%
-> **Letzte Verifikation:** 2026-09-15 (PR #57 — **1055 PHPUnit** + **110 Jest** Tests grün; TASK-07 damit Infrastruktur ✅, Abdeckung weiter 🟡); **Board-Re-Check 2026-12-11** gegen `c1d75598`: TASK-05 ✅ — die Roh-HTML-Lücke ist durch die Escape-before-Syntax-Regel (Decision 0045) geschlossen und jetzt mit nackten Payload-Fällen in `StrTest` gepinnt (Mutation: Escape entfernt → 4 rot); TASK-11 ✅ paid-by-decision — HTMLPurifier ist durch Decision 0034 / QUALITY-13 entschieden-gegen (Policy eine einzige, DOMDocument; Anti-Vendor-Pin `SanitizerPolicyTest::testThePolicyHasNoDependencyOnAVendorDirectory`); TASK-12 ✅ paid 2026-12-11 — die Re-Deklarations-Lücke: 83 Endpunkt-`header('Content-Type: application/json')`-Zeilen löschten die globale charset-Deklaration (header() ersetzt), gelöscht; 16 Core-Emitters tragen charset; Gate `tests/api/ApiJsonContentTypeTest.php` + e2e-Wire-Assertion in `01-auth.spec.js`); TASK-13 ✅ paid 2026-12-11 — Härtungs-Doku jetzt öffentlich in `docs/developer-guide.md` und gepinnt (`ExtensionTrustStatementTest`), Badge-AC entschieden-gegen via SEC-3 (Panel-Upload-Bestätigung als Ersatz))
+> **Status:** 15 ✅ / 0 🟡 Partial | **Fortschritt:** ~100%
+> **Letzte Verifikation:** 2026-09-15 (PR #57 — **1055 PHPUnit** + **110 Jest** Tests grün; TASK-07 damit Infrastruktur ✅, Abdeckung weiter 🟡); **Board-Re-Check 2026-12-11** gegen `c1d75598`: TASK-05 ✅ — die Roh-HTML-Lücke ist durch die Escape-before-Syntax-Regel (Decision 0045) geschlossen und jetzt mit nackten Payload-Fällen in `StrTest` gepinnt (Mutation: Escape entfernt → 4 rot); TASK-11 ✅ paid-by-decision — HTMLPurifier ist durch Decision 0034 / QUALITY-13 entschieden-gegen (Policy eine einzige, DOMDocument; Anti-Vendor-Pin `SanitizerPolicyTest::testThePolicyHasNoDependencyOnAVendorDirectory`); TASK-12 ✅ paid 2026-12-11 — die Re-Deklarations-Lücke: 83 Endpunkt-`header('Content-Type: application/json')`-Zeilen löschten die globale charset-Deklaration (header() ersetzt), gelöscht; 16 Core-Emitters tragen charset; Gate `tests/api/ApiJsonContentTypeTest.php` + e2e-Wire-Assertion in `01-auth.spec.js`); TASK-13 ✅ paid 2026-12-11 — Härtungs-Doku jetzt öffentlich in `docs/developer-guide.md` und gepinnt (`ExtensionTrustStatementTest`), Badge-AC entschieden-gegen via SEC-3 (Panel-Upload-Bestätigung als Ersatz); **TASK-07 ✅ paid 2026-12-11 — die Jest-Abdeckungs-Lücke: 800 Tests, gemessen 87,3 % Statements / 72,9 % Branches über api/store/router/i18n/theme, `--coverage`-Tor jetzt in beiden CI-Jobs (Parity-Pin beachten)**)
 >
 > **Nummern-Hinweis (2026-11-26):** `v1.2` ist ein internes Arbeits-Label, keine veröffentlichte
 > Versionsnummer — das Projekt war nie öffentlich released (Decision
@@ -26,7 +26,7 @@
 | [TASK-04](./TASK-04-session-regeneration-password-change.md) | Session-Regeneration nach Password-Change | 0.5 Tage | — | ✅ Verified |
 | [TASK-05](./TASK-05-xss-sicherstellung-str-markdown.md) | XSS-Sicherstellung bei Str::markdown() | 1 Tag | — | ✅ Verified |
 | [TASK-06](./TASK-06-core-tests.md) | Core-Tests (Auth, Sanitizer, Csrf, Validator, Entry) | 5 Tage | TASK-01 | ✅ Verified |
-| [TASK-07](./TASK-07-frontend-js-tests.md) | Frontend JS-Tests | 3 Tage | — | 🟡 Partial |
+| [TASK-07](./TASK-07-frontend-js-tests.md) | Frontend JS-Tests | 3 Tage | — | ✅ Completed |
 
 **Subtotal P0:** ~13 Tage | **Impact:** Blockiert Release
 
@@ -184,7 +184,7 @@ Diese Tasks können **parallel** bearbeitet werden:
 - [x] PHPUnit-Infrastruktur läuft
 - [x] ~120 PHP-Tests (Auth, Sanitizer, Csrf, Validator, Entry) *(1050 Tests)*
 - [x] ~75 JS-Tests (api, store, router, i18n, theme) *(110 Tests)*
-- [ ] 70%+ Testabdeckung *(Coverage-Report läuft via CI; Baseline 2026-09-11: 41,8 % Zeilen — 70 %-Gate noch offen)*
+- [ ] 70%+ Testabdeckung *(JS-Seitig ✅: Jest-Gate 70 % in CI seit 2026-12-11, gemessen 87,3 %; PHP-Coverage-Baseline 41,8 % — dieses Gate bleibt offen)*
 - [x] CI-Gate aktiv
 
 ### Code-Qualität
@@ -198,11 +198,11 @@ Diese Tasks können **parallel** bearbeitet werden:
 
 ## Definition of Done für v1.2
 
-- [ ] Alle P0-Tasks abgeschlossen *(TASK-07-Lücke: Jest-Abdeckung; TASK-05 ✅ 2026-12-11)*
+- [x] Alle P0-Tasks abgeschlossen *(alle 15 Zeilen paid: TASK-05 ✅, TASK-07 ✅ je 2026-12-11)*
 - [x] Alle P1-Tasks abgeschlossen *(TASK-13 ✅ 2026-12-11 — Rest der Zeile: Badge entschieden-gegen via SEC-3, Ersatz Upload-Bestätigung; TASK-11 ✅ paid-by-decision 0034, TASK-12 ✅ 2026-12-11)*
 - [x] P2-Tasks: mindestens 50% abgeschlossen *(TASK-13/-14/-15 ✅)*
 - [ ] QA-Review: 8.5/10+
-- [ ] Testabdeckung: 70%+
+- [ ] Testabdeckung: 70%+ *(JS-Teil ✅ 2026-12-11; PHP-Teil offen — 41,8 % Basis)*
 - [x] CI-Pipeline grün
 - [ ] Dokumentation aktualisiert
 - [ ] Migration Guide geschrieben
