@@ -54,4 +54,7 @@ if (!headers_sent()) {
     }
 }
 
-echo json_encode($responseData);
+jsonApiSuccess([
+    'components' => $components,
+    'count' => count($components),
+]);
