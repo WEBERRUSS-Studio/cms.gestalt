@@ -16,16 +16,30 @@ new record, never an in-place edit.
 | [0010](0010-plugins-template-code-free.md) | 2026-09-29 | Plugins deliver behaviour without template code | `Accepted` |
 | [0011](0011-agentic-cms-learning-loop.md) | 2026-09-29 | cms.gestalt as an agentic CMS: `.agents/` is the learning-loop point | `Accepted` |
 | [0012](0012-spacing-ladder-variables-and-optical-corrections.md) | 2026-10-01 | Numeric values: variable before literal, ladder grid, optical corrections individually | `Accepted` |
-| [0014](0014-test-suite-never-writes-versioned-content.md) | 2026-10-03 | 0014-test-suite-never-writes-versioned-content.md | `accepted` |
-| [0019](0019-every-plugin-is-documented-and-portable.md) | 2026-10-25 | 0019-every-plugin-is-documented-and-portable.md | `accepted` |
-| [0021](0021-gate-coverage-is-one-tracked-config-list.md) | 2026-10-31 | 0021-gate-coverage-is-one-tracked-config-list.md | `accepted` |
-| [0023](0023-first-public-release-is-0-1-0.md) | 2026-11-26 | 0023-first-public-release-is-0-1-0.md | `accepted` |
-| [0025](0025-release-ships-what-git-tracks.md) | 2026-11-26 | 0025-release-ships-what-git-tracks.md | ``accepted`` |
+| [0014](0014-test-suite-never-writes-versioned-content.md) | 2026-10-03 | A test run never writes into versioned content | `accepted` |
+| [0019](0019-every-plugin-is-documented-and-portable.md) | 2026-10-25 | Every plugin is documented to be publishable, and its switch is the contract | `accepted` |
+| [0021](0021-gate-coverage-is-one-tracked-config-list.md) | 2026-10-31 | What the gate covers is one tracked config list — and a deploy-time key never lands in machine-local state | `accepted` |
+| [0022](0022-stay-under-1.0-until-first-public-release.md) | 2026-11-25 | The project stays under 1.0 until the first public release | `superseded by [0023](0023-first-public-release-is-0-1-0.md) — the reset and its measured facts stand; the number rule ("`1.0.0` is the first number to be published") does not. The first public release is `0.1.0`.` |
+| [0023](0023-first-public-release-is-0-1-0.md) | 2026-11-26 | The first public release is 0.1.0 — that is the number being worked toward | `accepted` |
+| [0024](0024-0-1-0-ships-the-current-tree.md) | 2026-11-26 | `0.1.0` ships the current tree; the v1.3 board is not part of it | `accepted` |
+| [0025](0025-release-ships-what-git-tracks.md) | 2026-11-26 | A release ships what Git tracks — and an update never writes an installation's state | `accepted` |
+| [0026](0026-plugin-minimum-defaults-to-first-public-release.md) | 2026-11-26 | Ein Plugin ohne deklariertes Versionsminimum meint das erste öffentliche Release | `accepted` |
 | [0031](0031-name-the-layers-core-modules-extensions.md) | 2026-12-04 | Name the layers: Core, Modules, Extensions; the plugin layer becomes the Extensions layer | `accepted` |
 | [0032](0032-update-channel-is-the-release-platform.md) | 2026-11-26 | The update channel is a release-platform channel | `Accepted` |
+| [0033](0033-purge-credential-history.md) | 2026-12-06 | The credential-bearing history of `site/config.php` is purged, not carried | `accepted` |
+| [0034](0034-sanitising-policy-is-single-and-dependency-free.md) | 2026-12-07 | The HTML sanitising policy is single, and it carries no dependency | `accepted` |
+| [0035](0035-content-field-is-markdown-not-html.md) | 2026-12-07 | A content field is Markdown; it is not an HTML field | `accepted` |
+| [0036](0036-same-field-concurrency-is-last-write-wins.md) | 2026-12-08 | Same-field concurrent saves are last-write-wins, with revision recovery | `accepted` |
 | [0037](0037-module-manifests-may-declare-hook-names.md) | 2026-12-09 | Module manifests may declare their own hook names | `accepted` |
+| [0038](0038-api-alias-seam-is-accepted-shrinking-debt.md) | 2026-12-09 | The `api/` alias seam is accepted debt with a shrinking baseline | `superseded by [0047](0047-api-alias-seam-empty-and-retired-endpoints-bind-by-import.md) (the seam was emptied to zero and its mechanism removed — the debt this record accepted is paid)` |
+| [0039](0039-privilege-is-stated-and-tested-not-a-manifest-marker.md) | 2026-12-09 | Privilege of the password gate is stated and tested, not a manifest marker | `accepted` |
 | [0040](0040-module-identity-is-physical-not-namespaced.md) | 2026-12-09 | Module identity is physical: directory, manifest, and registry refusal — not a namespace | `accepted` |
+| [0041](0041-published-mirror-is-never-attached.md) | 2026-12-09 | The published mirror is never attached inside the served root | `accepted` |
 | [0042](0042-core-is-decoupled-not-sized.md) | 2026-12-09 | Core is described by its boundary, not by its size | `accepted` |
+| [0043](0043-static-analysis-sees-api-seam-is-read-not-mirrored.md) | 2026-12-10 | The static-analysis surface includes `api/`; the alias seam is read, not mirrored | `accepted` |
+| [0044](0044-hook-registry-lists-only-names-that-fire.md) | 2026-12-10 | The hook registry lists only names that fire; a hook name is spelled by a constant, not a string | `accepted` |
+| [0045](0045-html-escaping-has-one-sink-and-one-dialect.md) | 2026-12-10 | HTML escaping has one sink, and its dialect is PHP's own default | `accepted` |
+| [0046](0046-third-party-ci-actions-are-vendored-not-fetched.md) | 2026-12-09 | Third-party CI actions are vendored, not fetched at job time | `accepted` |
 | [0047](0047-api-alias-seam-empty-and-retired-endpoints-bind-by-import.md) | 2026-12-11 | The `api/` alias seam is empty and retired; endpoints bind classes by explicit import | `accepted` |
 | [0049](0049-every-pull-request-traces-back-to-a-forge-issue.md) | 2026-12-10 | Every pull request traces back to a forge issue | `accepted` |
 | [0050](0050-content-format-is-yaml-frontmatter.md) | 2026-12-11 | The content format is YAML frontmatter; hard cut, migrated by one CLI | `accepted` |
