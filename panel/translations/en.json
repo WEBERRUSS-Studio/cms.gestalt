@@ -274,6 +274,7 @@
     "heading.all_blueprints": "All Blueprints ({count})",
     "heading.no_blueprints": "No blueprints found",
     "blueprint.new_blueprint": "New Blueprint",
+    "blueprint.remove_option": "Remove option {number}",
     "heading.all_collections": "All Collections ({count})",
     "heading.no_collections": "No collections yet",
     "heading.no_collections_desc": "Create a collection to organize your content entries like news, events, or portfolio items.",

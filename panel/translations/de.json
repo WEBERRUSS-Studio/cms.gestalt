@@ -274,6 +274,7 @@
     "heading.all_blueprints": "Alle Vorlagen ({count})",
     "heading.no_blueprints": "Keine Vorlagen gefunden",
     "blueprint.new_blueprint": "Neues Blueprint",
+    "blueprint.remove_option": "Option {number} entfernen",
     "heading.all_collections": "Alle Kollektionen ({count})",
     "heading.no_collections": "Noch keine Kollektionen",
     "heading.no_collections_desc": "Erstellen Sie eine Kollektion, um Ihre Inhalte wie News, Events oder Portfolio-Einträge zu organisieren.",

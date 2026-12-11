@@ -9,6 +9,10 @@
  * re-sweep of subtask 6 runs with A11Y_EVIDENCE_DIR=a11y-sweep-resweep so
  * the before/after sets sit side by side.
  *
+ * A11Y_JOBS_ONLY=1 skips the screen measurements and the dialog probe and
+ * runs the jobs alone — the fast loop for debugging a job's completion
+ * proof (a full sweep measures 21 screens before the jobs ever run).
+ *
  * Not a test but a measuring tool: drives the panel's core jobs and reads
  * each screen's accessibility surface. Evidence lands in .e2e/a11y-sweep/ —
  * one JSON per screen + one aria snapshot (.yml) per screen + summary.json.
@@ -34,8 +38,10 @@
  *     rest are accepted with the measured reason named — never silently.
  *   - dialogs: focus entry, Tab containment, Escape, focus return.
  *   - jobs: keyboard-only sign-in through the login form itself; a full
- *     entry edit+save cycle; a full trash+restore cycle — each completed
- *     keyboard-only and verified by reading the result back.
+ *     entry edit+save cycle; a full trash+restore cycle; and the Wave A
+ *     editor jobs (page edit+save, blueprint edit+save, globals edit+save
+ *     with a self-provisioned collection, page-translation create) — each
+ *     completed keyboard-only and verified by reading the result back.
  *
  * Screen set (QUALITY-52): every registered route. The ten list screens are
  * listed; the detail routes (page editor, entry create, collection blueprint,
@@ -603,6 +609,267 @@ async function trashRestoreJob(browser) {
 	return record;
 }
 
+/**
+ * Wave A job targets (QUALITY-52 subtask 2), discovered through the APIs —
+ * the same shapes the jobs' read-back proofs use.
+ */
+async function discoverWaveATargets(browser) {
+	const { context, page } = await panel.openAs(browser, "admin");
+	await panel.goto(page, "#/dashboard");
+	const found = await page.evaluate(async () => {
+		const cols = await (await fetch("/api/collections/index.php")).json().catch(() => null);
+		const pages = await (await fetch("/api/pages/index.php")).json().catch(() => null);
+		return {
+			collections: (cols?.data?.collections || []).map((c) => ({
+				name: c.name,
+				isGlobals: !!c.isGlobals,
+			})),
+			pages: (pages?.data?.pages || []).map((p) => p.slug),
+		};
+	});
+	await context.close();
+	return {
+		pageSlug: found.pages[0] || null,
+		collection:
+			(found.collections.find((c) => !c.isGlobals) || found.collections[0])?.name || null,
+	};
+}
+
+/** Keyboard job: retitle the first page in the page editor, save, read back. */
+async function pageEditSaveJob(browser, pageSlug, marker) {
+	const { context, page } = await panel.openAs(browser, "admin");
+	await panel.goto(page, `#/pages/${encodeURIComponent(pageSlug)}`);
+	await page.waitForTimeout(1500);
+	const record = { job: "keyboard-only page edit + save", pageSlug };
+	// A rejected save names its field only in the response body — the job
+	// records it instead of guessing which rule tripped (measured: the first
+	// run of this job saw "Validation failed." with no field named).
+	const serverRejections = [];
+	page.on("response", async (res) => {
+		if (res.url().includes("/api/pages/update.php") && res.status() >= 400) {
+			serverRejections.push({
+				status: res.status(),
+				body: await res.json().catch(() => null),
+			});
+		}
+	});
+	const titleStop = await tabTo(page, { id: "field-title" });
+	record.titleFieldReached = titleStop >= 0;
+	if (titleStop >= 0) await typeSelectAll(page, marker);
+	// The save button sits in the editor header — before the fields in DOM
+	// order — so the walk to it goes backward, as in the entry editor.
+	const saveStop =
+		titleStop >= 0 ? await tabTo(page, { id: "save-page-btn" }, 40, true) : -1;
+	record.saveButtonReached = saveStop >= 0;
+	if (saveStop >= 0) {
+		await page.keyboard.press("Enter");
+		record.toast = await waitForChangedToast(page, null);
+	}
+	// Hard proof: the show endpoint must carry the marker title.
+	const proof = await page.evaluate(
+		async ([slug, m]) => {
+			const r = await fetch(`/api/pages/show.php?slug=${encodeURIComponent(slug)}`);
+			const j = await r.json().catch(() => null);
+			return {
+				status: r.status,
+				title: j?.data?.content?.title ?? j?.data?.title ?? null,
+				marker: m,
+			};
+		},
+		[pageSlug, marker],
+	);
+	record.persistedViaShowApi = proof.title === proof.marker;
+	if (!record.persistedViaShowApi) {
+		record.proof = proof;
+		record.serverRejections = serverRejections;
+	}
+	fs.writeFileSync(path.join(EVIDENCE, "job-page-save.json"), JSON.stringify(record, null, 2));
+	console.log("[sweep] job page-save:", JSON.stringify(record));
+	await context.close();
+	return record;
+}
+
+/** Keyboard job: relabel the first blueprint field, update, save, read back. */
+async function blueprintEditJob(browser, collectionName, marker) {
+	const { context, page } = await panel.openAs(browser, "admin");
+	await panel.goto(page, `#/collections/${encodeURIComponent(collectionName)}/blueprint`);
+	await page.waitForTimeout(1500);
+	const record = { job: "keyboard-only blueprint edit + save", collectionName };
+	const serverRejections = [];
+	page.on("response", async (res) => {
+		if (res.url().includes("/api/blueprints/update.php") && res.status() >= 400) {
+			serverRejections.push({
+				status: res.status(),
+				body: await res.json().catch(() => null),
+			});
+		}
+	});
+	// The first field's config panel opens on arrival (activeFieldIndex 0).
+	const labelStop = await tabTo(page, { id: "config-label" });
+	record.labelFieldReached = labelStop >= 0;
+	if (labelStop >= 0) await typeSelectAll(page, marker);
+	const updateStop = labelStop >= 0 ? await tabTo(page, { action: "updateField" }) : -1;
+	record.updateReached = updateStop >= 0;
+	if (updateStop >= 0) {
+		await page.keyboard.press("Enter");
+		// Name the update step's own toast — a rejection here (measured: the
+		// duplicate check on a string index) must not surface later as the
+		// save step's toast.
+		record.updateToast = await waitForChangedToast(page, null);
+		// The update re-renders sidebar and config panel: the focused button is
+		// removed and the sequential-navigation start point sits at the config
+		// panel's end — near the document end. The save button lives in the
+		// header, before everything, so the walk to it goes backward.
+		await page.waitForTimeout(500);
+		record.focusAfterUpdate = await page.evaluate(FOCUS_INFO);
+	}
+	const saveStop = await tabTo(page, { id: "save-blueprint-btn" }, 80, true);
+	record.saveButtonReached = saveStop >= 0;
+	if (saveStop >= 0) {
+		await page.keyboard.press("Enter");
+		// prevText = the update step's toast: the plain null would resolve
+		// against the still-visible "Field updated" toast.
+		record.toast = await waitForChangedToast(page, record.updateToast || null);
+	}
+	// Hard proof: the blueprint's first field carries the marker label.
+	const proof = await page.evaluate(
+		async ([col, m]) => {
+			const r = await fetch(`/api/blueprints/show.php?collection=${encodeURIComponent(col)}`);
+			const j = await r.json().catch(() => null);
+			const first = Object.values(j?.data?.fields || {})[0];
+			return { status: r.status, label: first?.label ?? null, marker: m };
+		},
+		[collectionName, marker],
+	);
+	record.persistedViaBlueprintApi = proof.label === proof.marker;
+	if (!record.persistedViaBlueprintApi) {
+		record.proof = proof;
+		record.serverRejections = serverRejections;
+	}
+	fs.writeFileSync(path.join(EVIDENCE, "job-blueprint.json"), JSON.stringify(record, null, 2));
+	console.log("[sweep] job blueprint:", JSON.stringify(record));
+	await context.close();
+	return record;
+}
+
+/**
+ * Keyboard job: globals edit + save. The shared E2E seed has no globals
+ * collection and the job must not change it for every spec, so the job
+ * self-provisions one through the panel's own endpoint (type: globals —
+ * create.php creates the singleton entry up front), then completes the
+ * card's edit+save cycle keyboard-only.
+ */
+async function globalsEditSaveJob(browser, marker) {
+	const { context, page } = await panel.openAs(browser, "admin");
+	await panel.goto(page, "#/dashboard");
+	const name = `e2eglobals${Date.now().toString(36)}`;
+	const record = { job: "keyboard-only globals edit + save", collection: name };
+	record.provisioned = await page.evaluate(async (n) => {
+		const token = document.querySelector('meta[name="csrf-token"]')?.content;
+		const r = await fetch("/api/collections/create.php", {
+			method: "POST",
+			headers: { "Content-Type": "application/json", "X-CSRF-Token": token || "" },
+			body: JSON.stringify({ name: n, title: "E2E Globals", type: "globals" }),
+		});
+		return { status: r.status, body: await r.json().catch(() => null) };
+	}, name);
+	await panel.goto(page, "#/globals");
+	await page.waitForTimeout(2000);
+	const titleStop = await tabTo(page, { id: "field-title" });
+	record.titleFieldReached = titleStop >= 0;
+	if (titleStop >= 0) await typeSelectAll(page, marker);
+	const saveStop =
+		titleStop >= 0 ? await tabTo(page, { action: "saveGlobalsCard" }) : -1;
+	record.saveButtonReached = saveStop >= 0;
+	if (saveStop >= 0) {
+		await page.keyboard.press("Enter");
+		record.toast = await waitForChangedToast(page, null);
+	}
+	// Hard proof: the singleton entry carries the marker title.
+	const proof = await page.evaluate(
+		async ([col, m]) => {
+			const r = await fetch(
+				`/api/entries/show.php?collection=${encodeURIComponent(col)}&entryId=globals`,
+			);
+			const j = await r.json().catch(() => null);
+			return { status: r.status, title: j?.data?.entry?.title ?? null, marker: m };
+		},
+		[name, marker],
+	);
+	record.persistedViaEntryApi = proof.title === proof.marker;
+	if (!record.persistedViaEntryApi) record.proof = proof;
+	fs.writeFileSync(path.join(EVIDENCE, "job-globals.json"), JSON.stringify(record, null, 2));
+	console.log("[sweep] job globals:", JSON.stringify(record));
+	await context.close();
+	return record;
+}
+
+/**
+ * Keyboard job: create a page translation through the translations screen's
+ * quick-create menu — toggle, then the missing locale's item — and read the
+ * overview API back. The target (first row, a locale it is missing) is
+ * discovered from the same API the screen renders, never assumed.
+ */
+async function pageTranslationJob(browser) {
+	const { context, page } = await panel.openAs(browser, "admin");
+	await panel.goto(page, "#/dashboard");
+	const target = await page.evaluate(async () => {
+		const r = await fetch("/api/locales/translations.php?type=pages");
+		const j = await r.json().catch(() => null);
+		const items = j?.data?.items || [];
+		const locales = Object.keys(j?.data?.locales || {});
+		const first = items[0] || null;
+		const translations = first?.translations || {};
+		const missing = locales.find((loc) => {
+			const t = translations[loc];
+			return !(t === true || (t && t.exists === true));
+		});
+		return { slug: first?.slug || null, missing, locales };
+	});
+	const record = { job: "keyboard-only translation create", ...target };
+	if (target.slug && target.missing) {
+		await panel.goto(page, "#/pages/translations");
+		await page.waitForTimeout(1500);
+		// The first row's quick-create menu offers exactly the missing locales.
+		const toggleStop = await tabTo(page, { action: "toggleQuickCreate" });
+		record.toggleReached = toggleStop >= 0;
+		if (toggleStop >= 0) {
+			await page.keyboard.press("Enter");
+			await page.waitForTimeout(300);
+			const createStop = await tabTo(page, { action: "createPageTranslation" });
+			record.createItemReached = createStop >= 0;
+			if (createStop >= 0) {
+				await page.keyboard.press("Enter");
+				record.toast = await waitForChangedToast(page, null);
+			}
+		}
+		// Hard proof: the overview API now reports the translation.
+		const proof = await page.evaluate(
+			async ([slug, loc]) => {
+				const r = await fetch("/api/locales/translations.php?type=pages");
+				const j = await r.json().catch(() => null);
+				const item = (j?.data?.items || []).find((p) => p.slug === slug);
+				const t = item?.translations?.[loc];
+				return {
+					status: r.status,
+					exists: t === true || !!(t && t.exists === true),
+					raw: t ?? null,
+				};
+			},
+			[target.slug, target.missing],
+		);
+		record.persistedViaOverviewApi = proof.exists;
+		if (!proof.exists) record.proof = proof;
+	}
+	fs.writeFileSync(
+		path.join(EVIDENCE, "job-page-translation.json"),
+		JSON.stringify(record, null, 2),
+	);
+	console.log("[sweep] job page-translation:", JSON.stringify(record));
+	await context.close();
+	return record;
+}
+
 /** Keyboard-only sign-in: Tab chain into the form, Enter submits. */
 async function loginKeyboardJob(browser) {
 	const { context, page } = await panel.openLoggedOut(browser);
@@ -758,28 +1025,33 @@ async function main() {
 
 	summary.jobs.login = await loginKeyboardJob(browser);
 
-	const { context, page } = await panel.openAs(browser, "admin");
-	await panel.goto(page, "#/dashboard");
-	await page.waitForTimeout(1500);
-	await contrastSelfCheck(page);
-	await targetSelfCheck(page);
-	for (const route of SCREENS) {
-		const name = route.replace(/\//g, "_").replace(/^_/, "");
-		await panel.goto(page, "#" + route);
+	// A11Y_JOBS_ONLY=1 skips the screen measurements and the dialog probe and
+	// runs the jobs alone — the fast loop for debugging a job's completion
+	// proof without paying for the full 21-screen sweep each cycle.
+	if (!process.env.A11Y_JOBS_ONLY) {
+		const { context, page } = await panel.openAs(browser, "admin");
+		await panel.goto(page, "#/dashboard");
 		await page.waitForTimeout(1500);
-		const rec = await measureScreen(page, name);
-		summary.screens.push(screenSummary(rec));
-		console.log(
-			`[sweep] ${name}: ${rec.names.length} name findings, ${rec.contrast.failures.length}/${rec.contrast.scanned} contrast, ${rec.targets.small.length}+${rec.targets.narrow.length} small/narrow targets (${screenSummary(rec).targetFailing} failing spacing), ${rec.focusWalk.stops.filter((s) => !s.focusVisible).length} invisible-focus stops`,
-		);
-	}
+		await contrastSelfCheck(page);
+		await targetSelfCheck(page);
+		for (const route of SCREENS) {
+			const name = route.replace(/\//g, "_").replace(/^_/, "");
+			await panel.goto(page, "#" + route);
+			await page.waitForTimeout(1500);
+			const rec = await measureScreen(page, name);
+			summary.screens.push(screenSummary(rec));
+			console.log(
+				`[sweep] ${name}: ${rec.names.length} name findings, ${rec.contrast.failures.length}/${rec.contrast.scanned} contrast, ${rec.targets.small.length}+${rec.targets.narrow.length} small/narrow targets (${screenSummary(rec).targetFailing} failing spacing), ${rec.focusWalk.stops.filter((s) => !s.focusVisible).length} invisible-focus stops`,
+			);
+		}
 
-	// Dialog mechanics on a settled screen (dashboard).
-	await panel.goto(page, "#/dashboard");
-	await page.waitForTimeout(500);
-	summary.dialog = await dialogProbe(page);
-	console.log("[sweep] dialog:", JSON.stringify(summary.dialog));
-	await context.close();
+		// Dialog mechanics on a settled screen (dashboard).
+		await panel.goto(page, "#/dashboard");
+		await page.waitForTimeout(500);
+		summary.dialog = await dialogProbe(page);
+		console.log("[sweep] dialog:", JSON.stringify(summary.dialog));
+		await context.close();
+	}
 
 	// Keyboard completion jobs — the DoD wording is "completable", not
 	// "reachable": a full edit+save cycle and a full trash+restore cycle,
@@ -794,23 +1066,50 @@ async function main() {
 		summary.jobs.trashRestore = await trashRestoreJob(browser);
 	}
 
-	const editorScreens = await entryEditorScreen(browser);
-	if (editorScreens) {
-		for (const rec of editorScreens) {
+	// Wave A jobs (QUALITY-52 subtask 2): the editor screens' completion
+	// proofs — each keyboard-only and verified by reading the result back
+	// through an API. The blueprint job relabels a field, so it runs after
+	// the entry jobs, which assert on entry content, not labels.
+	const waveA = await discoverWaveATargets(browser);
+	if (waveA.pageSlug) {
+		summary.jobs.pageEditSave = await pageEditSaveJob(
+			browser,
+			waveA.pageSlug,
+			"Keyboard job page marker",
+		);
+	}
+	if (waveA.collection) {
+		summary.jobs.blueprintEdit = await blueprintEditJob(
+			browser,
+			waveA.collection,
+			"Keyboard job field label",
+		);
+	}
+	summary.jobs.globalsEditSave = await globalsEditSaveJob(
+		browser,
+		"Keyboard job globals marker",
+	);
+	summary.jobs.pageTranslation = await pageTranslationJob(browser);
+
+	if (!process.env.A11Y_JOBS_ONLY) {
+		const editorScreens = await entryEditorScreen(browser);
+		if (editorScreens) {
+			for (const rec of editorScreens) {
+				summary.screens.push(screenSummary(rec));
+				console.log(
+					`[sweep] ${rec.screen}: ${rec.names.length} name findings, ${rec.contrast.failures.length} contrast, ${rec.targets.small.length}+${rec.targets.narrow.length} small/narrow (${screenSummary(rec).targetFailing} failing spacing)`,
+				);
+			}
+		}
+
+		// QUALITY-52 subtask 1: the detail routes, discovered through the APIs.
+		const detailScreens = await discoveredScreens(browser);
+		for (const rec of detailScreens) {
 			summary.screens.push(screenSummary(rec));
 			console.log(
 				`[sweep] ${rec.screen}: ${rec.names.length} name findings, ${rec.contrast.failures.length} contrast, ${rec.targets.small.length}+${rec.targets.narrow.length} small/narrow (${screenSummary(rec).targetFailing} failing spacing)`,
 			);
 		}
-	}
-
-	// QUALITY-52 subtask 1: the detail routes, discovered through the APIs.
-	const detailScreens = await discoveredScreens(browser);
-	for (const rec of detailScreens) {
-		summary.screens.push(screenSummary(rec));
-		console.log(
-			`[sweep] ${rec.screen}: ${rec.names.length} name findings, ${rec.contrast.failures.length} contrast, ${rec.targets.small.length}+${rec.targets.narrow.length} small/narrow (${screenSummary(rec).targetFailing} failing spacing)`,
-		);
 	}
 
 	await browser.close();

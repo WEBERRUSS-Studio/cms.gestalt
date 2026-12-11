@@ -73,6 +73,7 @@ const CATALOG = {
 };
 
 let renderStructureBlock;
+let renderStructureFieldInput;
 let refreshStructureChrome;
 let structureBlockTitle;
 let structureBlockTitleForData;
@@ -96,6 +97,7 @@ beforeAll(() => {
       'structureBlockTitleForData',
       'firstSubfieldName',
       'renderStructureBlock',
+      'renderStructureFieldInput',
       code,
     );
 
@@ -130,6 +132,9 @@ beforeAll(() => {
     structureBlockTitleForData,
     firstSubfieldName,
   );
+  renderStructureFieldInput = build(
+    `return ${extract('renderStructureFieldInput')}`,
+  )(i18n, icon, escapeHtml);
   renderStructureBlock = build(`return ${extract('renderStructureBlock')}`)(
     i18n,
     icon,
@@ -139,6 +144,7 @@ beforeAll(() => {
     structureBlockTitleForData,
     firstSubfieldName,
     renderStructureBlock,
+    renderStructureFieldInput,
   );
 
   const methods = {};

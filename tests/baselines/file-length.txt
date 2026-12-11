@@ -159,7 +159,15 @@ panel/js/api.js 768
 # persistent dialogs; the sweep finding F2–F4. The number follows the
 # measurement; the trap is the fix's whole body — the split candidate stays
 # app.js itself (QUALITY-05's row).
-panel/js/app.js 9895
+# 2026-12-12 +15 lines: QUALITY-52 wave A — label/input association in the
+# structure renderer (the input switch extracted to renderStructureFieldInput,
+# inside the function limit) and sr-only labels for the blueprint option rows.
+# 2026-12-12 +47 lines: QUALITY-52 wave A — assembleFormDataPayload (the
+# structure-aware form assembly the page/entry saves now share) and the
+# delegated-index normalisation in updateField/selectField.
+# 2026-12-12 +7 lines: QUALITY-52 wave A — nestStructureInput split out of
+# assembleFormDataPayload to keep the latter inside the function limit.
+panel/js/app.js 9964
 # 2026-12-09: QUALITY-05 wave 3 + block sub-split — the block editor core
 # (state, model, rendering, the block actions). Over the ceiling by design —
 # the sub-split moved the picker (169), the popovers (284) and the drag &
