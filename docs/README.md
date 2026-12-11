@@ -9,6 +9,10 @@ codebase and must do a real job in it: content work, design work, or code work.
 | [`designer-guide.md`](designer-guide.md) | Designers | How a Penpot board becomes a template, which values may be used, what a blueprint can hold |
 | [`developer-guide.md`](developer-guide.md) | Core/module/extension developers | The three pillars, how discovery and the provider contract work, how to test and ship |
 
+One record sits alongside the guides: [`performance.md`](performance.md) — the
+measured performance numbers with their method, the reproduction command, and
+the tripwire bounds they are reported against.
+
 ## What is authoritative
 
 The guides explain; they are not the source of truth. When a guide disagrees with
