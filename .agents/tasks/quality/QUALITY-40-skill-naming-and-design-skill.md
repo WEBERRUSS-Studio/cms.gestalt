@@ -5,8 +5,8 @@
 > **Source:** maintainer request 2026-12-11 — *"gestalt ist inzwischen eine Produktreihe geworden,
 > daher will ich es cms.gestalt nennen … nicht nur den Fokus auf Penpot, sondern universeller …
 > design-to-cms.gestalt."* Plan:
-> [`.agents/notes/quality-40-skill-naming-plan.md`](../../notes/quality-40-skill-naming-plan.md)
-> (mapping, blast radius, decisions taken in the planning conversation).
+> `.agents/notes/quality-40-skill-naming-plan.md` (not in the public tree —
+> mapping, blast radius, decisions taken in the planning conversation).
 
 ## Outcome
 

@@ -9,7 +9,8 @@ Measured at `2e77516`: the file carries **23 `release` lines** (`core`, `api`, `
 `plugins`, `content`, `site/templates`, …) and the published branch carries 578 files. That
 allowlist is the single place deciding what the ZIP contains and what `published` carries —
 Decisions [0025](../../decisions/0025-release-ships-what-git-tracks.md) and
-[0029](../../decisions/0029-public-source-history-is-a-filtered-branch.md).
+0029 (the latter superseded at the cutover — the public history is one history now,
+see QUALITY-50).
 
 ---
 

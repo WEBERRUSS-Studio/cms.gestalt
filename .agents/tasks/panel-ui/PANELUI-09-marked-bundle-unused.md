@@ -1,7 +1,7 @@
 # PANELUI-09: the panel loads a third-party Markdown parser nothing uses
 
 > **Priority:** 🟡 Low (dead weight + one unused third-party global) | **Status:** ✅ Done — 2026-12-09: dropped (the recommendation was made and re-measured; the tag and the bundle are removed — see the record below)
-> **Created:** 2026-11-28 | **Found while:** fixing finding 7 of the [2026-11-28 security audit](../../audits/2026-11-28-security-audit-full-tree.md)
+> **Created:** 2026-11-28 | **Found while:** fixing finding 7 of the 2026-11-28 security audit (`.agents/audits/` — not in the public tree)
 > **Branch:** `chore/panelui-09-drop-marked-bundle` | **Evidence base:** `3973b04`, re-measured at `9eab890b` before the change
 
 After `3973b04` deleted the dead `window.insertMarkdown` handler (the panel's last place that

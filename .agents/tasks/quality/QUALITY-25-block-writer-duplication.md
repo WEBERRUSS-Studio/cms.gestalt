@@ -48,7 +48,7 @@ Nothing in the shipped tree corrupts today, and the row says so instead of infla
 - `api/pages/update.php` keeps `structure`/`blocks` as a **JSON string** (`:105`-`:136`,
   `Sanitizer::json` for the fallback at `:158`), and the panel JSON-stringifies arrays
   on the way (`panel/js/api.js` `post()`, recorded in
-  [`panel-array-fields-travel-as-json`](../../memory/panel-array-fields-travel-as-json.md)).
+  `panel-array-fields-travel-as-json` — memory zone, not in the public tree)).
 
 So the safety of page content rests on an **unstated, untested convention**: *every* caller
 of `Content::set()` must pre-encode arrays. Two concrete things make that worth closing:

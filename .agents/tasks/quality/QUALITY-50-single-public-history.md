@@ -1,7 +1,7 @@
 # QUALITY-50: Migrate to one public history on GitHub — the filtered branch retires
 
 > **Priority:** 🔴 P0 (sequencing, not urgency of code) | **Status:** 🔴 Open
-> **Created:** 2026-12-11 | **Decision:** [0048](../../decisions/0048-one-public-history-no-filtered-branch.md)
+> **Created:** 2026-12-11 | **Decision:** 0048 — one public history, no filtered branch
 > (supersedes 0029 at cutover) | **Evidence base:** measured 2026-12-11 on this tree —
 > 3,580 commits under `--all`, 130 refs, 0 tags; one author identity
 > (`mail@weberruss.com`, i.e. the public studio address in `composer.json`);
@@ -337,11 +337,16 @@ green on arrival; the two red jobs were diagnosed and one was a real fix:
   pre-edit title); the rerun was green, and this PR changes nothing under `tests/e2e/`,
   `api/`, `modules/` or `panel/`. Noted as CI-triage terrain, not a code defect.
 
-**Follow-up noted, not blocking:** roughly 70 dangling markdown links remain in working
-records (the changelog and the task boards) pointing at decisions and the
-`.agents/features/` specs that sit outside the public subset — a consequence of the
-subset curation, with no effect on the product, the CI or the boot. A link-hygiene pass
-is the follow-up.
+**Follow-up executed 2026-12-11 (link hygiene).** The ~70 dangling links were resolved in
+one pass. The 14 decisions cited by the public records were published — the owner chose
+that over plain-text conversion, and every board and changelog citation now resolves
+(public set: 35 records). The `.agents/features/` and `.agents/notes/` zones stay outside
+the public tree; their references are plain text. The 0029 and 0048 citations are plain
+text by design: 0029 names internal topology in its own content (measured) and is
+superseded, 0048 is not publishable. Remaining known exceptions — all inside immutable
+records, recorded here so no reader finds them blind: 0033, 0034 and 0041 each link 0029
+(a record is never edited in place), plus the two stale slugs DecisionNumberingTest's
+docblock already names (0039→0010, 0041→0025).
 
 ## Phase 4 — Going-forward guards (so the separation never has to be rebuilt)
 
