@@ -14,7 +14,6 @@ declare(strict_types=1);
 use gestalt\ApiTokenManager;
 use gestalt\Auth;
 use gestalt\Csrf;
-use gestalt\JsonResponse;
 use gestalt\RateLimiter;
 use gestalt\Request;
 
@@ -25,23 +24,18 @@ Auth::requirePermission('user.manage');
 
 $request = Request::create();
 if ($request->method() !== 'POST') {
-    JsonResponse::methodNotAllowed();
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 Csrf::require();
 
 if (!RateLimiter::attempt('token-revoke', 30, 60)) {
-    http_response_code(429);
-    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Too many requests.'], 429);
 }
 
 $tokenId = $request->post('token_id', '');
 if (!is_string($tokenId) || trim($tokenId) === '') {
-    http_response_code(400);
-    echo json_encode(['success' => false, 'message' => 'token_id is required.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'token_id is required.'], 400);
 }
 $tokenId = trim($tokenId);
 
@@ -49,20 +43,16 @@ $tokenId = trim($tokenId);
 $username = (string) Auth::username();
 $ownIds = array_column(ApiTokenManager::getUserTokens($username), 'id');
 if (!in_array($tokenId, $ownIds, true)) {
-    http_response_code(404);
-    echo json_encode(['success' => false, 'message' => 'Token not found.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Token not found.'], 404);
 }
 
 $revoked = ApiTokenManager::revoke($tokenId);
 
 if (!$revoked) {
-    http_response_code(404);
-    echo json_encode(['success' => false, 'message' => 'Token not found.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Token not found.'], 404);
 }
 
-echo json_encode([
+jsonApiResponse([
     'success' => true,
     'message' => 'API token revoked.',
 ]);
