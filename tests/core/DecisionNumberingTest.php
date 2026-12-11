@@ -28,6 +28,14 @@ use PHPUnit\Framework\TestCase;
  *    not there. A renumber that forgets the index fails check 2 in one of the
  *    two directions; a dropped row fails it the other.
  *
+ * Measured 2026-12-11 while the decision set grew: a slug may carry dots
+ * (`0022-stay-under-1.0-until-first-public-release.md` — the record is about the
+ * `1.0` boundary), and the shape rule `[a-z0-9-]+` made that record invisible to
+ * both checks: the `?` bucket passes check 1 by construction, and check 2 skips it.
+ * The slug shape now admits dots, so the record is indexed and gated like every
+ * other. A rename was not the answer: 0023's immutable supersession line links
+ * the dotted name, and renaming would break it.
+ *
  * Recorded here, not fixed: writing this measured two stale bare-slug links
  * inside accepted records — 0039 links `0010-behavior-is-delivered-through-
  * hooks.md` (the file is `0010-plugins-template-code-free.md`) and 0041 links
@@ -59,7 +67,7 @@ final class DecisionNumberingTest extends TestCase
             if ($base === 'README.md') {
                 continue;
             }
-            if (preg_match('/^(\d{4})-[a-z0-9-]+\.md$/', $base, $m) === 1) {
+            if (preg_match('/^(\d{4})-[a-z0-9.-]+\.md$/', $base, $m) === 1) {
                 $byNumber[$m[1]][] = $base;
             } else {
                 $byNumber['?' . $base][] = $base;
@@ -97,7 +105,7 @@ final class DecisionNumberingTest extends TestCase
         $indexed = [];
 
         foreach (explode("\n", (string) file_get_contents($index)) as $line) {
-            if (preg_match('/^\| \[(\d{4})\]\((\d{4}-[a-z0-9-]+\.md)\) \|/', $line, $m) !== 1) {
+            if (preg_match('/^\| \[(\d{4})\]\((\d{4}-[a-z0-9.-]+\.md)\) \|/', $line, $m) !== 1) {
                 continue;
             }
             if (!str_starts_with($m[2], $m[1] . '-')) {
