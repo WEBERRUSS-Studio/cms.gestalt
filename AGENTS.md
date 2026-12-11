@@ -428,10 +428,10 @@ Follow a strict Test-Driven Development workflow:
 ### API Endpoints
 
 - Each endpoint includes `bootstrap.php` first: `require_once __DIR__ . '/../bootstrap.php';`
-- `bootstrap.php` creates class aliases for all core classes (no `use` statements needed in endpoints)
-- Return JSON: `Response::json([...])` or manual `echo json_encode(...)`
+- `bootstrap.php` boots the layer; endpoints bind classes by explicit `use gestalt\…` imports (the alias seam is empty and retired — Decision 0047)
+- Return JSON through the one path: `jsonApiResponse($data, $status)` / `jsonApiSuccess($data)` / `jsonApiError($message, $status)` (Decision 0052) — `: never`, status + headers + encoding in one place. The legacy idioms (manual `echo json_encode`, `JsonResponse`, `Response::json`) are measured debt: `ApiEmissionIdiomRatchetTest`'s baseline may only shrink, and a new occurrence in any file fails. Wire shapes of existing endpoints stay verbatim (PILLAR-07) — conversions are byte-identical, proven by curl diff per wave
 - Auth check: `Auth::require()` or `Auth::requirePermission('admin')`
-- CSRF validation on mutations: `Csrf::validate()`
+- CSRF validation on mutations: `Csrf::require()` (the per-file gate — `ApiGateCoverageTest` parses every file; the preamble stays per file, Decision 0052)
 
 ### Admin Panel (JavaScript)
 
@@ -551,9 +551,9 @@ silent version: any of these touched **inside** an unrelated feature commit.
 1. Create file in appropriate `api/<resource>/` folder
 2. Include bootstrap: `require_once __DIR__ . '/../bootstrap.php';`
 3. Add auth check: `Auth::require();` or `Auth::requirePermission('...');`
-4. Validate CSRF for mutations: `Csrf::validate()`
+4. Validate CSRF for mutations: `Csrf::require()`
 5. Process request from `$_POST`, `$_GET`, or JSON body via `Request::create()`
-6. Return: `Response::json([...])`
+6. Return through the one path: `jsonApiResponse([...], $status)` (Decision 0052 — `ApiEmissionIdiomRatchetTest` refuses a new manual idiom)
 
 ### Adding a new core utility class
 

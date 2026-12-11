@@ -43,3 +43,4 @@ new record, never an in-place edit.
 | [0047](0047-api-alias-seam-empty-and-retired-endpoints-bind-by-import.md) | 2026-12-11 | The `api/` alias seam is empty and retired; endpoints bind classes by explicit import | `accepted` |
 | [0049](0049-every-pull-request-traces-back-to-a-forge-issue.md) | 2026-12-10 | Every pull request traces back to a forge issue | `accepted` |
 | [0050](0050-content-format-is-yaml-frontmatter.md) | 2026-12-11 | The content format is YAML frontmatter; hard cut, migrated by one CLI | `accepted` |
+| [0052](0052-one-api-response-path-the-jsonapi-helpers-emit.md) | 2026-12-11 | One API response path: the `jsonApi*` helpers emit; the other idioms retire under a ratchet | `accepted` |
