@@ -5,12 +5,7 @@ declare(strict_types=1);
 namespace gestalt\tests\core;
 
 use gestalt\Cache;
-use gestalt\Collection;
-use gestalt\Request;
-use gestalt\Response;
-use gestalt\Revision;
-use gestalt\Router;
-use gestalt\Search;
+use gestalt\tests\Support\ScaleFixture;
 use gestalt\tests\TestCase;
 
 /**
@@ -36,6 +31,12 @@ use gestalt\tests\TestCase;
  * and every cache key it touches is flushed afterwards. The fixture is generated
  * (measured: ~30 ms) rather than committed to tests/fixtures/ — 840 versioned files
  * would themselves be content the suite copies into every scratch tree.
+ *
+ * Since QUALITY-49 the generation and the path operations live in
+ * tests/Support/ScaleFixture.php — one generation, two consumers: this gate and
+ * bin/perf-report.php (the published face). The numbers the report publishes and
+ * the bounds this test enforce are measured over the same shape, with the same
+ * calls, under the same cold/warm protocol.
  *
  * ## The three O(n) paths (assessment § 5, R3)
  *
@@ -98,21 +99,19 @@ use gestalt\tests\TestCase;
  */
 final class ScaleTripwireTest extends TestCase
 {
-    private const N_ENTRIES = 300;
-    private const N_PAGES = 300;
-    private const REV_ENTRIES = 30;
-    private const REVS_PER_ENTRY = 8;
     private const RUNS = 5;
     private const BASELINE_DATE = '2026-12-06';
 
-    private const BOUND_PAGE_SCAN_UNCACHED_MS = 8.0;
-    private const BOUND_PAGE_LIST_CACHED_MS = 2.0;
-    private const BOUND_PAGE_RENDER_CACHED_MS = 4.0;
-    private const BOUND_SEARCH_COLD_MS = 400.0;
-    private const BOUND_SEARCH_WARM_MS = 35.0;
-    private const BOUND_ENTRY_LIST_COLD_MS = 400.0;
-    private const BOUND_ENTRY_LIST_WARM_MS = 25.0;
-    private const BOUND_REVISION_HISTORY_MS = 15.0;
+    // Public so bin/perf-report.php (QUALITY-49) reports the medians against
+    // the gate's own bounds — one source, no drift between gate and report.
+    public const BOUND_PAGE_SCAN_UNCACHED_MS = 8.0;
+    public const BOUND_PAGE_LIST_CACHED_MS = 2.0;
+    public const BOUND_PAGE_RENDER_CACHED_MS = 4.0;
+    public const BOUND_SEARCH_COLD_MS = 400.0;
+    public const BOUND_SEARCH_WARM_MS = 35.0;
+    public const BOUND_ENTRY_LIST_COLD_MS = 400.0;
+    public const BOUND_ENTRY_LIST_WARM_MS = 25.0;
+    public const BOUND_REVISION_HISTORY_MS = 15.0;
 
     private const BASELINE_PAGE_SCAN_UNCACHED_MS = 0.97;
     private const BASELINE_PAGE_LIST_CACHED_MS = 0.27;
@@ -123,98 +122,22 @@ final class ScaleTripwireTest extends TestCase
     private const BASELINE_ENTRY_LIST_WARM_MS = 4.1;
     private const BASELINE_REVISION_HISTORY_MS = 2.0;
 
-    private static string $runId = '';
-    private static string $collectionName = '';
-    private static string $collectionDir = '';
-    private static string $term = '';
-    private static array $pageDirs = [];
+    private static ?ScaleFixture $fixture = null;
 
     public static function setUpBeforeClass(): void
     {
-        self::$runId = substr(md5(uniqid('', true)), 0, 8);
-        self::$collectionName = 'scaletripwire' . self::$runId;
-        self::$collectionDir = CONTENT_COLLECTIONS_DIR . '/' . self::$collectionName;
-        self::$term = 'scaletripwireterm' . self::$runId;
-
-        if (!mkdir(self::$collectionDir, 0777, true) && !is_dir(self::$collectionDir)) {
-            throw new \RuntimeException('scale fixture: cannot create ' . self::$collectionDir);
-        }
-
-        file_put_contents(self::$collectionDir . '/_config.yml', implode("\n", [
-            'name: Scale Tripwire',
-            'blueprint:',
-            '  fields:',
-            '    title:',
-            '      type: text',
-            '      label: Title',
-            '    excerpt:',
-            '      type: textarea',
-            '      label: Excerpt',
-            '    content:',
-            '      type: markdown',
-            '      label: Content',
-            '    status:',
-            '      type: select',
-            '      label: Status',
-            '      default: published',
-            '      options:',
-            '        published: Published',
-            '        draft: Draft',
-            '',
-        ]));
-
-        for ($i = 1; $i <= self::N_ENTRIES; $i++) {
-            $slug = sprintf('entry-%03d', $i);
-            $body = "---\ntitle: Scale Tripwire Entry {$i}\nslug: {$slug}\n"
-                . 'date: 2026-01-' . sprintf('%02d', 1 + ($i % 28)) . "\nstatus: published\n"
-                . 'excerpt: Entry ' . $i . ' excerpt about ' . self::$term . ".\n"
-                . "---\nBody text of entry {$i}. The " . self::$term . ' appears in every entry body.';
-            if (file_put_contents(self::$collectionDir . "/{$slug}.md", $body) === false) {
-                throw new \RuntimeException('scale fixture: cannot write entry ' . $slug);
-            }
-        }
-
-        for ($i = 1; $i <= self::REV_ENTRIES; $i++) {
-            $slug = sprintf('entry-%03d', $i);
-            $dir = CONTENT_REVISIONS_DIR . '/' . self::$collectionName . '/' . $slug;
-            if (!mkdir($dir, 0777, true) && !is_dir($dir)) {
-                throw new \RuntimeException('scale fixture: cannot create ' . $dir);
-            }
-            for ($v = 1; $v <= self::REVS_PER_ENTRY; $v++) {
-                $file = $dir . '/v' . str_pad((string) $v, 5, '0', STR_PAD_LEFT) . '.json';
-                $json = json_encode([
-                    'collectionName' => self::$collectionName,
-                    'entrySlug' => $slug,
-                    'version' => $v,
-                    'fields' => ['title' => "Revision {$v} of entry {$i}", 'status' => 'published'],
-                    'changedBy' => 'scale-tripwire',
-                    'changeSummary' => 'measurement fixture',
-                    'createdAt' => 1767225600 + $v,
-                ]);
-                if (file_put_contents($file, $json) === false) {
-                    throw new \RuntimeException('scale fixture: cannot write ' . $file);
-                }
-            }
-        }
-
-        for ($i = 1; $i <= self::N_PAGES; $i++) {
-            $dir = CONTENT_DIR . sprintf('/91.scalepage-%03d', $i);
-            if (!mkdir($dir, 0777, true) && !is_dir($dir)) {
-                throw new \RuntimeException('scale fixture: cannot create ' . $dir);
-            }
-            file_put_contents($dir . '/index.md', "---\ntitle: Scale Page {$i}\n---\nPage body {$i}.\n");
-            self::$pageDirs[] = $dir;
-        }
+        self::$fixture = new ScaleFixture(
+            CONTENT_COLLECTIONS_DIR,
+            CONTENT_REVISIONS_DIR,
+            CONTENT_DIR,
+        );
+        self::$fixture->generate();
     }
 
     public static function tearDownAfterClass(): void
     {
-        foreach (self::$pageDirs as $dir) {
-            self::removeDir($dir);
-        }
-        self::$pageDirs = [];
-        self::removeDir(self::$collectionDir);
-        self::removeDir(CONTENT_REVISIONS_DIR . '/' . self::$collectionName);
+        self::$fixture?->remove();
+        self::$fixture = null;
         Cache::instance()->flush();
     }
 
@@ -224,13 +147,13 @@ final class ScaleTripwireTest extends TestCase
 
     public function testPageListScanUncachedStaysWithinScaleBound(): void
     {
-        $stats = self::timedRuns(function (): void {
+        $stats = ScaleFixture::measure(function (): void {
             Cache::instance()->forget('content_directories');
-            $response = self::route('/scalepage-does-not-exist');
+            $response = ScaleFixture::route('/scalepage-does-not-exist');
             if ($response->getStatusCode() !== 404) {
                 throw new \RuntimeException('unresolved slug must answer 404, got ' . $response->getStatusCode());
             }
-        });
+        }, self::RUNS);
 
         $this->assertWithinBound(
             'page-list scan (uncached)',
@@ -252,14 +175,14 @@ final class ScaleTripwireTest extends TestCase
         }
 
         // Warm the list cache once, outside every timed region.
-        self::route('/scalepage-does-not-exist');
+        ScaleFixture::route('/scalepage-does-not-exist');
 
-        $cached = self::timedRuns(function (): void {
-            $response = self::route('/scalepage-does-not-exist');
+        $cached = ScaleFixture::measure(function (): void {
+            $response = ScaleFixture::route('/scalepage-does-not-exist');
             if ($response->getStatusCode() !== 404) {
                 throw new \RuntimeException('unresolved slug must answer 404, got ' . $response->getStatusCode());
             }
-        });
+        }, self::RUNS);
 
         $this->assertWithinBound(
             'page-list (cached)',
@@ -271,10 +194,10 @@ final class ScaleTripwireTest extends TestCase
         // Structural gate — the cache must pay for itself. Measured best-of-5 ratio
         // 3.3× (2026-12-06); disabling the router's content-directory cache collapses
         // it to ~1 and this assertion is the non-vacuity proof the DoD asks for.
-        $uncached = self::timedRuns(function (): void {
+        $uncached = ScaleFixture::measure(function (): void {
             Cache::instance()->forget('content_directories');
-            self::route('/scalepage-does-not-exist');
-        });
+            ScaleFixture::route('/scalepage-does-not-exist');
+        }, self::RUNS);
 
         $this->assertLessThan(
             $uncached['min'] / 2,
@@ -293,14 +216,14 @@ final class ScaleTripwireTest extends TestCase
     public function testCachedPageRenderStaysWithinScaleBound(): void
     {
         // The list cache must be warm for this to measure a cached render.
-        self::route('/scalepage-042');
+        ScaleFixture::route('/scalepage-042');
 
-        $stats = self::timedRuns(function (): void {
-            $response = self::route('/scalepage-042');
+        $stats = ScaleFixture::measure(function (): void {
+            $response = ScaleFixture::route('/scalepage-042');
             if ($response->getStatusCode() !== 200) {
                 throw new \RuntimeException('fixture page must render, got ' . $response->getStatusCode());
             }
-        });
+        }, self::RUNS);
 
         $this->assertWithinBound(
             'page render (cached list)',
@@ -317,13 +240,13 @@ final class ScaleTripwireTest extends TestCase
     public function testSearchColdOverThreeHundredEntriesStaysWithinScaleBound(): void
     {
         $hits = 0;
-        $stats = self::timedRuns(function () use (&$hits): void {
+        $stats = ScaleFixture::measure(function () use (&$hits): void {
             Cache::instance()->flush();
-            $hits = self::searchRuns(self::N_ENTRIES);
-        });
+            $hits = self::$fixture->search(ScaleFixture::N_ENTRIES);
+        }, self::RUNS);
 
         $this->assertSame(
-            self::N_ENTRIES,
+            ScaleFixture::N_ENTRIES,
             $hits,
             'the cold search must actually hit every fixture entry — a bound measured over zero hits gates nothing'
         );
@@ -338,15 +261,15 @@ final class ScaleTripwireTest extends TestCase
     public function testSearchWarmOverThreeHundredEntriesStaysWithinScaleBound(): void
     {
         Cache::instance()->flush();
-        self::searchRuns(self::N_ENTRIES); // warm the entry cache, outside the timed region
+        self::$fixture->search(ScaleFixture::N_ENTRIES); // warm the entry cache, outside the timed region
 
         $hits = 0;
-        $stats = self::timedRuns(function () use (&$hits): void {
-            $hits = self::searchRuns(self::N_ENTRIES);
-        });
+        $stats = ScaleFixture::measure(function () use (&$hits): void {
+            $hits = self::$fixture->search(ScaleFixture::N_ENTRIES);
+        }, self::RUNS);
 
         $this->assertSame(
-            self::N_ENTRIES,
+            ScaleFixture::N_ENTRIES,
             $hits,
             'the warm search must actually hit every fixture entry'
         );
@@ -365,13 +288,13 @@ final class ScaleTripwireTest extends TestCase
     public function testEntryListColdOverThreeHundredEntriesStaysWithinScaleBound(): void
     {
         $count = 0;
-        $stats = self::timedRuns(function () use (&$count): void {
+        $stats = ScaleFixture::measure(function () use (&$count): void {
             Cache::instance()->flush();
-            $count = self::listRuns();
-        });
+            $count = self::$fixture->listEntries();
+        }, self::RUNS);
 
         $this->assertSame(
-            self::N_ENTRIES,
+            ScaleFixture::N_ENTRIES,
             $count,
             'the cold entry list must actually contain every fixture entry'
         );
@@ -386,15 +309,15 @@ final class ScaleTripwireTest extends TestCase
     public function testEntryListWarmOverThreeHundredEntriesStaysWithinScaleBound(): void
     {
         Cache::instance()->flush();
-        self::listRuns(); // warm the entry cache, outside the timed region
+        self::$fixture->listEntries(); // warm the entry cache, outside the timed region
 
         $count = 0;
-        $stats = self::timedRuns(function () use (&$count): void {
-            $count = self::listRuns();
-        });
+        $stats = ScaleFixture::measure(function () use (&$count): void {
+            $count = self::$fixture->listEntries();
+        }, self::RUNS);
 
         $this->assertSame(
-            self::N_ENTRIES,
+            ScaleFixture::N_ENTRIES,
             $count,
             'the warm entry list must actually contain every fixture entry'
         );
@@ -409,12 +332,12 @@ final class ScaleTripwireTest extends TestCase
     public function testRevisionHistoryWalkStaysWithinScaleBound(): void
     {
         $revisions = 0;
-        $stats = self::timedRuns(function () use (&$revisions): void {
-            $revisions = self::revisionWalk();
-        });
+        $stats = ScaleFixture::measure(function () use (&$revisions): void {
+            $revisions = self::$fixture->revisionWalk();
+        }, self::RUNS);
 
         $this->assertSame(
-            self::REV_ENTRIES * self::REVS_PER_ENTRY,
+            ScaleFixture::REV_ENTRIES * ScaleFixture::REVS_PER_ENTRY,
             $revisions,
             'the revision walk must find every fixture revision file'
         );
@@ -429,76 +352,6 @@ final class ScaleTripwireTest extends TestCase
     // ========================
     // Helpers
     // ========================
-
-    /**
-     * @param callable(): void $op
-     *
-     * @return array{median: float, min: float}
-     */
-    private static function timedRuns(callable $op): array
-    {
-        $times = [];
-        for ($i = 0; $i < self::RUNS; $i++) {
-            $t0 = hrtime(true);
-            $op();
-            $times[] = (hrtime(true) - $t0) / 1e6;
-        }
-        sort($times);
-
-        return ['median' => $times[intdiv(self::RUNS, 2)], 'min' => $times[0]];
-    }
-
-    private static function route(string $path): Response
-    {
-        $router = new Router(Request::create());
-        $method = new \ReflectionMethod($router, 'routeFrontend');
-
-        return $method->invoke($router, $path);
-    }
-
-    /**
-     * One api/search.php-shaped search over the fixture collection.
-     * Returns the number of hits (the endpoint's total_hits).
-     */
-    private static function searchRuns(int $expectedHits): int
-    {
-        $collection = Collection::findByName(self::$collectionName);
-        if ($collection === null) {
-            throw new \RuntimeException('fixture collection ' . self::$collectionName . ' not found');
-        }
-        $search = new Search([$collection]);
-        $search->query(self::$term)->limit(100);
-        $hits = $search->results()->getTotalHits();
-        if ($hits !== $expectedHits) {
-            throw new \RuntimeException("expected {$expectedHits} hits, got {$hits}");
-        }
-
-        return $hits;
-    }
-
-    private static function listRuns(): int
-    {
-        $collection = Collection::findByName(self::$collectionName);
-        if ($collection === null) {
-            throw new \RuntimeException('fixture collection ' . self::$collectionName . ' not found');
-        }
-
-        return count($collection->entries()->toArray());
-    }
-
-    private static function revisionWalk(): int
-    {
-        $collection = Collection::findByName(self::$collectionName);
-        if ($collection === null) {
-            throw new \RuntimeException('fixture collection ' . self::$collectionName . ' not found');
-        }
-        $total = 0;
-        for ($i = 1; $i <= self::REV_ENTRIES; $i++) {
-            $total += count(Revision::getHistory($collection, sprintf('entry-%03d', $i)));
-        }
-
-        return $total;
-    }
 
     /**
      * True when this PHPUnit run collects coverage: the CI Coverage job passes
@@ -526,7 +379,7 @@ final class ScaleTripwireTest extends TestCase
                 . 'A failing tripwire is the trigger to reopen that promise, not to tune this bound.',
                 $path,
                 $ms,
-                self::N_ENTRIES,
+                ScaleFixture::N_ENTRIES,
                 $boundMs,
                 $baselineMs,
                 self::BASELINE_DATE,
@@ -534,20 +387,5 @@ final class ScaleTripwireTest extends TestCase
                 self::RUNS
             )
         );
-    }
-
-    private static function removeDir(string $dir): void
-    {
-        if (!is_dir($dir)) {
-            return;
-        }
-        $items = new \RecursiveIteratorIterator(
-            new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS),
-            \RecursiveIteratorIterator::CHILD_FIRST,
-        );
-        foreach ($items as $item) {
-            $item->isDir() ? @rmdir($item->getPathname()) : @unlink($item->getPathname());
-        }
-        @rmdir($dir);
     }
 }
