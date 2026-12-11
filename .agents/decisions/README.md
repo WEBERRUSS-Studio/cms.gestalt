@@ -44,3 +44,4 @@ new record, never an in-place edit.
 | [0049](0049-every-pull-request-traces-back-to-a-forge-issue.md) | 2026-12-10 | Every pull request traces back to a forge issue | `accepted` |
 | [0050](0050-content-format-is-yaml-frontmatter.md) | 2026-12-11 | The content format is YAML frontmatter; hard cut, migrated by one CLI | `accepted` |
 | [0052](0052-one-api-response-path-the-jsonapi-helpers-emit.md) | 2026-12-11 | One API response path: the `jsonApi*` helpers emit; the other idioms retire under a ratchet | `accepted` |
+| [0053](0053-the-markdown-subset-is-frozen.md) | 2026-12-11 | The Markdown subset is frozen — tables, fenced code, blockquotes and nested lists stay refused | `accepted` |
