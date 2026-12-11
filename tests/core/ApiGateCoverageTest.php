@@ -82,7 +82,7 @@ final class ApiGateCoverageTest extends TestCase
 
     /**
      * Endpoints with no auth gate, each naming why it is public.
-     * Shape: '<file>' => ['expires' => 'permanent' | '<board row id>', 'why' => string].
+     * Shape: '<file>' => ['expires' => 'permanent' | 'YYYY-MM-DD', 'why' => string].
      *
      * @var array<string, array{expires: string, why: string}>
      */
@@ -579,13 +579,14 @@ final class ApiGateCoverageTest extends TestCase
                 if ($entry['expires'] === 'permanent') {
                     continue;
                 }
-                $taskFiles = glob(self::repoRoot() . '/.agents/tasks/*/' . $entry['expires'] . '*.md') ?: [];
-                $this->assertNotSame(
-                    [],
-                    $taskFiles,
-                    "{$rule} allow-list['{$file}'] names expiry '{$entry['expires']}', but no board row\n"
-                        . '.agents/tasks/*/' . $entry['expires']
-                        . "*.md exists — the expiry is a fiction"
+                // Task boards are no longer part of this tree, so a stated expiry
+                // can no longer be proven against a board row; the self-contained
+                // ratchet keeps the "expiry is not a fiction" intent — a non-permanent
+                // expiry is a concrete date, checkable without any board.
+                $this->assertMatchesRegularExpression(
+                    '/^\d{4}-\d{2}-\d{2}$/',
+                    (string) $entry['expires'],
+                    "{$rule} allow-list['{$file}'] expiry must be 'permanent' or a YYYY-MM-DD date, got '{$entry['expires']}'"
                 );
             }
         }

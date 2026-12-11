@@ -17,7 +17,7 @@ use gestalt\Log;
 // page events
 // -------------------------------------------------------------------
 
-// PILLAR-08 group A: these listeners log only. They used to call
+// These listeners log only. They used to call
 // Site::clearCache() — one of the eight Core→domain wiring references the
 // boundary test measures. Two facts made the calls removable rather than
 // hookable:
@@ -28,10 +28,9 @@ use gestalt\Log;
 // 2. The clearing already lives where the keys are written: Page::save()
 //    and Page::delete() (modules/content/src/pages/page.php) forget the
 //    per-locale page keys and call Site::clearCache() themselves, before the
-//    endpoints dispatch. Evidence: .agents/tasks/pillars/
-//    PILLAR-08-wiring-decoupling.md (group A status).
+//    endpoints dispatch.
 //
-// The 2026-12-07 review of that group found the cleaning was not fully done:
+// The 2026-12-07 review found the cleaning was not fully done:
 // page.updated still carried `cache()->forget('page:content:' . …)`, naming
 // the content module's key format from Core (the module writes and forgets it:
 // page.php:504) while this comment said "log only". It never ran (fact 1

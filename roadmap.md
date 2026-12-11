@@ -1,10 +1,8 @@
 # cms.gestalt Roadmap
 
-This page is the short version of where the architecture is going. The working
-rows, with their proofs and status, are the pillar board in
-[`.agents/tasks/pillars/`](.agents/tasks/pillars/); the settled choices are
-[`.agents/decisions/`](.agents/decisions/); what shipped is `changelog.md`.
-When this page and those disagree, they win.
+This page is the short version of where the architecture is going. The settled
+choices are [`.agents/decisions/`](.agents/decisions/); what shipped is
+`changelog.md`. When this page and those disagree, they win.
 
 Current as of main `dae05978`, 2026-12-07. Version `0.1.0` is the first public
 release and is not published yet (decision

@@ -42,11 +42,12 @@ use PHPUnit\Framework\TestCase;
  * `0025-a-release-contains-what-git-tracks.md` (the file is
  * `0025-release-ships-what-git-tracks.md`). A decision record is never edited
  * in place, so a link repair is not this PR's to make; it is named so the next
- * reader does not have to find it blind. A reference gate over the whole tree
- * was weighed and not built: `.agents/tasks/updates/UPDATE-01-update-channel.md`
- * quotes a branch-era filename that is absent from `main` by design, and an
- * audit quotes the *site* repository's `docs/decisions/` namespace — both are
- * legitimate prose a "every reference resolves" rule would have to except.
+ * reader does not have to find it blind. A link-hygiene gate now exists
+ * (`tests/core/LinkHygieneTest.php`): every relative link in a tracked markdown
+ * file must resolve in-tree, and these immutable records sit on its exception
+ * list — a record is never edited to satisfy the gate, and legitimate prose that
+ * quotes a filename absent from this tree (a branch-era name, another
+ * repository's namespace) is excepted the same way.
  */
 final class DecisionNumberingTest extends TestCase
 {
