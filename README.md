@@ -9,11 +9,12 @@ complexity of modern content management: fewer moving parts, no framework to
 outlive, no schema to migrate, no abstraction layer between you and your data.
 
 **Performance is measured, not claimed.** On the reference machine, an anonymous
-page render completes in ~3 ms (median of 5, fresh install, N = 300 scale
-fixture); the method, the full table and the reproduction command
-(`php bin/perf-report.php`) live in [`docs/performance.md`](docs/performance.md).
-The scale ceiling is enforced in CI by
-[`tests/core/ScaleTripwireTest.php`](tests/core/ScaleTripwireTest.php).
+page render completes in ~3 ms (median of 5), the panel's document in ~1 ms
+warm, and a global search over a 300-entry fixture scores in 7.6 ms warm (105.9 ms
+cold, including the content scan) — the method, the full table and the reproduction
+command (`php bin/perf-report.php`) live in
+[`docs/performance.md`](docs/performance.md). The scale ceiling is enforced in CI
+by [`tests/core/ScaleTripwireTest.php`](tests/core/ScaleTripwireTest.php).
 
 The core stays decoupled on purpose — it knows no module, and
 `tests/core/CoreBoundaryTest.php` is what keeps that true. Everything that grows

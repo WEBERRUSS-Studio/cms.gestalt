@@ -68,6 +68,21 @@ asserts its status.
 | Anonymous page render (`/`, fresh install) | 3.5 | 3.2 |
 | Panel document (`/panel/`) | 3.3 (first load) | 1.2 |
 
+### HTTP — second environment: the dev host's Apache
+
+The same command against the dev host's Apache (`--base-url`, serving the main
+checkout, real content tree, cache state server-managed — median of 5):
+
+| Path | Cold (ms) | Warm (ms) |
+| --- | --- | --- |
+| Anonymous page render (`/`) | n/a (remote cache not flushable) | 5.2 |
+| Panel document (`/panel/`) | 4.1 (first load) | 2.4 |
+
+The two HTTP environments disagree — Apache serving a real content tree is
+slower than loopback `php -S` on a fresh install — and that is the point of
+naming the environment with every number: both travel, neither is quoted
+without its server.
+
 ## What this is, and what it is not
 
 - **The claim:** on this machine, at N = 300, an anonymous page render completes
