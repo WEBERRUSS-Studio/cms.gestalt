@@ -1,6 +1,6 @@
 # TASK-06: Conditional Field Visibility
 
-> **Priorität:** 🟠 Mittel | **Status:** 🟡 In Progress | **Erstellt:** 2026-07-10
+> **Priorität:** 🟠 Mittel | **Status:** ✅ Completed (2026-12-11 — Verifikation unten) | **Erstellt:** 2026-07-10
 > **Abhängigkeiten:** TASK-01 (Field Type Registry), TASK-05 (Field Group Registry) | **Vorgänger:** TASK-01, TASK-05
 > **Geschätzt:** 3 Tage | **Impact:** Bessere UX in komplexen Formularen
 
@@ -239,7 +239,7 @@ document.addEventListener('DOMContentLoaded', () => {
 ## Acceptance Criteria
 
 - [ ] `ConditionEvaluator`-Klasse erstellt
-- [ ] Blueprint-Parser mit Conditional Support
+- [x] Blueprint-Parser mit Conditional Support
 - [ ] Panel rendert bedingte Felder korrekt
 - [ ] JavaScript aktualisiert Sichtbarkeit dynamisch
 - [ ] Komplexe Bedingungen (AND/OR/NOT) funktionieren
@@ -261,11 +261,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
 ## Definition of Done
 
-- [ ] ConditionEvaluator implementiert
-- [ ] Blueprint-Parser mit Conditional Support
-- [ ] Panel-Integration funktioniert
-- [ ] JavaScript dynamische Sichtbarkeit
-- [ ] Tests vorhanden
+- [x] ConditionEvaluator implementiert
+- [x] Blueprint-Parser mit Conditional Support
+- [x] Panel-Integration funktioniert
+- [x] JavaScript dynamische Sichtbarkeit
+- [x] Tests vorhanden
 
 ---
 
@@ -281,3 +281,57 @@ document.addEventListener('DOMContentLoaded', () => {
 **Urteil: PARTIAL.** `modules/content/src/utils/condition-evaluator.php` (and/or, ===, !==, >, <, >=, <=, in, not_in, typsicher); `if:`-Parsing + serverseitiges Strippen versteckter Feldwerte (`blueprint.php:136-138,343,676-703,839-841`); Tests: `ConditionEvaluatorTest.php`.
 
 **Offen:** Panel wertet Bedingungen nicht aus — keine dynamische Sichtbarkeit in der Entry-UI.
+
+---
+
+## Verifikation (2026-12-11, paid — die Zeile schließt)
+
+**Urteil: DONE.** Die Offen-Kategorie von 2026-09-10 (»Panel wertet
+Bedingungen nicht aus«) ist geschlossen — und beim Messen zeigte sich, dass
+auch die Server-Hälfte nicht das tat, was die Zeile verlangt:
+
+- **Gemessener Defekt auf dem Save-Pfad:** die Condition-Evaluation bekam
+  die Form-Encoding-Werte. Ein Panel-Save postet FormData-Strings — ein
+  gesetztes Checkbox-Feld ist `"1"` — und `show_author === true` bewertete
+  das als false, also **stripte `filterConditionalFields()` bei jedem
+  Speichern den Wert des bedingten Feldes** (Probe: `author_name`
+  verschwand, das Bedingungs-Feld blieb). Ebenso die **Map-Form der AC
+  6.1** (`if: { show_author: true }`): sie fiel in den Array-Fallback des
+  Evaluators und war gegen jede Datenform false — eine AC-konforme
+  Blueprint versteckte das Feld für immer.
+- **Behoben in `modules/content`:** `ConditionEvaluator::normalize()`
+  (Parse-Zeit: Map-Form → AND strikter Gleichheiten, Listen-Klausel → `in`)
+  und `ConditionEvaluator::castValue()` (Form-Encoding → Wert Raum des
+  Feldtyps: Checkbox `"1"/"on"/"yes"` → true, number-Feld → numerisch,
+  nicht-numerischer String → null statt PHPs stiller String-Vergleich).
+  Dazu die dritte logische Gruppe der AC 6.2: **`not:`** (and/or existierten,
+  not fehlte). Blueprint ruft nur noch die zwei Aufrufstellen — der
+  Subsystem-Wandergrund steht im file-length-Baseline-Kommentar
+  (QUALITY-08-Kandidat wächst nicht um einen Subsystem).
+- **Panel-Hälfte:** `panel/js/components/fieldConditions.js`
+  (`window.FieldConditions = { evaluate, enhance }`) — JS-Port des
+  Evaluators (Operatoren, Longest-first-Parsing, Literale, and/or/not,
+  leere Bedingung = true) plus typbewusstes Lesen aus dem Formular
+  (Checkbox → `checked`, number → numerisch/never). `enhance` versteckt
+  `.is-hidden`, setzt `disabled` (das FormData-Collect der Editoren lässt
+  das Feld dann aus — der Server hätte es ohnehin gestrippt), hält aber
+  den Wert für erneutes Einblenden; re-evaluiert bei `input`/`change`.
+  Verdrahtet an allen vier Blueprint-Formularen: Entry neu/bearbeiten
+  (`routes/collections.js`), Page-Editor und Blueprint-Preview (`app.js`).
+- **Pins:** PHPUnit `BlueprintConditionalFieldsTest` (9 — Save-Shape,
+  Map-Form, `not`, number-Garbage, Regression der YAML-Shape), Jest
+  `panelFieldConditions.test.js` (14 — Paritätstabelle des Evaluators,
+  enhance-Verhalten, Paritäts-Pins gegen die PHP-Quelldatei,
+  Verdrahtungs-Zählung 2+2). Mutationen: cast weg → 3 rot; Map-Normalisierung
+  weg → 1 rot; `not` weg → 1 rot; JS-Toggle weg → 2 rot; JS-Typ-Lesung weg →
+  3 rot; jeweils zurück → grün. Suite **2286 / 7 066 / 11**, Jest **574**,
+  PHPStan clean.
+- **Zwei dokumentierte Abweichungen vom Skizzen-Design:** die Skizze legte
+  `ConditionEvaluator` in `core/fields/` und einen neuen `BlueprintParser` —
+  real lebt der Evaluator seit 2026-07 in `modules/content/src/utils/`
+  (PILLAR-04-Migration, Decision 0031) und der Parser ist `Blueprint::parse`
+  selbst; ein zweiter Parser wäre ein zweiter Grund der Wahrheit. Und die
+  Skizzen-`compare()` war typ-coerciv (`(int)$actual === $expected`) — das
+  gehäusete Verhalten ist typ-strikt plus expliziter Cast nur für
+  Form-Encoding, weil der Evaluator-Doc »type-safe« verspricht und
+  Coercion genau die Datenverlust-Lücke war.

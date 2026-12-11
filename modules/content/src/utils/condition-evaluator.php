@@ -78,6 +78,10 @@ class ConditionEvaluator
             return self::evaluateLogicalOr($condition['or'], $data);
         }
 
+        if (array_key_exists('not', $condition)) {
+            return !self::evaluate($condition['not'], $data);
+        }
+
         // Single condition as array value
         foreach ($condition as $value) {
             if (self::evaluate($value, $data)) {
@@ -391,6 +395,97 @@ class ConditionEvaluator
     private static function cmpNotIn(mixed $actual, mixed $expected): bool
     {
         return !self::cmpIn($actual, $expected);
+    }
+
+    /**
+     * Normalize the authored forms of `if:` into this evaluator's form.
+     *
+     * Two shapes are written in blueprints: expression strings/lists
+     * (`if: { and: ["status === published"] }`) and the map form the
+     * visibility task documents (`if: { show_author: true }`). The map form
+     * used to fall through to evaluateArrayCondition()'s list fallback and
+     * evaluate false against every data shape (measured 2026-12-11); it is
+     * now rewritten, at blueprint parse time, into an AND of strict
+     * equalities this evaluator already understands. A list-valued map
+     * clause becomes `field in [...]`.
+     *
+     * @param mixed $condition
+     * @return mixed
+     */
+    public static function normalize(mixed $condition): mixed
+    {
+        if (
+            !is_array($condition)
+            || isset($condition['and'])
+            || isset($condition['or'])
+            || array_key_exists('not', $condition)
+        ) {
+            return $condition;
+        }
+
+        if (array_is_list($condition)) {
+            return array_map(
+                static fn ($clause) => is_array($clause) ? self::normalize($clause) : $clause,
+                $condition
+            );
+        }
+
+        $clauses = [];
+        foreach ($condition as $field => $expected) {
+            if (!is_string($field)) {
+                return $condition; // not the map form — leave as authored
+            }
+            if (is_array($expected)) {
+                $clauses[] = $field . ' in ' . json_encode(array_values($expected));
+                continue;
+            }
+            $clauses[] = $field . ' === ' . self::renderLiteral($expected);
+        }
+
+        return ['and' => $clauses];
+    }
+
+    private static function renderLiteral(mixed $value): string
+    {
+        if (is_bool($value)) {
+            return $value ? 'true' : 'false';
+        }
+        if ($value === null) {
+            return 'null';
+        }
+        if (is_int($value) || is_float($value)) {
+            return (string) $value;
+        }
+        return json_encode((string) $value);
+    }
+
+    /**
+     * Cast a form-encoded value to its field type's value space.
+     *
+     * A saved entry carries YAML-typed values (true, 7); a panel save posts
+     * FormData strings ("1", "on", "7"). Without the cast, `flag === true`
+     * reads false against a checked checkbox and the save path strips the
+     * dependent field's value on every write. Form encoding only: string
+     * fields stay as strings. A number field whose string is not numeric
+     * becomes null — the class promises type-safe comparison, and PHP's
+     * fallback ('not-a-number' > 5 via string cast) breaks that promise;
+     * null compares to nothing (all relational guards answer false).
+     */
+    public static function castValue(mixed $value, string $type): mixed
+    {
+        if (!is_string($value)) {
+            return $value;
+        }
+
+        if ($type === 'checkbox' || $type === 'boolean') {
+            return in_array($value, ['1', 'true', 'on', 'yes'], true);
+        }
+
+        if ($type === 'number') {
+            return is_numeric($value) ? 0 + $value : null;
+        }
+
+        return $value;
     }
 
     /**

@@ -37,6 +37,7 @@
 # Regeneration: the scan is the one in tests/panelGlobalSeam.test.js —
 # run it, copy the counts, review the reason of every changed line.
 FormSections 1 seam
+FieldConditions 1 seam
 TranslationUX 1 seam
 api 1 seam
 changePassword 1 cross-file
