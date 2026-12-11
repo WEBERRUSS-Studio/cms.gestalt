@@ -213,6 +213,7 @@ php cli/gestalt make:collection --name=blog --fields=title,body
 php cli/gestalt make:entry blog --title="First Word"
 php cli/gestalt make:extension --name=acme-tools [--title=] [--target=]
 php cli/gestalt docs                          # blueprint docs to stdout (--out=FILE writes)
+php cli/gestalt import wordpress --file=export.xml --collection=blog   # content import (see docs/migrations/)
 php cli/gestalt backup /var/backups/gestalt
 php cli/gestalt restore --archive=…tar.gz    # lists; writes only with --yes [--into=]
 ```
