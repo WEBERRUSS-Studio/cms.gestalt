@@ -1,6 +1,6 @@
 # TASK-15: Blueprint-Dokumentation auto-generieren
 
-> **Priorität:** 🟡 Niedrig | **Status:** Open | **Erstellt:** 2026-07-10
+> **Priorität:** 🟡 Niedrig | **Status:** ✅ Completed (2026-12-11 — gebaut, Skizze korrigiert, Verifikation unten) | **Erstellt:** 2026-07-10
 > **Abhängigkeiten:** Keine | **Vorgänger:** Keine
 > **Geschätzt:** 2 Tage | **Impact:** Gut für Teams und Onboarding
 
@@ -199,13 +199,13 @@ try {
 
 ## Acceptance Criteria
 
-- [ ] `BlueprintDocGenerator`-Klasse erstellt
-- [ ] CLI-Command: `gestalt docs`
-- [ ] API-Endpoint für Docs-Generierung
-- [ ] Panel-UI für Docs-Anzeige
-- [ ] Markdown-Output mit allen Blueprints
-- [ ] Tests: Docs-Generierung funktioniert
-- [ ] Tests: CLI-Command funktioniert
+- [x] `BlueprintDocs` in **`modules/content/src/docs/`** (nicht `core/` — der Generator liest die content-Domäne, Core darf eine Modulklasse nicht beim Namen nennen, Decision 0031/CoreBoundaryTest). Kein eigenes Feldmodell: jede Zelle kommt aus den Blueprint-Accessoren, die Entry-Form und Blueprint-Panel schon benutzen
+- [x] `docs` — STDOUT als Default (pipebar, CI-sicher; die Skizze schrieb default in einen hartkodierten `.agents/docs/`-Pfad — ein Verzeichnis DIESES Repos, kein Produktort), `--out=` als ausdrücklicher Schreibakt
+- [x] `api/blueprints/docs.php` — GET, Gate wie beim Blueprint-show (`collection.view`); **render-on-read, kein Schreibtor**: die Datei-Platzierung der Skizze (`save()`) ist ausschließlich CLI-Aufgabe hinter `--out`
+- [ ] **entschieden-gegen**: die Anzeige existiert bereits und ist besser als generierte Docs — `#/blueprints` zeigt Typ, Label, Pflicht, Hilfe (die Formular-Welle von TASK-06/13 rendert `help` als `pf-help`) LIVE, aus derselben Read-Seite. Ein zweites, generiertes Ansichtsexemplar im Panel wäre genau die zweite Repräsentation, die diese Row gegen „veraltete Docs“ stellen will. Docs-Ausgabe ist das Entwickler-Artefakt (CLI/API).
+- [x] pro Collection: slug/template/entry-Partial/soft-deletes/revisions + Feldtabelle (Field, Type, Label, Required, Default, **Help**, Options, Fallback, Condition); Pipe in Labels escapen (Zelle darf keine Spalte erzeugen); keine Felder-Datei → die ausgelieferten Default-Felder (lebt so, dokumentiert so), leeres Blueprint → „No fields defined“
+- [x] 5 Generator-Pins (Determinismus ohne Zeitstempel, Accessor-Durchstich, Defaults, leeres Blueprint, Pipe-Escape) + 2 CLI-Pins (STDOUT==Datei modulo info-Zeilenumbruch) + 2 Endpunkt-Pins (200 mit Journal, 405 auf POST)
+- [x] s.o.; der echte Binary rendert die ausgelieferten Blueprints (Live-Auszug im PR)
 
 ---
 
@@ -233,3 +233,41 @@ try {
 
 - TASK-16: Migration Import (abhängig von CLI-03)
 - v1.3 Release
+
+---
+
+## Verifikation (2026-12-11, paid — die Zeile schließt)
+
+**Urteil: DONE, mit der Schicht korrigiert.**
+
+- **Ein Renderer, zwei Doors, keine zweite Wahrheit:** `BlueprintDocs`
+  (content-Modul) kennt kein eigenes Schema — jede Zelle ist ein
+  Blueprint-Accessor. Die Felder der Skizze (`getFields()` mit
+  `['name'=>…]`-Arrays) gibt es nicht; wär die Skizze gebaut worden, stünde
+  darin ein zweites Blueprint-Modell — der Mechanismus, mit dem Docs
+  veralten (v1.2 TASK-05 ist der Hausfall).
+- **Der Zeitstempel der Skizze ist entschieden-gegen:** ein gestempeltes
+  Header macht jede Regeneration zum Diff und Byte-Pins unmöglich; das
+  Determinismus-Pin hält die Byte-Gleichheit über zwei Aufrufe und verweigert
+  die Uhr. (Mutationsbeweis: eingebautes `date('H:i:s')` → 8 Tests rot.)
+- **Live-Verhalten dokumentiert statt behauptet:** eine Collection ohne
+  Felder-Datei rendert die ausgelieferten Default-Felder (`fromSimpleFields`)
+  — das tut das Entry-Form auch, also zeigt die Docs genau das; das
+  „No fields defined“ gilt nur für das explizit leere Blueprint. Beide Fälle
+  sind Pins.
+- **Red-Autopsie (die gute Art):** zwei eigene Fehler flogen durch die Pins —
+  die Help-Zelle fehlte in der Tabelle (Accessor existierte, Zelle nicht),
+  und `saveBlueprint` schreibt die Felder-Datei, der Test hatte den
+  In-Memory-Config weitergereicht; der Test muss über `findByName` neu lesen,
+  weil die Docs dasselbe lesen müssen wie das Produkt.
+- **Überlebter Mutant, bereinigt:** die manuelle `mkdir`-Verteidigung im
+  CLI-Command war Redundanz — `atomicFilePutContents` legt fehlende
+  Elternverzeichnisse selbst an (gemessen im Mutationslauf: Entfernung
+  grün). Block entfernt, eine Mechanik.
+- **Mutationen (7):** Pipe-Escape raus → 1 rot; No-fields-Zweig raus → 1;
+  Help-Zelle raus → 1; `--out` ignoriert → 1; 405-Wache raus → 1;
+  Zeitstempel rein → 8 rot; mkdir raus → überlebt (Redundanz, entfernt).
+- **Zahlen:** Suite **2430 / 7 491 / 11** (+9), PHPStan clean. Live:
+  `GET api/blueprints/docs.php` unauth **401**, `check-public-paths.sh`
+  28/28 refused, root 200; `php cli/gestalt docs` rendert Events/Journal
+  mit Feldtabellen. v1.3 Board: TASK-15 → ✅ — **14 ✅ / 0 🟡 / 2 🔵**.
