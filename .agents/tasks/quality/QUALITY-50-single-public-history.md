@@ -85,11 +85,25 @@ squashing history into one import commit (0048 rejected it).
       drops from history; `penpot-sync.config.json` → drops with `design/` ⚠️;
       `.gitea/` → drops at cutover (`.github/` is the surviving CI) ⚠️;
       `.github/hooks/` absolute paths → subtask 3 scrub list.
-- [ ] 3. **Scrub inventory** (working tree, portability skill): every absolute path,
+- [x] 3. **Scrub inventory** (working tree, portability skill): every absolute path,
       internal host and customer name in tracked files, with its replacement
       (`LAN-HOST`-style placeholders or config/resource, per the portability taxonomy;
       fixtures on the negative list stay only if fictionalised). The inventory is
       walked by the **redactor** hat, separate from whoever later verifies it.
+      — **Walked 2026-12-11** (37 files on `main` carry internal identifiers; the
+      private zone — notes/memory/audits — leaves with subtask 2's ops move, and the
+      rewrite's `bin/publish-scan.txt` replace rules neutralise the known values in
+      every historical blob). Working-tree scrubs applied where the tip itself names
+      this machine: the three `/home/docker/pi.dev/www/…` gitdir quotes
+      (`.htaccess`, `HtaccessSyntaxTest` docblock, the changelog mirror entry) now
+      read `<checkout>/.git/worktrees/github`. Left standing, each with its reason:
+      RFC1918 example ranges in `ratelimiter.php` docblock, `site/config.example.php`
+      and the client-IP/updater tests (generic documentation ranges, already
+      exact-allowed in `bin/publish-scan.txt`); `weberruss.studio` references (the
+      owner's own public domain, Decision 0029's standing line). Residual tip count
+      after scrubs: dev-path quotes 0; remaining identifier hits are the allowed
+      examples above. The security reviewer's per-commit re-scan (subtask 6) is the
+      verifier hat, separate from this redactor pass.
 
 ## Phase 1 — Rotation (owner act; gates the rewrite)
 

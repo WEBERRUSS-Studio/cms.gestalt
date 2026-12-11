@@ -158,8 +158,7 @@ RewriteRule ^extensions/[^/]+/runtime/ - [F,L]
 #
 #   GET /github/index.php   200  8 156 B   a second, stale CMS instance
 #   GET /github/panel/      200 11 702 B   a second admin panel
-#   GET /github/.git         200     66 B   "gitdir: /home/docker/pi.dev/www/
-#                                            cms.gestalt/.git/worktrees/github"
+#   GET /github/.git         200     66 B   "gitdir: <checkout>/.git/worktrees/github"
 #
 # while /content/pages answered 403 at the same depth: every rule above is
 # anchored at the served root, so nothing matched below ./github, and the dot
