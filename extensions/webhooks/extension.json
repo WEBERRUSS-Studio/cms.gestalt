@@ -1,0 +1,22 @@
+{
+    "name": "Webhooks",
+    "slug": "webhooks",
+    "version": "1.0.0",
+    "license": "MIT",
+    "description": "Outbound webhooks for content events: subscribe an HTTPS URL to entry and page lifecycle events or file uploads, delivered as signed JSON (HMAC-SHA256). Managed in the extensions panel card; inert when deactivated.",
+    "author": "gestalt",
+    "website": "https://gestalt.dev",
+    "gestalt_min_version": "0.1.0",
+    "hooks": {
+        "entry.created": "hooks/entry-created.php",
+        "entry.updated": "hooks/entry-updated.php",
+        "entry.deleted": "hooks/entry-deleted.php",
+        "entry.trashed": "hooks/entry-trashed.php",
+        "entry.restored": "hooks/entry-restored.php",
+        "page.created": "hooks/page-created.php",
+        "page.updated": "hooks/page-updated.php",
+        "page.deleted": "hooks/page-deleted.php",
+        "file.afterUpload": "hooks/file-after-upload.php",
+        "file.beforeDelete": "hooks/file-before-delete.php"
+    }
+}
