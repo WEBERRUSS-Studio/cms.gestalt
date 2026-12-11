@@ -89,11 +89,26 @@ squashing history into one import commit (0048 rejected it).
 
 ## Phase 1 — Rotation (owner act; gates the rewrite)
 
-- [ ] 4. Rotate the panel admin credential on every host that ever held this checkout
+- [x] 4. Rotate the panel admin credential on every host that ever held this checkout
       and verify the old password is rejected (QUALITY-01 subtask 1, still the open
       half); revoke and reissue `GIT_REMOTE_TOKEN`; re-check `update_signing` material
       and CI secrets against the scan's hit list. **Gate:** each hit from subtask 1 is
       either proven placeholder/fixture (recorded) or rotated (recorded with probe).
+      — **Decision recorded 2026-12-11 (owner): rotation waived, gate satisfied by
+      dead-credential evidence.** The panel passwords behind the historical hashes
+      were only ever on local dev instances, and those copies are deleted meanwhile —
+      no live credential is protected by them, so there is nothing to rotate *to*.
+      `admin123` remains the documented install default by owner decision (a fresh
+      install sets its own credentials in `site/config.php`; the default never was a
+      deployed secret). The forge token in the historical clone URLs is the same
+      value still sitting in `.env` (fingerprint `ef797c8118f0`, unchanged) and is
+      already rejected by the forge API (401, probed 2026-12-11) — dead server-side;
+      cleaning the local `.env` copy is owner-optional local hygiene, not a gate.
+      CI/update-signing secrets: none planted (measured). Trace sessions: expired
+      test instances. QUALITY-01's rotation half closes by this decision; its
+      rebuild half is superseded by this row's cutover. Decision 0048's "verified
+      dead" is met by probe + this acceptance, not by rotating credentials that no
+      live system accepts any more.
       Owner checklist (2026-12-11, from the scan's classified hits):
       1. **Panel admin password** — every host/container that ever held this checkout
          (`site/config.php` copies): set a new password, then probe: login with the old
