@@ -36,10 +36,15 @@
 # 2026-12-09 re-measured on this branch's tree: PR #91 (QUALITY-08 splits 1+2)
 # paid the manager down by moving the backup ops and the state-file IO out of it,
 # and the ratchet is what noticed - the number tracks reality, it is not a wish.
-core/extensions/extension-manager.php 977
+# 2026-12-11 +13 lines: v1.3 TASK-13 — the schema gate inside
+# updateSettings(); the validation itself lives in extension-settings-validator.php
+# (101, under the ceiling), this is the wiring at the write point.
+core/extensions/extension-manager.php 990
 # 2026-12-11 +10 lines: v1.3 TASK-05 — Extension::fieldGroups(), the
 # manifest-side accessor for the new `field_groups` key.
-core/extensions/extension.php 706
+# 2026-12-11 +10 lines: v1.3 TASK-13 — Extension::settings(), the manifest
+# accessor for the new `settings` key.
+core/extensions/extension.php 716
 # 2026-12-09 +22 lines: ARCH-07 let a module manifest declare its own hook names,
 # which means ONE shared validateHooksField() now serves both manifest kinds instead
 # of the extension-only copy - the growth is the deduplication, recorded here so the
@@ -47,7 +52,10 @@ core/extensions/extension.php 706
 # 2026-12-11 +51 lines: v1.3 TASK-05 — validateFieldGroupsField(), the manifest
 # key the row's AC 5 names. New field, new validator, same gate shape as hooks;
 # recorded, and this file stays a split candidate.
-core/extensions/manifest-validator.php 699
+# 2026-12-11 +67 lines: v1.3 TASK-13 — validateSettingsField(), the manifest
+# key whose declaration IS the save endpoint's contract. Same gate shape as
+# hooks/field_groups; recorded, and this file stays a split candidate.
+core/extensions/manifest-validator.php 766
 core/files/file-service.php 689
 # 2026-12-09 +53 lines: QUALITY-25 put the block-format writer here, next to the
 # parseBlockFields() that already unified the read side. The growth is the shared
@@ -123,7 +131,9 @@ panel/js/api.js 768
 # 2026-12-11 +11 lines: v1.3 TASK-06 — FieldConditions.enhance wiring at the
 # page editor and the blueprint-preview modal (the entry-form sites live in
 # routes/collections.js).
-panel/js/app.js 9804
+# 2026-12-11 +7 lines: v1.3 TASK-13 — the schema-form branch of
+# toggleExtensionCard (window.ExtensionSettings.render for declared settings).
+panel/js/app.js 9811
 # 2026-12-09: QUALITY-05 wave 3 + block sub-split — the block editor core
 # (state, model, rendering, the block actions). Over the ceiling by design —
 # the sub-split moved the picker (169), the popovers (284) and the drag &

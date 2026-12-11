@@ -767,6 +767,19 @@ class ExtensionManager
             return ['success' => false, 'message' => 'Extension not found.'];
         }
 
+        // v1.3 TASK-13: a package that declares `settings` declared the
+        // shape of every write too — undeclared keys and type-mismatched
+        // values are refused before anything touches the state file.
+        // No schema keeps the shipped loose merge (programmatic settings).
+        $schema = $extension->settings();
+        if ($schema !== []) {
+            $checked = ExtensionSettingsValidator::apply($schema, $settings);
+            if ($checked['errors'] !== []) {
+                return ['success' => false, 'message' => implode(' ', $checked['errors'])];
+            }
+            $settings = $checked['values'];
+        }
+
         $allSettings = $this->getSettings();
 
         if (!isset($allSettings[$slug])) {

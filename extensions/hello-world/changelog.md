@@ -6,6 +6,14 @@ The entries below are reconstructed from the commits that changed this directory
 manifest `version` had not moved once in all that time — which is what
 `tests/core/extensions/BundledExtensionManifestTest.php` now refuses.
 
+## 1.3.0 — 2026-12-11
+### Added
+- `log_level` setting (select: debug / info / warning, default debug), declared
+  under the new manifest `settings` key (v1.3 TASK-13). The page-observer now
+  logs at the configured severity — the example uses the settings feature the
+  way it uses the hooks it demonstrates, and the panel generates a settings
+  form for it with no `panel.php` of its own.
+
 ## 1.2.0 — 2026-12-05
 
 - **The demo listener now listens to a hook that exists.** It registered for
