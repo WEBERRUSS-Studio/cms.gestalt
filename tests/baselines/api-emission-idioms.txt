@@ -27,7 +27,6 @@
 # Measured 2026-12-11 on main @ 44e5b388: 79 of 83 files carry hits; totals
 # echo=332, JsonResponse=45, http_response_code=282, Response::json=13. The four
 # files with zero hits are on the single path already (or emit nothing JSON).
-api/blueprints/docs.php 1 0 1 0
 api/bootstrap.php 1 0 1 0
 api/cache.php 2 0 1 0
 api/collections/create.php 7 1 7 0
