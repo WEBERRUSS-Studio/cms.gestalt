@@ -20,18 +20,14 @@ Auth::requirePermission('user.manage');
 
 $request = Request::create();
 if ($request->method() !== 'POST') {
-    http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'method not allowed.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'method not allowed.'], 405);
 }
 
 Csrf::require();
 
 // Rate limit: 10 attempts per 15 minutes (strict — user modification is sensitive)
 if (!RateLimiter::attempt('user-update', 10, 900)) {
-    http_response_code(429);
-    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Too many requests.'], 429);
 }
 
 $username = Sanitizer::string($request->post('username', ''), 64);
@@ -44,13 +40,7 @@ $role     = Auth::normalizeRole($request->post('role', ''));
 if ($password !== '') {
     $passwordCheck = Auth::validatePasswordStrength($password);
     if (!$passwordCheck['valid']) {
-        http_response_code(400);
-        echo json_encode([
-            'success' => false,
-            'message' => 'Password does not meet requirements.',
-            'errors'  => ['password' => $passwordCheck['message']],
-        ]);
-        exit;
+        jsonApiError('Password does not meet requirements.', 400, ['password' => $passwordCheck['message']]);
     }
 }
 if (!in_array($role, Auth::availableRoles(), true)) {
@@ -60,13 +50,7 @@ $email    = Sanitizer::string($request->post('email', ''), 255);
 $enabled  = $request->post('enabled', null) !== null ? (bool) $request->post('enabled') : null;
 
 if ($username === '') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Username is required.',
-        'errors'  => ['username' => 'Username is required.'],
-    ]);
-    exit;
+    jsonApiError('Username is required.', 400, ['username' => 'Username is required.']);
 }
 
 try {
@@ -109,26 +93,21 @@ try {
     });
 
     if ($notFound) {
-        http_response_code(404);
-        echo json_encode(['success' => false, 'message' => 'User not found.']);
-        exit;
+        jsonApiResponse(['success' => false, 'message' => 'User not found.'], 404);
     }
 
     if ($saved === false) {
-        http_response_code(500);
-        echo json_encode(['success' => false, 'message' => 'Failed to save configuration.']);
-        exit;
+        jsonApiResponse(['success' => false, 'message' => 'Failed to save configuration.'], 500);
     }
 
-    echo json_encode([
+    jsonApiResponse([
         'success' => true,
         'message' => 'User updated successfully.',
     ]);
 } catch (\Exception $e) {
-    http_response_code(500);
-    echo json_encode([
+    jsonApiResponse([
         'success' => false,
         'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
         'error'   => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
-    ]);
+    ], 500);
 }

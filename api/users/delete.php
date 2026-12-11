@@ -21,18 +21,14 @@ Auth::requirePermission('user.manage');
 
 $request = Request::create();
 if ($request->method() !== 'POST' && $request->method() !== 'DELETE') {
-    http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'method not allowed.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'method not allowed.'], 405);
 }
 
 Csrf::require();
 
 // Rate limit: 10 attempts per 15 minutes (strict — user deletion is sensitive)
 if (!RateLimiter::attempt('user-delete', 10, 900)) {
-    http_response_code(429);
-    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Too many requests.'], 429);
 }
 
 // The panel's api.delete() helper prefixes every field with "_", so only
@@ -41,21 +37,13 @@ if (!RateLimiter::attempt('user-delete', 10, 900)) {
 $username = Sanitizer::string($request->post('_username', $request->post('username', '')) ?? '', 64);
 
 if ($username === '') {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Username is required.',
-        'errors'  => ['username' => 'Username is required.'],
-    ]);
-    exit;
+    jsonApiError('Username is required.', 400, ['username' => 'Username is required.']);
 }
 
 // Prevent deleting yourself
 $currentUsername = Auth::username();
 if ($username === $currentUsername) {
-    http_response_code(400);
-    echo json_encode(['success' => false, 'message' => 'You cannot delete your own account.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'You cannot delete your own account.'], 400);
 }
 
 try {
@@ -75,9 +63,7 @@ try {
         }
 
         if (!$found) {
-            http_response_code(404);
-            echo json_encode(['success' => false, 'message' => 'User not found.']);
-            exit;
+            jsonApiResponse(['success' => false, 'message' => 'User not found.'], 404);
         }
 
         // Prevent removing the last admin
@@ -88,12 +74,10 @@ try {
             }
         }
         if ($adminCount === 0) {
-            http_response_code(400);
-            echo json_encode([
+            jsonApiResponse([
                 'success' => false,
                 'message' => 'Cannot delete the last admin user.',
-            ]);
-            exit;
+            ], 400);
         }
 
         $config['users'] = $newUsers;
@@ -102,20 +86,17 @@ try {
     });
 
     if ($saved === false) {
-        http_response_code(500);
-        echo json_encode(['success' => false, 'message' => 'Failed to save configuration.']);
-        exit;
+        jsonApiResponse(['success' => false, 'message' => 'Failed to save configuration.'], 500);
     }
 
-    echo json_encode([
+    jsonApiResponse([
         'success' => true,
         'message' => 'User deleted successfully.',
     ]);
 } catch (\Exception $e) {
-    http_response_code(500);
-    echo json_encode([
+    jsonApiResponse([
         'success' => false,
         'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
         'error'   => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
-    ]);
+    ], 500);
 }

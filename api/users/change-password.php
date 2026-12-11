@@ -3,7 +3,6 @@
 declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Csrf;
-use gestalt\JsonResponse;
 use gestalt\Request;
 
 /**
@@ -21,8 +20,7 @@ Auth::require();
 
 $request = Request::create();
 if ($request->method() !== 'POST') {
-    JsonResponse::methodNotAllowed();
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 // Validate CSRF token
@@ -35,30 +33,27 @@ $confirmPassword = $request->post('confirmPassword', '');
 
 // Validate required fields
 if ($currentPassword === '' || $newPassword === '') {
-    JsonResponse::error('Current password and new password are required.', [
+    jsonApiError('Current password and new password are required.', 400, [
         'currentPassword' => 'Current password is required.',
         'newPassword' => 'New password is required.',
-    ], 400);
-    exit;
+    ]);
 }
 
 // Validate that new passwords match
 if ($newPassword !== $confirmPassword) {
-    JsonResponse::error('New passwords do not match.', [
+    jsonApiError('New passwords do not match.', 400, [
         'confirmPassword' => 'New passwords do not match.',
-    ], 400);
-    exit;
+    ]);
 }
 
 // Change password
 $result = Auth::changePassword($currentPassword, $newPassword);
 
 if ($result['success']) {
-    echo json_encode([
+    jsonApiResponse([
         'success' => true,
         'message' => $result['message'],
     ]);
 } else {
-    http_response_code(400);
-    echo json_encode($result);
+    jsonApiResponse($result, 400);
 }
