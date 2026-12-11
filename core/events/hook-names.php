@@ -252,6 +252,19 @@ class HookNames
      */
     public const PAGE_HTML = 'page.html';
 
+    /**
+     * Filter applied to the resolved frontend template path (v1.3 TASK-14).
+     * Value: ?string absolute path (null when the site has no such template).
+     * Data: ['name' => string] — the template name as written in content.
+     *
+     * The door is Router::templateFile, the one gate every frontend render
+     * (page, collection, entry) goes through. The filtered value is never
+     * trusted: it only wins when it is a real file inside the installation.
+     * A package may override by declaring a `templates` directory in its
+     * manifest (no code) or by naming a hook file for this event (code).
+     */
+    public const TEMPLATE_FILE = 'template.file';
+
     // ========================
     // API Tokens
     // ========================

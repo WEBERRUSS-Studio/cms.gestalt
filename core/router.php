@@ -467,14 +467,34 @@ class Router
         }
 
         $file = SITE_TEMPLATES_DIR . '/' . $name . '.php';
-        if (!is_file($file)) {
-            return null;
+        $resolved = null;
+        if (is_file($file)) {
+            $resolved = realpath($file);
+            $root = realpath(SITE_TEMPLATES_DIR);
+            if ($resolved === false || $root === false || !PathValidator::isInsideRoot($resolved, $root)) {
+                return null;
+            }
         }
 
-        $resolved = realpath($file);
-        $root = realpath(SITE_TEMPLATES_DIR);
-        if ($resolved === false || $root === false || !PathValidator::isInsideRoot($resolved, $root)) {
-            return null;
+        // Theme seam (v1.3 TASK-14): the resolved path passes the generic
+        // `template.file` filter — an activated extension may override the
+        // template, by declaring a `templates` directory (config) or a hook
+        // file for this event (code). The filtered value is never trusted:
+        // it wins only as a real file inside the installation, otherwise
+        // the site default stands. A broken or hostile filter cannot name
+        // a file the audit finding 1 rule refuses.
+        $filtered = ExtensionManager::instance()->filterEvent(
+            HookNames::TEMPLATE_FILE,
+            $resolved,
+            ['name' => $name]
+        );
+        if (is_string($filtered) && $filtered !== '') {
+            $candidate = realpath($filtered);
+            $install = realpath(BASE_PATH);
+            if ($candidate !== false && $install !== false && is_file($candidate)
+                && PathValidator::isInsideRoot($candidate, $install)) {
+                return $candidate;
+            }
         }
 
         return $resolved;

@@ -524,6 +524,31 @@ class Extension
     }
 
     /**
+     * Absolute path of the template-override directory this package declares
+     * (v1.3 TASK-14), or '' when it declares none or the directory is absent.
+     *
+     * The manifest value is install-validated (ManifestValidator), but the
+     * lookup re-derives containment from the package path on every request —
+     * a hand-edited manifest cannot point the resolver outside the package.
+     */
+    public function templatesDir(): string
+    {
+        $declared = $this->manifest['templates'] ?? '';
+        if (!is_string($declared) || trim($declared) === '') {
+            return '';
+        }
+
+        $candidate = $this->path . DIRECTORY_SEPARATOR . trim($declared);
+        $real = realpath($candidate);
+        $root = realpath($this->path);
+        if ($real === false || $root === false || !PathValidator::isInsideRoot($real, $root) || !is_dir($real)) {
+            return '';
+        }
+
+        return $real;
+    }
+
+    /**
      * Get the field groups declared in the manifest (v1.3 TASK-05).
      *
      * @return array<string, string> Associative array of group slug => package-relative .yml path.
