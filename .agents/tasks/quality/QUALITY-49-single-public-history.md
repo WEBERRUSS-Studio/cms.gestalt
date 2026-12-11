@@ -68,9 +68,16 @@ squashing history into one import commit (0048 rejected it).
       move the private set to the ops repository; `git rm --cached` is not a move —
       gone means gone from tracking, with the ops copy verified first.
 - [ ] 6. Rewrite in a throwaway clone: drop private paths, apply `bin/publish-scan.txt`'s
-      replace rules to blobs **and** commit messages, decide the assistant-trailer
-      question with 0030's record in hand (single history keeps or drops — one rule,
-      recorded). Prune aggressively (`filter-repo` + `gc --prune=now`) and prove no
+      replace rules to blobs **and** commit messages. Assistant co-author trailers: **drop
+      all** (decided 2026-12-11; measured inventory under `--all`: Claude Fable 5 ×24,
+      Sonnet 4.6 ×6, Sonnet 5 ×3, Opus 4.8 ×3 — `main` carries 12, the stale
+      `origin/published` 12, the rebuilt local `published` 0). Interim state, same day:
+      `published` rebuilt from `main` @ `c635948b` → `7fb155f2` (1,056 commits, gate clean
+      over 945 paths / 9,947 objects, boot `/`+`/panel/` 200, trailer scan 0 in every
+      spelling) — awaiting the owner's `push --force github published:main`; until that
+      push, the public GitHub history still shows the 12. The private history keeps its
+      trailers until this subtask's rewrite, per 0030's boundary. Prune aggressively
+      (`filter-repo` + `gc --prune=now`) and prove no
       pre-rewrite blob survives in the clone's object database (`fsck` unreachable = 0
       or named).
 - [ ] 7. **Verify like a stranger:** full suites + boot proof (`/`, `/panel/` 200) on the
