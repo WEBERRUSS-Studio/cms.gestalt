@@ -80,7 +80,7 @@ versions of this page is **complete in its structural part**:
   session + CSRF + tokens.
 - **Marketplace** — decided against, machinery deleted.
 - **Runtime dependencies** — the product requires PHP and nothing else
-  (`composer.json` `require` is `"php": ">=8.2"`); "vanilla-first" is the prime
+  (`composer.json` `require` is `"php": ">=8.3"`); "vanilla-first" is the prime
   directive, [`.agents/rules/00-prime-directive.md`](.agents/rules/00-prime-directive.md).
 
 ## What the vision still has to catch up with

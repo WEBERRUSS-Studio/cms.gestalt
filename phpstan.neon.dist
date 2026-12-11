@@ -46,7 +46,7 @@ parameters:
     # documentation on its own schedule, and the gate's stated value —
     # contracts, seams, boundaries — is fully carried at level 5.
     level: 5
-    phpVersion: 80228
+    phpVersion: 80300
     bootstrapFiles:
         - phpstan-bootstrap.php
     paths:

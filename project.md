@@ -87,7 +87,7 @@ The roadmap remains deliberately short: a capability earns its place only if it 
 
 Technologies are selected for longevity and legibility:
 
-*   **Engine:** PHP 8.2+ (Strict Types, PSR-12)
+*   **Engine:** PHP 8.3+ (Strict Types, PSR-12)
 *   **Frontend:** Pure PHP / CSS
 *   **Admin Panel:** Vanilla JavaScript (ES6+)
 *   **Storage:** Flat Files (Markdown + YAML)

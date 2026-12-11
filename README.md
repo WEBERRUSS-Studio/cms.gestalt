@@ -120,7 +120,7 @@ supported; the base path is detected.
 
 | Component | Technology |
 | --- | --- |
-| Backend | PHP 8.2+ (strict types, PSR-12) — developed on 8.2, the CI image is built from 8.4 |
+| Backend | PHP 8.3+ (strict types, PSR-12) — the CI matrix executes 8.3 (the floor) and 8.4 |
 | Storage | Flat files: Markdown + YAML |
 | Frontend | Pure PHP templates |
 | Admin panel | Vanilla JS (ES6+), no build step |
@@ -129,7 +129,7 @@ supported; the base path is detected.
 
 ## Requirements
 
-- **PHP 8.2+**, minimum constraint in `composer.json`. `mbstring` is expected — a few
+- **PHP 8.3+**, minimum constraint in `composer.json`. `mbstring` is expected — a few
   helpers fall back to byte lengths when it is missing, so text handling degrades rather
   than fails. **`gd` is optional** and only affects media: without it (or without JPEG
   support inside it) the thumbnail is skipped and the original file is kept.

@@ -21,7 +21,8 @@ The suite must be green before any commit (Iron Loop: change → test → verify
 ## Test framework
 
 - PHPUnit 10.5 or 11.x (`composer.json`: `"phpunit/phpunit": "^10.5 || ^11.0"`).
-  PHP 8.1 installs 10.5, PHP 8.2+ installs 11.x — both are supported.
+  PHP 8.3+ — the product floor — installs 11.x; the `^10.5` branch of the constraint
+  still resolves on the older PHP runtimes PHPUnit itself supports.
 - Configuration: `phpunit.xml.dist` (test suite `gestalt`, coverage source scope
   in the `<source>` element).
 
