@@ -28,21 +28,14 @@ Auth::requirePermission('admin');
 $userId = session_id();
 $rateKey = 'update_rollback_' . $userId;
 if (!RateLimiter::attempt($rateKey, UPDATE_ROLLBACK_MAX_ATTEMPTS, UPDATE_ROLLBACK_WINDOW)) {
-    http_response_code(429);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Too many requests. Please wait before rolling back updates again.',
-    ]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Too many requests. Please wait before rolling back updates again.'], 429);
 }
 
 $request = Request::create();
 
 // Only allow POST requests
 if ($request->method() !== 'POST') {
-    http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'Method not allowed.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 Csrf::require();
@@ -54,9 +47,7 @@ try {
     $backups = $updater->getBackups();
 
     if (empty($backups)) {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'message' => 'No backups available for rollback.']);
-        exit;
+        jsonApiResponse(['success' => false, 'message' => 'No backups available for rollback.'], 400);
     }
 
     // Parse JSON body to get optional backup path
@@ -66,9 +57,7 @@ try {
     if (!empty($backupPath)) {
         // Validate the provided backup path exists and is within the backups directory
         if (!is_dir($backupPath)) {
-            http_response_code(400);
-            echo json_encode(['success' => false, 'message' => 'Specified backup does not exist.']);
-            exit;
+            jsonApiResponse(['success' => false, 'message' => 'Specified backup does not exist.'], 400);
         }
 
         // Security: ensure the path is within the allowed backup directory
@@ -77,52 +66,43 @@ try {
         $realBackupPath = realpath($backupPath);
 
         if ($realAllowedDir === false || $realBackupPath === false) {
-            http_response_code(400);
-            echo json_encode(['success' => false, 'message' => 'Invalid backup path.']);
-            exit;
+            jsonApiResponse(['success' => false, 'message' => 'Invalid backup path.'], 400);
         }
 
         if (strpos($realBackupPath, $realAllowedDir) !== 0) {
-            http_response_code(403);
-            echo json_encode(['success' => false, 'message' => 'Access denied. Invalid backup path.']);
-            exit;
+            jsonApiResponse(['success' => false, 'message' => 'Access denied. Invalid backup path.'], 403);
         }
 
         // Restore from the specified backup
         $success = $updater->restoreBackup($backupPath);
 
         if ($success) {
-            http_response_code(200);
-            echo json_encode([
+            jsonApiResponse([
                 'success' => true,
                 'message' => 'Rolled back successfully using specified backup.',
                 'backup' => $backupPath,
             ]);
         } else {
-            http_response_code(500);
-            echo json_encode(['success' => false, 'message' => 'Rollback failed.']);
+            jsonApiResponse(['success' => false, 'message' => 'Rollback failed.'], 500);
         }
     } else {
         // Use the latest backup (default behavior)
         $result = $updater->rollback($updater->currentVersion());
 
         if ($result['success']) {
-            http_response_code(200);
-            echo json_encode([
+            jsonApiResponse([
                 'success' => true,
                 'message' => $result['message'],
                 'backup' => $backups[0],
             ]);
         } else {
-            http_response_code(400);
-            echo json_encode($result);
+            jsonApiResponse($result, 400);
         }
     }
 } catch (\Exception $e) {
-    http_response_code(500);
-    echo json_encode([
+    jsonApiResponse([
         'success' => false,
         'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
         'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
-    ]);
+    ], 500);
 }

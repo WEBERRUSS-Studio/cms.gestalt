@@ -22,18 +22,14 @@ try {
     $log = $updater->getUpdateLog();
     $backups = $updater->getBackups();
 
-    echo json_encode([
-        'success' => true,
-        'data' => [
-            'updates' => $log,
-            'backups' => $backups,
-        ]
+    jsonApiSuccess([
+        'updates' => $log,
+        'backups' => $backups,
     ]);
 } catch (\Exception $e) {
-    http_response_code(500);
-    echo json_encode([
+    jsonApiResponse([
         'success' => false,
         'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
         'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
-    ]);
+    ], 500);
 }

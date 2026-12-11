@@ -56,10 +56,3 @@ api/pages/index.php 0 0 1 1
 api/revisions/index.php 10 0 7 0
 api/revisions/restore.php 17 0 15 0
 api/revisions/show.php 13 0 11 0
-api/update/apply.php 6 0 7 0
-api/update/check.php 4 0 3 0
-api/update/download.php 6 0 5 0
-api/update/info.php 2 0 1 0
-api/update/log.php 2 0 1 0
-api/update/rollback.php 11 0 11 0
-api/update/schedule.php 6 0 1 0

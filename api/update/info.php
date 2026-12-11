@@ -37,34 +37,30 @@ try {
         $updateStatus = $updater->checkForUpdatesCached($checkInterval);
     }
 
-    echo json_encode([
-        'success' => true,
-        'data' => [
-            'version' => $updater->currentVersion(),
-            'version_code' => $updater->currentVersionCode(),
-            'release_date' => defined('CMS_RELEASE_DATE') ? CMS_RELEASE_DATE : null,
-            'php_version' => PHP_VERSION,
-            // Which channel this installation reads and where it comes from.
-            'update_channel' => \gestalt\UpdateChannel::configuredChannel(),
-            'update_platform_url' => defined('CMS_UPDATE_PLATFORM_URL') ? constant('CMS_UPDATE_PLATFORM_URL') : null,
-            'update_product' => defined('CMS_UPDATE_PRODUCT_SLUG') ? constant('CMS_UPDATE_PRODUCT_SLUG') : null,
-            // How many signing keys this installation trusts. 0 means the
-            // self-updater will refuse every package — fail closed, by design.
-            'update_trusted_keys' => array_keys(\gestalt\ArtifactVerifier::trustedKeys()),
-            // Update notification fields
-            'update_available' => $updateStatus['update_available'] ?? false,
-            'latest_version' => $updateStatus['latest_version'] ?? null,
-            'last_checked' => $updateStatus['last_checked'] ?? null,
-            // Reason string when download/apply are blocked (git checkout or
-            // update.enabled = false); null when self-updating is allowed.
-            'self_update_blocked' => $updater->selfUpdateBlockedReason(),
-        ]
+    jsonApiSuccess([
+        'version' => $updater->currentVersion(),
+        'version_code' => $updater->currentVersionCode(),
+        'release_date' => defined('CMS_RELEASE_DATE') ? CMS_RELEASE_DATE : null,
+        'php_version' => PHP_VERSION,
+        // Which channel this installation reads and where it comes from.
+        'update_channel' => \gestalt\UpdateChannel::configuredChannel(),
+        'update_platform_url' => defined('CMS_UPDATE_PLATFORM_URL') ? constant('CMS_UPDATE_PLATFORM_URL') : null,
+        'update_product' => defined('CMS_UPDATE_PRODUCT_SLUG') ? constant('CMS_UPDATE_PRODUCT_SLUG') : null,
+        // How many signing keys this installation trusts. 0 means the
+        // self-updater will refuse every package — fail closed, by design.
+        'update_trusted_keys' => array_keys(\gestalt\ArtifactVerifier::trustedKeys()),
+        // Update notification fields
+        'update_available' => $updateStatus['update_available'] ?? false,
+        'latest_version' => $updateStatus['latest_version'] ?? null,
+        'last_checked' => $updateStatus['last_checked'] ?? null,
+        // Reason string when download/apply are blocked (git checkout or
+        // update.enabled = false); null when self-updating is allowed.
+        'self_update_blocked' => $updater->selfUpdateBlockedReason(),
     ]);
 } catch (\Exception $e) {
-    http_response_code(500);
-    echo json_encode([
+    jsonApiResponse([
         'success' => false,
         'message' => defined('DEBUG') && DEBUG ? $e->getMessage() : 'An internal error occurred.',
         'error' => defined('DEBUG') && DEBUG ? $e->getMessage() : null,
-    ]);
+    ], 500);
 }
