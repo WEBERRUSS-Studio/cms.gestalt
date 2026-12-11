@@ -88,6 +88,50 @@ module and register themselves into it
   registered through the field-type registry, and the panel gains a control for
   it. Ask for it; do not work around it with a text field holding JSON.
 
+### Reusing fields: field groups
+
+A set of fields used by more than one blueprint lives once in
+`site/fields/<group>.yml`, and every blueprint that wants it names it in a
+top-level `extends:` key (a sibling of `fields:`):
+
+```yaml
+# content/collections/news/_config.yml
+extends: [seo, author]
+fields:
+  body:
+    type: markdown
+```
+
+Inline definitions win over group fields of the same name, so a blueprint can
+adjust one field of a group without forking it. The shipped install carries
+three example groups — `seo`, `author`, `social` — as editable starting
+points, not contracts: rename them, rewrite them, delete them. An activated
+extension package may also declare its own groups (`field_groups` in its
+manifest, same YAML shape); a package can add a group but never override one
+that lives in the project's `site/fields/`.
+
+### When a field only sometimes applies
+
+A field can carry an `if:` condition; the panel then shows it only when the
+condition holds, and the server refuses values for hidden fields on save —
+hiding a field genuinely removes it from the entry, which is why conditions
+are written against the other fields' values:
+
+```yaml
+fields:
+  show_author:
+    type: checkbox
+    label: Show author
+  author_name:
+    type: text
+    label: Author name
+    if:
+      show_author: true
+```
+
+Comparisons are type-aware (`===`, `!==`, `>`, `<`, `>=`, `<=`, `in`,
+`not_in`), clauses combine with `and:` / `or:` and invert with `not:`.
+
 ## Page, collection, or globals
 
 Decide this before drawing, because it decides who can edit what later:

@@ -1,0 +1,21 @@
+# Bundled example field group: SEO (v1.3 TASK-05, AC 5.2).
+# Same file shape as a package's declared group; a blueprint pulls it in with:
+#   extends: [seo]
+# The project owns this file — edit or delete it freely; a package may add a
+# group but never override one that lives here.
+fields:
+  seo_title:
+    type: text
+    label: SEO Title
+    max_length: 60
+  seo_description:
+    type: textarea
+    label: SEO Description
+    max_length: 160
+  seo_image:
+    type: image
+    label: SEO Image
+  seo_keywords:
+    type: text
+    label: SEO Keywords
+    help: Comma-separated keywords
