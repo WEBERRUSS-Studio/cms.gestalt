@@ -1,18 +1,19 @@
 /**
- * A11y sweep tool — QUALITY-46 subtask 1 (sweep, recorded).
+ * A11y sweep tool — QUALITY-46 subtask 1 (sweep, recorded), extended by
+ * QUALITY-52 subtask 1 (every registered route) and subtask 5 (target sizes).
  *
  *   node tests/e2e/tools/a11y-sweep.js              # builds its own instance
  *   E2E_REUSE=1 node tests/e2e/tools/a11y-sweep.js  # reuses a running stack
  *
  * A11Y_EVIDENCE_DIR names the evidence folder (default "a11y-sweep") — the
- * re-sweep of subtask 5 runs with A11Y_EVIDENCE_DIR=a11y-sweep-resweep so
+ * re-sweep of subtask 6 runs with A11Y_EVIDENCE_DIR=a11y-sweep-resweep so
  * the before/after sets sit side by side.
  *
  * Not a test but a measuring tool: drives the panel's core jobs and reads
  * each screen's accessibility surface. Evidence lands in .e2e/a11y-sweep/ —
  * one JSON per screen + one aria snapshot (.yml) per screen + summary.json.
- * Re-running after the fixes is the re-sweep (subtask 5): same screens,
- * same jobs, counts compared.
+ * Re-running after the fixes is the re-sweep: same screens, same jobs,
+ * counts compared.
  *
  * Measured per screen:
  *   - unnamed controls: interactive elements whose accessible name comes out
@@ -24,10 +25,22 @@
  *   - contrast: every visible text leaf's color against its effective
  *     background (ancestor walk), WCAG ratio; below 4.5 (3.0 for large text)
  *     flagged with the pair named.
+ *   - target sizes (QUALITY-52 subtask 5): every visible interactive
+ *     element's hit rect against WCAG 2.5.8's 24×24 CSS-px line — "small"
+ *     (both dimensions under) and "narrow" (exactly one dimension under) —
+ *     plus the standard's own spacing exception (centre ≥ 24px from every
+ *     other target), measured per flagged target. Targets failing size AND
+ *     spacing are the designer's batched list (Decisions 0027/0028); the
+ *     rest are accepted with the measured reason named — never silently.
  *   - dialogs: focus entry, Tab containment, Escape, focus return.
  *   - jobs: keyboard-only sign-in through the login form itself; a full
  *     entry edit+save cycle; a full trash+restore cycle — each completed
  *     keyboard-only and verified by reading the result back.
+ *
+ * Screen set (QUALITY-52): every registered route. The ten list screens are
+ * listed; the detail routes (page editor, entry create, collection blueprint,
+ * collection translations) are discovered through the APIs — same shapes the
+ * jobs' read-back proofs use.
  */
 
 const fs = require("fs");
@@ -47,14 +60,19 @@ const FOCUS_MAX = Number(process.env.A11Y_FOCUS_MAX || 45);
 const SCREENS = [
 	"/dashboard",
 	"/pages",
+	"/pages/create",
+	"/pages/translations",
 	"/collections",
 	"/files",
 	"/trash",
 	"/blueprints",
+	"/globals",
 	"/extensions",
 	"/users",
 	"/api-tokens",
+	"/change-password",
 	"/site",
+	"/updates",
 ];
 
 /**
@@ -197,6 +215,66 @@ const CONTRAST_SCAN = `(() => {
 })()`;
 
 /**
+ * Target-size scan (QUALITY-52 subtask 5): every visible interactive
+ * element's hit rect against WCAG 2.5.8's 24×24 CSS-px line — and the
+ * standard's own spacing exception: a target whose centre is at least 24px
+ * from every other target's centre passes regardless of size (the 24px
+ * circles around the targets then cannot intersect). "small" = both
+ * dimensions under 24; "narrow" = exactly one dimension under. Each flagged
+ * target carries spacingOk: the measured exception verdict. Targets failing
+ * size AND spacing are the designer's batched list (Decisions 0027/0028);
+ * targets passing via spacing are accepted with the reason named — never a
+ * silent pass either way.
+ */
+const TARGET_SCAN = `(() => {
+	const SEL = 'a[href], button, input, select, textarea, summary, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="checkbox"], [role="switch"]';
+	const textOf = (s) => (s || "").replace(/\\s+/g, " ").trim();
+	const visible = [];
+	for (const el of document.querySelectorAll(SEL)) {
+		const cs = getComputedStyle(el);
+		if (cs.display === "none" || cs.visibility === "hidden") continue;
+		const r = el.getBoundingClientRect();
+		if (r.width === 0 && r.height === 0) continue;
+		visible.push({
+			el,
+			r,
+			rec: {
+				tag: el.tagName.toLowerCase(),
+				id: el.id || undefined,
+				cls: typeof el.className === "string" ? el.className.slice(0, 60) : undefined,
+				text: textOf(el.getAttribute("aria-label") || el.textContent).slice(0, 50),
+				w: Math.round(r.width * 10) / 10,
+				h: Math.round(r.height * 10) / 10,
+			},
+		});
+	}
+	// The spacing exception: centre-to-centre distance ≥ 24px to every other
+	// visible target (the circle approximation of the standard's wording).
+	const centres = visible.map(({ r }) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 }));
+	const spacingOk = (i) => {
+		for (let j = 0; j < centres.length; j++) {
+			if (j === i) continue;
+			const dx = centres[i].x - centres[j].x;
+			const dy = centres[i].y - centres[j].y;
+			if (Math.sqrt(dx * dx + dy * dy) < 24) return false;
+		}
+		return true;
+	};
+	const out = { total: visible.length, small: [], narrow: [] };
+	visible.forEach(({ r, rec }, i) => {
+		if (r.width === 0 || r.height === 0) {
+			// One dimension zero: invisible hit area — always under the line.
+			out.small.push({ ...rec, spacingOk: spacingOk(i) });
+		} else if (r.width < 24 && r.height < 24) {
+			out.small.push({ ...rec, spacingOk: spacingOk(i) });
+		} else if (r.width < 24 || r.height < 24) {
+			out.narrow.push({ ...rec, spacingOk: spacingOk(i) });
+		}
+	});
+	return out;
+})()`;
+
+/**
  * The bounded Tab chain; stops when focus leaves the document.
  *
  * The walk must start at the document top: blur() alone leaves Chromium's
@@ -266,10 +344,41 @@ async function contrastSelfCheck(page) {
 	}
 }
 
+/**
+ * Non-vacuity guard for the target scan: a known 10×10 button must be
+ * reported small and a known 40×10 button narrow. A scanner that misses its
+ * own injected targets would publish a false "0 small targets".
+ */
+async function targetSelfCheck(page) {
+	const probe = await page.evaluate((scanSrc) => {
+		const mk = (id, w, h) => {
+			const b = document.createElement("button");
+			b.id = id;
+			b.style.cssText = `width:${w}px;height:${h}px;position:fixed;top:0;left:0;`;
+			b.textContent = id;
+			document.body.appendChild(b);
+		};
+		mk("a11y-sweep-probe-small", 10, 10);
+		mk("a11y-sweep-probe-narrow", 40, 10);
+		const res = eval(scanSrc);
+		const small = res.small.some((s) => s.id === "a11y-sweep-probe-small");
+		const narrow = res.narrow.some((s) => s.id === "a11y-sweep-probe-narrow");
+		document.getElementById("a11y-sweep-probe-small")?.remove();
+		document.getElementById("a11y-sweep-probe-narrow")?.remove();
+		return { small, narrow };
+	}, TARGET_SCAN);
+	if (!probe.small || !probe.narrow) {
+		throw new Error(
+			`[sweep] target scanner is vacuous — injected 10×10/40×10 buttons not reported (${JSON.stringify(probe)})`,
+		);
+	}
+}
+
 /** One screen's full measurement; writes the JSON + aria snapshot evidence. */
 async function measureScreen(page, name) {
 	const names = await page.evaluate(NAME_SCAN);
 	const contrast = await page.evaluate(CONTRAST_SCAN);
+	const targets = await page.evaluate(TARGET_SCAN);
 	const walk = await focusWalk(page);
 	let snapshot = "";
 	try {
@@ -278,7 +387,7 @@ async function measureScreen(page, name) {
 		snapshot = "<aria snapshot failed>";
 	}
 	fs.writeFileSync(path.join(EVIDENCE, name + ".yml"), snapshot);
-	const record = { screen: name, names, contrast, focusWalk: walk };
+	const record = { screen: name, names, contrast, targets, focusWalk: walk };
 	fs.writeFileSync(path.join(EVIDENCE, name + ".json"), JSON.stringify(record, null, 2));
 	return record;
 }
@@ -356,6 +465,24 @@ async function typeSelectAll(page, text) {
 	await page.keyboard.press("KeyA");
 	await page.keyboard.up("Control");
 	await page.keyboard.type(text, { delay: 5 });
+}
+
+/**
+ * Wait for a toast whose text differs from the previous one — the plain
+ * waitForToast resolves against a still-visible earlier toast (measured in
+ * the trash+restore job: the restore step read the delete toast that had
+ * not auto-dismissed yet). Returns null when no changed toast arrives; the
+ * jobs' API read-backs are the hard proof either way.
+ */
+async function waitForChangedToast(page, prevText) {
+	const deadline = Date.now() + 10000;
+	while (Date.now() < deadline) {
+		const texts = await page.locator(".toast").allInnerTexts();
+		const last = texts.length ? texts[texts.length - 1].trim() : null;
+		if (last && last !== prevText) return last;
+		await page.waitForTimeout(100);
+	}
+	return null;
 }
 
 /**
@@ -466,7 +593,7 @@ async function trashRestoreJob(browser) {
 		await page.waitForSelector("#confirm-dialog:not(.is-hidden)");
 		await page.keyboard.press("Tab");
 		await page.keyboard.press("Enter");
-		record.restoredToast = await panel.waitForToast(page).catch(() => null);
+		record.restoredToast = await waitForChangedToast(page, record.deletedToast);
 		// Hard proof: the entry is back in the collection's list.
 		record.backInListAfterRestore = await entryInList(page, "news", entryId);
 	}
@@ -547,6 +674,74 @@ async function entryEditorScreen(browser) {
 	return out;
 }
 
+/**
+ * The detail routes, discovered through the APIs (the same shapes the jobs'
+ * read-back proofs use): the page editor, entry create, the collection's
+ * blueprint editor and translations screen. QUALITY-52 subtask 1 — the row's
+ * inventory listed these as never swept; the discovery replaces the inventory
+ * with what the instance actually has.
+ */
+async function discoveredScreens(browser) {
+	const { context, page } = await panel.openAs(browser, "admin");
+	// The fresh page sits at about:blank, where a relative fetch cannot
+	// resolve — navigate into the panel first, then read the APIs.
+	await panel.goto(page, "#/dashboard");
+	const found = await page.evaluate(async () => {
+		const cols = await (await fetch("/api/collections/index.php")).json().catch(() => null);
+		const pages = await (await fetch("/api/pages/index.php")).json().catch(() => null);
+		return {
+			collections: (cols?.data?.collections || []).map((c) => ({
+				name: c.name,
+				isGlobals: !!c.isGlobals,
+			})),
+			pages: (pages?.data?.pages || []).map((p) => p.slug),
+		};
+	});
+	await context.close();
+
+	const targets = [];
+	if (found.pages.length) {
+		targets.push({
+			name: "page-editor",
+			hash: `#/pages/${encodeURIComponent(found.pages[0])}`,
+		});
+	}
+	const col = found.collections.find((c) => !c.isGlobals) || found.collections[0];
+	if (col) {
+		targets.push(
+			{ name: "entry-create", hash: `#/collections/${col.name}/entries/new` },
+			{ name: "collection-blueprint", hash: `#/collections/${col.name}/blueprint` },
+			{ name: "collection-translations", hash: `#/collections/${col.name}/translations` },
+		);
+	}
+
+	const { context: ctx2, page: page2 } = await panel.openAs(browser, "admin");
+	const out = [];
+	for (const t of targets) {
+		await panel.goto(page2, t.hash);
+		await page2.waitForTimeout(1500);
+		out.push(await measureScreen(page2, t.name));
+	}
+	await ctx2.close();
+	return out;
+}
+
+/** One measured screen's summary line (counts only — the JSON holds detail). */
+function screenSummary(rec) {
+	const flagged = [...rec.targets.small, ...rec.targets.narrow];
+	return {
+		screen: rec.screen,
+		nameFindings: rec.names.length,
+		contrastFailures: rec.contrast.failures.length,
+		targetSmall: rec.targets.small.length,
+		targetNarrow: rec.targets.narrow.length,
+		// Failing size AND the spacing exception — the designer's batch.
+		targetFailing: flagged.filter((t) => !t.spacingOk).length,
+		focusStops: rec.focusWalk.stops.length,
+		invisibleFocusStops: rec.focusWalk.stops.filter((s) => !s.focusVisible).length,
+	};
+}
+
 async function main() {
 	fs.mkdirSync(EVIDENCE, { recursive: true });
 	let child = null;
@@ -567,20 +762,15 @@ async function main() {
 	await panel.goto(page, "#/dashboard");
 	await page.waitForTimeout(1500);
 	await contrastSelfCheck(page);
+	await targetSelfCheck(page);
 	for (const route of SCREENS) {
 		const name = route.replace(/\//g, "_").replace(/^_/, "");
 		await panel.goto(page, "#" + route);
 		await page.waitForTimeout(1500);
 		const rec = await measureScreen(page, name);
-		summary.screens.push({
-			screen: name,
-			nameFindings: rec.names.length,
-			contrastFailures: rec.contrast.failures.length,
-			focusStops: rec.focusWalk.stops.length,
-			invisibleFocusStops: rec.focusWalk.stops.filter((s) => !s.focusVisible).length,
-		});
+		summary.screens.push(screenSummary(rec));
 		console.log(
-			`[sweep] ${name}: ${rec.names.length} name findings, ${rec.contrast.failures.length}/${rec.contrast.scanned} contrast, ${rec.focusWalk.stops.filter((s) => !s.focusVisible).length} invisible-focus stops`,
+			`[sweep] ${name}: ${rec.names.length} name findings, ${rec.contrast.failures.length}/${rec.contrast.scanned} contrast, ${rec.targets.small.length}+${rec.targets.narrow.length} small/narrow targets (${screenSummary(rec).targetFailing} failing spacing), ${rec.focusWalk.stops.filter((s) => !s.focusVisible).length} invisible-focus stops`,
 		);
 	}
 
@@ -607,17 +797,20 @@ async function main() {
 	const editorScreens = await entryEditorScreen(browser);
 	if (editorScreens) {
 		for (const rec of editorScreens) {
-			summary.screens.push({
-				screen: rec.screen,
-				nameFindings: rec.names.length,
-				contrastFailures: rec.contrast.failures.length,
-				focusStops: rec.focusWalk.stops.length,
-				invisibleFocusStops: rec.focusWalk.stops.filter((s) => !s.focusVisible).length,
-			});
+			summary.screens.push(screenSummary(rec));
 			console.log(
-				`[sweep] ${rec.screen}: ${rec.names.length} name findings, ${rec.contrast.failures.length} contrast`,
+				`[sweep] ${rec.screen}: ${rec.names.length} name findings, ${rec.contrast.failures.length} contrast, ${rec.targets.small.length}+${rec.targets.narrow.length} small/narrow (${screenSummary(rec).targetFailing} failing spacing)`,
 			);
 		}
+	}
+
+	// QUALITY-52 subtask 1: the detail routes, discovered through the APIs.
+	const detailScreens = await discoveredScreens(browser);
+	for (const rec of detailScreens) {
+		summary.screens.push(screenSummary(rec));
+		console.log(
+			`[sweep] ${rec.screen}: ${rec.names.length} name findings, ${rec.contrast.failures.length} contrast, ${rec.targets.small.length}+${rec.targets.narrow.length} small/narrow (${screenSummary(rec).targetFailing} failing spacing)`,
+		);
 	}
 
 	await browser.close();
