@@ -92,9 +92,9 @@ distribution unit of workflows). A skill is read **before** work and
 
 | Skill | Workflow |
 | --- | --- |
-| `.agents/skills/gestalt-template/SKILL.md` | Template work as CMS structure: page vs. collection vs. globals, blueprint + verified field types, link fields, components, i18n, URL policy, extension branch |
-| `.agents/skills/penpot-to-gestalt/SKILL.md` | Penpot board → code: measured values, calibration, spacing ladder, verification (diff ≥ 97 or geometry proof) |
-| `.agents/skills/gestalt-extension/SKILL.md` | Extension development: zero template code (Decision 0010), hooks, config, tests, semver, packaging |
+| `.agents/skills/cms-gestalt-template/SKILL.md` | Template work as CMS structure: page vs. collection vs. globals, blueprint + verified field types, link fields, components, i18n, URL policy, extension branch |
+| `.agents/skills/design-to-cms-gestalt/SKILL.md` | Design → cms.gestalt: any design source is the SOT (Penpot the reference path) — measured values, calibration, spacing ladder, verification (diff ≥ 97 or geometry proof) |
+| `.agents/skills/cms-gestalt-extension/SKILL.md` | Extension development: zero template code (Decision 0010), hooks, config, tests, semver, packaging |
 
 
 ---
@@ -535,7 +535,7 @@ the six surfaces and their routes, stated once:
 | `core/` | mechanics, incl. both package runtimes | **Task work only, never feature placement.** A change is its own `fix/`/`refactor/`/`chore/` PR (Decision 0031: a core change a feature forces is a separate core PR). `CoreBoundaryTest` is the gate. |
 | `api/` | the only executable URL surface (PILLAR-07: transport accepted as-is, domain lives behind the endpoint) | **Task work.** Endpoints keep their URL, auth/CSRF gates and wire shape verbatim unless the task names a change; `ApiGateCoverageTest` refuses a missing gate. |
 | `panel/` | the admin SPA (vanilla JS, no build step) | **Task work.** Functions split behind the injected-`ctx` seam; state belongs in `store.js` (QUALITY-18). **New or changed design decisions need the designer**; Jest + the Playwright suite are the net. |
-| `site/` | templates, components, snippets (frontend) | **Task work** under the `gestalt-template` skill: content through fields/blueprints, design values from the Penpot board (`penpot-to-gestalt`), never invented values. |
+| `site/` | templates, components, snippets (frontend) | **Task work** under the `cms-gestalt-template` skill: content through fields/blueprints, design values from the design source (`design-to-cms-gestalt`), never invented values. |
 
 The reading is proved by the history: route waves in `panel/js/routes/`, endpoint
 waves in `api/`, the content bundle's move through `core/` — all were normal,

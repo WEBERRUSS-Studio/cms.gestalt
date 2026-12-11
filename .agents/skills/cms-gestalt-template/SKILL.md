@@ -1,5 +1,5 @@
 ---
-name: gestalt-template
+name: cms-gestalt-template
 description: >-
   Author a cms.gestalt template the house way — as CMS structure, not as HTML.
   Decides page vs collection vs globals vs component, lays the blueprint (field
@@ -11,10 +11,10 @@ description: >-
   and learning-loop write-backs into .agents/. Use when creating or reworking a
   page template, entry template, blueprint/field set, footer/nav/header part, or
   any "how does this content become editable" question. Design values come from
-  the penpot-to-gestalt skill; extension mechanics come from gestalt-extension.
+  the design-to-cms-gestalt skill; extension mechanics come from cms-gestalt-extension.
 ---
 
-# gestalt-template: templates for cms.gestalt — structure first
+# cms-gestalt-template: templates for cms.gestalt — structure first
 
 In cms.gestalt a template is **not** an HTML document. It is the place where three
 things meet: **structure** (page / collection / globals / component), **fields**
@@ -23,8 +23,8 @@ The most common mistake is to start at number three.
 
 This skill is the structure side of the workflow. The value side (board → measured
 typography/geometry → CSS → pixel diff) is
-[`penpot-to-gestalt`](../penpot-to-gestalt/SKILL.md) and is **not** duplicated here.
-Extension mechanics are [`gestalt-extension`](../gestalt-extension/SKILL.md).
+[`design-to-cms-gestalt`](../design-to-cms-gestalt/SKILL.md) and is **not** duplicated here.
+Extension mechanics are [`cms-gestalt-extension`](../cms-gestalt-extension/SKILL.md).
 
 > **Verified against:** core `2f3e93fe` (main, 2026-12-07). A skill without this
 > line is to be treated as potentially stale: re-check it against `core/**` before
@@ -48,7 +48,7 @@ Extension mechanics are [`gestalt-extension`](../gestalt-extension/SKILL.md).
 | 0 Classify | **CMS architect** | Repo ownership; page vs collection vs globals vs component |
 | 1 Blueprint | **Content-model designer** | Which fields exist, which field-type vocabulary, which links |
 | 2 Template | **Frontend engineer (design-system parity)** | Component split, scope, i18n, URL policy, escaping |
-| 3 Design values | **Spec reader (Penpot)** | Which values are measured instead of estimated (`penpot-to-gestalt`) |
+| 3 Design values | **Spec reader (Penpot)** | Which values are measured instead of estimated (`design-to-cms-gestalt`) |
 | 4 Verification | **QA measurer** | Render at 1280/1440/1920/390, panel editability, console, security |
 | 5 Learning loop | **Repository-memory maintainer** | What goes into `memory/`, `notes/`, `decisions/`, the skill (Decision 0011) |
 
@@ -86,7 +86,7 @@ tile row)?
 
 Is it behavior rather than content (image ladder, live feeds, derived
 artifacts, new field types)?
-  → extension — Decision 0010, workflow gestalt-extension. Not in the template.
+  → extension — Decision 0010, workflow cms-gestalt-extension. Not in the template.
 ```
 
 Mixing is normal (a front page is usually page + globals + components + one
@@ -255,12 +255,12 @@ of the repository in question — never as a root-path literal.
 Image ladder / `<picture>`, live tiles, derived artifacts, new field types, oEmbed:
 **the template writes only the plain intent** (`<img class="cover">`), the extension
 delivers the result through hooks and config (Decision 0010, the five laws, workflow
-`gestalt-extension`). A template carrying an extension-specific helper is a design
+`cms-gestalt-extension`). A template carrying an extension-specific helper is a design
 error of that extension.
 
 ### 2.7 Numeric values: ladder before literal, optical correction on its own
 
-Summary (detail and evidence obligation: `penpot-to-gestalt` § spacing ladder):
+Summary (detail and evidence obligation: `design-to-cms-gestalt` § spacing ladder):
 
 1. Token → 2. ladder `4 · 6 · 8 · 12 · 16 · 20 · 24 · 32 …` → 3. named variable →
    4. literal with a measurement comment. Any deviation from the measured board value
@@ -276,7 +276,7 @@ Summary (detail and evidence obligation: `penpot-to-gestalt` § spacing ladder):
 Penpot is the source of truth. Values are **measured**, not estimated; calibration,
 line-count chains, letter-spacing binary search, diff ≥ 97 or a geometry proof, the
 fluid-full-width rule and measuring at 1280/1440/1920 are canonized in
-[`penpot-to-gestalt`](../penpot-to-gestalt/SKILL.md). What this skill requires of that:
+[`design-to-cms-gestalt`](../design-to-cms-gestalt/SKILL.md). What this skill requires of that:
 **before** a numeric value goes into CSS or into a fallback, it stands in the audit
 with its evidence (board, shape, x/y/h).
 
@@ -295,7 +295,7 @@ with its evidence (board, shape, x/y/h).
       path literals from content.
 - [ ] Regression: re-render and diff every shared component that was touched (the
       front page's header/footer are shared).
-- [ ] Design parity per `penpot-to-gestalt` (diff ≥ 97 or geometry proof).
+- [ ] Design parity per `design-to-cms-gestalt` (diff ≥ 97 or geometry proof).
 
 ## Phase 5 — learning loop (Decision 0011, no result left in chat)
 
@@ -319,8 +319,8 @@ with its evidence (board, shape, x/y/h).
    `core/router.php`).
 3. **A new rule is not a chat objection.** A rule that comes up in review gets written
    into § rules or § anti-pattern, otherwise it evaporates (Decision 0011 § 4).
-4. **Do not duplicate.** Design-value rules stay in `penpot-to-gestalt`, extension
-   mechanics in `gestalt-extension`. Cross-reference instead of copy — copies age
+4. **Do not duplicate.** Design-value rules stay in `design-to-cms-gestalt`, extension
+   mechanics in `cms-gestalt-extension`. Cross-reference instead of copy — copies age
    out of sync (that is precisely the mechanism behind the recorded skill drift of
    2026-10-01, see the internal audit record).
 
@@ -356,15 +356,15 @@ with its evidence (board, shape, x/y/h).
 - [ ] Numeric values per the ladder rule (token → ladder → variable → literal with
       evidence); optical corrections handled individually and listed in the audit.
 - [ ] Phase 4 verification complete, **including panel editability**.
-- [ ] Design parity per `penpot-to-gestalt` (diff ≥ 97 or geometry proof).
+- [ ] Design parity per `design-to-cms-gestalt` (diff ≥ 97 or geometry proof).
 - [ ] Audit documentation written (deviations named), task record updated.
 - [ ] Learning loop served: memory/notes/decision/skill extension where due.
 - [ ] One task = one branch = one PR = one merge; sha recorded in the task record.
 
 ## References (links instead of copies)
 
-- Design-value workflow: `.agents/skills/penpot-to-gestalt/SKILL.md`
-- Extension workflow: `.agents/skills/gestalt-extension/SKILL.md`
+- Design-value workflow: `.agents/skills/design-to-cms-gestalt/SKILL.md`
+- Extension workflow: `.agents/skills/cms-gestalt-extension/SKILL.md`
 - Binding law "template code-free": `.agents/decisions/0010-plugins-template-code-free.md`
 - Learning loop / skills as the unit of distribution: Decision 0011 (private workshop record)
 - Blueprints reference documentation: `.agents/features/blueprints.md` (private workshop record)

@@ -24,7 +24,7 @@ class ExtensionSettingsReadTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->extensionsDir = sys_get_temp_dir() . '/gestalt-extension-settings-read-' . uniqid();
+        $this->extensionsDir = sys_get_temp_dir() . '/cms-gestalt-extension-settings-read-' . uniqid();
         mkdir($this->extensionsDir, 0777, true);
     }
 

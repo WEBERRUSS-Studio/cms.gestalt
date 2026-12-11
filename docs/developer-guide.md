@@ -159,7 +159,7 @@ matter when writing one:
   (`HtaccessSyntaxTest` pins what those guard sets must contain).
 - Zero template code in consuming projects: an extension that needs project
   markup to work has the wrong split (see
-  `.agents/skills/gestalt-extension/SKILL.md`).
+  `.agents/skills/cms-gestalt-extension/SKILL.md`).
 - **One package is privileged in effect, and that is stated, not configured:**
   `password` gates the whole frontend before routing; its failure modes are
   "the site is open" or "the owner is locked out". Its four contract properties

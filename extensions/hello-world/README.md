@@ -7,7 +7,7 @@ while active, and removes that listener again when the extension is deactivated.
 This is the reference implementation that ships with the CMS: a new install can
 activate it, watch the log, and compare its own extension against these files. The
 workflow it demonstrates is documented in
-`.agents/skills/gestalt-extension/SKILL.md`.
+`.agents/skills/cms-gestalt-extension/SKILL.md`.
 
 ## What it does
 

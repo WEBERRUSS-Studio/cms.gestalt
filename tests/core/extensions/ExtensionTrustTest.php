@@ -29,7 +29,7 @@ class ExtensionTrustTest extends TestCase
     protected function setUp(): void
     {
         $this->savedAppConfig = $this->appConfig();
-        $this->extensionsDir = sys_get_temp_dir() . '/gestalt-extension-trust-' . uniqid();
+        $this->extensionsDir = sys_get_temp_dir() . '/cms-gestalt-extension-trust-' . uniqid();
         mkdir($this->extensionsDir, 0777, true);
     }
 

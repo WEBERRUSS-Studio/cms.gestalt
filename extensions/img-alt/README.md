@@ -7,7 +7,7 @@ content with alt text derived from the file name — `sunset-beach.jpg` becomes
 `alt="Sunset beach"`.
 
 The workflow it demonstrates is the one
-`.agents/skills/gestalt-template/SKILL.md` routes to a plugin: content stays
+`.agents/skills/cms-gestalt-template/SKILL.md` routes to a plugin: content stays
 plain Markdown, the behaviour lives in the extension layer.
 
 ## What it does

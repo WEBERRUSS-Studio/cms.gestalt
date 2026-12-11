@@ -10,7 +10,7 @@ operations are not part of this tree.
 | Path | What it is |
 | --- | --- |
 | `rules/` | the standards a contribution is written against — the prime directive, naming & structure, PHP, JavaScript, CSS, security, robustness, content & i18n, debugging, the core/module/extension separation, and the extension API. `rules/README.md` indexes them |
-| `skills/` | the recurring workflows, fixed as skills and read before work: `gestalt-extension` (build an extension), `gestalt-template` (build a template as CMS structure), `penpot-to-gestalt` (a design becomes code) |
+| `skills/` | the recurring workflows, fixed as skills and read before work: `cms-gestalt-extension` (build an extension), `cms-gestalt-template` (build a template as CMS structure), `design-to-cms-gestalt` (a design becomes code) |
 | `decisions/` | the numbered decision records the rules and skills cite normatively — a rule you cannot trace to a reason is a rule you cannot argue with. `decisions/README.md` is the self-contained index |
 
 ## How a decision record works

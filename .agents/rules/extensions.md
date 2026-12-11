@@ -22,7 +22,7 @@ Extensions of the extension pillar (Decision [0031](../decisions/0031-name-the-l
 - **Config owns the project values.** Project values (URLs, paths, class names, breakpoints, `sizes`, qualities) live in `config.json`/site config — never in the extension's source. That is what makes an extension portable across projects.
 - **Portability is a test criterion.** Generic = operable in another cms.gestalt project without a template change (pure config). Site-specific extensions live in the site repositories, their architecture stays core-ready. Boundary questions → a decision record.
 - **Missing mechanics → a core PR,** not template code: if a behaviour would only be reachable with template code, a hook is missing.
-- **Workflow:** the skill `.agents/skills/gestalt-extension/` operationalizes anatomy, hook use, the config schema, tests, versioning and packaging.
+- **Workflow:** the skill `.agents/skills/cms-gestalt-extension/` operationalizes anatomy, hook use, the config schema, tests, versioning and packaging.
 
 ## Switch, surface, documentation (Decision [0019](../decisions/0019-every-plugin-is-documented-and-portable.md)) — binding
 
