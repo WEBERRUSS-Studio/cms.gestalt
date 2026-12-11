@@ -1,0 +1,9 @@
+# Example import configuration (v1.3 TASK-16).
+# Run: php cli/gestalt import wordpress --config=docs/migrations/wordpress-example.yml
+# Flags override these values; keys an importer reads are documented by
+# the importer itself (wordpress: xml_file, collection; txt: source_dir,
+# collection). The target collection must exist — create it first:
+#   php cli/gestalt make:collection --name=blog --fields=title,content,status
+source: wordpress
+collection: blog
+xml_file: /path/to/wordpress-export.xml
