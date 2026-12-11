@@ -196,6 +196,26 @@ squashing history into one import commit (0048 rejected it).
       `DecisionNumberingTest` against a published subset index) in the cutover PR.
       Spot-bisect and the security reviewer's independent re-scan run on the final
       candidate at cutover (subtask 8), not on this rehearsal.
+      — **Final candidate rehearsal 2026-12-11 (v5, scratch `/tmp/opencode/cms-candidate-final`,
+      unpushed):** built from `main` @ `3f8c6c2c` plus the subtask-9 allowlist additions
+      (`phpstan*.neon` + `phpstan-api-aliases.php` + decision 0042 joined the public
+      set on `prep/final-candidate`) → 1,211 commits / 877 files, gate clean (1,098
+      paths / 12,042 objects), boot 200s; isolated by `file://` single-branch clone —
+      `fsck --unreachable` **0**, pack = gate count. Scrubbed public `AGENTS.md` +
+      `roadmap.md` added on the candidate branch (residual internal identifiers 0 by
+      the replacement list). Jest **808/808**. PHPUnit 53 failures, every one an
+      assertion on a file the public set deliberately excludes (publish machinery,
+      `.gitea/` canonical, full decisions index, `bin/` operator scripts not yet in
+      the set, demo root files `about.php` & co. in `phpstan.neon.dist` paths) — no
+      product-logic failure; `ScaleTripwireTest` bound passes standalone. Spot-bisect:
+      two historical commits (300 and 800 back from the tip) run `StrTest` green
+      (99 and 78 tests — the file's growth over time, consistent). Blob classification
+      over the candidate (5,249 distinct blobs): bcrypt/private-key/PHPSESSID **0**,
+      argon2-full only the known `auth.php` timing-fixture blob, url-credential only
+      the six previously triaged placeholder/idiom paths (all exact-allowed in
+      `bin/publish-scan.txt`). Subtask 9 adaptation list grows by: drop the demo root
+      files from `phpstan.neon.dist` paths (they are not in the public set), publish a
+      subset decisions index for `DecisionNumberingTest`.
 
 ## Phase 3 — Cutover (owner act; announced SHA break)
 
