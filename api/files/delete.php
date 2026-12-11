@@ -27,7 +27,6 @@ use gestalt\Sanitizer;
 // Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('Content-Type: application/json');
 
 // Require authentication
 Auth::requirePermission('file.delete');

@@ -25,7 +25,6 @@ use gestalt\Config;
 // Bootstrap gestalt core
 require_once __DIR__ . '/bootstrap.php';
 
-header('Content-Type: application/json');
 
 // Require authentication — search should not be publicly accessible
 Auth::require();

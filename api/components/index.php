@@ -25,7 +25,6 @@ use gestalt\Site;
 // Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('Content-Type: application/json');
 
 // Admin-only (panel components overview is admin-only)
 Auth::requirePermission('admin');

@@ -1,6 +1,6 @@
 # TASK-12: Content-Type: application/json auf allen JSON-Responses
 
-> **Priorität:** 🟠 Mittel | **Status:** 🟡 Partial | **Erstellt:** 2026-07-10
+> **Priorität:** 🟠 Mittel | **Status:** ✅ Verified (paid 2026-12-11 — Verifikation unten) | **Erstellt:** 2026-07-10
 > **Abhängigkeiten:** Keine | **Vorgänger:** Keine
 > **Geschätzt:** 0.5 Tage | **Impact:** API-Konsistenz — verhindert MIME-Sniffing und Parsing-Fehler
 
@@ -178,3 +178,45 @@ set_error_handler(function (int $errno, string $errstr, string $errfile, int $er
 **Urteil: PARTIAL.** Globaler Default `Content-Type: application/json; charset=utf-8` in `api/bootstrap.php:111` — 0 API-Files ohne JSON-Header.
 
 **Offen:** `jsonApi*`-Helper nur in 11/78 Endpoints, kein globales `Cache-Control: no-store`, `JSON_UNESCAPED_UNICODE` nicht flächendeckend.
+
+---
+
+## Verifikation (2026-12-11, paid — die Zeile schließt)
+
+**Urteil: DONE.** Die Wire-Eigenschaft war längst global, die Lücke saß eine
+Ebene tiefer — gemessen 2026-12-11: `api/bootstrap.php:137` deklariert
+`Content-Type: application/json; charset=utf-8` für jede API-Response, und
+`ApiGateCoverageTest::testEveryEndpointLoadsTheApiBootstrap` pinnt, dass
+jede der 81 Endpunkt-Dateien dieses Bootstrap lädt (0 Ausnahmen). Aber
+**83 Re-Deklarationen in 80 Endpunkt-Dateien** (`header('Content-Type:
+application/json');` ohne charset) haben diese Deklaration an genau den
+Stellen gelöscht, wo sie gesetzt wirkte — `header()` ersetzt per Default.
+Dazu 16 Core-Emitters ohne charset: `core/helpers/json-response.php` (4),
+`core/log/error-handlers.php` (4), `core/security/{auth,csrf,ratelimiter}`
+(6), `core/response.php:47`, `core/update/platform-client.php:237`.
+Insgesamt **99 Sites ohne charset**.
+
+Behoben: die 83 Endpunkt-Zeilen sind **gelöscht** (die globale Deklaration
+trägt — drei Emigrations-Pfade `jsonApi*`, `JsonResponse::`, rohes
+`echo json_encode` antworten jetzt alle mit charset); die 16 Core-Sites
+tragen das charset ausgesprochen. Gate: **`tests/api/ApiJsonContentTypeTest`**
+— jede String-Form eines JSON-Content-Type in First-Party-PHP
+(`header()`-Aufruf, cURL-Header-Array, Response-Objekt-Zuweisung) muss
+`charset` nennen; Floor-Assertion (≥ 20 Emitters gescannt; rot-first waren
+99 ohne charset namentlich benannt) verhindert einen blinden Scan;
+Mutation: charset an
+`core/security/csrf.php:154` entfernt → rot, genau diese Zeile benannt.
+Runtime-Pin: e2e `01-auth.spec.js` erwartet auf die Validierungs-Response
+von `/api/login.php` exakt `application/json; charset=utf-8`; Probe auf der
+Worktree-Route: 200 (`csrf-token.php`) und 401 (`search.php`) antworten mit
+`application/json; charset=utf-8`.
+
+Die zwei Kriterien der Alt-Analyse, die die Board-Zusammenfassung offen
+nannte, sind erledigt bzw. gegenstandslos: Helpers existieren und werden
+genutzt (`jsonApiResponse/Success/Error` `core/helpers.php:656-695`,
+`JsonResponse` in 28 Endpoints; die restlichen Endpoints antworten mit
+rohem `echo json_encode` hinter der globalen Deklaration — eine
+Voll-Adoption der Helpers war nie AC, die Wire-Eigenschaft ist es); `Cache-Control:
+no-store` ist global seit `api/bootstrap.php:117` → `Headers::security()`
+(`core/security/headers.php:93`). Suite **2276 / 7 041 / 11**, PHPStan
+clean, Jest 560, Probe ohne 500.

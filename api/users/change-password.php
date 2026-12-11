@@ -15,7 +15,6 @@ use gestalt\Request;
 // Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-header('Content-Type: application/json');
 
 // Require authentication
 Auth::require();
