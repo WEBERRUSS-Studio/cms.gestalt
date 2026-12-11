@@ -9,7 +9,10 @@ namespace gestalt\utils;
  *
  * Provides recursive YAML parsing for configuration files and frontmatter.
  * Handles mappings, sequences, scalars (booleans, numbers, quoted strings, null)
- * and nested structures based on indentation levels.
+ * and nested structures based on indentation levels. Single-line inline flow
+ * mappings (`{ key: value, ... }`) parse into arrays — the shape the shipped
+ * page blueprints use for structure sub-fields; flow sequences are not
+ * supported (no shipped content uses them).
  */
 class YamlParser
 {
@@ -180,13 +183,24 @@ class YamlParser
      * Parse a scalar YAML value into its PHP equivalent.
      *
      * Handles booleans (true/false), numbers (int/float), quoted strings,
-     * null (~ or "null"), and falls back to the raw string value.
+     * null (~ or "null"), single-line flow mappings (balanced `{ ... }`),
+     * and falls back to the raw string value.
      *
      * @param string $value Raw scalar value from a YAML line.
-     * @return mixed Parsed PHP value (string, int, float, bool, null).
+     * @return mixed Parsed PHP value (string, int, float, bool, null, array).
      */
     protected static function parseScalar(string $value): mixed
     {
+        // Inline flow mapping: a value that is one balanced { ... } parses
+        // into its entries; a lookalike or unbalanced value falls through to
+        // the raw-string behaviour below (the parser's graceful degradation).
+        if (str_starts_with($value, '{')) {
+            $flow = self::parseFlowMapping($value);
+            if ($flow !== null) {
+                return $flow;
+            }
+        }
+
         // Remove surrounding quotes.
         if ((str_starts_with($value, '"') && str_ends_with($value, '"')) ||
             (str_starts_with($value, '\'') && str_ends_with($value, '\''))) {
@@ -205,6 +219,154 @@ class YamlParser
         }
 
         return $value;
+    }
+
+    /**
+     * Parse a single-line inline flow mapping `{ key: value, ... }`.
+     *
+     * The shape the shipped page blueprints use for structure sub-fields
+     * (`label: { type: text, label: Titel }`): without this, the entries
+     * degraded to a raw string and the declared type and label were lost.
+     * Quoted values are respected — a quoted string may contain commas and
+     * colons — nested flow mappings recurse, scalars go through parseScalar,
+     * and `{}` is an empty array.
+     *
+     * @param string $value The whole raw value, including the braces.
+     * @param int    $depth Current nesting depth (stack-overflow guard).
+     * @return array|null The parsed entries, or null when the value is not a
+     *                    balanced, well-formed flow mapping — the caller then
+     *                    keeps the raw string.
+     */
+    protected static function parseFlowMapping(string $value, int $depth = 0): ?array
+    {
+        if ($depth > self::MAX_DEPTH) {
+            return null;
+        }
+        $value = trim($value);
+        if (!str_starts_with($value, '{') || !str_ends_with($value, '}')) {
+            return null;
+        }
+
+        $entries = self::splitFlowEntries(substr($value, 1, -1));
+        if ($entries === null) {
+            return null;
+        }
+
+        $result = [];
+        foreach ($entries as $entry) {
+            if (trim($entry) === '') {
+                continue; // trailing comma
+            }
+            $colon = self::findFlowKeySeparator($entry);
+            if ($colon === null) {
+                return null; // an entry without a key/value separator
+            }
+            $key = trim(substr($entry, 0, $colon));
+            $raw = trim(substr($entry, $colon + 1));
+            if ($raw === '') {
+                return null; // a key without a value
+            }
+            // Keys are strings in this dialect: one surrounding quote pair is
+            // stripped, no scalar re-interpretation (a `true` key stays text).
+            if ((str_starts_with($key, '"') && str_ends_with($key, '"')) ||
+                (str_starts_with($key, "'") && str_ends_with($key, "'"))) {
+                $key = substr($key, 1, -1);
+            }
+            $result[$key] = str_starts_with($raw, '{')
+                ? self::parseFlowMapping($raw, $depth + 1) ?? self::parseScalar($raw)
+                : self::parseScalar($raw);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Split a flow mapping's inner text at its top-level commas, respecting
+     * quoted strings and nested braces.
+     *
+     * @return list<string>|null The entries, or null when the text is not
+     *                           balanced (stray or unterminated brace, an
+     *                           unterminated quote) — not a flow mapping.
+     */
+    protected static function splitFlowEntries(string $inner): ?array
+    {
+        $entries = [];
+        $buf = '';
+        $depth = 0;
+        $quote = null;
+        $len = strlen($inner);
+
+        for ($i = 0; $i < $len; $i++) {
+            $ch = $inner[$i];
+
+            if ($quote !== null) {
+                $buf .= $ch;
+                if ($ch === $quote) {
+                    // A quote inside a quoted string is escaped by doubling
+                    // it ('' inside '...'); a doubled quote keeps it open.
+                    if ($i + 1 < $len && $inner[$i + 1] === $quote) {
+                        $buf .= $inner[++$i];
+                        continue;
+                    }
+                    $quote = null;
+                }
+                continue;
+            }
+
+            if ($ch === '"' || $ch === "'") {
+                $quote = $ch;
+            } elseif ($ch === '{') {
+                $depth++;
+            } elseif ($ch === '}') {
+                $depth--;
+                if ($depth < 0) {
+                    return null; // stray closing brace
+                }
+            }
+
+            if ($ch === ',' && $depth === 0) {
+                $entries[] = $buf;
+                $buf = '';
+                continue;
+            }
+            $buf .= $ch;
+        }
+
+        if ($quote !== null || $depth !== 0) {
+            return null; // unterminated quote or brace
+        }
+        $entries[] = $buf;
+        return $entries;
+    }
+
+    /**
+     * Position of the first top-level `:` separating a flow entry's key from
+     * its value, skipping quoted strings. Null when the entry has none.
+     */
+    protected static function findFlowKeySeparator(string $entry): ?int
+    {
+        $quote = null;
+        $len = strlen($entry);
+
+        for ($i = 0; $i < $len; $i++) {
+            $ch = $entry[$i];
+            if ($quote !== null) {
+                if ($ch === $quote) {
+                    if ($i + 1 < $len && $entry[$i + 1] === $quote) {
+                        $i++;
+                        continue;
+                    }
+                    $quote = null;
+                }
+                continue;
+            }
+            if ($ch === '"' || $ch === "'") {
+                $quote = $ch;
+            } elseif ($ch === ':') {
+                return $i;
+            }
+        }
+        return null;
     }
 
     /**
