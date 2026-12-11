@@ -55,6 +55,24 @@ final class ExtensionTrustStatementTest extends TestCase
         $this->assertStringContainsString('no sandbox', $guide);
     }
 
+    public function testTheDeveloperGuideCarriesTheServerHardeningGuidance(): void
+    {
+        // v1.2 TASK-13's shipped half: the trust statement says the product
+        // builds no sandbox — the guidance for shrinking the blast radius on
+        // the host belongs beside it, in the public guide, not in private
+        // notes under .agents/. Measured 2026-12-11: docs/ named neither
+        // disable_functions nor open_basedir anywhere; the recommendations
+        // existed only in .agents/docs/extension-security.md, which never
+        // reaches a third-party install (not in bin/publish-paths.txt).
+        // Assert the knobs by name — the words an admin greps for — not one
+        // fixed paragraph.
+        $guide = (string) file_get_contents(self::ROOT . '/docs/developer-guide.md');
+
+        $this->assertStringContainsString('disable_functions', $guide, 'the public guide must name the disable_functions recommendation');
+        $this->assertStringContainsString('open_basedir', $guide, 'the public guide must name the open_basedir recommendation');
+        $this->assertStringContainsString('php-fpm', strtolower($guide), 'the public guide must name per-pool isolation as the stronger option');
+    }
+
     public function testAgentsMdLinksTheBoundaryForAgents(): void
     {
         $agents = (string) file_get_contents(self::ROOT . '/AGENTS.md');
