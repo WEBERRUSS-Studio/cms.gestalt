@@ -642,10 +642,16 @@ Common errors and fixes: [`.agents/docs/troubleshooting.md`](.agents/docs/troubl
   git add <specific-files>
   git commit -m "chore: repo cleanup"
 
-  # 4. Push the branch, open a PR: <feature-branch> → main
+  # 4. Open an issue for the task (English title + body: problem, scope,
+  #    acceptance) — every PR traces back to one (Decision 0049):
+  #    gh issue create --title "<task>" --body "<problem, scope, acceptance>"
+
+  # 5. Push the branch, open a PR: <feature-branch> → main; the PR body
+  #    references the issue ("Closes #<n>" — the merge closes it)
   git push origin chore/repo-cleanup
   ```
 
+  - **Every PR traces back to an issue** (Decision [0049](.agents/decisions/0049-every-pull-request-traces-back-to-a-forge-issue.md)): the issue is opened before the PR, in English, and carries the problem, scope and acceptance criteria; the board row stays the internal record, the issue is the forge-side artifact.
   - Stage specific files by name — avoid `git add -A` to prevent accidentally staging `.env` or unrelated files.
   - After the PR is merged: `git checkout main && git pull`, then delete the merged feature branch locally and on the remote.
 
@@ -669,7 +675,7 @@ pi-extension (herdr); the table is the part the tool cannot state.
 | 1   | Start       | `/wt <board-id> [type]` (ids below) or `/wt <type>/<topic>` / `worktree_pilot {branch}` (types `feat\|fix\|refactor\|chore\|docs`) | worktree at `<worktreeRoot>/cms.gestalt/<branch-slug>`, branched from an up-to-date `main`; **never** a branch cut in this checkout |
 | 2   | Boot        | `ln -s <main-checkout>/vendor . && ln -s <main-checkout>/node_modules .`                          | both are gitignored, so a fresh worktree has neither and **no test command runs** (measured 2026-10-21)                  |
 | 3   | Verify      | the ladder in `.agents/skills/gestalt-workflow/SKILL.md` § Phase 3, on the **worktree's** route    | never `$DEV_URL` — that serves the main checkout, a different tree                                                      |
-| 4   | Push + PR   | § Feature-PR workflow above; API mechanics in `.agents/memory/gitea-push-and-pr-workflow.md`       | CI green on the PR head (`PHPUnit`, `PHPUnit Coverage`, `Jest`, `E2E (panel, Playwright)`)                                                         |
+| 4   | Issue + Push + PR | Open the issue first (Decision [0049](.agents/decisions/0049-every-pull-request-traces-back-to-a-forge-issue.md)), then § Feature-PR workflow above       | CI green on the PR head (`PHPUnit`, `PHPUnit Coverage`, `Jest`, `E2E (panel, Playwright)`)                                                         |
 | 5   | Merge       | the maintainer (decision 0004)                                                                    | an agent opens the PR and stops there — it does not merge its own work                                                  |
 | 6   | Clean       | `herdr worktree remove --workspace <id>` then `herdr workspace close <id>`                         | only after the merge is confirmed and the task session handed back; the herdr tab closes last                           |
 
