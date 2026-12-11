@@ -474,25 +474,25 @@ if (!function_exists('encodeBlockFieldValue')) {
 
 if (!function_exists('renderBlockFields')) {
     /**
-     * Write a field array in the '=== field' block format that parseBlockFields()
-     * reads back.
+     * Write a field array as a frontmatter file — the unified grammar.
      *
-     * The writer half of the grammar `parseBlockFields()` already unified. It had
-     * two copies — `Entry::renderFields()` and `Content::renderFields()` — which
-     * disagreed about arrays, and only the JSON half round-trips (QUALITY-25).
-     * Both classes call this now; neither may keep an inline rule.
+     * The write half of the grammar `parseBlockFields()` reads (Decision
+     * 0050, FORMAT-02): fields into the `---` fence, the `content` value
+     * out into the body. encodeBlockFieldValue() keeps the wire encoding
+     * (QUALITY-25), FrontmatterWriter the YAML emission; both classes call
+     * this seam, neither may keep an inline rule.
      *
      * @param array<string,mixed> $fields Field name => value.
-     * @return string The block format, without the final newline.
+     * @return string The file shape: fence, then body. Without a final newline.
      */
     function renderBlockFields(array $fields): string
     {
-        $output = '';
+        $encoded = [];
         foreach ($fields as $key => $value) {
-            $output .= '=== ' . $key . "\n" . encodeBlockFieldValue($value) . "\n\n";
+            $encoded[$key] = encodeBlockFieldValue($value);
         }
 
-        return $output;
+        return \gestalt\utils\FrontmatterWriter::write($encoded);
     }
 }
 

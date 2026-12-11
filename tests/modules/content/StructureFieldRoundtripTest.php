@@ -7,6 +7,7 @@ namespace gestalt\tests\modules\content;
 use gestalt\Blueprint;
 use gestalt\Collection;
 use gestalt\Entry;
+use gestalt\utils\ContentReader;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -179,13 +180,15 @@ class StructureFieldRoundtripTest extends TestCase
     }
 
     /**
-     * Read one "=== field" section out of an entry file.
+     * Read one field's stored value out of an entry file — through the
+     * unified reader, the way every consumer reads it (FORMAT-01/02).
      */
     private function fieldSection(string $raw, string $field): string
     {
-        if (!preg_match('/^=== ' . preg_quote($field, '/') . '\n(.*?)\n\n/m', $raw, $m)) {
-            $this->fail("field section '{$field}' not found in:\n" . $raw);
+        $fields = ContentReader::read($raw);
+        if (!array_key_exists($field, $fields)) {
+            $this->fail("field '{$field}' not found in:\n" . $raw);
         }
-        return trim($m[1]);
+        return (string) $fields[$field];
     }
 }

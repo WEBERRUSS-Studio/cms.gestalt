@@ -9,23 +9,25 @@ use gestalt\Entry;
 use PHPUnit\Framework\TestCase;
 
 /**
- * QUALITY-25: the `=== field` block format had TWO writers, and they disagreed.
+ * QUALITY-25 / FORMAT-02: the content-file write grammar has ONE writer.
  *
- * `Entry::renderFields()` encoded a nested array as JSON; `Content::renderFields()`
- * imploded every array. Measured before the fix, same field set, both classes:
+ * QUALITY-25 (merged, PR #103) ended the era of two writers that disagreed
+ * about arrays — `renderBlockFields()` in core/helpers.php is the seam, called
+ * by `Entry::renderFields()` and `Content::renderFields()`, and neither class
+ * may keep an inline rule. FORMAT-02 (Decision 0050) changed what the seam
+ * emits: classic YAML frontmatter — the fields into the `---` fence, the
+ * `content` field out into the body — and deleted the `===` writer here, not
+ * kept it in parallel (Zero-Debt; the frozen old reader for the migration
+ * lives in FORMAT-03's converter).
  *
- *   ['blocks' => [['id' => 'hero'], ['id' => 'cta']]]
- *     Entry    === blocks\n[{"id":"hero"},{"id":"cta"}]\n\n
- *     Content  PHP Warning: Array to string conversion (twice), then
- *              === blocks\nArray, Array\n\n
- *
- * Reading `Array, Array` back gives that string — the structure is gone. Nothing in
- * the shipped tree hit it because every live caller pre-encodes (`json_encode` at
- * `content.php:247`/`:472`, the page endpoints keep `structure`/`blocks` as JSON
- * strings), which is exactly why no test could see it: the suites never put an array
- * into `Content`. So the grammar gets one home — `renderBlockFields()` next to the
- * `parseBlockFields()` that already unified the READ side — and this file refuses any
- * drift back, including the byte-level difference the two copies used to produce.
+ * The claims this file pins, across the whole tree and at byte level:
+ * - one writer: the fence grammar is built in exactly one file, and both
+ *   classes' render methods go through the shared seam;
+ * - nested data is stored as JSON — the rule that round-trips a structure
+ *   field (E32) — with no array-to-string conversion warning on the way;
+ * - what the writer emits, the unified reader reads back (the round trip is
+ *   pinned value-shape by value-shape in FrontmatterWriterTest; here it is
+ *   pinned on the field set the two old writers disagreed about).
  */
 final class BlockFieldWriterTest extends TestCase
 {
@@ -45,7 +47,7 @@ final class BlockFieldWriterTest extends TestCase
         @rmdir($this->testDir);
     }
 
-    /** The field set the two copies disagreed about. */
+    /** The field set the two old writers disagreed about. */
     private function fields(): array
     {
         return [
@@ -59,13 +61,13 @@ final class BlockFieldWriterTest extends TestCase
     {
         $rendered = renderBlockFields($this->fields());
 
-        $this->assertStringContainsString("=== title\nProof\n", $rendered);
-        $this->assertStringContainsString("=== tags\na, b\n", $rendered);
+        $this->assertStringStartsWith("---\ntitle: Proof\ntags: a, b\n", $rendered);
         $this->assertStringContainsString(
-            '=== blocks' . "\n" . '[{"id":"hero"},{"id":"cta"}]' . "\n",
+            '[{"id":"hero"},{"id":"cta"}]',
             $rendered,
-            'nested data is stored as JSON — the rule that round-trips'
+            'nested data is stored as JSON — as a literal block scalar, raw and unescaped'
         );
+        $this->assertStringNotContainsString('=== ', $rendered, 'the === writer is deleted, not kept in parallel');
 
         $readBack = parseBlockFields($rendered);
         $this->assertSame('Proof', $readBack['title']);
@@ -125,31 +127,21 @@ final class BlockFieldWriterTest extends TestCase
         $this->assertTrue($content->save());
 
         $bytes = (string) file_get_contents($this->testDir . '/index.md');
+        $this->assertStringStartsWith("---\n", $bytes, 'the save writes the fence shape from FORMAT-02 on');
         $this->assertStringContainsString('[{"id":"hero"},{"id":"cta"}]', $bytes);
         $this->assertStringNotContainsString('Array, Array', $bytes);
     }
 
-    public function testTheBlockGrammarIsWrittenInOnePlace(): void
+    public function testTheFrontmatterGrammarIsWrittenInOnePlace(): void
     {
-        // The anti-dodge companion: a class that calls the helper AND keeps its own
-        // inline rule would pass every test above. The claim is measured across the
-        // whole tree, not about the two classes: the `=== ` block builder exists in
-        // exactly one file (core/helpers.php), and both classes' render methods go
-        // through the shared writer.
-        $builders = [];
-        $rii = new \RecursiveIteratorIterator(
-            new \RecursiveDirectoryIterator(BASE_PATH . '/core', \FilesystemIterator::SKIP_DOTS)
-        );
-        foreach ($rii as $file) {
-            if ($file->getExtension() !== 'php') {
-                continue;
-            }
-            $path = $file->getPathname();
-            if (str_contains((string) file_get_contents($path), "'=== ' .")) {
-                $builders[] = str_replace(BASE_PATH . '/', '', $path);
-            }
-        }
-        foreach (['modules', 'api', 'site'] as $root) {
+        // The anti-dodge companion: a class that calls the seam AND keeps its
+        // own inline rule would pass every test above. The claim is measured
+        // across the whole tree: the fence builder exists in exactly one file
+        // (core/utils/frontmatter-writer.php), the === builder in none, and
+        // both classes' render methods go through the shared seam.
+        $fenceBuilders = [];
+        $blockBuilders = [];
+        foreach (['core', 'modules', 'api', 'site'] as $root) {
             $rii = new \RecursiveIteratorIterator(
                 new \RecursiveDirectoryIterator(BASE_PATH . '/' . $root, \FilesystemIterator::SKIP_DOTS)
             );
@@ -157,19 +149,29 @@ final class BlockFieldWriterTest extends TestCase
                 if ($file->getExtension() !== 'php') {
                     continue;
                 }
-                $path = $file->getPathname();
-                if (str_contains((string) file_get_contents($path), "'=== ' .")) {
-                    $builders[] = str_replace(BASE_PATH . '/', '', $path);
+                $path = str_replace(BASE_PATH . '/', '', $file->getPathname());
+                $source = (string) file_get_contents($file->getPathname());
+                if (str_contains($source, "'---\\n'") || str_contains($source, "\"---\\n\"")) {
+                    $fenceBuilders[] = $path;
+                }
+                if (str_contains($source, "'=== ' .")) {
+                    $blockBuilders[] = $path;
                 }
             }
         }
 
         $this->assertSame(
-            ['core/helpers.php'],
-            $builders,
-            "the block grammar is written in more than one file — that is how two\n"
-                . "writers came to disagree about arrays (QUALITY-25). Add the field to\n"
-                . "renderBlockFields(), do not build '=== ' blocks at the call site."
+            ['core/utils/frontmatter-writer.php'],
+            $fenceBuilders,
+            "the fence grammar is built in more than one file — it belongs in\n"
+                . "FrontmatterWriter (Decision 0050, FORMAT-02). Add the field to\n"
+                . "renderBlockFields(), do not build fences at the call site."
+        );
+        $this->assertSame(
+            [],
+            $blockBuilders,
+            "the === writer is deleted (FORMAT-02) — an inline block builder is a\n"
+                . "regression to the two-writers era (QUALITY-25)."
         );
 
         foreach ([[Entry::class, true], [Content::class, false]] as [$class, $takesFields]) {
