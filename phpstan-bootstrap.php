@@ -15,11 +15,10 @@ declare(strict_types=1);
  *
  * Deliberately NOT here: sessions, headers, rate limiting, error handlers —
  * everything api/bootstrap.php does beyond loading. Analysis must not touch
- * state. The `api/` alias seam is handled next door, in
- * phpstan-api-aliases.php, which reads the seam out of api/bootstrap.php
- * instead of copying it (ARCH-12, 2026-12-10 — the reason Decision 0038 gave
- * for keeping api/ out of the analysis was the missing mirror, and a mirror is
- * the one thing this does not need).
+ * state. The `api/` alias seam used to be handled next door, in
+ * phpstan-api-aliases.php; ARCH-11 emptied the seam and Decision 0047 retired
+ * the mechanism (2026-12-11), so the endpoints' imports are now all the
+ * analyser needs — there is nothing left to read out of the bootstrap.
  */
 
 if (!defined('BASE_PATH')) {

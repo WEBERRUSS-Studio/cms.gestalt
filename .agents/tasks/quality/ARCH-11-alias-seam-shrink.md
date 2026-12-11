@@ -1,6 +1,6 @@
 # ARCH-11: Shrink the `api/` alias seam and the direct references behind the gate
 
-> **Priority:** 🟡 P2 | **Status:** 🟡 Partial — twenty-four instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → 25 → 24 → 19 → 18 → 15 → 14 → 13 → 12 → 11 → 10 → 9 → 8 → 7 → 6 → 5 → 4 → 3 → **2** counted, rule-7 debt 7 → 0); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`), instalment 8 merged 2026-12-10 (PR #159, `6f0cdefd`), instalment 9 merged 2026-12-10 (PR #160, `898d0c44`), instalment 10 merged 2026-12-10 (PR #161, `945f8f1e`), instalment 11 merged 2026-12-10 (PR #163, `0c43ceed`), instalment 12 merged 2026-12-10 (PR #165, `9da24e74`), instalment 13 merged 2026-12-10 (PR #168, `a0c25d2a`), instalment 14 merged 2026-12-10 (PR #169, `c2968031`), instalment 15 merged 2026-12-10 (PR #170, `99a5afd8`), instalment 16 merged 2026-12-10 (PR #171, `6f3cd28f`), instalment 17 merged 2026-12-10 (PR #172, `2dc3635c`), instalment 18 merged 2026-12-10 (PR #173, `4b8b4d20`), instalment 19 merged 2026-12-10 (PR #174, `0cce8251`), instalment 20 merged 2026-12-10 (PR #175, `b4ec838c`), instalment 21 merged 2026-12-10 (PR #176, `0413595b`), instalment 22 merged 2026-12-11 (PR #177, `6bbf1945`), instalment 23 merged 2026-12-11 (PR #178, `2db492f0`), instalment 24 merged 2026-12-11 (PR #179, `c2ac20da`)
+> **Priority:** 🟡 P2 | **Status:** ✅ Done — twenty-five instalments paid (seam 46 → 33 → 39 → 36 → 31 → 29 → 27 → 25 → 24 → 19 → 18 → 15 → 14 → 13 → 12 → 11 → 10 → 9 → 8 → 7 → 6 → 5 → 4 → 3 → 2 → **0** counted, rule-7 debt 7 → 0, alias mechanism removed with its last name under Decision 0047); instalment 4 merged 2026-12-10 (PR #155, `482f58a1`), instalment 5 merged 2026-12-10 (PR #156, `25296009`), instalment 6 merged 2026-12-10 (PR #157, `f71ba7fb`), instalment 7 merged 2026-12-10 (PR #158, `83eacef9`), instalment 8 merged 2026-12-10 (PR #159, `6f0cdefd`), instalment 9 merged 2026-12-10 (PR #160, `898d0c44`), instalment 10 merged 2026-12-10 (PR #161, `945f8f1e`), instalment 11 merged 2026-12-10 (PR #163, `0c43ceed`), instalment 12 merged 2026-12-10 (PR #165, `9da24e74`), instalment 13 merged 2026-12-10 (PR #168, `a0c25d2a`), instalment 14 merged 2026-12-10 (PR #169, `c2968031`), instalment 15 merged 2026-12-10 (PR #170, `99a5afd8`), instalment 16 merged 2026-12-10 (PR #171, `6f3cd28f`), instalment 17 merged 2026-12-10 (PR #172, `2dc3635c`), instalment 18 merged 2026-12-10 (PR #173, `4b8b4d20`), instalment 19 merged 2026-12-10 (PR #174, `0cce8251`), instalment 20 merged 2026-12-10 (PR #175, `b4ec838c`), instalment 21 merged 2026-12-10 (PR #176, `0413595b`), instalment 22 merged 2026-12-11 (PR #177, `6bbf1945`), instalment 23 merged 2026-12-11 (PR #178, `2db492f0`), instalment 24 merged 2026-12-11 (PR #179, `c2ac20da`)
 > **Created:** 2026-12-09 | **Evidence base:** measured 2026-12-09 on `main`
 > **Source:** [ARCH-09](ARCH-09-boundary-test-sees-api.md) (the gate that made this measurable),
 > Decision [0038](../../decisions/0038-api-alias-seam-is-accepted-shrinking-debt.md),
@@ -24,9 +24,11 @@ both pinned by `tests/core/ApiAliasSeamTest` and `CoreBoundaryTest`:
 
 ## Subtasks
 
-- [ ] 1. Endpoints touched for any feature: replace a direct package import with the
+- [x] 1. Endpoints touched for any feature: replace a direct package import with the
       provider/model surface where one exists, or add the seam name to the baseline only
-      with a recorded reason (the diff test refuses silent growth either way).
+      with a recorded reason (the diff test refuses silent growth either way). — **moot
+      2026-12-11:** the seam is gone (Decision 0047); there is no seam name to add, and
+      the endpoint path is plain imports, held by the analyser and the binding guard.
 - [x] 2. As a seam name loses its last endpoint use, delete the alias from
       `api/bootstrap.php` AND the baseline line — the ratchet refuses stale entries in
       both directions, so nobody has to remember. — **2026-12-09:** the 13 names that had
@@ -35,8 +37,10 @@ both pinned by `tests/core/ApiAliasSeamTest` and `CoreBoundaryTest`:
       `ApiAliasSeamTest::testNoSeamNameIsDeadWeight()` refuses a seam name that nothing
       under `api/` mentions (`CoreBoundaryTest::seamNameUses()`, bootstrap's own
       declaration excluded — a list may not certify itself).
-- [ ] 3. DoD is per-step, not global: each removal keeps the four CI jobs green; no URL
-      changes; the endpoint behaviour diff is the existing panel E2E.
+- [x] 3. DoD is per-step, not global: each removal keeps the four CI jobs green; no URL
+      changes; the endpoint behaviour diff is the existing panel E2E. — **held for all
+      twenty-five instalments:** every one merged with CI green including the Playwright
+      suite, zero wire changes.
 
 ## Definition of Done
 
@@ -1077,6 +1081,49 @@ counted by the analyser. Page, Site, Collection need the surface
 design — Page's four surfaces are the measured shortest path, Site
 and Collection the instance-provisioning question first.
 
+## Progress (2026-12-11, twenty-third instalment — Auth)
+
+The last core-owned name and the largest of them all: the analyser
+named **41 alias-riding files with exactly 71 bare `Auth::` sites**
+— analyser and grep agree. cache, collections/{create,delete,
+duplicate}, entries/{bulk-translate,show,translate,update},
+extensions/{activate,deactivate,settings,show,user-state}, files/
+{thumbnail,usage,usage-index}, login, logout, pages/{bulk-translate,
+create,delete,show,translate,update}, rate-limit-stats, revisions/
+{index,show}, trash/{delete,index,restore,show}, update/{apply,
+check,download,info,log,rollback,schedule}, users/{change-password,
+index,me} — each gained `use gestalt\Auth;`, alphabetically first in
+every use block. files/{usage,usage-index}, update/{info,log} and
+users/{index,me} enter the touched set — first sightings of those
+endpoints on this road. The auth guard now reads as a guard in every
+endpoint file. Case-insensitive scan clean.
+
+Bootstrap's own `use gestalt\Auth;` is **alive** — its boot sequence
+calls `Auth::startSession/needsPasswordChange/
+blocksRequestForPendingPasswordChange` — instalment 20's kind, not
+instalment 22's; it stays either way, legal under rule 7.
+
+Red-first, the entry removed alone: pairing stale naming Auth +
+PHPStan red with exactly those 71 class.notFound, silent for the
+imported files. With the imports in and the line out: seam **3** —
+pairing, dead-weight, rule 7, static-analysis gate green; suite
+unchanged **2271 / 6985 / 11**; PHPStan clean; Jest 560. Two
+mutations red before reverting: `Auth` re-added without a baseline
+line → "Added without a decision: Auth"; the import removed from
+`users/me.php` → 2× class.notFound. Probe: index/panel 200, login
+405, users-me, users-index, files-usage, update-info, update-log
+all 401, no 500.
+
+**Next instalments — only the package-owned three remain, and they
+await the surface decision.** Seam **3**: Page, Site, Collection.
+Page's four surfaces (locale-reload instance method, create factory,
+blueprint instance delegators to PageBlueprint, page-revision read
+absorber) are the measured shortest path; Site and Collection carry
+the instance-provisioning question — every endpoint writes
+`new Site()`/`new Collection()`, so their exit is a design act, not
+an import sweep. The import-path era is over: with Auth gone, no
+core-owned name is left in the seam.
+
 ## Progress (2026-12-11, twenty-fourth instalment — Page, the model-surface path)
 
 The second package-owned exit (instalment 13's kind) and the bigger
@@ -1127,47 +1174,54 @@ model roots once the seam is gone (a request-scoped core surface, a
 ModuleRegistry shape, an explicit factory module carries). Measure
 the constructor/static inventory file-by-file before the decision,
 then the surface, then the last line. ARCH-11 is **two names** from
-its exit clause.</oldString>
+its exit clause.
 
-## Progress (2026-12-11, twenty-third instalment — Auth)
+## Progress (2026-12-11, twenty-fifth instalment — the mechanism goes at zero; the row closes)
 
-The last core-owned name and the largest of them all: the analyser
-named **41 alias-riding files with exactly 71 bare `Auth::` sites**
-— analyser and grep agree. cache, collections/{create,delete,
-duplicate}, entries/{bulk-translate,show,translate,update},
-extensions/{activate,deactivate,settings,show,user-state}, files/
-{thumbnail,usage,usage-index}, login, logout, pages/{bulk-translate,
-create,delete,show,translate,update}, rate-limit-stats, revisions/
-{index,show}, trash/{delete,index,restore,show}, update/{apply,
-check,download,info,log,rollback,schedule}, users/{change-password,
-index,me} — each gained `use gestalt\Auth;`, alphabetically first in
-every use block. files/{usage,usage-index}, update/{info,log} and
-users/{index,me} enter the touched set — first sightings of those
-endpoints on this road. The auth guard now reads as a guard in every
-endpoint file. Case-insensitive scan clean.
+The exit act Decision [0047](../../decisions/0047-api-alias-seam-empty-and-retired-endpoints-bind-by-import.md)
+records — **Site and Collection leave by explicit import and the alias
+mechanism dies with its last names**, which is what this row's Notes had
+always stated ("the alias mechanism itself … is removed with its last
+name"). The instance-provisioning question the previous paragraph deferred
+answered itself in measurement first: **41 unbound Site/Collection
+references in 18 endpoint files** (23 more use sites already imported),
+all plain `new Site()` / static-family calls the endpoints already own.
+Provisioning them through ContentProvider was rejected as a second API
+with one consumer — the provider shapes are read off what **Core** calls
+(0031 § 2), not off the 40+ member shapes the endpoints call, and `api/`
+is the domain's transport, not Core mechanics.
 
-Bootstrap's own `use gestalt\Auth;` is **alive** — its boot sequence
-calls `Auth::startSession/needsPasswordChange/
-blocksRequestForPendingPasswordChange` — instalment 20's kind, not
-instalment 22's; it stays either way, legal under rule 7.
+What was done: the 18 files take their `use gestalt\Site;/Collection;`
+lines; `api/bootstrap.php` loses the array, the `class_alias()` loop and
+its own dead package imports (a 46-call boot cost, now zero);
+`tests/baselines/api-alias-seam.txt`, `ApiAliasSeamTest`, `CoreBoundaryTest`
+rule 7 (collector, live test, both seam readers) and
+`phpstan-api-aliases.php` are **deleted**, decision 0038 superseded.
+Two guards retargeted, not deleted: `ApiGlobalAliasTest` now covers **all
+root-namespace gestalt classes, bare `Name::` and `new Name(`** (core and
+package), and its `Locale`/ext-intl collision witness — the wrong-class
+hazard no analyser can see — survives the seam; `ApiEndpointContractTest`
+reads each endpoint's own imports instead of the bootstrap list. (Two
+artifacts fixed on the way: that test's failure message never named the
+file — `substr((string) strrpos(…))` — and the collision scan is now
+non-vacuity-counted instead of risky.)
 
-Red-first, the entry removed alone: pairing stale naming Auth +
-PHPStan red with exactly those 71 class.notFound, silent for the
-imported files. With the imports in and the line out: seam **3** —
-pairing, dead-weight, rule 7, static-analysis gate green; suite
-unchanged **2271 / 6985 / 11**; PHPStan clean; Jest 560. Two
-mutations red before reverting: `Auth` re-added without a baseline
-line → "Added without a decision: Auth"; the import removed from
-`users/me.php` → 2× class.notFound. Probe: index/panel 200, login
-405, users-me, users-index, files-usage, update-info, update-log
-all 401, no 500.
+Red-first: with the array emptied and the baseline lines standing, the
+seam pairing reader went red naming the mechanism dead, not the names.
+Measured at the empty-array step: **PHPStan reports 41 `class.notFound`
+over exactly those 18 files, zero after the imports** — the reason 0038
+kept `api/` unanalysed, and the reason 0043 built the seam reader, are
+both gone with the mechanism. Suite **2271 / 7 031 / 11** (−8 tests = the
+six seam tests + the parity test + the rule-7 test, exactly the tests of
+the dead object; +25 assertions); PHPStan clean; Jest 560. Two mutations
+red before reverting: `use gestalt\Collection;` stripped from
+`api/trash/index.php` → binding guard red ("a runtime 'Class not found'
+waiting for the branch"); `Site::searchTerm(` broken in `api/search.php`
+→ contract test red ("…existiert nicht") and PHPStan red. Probe:
+index/panel 200, the touched page/collection/entry/trash/revision
+endpoints 401, no 500.
 
-**Next instalments — only the package-owned three remain, and they
-await the surface decision.** Seam **3**: Page, Site, Collection.
-Page's four surfaces (locale-reload instance method, create factory,
-blueprint instance delegators to PageBlueprint, page-revision read
-absorber) are the measured shortest path; Site and Collection carry
-the instance-provisioning question — every endpoint writes
-`new Site()`/`new Collection()`, so their exit is a design act, not
-an import sweep. The import-path era is over: with Auth gone, no
-core-owned name is left in the seam.</oldString>
+Seam **0**, mechanism removed, ARCH-11 **closed**. The binding contract —
+every bare gestalt name imported or FQCN — is now what PHP, the autoloader
+and PHPStan all resolve, and a future cap on api/→package edges would
+need a new record (0047 § Consequences).
