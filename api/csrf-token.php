@@ -15,7 +15,7 @@ require_once __DIR__ . '/../api/bootstrap.php';
 
 $token = Csrf::token();
 
-echo json_encode([
+jsonApiResponse([
     'success' => true,
     'token' => $token,
 ]);

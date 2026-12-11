@@ -18,9 +18,7 @@ require_once __DIR__ . '/bootstrap.php';
 
 // Validate CSRF token before allowing logout
 if (!Csrf::validateRequest()) {
-    http_response_code(403);
-    echo json_encode(['success' => false, 'message' => 'Invalid security token']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Invalid security token'], 403);
 }
 
 // Dispatch logout event before destroying session
@@ -28,7 +26,7 @@ Events::dispatch(HookNames::AUTH_LOGOUT);
 
 Auth::logout();
 
-echo json_encode([
+jsonApiResponse([
     'success' => true,
     'message' => 'Logged out successfully.',
     'redirect' => (defined('BASE_URL') ? BASE_URL : '') . '/panel/'
