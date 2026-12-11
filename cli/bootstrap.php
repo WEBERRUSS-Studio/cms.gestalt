@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+
+use gestalt\CLI\BackupCommand;
+use gestalt\CLI\ClearCacheCommand;
+use gestalt\CLI\Commands;
+use gestalt\CLI\CreateAdminCommand;
+use gestalt\CLI\MakeCollectionCommand;
+use gestalt\CLI\MakeEntryCommand;
+use gestalt\CLI\MakeExtensionCommand;
+use gestalt\CLI\RestoreCommand;
+
+/**
+ * cli/bootstrap — the command set, shared by the binary and its tests.
+ *
+ * Decision 0031 keeps this layer honest: the console MECHANICS
+ * (Console/Commands/Command) are Core in core/cli/, but the commands that
+ * touch a domain live here next to the entry point — the same transport
+ * position api/ holds for the web. CoreBoundaryTest scans core/ and finds
+ * nothing but mechanics; the domain calls (`Collection`, the content
+ * module's cache keys) sit on the transport side of the line, exactly as
+ * the endpoints' do.
+ *
+ * Requires are explicit (no autoload guessing for this directory): the
+ * entry point, the panel-less CI run and the test suite all load the same
+ * file. Constants mirror index.php so a command sees the same installation
+ * the web does. Returns a Commands registry with the shipped set.
+ */
+
+if (!defined('BASE_PATH')) {
+    define('BASE_PATH', dirname(__DIR__));
+}
+if (!defined('CONTENT_DIR')) {
+    define('CONTENT_DIR', BASE_PATH . '/content');
+}
+if (!defined('SITE_DIR')) {
+    define('SITE_DIR', BASE_PATH . '/site');
+}
+if (!defined('SITE_CONFIG_FILE')) {
+    define('SITE_CONFIG_FILE', SITE_DIR . '/config.php');
+}
+if (!defined('UPLOADS_DIR')) {
+    define('UPLOADS_DIR', BASE_PATH . '/uploads');
+}
+if (!defined('MEDIA_DIR')) {
+    define('MEDIA_DIR', BASE_PATH . '/media');
+}
+if (!defined('CONTENT_COLLECTIONS_DIR')) {
+    define('CONTENT_COLLECTIONS_DIR', CONTENT_DIR . '/collections');
+}
+if (!defined('CONTENT_TRASH_DIR')) {
+    define('CONTENT_TRASH_DIR', CONTENT_DIR . '/trash');
+}
+if (!defined('CONTENT_REVISIONS_DIR')) {
+    define('CONTENT_REVISIONS_DIR', CONTENT_DIR . '/revisions');
+}
+if (!defined('SITE_TEMPLATES_DIR')) {
+    define('SITE_TEMPLATES_DIR', SITE_DIR . '/templates');
+}
+if (!defined('SITE_COMPONENTS_DIR')) {
+    define('SITE_COMPONENTS_DIR', SITE_DIR . '/components');
+}
+
+require_once BASE_PATH . '/core/autoloader.php';
+require_once BASE_PATH . '/core/version.php';
+require_once BASE_PATH . '/core/helpers.php';
+
+require_once __DIR__ . '/commands/clear-cache-command.php';
+require_once __DIR__ . '/commands/create-admin-command.php';
+require_once __DIR__ . '/commands/make-collection-command.php';
+require_once __DIR__ . '/commands/make-entry-command.php';
+require_once __DIR__ . '/commands/make-extension-command.php';
+require_once __DIR__ . '/commands/backup-command.php';
+require_once __DIR__ . '/commands/restore-command.php';
+
+$commands = new Commands();
+$commands->register(new ClearCacheCommand());
+$commands->register(new CreateAdminCommand());
+$commands->register(new MakeCollectionCommand());
+$commands->register(new MakeEntryCommand());
+$commands->register(new MakeExtensionCommand());
+$commands->register(new BackupCommand());
+$commands->register(new RestoreCommand());
+
+return $commands;
