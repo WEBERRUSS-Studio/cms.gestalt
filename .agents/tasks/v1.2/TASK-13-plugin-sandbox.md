@@ -1,6 +1,6 @@
 # TASK-13: Plugin-Sandbox — disable_functions Empfehlung
 
-> **Priorität:** 🟡 Niedrig | **Status:** 🟡 Partial | **Erstellt:** 2026-07-10
+> **Priorität:** 🟡 Niedrig | **Status:** ✅ Verified (paid 2026-12-11 — Verifikation unten) | **Erstellt:** 2026-07-10
 > **Abhängigkeiten:** Keine | **Vorgänger:** Keine
 > **Geschätzt:** 0.5 Tage | **Impact:** Dokumentation — Plugin-Sicherheit wird dokumentiert
 
@@ -141,3 +141,38 @@ class PluginManager
 **Urteil: PARTIAL.** Sandbox-Doku (disable_functions, open_basedir, FPM-Pool) in `.agents/docs/plugin-security.md`.
 
 **Offen:** Doku nicht im Plugin-README verlinkt; kein Trust-Level/Unverified-Warnung im Panel.
+
+---
+
+## Verifikation (2026-12-11, paid — die Zeile schließt)
+
+**Urteil: DONE.** Die Zeile verlangte zwei Dinge; beide sind jetzt wahr —
+das eine geliefert, das andere entschieden-gegen und ersetzt.
+
+**AC 13.1 (Härtungs-Doku):** die Empfehlungen stehen jetzt **öffentlich** —
+`docs/developer-guide.md`, § „Hardening the host around installed
+extensions": `disable_functions` (mit der begründeten Ausnahme — `curl_exec`
+auszuschalten schaltet den Self-Update aus), `open_basedir =
+<DEPLOY_ROOT>:/tmp` (Platzhalter, portabel), PHP-FPM-Pool-Isolation als
+stärkere Form, Suhosin ausdrücklich als nicht mehr entwickelt abgeraten
+(steht so auch in der internen Fassung). Vorher: `grep disable_functions
+docs/*.md` = 0 Treffer; der Text existierte nur in
+`.agents/docs/extension-security.md`, das in `bin/publish-paths.txt`
+nirgends genannt ist — ein Dritt-Install sah ihn nie. Pin:
+`ExtensionTrustStatementTest::testTheDeveloperGuideCarriesTheServerHardeningGuidance`
+— benennt die Knöpfe (`disable_functions`, `open_basedir`, `php-fpm`),
+rot-first gegen die alte Fassung, grün mit der neuen. Die interne Datei
+trägt einen Hinweis, dass die öffentliche Auskopie dort steht; ihre
+Erfindungen (Support-Mail `security@gestalt-cms.org`, `option()`-Helper)
+sind **nicht** mitgewandert — sie sind nicht Produktwahrheit.
+
+**AC 13.2 (Trust-Level-Badge im Panel):** entschieden-gegen, mit Ersatz.
+Ein Badge wäre Self-Attestation: Audit **SEC-3** (geschlossen mit PR #59)
+machte `verified` zu einer ausschließlich serverseitigen Allowlist
+(`ExtensionManager::verifiedSlugs()`, Standard `BUNDLED_VERIFIED`); ein
+`"verified"` im eigenen Manifest wird ignoriert
+(`tests/core/extensions/ExtensionTrustTest.php`). Das Panel zeigt deshalb
+bewusst **keine** Badge — der Ersatz wirkt am Akt selbst: die
+Upload-Bestätigung nennt Code und fehlende Sandbox in beiden Locales,
+gepinnt von `ExtensionTrustStatementTest` (QUALITY-10). Signatur-Prüfung
+bleibt als v1.3-Idee notiert (ed25519-Pipeline des Self-Updates, ADR 0007).

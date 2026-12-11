@@ -135,6 +135,45 @@ matter when writing one:
   one (installed code runs with the admin's capabilities — Decision 0010), and
   a key nobody reads is decoration (Decision 0039, ARCH-04).
 
+#### Hardening the host around installed extensions
+
+The product builds no sandbox and will not pretend otherwise — so the
+controls that limit what a bad package can do live on the host. These are
+recommendations for deployments that install third-party packages, not
+requirements: a default install works without them.
+
+**`disable_functions`** — a baseline `php.ini` line that removes the usual
+execution and exfiltration primitives:
+
+```ini
+disable_functions = exec,passthru,shell_exec,system,proc_open,popen,curl_exec,curl_multi_exec,parse_ini_file,show_source,dl,putenv,ini_alter,pcntl_exec
+```
+
+The sockets (`socket_create` and friends) belong on the list too when
+nothing in the stack needs them. Trade-off to know: the CMS's own self-update
+fetches over HTTP, so disabling `curl_exec` disables the update mechanism —
+that is a legitimate choice, just not a free one.
+
+**`open_basedir`** — confine file access to the installation:
+
+```ini
+open_basedir = <DEPLOY_ROOT>:/tmp
+```
+
+A compromised package then sees the project and the temp directory, not
+`/etc`.
+
+**PHP-FPM per-pool isolation** — the stronger shape when you run FPM anyway:
+serve the site from one pool and keep installed-package risk out of any pool
+that can write outside the project, with the two values above set as
+`php_admin_value` so the application cannot relax them.
+
+An older recommendation, **Suhosin**, is no longer developed and is not
+needed on PHP 8.x; the measures above are the current answer.
+
+`tests/core/ExtensionTrustStatementTest.php` fails if this guidance or the
+trust statement around it goes quiet in the public guide.
+
 ## Conventions that bite
 
 - **Every URL maps to a real file.** No route may depend on a rewrite rule:
