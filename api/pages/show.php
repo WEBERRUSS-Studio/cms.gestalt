@@ -25,22 +25,14 @@ $slug = Sanitizer::slug($request->get('slug', ''));
 $locale = $request->get('locale', null);
 
 if (empty($slug)) {
-    http_response_code(400);
-    echo json_encode(['success' => false, 'message' => 'Slug is required.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Slug is required.'], 400);
 }
 
 // Validate locale if provided
 if ($locale !== null) {
     $locale = Sanitizer::string($locale, 10);
     if (!Locale::isAvailable($locale)) {
-        http_response_code(400);
-        echo json_encode([
-            'success' => false,
-            'message' => 'Invalid locale.',
-            'errors' => ['locale' => 'The requested locale is not available.'],
-        ]);
-        exit;
+        jsonApiError('Invalid locale.', 400, ['locale' => 'The requested locale is not available.']);
     }
 }
 
@@ -59,12 +51,7 @@ if ($page && $locale !== null && $locale !== config('locale.default_locale', 'en
 }
 
 if (!$page) {
-    http_response_code(404);
-    echo json_encode(['success' => false, 'message' => 'page not found.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'page not found.'], 404);
 }
 
-echo json_encode([
-    'success' => true,
-    'data' => $page->toArray()
-]);
+jsonApiSuccess($page->toArray());

@@ -33,13 +33,7 @@ $locale = $request->get('locale', null);
 if ($locale !== null) {
     $locale = Sanitizer::string($locale, 10);
     if (!Locale::isAvailable($locale)) {
-        http_response_code(400);
-        echo json_encode([
-            'success' => false,
-            'message' => 'Invalid locale.',
-            'errors' => ['locale' => 'The requested locale is not available.'],
-        ]);
-        exit;
+        jsonApiError('Invalid locale.', 400, ['locale' => 'The requested locale is not available.']);
     }
 }
 
@@ -75,7 +69,10 @@ $responseData = [
     ]
 ];
 
-// ETag support for conditional requests
+// ETag support for conditional requests — the Response object and its
+// withEtag machinery stay: it carries the ETag headers the jsonApi* helpers
+// do not emit, and removing it would drop the 304 contract (Decision 0052
+// allow-list).
 if (!headers_sent()) {
     $response = Response::json($responseData);
     $etagResponse = $response->withEtag($responseData);
@@ -90,4 +87,7 @@ if (!headers_sent()) {
     }
 }
 
-echo json_encode($responseData);
+jsonApiSuccess([
+    'pages' => $pageData,
+    'pagination' => $pages->paginationMeta(100),
+]);

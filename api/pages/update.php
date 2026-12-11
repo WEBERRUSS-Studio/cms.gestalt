@@ -5,7 +5,6 @@ use gestalt\Auth;
 use gestalt\Csrf;
 use gestalt\Events;
 use gestalt\HookNames;
-use gestalt\JsonResponse;
 use gestalt\Locale;
 use gestalt\RateLimiter;
 use gestalt\Request;
@@ -28,8 +27,7 @@ Auth::requirePermission('page.edit');
 $request = Request::create();
 // Only allow POST/PUT requests
 if ($request->method() !== 'POST' && $request->method() !== 'PUT') {
-    JsonResponse::methodNotAllowed();
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 // Validate CSRF token
@@ -45,33 +43,19 @@ $template = Sanitizer::string($request->post('template', 'default'), 50);
 if ($locale !== null && $locale !== '') {
     $locale = Sanitizer::string($locale, 10);
     if (!Locale::isAvailable($locale)) {
-        http_response_code(400);
-        echo json_encode([
-            'success' => false,
-            'message' => 'Invalid locale.',
-            'errors' => ['locale' => 'The requested locale is not available.'],
-        ]);
-        exit;
+        jsonApiError('Invalid locale.', 400, ['locale' => 'The requested locale is not available.']);
     }
 } else {
     $locale = null;
 }
 
 if (empty($slug)) {
-    http_response_code(400);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Slug is required.',
-        'errors'  => ['slug' => 'The page slug is required.'],
-    ]);
-    exit;
+    jsonApiError('Slug is required.', 400, ['slug' => 'The page slug is required.']);
 }
 
 // Rate limit: 60 attempts per 60 seconds
 if (!RateLimiter::attempt('page-update', 60, 60)) {
-    http_response_code(429);
-    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Too many requests.'], 429);
 }
 
 $site = new Site();
@@ -80,9 +64,7 @@ Auth::requireResourcePermission('page', $slug);
 $page = $site->find($slug);
 
 if (!$page) {
-    http_response_code(404);
-    echo json_encode(['success' => false, 'message' => 'page not found.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'page not found.'], 404);
 }
 
 // If locale is provided and different from default, load/create locale-specific version
@@ -147,13 +129,7 @@ if ($bp->count() > 0) {
     // Validate against blueprint
     $validation = $bp->validate($validationData);
     if (!$validation['valid']) {
-        http_response_code(400);
-        echo json_encode([
-            'success' => false,
-            'message' => 'Validation failed.',
-            'errors'  => $validation['errors'],
-        ]);
-        exit;
+        jsonApiError('Validation failed.', 400, $validation['errors']);
     }
 
     // Sanitize via Blueprint (handles all field types correctly)
@@ -187,16 +163,14 @@ if ($defaultLocaleFields) {
 }
 $success = $page->save($data);
 if (!$success) {
-    http_response_code(500);
-    echo json_encode(['success' => false, 'message' => 'Failed to save page to disk. Check file permissions.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Failed to save page to disk. Check file permissions.'], 500);
 }
 
 // Dispatch event
 Events::dispatch(HookNames::PAGE_UPDATED, $page);
 
-echo json_encode([
+jsonApiResponse([
     'success' => true,
     'message' => 'page updated successfully.',
-    'data' => $page->toArray()
+    'data' => $page->toArray(),
 ]);

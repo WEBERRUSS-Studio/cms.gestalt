@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use gestalt\Auth;
 use gestalt\Csrf;
-use gestalt\JsonResponse;
 use gestalt\RateLimiter;
 use gestalt\Request;
 use gestalt\Sanitizer;
@@ -66,8 +65,7 @@ if ($request->method() === 'GET') {
 }
 
 if ($request->method() !== 'POST') {
-    JsonResponse::methodNotAllowed();
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 Csrf::require();
