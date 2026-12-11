@@ -374,15 +374,29 @@ docblock already names (0039→0010, 0041→0025).
 
 ## Phase 4 — Going-forward guards (so the separation never has to be rebuilt)
 
-- [ ] 12. Secret scan as a CI job on the public remote (not only a local hook — the
+- [x] 12. Secret scan as a CI job on the public remote (not only a local hook — the
       leak-scan skill's lesson: an installer-baked hook dies with its worktree), plus
       the portability tripwire test refusing new absolute internal values in tracked
       files. **Maintainer gate:** both proven by planting a fixture secret/path in a
-      scratch branch and watching CI refuse it.
-- [ ] 13. The knowledge-layer rule, written once where agents read it: every commit is
+      scratch branch and watching CI refuse it. — Landed in PR #12: `bin/secret-scan.sh`
+      (reviewed deny set + the two GitHub token families; tree + reachable history +
+      messages; masked output; `--self-test`), CI job `secret-scan` (fetch-depth 0),
+      `tests/core/PortabilityTest.php` (tripwire, 6 reviewed allows, liveness test),
+      `tests/core/SecretScanTest.php` (contract). **Gate proven twice** (both proof PRs
+      closed unmerged, branches deleted): first proof run 48796070335 refused the planted
+      fixture (secret-scan + PHPUnit 8.2/8.4 red, rest green) *and flushed out the
+      scanner's self-scan bug — its own literal samples were a violation*; re-run after
+      the fix, run 48799214783: secret-scan red (2m26s, masked VIOLATION on the planted
+      file), PHPUnit red, E2E/Jest/PHPStan green. The real tree stays clean: full suite
+      2444/0/37, scanner clean on tree + history + messages under the 4 reviewed allows.
+- [x] 13. The knowledge-layer rule, written once where agents read it: every commit is
       public; incident prose with real topology/customers goes to the ops repo;
       public audits are scrubbed at writing time. `AGENTS.md` (public version) carries
-      the sentence; the private `AGENTS.md` in the ops repo carries the rest.
+      the sentence; the private `AGENTS.md` in the ops repo carries the rest. — Public
+      side: the sentence is the first bullet of the public `AGENTS.md` § Git & Commit
+      Rules (this PR). Private side: the ops repo's `AGENTS.md` carries the full rule —
+      three consequences, the one-way boundary, the when-in-doubt rule — opened as
+      `WEBERRUSS-Studio/cms.gestalt-ops` PR #1.
 
 ## Phase-0 scan record (2026-12-11, passes 1–4 + containers + scrub inventory)
 

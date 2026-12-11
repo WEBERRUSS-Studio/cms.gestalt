@@ -223,3 +223,24 @@ jobs:
             tests/e2e/.e2e-artifacts/
             tests/.e2e/playwright-report/
           retention-days: 7
+
+  secret-scan:
+    name: Secret scan (tree + history + messages)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        # v4.2.2 — the same pin as every other job. Decision 0046 keeps the
+        # vendoring rule for the forge's runners; GitHub-hosted runners fetch
+        # the official actions cheaply, and that is where they stay.
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          # The scan's history scope walks the revisions the push carries; a
+          # shallow checkout would blind it (the script detects that and says
+          # so instead of scanning nothing silently).
+          fetch-depth: 0
+
+      - name: Scan
+        # Self-test first, then tree + history + messages; masked output —
+        # a violation reports location, shape and value length, never the
+        # value. Exit 1 refuses the push.
+        run: bash bin/secret-scan.sh
