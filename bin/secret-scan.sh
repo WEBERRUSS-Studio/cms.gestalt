@@ -265,16 +265,33 @@ report_message_locations() {
 # A pattern that never fires is untested (the board's own words), and a dead
 # allow entry is a hole that has stopped being reviewed. Both are proven here.
 
+# fill <char> <count> — a run of one character. It exists so the self-test
+# samples are built at runtime and never written as literals: this script is
+# tracked, and the scanner scans itself like any other tracked file — a literal
+# complete-shape sample here is a violation the guard would (correctly) report.
+# Measured 2026-12-11: PR #10's first CI run flagged all seven literals. The
+# quote boundaries below interrupt every shape's character class, so the source
+# text carries no complete shape; --tree staying clean with this file tracked is
+# the empirical proof, and any future literal reintroduction turns CI red the
+# same way.
+fill() {
+  local char="$1" count="$2" out="" i
+  for ((i = 0; i < count; i++)); do
+    out+="$char"
+  done
+  printf '%s' "$out"
+}
+
 self_test() {
   local failures=0
   local -a samples=(
-    '$argon2id$v=19$m=65536,t=4,p=1$abcdefghijklmnop$qrstuvwxyz0123456789abcde'
-    '$2y$10$.....................................................'
-    'PHPSESSID=abcdef123456'
-    '-----BEGIN RSA PRIVATE KEY-----'
-    '://user:secret123@host'
-    'ghp_aaaaaaaabbbbbbbbccccccccdddddddd'
-    'github_pat_aaaaaaaaaaaaaaaaaaaaaa'
+    '$argon2id$v=19$m=65536,t=4,p=1$'"$(fill a 16)"'$'"$(fill b 31)"
+    '$2y$10$'"$(fill . 53)"
+    'PHPSESSID='"$(fill e 12)"
+    '-----BEGIN '"RSA PRIVATE KEY-----"
+    '://user:'"$(fill s 9)"'@host'
+    'ghp_'"$(fill a 36)"
+    'github_pat_'"$(fill a 22)"
   )
   local -a near_misses=(
     '$argon2id$v='
