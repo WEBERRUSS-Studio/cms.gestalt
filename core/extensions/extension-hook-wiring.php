@@ -139,9 +139,23 @@ class ExtensionHookWiring
     public function registerExtensionHooks(Extension $extension): void
     {
         foreach ($extension->hooks() as $event => $hookFile) {
+            if ((string) $event === HookNames::TEMPLATE_FILE) {
+                // One listener per (extension, event) — the template.file
+                // event also carries the manifest `templates` directory, so
+                // hook file and directory are registered as one composite.
+                $this->requireTemplateFileHook($extension, $hookFile !== '' ? $hookFile : null);
+                continue;
+            }
             if ($hookFile !== '') {
                 $this->requireHookFile($extension, (string) $event, $hookFile);
             }
+        }
+
+        // A theme that declares templates but no hook file still needs its
+        // lookup — the directory half of the composite, guarded like the file half.
+        $key = $extension->slug() . '|' . HookNames::TEMPLATE_FILE;
+        if (!isset(self::$manifestHooksLoaded[$key])) {
+            $this->requireTemplateFileHook($extension, null);
         }
     }
 
@@ -191,6 +205,15 @@ class ExtensionHookWiring
             }
 
             $hookFile = $extension->hooks()[$event] ?? null;
+
+            if ($event === HookNames::TEMPLATE_FILE) {
+                $this->requireTemplateFileHook(
+                    $extension,
+                    is_string($hookFile) && $hookFile !== '' ? $hookFile : null
+                );
+                continue;
+            }
+
             if (!is_string($hookFile) || $hookFile === '') {
                 continue;
             }
@@ -253,6 +276,122 @@ class ExtensionHookWiring
 
         Events::on($event, $callback);
         $extension->registerHookListener($event, $callback, $hookFile);
+    }
+
+    /**
+     * Register the ONE template.file listener of an extension (v1.3 TASK-14).
+     *
+     * The event has two halves: a manifest hook file (code that filters the
+     * path) and the manifest `templates` directory (pure config — Core
+     * performs the lookup itself, Decision 0010: the author writes template
+     * files, not PHP). The C46 load-once guard is per (extension, event),
+     * so both halves must travel in one listener — this is the composite.
+     * The directory is the last word: config over code, the same order the
+     * settings field has everywhere.
+     *
+     * @param Extension  $extension The package to wire.
+     * @param string|null $hookFile Manifest hook file for template.file, if any.
+     * @return void
+     */
+    private function requireTemplateFileHook(Extension $extension, ?string $hookFile): void
+    {
+        $key = $extension->slug() . '|' . HookNames::TEMPLATE_FILE;
+        if (isset(self::$manifestHooksLoaded[$key])) {
+            return;
+        }
+
+        $templatesDir = $extension->templatesDir();
+        if (($hookFile === null || $hookFile === '') && $templatesDir === '') {
+            return; // nothing to register; the guard stays released
+        }
+        self::$manifestHooksLoaded[$key] = true;
+
+        $fileCallback = $hookFile !== null && $hookFile !== ''
+            ? $this->loadTemplateFileCallback($extension, $hookFile)
+            : null;
+
+        $lookup = $templatesDir === '' ? null : self::templateLookupCallback($templatesDir);
+        if ($fileCallback === null && $lookup === null) {
+            return;
+        }
+
+        $callback = static function (mixed $value, mixed $data) use ($fileCallback, $lookup): mixed {
+            foreach ([$fileCallback, $lookup] as $half) {
+                if ($half !== null) {
+                    $filtered = $half($value, $data);
+                    if ($filtered !== null) {
+                        $value = $filtered;
+                    }
+                }
+            }
+
+            return $value;
+        };
+
+        Events::on(HookNames::TEMPLATE_FILE, $callback);
+        $extension->registerHookListener(HookNames::TEMPLATE_FILE, $callback, $hookFile ?? 'templates');
+    }
+
+    /**
+     * Read the manifest hook file of the template.file event, with the same
+     * C34 read-once cache every manifest hook goes through.
+     *
+     * @return callable|null the file's callback, null (and logged) when the
+     *                       file is missing or does not return one.
+     */
+    private function loadTemplateFileCallback(Extension $extension, string $hookFile): ?callable
+    {
+        $fullPath = $extension->path() . DIRECTORY_SEPARATOR . $hookFile;
+
+        if (!is_file($fullPath)) {
+            Log::warning('Extension hook file not found', [
+                'extension' => $extension->slug(),
+                'event' => HookNames::TEMPLATE_FILE,
+                'file' => $fullPath,
+            ]);
+
+            return null;
+        }
+
+        $loaded = self::loadHookFile($fullPath);
+        if (!is_callable($loaded)) {
+            Log::warning('Extension hook does not return a callable', [
+                'extension' => $extension->slug(),
+                'event' => HookNames::TEMPLATE_FILE,
+                'file' => $fullPath,
+            ]);
+
+            return null;
+        }
+
+        return $loaded;
+    }
+
+    /**
+     * The config half: resolve {name}.php inside the declared directory.
+     *
+     * The name gate is duplicated from Router::templateFile deliberately —
+     * the name is content and content is never trusted, whichever door a
+     * lookup runs through (audit finding 1 stays closed for themes too).
+     *
+     * @param string $templatesDir Absolute, containment-checked package directory.
+     * @return callable Filter callback for HookNames::TEMPLATE_FILE.
+     */
+    private static function templateLookupCallback(string $templatesDir): callable
+    {
+        return static function (mixed $value, mixed $data) use ($templatesDir): ?string {
+            $name = is_array($data) ? (string) ($data['name'] ?? '') : '';
+            if ($name === '' || !preg_match('/^[a-zA-Z0-9._-]+$/', $name) || strpos($name, '..') !== false) {
+                return null;
+            }
+
+            $candidate = $templatesDir . '/' . $name . '.php';
+            if (!is_file($candidate)) {
+                return null;
+            }
+
+            return realpath($candidate) ?: null;
+        };
     }
 
     /**

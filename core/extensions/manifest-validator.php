@@ -235,6 +235,7 @@ class ManifestValidator
         $errors = array_merge($errors, self::validateHooksField($manifest));
         $errors = array_merge($errors, self::validateFieldGroupsField($manifest));
         $errors = array_merge($errors, self::validateSettingsField($manifest));
+        $errors = array_merge($errors, self::validateTemplatesField($manifest));
 
         // --- lifecycle hook names (optional, non-empty strings) ---
         foreach (['activation_hook', 'deactivation_hook', 'uninstall_hook'] as $field) {
@@ -365,6 +366,39 @@ class ManifestValidator
     }
 
     /**
+     * Validate the optional `templates` field (v1.3 TASK-14).
+     *
+     * A theme is an extension that ships template overrides — Decision 0031
+     * knows two package kinds and the row's separate theme layer would have
+     * been a third installer, a third activation store, a third truth. The
+     * manifest names one package-relative directory; the override itself is
+     * Core mechanics (HookNames::TEMPLATE_FILE at the Router door). The path
+     * gate mirrors hooks: relative, no traversal. Containment is re-checked
+     * at every lookup, because the validator gates install, not the render.
+     *
+     * @param array<string, mixed> $manifest
+     * @return array<int, string>
+     */
+    private static function validateTemplatesField(array $manifest): array
+    {
+        if (!array_key_exists('templates', $manifest)) {
+            return [];
+        }
+
+        $value = $manifest['templates'];
+        if (!is_string($value) || trim($value) === '') {
+            return ['Field "templates" must be a non-empty package-relative directory path when present.'];
+        }
+
+        $trimmed = trim($value);
+        if (strpos($trimmed, '..') !== false || $trimmed[0] === '/' || preg_match('#^[a-zA-Z0-9._/-]+$#', $trimmed) !== 1) {
+            return ['Field "templates" contains an invalid directory path: "' . $value . '". Must be a package-relative path without traversal.'];
+        }
+
+        return [];
+    }
+
+    /**
      * Validate the optional `settings` field (v1.3 TASK-13).
      *
      * Object of setting key => typed declaration. The types are the five the
@@ -456,7 +490,7 @@ class ManifestValidator
         // (main/activation) is not. "field_groups" joins the list: reusable
         // field groups are a package add-on (v1.3 TASK-05); the content
         // domain declares its fields in its collections' blueprints.
-        foreach (['main', 'dependencies', 'conflicts', 'multi_user', 'allowed_roles', 'activation_hook', 'deactivation_hook', 'uninstall_hook', 'field_groups', 'settings'] as $field) {
+        foreach (['main', 'dependencies', 'conflicts', 'multi_user', 'allowed_roles', 'activation_hook', 'deactivation_hook', 'uninstall_hook', 'field_groups', 'settings', 'templates'] as $field) {
             if (array_key_exists($field, $manifest)) {
                 $errors[] = 'Field "' . $field . '" belongs to extension.json — module manifests do not carry it.';
             }
