@@ -198,6 +198,11 @@ class Blueprint
             'maxlength'   => $config['maxlength'] ?? null,
             'readonly'    => (bool) ($config['readonly'] ?? false),
             'hidden'      => (bool) ($config['hidden'] ?? false),
+            // i18n field-level fallback opt-out (v1.3 TASK-10 AC 10.2).
+            // Default TRUE — the shipped read path has always fallen back to
+            // the default-locale file, and default-off here would silently
+            // strip that text from every existing multilingual site.
+            'fallback'    => (bool) ($config['fallback'] ?? true),
             // Accept is a blueprint declaration ("image/*", "image/png,.pdf").
             // It used to be dropped here, so only the type-derived default ever
             // reached the form (task E29).
@@ -277,6 +282,20 @@ class Blueprint
     {
         $field = $this->field($name);
         return $field ? (bool) $field['required'] : false;
+    }
+
+    /**
+     * Whether this field may borrow the default-locale value when this
+     * locale's file does not carry it (v1.3 TASK-10).
+     *
+     * True unless the blueprint declares `fallback: false` for the field —
+     * a field not in the blueprint falls back, matching the pre-config
+     * behavior the product shipped with.
+     */
+    public function fieldFallback(string $name): bool
+    {
+        $field = $this->field($name) ?? $this->field(strtolower($name));
+        return $field === null ? true : (bool) $field['fallback'];
     }
 
     /**
