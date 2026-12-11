@@ -1,0 +1,233 @@
+<?php
+
+declare(strict_types=1);
+
+namespace gestalt\tests\extensions\webhooks;
+
+use PHPUnit\Framework\TestCase;
+use Webhooks\Dispatcher;
+use Webhooks\Store;
+
+require_once __DIR__ . '/../../../extensions/webhooks/lib/bootstrap.php';
+
+/**
+ * Delivery (v1.3 TASK-07, extensions/webhooks).
+ *
+ * The transport is the seam — the test replaces curl with a recorder, so
+ * these pins run offline. What they hold:
+ *   - only the subscribed event fires (a webhook on entry.deleted must not
+ *     see an entry.updated);
+ *   - the body carries {webhook_id, event, timestamp, data} with the object
+ *     normalized (id/slug/collection/title for an entry — never the whole
+ *     PHP object, never an absolute filesystem path);
+ *   - X-Webhook-Signature is HMAC-SHA256 over the exact transmitted body,
+ *     pinned against an independently computed vector;
+ *   - Iron Loop: a throwing transport is contained and the OTHER webhooks
+ *     still fire; a 5xx retries up to max_retries and then rests;
+ *   - the per-request budget: when the wall clock runs out, the rest is
+ *     skipped and logged — the row's own "delivery blocks the request"
+ *     risk answered honestly (this product has no queue to defer to).
+ */
+final class WebhookDispatchTest extends TestCase
+{
+    /** @var string */
+    private $stateFile;
+
+    /** @var list<array{webhook: array<string,mixed>, body: string, headers: list<string>}> */
+    private $sent = [];
+
+    protected function setUp(): void
+    {
+        $dir = sys_get_temp_dir() . '/gestalt-wh-dispatch-' . uniqid('', true);
+        mkdir($dir, 0777, true);
+        $this->stateFile = $dir . '/webhooks.json';
+        Store::useStateFileForTests($this->stateFile);
+        Store::useConfigForTests(null);
+        $this->sent = [];
+    }
+
+    protected function tearDown(): void
+    {
+        Store::useStateFileForTests(null);
+        Store::useConfigForTests(null);
+        Dispatcher::useTransportForTests(null);
+    }
+
+    /** @return callable recording an ok delivery */
+    private function okTransport(): callable
+    {
+        return function (array $webhook, string $body, array $headers): array {
+            $this->sent[] = ['webhook' => $webhook, 'body' => $body, 'headers' => $headers];
+            return ['status' => 200, 'error' => ''];
+        };
+    }
+
+    public function testOnlyTheSubscribedEventFires(): void
+    {
+        $entry = Store::create('https://example.com/entry-hook', 'entry.updated')['webhook'];
+        Store::create('https://example.com/delete-hook', 'entry.deleted');
+
+        Dispatcher::useTransportForTests($this->okTransport());
+        Dispatcher::fire('entry.updated', $this->entryDuck('note-1', 'my-note', 'notes', 'My note'));
+
+        $this->assertCount(1, $this->sent);
+        $this->assertSame($entry['id'], $this->sent[0]['webhook']['id']);
+    }
+
+    public function testTheBodyIsNormalizedJsonWithSignatureOverTheExactBytes(): void
+    {
+        $created = Store::create('https://example.com/entry-hook', 'entry.updated');
+        $secret = $created['webhook']['secret'];
+
+        Dispatcher::useTransportForTests($this->okTransport());
+        Dispatcher::fire('entry.updated', $this->entryDuck('note-2', 'my-note', 'notes', 'My note'));
+
+        $this->assertCount(1, $this->sent);
+        $payload = json_decode($this->sent[0]['body'], true);
+        $this->assertSame('entry.updated', $payload['event']);
+        $this->assertSame($created['webhook']['id'], $payload['webhook_id']);
+        $this->assertIsInt($payload['timestamp']);
+        $this->assertSame(
+            ['id' => 'note-2', 'slug' => 'my-note', 'collection' => 'notes', 'title' => 'My note'],
+            $payload['data']['entry']
+        );
+
+        $signatureHeader = null;
+        foreach ($this->sent[0]['headers'] as $header) {
+            if (str_starts_with($header, 'X-Webhook-Signature: ')) {
+                $signatureHeader = substr($header, strlen('X-Webhook-Signature: '));
+            }
+        }
+        $this->assertNotNull($signatureHeader, 'the signature header must travel');
+        $this->assertSame(
+            hash_hmac('sha256', $this->sent[0]['body'], $secret),
+            $signatureHeader,
+            'the signature must verify against the exact transmitted bytes'
+        );
+    }
+
+    public function testTheKnownHmacVectorIsStable(): void
+    {
+        // Computed independently of the implementation (php -r on the same
+        // string) — a sign() that "adapts" its input breaks here.
+        $this->assertSame(
+            'bf1e6501b7fa928ec2391fea9dd90af3c9ad1b7b1ef6ff319c25940cec746bf8',
+            Dispatcher::sign('topsecret', '{"a":1}')
+        );
+    }
+
+    public function testAThrowingTransportIsContainedAndTheChainContinues(): void
+    {
+        Store::create('https://boom.example/hook', 'entry.updated');
+        $second = Store::create('https://fine.example/hook', 'entry.updated')['webhook'];
+
+        $calls = 0;
+        Dispatcher::useTransportForTests(
+            function (array $webhook, string $body, array $headers) use (&$calls): array {
+                $calls++;
+                if ($webhook['url'] === 'https://boom.example/hook') {
+                    throw new \RuntimeException('transport exploded');
+                }
+                $this->sent[] = ['webhook' => $webhook, 'body' => $body, 'headers' => $headers];
+                return ['status' => 200, 'error' => ''];
+            }
+        );
+
+        Dispatcher::fire('entry.updated', $this->entryDuck('n', 'n', 'notes', 'N'));
+
+        $this->assertGreaterThanOrEqual(1, $calls, 'the boom one was attempted');
+        $this->assertCount(1, $this->sent, 'the healthy one still fired');
+        $this->assertSame($second['id'], $this->sent[0]['webhook']['id']);
+    }
+
+    public function testFiveXXRetriesUpToMaxRetriesThenRests(): void
+    {
+        Store::create('https://flaky.example/hook', 'entry.updated', ['max_retries' => 2]);
+
+        $attempts = 0;
+        Dispatcher::useTransportForTests(
+            function (array $webhook, string $body, array $headers) use (&$attempts): array {
+                $attempts++;
+                return ['status' => 500, 'error' => ''];
+            }
+        );
+
+        Dispatcher::fire('entry.updated', $this->entryDuck('n', 'n', 'notes', 'N'));
+        $this->assertSame(3, $attempts, 'one attempt plus two retries, never more');
+    }
+
+    public function testTheRequestBudgetSkipsTheRestWhenItRunsOut(): void
+    {
+        Store::useConfigForTests(['delivery_budget_ms' => 100]);
+        Store::create('https://slow.example/hook', 'entry.updated');
+        Store::create('https://never.example/hook', 'entry.updated');
+
+        Dispatcher::useTransportForTests(
+            function (array $webhook, string $body, array $headers): array {
+                if ($webhook['url'] === 'https://slow.example/hook') {
+                    usleep(150000); // 150 ms against a 100 ms budget
+                }
+                $this->sent[] = ['webhook' => $webhook, 'body' => $body, 'headers' => $headers];
+                return ['status' => 200, 'error' => ''];
+            }
+        );
+
+        Dispatcher::fire('entry.updated', $this->entryDuck('n', 'n', 'notes', 'N'));
+        $this->assertCount(1, $this->sent, 'the budget is a hard stop — the request stays alive');
+    }
+
+    public function testASuccessfulDeliveryStampsTheWebhook(): void
+    {
+        $created = Store::create('https://example.com/hook', 'entry.updated');
+        $this->assertSame(0, $created['webhook']['last_triggered_at']);
+
+        Dispatcher::useTransportForTests($this->okTransport());
+        Dispatcher::fire('entry.updated', $this->entryDuck('n', 'n', 'notes', 'N'));
+
+        $rows = Store::all();
+        $this->assertGreaterThan(0, $rows[0]['last_triggered_at']);
+    }
+
+    public function testFileEventsNeverCarryAnAbsolutePath(): void
+    {
+        Store::create('https://example.com/file-hook', 'file.afterUpload');
+
+        Dispatcher::useTransportForTests($this->okTransport());
+        Dispatcher::fire('file.afterUpload', [
+            'file' => new class {
+                public function path(): string { return '/var/www/private/secret.png'; }
+            },
+            'originalName' => 'secret.png',
+        ]);
+
+        $this->assertCount(1, $this->sent);
+        $payload = json_decode($this->sent[0]['body'], true);
+        $this->assertSame('secret.png', $payload['data']['file']['name']);
+        $this->assertStringNotContainsString('/var/www', $this->sent[0]['body']);
+    }
+
+    /** A duck-typed entry: the normalizer decides by capability, not class. */
+    private function entryDuck(string $id, string $slug, string $collection, string $title): object
+    {
+        return new class ($id, $slug, $collection, $title) {
+            public function __construct(
+                private string $id,
+                private string $slug,
+                private string $collection,
+                private string $title
+            ) {
+            }
+            public function id(): string { return $this->id; }
+            public function slug(): string { return $this->slug; }
+            public function collection(): object
+            {
+                $name = $this->collection;
+                return new class ($name) {
+                    public function __construct(private string $n) {}
+                    public function slug(): string { return $this->n; }
+                };
+            }
+            public function get(string $key): mixed { return $key === 'title' ? $this->title : null; }
+        };
+    }
+}

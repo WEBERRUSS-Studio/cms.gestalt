@@ -1,0 +1,6 @@
+{
+    "allow_private_hosts": false,
+    "delivery_timeout": 5,
+    "max_retries": 1,
+    "delivery_budget_ms": 4000
+}
