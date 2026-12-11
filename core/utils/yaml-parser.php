@@ -21,6 +21,9 @@ class YamlParser
      *
      * This is the main entry point for YAML parsing. It tokenizes the input
      * into lines and delegates recursive block parsing to parseBlock().
+     * Literal block scalars (|- / | / |+) are read as raw text — the value
+     * shape the frontmatter writer emits for multi-line field values
+     * (Decision 0050, FORMAT-02); folded scalars (>) are not supported.
      *
      * @param string $yaml Raw YAML content to parse.
      * @return array Parsed data as a PHP array.
@@ -28,7 +31,11 @@ class YamlParser
     public static function parse(string $yaml): array
     {
         $lines = [];
-        foreach (explode("\n", $yaml) as $rawLine) {
+        $rawLines = explode("\n", $yaml);
+        $count = count($rawLines);
+
+        for ($i = 0; $i < $count; $i++) {
+            $rawLine = $rawLines[$i];
             $trimmed = trim($rawLine);
             if ($trimmed === '' || str_starts_with($trimmed, '#')) continue;
 
@@ -45,6 +52,10 @@ class YamlParser
                 $rest = trim(substr($trimmed, $colonPos + 1));
                 if ($rest === '') {
                     $lines[] = ['type' => 'key', 'level' => $level, 'key' => $key];
+                } elseif (preg_match('/^\|([+-]?)$/', $rest, $blockMatch)) {
+                    [$value, $next] = self::readBlockScalar($rawLines, $i, $indent, $blockMatch[1]);
+                    $lines[] = ['type' => 'keyvalue', 'level' => $level, 'key' => $key, 'value' => $value];
+                    $i = $next - 1; // the loop's increment lands on the first line after the block
                 } else {
                     $lines[] = ['type' => 'keyvalue', 'level' => $level, 'key' => $key, 'value' => self::parseScalar($rest)];
                 }
@@ -53,6 +64,61 @@ class YamlParser
 
         $pos = [0];
         return self::parseBlock($lines, $pos, 0, 0);
+    }
+
+    /**
+     * Consume a literal block scalar and advance past it.
+     *
+     * Consumes the lines indented deeper than the key line; the block indent
+     * comes from the first content line and strips from every line. The
+     * content is raw text — it is never tokenized as keys or lists. Chomping
+     * decides the trailing newlines: '-' strips them, '' (clip) keeps exactly
+     * one for a non-empty block, '+' keeps every trailing blank.
+     *
+     * @param list<string> $rawLines Every line of the document.
+     * @param int $from Index of the key line carrying the indicator.
+     * @param int $keyIndent Indent of the key line.
+     * @param string $chomp '' clip, '-' strip, '+' keep.
+     * @return array{0:string,1:int} The block's value and the next line index.
+     */
+    protected static function readBlockScalar(array $rawLines, int $from, int $keyIndent, string $chomp): array
+    {
+        $blockLines = [];
+        $blockIndent = null;
+        $i = $from + 1;
+        $count = count($rawLines);
+
+        while ($i < $count) {
+            $line = $rawLines[$i];
+            if (trim($line) === '') {
+                $blockLines[] = '';
+                $i++;
+                continue;
+            }
+            $lineIndent = strlen($line) - strlen(ltrim($line, " \t"));
+            if ($lineIndent <= $keyIndent) {
+                break;
+            }
+            $blockIndent ??= $lineIndent;
+            $blockLines[] = substr($line, min($blockIndent, $lineIndent));
+            $i++;
+        }
+
+        $trailing = 0;
+        while ($blockLines !== [] && end($blockLines) === '') {
+            array_pop($blockLines);
+            $trailing++;
+        }
+        $content = implode("\n", $blockLines);
+
+        if ($chomp === '-') {
+            return [$content, $i];
+        }
+        if ($chomp === '+') {
+            return [$content . str_repeat("\n", $trailing), $i];
+        }
+
+        return [$content === '' ? '' : $content . "\n", $i];
     }
 
     /**

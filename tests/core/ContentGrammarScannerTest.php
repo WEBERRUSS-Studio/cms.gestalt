@@ -17,6 +17,13 @@ use gestalt\tests\TestCase;
  * its body re-scan, Content::loadDefaultLocaleFields, api/trash/show.php's
  * preview, FileUsage::titleOf) — every copy a place the format could drift.
  *
+ * FORMAT-02 gave the grammar a write half: core/utils/frontmatter-writer.php
+ * emits the fence shape. The writer legitimately carries the fence signature
+ * (it writes what the reader reads); it must never carry the `===` signature
+ * — the === writer is deleted with FORMAT-02, not kept in parallel (Zero-Debt).
+ * So the home rule is per-signature, not per-file: the reader owns both, the
+ * writer owns the fence, everything else owns neither.
+ *
  * The scanner is the tripwire: any other first-party PHP file whose source
  * carries a grammar signature fails the build. Two signatures, measured to be
  * exact against the pre-collapse tree (zero false positives, zero misses):
@@ -33,8 +40,11 @@ use gestalt\tests\TestCase;
  */
 final class ContentGrammarScannerTest extends TestCase
 {
-    /** The one file that owns the grammar — its signatures are the grammar. */
+    /** The file that owns the read grammar — both its signatures are the grammar. */
     private const READER = 'core/utils/content-reader.php';
+
+    /** The file that owns the write grammar (FORMAT-02) — the fence signature only. */
+    private const WRITER = 'core/utils/frontmatter-writer.php';
 
     /** Grammar signatures as source text; see the class docblock. */
     private const NEEDLES = ['===\\s', '---\\'];
@@ -44,14 +54,14 @@ final class ContentGrammarScannerTest extends TestCase
         $violations = [];
 
         foreach ($this->firstPartyFiles() as $path) {
-            if ($path === self::READER) {
-                continue;
-            }
             $source = (string) file_get_contents(BASE_PATH . '/' . $path);
             foreach (self::NEEDLES as $needle) {
+                if ($this->signatureIsHome($path, $needle)) {
+                    continue;
+                }
                 if (str_contains($source, $needle)) {
                     $violations[] = $path . ' carries "' . $needle . '" — the grammar lives in '
-                        . self::READER . ' (Decision 0050, FORMAT-01)';
+                        . self::READER . ' (read) and ' . self::WRITER . ' (write, Decision 0050)';
                 }
             }
         }
@@ -61,6 +71,21 @@ final class ContentGrammarScannerTest extends TestCase
             $violations,
             "a second copy of the content grammar:\n" . implode("\n", $violations)
         );
+    }
+
+    /**
+     * True when the signature is the file's own business, not a second copy:
+     * the reader reads both shapes so it owns both signatures, the writer
+     * emits the fence so it owns that one — and the === signature belongs to
+     * no file anymore (the === writer is deleted, FORMAT-02).
+     */
+    private function signatureIsHome(string $path, string $needle): bool
+    {
+        if ($path === self::READER) {
+            return true;
+        }
+
+        return $path === self::WRITER && $needle === '---\\';
     }
 
     public function testTheScanCoversTheSurfacesThatReadContent(): void
