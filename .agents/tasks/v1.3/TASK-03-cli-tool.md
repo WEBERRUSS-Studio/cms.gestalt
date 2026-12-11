@@ -394,12 +394,19 @@ class MakeCollectionCommand extends Command
 ## Verifikation (2026-12-11, paid — die Zeile schließt)
 
 **Urteil: DONE, mit der Schicht korrigiert.** Gebaut: `cli/gestalt` (Entry,
-Ausführbarkeits-Bit gepinnt — die BackupScriptTest-Lektion), `core/cli/`
-(Console, Commands-Registry, Command-Basis mit Flag-Parsing, sieben Command-
-Klassen), Autoloader-`coreSubdirs` um `cli` erweitert (Kebab-Fallback für
-mehrwortige Klassen). Der Bootstrap spiegelt die Konstanten von `index.php`
-und lädt nur Core — das Risiko »CLI benötigt Panel-Abhängigkeiten« ist
-damit gemessen nicht vorhanden: kein Session-/Csrf-/Request-Pfad.
+Ausführbarkeits-Bit gepinnt — die BackupScriptTest-Lektion), Mechanik in
+`core/cli/` (Console, Commands-Registry, Command-Basis mit Flag-Parsing),
+die sieben Domänen-Commands in `cli/commands/` hinter `cli/bootstrap.php`.
+
+Diese Teilung war kein Plan, sondern ein Befund: die Commands lagen zuerst
+in `core/cli/` und **`CoreBoundaryTest` schlug in CI** — Core darf eine
+Klassen- und Cache-Key-Form der content-Domäne nicht beim Namen nennen
+(Decision 0031 §2). Lokal war die Suite grün, weil derselbe Test nur
+**getrackte** Dateien scannt: vor dem Commit war `core/cli/` untracked und
+unsichtbar. (Merkwürdigkeit im Gate: die Grün-Lüge entsteht durch die
+Reihenfolge Commit→Test; die CI-Stufe hat gebissen, wie gedacht.) Umzug
+der Commands an die Transport-Position wie `api/`; Core bleibt Mechanik;
+Autoloader-Änderung zurückgenommen — core/ ist in diesem PR unberührt.
 
 - **Ein Pfad pro Domain:** `create:admin` (Strength, Hash, Lock wie
   `api/users/create.php`), `make:collection` (Blueprint-Format,

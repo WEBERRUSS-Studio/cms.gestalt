@@ -29,6 +29,9 @@ final class CreateAdminCommandTest extends TestCase
 
     protected function setUp(): void
     {
+        // The command classes live next to the entry point (cli/commands/) and
+        // load through the same bootstrap the binary uses.
+        require_once BASE_PATH . '/cli/bootstrap.php';
         $this->out = fopen('php://memory', 'r+');
         $this->err = fopen('php://memory', 'r+');
         // A clean install (CI worktree) has no site/config.php at all, so the
