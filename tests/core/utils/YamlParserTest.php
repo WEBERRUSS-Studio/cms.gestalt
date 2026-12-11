@@ -246,4 +246,93 @@ class YamlParserTest extends TestCase
         $this->assertSame('dat', $result['another']);
     }
 
+    // ========================
+    // parse() — inline flow mappings
+    // ========================
+
+    public function testParseFlowMappingValue(): void
+    {
+        // The shape the shipped page blueprints use for structure sub-fields.
+        $yaml = "fields:\n  nav_items:\n    label: { type: text, label: Titel }";
+        $result = YamlParser::parse($yaml);
+        $this->assertSame(
+            ['type' => 'text', 'label' => 'Titel'],
+            $result['fields']['nav_items']['label'],
+            'A flow mapping value must parse into its entries, not stay a raw string.',
+        );
+    }
+
+    public function testParseFlowMappingWithQuotedValueContainingSpecials(): void
+    {
+        // The real 02.about case: a quoted label holds a comma-free but
+        // quote-heavy string; quoting must survive inside the flow.
+        $yaml = "planned: { type: text, label: 'Status (leer oder \"geplant\")' }";
+        $result = YamlParser::parse($yaml);
+        $this->assertIsArray($result['planned']);
+        $this->assertSame('text', $result['planned']['type']);
+        $this->assertSame('Status (leer oder "geplant")', $result['planned']['label']);
+    }
+
+    public function testParseFlowMappingValueWithCommaInsideQuotes(): void
+    {
+        $yaml = "key: { type: text, label: 'a, b: c' }";
+        $result = YamlParser::parse($yaml);
+        $this->assertSame(['type' => 'text', 'label' => 'a, b: c'], $result['key']);
+    }
+
+    public function testParseNestedFlowMapping(): void
+    {
+        $yaml = "key: { outer: { inner: deep }, plain: true }";
+        $result = YamlParser::parse($yaml);
+        $this->assertSame(
+            ['outer' => ['inner' => 'deep'], 'plain' => true],
+            $result['key'],
+            'Nested flow mappings must recurse; scalars keep the block-dialect rules.',
+        );
+    }
+
+    public function testParseFlowMappingAsListItem(): void
+    {
+        $yaml = "items:\n  - { type: text }\n  - { type: number }";
+        $result = YamlParser::parse($yaml);
+        $this->assertSame([['type' => 'text'], ['type' => 'number']], $result['items']);
+    }
+
+    public function testParseEmptyFlowMapping(): void
+    {
+        $yaml = "key: {}";
+        $result = YamlParser::parse($yaml);
+        $this->assertSame([], $result['key'], 'An empty flow mapping is an empty array.');
+    }
+
+    public function testBraceLookalikesStayStrings(): void
+    {
+        // Graceful degradation: values that merely look like flow — or do not
+        // balance — keep the raw-string behaviour the parser always had.
+        $yaml = "url: http://x/{id}\nbroken: { type: text\ncode: '{ type: text }'";
+        $result = YamlParser::parse($yaml);
+        $this->assertSame('http://x/{id}', $result['url']);
+        $this->assertSame('{ type: text', $result['broken']);
+        $this->assertSame('{ type: text }', $result['code']);
+    }
+
+    public function testShippedLandingBlueprintStructureFieldsParse(): void
+    {
+        // The measured regression (QUALITY-52 sweep): the landing blueprint's
+        // structure sub-fields lost their type and label to the raw-string
+        // fallback, so the panel rendered placeholder-only text inputs.
+        $file = BASE_PATH . '/content/00.landing/_fields.yml';
+        $this->assertFileExists($file);
+        $result = YamlParser::parse((string) file_get_contents($file));
+        $nav = $result['fields']['nav_items'] ?? null;
+        $this->assertIsArray($nav, 'nav_items must parse.');
+        $this->assertSame('structure', $nav['type']);
+        $this->assertSame(
+            ['type' => 'text', 'label' => 'Label'],
+            $nav['fields']['label'],
+            'The flow-mapped sub-field must keep its declared type and label.',
+        );
+        $this->assertSame('URL', $nav['fields']['url']['label']);
+    }
+
 }
