@@ -331,6 +331,39 @@ class StrTest extends TestCase
         $this->assertStringNotContainsString('data:text/html', $result);
     }
 
+    public function testMarkdownEscapesBareScriptTag(): void
+    {
+        // v1.2 TASK-05's acceptance criteria, bare form: the payload is not
+        // smuggled through a Markdown construct, it is just raw HTML in the
+        // text. The escape-before-any-syntax order in Str::markdown()
+        // (Decision 0045, the one-sink rule) is what must neutralise this;
+        // the existing pins cover only the code-span and link-label forms.
+        $result = Str::markdown('<script>alert(1)</script>');
+        $this->assertStringNotContainsString('<script>', $result);
+        $this->assertStringContainsString('&lt;script&gt;', $result);
+    }
+
+    public function testMarkdownEscapesBareImgOnerrorTag(): void
+    {
+        // The tag must not survive as a tag — `onerror=` may remain in the
+        // text (escaped, inert: there is no element to attach it to), but
+        // `<img` opening it must not.
+        $result = Str::markdown('<img src=x onerror=alert(1)>');
+        $this->assertStringNotContainsString('<img', $result);
+        $this->assertStringContainsString('&lt;img', $result);
+    }
+
+    public function testMarkdownImageUrlCannotBreakOutOfItsAttribute(): void
+    {
+        // The attribute-injection shape: a quote inside the URL closes the
+        // src attribute and attaches a live handler. markdownUrlIsSafe() and
+        // the escape order defuse it — the emitted src must carry no raw
+        // closing quote before the attribute ends.
+        $result = Str::markdown('![x](https://x/a.png" onerror="alert(1))');
+        $this->assertStringNotContainsString('src="https://x/a.png" onerror=', $result);
+        $this->assertStringContainsString('&quot; onerror=&quot;', $result);
+    }
+
     // ========================
     // Str::markdown() — Edge Cases
     // ========================
