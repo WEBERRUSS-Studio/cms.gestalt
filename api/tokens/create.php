@@ -17,7 +17,6 @@ declare(strict_types=1);
 use gestalt\ApiTokenManager;
 use gestalt\Auth;
 use gestalt\Csrf;
-use gestalt\JsonResponse;
 use gestalt\RateLimiter;
 use gestalt\Request;
 
@@ -28,17 +27,14 @@ Auth::requirePermission('user.manage');
 
 $request = Request::create();
 if ($request->method() !== 'POST') {
-    JsonResponse::methodNotAllowed();
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 Csrf::require();
 
 // Rate limit: 10 creations per 60 seconds
 if (!RateLimiter::attempt('token-create', 10, 60)) {
-    http_response_code(429);
-    echo json_encode(['success' => false, 'message' => 'Too many requests.']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Too many requests.'], 429);
 }
 
 $name = $request->post('name', '');
@@ -55,9 +51,7 @@ if (!is_string($name)) {
 $name = trim($name);
 
 if ($name === '') {
-    http_response_code(400);
-    echo json_encode(['success' => false, 'message' => 'Token name is required (1-128 characters).']);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Token name is required (1-128 characters).'], 400);
 }
 
 // The permission list arrives as an array (JSON body) or as a JSON string
@@ -78,15 +72,12 @@ if ($expiresInDays === '' || $expiresInDays === null) {
 try {
     $result = ApiTokenManager::create($name, $permissions, $expiresInDays, (string) Auth::username());
 } catch (\InvalidArgumentException $e) {
-    http_response_code(400);
-    echo json_encode(['success' => false, 'message' => $e->getMessage()]);
-    exit;
+    jsonApiResponse(['success' => false, 'message' => $e->getMessage()], 400);
 }
 
-http_response_code(201);
-echo json_encode([
+jsonApiResponse([
     'success' => true,
     'message' => 'API token created. Store the plaintext token now — it will not be shown again.',
     'token' => $result['token']->toArray(),
     'plaintext' => $result['plaintext'],
-]);
+], 201);

@@ -84,10 +84,6 @@ api/pages/update.php 7 1 6 0
 api/revisions/index.php 10 0 7 0
 api/revisions/restore.php 17 0 15 0
 api/revisions/show.php 13 0 11 0
-api/tokens/create.php 4 1 4 0
-api/tokens/index.php 1 1 0 0
-api/tokens/revoke.php 5 1 4 0
-api/tokens/rotate.php 6 1 5 0
 api/trash/delete.php 7 1 6 0
 api/trash/index.php 2 1 1 0
 api/trash/restore.php 7 1 6 0

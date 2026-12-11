@@ -14,7 +14,6 @@ declare(strict_types=1);
 
 use gestalt\ApiTokenManager;
 use gestalt\Auth;
-use gestalt\JsonResponse;
 use gestalt\Request;
 
 require_once __DIR__ . '/../bootstrap.php';
@@ -24,13 +23,12 @@ Auth::requirePermission('user.manage');
 
 $request = Request::create();
 if ($request->method() !== 'GET') {
-    JsonResponse::methodNotAllowed();
-    exit;
+    jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
 
 $username = (string) Auth::username();
 
-echo json_encode([
+jsonApiResponse([
     'success' => true,
     'tokens' => ApiTokenManager::getUserTokens($username),
 ]);
