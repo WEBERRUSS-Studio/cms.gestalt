@@ -121,6 +121,17 @@ PROTECTED_PATHS=(
     "/github/"
     "/github/panel/"
     "/github/.git"
+    # The protected media tree (Decision 0057, spec docs/protected-media.md § 1):
+    # originals and derivatives of protected media are refused by both shipped
+    # configs — the extension's endpoint is the only door. The live drill plants
+    # a file at these paths and re-probes: a refusal of a PLANTED file is the
+    # proof the deny rule fires on what exists (the vendor/lesson of 2026-11-28
+    # — a nonexistent path answers 404 either way, which is why the file shape
+    # is in the list and not only the directory).
+    "/uploads/protected/"
+    "/uploads/protected/probe/"
+    "/uploads/protected/probe/probe.png"
+    "/uploads/protected/probe/.variants/probe.png"
 )
 
 # 403 and 404 are the two honest answers. Apache answers 403 (mod_rewrite [F]),

@@ -149,6 +149,18 @@ RewriteRule ^cli/ - [F,L]
 # reaches worktree depths. Pinned by tests/core/HtaccessSyntaxTest.php.
 RewriteRule ^extensions/[^/]+/runtime/ - [F,L]
 
+# The protected media tree — originals and derivatives of media that left the
+# public uploads/ scope (Decision 0057, spec docs/protected-media.md § 1). The
+# extension's endpoint is the only door: a direct URL to an original or a
+# derivative must be refused here, so the shipped configs carry the refusal and
+# the endpoint carries the signature. Unanchored (^|/) per the worktree-depth
+# lesson above — the rule must reach nested checkouts, as the dot rule does.
+# The extension writes its own in-tree guard when it creates the root (the C23
+# lesson — MEDIA-04 carries it); this shipped rule is the config-layer defense
+# in depth. Pinned by tests/core/HtaccessSyntaxTest.php together with the
+# derived-media exceptions above — neither can drift without the other.
+RewriteRule (^|/)uploads/protected/ - [F,L]
+
 # The published mirror, for the same reason as the three above — and it is the
 # case that shows what "anchored at the root" costs. bin/publish-github.sh
 # attaches the published branch as a generated worktree at ./github so the
