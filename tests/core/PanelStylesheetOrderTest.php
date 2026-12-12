@@ -29,6 +29,10 @@ final class PanelStylesheetOrderTest extends TestCase
         'layout.css',
         'lists-editors-dialogs.css',
         'extensions-responsive.css',
+        'blueprint-form.css',
+        'blueprint-form-feedback.css',
+        'blueprint-editor.css',
+        'blueprint-editor-picker.css',
         'admin.css',
     ];
 

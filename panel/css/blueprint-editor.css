@@ -1,0 +1,359 @@
+/* ===================================
+   Blueprint Editor
+   =================================== */
+
+.blueprint-editor {
+	display: flex;
+	gap: var(--space-20px);
+	min-height: 500px;
+}
+
+.blueprint-editor-sidebar {
+	width: 280px;
+	flex-shrink: 0;
+	background: var(--color-white);
+	border: 1px solid var(--color-border);
+	border-radius: var(--space-8px);
+	padding: var(--space-16px);
+	display: flex;
+	flex-direction: column;
+}
+
+.blueprint-editor-sidebar h4 {
+	font-size: var(--font-size-base);
+	text-transform: uppercase;
+	color: var(--color-text-light);
+	margin-bottom: var(--space-12px);
+	padding-bottom: var(--space-8px);
+	border-bottom: 1px solid var(--color-border);
+}
+
+.blueprint-field-list {
+	flex: 1;
+	overflow-y: auto;
+	margin-bottom: var(--space-16px);
+}
+
+/* @design part.panel-blueprint-field-card */
+.blueprint-field-card {
+	display: flex;
+	align-items: center;
+	gap: var(--space-8px);
+	padding: var(--space-8px) var(--space-12px);
+	border: 1px solid var(--color-border);
+	border-radius: var(--space-4px);
+	margin-bottom: var(--space-4px);
+	cursor: grab;
+	transition:
+		background 0.15s,
+		border-color 0.15s;
+	user-select: none;
+}
+
+.blueprint-field-card:hover {
+	background: var(--color-bg);
+}
+
+.blueprint-field-card.active {
+	border-color: var(--color-primary);
+	background: var(--color-bg);
+}
+
+.blueprint-field-card.dragging {
+	opacity: 0.5;
+	border-style: dashed;
+}
+
+.blueprint-field-card .drag-handle {
+	color: var(--color-muted);
+	cursor: grab;
+	flex-shrink: 0;
+	width: var(--space-16px);
+	height: var(--space-16px);
+}
+
+/* The card label may wrap to two real lines — a truncated “Bild …” told
+   nothing about the field, and on narrow screens truncation was the norm. */
+.blueprint-field-card .field-label-wrap {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2px);
+}
+
+.blueprint-field-card .field-label-text {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+	font-size: var(--font-size-base);
+	font-weight: var(--font-weight);
+}
+
+.blueprint-field-card .field-name-text {
+	font-size: var(--font-size-xs);
+	color: var(--color-text-light);
+	overflow-wrap: anywhere;
+}
+
+.blueprint-field-card .field-required {
+	color: var(--color-danger);
+	font-weight: var(--font-weight-bold, 700);
+}
+
+.blueprint-field-card .field-type-badge {
+	flex-shrink: 0;
+}
+
+.blueprint-field-card .remove-field-btn {
+	background: none;
+	border: none;
+	color: var(--color-muted);
+	cursor: pointer;
+	padding: var(--space-4px);
+	border-radius: var(--space-4px);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	opacity: 0;
+	transition:
+		opacity 0.15s,
+		color 0.15s;
+}
+
+.blueprint-field-card:hover .remove-field-btn {
+	opacity: 1;
+}
+
+.blueprint-field-card .remove-field-btn:hover {
+	color: var(--color-text);
+}
+
+.blueprint-field-card .remove-field-btn svg {
+	width: 14px;
+	height: 14px;
+}
+
+.blueprint-field-card .field-reorder-controls {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	flex-shrink: 0;
+	opacity: 0;
+	transition: opacity 0.15s;
+}
+
+.blueprint-field-card:hover .field-reorder-controls,
+.blueprint-field-card:focus-within .field-reorder-controls {
+	opacity: 1;
+}
+
+.blueprint-field-card .field-reorder-controls button {
+	background: none;
+	border: none;
+	color: var(--color-muted);
+	cursor: pointer;
+	padding: 0 var(--space-4px);
+	border-radius: var(--space-4px);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	line-height: 0;
+}
+
+.blueprint-field-card .field-reorder-controls button:hover:not(:disabled) {
+	color: var(--color-text);
+}
+
+.blueprint-field-card .field-reorder-controls button:disabled {
+	opacity: 0.3;
+	cursor: default;
+}
+
+.blueprint-field-card .field-reorder-controls svg {
+	width: 14px;
+	height: 14px;
+}
+
+.add-field-btn {
+	width: 100%;
+	padding: var(--space-8px);
+	background: var(--color-bg);
+	border: 1px dashed var(--color-border);
+	border-radius: var(--space-4px);
+	color: var(--color-text-light);
+	cursor: pointer;
+	font-size: var(--font-size-base);
+	transition:
+		border-color 0.15s,
+		color 0.15s;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-4px);
+}
+
+.add-field-btn:hover {
+	border-color: var(--color-primary);
+	color: var(--color-text);
+}
+
+.blueprint-editor-main {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-24px);
+}
+
+/* Field config panel */
+.field-config-panel {
+	background: var(--color-white);
+	border: 1px solid var(--color-border);
+	border-radius: var(--space-8px);
+	padding: var(--space-24px);
+}
+
+.field-config-panel h3 {
+	font-size: var(--font-size-heading-s);
+	margin-bottom: var(--space-20px);
+	padding-bottom: var(--space-12px);
+	border-bottom: 1px solid var(--color-border);
+}
+
+.config-section {
+	margin-bottom: var(--space-24px);
+}
+
+.config-section h4 {
+	font-size: var(--font-size-base);
+	text-transform: uppercase;
+	color: var(--color-text-light);
+	margin-bottom: var(--space-12px);
+}
+
+.config-row {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: var(--space-16px);
+}
+
+.config-row.three-col {
+	grid-template-columns: 1fr 1fr 1fr;
+}
+
+.config-field {
+	margin-bottom: var(--space-12px);
+}
+
+.config-field label {
+	display: block;
+	font-size: var(--font-size-base);
+	font-weight: var(--font-weight);
+	margin-bottom: var(--space-4px);
+}
+
+.config-field input,
+.config-field select,
+.config-field textarea {
+	width: 100%;
+	padding: var(--space-8px) var(--space-12px);
+	border: 1px solid var(--color-border);
+	border-radius: var(--space-4px);
+	font-size: var(--font-size-base);
+	font-family: var(--font-family);
+	background: var(--color-white);
+}
+
+.config-field input:focus,
+.config-field select:focus,
+.config-field textarea:focus {
+	border-color: var(--color-primary);
+}
+.config-field input:focus-visible,
+.config-field select:focus-visible,
+.config-field textarea:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: var(--focus-ring-offset);
+}
+
+.config-field textarea {
+	resize: vertical;
+	min-height: 60px;
+}
+
+.config-checkbox {
+	display: flex;
+	align-items: center;
+	gap: var(--space-8px);
+	margin-bottom: var(--space-12px);
+}
+
+.config-checkbox input[type="checkbox"] {
+	width: auto;
+}
+
+.config-checkbox label {
+	font-size: var(--font-size-base);
+	margin-bottom: 0;
+}
+
+/* Options editor for select/multiselect */
+.options-editor {
+	border: 1px solid var(--color-border);
+	border-radius: var(--space-4px);
+	overflow: hidden;
+}
+
+.option-row {
+	display: flex;
+	gap: var(--space-8px);
+	align-items: center;
+	padding: var(--space-4px) var(--space-8px);
+	border-bottom: 1px solid var(--color-border);
+}
+
+.option-row:last-child {
+	border-bottom: none;
+}
+
+.option-row input {
+	flex: 1;
+	padding: var(--space-8px) var(--space-12px);
+	border: 1px solid var(--color-border);
+	border-radius: var(--space-4px);
+	font-size: var(--font-size-base);
+	font-family: var(--font-family);
+}
+
+.option-row .remove-option-btn {
+	background: none;
+	border: none;
+	color: var(--color-muted);
+	cursor: pointer;
+	padding: var(--space-4px);
+	display: flex;
+	align-items: center;
+}
+
+.option-row .remove-option-btn:hover {
+	color: var(--color-text);
+}
+
+.add-option-btn {
+	display: block;
+	width: 100%;
+	padding: var(--space-4px);
+	background: var(--color-bg);
+	border: none;
+	border-top: 1px solid var(--color-border);
+	color: var(--color-text-light);
+	cursor: pointer;
+	font-size: var(--font-size-base);
+}
+
+.add-option-btn:hover {
+	color: var(--color-text);
+}
+

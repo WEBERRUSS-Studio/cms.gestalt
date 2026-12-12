@@ -17,9 +17,9 @@
 
 const fs = require('fs');
 const path = require('path');
+const { readPanelCss } = require('./panelCssSupport');
 
 const APP_JS = path.join(__dirname, '..', 'panel', 'js', 'app.js');
-const ADMIN_CSS = path.join(__dirname, '..', 'panel', 'css', 'admin.css');
 const source = fs.readFileSync(APP_JS, 'utf8');
 
 /**
@@ -365,7 +365,7 @@ describe('add and remove keep the transport consistent', () => {
 
 describe('the affordance matches the behaviour', () => {
   test('the header no longer promises a drag', () => {
-    const raw = fs.readFileSync(ADMIN_CSS, 'utf8');
+    const raw = readPanelCss();
     const css = raw.replace(/\/\*[\s\S]*?\*\//g, ''); // comments are prose, not declarations
     const rule = css.match(/\.structure-block-header\s*\{[^}]*\}/);
     expect(rule).not.toBeNull();
@@ -373,7 +373,7 @@ describe('the affordance matches the behaviour', () => {
   });
 
   test('the move buttons are styled, including the disabled end', () => {
-    const css = fs.readFileSync(ADMIN_CSS, 'utf8');
+    const css = readPanelCss();
     expect(css).toMatch(/\.structure-move-btn[^{]*\{/);
     expect(css).toMatch(/\.structure-move-btn:disabled\s*\{[^}]*opacity/);
   });

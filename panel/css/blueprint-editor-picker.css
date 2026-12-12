@@ -1,0 +1,341 @@
+/* Field type selector modal */
+.field-type-grid {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: var(--space-8px);
+	margin-bottom: var(--space-16px);
+}
+
+.field-type-option {
+	padding: var(--space-12px);
+	border: 1px solid var(--color-border);
+	border-radius: var(--space-4px);
+	background: var(--color-white);
+	cursor: pointer;
+	text-align: center;
+	transition:
+		border-color 0.15s,
+		background 0.15s;
+}
+
+.field-type-option:hover {
+	border-color: var(--color-primary);
+	background: var(--color-bg);
+}
+
+.field-type-option .type-name {
+	font-size: var(--font-size-base);
+	font-weight: var(--font-weight);
+	margin-bottom: var(--space-2px);
+}
+
+.field-type-option .type-desc {
+	font-size: var(--font-size-base);
+	color: var(--color-text-light);
+}
+
+/* Icon-led cards: sixteen near-synonym names scan worse than shapes. */
+.field-type-option {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--space-4px);
+}
+
+.field-type-option .type-icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: var(--space-32px);
+	height: var(--space-32px);
+	border-radius: var(--space-4px);
+	background: var(--color-bg);
+	color: var(--color-primary);
+}
+
+.field-type-option:hover .type-icon {
+	background: var(--color-primary);
+	color: var(--color-white);
+}
+
+/* media library: usage badges + orphan filter + "used by" modal */
+.usage-toolbar {
+	display: flex;
+	justify-content: flex-end;
+	margin-bottom: var(--space-12px);
+}
+
+/* Feedback row when search/orphan filters hide every file */
+.files-filter-empty {
+	padding: var(--space-24px) 0;
+	text-align: center;
+	font-size: var(--font-size-base);
+	color: var(--color-text-light);
+}
+
+.usage-filter {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-4px);
+	font-size: var(--font-size-xs);
+	color: var(--color-text-light);
+	cursor: pointer;
+}
+
+.usage-badge {
+	font-size: var(--font-size-xs);
+	padding: 0 var(--space-8px);
+	border-radius: 999px;
+	line-height: 18px;
+}
+
+.usage-badge.is-used {
+	background: var(--color-success-bg);
+	color: var(--color-success);
+}
+
+.usage-badge.is-orphan {
+	background: var(--color-danger);
+	color: #fff;
+}
+
+.usage-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.usage-list li {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--space-12px);
+	padding: var(--space-8px) 0;
+	border-bottom: 1px solid var(--color-border);
+}
+
+.usage-row-path {
+	color: var(--color-text-light);
+	font-size: var(--font-size-xs);
+	word-break: break-all;
+}
+
+.usage-none {
+	color: var(--color-text-light);
+	/* keep: beats .usage-list li (0,1,1) border-bottom — li.usage-none renders inside it */
+	border-bottom: none !important;
+}
+
+/* blueprint preset cards: show what gets loaded, mark what already exists */
+.preset-card {
+	cursor: pointer;
+}
+
+.preset-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-4px);
+	margin: var(--space-8px) 0;
+}
+
+.preset-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-4px);
+	padding: 0 var(--space-8px);
+	border-radius: 999px;
+	background: var(--color-bg-light);
+	font-size: var(--font-size-xs);
+	line-height: 20px;
+	color: var(--color-text);
+}
+
+.preset-chip svg {
+	flex-shrink: 0;
+}
+
+.preset-chip.is-dup {
+	text-decoration: line-through;
+	opacity: 0.55;
+}
+
+/* The picker's filter and grid live in a .modal-body, which already carries
+   the panel's modal padding; this rule only spaces the two apart. */
+.block-picker-filter {
+	margin-bottom: var(--space-16px);
+}
+
+.field-type-search {
+	display: block;
+	width: 100%;
+	padding: var(--space-8px) var(--space-12px);
+	margin-bottom: var(--space-16px);
+	border: 1px solid var(--color-border);
+	border-radius: var(--space-4px);
+	font: inherit;
+	/* UA default is a white box — glaring in dark mode */
+	background: var(--color-bg);
+	color: var(--color-text);
+}
+
+.field-type-search::placeholder {
+	color: var(--color-text-muted);
+	opacity: 1;
+}
+
+.field-type-search:focus {
+	outline: var(--focus-ring);
+	outline-offset: var(--focus-ring-offset);
+}
+
+.field-type-no-match {
+	padding: var(--space-16px);
+	text-align: center;
+	color: var(--color-text-light);
+	font-size: var(--font-size-base);
+}
+
+/* The picker is taller than a phone; the body scrolls, the page does not. */
+#field-type-modal .modal {
+	max-width: min(640px, 92vw);
+}
+
+#field-type-modal .modal-body {
+	max-height: min(65vh, 560px);
+	overflow-y: auto;
+}
+
+/* Route failed — say so, with a way back. */
+.blueprint-load-error {
+	text-align: center;
+	padding: var(--space-48px) var(--space-16px);
+	color: var(--color-text-light);
+}
+
+.blueprint-load-error .btn {
+	margin-top: var(--space-16px);
+}
+
+/* Blueprint editor empty state */
+.blueprint-empty-state {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	padding: var(--space-48px);
+	color: var(--color-text-light);
+	text-align: center;
+}
+
+.blueprint-empty-state svg {
+	width: var(--space-48px);
+	height: var(--space-48px);
+	margin-bottom: var(--space-16px);
+	opacity: 0.4;
+}
+
+/* Blueprint save bar */
+.blueprint-save-bar {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	padding: var(--space-16px) var(--space-24px);
+	background: var(--color-white);
+	border: 1px solid var(--color-border);
+	border-radius: var(--space-8px);
+}
+
+.blueprint-save-bar .field-count {
+	font-size: var(--font-size-base);
+	color: var(--color-text-light);
+}
+
+/* Blueprint preview panel */
+.blueprint-preview-panel {
+	background: var(--color-bg);
+	border: 1px solid var(--color-border);
+	border-radius: var(--space-8px);
+	padding: var(--space-24px);
+}
+
+.blueprint-preview-panel h4 {
+	font-size: var(--font-size-base);
+	text-transform: uppercase;
+	color: var(--color-text-light);
+	margin-bottom: var(--space-16px);
+}
+
+/* Field type category groups */
+.field-type-category {
+	margin-bottom: var(--space-12px);
+}
+
+.field-type-category-label {
+	font-size: var(--font-size-base);
+	text-transform: uppercase;
+	color: var(--color-muted);
+	margin-bottom: var(--space-4px);
+	padding-left: var(--space-4px);
+}
+
+/* Responsive blueprint editor */
+@media (max-width: 900px) {
+	.blueprint-editor {
+		flex-direction: column;
+	}
+
+	.blueprint-editor-sidebar {
+		width: 100%;
+		flex-direction: row;
+		flex-wrap: wrap;
+		gap: var(--space-8px);
+		padding: var(--space-12px);
+	}
+
+	.blueprint-editor-sidebar h4 {
+		width: 100%;
+		border-bottom: none;
+		padding-bottom: 0;
+		margin-bottom: var(--space-4px);
+	}
+
+	.blueprint-field-list {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-4px);
+		overflow-y: visible;
+		margin-bottom: 0;
+		flex: 1;
+	}
+
+	.blueprint-field-card {
+		margin-bottom: 0;
+		flex-shrink: 0;
+	}
+
+	.add-field-btn {
+		width: auto;
+		flex-shrink: 0;
+	}
+
+	.config-row {
+		grid-template-columns: 1fr;
+	}
+
+	.config-row.three-col {
+		grid-template-columns: 1fr 1fr;
+	}
+
+	.field-type-grid {
+		grid-template-columns: repeat(2, 1fr);
+	}
+
+	/* Chips keep the name readable now that it may use both lines. */
+	.blueprint-field-card {
+		flex-wrap: wrap;
+	}
+
+	#field-type-modal .modal-body {
+		max-height: 60vh;
+	}
+}
+

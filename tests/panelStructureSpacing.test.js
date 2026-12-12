@@ -16,13 +16,9 @@
  * margin-top, which would override the margin shorthand set above it.
  */
 
-const fs = require('fs');
-const path = require('path');
 
-const css = fs.readFileSync(
-  path.join(__dirname, '..', 'panel', 'css', 'admin.css'),
-  'utf8'
-);
+const { readPanelCss } = require('./panelCssSupport');
+const css = readPanelCss();
 
 /** Top-level rules, comments blanked so prose never lands in a selector. */
 function parseRules(source) {
