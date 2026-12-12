@@ -317,3 +317,9 @@ _collectFromDom 1 cross-file
 blocksToMarkdown 1 cross-file
 generateSlug 1 cross-file
 closeModal 1 cross-file
+# 2026-12-12 — GODFILE-22 stage 4 (issue #187): the delegation behavior moved
+# to components/eventDelegation.js. One new one, pre-declared here (107 ->
+# 108): actionRegistry — the module reads it bare through the publication at
+# dispatch time (the blueprintState precedent). The registerAction row is
+# name-keyed and survives (the assignment moved with the seam, one site).
+actionRegistry 1 cross-file
