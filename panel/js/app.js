@@ -2337,6 +2337,13 @@ ${renderPageDeleteTranslationButton(page)}
 		// Removing only #create-page-modal left the other modals — including the
 		// blueprint field-type picker — on screen after their close button and
 		// after addField() called closeModal(), blocking the editor underneath.
+		// The shortcuts modal owns a trap listener and a focus handback (QUALITY-52
+		// wave C): its cleanup runs first, so the generic removal cannot drop the
+		// node without releasing the trap. The lightbox overlay is removed here
+		// like any other injected modal — route it through closeLightbox, the
+		// viewer's own removal path, so the trap is released with it.
+		if (shortcutsCleanup) shortcutsCleanup();
+		if (document.getElementById("image-lightbox")) closeLightbox();
 		document
 			.querySelectorAll(".modal-overlay:not(#confirm-dialog):not(#prompt-dialog)")
 			.forEach((modal) => modal.remove());
@@ -8248,6 +8255,10 @@ ${renderPageDeleteTranslationButton(page)}
 		if (refocusClass) lightbox.querySelector("." + refocusClass)?.focus();
 	}
 
+	// The lightbox's active trap release, so closeLightbox releases it and a
+	// second open never stacks a second listener (QUALITY-52 wave C).
+	let lightboxTrapRelease = null;
+
 	const openImageLightbox = (index, triggerEl) => {
 		if (!lightboxImages[index]) return;
 		lightboxTrigger = triggerEl || null;
@@ -8263,6 +8274,18 @@ ${renderPageDeleteTranslationButton(page)}
 		// keyboard user lands inside the dialog instead of still standing on
 		// the thumbnail (QUALITY-52 wave B).
 		document.querySelector("#image-lightbox .lightbox-close")?.focus();
+		// Tab cycles inside the viewer (QUALITY-52 wave C — measured: past the
+		// copy-URL button Tab walked out to the page behind the overlay). The
+		// trap's Escape routes through closeLightbox; its capture-phase listener
+		// runs before the global Escape handler, so the close path stays single.
+		// A release left over from an overlay wiped by another path (a route
+		// re-render) is replaced here — one live trap, ever.
+		if (lightboxTrapRelease) {
+			lightboxTrapRelease();
+			lightboxTrapRelease = null;
+		}
+		const overlay = document.getElementById("image-lightbox");
+		if (overlay) lightboxTrapRelease = trapDialogFocus(overlay, closeLightbox);
 	};
 	registerAction("openImageLightbox", openImageLightbox);
 
@@ -8275,6 +8298,10 @@ ${renderPageDeleteTranslationButton(page)}
 	registerAction("navigateLightbox", navigateLightbox);
 
 	const closeLightbox = () => {
+		if (lightboxTrapRelease) {
+			lightboxTrapRelease();
+			lightboxTrapRelease = null;
+		}
 		document.getElementById("image-lightbox")?.remove();
 		lightboxIndex = -1;
 		// Focus returns to the control that opened the viewer, when that
@@ -8712,7 +8739,12 @@ ${renderPageDeleteTranslationButton(page)}
 		window.history.back();
 	}
 
-	window.openShortcutsModal = () => {
+	// The shortcuts modal's active cleanup, so closeModal()'s generic removal
+	// cannot drop the node without releasing the trap and handing focus back
+	// (a detached dialog's trap would keep reclaiming Tab for gone nodes).
+	let shortcutsCleanup = null;
+
+	function buildShortcutsModalHtml() {
 		const gridHtml = KEYBOARD_SHORTCUTS.map(
 			(s) => `
             <div class="shortcut-item">
@@ -8721,10 +8753,7 @@ ${renderPageDeleteTranslationButton(page)}
             </div>
         `,
 		).join("");
-
-		contentArea.insertAdjacentHTML(
-			"beforeend",
-			`
+		return `
             <div class="modal-overlay" id="shortcuts-modal">
                 <div class="modal" style="max-width:500px;">
                     <div class="modal-header">
@@ -8735,8 +8764,29 @@ ${renderPageDeleteTranslationButton(page)}
                         <div class="shortcuts-grid">${gridHtml}</div>
                     </div>
                 </div>
-            </div>`,
-		);
+            </div>`;
+	}
+
+	window.openShortcutsModal = () => {
+		if (document.getElementById("shortcuts-modal")) return;
+		const triggerEl = document.activeElement;
+		contentArea.insertAdjacentHTML("beforeend", buildShortcutsModalHtml());
+		const modal = document.getElementById("shortcuts-modal");
+		if (!modal) return;
+		// Focus management (QUALITY-52 wave C — measured: focus stayed outside
+		// the modal, Tab walked out of it, and closing dropped focus to the
+		// document). The close button is the first stop, the shared trap cycles
+		// Tab inside, and Escape closes through cleanup — node removed, trap
+		// released, focus handed back to the opener when it is still on screen.
+		modal.querySelector(".modal-close")?.focus();
+		const cleanup = () => {
+			shortcutsCleanup = null;
+			modal.remove();
+			releaseTrap();
+			if (triggerEl && document.contains(triggerEl)) triggerEl.focus();
+		};
+		const releaseTrap = trapDialogFocus(modal, cleanup);
+		shortcutsCleanup = cleanup;
 	};
 
 	document.addEventListener("keydown", (e) => {
