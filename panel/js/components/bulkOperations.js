@@ -1,0 +1,325 @@
+/**
+ * GODFILE-22 stage 3 — Bulk operations (issue #164).
+ *
+ * The FileArea mass's bulk regions moved verbatim out of app.js: Bulk File
+ * Operations + Bulk Entry Operations (298 lines @ 5 223). The 5 registry
+ * registrations ride with the region — components load after app.js, so
+ * registerAction resolves at module load time (the collectionActions.js
+ * load contract).
+ *
+ * Publications: the five the region already made (toggleFileSelection,
+ * toggleSelectAllFiles, clearBulkSelection, toggleEntrySelection,
+ * toggleSelectAllEntries — the assignment IS the declaration) move with it,
+ * their name-keyed rows surviving; clearBulkSelection is read bare at call
+ * time by keyboardShortcuts.js. One new one: updateBulkActionBar (the
+ * collections route ctx holds it as a bare entry, resolved at
+ * ctx-construction time — the stage-2 fileDisplaySrc precedent).
+ *
+ * Free variables, all window globals resolved at call time: escapeHtml,
+ * store, router, showToast, showLoading, hideLoading, showConfirm,
+ * registerAction, window.invalidateFileUsage (the File usage section stays
+ * in app.js). filesRoutePath resolves bare through the file-area core
+ * module's publication.
+ */
+(() => {
+	// ── Bulk File Operations ───────────────────────────────────
+
+	window.toggleFileSelection = (filename, checked) => {
+		const selected = store.get("selectedFiles");
+
+		if (checked) {
+			if (!selected.includes(filename)) {
+				store.set("selectedFiles", [...selected, filename], { silent: true });
+			}
+		} else {
+			store.set(
+				"selectedFiles",
+				selected.filter((f) => f !== filename),
+				{ silent: true },
+			);
+		}
+
+		updateBulkActionBar();
+	};
+
+	window.toggleSelectAllFiles = (checked) => {
+		const checkboxes = document.querySelectorAll(".file-checkbox");
+		let selected = store.get("selectedFiles");
+		checkboxes.forEach((cb) => {
+			// Hidden cards (search/orphan filter) must never join the selection —
+			// bulk-deleting something the user cannot see is a trap.
+			const item = cb.closest(".file-item");
+			if (item && item.style.display === "none") {
+				cb.checked = false;
+				return;
+			}
+			cb.checked = checked;
+			const filename = cb.dataset.filename;
+			if (checked && !selected.includes(filename)) {
+				selected = [...selected, filename];
+			}
+		});
+		store.set("selectedFiles", checked ? selected : [], { silent: true });
+		updateBulkActionBar();
+	};
+
+	function updateBulkActionBar() {
+		// Handle file bulk actions
+		const fileBar = document.querySelector(".bulk-action-bar");
+		if (fileBar) {
+			const selectedFiles = store.get("selectedFiles");
+			if (selectedFiles.length === 0) {
+				fileBar.innerHTML = "";
+				return;
+			}
+			let fileActionsHtml = `<span class="bulk-count">${escapeHtml(i18n.t("bulk.selected", { count: selectedFiles.length }))}</span>`;
+			fileActionsHtml += `<button data-action="bulkCopyUrls">${escapeHtml(i18n.t("bulk.copy_urls"))}</button>`;
+			if (store.can("file.delete")) {
+				fileActionsHtml += `<button class="bulk-danger" data-action="bulkDeleteFiles">${escapeHtml(i18n.t("bulk.delete_selected"))}</button>`;
+			}
+			fileBar.innerHTML = fileActionsHtml;
+		}
+
+		// Handle entry bulk actions
+		const entryBar = document.querySelector(".bulk-entry-actions");
+		if (entryBar) {
+			const selectedEntries = store.get("selectedEntries");
+			if (selectedEntries.length === 0) {
+				entryBar.className = "bulk-entry-actions";
+				entryBar.innerHTML = "";
+				return;
+			}
+			entryBar.className = "bulk-entry-actions active";
+			let entryActionsHtml = `<span class="bulk-count">${selectedEntries.length} selected</span>`;
+			if (store.can("entry.edit")) {
+				entryActionsHtml += `<button data-action="bulkPublishEntries">Publish Selected</button>
+            <button data-action="bulkUnpublishEntries">Unpublish Selected</button>`;
+			}
+			if (store.can("entry.delete")) {
+				entryActionsHtml += `<button class="bulk-danger" data-action="bulkDeleteEntries">Delete Selected</button>`;
+			}
+			entryBar.innerHTML = entryActionsHtml;
+		}
+	}
+
+	const bulkCopyUrls = () => {
+		const selected = store.get("selectedFiles");
+		// Project root as seen by the browser (window.BASE_URL is derived from
+		// location.pathname in the panel bootstrap — proxy-proof, decision 0005).
+		const baseUrl = window.location.origin + (window.BASE_URL || "");
+		const urls = selected.map((f) => baseUrl + "/uploads/" + f).join("\n");
+
+		navigator.clipboard
+			.writeText(urls)
+			.then(() => {
+				showToast(`${selected.length} url(s) copied to clipboard.`, "success");
+			})
+			.catch(() => {
+				showToast(i18n.t("toast.failed_copy_urls"), "error");
+			});
+	};
+	registerAction("bulkCopyUrls", bulkCopyUrls);
+
+	const bulkDeleteFiles = async () => {
+		const selected = store.get("selectedFiles");
+		if (selected.length === 0) return;
+
+		const subdir = store.get("currentSubdir");
+		if (!(await showConfirm(i18n.t("confirm.delete_files", { count: selected.length }))))
+			return;
+
+		showLoading();
+		let successCount = 0;
+		let failCount = 0;
+
+		for (const filename of selected) {
+			try {
+				const result = await store.deleteFile(filename);
+				if (result?.success) {
+					successCount++;
+				} else {
+					failCount++;
+				}
+			} catch {
+				failCount++;
+			}
+		}
+
+		hideLoading();
+		window.invalidateFileUsage();
+		showToast(
+			i18n.t("toast.files_deleted", { count: successCount }) +
+				(failCount > 0
+					? ` ${i18n.t("files.bulk_failed", { count: failCount })}`
+					: ""),
+			successCount > 0 ? "success" : "error",
+		);
+		router.navigate(filesRoutePath(subdir));
+	};
+	registerAction("bulkDeleteFiles", bulkDeleteFiles);
+
+	window.clearBulkSelection = () => {
+		store.set("selectedFiles", [], { silent: true });
+		// Empty, don't remove — the container is rendered once with the files
+		// view and must survive for the next selection.
+		const bar = document.querySelector(".bulk-action-bar");
+		if (bar) bar.innerHTML = "";
+		document
+			.querySelectorAll(".file-checkbox:checked")
+			.forEach((cb) => (cb.checked = false));
+		const selectAll = document.getElementById("select-all-files");
+		if (selectAll) selectAll.checked = false;
+	};
+
+	// ── Bulk Entry Operations ─────────────────────────────────
+
+	window.toggleEntrySelection = (entryId, checked) => {
+		const selected = store.get("selectedEntries");
+
+		if (checked) {
+			if (!selected.includes(entryId)) {
+				store.set("selectedEntries", [...selected, entryId], { silent: true });
+			}
+		} else {
+			store.set(
+				"selectedEntries",
+				selected.filter((e) => e !== entryId),
+				{ silent: true },
+			);
+		}
+
+		updateBulkActionBar();
+	};
+
+	window.toggleSelectAllEntries = (checked) => {
+		const checkboxes = document.querySelectorAll(".entry-checkbox");
+		let selected = store.get("selectedEntries");
+		checkboxes.forEach((cb) => {
+			cb.checked = checked;
+			const entryId = cb.dataset.entryId;
+			if (checked && !selected.includes(entryId)) {
+				selected = [...selected, entryId];
+			}
+		});
+		store.set("selectedEntries", checked ? selected : [], { silent: true });
+		updateBulkActionBar();
+	};
+
+	const bulkPublishEntries = async () => {
+		const selected = store.get("selectedEntries");
+		if (selected.length === 0) return;
+
+		showLoading();
+		let successCount = 0;
+		let failCount = 0;
+		const collectionName =
+			new URLSearchParams(window.location.search).get("name") ||
+			document.querySelector(".collection-card")?.dataset.name ||
+			"";
+
+		// get current route name from the hash
+		const match = window.location.hash.match(/\/collections\/([^/]+)/);
+		const colName = match ? match[1] : collectionName;
+
+		for (const entryId of selected) {
+			try {
+				const result = await store.updateEntry(colName, entryId, {
+					status: "published",
+				});
+				if (result?.success) {
+					successCount++;
+				} else {
+					failCount++;
+				}
+			} catch {
+				failCount++;
+			}
+		}
+
+		hideLoading();
+		showToast(
+			`${successCount} entry(ies) published.${failCount > 0 ? ` ${failCount} failed.` : ""}`,
+			successCount > 0 ? "success" : "error",
+		);
+		await router.refresh();
+	};
+	registerAction("bulkPublishEntries", bulkPublishEntries);
+
+	const bulkUnpublishEntries = async () => {
+		const selected = store.get("selectedEntries");
+		if (selected.length === 0) return;
+
+		showLoading();
+		let successCount = 0;
+		let failCount = 0;
+
+		const match = window.location.hash.match(/\/collections\/([^/]+)/);
+		const colName = match ? match[1] : "";
+
+		for (const entryId of selected) {
+			try {
+				const result = await store.updateEntry(colName, entryId, {
+					status: "draft",
+				});
+				if (result?.success) {
+					successCount++;
+				} else {
+					failCount++;
+				}
+			} catch {
+				failCount++;
+			}
+		}
+
+		hideLoading();
+		showToast(
+			`${successCount} entry(ies) unpublished.${failCount > 0 ? ` ${failCount} failed.` : ""}`,
+			successCount > 0 ? "success" : "error",
+		);
+		await router.refresh();
+	};
+	registerAction("bulkUnpublishEntries", bulkUnpublishEntries);
+
+	const bulkDeleteEntries = async () => {
+		const selected = store.get("selectedEntries");
+		if (selected.length === 0) return;
+
+		if (
+			!(await showConfirm(
+				`Delete ${selected.length} entry(ies)? This cannot be undone.`,
+			))
+		)
+			return;
+
+		showLoading();
+		let successCount = 0;
+		let failCount = 0;
+
+		const match = window.location.hash.match(/\/collections\/([^/]+)/);
+		const colName = match ? match[1] : "";
+
+		for (const entryId of selected) {
+			try {
+				const result = await store.deleteEntry(colName, entryId);
+				if (result?.success) {
+					successCount++;
+				} else {
+					failCount++;
+				}
+			} catch {
+				failCount++;
+			}
+		}
+
+		hideLoading();
+		showToast(
+			`${successCount} entry(ies) deleted.${failCount > 0 ? ` ${failCount} failed.` : ""}`,
+			successCount > 0 ? "success" : "error",
+		);
+		await router.refresh();
+	};
+	registerAction("bulkDeleteEntries", bulkDeleteEntries);
+	// The one new publication — the collections route ctx reads it as a bare
+	// entry, resolved at ctx-construction time (routes/collections.js).
+	window.updateBulkActionBar = updateBulkActionBar;
+})();

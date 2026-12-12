@@ -13,6 +13,10 @@
  *   app.js module-scope functions they call (generateSlug,
  *   updateBulkActionBar, …) stay in app.js — they are shared with window
  *   actions and other routes — and arrive injected via ctx.
+ *   GODFILE-22 stage 3 (issue #164): updateBulkActionBar moved to
+ *   components/bulkOperations.js with the FileArea mass — the ctx entry
+ *   stays bare and resolves through the module's window publication at
+ *   ctx-construction time (the stage-2 imagePreviewSrc precedent).
  * - api, TranslationUX and saveEntry are window globals (api.js sets
  *   window.api; app.js assigns window.saveEntry) — bare references, resolved
  *   at call time exactly as in app.js.
