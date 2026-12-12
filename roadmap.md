@@ -4,7 +4,7 @@ This page is the short version of where the architecture is going. The settled
 choices are [`.agents/decisions/`](.agents/decisions/); what shipped is
 `changelog.md`. When this page and those disagree, they win.
 
-Current as of main `dddbeebf`, 2026-12-12. Version `0.1.0` is the first public
+Current as of main `5ab70f5d`, 2026-12-12. Version `0.1.0` is the first public
 release and is not published yet (decision
 [0023](.agents/decisions/0023-first-public-release-is-0-1-0.md)).
 
@@ -38,8 +38,7 @@ versions of this page is **complete in its structural part**:
 - **The godfile campaign paid the file-length baseline down** — closed
   2026-12-12. The baseline carried 19 files over the 600-line ceiling
   (39 127 lines, 27 727 over) when the campaign opened; it ends at
-  **1 file — `panel/js/app.js` at 8 989**, the deliberate exception the
-  maintainer decided under the campaign plan § 4. Eighteen files split into
+  **1 file — `panel/js/app.js` at 8 989**. Eighteen files split into
   thematic modules, every resulting file ≤600 and unlisted: the content
   module's nine godfiles, `api.js` (768 → 368 behind 14 endpoint slices),
   `entryEditor.js` (968 → 66 façade + five modules), `store.js` (paid before
@@ -51,12 +50,14 @@ versions of this page is **complete in its structural part**:
   0.3.0). Every split moved bodies verbatim; the CSS splits are
   byte-identity-proved per wave; the ratchets only shrank (the nine
   panel-global rows added mid-campaign were pre-declared in their issues).
-  **What remains of app.js** — the endgame's honest note: the mass is
-  content-domain and entangled. The clean-shaped regions (API Token Actions,
-  User Actions, Collection Duplication, Entry Sort) and the two named tangles
-  (`fileDisplaySrc`, `handleSaveShortcut`) are the next-seam candidates if a
-  follow-up ever drives it under 600; until then the ratchet keeps the number
-  shrinking.
+  **app.js is next** — the maintainer's endgame decision (revised
+  2026-12-12) drives it under 600 in the follow-up campaign **GODFILE-22**
+  (issue [#130](https://github.com/WEBERRUSS-Studio/cms.gestalt/issues/130),
+  plan: issue #111's remaining-mass map): clean seams first (the
+  PR-B/C/D pattern), then the two named tangles (`fileDisplaySrc`,
+  `handleSaveShortcut`) with their seam designs, then the big masses, and
+  finally the panel-bootstrap skeleton — the architecture act. When it
+  lands, the baseline list ends empty for the first time.
 
 ## In flight
 
