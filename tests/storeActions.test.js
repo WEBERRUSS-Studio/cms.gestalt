@@ -161,6 +161,7 @@ describe("store action surface", () => {
 		["createApiToken", [{ name: "t" }], "createApiToken"],
 		["rotateApiToken", ["t1"], "rotateApiToken"],
 		["revokeApiToken", ["t1"], "revokeApiToken"],
+		["loadMcpActivity", [{ actor: "anna" }], "getMcpActivity"],
 		["loadLocales", [], "getLocales"],
 		["loadTranslations", ["de"], "getUITranslations"],
 		["loadTranslationStatus", [], "getTranslationStatus"],
@@ -265,10 +266,18 @@ describe("store action surface", () => {
 	// Iron Loop at the store boundary: a transport failure and a refused
 	// answer (success:false) must both end in state, never in a throw that
 	// kills the panel click handler, and never leave `loading` on. The
-	// three token methods are the deliberate exception — they rethrow
-	// transparently because the token UI shows the server's own message
-	// (plaintext is shown once; the reason must not be laundered).
-	const TRANSPARENT = new Set(["createApiToken", "rotateApiToken", "revokeApiToken"]);
+	// token methods and loadMcpActivity are the deliberate exceptions —
+	// they rethrow transparently because their UI shows the server's own
+	// message (token: plaintext is shown once, the reason must not be
+	// laundered; activity: the refusal — extension deactivated, permission
+	// missing — IS the finding). Both catch at their own seam: the token
+	// actions and the filter action toast, the route owns the load failure.
+	const TRANSPARENT = new Set([
+		"createApiToken",
+		"rotateApiToken",
+		"revokeApiToken",
+		"loadMcpActivity",
+	]);
 
 	test.each(ACTIONS)(
 		"%s survives a rejected api call",

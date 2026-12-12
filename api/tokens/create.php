@@ -54,6 +54,24 @@ if ($name === '') {
     jsonApiResponse(['success' => false, 'message' => 'Token name is required (1-128 characters).'], 400);
 }
 
+// MCP-06: the panel's modal has always sent a user — the endpoint reads it
+// now. The chosen user must exist (a token for a nonexistent account is dead
+// weight, and the admin typos before the store); no user_id keeps the
+// endpoint's own history: the token binds to the requester. The endpoint is
+// gated by user.manage — binding to another user is the admin's deliberate
+// act, and the role intersection (MCP-02) decides what the credential can
+// ever do.
+$userId = trim((string) $request->post('user_id', ''));
+if ($userId === '') {
+    $userId = (string) Auth::username();
+} else {
+    $config = (include site_config_file());
+    $usernames = array_column($config['users'] ?? [], 'username');
+    if (!in_array($userId, $usernames, true)) {
+        jsonApiResponse(['success' => false, 'message' => 'Unknown user: ' . $userId . '.'], 400);
+    }
+}
+
 // The permission list arrives as an array (JSON body) or as a JSON string
 // (the panel's FormData transport, panel/js/api.js E32). Parsing it here is
 // what makes the token modal work at all - see ApiTokenManager::parsePermissions().
@@ -69,8 +87,14 @@ if ($expiresInDays === '' || $expiresInDays === null) {
     $expiresInDays = (int) $expiresInDays;
 }
 
+// MCP-06: the panel's date input sends an exact instant (expires_at); the
+// legacy API shape (expires_in_days) stays. The instant wins when both
+// arrive — it is the deliberate choice.
+$expiresAtRaw = $request->post('expires_at', null);
+$expiresAt = ($expiresAtRaw === '' || $expiresAtRaw === null) ? null : (int) $expiresAtRaw;
+
 try {
-    $result = ApiTokenManager::create($name, $permissions, $expiresInDays, (string) Auth::username());
+    $result = ApiTokenManager::create($name, $permissions, $expiresInDays, $userId, $expiresAt);
 } catch (\InvalidArgumentException $e) {
     jsonApiResponse(['success' => false, 'message' => $e->getMessage()], 400);
 }

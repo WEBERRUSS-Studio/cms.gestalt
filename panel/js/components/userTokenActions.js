@@ -255,6 +255,7 @@
 			<td>${t.user_id ? escapeHtml(t.user_id) : i18n.t("token.any_user")}</td>
 			<td>${new Date(t.created_at * 1000).toLocaleDateString()}</td>
 			<td>${t.expires_at ? new Date(t.expires_at * 1000).toLocaleDateString() : i18n.t("token.expires_never")}</td>
+			<td>${t.last_used_at ? new Date(t.last_used_at * 1000).toLocaleDateString() : i18n.t("token.never")}</td>
 			<td>
 				<div class="row-actions">
 					<button class="btn btn-outline btn-sm" data-action="rotateTokenConfirm"
@@ -267,6 +268,40 @@
 		</tr>`,
 			)
 			.join("");
+	};
+
+	// ── MCP token preset (MCP-06) ─────────────────────────────────
+	// The normed working set mirrors the write scope the MCP tests mint
+	// (McpDraftWriteTest::mintWriteToken): the surface pair plus the
+	// domains the tools check. The role intersection (MCP-02) trims it at
+	// check time — the preset fills the form, it does not grant anything.
+	// Checking it also sets an expiry when none is chosen: the mcp.*
+	// namespace requires a finite one (MCP-02), and the preset makes that
+	// refusal un-reachable by UI flow rather than by error message.
+	const MCP_WORKING_SCOPE = [
+		"mcp.read",
+		"mcp.draft.write",
+		"entry.view",
+		"entry.create",
+		"entry.edit",
+		"page.view",
+		"page.create",
+		"page.edit",
+		"file.view",
+		"file.edit",
+		"collection.view",
+	];
+
+	const applyMcpPreset = (checkbox) => {
+		if (!checkbox?.checked) return;
+		const perms = document.getElementById("token-permissions");
+		if (perms) perms.value = MCP_WORKING_SCOPE.join(", ");
+		const expires = document.getElementById("token-expires");
+		if (expires && !expires.value) {
+			expires.value = new Date(Date.now() + 30 * 86400 * 1000)
+				.toISOString()
+				.slice(0, 10);
+		}
 	};
 
 	const showCreateTokenModal = () => {
@@ -295,6 +330,13 @@
 </textarea>
 								<small class="hint">${i18n.t("token.permissions_hint")}</small>
 							</div>
+							<div class="form-field">
+								<label>
+									<input type="checkbox" id="token-preset-mcp">
+									${i18n.t("token.mcp_preset")}
+								</label>
+								<small class="hint">${i18n.t("token.mcp_preset_hint")}</small>
+							</div>
 							<div class="form-row">
 								<div class="form-field">
 									<label for="token-user">${i18n.t("token.user_id_label")}</label>
@@ -317,6 +359,11 @@
 			</div>`,
 			"#token-name",
 		);
+		document
+			.getElementById("token-preset-mcp")
+			?.addEventListener("change", (event) =>
+				applyMcpPreset(event.target),
+			);
 	};
 	registerAction("showCreateTokenModal", showCreateTokenModal);
 
@@ -343,6 +390,17 @@
 		const expiresAt = expiresRaw
 			? Math.floor(new Date(expiresRaw + "T23:59:59").getTime() / 1000)
 			: null;
+
+		// The mcp.* namespace requires a finite expiry (MCP-02): the endpoint
+		// refuses the shape with a 400 — the panel refuses it before the
+		// request, so the refusal is not an error message but a missing date.
+		if (
+			permissions.some((p) => p.startsWith("mcp.")) &&
+			!expiresAt
+		) {
+			showToast(i18n.t("token.mcp_expiry_required"), "error");
+			return;
+		}
 
 		try {
 			const token = await store.createApiToken({

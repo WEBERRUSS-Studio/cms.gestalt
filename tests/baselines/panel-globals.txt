@@ -343,3 +343,9 @@ renderBlueprintEditor 1 cross-file
 # _blockEditors + _collectFromDom + blocksToMarkdown rows are name-keyed and
 # survive: both assignment sites moved with the cluster, the counts hold.
 safeText 1 cross-file
+# 2026-12-12 — MCP-06 (issue #205): the MCP activity view's renderer moved
+# into components/mcpActivity.js. One new one (118 -> 119):
+# renderMcpActivityTable — the /mcp-activity route resolves it bare at call
+# time, the same seam renderTokenTable carries (the route module stays
+# render-and-load; the component owns the records).
+renderMcpActivityTable 1 cross-file

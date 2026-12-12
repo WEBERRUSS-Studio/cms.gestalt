@@ -103,7 +103,7 @@ panel/js/components/entryActions.js::clearFieldError 33
 panel/js/components/settings.js::clearPageCache 31
 panel/js/components/fileArea.js::confirmFolderRename 31
 panel/js/components/fileArea.js::confirmRename 33
-panel/js/components/userTokenActions.js::createApiToken 36
+panel/js/components/userTokenActions.js::createApiToken 47
 panel/js/components/fileArea.js::deleteFolder 32
 panel/js/pageEditor.js::deletePageTranslation 41
 # 2026-12-12 +6 lines: QUALITY-52 wave B — the manual-action map carries
@@ -179,7 +179,7 @@ panel/js/components/panelChrome.js::renderSearchResults 32
 # 2026-12-12 -17 lines: QUALITY-52 wave A — the input switch extracted into
 # renderStructureFieldInput (inside the limit, unlisted); label association added.
 panel/js/components/structureFieldHelpers.js::renderStructureBlock 39
-panel/js/components/userTokenActions.js::renderTokenTable 53
+panel/js/components/userTokenActions.js::renderTokenTable 54
 panel/js/components/collectionWizard.js::renderWizardStep3 35
 panel/js/components/revisionHistory.js::restoreRevision 31
 panel/js/components/blueprintSavePreview.js::saveBlueprint 63
@@ -197,7 +197,7 @@ panel/js/components/collectionWizard.js::showCreateCollectionModal 78
 panel/js/components/fileArea.js::showCreateFolderModal 35
 panel/js/components/pageActions.js::showCreatePageModal 46
 # 2026-12-12 +1 line: QUALITY-52 wave B — the modal-close button carries a name.
-panel/js/components/userTokenActions.js::showCreateTokenModal 49
+panel/js/components/userTokenActions.js::showCreateTokenModal 61
 # 2026-12-12 +1 line: QUALITY-52 wave B — the modal-close button carries a name.
 panel/js/components/userTokenActions.js::showCreateUserModal 38
 panel/js/components/userTokenActions.js::showEditUserModal 39
@@ -283,7 +283,7 @@ panel/js/csrf.js::post 37
 panel/js/i18n.js::applyDataI18n 40
 panel/js/icons.js::icon 35
 panel/js/router.js::handleRoute 50
-panel/js/routes/admin.js::register 168
+panel/js/routes/admin.js::register 238
 # 2026-12-11 +10 lines: v1.3 TASK-06 — FieldConditions.enhance at the entry
 # form's two render sites.
 panel/js/routes/collections.js::register 549

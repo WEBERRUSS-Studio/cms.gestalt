@@ -294,6 +294,20 @@ describe("API Token Actions — evaluated for real", () => {
 		);
 	});
 
+	test("renderTokenTable: the last-used column — a used token shows its date, an unused one the never label (MCP-06)", () => {
+		const used = 1765000000 + 86400;
+		store.state.apiTokens = [
+			token({ last_used_at: used }),
+			token({ id: "9999zzzz", name: "never-used", last_used_at: 0 }),
+		];
+		window.renderTokenTable();
+		const html = document.getElementById("token-tbody").innerHTML;
+		expect(html).toContain(
+			new Date(used * 1000).toLocaleDateString(),
+		);
+		expect(html).toContain("t:token.never");
+	});
+
 	test("renderTokenTable: the empty state shows the empty block, hides the table", () => {
 		store.state.apiTokens = [];
 		window.renderTokenTable();
@@ -405,5 +419,90 @@ describe("API Token Actions — evaluated for real", () => {
 		store.revokeApiToken.mockRejectedValue(new Error("gone wrong"));
 		await act("revokeTokenConfirm", "id1", "ci");
 		expect(showToast).toHaveBeenCalledWith("gone wrong", "error");
+	});
+});
+
+describe("MCP token preset (MCP-06) — the deliberate gesture", () => {
+	// The normed working set mirrors the write-scope the MCP tests mint
+	// (McpDraftWriteTest::mintWriteToken): the surface pair plus the
+	// domains the tools check. The role intersection (MCP-02) trims it
+	// at check time — the preset fills, it does not grant.
+	const WORKING_SCOPE = [
+		"mcp.read",
+		"mcp.draft.write",
+		"entry.view",
+		"entry.create",
+		"entry.edit",
+		"page.view",
+		"page.create",
+		"page.edit",
+		"file.view",
+		"file.edit",
+		"collection.view",
+	];
+
+	test("the preset checkbox fills the normed working scope and an expiry", () => {
+		act("showCreateTokenModal");
+		const preset = document.getElementById("token-preset-mcp");
+		expect(preset).not.toBeNull();
+		preset.checked = true;
+		preset.dispatchEvent(new Event("change", { bubbles: true }));
+
+		const perms = document.getElementById("token-permissions").value;
+		for (const perm of WORKING_SCOPE) {
+			expect(perms).toContain(perm);
+		}
+		// The mcp.* namespace requires a finite expiry (MCP-02) — the
+		// preset makes the refusal un-reachable: a date is set.
+		const expires = document.getElementById("token-expires").value;
+		expect(expires).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+	});
+
+	test("the preset keeps an expiry the admin already chose", () => {
+		act("showCreateTokenModal");
+		document.getElementById("token-expires").value = "2030-01-15";
+		const preset = document.getElementById("token-preset-mcp");
+		preset.checked = true;
+		preset.dispatchEvent(new Event("change", { bubbles: true }));
+
+		expect(document.getElementById("token-expires").value).toBe("2030-01-15");
+	});
+
+	test("createApiToken: an mcp-scoped token without expiry is refused before the store", async () => {
+		act("showCreateTokenModal");
+		document.getElementById("token-name").value = "scopeless";
+		document.getElementById("token-permissions").value = "mcp.read, entry.view";
+		document.getElementById("token-expires").value = "";
+		await act("createApiToken");
+		expect(showToast).toHaveBeenCalledWith(
+			"t:token.mcp_expiry_required",
+			"error",
+		);
+		expect(store.createApiToken).not.toHaveBeenCalled();
+	});
+
+	test("createApiToken: the preset flow sends the working scope with the expiry", async () => {
+		act("showCreateTokenModal");
+		document.getElementById("token-name").value = "editor-agent";
+		const preset = document.getElementById("token-preset-mcp");
+		preset.checked = true;
+		preset.dispatchEvent(new Event("change", { bubbles: true }));
+		document.getElementById("token-user").value = "anna";
+		// The date the preset chose — read before the create closes the modal.
+		const expiresValue = document.getElementById("token-expires").value;
+		store.createApiToken.mockResolvedValue({ token: "plain" });
+
+		await act("createApiToken");
+		const sent = store.createApiToken.mock.calls[0][0];
+		expect(sent.name).toBe("editor-agent");
+		expect(sent.user_id).toBe("anna");
+		expect(sent.permissions).toEqual(WORKING_SCOPE);
+		expect(sent.expires_at).toBe(
+			Math.floor(
+				new Date(expiresValue + "T23:59:59").getTime() / 1000,
+			),
+		);
+		expect(showToast).toHaveBeenCalledWith("t:toast.api_token_created", "success");
+		act("closeTokenResultModal");
 	});
 });
