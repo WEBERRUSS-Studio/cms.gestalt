@@ -44,7 +44,14 @@ core/extensions/extension-manager.php 990
 # manifest-side accessor for the new `field_groups` key.
 # 2026-12-11 +10 lines: v1.3 TASK-13 — Extension::settings(), the manifest
 # accessor for the new `settings` key.
-core/extensions/extension.php 741
+# 2026-12-12 — GODFILE-08: extension.php 741 → 518. The named cut and two
+# measured companions moved to traits (issue #89): the manifest-key accessors
+# to extension-manifest-accessors.php (144 — the named home; the next manifest
+# key lands there, not in the entity), the integrity block to
+# extension-integrity.php (85), the hook listener registry to
+# extension-hook-listeners.php (65). Zero substitution throughout —
+# BlueprintAccessors precedent. The row leaves the list: the entity file is off
+# it and the +10-lines-per-key pattern has a named home.
 # 2026-12-09 +22 lines: ARCH-07 let a module manifest declare its own hook names,
 # which means ONE shared validateHooksField() now serves both manifest kinds instead
 # of the extension-only copy - the growth is the deduplication, recorded here so the
