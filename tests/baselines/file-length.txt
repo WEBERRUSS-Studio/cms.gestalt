@@ -81,7 +81,14 @@ core/extensions/manifest-validator.php 800
 # 2026-12-11 -21 lines: FORMAT-04 — the hard cut: the parseBlockFields() seam
 # itself is deleted (format-era alias, Zero-Debt); its call sites read through
 # ContentReader::read() directly.
-core/helpers.php 783
+# 2026-12-12 — GODFILE-09: helpers.php 783 → 380. The two large reason-coherent
+# domains left the grab bag (issue #91): the file-IO/lock helpers to
+# helpers-files.php (263 — atomicFilePutContents, withContentWriteLock,
+# site_config_file, withSiteConfigLock; they reference each other, so they
+# move together) and the API transport/validation helpers to helpers-api.php
+# (182 — the Decision-0052 one response path + the input validators). Both are
+# function hosts require'd from this file — the four entry points never
+# re-point; every global signature is unchanged. The row leaves the list.
 core/security/auth.php 1272
 # 2026-12-09: QUALITY-08 apply-side cut — the apply side (applyUpdate,
 # downloadUpdate + helpers) moved to update-applier.php (574 lines, under the

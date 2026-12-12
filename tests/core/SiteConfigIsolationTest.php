@@ -35,7 +35,7 @@ final class SiteConfigIsolationTest extends TestCase
      * @var array<string,string> path => reason
      */
     private const ALLOWED_CONFIG_PATH_HARDCODES = [
-        'core/helpers.php' => 'the resolver: site_config_file() defines the address',
+        'core/helpers-files.php' => 'the resolver: site_config_file() defines the address (GODFILE-09 moved the resolver out of helpers.php — the whitelist entry follows the code)',
         'core/security/auth.php' => 'the resolver: Auth::configFile() keeps core/security independent of the helpers',
         'core/update/updater.php' => 'update staging: copies the config of the installation being updated',
         'index.php' => 'entry point: defines SITE_CONFIG_FILE',
