@@ -3,6 +3,43 @@
 All notable changes to this extension are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-12
+
+### Added
+- The draft-write toolgroup (MCP-05, catalog §6): `create_entry_draft`,
+  `update_entry_draft`, `create_page_draft`, `update_page_draft`,
+  `set_translation_draft`, `set_media_metadata` — six tools behind
+  `mcp.draft.write`, each gated by the domain permission the bound user's
+  role holds through the same intersection as the panel. The invariant,
+  enforced at the seam: an MCP write never changes published content in
+  place — the resulting state is always draft, or the call is refused on a
+  published target by name. Every write rides the content module's own
+  save seams and validates against the target blueprint exactly as the
+  panel path does (the panel's status codes and error shapes ride along);
+  a write reports the revision it created (criterion 3).
+- The audit mechanism (catalog §8): every `tools/call` is recorded —
+  actor (the token's user id), tool, target (names and ids only), result,
+  timestamp — in `content/mcp_audit.jsonl` (append-only, mode 0600,
+  gitignored like the token store). Never bodies, never field values,
+  never token material.
+- The media-metadata store: `content/.media-meta.json` — the one piece of
+  new storage this row adds, forced by measurement (no store existed;
+  MCP-03 named it "absent"). `set_media_metadata` never touches the upload
+  bytes; `report_missing_alt_texts` now reads the store (an image with a
+  stored alt is no longer missing; the scope names present/absent).
+- A locale-targeted write loads the variant directly, through the clone
+  seam's filename grammar: the module's locale view resolves listings to
+  the base entry (pinned — MCP-03's read test), so a variant lookup
+  through the listing would answer the base and a variant-targeted write
+  would overwrite it.
+
+### Changed
+- `report_missing_alt_texts` reads the media-metadata store when it exists
+  (the scope answers `present`; until the first write it stays `absent` —
+  MCP-04's named reading).
+- `tools/list` for a write-scoped token lists the write toolgroup (the
+  surface filter's other side; MCP-03's pin updated with the row).
+
 ## [0.3.0] - 2026-12-12
 
 ### Added

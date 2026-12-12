@@ -117,6 +117,12 @@ tests/e2e/.e2e-artifacts/
 # Local API token store (contains hashes) — never commit
 content/api_tokens.json
 
+# MCP operational stores (MCP-05): the audit history and the media-metadata
+# store — runtime state, confidential like the token store, never committed
+content/mcp_audit.jsonl
+content/.media-meta.json
+content/.media-meta.json.lock
+
 # advisory lock for the site/config.php read-modify-write (withSiteConfigLock)
 site/config.php.lock
 

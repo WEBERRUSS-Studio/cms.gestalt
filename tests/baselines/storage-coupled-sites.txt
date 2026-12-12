@@ -115,3 +115,16 @@ modules/content/src/pages/page-file-remover.php scandir 1
 # Site/PageList: walks page directories to build the page tree.
 modules/content/src/pages/site.php content-const 1
 modules/content/src/pages/site.php path-accessor 4
+# MCP-05 (the draft-write toolgroup): the operational stores and the two
+# module-mirroring sites. The audit store and the media-metadata store live
+# in CONTENT_DIR on purpose — the token store's confidential, gitignored
+# home (content/api_tokens.json); they are runtime state, not content.
+# The page-write sites mirror api/pages/create.php verbatim (listed above:
+# the panel's own create path carries the same two). The variant loader
+# mirrors the module's clone seam (cloneTo constructs its Entry the same
+# way) — a second filename grammar would drift from the first.
+extensions/mcp/audit.php content-const 1
+extensions/mcp/media.php content-const 1
+extensions/mcp/writes-entries.php path-accessor 1
+extensions/mcp/writes-pages.php content-const 1
+extensions/mcp/writes-pages.php path-accessor 1

@@ -45,6 +45,11 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 2) . '/api/bootstrap.php';
 require_once __DIR__ . '/tools.php';
 require_once __DIR__ . '/analysis.php';
+require_once __DIR__ . '/audit.php';
+require_once __DIR__ . '/media.php';
+require_once __DIR__ . '/writes.php';
+require_once __DIR__ . '/writes-entries.php';
+require_once __DIR__ . '/writes-pages.php';
 
 use gestalt\Auth;
 use gestalt\ExtensionManager;
@@ -275,6 +280,14 @@ if ($mcpMethod === 'tools/call') {
     }
     // 9a. The tool's surface permission (catalog §2): listed only with it,
     // called only with it — a draft-write-only token is refused by name.
+    // The audit begins before the gates (criterion 4: every call, refusals
+    // included): the default result 'permission' names a gate refusal; the
+    // shutdown recorder writes whatever the response did.
+    $arguments = $payload['params']['arguments'] ?? [];
+    if (!is_array($arguments)) {
+        $arguments = [];
+    }
+    mcp_audit_begin(mcp_audit_actor(), $toolName, mcp_audit_target($arguments));
     if (!Auth::hasPermission((string) $tool['permission'])) {
         mcp_refuse('Access denied. The tool ' . $toolName . ' requires the '
             . $tool['permission'] . ' permission.');
@@ -286,14 +299,21 @@ if ($mcpMethod === 'tools/call') {
         mcp_refuse('Access denied. The tool ' . $toolName . ' requires the '
             . $tool['domain'] . ' permission.');
     }
-    $arguments = $payload['params']['arguments'] ?? [];
-    if (!is_array($arguments)) {
-        $arguments = [];
+    $result = ($tool['handler'])($arguments);
+    // The audit result (catalog §8): a handler that named its outcome keeps
+    // the name; an unnamed return is the call's answer — 'ok' when it went
+    // through, 'refused' when the result carries isError.
+    if ($result['isError'] ?? false) {
+        if ((string) (mcp_audit_state()['result'] ?? '') === 'permission') {
+            mcp_audit_set_result('refused');
+        }
+    } else {
+        mcp_audit_set_result('ok');
     }
     jsonApiResponse([
         'jsonrpc' => '2.0',
         'id' => $id,
-        'result' => ($tool['handler'])($arguments),
+        'result' => $result,
     ]);
 }
 
