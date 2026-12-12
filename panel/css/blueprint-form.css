@@ -1,0 +1,512 @@
+/* ===================================
+   Blueprint Form Styles
+   =================================== */
+
+/* @design part.panel-form-field */
+.form-field {
+	margin-bottom: var(--space-24px);
+}
+
+.form-field label {
+	display: block;
+	margin-top: var(--space-12px);
+	margin-bottom: var(--space-8px);
+	/* E31: the label had no size of its own and inherited the 16 px body - it
+	   out-shouted the section heading it sits under (15 px) and the value it
+	   labels (14 px). Measured on two routes (Globals and page editor), all
+	   labels 16/300 against inputs 14/300. On the ladder now: base 13 px, and
+	   500 so it still reads as a name rather than as body copy. */
+	font-size: var(--font-size-base);
+	font-weight: 500;
+	color: var(--color-text);
+}
+
+.form-field .required {
+	color: var(--color-danger);
+	margin-left: var(--space-4px);
+	font-weight: bold;
+}
+
+.form-field .help-text {
+	font-size: var(--font-size-base);
+	color: var(--color-text-light);
+	margin-top: var(--space-4px);
+}
+
+.form-field input[type="text"],
+.form-field input[type="email"],
+.form-field input[type="number"],
+.form-field input[type="url"],
+.form-field input[type="date"],
+.form-field input[type="time"],
+.form-field textarea,
+.form-field select {
+	width: 100%;
+	padding: var(--space-8px) var(--space-12px);
+	border: 1px solid var(--color-border);
+	border-radius: var(--space-8px);
+	font-size: var(--font-size-md);
+	font-family: var(--font-family);
+	transition: border-color 0.2s;
+	background: var(--color-bg);
+}
+
+.form-field input:focus,
+.form-field textarea:focus,
+.form-field select:focus {
+	border-color: var(--color-primary);
+}
+.form-field input:focus-visible,
+.form-field textarea:focus-visible,
+.form-field select:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: var(--focus-ring-offset);
+}
+
+.form-field input[type="checkbox"] {
+	width: auto;
+	margin-right: var(--space-8px);
+	vertical-align: middle;
+}
+
+.form-field .checkbox-wrapper {
+	display: flex;
+	align-items: center;
+	gap: var(--space-8px);
+}
+
+.form-field .checkbox-wrapper label {
+	margin-bottom: 0;
+	font-weight: var(--font-weight);
+	cursor: pointer;
+}
+
+/* Form grid layout */
+.form-grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: var(--space-8px);
+	padding: var(--space-16px);
+}
+
+.form-grid .form-field.full-width {
+	grid-column: 1 / -1;
+}
+
+/* Stacked layout: every control shares ONE 1200px measure — section areas
+   and stand-alone fields, one cap (PANELUI-05/07). */
+.form-stack {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-16px);
+	padding: var(--space-24px);
+	max-width: var(--form-max-width);
+}
+
+.form-stack .form-field,
+.form-stack .editor-field {
+	max-width: 100%;
+	width: 100%;
+}
+
+/* Section groups inside a stacked form must stack as well — they carry
+   .form-grid from the shared generator. */
+.form-stack .form-section-fields.form-grid {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-16px);
+	padding: var(--space-16px);
+}
+
+/* Image/file field preview thumbnail below the input */
+.image-field-preview {
+	margin-top: var(--space-8px);
+}
+
+.image-field-preview img {
+	max-width: 200px;
+	max-height: 120px;
+	object-fit: cover;
+	border: 1px solid var(--color-border);
+	border-radius: 4px;
+	display: block;
+}
+
+/* Page blueprint editor modal */
+.pb-field-row,
+.pb-add-row {
+	display: flex;
+	align-items: center;
+	gap: var(--space-8px);
+	padding: var(--space-8px) 0;
+	border-bottom: 1px solid var(--color-border);
+}
+
+.pb-field-row.pb-section-row {
+	background: var(--color-bg-light);
+	margin: var(--space-8px) 0 0;
+	padding-left: var(--space-8px);
+}
+
+.pb-field-name {
+	flex: 0 0 160px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: var(--font-size-xs);
+}
+
+.pb-field-row select,
+.pb-add-row select {
+	flex: 0 0 120px;
+}
+
+.pb-field-row input[type="text"],
+.pb-add-row input[type="text"] {
+	flex: 1;
+	min-width: 80px;
+}
+
+.pb-required-label {
+	flex: 0 0 auto;
+	cursor: pointer;
+}
+
+.pb-add-row {
+	margin-top: var(--space-16px);
+	border-bottom: none;
+}
+
+/* Entry list: title-cell thumbnail */
+.entry-thumb {
+	width: 36px;
+	height: 36px;
+	object-fit: cover;
+	border-radius: 4px;
+	border: 1px solid var(--color-border);
+	flex-shrink: 0;
+	vertical-align: middle;
+	margin-right: var(--space-8px);
+}
+
+/* Entry editor: main content column + metadata sidebar */
+.entry-editor-layout {
+	display: grid;
+	grid-template-columns: 1fr 300px;
+	gap: var(--space-24px);
+	align-items: start;
+	padding: var(--space-16px);
+}
+
+.entry-editor-main,
+.entry-editor-sidebar {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-4px);
+	min-width: 0;
+}
+
+.entry-editor-sidebar {
+	background: var(--color-bg-secondary);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
+	padding: var(--space-16px);
+	position: sticky;
+	top: var(--space-16px);
+}
+
+@media (max-width: 900px) {
+	.entry-editor-layout {
+		grid-template-columns: 1fr;
+	}
+
+	.entry-editor-sidebar {
+		position: static;
+	}
+}
+
+/* Tags input */
+.tags-input {
+	font-family: var(--font-family);
+}
+
+.tags-input::placeholder {
+	color: var(--color-muted);
+	font-style: italic;
+}
+
+/* File input */
+.file-input-wrapper {
+	display: flex;
+	gap: var(--space-8px);
+	align-items: center;
+}
+
+.file-input-wrapper input {
+	flex: 1;
+}
+
+.file-input-wrapper .btn {
+	white-space: nowrap;
+}
+
+/* Markdown editor */
+.markdown-editor {
+	min-height: 200px;
+	font-family: var(--font-family);
+	font-size: var(--font-size-base);
+	line-height: 1.6;
+	resize: vertical;
+}
+
+/* Structure field note */
+.structure-note {
+	background: var(--color-bg);
+	border: 1px dashed var(--color-border);
+	padding: var(--space-16px);
+	border-radius: var(--space-8px);
+	font-size: var(--font-size-base);
+	color: var(--color-text-light);
+}
+
+/* Blueprint editor */
+/* @design mod.panel-blueprint-editor */
+.blueprint-editor {
+	background: var(--color-white);
+	border-radius: var(--space-8px);
+	overflow: hidden;
+}
+
+.blueprint-field-list {
+	padding: 0;
+}
+
+.blueprint-field-item {
+	display: flex;
+	align-items: center;
+	gap: var(--space-16px);
+	padding: var(--space-12px);
+	border: 1px solid var(--color-border);
+	border-radius: var(--space-8px);
+	margin-bottom: var(--space-8px);
+}
+
+.blueprint-field-item .field-name {
+	font-weight: var(--font-weight);
+	flex: 1;
+}
+
+/* @design cmp.panel-field-type-badge */
+.field-type-badge {
+	display: inline-block;
+	padding: var(--space-8px) var(--space-12px);
+	background: var(--color-bg);
+	border: 1px solid var(--color-border);
+	border-radius: var(--space-4px);
+	font-size: var(--font-size-base);
+	text-transform: uppercase;
+	color: var(--color-text-light);
+}
+
+.entry-status {
+	display: inline-block;
+	padding: var(--space-4px) var(--space-8px);
+	border-radius: var(--space-8px);
+	font-size: var(--font-size-base);
+	font-weight: var(--font-weight);
+	text-transform: uppercase;
+}
+
+.entry-status.published {
+	background: var(--color-success-bg);
+	color: var(--color-success);
+}
+
+.entry-status.draft {
+	background: var(--color-warning-bg);
+	color: var(--color-warning);
+}
+
+/* Validation errors */
+/* Field error message styling */
+.field-error-message {
+	color: var(--color-danger);
+	font-size: var(--font-size-base);
+	margin-top: var(--space-4px);
+	display: flex;
+	align-items: center;
+	gap: var(--space-4px);
+}
+
+.field-error-message::before {
+	content: "!";
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	background-color: var(--color-danger);
+	color: var(--color-white);
+	font-size: var(--font-size-xs);
+	font-weight: var(--font-weight);
+	flex-shrink: 0;
+}
+
+/* Form field error state */
+.form-field.field-error .form-label,
+.form-field.field-error label {
+	color: var(--color-danger);
+}
+
+.form-field.field-error input,
+.form-field.field-error textarea,
+.form-field.field-error select {
+	border-color: var(--color-danger);
+	border-width: 2px;
+}
+
+.form-field.field-error input:focus,
+.form-field.field-error textarea:focus,
+.form-field.field-error select:focus {
+	border-color: var(--color-danger);
+	box-shadow: 0 0 0 3px rgba(192, 57, 43, 0.1);
+}
+
+/* E34: a structure field is a group, not a control — its error is marked on the
+   container so the block list itself shows what the API rejected. */
+.structure-field.field-error {
+	border-color: var(--color-danger);
+	border-width: 2px;
+}
+
+.structure-field.field-error > .field-error-message {
+	margin: 0 var(--space-8px) var(--space-8px);
+}
+
+/* Collection + blueprint card grid. One measure for both: the two card kinds
+   are emitted by the same renderCollectionCard(), so sharing the rule is what
+   keeps their proportions identical (designer, 2026-11-26: collections get the
+   blueprint measure; the gutter stays at the value it always had). */
+.collection-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+	gap: var(--space-16px);
+}
+
+/* @design part.panel-collection-card */
+.collection-card {
+	background: var(--color-white);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-default);
+	/* Column so the action row can pin to the bottom of the taller card
+	   (otherwise a card with one meta line and one with three start their
+	   buttons at different heights and a row looks ragged). */
+	display: flex;
+	flex-direction: column;
+	min-height: 168px;
+	/* Padding stays at the value the shipped panel uses (weberruss.studio, 2026-11-26):
+	   the designer asked for wider/taller cards, not for a thicker inner margin. */
+	padding: var(--space-8px) var(--space-12px);
+	transition:
+		transform 0.2s,
+		box-shadow 0.2s;
+	position: relative;
+}
+
+.collection-card:hover {
+	box-shadow: var(--shadow-md);
+}
+
+.collection-card h3 {
+	font-size: var(--font-size-heading-s);
+	margin-bottom: var(--space-8px);
+	display: flex;
+	align-items: center;
+	gap: var(--space-8px);
+}
+
+.collection-card .card-header {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: var(--space-8px);
+	margin-bottom: var(--space-8px);
+}
+
+.collection-card .card-header h3 {
+	margin-bottom: 0;
+	flex: 1;
+	min-width: 0;
+}
+
+.collection-card .card-mgmt-actions {
+	display: flex;
+	gap: var(--space-4px);
+	opacity: 0;
+	transition: opacity 0.15s ease;
+	flex-shrink: 0;
+}
+
+.collection-card:hover .card-mgmt-actions,
+.collection-card:focus-within .card-mgmt-actions {
+	opacity: 1;
+}
+
+.collection-card .meta {
+	font-size: var(--font-size-base);
+	color: var(--color-text-light);
+	margin-bottom: var(--space-16px);
+}
+
+.collection-card .meta-item {
+	display: flex;
+	align-items: center;
+	gap: var(--space-4px);
+	margin-bottom: var(--space-4px);
+	font-size: var(--font-size-base);
+}
+
+.collection-card .meta-item svg {
+	width: 14px;
+	height: 14px;
+	opacity: 0.7;
+	flex-shrink: 0;
+}
+
+.collection-card .meta-item .badge {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	background: var(--color-primary);
+	color: var(--color-white);
+	border-radius: var(--space-8px);
+	padding: var(--space-4px) var(--space-8px);
+	font-size: var(--font-size-base);
+	font-weight: var(--font-weight);
+	min-width: var(--space-24px);
+}
+
+.collection-card .meta-item .template-badge {
+	background: var(--color-bg);
+	color: var(--color-text);
+	border: 1px solid var(--color-border);
+	font-family: var(--font-mono);
+	font-size: var(--font-size-base);
+	padding: var(--space-4px) var(--space-4px);
+	border-radius: var(--space-4px);
+}
+
+/* A collection whose directory exists but whose _config.yml does not (C45).
+   Without this the card presents the fallback schema as if the collection had
+   declared it. */
+.collection-card .meta-item .badge-config-missing {
+	background: var(--color-error-bg);
+	color: var(--color-danger);
+	border: 1px solid var(--color-danger);
+	font-size: var(--font-size-base);
+	padding: var(--space-4px) var(--space-4px);
+	border-radius: var(--space-4px);
+}
+
+/* Role badges */

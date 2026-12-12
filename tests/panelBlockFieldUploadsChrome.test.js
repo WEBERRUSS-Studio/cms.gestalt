@@ -70,7 +70,7 @@ describe('every dashed border in the panel is one hairline', () => {
   // The uploads drop field was the outlier at 4px (2px for the compact variant)
   // against the block editor's 1px. A token width counts as a violation: the
   // spacing ladder's smallest step is 2px, so no --space-*px can mean "hairline".
-  test('no dashed border is drawn thicker than 1px, anywhere in admin.css', () => {
+  test('no dashed border is drawn thicker than 1px, anywhere in the panel stylesheet set', () => {
     const offenders = [];
     for (const r of rules) {
       const decls = declsOf(r.body).map(normalized);

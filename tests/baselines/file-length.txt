@@ -210,7 +210,14 @@ extensions/password/lib/gate.php 948
 # byte-identical to the original, and panel/css-links.php carries the
 # ordered list (the cascade contract). The campaign: issue #115, five
 # waves; wave 5 deletes this row.
-panel/css/admin.css 8561
+# 2026-12-12 — GODFILE-19 wave 2 (issue #118): admin.css 8 561 → 6 809 —
+# the blueprint sections (orig. 1 976–3 727) moved verbatim to
+# blueprint-form.css (512), blueprint-form-feedback.css (540),
+# blueprint-editor.css (359) and blueprint-editor-picker.css (341); the
+# campaign's first internal cuts (2 488 / 3 387 — verified depth-0 comments
+# outside any @media). Four files + remainder byte-identical to the
+# wave-1-head admin.css.
+panel/css/admin.css 6809
 # 2026-12-12 — GODFILE-13: api.js 768 → 368 (issue #99). The 65-member wrapper
 # table left the file by the endpoint families its own section banners
 # declared: 14 slices in panel/js/api/<domain>.js extend ApiClient.prototype
