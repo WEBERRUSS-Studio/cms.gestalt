@@ -109,7 +109,15 @@ extensions/password/lib/gate.php 948
 # directly. The row leaves the list — the baseline comment above is paid off.
 # 2026-12-11 +2 lines: Decision 0055 — the directory() docblock marks the path
 # as a serialisation detail, not identity. Documentation growth only.
-modules/content/src/entries/collection.php 945
+# 2026-12-12 — GODFILE-06: collection.php 945 → 544. The one Wave 1 file with no
+# named seam — issue #85 recorded the measured seam analysis first: five
+# reason-coherent cuts. Config assembly to the CollectionConfigLoad trait (104),
+# the entry-list cache to the CollectionCache trait (90), the create/write path
+# to the CollectionCreate trait (148) — instance-state code moves with zero
+# substitution (GODFILE-04/05 trait precedent); discovery to CollectionDiscovery
+# (121) and the locale grouping/coverage to CollectionLocaleView (112) — pure
+# statics behind delegators, surfaces never re-point. The row leaves the list —
+# Wave 1's last file is off it.
 # 2026-12-09 -23 lines: QUALITY-25 — the entry file's own field encoder and the
 # inline loop in renderFields() are now the shared renderBlockFields() in
 # core/helpers.php. Still over the ceiling: entry.php stays a QUALITY-08 candidate.

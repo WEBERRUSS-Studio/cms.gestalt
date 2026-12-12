@@ -14,9 +14,14 @@ use gestalt\utils\YamlParser;
 
 class Collection implements ProviderCollection
 {
-    /** Collections provided by modules — name => absolute directory
-     *  (decision 0031 § 2); see moduleCollections(). */
-    private static ?array $moduleCollections = null;
+    // Config assembly, the entry-list cache and the create/write path live in
+    // the traits (GODFILE-06) — instance-state code moves with zero
+    // substitution; the methods stay on Collection exactly where callers find
+    // them. Discovery and the locale view are static seams the delegators
+    // below call (their surfaces never re-point).
+    use CollectionConfigLoad;
+    use CollectionCache;
+    use CollectionCreate;
 
     protected string $name;
     protected string $directory;
@@ -47,55 +52,6 @@ class Collection implements ProviderCollection
     public function setConfig(array $config): void
     {
         $this->config = array_merge($this->config, $config);
-    }
-
-    protected function loadConfig(): void
-    {
-        $configFile = $this->directory . '/_config.yml';
-        if (file_exists($configFile)) {
-            $raw = @file_get_contents($configFile);
-            if ($raw !== false) {
-                $parsed = $this->parseYaml($raw);
-                $this->config = $parsed;
-                $this->fileConfig = $parsed;
-            } else {
-                Log::warning('Cannot read collection config file', ['file' => $configFile]);
-            }
-        }
-
-        // Load standalone blueprint from _fields.yml (written by the blueprint editor).
-        // This takes precedence over any inline blueprint in _config.yml so that
-        // editor changes are always reflected.
-        $fieldsFile = $this->directory . '/_fields.yml';
-        if (file_exists($fieldsFile)) {
-            $raw = @file_get_contents($fieldsFile);
-            if ($raw !== false) {
-                $fieldsConfig = $this->parseYaml($raw);
-                if (isset($fieldsConfig['fields']) && is_array($fieldsConfig['fields'])) {
-                    $this->config['blueprint']['fields'] = $fieldsConfig['fields'];
-                }
-            } else {
-                Log::warning('Cannot read collection fields file', ['file' => $fieldsFile]);
-            }
-        }
-
-        $siteCollections = $this->getSiteCollections();
-        if (isset($siteCollections[$this->name])) {
-            $this->config = array_merge($this->config, $siteCollections[$this->name]);
-        }
-        $this->config['name'] = $this->config['name'] ?? ucfirst($this->name);
-        $this->config['template'] = $this->config['template'] ?? $this->name;
-        $this->config['entryTemplate'] = $this->entryTemplate();
-        $this->config['fields'] = $this->config['fields'] ?? ['title', 'date', 'excerpt', 'content'];
-    }
-
-    protected function getSiteCollections(): array
-    {
-        if ($this->siteConfig === null) {
-            $configFile = site_config_file();
-            $this->siteConfig = file_exists($configFile) ? include $configFile : [];
-        }
-        return $this->siteConfig['collections'] ?? [];
     }
 
     /**
@@ -349,242 +305,13 @@ class Collection implements ProviderCollection
         });
     }
 
-    protected function ck(string $type): string {
-        $locale = Locale::current();
-        return "collection:{$type}:{$this->name}:{$locale}";
-    }
-
-    protected function loadCachedEntries(string $type, callable $loader): EntryList
-    {
-        $cacheKey = $this->ck($type);
-        if (cache_enabled()) {
-            $cached = cache()->get($cacheKey);
-            if (is_array($cached)) return new EntryList($this->reconstructEntries($cached));
-        }
-        $entries = $loader();
-        if (cache_enabled()) {
-            $data = is_array($entries) ? $this->serializeEntries($entries) : $this->serializeEntries($entries->toArray());
-            cache()->set($cacheKey, $data);
-        }
-        return is_array($entries) ? new EntryList($entries) : $entries;
-    }
-
-    protected function serializeEntries(array $entries): array
-    {
-        $result = [];
-        foreach ($entries as $entry) {
-            $result[] = [
-                'directory' => $entry->directory(),
-                'filename' => $entry->filename(),
-                'fields' => $entry->toArray()['fields'] ?? $entry->toArray(),
-            ];
-        }
-        return $result;
-    }
-
-    protected function reconstructEntries(array $data): array
-    {
-        $entries = [];
-        foreach ($data as $item) {
-            $entries[] = new Entry($item['directory'], $item['filename'], $this);
-        }
-        return $entries;
-    }
-
-    /**
-     * Invalidate the cached entry lists of a collection.
-     *
-     * The keys are written per locale (see ck(): "collection:{type}:{name}:{locale}"),
-     * so forgetting only Locale::current() left every other language serving an
-     * entry that had just been created, updated, deleted or restored — the panel
-     * kept showing a row that no longer exists until another request happened to
-     * run in that locale. The site caches had the same mistake before
-     * Site::clearCache() was tagged.
-     */
-    public static function clearCache(string $name): void
-    {
-        if (!cache_enabled()) {
-            return;
-        }
-
-        $locales = (array) config('locale.available_locales', ['en']);
-        $current = Locale::current();
-        if (!in_array($current, $locales, true)) {
-            $locales[] = $current;
-        }
-
-        foreach ($locales as $locale) {
-            cache()->forget("collection:entries:{$name}:{$locale}");
-            cache()->forget("collection:published:{$name}:{$locale}");
-        }
-    }
-
     public function latest(int $count = 5): EntryList { return $this->entries()->latest($count); }
 
     public function find(string $slug): ?Entry { return $this->entries()->findBySlug($slug); }
 
     public function findByFilename(string $filename): ?Entry { return $this->entries()->findByFilename($filename); }
 
-    public function create(array $data = []): Entry
-    {
-        $data = Entry::sanitizeFields($data, $this->blueprint());
-        if (empty($data['title'])) throw new \Exception('Title is required for entries.');
-        $date = $data['date'] ?? date('Y-m-d');
-        $slug = preg_replace('/[^a-z0-9_-]/', '-', strtolower($data['slug'] ?? $data['title']));
-        $slug = trim($slug, '-');
-
-        $locale = $data['locale'] ?? null;
-        $defaultLocale = config('locale.default_locale', 'en');
-        $availableLocales = config('locale.available_locales', ['en']);
-        $localeSuffix = '';
-        if ($locale !== null && in_array($locale, $availableLocales) && $locale !== $defaultLocale) {
-            $localeSuffix = ".{$locale}";
-        }
-
-        $filename = "{$date}.{$slug}{$localeSuffix}.md";
-        if (file_exists($this->directory . '/' . $filename)) {
-            $counter = 1;
-            while (file_exists($this->directory . "/" . $date . "." . $slug . "-" . $counter . $localeSuffix . ".md")) $counter++;
-            $filename = "{$date}.{$slug}-{$counter}{$localeSuffix}.md";
-        }
-
-        $entry = new Entry($this->directory, $filename, $this);
-        $result = $entry->save($data);
-        if ($result !== true) {
-            // Entry::save() returns a validation array on failure — truthy, but no
-            // file was written. Returning the entry anyway made every caller
-            // (api/entries/duplicate.php among them) report a successful create
-            // for an entry that does not exist.
-            $errors = is_array($result) ? ($result['errors'] ?? []) : [];
-            throw new \Exception(
-                'Entry could not be created: ' . ($errors ? implode('; ', (array) $errors) : 'write failed')
-            );
-        }
-		return $entry;
-	}
-
-	/**
-	 * Ensure the globals singleton entry exists and return it.
-	 *
-	 * A globals collection has exactly one entry (the singleton). When none
-	 * exists yet (freshly created globals collection), create it idempotently
-	 * with a stable filename so the panel can edit it in place. For a normal
-	 * collection this throws -- use create() there.
-	 *
-	 * @return Entry The singleton entry.
-	 */
-	public function ensureSingleton(): Entry
-	{
-		if (!$this->isGlobals()) {
-			throw new \LogicException('ensureSingleton() is only for globals collections.');
-		}
-		$entries = $this->entries();
-		if ($entries->count() >= 1) {
-			return $entries->first();
-		}
-		if (!is_dir($this->directory)) {
-			$this->createDirectory();
-		}
-		$filename = 'globals.md';
-		$entry = new Entry($this->directory, $filename, $this);
-		// Skip validation: the singleton is created as an empty draft shell.
-		// Required fields are filled in via the panel form and enforced on
-		// save (Entry::save validates there) — validating here would make the
-		// first open of a globals collection with required fields impossible.
-		$result = $entry->save(['title' => $this->name()], true);
-		if ($result !== true) {
-			$errors = is_array($result) ? ($result['errors'] ?? []) : [];
-			throw new \Exception(
-				'Globals singleton could not be created: ' . implode('; ', (array) $errors)
-			);
-		}
-		return $entry;
-	}
-
 	public function exists(): bool { return is_dir($this->directory); }
-
-	/**
-	 * The directory is there, its `_config.yml` is not: a half-installed
-	 * collection (C45).
-	 *
-	 * Such a directory stays a collection and stays listed — dropping it from
-	 * Collection::all() would make content that exists on disk unreachable in the
-	 * panel and on the frontend. What is lost is the contract that file carries,
-	 * and it was lost silently. Measured on the E2E stack with `news/_config.yml`
-	 * deleted and its entries kept (1 513 B file, 12 declared fields):
-	 *
-	 *   - the blueprint falls back to title/date/excerpt/content: 12 fields -> 4.
-	 *     Every value in a field the fallback does not declare stops being
-	 *     returned by the API and disappears from the entry editor; the file on
-	 *     disk keeps it, only every reader loses it.
-	 *   - the fallback `date` is a plain text field without `default: today`, so
-	 *     the panel's own form can no longer create an entry there: 400 with
-	 *     {"date": ["The date format is invalid."]} or "The date is required.".
-	 *   - `type: globals` becomes "collection": the singleton rule and the Site
-	 *     Settings surface are gone.
-	 *   - `softDeletes` becomes false: a delete unlinks the file instead of
-	 *     moving it to content/trash/ — beyond recovery.
-	 *   - entryTemplate falls back to <name>.php (news-item.php -> news.php).
-	 *
-	 * Nothing logged and no field said so, so an unconfigured collection looked
-	 * exactly like a configured one. This method names the state: the panel
-	 * surfaces it, api/collections/create.php can complete the collection, and a
-	 * caller that needs the schema (the E2E seed) stops guessing from the name.
-	 */
-	public function hasMissingConfig(): bool
-	{
-		return is_dir($this->directory) && !file_exists($this->directory . '/_config.yml');
-	}
-
-    public function createDirectory(): bool
-    {
-        if (!is_dir($this->directory)) {
-            if (!mkdir($this->directory, 0755, true)) {
-                return false;
-            }
-        }
-        $configFile = $this->directory . '/_config.yml';
-        if (!file_exists($configFile)) {
-            $fields = $this->config['fields'] ?? ['title', 'date', 'excerpt', 'content'];
-            $yaml = "name: {$this->name()}\n";
-            $yaml .= "template: {$this->template()}\n";
-            $yaml .= "entryTemplate: {$this->entryTemplate()}\n";
-            if ($this->isGlobals()) {
-                $yaml .= "type: globals\n";
-            }
-            // The trash behavior is declared in this file (softDeletesEnabled()
-            // reads it), so a collection created with it declared must keep it.
-            // Without this line the wizard/endpoint could only ever create a
-            // collection that deletes entries beyond recovery.
-            if (!empty($this->config['softDeletes'])) {
-                $yaml .= "softDeletes: true\n";
-            }
-            // Field schemas belong under blueprint: fields: — that is what
-            // Blueprint reads and what hand-authored collections look like.
-            // Writing them at the top level made the next reader attach them
-            // to the preceding key instead.
-            $yaml .= "blueprint:\n  fields:\n";
-            foreach ($fields as $field) {
-                $yaml .= "    {$field}:\n      type: " . $this->defaultFieldType((string) $field) . "\n";
-            }
-            atomicFilePutContents($configFile, $yaml);
-        }
-        return true;
-    }
-
-    /**
-     * Field type a freshly created collection starts a blueprint field with.
-     * Only the input type is chosen here; labels and options are the blueprint
-     * editor's job.
-     */
-    protected function defaultFieldType(string $field): string
-    {
-        return match ($field) {
-            'date' => 'date',
-            'excerpt', 'content' => 'textarea',
-            default => 'text',
-        };
-    }
 
     public function delete(): bool
     {
@@ -639,91 +366,28 @@ class Collection implements ProviderCollection
 
     /**
      * The collections that modules provide — name => absolute directory
-     * inside the module (decision 0031 § 2, PILLAR-02). Discovered once per
-     * request: modules are installed files, not runtime state, so a running
-     * request has nothing to invalidate.
-     *
-     * @return array<string, string>
+     * inside the module (decision 0031 § 2). The discovery lives in
+     * CollectionDiscovery (GODFILE-06); this is the collection's surface
+     * for it — callers hold a Collection and never name the seam.
      */
     public static function moduleCollections(): array
     {
-        if (self::$moduleCollections === null) {
-            try {
-                self::$moduleCollections = (new ModuleRegistry())->collections();
-            } catch (\Throwable $e) {
-                self::$moduleCollections = [];
-            }
-        }
-        return self::$moduleCollections;
+        return CollectionDiscovery::moduleCollections();
     }
 
     /**
-     * The directory a collection name resolves to: its content directory when
-     * that exists, otherwise the module directory that provides it
-     * (co-location), otherwise the content path — which is then simply
-     * missing, the known behaviour for a name without a directory.
+     * The directory a collection name resolves to (content directory,
+     * module co-location, then the content path). The resolution lives in
+     * CollectionDiscovery (GODFILE-06).
      */
     public static function directoryFor(string $name): string
     {
-        $contentDir = CONTENT_COLLECTIONS_DIR . '/' . $name;
-        if (is_dir($contentDir)) {
-            return $contentDir;
-        }
-
-        return self::moduleCollections()[$name] ?? $contentDir;
+        return CollectionDiscovery::directoryFor($name);
     }
 
     public static function all(): array
     {
-        $collections = [];
-        $collectionsDir = CONTENT_COLLECTIONS_DIR;
-        if (is_dir($collectionsDir)) {
-            foreach (new \DirectoryIterator($collectionsDir) as $file) {
-                if ($file->isDot() || !$file->isDir()) continue;
-                try {
-                    $collections[] = new self($file->getFilename());
-                } catch (\Throwable $e) {
-                    // Robustness: skip corrupted collections
-                }
-            }
-        }
-        foreach (array_keys(self::moduleCollections()) as $moduleCollection) {
-            $listed = false;
-            foreach ($collections as $c) {
-                if ($c->slug() === $moduleCollection) {
-                    $listed = true;
-                    break;
-                }
-            }
-            if (!$listed) {
-                try {
-                    $collections[] = new self($moduleCollection);
-                } catch (\Throwable $e) {
-                    // Robustness: skip corrupted collections
-                }
-            }
-        }
-        $configFile = site_config_file();
-        if (file_exists($configFile)) {
-            try {
-                $siteConfig = include $configFile;
-                foreach ($siteConfig['collections'] ?? [] as $name => $config) {
-                    $exists = false;
-                    foreach ($collections as $c) {
-                        if ($c->slug() === $name) {
-                            $exists = true;
-                            break;
-                        }
-                    }
-                    if (!$exists) {
-                        $collections[] = self::fromConfig($name, $config);
-                    }
-                }
-            } catch (\Throwable $e) {
-                // Handle error in site config
-            }
-        }
-        return $collections;
+        return CollectionDiscovery::all();
     }
 
     /**
@@ -853,93 +517,28 @@ class Collection implements ProviderCollection
 
     public static function findByName(string $name): ?self
     {
-        foreach (self::all() as $collection) {
-            if ($collection->slug() === $name) return $collection;
-        }
-        return null;
+        // The lookup lives in CollectionDiscovery (GODFILE-06).
+        return CollectionDiscovery::findByName($name);
     }
 
+    /**
+     * The entries of this collection in one locale. The grouping and the
+     * default-locale fallback live in CollectionLocaleView (GODFILE-06).
+     */
     public function getEntries(?string $locale = null): EntryList
     {
-        if ($locale === null) {
-            $locale = config('locale.default_locale', 'en');
-        }
-
-        $allEntries = $this->entries()->toArray();
-        $grouped = [];
-        $defaultLocale = config('locale.default_locale', 'en');
-
-        foreach ($allEntries as $entry) {
-            $parsed = pathinfo($entry->filename(), PATHINFO_FILENAME);
-            $baseSlug = $parsed;
-            if (preg_match('/^(.+)\.([a-z]{2}(?:-[a-z]{2})?)$/', $parsed, $match)) {
-                $availableLocales = config('locale.available_locales', ['en']);
-                if (in_array($match[2], $availableLocales)) {
-                    // It is a locale variant
-                } else {
-                    $baseSlug = $match[1];
-                }
-            }
-            $grouped[$baseSlug][] = $entry;
-        }
-
-        $result = [];
-        foreach ($grouped as $baseSlug => $entries) {
-            $found = false;
-            foreach ($entries as $entry) {
-                if ($entry->locale() === $locale) {
-                    $result[] = $entry;
-                    $found = true;
-                    break;
-                }
-            }
-            if (!$found && $locale !== $defaultLocale) {
-                foreach ($entries as $entry) {
-                    if ($entry->locale() === $defaultLocale) {
-                        $result[] = $entry;
-                        $found = true;
-                        break;
-                    }
-                }
-            }
-            if ($found) continue;
-        }
-
-        usort($result, fn(Entry $a, Entry $b) => strcmp($a->id(), $b->id()));
-        return new EntryList($result);
+        return CollectionLocaleView::groupEntries($this->entries(), $locale);
     }
 
     public function getEntryTranslationMap(string $slug): array { return []; }
 
     /**
-     * Get translation coverage counts per locale.
-     *
-     * Counts how many entries in this collection have a translation
-     * for each available locale. Uses Entry::getAvailableLocales()
-     * for consistency with the rest of the system.
-     *
-     * @return array Associative array keyed by locale code, each value has ['count' => int].
+     * Translation coverage counts per locale. The counting lives in
+     * CollectionLocaleView::coverage (GODFILE-06).
      */
     public function getTranslationCoverage(): array
     {
-        $availableLocales = config('locale.available_locales', ['en']);
-        $defaultLocale = config('locale.default_locale', 'en');
-
-        $coverage = [];
-        foreach ($availableLocales as $locale) {
-            $coverage[$locale] = ['count' => 0];
-        }
-
-        $entries = $this->entries()->toArray();
-        foreach ($entries as $entry) {
-            $entryLocales = $entry->getAvailableLocales();
-            foreach ($entryLocales as $loc) {
-                if (isset($coverage[$loc])) {
-                    $coverage[$loc]['count']++;
-                }
-            }
-        }
-
-        return $coverage;
+        return CollectionLocaleView::coverage($this->entries()->toArray());
     }
+
 }

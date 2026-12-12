@@ -76,7 +76,11 @@ modules/content/src/entries/blueprint-validator.php::acceptAllows 54
 # (the static signature shed the two `return $this;` exits), its delegator
 # in blueprint.php is 11 lines. No entry needed for the latter.
 modules/content/src/entries/blueprint-formatter.php::formSchema 62
-modules/content/src/entries/collection.php::all 51
+# 2026-12-12, GODFILE-06: the move pattern again — collection.php::all 51
+# follows its body to collection-discovery.php at the SAME count (the body
+# moved verbatim; `new self(` became `new Collection(` on one line). The
+# delegator left in collection.php measures 3, inside the limit.
+modules/content/src/entries/collection-discovery.php::all 51
 # 2026-12-12, GODFILE-05: the move pattern, split-3's precedent — the three
 # rows follow the bodies to their new homes at the SAME counts. The measured
 # brace spans are larger than the listed rows (toArray 137, sanitize 61): the

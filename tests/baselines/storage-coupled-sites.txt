@@ -57,8 +57,11 @@ modules/content/src/content/content.php scandir 1
 modules/content/src/entries/blueprint-fields.php path-accessor 3
 modules/content/src/entries/collection-config.php path-accessor 3
 # Collection: config files via CONTENT_COLLECTIONS_DIR; one directory() call site.
-modules/content/src/entries/collection.php content-const 2
-modules/content/src/entries/collection.php path-accessor 1
+# GODFILE-06: both coupling sites moved with the code — the two CONTENT_*
+# constants live in discovery (directoryFor + all), the ->directory() read in
+# the cache trait's serializeEntries. collection.php keeps none; its rows leave.
+modules/content/src/entries/collection-discovery.php content-const 2
+modules/content/src/entries/collection-cache.php path-accessor 1
 # Entry deletion removes locale variant files out of the entry directory.
 modules/content/src/entries/entry-file-remover.php scandir 1
 # EntryFilename: locale-variant scans (availableLocales, completion weights).
