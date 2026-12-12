@@ -183,7 +183,11 @@ describe("E38: dialog chrome is in the catalog and in the markup", () => {
 	beforeEach(() => useRealDom());
 
 	const indexSource = fs.readFileSync(path.join(PANEL_DIR, "index.php"), "utf8");
-	const appSource = fs.readFileSync(path.join(PANEL_DIR, "js", "app.js"), "utf8");
+	// GODFILE-17 PR A (issue #105): the window dialog declarations moved to
+	// components/dialogs.js — the combined read follows the code, the pin
+	// does not move (the declaration must exist in the panel's source).
+	const appSource = fs.readFileSync(path.join(PANEL_DIR, "js", "app.js"), "utf8")
+		+ fs.readFileSync(path.join(PANEL_DIR, "js", "components", "dialogs.js"), "utf8");
 	const en = JSON.parse(fs.readFileSync(path.join(PANEL_DIR, "translations", "en.json"), "utf8"));
 	const de = JSON.parse(fs.readFileSync(path.join(PANEL_DIR, "translations", "de.json"), "utf8"));
 

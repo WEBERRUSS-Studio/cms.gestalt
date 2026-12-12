@@ -73,9 +73,9 @@ savePage 1 internal
 setBreadcrumbs 1 cross-file
 showConfirm 1 cross-file
 showLoading 1 cross-file
-showPrompt 1 internal
+showPrompt 1 cross-file
 showToast 1 cross-file
-showTypeConfirm 1 internal
+showTypeConfirm 1 cross-file
 sortEntries 1 internal
 store 1 seam
 toggleEntrySelection 1 internal
@@ -93,3 +93,11 @@ EntryRender 1 seam
 EntryLocale 1 seam
 EntrySourcePanel 1 seam
 EntryDelegation 1 seam
+# 2026-12-12 — GODFILE-17 PR A (issue #105): the confirmation-dialog region
+# moved to components/dialogs.js. The three show* rows keep their site counts
+# (the assignment site moved; showPrompt/showTypeConfirm corrected
+# internal → cross-file above — their callers stay in app.js). The trap
+# crosses the file boundary — app.js keeps two call sites (lightbox,
+# shortcuts modal) — so dialogs.js exposes it: the one new row, pre-declared
+# in issue #105 (48 → 49). trapTab stays module-private.
+trapDialogFocus 1 seam
