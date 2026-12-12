@@ -11,6 +11,14 @@ namespace gestalt;
  */
 class Extension
 {
+    // The manifest-key accessors, the integrity block and the hook listener
+    // registry live in the traits (GODFILE-08) — instance-state code moves
+    // with zero substitution; the methods stay on Extension exactly where
+    // callers find them. The next manifest key has a named home now.
+    use ExtensionManifestAccessors;
+    use ExtensionIntegrity;
+    use ExtensionHookListeners;
+
     /**
      * Default manifest template.
      *
@@ -318,75 +326,6 @@ class Extension
         return true;
     }
 
-    /**
-     * Get the admin menu items defined by the extension.
-     *
-     * @return array<int, array<string, string>>
-     */
-    public function adminMenu(): array
-    {
-        return $this->manifest['admin_menu'] ?? [];
-    }
-
-    /**
-     * Get the extension capabilities.
-     *
-     * @return array<int, string>
-     */
-    public function capabilities(): array
-    {
-        return $this->manifest['capabilities'] ?? ['admin'];
-    }
-
-    /**
-     * Get the activation hook function name.
-     *
-     * Returns a namespaced hook name to prevent collisions between extensions.
-     * Format: {slug}_{hook} (e.g. "hello_world_activate").
-     */
-    public function activationHook(): string
-    {
-        $hook = $this->manifest['activation_hook'] ?? 'activate';
-        return $this->hookPrefix() . '_' . $hook;
-    }
-
-    /**
-     * Get the deactivation hook function name.
-     *
-     * Returns a namespaced hook name to prevent collisions between extensions.
-     * Format: {slug}_{hook} (e.g. "hello_world_deactivate").
-     */
-    public function deactivationHook(): string
-    {
-        $hook = $this->manifest['deactivation_hook'] ?? 'deactivate';
-        return $this->hookPrefix() . '_' . $hook;
-    }
-
-    /**
-     * Get the uninstall hook function name.
-     *
-     * Returns a namespaced hook name to prevent collisions between extensions.
-     * Format: {slug}_{hook} (e.g. "hello_world_uninstall").
-     */
-    public function uninstallHook(): string
-    {
-        $hook = $this->manifest['uninstall_hook'] ?? 'uninstall';
-        return $this->hookPrefix() . '_' . $hook;
-    }
-
-    /**
-     * Hook-function prefix: the slug with dashes turned into underscores.
-     *
-     * PHP function names cannot contain dashes, and kebab-case is the slug
-     * convention — a dashed slug such as hello-world namespaces its
-     * lifecycle hooks as hello_world_*. Deriving the name from the raw slug
-     * produced an invalid identifier, function_exists() answered false, and
-     * every dashed-slug extension's lifecycle hook was silently skipped.
-     */
-    private function hookPrefix(): string
-    {
-        return str_replace('-', '_', $this->slug);
-    }
 
     /**
      * Get any validation error message.
@@ -513,105 +452,6 @@ class Extension
         return VersionComparator::satisfies($installed, $constraint);
     }
 
-    /**
-     * Get the hooks defined in the manifest.
-     *
-     * @return array<string, string> Associative array of event => hook file path.
-     */
-    public function hooks(): array
-    {
-        return $this->manifest['hooks'] ?? [];
-    }
-
-    /**
-     * Absolute path of the template-override directory this package declares
-     * (v1.3 TASK-14), or '' when it declares none or the directory is absent.
-     *
-     * The manifest value is install-validated (ManifestValidator), but the
-     * lookup re-derives containment from the package path on every request —
-     * a hand-edited manifest cannot point the resolver outside the package.
-     */
-    public function templatesDir(): string
-    {
-        $declared = $this->manifest['templates'] ?? '';
-        if (!is_string($declared) || trim($declared) === '') {
-            return '';
-        }
-
-        $candidate = $this->path . DIRECTORY_SEPARATOR . trim($declared);
-        $real = realpath($candidate);
-        $root = realpath($this->path);
-        if ($real === false || $root === false || !PathValidator::isInsideRoot($real, $root) || !is_dir($real)) {
-            return '';
-        }
-
-        return $real;
-    }
-
-    /**
-     * Get the field groups declared in the manifest (v1.3 TASK-05).
-     *
-     * @return array<string, string> Associative array of group slug => package-relative .yml path.
-     */
-    public function fieldGroups(): array
-    {
-        return $this->manifest['field_groups'] ?? [];
-    }
-
-    /**
-     * Get the settings declared in the manifest (v1.3 TASK-13).
-     *
-     * @return array<string, array<string, mixed>> Setting key => typed declaration.
-     */
-    public function settings(): array
-    {
-        return $this->manifest['settings'] ?? [];
-    }
-
-    /**
-     * Register a hook listener for this extension.
-     *
-     * @param string $event The event name.
-     * @param callable $listener The listener callback.
-     * @param string $hookFile The hook file path (for reference).
-     * @return void
-     */
-    public function registerHookListener(string $event, callable $listener, string $hookFile): void
-    {
-        if (!isset($this->hookListeners[$event])) {
-            $this->hookListeners[$event] = [];
-        }
-        $this->hookListeners[$event][] = $listener;
-    }
-
-    /**
-     * Get all registered hook listeners for an event.
-     *
-     * @param string $event The event name.
-     * @return array<int, callable>
-     */
-    public function getHookListeners(string $event): array
-    {
-        return $this->hookListeners[$event] ?? [];
-    }
-
-    /**
-     * Get all registered hook listeners.
-     *
-     * @return array<string, array<int, callable>>
-     */
-    public function getAllHookListeners(): array
-    {
-        return $this->hookListeners;
-    }
-
-    /**
-     * Clear all registered hook listeners (for deactivation).
-     */
-    public function clearHookListeners(): void
-    {
-        $this->hookListeners = [];
-    }
 
     /**
      * Get exportable data for API responses.
@@ -634,69 +474,6 @@ class Extension
         return $this->verified;
     }
 
-    /**
-     * Cheap change detector for the extension directory: file count, total size
-     * and newest mtime. Use this on hot paths (discovery runs per request);
-     * when it differs from a stored value, confirm with contentHash().
-     */
-    public function contentFingerprint(): string
-    {
-        $files = $this->collectFiles();
-        $size = 0;
-        $newest = 0;
-
-        foreach ($files as $relative) {
-            $absolute = $this->path . DIRECTORY_SEPARATOR . $relative;
-            $size += (int) @filesize($absolute);
-            $newest = max($newest, (int) @filemtime($absolute));
-        }
-
-        return hash('sha256', count($files) . ':' . $size . ':' . $newest);
-    }
-
-    /**
-     * SHA-256 over every file in the extension directory (paths + contents).
-     * Deterministic: file order is sorted, so a rename changes the hash.
-     */
-    public function contentHash(): string
-    {
-        $material = '';
-
-        foreach ($this->collectFiles() as $relative) {
-            $absolute = $this->path . DIRECTORY_SEPARATOR . $relative;
-            $material .= $relative . chr(0) . (string) @file_get_contents($absolute) . chr(0);
-        }
-
-        return hash('sha256', $material);
-    }
-
-    /**
-     * Relative paths of all files in the extension directory, sorted.
-     *
-     * @return list<string>
-     */
-    private function collectFiles(): array
-    {
-        if (!is_dir($this->path)) {
-            return [];
-        }
-
-        $prefix = $this->path . DIRECTORY_SEPARATOR;
-        $files = [];
-        $iterator = new \RecursiveIteratorIterator(
-            new \RecursiveDirectoryIterator($this->path, \FilesystemIterator::SKIP_DOTS),
-            \RecursiveIteratorIterator::LEAVES_ONLY
-        );
-
-        foreach ($iterator as $file) {
-            if ($file->isFile()) {
-                $files[] = str_replace($prefix, '', $file->getPathname());
-            }
-        }
-
-        sort($files);
-        return $files;
-    }
 
     /**
      * Get the allowed roles for this extension.
