@@ -329,7 +329,7 @@ class ApiTokenManagerTest extends TestCase
             'the index must not carry the secret'
         );
         // The public list must not expose the index either.
-        $this->assertArrayNotHasKey('lookup', ApiTokenManager::getUserTokens('admin')[0]);
+        $this->assertArrayNotHasKey('lookup', ApiTokenManager::listTokens('admin')[0]);
 
         $rotated = ApiTokenManager::rotate($id);
         $this->assertNotNull($rotated);
@@ -478,7 +478,7 @@ class ApiTokenManagerTest extends TestCase
         $this->createToken('mine');
         ApiTokenManager::create('others', ['*'], null, 'someone-else');
 
-        $mine = ApiTokenManager::getUserTokens('admin');
+        $mine = ApiTokenManager::listTokens('admin');
 
         $this->assertCount(1, $mine);
         $this->assertSame('mine', $mine[0]['name']);
@@ -488,7 +488,7 @@ class ApiTokenManagerTest extends TestCase
 
     public function testGetUserTokensReturnsEmptyArrayWhenNone(): void
     {
-        $this->assertSame([], ApiTokenManager::getUserTokens('nobody'));
+        $this->assertSame([], ApiTokenManager::listTokens('nobody'));
     }
 
     /**
@@ -658,6 +658,57 @@ class ApiTokenManagerTest extends TestCase
         $this->assertNotNull($result);
         $this->assertSame($before['expires_at'], $result['token']->getExpiresAt());
         $this->assertSame(['mcp.read', 'mcp.draft.write'], $result['token']->getPermissions());
+    }
+
+    // ── MCP-06: the exact expiry instant (the panel's date convention) ──
+
+    public function testCreateHonoursAnExactExpiryInstant(): void
+    {
+        // The panel's date input yields an exact instant (end of the chosen
+        // day). The manager keeps it — a day-count conversion would let the
+        // token outlive the date the admin chose.
+        $at = time() + 86400 + 3600;
+        $result = ApiTokenManager::create('mcp-exact', ['mcp.read'], null, 'admin', $at);
+        $this->assertSame($at, $result['token']->getExpiresAt());
+    }
+
+    public function testCreateRefusesAnExpiryInstantInThePast(): void
+    {
+        // A token born expired is dead weight — the refusal names the rule.
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageMatches('/future/');
+        ApiTokenManager::create('mcp-past', ['mcp.read'], null, 'admin', time() - 10);
+    }
+
+    public function testTheExactInstantWinsOverTheDayCount(): void
+    {
+        // Both shapes arrive (the legacy API client sends days, the panel
+        // sends the instant): the instant is the deliberate choice.
+        $at = time() + 3600;
+        $result = ApiTokenManager::create('mcp-both', ['mcp.read'], 30, 'admin', $at);
+        $this->assertSame($at, $result['token']->getExpiresAt());
+    }
+
+    public function testTheExactInstantSatisfiesTheMcpNamespaceRule(): void
+    {
+        // The namespace rule checks the RESOLVED expiry — a future instant
+        // is the resolution the rule accepts.
+        $result = ApiTokenManager::create(
+            'mcp-instant-rule',
+            ['mcp.read', 'mcp.draft.write'],
+            null,
+            'admin',
+            time() + 86400
+        );
+        $this->assertGreaterThan(time(), $result['token']->getExpiresAt());
+    }
+
+    public function testAnExactZeroInstantIsNotAnExpiry(): void
+    {
+        // 0 = "unspecified" — the day-count model's default. A zero instant
+        // must not read as "expired now".
+        $result = ApiTokenManager::create('ordinary-zero', ['entry.view'], null, 'admin', 0);
+        $this->assertSame(0, $result['token']->getExpiresAt());
     }
 
     /** Reads one stored record straight from the file. */

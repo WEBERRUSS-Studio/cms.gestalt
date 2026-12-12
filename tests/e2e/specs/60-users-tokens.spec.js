@@ -376,3 +376,130 @@ test.describe("API tokens", () => {
 		expect(rejected.body.message).toMatch(/1-128/);
 	});
 });
+
+// MCP-06: the whole panel surface in one flow — the preset fills the form,
+// the created token authenticates against the MCP endpoint, its tools/call
+// is recorded (catalog §8), and the activity view reads the record back.
+// The unit nets pin each half; this pin proves the halves connect.
+test.describe("MCP panel surface", () => {
+	test("the preset token authenticates, gets audited, and shows in the activity view", async ({
+		page,
+		api,
+		sweep,
+	}) => {
+		// 1. Activate the extension (the seed ships it inactive; the switch
+		// contract answers 404 without this).
+		const activated = await api.post("/api/extensions/activate.php", {
+			slug: "mcp",
+		});
+		expect(activated.body.success, JSON.stringify(activated.body)).toBe(true);
+		sweep.push(async () => {
+			await api.post("/api/extensions/deactivate.php", { slug: "mcp" });
+		});
+
+		// 2. The preset gesture: the checkbox fills the normed working scope
+		// and a finite expiry — the namespace's refusal stays un-reachable
+		// by UI flow.
+		const name = panel.unique("e2e-mcp");
+		await panel.goto(page, "#/api-tokens");
+		await page.click('[data-action="showCreateTokenModal"]');
+		await expect(page.locator("#create-token-modal")).toBeVisible();
+		await page.check("#token-preset-mcp");
+		await expect(page.locator("#token-permissions")).toHaveValue(
+			/mcp\.read[\s\S]*mcp\.draft\.write/,
+		);
+		await expect(page.locator("#token-expires")).not.toHaveValue("");
+		await page.fill("#token-name", name);
+		await page.click(
+			"#create-token-modal [data-action='createApiToken'], #create-token-modal button[type=submit]",
+		);
+		await expect(page.locator("#token-result-modal")).toBeVisible({
+			timeout: 15000,
+		});
+		const secret = await page
+			.locator("#token-result-modal input")
+			.first()
+			.inputValue();
+		expect(secret.length).toBeGreaterThan(20);
+
+		// 3. The bound user and the finite expiry ride the wire (the index
+		// lists every credential the admin manages).
+		const list = await api.get("/api/tokens/index.php");
+		const token = list.body.tokens.find((t) => t.name === name);
+		expect(token, "token is listed").toBeTruthy();
+		expect(token.user_id).toBe("e2e_admin");
+		expect(token.expires_at).toBeGreaterThan(0);
+		sweep.push(async () => {
+			await api.post("/api/tokens/revoke.php", { token_id: token.id });
+		});
+
+		// 4. The token authenticates against the MCP endpoint — the JSON-RPC
+		// body plus the protocol headers, as any MCP client sends them.
+		const mcpHeaders = (method, tool) => ({
+			"X-Api-Token": secret,
+			"MCP-Protocol-Version": "2026-07-28",
+			"MCP-Method": method,
+			...(tool ? { "MCP-Name": tool } : {}),
+		});
+		const listed = await api.post(
+			"/extensions/mcp/api.php",
+			{ jsonrpc: "2.0", id: 1, method: "tools/list" },
+			{ headers: mcpHeaders("tools/list"), noCsrf: true },
+		);
+		expect(listed.status, JSON.stringify(listed.body)).toBe(200);
+		const toolNames = (listed.body.result?.tools || []).map((t) => t.name);
+		expect(toolNames).toContain("list_entries");
+		// The working scope carries both namespaces: the read AND the
+		// draft-write toolgroup enter tools/list (scope ∩ role).
+		expect(toolNames).toContain("create_entry_draft");
+
+		// 5. A tools/call goes through...
+		const called = await api.post(
+			"/extensions/mcp/api.php",
+			{
+				jsonrpc: "2.0",
+				id: 2,
+				method: "tools/call",
+				params: { name: "list_entries", arguments: { collection: "news" } },
+			},
+			{
+				headers: mcpHeaders("tools/call", "list_entries"),
+				noCsrf: true,
+			},
+		);
+		expect(called.status, JSON.stringify(called.body)).toBe(200);
+		expect(Array.isArray(called.body.result?.entries)).toBe(true);
+
+		// 6. ...and is recorded (catalog §8): the audit read surface answers
+		// it back, newest first.
+		const audit = await api.get("/extensions/mcp/panel-audit.php");
+		expect(audit.status, JSON.stringify(audit.body)).toBe(200);
+		const record = (audit.body.records || []).find(
+			(r) => r.tool === "list_entries" && r.actor === "e2e_admin",
+		);
+		expect(record, "the call is audited").toBeTruthy();
+
+		// 7. The panel's activity view reads the same record — and its
+		// filter narrows and restores. The row is pinned by actor as well:
+		// the store is append-only, so earlier runs may have recorded the
+		// same tool under other actors.
+		await panel.goto(page, "#/mcp-activity");
+		const row = page
+			.locator("#mcp-activity-tbody tr", { hasText: "list_entries" })
+			.filter({ hasText: "e2e_admin" });
+		await expect(row, "the record shows in the activity view").toBeVisible({
+			timeout: 15000,
+		});
+		await page.fill("#mcp-activity-tool", "zzz-no-such-tool");
+		await page.click('[data-action="applyMcpActivityFilter"]');
+		await expect(
+			page.locator("#mcp-activity-empty"),
+			"the filter narrows to the empty state",
+		).toBeVisible({ timeout: 10000 });
+		await page.fill("#mcp-activity-tool", "");
+		await page.click('[data-action="applyMcpActivityFilter"]');
+		await expect(row, "clearing the filter restores the record").toBeVisible({
+			timeout: 10000,
+		});
+	});
+});

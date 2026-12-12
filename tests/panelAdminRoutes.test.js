@@ -71,6 +71,7 @@ function buildCtx(overrides = {}) {
 		loadCollections: jest.fn(async () => COLLECTIONS),
 		loadUsers: jest.fn(async () => USERS),
 		loadApiTokens: jest.fn(async () => []),
+		loadMcpActivity: jest.fn(async () => null),
 		...(overrides.store || {}),
 	};
 	const ctx = {
@@ -101,6 +102,7 @@ function captureHandlers(overrides = {}) {
 	// window.renderChangePasswordPage at registration time (verbatim move)
 	global.window = global.window || {};
 	global.window.renderTokenTable = jest.fn();
+	global.window.renderMcpActivityTable = jest.fn();
 	global.window.renderChangePasswordPage = jest.fn();
 	register(
 		{ register: (routePath, handler) => registrations.push({ routePath, handler }) },
@@ -116,12 +118,13 @@ function findRoute(registrations, routePath) {
 }
 
 describe("admin route module", () => {
-	test("registers the three views and the change-password mapping in order", () => {
+	test("registers the views and the change-password mapping in order", () => {
 		const { registrations } = captureHandlers();
 		expect(registrations.map((r) => r.routePath)).toEqual([
 			"/blueprints",
 			"/users",
 			"/api-tokens",
+			"/mcp-activity",
 			"/change-password",
 		]);
 	});
@@ -219,6 +222,48 @@ describe("admin route module", () => {
 			"text-center",
 		);
 		expect(global.window.renderTokenTable).not.toHaveBeenCalled();
+	});
+
+	test("/api-tokens header links the MCP activity view (MCP-06)", async () => {
+		const { registrations, ctx } = captureHandlers();
+		await findRoute(registrations, "/api-tokens").handler();
+		expect(ctx.contentArea.innerHTML).toContain("/mcp-activity");
+	});
+
+	test("/mcp-activity denies without user.manage", async () => {
+		const { registrations, ctx, store } = captureHandlers({ denied: true });
+		await findRoute(registrations, "/mcp-activity").handler();
+		expect(ctx.pageTitle.textContent).toBe("page.access_denied");
+		expect(store.loadMcpActivity).not.toHaveBeenCalled();
+	});
+
+	test("/mcp-activity happy: filters, skeleton, load, then the window renderer", async () => {
+		const { registrations, ctx, store } = captureHandlers();
+		await findRoute(registrations, "/mcp-activity").handler();
+		expect(ctx.setActiveNav).toHaveBeenCalledWith("mcp-activity");
+		expect(ctx.pageTitle.textContent).toBe("page.mcp_activity");
+		expect(ctx.contentArea.innerHTML).toContain('id="mcp-activity-actor"');
+		expect(ctx.contentArea.innerHTML).toContain('id="mcp-activity-tool"');
+		expect(ctx.contentArea.innerHTML).toContain('id="mcp-activity-tbody"');
+		expect(ctx.contentArea.innerHTML).toContain("applyMcpActivityFilter");
+		expect(store.loadMcpActivity).toHaveBeenCalledWith({});
+		expect(ctx.showLoading).toHaveBeenCalled();
+		expect(ctx.hideLoading).toHaveBeenCalled();
+		expect(global.window.renderMcpActivityTable).toHaveBeenCalled();
+	});
+
+	test("/mcp-activity load failure: the error text, no renderer call", async () => {
+		const { registrations, ctx, store } = captureHandlers();
+		store.loadMcpActivity = jest.fn(async () => {
+			throw new Error("nope");
+		});
+		await findRoute(registrations, "/mcp-activity").handler();
+		expect(ctx.safeText).toHaveBeenCalledWith(
+			ctx.contentArea,
+			expect.stringContaining("mcp_activity.failed_load"),
+			"text-center",
+		);
+		expect(global.window.renderMcpActivityTable).not.toHaveBeenCalled();
 	});
 
 	test("/change-password maps directly to the window renderer", () => {

@@ -152,6 +152,7 @@ if (typeof module !== "undefined" && module.exports) {
 	require("./store/entries.js");
 	require("./store/users.js");
 	require("./store/tokens.js");
+	require("./store/mcp.js");
 	require("./store/trash.js");
 	require("./store/revisions.js");
 	require("./store/locales.js");

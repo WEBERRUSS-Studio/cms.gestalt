@@ -3,6 +3,21 @@
 All notable changes to this extension are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] - 2026-12-12
+
+### Added
+- The panel audit read surface (MCP-06): `extensions/mcp/panel-audit.php`
+  answers the catalog §8 records newest first, filterable by actor and
+  tool (case-insensitive substrings), paginated under the house cap
+  (default 50, ceiling 100) — the review record a human holds before
+  publishing an agent's draft. The gate is `user.manage`; the switch
+  contract holds (deactivated = inert, 404); the endpoint is read-only
+  (every other method, 405).
+- `mcp_audit_records()` — the store's read seam: the append-order
+  history, skipping a line that is not a record (a hand-edit or a
+  truncated write must not take the review surface down). The reader
+  shapes and orders; it never widens the §8 shape.
+
 ## [0.4.0] - 2026-12-12
 
 ### Added

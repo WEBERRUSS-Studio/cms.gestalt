@@ -358,6 +358,7 @@ if (typeof module !== "undefined" && module.exports) {
 	require("./api/users.js");
 	require("./api/search.js");
 	require("./api/tokens.js");
+	require("./api/mcp.js");
 	require("./api/blueprints.js");
 	require("./api/locales.js");
 }

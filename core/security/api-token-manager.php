@@ -28,24 +28,6 @@ class ApiTokenManager
     /** Maximum token name length */
     private const MAX_NAME_LENGTH = 128;
 
-    /** Pattern for allowed permission names */
-    private const PERMISSION_PATTERN = '/^[a-z0-9._*]+$/';
-
-    /**
-     * Permission-name prefixes whose tokens must carry a finite expiry.
-     *
-     * MCP-02 (Decision 0056): an MCP token is a machine-held credential —
-     * none lives forever. Enforced where the credential is born (create())
-     * and renewed (rotate()); the MCP endpoint re-checks at request time
-     * for tokens the store already holds. The names sit here because the
-     * token layer owns the permission universe (the role map is the same
-     * shape) and no declaration mechanism reaches create() on the API path.
-     * A namespace joins this list through a decision that norms it —
-     * the MCP names: Decision 0056 + docs/mcp-tool-catalog.md — never by
-     * drift.
-     */
-    private const EXPIRY_REQUIRED_PREFIXES = ['mcp.'];
-
     /**
      * Explicit storage path override (null = default resolution).
      * Public so tests can point the manager at a temp file.
@@ -84,6 +66,11 @@ class ApiTokenManager
      * @param string[] $permissions Permission names, or ['*'] for all
      * @param int|null $expiresInDays Expiry in days; null/0 = never expires
      * @param string $userId Username the token is bound to
+     * @param int|null $expiresAt Exact expiry instant (unix ts) — the panel's
+     *                     date convention; > 0 wins over the day count and
+     *                     must lie in the future. MCP-06: a day-count
+     *                     conversion would let the token outlive the date
+     *                     the admin chose.
      * @return array{token: ApiToken, plaintext: string} The stored token
      *             (with hash) and the one-time plaintext secret.
      * @throws \InvalidArgumentException On invalid name/permissions/expiry/user
@@ -92,12 +79,13 @@ class ApiTokenManager
         string $name,
         array $permissions = ['*'],
         ?int $expiresInDays = null,
-        string $userId = ''
+        string $userId = '',
+        ?int $expiresAt = null
     ): array {
         $name = trim($name);
         self::assertValidName($name);
         self::assertValidUserId($userId);
-        $permissions = self::normalizePermissions($permissions);
+        $permissions = ApiTokenScope::normalize($permissions);
 
         if ($expiresInDays !== null && $expiresInDays < 0) {
             throw new \InvalidArgumentException(
@@ -106,8 +94,19 @@ class ApiTokenManager
         }
 
         $now = time();
-        $expiresAt = ($expiresInDays ?? 0) > 0 ? $now + ($expiresInDays * 86400) : 0;
-        self::assertExpiryForRequiredNamespace($permissions, $expiresAt);
+        if ($expiresAt !== null && $expiresAt > 0) {
+            // The exact instant is the deliberate choice (MCP-06): a token
+            // born expired is dead weight, so the future is the rule.
+            if ($expiresAt <= $now) {
+                throw new \InvalidArgumentException(
+                    'Token expiry must be in the future.'
+                );
+            }
+            $resolvedExpiresAt = $expiresAt;
+        } else {
+            $resolvedExpiresAt = ($expiresInDays ?? 0) > 0 ? $now + ($expiresInDays * 86400) : 0;
+        }
+        ApiTokenScope::assertExpiryForRequiredNamespace($permissions, $resolvedExpiresAt);
 
         $plaintext = bin2hex(random_bytes(32));
 
@@ -118,7 +117,7 @@ class ApiTokenManager
             'lookup' => self::lookupIndex($plaintext),
             'user_id' => $userId,
             'permissions' => $permissions,
-            'expires_at' => $expiresAt,
+            'expires_at' => $resolvedExpiresAt,
             'last_used_at' => 0,
             'created_at' => $now,
             'updated_at' => $now,
@@ -335,7 +334,7 @@ class ApiTokenManager
         }
 
         $now = time();
-        $newPermissions = $permissions === [] ? $old['permissions'] : self::normalizePermissions($permissions);
+        $newPermissions = $permissions === [] ? $old['permissions'] : ApiTokenScope::normalize($permissions);
         $newExpiresAt = ($expiresInDays ?? 0) > 0
             ? $now + ($expiresInDays * 86400)
             : (int) ($old['expires_at'] ?? 0);
@@ -343,7 +342,7 @@ class ApiTokenManager
         // state decides. Rotating an indefinite token INTO the namespace is
         // refused; rotating one INTO compliance (a finite expiry) is the
         // repair path for a token the store already holds.
-        self::assertExpiryForRequiredNamespace($newPermissions, $newExpiresAt);
+        ApiTokenScope::assertExpiryForRequiredNamespace($newPermissions, $newExpiresAt);
 
         $plaintext = bin2hex(random_bytes(32));
 
@@ -358,22 +357,27 @@ class ApiTokenManager
     }
 
     /**
-     * Public token list for a user — never includes token hashes.
+     * The token list, newest first — metadata only, never hashes.
+     *
+     * A user id narrows the list to that user's tokens (the ownership
+     * check revoke/rotate run against); null lists every credential the
+     * store holds — the management surface's view, the bound user visible
+     * at a glance (MCP-06). One read, one ordering: the two callers of
+     * the same rows share the seam.
      *
      * @return array<int, array<string, mixed>>
      */
-    public static function getUserTokens(string $userId): array
+    public static function listTokens(?string $userId = null): array
     {
-        $tokens = self::load();
         $result = [];
 
-        foreach ($tokens as $data) {
-            if (($data['user_id'] ?? null) === $userId) {
-                $result[] = (new ApiToken($data))->toArray();
+        foreach (self::load() as $data) {
+            if ($userId !== null && ($data['user_id'] ?? null) !== $userId) {
+                continue;
             }
+            $result[] = (new ApiToken($data))->toArray();
         }
 
-        // Newest first
         usort($result, static fn (array $a, array $b): int => ($b['created_at'] ?? 0) <=> ($a['created_at'] ?? 0));
 
         return $result;
@@ -439,82 +443,6 @@ class ApiTokenManager
     {
         if (trim($userId) === '') {
             throw new \InvalidArgumentException('Token must be bound to a user.');
-        }
-    }
-
-    /**
-     * Sanitize the permission list: lowercase, dedupe, drop invalid.
-     * Empty result is rejected — a token must grant at least something
-     * explicit (or '*').
-     *
-     * @return string[]
-     */
-    private static function normalizePermissions(array $permissions): array
-    {
-        $clean = [];
-        foreach ($permissions as $permission) {
-            if (!is_string($permission)) {
-                continue;
-            }
-            $permission = strtolower(trim($permission));
-            if ($permission === '') {
-                continue;
-            }
-            if (!preg_match(self::PERMISSION_PATTERN, $permission)) {
-                throw new \InvalidArgumentException(
-                    'Invalid permission name: ' . $permission
-                );
-            }
-            $clean[$permission] = true;
-        }
-
-        $clean = array_keys($clean);
-        if ($clean === []) {
-            throw new \InvalidArgumentException('At least one permission is required.');
-        }
-
-        return $clean;
-    }
-
-    /**
-     * The first permission that belongs to an expiry-required namespace.
-     *
-     * @param mixed $permissions any shape the store may hold (a hand-edit
-     *                           is not refused here — QUALITY-35's stance)
-     */
-    private static function firstExpiryRequiredPermission(mixed $permissions): ?string
-    {
-        foreach ((array) $permissions as $permission) {
-            if (!is_string($permission)) {
-                continue;
-            }
-            foreach (self::EXPIRY_REQUIRED_PREFIXES as $prefix) {
-                if (str_starts_with($permission, $prefix)) {
-                    return $permission;
-                }
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Refuse a credential this policy cannot allow: a token carrying a
-     * permission from an expiry-required namespace must have a finite expiry
-     * (EXPIRY_REQUIRED_PREFIXES). The refusal names the offending permission
-     * and the rule — the endpoints answer it with 400 and this message.
-     *
-     * @param mixed $permissions the resulting permission list
-     * @param int   $expiresAt   the resulting expiry timestamp (0 = never)
-     */
-    private static function assertExpiryForRequiredNamespace(mixed $permissions, int $expiresAt): void
-    {
-        $offender = self::firstExpiryRequiredPermission($permissions);
-        if ($offender !== null && $expiresAt <= 0) {
-            throw new \InvalidArgumentException(
-                'Token permission "' . $offender . '" belongs to a namespace that '
-                . 'requires a finite expiry — set an expiry of at least one day.'
-            );
         }
     }
 

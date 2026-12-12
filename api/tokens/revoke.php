@@ -41,7 +41,7 @@ $tokenId = trim($tokenId);
 
 // Ownership check: only the token owner may revoke it
 $username = (string) Auth::username();
-$ownIds = array_column(ApiTokenManager::getUserTokens($username), 'id');
+$ownIds = array_column(ApiTokenManager::listTokens($username), 'id');
 if (!in_array($tokenId, $ownIds, true)) {
     jsonApiResponse(['success' => false, 'message' => 'Token not found.'], 404);
 }

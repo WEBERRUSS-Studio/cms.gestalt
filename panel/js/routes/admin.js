@@ -145,6 +145,7 @@ export function register(router, ctx) {
 		contentArea.innerHTML = `
 		<div class="page-list-header">
 			<h3 id="token-list-header">${escapeHtml(i18n.t("heading.all_api_tokens", { count: 0 }))}</h3>
+			<button class="btn btn-outline" data-action="router.navigate" data-params='{"url":"/mcp-activity"}'>${escapeHtml(i18n.t("token.mcp_activity_link"))}</button>
 			<button class="btn btn-primary" data-action="showCreateTokenModal">${i18n.t("action.create")}</button>
 		</div>
 		<p class="page-intro">${escapeHtml(i18n.t("token.intro"))}</p>
@@ -160,6 +161,7 @@ export function register(router, ctx) {
 					<th>${i18n.t("token.user")}</th>
 					<th>${i18n.t("token.created")}</th>
 					<th>${i18n.t("token.expires")}</th>
+					<th>${i18n.t("token.last_used")}</th>
 					<th>${i18n.t("table.actions")}</th>
 				</tr></thead>
 				<tbody id="token-tbody"></tbody>
@@ -180,6 +182,74 @@ export function register(router, ctx) {
 		}
 		hideLoading();
 		window.renderTokenTable();
+	});
+
+	// MCP-06 — the activity view: the MCP-05 audit records (catalog §8),
+	// filterable by actor/tool. The skeleton lives here; the renderer and
+	// the filter action ship in components/mcpActivity.js (the route module
+	// stays render-and-load, the way the token table's renderer does).
+	router.register("/mcp-activity", async () => {
+		if (!store.can("user.manage")) {
+			pageTitle.textContent = i18n.t("page.access_denied");
+			safeText(contentArea, i18n.t("page.access_denied") + ".", "text-center");
+			return;
+		}
+
+		setActiveNav("mcp-activity");
+		pageTitle.textContent = i18n.t("page.mcp_activity");
+		setBreadcrumbs([]);
+		contentArea.innerHTML = `
+		<div class="page-list-header">
+			<h3>${escapeHtml(i18n.t("heading.mcp_activity"))}</h3>
+			<button class="btn btn-outline" data-action="router.navigate" data-params='{"url":"/api-tokens"}'>${escapeHtml(i18n.t("action.back"))}</button>
+		</div>
+		<p class="page-intro">${escapeHtml(i18n.t("mcp_activity.intro"))}</p>
+		<div class="form-row">
+			<div class="form-field">
+				<label for="mcp-activity-actor">${i18n.t("mcp_activity.filter_actor")}</label>
+				<input type="text" id="mcp-activity-actor" placeholder="${escapeHtml(i18n.t("mcp_activity.filter_actor_placeholder"))}">
+			</div>
+			<div class="form-field">
+				<label for="mcp-activity-tool">${i18n.t("mcp_activity.filter_tool")}</label>
+				<input type="text" id="mcp-activity-tool" placeholder="${escapeHtml(i18n.t("mcp_activity.filter_tool_placeholder"))}">
+			</div>
+			<div class="form-field">
+				<label>&nbsp;</label>
+				<button class="btn btn-primary" data-action="applyMcpActivityFilter">${i18n.t("action.filter")}</button>
+			</div>
+		</div>
+		<p class="hint" id="mcp-activity-count"></p>
+		<div id="mcp-activity-list" class="data-list" style="display:none">
+			<div id="mcp-activity-empty" class="empty-state" style="display:none">
+				<h2>${i18n.t("mcp_activity.empty")}</h2>
+				<p>${i18n.t("mcp_activity.empty_hint")}</p>
+			</div>
+			<table class="data-table">
+				<thead><tr>
+					<th>${i18n.t("mcp_activity.col_time")}</th>
+					<th>${i18n.t("mcp_activity.col_actor")}</th>
+					<th>${i18n.t("mcp_activity.col_tool")}</th>
+					<th>${i18n.t("mcp_activity.col_target")}</th>
+					<th>${i18n.t("mcp_activity.col_result")}</th>
+				</tr></thead>
+				<tbody id="mcp-activity-tbody"></tbody>
+			</table>
+		</div>`;
+
+		showLoading();
+		try {
+			await store.loadMcpActivity({});
+		} catch (err) {
+			hideLoading();
+			safeText(
+				contentArea,
+				i18n.t("mcp_activity.failed_load") + " (" + escapeHtml(err.message) + ")",
+				"text-center",
+			);
+			return;
+		}
+		hideLoading();
+		window.renderMcpActivityTable();
 	});
 
 	router.register("/change-password", window.renderChangePasswordPage);

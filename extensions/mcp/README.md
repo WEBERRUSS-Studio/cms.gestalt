@@ -104,6 +104,18 @@ Pages declare no publish state (measured: no status in the model, the
 panel or the frontend) — the page tools report `status: null` rather than
 a fiction, and a page has no published target to refuse.
 
+## The panel surface (MCP-06)
+
+The audit has a human reader: `extensions/mcp/panel-audit.php` answers the
+records newest first, filterable by actor and tool, paginated under the
+house cap — the same record a reviewer needs before publishing an agent's
+draft. The gate is `user.manage` (MCP access administration is user
+management); the switch contract holds (deactivated = inert, 404); the
+endpoint is read-only (every other method, 405). The panel's token modal
+carries the matching gesture: an "MCP working token" preset fills the
+normed scope and a finite expiry, so the namespace's expiry refusal stays
+un-reachable by UI flow.
+
 ## Status
 
 The endpoint gates and refuses per the normed contract

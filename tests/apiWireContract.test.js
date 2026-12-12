@@ -111,6 +111,7 @@ describe("api wrapper table — the wire contract", () => {
 		["getCurrentUser", [], "/api/users/me.php", "GET"],
 		["search", ["q"], "/api/search.php", "GET"],
 		["getApiTokens", [], "/api/tokens/index.php", "GET"],
+		["getMcpActivity", [{ actor: "anna", tool: "entry" }], "/extensions/mcp/panel-audit.php", "GET"],
 		["createApiToken", [{}], "/api/tokens/create.php", "POST"],
 		["rotateApiToken", ["t1"], "/api/tokens/rotate.php", "POST"],
 		["revokeApiToken", ["t1"], "/api/tokens/revoke.php", "POST"],

@@ -165,3 +165,33 @@ function mcp_audit_record(string $actor, string $tool, array $target, string $re
     fclose($handle);
     @chmod($path, 0600);
 }
+
+/**
+ * The recorded history, in append order — the store's truth; a reader orders
+ * it for its own surface (MCP-06's panel read answers newest first). A line
+ * that is not a record is skipped: the store is append-only and a hand-edit
+ * or a truncated write must not take the review surface down (the token
+ * store's own stance on a disagreeing file).
+ *
+ * @return list<array<string, mixed>>
+ */
+function mcp_audit_records(): array
+{
+    $path = mcp_audit_store_path();
+    if (!is_file($path)) {
+        return [];
+    }
+    $raw = (string) file_get_contents($path);
+    $records = [];
+    foreach (preg_split('/\R/', trim($raw)) ?: [] as $line) {
+        if (trim($line) === '') {
+            continue;
+        }
+        $decoded = json_decode($line, true);
+        if (is_array($decoded)) {
+            $records[] = $decoded;
+        }
+    }
+
+    return $records;
+}
