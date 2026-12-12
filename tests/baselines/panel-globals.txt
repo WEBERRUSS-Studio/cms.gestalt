@@ -195,3 +195,9 @@ imagePreviewSrc 1 seam
 # openShortcutsModal row survives name-keyed — the publication moves with
 # the region (the cut-11 pattern) (70 -> 71).
 initKeyboardShortcuts 1 seam
+# 2026-12-12 — GODFILE-22 stage 3 (issue #160): the blueprint form generation's
+# init publishes on window (pre-declared here); the four function publications
+# (generateFieldHtml, generateFieldsHtml, generateFieldsHtmlSplit,
+# renderSectionHtml) move with the region to blueprintForm.js — their rows are
+# name-keyed and survive (the cut-11 pattern) (71 -> 72).
+initBlueprintForm 1 seam

@@ -40,6 +40,12 @@ const appJs = fs.readFileSync(
   path.join(__dirname, '..', 'panel', 'js', 'app.js'),
   'utf8',
 );
+// GODFILE-22 stage 3 (issue #160): generateFieldHtml (the blocks widget with
+// the entry field's toggle) moved to blueprintForm.js; the scan follows it.
+const blueprintFormJs = fs.readFileSync(
+  path.join(__dirname, '..', 'panel', 'js', 'blueprintForm.js'),
+  'utf8',
+);
 // GODFILE-22 stage 1 (issue #154) moved the page editor subsystem to
 // panel/js/pageEditor.js; the scans that reach into it follow the code.
 const pageEditorJs = fs.readFileSync(
@@ -139,10 +145,13 @@ describe('the block preview toggle is hidden, not removed', () => {
 
   test('both block editors still render the toggle button', () => {
     // GODFILE-22 stage 1 (issue #154) moved the page editor's toggle into
-    // panel/js/pageEditor.js; the scan follows the code.
+    // panel/js/pageEditor.js; GODFILE-22 stage 3 (issue #160) moved the
+    // entry field's toggle with generateFieldHtml into blueprintForm.js.
+    // The scan follows the code.
     const rendered =
-      (appJs + '\n' + pageEditorJs).match(/class="btn[^"]*btn-preview-toggle/g) ||
-      [];
+      (appJs + '\n' + pageEditorJs + '\n' + blueprintFormJs).match(
+        /class="btn[^"]*btn-preview-toggle/g,
+      ) || [];
     expect(rendered).toHaveLength(2);
   });
 

@@ -359,7 +359,12 @@
 # — the cut-12 finding) out to panel/js/keyboardShortcuts.js (220, unlisted —
 # under the limit); the wiring adds the host let, the ctx factory and the init
 # call. The row tracks the measurement.
-panel/js/app.js 5978
+# 2026-12-12 -371 lines: GODFILE-22 stage 3 (issue #160) — the blueprint
+# form generation (379-line region: the five functions + the four window
+# publications) out to panel/js/blueprintForm.js (425, unlisted — under the
+# limit); the wiring adds the init call (fieldOptionRows rides the ctx setter).
+# The row tracks the measurement.
+panel/js/app.js 5607
 # 2026-12-12 — GODFILE-15: blockEditor.js 1 030 → 523 (issue #103). The row's
 # named follow-up landed: the block model moved to blockModel.js (265 — the
 # pure model + serialization), the edit form to blockEditForm.js (214 —

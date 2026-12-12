@@ -42,12 +42,23 @@ const UTILITIES_JS = path.join(
   'components',
   'utilities.js',
 );
+// GODFILE-22 stage 3 (issue #160): generateFieldHtml (the structure branch's
+// add/remove chrome) moved to blueprintForm.js; the scan follows the code.
+const BLUEPRINT_FORM_JS = path.join(
+  __dirname,
+  '..',
+  'panel',
+  'js',
+  'blueprintForm.js',
+);
 const source =
   fs.readFileSync(APP_JS, 'utf8') +
   '\n' +
   fs.readFileSync(COMPONENT_JS, 'utf8') +
   '\n' +
-  fs.readFileSync(UTILITIES_JS, 'utf8');
+  fs.readFileSync(UTILITIES_JS, 'utf8') +
+  '\n' +
+  fs.readFileSync(BLUEPRINT_FORM_JS, 'utf8');
 
 /**
  * Extract one function/handler by name from app.js.

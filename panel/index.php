@@ -341,6 +341,10 @@ $panelCss = require __DIR__ . '/css-links.php';
         // GODFILE-22 stage 2 (issue #158): the keyboard shortcuts subsystem —
         // same load path; initRoutes() calls its init after the aliases.
         'keyboardShortcuts',
+        // GODFILE-22 stage 3 (issue #160): the blueprint form generation —
+        // same load path; the four function publications land at load time,
+        // initRoutes() calls initBlueprintForm({ fieldOptionRows }).
+        'blueprintForm',
         'app',
     ];
     ?>
