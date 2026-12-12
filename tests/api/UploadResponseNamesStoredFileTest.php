@@ -30,6 +30,10 @@ use PHPUnit\Framework\TestCase;
  * Since PILLAR-07 the success block lives in core/files/file-service.php and the
  * endpoint delegates to it: the tripwire follows the code, and
  * UploadRateLimitOrderTest pins that the delegation sits behind the rate limit.
+ *
+ * GODFILE-07 moved the upload acceptance path to core/files/file-upload.php —
+ * the tripwire follows the code again; the endpoint's delegation to
+ * FileService::store (now a delegator into the seam) is unchanged.
  */
 final class UploadResponseNamesStoredFileTest extends TestCase
 {
@@ -37,7 +41,7 @@ final class UploadResponseNamesStoredFileTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->source = (string) file_get_contents(dirname(__DIR__, 2) . '/core/files/file-service.php');
+        $this->source = (string) file_get_contents(dirname(__DIR__, 2) . '/core/files/file-upload.php');
     }
 
     public function testTheResponseStopsEchoingTheClientMetadata(): void

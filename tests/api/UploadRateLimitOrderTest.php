@@ -27,7 +27,9 @@ use RecursiveIteratorIterator;
  * Since PILLAR-07 the file work lives in core/files/file-service.php, so the
  * endpoint pin is: the delegation to FileService::store() sits behind the limit,
  * and the service carries the expensive work (the C51 response test pins the
- * ordering inside the service).
+ * ordering inside the service). GODFILE-07 moved the work to
+ * core/files/file-upload.php behind FileService::store's delegator — the pin
+ * follows the code.
  */
 final class UploadRateLimitOrderTest extends TestCase
 {
@@ -59,7 +61,9 @@ final class UploadRateLimitOrderTest extends TestCase
         $this->assertNotFalse($storeAt, 'the endpoint must delegate the upload to FileService::store');
         $this->assertGreaterThan($limitAt, $storeAt, 'FileService::store must sit behind the rate limit');
 
-        $service = $this->source('core/files/file-service.php');
+        // GODFILE-07: the work itself lives in the upload seam now — the pin
+        // follows the code; FileService::store is its delegator.
+        $service = $this->source('core/files/file-upload.php');
         foreach (self::EXPENSIVE as $work) {
             $this->assertNotFalse(strpos($service, $work), "the service must carry {$work}");
         }
