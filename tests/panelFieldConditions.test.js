@@ -183,10 +183,19 @@ describe("parity with the PHP side cannot drift silently", () => {
 describe("every blueprint form the panel renders wires its conditions", () => {
 	const routes = fs.readFileSync(path.join(ROOT, "panel", "js", "routes", "collections.js"), "utf8");
 	const app = fs.readFileSync(path.join(ROOT, "panel", "js", "app.js"), "utf8");
+	// GODFILE-22 stage 1 (issue #154) moved the page editor subsystem to
+	// panel/js/pageEditor.js — renderPageEditor enhances the form there; the
+	// scan follows the code.
+	const pageEditor = fs.readFileSync(
+		path.join(ROOT, "panel", "js", "pageEditor.js"),
+		"utf8",
+	);
 
 	test("entry new, entry edit, page editor and blueprint preview all call enhance", () => {
 		expect((routes.match(/window\.FieldConditions\?\.enhance\(/g) || []).length).toBe(2);
-		expect((app.match(/window\.FieldConditions\?\.enhance\(/g) || []).length).toBe(2);
+		expect(
+			(app + pageEditor).match(/window\.FieldConditions\?\.enhance\(/g) || [],
+		).toHaveLength(2);
 	});
 
 	test("the component exposes only evaluate and enhance and writes no markup", () => {

@@ -330,6 +330,14 @@ $panelCss = require __DIR__ . '/css-links.php';
         'router',
         'icons',
         'theme',
+        // GODFILE-22 stage 1 (issue #154): the page editor subsystem —
+        // classic-script modules that publish their init on window. They
+        // load BEFORE the orchestrator (they borrow nothing at load time;
+        // initRoutes() calls them once, after the block editor aliases are
+        // assigned — and a load before app.js keeps the readyState-else
+        // branch of app.js's init guard safe too).
+        'pageEditor',
+        'pageLocale',
         'app',
     ];
     ?>

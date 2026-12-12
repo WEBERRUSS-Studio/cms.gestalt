@@ -102,7 +102,7 @@ panel/js/app.js::confirmFolderRename 31
 panel/js/app.js::confirmRename 33
 panel/js/components/userTokenActions.js::createApiToken 36
 panel/js/app.js::deleteFolder 32
-panel/js/app.js::deletePageTranslation 41
+panel/js/pageEditor.js::deletePageTranslation 41
 # 2026-12-12 +6 lines: QUALITY-52 wave B — the manual-action map carries
 # triggerExtensionUpload (the header upload control became a button).
 panel/js/app.js::dispatchAction 68
@@ -116,7 +116,7 @@ panel/js/app.js::initFileDragAndDrop 79
 panel/js/components/panelChrome.js::initGlobalSearch 79
 panel/js/components/settings.js::initLocaleDragDrop 69
 panel/js/components/panelChrome.js::initLocaleSwitcher 40
-panel/js/app.js::initRoutes 77
+panel/js/app.js::initRoutes 86
 panel/js/app.js::loadGlobalComponents 42
 panel/js/app.js::loadGlobalsCard 52
 panel/js/app.js::loadPreset 55
@@ -147,8 +147,8 @@ panel/js/components/settings.js::renderLanguagesSettingsTab 99
 panel/js/app.js::renderLightboxContent 57
 panel/js/components/panelChrome.js::renderLocaleDropdown 61
 # 2026-12-11 +6 lines: v1.3 TASK-06 — FieldConditions.enhance wiring in the page editor.
-panel/js/app.js::renderPageEditor 256
-panel/js/app.js::renderPageLocaleTabs 44
+panel/js/pageEditor.js::renderPageEditor 256
+panel/js/pageEditor.js::renderPageLocaleTabs 44
 panel/js/components/translationOverviews.js::renderPageTranslationOverview 99
 panel/js/components/panelChrome.js::renderSearchResults 32
 # 2026-12-12 -17 lines: QUALITY-52 wave A — the input switch extracted into
@@ -181,7 +181,7 @@ panel/js/components/userTokenActions.js::showTokenResultModal 33
 panel/js/components/entrySort.js::sortEntries 62
 panel/js/app.js::startFolderRename 35
 panel/js/app.js::startRename 36
-panel/js/app.js::switchPageToLocaleWithCreate 52
+panel/js/pageLocale.js::switchPageToLocaleWithCreate 52
 panel/js/app.js::updateBulkActionBar 38
 # 2026-12-12 +8 lines: QUALITY-52 wave A — the delegated index is normalised
 # (the string index made the duplicate check compare the field against itself).
@@ -200,6 +200,11 @@ panel/js/blockDragDrop.js::initBlockDragDrop 117
 panel/js/blockEditForm.js::renderBlockEditForm 192
 panel/js/blockEditor.js::_collectFromDom 42
 panel/js/blockEditor.js::initBlockEditor 449
+# 2026-12-12 — GODFILE-22 stage 1 (issue #154): the page editor subsystem's
+# init functions carry the moved regions; listed at their measured counts,
+# the initBlockEditor 449 precedent.
+panel/js/pageEditor.js::initPageEditor 471
+panel/js/pageLocale.js::initPageLocale 128
 panel/js/blockModel.js::blocksToHtml 77
 panel/js/blockModel.js::safeMarkdown 69
 panel/js/blockRender.js::_renderBlockCard 31

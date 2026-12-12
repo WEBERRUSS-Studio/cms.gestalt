@@ -178,3 +178,9 @@ getFileIcon 1 seam
 getFileTypeCategory 1 seam
 fileTypeLabel 1 seam
 acceptAllows 1 seam
+# 2026-12-12 — GODFILE-22 stage 1 (issue #154): the page editor subsystem's
+# two classic-script modules publish their init on window (the entry point,
+# pre-declared here): initRoutes() calls them once, after the block editor
+# aliases are assigned (66 -> 68).
+initPageEditor 1 seam
+initPageLocale 1 seam

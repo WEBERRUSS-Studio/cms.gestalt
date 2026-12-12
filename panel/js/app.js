@@ -377,8 +377,9 @@
 	// /pages/:slug, in that order (static before dynamic — the router matches
 	// first-registration-wins). Their dependency closure is injected via
 	// pagesRouteCtx() below; initRoutes() awaits the module's import().
-	// renderPageEditor stays in app.js — shared with other callers — and
-	// arrives injected; renderPageTranslationOverview moved to
+	// renderPageEditor moved to panel/js/pageEditor.js (GODFILE-22 stage 1,
+	// issue #154) and arrives as the init-assigned alias;
+	// renderPageTranslationOverview moved to
 	// components/translationOverviews.js (GODFILE-22 stage 1, issue #130)
 	// and publishes itself — the factory's bare name resolves through the
 	// global at init time; api stays a bare window global.
@@ -462,6 +463,11 @@
 	let safeMarkdown;
 	let blocksToMarkdown;
 	let blocksToHtml;
+	// GODFILE-22 stage 1 (issue #154): the page editor subsystem — the same
+	// alias pattern; assigned at init from the modules' returns (initRoutes).
+	let _renderPageEditor;
+	let _schedulePreviewUpdate;
+	let _scheduleAutosave;
 
 	const blockEditorCtx = () => ({
 		store,
@@ -469,9 +475,43 @@
 		icon,
 		escapeHtml,
 		showConfirm,
-		scheduleAutosave: _scheduleAutosave,
-		schedulePreviewUpdate: _schedulePreviewUpdate,
+		// GODFILE-22 stage 1 (issue #154): the schedulers moved to
+		// pageEditor.js. This ctx object is constructed before that module's
+		// init assigns the aliases — the wrappers resolve them at call time
+		// (blockEditor.js captures them into module lets at init and calls
+		// at run time, always after init).
+		scheduleAutosave: (...args) => _scheduleAutosave(...args),
+		schedulePreviewUpdate: (...args) => _schedulePreviewUpdate(...args),
 		openFilePickerModal,
+	});
+
+	// GODFILE-22 stage 1 (issue #154): the page editor subsystem's ctx —
+	// called in initRoutes() after the block editor aliases are assigned, so
+	// the block-core references below read the assigned aliases (same object
+	// references, same semantics as the aliases themselves).
+	const pageEditorCtx = () => ({
+		_blockEditors,
+		_makeBlockState,
+		_renderBlockList,
+		_collectFromDom,
+		blocksToHtml,
+		genBlockId,
+		initAllEntryBlockFields,
+		// stays in app.js
+		generateFieldsHtml,
+		contentArea,
+		store,
+		i18n,
+		icon,
+		escapeHtml,
+		showConfirm,
+	});
+
+	const pageLocaleCtx = () => ({
+		store,
+		i18n,
+		showConfirm,
+		router,
 	});
 
 	const collectionsRouteCtx = () => ({
@@ -527,9 +567,10 @@
 		contentArea,
 		setActiveNav,
 		setBreadcrumbs,
-		// stay in app.js — renderPageEditor has a deep shared dependency tree,
+		// GODFILE-22 stage 1 (issue #154): renderPageEditor moved to
+		// panel/js/pageEditor.js and arrives as the init-assigned alias;
 		// renderPageTranslationOverview has callers outside the pages routes
-		renderPageEditor,
+		renderPageEditor: _renderPageEditor,
 		renderPageTranslationOverview,
 	});
 
@@ -1174,578 +1215,12 @@
 
 	// ── Page Editor ──────────────────────────────────────────
 
-	function renderPageEditor(page, defaultPage = null) {
-		const formSchema = page?.formSchema ?? {};
-		const hasBlueprint = Object.keys(formSchema).length > 0;
-
-		if (hasBlueprint) {
-			// Blueprint-driven editor — same field layout as entries, but with page-specific header and save handler.
-			const currentLocale = store.get("currentLocale") || "en";
-			const defaultLocale = store.get("defaultLocale") || "en";
-			// Translation mode: editing an existing non-default-locale version
-			// with the default-locale page available as source reference.
-			const isTranslation =
-				!!defaultPage &&
-				currentLocale !== defaultLocale &&
-				page?.locale === currentLocale;
-
-			// The shared translation helpers in entryEditor.js (live progress
-			// bar, missing-fields indicator) read the schema from the store.
-			store.set("collectionFormSchema", formSchema);
-
-			const fieldsHtml = isTranslation
-				? window.TranslationUX.generateFieldsHtmlWithSource(
-						formSchema,
-						page?.content ?? {},
-						defaultPage.content ?? {},
-					)
-				: generateFieldsHtml(formSchema, page?.content ?? {});
-
-			// Source reference panel + progress bar — same UX as entry translations.
-			let sourcePanelHtml = "";
-			let progressHtml = "";
-			if (isTranslation) {
-				const collapsed =
-					localStorage.getItem("gestalt.sourcePanelCollapsed") === "true";
-				sourcePanelHtml = `
-                <div class="translation-source-panel" id="translation-source-panel${collapsed ? '" style="display:none;' : ""}">
-                    <div class="translation-source-header" data-action="txToggleSourcePanel">
-                        <h4>${escapeHtml(i18n.t("translation.source_locale", { locale: defaultLocale.toUpperCase() }))}</h4>
-                        <span class="translation-source-toggle">${collapsed ? "▶" : "▼"}</span>
-                        <button type="button" class="btn btn-sm btn-outline" data-action="txCopyAllFromSource" id="copy-all-btn">${icon("copy", 14)} ${escapeHtml(i18n.t("translation.copy_all_from_source"))}</button>
-                    </div>
-                    <div class="translation-source-fields${collapsed ? '" style="display:none;' : ""}">
-                        ${generateFieldsHtml(formSchema, defaultPage.content ?? {})}
-                    </div>
-                </div>`;
-
-				const progress = window.TranslationUX.calculateTranslationProgress(
-					page?.content ?? {},
-					formSchema,
-				);
-				if (progress.percent > 0 && progress.percent < 100) {
-					const levelClass = window.TranslationUX.getProgressLevelClass(
-						progress.percent,
-					);
-					progressHtml = `<div class="translation-progress-bar">
-                    <div class="translation-progress-label">${escapeHtml(i18n.t("translation.progress_fields", { filled: progress.filled, total: progress.total, percent: progress.percent }))}</div>
-                    <div class="translation-progress-track">
-                        <div class="translation-progress-fill${levelClass ? " " + levelClass : ""}" style="width:${progress.percent}%"></div>
-                    </div>
-                </div>`;
-				} else if (progress.percent === 100) {
-					progressHtml = `<div class="translation-progress-bar translation-progress-complete">
-                    <div class="translation-progress-label">${escapeHtml(i18n.t("translation.complete_fields", { filled: progress.filled, total: progress.total }))}</div>
-                </div>`;
-				}
-				progressHtml += window.TranslationUX.renderMissingFieldsIndicator(
-					page?.content ?? {},
-					formSchema,
-				);
-			}
-
-			contentArea.innerHTML = `
-                <div class="editor-container">
-                    <div class="editor-header">
-                        <button class="btn btn-outline" data-action="router.navigate" data-params='{"url":"/pages"}'>${i18n.t("page.back")}</button>
-                        <div class="editor-header-actions">
-                            <span class="autosave-status" id="autosave-status" role="status" aria-live="polite"></span>
-                            ${
-																													page && store.can("page.blueprint")
-																														? `<button class="btn btn-outline" data-action="openPageBlueprintEditor" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="${i18n.t("page.fields_title")}">
-                                ${icon("list-plus", 14)}
-                                ${i18n.t("page.fields")}
-                            </button>`
-																														: ""
-																												}
-                            ${
-																													page
-																														? `<button class="btn btn-outline" data-action="openPageRevisionHistory" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="${i18n.t("page.history")}"
-                                ${icon("rotate-ccw", 14)}
-                                ${i18n.t("page.history")}
-                            </button>`
-																														: ""
-																												}
-                            ${
-																			page && store.can("page.delete")
-																				? `<button class="btn btn-outline btn-danger" data-action="deletePage" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="${escapeHtml(i18n.t("page.delete"))}">
-                                ${icon("trash-2", 14)}
-                                ${i18n.t("page.delete")}
-                            </button>`
-																				: ""
-																		}
-${renderPageDeleteTranslationButton(page)}
-                            <button class="btn btn-success" id="save-page-btn">${i18n.t("page.save_now")}</button>
-                        </div>
-                    </div>
-                    ${page ? renderPageLocaleTabs(page) : ""}
-                    ${progressHtml}
-                    ${sourcePanelHtml}
-
-                    <form id="entry-form" class="form-stack">
-                        <div class="editor-field">
-                            <label for="page-slug">Slug</label>
-                            <input type="text" id="page-slug" value="${escapeHtml(page?.slug || "")}" readonly>
-                        </div>
-                        ${fieldsHtml}
-                    </form>
-                </div>`;
-
-			document
-				.getElementById("save-page-btn")
-				.addEventListener("click", () => savePage());
-			// Replaces the old inline onsubmit="return false" (CSP blocks inline
-			// handlers) — without this, pressing Enter in a field would submit
-			// the form natively and reload the page.
-			document
-				.getElementById("entry-form")
-				?.addEventListener("submit", (e) => e.preventDefault());
-			// Blueprint pages can contain blocks fields — without this they
-			// render as an empty box (entries do the same call in their routes).
-			initAllEntryBlockFields();
-			// Collapsible sections (PANELUI-06): scope by page so each page
-			// keeps its own open/closed state across visits.
-			window.FormSections?.enhance(
-				document.getElementById("entry-form"),
-				`page:${page?.slug || "new"}`,
-			);
-			// Conditional fields (v1.3 TASK-06) — page blueprints carry `if:`
-			// the same way collections do.
-			window.FieldConditions?.enhance(
-				document.getElementById("entry-form"),
-				formSchema,
-			);
-		} else {
-			// Existing hardcoded block editor — unchanged
-			_blockEditors["__page__"] = _makeBlockState("block-list");
-			const rawBlocks = page?.content?.blocks;
-			if (rawBlocks) {
-				try {
-					_blockEditors["__page__"].blocks = JSON.parse(rawBlocks);
-				} catch {}
-			}
-			// Migrate legacy plain-content page to a single text block
-			if (_blockEditors["__page__"].blocks.length === 0) {
-				const legacy = page?.content?.content || "";
-				if (legacy.trim())
-					_blockEditors["__page__"].blocks = [
-						{ id: genBlockId(), type: "text", content: legacy },
-					];
-			}
-
-			const templates = store.get("siteConfig")?.templates || {};
-			const templateOptions = Object.entries(templates)
-				.map(
-					([k, v]) =>
-						`<option value="${escapeHtml(k)}" ${page?.template === k ? "selected" : ""}>${escapeHtml(v)}</option>`,
-				)
-				.join("");
-
-			const slug = page?.slug || "";
-			const title = page?.content?.title || page?.title || "";
-			const subtitle = page?.content?.subtitle || "";
-			const tmpl = page?.template || "default";
-
-			contentArea.innerHTML = `
-                <div class="editor-container block-page-editor">
-                    <div class="editor-header">
-                        <button class="btn btn-outline" data-action="router.navigate" data-params='{"url":"/pages"}'>${i18n.t("page.back")}</button>
-                        <div class="editor-header-actions">
-                            <span class="autosave-status autosave-idle" id="autosave-status" role="status" aria-live="polite"></span>
-                            <button type="button" class="btn btn-outline btn-preview-toggle" id="preview-toggle-btn-__page__" data-action="toggleBlockPreview" data-params='{"raw":"__page__"}'>
-                                ${icon("eye", 15)} ${escapeHtml(i18n.t("block.preview"))}
-                            </button>
-                            ${
-																													page
-																														? `<button class="btn btn-outline" data-action="openPageRevisionHistory" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="${i18n.t("page.history")}"
-                                ${icon("rotate-ccw", 14)}
-                                ${i18n.t("page.history")}
-                            </button>`
-																														: ""
-																												}
-                            ${
-																			page && store.can("page.delete")
-																				? `<button class="btn btn-outline btn-danger" data-action="deletePage" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="${escapeHtml(i18n.t("page.delete"))}">
-                                ${icon("trash-2", 14)}
-                                ${i18n.t("page.delete")}
-                            </button>`
-																				: ""
-																		}
-${renderPageDeleteTranslationButton(page)}
-                            <button class="btn btn-success" id="save-page-btn">${i18n.t("page.save_now")}</button>
-                        </div>
-                    </div>
-                    ${page ? renderPageLocaleTabs(page) : ""}
-
-                    <div class="editor-fields">
-                        <div class="editor-field">
-                            <label for="page-slug">Slug</label>
-                            <input type="text" id="page-slug" value="${escapeHtml(slug)}" ${page ? "readonly" : ""} placeholder="${i18n.t("page.slug_placeholder")}">
-                        </div>
-                        <div class="editor-field">
-                            <label for="field-title">${i18n.t("page.title_field")}</label>
-                            <input type="text" id="field-title" value="${escapeHtml(title)}" placeholder="${i18n.t("page.title_placeholder")}">
-                        </div>
-                        <div class="editor-field">
-                            <label for="field-subtitle">${i18n.t("page.subtitle_field")}</label>
-                            <input type="text" id="field-subtitle" value="${escapeHtml(subtitle)}" placeholder="${i18n.t("page.subtitle_placeholder")}">
-                        </div>
-                        <div class="editor-field">
-                            <label for="page-template">Template</label>
-                            <select id="page-template">
-                                <option value="default" ${tmpl === "default" ? "selected" : ""}>Default</option>
-                                ${templateOptions}
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="block-editor-with-preview" id="editor-area-__page__">
-                        <div class="block-editor-pane">
-                            <div class="block-list" id="block-list"></div>
-                        </div>
-                        <div class="block-preview-pane" id="block-preview-pane-__page__" style="display:none">
-                            <div class="block-preview-toolbar">
-                                <span class="block-preview-label">${icon("eye", 14)} ${escapeHtml(i18n.t("block.preview"))}</span>
-                                <div class="preview-width-toggles">
-                                    <button type="button" class="preview-width-btn active" data-width="desktop" data-action="setPreviewWidth" data-params='{"editorKey":"__page__","width":"desktop"}' title="${escapeHtml(i18n.t("block.preview_desktop"))}">
-                                        ${icon("monitor", 14)}
-                                    </button>
-                                    <button type="button" class="preview-width-btn" data-width="mobile" data-action="setPreviewWidth" data-params='{"editorKey":"__page__","width":"mobile"}' title="${escapeHtml(i18n.t("block.preview_mobile"))}">
-                                        ${icon("smartphone", 14)}
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="block-preview-scroll">
-                                <div class="block-preview-content" id="block-preview-content-__page__">
-                                    <p class="preview-empty-state">${escapeHtml(i18n.t("block.preview_empty"))}</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>`;
-
-			document
-				.getElementById("save-page-btn")
-				.addEventListener("click", () => savePage());
-			_renderBlockList("__page__", _blockEditors["__page__"]);
-		}
-	}
-
-	/**
-	 * Render locale tabs for page editor.
-	 */
-	function renderPageDeleteTranslationButton(page) {
-		if (!page || !store.can("page.delete")) return "";
-		const currentLocale = store.get("currentLocale");
-		const defaultLocale = store.get("defaultLocale") || "en";
-		if (!currentLocale || currentLocale === defaultLocale) return "";
-		const trans = page.translations?.[currentLocale];
-		const exists = trans === true || trans?.exists === true;
-		if (!exists) return "";
-		const label = escapeHtml(i18n.t("translation.delete"));
-		return `<button class="btn btn-outline btn-delete-translation" data-action="deletePageTranslation" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="${label}">${icon("trash-2", 14)} ${label}</button>`;
-	}
-
-	const deletePageTranslation = async (slug) => {
-		const currentLocale = store.get("currentLocale");
-		const defaultLocale = store.get("defaultLocale") || "en";
-		if (!currentLocale || currentLocale === defaultLocale) return;
-		const localeObj = (store.get("availableLocales") || []).find(
-			(l) => l.code === currentLocale,
-		);
-		if (
-			!(await showConfirm(
-				i18n.t("translation.confirm_delete", {
-					name: localeObj?.name || currentLocale,
-					code: currentLocale,
-				}),
-				i18n.t("translation.delete"),
-			))
-		)
-			return;
-		showLoading();
-		try {
-			const result = await store.deletePage(slug, currentLocale);
-			if (result?.success) {
-				showToast(i18n.t("translation.deleted"), "success");
-				// Clear the dirty flag so the locale switch below doesn't prompt
-				// about unsaved changes on a translation that no longer exists.
-				store.set("editorDirty", false, { silent: true });
-				// setLocale triggers router.refresh(), re-rendering the editor
-				// in the default locale.
-				await store.setLocale(defaultLocale);
-			} else {
-				showToast(
-					result?.message || i18n.t("translation.delete_failed"),
-					"error",
-					5000,
-				);
-			}
-		} catch (err) {
-			showToast(err.message || i18n.t("translation.delete_failed"), "error", 5000);
-		} finally {
-			hideLoading();
-		}
-	};
-	registerAction("deletePageTranslation", deletePageTranslation);
-
-	function renderPageLocaleTabs(page) {
-		const locales = store.get("availableLocales") || [];
-		if (locales.length <= 1) return "";
-
-		const translations = page.translations || {};
-		const currentLocale = store.get("currentLocale") || page.locale || "en";
-
-		let tabsHtml = '<div class="locale-tabs">';
-		tabsHtml += `<span class="locale-tabs-label">${escapeHtml(i18n.t("locale.tabs_label"))}</span>`;
-		tabsHtml += '<div class="locale-tabs-list">';
-
-		locales.forEach((locale) => {
-			const trans = translations[locale.code] || {};
-			const exists = trans.exists === true;
-			const isActive = locale.code === currentLocale;
-			const statusClass = exists ? "translated" : "missing";
-			const indicator = exists ? "●" : "○";
-			const statusText = exists
-				? i18n.t("locale.status_translated")
-				: i18n.t("locale.status_missing");
-			// Visible label — the hollow dot alone reads as decorative, not a state.
-			const tabProgress = exists
-				? ""
-				: `<span class="locale-tab-progress">${escapeHtml(i18n.t("locale.status_missing"))}</span>`;
-
-			// Missing translations go through the confirm-and-create flow,
-			// same as entry locale tabs — a bare setLocale() would silently
-			// re-render the default-locale content and look like a no-op.
-			const localeAction = exists
-				? "switchPageToLocale"
-				: "switchPageToLocaleWithCreate";
-
-			tabsHtml += `<button class="locale-tab ${statusClass} ${isActive ? "active" : ""}"
-                data-action="${localeAction}" data-params='{"pageSlug":"${escapeHtml(page.slug)}","code":"${locale.code}"}'
-                title="${escapeHtml(locale.name)} (${locale.code}) - ${escapeHtml(statusText)}">
-                <span class="locale-tab-indicator">${indicator}</span>
-                <span class="locale-tab-name">${escapeHtml(locale.name)}</span>
-                ${tabProgress}
-            </button>`;
-		});
-
-		tabsHtml += "</div></div>";
-		return tabsHtml;
-	}
-
-	/**
-	 * Switch page to a different locale.
-	 */
-	const switchPageToLocale = async (_slug, targetLocale) => {
-		if (store.get("editorDirty") && !store.get("saveInProgress")) {
-			if (!(await showConfirm(i18n.t("confirm.unsaved_changes_locale")))) {
-				return;
-			}
-		}
-		showLoading();
-		try {
-			await store.setLocale(targetLocale);
-			// store.setLocale calls router.refresh() which re-runs the route handler
-		} catch (err) {
-			showToast(`Error switching locale: ${err.message}`, "error");
-		} finally {
-			hideLoading();
-		}
-	};
-	registerAction("switchPageToLocale", switchPageToLocale);
-
-	/**
-	 * Create a missing page translation, then switch to it — mirrors
-	 * switchEntryLocaleWithCreate for collection entries.
-	 */
-	const switchPageToLocaleWithCreate = async (pageSlug, targetLocale) => {
-		if (store.get("editorDirty") && !store.get("saveInProgress")) {
-			if (!(await showConfirm(i18n.t("confirm.unsaved_changes_locale")))) {
-				return;
-			}
-		}
-
-		// Creating a translation isn't obvious from a bare locale-tab click, so
-		// confirm first — it copies every field as a starting point and switches
-		// straight into editing it.
-		const localeName =
-			(store.get("availableLocales") || []).find((l) => l.code === targetLocale)
-				?.name || targetLocale;
-		if (
-			!(await showConfirm(
-				i18n.t("translation.confirm_create", { name: localeName }),
-				i18n.t("translation.create"),
-			))
-		) {
-			return;
-		}
-
-		showLoading();
-		try {
-			const result = await store.translateEntry("pages", pageSlug, targetLocale);
-			if (result?.success) {
-				showToast(
-					i18n.t("toast.translation_created").replace("{locale}", targetLocale),
-					"success",
-					2000,
-				);
-				await store.setLocale(targetLocale);
-			} else if (result?.message?.includes?.("already exists")) {
-				showToast(i18n.t("toast.translation_exists_opening"), "info");
-				await store.setLocale(targetLocale);
-			} else {
-				showToast(
-					result?.message || i18n.t("translation.create_failed"),
-					"error",
-					5000,
-				);
-			}
-		} catch (err) {
-			showToast(
-				`Failed to create translation: ${err.message}. Check your connection and try again.`,
-				"error",
-				5000,
-			);
-		} finally {
-			hideLoading();
-		}
-	};
-	registerAction("switchPageToLocaleWithCreate", switchPageToLocaleWithCreate);
-
-	/**
-	 * Switch entry to a different locale.
-	 */
-	const switchEntryLocale = async (collectionName, entryId, targetLocale) => {
-		showLoading();
-		try {
-			await store.setLocale(targetLocale);
-			router.navigate("/collections/" + collectionName + "/entries/" + entryId);
-		} catch (err) {
-			showToast(`Error switching locale: ${err.message}`, "error");
-		} finally {
-			hideLoading();
-		}
-	};
-	registerAction("switchEntryLocale", switchEntryLocale);
-
-	/**
-	 * Create a translation for an entry from the editor.
-	 */
-	const createEntryTranslationFromEditor = async (
-		collectionName,
-		entryId,
-		targetLocale,
-	) => {
-		showLoading();
-		try {
-			const res = await api.createEntryTranslation(
-				collectionName,
-				entryId,
-				targetLocale,
-			);
-			if (res.success) {
-				hideLoading();
-				showToast(i18n.t("toast.translation_created"), "success");
-				router.navigate("/collections/" + collectionName + "/entries/" + entryId);
-			} else {
-				hideLoading();
-				showToast(res.message || "Failed to create translation.", "error");
-			}
-		} catch (err) {
-			hideLoading();
-			showToast(`Error creating translation: ${err.message}`, "error");
-		}
-	};
-	registerAction("createEntryTranslationFromEditor", createEntryTranslationFromEditor);
-
-	// ── Live Preview ─────────────────────────────────────────────────────────
-
-	const _previewTimers = {};
-	const _autosaveTimers = {};
-
-	function _updatePreview(editorKey) {
-		const state = _blockEditors[editorKey];
-		const el = document.getElementById(`block-preview-content-${editorKey}`);
-		if (!el || !state) return;
-		_collectFromDom(state);
-		el.innerHTML = state.blocks.length
-			? `<div class="blocks-content">${blocksToHtml(state.blocks)}</div>`
-			: `<p class="preview-empty-state">${escapeHtml(i18n.t("block.preview_no_content"))}</p>`;
-	}
-
-	function _schedulePreviewUpdate(editorKey) {
-		clearTimeout(_previewTimers[editorKey]);
-		_previewTimers[editorKey] = setTimeout(() => _updatePreview(editorKey), 200);
-	}
-
-	const toggleBlockPreview = (editorKey) => {
-		const pane = document.getElementById(`block-preview-pane-${editorKey}`);
-		const area = document.getElementById(`editor-area-${editorKey}`);
-		const btn = document.getElementById(`preview-toggle-btn-${editorKey}`);
-		if (!pane) return;
-		const willShow = pane.style.display === "none";
-		pane.style.display = willShow ? "" : "none";
-		area?.classList.toggle("preview-active", willShow);
-		btn?.classList.toggle("active", willShow);
-		btn?.setAttribute("aria-expanded", willShow ? "true" : "false");
-		if (willShow) _updatePreview(editorKey);
-	};
-	registerAction("toggleBlockPreview", toggleBlockPreview);
-
-	const setPreviewWidth = (editorKey, width, btn) => {
-		const content = document.getElementById(`block-preview-content-${editorKey}`);
-		if (content) content.style.maxWidth = width === "mobile" ? "375px" : "";
-		btn
-			?.closest(".preview-width-toggles")
-			?.querySelectorAll(".preview-width-btn")
-			?.forEach((b) => {
-				b.classList.toggle("active", b === btn);
-			});
-	};
-	registerAction("setPreviewWidth", setPreviewWidth);
-
-	// ── Autosave ──────────────────────────────────────────────────────────────
-
-	function _setAutosaveStatus(status) {
-		const el = document.getElementById("autosave-status");
-		if (!el) return;
-		const map = {
-			idle: { text: i18n.t("autosave.idle"), cls: "idle" },
-			pending: { text: i18n.t("autosave.pending"), cls: "pending" },
-			saving: { text: i18n.t("autosave.saving"), cls: "saving" },
-			saved: {
-				text:
-					"✓ " +
-					new Date().toLocaleTimeString(i18n.getLocale(), {
-						hour: "2-digit",
-						minute: "2-digit",
-					}),
-				cls: "saved",
-			},
-			error: { text: "✗ " + i18n.t("autosave.error"), cls: "error" },
-		};
-		const s = map[status] || map.idle;
-		el.textContent = s.text;
-		el.className = `autosave-status autosave-${s.cls}`;
-	}
-
-	function _scheduleAutosave(editorKey) {
-		_setAutosaveStatus("pending");
-		clearTimeout(_autosaveTimers[editorKey]);
-		_autosaveTimers[editorKey] = setTimeout(async () => {
-			_setAutosaveStatus("saving");
-			try {
-				if (editorKey === "__page__") {
-					await savePage({ silent: true });
-				}
-				// Entry autosave is handled inline in the entry form
-				_setAutosaveStatus("saved");
-			} catch {
-				_setAutosaveStatus("error");
-			}
-		}, 2000);
-	}
+	// GODFILE-22 stage 1 (issue #154): the page editor subsystem lives in
+	// panel/js/pageEditor.js (the render zone + live preview + autosave) and
+	// panel/js/pageLocale.js (the locale workflow) — the region moved verbatim;
+	// the seven block-core aliases and generateFieldsHtml + contentArea arrive
+	// via ctx, and the three names app.js still calls return from init as
+	// init-assigned aliases.
 
 	// ── Page Actions ─────────────────────────────────────────
 
@@ -6553,6 +6028,15 @@ ${renderPageDeleteTranslationButton(page)}
 		_renderBlockList = blockEditorApi.renderBlockList;
 		_collectFromDom = blockEditorApi.collectFromDom;
 		_syncBlocks = blockEditorApi.syncBlocks;
+		// GODFILE-22 stage 1 (issue #154): the page editor subsystem — the
+		// classic-script modules publish their init on window; the ctx reads
+		// the block aliases assigned above, and the three names app.js still
+		// calls arrive as aliases.
+		const pageEditorApi = window.initPageEditor(pageEditorCtx());
+		window.initPageLocale(pageLocaleCtx());
+		_renderPageEditor = pageEditorApi.renderPageEditor;
+		_schedulePreviewUpdate = pageEditorApi.schedulePreviewUpdate;
+		_scheduleAutosave = pageEditorApi.scheduleAutosave;
 		// Extracted route modules (QUALITY-02). Awaited here — init() awaits
 		// initRoutes() before its router.handleRoute() — so an extracted route
 		// is registered before the first resolution, like every route below.
