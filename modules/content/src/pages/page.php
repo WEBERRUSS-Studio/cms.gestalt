@@ -398,95 +398,32 @@ class Page implements ProviderPage
     /**
      * Check if a directory contains any page content file.
      *
-     * Detects both the default locale file (index.md) and per-locale files
-     * (index.{locale}.md), so directories with only translated versions are
-     * still recognized as valid pages.
-     *
-     * @param string $directory Full path to the directory.
-     * @return bool True if a content file exists.
+     * The mechanics live in PageDiscovery::hasContentFile() (GODFILE-03).
      */
     public static function hasContentFile(string $directory): bool
     {
-        // Check for default locale file first (fast path)
-        if (file_exists($directory . '/index.md')) {
-            return true;
-        }
-
-        // Check for any per-locale content file (index.{locale}.md)
-        foreach (scandir($directory) as $file) {
-            if (preg_match('/^index\.[a-z]{2}(?:-[a-z]{2})?\.md$/', $file)) {
-                return true;
-            }
-        }
-
-        return false;
+        return PageDiscovery::hasContentFile($directory);
     }
 
     /**
-     * The page directories of the content store, absolute, stable order
-     * (scandir's sort — "NN.slug" prefixes make that order the page order),
-     * cached one hour under this module's own key (ARCH-02).
+     * The page directories of the content store, absolute, stable order.
      *
-     * This listing moved out of `core/router.php` because the directory
-     * layout is content-domain knowledge: Core asks `pageDirectories()`, it
-     * no longer scans CONTENT_DIR or names the cache key —
-     * `CoreBoundaryTest` rule 2c refuses the key in Core from now on.
+     * The scan and its one-hour cache key live in PageDiscovery (GODFILE-03).
      *
      * @return list<string>
      */
     public static function contentDirectories(): array
     {
-        $cacheKey = 'content_directories';
-        $cached = Cache::instance()->get($cacheKey);
-        if (is_array($cached) && self::areAbsolutePaths($cached)) {
-            return $cached;
-        }
-
-        // Cache miss or corrupted/legacy data (e.g., a JSON string from an
-        // old writer) — rebuild. Semantics kept identical to the Core-era
-        // scan this replaces: same scandir order, same 1-hour TTL.
-        $pages = [];
-        $contentDir = CONTENT_DIR;
-        if (is_dir($contentDir)) {
-            foreach (scandir($contentDir) as $dirName) {
-                if ($dirName[0] !== '.' && is_dir($contentDir . '/' . $dirName)) {
-                    $pages[] = $contentDir . '/' . $dirName;
-                }
-            }
-        }
-        Cache::instance()->set($cacheKey, $pages, 3600);
-
-        return $pages;
-    }
-
-    /**
-     * The key outlives its own format change: entries written before this
-     * move hold bare directory NAMES, the reader expects absolute paths, and
-     * a one-hour TTL must not spend itself 404-ing pages. A cached list that
-     * is not a list of absolute paths rebuilds.
-     *
-     * @param array<array-key, mixed> $list
-     */
-    private static function areAbsolutePaths(array $list): bool
-    {
-        foreach ($list as $entry) {
-            if (!is_string($entry) || $entry === '' || $entry[0] !== '/') {
-                return false;
-            }
-        }
-
-        return true;
+        return PageDiscovery::contentDirectories();
     }
 
     /**
      * Extract the URL slug from a directory name, e.g. '01.home' → 'home'.
+     * The resolution lives in PageDiscovery::extractSlug() (GODFILE-03).
      */
     protected function extractSlug(string $dirname): string
     {
-        if (preg_match('/^\d+\.(.+)$/', $dirname, $match)) {
-            return $match[1];
-        }
-        return $dirname;
+        return PageDiscovery::extractSlug($dirname);
     }
 
     public function siblings(): PageList
@@ -617,66 +554,9 @@ class Page implements ProviderPage
 
     public function delete(): bool
     {
-        // Record a backup revision before deletion (capture state from content)
-        if ($this->content && $this->content->exists()) {
-            $priorState = $this->content->toArray();
-            $backupDir = CONTENT_REVISIONS_DIR . '/pages/' . $this->slug;
-            if (!is_dir($backupDir)) {
-                @mkdir($backupDir, 0755, true);
-            }
-            $backupFile = $backupDir . '/pre-delete-' . date('YmdHis') . '.json';
-            @atomicFilePutContents($backupFile, json_encode($priorState, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
-        }
-
-        $success = true;
-        foreach ($this->children() as $child) {
-            if (!$child->delete()) {
-                $success = false;
-            }
-        }
-
-        if (is_dir($this->directory)) {
-            if (!$this->rmdirRecursive($this->directory)) {
-                $success = false;
-            }
-        }
-
-        if (cache_enabled()) {
-            cache()->forget('page:content:' . $this->slug);
-            Site::clearCache();
-        }
-
-        return $success;
-    }
-
-    protected function rmdirRecursive(string $dir): bool
-    {
-        if (!is_dir($dir)) {
-            return true;
-        }
-
-        $success = true;
-        foreach (scandir($dir) as $file) {
-            if ($file === '.' || $file === '..') {
-                continue;
-            }
-            $path = $dir . '/' . $file;
-            if (is_dir($path)) {
-                if (!$this->rmdirRecursive($path)) {
-                    $success = false;
-                }
-            } else {
-                if (!@unlink($path)) {
-                    $success = false;
-                }
-            }
-        }
-
-        if (!@rmdir($dir)) {
-            $success = false;
-        }
-
-        return $success;
+        // The mechanics live in PageFileRemover::remove() (GODFILE-03) —
+        // backup revision, child recursion, directory removal.
+        return PageFileRemover::remove($this);
     }
 
     public function toArray(): array
