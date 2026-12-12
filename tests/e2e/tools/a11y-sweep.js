@@ -38,10 +38,13 @@
  *     rest are accepted with the measured reason named — never silently.
  *   - dialogs: focus entry, Tab containment, Escape, focus return.
  *   - jobs: keyboard-only sign-in through the login form itself; a full
- *     entry edit+save cycle; a full trash+restore cycle; and the Wave A
+ *     entry edit+save cycle; a full trash+restore cycle; the Wave A
  *     editor jobs (page edit+save, blueprint edit+save, globals edit+save
- *     with a self-provisioned collection, page-translation create) — each
- *     completed keyboard-only and verified by reading the result back.
+ *     with a self-provisioned collection, page-translation create); and the
+ *     Wave B operation jobs (file upload, block reorder + picker, lightbox,
+ *     user create, API-token create, extension install path, site-settings
+ *     save, change-password with revert, updates) — each completed
+ *     keyboard-only and verified by reading the result back.
  *
  * Screen set (QUALITY-52): every registered route. The ten list screens are
  * listed; the detail routes (page editor, entry create, collection blueprint,
@@ -50,6 +53,7 @@
  */
 
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const { chromium } = require("@playwright/test");
 const cfg = require("../lib/config");
@@ -153,6 +157,7 @@ const FOCUS_INFO = `(() => {
 		cls: typeof el.className === "string" ? el.className.slice(0, 60) : undefined,
 		type: el.getAttribute("type") || undefined,
 		action: el.getAttribute("data-action") || undefined,
+		href: el.getAttribute("href") || undefined,
 		name: textOf(name).slice(0, 60) || undefined,
 		focusVisible: outline || shadow,
 	};
@@ -499,12 +504,25 @@ async function waitForChangedToast(page, prevText) {
  */
 async function tabTo(page, matcher, max = 80, backward = false) {
 	const key = backward ? "Shift+Tab" : "Tab";
+	let lostRun = 0;
 	for (let i = 0; i < max; i++) {
 		await page.keyboard.press(key);
 		const info = await page.evaluate(FOCUS_INFO);
-		if (info.lost) return -1;
+		// A single lost stop is transient: an async re-render (the dashboard's
+		// activity feed, the update check) swaps the focused region's DOM and
+		// drops focus to <body> — Tab again and focus re-enters the document.
+		// Measured 2026-12-12: the dashboard walk lost focus at stop 4 and a
+		// first-lost abort never reached the sidebar. Only a RUN of lost stops
+		// (the walk left the page for real) ends the walk.
+		if (info.lost) {
+			lostRun++;
+			if (lostRun > 3) return -1;
+			continue;
+		}
+		lostRun = 0;
 		if (matcher.id !== undefined && info.id === matcher.id) return i;
 		if (matcher.action !== undefined && info.action === matcher.action) return i;
+		if (matcher.href !== undefined && info.href === matcher.href) return i;
 	}
 	return -1;
 }
@@ -870,6 +888,686 @@ async function pageTranslationJob(browser) {
 	return record;
 }
 
+// ── Wave B jobs (QUALITY-52 subtask 3) ─────────────────────────
+// The operations screens' completion proofs. Same rules as wave A: each job
+// completes its task keyboard-only and verifies by reading the result back
+// through an API; a job that cannot complete stops at a named finding, not
+// at a workaround. Provisioning steps (the blocks collection, the two
+// lightbox images) run through the panel's own API client — window.api
+// carries the CSRF retry — and are setup, never the proven act.
+
+/**
+ * A minimal stored (no-compression) ZIP carrying one extension.json — the
+ * package shape the install endpoint documents. The container's PHP has no
+ * ZipArchive (measured 2026-12-11), so the server rejects at extraction
+ * regardless; the builder exists so the job attempts a REAL package, not a
+ * placeholder file.
+ */
+const CRC_TABLE = (() => {
+	const t = new Uint32Array(256);
+	for (let n = 0; n < 256; n++) {
+		let c = n;
+		for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+		t[n] = c;
+	}
+	return t;
+})();
+
+function crc32(buf) {
+	let c = 0xffffffff;
+	for (const b of buf) c = CRC_TABLE[(c ^ b) & 0xff] ^ (c >>> 8);
+	return (c ^ 0xffffffff) >>> 0;
+}
+
+function buildMinimalZip(dirName, manifest) {
+	const content = Buffer.from(JSON.stringify(manifest, null, 2) + "\n", "utf8");
+	const nameBuf = Buffer.from(`${dirName}/extension.json`, "utf8");
+	const crc = crc32(content);
+
+	const local = Buffer.alloc(30);
+	local.writeUInt32LE(0x04034b50, 0); // local file header signature
+	local.writeUInt16LE(20, 4); // version needed
+	local.writeUInt16LE(0, 8); // method: stored
+	local.writeUInt16LE(0, 10); // mod time
+	local.writeUInt16LE(0x21, 12); // mod date: 1980-01-01 (the DOS epoch)
+	local.writeUInt32LE(crc, 14);
+	local.writeUInt32LE(content.length, 18);
+	local.writeUInt32LE(content.length, 22);
+	local.writeUInt16LE(nameBuf.length, 26);
+
+	const central = Buffer.alloc(46);
+	central.writeUInt32LE(0x02014b50, 0); // central directory signature
+	central.writeUInt16LE(20, 4); // version made by
+	central.writeUInt16LE(20, 6); // version needed
+	central.writeUInt16LE(0, 10); // method: stored
+	central.writeUInt16LE(0, 12); // mod time
+	central.writeUInt16LE(0x21, 14); // mod date: 1980-01-01
+	central.writeUInt32LE(crc, 16);
+	central.writeUInt32LE(content.length, 20);
+	central.writeUInt32LE(content.length, 24);
+	central.writeUInt16LE(nameBuf.length, 28);
+	central.writeUInt32LE(0, 42); // local header offset
+
+	const eocd = Buffer.alloc(22);
+	eocd.writeUInt32LE(0x06054b50, 0); // end-of-central-directory signature
+	eocd.writeUInt16LE(1, 8); // entries on this disk
+	eocd.writeUInt16LE(1, 10); // total entries
+	eocd.writeUInt32LE(46 + nameBuf.length, 12); // central directory size
+	eocd.writeUInt32LE(30 + nameBuf.length + content.length, 16); // central offset
+
+	return Buffer.concat([local, nameBuf, content, central, nameBuf, eocd]);
+}
+
+/** Keyboard job: the files screen's upload path — keyboard to the picker. */
+async function fileUploadJob(browser) {
+	const { context, page } = await panel.openAs(browser, "admin");
+	await panel.goto(page, "#/files");
+	await page.waitForTimeout(1500);
+	const marker = `e2e-upload-${Date.now().toString(36)}.svg`;
+	const record = { job: "keyboard-only file upload", file: marker };
+	const tmp = path.join(os.tmpdir(), marker);
+	fs.writeFileSync(
+		tmp,
+		'<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#0ea5e9"/></svg>',
+	);
+	// The drop zone is a <button> since this wave — the div it replaced had
+	// no keyboard entry at all, so the upload path had none either. Enter on
+	// the focused button opens the picker; the picker's own file selection
+	// (setFiles) is the OS dialog's mechanism, exactly as a user's click.
+	record.dropZoneReached = (await tabTo(page, { id: "file-drop-zone" })) >= 0;
+	if (record.dropZoneReached) {
+		const [chooser] = await Promise.all([
+			page.waitForEvent("filechooser"),
+			page.keyboard.press("Enter"),
+		]);
+		record.chooserOpened = !!chooser;
+		await chooser.setFiles(tmp);
+		record.toast = await waitForChangedToast(page, null);
+	}
+	fs.unlinkSync(tmp);
+	// Hard proof: the files index carries the uploaded file. The server stores
+	// uploads hash-suffixed (name_hash.ext — measured 2026-12-12), so the
+	// match is on the base name, not the exact marker.
+	const proof = await page.evaluate(async (name) => {
+		const r = await fetch("/api/files/index.php");
+		const j = await r.json().catch(() => null);
+		const files = (j?.data?.files || []).map((f) => f.filename);
+		const base = name.replace(/\.[^.]+$/, "");
+		const match = files.find((f) => f === name || f.startsWith(base));
+		return { status: r.status, found: !!match, matched: match || null };
+	}, marker);
+	record.persistedViaFilesApi = proof.found;
+	record.matched = proof.matched;
+	if (!proof.found) record.proof = proof;
+	fs.writeFileSync(path.join(EVIDENCE, "job-file-upload.json"), JSON.stringify(record, null, 2));
+	console.log("[sweep] job file-upload:", JSON.stringify(record));
+	await context.close();
+	return record;
+}
+
+/** Keyboard job: block picker + kebab-menu reorder, end to end. */
+async function blockReorderPickerJob(browser) {
+	const { context, page } = await panel.openAs(browser, "admin");
+	await panel.goto(page, "#/dashboard");
+	const name = `e2eblocks${Date.now().toString(36)}`;
+	const titleMarker = `Block job entry ${name}`;
+	const record = { job: "keyboard-only block reorder + picker", collection: name };
+	record.provisioned = await page.evaluate(async (n) => {
+		try {
+			const created = await window.api.post(window.api.path("/api/collections/create.php"), {
+				name: n,
+				title: "E2E Blocks",
+				// Scoped to the field this job's operation needs. The 4-field
+				// fallback blueprint carries a date field with default "" (the
+				// seeded collections use `default: today`), and an empty date
+				// POST is rejected by entries/create.php ("The date is
+				// required.") — that dead-end is a product finding named in the
+				// PR, not this job's concern; the job proves the picker +
+				// reorder path, so the blueprint carries what that path needs.
+				// The shape is the API's comma-separated string: an array here
+				// would be JSON-stringified by the client and land as a field
+				// literally named '["title"]' (measured 2026-12-12).
+				fields: "title",
+			});
+			const bp = await window.api.get(window.api.path("/api/blueprints/show.php"), {
+				collection: n,
+			});
+			const fields = { ...(bp?.data?.fields || {}), blocks: { type: "blocks", label: "Blocks" } };
+			const saved = await window.api.post(window.api.path("/api/blueprints/update.php"), {
+				collection: n,
+				blueprint: JSON.stringify({ fields }),
+			});
+			return { created: created?.success !== false, blueprint: saved?.success !== false };
+		} catch (err) {
+			return { error: err.message };
+		}
+	}, name);
+	await panel.goto(page, `#/collections/${encodeURIComponent(name)}/entries/new`);
+	await page.waitForTimeout(1800);
+	const titleStop = await tabTo(page, { id: "field-title" });
+	record.titleFieldReached = titleStop >= 0;
+	if (titleStop >= 0) await typeSelectAll(page, titleMarker);
+	// Two blocks through the picker: the empty-state / between-add buttons
+	// open the modal, its cards are buttons, Enter adds and focuses the new
+	// block's field — the marker goes in by keyboard.
+	record.pickerSteps = [];
+	for (const content of ["block one marker", "block two marker"]) {
+		const openStop = await tabTo(page, { action: "showBlockPickerAt" });
+		record.pickerSteps.push({ openReached: openStop >= 0 });
+		if (openStop < 0) break;
+		await page.keyboard.press("Enter");
+		await page.waitForSelector("#block-picker-modal", { timeout: 3000 }).catch(() => {});
+		const pickStop = await tabTo(page, { action: "addBlockAt" });
+		record.pickerSteps[record.pickerSteps.length - 1].pickReached = pickStop >= 0;
+		if (pickStop < 0) break;
+		await page.keyboard.press("Enter");
+		await page.waitForTimeout(300);
+		await page.keyboard.type(content, { delay: 5 });
+	}
+	const domOrder = () =>
+		page.evaluate(() => [...document.querySelectorAll('[id^="block-card-"]')].map((el) => el.id));
+	record.domOrderBefore = await domOrder();
+	// The first block's kebab opens the context menu; focus enters it on the
+	// first ENABLED item — on block 1 that is "move down" (move up is
+	// disabled). Enter activates; moveBlock re-renders and restores focus.
+	const kebabStop = await tabTo(page, { action: "showBlockMenu" });
+	record.menuReached = kebabStop >= 0;
+	if (record.menuReached) {
+		await page.keyboard.press("Enter");
+		await page.waitForTimeout(200);
+		record.menuFirstItem = await page.evaluate(FOCUS_INFO);
+		await page.keyboard.press("Enter");
+		await page.waitForTimeout(300);
+	}
+	record.domOrderAfter = await domOrder();
+	record.orderChanged =
+		record.domOrderBefore.length === 2 &&
+		record.domOrderAfter[0] === record.domOrderBefore[1] &&
+		record.domOrderAfter[1] === record.domOrderBefore[0];
+	// Save and read the order back through the entry API.
+	const saveStop = await tabTo(page, { id: "save-entry-btn" }, 60, true);
+	record.saveButtonReached = saveStop >= 0;
+	if (saveStop >= 0) {
+		await page.keyboard.press("Enter");
+		record.toast = await waitForChangedToast(page, null);
+	}
+	const proof = await page.evaluate(
+		async ([col, title]) => {
+			const list = await (
+				await fetch(`/api/entries/index.php?collection=${encodeURIComponent(col)}`)
+			).json().catch(() => null);
+			const entry = (list?.data?.entries || []).find((e) => e.title === title);
+			if (!entry) return { found: false };
+			const show = await (
+				await fetch(
+					`/api/entries/show.php?collection=${encodeURIComponent(col)}&entryId=${encodeURIComponent(entry.id)}`,
+				)
+			).json().catch(() => null);
+			let blocks = show?.data?.entry?.fields?.blocks;
+			// Blueprint fields travel under data.entry.fields (toArray exposes
+			// them there; the blocks type is NOT JSON-decoded like structure —
+			// the string parse below covers it). Measured 2026-12-12: reading
+			// data.entry.blocks directly came back undefined on a saved entry.
+			if (typeof blocks === "string") {
+				try {
+					blocks = JSON.parse(blocks);
+				} catch {
+					blocks = null;
+				}
+			}
+			return { found: true, blocks };
+		},
+		[name, titleMarker],
+	);
+	record.persistedViaEntryApi = !!(
+		Array.isArray(proof.blocks) &&
+		proof.blocks.length === 2 &&
+		(proof.blocks[0].content || "").includes("block two") &&
+		(proof.blocks[1].content || "").includes("block one")
+	);
+	if (!record.persistedViaEntryApi) record.proof = proof;
+	fs.writeFileSync(
+		path.join(EVIDENCE, "job-block-reorder.json"),
+		JSON.stringify(record, null, 2),
+	);
+	console.log("[sweep] job block-reorder:", JSON.stringify(record));
+	await context.close();
+	return record;
+}
+
+/** Keyboard job: two images provisioned, then the lightbox walked. */
+async function lightboxJob(browser) {
+	const { context, page } = await panel.openAs(browser, "admin");
+	await panel.goto(page, "#/dashboard");
+	const stamp = Date.now().toString(36);
+	const record = { job: "keyboard-only lightbox navigation" };
+	record.provisioned = await page.evaluate(async (s) => {
+		const out = [];
+		for (const name of [`e2e-lb-${s}-a.svg`, `e2e-lb-${s}-b.svg`]) {
+			const fd = new FormData();
+			fd.append(
+				"file",
+				new Blob(
+					['<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#0ea5e9"/></svg>'],
+					{ type: "image/svg+xml" },
+				),
+				name,
+			);
+			try {
+				const res = await window.api.request(window.api.path("/api/files/upload.php"), {
+					method: "POST",
+					body: fd,
+				});
+				out.push({ name, ok: res?.success !== false });
+			} catch (err) {
+				out.push({ name, error: err.message });
+			}
+		}
+		return out;
+	}, stamp);
+	await panel.goto(page, "#/files");
+	await page.waitForTimeout(1500);
+	// The thumbnail is a <button> since this wave — the div with the click
+	// action had no keyboard entry, so the lightbox had none either.
+	record.thumbnailReached = (await tabTo(page, { action: "openImageLightbox" })) >= 0;
+	if (record.thumbnailReached) {
+		await page.keyboard.press("Enter");
+		await page.waitForSelector("#image-lightbox", { timeout: 3000 }).catch(() => {});
+		record.focusInsideViewer = await page.evaluate(() => ({
+			onCloseButton: document.activeElement?.classList?.contains("lightbox-close"),
+			insideLightbox: !!document.activeElement?.closest?.("#image-lightbox"),
+		}));
+		record.nameBefore = await page.locator(".lightbox-filename").innerText().catch(() => null);
+		await page.keyboard.press("ArrowRight");
+		await page.waitForTimeout(300);
+		record.nameAfter = await page.locator(".lightbox-filename").innerText().catch(() => null);
+		record.stepped = record.nameBefore !== null && record.nameBefore !== record.nameAfter;
+		record.focusAfterStep = await page.evaluate(FOCUS_INFO);
+		await page.keyboard.press("Escape");
+		await page.waitForTimeout(300);
+		record.closedByEscape = (await page.locator("#image-lightbox").count()) === 0;
+		record.focusReturnedToThumbnail = await page.evaluate(
+			() => document.activeElement?.getAttribute?.("data-action") === "openImageLightbox",
+		);
+	}
+	fs.writeFileSync(path.join(EVIDENCE, "job-lightbox.json"), JSON.stringify(record, null, 2));
+	console.log("[sweep] job lightbox:", JSON.stringify(record));
+	await context.close();
+	return record;
+}
+
+/** Keyboard job: the create-user modal, completed and read back. */
+async function userCreateJob(browser) {
+	const { context, page } = await panel.openAs(browser, "admin");
+	await panel.goto(page, "#/users");
+	await page.waitForTimeout(1500);
+	const username = `e2euser${Date.now().toString(36)}`;
+	const record = { job: "keyboard-only user create", username };
+	record.triggerReached = (await tabTo(page, { action: "showCreateUserModal" })) >= 0;
+	if (record.triggerReached) {
+		await page.keyboard.press("Enter");
+		await page.waitForSelector("#create-user-modal", { timeout: 3000 }).catch(() => {});
+		record.focusInModal = await page.evaluate(FOCUS_INFO);
+		await typeSelectAll(page, username);
+		await page.keyboard.press("Tab");
+		record.passwordFieldReached =
+			(await page.evaluate(FOCUS_INFO)).id === "new-user-password";
+		await typeSelectAll(page, `Q52!wv${Date.now().toString(36)}A`);
+		await page.keyboard.press("Tab"); // role select — the default stands
+		const createStop = await tabTo(page, { action: "createUser" });
+		record.createButtonReached = createStop >= 0;
+		if (createStop >= 0) {
+			await page.keyboard.press("Enter");
+			record.toast = await waitForChangedToast(page, null);
+		}
+	}
+	// Hard proof: the users index carries the new account.
+	const proof = await page.evaluate(async (u) => {
+		const r = await fetch("/api/users/index.php");
+		const j = await r.json().catch(() => null);
+		const users = (j?.data?.users || []).map((x) => x.username);
+		return { status: r.status, found: users.includes(u) };
+	}, username);
+	record.persistedViaUsersApi = proof.found;
+	if (!proof.found) record.proof = proof;
+	fs.writeFileSync(path.join(EVIDENCE, "job-user-create.json"), JSON.stringify(record, null, 2));
+	console.log("[sweep] job user-create:", JSON.stringify(record));
+	await context.close();
+	return record;
+}
+
+/** Keyboard job: the API-token modal, result shown, read back. */
+async function apiTokenCreateJob(browser) {
+	const { context, page } = await panel.openAs(browser, "admin");
+	await panel.goto(page, "#/api-tokens");
+	await page.waitForTimeout(1500);
+	const name = `e2etok${Date.now().toString(36)}`;
+	const record = { job: "keyboard-only API-token create", name };
+	record.triggerReached = (await tabTo(page, { action: "showCreateTokenModal" })) >= 0;
+	if (record.triggerReached) {
+		await page.keyboard.press("Enter");
+		await page.waitForSelector("#create-token-modal", { timeout: 3000 }).catch(() => {});
+		record.focusOnTokenName = await page.evaluate(
+			() => document.activeElement?.id === "token-name",
+		);
+		await typeSelectAll(page, name);
+		const createStop = await tabTo(page, { action: "createApiToken" });
+		record.createButtonReached = createStop >= 0;
+		if (createStop >= 0) {
+			await page.keyboard.press("Enter");
+			await page.waitForSelector("#token-result-modal", { timeout: 5000 }).catch(() => {});
+			record.resultFocusOnPlaintext = await page.evaluate(
+				() => document.activeElement?.id === "token-plaintext",
+			);
+			// The plaintext's LENGTH proves the value arrived; the value itself
+			// never enters the evidence.
+			record.plaintextPresent = await page.evaluate(
+				() => (document.getElementById("token-plaintext")?.value || "").length >= 20,
+			);
+			const closeStop = await tabTo(page, { action: "closeTokenResultModal" });
+			record.closeReached = closeStop >= 0;
+			if (closeStop >= 0) {
+				await page.keyboard.press("Enter");
+				await page.waitForTimeout(200);
+				record.focusReturnedToTrigger = await page.evaluate(
+					() =>
+						document.activeElement?.getAttribute?.("data-action") === "showCreateTokenModal",
+				);
+			}
+		}
+	}
+	// Hard proof: the tokens index carries the new token.
+	const proof = await page.evaluate(async (n) => {
+		const r = await fetch("/api/tokens/index.php");
+		const j = await r.json().catch(() => null);
+		const tokens = j?.tokens || j?.data?.tokens || [];
+		return { status: r.status, found: tokens.some((t) => t.name === n) };
+	}, name);
+	record.persistedViaTokensApi = proof.found;
+	if (!proof.found) record.proof = proof;
+	fs.writeFileSync(path.join(EVIDENCE, "job-api-token.json"), JSON.stringify(record, null, 2));
+	console.log("[sweep] job api-token:", JSON.stringify(record));
+	await context.close();
+	return record;
+}
+
+/**
+ * Keyboard job: the extensions install flow's keyboard path. The header
+ * upload control is a button since this wave (the label-wrapped display:none
+ * input had no keyboard entry). The container's PHP has no ZipArchive
+ * (measured 2026-12-11), so the server answers the upload with its documented
+ * "ZIP extension is required" rejection — the job records that limit by name:
+ * the keyboard path is what this job proves; the install itself is
+ * environment-blocked, not keyboard-blocked.
+ */
+async function extensionInstallJob(browser) {
+	const record = {
+		job: "keyboard-only extension install path",
+		limit:
+			"container PHP has no ZipArchive — the server's documented rejection is the install endpoint's answer (environment, not a keyboard finding)",
+	};
+	const zip = buildMinimalZip("e2e-kbd-ext", {
+		slug: "e2e-kbd-ext",
+		name: "E2E Keyboard Extension",
+		version: "0.0.1",
+	});
+	const tmp = path.join(os.tmpdir(), `e2e-kbd-ext-${Date.now()}.zip`);
+	fs.writeFileSync(tmp, zip);
+	const serverAnswers = [];
+	// One keyboard flow per attempt, each in a FRESH browser context (a
+	// transport reset). Measured 2026-12-12: inside the sweep's context the
+	// upload POST deterministically never reached the listener (zero Accepted
+	// in the server log for the whole window; net::ERR_ALPN_NEGOTIATION_FAILED
+	// on plain http), while 11 of 11 standalone flows reached it — the trigger
+	// is context-level state, not the keyboard path or the product. Both
+	// attempts are recorded; the keyboard path is complete when the server
+	// ANSWERED on any attempt — a job that never reached the endpoint proves
+	// nothing about it.
+	const runAttempt = async (attempt) => {
+		const { context, page } = await panel.openAs(browser, "admin");
+		await panel.goto(page, "#/extensions");
+		await page.waitForTimeout(1500);
+		const a = { attempt, freshContext: attempt > 1 };
+		const failures = [];
+		const onFailed = (req) => {
+			if (req.url().includes("/api/extensions/upload.php")) {
+				failures.push(req.failure()?.errorText ?? "unknown");
+			}
+		};
+		const onResp = (res) => {
+			if (res.url().includes("/api/extensions/upload.php")) {
+				res
+					.json()
+					.then((b) => serverAnswers.push({ attempt, status: res.status(), body: b }))
+					.catch(() => serverAnswers.push({ attempt, status: res.status() }));
+			}
+		};
+		page.on("requestfailed", onFailed);
+		page.on("response", onResp);
+		a.buttonReached =
+			(await tabTo(page, { action: "manual:triggerExtensionUpload" })) >= 0;
+		if (a.buttonReached) {
+			const [chooser] = await Promise.all([
+				page.waitForEvent("filechooser"),
+				page.keyboard.press("Enter"),
+			]);
+			a.chooserOpened = !!chooser;
+			await chooser.setFiles(tmp);
+			// handleExtensionUpload gates the upload behind showConfirm (measured
+			// 2026-12-12: without confirming, no request ever left the browser).
+			// The dialog opens with focus on Cancel and traps Tab — walk to OK and
+			// press Enter, the same keyboard path a user takes.
+			a.confirmDialogReached = await page
+				.waitForSelector("#confirm-dialog:not(.is-hidden)", { timeout: 3000 })
+				.then(() => true)
+				.catch(() => false);
+			if (a.confirmDialogReached) {
+				a.confirmOkReached = (await tabTo(page, { id: "confirm-ok" })) >= 0;
+				if (a.confirmOkReached) {
+					await page.keyboard.press("Enter");
+				}
+			}
+			a.toast = await waitForChangedToast(page, null);
+			await page.waitForTimeout(500);
+		}
+		a.failure = failures[0] ?? null;
+		a.reachedServer = serverAnswers.some((u) => u.attempt === attempt);
+		a.serverAnswer = a.reachedServer
+			? serverAnswers[serverAnswers.length - 1]
+			: null;
+		page.off("requestfailed", onFailed);
+		page.off("response", onResp);
+		await context.close();
+		return a;
+	};
+	record.attempts = [];
+	let reachedServer = false;
+	for (let attempt = 1; attempt <= 2 && !reachedServer; attempt++) {
+		const a = await runAttempt(attempt);
+		reachedServer = a.reachedServer;
+		record.attempts.push(a);
+	}
+	fs.unlinkSync(tmp);
+	const last = record.attempts[record.attempts.length - 1];
+	record.buttonReached = record.attempts.some((a) => a.buttonReached);
+	record.chooserOpened = record.attempts.some((a) => a.chooserOpened);
+	record.confirmDialogReached = record.attempts.some((a) => a.confirmDialogReached);
+	record.confirmOkReached = record.attempts.some((a) => a.confirmOkReached);
+	record.toast = last.toast ?? null;
+	record.failure = last.failure ?? null;
+	record.serverAnswers = serverAnswers;
+	record.keyboardPathComplete = record.attempts.some(
+		(a) => a.buttonReached && a.chooserOpened && a.confirmOkReached && a.reachedServer,
+	);
+	record.installCompleted = serverAnswers.some((u) => u.body?.success === true);
+	fs.writeFileSync(
+		path.join(EVIDENCE, "job-extension-install.json"),
+		JSON.stringify(record, null, 2),
+	);
+	console.log("[sweep] job extension-install:", JSON.stringify(record));
+	return record;
+}
+
+/** Keyboard job: the site settings form, saved and read back. */
+async function siteSettingsJob(browser) {
+	const { context, page } = await panel.openAs(browser, "admin");
+	await panel.goto(page, "#/site");
+	await page.waitForTimeout(1500);
+	const marker = `E2E site ${Date.now().toString(36)}`;
+	const record = { job: "keyboard-only site-settings save", marker };
+	record.titleFieldReached = (await tabTo(page, { id: "site-title" })) >= 0;
+	if (record.titleFieldReached) {
+		await typeSelectAll(page, marker);
+		const saveStop = await tabTo(page, { action: "saveSiteSettings" });
+		record.saveButtonReached = saveStop >= 0;
+		if (saveStop >= 0) {
+			await page.keyboard.press("Enter");
+			record.toast = await waitForChangedToast(page, null);
+		}
+	}
+	// Hard proof: the site endpoint carries the new title.
+	const proof = await page.evaluate(async () => {
+		const r = await fetch("/api/site.php");
+		const j = await r.json().catch(() => null);
+		return { status: r.status, title: j?.data?.site?.title ?? null };
+	});
+	record.persistedViaSiteApi = proof.title === marker;
+	if (!record.persistedViaSiteApi) record.proof = proof;
+	fs.writeFileSync(
+		path.join(EVIDENCE, "job-site-settings.json"),
+		JSON.stringify(record, null, 2),
+	);
+	console.log("[sweep] job site-settings:", JSON.stringify(record));
+	await context.close();
+	return record;
+}
+
+/**
+ * Keyboard job: change-password completes keyboard-only (the form's labels
+ * were already associated; the submit listener is CSP-safe). The proof is an
+ * API login with the new password; the job then reverts the account through
+ * the API and proves the seed password authenticates again — it leaves the
+ * account as it found it.
+ */
+async function changePasswordJob(browser) {
+	const { context, page } = await panel.openAs(browser, "admin");
+	await panel.goto(page, "#/change-password");
+	await page.waitForTimeout(1500);
+	const current = USERS.admin.password;
+	const next = `Q52!rv${Date.now().toString(36)}A`;
+	const record = { job: "keyboard-only change-password", steps: {} };
+	const loginProof = (pw) =>
+		page.evaluate(
+			async ([u, p]) => {
+				try {
+					const res = await window.api.post(window.api.path("/api/login.php"), {
+						username: u,
+						password: p,
+					});
+					return res?.success === true;
+				} catch (err) {
+					return { error: err.message };
+				}
+			},
+			[USERS.admin.username, pw],
+		);
+	record.steps.currentReached =
+		(await tabTo(page, { id: "current-password" })) >= 0;
+	if (record.steps.currentReached) {
+		await typeSelectAll(page, current);
+		await page.keyboard.press("Tab");
+		record.steps.newReached = (await page.evaluate(FOCUS_INFO)).id === "new-password";
+		await typeSelectAll(page, next);
+		await page.keyboard.press("Tab");
+		record.steps.confirmReached =
+			(await page.evaluate(FOCUS_INFO)).id === "confirm-password";
+		await typeSelectAll(page, next);
+		// The form's submit button follows the confirm field — Enter in a
+		// field of a form with a submit button submits implicitly.
+		await page.keyboard.press("Enter");
+		record.steps.toast = await waitForChangedToast(page, null);
+	}
+	record.steps.verifiedViaLoginApi = await loginProof(next);
+	record.steps.revertedViaApi = await page.evaluate(async ([p, orig]) => {
+		try {
+			const res = await window.api.post(window.api.path("/api/users/change-password.php"), {
+				currentPassword: p,
+				newPassword: orig,
+				confirmPassword: orig,
+			});
+			return res?.success === true;
+		} catch (err) {
+			return { error: err.message };
+		}
+	}, [next, current]);
+	record.steps.originalVerifiedAgain = await loginProof(current);
+	// Auth::changePassword regenerates the session ID server-side, so the saved
+	// admin storageState carries a dead cookie — every consumer that opens a
+	// fresh context from it (the updates job, the final screens section) would
+	// land on the login screen (measured 2026-12-12: waitForApp timed out
+	// there). Refresh the state from this context: its cookie jar holds the
+	// current, valid session (the revert ran through it). No login is spent.
+	await context.storageState({ path: cfg.stateFor("admin") });
+	record.complete =
+		record.steps.currentReached &&
+		record.steps.newReached &&
+		record.steps.confirmReached &&
+		record.steps.verifiedViaLoginApi === true &&
+		record.steps.revertedViaApi === true &&
+		record.steps.originalVerifiedAgain === true;
+	fs.writeFileSync(
+		path.join(EVIDENCE, "job-change-password.json"),
+		JSON.stringify(record, null, 2),
+	);
+	console.log("[sweep] job change-password:", JSON.stringify(record));
+	await context.close();
+	return record;
+}
+
+/**
+ * Keyboard job: the updates page. The check runs on route load and its
+ * result depends on outbound network (the container may not have it) — the
+ * honest scope: the route is reachable from the keyboard (the sidebar link,
+ * walked by href), the check activates, and the status card renders a result
+ * (success, stale-warning or error alert). What rendered is recorded, not
+ * assumed; a timeout is recorded as a timeout.
+ */
+async function updatesJob(browser) {
+	const { context, page } = await panel.openAs(browser, "admin");
+	await panel.goto(page, "#/dashboard");
+	await page.waitForTimeout(800);
+	const record = { job: "keyboard-only updates route + check result" };
+	record.navLinkReached = (await tabTo(page, { href: "#/updates" }, 60)) >= 0;
+	if (record.navLinkReached) {
+		await page.keyboard.press("Enter");
+		await page.waitForTimeout(1000);
+		record.routeLoaded = await page.evaluate(() => location.hash === "#/updates");
+		// Every result state renders an alert inside #update-status: success
+		// (update available / up to date), warning (stale) or error (the check
+		// failed — a network refusal is a result too, and is recorded as one).
+		await page
+			.waitForSelector("#update-status .alert-success, #update-status .alert-warning, #update-status .alert-error", {
+				timeout: 20000,
+			})
+			.catch(() => {});
+		record.statusRendered = await page.evaluate(() => {
+			const el = document.getElementById("update-status");
+			const text = (el?.textContent || "").replace(/\s+/g, " ").trim();
+			return {
+				alert: el?.querySelector(".alert")?.className || null,
+				text: text.slice(0, 160),
+				channelInfoLoaded: typeof window.updateChannelInfo !== "undefined",
+			};
+		});
+		record.resultRendered = !!record.statusRendered?.alert;
+	}
+	record.complete = record.navLinkReached && record.routeLoaded && record.resultRendered;
+	fs.writeFileSync(path.join(EVIDENCE, "job-updates.json"), JSON.stringify(record, null, 2));
+	console.log("[sweep] job updates:", JSON.stringify(record));
+	await context.close();
+	return record;
+}
+
 /** Keyboard-only sign-in: Tab chain into the form, Enter submits. */
 async function loginKeyboardJob(browser) {
 	const { context, page } = await panel.openLoggedOut(browser);
@@ -1012,109 +1710,139 @@ function screenSummary(rec) {
 async function main() {
 	fs.mkdirSync(EVIDENCE, { recursive: true });
 	let child = null;
-	if (!process.env.E2E_REUSE) {
-		({ child } = await build());
-		await ensureSessions();
-		await seedContent("admin");
-		resetRateLimits();
-	}
-	const browser = await chromium.launch({
-		args: ["--no-sandbox", "--disable-dev-shm-usage"],
-	});
+	let browser = null;
 	const summary = { screens: [], jobs: {}, dialog: null };
+	// The teardown and the summary write live in the finally: a FATAL must not
+	// leave the server running on the port. Measured 2026-12-12 — an orphaned
+	// server from a FATALed run answered every later build's probe (the
+	// instance directory is recreated under the same path, so the token
+	// matched) and was silently adopted; its stale compiled config.php then
+	// made every read-back after a write come back old.
+	try {
+		if (!process.env.E2E_REUSE) {
+			({ child } = await build());
+			await ensureSessions();
+			await seedContent("admin");
+			resetRateLimits();
+		}
+		browser = await chromium.launch({
+			args: ["--no-sandbox", "--disable-dev-shm-usage"],
+		});
 
-	summary.jobs.login = await loginKeyboardJob(browser);
+		summary.jobs.login = await loginKeyboardJob(browser);
 
-	// A11Y_JOBS_ONLY=1 skips the screen measurements and the dialog probe and
-	// runs the jobs alone — the fast loop for debugging a job's completion
-	// proof without paying for the full 21-screen sweep each cycle.
-	if (!process.env.A11Y_JOBS_ONLY) {
-		const { context, page } = await panel.openAs(browser, "admin");
-		await panel.goto(page, "#/dashboard");
-		await page.waitForTimeout(1500);
-		await contrastSelfCheck(page);
-		await targetSelfCheck(page);
-		for (const route of SCREENS) {
-			const name = route.replace(/\//g, "_").replace(/^_/, "");
-			await panel.goto(page, "#" + route);
+		// A11Y_JOBS_ONLY=1 skips the screen measurements and the dialog probe and
+		// runs the jobs alone — the fast loop for debugging a job's completion
+		// proof without paying for the full 21-screen sweep each cycle.
+		if (!process.env.A11Y_JOBS_ONLY) {
+			const { context, page } = await panel.openAs(browser, "admin");
+			await panel.goto(page, "#/dashboard");
 			await page.waitForTimeout(1500);
-			const rec = await measureScreen(page, name);
-			summary.screens.push(screenSummary(rec));
-			console.log(
-				`[sweep] ${name}: ${rec.names.length} name findings, ${rec.contrast.failures.length}/${rec.contrast.scanned} contrast, ${rec.targets.small.length}+${rec.targets.narrow.length} small/narrow targets (${screenSummary(rec).targetFailing} failing spacing), ${rec.focusWalk.stops.filter((s) => !s.focusVisible).length} invisible-focus stops`,
-			);
+			await contrastSelfCheck(page);
+			await targetSelfCheck(page);
+			for (const route of SCREENS) {
+				const name = route.replace(/\//g, "_").replace(/^_/, "");
+				await panel.goto(page, "#" + route);
+				await page.waitForTimeout(1500);
+				const rec = await measureScreen(page, name);
+				summary.screens.push(screenSummary(rec));
+				console.log(
+					`[sweep] ${name}: ${rec.names.length} name findings, ${rec.contrast.failures.length}/${rec.contrast.scanned} contrast, ${rec.targets.small.length}+${rec.targets.narrow.length} small/narrow targets (${screenSummary(rec).targetFailing} failing spacing), ${rec.focusWalk.stops.filter((s) => !s.focusVisible).length} invisible-focus stops`,
+				);
+			}
+
+			// Dialog mechanics on a settled screen (dashboard).
+			await panel.goto(page, "#/dashboard");
+			await page.waitForTimeout(500);
+			summary.dialog = await dialogProbe(page);
+			console.log("[sweep] dialog:", JSON.stringify(summary.dialog));
+			await context.close();
 		}
 
-		// Dialog mechanics on a settled screen (dashboard).
-		await panel.goto(page, "#/dashboard");
-		await page.waitForTimeout(500);
-		summary.dialog = await dialogProbe(page);
-		console.log("[sweep] dialog:", JSON.stringify(summary.dialog));
-		await context.close();
-	}
+		// Keyboard completion jobs — the DoD wording is "completable", not
+		// "reachable": a full edit+save cycle and a full trash+restore cycle,
+		// keyboard-only, each verified by reading the result back.
+		const targets = await discoverEntryTargets(browser);
+		if (targets) {
+			summary.jobs.entryEditSave = await entryEditSaveJob(
+				browser,
+				targets.entry,
+				"keyboard job marker",
+			);
+			summary.jobs.trashRestore = await trashRestoreJob(browser);
+		}
 
-	// Keyboard completion jobs — the DoD wording is "completable", not
-	// "reachable": a full edit+save cycle and a full trash+restore cycle,
-	// keyboard-only, each verified by reading the result back.
-	const targets = await discoverEntryTargets(browser);
-	if (targets) {
-		summary.jobs.entryEditSave = await entryEditSaveJob(
+		// Wave A jobs (QUALITY-52 subtask 2): the editor screens' completion
+		// proofs — each keyboard-only and verified by reading the result back
+		// through an API. The blueprint job relabels a field, so it runs after
+		// the entry jobs, which assert on entry content, not labels.
+		const waveA = await discoverWaveATargets(browser);
+		if (waveA.pageSlug) {
+			summary.jobs.pageEditSave = await pageEditSaveJob(
+				browser,
+				waveA.pageSlug,
+				"Keyboard job page marker",
+			);
+		}
+		if (waveA.collection) {
+			summary.jobs.blueprintEdit = await blueprintEditJob(
+				browser,
+				waveA.collection,
+				"Keyboard job field label",
+			);
+		}
+		summary.jobs.globalsEditSave = await globalsEditSaveJob(
 			browser,
-			targets.entry,
-			"keyboard job marker",
+			"Keyboard job globals marker",
 		);
-		summary.jobs.trashRestore = await trashRestoreJob(browser);
-	}
+		summary.jobs.pageTranslation = await pageTranslationJob(browser);
 
-	// Wave A jobs (QUALITY-52 subtask 2): the editor screens' completion
-	// proofs — each keyboard-only and verified by reading the result back
-	// through an API. The blueprint job relabels a field, so it runs after
-	// the entry jobs, which assert on entry content, not labels.
-	const waveA = await discoverWaveATargets(browser);
-	if (waveA.pageSlug) {
-		summary.jobs.pageEditSave = await pageEditSaveJob(
-			browser,
-			waveA.pageSlug,
-			"Keyboard job page marker",
-		);
-	}
-	if (waveA.collection) {
-		summary.jobs.blueprintEdit = await blueprintEditJob(
-			browser,
-			waveA.collection,
-			"Keyboard job field label",
-		);
-	}
-	summary.jobs.globalsEditSave = await globalsEditSaveJob(
-		browser,
-		"Keyboard job globals marker",
-	);
-	summary.jobs.pageTranslation = await pageTranslationJob(browser);
+		// Wave B jobs (QUALITY-52 subtask 3): the operations screens' completion
+		// proofs — file upload, block reorder + picker, lightbox, user create,
+		// API-token create, extension install path, site settings, change
+		// password, updates. Each keyboard-only, each read back through an API;
+		// the ones that touch shared state (change-password) revert themselves.
+		// The order is safe as listed because change-password refreshes the
+		// saved session state — its server-side session_regenerate_id would
+		// otherwise leave every later consumer on the login screen.
+		summary.jobs.fileUpload = await fileUploadJob(browser);
+		summary.jobs.blockReorderPicker = await blockReorderPickerJob(browser);
+		summary.jobs.lightbox = await lightboxJob(browser);
+		summary.jobs.userCreate = await userCreateJob(browser);
+		summary.jobs.apiTokenCreate = await apiTokenCreateJob(browser);
+		summary.jobs.extensionInstall = await extensionInstallJob(browser);
+		summary.jobs.siteSettings = await siteSettingsJob(browser);
+		summary.jobs.changePassword = await changePasswordJob(browser);
+		summary.jobs.updates = await updatesJob(browser);
 
-	if (!process.env.A11Y_JOBS_ONLY) {
-		const editorScreens = await entryEditorScreen(browser);
-		if (editorScreens) {
-			for (const rec of editorScreens) {
+		if (!process.env.A11Y_JOBS_ONLY) {
+			const editorScreens = await entryEditorScreen(browser);
+			if (editorScreens) {
+				for (const rec of editorScreens) {
+					summary.screens.push(screenSummary(rec));
+					console.log(
+						`[sweep] ${rec.screen}: ${rec.names.length} name findings, ${rec.contrast.failures.length} contrast, ${rec.targets.small.length}+${rec.targets.narrow.length} small/narrow (${screenSummary(rec).targetFailing} failing spacing)`,
+					);
+				}
+			}
+
+			// QUALITY-52 subtask 1: the detail routes, discovered through the APIs.
+			const detailScreens = await discoveredScreens(browser);
+			for (const rec of detailScreens) {
 				summary.screens.push(screenSummary(rec));
 				console.log(
 					`[sweep] ${rec.screen}: ${rec.names.length} name findings, ${rec.contrast.failures.length} contrast, ${rec.targets.small.length}+${rec.targets.narrow.length} small/narrow (${screenSummary(rec).targetFailing} failing spacing)`,
 				);
 			}
 		}
-
-		// QUALITY-52 subtask 1: the detail routes, discovered through the APIs.
-		const detailScreens = await discoveredScreens(browser);
-		for (const rec of detailScreens) {
-			summary.screens.push(screenSummary(rec));
-			console.log(
-				`[sweep] ${rec.screen}: ${rec.names.length} name findings, ${rec.contrast.failures.length} contrast, ${rec.targets.small.length}+${rec.targets.narrow.length} small/narrow (${screenSummary(rec).targetFailing} failing spacing)`,
-			);
-		}
+	} finally {
+		if (browser) await browser.close().catch(() => {});
+		fs.writeFileSync(
+			path.join(EVIDENCE, "summary.json"),
+			JSON.stringify(summary, null, 2),
+		);
+		if (child) teardown(child);
 	}
-
-	await browser.close();
-	fs.writeFileSync(path.join(EVIDENCE, "summary.json"), JSON.stringify(summary, null, 2));
-	if (child) teardown(child);
 	console.log(`[sweep] evidence: ${EVIDENCE}`);
 }
 

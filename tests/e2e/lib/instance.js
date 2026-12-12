@@ -7,6 +7,7 @@
  */
 
 const fs = require("fs");
+const net = require("net");
 const path = require("path");
 const { spawn, spawnSync } = require("child_process");
 const cfg = require("./config");
@@ -127,6 +128,12 @@ function startServer() {
 		// OPcache would keep serving the compiled old file for up to its
 		// revalidation interval, which reads as "saved, but GET returns the old
 		// value". For the test instance the CLI cache is switched off entirely.
+		// Measured 2026-12-12: opcache.enable_cli=0 ALONE does not switch it
+		// off when PHP_CLI_SERVER_WORKERS is set — the workers keep serving the
+		// compiled file (isolated reproduction, QUALITY-52 wave B). Both
+		// switches together do, in every worker mode.
+		"-d",
+		"opcache.enable=0",
 		"-d",
 		"opcache.enable_cli=0",
 		"-d",
@@ -166,6 +173,24 @@ async function waitForServer(child, timeoutMs = 30000) {
 		}
 		const probe = await readProbe();
 		if (probe === cfg.PROBE_TOKEN) {
+			// One liveness re-check before declaring readiness: when a previous
+			// run left its server on the port (a crashed run skips teardown),
+			// this run's php -S fails to bind and exits while the ORPHAN answers
+			// the probe — the instance directory was recreated under the same
+			// path, so the token matches and the stale process would be adopted
+			// silently. Measured 2026-12-12 (QUALITY-52 wave B): the adopted
+			// orphan served stale compiled config.php for every read-back.
+			await new Promise((r) => setTimeout(r, 300));
+			if (child && child.exitCode !== null && child.exitCode !== 0) {
+				throw new Error(
+					`php -S exited (code ${child.exitCode}) right after the port started answering — ` +
+						`if the log says "Address already in use", a previous run left its server on ` +
+						`port ${cfg.PORT}; free the port or set E2E_PORT. Log: ${path.join(
+							cfg.E2E_DIR,
+							"php-server.log",
+						)}`,
+				);
+			}
 			return true;
 		}
 		if (probe !== null && probe !== cfg.PROBE_TOKEN) {

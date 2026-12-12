@@ -63,11 +63,54 @@ export function initBlockMenu(deps) {
 		menu.style.left = "auto";
 		const close = (e) => {
 			if (!menu.contains(e.target) && e.target !== btn) {
+				// If focus was inside the menu, removing it would drop focus
+				// to <body> — hand it back to the kebab (mouse users who
+				// never focused the menu are untouched).
+				const hadFocus = menu.contains(document.activeElement);
 				menu.remove();
 				document.removeEventListener("click", close);
+				if (hadFocus && document.contains(btn)) btn.focus();
 			}
 		};
 		setTimeout(() => document.addEventListener("click", close), 0);
+
+		// Keyboard mechanics (QUALITY-52 wave B): focus used to stay on the
+		// kebab while the menu sat at the document's end — a keyboard user had
+		// to Tab through the whole page to reach the items, and Escape did not
+		// close the menu (it is not a .modal-overlay). Now: focus enters the
+		// menu, ↑/↓/Home/End move between the enabled items, Escape closes and
+		// returns focus to the kebab, and Tab closes and returns there too —
+		// the next Tab then walks forward from the trigger, so focus never
+		// drops to <body>. Activation (Enter/click) is the actions' own
+		// business: moveBlock/duplicateBlock/removeBlock each restore focus
+		// after their re-render.
+		const items = () => [...menu.querySelectorAll("button:not([disabled])")];
+		const closeAndRestore = () => {
+			menu.remove();
+			document.removeEventListener("click", close);
+			if (document.contains(btn)) btn.focus();
+		};
+		menu.addEventListener("keydown", (e) => {
+			const list = items();
+			const current = list.indexOf(document.activeElement);
+			if (e.key === "ArrowDown") {
+				e.preventDefault();
+				(list[current + 1] || list[0])?.focus();
+			} else if (e.key === "ArrowUp") {
+				e.preventDefault();
+				(list[current - 1] || list[list.length - 1])?.focus();
+			} else if (e.key === "Home") {
+				e.preventDefault();
+				list[0]?.focus();
+			} else if (e.key === "End") {
+				e.preventDefault();
+				list[list.length - 1]?.focus();
+			} else if (e.key === "Escape" || e.key === "Tab") {
+				e.preventDefault();
+				closeAndRestore();
+			}
+		});
+		items()[0]?.focus();
 	};
 	registerAction("showBlockMenu", showBlockMenu);
 

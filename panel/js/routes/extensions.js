@@ -76,11 +76,11 @@ export function register(router, ctx) {
                     <h3>${escapeHtml(i18n.t("extension.count", { count: sorted.length }))}</h3>
                     <span class="text-muted">${escapeHtml(i18n.t("extension.count_active", { count: activeCount }))} · ${escapeHtml(i18n.t("extension.count_inactive", { count: inactiveCount }))}</span>
                     <span class="text-muted">CMS ${escapeHtml(cmsVersion)}</span>
-                    <label class="btn btn-primary btn-sm">
+                    <button type="button" class="btn btn-primary btn-sm" data-action="manual:triggerExtensionUpload">
                         <i data-lucide="upload" width="16" height="16" aria-hidden="true"></i>
                         <span>${escapeHtml(i18n.t("extension.upload_btn"))}</span>
-                        <input type="file" id="extension-upload-input" accept=".zip" style="display:none;">
-                    </label>
+                    </button>
+                    <input type="file" id="extension-upload-input" accept=".zip" style="display:none;">
                 </div>
                 <div class="extension-filter-row" role="group">
                     ${filterChip("all", "extension.filter_all_count", sorted.length)}
@@ -177,8 +177,11 @@ export function register(router, ctx) {
 			safeRender(contentArea, html);
 			lucide.createIcons();
 			bindExtensionCardToggles();
-			// ZIP upload is the install path (decision 0006): the file input lives
-			// inside the header label; bound here, CSP-safe (no inline handlers).
+			// ZIP upload is the install path (decision 0006): the header button
+			// (a <button> since QUALITY-52 wave B — the label-wrapped input was
+			// unreachable by keyboard) opens the transport input via
+			// manual:triggerExtensionUpload; bound here, CSP-safe (no inline
+			// handlers).
 			document
 				.getElementById("extension-upload-input")
 				?.addEventListener("change", (e) => window.handleExtensionUpload(e));

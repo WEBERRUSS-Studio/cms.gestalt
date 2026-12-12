@@ -129,7 +129,9 @@ modules/content/src/entries/collection.php 945
 # the path as a serialisation detail, not identity. Documentation growth only.
 modules/content/src/entries/entry.php 1071
 modules/content/src/entries/search.php 607
-panel/css/admin.css 10513
+# 2026-12-12 +23 lines: QUALITY-52 wave B — button resets for the drop zone
+# and the image thumbnail (both became buttons for the keyboard paths).
+panel/css/admin.css 10536
 # 2026-12-09 +31 lines: QUALITY-23's expected-401 policy is one flag, one method and one
 # early return in the 401 branch — the whole fix, no other file. The number follows the
 # measurement; api.js stays a QUALITY-05/QUALITY-08 split candidate.
@@ -167,7 +169,9 @@ panel/js/api.js 768
 # delegated-index normalisation in updateField/selectField.
 # 2026-12-12 +7 lines: QUALITY-52 wave A — nestStructureInput split out of
 # assembleFormDataPayload to keep the latter inside the function limit.
-panel/js/app.js 9964
+# 2026-12-12 +71 lines: QUALITY-52 wave B — the ad-hoc modal open/close
+# helpers, the lightbox focus management and the upload trigger's manual action.
+panel/js/app.js 10035
 # 2026-12-09: QUALITY-05 wave 3 + block sub-split — the block editor core
 # (state, model, rendering, the block actions). Over the ceiling by design —
 # the sub-split moved the picker (169), the popovers (284) and the drag &
