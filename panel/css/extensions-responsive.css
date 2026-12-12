@@ -1,0 +1,333 @@
+/* ===================================
+   Extensions Gallery
+   =================================== */
+.extensions-container {
+	max-width: 1200px;
+}
+
+.extensions-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-bottom: var(--space-32px);
+	gap: var(--space-24px);
+}
+
+.extensions-header .header-text h3 {
+	font-size: var(--font-size-heading-m);
+	margin-bottom: var(--space-8px);
+}
+
+.extensions-header .header-text p {
+	color: var(--color-text-light);
+	font-size: var(--font-size-base);
+}
+
+.extensions-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+	gap: var(--space-24px);
+}
+
+.extension-card {
+	background: var(--color-white);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
+	display: flex;
+	flex-direction: column;
+	transition:
+		box-shadow 0.2s;
+}
+
+/* UI/UX-Regel: Panel-Karten heben im Hover NICHT an — nur Schatten.
+   (Kein translateY; das Karten-Layout bleibt pixelstabil.) */
+.extension-card:hover {
+	box-shadow: var(--shadow-md);
+}
+
+.extension-card-header {
+	padding: var(--space-16px);
+	display: flex;
+	align-items: center;
+	gap: var(--space-12px);
+	border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.extension-icon {
+	width: 40px;
+	height: 40px;
+	background: var(--color-bg-secondary);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: var(--radius-sm);
+	flex-shrink: 0;
+}
+
+.extension-title-group {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.extension-title-group h4 {
+	font-size: var(--font-size-heading-s);
+	font-weight: var(--font-weight);
+	margin-bottom: var(--space-2px);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.extension-version {
+	font-size: var(--font-size-xs);
+	color: var(--color-text-light);
+	font-family: var(--font-mono);
+}
+
+.extension-card-body {
+	padding: var(--space-16px);
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+}
+
+.extension-card-body p {
+	font-size: var(--font-size-base);
+	color: var(--color-text-light);
+	margin-bottom: var(--space-16px);
+	line-height: 1.5;
+}
+
+.extension-meta {
+	margin-top: auto;
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-4px);
+}
+
+.extension-meta span {
+	font-size: var(--font-size-xs);
+	color: var(--color-text-muted);
+}
+
+.extension-card-footer {
+	padding: var(--space-12px) var(--space-16px);
+	border-top: 1px solid var(--color-border-subtle);
+	display: flex;
+	justify-content: flex-end;
+}
+
+.empty-state {
+	grid-column: 1 / -1;
+	text-align: center;
+	padding: var(--space-48px) var(--space-24px);
+	color: var(--color-text-light);
+}
+
+.empty-state svg {
+	margin-bottom: var(--space-16px);
+	opacity: 0.5;
+}
+
+.empty-state h3 {
+	font-size: var(--font-size-heading-m);
+	margin-bottom: var(--space-8px);
+}
+
+.empty-state p {
+	font-size: var(--font-size-base);
+}
+
+/* ===================================
+   Responsive
+   =================================== */
+@media (max-width: 768px) {
+	/* ===================================
+   Extensions Gallery
+   =================================== */
+	.extensions-container {
+		max-width: 1200px;
+	}
+
+	.extensions-header {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		margin-bottom: var(--space-32px);
+		gap: var(--space-24px);
+	}
+
+	.extensions-header .header-text h3 {
+		font-size: var(--font-size-heading-m);
+		margin-bottom: var(--space-8px);
+	}
+
+	.extensions-header .header-text p {
+		color: var(--color-text-light);
+		font-size: var(--font-size-base);
+	}
+
+	.extensions-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+		gap: var(--space-24px);
+	}
+
+	.extension-card {
+		background: var(--color-white);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-md);
+		display: flex;
+		flex-direction: column;
+		transition:
+			box-shadow 0.2s;
+	}
+
+	/* UI/UX-Regel: Panel-Karten heben im Hover NICHT an — nur Schatten. */
+	.extension-card:hover {
+		box-shadow: var(--shadow-md);
+	}
+
+	.extension-card-header {
+		padding: var(--space-16px);
+		display: flex;
+		align-items: center;
+		gap: var(--space-12px);
+		border-bottom: 1px solid var(--color-border-subtle);
+	}
+
+	.extension-icon {
+		width: 40px;
+		height: 40px;
+		background: var(--color-bg-secondary);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		border-radius: var(--radius-sm);
+		flex-shrink: 0;
+	}
+
+	.extension-title-group {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+
+	.extension-title-group h4 {
+		font-size: var(--font-size-heading-s);
+		font-weight: var(--font-weight);
+		margin-bottom: var(--space-2px);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.extension-version {
+		font-size: var(--font-size-xs);
+		color: var(--color-text-light);
+		font-family: var(--font-mono);
+	}
+
+	.extension-card-body {
+		padding: var(--space-16px);
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.extension-card-body p {
+		font-size: var(--font-size-base);
+		color: var(--color-text-light);
+		margin-bottom: var(--space-16px);
+		line-height: 1.5;
+	}
+
+	.extension-meta {
+		margin-top: auto;
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-4px);
+	}
+
+	.extension-meta span {
+		font-size: var(--font-size-xs);
+		color: var(--color-text-muted);
+	}
+
+	.extension-card-footer {
+		padding: var(--space-12px) var(--space-16px);
+		border-top: 1px solid var(--color-border-subtle);
+		display: flex;
+		justify-content: flex-end;
+	}
+
+	.empty-state {
+		grid-column: 1 / -1;
+		text-align: center;
+		padding: var(--space-48px) var(--space-24px);
+		color: var(--color-text-light);
+	}
+
+	.empty-state svg {
+		margin-bottom: var(--space-16px);
+		opacity: 0.5;
+	}
+
+	.empty-state h3 {
+		font-size: var(--font-size-heading-m);
+		margin-bottom: var(--space-8px);
+	}
+
+	.empty-state p {
+		font-size: var(--font-size-base);
+	}
+	.sidebar {
+		width: 60px;
+	}
+
+	.sidebar-header,
+	.sidebar-nav span,
+	.sidebar-footer .username {
+		display: none;
+	}
+
+	.content-area {
+		padding: var(--space-16px);
+	}
+
+	.editor-body {
+		flex-direction: column;
+	}
+
+	.editor-preview {
+		border-left: none;
+		border-top: var(--space-4px) solid var(--color-border);
+	}
+}
+
+/* ── Toast notification ── */
+.toast {
+	position: fixed;
+	bottom: var(--space-24px);
+	right: var(--space-24px);
+	background: var(--color-secondary);
+	color: var(--color-white);
+	padding: var(--space-12px) var(--space-20px);
+	font-size: var(--font-size-base);
+	box-shadow: var(--shadow-popover);
+	animation: toast-in 0.2s ease;
+	z-index: 9999;
+}
+
+@keyframes toast-in {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+

@@ -51,7 +51,8 @@ const extensionsRoute = fs.readFileSync(
 	path.join(PANEL, "js", "routes", "extensions.js"),
 	"utf8",
 );
-const css = fs.readFileSync(path.join(PANEL, "css", "admin.css"), "utf8");
+const { readPanelCss } = require('./panelCssSupport');
+const css = readPanelCss();
 const en = JSON.parse(fs.readFileSync(path.join(PANEL, "translations", "en.json"), "utf8"));
 const de = JSON.parse(fs.readFileSync(path.join(PANEL, "translations", "de.json"), "utf8"));
 

@@ -19,11 +19,9 @@
  * of every select family, and that no input/textarea rule moved.
  */
 
-const fs = require('fs');
-const path = require('path');
 
-const ADMIN_CSS = path.join(__dirname, '..', 'panel', 'css', 'admin.css');
-const css = fs.readFileSync(ADMIN_CSS, 'utf8');
+const { readPanelCss } = require('./panelCssSupport');
+const css = readPanelCss();
 
 /** Parse top-level rules: { selector, selectors[], body, decls[] }. */
 function parseRules(source) {

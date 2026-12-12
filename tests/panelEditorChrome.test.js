@@ -19,7 +19,8 @@ const fs = require('fs');
 const path = require('path');
 
 const PANEL_DIR = path.join(__dirname, '..', 'panel');
-const css = fs.readFileSync(path.join(PANEL_DIR, 'css', 'admin.css'), 'utf8');
+const { readPanelCss } = require('./panelCssSupport');
+const css = readPanelCss();
 const index = fs.readFileSync(path.join(PANEL_DIR, 'index.php'), 'utf8');
 
 /** Parse top-level rules: { selector, selectors[], body, decls[] }. */

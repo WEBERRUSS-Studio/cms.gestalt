@@ -1,0 +1,398 @@
+/* ===================================
+   gestalt
+   =================================== */
+
+/* Martian Mono — lokal gehostet */
+@font-face {
+	font-family: "Martian Mono";
+	font-style: normal;
+	font-weight: 300;
+	font-stretch: 100%;
+	font-display: swap;
+	src: url("../fonts/MartianMono-Light-latin-ext.woff2") format("woff2");
+	unicode-range:
+		U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+	font-family: "Martian Mono";
+	font-style: normal;
+	font-weight: 300;
+	font-stretch: 100%;
+	font-display: swap;
+	src: url("../fonts/MartianMono-Light-latin.woff2") format("woff2");
+	unicode-range:
+		U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Martian Mono Regular (400) — locally hosted, same Google Fonts subsets as the
+   Light pair above. The panel declares font-weight 400 in several places
+   (form controls inherit it from the UA) and in the SOT type scale
+   (font__button__base / font__button__xs = regular). Without this face the
+   browser renders the 300 file for a 400 request, so the declared weight is
+   not visually true. */
+@font-face {
+	font-family: "Martian Mono";
+	font-style: normal;
+	font-weight: 400;
+	font-stretch: 100%;
+	font-display: swap;
+	src: url("../fonts/MartianMono-Regular-latin-ext.woff2") format("woff2");
+	unicode-range:
+		U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+	font-family: "Martian Mono";
+	font-style: normal;
+	font-weight: 400;
+	font-stretch: 100%;
+	font-display: swap;
+	src: url("../fonts/MartianMono-Regular-latin.woff2") format("woff2");
+	unicode-range:
+		U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Geist Medium — locally hosted (vercel/geist-font, weight 500).
+   Used for the panel's larger headings via --font-heading. */
+@font-face {
+	font-family: "Geist";
+	font-style: normal;
+	font-weight: 500;
+	font-display: swap;
+	src: url("../fonts/Geist-Medium.woff2") format("woff2");
+}
+
+/* Reset & Base */
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+	margin: 0;
+	padding: 0;
+}
+
+:root {
+	color-scheme: light dark;
+
+	/* Spacing Tokens — the panel's distance system.
+	   Ladder: 4 8 12 16 20 24 32 40 48 64 96 128 160 192.
+	   padding/margin/gap use these, never raw px; 1px hairlines (optical
+	   border correction) and negative offsets stay literal by design.
+	   --space-2px is the pre-ladder hairline token, kept for icon nudging.
+	   Removed 2026-10: --space-6px (off-ladder; its 10 usages snapped to 8px). */
+	--space-2px: 2px;
+	--space-4px: 4px;
+	--space-8px: 8px;
+	--space-12px: 12px;
+	--space-16px: 16px;
+	--space-20px: 20px;
+	--space-24px: 24px;
+	--space-32px: 32px;
+	--space-40px: 40px;
+	--space-48px: 48px;
+	--space-64px: 64px;
+	--space-96px: 96px;
+	--space-128px: 128px;
+	--space-160px: 160px;
+	--space-192px: 192px;
+
+	/* Radius Tokens */
+	--radius-default: 6px;
+	--radius-sm: 4px;
+	--radius-md: 8px;
+	--radius-lg: 12px;
+	/* Form-control radius (E41): the radius every select in the panel carries.
+	   Sits between md (8) and lg (12); named for the control, not the number. */
+	--radius-field: 10px;
+
+	/* Forms — the width every stacked form lives inside (section areas AND
+	   stand-alone fields, one measure). E.g. the entry editor. */
+	--form-max-width: 1200px;
+
+	/* Focus ring — one ring for every focus indicator (designer, 2026-11-26).
+	   Neutral gray, flush with the element (outline-offset 0). Before this each
+	   component drew its own: 1px/2px/4px black at offset -2px/0/1px/2px. */
+	--color-focus: #cccccc;
+	--focus-ring: 3px solid var(--color-focus);
+	--focus-ring-offset: 0;
+
+	/* Shadow Tokens */
+	--shadow-sm: 2px 2px 0 0 rgba(0, 0, 0, 0.15);
+	--shadow-md: 4px 4px 0 0 rgba(0, 0, 0, 0.2);
+	--shadow-popover: 0 4px 12px rgba(0, 0, 0, 0.1);
+	--shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.3);
+	--shadow-btn-hover: 4px 4px 0 0 rgba(0, 0, 0, 1);
+
+	/* Typography Tokens — Typo-Leiter (E1): Grundgröße 13px, kein Text < 11px.
+	   Alle font-size-Werte im Stylesheet nutzen diese Tokens. */
+	--font-size-xs: 11px;
+	--font-size-sm: 12px;
+	--font-size-base: 13px;
+	--font-size-md: 14px;
+	--font-size-lg: 15px;
+	--font-size-heading-s: 18px;
+	--font-size-heading-m: 22px;
+	--font-size-xl: 2rem;         /* Ausnahmedisplay: Stat-Values, große Glyphen */
+	--font-size-ios-input: 16px;  /* iOS: <16px triggert Auto-Zoom bei Inputs */
+
+	/* Black & White Palette */
+	--color-primary: #000000;
+	--color-primary-dark: #333333;
+	--color-secondary: #000000;
+	--color-text: #000000;
+	--color-text-light: #000000;
+	--color-bg: #ffffff;
+	--color-white: #ffffff;
+	--color-border: #000000;
+	--color-border-dark: #000000;
+	--color-success: #1b7a3d;
+	--color-error: #c0392b;
+	--color-warning: #b45309;
+	--color-info: #1d4ed8;
+	--color-error-bg: #fdf2f2;
+	--color-success-bg: #f0f9f2;
+	--color-warning-bg: #fef7ed;
+	--color-info-bg: #eff6ff;
+	--color-role-admin: #991b1b;
+	--color-role-admin-bg: #fef2f2;
+	--color-role-editor: #92400e;
+	--color-role-editor-bg: #fef3c7;
+	--color-role-user: #1e40af;
+	--color-role-user-bg: #eff6ff;
+	--color-file-image: #1b7a3d;
+	--color-file-image-bg: #f0f9f2;
+	--color-file-document: #1d4ed8;
+	--color-file-document-bg: #eff6ff;
+	--color-file-video: #c0392b;
+	--color-file-video-bg: #fdf2f2;
+	--color-file-audio: #6b21a8;
+	--color-file-audio-bg: #f5f3ff;
+	--color-file-archive: #b45309;
+	--color-file-archive-bg: #fef7ed;
+	--color-text-muted: #000000;
+	--color-text-secondary: #000000;
+	--color-bg-secondary: #f5f5f5;
+	--color-surface: #ffffff;
+	--color-hover: #f5f5f5;
+	--color-danger: #c0392b;
+	--color-border-subtle: #e0e0e0;
+	--color-overlay: rgba(0, 0, 0, 0.5);
+	--color-overlay-light: rgba(255, 255, 255, 0.8);
+	/* Field focus glow — a box-shadow, not a colour. Renamed 2026-11-26 from
+	   --color-focus-ring: the old name read as the panel's focus ring, which is
+	   now --focus-ring (a real outline). Value deliberately unchanged. */
+	--shadow-field-glow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+	--color-bg-light: #f5f5f5;
+	--color-bg-hover: #e8e8e8;
+	--color-muted: #000000;
+	/* Select surface (C1). Mint is a light accent in both themes, so the ink
+	   stays dark in both — same rule as the site's capacity badge and nav pill.
+	   Deliberately not overridden in the dark blocks. */
+	--color-select-bg: #c6ffd5;
+	--color-select-text: #000000;
+	--sidebar-width: 260px;
+	--topbar-height: 64px;
+	--font-weight: 300;
+	--font-family: "Martian Mono", monospace;
+	--font-mono: "Martian Mono", monospace;
+	--font-heading: "Geist", "Martian Mono", monospace;
+}
+
+/* Light mode — manual override (overrides system dark preference) */
+:root[data-theme="light"] {
+	--color-primary: #000000;
+	--color-primary-dark: #333333;
+	--color-secondary: #000000;
+	--color-text: #000000;
+	--color-text-light: #000000;
+	--color-bg: #ffffff;
+	--color-white: #ffffff;
+	--color-border: #000000;
+	--color-border-dark: #000000;
+	--color-success: #1b7a3d;
+	--color-error: #c0392b;
+	--color-warning: #b45309;
+	--color-info: #1d4ed8;
+	--color-error-bg: #fdf2f2;
+	--color-success-bg: #f0f9f2;
+	--color-warning-bg: #fef7ed;
+	--color-info-bg: #eff6ff;
+	--color-role-admin: #991b1b;
+	--color-role-admin-bg: #fef2f2;
+	--color-role-editor: #92400e;
+	--color-role-editor-bg: #fef3c7;
+	--color-role-user: #1e40af;
+	--color-role-user-bg: #eff6ff;
+	--color-file-image: #1b7a3d;
+	--color-file-image-bg: #f0f9f2;
+	--color-file-document: #1d4ed8;
+	--color-file-document-bg: #eff6ff;
+	--color-file-video: #c0392b;
+	--color-file-video-bg: #fdf2f2;
+	--color-file-audio: #6b21a8;
+	--color-file-audio-bg: #f5f3ff;
+	--color-file-archive: #b45309;
+	--color-file-archive-bg: #fef7ed;
+	--color-text-muted: #000000;
+	--color-text-secondary: #000000;
+	--color-bg-secondary: #f5f5f5;
+	--color-surface: #ffffff;
+	--color-hover: #f5f5f5;
+	--color-danger: #c0392b;
+	--color-border-subtle: #e0e0e0;
+	--color-bg-light: #f5f5f5;
+	--color-bg-hover: #e8e8e8;
+	--color-muted: #000000;
+}
+
+/* Dark mode — system preference */
+@media (prefers-color-scheme: dark) {
+	:root {
+		--color-primary: #ffffff;
+		--color-primary-dark: #cccccc;
+		--color-secondary: #ffffff;
+		--color-text: #e0e0e0;
+		--color-text-light: #e0e0e0;
+		--color-bg: #1a1a1a;
+		--color-white: #2a2a2a;
+		--color-border: #555555;
+		--color-border-dark: #777777;
+		--color-success: #4ade80;
+		--color-error: #f87171;
+		--color-warning: #fbbf24;
+		--color-info: #60a5fa;
+		--color-error-bg: #3b1a1a;
+		--color-success-bg: #1a3b1a;
+		--color-warning-bg: #3b3b1a;
+		--color-info-bg: #1a2a3b;
+		--color-role-admin: #fca5a5;
+		--color-role-admin-bg: #3b1a1a;
+		--color-role-editor: #fcd34d;
+		--color-role-editor-bg: #3b3b1a;
+		--color-role-user: #93c5fd;
+		--color-role-user-bg: #1a2a3b;
+		--color-file-image: #4ade80;
+		--color-file-image-bg: #1a3b1a;
+		--color-file-document: #60a5fa;
+		--color-file-document-bg: #1a2a3b;
+		--color-file-video: #f87171;
+		--color-file-video-bg: #3b1a1a;
+		--color-file-audio: #c084fc;
+		--color-file-audio-bg: #2a1a3b;
+		--color-file-archive: #fbbf24;
+		--color-file-archive-bg: #3b3b1a;
+		--color-text-muted: #e0e0e0;
+		--color-text-secondary: #e0e0e0;
+		--color-bg-secondary: #2a2a2a;
+		--color-surface: #2a2a2a;
+		--color-hover: #3a3a3a;
+		--color-danger: #f87171;
+		--color-border-subtle: #444444;
+		--color-overlay: rgba(0, 0, 0, 0.7);
+		--color-overlay-light: rgba(0, 0, 0, 0.7);
+		--shadow-field-glow: 0 0 0 3px rgba(99, 102, 241, 0.25);
+		--shadow-popover: 0 4px 12px rgba(0, 0, 0, 0.3);
+		--shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.5);
+		--color-bg-light: #2a2a2a;
+		--color-bg-hover: #3a3a3a;
+		--color-muted: #e0e0e0;
+	}
+}
+
+/* Dark mode — manual toggle */
+:root[data-theme="dark"] {
+	--color-primary: #ffffff;
+	--color-primary-dark: #cccccc;
+	--color-secondary: #ffffff;
+	--color-text: #e0e0e0;
+	--color-text-light: #e0e0e0;
+	--color-bg: #1a1a1a;
+	--color-white: #2a2a2a;
+	--color-border: #555555;
+	--color-border-dark: #777777;
+	--color-success: #4ade80;
+	--color-error: #f87171;
+	--color-warning: #fbbf24;
+	--color-info: #60a5fa;
+	--color-error-bg: #3b1a1a;
+	--color-success-bg: #1a3b1a;
+	--color-warning-bg: #3b3b1a;
+	--color-info-bg: #1a2a3b;
+	--color-role-admin: #fca5a5;
+	--color-role-admin-bg: #3b1a1a;
+	--color-role-editor: #fcd34d;
+	--color-role-editor-bg: #3b3b1a;
+	--color-role-user: #93c5fd;
+	--color-role-user-bg: #1a2a3b;
+	--color-file-image: #4ade80;
+	--color-file-image-bg: #1a3b1a;
+	--color-file-document: #60a5fa;
+	--color-file-document-bg: #1a2a3b;
+	--color-file-video: #f87171;
+	--color-file-video-bg: #3b1a1a;
+	--color-file-audio: #c084fc;
+	--color-file-audio-bg: #2a1a3b;
+	--color-file-archive: #fbbf24;
+	--color-file-archive-bg: #3b3b1a;
+	--color-text-muted: #e0e0e0;
+	--color-text-secondary: #e0e0e0;
+	--color-bg-secondary: #2a2a2a;
+	--color-surface: #2a2a2a;
+	--color-hover: #3a3a3a;
+	--color-danger: #f87171;
+	--color-border-subtle: #444444;
+	--color-overlay: rgba(0, 0, 0, 0.7);
+	--color-overlay-light: rgba(0, 0, 0, 0.7);
+	--shadow-field-glow: 0 0 0 3px rgba(99, 102, 241, 0.25);
+	--shadow-popover: 0 4px 12px rgba(0, 0, 0, 0.3);
+	--shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.5);
+	--color-bg-light: #2a2a2a;
+	--color-bg-hover: #3a3a3a;
+	--color-muted: #e0e0e0;
+}
+
+body {
+	font-family: var(--font-family);
+	/* The panel's body weight is the token --font-weight (300). Without it the
+	   document inherits the UA default 400, so most text asked for a weight the
+	   panel never hosted and silently rendered the Light file anyway. Declaring
+	   it makes the rendered weight the declared one. */
+	font-weight: var(--font-weight);
+	background: var(--color-bg);
+	color: var(--color-text);
+	line-height: 1;
+	letter-spacing: -0.02em;
+}
+
+/* Form controls don't inherit the document font by default — without this,
+   every <select>, <button>, <input> falls back to the system font and breaks
+   the panel's mono look. (Replaces scattered per-component fixes.) */
+button,
+input,
+select,
+textarea,
+optgroup,
+option {
+	font-family: inherit;
+	/* Same reason: the UA gives form controls their own normal (400). Inheriting
+	   keeps them on the panel's declared body weight instead of a second one. */
+	font-weight: inherit;
+}
+
+p {
+	line-height: 1.6;
+}
+
+/* Screen Management */
+.screen {
+	display: none;
+}
+.screen.active {
+	display: block;
+}
+
+/* Utility: hide elements (CSP-safe alternative to inline style="display:none;") */
+.is-hidden {
+	/* keep: utility — .is-hidden beats any component display rule (e.g. .sidebar-nav a) */
+	display: none !important;
+}
+

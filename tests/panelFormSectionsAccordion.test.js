@@ -31,7 +31,8 @@ const entryEditor = fs.readFileSync(path.join(PANEL_DIR, 'js', 'components', 'en
 // the pins follow the code, the rule does not move.
 const entryFields = fs.readFileSync(path.join(PANEL_DIR, 'js', 'components', 'entryFields.js'), 'utf8');
 const formSections = fs.readFileSync(path.join(PANEL_DIR, 'js', 'components', 'formSections.js'), 'utf8');
-const css = fs.readFileSync(path.join(PANEL_DIR, 'css', 'admin.css'), 'utf8');
+const { readPanelCss } = require('./panelCssSupport');
+const css = readPanelCss();
 
 describe('PANELUI-06: the section structure is real and shared', () => {
   test('one shared renderSectionHtml builds the collapsible section', () => {

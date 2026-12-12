@@ -34,7 +34,8 @@ const adminRoute = fs.readFileSync(
   path.join(PANEL_DIR, 'js', 'routes', 'admin.js'),
   'utf8',
 );
-const css = fs.readFileSync(path.join(PANEL_DIR, 'css', 'admin.css'), 'utf8');
+const { readPanelCss } = require('./panelCssSupport');
+const css = readPanelCss();
 const en = JSON.parse(fs.readFileSync(path.join(PANEL_DIR, 'translations', 'en.json'), 'utf8'));
 const de = JSON.parse(fs.readFileSync(path.join(PANEL_DIR, 'translations', 'de.json'), 'utf8'));
 

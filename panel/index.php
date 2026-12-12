@@ -87,6 +87,8 @@ $csrfToken = Csrf::token();
 $username  = Auth::check() ? (Auth::user()['username'] ?? '') : '';
 $userRole  = Auth::check() ? (Auth::user()['role'] ?? 'admin') : 'user';
 $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
+// The panel's stylesheet list — ordered, the cascade contract (GODFILE-19).
+$panelCss = require __DIR__ . '/css-links.php';
 ?>
 <!DOCTYPE html>
 <html lang="<?= Locale::current() ?>" dir="ltr">
@@ -96,7 +98,9 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
     <meta name="csrf-token" content="<?= \gestalt\Html::e($csrfToken) ?>">
     <meta name="robots" content="noindex, nofollow">
     <title>Admin Panel - gestalt</title>
-    <link rel="stylesheet" href="css/admin.css?v=<?= filemtime(__DIR__ . '/css/admin.css') ?>">
+    <?php foreach ($panelCss as $sheet): ?>
+    <link rel="stylesheet" href="css/<?= \gestalt\Html::e($sheet) ?>?v=<?= filemtime(__DIR__ . '/css/' . $sheet) ?>">
+    <?php endforeach; ?>
     <!-- FOUC prevention: sync data-theme from localStorage before paint -->
     <script nonce="<?= $nonce ?>">(function(){var t=localStorage.getItem('gestalt-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);})();</script>
 </head>
