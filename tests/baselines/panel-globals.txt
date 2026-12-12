@@ -115,3 +115,9 @@ SettingsTabs 1 seam
 # one seam object, the GODFILE-14/PR-B shape (50 → 51, pre-declared in
 # issue #109). The actions need no row: registerAction is the registry.
 ExtensionCards 1 seam
+# 2026-12-12 — GODFILE-17 PR D (issue #111): the panel chrome moved to
+# components/panelChrome.js. The three init-time helpers cross the file
+# boundary (init() calls them) — one seam object, the GODFILE-14/PR-B/C shape
+# (51 → 52, pre-declared in issue #111). toggleSidebar needs no row:
+# registerAction is the registry.
+PanelChrome 1 seam
