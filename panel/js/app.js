@@ -388,9 +388,11 @@
 	// The /files route moved verbatim to panel/js/routes/files.js; its
 	// dependency closure is injected here, where the registration used to
 	// live. The lightbox image list goes through a setter because the
-	// lightbox subsystem reads that state from app.js. initRoutes() awaits
-	// the module's import() before init() resolves the first route — CSP
-	// script-src 'self' covers the same-origin fetch, no build step.
+	// lightbox subsystem keeps that state in its own module
+	// (components/imageLightbox.js, GODFILE-22 stage 3 issue #169) — the
+	// entry below late-binds to the module's publication. initRoutes()
+	// awaits the module's import() before init() resolves the first route —
+	// CSP script-src 'self' covers the same-origin fetch, no build step.
 
 	const filesRouteCtx = () => ({
 		store,
@@ -422,9 +424,10 @@
 		// ctx-construction time (the fileDisplaySrc precedent above).
 		initFileDragAndDrop,
 		decorateFileUsage,
-		setLightboxImages: (images) => {
-			lightboxImages = images;
-		},
+		// GODFILE-22 stage 3 (issue #169): the lightbox state moved to
+		// components/imageLightbox.js — the setter late-binds to the
+		// module's publication instead of closing over the region's let.
+		setLightboxImages: (images) => window.setLightboxImages(images),
 	});
 
 	const siteRouteCtx = () => ({
@@ -535,6 +538,10 @@
 	// is a window global) + the contentArea the modal inserts into; the
 	// cleanup setter keeps the host let as the closeModal-side state.
 	const keyboardShortcutsCtx = () => ({
+		// GODFILE-22 stage 3 (issue #169): navigateLightbox and
+		// closeLightbox moved to components/imageLightbox.js — the bare
+		// entries resolve through the module's window publications at
+		// ctx-construction time (initRoutes runs after the components load).
 		navigateLightbox,
 		closeLightbox,
 		contentArea,
@@ -1145,6 +1152,9 @@
 		// node without releasing the trap. The lightbox overlay is removed here
 		// like any other injected modal — route it through closeLightbox, the
 		// viewer's own removal path, so the trap is released with it.
+		// (GODFILE-22 stage 3, issue #169: the viewer lives in
+		// components/imageLightbox.js now — the bare read resolves through
+		// the module's window publication at call time.)
 		if (shortcutsCleanup) shortcutsCleanup();
 		if (document.getElementById("image-lightbox")) closeLightbox();
 		document
@@ -3665,131 +3675,11 @@
 	// components/collectionActions.js — the region moved verbatim; the
 	// 4 actions register themselves through the registry at load time.
 
-	// ── Image Lightbox ─────────────────────────────────────────
+	// GODFILE-22 stage 3 (issue #169): the Image Lightbox region moved to
+	// panel/js/components/imageLightbox.js — the viewer, the focus trap and
+	// the focus return; the three registry registrations ride with it
+	// (components load after app.js).
 
-	// Images shown in the currently rendered file grid, and the index of the
-	// one the lightbox has open — lets ArrowLeft/ArrowRight step through them.
-	let lightboxImages = [];
-	let lightboxIndex = -1;
-	// The control that opened the lightbox — close hands focus back to it
-	// (QUALITY-52 wave B: without this, closing dropped focus to <body>).
-	let lightboxTrigger = null;
-
-	function renderLightboxContent(index) {
-		const item = lightboxImages[index];
-		if (!item) return;
-		lightboxIndex = index;
-		const hasMultiple = lightboxImages.length > 1;
-
-		const lightbox = document.querySelector("#image-lightbox .lightbox");
-		if (!lightbox) return;
-
-		// The innerHTML swap below destroys the focused control — remember
-		// which viewer control had focus (close / prev / next) and hand it
-		// back after the re-render, so stepping through images with the
-		// arrows or the nav buttons never drops focus to <body> (QUALITY-52
-		// wave B — the same focus-management class as open/close).
-		const active = document.activeElement;
-		const refocusClass =
-			active && active !== document.body && lightbox.contains(active)
-				? ["lightbox-close", "lightbox-prev", "lightbox-next"].find((c) =>
-						active.classList.contains(c),
-					)
-				: null;
-
-		lightbox.innerHTML = `
-            <button class="lightbox-close" data-action="closeLightbox" aria-label="${escapeHtml(i18n.t("media.close_lightbox"))}" title="${escapeHtml(i18n.t("media.close_lightbox"))}">
-                ${icon("x", 18)}
-            </button>
-            ${
-													hasMultiple
-														? `<button class="lightbox-nav lightbox-prev" data-action="navigateLightbox" data-params='{"raw":-1}' aria-label="${escapeHtml(i18n.t("media.previous_image"))}" title="${escapeHtml(i18n.t("media.previous_image"))}">
-                    ${icon("chevron-left", 20)}
-                </button>
-                <button class="lightbox-nav lightbox-next" data-action="navigateLightbox" data-params='{"raw":1}' aria-label="${escapeHtml(i18n.t("media.next_image"))}" title="${escapeHtml(i18n.t("media.next_image"))}">
-                    ${icon("chevron-right", 20)}
-                </button>`
-														: ""
-												}
-            <div class="lightbox-image-container">
-                <img src="${escapeHtml(fileDisplaySrc(item.url))}" alt="${escapeHtml(item.filename)}" id="lightbox-image">
-            </div>
-            <div class="lightbox-metadata">
-                <div class="lightbox-filename">${escapeHtml(item.filename)}</div>
-                <div class="lightbox-details">
-                    ${item.size ? `<span>Size: ${escapeHtml(item.size)}</span>` : ""}
-                    ${item.type ? `<span>Type: ${escapeHtml(item.type)}</span>` : ""}
-                    ${item.date ? `<span>Date: ${escapeHtml(item.date)}</span>` : ""}
-                    ${hasMultiple ? `<span>${index + 1} / ${lightboxImages.length}</span>` : ""}
-                </div>
-                <div class="lightbox-actions">
-                    <button class="btn btn-sm btn-outline" data-action="copyUrl" data-params='{"url":"${escapeHtml(item.url)}"}'>
-                        ${icon("copy", 14)}
-                        Copy URL
-                    </button>
-                </div>
-            </div>`;
-
-		if (refocusClass) lightbox.querySelector("." + refocusClass)?.focus();
-	}
-
-	// The lightbox's active trap release, so closeLightbox releases it and a
-	// second open never stacks a second listener (QUALITY-52 wave C).
-	let lightboxTrapRelease = null;
-
-	const openImageLightbox = (index, triggerEl) => {
-		if (!lightboxImages[index]) return;
-		lightboxTrigger = triggerEl || null;
-		contentArea.insertAdjacentHTML(
-			"beforeend",
-			`
-            <div class="modal-overlay" id="image-lightbox" data-action="closeLightbox">
-                <div class="lightbox"></div>
-            </div>`,
-		);
-		renderLightboxContent(index);
-		// Focus enters the viewer: the close button is the first stop, so a
-		// keyboard user lands inside the dialog instead of still standing on
-		// the thumbnail (QUALITY-52 wave B).
-		document.querySelector("#image-lightbox .lightbox-close")?.focus();
-		// Tab cycles inside the viewer (QUALITY-52 wave C — measured: past the
-		// copy-URL button Tab walked out to the page behind the overlay). The
-		// trap's Escape routes through closeLightbox; its capture-phase listener
-		// runs before the global Escape handler, so the close path stays single.
-		// A release left over from an overlay wiped by another path (a route
-		// re-render) is replaced here — one live trap, ever.
-		if (lightboxTrapRelease) {
-			lightboxTrapRelease();
-			lightboxTrapRelease = null;
-		}
-		const overlay = document.getElementById("image-lightbox");
-		if (overlay) lightboxTrapRelease = trapDialogFocus(overlay, closeLightbox);
-	};
-	registerAction("openImageLightbox", openImageLightbox);
-
-	const navigateLightbox = (direction) => {
-		if (lightboxImages.length === 0) return;
-		const next =
-			(lightboxIndex + direction + lightboxImages.length) % lightboxImages.length;
-		renderLightboxContent(next);
-	};
-	registerAction("navigateLightbox", navigateLightbox);
-
-	const closeLightbox = () => {
-		if (lightboxTrapRelease) {
-			lightboxTrapRelease();
-			lightboxTrapRelease = null;
-		}
-		document.getElementById("image-lightbox")?.remove();
-		lightboxIndex = -1;
-		// Focus returns to the control that opened the viewer, when that
-		// control is still on screen.
-		if (lightboxTrigger && document.contains(lightboxTrigger)) {
-			lightboxTrigger.focus();
-		}
-		lightboxTrigger = null;
-	};
-	registerAction("closeLightbox", closeLightbox);
 
 	// GODFILE-22 stage 1 (issue #130): Collection Duplication lives in
 	// components/collectionDuplication.js — the region moved verbatim; the
