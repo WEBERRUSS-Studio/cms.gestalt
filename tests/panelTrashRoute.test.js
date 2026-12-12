@@ -13,7 +13,9 @@
  * with a fake router and a fake dependency closure — the same
  * "dependency injection without bundling" the other panel specs practise.
  * The window.* trash actions (restoreTrashItem, deleteTrashItem,
- * emptyTrashAll) stay in app.js and are not part of this seam.
+ * emptyTrashAll) are data-action handlers, not part of this seam — they moved
+ * to components/fileUsage.js with the File usage section (GODFILE-22 stage 3,
+ * issue #167); the route markup keeps resolving them through the registry.
  */
 
 const fs = require("fs");

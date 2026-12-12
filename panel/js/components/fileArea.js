@@ -17,8 +17,9 @@
  *
  * Free variables, all window globals resolved at call time: escapeHtml,
  * icon, store, router, showToast, showLoading, hideLoading, showConfirm,
- * registerAction, window.invalidateFileUsage (the File usage section stays
- * in app.js), DataTransfer (browser). toggleSelectAllFiles resolves bare
+ * registerAction, window.invalidateFileUsage (the File usage section moved
+ * to components/fileUsage.js, issue #167), DataTransfer (browser).
+ * toggleSelectAllFiles resolves bare
  * through the bulk-operations module's publication. The one declared
  * resolution: contentArea — the way components/collectionActions.js
  * resolves it; the body line that reads it stays verbatim.

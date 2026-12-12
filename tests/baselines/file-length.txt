@@ -375,7 +375,11 @@
 # regions (298 lines: Bulk File + Bulk Entry Operations) out to
 # components/bulkOperations.js (325, unlisted); the 16 registry registrations
 # ride with them. The row tracks the measurement.
-panel/js/app.js 4465
+# 2026-12-12 -187 lines: GODFILE-22 stage 3 (issue #167) — the File usage
+# section (197 lines: badges, orphan filter, "used by", the cached usage
+# index, the four registry registrations) out to components/fileUsage.js
+# (227, unlisted). The row tracks the measurement.
+panel/js/app.js 4278
 # 2026-12-12 — GODFILE-15: blockEditor.js 1 030 → 523 (issue #103). The row's
 # named follow-up landed: the block model moved to blockModel.js (265 — the
 # pure model + serialization), the edit form to blockEditForm.js (214 —
