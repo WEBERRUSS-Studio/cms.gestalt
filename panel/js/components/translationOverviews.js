@@ -12,16 +12,18 @@
  * after the components glob has run, so the bare names resolve through the
  * two publications below (the host-seam idiom cut 4 established). The one
  * action (filterTranslationMatrix) reaches the module through the registry.
- * The two adjacent sections stay in app.js and publish themselves —
- * renderBulkCreateDropdown / renderQuickCreateButtons — the moved code
- * resolves their bare names at call time (the map's two seams).
+ * The two adjacent sections moved to components/translationCreation.js with
+ * the rest of the cluster (GODFILE-22 stage 4, issue #185) — they publish
+ * themselves (the window assignments ride) and the moved code resolves their
+ * bare names at call time (the map's two seams).
  *
  * Free variables, all window globals resolved at call time: escapeHtml,
  * i18n, router, registerAction, safeRender (app.js publishes it — cut 4),
- * renderBulkCreateDropdown + renderQuickCreateButtons (app.js publishes
- * them — the host seams above). The one declared resolution: contentArea —
- * resolved here the way components/extensionCards.js resolves it; the body
- * lines that read it stay verbatim.
+ * renderBulkCreateDropdown + renderQuickCreateButtons (components/
+ * translationCreation.js publishes them — the host seams above). The one
+ * declared resolution: contentArea — resolved here the way
+ * components/extensionCards.js resolves it; the body lines that read it stay
+ * verbatim.
  */
 (() => {
 	const contentArea = document.getElementById("content-area");

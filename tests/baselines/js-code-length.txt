@@ -89,7 +89,10 @@
 panel/js/api.js::request 126
 panel/js/components/settings.js::addCustomLocale 38
 panel/js/components/blueprintFieldCrud.js::addField 51
-panel/js/app.js::bulkCreateTranslations 73
+# 2026-12-12 — GODFILE-22 stage 4 (issue #185): the translation-creation
+# cluster moved to components/translationCreation.js; the row re-paths into
+# the module (count identical, body verbatim).
+panel/js/components/translationCreation.js::bulkCreateTranslations 73
 panel/js/components/bulkOperations.js::bulkDeleteEntries 38
 panel/js/components/bulkOperations.js::bulkDeleteFiles 36
 panel/js/components/bulkOperations.js::bulkPublishEntries 38
