@@ -386,7 +386,11 @@
 # History region (419 lines: the entry/page revision modals, the restore
 # actions, the file picker) out to components/revisionHistory.js (481,
 # unlisted). The row tracks the measurement.
-panel/js/app.js 3765
+# 2026-12-12 -529 lines: GODFILE-22 stage 3 (issue #173) — the Entry Actions
+# + Client-Side Validation region (549 lines: the validation pass, the
+# field-error display, saveEntry, deleteEntry, duplicateEntry) out to
+# components/entryActions.js (600, unlisted). The row tracks the measurement.
+panel/js/app.js 3236
 # 2026-12-12 — GODFILE-15: blockEditor.js 1 030 → 523 (issue #103). The row's
 # named follow-up landed: the block model moved to blockModel.js (265 — the
 # pure model + serialization), the edit form to blockEditForm.js (214 —
