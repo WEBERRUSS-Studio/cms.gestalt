@@ -1,0 +1,538 @@
+/* Header toggle: name/version/badges are a button so keyboard users get it
+   for free; the chevron signals expandability. */
+.extension-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-8px);
+	background: none;
+	border: 0;
+	padding: 0;
+	margin: 0;
+	font: inherit;
+	color: inherit;
+	text-align: left;
+	cursor: pointer;
+	border-radius: var(--radius-sm);
+}
+
+.extension-card.has-settings:not(.is-open) .extension-name:hover {
+	text-decoration: underline;
+}
+
+.extension-chevron {
+	color: var(--color-text-muted);
+	flex-shrink: 0;
+	transition: transform 0.15s ease;
+}
+
+.extension-card.is-open .extension-chevron {
+	transform: rotate(180deg);
+}
+
+.extension-name {
+	font-size: var(--font-size-heading-s);
+	font-weight: var(--font-weight);
+	margin: 0;
+}
+
+.extension-version {
+	font-size: var(--font-size-base);
+	color: var(--color-text-muted);
+}
+
+.extension-description {
+	color: var(--color-text-secondary);
+	font-size: var(--font-size-base);
+	margin: 0 0 var(--space-8px);
+	line-height: 1.5;
+	/* Lesemass: Description nicht ueber die volle Kartenbreite laufen lassen
+	   (7 Karten × 3-4 Zeilen Fluss = schwer scannbar). 720px = gleiches Mass
+	   wie .extension-settings. */
+	max-width: 720px;
+}
+
+/* C35: collapsed cards show the one-sentence teaser only. Measured 2026-10-31
+   (panel 1440px, 720px measure, line-height 19.5px): the descriptions shipped
+   here run 145-286 characters = 3-4 rendered lines per card, eleven cards = 38
+   description lines, so the list could not be scanned. The full text
+   (.extension-description-more, the text after the first sentence) appears when
+   the card is open; the 2-line clamp is the ceiling for a first sentence that
+   runs longer than two lines. Only a card that can open clamps — a card with no
+   toggle must stay fully readable (same house clamp as
+   .blueprint-field-card .field-label-text). */
+.extension-card.has-settings:not(.is-open) .extension-description,
+.extension-card.has-more:not(.is-open) .extension-description {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow: hidden;
+}
+
+.extension-card.has-settings:not(.is-open) .extension-description-more,
+.extension-card.has-more:not(.is-open) .extension-description-more {
+	display: none;
+}
+
+.extension-meta {
+	font-size: var(--font-size-xs);
+	color: var(--color-text-muted);
+}
+
+.extension-actions {
+	display: flex;
+	gap: var(--space-8px);
+	flex-shrink: 0;
+}
+
+/* ── Filterchips (Alle/Aktiv/Inaktiv) ──
+   Gleiche Formalsprache wie .translation-filter-btn (btn btn-sm + Chip),
+   damit Filter im ganzen Panel gleich aussehen und bedienbar sind. */
+.extension-filter-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-8px);
+	margin-bottom: var(--space-16px);
+}
+
+/* .empty-state hat display:flex (L5070) — das ueberschreibt das hidden-
+   Attribut (gleiche Klasse von Fehlern wie .extension-settings[hidden]). */
+.empty-state[hidden] {
+	display: none;
+}
+
+/* ── Status-Pill: Zustand beim Scannen erkennbar, nicht erst beim Lesen.
+   Aktiv = Success-Pill mit Punkt, Inaktiv = gedämpfte Neutral-Pill. */
+.extension-status {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-4px);
+	padding: 0 var(--space-8px);
+	border-radius: 999px;
+	font-size: var(--font-size-xs);
+	line-height: 18px;
+	white-space: nowrap;
+}
+
+.extension-status-active {
+	background: var(--color-success-bg);
+	color: var(--color-success);
+}
+
+.extension-status-dot {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: var(--color-success);
+	flex-shrink: 0;
+}
+
+.extension-status-inactive {
+	background: var(--color-bg-secondary);
+	color: var(--color-text-muted);
+}
+
+.extension-status-warn {
+	background: var(--color-warning-bg);
+	color: var(--color-warning);
+}
+
+/* Inaktive Karten treten typografisch zurück — der Rahmen bleibt. Die
+   Palette ist streng S/W (alle Text-Tokens #000), deshalb Dezenz über
+   opacity wie bei .preset-chip.is-dup (0.55) — nicht über Farbe. */
+.extension-card.extension-inactive .extension-name,
+.extension-card.extension-inactive .extension-version {
+	opacity: 0.55;
+}
+
+/* Settings-Affordance: Chevron allein war zu leise — Label + Chevron
+   sagt explizit, dass die Karte Einstellungen aufklappt. */
+.extension-settings-hint {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-4px);
+	/* No margin here (E43): .extension-toggle is the flex container that owns the
+	   spacing between its children and already declares gap: var(--space-8px).
+	   A margin-left on this child added a second 8 px, so the toggle measured
+	   381.67 px where the design draws 8 px once (367 at the board's own font
+	   binaries). Measured 2026-10-06 in the live panel and in the E18 harness. */
+	font-size: var(--font-size-xs);
+	color: var(--color-text-muted);
+}
+
+/* Delete als Icon-Button: destruktive Aktion aus der Primaerreihe
+	herausgenommen. Gefahr signalisiert erst im Hover (Danger-Kontur) —
+
+der Confirm-Dialog bleibt die eigentliche Sicherung. */
+.extension-delete-btn:hover {
+	color: var(--color-danger);
+	border-color: var(--color-danger);
+	background: var(--color-white);
+}
+
+/* ── Embedded extension settings (the expanded card area) ──
+   One shared design for every extension settings page, on panel tokens, so
+   light/dark follow the theme automatically. */
+.extension-settings {
+	margin-top: var(--space-12px);
+	padding-top: var(--space-16px);
+	border-top: 1px solid var(--color-border-subtle);
+	max-width: 720px;
+}
+
+.extension-settings[hidden] {
+	display: none;
+}
+
+.extension-settings .pf-loading {
+	color: var(--color-text-muted);
+	font-size: var(--font-size-base);
+	padding: var(--space-8px) 0;
+}
+
+/* Embedded fragments must not repeat the card's identity: the extension
+   card already carries name, version, badge and description (the
+   extension.json description is the single description source). Standalone
+   pages (direct URL access) keep title and sub. */
+.extension-settings .pf-title,
+.extension-settings .pf-sub {
+	display: none;
+}
+
+.pf-wrap {
+	font-size: var(--font-size-base);
+}
+
+/* Standalone mode (direct URL): center like every other panel page. */
+.pf-standalone .pf-wrap {
+	max-width: 720px;
+	margin: var(--space-32px) auto;
+	padding: 0 var(--space-16px);
+}
+
+/* Wide variant (schema-driven settings with more columns, e.g. seo, image-variants). */
+.pf-standalone .pf-wrap.pf-wrap-wide {
+	max-width: 900px;
+}
+
+/* Same intent in fragment mode: the card body caps at 720px otherwise. */
+.extension-settings:has(.pf-wrap-wide) {
+	max-width: 900px;
+}
+
+.pf-title {
+	font-size: var(--font-size-heading-m);
+	margin: 0 0 var(--space-4px);
+	line-height: 1.2;
+}
+
+.extension-settings .pf-title {
+	font-size: var(--font-size-heading-m);
+	margin-bottom: var(--space-8px);
+}
+
+.pf-sub {
+	color: var(--color-text-muted);
+	margin: 0 0 var(--space-16px);
+	line-height: 1.5;
+}
+
+.pf-sub code,
+.pf-doc code {
+	background: var(--color-bg-secondary);
+	padding: 0 var(--space-4px);
+	border-radius: var(--radius-sm);
+	font-size: var(--font-size-xs);
+}
+
+/* Status strip (read-only facts, e.g. seo/iv status) */
+.pf-status {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-8px) var(--space-24px);
+	padding: var(--space-12px) var(--space-16px);
+	border: 1px solid var(--color-border-subtle);
+	border-radius: var(--radius-default);
+	background: var(--color-bg-secondary);
+	margin: 0 0 var(--space-16px);
+}
+
+.pf-status > div {
+	min-width: 120px;
+}
+
+.pf-status dt {
+	font-size: var(--font-size-xs);
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--color-text-muted);
+}
+
+.pf-status dd {
+	margin: var(--space-2px) 0 0;
+	font-weight: 500;
+}
+
+.pf-status .pf-note-inline {
+	font-weight: 400;
+	font-size: var(--font-size-xs);
+	color: var(--color-warning);
+}
+
+.pf-status .pf-status-full {
+	width: 100%;
+	min-width: 0;
+}
+
+.pf-status .pf-status-full .pf-note {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	color: var(--color-warning);
+	font-size: var(--font-size-xs);
+	line-height: 1.4;
+}
+
+/* Fields */
+.pf-field {
+	display: block;
+	margin-bottom: var(--space-12px);
+}
+
+.pf-field > span {
+	display: block;
+	font-weight: 500;
+	margin-bottom: var(--space-4px);
+}
+
+.pf-field input:not([type="checkbox"]):not([type="radio"]),
+.pf-field select,
+.pf-field textarea,
+.pf-number input[type="number"] {
+	width: 100%;
+	max-width: 360px;
+	padding: var(--space-8px) var(--space-12px);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
+	font-size: var(--font-size-base);
+	font-family: inherit;
+	background: var(--color-bg);
+	color: var(--color-text);
+	transition: border-color 0.2s;
+}
+
+.pf-field input:focus,
+.pf-field select:focus,
+.pf-field textarea:focus,
+.pf-number input[type="number"]:focus {
+	border-color: var(--color-primary);
+	outline: var(--focus-ring);
+	outline-offset: var(--focus-ring-offset);
+}
+
+.pf-number input[type="number"] {
+	width: 120px;
+}
+
+.pf-help {
+	display: block;
+	color: var(--color-text-muted);
+	font-size: var(--font-size-xs);
+	margin-top: var(--space-4px);
+	line-height: 1.4;
+}
+
+.pf-row {
+	display: flex;
+	gap: var(--space-24px);
+	flex-wrap: wrap;
+}
+
+.pf-row .pf-field {
+	flex: 1;
+	min-width: 160px;
+}
+
+/* Two-column grid for compact fields (label + control per cell).
+   Inputs fill the cell — the 360px cap of full-width fields does not
+   apply inside the grid. */
+.pf-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--space-12px) var(--space-24px);
+	margin-bottom: var(--space-12px);
+}
+
+.pf-grid > .pf-field {
+	margin-bottom: 0;
+}
+
+.pf-grid .pf-field input:not([type="checkbox"]):not([type="radio"]),
+.pf-grid .pf-field select,
+.pf-grid .pf-field textarea {
+	max-width: 100%;
+}
+
+.pf-checks {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-12px) var(--space-24px);
+	margin-bottom: var(--space-12px);
+}
+
+.pf-checks label {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-8px);
+	font-weight: 500;
+	cursor: pointer;
+}
+
+.pf-checks input[type="checkbox"] {
+	width: 16px;
+	height: 16px;
+}
+
+/* Schema-driven controls (toggle / choice / number / group) */
+.pf-toggle {
+	display: flex;
+	align-items: baseline;
+	gap: var(--space-8px);
+	margin: var(--space-8px) 0;
+	cursor: pointer;
+	flex-wrap: wrap;
+}
+
+.pf-toggle input[type="checkbox"] {
+	width: 16px;
+	height: 16px;
+	align-self: center;
+}
+
+.pf-toggle-label,
+.pf-choice-label {
+	font-weight: 500;
+}
+
+.pf-choice {
+	display: flex;
+	align-items: baseline;
+	gap: var(--space-8px);
+	margin: var(--space-8px) 0;
+	cursor: pointer;
+	flex-wrap: wrap;
+}
+
+.pf-choice input {
+	width: 16px;
+	height: 16px;
+}
+
+.pf-choice .pf-help {
+	flex-basis: 100%;
+	margin-top: 0;
+}
+
+.pf-number {
+	display: flex;
+	align-items: baseline;
+	gap: var(--space-12px);
+	margin: var(--space-8px) 0;
+	flex-wrap: wrap;
+}
+
+.pf-group {
+	border: 0;
+	padding: 0;
+	margin: var(--space-12px) 0;
+	min-width: 0;
+}
+
+.pf-group legend {
+	font-weight: 500;
+	padding: 0;
+	margin-bottom: var(--space-4px);
+}
+
+/* Sections */
+.pf-section {
+	border: 1px solid var(--color-border-subtle);
+	border-radius: var(--radius-default);
+	padding: var(--space-12px) var(--space-16px);
+	margin-bottom: var(--space-12px);
+}
+
+/* One step above field labels (13px): extension name 18 → section 15 →
+   label 13, so grouping is readable at a glance. */
+.pf-section h3 {
+	margin: 0 0 var(--space-8px);
+	font-size: var(--font-size-lg);
+	font-weight: 500;
+}
+
+.pf-section summary {
+	cursor: pointer;
+	font-weight: 500;
+}
+
+/* Actions + feedback (messages reuse the panel's alert styles) */
+.pf-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-8px);
+	margin-top: var(--space-16px);
+}
+
+/* Maintenance actions (batch / prune / purge) are separated from the
+   save flow: a destructive operation is never one click away from
+   "Save settings". */
+.pf-maintenance {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-8px);
+	margin-top: var(--space-12px);
+	padding-top: var(--space-12px);
+	border-top: 1px dashed var(--color-border-subtle);
+}
+
+.pf-maintenance-label {
+	font-size: var(--font-size-xs);
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--color-text-muted);
+	margin-right: var(--space-4px);
+}
+
+.extension-settings .alert {
+	margin-top: var(--space-8px);
+	margin-bottom: 0;
+}
+
+/* Dashed info boxes (live status readouts, usage docs) */
+.pf-note,
+.pf-doc {
+	margin-top: var(--space-16px);
+	padding: var(--space-12px) var(--space-16px);
+	border: 1px dashed var(--color-border-subtle);
+	border-radius: var(--radius-md);
+	color: var(--color-text-muted);
+	line-height: 1.5;
+}
+
+.pf-note pre,
+.pf-doc pre {
+	margin: var(--space-8px) 0 0;
+	overflow-x: auto;
+}
+
+/* Disabled-extension notice */
+.pf-disabled-note {
+	padding: var(--space-8px) var(--space-12px);
+	border-radius: var(--radius-default);
+	margin-bottom: var(--space-12px);
+	background: var(--color-warning-bg);
+	color: var(--color-warning);
+	border: 1px solid var(--color-warning);
+}
+

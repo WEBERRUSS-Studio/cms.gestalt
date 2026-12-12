@@ -1,0 +1,535 @@
+/* ===================================
+   Block Editor — Modern Inline Design
+   =================================== */
+
+.block-page-editor .editor-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+}
+
+/* The blocks field gets the same framed look as the other panel surfaces: a
+ * hairline border on the --radius-md corner, so the list of blocks reads as one
+ * object instead of loose cards on the form. The inner padding is what keeps the
+ * first card and the "add block" button off the frame. */
+.block-editor-area {
+	margin-top: var(--space-16px);
+	padding: var(--space-16px);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
+}
+
+.block-list {
+	display: flex;
+	flex-direction: column;
+}
+
+/* Empty state */
+.block-empty-state {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 0.75rem;
+	width: 100%;
+	padding: 3rem 1rem;
+	color: var(--color-text-light);
+	border: 1px dashed var(--color-border);
+	border-radius: var(--radius-md);
+	background: transparent;
+	cursor: pointer;
+	text-align: center;
+	font: inherit;
+	transition:
+		border-color 0.15s,
+		background 0.15s;
+}
+
+.block-empty-state p {
+	margin: 0;
+	font-size: var(--font-size-sm);
+}
+
+/* The empty state is the primary "add your first block" CTA - the icon leads
+ * it in the accent color so it reads as clickable, not just a placeholder. */
+.block-empty-state > svg {
+	color: var(--color-primary);
+	opacity: 0.75;
+}
+
+.block-empty-state:hover {
+	border-color: var(--color-primary);
+	background: color-mix(in srgb, var(--color-primary) 4%, transparent);
+}
+
+.block-empty-state:hover > svg {
+	opacity: 1;
+}
+
+/* ── Block Wrapper (holds insert slot + card) ── */
+.block-wrapper {
+	position: relative;
+}
+
+/* Drop indicators */
+.block-wrapper.drop-before::before,
+.block-wrapper.drop-after::after {
+	content: "";
+	display: block;
+	height: 2px;
+	background: var(--color-primary);
+	border-radius: 2px;
+	margin: 0 1rem;
+	animation: dropline 0.1s ease-in;
+}
+
+@keyframes dropline {
+	from {
+		transform: scaleX(0);
+		opacity: 0;
+	}
+	to {
+		transform: scaleX(1);
+		opacity: 1;
+	}
+}
+
+/* ── Between-block insert button ── */
+.block-between-add {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	width: 100%;
+	height: 0;
+	padding: 0;
+	margin: 0;
+	border: none;
+	background: transparent;
+	cursor: pointer;
+	opacity: 0;
+	overflow: visible; /* let the inner elements overflow the 0-height */
+	position: relative;
+	z-index: 5; /* above card below actions */
+	transition: opacity 0.15s;
+}
+
+.block-wrapper:hover .block-between-add {
+	opacity: 1;
+}
+
+/* The visible parts float via negative margin to center on the gap */
+.block-between-line {
+	flex: 1;
+	height: 2px;
+	background: var(--color-primary);
+	border-radius: 1px;
+	opacity: 0.5;
+	transform: translateY(0);
+}
+
+.block-between-plus {
+	flex-shrink: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 18px;
+	height: 18px;
+	border-radius: 50%;
+	background: var(--color-primary);
+	color: #fff;
+	font-size: var(--font-size-md);
+	line-height: 1;
+	transition:
+		transform 0.1s,
+		box-shadow 0.1s;
+	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+
+.block-between-add:hover .block-between-plus {
+	transform: scale(1.15);
+}
+
+/* Block wrapper spacing — gap between blocks */
+.block-wrapper {
+	position: relative;
+	padding-top: 0.5rem; /* space for the between-add button to appear */
+}
+
+/* ── Bottom "Add Block" button ── */
+.block-add-bottom {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	margin-top: 0.5rem;
+	padding: 0.4rem 0.75rem;
+	border: 1px dashed var(--color-border);
+	border-radius: var(--radius-sm);
+	background: transparent;
+	color: var(--color-text-muted);
+	font-size: var(--font-size-base);
+	cursor: pointer;
+	width: 100%;
+	justify-content: center;
+	transition:
+		border-color 0.15s,
+		color 0.15s,
+		background 0.15s;
+}
+
+.block-add-bottom:hover {
+	border-color: var(--color-primary);
+	color: var(--color-primary);
+	background: color-mix(in srgb, var(--color-primary) 4%, transparent);
+}
+
+/* ── Block Card ── */
+.block-card {
+	display: flex;
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
+	background: var(--color-surface);
+	transition:
+		border-color 0.15s,
+		box-shadow 0.15s;
+	overflow: hidden;
+}
+
+.block-card:focus-within {
+	border-color: var(--color-primary);
+	box-shadow: 0 0 0 2px
+		color-mix(in srgb, var(--color-primary) 12%, transparent);
+}
+
+.block-card.block-dragging {
+	opacity: 0.4;
+	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+
+/* ── Gutter with drag handle ── */
+.block-card-gutter {
+	display: flex;
+	align-items: flex-start;
+	padding: 0.6rem 0.1rem 0.6rem 0.4rem;
+	opacity: 0;
+	transition: opacity 0.15s;
+	flex-shrink: 0;
+}
+
+.block-card:hover .block-card-gutter,
+.block-card:focus-within .block-card-gutter {
+	opacity: 1;
+}
+
+.block-drag-handle {
+	font-size: var(--font-size-md);
+	color: var(--color-text-light);
+	cursor: grab;
+	user-select: none;
+	padding: 0.15rem 0.2rem;
+	border-radius: 3px;
+	transition:
+		color 0.1s,
+		background 0.1s;
+	line-height: 1.2;
+}
+
+.block-drag-handle:hover {
+	color: var(--color-text);
+	background: var(--color-hover);
+}
+
+.block-drag-handle:active {
+	cursor: grabbing;
+}
+
+/* ── Inner content area ── */
+.block-card-inner {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+/* ── Minimal toolbar (type badge + kebab) ── */
+.block-card-toolbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 0.45rem 0.75rem 0.45rem 0.3rem;
+	border-bottom: 1px solid var(--color-border);
+	background: var(--color-bg);
+	gap: 0.5rem;
+}
+
+/* Type badge */
+.block-type-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	flex-shrink: 0;
+	font-size: var(--font-size-xs);
+	font-weight: var(--font-weight);
+	letter-spacing: 0.05em;
+	text-transform: uppercase;
+	padding: 0.15rem 0.45rem;
+	border-radius: 4px;
+	white-space: nowrap;
+	color: var(--color-text-muted);
+	background: var(--color-hover);
+}
+
+.block-type-text {
+	color: var(--color-text-muted);
+}
+.block-type-heading {
+	color: color-mix(in srgb, var(--color-primary) 80%, var(--color-text));
+	background: color-mix(in srgb, var(--color-primary) 10%, transparent);
+}
+.block-type-image {
+	color: color-mix(in srgb, #22c55e 80%, var(--color-text));
+	background: color-mix(in srgb, #22c55e 10%, transparent);
+}
+.block-type-quote {
+	color: color-mix(in srgb, #a855f7 80%, var(--color-text));
+	background: color-mix(in srgb, #a855f7 10%, transparent);
+}
+.block-type-divider {
+	color: var(--color-text-muted);
+}
+.block-type-code {
+	color: color-mix(in srgb, #f59e0b 80%, var(--color-text));
+	background: color-mix(in srgb, #f59e0b 10%, transparent);
+}
+.block-type-callout {
+	color: color-mix(in srgb, #06b6d4 80%, var(--color-text));
+	background: color-mix(in srgb, #06b6d4 10%, transparent);
+}
+.block-type-video {
+	color: color-mix(in srgb, #ef4444 80%, var(--color-text));
+	background: color-mix(in srgb, #ef4444 10%, transparent);
+}
+
+/* Kebab button */
+.block-kebab-btn {
+	width: 26px;
+	height: 26px;
+	border: none;
+	background: transparent;
+	color: var(--color-text-light);
+	border-radius: 4px;
+	cursor: pointer;
+	font-size: var(--font-size-md);
+	line-height: 1;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	transition:
+		background 0.1s,
+		color 0.1s;
+	flex-shrink: 0;
+	opacity: 0;
+	transition:
+		opacity 0.15s,
+		background 0.1s,
+		color 0.1s;
+}
+
+.block-card:hover .block-kebab-btn,
+.block-card:focus-within .block-kebab-btn {
+	opacity: 1;
+}
+
+.block-kebab-btn:hover {
+	background: var(--color-hover);
+	color: var(--color-text);
+}
+
+/* Context menu — positioned fixed via JS (body-level) */
+.block-context-menu {
+	position: fixed;
+	z-index: 1000;
+	background: var(--color-surface);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
+	box-shadow: var(--shadow-popover);
+	padding: 0.35rem;
+	min-width: 140px;
+	display: flex;
+	flex-direction: column;
+	gap: 0.1rem;
+}
+
+.block-context-menu button {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	width: 100%;
+	padding: 0.45rem 0.6rem;
+	border: none;
+	background: transparent;
+	color: var(--color-text);
+	border-radius: var(--radius-sm);
+	cursor: pointer;
+	font-size: var(--font-size-base);
+	text-align: left;
+	transition: background 0.1s;
+}
+
+.block-context-menu button:hover {
+	background: var(--color-hover);
+}
+
+.block-context-menu button.danger:hover {
+	background: color-mix(in srgb, #ef4444 12%, transparent);
+	color: #ef4444;
+}
+
+.block-menu-divider {
+	border: none;
+	border-top: 1px solid var(--color-border);
+	margin: 0.2rem 0;
+}
+
+/* ── Block body (edit fields) ── */
+.block-card-body {
+	padding: 0.75rem 0.75rem 0.75rem 0.3rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.6rem;
+}
+
+.block-edit-row {
+	display: flex;
+	gap: 0.75rem;
+}
+
+.block-edit-field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	flex: 1;
+}
+
+.block-edit-field label {
+	font-size: var(--font-size-xs);
+	font-weight: var(--font-weight);
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--color-text-muted);
+}
+
+/* ── Textareas ── */
+.block-textarea {
+	width: 100%;
+	font-family: inherit;
+	font-size: var(--font-size-md);
+	resize: vertical;
+	padding: 0.5rem 0.6rem;
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-sm);
+	background: var(--color-bg);
+	color: var(--color-text);
+	line-height: 1.65;
+	transition: border-color 0.15s;
+}
+
+.block-textarea:focus {
+	border-color: var(--color-primary);
+	outline: none;
+}
+
+.block-text-area {
+	min-height: 100px;
+}
+
+.block-code-area {
+	font-family: var(--font-mono, monospace);
+	font-size: var(--font-size-base);
+	line-height: 1.5;
+	tab-size: 4;
+}
+
+.block-heading-input {
+	font-size: var(--font-size-heading-s);
+	font-weight: var(--font-weight);
+}
+
+.block-divider-hint {
+	font-size: var(--font-size-base);
+	color: var(--color-text-muted);
+	margin: 0;
+	padding: 0.25rem 0;
+	text-align: center;
+	font-style: italic;
+}
+
+/* ── Image block ── */
+.block-src-row {
+	display: flex;
+	gap: 0.5rem;
+}
+
+.block-src-row input {
+	flex: 1;
+}
+
+.block-image-preview {
+	margin-top: 0.4rem;
+}
+
+.block-image-preview img {
+	max-height: 160px;
+	max-width: 100%;
+	border-radius: var(--radius-sm);
+	border: 1px solid var(--color-border);
+	object-fit: contain;
+}
+
+/* ── Callout variants ── */
+.block-callout-variants {
+	display: flex;
+	gap: 0.5rem;
+	flex-wrap: wrap;
+}
+
+.callout-variant-label {
+	display: flex;
+	align-items: center;
+	gap: 0.35rem;
+	padding: 0.3rem 0.65rem;
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-sm);
+	cursor: pointer;
+	font-size: var(--font-size-base);
+	transition:
+		border-color 0.15s,
+		background 0.15s;
+}
+
+.callout-variant-label input[type="radio"] {
+	display: none;
+}
+
+.callout-variant-label:hover,
+.callout-variant-label.active {
+	border-color: var(--color-primary);
+	background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+}
+
+/* ── Block editor typography ──
+   Buttons/selects don't inherit the document font — without this, every
+   JS-generated control in the block editor falls back to the system font
+   and breaks the panel's mono look. */
+.block-picker-card,
+.block-context-menu button,
+.block-bubble-menu button,
+.slash-picker-item,
+.block-inline-level-bar button,
+.block-inline-callout-types button,
+.block-inline-lang-select,
+.block-add-bottom,
+.block-between-add,
+.modal-close {
+	font-family: var(--font-family);
+}
+

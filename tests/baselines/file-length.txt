@@ -223,7 +223,14 @@ extensions/password/lib/gate.php 948
 # trash-revisions-search.css (374), mobile.css (595 — the four @media mobile
 # sections stay whole) and misc.css (156); six files + remainder
 # byte-identical to the wave-2-head admin.css.
-panel/css/admin.css 4271
+# 2026-12-12 — GODFILE-19 wave 4 (issue #122): admin.css 4 271 → 1 789 —
+# the block editor section (orig. 6 266–8 747) moved verbatim to
+# block-editor.css (535), block-editor-picker.css (566), block-types.css
+# (554), extension-settings.css (538, carries the .pf-* rules) and
+# panel-utils.css (289 — the updates page + the utilities tail joined at
+# the 8 459 divider); four internal cuts, anchors verified depth-0; five
+# files + remainder byte-identical to the wave-3-head admin.css.
+panel/css/admin.css 1789
 # 2026-12-12 — GODFILE-13: api.js 768 → 368 (issue #99). The 65-member wrapper
 # table left the file by the endpoint families its own section banners
 # declared: 14 slices in panel/js/api/<domain>.js extend ApiClient.prototype

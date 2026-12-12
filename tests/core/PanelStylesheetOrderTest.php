@@ -39,6 +39,11 @@ final class PanelStylesheetOrderTest extends TestCase
         'trash-revisions-search.css',
         'mobile.css',
         'misc.css',
+        'block-editor.css',
+        'block-editor-picker.css',
+        'block-types.css',
+        'extension-settings.css',
+        'panel-utils.css',
         'admin.css',
     ];
 
