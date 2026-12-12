@@ -369,129 +369,18 @@ class Search
     /**
      * Calculate relevance score (0-100) for an entry against a search term.
      *
+     * The rules live in SearchRelevance (GODFILE-02 split — bodies moved
+     * verbatim). The original body read $this->term and never the $term
+     * parameter; the delegation passes exactly that, so the behaviour is
+     * the behaviour.
+     *
      * @param Entry $entry The entry to score.
      * @param string $term The search term.
      * @return float Relevance score between 0 and 100.
      */
     protected function calculateRelevance(Entry $entry, string $term): float
     {
-        if ($this->term === '') {
-            return 0.0;
-        }
-
-        $score = 0.0;
-        $searchTerm = strtolower($this->term);
-        $terms = preg_split('/\s+/', strtolower($this->term));
-        $terms = array_filter($terms, fn($t) => strlen($t) > 1);
-
-        // Determine search fields from blueprint or fall back to defaults
-        $collection = $entry->collection();
-        $searchFields = null;
-        if ($collection !== null) {
-            $blueprint = $collection->blueprint();
-            $blueprintSearchFields = $blueprint->searchFields();
-            if (!empty($blueprintSearchFields)) {
-                $searchFields = $blueprintSearchFields;
-            }
-        }
-
-        if ($searchFields === null) {
-            // Fallback to default fields for backward compatibility
-            $searchFields = ['title', 'excerpt', 'content'];
-        }
-
-        // Dynamically get field values based on configured search fields
-        $fieldValues = [];
-        foreach ($searchFields as $fieldName) {
-            $fieldValues[$fieldName] = (string) $entry->get($fieldName, '');
-        }
-
-        $title = $fieldValues['title'] ?? '';
-        $excerpt = $fieldValues['excerpt'] ?? '';
-        $content = $fieldValues['content'] ?? '';
-
-        // Also get tags separately (always searched if present)
-        $tags = implode(' ', array_map('strtolower', $entry->tags()));
-
-        // Search additional blueprint-defined fields (beyond title/excerpt/content)
-        $additionalFields = array_diff($searchFields, ['title', 'excerpt', 'content']);
-        $additionalContent = '';
-        foreach ($additionalFields as $fieldName) {
-            $additionalContent .= ' ' . ($fieldValues[$fieldName] ?? '');
-        }
-
-        // Title matches are most valuable (up to 40 points)
-        if (stripos($title, $this->term) !== false) {
-            $score += 40;
-        } elseif (count($terms) > 1) {
-            foreach ($terms as $t) {
-                if (stripos($title, $t) !== false) {
-                    $score += 15;
-                }
-            }
-        } else {
-            foreach ($terms as $t) {
-                if (stripos($title, $t) !== false) {
-                    $score += 25;
-                }
-            }
-        }
-
-        // Excerpt matches are next most valuable (up to 25 points)
-        if (stripos($excerpt, $this->term) !== false) {
-            $score += 25;
-        } elseif (count($terms) > 1) {
-            foreach ($terms as $t) {
-                if (stripos($excerpt, $t) !== false) {
-                    $score += 10;
-                }
-            }
-        } else {
-            foreach ($terms as $t) {
-                if (stripos($excerpt, $t) !== false) {
-                    $score += 15;
-                }
-            }
-        }
-
-        // Content matches (up to 20 points)
-        if (count($terms) > 1) {
-            foreach ($terms as $t) {
-                if (stripos($content, $t) !== false) {
-                    $score += 8;
-                }
-            }
-        } else {
-            if (stripos($content, $this->term) !== false) {
-                $score += 20;
-            }
-        }
-
-        // Additional blueprint-defined field matches (up to 10 points)
-        if (!empty($additionalContent)) {
-            if (stripos($additionalContent, $this->term) !== false) {
-                $score += 10;
-            } elseif (count($terms) > 1) {
-                foreach ($terms as $t) {
-                    if (stripos($additionalContent, $t) !== false) {
-                        $score += 5;
-                    }
-                }
-            }
-        }
-
-        // Tag matches (up to 10 points)
-        if (stripos($tags, $searchTerm) !== false) {
-            $score += 10;
-        }
-
-        // Bonus for exact phrase match (up to 15 additional points)
-        if (stripos($content, $this->term) !== false || stripos($title, $this->term) !== false) {
-            $score += 15;
-        }
-
-        // Normalize to max 100
-        return min(100.0, $score);
+        return SearchRelevance::score($entry, $this->term);
     }
 
     /**

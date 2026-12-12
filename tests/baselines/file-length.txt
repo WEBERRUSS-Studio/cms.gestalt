@@ -128,7 +128,9 @@ modules/content/src/entries/collection.php 945
 # 2026-12-11 +7 lines: Decision 0055 — getFilePath()/directory() docblocks mark
 # the path as a serialisation detail, not identity. Documentation growth only.
 modules/content/src/entries/entry.php 1071
-modules/content/src/entries/search.php 607
+# 2026-12-12 — GODFILE-02: search.php 607 → 496 (the relevance scoring moved
+# verbatim to search-relevance.php, 146 lines; both under the ceiling, the row
+# leaves the list — the campaign's first split, the process proof).
 # 2026-12-12 +23 lines: QUALITY-52 wave B — button resets for the drop zone
 # and the image thumbnail (both became buttons for the keyboard paths).
 panel/css/admin.css 10536
