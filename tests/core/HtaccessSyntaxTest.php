@@ -617,6 +617,11 @@ class HtaccessSyntaxTest extends TestCase
         // worktree at ./github — a second, complete copy of the application
         // inside the served root. See the block in .htaccess.
         'github/' => 'RewriteRule ^github/ - [F,L]',
+        // The protected media tree (Decision 0057): originals and derivatives
+        // of protected media leave the public uploads/ scope; the extension's
+        // endpoint is the only door, so both shipped configs refuse the tree.
+        // Unanchored per the worktree-depth lesson — as the dot rule above.
+        'uploads/protected/' => 'RewriteRule (^|/)uploads/protected/ - [F,L]',
     ];
 
     public function testEveryProtectedDirectoryIsRefusedByApache(): void
@@ -651,7 +656,7 @@ class HtaccessSyntaxTest extends TestCase
 
         // Each of these blocks is written on one line, so one line must carry
         // both the location and the refusal.
-        foreach (['content/', 'site/', 'tests/', 'vendor/', 'node_modules/', 'github/', 'cli/'] as $path) {
+        foreach (['content/', 'site/', 'tests/', 'vendor/', 'node_modules/', 'github/', 'cli/', 'uploads/protected/'] as $path) {
             $this->assertMatchesRegularExpression(
                 '/^\s*location\s+\^~\s+\/' . preg_quote($path, '/') . '.*deny all.*$/m',
                 $nginx,
@@ -726,6 +731,10 @@ class HtaccessSyntaxTest extends TestCase
         '/github/',
         '/github/panel/',
         '/github/.git',
+        '/uploads/protected/',
+        '/uploads/protected/probe/',
+        '/uploads/protected/probe/probe.png',
+        '/uploads/protected/probe/.variants/probe.png',
     ];
 
     public function testTheProbeListIsSnapshotPinned(): void
@@ -1005,6 +1014,80 @@ class HtaccessSyntaxTest extends TestCase
                 '"' . $path . '"',
                 $source,
                 'the probe must name ' . $path . ' — the directory alone is the vacuous half'
+            );
+        }
+    }
+
+    /**
+     * The protected media tree is refused by both shipped configs — and the
+     * derived-media exceptions survive the addition (MEDIA-02, Decision 0057).
+     *
+     * Protected originals and derivatives leave the public uploads/ scope into
+     * `uploads/protected/`; the extension's endpoint is the only door, so a
+     * direct URL must be refused by the server configs. The two rules that
+     * must not drift apart:
+     *
+     *   - the protected deny itself (both configs, named below);
+     *   - the derived-media exceptions (`uploads/.image-variants/`,
+     *     `uploads/.thumbs/` stay public) — a "fix" that swallows them under a
+     *     wide uploads/ deny re-opens the row this file's QUALITY-19 history
+     *     closed: the shipped front page breaks the moment its deny set
+     *     becomes correct.
+     *
+     * Neither can drift without the other: removing the protected deny, or
+     * widening any deny over the two generated dirs, reddens this test.
+     *
+     * The in-tree guard (the extension writes its own `uploads/protected/
+     * .htaccess` when it creates the root — the C23 lesson) is named here for
+     * MEDIA-04 to carry; it cannot be pinned before the extension exists.
+     */
+    public function testProtectedMediaTreeIsRefusedByBothConfigs(): void
+    {
+        $htaccess = (string) file_get_contents(dirname(__DIR__, 2) . '/.htaccess');
+        $this->assertStringContainsString(
+            'RewriteRule (^|/)uploads/protected/ - [F,L]',
+            $htaccess,
+            'the Apache deny must name the protected tree, unanchored per the worktree lesson'
+        );
+
+        $nginx = (string) file_get_contents(dirname(__DIR__, 2) . '/nginx.conf');
+        $this->assertMatchesRegularExpression(
+            '/^\s*location\s+\^~\s+\/uploads\/protected\/\s*\{\s*deny all;\s*return 404;\s*\}$/m',
+            $nginx,
+            'the nginx reference must carry the same refusal, `^~` so it beats the general /uploads/ block'
+        );
+
+        // The parity half: the two generated dirs stay public in BOTH configs —
+        // the protected deny must not have swallowed them.
+        foreach (
+            [
+                'RewriteCond %{REQUEST_URI} !(^|/)uploads/\\.image-variants/',
+                'RewriteCond %{REQUEST_URI} !(^|/)uploads/\\.thumbs/',
+            ] as $condition
+        ) {
+            $this->assertStringContainsString($condition, $htaccess, 'the derived-media exceptions must survive');
+        }
+        foreach (
+            ['location ^~ /uploads/.image-variants/ {', 'location ^~ /uploads/.thumbs/ {'] as $block
+        ) {
+            $this->assertStringContainsString($block, $nginx, 'the derived-media blocks must survive');
+        }
+
+        // The runnable check names the FILE shapes — a planted original and a
+        // planted derivative — not only the tree root.
+        $source = (string) file_get_contents(dirname(__DIR__, 2) . '/bin/check-public-paths.sh');
+        foreach (
+            [
+                '/uploads/protected/',
+                '/uploads/protected/probe/',
+                '/uploads/protected/probe/probe.png',
+                '/uploads/protected/probe/.variants/probe.png',
+            ] as $path
+        ) {
+            $this->assertStringContainsString(
+                '"' . $path . '"',
+                $source,
+                'the probe must name ' . $path . ' — the live drill plants a file at it'
             );
         }
     }
