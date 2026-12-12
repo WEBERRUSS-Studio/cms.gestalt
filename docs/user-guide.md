@@ -3,7 +3,7 @@
 For people who run the site: create content, keep it correct, undo mistakes.
 No code and no server access assumed.
 
-Current as of main `59ea1bfb`, 2026-12-09. Screen names are the panel's own
+Current as of main `55688bbd`, 2026-12-12. Screen names are the panel's own
 labels, taken from `panel/index.php` and `panel/translations/en.json`.
 
 ## Signing in
@@ -25,6 +25,31 @@ The sidebar is grouped. **Content**: **Pages**, **Collections**, **Globals**,
 **Updates**, **Users**, **API Tokens**. At the top: the logo opens the
 **Dashboard**, **View Site** opens the live site, a search box
 (`Ctrl`/`Cmd` + `K` searches entries), and a dark/light switch.
+
+## Keyboard operability
+
+The panel is fully operable without a mouse. This is verified, not assumed —
+every claim below is backed by the sweep and job evidence of QUALITY-52:
+
+- **Every route.** Every registered panel route has been swept; every control
+  on every screen carries an accessible name (21 screens, zero unnamed-control
+  findings).
+- **Every task.** Every editor and operation completes keyboard-only — pages,
+  entries, blueprints, globals, translations, file upload, block reorder and
+  the block picker, the image viewer, users, API tokens, the extension install
+  path, site settings, password change, updates — each proven by completing it
+  and reading the result back (22 completion jobs).
+- **Every dialog.** Confirm, prompt, type-to-confirm, the shortcuts list, the
+  block picker and the image viewer each move focus inside, keep Tab inside,
+  close on Escape, and return focus to what opened them.
+- **Shortcuts.** `Ctrl`/`Cmd` + `K` focuses the search, `?` lists the
+  shortcuts, `Escape` closes dialogs, `Ctrl`/`Cmd` + `S` saves in editors,
+  `Ctrl`/`Cmd` + `Z` goes back.
+
+Hit-target sizes are measured against the WCAG 2.5.8 24px line. One class is
+still below it — the blueprint editor's field-move buttons — and is recorded
+as the designer's batch (it pairs with the token pass); every other target
+either meets the line or carries the WCAG spacing exception.
 
 ## Content
 
