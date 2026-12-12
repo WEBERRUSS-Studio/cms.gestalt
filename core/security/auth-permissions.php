@@ -101,6 +101,16 @@ trait AuthPermissions
 
     /**
      * Get permission definitions for all roles
+     *
+     * The MCP names (Decision 0056, MCP-03) gate the MCP endpoint SURFACE
+     * only — the tools' domain checks (entry.view &c.) decide content access
+     * through this same intersection, so granting a role an MCP name lets its
+     * tokens reach the surface and no further. The audience is the editorial
+     * rungs (the board: "for editors, token per user"; MCP-07's redactor
+     * dogfood): every content-read role gets mcp.read, the create/edit rungs
+     * also get mcp.draft.write. The read-only rung gets no draft-write name —
+     * least privilege: a name it could never exercise. admin short-circuits
+     * hasPermission and needs no entry.
      */
     public static function getPermissions(string $role): array
     {
@@ -123,19 +133,22 @@ trait AuthPermissions
                 'page.view', 'page.edit', 'page.create', 'page.delete',
                 'collection.view',
                 'entry.view', 'entry.edit', 'entry.create', 'entry.delete',
-                'file.view', 'file.edit', 'file.create', 'file.delete'
+                'file.view', 'file.edit', 'file.create', 'file.delete',
+                'mcp.read', 'mcp.draft.write'
             ],
             'autor' => [
                 'page.view', 'page.edit',
                 'collection.view',
                 'entry.view', 'entry.edit', 'entry.create',
-                'file.view', 'file.create'
+                'file.view', 'file.create',
+                'mcp.read', 'mcp.draft.write'
             ],
             'mitarbeiter' => [
                 'page.view',
                 'collection.view',
                 'entry.view',
-                'file.view'
+                'file.view',
+                'mcp.read'
             ]
         ];
 
