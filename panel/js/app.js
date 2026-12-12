@@ -208,82 +208,11 @@
 		}
 	});
 
-	// ── Dirty State Tracking ─────────────────────────────────
-	// The state lives in the store (QUALITY-18 slice 1): `editorDirty` and
-	// `saveInProgress`. Writes are silent — no view subscribes to them, and
-	// checkDirty() fires from every input event. The guards below read them
-	// with `store.get`.
-	let _formDataSnapshot = null;
-
-	function captureFormSnapshot() {
-		const formEl = document.querySelector(
-			"#entry-form, .editor-fields, .entry-form",
-		);
-		if (!formEl) {
-			_formDataSnapshot = null;
-			return;
-		}
-		const inputs = formEl.querySelectorAll("input, textarea, select");
-		const data = {};
-		inputs.forEach((inp) => {
-			data[inp.id || inp.name] = inp.value;
-		});
-		_formDataSnapshot = JSON.stringify(data);
-		store.set("editorDirty", false, { silent: true });
-	}
-
-	function checkDirty() {
-		const formEl = document.querySelector(
-			"#entry-form, .editor-fields, .entry-form",
-		);
-		if (!formEl || _formDataSnapshot === null) {
-			store.set("editorDirty", false, { silent: true });
-			return;
-		}
-		const inputs = formEl.querySelectorAll("input, textarea, select");
-		const data = {};
-		inputs.forEach((inp) => {
-			data[inp.id || inp.name] = inp.value;
-		});
-		store.set("editorDirty", JSON.stringify(data) !== _formDataSnapshot, { silent: true });
-	}
-
-	function markClean() {
-		captureFormSnapshot();
-		store.set("editorDirty", false, { silent: true });
-	}
-
-	function setSaveInProgress(inProgress) {
-		store.set("saveInProgress", inProgress, { silent: true });
-		const saveBtn = document.getElementById("save-entry-btn");
-		if (saveBtn) {
-			saveBtn.classList.toggle("loading", inProgress);
-			saveBtn.disabled = inProgress;
-			saveBtn.setAttribute("aria-disabled", inProgress.toString());
-		}
-	}
-
-	// Warn before navigating away with unsaved changes
-	window.addEventListener("beforeunload", (e) => {
-		if (store.get("editorDirty") && !store.get("saveInProgress")) {
-			e.preventDefault();
-			e.returnValue = "";
-		}
-	});
-
-	// Listen for form changes
-	document.addEventListener("input", (e) => {
-		if (e.target.closest("#entry-form, .editor-fields, .entry-form")) {
-			checkDirty();
-		}
-	});
-
-	// Listen for change events (for select, checkbox, radio)
-	document.addEventListener("change", (e) => {
-		if (e.target.closest("#entry-form, .editor-fields, .entry-form")) {
-			checkDirty();
-		}
-	});
+	// GODFILE-22 stage 4 (issue #181): the Dirty State Tracking region moved to
+	// components/dirtyState.js — the snapshot capture, the dirty check, the
+	// clean marker, the save-in-progress toggle and the beforeunload / input /
+	// change wiring. Zero ctx deps; the three surfaces (captureFormSnapshot,
+	// markClean, setSaveInProgress) publish, read bare at call / init time.
 
 	// ── Login ────────────────────────────────────────────────
 
