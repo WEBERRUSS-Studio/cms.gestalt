@@ -167,3 +167,14 @@ renderCollectionTranslationOverview 1 seam
 renderPageTranslationOverview 1 seam
 renderBulkCreateDropdown 1 seam
 renderQuickCreateButtons 1 seam
+# 2026-12-12 — GODFILE-22 stage 1 (issue #130): the enablement chore — the
+# five panel helpers the stage-1 map's remaining regions resolve through
+# window at call time (61 → 66, pre-declared in the cut's issue): R8d
+# Password Change needs setActiveNav; the file-area cuts need the four file
+# helpers. The functions stay in app.js; the ctx factories keep their
+# closure injection.
+setActiveNav 1 seam
+getFileIcon 1 seam
+getFileTypeCategory 1 seam
+fileTypeLabel 1 seam
+acceptAllows 1 seam

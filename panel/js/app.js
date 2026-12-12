@@ -6054,6 +6054,18 @@ ${renderPageDeleteTranslationButton(page)}
 		});
 	}
 
+	// GODFILE-22 stage 1 (issue #130): the enablement seams — the five
+	// panel helpers the stage-1 map's remaining regions resolve through
+	// window at call time (R8d Password Change needs setActiveNav; the
+	// file-area cuts need the other four). Function declarations hoist, so
+	// the publications sit next to the end of the group; the existing
+	// consumers (the ctx factories) keep their closure injection untouched.
+	window.setActiveNav = setActiveNav;
+	window.getFileIcon = getFileIcon;
+	window.getFileTypeCategory = getFileTypeCategory;
+	window.fileTypeLabel = fileTypeLabel;
+	window.acceptAllows = acceptAllows;
+
 	// Breadcrumb hrefs are panel routes ("/pages", "/collections/news") and the
 	// panel router is hash-based. A root-absolute href leaves the panel in a
 	// subdirectory install: /gestalt-dev/panel/ + /pages hits the site root.
