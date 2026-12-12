@@ -70,8 +70,12 @@ modules/content/src/content/content.php::save 59
 # blueprint.php to blueprint-validator.php verbatim, so the 54 lines moved with them.
 # The count is unchanged: the split is a move, and a move may not smuggle in a growth.
 modules/content/src/entries/blueprint-validator.php::acceptAllows 54
-modules/content/src/entries/blueprint.php::formSchema 62
-modules/content/src/entries/blueprint.php::parse 53
+# 2026-12-12, GODFILE-04: same move pattern — formSchema left blueprint.php
+# verbatim into blueprint-formatter.php (the 62 lines moved with the body,
+# the count unchanged); parse went to blueprint-parser.php under the limit
+# (the static signature shed the two `return $this;` exits), its delegator
+# in blueprint.php is 11 lines. No entry needed for the latter.
+modules/content/src/entries/blueprint-formatter.php::formSchema 62
 modules/content/src/entries/collection.php::all 51
 modules/content/src/entries/entry.php::sanitizeFields 59
 modules/content/src/entries/entry.php::save 96

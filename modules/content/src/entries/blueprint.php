@@ -13,6 +13,10 @@ namespace gestalt;
 
 class Blueprint
 {
+    // The per-field-property readers live in the trait (GODFILE-04) —
+    // the instance surface stays identical, zero delegators.
+    use BlueprintAccessors;
+
     /**
      * Get the field type registry instance.
      * Extensions can add custom types via FieldRegistry::instance()->register().
@@ -87,144 +91,26 @@ class Blueprint
     /**
      * Parse blueprint configuration and build field definitions.
      *
-     * Handles both full blueprint arrays and simple field name lists
-     * for backward compatibility.
+     * The normalization lives in BlueprintParser (GODFILE-04) — the four
+     * pieces of state are handed over by reference, so the body kept its
+     * line-for-line semantics: fields reset on every parse, the side
+     * config (searchFields, cloneExcludes) keeps what an earlier parse
+     * held, conditions accumulate.
      *
      * @param array $config Raw blueprint configuration
      * @return self
      */
     public function parse(array $config): self
     {
-        $this->fields = [];
-
-        // Parse searchFields configuration if present
-        if (isset($config['searchFields']) && is_array($config['searchFields'])) {
-            $this->searchFields = $config['searchFields'];
-        }
-
-        // Parse cloneExcludes configuration if present
-        if (isset($config['cloneExcludes']) && is_array($config['cloneExcludes'])) {
-            $this->cloneExcludes = $config['cloneExcludes'];
-        }
-
-        // Expand field group extends (top-level key, sibling of fields:)
-        $config = FieldGroupRegistry::instance()->expand($config);
-
-        // Extract fields from config - support both 'fields' key and direct array
-        $rawFields = $config['fields'] ?? $config;
-
-        if (empty($rawFields)) {
-            return $this;
-        }
-
-        // Check if this is a simple field names array (backward compat)
-        $isSimple = $this->isSimpleFieldsArray($rawFields);
-
-        if ($isSimple) {
-            foreach ($rawFields as $fieldName) {
-                if (is_string($fieldName)) {
-                    $this->fields[$fieldName] = $this->makeFieldDefinition($fieldName, ['type' => 'text']);
-                }
-            }
-        } else {
-            foreach ($rawFields as $name => $definition) {
-                // If value is a string, treat as simple field name
-                if (is_string($name) && is_string($definition)) {
-                    $this->fields[$definition] = $this->makeFieldDefinition($definition, ['type' => 'text']);
-                    continue;
-                }
-
-                // Full blueprint definition
-                if (is_array($definition)) {
-                    // Extract 'if' condition before building field definition
-                    if (isset($definition['if'])) {
-                        $this->fieldConditions[$name] = ConditionEvaluator::normalize($definition['if']);
-                    }
-                    $this->fields[$name] = $this->makeFieldDefinition($name, $definition);
-                }
-            }
-        }
+        BlueprintParser::parse(
+            $config,
+            $this->fields,
+            $this->searchFields,
+            $this->cloneExcludes,
+            $this->fieldConditions,
+        );
 
         return $this;
-    }
-
-    /**
-     * Check if the config array is a simple list of field names.
-     *
-     * @param array $fields Configuration array
-     * @return bool True if all values are strings (simple field names)
-     */
-    protected function isSimpleFieldsArray(array $fields): bool
-    {
-        foreach ($fields as $value) {
-            if (!is_string($value)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Build a normalized field definition from name and config.
-     *
-     * @param string $name field name
-     * @param array $config field configuration
-     * @return array Normalized field definition
-     */
-    protected function makeFieldDefinition(string $name, array $config): array
-    {
-        $type = strtolower($config['type'] ?? 'text');
-
-        // Fallback to text if type is not supported
-        if (!self::hasFieldType($type)) {
-            $type = 'text';
-        }
-
-        $typeDefaults = self::fieldTypeConfig($type);
-
-        return [
-            'name'        => $name,
-            'type'        => $type,
-            'label'       => $config['label'] ?? $this->humanize($name),
-            'required'    => (bool) ($config['required'] ?? false),
-            'default'     => $config['default'] ?? $typeDefaults['default'],
-            'placeholder' => $config['placeholder'] ?? '',
-            'options'     => $config['options'] ?? [],
-            'help'        => $config['help'] ?? '',
-            'width'       => $config['width'] ?? '100%',
-            'pattern'     => $config['pattern'] ?? '',
-            'min'         => $config['min'] ?? null,
-            'max'         => $config['max'] ?? null,
-            'maxlength'   => $config['maxlength'] ?? null,
-            'readonly'    => (bool) ($config['readonly'] ?? false),
-            'hidden'      => (bool) ($config['hidden'] ?? false),
-            // i18n field-level fallback opt-out (v1.3 TASK-10 AC 10.2).
-            // Default TRUE — the shipped read path has always fallen back to
-            // the default-locale file, and default-off here would silently
-            // strip that text from every existing multilingual site.
-            'fallback'    => (bool) ($config['fallback'] ?? true),
-            // Accept is a blueprint declaration ("image/*", "image/png,.pdf").
-            // It used to be dropped here, so only the type-derived default ever
-            // reached the form (task E29).
-            'accept'      => trim((string) ($config['accept'] ?? '')),
-            'input'       => $typeDefaults['input'],
-            // Sub-fields of a container type (structure). They used to be
-            // dropped here entirely, so no form ever saw them - the blueprint
-            // declared them, the API never delivered them.
-            'fields'      => is_array($config['fields'] ?? null) ? $config['fields'] : [],
-        ];
-    }
-
-    /**
-     * Convert a snake_case or kebab-case field name to a human-readable label.
-     *
-     * @param string $name Raw field name
-     * @return string Human-readable label
-     */
-    protected function humanize(string $name): string
-    {
-        $name = str_replace(['-', '_'], ' ', $name);
-        return ucfirst(trim($name));
     }
 
     /**
@@ -246,116 +132,6 @@ class Blueprint
     public function field(string $name): ?array
     {
         return $this->fields[$name] ?? null;
-    }
-
-    /**
-     * Get the type for a field.
-     *
-     * @param string $name field name
-     * @return string field type, defaults to 'text' if field not found
-     */
-    public function fieldType(string $name): string
-    {
-        $field = $this->field($name);
-        return $field ? $field['type'] : 'text';
-    }
-
-    /**
-     * Get the human-readable label for a field.
-     *
-     * @param string $name field name
-     * @return string field label, humanized name if not found
-     */
-    public function fieldLabel(string $name): string
-    {
-        $field = $this->field($name);
-        return $field ? $field['label'] : $this->humanize($name);
-    }
-
-    /**
-     * Check if a field is required.
-     *
-     * @param string $name field name
-     * @return bool True if the field is required
-     */
-    public function isRequired(string $name): bool
-    {
-        $field = $this->field($name);
-        return $field ? (bool) $field['required'] : false;
-    }
-
-    /**
-     * Whether this field may borrow the default-locale value when this
-     * locale's file does not carry it (v1.3 TASK-10).
-     *
-     * True unless the blueprint declares `fallback: false` for the field —
-     * a field not in the blueprint falls back, matching the pre-config
-     * behavior the product shipped with.
-     */
-    public function fieldFallback(string $name): bool
-    {
-        $field = $this->field($name) ?? $this->field(strtolower($name));
-        return $field === null ? true : (bool) $field['fallback'];
-    }
-
-    /**
-     * Get the default value for a field.
-     *
-     * @param string $name field name
-     * @return mixed Default value or null if field not found
-     */
-    public function defaultValue(string $name): mixed
-    {
-        $field = $this->field($name);
-        return $field ? $field['default'] : null;
-    }
-
-    /**
-     * Get the options for select/multiselect fields.
-     *
-     * @param string $name field name
-     * @return array Associative array of option values => labels
-     */
-    public function options(string $name): array
-    {
-        $field = $this->field($name);
-        return $field ? $field['options'] : [];
-    }
-
-    /**
-     * Get the help text for a field.
-     *
-     * @param string $name field name
-     * @return string Help text
-     */
-    public function helpText(string $name): string
-    {
-        $field = $this->field($name);
-        return $field ? $field['help'] : '';
-    }
-
-    /**
-     * Get the placeholder text for a field.
-     *
-     * @param string $name field name
-     * @return string Placeholder text
-     */
-    public function placeholder(string $name): string
-    {
-        $field = $this->field($name);
-        return $field ? $field['placeholder'] : '';
-    }
-
-    /**
-     * Check if a field is hidden.
-     *
-     * @param string $name field name
-     * @return bool True if the field is hidden
-     */
-    public function isHidden(string $name): bool
-    {
-        $field = $this->field($name);
-        return $field ? (bool) $field['hidden'] : false;
     }
 
     /**
@@ -411,30 +187,6 @@ class Blueprint
     public function fieldCondition(string $name): ?array
     {
         return $this->fieldConditions[$name] ?? null;
-    }
-
-    /**
-     * Check if a field is readonly.
-     *
-     * @param string $name field name
-     * @return bool True if the field is readonly
-     */
-    public function isReadonly(string $name): bool
-    {
-        $field = $this->field($name);
-        return $field ? (bool) $field['readonly'] : false;
-    }
-
-    /**
-     * Get the input width for a field.
-     *
-     * @param string $name field name
-     * @return string Width value (e.g. '100%', '50%')
-     */
-    public function width(string $name): string
-    {
-        $field = $this->field($name);
-        return $field ? $field['width'] : '100%';
     }
 
     /**
@@ -635,136 +387,15 @@ class Blueprint
     /**
      * Generate a form schema for the admin panel.
      *
-     * Returns a structured array describing each field's input type,
-     * label, constraints, and metadata for rendering in the admin UI.
+     * The shaping lives in BlueprintFormatter (GODFILE-04): normalized
+     * field definitions in, the panel's form payload out. The two pieces
+     * of state the formatter reads arrive as parameters.
      *
      * @return array Form schema suitable for JSON serialization
      */
     public function formSchema(): array
     {
-        $schema = [];
-
-        foreach ($this->fields as $name => $field) {
-            // Skip hidden fields in form output
-            if ($field['hidden']) {
-                continue;
-            }
-
-            $schema[$name] = [
-                'type'        => $field['input'],
-                // Semantic blueprint type ('image', 'markdown', …) — 'type' above
-                // is the input widget ('file', 'textarea') and loses this info.
-                'fieldType'   => $field['type'],
-                'label'       => $field['label'],
-                'name'        => $name,
-                'required'    => $field['required'],
-                'placeholder' => $field['placeholder'],
-                'help'        => $field['help'],
-                'width'       => $field['width'],
-                'readonly'    => $field['readonly'],
-                'default'     => $field['default'],
-            ];
-
-            // Include visibility condition if defined
-            if (isset($this->fieldConditions[$name])) {
-                $schema[$name]['if'] = $this->fieldConditions[$name];
-            }
-
-            // Add type-specific properties
-            match ($field['type']) {
-                'select', 'multiselect' => $schema[$name]['options'] = $this->formatOptions($field['options']),
-                'number' => $schema[$name] = array_merge($schema[$name], [
-                    'min' => $field['min'],
-                    'max' => $field['max'],
-                ]),
-                'email' => $schema[$name]['inputmode'] = 'email',
-                'url'   => $schema[$name]['inputmode'] = 'url',
-                'markdown' => $schema[$name]['editor'] = 'markdown',
-                // A declared accept wins over the type default.
-                'image' => $schema[$name]['accept'] = $field['accept'] !== '' ? $field['accept'] : 'image/*',
-                'file' => $schema[$name]['accept'] = $field['accept'] !== '' ? $field['accept'] : '*/*',
-                'blocks' => $schema[$name]['type'] = 'blocks',
-                // A structure field is a container: without its sub-fields the
-                // form renders an empty block list and the data behind it is
-                // uneditable (measured in E31: both footer structure fields
-                // arrived as data-structure-fields="[]", 0 blocks).
-                'structure' => $schema[$name]['fields'] = $this->structureSubSchema($field),
-                default   => null,
-            };
-
-            if ($field['pattern']) {
-                $schema[$name]['pattern'] = $field['pattern'];
-            }
-
-            if ($field['maxlength']) {
-                $schema[$name]['maxlength'] = $field['maxlength'];
-            }
-        }
-
-        return $schema;
-    }
-
-    /**
-     * Sub-field schema of a structure field, as a JSON list.
-     *
-     * The panel iterates structureFields.forEach(), so the payload must be a
-     * list and every entry must carry name/type/label - an associative array
-     * would encode as a JSON object and the loop would not run.
-     *
-     * @param array $field Field definition (already normalized)
-     * @return array List of sub-field schemas
-     */
-    private function structureSubSchema(array $field): array
-    {
-        $out = [];
-        foreach ($field['fields'] ?? [] as $subName => $subConfig) {
-            if (!is_array($subConfig)) {
-                // `sub: text` shorthand - a bare type name.
-                $subConfig = ['type' => (string) $subConfig];
-            }
-            $def = $this->makeFieldDefinition((string) $subName, $subConfig);
-            $entry = [
-                'name'        => (string) $subName,
-                'type'        => $def['input'],
-                'fieldType'   => $def['type'],
-                'label'       => $def['label'],
-                'required'    => $def['required'],
-                'placeholder' => $def['placeholder'],
-                'help'        => $def['help'],
-                'default'     => $def['default'],
-            ];
-            if ($def['type'] === 'select' || $def['type'] === 'multiselect') {
-                $entry['options'] = $this->formatOptions($def['options']);
-            }
-            $out[] = $entry;
-        }
-        return $out;
-    }
-
-    /**
-     * Format options for select fields into label-value pairs.
-     *
-     * @param array $options Raw options array
-     * @return array Formatted options for the frontend
-     */
-    protected function formatOptions(array $options): array
-    {
-        $formatted = [];
-
-        foreach ($options as $value => $label) {
-            // If label is a string key (simple list), humanize it
-            if (is_int($value)) {
-                $value = (string) $label;
-                $label = $this->humanize($value);
-            }
-
-            $formatted[] = [
-                'value' => (string) $value,
-                'label' => is_string($label) ? $label : $this->humanize((string) $value),
-            ];
-        }
-
-        return $formatted;
+        return BlueprintFormatter::formSchema($this->fields, $this->fieldConditions);
     }
 
     /**
@@ -781,7 +412,7 @@ class Blueprint
         $blueprint = new self();
         foreach ($fieldNames as $name) {
             if (is_string($name)) {
-                $blueprint->fields[$name] = $blueprint->makeFieldDefinition($name, ['type' => 'text']);
+                $blueprint->fields[$name] = BlueprintParser::makeFieldDefinition($name, ['type' => 'text']);
             }
         }
         return $blueprint;
@@ -827,7 +458,7 @@ class Blueprint
      */
     public function addField(string $name, array $config): self
     {
-        $this->fields[$name] = $this->makeFieldDefinition($name, $config);
+        $this->fields[$name] = BlueprintParser::makeFieldDefinition($name, $config);
         return $this;
     }
 
@@ -916,7 +547,7 @@ class Blueprint
         foreach ($this->fields as $name => $field) {
             $output[$name] = [
                 'type'        => $field['type'],
-                'label'       => $field['label'] !== $this->humanize($name) ? $field['label'] : null,
+                'label'       => $field['label'] !== BlueprintParser::humanize($name) ? $field['label'] : null,
                 'required'    => $field['required'] ? true : null,
                 'default'     => $field['default'] !== (self::fieldTypeConfig($field['type'])['default'] ?? null) ? $field['default'] : null,
                 'placeholder' => $field['placeholder'] !== '' ? $field['placeholder'] : null,

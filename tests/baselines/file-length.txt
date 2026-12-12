@@ -88,9 +88,13 @@ extensions/password/lib/gate.php 948
 # subsystem lives in condition-evaluator.php (491, under the ceiling), not
 # here; blueprint.php only wires the two call sites. Still a QUALITY-08 split
 # candidate.
-# 2026-12-11 +19 lines: v1.3 TASK-10 — the `fallback` key in
-# makeFieldDefinition and Blueprint::fieldFallback(), the AC 10.2 opt-out.
-modules/content/src/entries/blueprint.php 940
+# 2026-12-12 — GODFILE-04: blueprint.php 940 → 571. Three seams moved out:
+# the parse/format side to blueprint-parser.php (172) and
+# blueprint-formatter.php (150), the eleven per-field-property readers to the
+# BlueprintAccessors trait (151, zero delegators — the instance surface is
+# identical). The row leaves the list — the baseline comment's own demand.
+# (History: 2026-12-11 +19 lines v1.3 TASK-10 — the `fallback` key;
+# 2026-12-11 +30 lines v1.3 TASK-06 — typed conditional evaluation.)
 # 2026-12-09, ARCH-02: this file was LEGAL (571) until the move landed — taking the
 # content-directory scan out of core/pages had to put it somewhere, and page.php is
 # where the page layer already reads the tree. The ratchet named it immediately:
