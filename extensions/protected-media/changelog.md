@@ -4,6 +4,33 @@ All notable changes to this extension are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and the
 version follows [SemVer](https://semver.org/).
 
+## [0.2.0] - 2026-12-12
+
+### Added
+
+- The gated media endpoint (`media.php`, MEDIA-04): the only door to the
+  protected tree. Verification order — token/session decision (0.1.0's
+  service) → path resolution inside `uploads/protected/` → existence →
+  range. Refusals (400/403/404/410) carry no body and never disclose a
+  path; a well-formed expired signature answers 410, the de-indexing signal.
+- The full header contract on EVERY response, denial included:
+  `X-Robots-Tag: noindex, nosnippet, noarchive, noimageindex`,
+  `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`,
+  `Cross-Origin-Resource-Policy: same-origin`.
+- Range support (RFC 9110): single ranges answer 206 with `Content-Range`,
+  suffix ranges count from the end, over-long ranges clamp; malformed,
+  multi-range and reversed specs are ignored (the full 200 answers);
+  unsatisfiable ranges answer 416.
+- Streaming serving — fopen/fread chunks under a pinned memory ceiling,
+  never a whole-file read (audio/video seeking).
+- The travelling guard (MEDIA-04 criterion 5, the C23 lesson): the
+  extension writes `Require all denied` into the protected tree at
+  activation and at endpoint boot; a guard that stopped denying is
+  rewritten. nginx ignores `.htaccess` — there the shipped core config
+  (MEDIA-02) carries the deny half.
+- Inert means inert (criterion 6): deactivated ⇒ 404 with the full header
+  set; the guard stays, files stay unreachable rather than becoming public.
+
 ## [0.1.0] - 2026-12-12
 
 ### Added

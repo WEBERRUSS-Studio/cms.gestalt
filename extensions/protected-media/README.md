@@ -1,16 +1,16 @@
 # Protected Media
 
-Token service for protected media: signs per-file URLs and manages revocable
-audience links, so the gated media endpoint is the only door to the protected
-tree.
+Signed, revocable access to protected media: the library issues and verifies
+the credentials, the endpoint (`media.php`) is the only door to the protected
+tree, and every response carries the no-index header set.
 
-This slice ships the signing/verification library (MEDIA-03 of the protected
-media campaign). The endpoint (`media.php`, MEDIA-04), the render rewrite
-(MEDIA-05), the derivatives (MEDIA-06), the protect/unprotect tooling
-(MEDIA-07) and the bypass battery (MEDIA-08) follow on their own rows. The
-contract every row implements against is
-[`docs/protected-media.md`](../../docs/protected-media.md); the decision is
-[0057](../../.agents/decisions/0057-protected-media-is-an-extension-with-signed-urls.md).
+This package carries two campaign rows of the protected-media work (Decision
+0057): the signing/verification library (MEDIA-03) and the gated media
+endpoint (MEDIA-04). The render rewrite (MEDIA-05), the derivatives
+(MEDIA-06), the protect/unprotect tooling (MEDIA-07) and the bypass battery
+(MEDIA-08) follow on their own rows. The contract every row implements
+against is [`docs/protected-media.md`](../../docs/protected-media.md); the
+decision is [0057](../../.agents/decisions/0057-protected-media-is-an-extension-with-signed-urls.md).
 
 ## What it does
 
@@ -23,23 +23,27 @@ unauthenticated fetch and no search indexing — explicitly not DRM** (the
 decision records the non-goals: no watermarking, no referer checks, no
 per-file ACLs, no transcoding).
 
-Nothing in this slice serves HTTP: the endpoint is the next row. Deactivated
-means inert — the loader never reaches this lib, and the endpoint answers 404
-without it.
+The endpoint turns a signed request into served bytes: verification order
+(door → path inside the protected root → existence → range), streaming
+serving under a pinned memory ceiling, and the full header contract on every
+response — a denial is unindexable too. Deactivated means inert: the
+endpoint answers 404 and the tree's guard stays, so files stay unreachable
+rather than becoming public.
 
 ## Install
 
 Copy or ZIP upload into `extensions/`, then activate in the panel. Activation
-arms nothing: the service is lazy — the runtime tree (signing key, audience
-store, and the deny guard that travels with it) is created at first use. The
-protected storage root (`uploads/protected/`) is refused by both shipped
-server configs (MEDIA-02); this extension is the door that reads it.
+arms the protected tree's deny guard; the service itself is lazy — the
+runtime tree (signing key, audience store) is created at first use, and the
+endpoint's guard check re-arms it on every request. The protected storage
+root (`uploads/protected/`) is refused by both shipped server configs
+(MEDIA-02); this extension is the door that reads it.
 
 ## Configuration
 
 | Key | Type | Default | What it does | Where to change it |
 | --- | --- | --- | --- | --- |
-| `protected_dirs` | list | `[]` | Directories under the uploads root that are protected (directory scope in v1; per-file ACLs are a recorded non-goal) | site config / panel settings |
+| `protected_dirs` | list | `[]` | Scope declaration for the render rewrite and the protect/unprotect tooling (later rows). The endpoint protects everything under `uploads/protected/` — this key does not widen or narrow that root | site config / panel settings |
 | `auth_mode` | `signed` \| `session` \| `either` | `signed` | The door: the signature (default), a covered password-gate session, or either | site config / panel settings |
 | `link_ttl` | int (seconds) | `3600` | Signed-URL lifetime; bounds 60 s … 604800 s (1 min … 7 days) | site config / panel settings |
 | `audience_ttl_max` | int (seconds) | `604800` | Cap for audience-link TTLs; floor 60 s, ceiling 31536000 s (1 year) | site config / panel settings |
@@ -79,10 +83,40 @@ None in this slice. The render rewrite (MEDIA-05) registers `page.html` and
 
 ## Endpoints
 
-None in this slice. The endpoint (`media.php?f=&e=&s=`, MEDIA-04) is the first
-runtime consumer; its gate status is decided in the spec: in the default mode
-it must answer **without** a gate session — the signature is the door — so it
-is listed in the password gate's `public_paths` (Decision 0019 rule 2).
+`media.php?f=<path>&e=<expiry>&s=<signature>` — the only door to the
+protected tree (`uploads/protected/`), a real `.php` file on disk (no
+rewrite dependency).
+
+- **Verification order:** the token/session decision (the library above) →
+  path resolution inside the protected root (no traversal/encoding/null-byte
+  shapes) → existence → range. A refusal answers an empty body and never
+  discloses a path.
+- **Response matrix:** 200 (full file), 206 (single range, RFC 9110),
+  400 (no `f`), 403 (denied door, traversal shape, directory, outside the
+  root), 404 (inert — deactivated; or missing file), 410 (well-formed but
+  expired signature — the de-indexing signal), 416 (unsatisfiable range).
+- **Header contract on every response**, denial included:
+  `X-Robots-Tag: noindex, nosnippet, noarchive, noimageindex`,
+  `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`,
+  `Cross-Origin-Resource-Policy: same-origin`.
+- **Gate status (Decision 0019 rule 2):** in the default mode (`signed`)
+  the endpoint must answer **without** a gate session — the signature is
+  the door. On a gated site, add
+  `extensions/protected-media/media.php` to the password gate's
+  `public_paths`; that listing is deployment state, not code. In `session`
+  or `either` mode the gate's session is read through the gate's own public
+  API (the read-only seam above).
+- **Deactivated means inert:** the endpoint answers 404 and the protected
+  tree's guard stays — files stay unreachable, never become public.
+
+## The protected tree's guard
+
+The extension writes its own deny guard (`Require all denied`) into
+`uploads/protected/` at activation and at endpoint boot — the C23 lesson:
+on Apache a parent guard is not final, so the tree carries its own (the
+shipped core configs deny the tree as defense in depth; this is the second
+layer). **nginx ignores `.htaccess`** — there the shipped core config
+(`nginx.conf`, MEDIA-02) carries the deny half; nothing extra to do.
 
 ## CLI
 
@@ -93,8 +127,8 @@ None yet — the protect/unprotect tooling (MEDIA-07) owns the CLI surface.
 - **No DRM.** An authorized viewer can screenshot and download; protection
   means no unauthenticated access and no search-engine indexing. Watermarking
   is out of scope by decision.
-- Directory scope only (`protected_dirs`); per-file overrides are a recorded
-  non-goal.
+- Whole-root scope: everything under `uploads/protected/` is protected;
+  per-file overrides are a recorded non-goal.
 - The signing key is machine-local: rotation kills every outstanding URL, and
   a second machine needs the same key to verify (there is no key exchange —
   named, not solved).
