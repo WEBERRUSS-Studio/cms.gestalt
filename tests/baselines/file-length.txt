@@ -121,7 +121,13 @@
 # downloadUpdate + helpers) moved to update-applier.php (574 lines, under the
 # ceiling, not listed); updater.php 896 -> 427, under the ceiling — the line
 # goes with the debt it recorded.
-extensions/password/lib/gate.php 948
+# 2026-12-12 — GODFILE-20 (issue #126): gate.php (948) split — the house rule
+# for lib/ is one class per file: the Gate methods moved verbatim to
+# gate-state.php (254), gate-guard.php (294) and gate-view.php (359); Gate
+# stays as the public facade (315) — every method delegates, every constant
+# stays, all 131 call sites (83 in the mirrored tests) unchanged. Every file
+# ≤600, so the row leaves the list (2 → 1 entries: app.js remains). The
+# password package bumps 0.2.1 → 0.3.0 in the same commit.
 # 2026-12-09 +3 lines: ARCH-03 armed the bundled field types at Blueprint
 # 2026-12-09, QUALITY-08 split 3: 1 324 -> 891. The validation seam (447 lines of field
 # rules + the accept lists) moved to modules/content/src/entries/blueprint-validator.php

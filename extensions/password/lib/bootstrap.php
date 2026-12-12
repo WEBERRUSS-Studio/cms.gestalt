@@ -11,6 +11,11 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/gate.php';
+// GODFILE-20: the engine's three domain classes (one class per file);
+// gate.php is the facade that keeps the public API.
+require_once __DIR__ . '/gate-state.php';
+require_once __DIR__ . '/gate-guard.php';
+require_once __DIR__ . '/gate-view.php';
 require_once __DIR__ . '/../settings.php';
 
 if (!function_exists('password_extension_dir')) {

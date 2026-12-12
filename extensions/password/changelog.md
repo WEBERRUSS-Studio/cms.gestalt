@@ -1,5 +1,18 @@
 # Changelog — password
 
+## 0.3.0 — 2026-12-12
+
+- **Internal split of the gate engine (GODFILE-20, no behaviour change).**
+  `lib/gate.php` (948 lines) moved its methods verbatim into three domain
+  classes — `GateState` (boot wiring + config + persisted state), `GateGuard` (the
+  decision, the exemption list, `enforce()`) and `GateView` (URLs + the
+  challenge page) — and `Gate` stays as the public facade: every method
+  delegates, every constant stays, so every call site and the whole mirrored
+  test suite are unchanged. The house rule for `lib/` is one class per file.
+- The challenge page's docblock named `panel/css/admin.css` as the type-ladder
+  source; admin.css is gone (the panel stylesheet was split into thematic
+  files) — the comment now names the panel stylesheet set.
+
 ## 0.2.1 — 2026-12-04
 
 - Docblock only: the "slug must stay a single word" note is obsolete — the
