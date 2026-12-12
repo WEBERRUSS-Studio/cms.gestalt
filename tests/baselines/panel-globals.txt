@@ -101,3 +101,10 @@ EntryDelegation 1 seam
 # shortcuts modal) — so dialogs.js exposes it: the one new row, pre-declared
 # in issue #105 (48 → 49). trapTab stays module-private.
 trapDialogFocus 1 seam
+# 2026-12-12 — GODFILE-17 PR B (issue #107): the settings rendering and the
+# site forms moved to components/settings.js. The three renderers cross the
+# file boundary (siteRouteCtx injects them into routes/site.js,
+# switchSettingsTab calls them) — one seam object, the GODFILE-14
+# TranslationUX shape (49 → 50, pre-declared in issue #107). The actions need
+# no row: registerAction is the registry.
+SettingsTabs 1 seam

@@ -256,7 +256,11 @@ panel/css/admin.css 10536
 # 2026-12-12 -247 lines: GODFILE-17 PR A (issue #105) — the confirmation-dialog
 # region (trap + the three show* helpers) moved to components/dialogs.js
 # (269, unlisted). The campaign continues: the row tracks the new measurement.
-panel/js/app.js 9838
+# 2026-12-12 -380 lines: GODFILE-17 PR B (issue #107) — the settings rendering
+# and the site forms moved to components/settings.js (409, unlisted): the tab
+# renderers, the locale drag & drop, the cache action, the site/locale form
+# actions. The row tracks the new measurement.
+panel/js/app.js 9458
 # 2026-12-12 — GODFILE-15: blockEditor.js 1 030 → 523 (issue #103). The row's
 # named follow-up landed: the block model moved to blockModel.js (265 — the
 # pure model + serialization), the edit form to blockEditForm.js (214 —
