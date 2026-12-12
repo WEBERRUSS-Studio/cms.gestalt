@@ -13,6 +13,12 @@ One record sits alongside the guides: [`performance.md`](performance.md) — the
 measured performance numbers with their method, the reproduction command, and
 the tripwire bounds they are reported against.
 
+One contract sits alongside too: [`mcp-tool-catalog.md`](mcp-tool-catalog.md) —
+the normed MCP surface (Decision [0056](../.agents/decisions/0056-mcp-is-an-editorial-interface.md)):
+the two permissions, the transport subset, the tool catalog and the
+absent-tools list. Not built yet — the contract every MCP row implements
+against.
+
 ## What is authoritative
 
 The guides explain; they are not the source of truth. When a guide disagrees with

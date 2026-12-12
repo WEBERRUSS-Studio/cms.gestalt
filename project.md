@@ -81,7 +81,7 @@ The architecture is built for growth. Through the three-pillar model—self-cont
 
 ## Roadmap
 
-The roadmap remains deliberately short: a capability earns its place only if it serves the core philosophy. One named companion is now scoped and planned, not built: a **Model Context Protocol (MCP)** editorial interface — draft writes and read-only analysis for editors, token per user bound to the panel role, publishing left to humans in the panel, templates and structure out of scope. A decision record and a normed tool catalog come first, because it widens the API surface the security rules bound to session, CSRF and tokens.
+The roadmap remains deliberately short: a capability earns its place only if it serves the core philosophy. One named companion is now scoped and planned, not built: a **Model Context Protocol (MCP)** editorial interface — draft writes and read-only analysis for editors, token per user bound to the panel role, publishing left to humans in the panel, templates and structure out of scope. The decision is recorded ([0056](.agents/decisions/0056-mcp-is-an-editorial-interface.md)) and the tool catalog normed ([docs/mcp-tool-catalog.md](docs/mcp-tool-catalog.md)) before any endpoint, because it widens the API surface the security rules bound to session, CSRF and tokens.
 
 ## Technical Stack
 

@@ -76,9 +76,11 @@ versions of this page is **complete in its structural part**:
   scoped to draft writes and read-only analysis (find, edit, revise, check the
   corpus), authenticated by a token per user bound to the panel role. Publishing
   stays a human act in the panel; templates, structure/blueprints and site
-  configuration are out of scope. The first step records the decision and norms
-  the tool catalog — no endpoint before that, and nothing ships as MCP until the
-  token-scope seam (scope ∩ role, expiry mandatory) is proven.
+  configuration are out of scope. The first step is recorded — Decision
+  [0056](.agents/decisions/0056-mcp-is-an-editorial-interface.md), tool catalog
+  normed in [docs/mcp-tool-catalog.md](docs/mcp-tool-catalog.md) — and no
+  endpoint exists before the token-scope seam (scope ∩ role, expiry mandatory)
+  is proven; nothing ships as MCP until then.
 
 ## Open decisions, with the cost of each
 
