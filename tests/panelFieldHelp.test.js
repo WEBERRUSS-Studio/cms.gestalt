@@ -22,12 +22,14 @@
 const fs = require("fs");
 const path = require("path");
 
-const APP_JS = path.join(__dirname, "../panel/js/app.js");
+// GODFILE-22 stage 3 (issue #160): generateFieldHtml moved from app.js to
+// blueprintForm.js (verbatim) — the extractor's source follows the code.
+const APP_JS = path.join(__dirname, "../panel/js/blueprintForm.js");
 
-/** Extract one top-level function's source text from app.js by brace counting. */
+/** Extract one top-level function's source text by brace counting. */
 function extractFunction(source, name) {
 	const at = source.indexOf(`function ${name}(`);
-	if (at < 0) throw new Error(`${name} not found in app.js — the extractor is stale`);
+	if (at < 0) throw new Error(`${name} not found in blueprintForm.js — the extractor is stale`);
 	let depth = 0;
 	let started = false;
 	for (let i = at; i < source.length; i++) {

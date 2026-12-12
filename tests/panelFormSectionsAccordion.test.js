@@ -20,6 +20,10 @@ const path = require('path');
 
 const PANEL_DIR = path.join(__dirname, '..', 'panel');
 const app = fs.readFileSync(path.join(PANEL_DIR, 'js', 'app.js'), 'utf8');
+// GODFILE-22 stage 3 (issue #160): the Blueprint Form Generation region moved
+// to panel/js/blueprintForm.js (verbatim) — the renderSectionHtml pins and the
+// two app.js emitters' renderer calls follow the code.
+const blueprintForm = fs.readFileSync(path.join(PANEL_DIR, 'js', 'blueprintForm.js'), 'utf8');
 // QUALITY-02 moved the collection routes to panel/js/routes/collections.js;
 // the render-site scan below covers both sources.
 const collectionsRoute = fs.readFileSync(
@@ -36,23 +40,24 @@ const css = readPanelCss();
 
 describe('PANELUI-06: the section structure is real and shared', () => {
   test('one shared renderSectionHtml builds the collapsible section', () => {
-    expect(app).toContain('function renderSectionHtml(sectionSchema, fieldsHtml)');
+    expect(blueprintForm).toContain('function renderSectionHtml(sectionSchema, fieldsHtml)');
     // Exposed so entryEditor.js uses the same structure instead of a copy.
-    expect(app).toContain('window.renderSectionHtml = renderSectionHtml');
+    expect(blueprintForm).toContain('window.renderSectionHtml = renderSectionHtml');
     // The emitted structure: data-keyed section, heading-wrapped button, chevron.
-    expect(app).toContain('<div class="form-section" data-section="${escapeHtml(title)}">');
-    expect(app).toContain('<h3 class="form-section-header">');
-    expect(app).toContain('<button type="button" class="form-section-toggle" aria-expanded="true">');
-    expect(app).toContain('<span class="form-section-chevron">${icon("chevron-down", 16)}');
+    expect(blueprintForm).toContain('<div class="form-section" data-section="${escapeHtml(title)}">');
+    expect(blueprintForm).toContain('<h3 class="form-section-header">');
+    expect(blueprintForm).toContain('<button type="button" class="form-section-toggle" aria-expanded="true">');
+    expect(blueprintForm).toContain('<span class="form-section-chevron">${icon("chevron-down", 16)}');
   });
 
   test('the three emitters no longer print their own section markup', () => {
     // The old shape was a <div class="form-section-header"> with a nested <h3>.
-    expect(app).not.toContain('<div class="form-section-header">');
+    expect(blueprintForm).not.toContain('<div class="form-section-header">');
     expect(entryEditor).not.toContain('<div class="form-section-header">');
     expect(entryFields).not.toContain('<div class="form-section-header">');
-    // app.js has two emitters (stacked + split) — both call the shared renderer.
-    expect((app.match(/renderSectionHtml\(currentSection, /g) || []).length).toBe(2);
+    // The stacked + split emitters (now in blueprintForm.js) both call the
+    // shared renderer.
+    expect((blueprintForm.match(/renderSectionHtml\(currentSection, /g) || []).length).toBe(2);
     expect(entryFields).toContain('renderSectionHtml(currentSection, sectionFieldsHtml)');
   });
 

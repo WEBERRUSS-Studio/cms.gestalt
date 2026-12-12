@@ -22,6 +22,12 @@ const moduleSource = fs.readFileSync(
 	"utf8",
 );
 const appSource = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8");
+// GODFILE-22 stage 3 (issue #160): generateFieldHtml moved to blueprintForm.js
+// — the inbound caller of renderStructureBlock lives there now.
+const blueprintFormSource = fs.readFileSync(
+	path.join(PANEL_JS, "blueprintForm.js"),
+	"utf8",
+);
 
 // tests/setup.js mocks document.getElementById to null; the actions look up
 // real DOM containers — the house restoration (the panelChrome spec carries
@@ -93,9 +99,10 @@ describe("structureFieldHelpers.js — the module seams (GODFILE-22 stage 1)", (
 			"window.renderStructureBlock = renderStructureBlock;",
 		);
 		expect(typeof window.renderStructureBlock).toBe("function");
-		// app.js's generateFieldHtml still calls the bare name — it resolves
-		// through the global at render time (the late-binding idiom).
-		expect(appSource).toContain(
+		// generateFieldHtml (now in blueprintForm.js, GODFILE-22 stage 3) still
+		// calls the bare name — it resolves through the global at render time
+		// (the late-binding idiom).
+		expect(blueprintFormSource).toContain(
 			"renderStructureBlock(name, structureFields",
 		);
 	});
