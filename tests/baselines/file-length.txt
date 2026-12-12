@@ -319,7 +319,10 @@
 # 2026-12-12 -108 lines: GODFILE-22 stage 1 (issue #130) — Collection
 # Actions moved verbatim to components/collectionActions.js (130,
 # unlisted). The row tracks the measurement.
-panel/js/app.js 8370
+# 2026-12-12 -242 lines: GODFILE-22 stage 1 (issue #130) — Dashboard +
+# Collection Card Helper moved verbatim to components/dashboardViews.js
+# (294, unlisted). The row tracks the measurement.
+panel/js/app.js 8128
 # 2026-12-12 — GODFILE-15: blockEditor.js 1 030 → 523 (issue #103). The row's
 # named follow-up landed: the block model moved to blockModel.js (265 — the
 # pure model + serialization), the edit form to blockEditForm.js (214 —

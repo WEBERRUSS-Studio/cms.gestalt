@@ -18,6 +18,12 @@ const moduleSource = fs.readFileSync(
 	"utf8",
 );
 const appSource = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8");
+// GODFILE-22 stage 1 (issue #130) moved the card that renders the button to
+// components/dashboardViews.js; the markup needle below follows the code.
+const dashboardViewsSource = fs.readFileSync(
+	path.join(PANEL_JS, "components", "dashboardViews.js"),
+	"utf8",
+);
 
 const registered = new Map();
 global.window.registerAction = (name, handler) => registered.set(name, handler);
@@ -53,8 +59,10 @@ describe("collectionDuplication.js — the module seam (GODFILE-22 stage 1)", ()
 	test("the region left app.js without a trace", () => {
 		expect(appSource).not.toContain("const duplicateCollection");
 		expect(appSource).not.toContain('registerAction("duplicateCollection"');
-		// The action markup stays where it is — the registry resolves it.
-		expect(appSource).toContain('data-action="duplicateCollection"');
+		// The action markup rides with the card, which lives in
+		// components/dashboardViews.js since GODFILE-22 stage 1 (issue #130)
+		// — the registry resolves the button wherever it is rendered.
+		expect(dashboardViewsSource).toContain('data-action="duplicateCollection"');
 	});
 
 	test("the module exports the seam and registers the action", () => {

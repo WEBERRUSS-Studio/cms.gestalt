@@ -9,9 +9,9 @@
  * DASHBOARD_ACTIVITY_LIMIT, the success/failure branches and the finally
  * hideLoading, and the "/" redirect.
  *
- * renderDashboard stays in app.js — it has a caller outside the route (the
- * refresh path, measured) — and arrives injected; api stays a bare window
- * global.
+ * renderDashboard ships in components/dashboardViews.js (GODFILE-22 stage 1,
+ * issue #130 — it moved with the refresh path that calls it, measured) and
+ * arrives injected; api stays a bare window global.
  */
 
 const fs = require("fs");

@@ -12,7 +12,8 @@
  * deleteUserConfirm action, the api-tokens skeleton with its load failure
  * branch, and the direct window.renderChangePasswordPage mapping.
  *
- * renderCollectionCard stays in app.js (the collections grid uses it too)
+ * renderCollectionCard ships in components/dashboardViews.js (GODFILE-22
+ * stage 1, issue #130 — the collections grid reaches it through its ctx)
  * and arrives injected; window.renderTokenTable and
  * window.renderChangePasswordPage stay bare window globals — the spec
  * provides them.

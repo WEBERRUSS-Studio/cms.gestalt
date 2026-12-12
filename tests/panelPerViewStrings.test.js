@@ -57,6 +57,14 @@ const adminRoute = fs.readFileSync(
 	path.join(PANEL, "js", "routes", "admin.js"),
 	"utf8",
 );
+// GODFILE-22 stage 1 (issue #130) moved Dashboard + Collection Card Helper to
+// components/dashboardViews.js; the dashboard/card needles below follow the
+// code — the same widening mechanism as the route reads.
+const dashboardViews = fs.readFileSync(
+	path.join(PANEL, "js", "components", "dashboardViews.js"),
+	"utf8",
+);
+const dashboardScan = app + "\n" + dashboardViews;
 const en = JSON.parse(fs.readFileSync(path.join(PANEL, "translations", "en.json"), "utf8"));
 const de = JSON.parse(fs.readFileSync(path.join(PANEL, "translations", "de.json"), "utf8"));
 
@@ -64,12 +72,12 @@ describe("E39: dashboard, users, files and settings labels come from the catalog
 	test("the dashboard stat labels are translated, not literals", () => {
 		for (const key of ["page.pages", "collection.entries_link", "page.files", "stat.in_trash"]) {
 			const needle = '<div class="stat-label">${escapeHtml(i18n.t("' + key + '"))}</div>';
-			if (!app.includes(needle)) throw new Error(`stat-label for ${key} is not built from the catalog`);
+			if (!dashboardScan.includes(needle)) throw new Error(`stat-label for ${key} is not built from the catalog`);
 		}
 	});
 
 	test("no hardcoded English remains in the dashboard stat block", () => {
-		const block = app.match(/<div class="dashboard-stats">[\s\S]*?<div class="dashboard-activity">/);
+		const block = dashboardScan.match(/<div class="dashboard-stats">[\s\S]*?<div class="dashboard-activity">/);
 		if (!block) throw new Error("the dashboard stat block is no longer recognisable");
 		for (const literal of [">Pages<", ">Entries<", ">Files<", ">In Trash<"]) {
 			expect(block[0]).not.toContain(literal);
@@ -90,8 +98,8 @@ describe("E39: dashboard, users, files and settings labels come from the catalog
 	});
 
 	test("the entry-count word is a key with singular and plural form", () => {
-		expect(app).toContain(`i18n.t(entryCount === 1 ? "collection.entry_singular" : "collection.entry_plural")`);
-		expect(app).not.toContain(`? "entry" : "entries"`);
+		expect(dashboardScan).toContain(`i18n.t(entryCount === 1 ? "collection.entry_singular" : "collection.entry_plural")`);
+		expect(dashboardScan).not.toContain(`? "entry" : "entries"`);
 	});
 
 	test("the file-type badge label is translated while the category stays the CSS hook", () => {
@@ -188,8 +196,9 @@ describe("E39: the four data-i18n references that had no catalog entry", () => {
 	test("they are referenced as attributes in the markup", () => {
 		for (const key of FIXED) {
 			// heading.no_files_desc moved with /files, heading.trash_empty_desc
-			// with /trash (QUALITY-02)
-			expect(app + "\n" + filesRoute + "\n" + trashRoute + "\n" + adminRoute).toContain(`data-i18n="${key}"`);
+			// with /trash (QUALITY-02); heading.no_activity_desc with the
+			// dashboard region (GODFILE-22 stage 1, issue #130)
+			expect(app + "\n" + filesRoute + "\n" + trashRoute + "\n" + adminRoute + "\n" + dashboardViews).toContain(`data-i18n="${key}"`);
 		}
 	});
 

@@ -39,6 +39,14 @@ const entrySort = fs.readFileSync(
   path.join(PANEL_DIR, 'js', 'components', 'entrySort.js'),
   'utf8',
 );
+// GODFILE-22 stage 1 (issue #130) moved the collection/blueprint cards to
+// panel/js/components/dashboardViews.js; both card kinds carry the class, so
+// the parity scan covers that source too (the count keeps its meaning — the
+// moved renderer is a list-view renderer like the others).
+const dashboardViews = fs.readFileSync(
+  path.join(PANEL_DIR, 'js', 'components', 'dashboardViews.js'),
+  'utf8',
+);
 const { readPanelCss } = require('./panelCssSupport');
 const css = readPanelCss();
 
@@ -83,7 +91,7 @@ describe('PANELUI-01: pages-list title link parity', () => {
     // entry rows moved to routes/collections.js, the pages-table row to
     // routes/pages.js (QUALITY-02)
     const sites =
-      (app + "\n" + collectionsRoute + "\n" + pagesRoute + "\n" + entrySort).match(/class="page-title-link"/g) || [];
+      (app + "\n" + collectionsRoute + "\n" + pagesRoute + "\n" + entrySort + "\n" + dashboardViews).match(/class="page-title-link"/g) || [];
     expect(sites.length).toBeGreaterThanOrEqual(5);
     // No anchor in the list views falls back to a raw <a> without the class:
     // the pages-table row is the one that used to be bare.
