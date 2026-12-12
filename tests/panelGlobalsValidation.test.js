@@ -21,12 +21,21 @@ const ENTRY_ACTIONS_JS = path.join(
 	__dirname,
 	"../panel/js/components/entryActions.js",
 );
+// GODFILE-22 stage 4 (issue #179): markGlobalsFieldErrors moved with the
+// Globals region to components/globalsArea.js — the extractor reads the
+// composite; the rule does not move.
+const GLOBALS_AREA_JS = path.join(
+	__dirname,
+	"../panel/js/components/globalsArea.js",
+);
 
-/** The extraction source: app.js plus the module the trio moved to. */
+/** The extraction source: app.js plus the modules the functions moved to. */
 const PANEL_VALIDATION_SOURCES = () =>
 	fs.readFileSync(APP_JS, "utf8") +
 	"\n" +
-	fs.readFileSync(ENTRY_ACTIONS_JS, "utf8");
+	fs.readFileSync(ENTRY_ACTIONS_JS, "utf8") +
+	"\n" +
+	fs.readFileSync(GLOBALS_AREA_JS, "utf8");
 
 function extractFunction(source, name) {
 	const at = source.indexOf(`function ${name}(`);
@@ -172,7 +181,10 @@ describe("globals save reports field errors (E34)", () => {
 	});
 
 	test("the globals save runs the client-side check before the request", () => {
-		const source = fs.readFileSync(APP_JS, "utf8");
+		// GODFILE-22 stage 4 (issue #179): the saveGlobalsCard registration
+		// moved with the Globals region to components/globalsArea.js — the
+		// scan follows the code.
+		const source = fs.readFileSync(GLOBALS_AREA_JS, "utf8");
 		const at = source.indexOf('registerAction("saveGlobalsCard"');
 		expect(at).toBeGreaterThan(0);
 		const handler = source.slice(at, at + 2200);
@@ -185,7 +197,7 @@ describe("globals save reports field errors (E34)", () => {
 	});
 
 	test("the schema the form was rendered with is kept for the save", () => {
-		const source = fs.readFileSync(APP_JS, "utf8");
+		const source = fs.readFileSync(GLOBALS_AREA_JS, "utf8");
 		expect(source).toContain("_globalsFormSchemas[name] = formSchema");
 	});
 });

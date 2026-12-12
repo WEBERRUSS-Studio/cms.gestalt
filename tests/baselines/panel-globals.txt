@@ -283,3 +283,14 @@ initBlueprintFieldCrud 1 cross-file
 fieldOptionRows 1 cross-file
 saveBlueprint 1 cross-file
 previewBlueprintForm 1 cross-file
+# 2026-12-12 — GODFILE-22 stage 4 (issue #179): the Globals area moved to
+# components/globalsArea.js and the two pure payload helpers it carried to
+# components/formDataPayload.js. Three new ones, pre-declared here (101 ->
+# 104): loadGlobalsCard + loadGlobalComponents (the /globals route ctx reads
+# them bare at call time), assembleFormDataPayload (savePage + initEntryActions
+# read it bare). The registrations (toggleGlobalsCard, saveGlobalsCard,
+# switchSettingsTab) ride with the region — registerAction is a call, not an
+# assignment, so the seam scan does not count them.
+loadGlobalsCard 1 cross-file
+loadGlobalComponents 1 cross-file
+assembleFormDataPayload 1 cross-file
