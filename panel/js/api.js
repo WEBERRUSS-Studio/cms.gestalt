@@ -1,5 +1,24 @@
 /**
  * api client - fetch wrapper for gestalt api calls
+ *
+ * GODFILE-13: this file is the façade. The 65-member wrapper table it used
+ * to hold whole now splits by the endpoint families its own section banners
+ * declared: the slices live in panel/js/api/<domain>.js and extend
+ * ApiClient.prototype. This file keeps the transport core — the constructor,
+ * the five verbs, request()'s response policy, the CSRF trio — plus the load
+ * contract, and it keeps the import path: js/api.js (the panel's script tag)
+ * and require("@api") (Jest) still resolve here.
+ *
+ * Load contract, no build step (the QUALITY-43 store.js pattern):
+ * - Browser: panel/index.php loads this file, then the slices, as classic
+ *   scripts. A slice's bare `ApiClient` is the class declared here — a global
+ *   lexical binding shared across classic scripts — and each slice extends
+ *   ApiClient.prototype at load time. Prototype lookup is dynamic: the
+ *   instance built below sees every slice method whatever the load order.
+ * - Jest: there are no script tags, so the require below pulls the same
+ *   slices after publishing the class as globalThis.ApiClient; the bare
+ *   `ApiClient` in a slice resolves the same way. Same methods, one
+ *   prototype, either context — same instance, same wire.
  */
 
 class ApiClient {
@@ -314,453 +333,34 @@ class ApiClient {
 		}
 		return false;
 	}
-
-	// ===================================
-	// Convenience Methods
-	// ===================================
-
-	async login(username, password) {
-		return this.post(this.path("/api/login.php"), { username, password });
-	}
-
-	async logout() {
-		// Marked before the request: the quiet window has to cover the reads boot
-		// left in flight, not only the ones started after the click (QUALITY-23).
-		this.beginSessionEnd();
-		return this.post(this.path("/api/logout.php"), {});
-	}
-
-	async changePassword(currentPassword, newPassword, confirmPassword) {
-		return this.post(this.path("/api/users/change-password.php"), {
-			currentPassword,
-			newPassword,
-			confirmPassword,
-		});
-	}
-
-	async getPages(locale) {
-		const params = {};
-		if (locale) params.locale = locale;
-		return this.get(this.path("/api/pages/index.php"), params);
-	}
-
-	async getPage(slug, locale) {
-		const params = { slug };
-		if (locale) params.locale = locale;
-		return this.get(this.path("/api/pages/show.php"), params);
-	}
-
-	async createPage(data) {
-		return this.post(this.path("/api/pages/create.php"), data);
-	}
-
-	async updatePage(slug, data) {
-		data._slug = slug;
-		return this.post(this.path("/api/pages/update.php"), data);
-	}
-
-	async deletePage(slug, locale = null) {
-		const data = { slug };
-		if (locale) data.locale = locale;
-		return this.delete(this.path("/api/pages/delete.php"), data);
-	}
-
-	async getFiles(subdir = "") {
-		return this.get(this.path("/api/files/index.php"), { subdir });
-	}
-
-	async uploadFile(file, subdir = "") {
-		return this.upload(this.path("/api/files/upload.php"), file, { subdir });
-	}
-
-	async deleteFile(filename, subdir = "") {
-		return this.delete(this.path("/api/files/delete.php"), { filename, subdir });
-	}
-
-	async renameFile(oldName, newName, subdir = "") {
-		return this.post(this.path("/api/files/rename.php"), {
-			oldName,
-			newName,
-			subdir,
-		});
-	}
-
-	async createFolder(name, subdir = "") {
-		return this.post(this.path("/api/files/folders.php"), { name, subdir });
-	}
-
-	async deleteFolder(path, recursive = false) {
-		return this.post(this.path("/api/files/folder-delete.php"), {
-			path,
-			recursive: recursive ? "1" : "0",
-		});
-	}
-
-	async renameFolder(oldPath, newName) {
-		return this.post(this.path("/api/files/folder-rename.php"), {
-			oldPath,
-			newName,
-		});
-	}
-
-	async getSiteConfig() {
-		return this.get(this.path("/api/site.php"));
-	}
-
-	// ── Collections ──────────────────────────────────────────
-
-	async getCollections(locale) {
-		const params = {};
-		if (locale) params.locale = locale;
-		return this.get(this.path("/api/collections/index.php"), params);
-	}
-
-	async getCollection(name, locale) {
-		const params = { name };
-		if (locale) params.locale = locale;
-		return this.get(this.path("/api/collections/show.php"), params);
-	}
-
-	async createCollection(data) {
-		return this.post(this.path("/api/collections/create.php"), data);
-	}
-
-	async updateCollection(name, data) {
-		data.name = name;
-		return this.post(this.path("/api/collections/update.php"), data);
-	}
-
-	async deleteCollection(name) {
-		return this.delete(this.path("/api/collections/delete.php"), { name });
-	}
-
-	async duplicateCollection(name, newName) {
-		return this.post(this.path("/api/collections/duplicate.php"), {
-			name,
-			newName,
-		});
-	}
-
-	// ── Parts ──────────────────────────────────────────────
-
-	async getComponents() {
-		return this.get(this.path("/api/components/index.php"));
-	}
-
-	// ── Entries ──────────────────────────────────────────────
-
-	async getEntries(collectionName, locale) {
-		const params = { collection: collectionName };
-		if (locale) params.locale = locale;
-		return this.get(this.path("/api/entries/index.php"), params);
-	}
-
-	async getEntry(collectionName, entryId, locale) {
-		const params = { collection: collectionName, entryId };
-		if (locale) params.locale = locale;
-		return this.get(this.path("/api/entries/show.php"), params);
-	}
-
-	async createEntry(data) {
-		return this.post(this.path("/api/entries/create.php"), data);
-	}
-
-	async updateEntry(collectionName, entryId, data) {
-		data.collection = collectionName;
-		data.entryId = entryId;
-		data._slug = entryId;
-		return this.post(this.path("/api/entries/update.php"), data);
-	}
-
-	async deleteEntry(collectionName, entryId, locale, translationOnly = false) {
-		const payload = { collection: collectionName, entryId };
-		if (locale) payload.locale = locale;
-		// Deletes only the {slug}.{locale}.md file instead of the whole entry
-		if (translationOnly) payload.translationOnly = "true";
-		return this.delete(this.path("/api/entries/delete.php"), payload);
-	}
-
-	async createEntryTranslation(collectionName, entryId, targetLocale) {
-		return this.post(this.path("/api/entries/translate.php"), {
-			collection: collectionName,
-			entryId,
-			targetLocale,
-		});
-	}
-
-	async duplicateEntry(collectionName, entryId, newTitle) {
-		return this.post(this.path("/api/entries/duplicate.php"), {
-			collection: collectionName,
-			entryId,
-			newTitle,
-		});
-	}
-
-	// ── Trash ────────────────────────────────────────────────
-
-	async getTrash(collectionName) {
-		return this.get(this.path("/api/trash/index.php"), {
-			collection: collectionName || "",
-		});
-	}
-
-	async restoreTrash(collectionName, slug) {
-		return this.post(this.path("/api/trash/restore.php"), {
-			collection: collectionName,
-			slug,
-		});
-	}
-
-	async deleteTrash(collectionName, slug) {
-		return this.delete(this.path("/api/trash/delete.php"), {
-			collection: collectionName,
-			slug,
-		});
-	}
-
-	async emptyTrash(collectionName) {
-		return this.delete(this.path("/api/trash/index.php"), {
-			collection: collectionName || "",
-		});
-	}
-
-	// ── Revisions ────────────────────────────────────────────
-
-	async getRevisions(collectionName, entryId) {
-		return this.get(this.path("/api/revisions/index.php"), {
-			collection: collectionName,
-			slug: entryId,
-		});
-	}
-
-	async getRevisionsWithType(collectionName, slug, type) {
-		const params = { slug, type };
-		if (collectionName) params.collection = collectionName;
-		return this.get(this.path("/api/revisions/index.php"), params);
-	}
-
-	async getPageRevisions(pageSlug) {
-		return this.get(this.path("/api/revisions/index.php"), {
-			slug: pageSlug,
-			type: "page",
-		});
-	}
-
-	async restorePageRevision(pageSlug, version) {
-		return this.post(this.path("/api/revisions/restore.php"), {
-			slug: pageSlug,
-			version,
-			type: "page",
-		});
-	}
-
-	async getRevision(collectionName, entryId, revisionId) {
-		return this.get(this.path("/api/revisions/show.php"), {
-			collection: collectionName,
-			slug: entryId,
-			version: revisionId,
-		});
-	}
-
-	async restoreRevision(collectionName, entryId, revisionId) {
-		return this.post(this.path("/api/revisions/restore.php"), {
-			collection: collectionName,
-			slug: entryId,
-			version: revisionId,
-		});
-	}
-
-	// ── Activity ──────────────────────────────────────────────
-
-	async getActivityLog(page = 1, limit = 20) {
-		return this.get(this.path("/api/activity/index.php"), { page, limit });
-	}
-
-	// ── Users ────────────────────────────────────────────────
-
-	async getUsers() {
-		return this.get(this.path("/api/users/index.php"));
-	}
-
-	async createUser(data) {
-		return this.post(this.path("/api/users/create.php"), data);
-	}
-
-	async updateUser(username, data) {
-		data.username = username;
-		return this.post(this.path("/api/users/update.php"), data);
-	}
-
-	async deleteUser(username) {
-		return this.delete(this.path("/api/users/delete.php"), { username });
-	}
-
-	async getCurrentUser() {
-		return this.get(this.path("/api/users/me.php"));
-	}
-
-	// ── Search ───────────────────────────────────────────────
-
-	/**
-	 * Full text search across collection entries.
-	 * The panel's search box called api.search() which did not exist: the call
-	 * threw a TypeError that the input handler swallowed, so the dropdown stayed
-	 * hidden and no request was ever made.
-	 */
-	async search(query) {
-		return this.get(this.path("/api/search.php"), { q: query });
-	}
-
-	// ── API Tokens ───────────────────────────────────────────
-
-	async getApiTokens() {
-		return this.get(this.path("/api/tokens/index.php"));
-	}
-
-	async createApiToken(data) {
-		return this.post(this.path("/api/tokens/create.php"), data);
-	}
-
-	async rotateApiToken(tokenId) {
-		return this.post(this.path("/api/tokens/rotate.php"), {
-			token_id: tokenId,
-		});
-	}
-
-	async revokeApiToken(tokenId) {
-		return this.post(this.path("/api/tokens/revoke.php"), {
-			token_id: tokenId,
-		});
-	}
-
-	// ── Blueprints ───────────────────────────────────────────
-
-	async getBlueprints() {
-		return this.get(this.path("/api/blueprints/index.php"));
-	}
-
-	async getBlueprint(collection) {
-		return this.get(this.path("/api/blueprints/show.php"), { collection });
-	}
-
-	async updateBlueprint(collection, blueprint) {
-		return this.post(this.path("/api/blueprints/update.php"), {
-			collection,
-			blueprint: JSON.stringify(blueprint),
-		});
-	}
-
-	async getPageBlueprint(slug) {
-		return this.get(this.path("/api/pages/blueprint.php"), { slug });
-	}
-
-	async updatePageBlueprint(slug, fields) {
-		return this.post(this.path("/api/pages/blueprint.php"), {
-			slug,
-			fields: JSON.stringify(fields),
-		});
-	}
-
-	// ── Site Config ──────────────────────────────────────────
-
-	async updateSiteConfig(data) {
-		return this.post(this.path("/api/site.php"), data);
-	}
-
-	// ── Locales ──────────────────────────────────────────────
-
-	async getLocales() {
-		// Add cache-bust to ensure fresh data after POST operations
-		const cacheBust = new URLSearchParams({ _t: Date.now() });
-		return this.get(`${this.path("/api/locales/index.php")}?${cacheBust}`);
-	}
-
-	async getUITranslations(locale) {
-		const params = {};
-		if (locale) params.locale = locale;
-		return this.get(this.path("/api/locales/ui.php"), params);
-	}
-
-	async getTranslationDiff(source, target) {
-		const params = {};
-		if (source) params.source = source;
-		if (target) params.target = target;
-		return this.get(this.path("/api/locales/diff.php"), params);
-	}
-
-	async getTranslationStatus(collectionName, locale) {
-		return this.get(this.path("/api/locales/translations.php"), {
-			collection: collectionName,
-			locale,
-		});
-	}
-
-	async translateEntry(collectionName, entryId, targetLocale) {
-		return this.post(this.path("/api/entries/translate.php"), {
-			collection: collectionName,
-			entryId,
-			targetLocale,
-		});
-	}
-
-	async translatePage(pageSlug, targetLocale) {
-		return this.post(this.path("/api/pages/translate.php"), {
-			pageSlug,
-			targetLocale,
-		});
-	}
-
-	async getTranslationOverview(type, collection) {
-		const params = new URLSearchParams({ type });
-		if (collection) {
-			params.set("collection", collection);
-		}
-		return this.get(
-			this.path("/api/locales/translations.php") + "?" + params.toString(),
-		);
-	}
-
-	async setLocale(locale) {
-		return this.post(this.path("/api/locales/index.php"), {
-			action: "set",
-			locale,
-		});
-	}
-
-	async bulkCreateTranslations(collectionName, items, targetLocale) {
-		return this.post(this.path("/api/entries/bulk-translate.php"), {
-			collection: collectionName,
-			items: JSON.stringify(items),
-			targetLocale,
-		});
-	}
-
-	// T4-3: Get translation coverage for all collections
-	async getCollectionCoverage() {
-		return this.get(
-			this.path("/api/locales/translations.php") + "?type=collections",
-		);
-	}
-
-	async bulkCreatePageTranslations(items, targetLocale) {
-		return this.post(this.path("/api/pages/bulk-translate.php"), {
-			items: JSON.stringify(items),
-			targetLocale,
-		});
-	}
-
-	async updateLocaleConfig(config) {
-		return this.post(this.path("/api/locales/index.php"), {
-			action: "update-all",
-			locales: JSON.stringify(config.locales),
-			default_locale: config.default_locale,
-			fallback_locale: config.fallback_locale,
-		});
-	}
 }
 
 // Global API instance — explicitly on window for reliable cross-script visibility
 window.api = new ApiClient();
+
+// Domain assembly (GODFILE-13) — the Jest side of the load contract. The
+// browser assembles by load order: panel/index.php loads the slices as
+// classic scripts right after this file, and each extends the global
+// ApiClient class at load time. Under Jest there are no script tags, so
+// publish the class and require the same slices — the identical prototype
+// either way.
+if (typeof module !== "undefined" && module.exports) {
+	globalThis.ApiClient = ApiClient;
+	require("./api/auth.js");
+	require("./api/pages.js");
+	require("./api/files.js");
+	require("./api/site.js");
+	require("./api/collections.js");
+	require("./api/entries.js");
+	require("./api/trash.js");
+	require("./api/revisions.js");
+	require("./api/activity.js");
+	require("./api/users.js");
+	require("./api/search.js");
+	require("./api/tokens.js");
+	require("./api/blueprints.js");
+	require("./api/locales.js");
+}
 
 // Export for testing
 if (typeof module !== "undefined" && module.exports) {

@@ -17,10 +17,18 @@ const path = require("path");
 
 const { ApiClient } = require("../panel/js/api.js");
 
-const SOURCE = fs.readFileSync(
-	path.join(__dirname, "..", "panel", "js", "api.js"),
-	"utf8",
-);
+// GODFILE-13: the wrapper table lives in the api/<domain>.js slices now — the
+// façade keeps the transport core. The source scans below read the façade and
+// every slice, so the pin follows the code (the rule does not move).
+const API_JS = path.join(__dirname, "..", "panel", "js");
+const SOURCE = [
+	fs.readFileSync(path.join(API_JS, "api.js"), "utf8"),
+	...fs
+		.readdirSync(path.join(API_JS, "api"))
+		.filter((f) => f.endsWith(".js"))
+		.sort()
+		.map((f) => fs.readFileSync(path.join(API_JS, "api", f), "utf8")),
+].join("\n");
 
 /** Fresh 200 answer per call; also re-issues the CSRF header (the C40 path). */
 function okResponse() {

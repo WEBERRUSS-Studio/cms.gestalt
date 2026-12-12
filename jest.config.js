@@ -14,6 +14,10 @@ module.exports = {
 	},
 	collectCoverageFrom: [
 		"panel/js/api.js",
+		// GODFILE-13: the api client's domain slices — the wrapper table the
+		// wire-contract specs exercise lives here now; keeping it out of the
+		// report would hide it from the thresholds (the QUALITY-43 rule).
+		"panel/js/api/*.js",
 		"panel/js/store.js",
 		// QUALITY-43: the store's domain slices — the code the store specs
 		// exercise lives here now; keeping it out of the report would hide

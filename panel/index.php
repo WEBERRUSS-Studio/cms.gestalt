@@ -292,6 +292,24 @@ $needsPasswordChange = Auth::check() && Auth::needsPasswordChange();
     $panelScripts = [
         'csrf',
         'api',
+        // GODFILE-13: the api.js slices follow the façade in load order —
+        // each extends the global ApiClient class at load time (the load
+        // contract lives in panel/js/api.js's header and every slice's
+        // header; the same pattern as the store slices below).
+        'api/auth',
+        'api/pages',
+        'api/files',
+        'api/site',
+        'api/collections',
+        'api/entries',
+        'api/trash',
+        'api/revisions',
+        'api/activity',
+        'api/users',
+        'api/search',
+        'api/tokens',
+        'api/blueprints',
+        'api/locales',
         'i18n',
         'store',
         'store/auth',
