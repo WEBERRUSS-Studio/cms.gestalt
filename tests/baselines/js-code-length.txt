@@ -121,11 +121,11 @@ panel/js/app.js::loadGlobalComponents 42
 panel/js/app.js::loadGlobalsCard 52
 panel/js/app.js::loadPreset 55
 panel/js/app.js::markGlobalsFieldErrors 35
-panel/js/app.js::openPageBlueprintEditor 63
+panel/js/components/pageBlueprintEditor.js::openPageBlueprintEditor 63
 panel/js/app.js::openPageRevisionHistory 59
 panel/js/app.js::openPresetModal 61
 panel/js/app.js::openRevisionHistory 56
-panel/js/app.js::pbSaveBlueprint 36
+panel/js/components/pageBlueprintEditor.js::pbSaveBlueprint 36
 # 2026-12-11 +5 lines: v1.3 TASK-06 — FieldConditions.enhance wiring in the
 # blueprint preview modal.
 panel/js/app.js::previewBlueprintForm 63

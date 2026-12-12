@@ -142,3 +142,10 @@ safeRender 1 seam
 # (54 → 55, pre-declared in the cut's issue). The action needs no row:
 # registerAction is the registry.
 DashboardViews 1 seam
+# 2026-12-12 — GODFILE-22 stage 1 (issue #130): the Page Blueprint Editor
+# moved to components/pageBlueprintEditor.js. Its openPageBlueprintEditor
+# calls the app's Escape wiring — app.js publishes window.wireEscClose as
+# the host seam so the bare name inside the component resolves to it at call
+# time (55 → 56, pre-declared in the cut's issue — the late-binding idiom
+# cut 4 established; it serves the three remaining app.js call sites too).
+wireEscClose 1 seam
