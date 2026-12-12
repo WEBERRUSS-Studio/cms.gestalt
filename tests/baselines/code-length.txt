@@ -44,7 +44,13 @@ core/extensions/extension-installer.php::processInstallation 111
 core/extensions/extension-manager.php::activate 99
 core/extensions/extension-manager.php::deactivate 52
 core/extensions/manifest-validator.php::validateBaseFields 93
-core/extensions/manifest-validator.php::validateExtensionManifest 104
+# 2026-12-12 — GODFILE-10: the extension-kind gate family moved to
+# manifest-extension-gates.php (the trait seam, issue #93): validateExtensionManifest
+# rides along at the same listed count (the floor semantics carry the pre-existing
+# under-listing — measured 107, listed 104 before and after). validateBaseFields and
+# validateUpdateManifest stay — the gates both kinds answer and the update kind do
+# not move.
+core/extensions/manifest-extension-gates.php::validateExtensionManifest 104
 core/extensions/manifest-validator.php::validateUpdateManifest 58
 core/files/file.php::generateThumbnail 113
 core/modules/module-registry.php::tryModule 56
