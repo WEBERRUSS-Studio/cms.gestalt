@@ -119,14 +119,14 @@ panel/js/components/fileArea.js::initFileDragAndDrop 79
 panel/js/components/panelChrome.js::initGlobalSearch 79
 panel/js/components/settings.js::initLocaleDragDrop 69
 panel/js/components/panelChrome.js::initLocaleSwitcher 40
-panel/js/app.js::initRoutes 109
+panel/js/app.js::initRoutes 122
 panel/js/app.js::loadGlobalComponents 42
 panel/js/app.js::loadGlobalsCard 52
-panel/js/app.js::loadPreset 55
+panel/js/components/blueprintPresets.js::loadPreset 55
 panel/js/app.js::markGlobalsFieldErrors 35
 panel/js/components/pageBlueprintEditor.js::openPageBlueprintEditor 63
 panel/js/components/revisionHistory.js::openPageRevisionHistory 59
-panel/js/app.js::openPresetModal 61
+panel/js/components/blueprintPresets.js::openPresetModal 61
 panel/js/components/revisionHistory.js::openRevisionHistory 56
 panel/js/components/pageBlueprintEditor.js::pbSaveBlueprint 36
 # 2026-12-11 +5 lines: v1.3 TASK-06 — FieldConditions.enhance wiring in the
@@ -134,7 +134,7 @@ panel/js/components/pageBlueprintEditor.js::pbSaveBlueprint 36
 panel/js/app.js::previewBlueprintForm 63
 panel/js/components/structureFieldHelpers.js::refreshStructureChrome 43
 panel/js/app.js::removeField 41
-panel/js/app.js::renderBlueprintEditor 55
+panel/js/app.js::renderBlueprintEditor 58
 panel/js/components/passwordChange.js::renderChangePasswordPage 42
 panel/js/components/dashboardViews.js::renderCollectionCard 125
 panel/js/components/translationOverviews.js::renderCollectionTranslationOverview 147
