@@ -108,3 +108,10 @@ trapDialogFocus 1 seam
 # TranslationUX shape (49 → 50, pre-declared in issue #107). The actions need
 # no row: registerAction is the registry.
 SettingsTabs 1 seam
+# 2026-12-12 — GODFILE-17 PR C (issue #109): the extensions card wiring moved
+# to components/extensionCards.js. The three helpers cross the file boundary
+# (siteRouteCtx/extensionsRouteCtx inject bindExtensionCardToggles +
+# extensionDescriptionParts, switchSettingsTab calls toggleExtensionCard) —
+# one seam object, the GODFILE-14/PR-B shape (50 → 51, pre-declared in
+# issue #109). The actions need no row: registerAction is the registry.
+ExtensionCards 1 seam

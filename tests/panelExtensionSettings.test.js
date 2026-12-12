@@ -139,8 +139,14 @@ describe("the schema form is wired at the card, not beside it", () => {
 		expect(src).toContain("p.settings_schema");
 	});
 
-	test("app.js renders the form when the opened slot carries a schema", () => {
-		const src = fs.readFileSync(path.join(ROOT, "panel", "js", "app.js"), "utf8");
+	test("the card wiring renders the form when the opened slot carries a schema", () => {
+		// GODFILE-17 PR C (issue #109): the card wiring moved to
+		// components/extensionCards.js — the schema branch (the one
+		// window.ExtensionSettings call) follows the code.
+		const src = fs.readFileSync(
+			path.join(ROOT, "panel", "js", "components", "extensionCards.js"),
+			"utf8",
+		);
 		expect(src.match(/window\.ExtensionSettings\b/g)).toHaveLength(1);
 	});
 
