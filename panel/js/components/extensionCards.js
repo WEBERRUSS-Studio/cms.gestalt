@@ -66,7 +66,7 @@
 	// ── Extensions: expandable settings cards ────────────────────────────
 	// A extension card with a settings page expands on click and embeds the
 	// extension's own settings UI (?fragment=1). Extension scripts are re-injected
-	// with the panel's CSP nonce. Shared look: .pf-* in admin.css.
+	// with the panel's CSP nonce. Shared look: .pf-* in the panel stylesheet set.
 
 	function getPanelNonce() {
 		// Chrome hides the nonce content attribute from getAttribute() once it has
@@ -190,7 +190,7 @@
 	 * 19.5 px): the descriptions this installation ships run 145-286 characters,
 	 * which renders as 3-4 lines per card; eleven cards made 38 description lines,
 	 * so the list could not be scanned. The sentence boundary keeps the teaser
-	 * readable, the 2-line clamp in admin.css is the ceiling for a first sentence
+	 * readable, the 2-line clamp in the panel stylesheet set is the ceiling for a first sentence
 	 * that runs longer.
 	 *
 	 * A sentence ends at . ! ? followed by whitespace or end of string, so

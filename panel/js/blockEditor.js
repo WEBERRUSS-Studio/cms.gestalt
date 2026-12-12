@@ -390,7 +390,7 @@ export function initBlockEditor(ctx) {
 	// ── Inline Block Helpers ──────────────────────────────────────────────────
 
 	// Fallback auto-grow for regular form textareas in browsers without CSS
-	// field-sizing (the primary path lives in admin.css). Delegated because
+	// field-sizing (the primary path lives in the panel stylesheet set). Delegated because
 	// forms re-render constantly; focusin fixes fields that start out clipped.
 	if (!SUPPORTS_FIELD_SIZING) {
 		const growFormTextarea = (e) => {

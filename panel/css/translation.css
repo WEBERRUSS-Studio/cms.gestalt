@@ -1,0 +1,522 @@
+/* ===================================
+   Translation Missing Indicator
+   =================================== */
+
+.translation-missing {
+	outline: 2px solid var(--color-danger);
+	outline-offset: 2px;
+	position: relative;
+}
+
+.translation-missing::after {
+	content: attr(title);
+	position: absolute;
+	top: -100%;
+	left: 50%;
+	transform: translateX(-50%);
+	background: var(--color-danger);
+	color: white;
+	padding: var(--space-2px) var(--space-8px);
+	border-radius: 3px;
+	font-size: var(--font-size-xs);
+	white-space: nowrap;
+	z-index: 9999;
+	pointer-events: none;
+}
+
+/* Translation Dashboard */
+.translation-dashboard {
+	padding: var(--space-24px);
+}
+
+.translation-dashboard h3 {
+	margin-bottom: var(--space-16px);
+	font-size: var(--font-size-heading-s);
+}
+
+.translation-stats {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+	gap: var(--space-16px);
+	margin-bottom: var(--space-24px);
+}
+
+.translation-stat-card {
+	background: var(--color-bg-secondary);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-default, 6px);
+	padding: var(--space-16px);
+}
+
+.translation-stat-card .stat-label {
+	font-size: var(--font-size-sm);
+	color: var(--color-text-muted);
+	text-transform: uppercase;
+	letter-spacing: 0.5px;
+}
+
+.translation-stat-card .stat-value {
+	font-size: var(--font-size-heading-m);
+	font-weight: 600;
+	margin-top: var(--space-4px);
+}
+
+.translation-stat-card .stat-bar {
+	height: 4px;
+	background: var(--color-border);
+	border-radius: 2px;
+	margin-top: var(--space-8px);
+	overflow: hidden;
+}
+
+.translation-stat-card .stat-bar-fill {
+	height: 100%;
+	background: var(--color-primary);
+	border-radius: 2px;
+	transition: width 0.3s ease;
+}
+
+.translation-missing-list {
+	margin-top: var(--space-16px);
+}
+
+.translation-missing-item {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	padding: var(--space-8px) var(--space-12px);
+	border-bottom: 1px solid var(--color-border);
+}
+
+.translation-missing-item:last-child {
+	border-bottom: none;
+}
+
+.translation-key {
+	font-family: "Martian Mono", monospace;
+	font-size: var(--font-size-base);
+	color: var(--color-text);
+}
+
+.translation-source-value {
+	font-size: var(--font-size-sm);
+	color: var(--color-text-muted);
+	max-width: 300px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* Translation Dashboard — Additional Styles */
+
+.translation-dashboard h2 {
+	margin-bottom: var(--space-24px);
+	font-size: var(--font-size-heading-m);
+	font-weight: 600;
+}
+
+.translation-stat-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-bottom: var(--space-8px);
+}
+
+.translation-stat-header h3 {
+	margin: 0;
+	font-size: var(--font-size-lg);
+	font-weight: 600;
+}
+
+.coverage-percent {
+	font-size: var(--font-size-heading-m);
+	font-weight: 700;
+	color: var(--color-primary);
+}
+
+.progress-bar {
+	height: 8px;
+	background: var(--color-border);
+	border-radius: 4px;
+	margin-top: var(--space-8px);
+	overflow: hidden;
+}
+
+.progress-fill {
+	height: 100%;
+	background: var(--color-primary);
+	border-radius: 4px;
+	transition: width 0.3s ease;
+}
+
+/* ── Translation Filter Bar ──────────────────────────────── */
+
+.translation-filter-bar {
+	display: flex;
+	align-items: center;
+	gap: var(--space-8px);
+	padding: var(--space-8px) 0;
+	margin-bottom: var(--space-8px);
+	flex-wrap: wrap;
+}
+
+.translation-filter-label {
+	font-size: var(--font-size-xs);
+	color: var(--color-muted);
+	font-weight: 500;
+	margin-right: var(--space-4px);
+}
+
+/* Filter-Chip-Formalsprache: von der Übersetzungs-Matrix geteilt
+   (.translation-filter-btn + .extension-filter-btn auf der Extensions-Seite). */
+.translation-filter-btn,
+.extension-filter-btn {
+	padding: var(--space-4px) var(--space-12px);
+	font-size: var(--font-size-xs);
+	border-radius: var(--radius-sm);
+	border: 1px solid var(--color-border);
+	background: transparent;
+	cursor: pointer;
+	color: var(--color-text);
+	transition: all 0.15s ease;
+}
+
+.translation-filter-btn:hover,
+.extension-filter-btn:hover {
+	border-color: var(--color-primary);
+	color: var(--color-primary);
+}
+
+.translation-filter-btn.active,
+.extension-filter-btn.active {
+	background: var(--color-primary);
+	border-color: var(--color-primary);
+	/* Token statt #fff: Dark invertiert die Palette (primary weiss,
+	   --color-white dunkel) — ein Hardcode wäere hier weiss auf weiss. */
+	color: var(--color-white);
+}
+
+.translation-filter-btn[data-filter="outdated"].active {
+	background: var(--color-warning);
+	border-color: var(--color-warning);
+}
+
+.translation-filter-btn[data-filter="untranslated"].active {
+	background: var(--color-danger);
+	border-color: var(--color-danger);
+}
+
+.translation-filter-btn[data-filter="complete"].active {
+	background: var(--color-success);
+	border-color: var(--color-success);
+}
+
+.translation-filter-count {
+	font-size: var(--font-size-xs);
+	color: var(--color-muted);
+	margin-left: var(--space-4px);
+}
+
+/* Farbcodierte Coverage-Balken */
+.coverage-bar-fill {
+	background: var(--color-success);
+	transition: background 0.3s ease;
+}
+
+.coverage-bar-fill.low {
+	background: var(--color-danger);
+}
+
+.coverage-bar-fill.medium {
+	background: var(--color-warning);
+}
+
+.translation-stat-details {
+	display: flex;
+	gap: var(--space-12px);
+	margin-top: var(--space-8px);
+	font-size: var(--font-size-sm);
+	color: var(--color-text-muted);
+}
+
+.missing-keys-details {
+	margin-top: var(--space-12px);
+}
+
+.missing-keys-details summary {
+	cursor: pointer;
+	font-size: var(--font-size-base);
+	color: var(--color-primary);
+	padding: var(--space-4px) 0;
+}
+
+.missing-keys-details summary:hover {
+	text-decoration: underline;
+}
+
+.missing-keys-list {
+	list-style: none;
+	padding: 0;
+	margin: var(--space-8px) 0 0 0;
+	max-height: 240px;
+	overflow-y: auto;
+}
+
+.missing-keys-list li {
+	padding: var(--space-4px) var(--space-8px);
+	font-size: var(--font-size-base);
+	border-bottom: 1px solid var(--color-border);
+}
+
+.missing-keys-list li:last-child {
+	border-bottom: none;
+}
+
+.missing-keys-list code {
+	font-family: "Martian Mono", monospace;
+	color: var(--color-text);
+	background: var(--color-bg-secondary);
+	padding: var(--space-2px) var(--space-8px);
+	border-radius: 3px;
+	font-size: var(--font-size-sm);
+}
+
+.missing-keys-list .more-keys {
+	color: var(--color-text-muted);
+	font-style: italic;
+}
+
+/* ── Translation Source Reference Panel ──────────────────── */
+
+/* Source panel container */
+.translation-source-panel {
+	margin-bottom: var(--space-16px);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md, 8px);
+	overflow: hidden;
+	background: var(--color-bg-secondary);
+}
+
+/* Source panel header */
+.translation-source-header {
+	display: flex;
+	align-items: center;
+	gap: var(--space-8px);
+	padding: var(--space-12px) var(--space-16px);
+	background: var(--color-bg-tertiary, #f3f4f6);
+	border-bottom: 1px solid var(--color-border);
+	cursor: pointer;
+	user-select: none;
+	transition: background 0.15s ease;
+}
+
+.translation-source-header:hover {
+	background: var(--color-bg-quaternary, #e5e7eb);
+}
+
+.translation-source-header h4 {
+	margin: 0;
+	font-size: var(--font-size-base);
+	font-weight: var(--font-weight, 600);
+	color: var(--color-text);
+	flex: 1;
+}
+
+/* Toggle arrow */
+.translation-source-toggle {
+	font-size: var(--font-size-sm);
+	transition: transform 0.2s ease;
+	color: var(--color-muted);
+}
+
+.translation-source-panel.collapsed .translation-source-toggle {
+	transform: rotate(-90deg);
+}
+
+/* Source fields container */
+.translation-source-fields {
+	padding: var(--space-12px) var(--space-16px);
+	max-height: 400px;
+	overflow-y: auto;
+	transition:
+		max-height 0.3s ease,
+		padding 0.3s ease;
+}
+
+.translation-source-panel.collapsed .translation-source-fields {
+	max-height: 0;
+	padding-top: 0;
+	padding-bottom: 0;
+	overflow: hidden;
+}
+
+/* Copy all button in source panel */
+.translation-source-header .btn {
+	margin-left: auto;
+	font-size: var(--font-size-xs);
+	padding: var(--space-4px) var(--space-8px);
+}
+
+/* ── Translation Reference Panel (T2-2) ─────────────────── */
+
+.translation-reference-panel {
+	margin-bottom: var(--space-16px);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md, 8px);
+	overflow: hidden;
+	background: var(--color-bg-secondary);
+}
+
+.translation-reference-header {
+	display: flex;
+	align-items: center;
+	gap: var(--space-8px);
+	padding: var(--space-12px) var(--space-16px);
+	background: var(--color-bg-tertiary, #f3f4f6);
+	border-bottom: 1px solid var(--color-border);
+	cursor: pointer;
+	user-select: none;
+	transition: background 0.15s ease;
+}
+
+.translation-reference-header:hover {
+	background: var(--color-bg-quaternary, #e5e7eb);
+}
+
+.translation-reference-header h4 {
+	margin: 0;
+	font-size: var(--font-size-base);
+	font-weight: var(--font-weight-semibold, 600);
+	color: var(--color-text);
+	flex: 1;
+}
+
+.translation-reference-list {
+	padding: var(--space-8px) 0;
+}
+
+.translation-reference-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: var(--space-8px) var(--space-16px);
+	transition: background 0.15s ease;
+}
+
+.translation-reference-row:hover {
+	background: rgba(0, 0, 0, 0.02);
+}
+
+.translation-reference-name {
+	font-size: var(--font-size-base);
+	color: var(--color-text);
+}
+
+/* ── Field Row (Source + Editable) ──────────────────────── */
+
+/* Each field row wraps source and editable */
+.field-row {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: var(--space-16px);
+	margin-bottom: var(--space-16px);
+	padding: var(--space-12px);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md, 8px);
+	background: var(--color-bg);
+	transition: box-shadow 0.2s ease;
+}
+
+.field-row:last-child {
+	margin-bottom: 0;
+}
+
+.field-row:hover {
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+/* Source value column */
+.field-source {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-4px);
+	padding: var(--space-8px);
+	background: var(--color-bg-secondary);
+	border-radius: var(--radius-sm, 4px);
+	border: 1px dashed var(--color-border);
+	position: relative;
+}
+
+.field-source-label {
+	font-size: var(--font-size-xs);
+	font-weight: 600;
+	color: var(--color-muted);
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+}
+
+.field-source-value {
+	font-size: var(--font-size-base);
+	color: var(--color-text);
+	line-height: 1.5;
+	word-break: break-word;
+}
+
+/* Copy button per field */
+.btn-copy-source {
+	position: absolute;
+	top: var(--space-4px);
+	right: var(--space-4px);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 24px;
+	padding: 0;
+	font-size: var(--font-size-sm);
+	background: var(--color-bg);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-sm, 4px);
+	cursor: pointer;
+	transition: all 0.15s ease;
+	opacity: 0.85;
+}
+
+.btn-copy-source:hover {
+	opacity: 1;
+	background: var(--color-primary);
+	color: white;
+	border-color: var(--color-primary);
+}
+
+/* Editable column */
+.field-editable {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-4px);
+}
+
+.field-editable label {
+	font-size: var(--font-size-base);
+	font-weight: 500;
+	color: var(--color-text);
+}
+
+.field-editable .field-input {
+	width: 100%;
+	padding: var(--space-8px);
+	font-size: var(--font-size-base);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-sm, 4px);
+	background: var(--color-bg);
+	transition:
+		border-color 0.15s ease,
+		box-shadow 0.15s ease;
+}
+
+.field-editable .field-input:focus {
+	outline: none;
+	border-color: var(--color-primary);
+	box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.1);
+}
+

@@ -141,7 +141,7 @@ export function register(router, ctx) {
 		// roles a dropzone is a dead affordance (click and drop do nothing).
 		// A <button>, not a div: the div was unreachable by keyboard, so the
 		// upload path had no keyboard entry at all (QUALITY-52 wave B). The
-		// CSS reset in admin.css keeps the look; the drag bindings key off
+		// CSS reset in phases.css keeps the look; the drag bindings key off
 		// the id and are element-agnostic.
 		if (store.can("file.create")) {
 			if (files.length === 0 && folders.length === 0) {

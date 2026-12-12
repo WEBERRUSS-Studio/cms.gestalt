@@ -1,0 +1,539 @@
+/* Modified field highlight (after copy) */
+.field-input.modified {
+	animation: field-highlight 1s ease;
+}
+
+@keyframes field-highlight {
+	0% {
+		background: var(--color-success-bg);
+		border-color: var(--color-success);
+	}
+	100% {
+		background: var(--color-bg);
+		border-color: var(--color-border);
+	}
+}
+
+/* ── Enhanced Translation Progress ──────────────────────── */
+
+.translation-progress-bar {
+	height: 6px;
+	background: var(--color-border);
+	border-radius: 3px;
+	overflow: hidden;
+	margin-top: var(--space-8px);
+}
+
+.translation-progress-fill {
+	height: 100%;
+	background: var(--color-success);
+	border-radius: 3px;
+	transition:
+		width 0.3s ease,
+		background-color 0.3s ease;
+}
+
+.translation-progress-fill.level-danger {
+	background: var(--color-danger);
+}
+
+.translation-progress-fill.level-warning {
+	background: var(--color-warning);
+}
+
+.translation-progress-bar .translation-progress-label {
+	font-size: var(--font-size-xs);
+	color: var(--color-muted);
+	margin-bottom: var(--space-4px);
+}
+
+/* ── Responsive: Stack Fields on Mobile ─────────────────── */
+
+@media (max-width: 768px) {
+	.field-row {
+		grid-template-columns: 1fr;
+		gap: var(--space-8px);
+		padding: var(--space-8px);
+	}
+
+	/* T4-2: Keep source above editable on mobile */
+	.field-source {
+		order: 1;
+	}
+
+	.field-editable {
+		order: 2;
+	}
+
+	.translation-source-header .btn {
+		margin-left: 0;
+		margin-top: var(--space-4px);
+	}
+
+	.translation-source-fields {
+		padding: var(--space-8px) var(--space-12px);
+	}
+}
+
+@media (max-width: 480px) {
+	.field-row {
+		padding: var(--space-8px);
+	}
+
+	.field-source-value {
+		font-size: var(--font-size-xs);
+	}
+
+	.btn-copy-source {
+		width: 20px;
+		height: 20px;
+		font-size: var(--font-size-xs);
+	}
+
+	/* T4-2: Accordion-style field rows on very small screens */
+	.field-row {
+		grid-template-columns: 1fr;
+		gap: var(--space-8px);
+	}
+
+	.field-source {
+		background: var(--color-bg-secondary);
+		padding: var(--space-8px) var(--space-8px);
+		border-radius: var(--radius-sm, 4px);
+		border-left: 3px solid var(--color-primary);
+	}
+
+	.field-editable {
+		padding: var(--space-8px) 0;
+	}
+
+	/* Sticky source panel header on mobile */
+	.translation-source-header {
+		position: sticky;
+		top: 0;
+		z-index: 10;
+		box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+	}
+}
+
+/* ── In-Progress Locale Tab ─────────────────────────────── */
+
+.locale-tab.in-progress .locale-tab-indicator {
+	color: var(--color-warning);
+}
+
+.locale-tab.in-progress.active .locale-tab-indicator {
+	/* keep: in-progress + active indicator stays white — completes @8940 */
+	color: white !important;
+}
+
+/* ── In-Progress Translation Badge ──────────────────────── */
+
+.translation-badge.in-progress {
+	color: var(--color-warning);
+	background: rgba(180, 83, 9, 0.1);
+}
+
+.translation-badge.in-progress:hover {
+	background: rgba(180, 83, 9, 0.2);
+}
+
+/* ── T4-3: Collection Translation Coverage Badge ─────────── */
+
+.translation-coverage-badge {
+	display: flex;
+	align-items: center;
+	gap: var(--space-8px);
+	padding: var(--space-8px) var(--space-12px); /* was var(--space-10px) — never defined */
+	margin-top: var(--space-8px);
+	border-radius: var(--radius-sm, 4px);
+	font-size: var(--font-size-xs);
+	background: rgba(34, 197, 94, 0.1);
+	color: var(--color-success);
+}
+
+.translation-coverage-badge.level-danger {
+	background: rgba(239, 68, 68, 0.1);
+	color: var(--color-danger);
+}
+
+.translation-coverage-badge.level-warning {
+	background: rgba(180, 83, 9, 0.1);
+	color: var(--color-warning);
+}
+
+.translation-coverage-icon {
+	font-size: var(--font-size-md);
+}
+
+.translation-coverage-text {
+	font-weight: var(--font-weight-semibold, 600);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Auto-growing form textareas
+   Appended: overrides the fixed rows="" heights everywhere.
+   Textareas track their content (field-sizing; JS autoGrow is
+   the fallback), within sensible min/max bounds.
+   ═══════════════════════════════════════════════════════════ */
+
+/* Direct children only — block-editor textareas nested inside a
+   .form-field (blocks field type) size themselves via their own rules. */
+.form-field > textarea,
+.editor-field > textarea,
+.form-group > textarea,
+.config-field > textarea {
+	field-sizing: content;
+	min-height: 5.5rem; /* ~3 lines — keeps empty fields inviting but compact */
+	max-height: 60vh; /* very long content scrolls instead of endless page growth */
+	overflow-y: auto;
+	resize: vertical;
+	line-height: 1.6;
+}
+
+/* Main content field: markdown deserves more initial room */
+.form-field > textarea.markdown-editor {
+	min-height: 11rem;
+}
+
+/* Structure-block sub-fields stay compact */
+.structure-block-content .form-field > textarea {
+	min-height: 4rem;
+}
+
+/* ── Globals page (singleton collections + components overview) ─────── */
+/* Data cards (E23): each globals collection is a full-width card with its
+   own header, badge and stacked sections — a data card, not a extension card. */
+.globals-card {
+	border: 1px solid var(--color-border-subtle);
+	border-radius: var(--radius-md);
+	background: var(--color-bg);
+	margin-bottom: var(--space-24px);
+}
+
+/* Header: full-width toggle button, name + badge left, chevron right. */
+.globals-card-header {
+	padding: 0;
+}
+.globals-card-toggle {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-8px);
+	width: 100%;
+	padding: var(--space-16px) var(--space-20px);
+	background: none;
+	border: 0;
+	font: inherit;
+	color: inherit;
+	text-align: left;
+	cursor: pointer;
+	border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+.globals-card.is-open .globals-card-toggle {
+	border-bottom: 1px solid var(--color-border-subtle);
+}
+.globals-card-id {
+	display: flex;
+	align-items: center;
+	gap: var(--space-8px);
+	min-width: 0;
+}
+.globals-card-name {
+	margin: 0;
+	font-family: var(--font-heading);
+	font-size: var(--font-size-heading-s);
+	font-weight: 500;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+/* Role badge: this card is a singleton, not a collection list. */
+.globals-badge {
+	flex-shrink: 0;
+	padding: 2px var(--space-8px);
+	border-radius: var(--radius-sm);
+	background: var(--color-bg-secondary);
+	color: var(--color-text-muted);
+	font-size: var(--font-size-xs);
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+}
+.globals-chevron {
+	color: var(--color-text-muted);
+	flex-shrink: 0;
+	transition: transform 0.15s ease;
+}
+.globals-card.is-open .globals-chevron {
+	transform: rotate(180deg);
+}
+.globals-card-body {
+	padding: var(--space-16px) var(--space-20px) var(--space-20px);
+}
+.globals-card-body[hidden] {
+	display: none;
+}
+.globals-card-body .pf-loading {
+	color: var(--color-text-muted);
+	font-size: var(--font-size-base);
+	padding: var(--space-8px) 0;
+}
+
+/* Sections stack full width (E23): title + 2-column fields, no nested frames. */
+.globals-section {
+	margin-bottom: var(--space-16px);
+}
+.globals-section + .globals-fields,
+.globals-fields + .globals-section {
+	border-top: 1px solid var(--color-border-subtle);
+	padding-top: var(--space-16px);
+}
+.globals-section-title {
+	margin: 0 0 var(--space-12px);
+	font-family: var(--font-heading);
+	font-size: var(--font-size-lg);
+	font-weight: 500;
+	color: var(--color-text);
+}
+.globals-section-help {
+	margin: 0 0 var(--space-12px);
+	font-size: var(--font-size-base);
+	color: var(--color-text-light);
+}
+/* Two columns, fields fill their cell; one column on small screens. */
+.globals-fields {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: var(--space-16px);
+}
+.globals-fields .form-field {
+	width: 100%;
+	max-width: none;
+}
+
+/* One column on small screens — must come after the base .globals-fields
+   rule (equal specificity, later rule wins). */
+@media (max-width: 768px) {
+	.globals-fields {
+		grid-template-columns: 1fr;
+	}
+}
+
+/* Actions bar: full width under all sections, Save bottom-left (E23). */
+.globals-form-actions {
+	display: flex;
+	align-items: center;
+	gap: var(--space-8px);
+	margin-top: var(--space-16px);
+	padding-top: var(--space-16px);
+	border-top: 1px solid var(--color-border-subtle);
+}
+
+.globals-save-status {
+	font-size: var(--font-size-base);
+}
+.globals-save-status.ok {
+	color: var(--color-success);
+}
+.globals-save-status.err {
+	color: var(--color-danger);
+}
+.globals-save-status.busy {
+	color: var(--color-text-muted);
+}
+
+/* Read-only role: no save button, disabled controls, note explains why. */
+.globals-readonly-note {
+	margin: var(--space-16px) 0 0;
+	padding-top: var(--space-16px);
+	border-top: 1px solid var(--color-border-subtle);
+	font-size: var(--font-size-base);
+	color: var(--color-text-muted);
+}
+
+/* Components overview: its own full-width section under the cards (E23). */
+.globals-components {
+	margin-top: var(--space-32px);
+}
+.globals-components-title {
+	font-family: var(--font-heading);
+	font-size: var(--font-size-heading-s);
+	font-weight: 500;
+	margin: 0 0 var(--space-4px);
+}
+.globals-components-desc {
+	margin: 0 0 var(--space-12px);
+	font-size: var(--font-size-base);
+	color: var(--color-text-muted);
+}
+.components-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: var(--font-size-base);
+	/* E31: at 390 px the table measured 435 px wide (the File column's min-content)
+	   and pushed the whole page sideways by 61 px. A fixed layout keeps the table
+	   at its container and lets the long paths wrap inside the cell. */
+	table-layout: fixed;
+}
+.components-table th,
+.components-table td {
+	text-align: left;
+	padding: var(--space-8px) var(--space-12px);
+	border-bottom: 1px solid var(--color-border-subtle);
+	overflow-wrap: break-word;
+}
+.components-table th {
+	font-size: var(--font-size-xs);
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	color: var(--color-text-muted);
+}
+.components-name {
+	font-weight: 500;
+}
+.components-file {
+	font-family: var(--font-mono);
+	font-size: var(--font-size-sm);
+	color: var(--color-text-muted);
+}
+.components-used {
+	font-family: var(--font-mono);
+	font-size: var(--font-size-sm);
+}
+
+/* ============================================================
+   Select controls — mint surface, dark ink (C1, 2026-10-03)
+   Every form select in the panel shares one surface: the studio mint with
+   dark ink, in both themes. The component rules above keep geometry, border
+   and focus behaviour — only the surface and the ink are re-mapped onto the
+   tokens, in one place instead of per component.
+   .block-inline-lang-select stays transparent (its own class outranks this).
+   ============================================================ */
+select,
+.form-group select,
+.form-field select,
+.editor-field select,
+.config-field select,
+.pf-field select,
+.pb-field-row select,
+.pb-add-row select,
+.sort-select {
+	background-color: var(--color-select-bg);
+	color: var(--color-select-text);
+}
+
+/* ============================================================
+   Select controls — one radius, from the radius vocabulary (E41, 2026-10-06)
+   Measured before: no select carried 10px, and no 10px radius token existed.
+   The panel fed its select radius from the SPACING vocabulary —
+   .form-group / .editor-field / .form-field select = var(--space-8px),
+   .config-field select and .sort-select = var(--space-4px),
+   .pf-field select = var(--radius-md), and .pb-field-row / .pb-add-row select
+   had no radius rule at all (UA default).
+   Now every select shares one radius in one place, the same way C1 maps the
+   surface: same selector list as the block above, so each entry outranks the
+   component rule it re-maps. Inputs and textareas are untouched — the request
+   names the select, and the acceptance forbids unrelated changes.
+   .block-inline-lang-select keeps its own class (borderless, transparent):
+   the bare `select` entry gives it a radius it never shows.
+   ============================================================ */
+select,
+.form-group select,
+.form-field select,
+.editor-field select,
+.config-field select,
+.pf-field select,
+.pb-field-row select,
+.pb-add-row select,
+.sort-select {
+	border-radius: var(--radius-field);
+}
+
+select option {
+	background: var(--color-select-bg);
+	color: var(--color-select-text);
+}
+
+/* ============================================================
+   Block editor fields — inside the entry form the designed
+   inline treatment never applied (measured 2026-11-26).
+   The entry form wraps every field in .form-field, whose
+   generic control rule (specificity 0,1,1: border,
+   var(--color-bg), 12px padding, radius) and the token-level
+   `select, .form-field select …` block outrank the block
+   editor's own classes (0,1,0). Computed result in a news
+   entry: every inline block field rendered as a boxed form
+   input — 1px solid border, white background, 12px padding —
+   and the code language select came out as a full-width
+   #c6ffd5 bar, so the same feature looked like two different
+   editors (the page editor has no .form-field ancestor and
+   showed the intended borderless design).
+   Scoping the editor's own selectors under .block-card lifts
+   them to 0,2,0 so the design applies in both editors.
+   ============================================================ */
+.block-card .block-inline-textarea,
+.block-card .block-inline-code-textarea {
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	width: 100%;
+	font-size: var(--font-size-md);
+	font-family: inherit;
+}
+
+.block-card .block-inline-textarea {
+	padding: 0;
+}
+
+.block-card .block-inline-code-textarea {
+	padding: 0.75rem 1rem;
+	font-family: var(--font-mono, monospace);
+	font-size: var(--font-size-base);
+}
+
+.block-card input.block-inline-heading {
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	padding: 0;
+}
+
+.block-card input.block-inline-cite {
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	padding: 0;
+}
+
+.block-card input.block-inline-caption {
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	padding: 0.25rem 0;
+}
+
+.block-card input.block-inline-url-input {
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	padding: 0;
+}
+
+/* The language picker is a quiet header control, not a form field:
+   `.form-field select` gave it the #c6ffd5 select-surface token and
+   100% width. `.block-inline-lang-select` already declares the
+   transparent treatment — this only lifts it above the token block. */
+.block-card .block-inline-lang-select {
+	width: auto;
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	padding: 0;
+	font-size: var(--font-size-xs);
+	color: var(--color-text-muted);
+	/* The token block styles a select as an uppercase micro-label
+	   (letter-spacing 0.44px, text-transform uppercase). The value here is a
+	   language id the author reads — "php", not a spaced-out "P H P". */
+	letter-spacing: normal;
+	text-transform: none;
+}

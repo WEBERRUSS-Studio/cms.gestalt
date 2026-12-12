@@ -230,7 +230,13 @@ extensions/password/lib/gate.php 948
 # panel-utils.css (289 — the updates page + the utilities tail joined at
 # the 8 459 divider); four internal cuts, anchors verified depth-0; five
 # files + remainder byte-identical to the wave-3-head admin.css.
-panel/css/admin.css 1789
+# 2026-12-12 — GODFILE-19 wave 5 (issue #124): admin.css deleted — the
+# campaign's end state. The locale & translation sections (orig. 8 748–
+# 10 536) moved verbatim to locale.css (350), translation-badges.css
+# (378), translation.css (522) and translation-fields.css (539); four
+# files concatenated byte-identical to the wave-4-head admin.css. The
+# row leaves the list (3 → 2 entries: app.js and gate.php remain);
+# panel/css/ carries twenty-four thematic files, every one ≤600.
 # 2026-12-12 — GODFILE-13: api.js 768 → 368 (issue #99). The 65-member wrapper
 # table left the file by the endpoint families its own section banners
 # declared: 14 slices in panel/js/api/<domain>.js extend ApiClient.prototype
