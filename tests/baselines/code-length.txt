@@ -77,7 +77,10 @@ modules/content/src/entries/entry.php::sanitizeFields 59
 modules/content/src/entries/entry.php::save 96
 modules/content/src/entries/entry.php::toArray 109
 modules/content/src/entries/query-parser.php::parseFilter 56
-modules/content/src/entries/search.php::calculateRelevance 119
+# 2026-12-12: GODFILE-02 — calculateRelevance moved verbatim to
+# search-relevance.php::score (the count is the measured one: 119 before,
+# 119 after; the delegator left in search.php measures 3, inside the limit).
+modules/content/src/entries/search-relevance.php::score 119
 modules/content/src/entries/search.php::results 93
 modules/content/src/entries/trashed-entry.php::getAllTrashed 56
 modules/content/src/entries/trashed-entry.php::pruneExpiredTrash 52
