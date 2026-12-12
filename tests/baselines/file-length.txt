@@ -39,7 +39,17 @@
 # 2026-12-11 +13 lines: v1.3 TASK-13 — the schema gate inside
 # updateSettings(); the validation itself lives in extension-settings-validator.php
 # (101, under the ceiling), this is the wiring at the write point.
-core/extensions/extension-manager.php 990
+# 2026-12-12 — GODFILE-11: extension-manager.php 990 → 554. The QUALITY-08 seam
+# table's remaining named masses left the file (issue #95): the lifecycle
+# transitions (the bootstrap guard, callLifecycleHook, activate/deactivate/
+# uninstall/delete, loadActivated) to extension-lifecycle.php (405), the
+# registry bookkeeping (getAll/get/getActivated/getInactive/getUnverified/
+# hasUnverifiedExtensions) to extension-registry.php (88) — both as
+# zero-substitution traits. The event wiring (seam c) had already landed as
+# QUALITY-08 split 5 (ExtensionHookWiring) — the re-measurement against the
+# current file said so, per the row's QUALITY-08 lesson. What stays is seam
+# (d)'s list: discovery, verification/drift, the settings API. The row leaves
+# the list.
 # 2026-12-11 +10 lines: v1.3 TASK-05 — Extension::fieldGroups(), the
 # manifest-side accessor for the new `field_groups` key.
 # 2026-12-11 +10 lines: v1.3 TASK-13 — Extension::settings(), the manifest
