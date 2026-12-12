@@ -90,10 +90,16 @@ describe("QUALITY-18 slice 2 — bulk selection state lives in the store", () =>
 	});
 
 	test("the selection is read from the store where it decides something", () => {
-		const app = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8");
+		// GODFILE-22 stage 3 (issue #164): the bulk regions moved to
+		// components/bulkOperations.js — the reads that decide the bar and
+		// the actions live there now; the pins follow the code.
+		const bulk = fs.readFileSync(
+			path.join(PANEL_JS, "components", "bulkOperations.js"),
+			"utf8",
+		);
 		// The bulk bar renders the counts and the bulk actions act on both.
-		expect(app).toContain('store.get("selectedFiles")');
-		expect(app).toContain('store.get("selectedEntries")');
+		expect(bulk).toContain('store.get("selectedFiles")');
+		expect(bulk).toContain('store.get("selectedEntries")');
 
 		const files = fs.readFileSync(path.join(PANEL_JS, "routes", "files.js"), "utf8");
 		expect(files).toContain('store.set("selectedFiles", [], { silent: true })');
