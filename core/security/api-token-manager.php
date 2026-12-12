@@ -32,6 +32,21 @@ class ApiTokenManager
     private const PERMISSION_PATTERN = '/^[a-z0-9._*]+$/';
 
     /**
+     * Permission-name prefixes whose tokens must carry a finite expiry.
+     *
+     * MCP-02 (Decision 0056): an MCP token is a machine-held credential —
+     * none lives forever. Enforced where the credential is born (create())
+     * and renewed (rotate()); the MCP endpoint re-checks at request time
+     * for tokens the store already holds. The names sit here because the
+     * token layer owns the permission universe (the role map is the same
+     * shape) and no declaration mechanism reaches create() on the API path.
+     * A namespace joins this list through a decision that norms it —
+     * the MCP names: Decision 0056 + docs/mcp-tool-catalog.md — never by
+     * drift.
+     */
+    private const EXPIRY_REQUIRED_PREFIXES = ['mcp.'];
+
+    /**
      * Explicit storage path override (null = default resolution).
      * Public so tests can point the manager at a temp file.
      */
@@ -90,8 +105,11 @@ class ApiTokenManager
             );
         }
 
-        $plaintext = bin2hex(random_bytes(32));
         $now = time();
+        $expiresAt = ($expiresInDays ?? 0) > 0 ? $now + ($expiresInDays * 86400) : 0;
+        self::assertExpiryForRequiredNamespace($permissions, $expiresAt);
+
+        $plaintext = bin2hex(random_bytes(32));
 
         $data = [
             'id' => uniqid('tok_', true),
@@ -100,7 +118,7 @@ class ApiTokenManager
             'lookup' => self::lookupIndex($plaintext),
             'user_id' => $userId,
             'permissions' => $permissions,
-            'expires_at' => ($expiresInDays ?? 0) > 0 ? $now + ($expiresInDays * 86400) : 0,
+            'expires_at' => $expiresAt,
             'last_used_at' => 0,
             'created_at' => $now,
             'updated_at' => $now,
@@ -114,6 +132,28 @@ class ApiTokenManager
         Events::dispatch(HookNames::API_TOKEN_CREATED, $apiToken);
 
         return ['token' => $apiToken, 'plaintext' => $plaintext];
+    }
+
+    /** The record a rotation writes: the new credential over the kept fields. */
+    private static function rotatedRecord(
+        array $old,
+        string $tokenId,
+        array $newPermissions,
+        int $newExpiresAt,
+        string $plaintext,
+        int $now
+    ): array {
+        return [
+            'name' => $old['name'],
+            'token' => Auth::hash($plaintext),
+            'lookup' => self::lookupIndex($plaintext),
+            'user_id' => $old['user_id'],
+            'permissions' => $newPermissions,
+            'expires_at' => $newExpiresAt,
+            'last_used_at' => 0,
+            'created_at' => $old['created_at'] ?? $now,
+            'updated_at' => $now,
+        ] + ['id' => $tokenId];
     }
 
     /**
@@ -294,21 +334,20 @@ class ApiTokenManager
             );
         }
 
-        $plaintext = bin2hex(random_bytes(32));
         $now = time();
         $newPermissions = $permissions === [] ? $old['permissions'] : self::normalizePermissions($permissions);
+        $newExpiresAt = ($expiresInDays ?? 0) > 0
+            ? $now + ($expiresInDays * 86400)
+            : (int) ($old['expires_at'] ?? 0);
+        // The rotation rule closes the create rule's complement: the RESULTING
+        // state decides. Rotating an indefinite token INTO the namespace is
+        // refused; rotating one INTO compliance (a finite expiry) is the
+        // repair path for a token the store already holds.
+        self::assertExpiryForRequiredNamespace($newPermissions, $newExpiresAt);
 
-        $tokens[$tokenId] = [
-            'name' => $old['name'],
-            'token' => Auth::hash($plaintext),
-            'lookup' => self::lookupIndex($plaintext),
-            'user_id' => $old['user_id'],
-            'permissions' => $newPermissions,
-            'expires_at' => ($expiresInDays ?? 0) > 0 ? $now + ($expiresInDays * 86400) : ($old['expires_at'] ?? 0),
-            'last_used_at' => 0,
-            'created_at' => $old['created_at'] ?? $now,
-            'updated_at' => $now,
-        ] + ['id' => $tokenId];
+        $plaintext = bin2hex(random_bytes(32));
+
+        $tokens[$tokenId] = self::rotatedRecord($old, $tokenId, $newPermissions, $newExpiresAt, $plaintext, $now);
 
         self::save($tokens);
 
@@ -435,6 +474,48 @@ class ApiTokenManager
         }
 
         return $clean;
+    }
+
+    /**
+     * The first permission that belongs to an expiry-required namespace.
+     *
+     * @param mixed $permissions any shape the store may hold (a hand-edit
+     *                           is not refused here — QUALITY-35's stance)
+     */
+    private static function firstExpiryRequiredPermission(mixed $permissions): ?string
+    {
+        foreach ((array) $permissions as $permission) {
+            if (!is_string($permission)) {
+                continue;
+            }
+            foreach (self::EXPIRY_REQUIRED_PREFIXES as $prefix) {
+                if (str_starts_with($permission, $prefix)) {
+                    return $permission;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Refuse a credential this policy cannot allow: a token carrying a
+     * permission from an expiry-required namespace must have a finite expiry
+     * (EXPIRY_REQUIRED_PREFIXES). The refusal names the offending permission
+     * and the rule — the endpoints answer it with 400 and this message.
+     *
+     * @param mixed $permissions the resulting permission list
+     * @param int   $expiresAt   the resulting expiry timestamp (0 = never)
+     */
+    private static function assertExpiryForRequiredNamespace(mixed $permissions, int $expiresAt): void
+    {
+        $offender = self::firstExpiryRequiredPermission($permissions);
+        if ($offender !== null && $expiresAt <= 0) {
+            throw new \InvalidArgumentException(
+                'Token permission "' . $offender . '" belongs to a namespace that '
+                . 'requires a finite expiry — set an expiry of at least one day.'
+            );
+        }
     }
 
     // ── Storage ───────────────────────────────────────────

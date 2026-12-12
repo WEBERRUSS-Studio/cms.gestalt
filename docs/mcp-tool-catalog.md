@@ -132,6 +132,7 @@ draft, or the call is refused on a published target by name.*
 | --- | --- | --- |
 | Invalid / expired / revoked token | HTTP | `401` JSON error — **before any tool runs** |
 | Valid token, missing permission | HTTP | `403` JSON error — before any tool runs |
+| MCP token without finite expiry | HTTP | `403` JSON error — the token carries an `mcp.*` scope but no finite expiry; create/rotate refuse this at the source, the endpoint refuses tokens the store already holds (Decision 0056) |
 | Unsupported protocol version | HTTP `400` | JSON-RPC `UnsupportedProtocolVersionError`, `supported: ["2026-07-28"]` |
 | Missing/mismatched required header | HTTP `400` | JSON-RPC `-32020` `HeaderMismatch` |
 | Invalid `Origin` | HTTP `403` | JSON-RPC error without `id` |
