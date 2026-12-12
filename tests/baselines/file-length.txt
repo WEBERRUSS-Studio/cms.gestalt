@@ -426,7 +426,12 @@
 # click delegation, the form-event delegation, the Ctrl+K keyboard delegation).
 # The registry + registerAction stay (the load-time seam). Unlisted. The row
 # tracks the measurement.
-panel/js/app.js 1046
+# 2026-12-12 -64 lines: GODFILE-22 stage 4 (issue #189) — the Auth Screens +
+# Navigation sections moved to components/authScreens.js (104: the Login
+# wiring, the Logout button, the Navigation active-state toggle, showApp +
+# showLogin; the six DOM references resolve there against the same static DOM
+# — the utilities.js precedent). Unlisted. The row tracks the measurement.
+panel/js/app.js 982
 # 2026-12-12 — GODFILE-15: blockEditor.js 1 030 → 523 (issue #103). The row's
 # named follow-up landed: the block model moved to blockModel.js (265 — the
 # pure model + serialization), the edit form to blockEditForm.js (214 —

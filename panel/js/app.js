@@ -4,14 +4,12 @@
 
 (() => {
 	// DOM references
-	const loginScreen = document.getElementById("login-screen");
-	const appEl = document.getElementById("app");
-	const loginForm = document.getElementById("login-form");
-	const loginError = document.getElementById("login-error");
-	const logoutBtn = document.getElementById("logout-btn");
+	// GODFILE-22 stage 4 (issue #189): the six auth/nav references moved to
+	// components/authScreens.js — they resolved there against the same static
+	// DOM query (the utilities.js precedent). contentArea + pageTitle stay:
+	// the routes and the rest of app.js read them.
 	const contentArea = document.getElementById("content-area");
 	const pageTitle = document.getElementById("page-title");
-	const navLinks = document.querySelectorAll(".nav-link");
 
 	// ── Safe HTML Injection ────────────────────────────────────
 
@@ -101,73 +99,11 @@
 	// change wiring. Zero ctx deps; the three surfaces (captureFormSnapshot,
 	// markClean, setSaveInProgress) publish, read bare at call / init time.
 
-	// ── Login ────────────────────────────────────────────────
-
-	if (loginForm) {
-		loginForm.addEventListener("submit", async (e) => {
-			e.preventDefault();
-
-			const btn = loginForm.querySelector('button[type="submit"]');
-			if (btn) {
-				btn.disabled = true;
-				btn.textContent = i18n.t("login.signing_in");
-			}
-
-			const username = document.getElementById("username").value;
-			const password = document.getElementById("password").value;
-			const success = await store.login(username, password);
-
-			if (success) {
-				// Reload so panel/index.php creates a fresh CSRF token in the new
-				// session (session_regenerate_id on login invalidates the old token).
-				window.location.reload();
-			} else {
-				if (btn) {
-					btn.disabled = false;
-					btn.textContent = i18n.t("sign-in");
-				}
-				loginError.textContent = store.get("error") || i18n.t("error.login_failed");
-				loginError.classList.remove("is-hidden");
-			}
-		});
-	}
-
-	// ── Logout ───────────────────────────────────────────────
-
-	if (logoutBtn) {
-		logoutBtn.addEventListener("click", () => store.logout());
-	}
-
-	// ── Navigation ───────────────────────────────────────────
-
-	navLinks.forEach((link) => {
-		link.addEventListener("click", () => {
-			navLinks.forEach((l) => l.classList.remove("active"));
-			link.classList.add("active");
-		});
-	});
-
-	// ── Show / hide screens ──────────────────────────────────
-
-	function showApp(username) {
-		loginScreen.classList.remove("active");
-		loginScreen.classList.add("is-hidden");
-		appEl.classList.add("active");
-		appEl.classList.remove("is-hidden");
-
-		const usernameEl = appEl.querySelector(".username");
-		if (usernameEl && username) {
-			usernameEl.textContent = username;
-		}
-	}
-
-	function showLogin() {
-		appEl.classList.remove("active");
-		appEl.classList.add("is-hidden");
-		loginScreen.classList.add("active");
-		loginScreen.classList.remove("is-hidden");
-		if (loginError) loginError.classList.add("is-hidden");
-	}
+	// GODFILE-22 stage 4 (issue #189): the four adjacent sections moved to
+	// components/authScreens.js — the Login wiring (submit handler), the Logout
+	// button, the Navigation active-state toggle, showApp + showLogin (the two
+	// publications init() reads bare at call time). The six DOM references the
+	// region read moved with it (the utilities.js precedent).
 
 	// GODFILE-22 stage 1 (issue #130): Dashboard + Collection Card Helper live
 	// in components/dashboardViews.js — the regions moved verbatim; the

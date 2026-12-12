@@ -323,3 +323,9 @@ closeModal 1 cross-file
 # dispatch time (the blueprintState precedent). The registerAction row is
 # name-keyed and survives (the assignment moved with the seam, one site).
 actionRegistry 1 cross-file
+# 2026-12-12 — GODFILE-22 stage 4 (issue #189): the Auth Screens + Navigation
+# sections moved to components/authScreens.js. Two new ones, pre-declared here
+# (108 -> 110): showApp, showLogin — init() reads them bare at call time (the
+# fileArea.js precedent).
+showApp 1 cross-file
+showLogin 1 cross-file
