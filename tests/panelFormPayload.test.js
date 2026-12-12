@@ -24,6 +24,19 @@ const path = require("path");
 
 const APP_JS = path.join(__dirname, "..", "panel", "js", "app.js");
 const source = fs.readFileSync(APP_JS, "utf8");
+// GODFILE-22 stage 3 (issue #177): updateField moved with the Blueprint
+// Editor Functions region to components/blueprintFieldCrud.js — the
+// extraction source follows the code (the body is byte-identical; only the
+// file changed).
+const CRUD_JS = path.join(
+	__dirname,
+	"..",
+	"panel",
+	"js",
+	"components",
+	"blueprintFieldCrud.js",
+);
+const crudSource = fs.readFileSync(CRUD_JS, "utf8");
 
 /** Brace-match from the first `{` at/after `at`, slice from `sliceFrom`. */
 function braceMatch(src, at, sliceFrom) {
@@ -46,11 +59,11 @@ function extractFn(name) {
 	return braceMatch(source, at, at);
 }
 
-function extractConst(name) {
+function extractConst(name, src = source, label = "app.js") {
 	const needle = `const ${name} = `;
-	const at = source.indexOf(needle);
-	if (at === -1) throw new Error(`${name} not found in app.js`);
-	return braceMatch(source, at, at + needle.length);
+	const at = src.indexOf(needle);
+	if (at === -1) throw new Error(`${name} not found in ${label}`);
+	return braceMatch(src, at, at + needle.length);
 }
 
 /** A FormData lookalike: the helper only ever calls .entries(). */
@@ -136,7 +149,7 @@ describe("updateField (wave A finding: the delegated index is a string)", () => 
 			"renderFieldConfigPanel",
 			"initDragAndDrop",
 			"i18n",
-			"return " + extractConst("updateField"),
+			"return " + extractConst("updateField", crudSource, "blueprintFieldCrud.js"),
 		)(
 			state,
 			document,

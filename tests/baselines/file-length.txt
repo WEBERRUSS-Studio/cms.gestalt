@@ -394,7 +394,14 @@
 # Presets region (243 lines: the preset catalogue, the picker modal with its
 # focus trap, the field-merge loader) out to components/blueprintPresets.js
 # (302, unlisted). The row tracks the measurement.
-panel/js/app.js 3016
+# 2026-12-12 -993 lines: GODFILE-22 stage 3 (issue #177) — the Blueprint
+# Editor Functions region (1 097 lines) out to three modules:
+# components/blueprintFieldRendering.js (413: catalogue, list, config panel,
+# empty state, Esc wiring), components/blueprintFieldCrud.js (510: select,
+# type selector, CRUD, drag and drop), components/blueprintSavePreview.js
+# (213: option rows, save, preview) — all unlisted. The state object and
+# renderBlueprintEditor stay. The row tracks the measurement.
+panel/js/app.js 2023
 # 2026-12-12 — GODFILE-15: blockEditor.js 1 030 → 523 (issue #103). The row's
 # named follow-up landed: the block model moved to blockModel.js (265 — the
 # pure model + serialization), the edit form to blockEditForm.js (214 —

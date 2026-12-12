@@ -263,3 +263,23 @@ clearAllFieldErrors 1 cross-file
 initBlueprintPresets 1 cross-file
 syncBlueprintState 1 cross-file
 openPresetModal 1 cross-file
+# 2026-12-12 — GODFILE-22 stage 3 (issue #177): the Blueprint Editor
+# Functions region moved to three modules. Twelve new ones, pre-declared
+# here (89 -> 101): blueprintState (the state object stays in app.js —
+# published initially and at the reassignment site, hence 2 sites), the
+# rendering module's four surface publications + its init, the CRUD
+# module's two publications + its init, the save/preview module's three
+# publications. The wireEscClose row above survives — the region's own
+# publication moves with the region; its count is unchanged.
+blueprintState 2 cross-file
+BLUEPRINT_FIELD_TYPES 1 cross-file
+renderFieldList 1 cross-file
+renderFieldConfigPanel 1 cross-file
+renderBlueprintEmptyState 1 cross-file
+initBlueprintFieldRendering 1 cross-file
+showFieldTypeSelector 1 cross-file
+initDragAndDrop 1 cross-file
+initBlueprintFieldCrud 1 cross-file
+fieldOptionRows 1 cross-file
+saveBlueprint 1 cross-file
+previewBlueprintForm 1 cross-file

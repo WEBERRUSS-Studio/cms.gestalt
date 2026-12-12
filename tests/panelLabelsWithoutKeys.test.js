@@ -136,6 +136,10 @@ describe("E40: the literals that had no key are gone from the markup", () => {
 		// the scan follows the code (the count keeps its meaning).
 		// GODFILE-22 stage 3 (issue #175): the presets loader moved to
 		// components/blueprintPresets.js with the fifth site.
+		// GODFILE-22 stage 3 (issue #177): two of the sidebar-heading sites
+		// moved with the field-operations region to
+		// components/blueprintFieldCrud.js — the scan follows the code (the
+		// count keeps its meaning).
 		const collectionWizard = fs.readFileSync(
 			path.join(PANEL, "js", "components", "collectionWizard.js"),
 			"utf8",
@@ -144,7 +148,18 @@ describe("E40: the literals that had no key are gone from the markup", () => {
 			path.join(PANEL, "js", "components", "blueprintPresets.js"),
 			"utf8",
 		);
-		const combined = app + "\n" + collectionWizard + "\n" + blueprintPresets;
+		const blueprintFieldCrud = fs.readFileSync(
+			path.join(PANEL, "js", "components", "blueprintFieldCrud.js"),
+			"utf8",
+		);
+		const combined =
+			app +
+			"\n" +
+			collectionWizard +
+			"\n" +
+			blueprintPresets +
+			"\n" +
+			blueprintFieldCrud;
 		expect(combined).not.toContain("`Fields (${");
 		expect(combined).not.toContain("<h4>Fields (");
 		expect(combined).not.toContain("<strong>Fields (");
