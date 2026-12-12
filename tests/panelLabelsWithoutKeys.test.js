@@ -55,6 +55,13 @@ const collectionActionsModule = fs.readFileSync(
 	path.join(PANEL, "js", "components", "collectionActions.js"),
 	"utf8",
 );
+// GODFILE-22 stage 1 (issue #130) moved the collection/blueprint card to
+// components/dashboardViews.js; the card needles below follow the code —
+// the same widening mechanism.
+const dashboardViewsModule = fs.readFileSync(
+	path.join(PANEL, "js", "components", "dashboardViews.js"),
+	"utf8",
+);
 const indexPhp = fs.readFileSync(path.join(PANEL, "index.php"), "utf8");
 const en = JSON.parse(fs.readFileSync(path.join(PANEL, "translations", "en.json"), "utf8"));
 const de = JSON.parse(fs.readFileSync(path.join(PANEL, "translations", "de.json"), "utf8"));
@@ -67,8 +74,13 @@ describe("E40: the literals that had no key are gone from the markup", () => {
 	test("the blueprint card buttons are built from the catalog", () => {
 		expect(app).not.toContain('class="btn btn-sm btn-primary">Edit Blueprint</a>');
 		expect(app).not.toContain('class="btn btn-sm btn-outline">View Entries</a>');
-		expect(app).toContain('i18n.t("blueprint.edit")');
-		expect(app).toContain('i18n.t("collection.view_entries")');
+		// the card markup lives in components/dashboardViews.js since
+		// GODFILE-22 stage 1 (issue #130) — the literals stay gone from both
+		// sources, the translated needles are read where the code is.
+		expect(dashboardViewsModule).not.toContain('class="btn btn-sm btn-primary">Edit Blueprint</a>');
+		expect(dashboardViewsModule).not.toContain('class="btn btn-sm btn-outline">View Entries</a>');
+		expect(dashboardViewsModule).toContain('i18n.t("blueprint.edit")');
+		expect(dashboardViewsModule).toContain('i18n.t("collection.view_entries")');
 	});
 
 	test("the settings cards, labels and save buttons are built from the catalog", () => {
@@ -103,10 +115,12 @@ describe("E40: the literals that had no key are gone from the markup", () => {
 		expect(app).not.toContain('field${fieldCount === 1 ? "" : "s"}');
 		// PANELUI-02b: both card variants share one meta site, so the key is
 		// selected once per card and the count span carries data-i18n, which is
-		// what makes a locale switch re-label it without a re-render.
-		expect(app).toContain('fieldCount === 1 ? "field.count_one" : "field.count_many"');
-		expect(app).toContain('i18n.t(fieldCountKey, { count: fieldCount })');
-		expect(app).toContain('data-i18n="${fieldCountKey}" data-i18n-params');
+		// what makes a locale switch re-label it without a re-render. The card
+		// lives in components/dashboardViews.js since GODFILE-22 stage 1
+		// (issue #130) — the needles are read where the code is.
+		expect(dashboardViewsModule).toContain('fieldCount === 1 ? "field.count_one" : "field.count_many"');
+		expect(dashboardViewsModule).toContain('i18n.t(fieldCountKey, { count: fieldCount })');
+		expect(dashboardViewsModule).toContain('data-i18n="${fieldCountKey}" data-i18n-params');
 	});
 
 	test("the blueprint sidebar heading is a key at all five sites", () => {

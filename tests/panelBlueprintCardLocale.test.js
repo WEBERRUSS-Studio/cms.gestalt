@@ -34,6 +34,14 @@ const adminRoute = fs.readFileSync(
   path.join(PANEL_DIR, 'js', 'routes', 'admin.js'),
   'utf8',
 );
+// GODFILE-22 stage 1 (issue #130) moved the collection/blueprint card to
+// components/dashboardViews.js; the card-label scans below follow the code —
+// the same widening mechanism as the route reads.
+const dashboardViews = fs.readFileSync(
+  path.join(PANEL_DIR, 'js', 'components', 'dashboardViews.js'),
+  'utf8',
+);
+const cardScan = app + '\n' + dashboardViews;
 const { readPanelCss } = require('./panelCssSupport');
 const css = readPanelCss();
 const en = JSON.parse(fs.readFileSync(path.join(PANEL_DIR, 'translations', 'en.json'), 'utf8'));
@@ -144,22 +152,22 @@ describe('PANELUI-02b: card labels carry data-i18n and flip with the panel local
   });
 
   test('the action labels carry data-i18n in both card variants', () => {
-    expect(app).toContain('class="btn btn-sm btn-primary" data-i18n="blueprint.edit"');
-    expect(app).toContain('class="btn btn-sm btn-outline" data-i18n="collection.view_entries"');
-    expect(app).toContain('class="btn btn-sm btn-outline" data-i18n="collection.entries_link"');
-    expect(app).toContain('class="btn btn-sm btn-primary" data-i18n="collection.new_entry"');
+    expect(cardScan).toContain('class="btn btn-sm btn-primary" data-i18n="blueprint.edit"');
+    expect(cardScan).toContain('class="btn btn-sm btn-outline" data-i18n="collection.view_entries"');
+    expect(cardScan).toContain('class="btn btn-sm btn-outline" data-i18n="collection.entries_link"');
+    expect(cardScan).toContain('class="btn btn-sm btn-primary" data-i18n="collection.new_entry"');
   });
 
   test('the icon button titles carry data-i18n-attr', () => {
-    expect(app).toContain('data-i18n-attr="title:action.delete"');
-    expect(app).toContain('data-i18n-attr="title:action.duplicate"');
-    expect(app).toContain('data-i18n-attr="title:panel.settings"');
+    expect(cardScan).toContain('data-i18n-attr="title:action.delete"');
+    expect(cardScan).toContain('data-i18n-attr="title:action.duplicate"');
+    expect(cardScan).toContain('data-i18n-attr="title:panel.settings"');
   });
 
   test('the param-driven labels carry data-i18n-params (counts, coverage)', () => {
-    expect(app).toContain('data-i18n="${fieldCountKey}" data-i18n-params');
-    expect(app).toContain('data-i18n="${entryCount === 1 ? "collection.entry_singular" : "collection.entry_plural"}"');
-    expect(app).toContain('data-i18n="translation.percent_translated" data-i18n-params');
+    expect(cardScan).toContain('data-i18n="${fieldCountKey}" data-i18n-params');
+    expect(cardScan).toContain('data-i18n="${entryCount === 1 ? "collection.entry_singular" : "collection.entry_plural"}"');
+    expect(cardScan).toContain('data-i18n="translation.percent_translated" data-i18n-params');
   });
 
   test('applyDataI18n re-applies both data-i18n text and data-i18n-attr titles', () => {

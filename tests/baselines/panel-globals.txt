@@ -130,3 +130,15 @@ PanelChrome 1 seam
 # the GODFILE-14/PR-B/C shape). The action needs no row: registerAction is the
 # registry.
 CollectionDuplication 1 seam
+# 2026-12-12 — GODFILE-22 stage 1 (issue #130): the Dashboard region moved
+# to components/dashboardViews.js. Its renderDashboard calls app.js's
+# safeRender — the one sanitizer, published as the host seam so the bare
+# name inside the component resolves to it at call time (53 → 54,
+# pre-declared in the cut's issue — the late-binding idiom).
+safeRender 1 seam
+# 2026-12-12 — GODFILE-22 stage 1 (issue #130): the ctx factories
+# (collections/admin/dashboard routes) read the moved renderers and the
+# activity limit through one seam object, the GODFILE-14/PR-B shape
+# (54 → 55, pre-declared in the cut's issue). The action needs no row:
+# registerAction is the registry.
+DashboardViews 1 seam
