@@ -51,6 +51,14 @@ cli/commands/make-collection-command.php path-accessor 1
 extensions/mcp/tools.php path-accessor 2
 
 # --- Inside the store's home: the file implementation itself ---
+# MEDIA-07 (protected-media door): the domain's bulk reference rewriter
+# resolves CONTENT_DIR once — Entry/Page construct from absolute paths —
+# and reads a collection's directory for the entry save path (directoryFor
+# carries the module-collections fallback, so ->directory() is the honest
+# accessor). Both are the module serving the tool, not a tool reaching
+# paths; the exception carries its reason per the header (Decision 0055 §3).
+modules/content/src/content/content-reference-rewriter.php content-const 1
+modules/content/src/content/content-reference-rewriter.php path-accessor 1
 # Activity feed: five tree walks (revisions, trash, pages, collections, trash again).
 modules/content/src/content/activity-feed.php content-const 6
 modules/content/src/content/activity-feed.php scandir 11

@@ -75,6 +75,20 @@ settings gate (`updateConfig()`) that validates types and ranges.
   gate: the gate answers through its own public API; no gate logic is copied
   and no stamp re-implemented. Without the gate loaded there is no covered
   session — session mode denies, fail closed.
+- `ScopeTool::protect(scope, dryRun, hits, rewriter, uploadsRoot?)` /
+  `ScopeTool::unprotect(...)` — the tool the CLI doors assemble (same
+  signature, direction flipped inside): move + rewrite + register + postcheck,
+  one report shape, failures named with reasons. `hits`/`rewriter` are the
+  reference-rewrite seam (callables; the transport wires
+  `gestalt\ContentReferenceRewriter`).
+- `ScopeTool::validateScope(scope)` → `null | refusal` — the grammar gate:
+  plain subdirectory names pass, `protected` and its children, the empty
+  string and any traversal are refused.
+- `ScopeMover::move(from, to)` — the hash-verified move with item-level
+  containment and husk pruning (the tool's phase 1 engine).
+- `ScopeMover::postcheck(scope, protectedRoot, movedFiles, authMode)` — the
+  in-process post-condition: every moved file refused by the endpoint's door
+  without a signature.
 
 ## Hooks used
 
@@ -170,7 +184,56 @@ layer). **nginx ignores `.htaccess`** — there the shipped core config
 
 ## CLI
 
-None yet — the protect/unprotect tooling (MEDIA-07) owns the CLI surface.
+The protect/unprotect tooling (MEDIA-07) ships as two doors on `cli/gestalt`:
+
+```
+php cli/gestalt media:protect   --scope=<dir> [--dry-run]
+php cli/gestalt media:unprotect --scope=<dir> [--dry-run]
+```
+
+The scope is a plain directory name under `uploads/` (e.g. `gallery`);
+`protected` itself, anything under `protected/` and any traversal are
+refused before the first write. `--dry-run` reports what would happen —
+files, referencing documents, new paths, the registration act — and writes
+nothing. One real run does five things, in order:
+
+1. **Move** — every file between `uploads/<scope>/` and
+   `uploads/protected/<scope>/`, hash-verified before/after, item-level
+   containment: a file that cannot move is named with its reason and the
+   rest continue. A target that exists with **different** content is a
+   collision — refused by name, never overwritten. Move failures stop the
+   run **before** references move (a reference to a file that never landed
+   would be broken): fix the named failure and re-run — the run converges,
+   a second protect of an in-place scope reports `already protected`.
+2. **Rewrite references** — `/uploads/<scope>/` becomes
+   `/uploads/protected/<scope>/` (and back on unprotect) in every content
+   document, through the shipped save paths (`Entry::save()` /
+   `Page::save()`) — never hand-written files. Every rewrite carries a
+   revision, and the pre-write snapshot **is** the undo history. Documents
+   whose values do not change are not saved (no empty-revision churn); the
+   reference shape carries the trailing slash, so a near-prefix scope
+   (`gallery2` next to `gallery`) is never touched. Legacy
+   `content/pages/*.md` documents have no save path: they are reported by
+   name, never silently rewritten or silently skipped.
+3. **Register** — the scope joins (or leaves) `protected_dirs` in the
+   runtime config, so the render rewrite signs its references. The merge
+   order is defaults → file config → runtime config → site config; if a
+   site config (`extensions.protected-media.protected_dirs`) shadows the
+   write, the report says so and names the operator act.
+4. **Postcheck** (protect only) — every moved file is refused by the
+   endpoint without a signature (403, in-process). The static deny of
+   `uploads/protected/` is the shipped server configs' half (MEDIA-02);
+   the live probe is the bypass battery's (MEDIA-08).
+5. **Report** — the lines name what moved, what rewrote, the revision
+   fact, the registration fact and the storage-deny boundary; failures
+   exit 1 carrying the reason (the `content:migrate` door pattern).
+
+The tool lives in this extension: the doors refuse cleanly, naming the
+install, when it is missing. The reference rewrite is a **seam** (Decision
+0031 § 2): the extension declares the contract (`hits`/`rewriter`
+callables), the transport wires the domain implementation
+(`gestalt\ContentReferenceRewriter` — the domain owns the save paths), so
+the extension never reaches a module's classes.
 
 ## Known limits
 

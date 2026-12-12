@@ -13,6 +13,8 @@ use gestalt\CLI\ImportCommand;
 use gestalt\CLI\MakeCollectionCommand;
 use gestalt\CLI\MakeEntryCommand;
 use gestalt\CLI\MakeExtensionCommand;
+use gestalt\CLI\MediaProtectCommand;
+use gestalt\CLI\MediaUnprotectCommand;
 use gestalt\CLI\RestoreCommand;
 
 /**
@@ -79,6 +81,8 @@ require_once __DIR__ . '/commands/import-command.php';
 require_once __DIR__ . '/commands/make-collection-command.php';
 require_once __DIR__ . '/commands/make-entry-command.php';
 require_once __DIR__ . '/commands/make-extension-command.php';
+require_once __DIR__ . '/commands/media-protect-command.php';
+require_once __DIR__ . '/commands/media-unprotect-command.php';
 require_once __DIR__ . '/commands/backup-command.php';
 require_once __DIR__ . '/commands/restore-command.php';
 
@@ -92,6 +96,8 @@ $commands->register(new ImportCommand());
 $commands->register(new MakeCollectionCommand());
 $commands->register(new MakeEntryCommand());
 $commands->register(new MakeExtensionCommand());
+$commands->register(new MediaProtectCommand());
+$commands->register(new MediaUnprotectCommand());
 $commands->register(new BackupCommand());
 $commands->register(new RestoreCommand());
 

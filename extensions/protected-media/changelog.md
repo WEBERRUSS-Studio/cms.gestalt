@@ -4,6 +4,54 @@ All notable changes to this extension are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and the
 version follows [SemVer](https://semver.org/).
 
+## [0.4.0] - 2026-12-12
+
+### Added
+
+- The protect/unprotect tooling (MEDIA-07): `cli/gestalt media:protect` /
+  `media:unprotect` (`--scope=<dir> [--dry-run]`) — the operator door that
+  makes a scope protected (or releases it again). One real run moves the
+  files (hash-verified before/after, item-level containment, collisions
+  refused by name and never overwritten, failures stopping the run before
+  references move, the re-run converging), rewrites every content reference
+  through the shipped save paths (`Entry::save()` / `Page::save()` — every
+  rewrite carries a revision; the pre-write snapshot is the undo history;
+  unchanged documents are not saved, no empty-revision churn), registers the
+  scope in `protected_dirs` (a site config that shadows the write is named in
+  the report), and postchecks: every moved file is refused by the endpoint
+  without a signature, in-process. Unprotect is the same tool backwards and
+  says in plain words that the scope is publicly served again.
+- The tool library (`lib/scope-tool.php`, `lib/scope-move.php`): `ScopeTool`
+  (validate/move/rewrite/register/postcheck orchestration, one report shape),
+  `ScopeMover` (the hash-verified move with husk pruning + the in-process
+  postcheck). The reference rewrite is a **seam** (Decision 0031 § 2): the
+  extension declares the `hits`/`rewriter` contract, the transport wires
+  `gestalt\ContentReferenceRewriter` — the content domain owns the save paths,
+  the extension never reaches a module's classes (`CoreBoundaryTest` proved
+  the first placement wrong, the gate did its job).
+- The rewriter's reference shape carries the trailing slash: a near-prefix
+  scope (`gallery2` next to `gallery`) is never touched. Legacy
+  `content/pages/*.md` documents have no save path — reported by name, never
+  silently rewritten or silently skipped.
+- 17 tests (12 library + 5 command doors): dry-run writes nothing; real run
+  moves + rewrites frontmatter and Markdown references; revisions are the
+  undo history; second run is a no-op with zero revision churn; unprotect
+  round-trips; a planted moving-failure is reported by name and the rest
+  completes; the direction flip, the collision guard, husk pruning, failure
+  containment, the save-path bypass, registration, the postcheck, the scope
+  gate, dry-run and the needle boundary are mutation-proven (12/12 caught).
+
+### Notes
+
+- The MEDIA-06 note assigned "the panel's protected-file workflow" to this
+  row; the row's acceptance criteria carry no panel surface, and MEDIA-08
+  carries the panel settings card (protected dirs + audience links). The
+  record is reconciled here so no sentence dangles: the panel workflow is
+  MEDIA-08's ship, and the thumbnail-endpoint widening MEDIA-06 named as
+  "its own row" is named in the row's PR for the operator to open or fold.
+- The rollback story, as the spec's own wording defines it: revisions are the
+  undo history (stated in every report), and unprotect is the inverse act.
+
 ## [0.3.1] - 2026-12-12
 
 ### Added
