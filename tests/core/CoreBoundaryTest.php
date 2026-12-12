@@ -147,6 +147,10 @@ final class CoreBoundaryTest extends TestCase
             'removedBy' => 'MCP follow-up row: module-side MCP read surface',
             'why' => 'MCP-03: the read tools ride the content module services; the provider contract is the router/renderer shape and deliberately thin (its docblock refuses widening for non-Core consumers)',
         ],
+        'extensions/mcp/tools.php (mcp) -> gestalt\Entry (content)' => [
+            'removedBy' => 'MCP follow-up row: module-side MCP read surface',
+            'why' => 'MCP-04: the mtime helper is typed over the module Entry (same follow-up as the MCP-03 entries — one removing task carries all five)',
+        ],
     ];
 
     /** `Events::` methods whose first argument is an event/hook name. */

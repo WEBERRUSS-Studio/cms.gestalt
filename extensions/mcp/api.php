@@ -44,6 +44,7 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/api/bootstrap.php';
 require_once __DIR__ . '/tools.php';
+require_once __DIR__ . '/analysis.php';
 
 use gestalt\Auth;
 use gestalt\ExtensionManager;
@@ -241,7 +242,7 @@ if ($mcpMethod === 'tools/list') {
     // holds its surface permission. A draft-write-only token sees no read
     // tools — and is refused if it calls one by name (below).
     $tools = [];
-    foreach (mcp_tool_registry() as $name => $tool) {
+    foreach (mcp_registry() as $name => $tool) {
         if (!Auth::hasPermission((string) $tool['permission'])) {
             continue;
         }
@@ -267,7 +268,7 @@ if ($mcpMethod === 'tools/call') {
             400
         );
     }
-    $tool = mcp_tool_registry()[$toolName] ?? null;
+    $tool = mcp_registry()[$toolName] ?? null;
     if ($tool === null) {
         // Catalog §7: a tool absent from the catalog answers -32602, by name.
         jsonApiResponse(mcp_error_envelope($id, -32602, 'Unknown tool: ' . $toolName), 400);

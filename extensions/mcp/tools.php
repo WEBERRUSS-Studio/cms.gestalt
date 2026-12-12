@@ -33,6 +33,7 @@ declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Collection;
 use gestalt\Config;
+use gestalt\Entry;
 use gestalt\FileService;
 use gestalt\Locale;
 use gestalt\Page;
@@ -216,12 +217,22 @@ function mcp_tool_list_entries(array $args): array
             'status' => $entry->status(),
             // The locale that answered — a fallback names itself (criterion 3).
             'locale' => $entry->locale(),
-            'updatedAt' => date('c', (int) @filemtime($entry->getFilePath())),
+            'updatedAt' => mcp_entry_updated_at($entry),
             'title' => (string) $entry->get('title', ''),
         ];
     }
 
     return ['entries' => $rows, 'pagination' => mcp_pagination_meta($total, $limit, $page)];
+}
+
+/**
+ * The entry's content-file mtime as ISO 8601 — the row's updatedAt. Extracted
+ * in MCP-04 (the stale report measures the same seam): one path-accessor site
+ * for the storage baseline, two consumers.
+ */
+function mcp_entry_updated_at(Entry $entry): string
+{
+    return date('c', (int) @filemtime($entry->getFilePath()));
 }
 
 /**

@@ -49,9 +49,28 @@ fallback names the locale that answered — never a silent substitution.
 A target not found answers as a tool result (`isError`); permission
 refusals stay HTTP-layer (403, catalog §7).
 
+The analysis tool group (MCP-04, catalog §5) — six read-only reports whose
+results an agent draws conclusions from; the server computes counts and
+lists and writes nothing:
+
+| Tool | Domain permission | Reports |
+| --- | --- | --- |
+| `report_missing_fields` | `entry.view` | entries missing required fields |
+| `report_missing_alt_texts` | `file.view` | media images without alt text |
+| `report_locale_gaps` | `entry.view` | entries missing a configured locale |
+| `report_stale_entries` | `entry.view` | entries untouched past a threshold |
+| `report_duplicates` | `entry.view` | duplicate titles, slug collisions |
+| `collection_overview` | `entry.view` | counts by status and locale |
+
+Every report states its own scope in the result (collection, locale,
+threshold) and its pagination discloses truncation — a report that sampled
+says so. No report accepts a write-back parameter or an apply step: the
+hand-off from analysis to drafting is MCP-05's tools, called by the agent
+under `mcp.draft.write`, never chained server-side.
+
 ## Status
 
 The endpoint gates and refuses per the normed contract
-(`docs/mcp-tool-catalog.md` §7); the read tool group is implemented.
-Analysis tools are MCP-04's; draft-write tools MCP-05's — a new tool
-group enters through a new decision (catalog §9).
+(`docs/mcp-tool-catalog.md` §7); the read tool group (MCP-03) and the
+analysis tool group (MCP-04) are implemented. Draft-write tools are
+MCP-05's — a new tool group enters through a new decision (catalog §9).
