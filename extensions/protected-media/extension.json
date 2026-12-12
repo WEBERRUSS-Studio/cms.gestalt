@@ -1,9 +1,9 @@
 {
     "name": "Protected Media",
     "slug": "protected-media",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "license": "MIT",
-    "description": "Token service for protected media: signs per-file URLs and manages revocable audience links. This first slice ships the signing/verification library; the endpoint and the render rewrite follow on their own rows (Decision 0057).",
+    "description": "Token service for protected media: signs per-file URLs and manages revocable audience links. The endpoint serves the protected tree through one signed door; every response carries the no-index header set.",
     "author": "WEBERRUSS Studio",
     "website": "https://weberruss.studio",
     "gestalt_min_version": "0.1.0",
