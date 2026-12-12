@@ -106,6 +106,31 @@ Fragment caches, CDN edge caches and service workers that store signed URLs
 carry the same rule. The signing key rotation kills every outstanding URL at
 once — a cache holding them serves 403s until it refills.
 
+## Derivatives (thumbnails & variants)
+
+A derivative is the same content at a smaller size — it must not become the
+public back door (MEDIA-06, measured):
+
+- **The in-tree generator writes beside the original.** `File::generateThumbnail()`
+  (`core/files/file.php`) targets `thumbnailPath()` — the SAME directory as the
+  source. An original under a protected dir therefore produces its derivative
+  inside the protected mirror by construction (`…/protected/<scope>/<name>_thumb.jpg`),
+  and that derivative reference rewrites through the `page.html` filter like
+  any protected reference — same endpoint, signed; there is no separate public
+  variant URL shape for protected scopes.
+- **The public derived dirs are public named exceptions.** `uploads/.thumbs/`
+  and `uploads/.image-variants/` are served by the shipped rules but generated
+  by an out-of-repo pipeline — no in-tree PHP writes them. A protected
+  original never writes into them; a derivative URL guessed from the public
+  pattern under a protected scope is refused by the core deny (MEDIA-02) —
+  the live probe is MEDIA-08's battery.
+- **No second generator.** If a responsive-variants generator arrives (an
+  extension concern in the current tree), the protected-media extension hooks
+  it rather than forking it — the hook is named in the row then.
+- **Format consequence:** AVIF/WebP derivatives of a protected photo are still
+  the photo. "Only the small version is public" is a teaser decision, never a
+  default side effect of resizing.
+
 ## Endpoints
 
 `media.php?f=<path>&e=<expiry>&s=<signature>` — the only door to the
@@ -163,3 +188,12 @@ None yet — the protect/unprotect tooling (MEDIA-07) owns the CLI surface.
 - The canonical signature string (`path/expiry`) is pinned by the test suite,
   not by prose; a consumer that re-implements signing outside this library
   breaks the binding.
+- **Panel thumbnails are flat-only (measured, MEDIA-06):** the media browser
+  lists subdirectories (`FileService::list` accepts `protected/<scope>` as a
+  subdir), but `api/files/thumbnail.php` resolves a flat filename only
+  (`PathValidator::validateFilename` refuses `/`) — protected files in
+  subdirectories are not reachable from that endpoint today. Editor previews
+  of flat files keep working through the panel's own authenticated path;
+  widening the endpoint for subdirectories is a core-endpoint change and its
+  own row (the MEDIA-02 precedent). The panel's protected-file workflow is
+  MEDIA-07's tooling scope.

@@ -1,7 +1,7 @@
 {
     "name": "Protected Media",
     "slug": "protected-media",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "license": "MIT",
     "description": "Token service for protected media: signs per-file URLs and manages revocable audience links. The endpoint serves the protected tree through one signed door; every response carries the no-index header set.",
     "author": "WEBERRUSS Studio",
