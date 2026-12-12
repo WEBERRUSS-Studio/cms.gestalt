@@ -38,6 +38,12 @@ const path = require("path");
 
 const PANEL = path.join(__dirname, "..", "panel");
 const app = fs.readFileSync(path.join(PANEL, "js", "app.js"), "utf8");
+// GODFILE-22 stage 1 (issue #130) moved the Utilities region — fileTypeLabel
+// among it — to components/utilities.js; the extraction track follows the code.
+const utilities = fs.readFileSync(
+	path.join(PANEL, "js", "components", "utilities.js"),
+	"utf8",
+);
 // QUALITY-02 moved the /files route to panel/js/routes/files.js; the badge
 // scan below covers both sources (the file-grid badge lives in the module).
 const filesRoute = fs.readFileSync(
@@ -114,8 +120,11 @@ describe("E39: dashboard, users, files and settings labels come from the catalog
 	});
 
 	test("fileTypeLabel falls back to the generic key for an unknown category", () => {
-		const helper = app.match(/function fileTypeLabel\(category\)[\s\S]*?\n\t\}/);
-		if (!helper) throw new Error("fileTypeLabel() is missing from app.js");
+		const helper = utilities.match(
+			/function fileTypeLabel\(category\)[\s\S]*?\n\t\}/,
+		);
+		if (!helper)
+			throw new Error("fileTypeLabel() is missing from utilities.js");
 
 		const known = { image: "Bild", document: "Dokument" };
 		const i18n = {

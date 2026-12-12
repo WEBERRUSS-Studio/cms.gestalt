@@ -1,25 +1,29 @@
 /**
  * GODFILE-22 stage 1 — the enablement seams (issue #130).
  *
- * The stage-1 map's remaining regions resolve five panel helpers through
- * window at call time instead of through the ctx factories: R8d Password
- * Change needs setActiveNav; the file-area cuts need the four file
- * helpers. The functions stay in app.js — this chore only publishes them —
- * so the net is the seam pins: the publications exist, the functions still
- * live in app.js, and the existing consumers (the ctx factories) keep their
- * closure injection untouched.
+ * Cut 9 published the five panel helpers on window next to their group in
+ * app.js so the remaining regions could resolve them through window at call
+ * time. Cut 11 moved the whole Utilities region — definitions AND
+ * publications — to components/utilities.js: the publications now live with
+ * the functions, and the enablement contract (the helpers resolve through
+ * window) is unchanged for every consumer. The ctx factories keep their
+ * closure injection untouched throughout.
  */
 
 const fs = require("fs");
 const path = require("path");
 
+const moduleSource = fs.readFileSync(
+	path.join(__dirname, "..", "panel", "js", "components", "utilities.js"),
+	"utf8",
+);
 const appSource = fs.readFileSync(
 	path.join(__dirname, "..", "panel", "js", "app.js"),
 	"utf8",
 );
 
 describe("the enablement seams (GODFILE-22 stage 1)", () => {
-	test("the five helpers publish themselves on window", () => {
+	test("the five helpers publish themselves on window from the component", () => {
 		for (const name of [
 			"setActiveNav",
 			"getFileIcon",
@@ -27,21 +31,26 @@ describe("the enablement seams (GODFILE-22 stage 1)", () => {
 			"fileTypeLabel",
 			"acceptAllows",
 		]) {
-			expect(appSource).toContain(`window.${name} = ${name};`);
+			expect(moduleSource).toContain(`window.${name} = ${name};`);
 		}
 	});
 
-	test("the functions stay in app.js — the chore moves nothing", () => {
-		expect(appSource).toContain("function setActiveNav(route) {");
-		expect(appSource).toContain("function getFileIcon(ext) {");
-		expect(appSource).toContain("function getFileTypeCategory(ext) {");
-		expect(appSource).toContain("function fileTypeLabel(category) {");
-		expect(appSource).toContain("function acceptAllows(accept, filename) {");
+	test("the functions live in the component — app.js carries no trace", () => {
+		for (const needle of [
+			"function setActiveNav(route) {",
+			"function getFileIcon(ext) {",
+			"function getFileTypeCategory(ext) {",
+			"function fileTypeLabel(category) {",
+			"function acceptAllows(accept, filename) {",
+		]) {
+			expect(moduleSource).toContain(needle);
+			expect(appSource).not.toContain(needle);
+		}
 	});
 
 	test("the ctx factories keep their closure injection", () => {
 		// The route modules still receive these through ctx, not through the
-		// globals — the publications serve the future component consumers.
+		// globals — the publications serve the component consumers.
 		const adminRoute = fs.readFileSync(
 			path.join(__dirname, "..", "panel", "js", "routes", "admin.js"),
 			"utf8",

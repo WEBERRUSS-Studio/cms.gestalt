@@ -45,12 +45,18 @@ function extractFunction(name, src) {
 const i18n = { t: (k) => k };
 
 // escapeHtml is extracted from the real source (it uses `document` for
-// textContent — jsdom provides it).
+// textContent — jsdom provides it). GODFILE-22 stage 1 (issue #130) moved
+// the Utilities region — escapeHtml among it — to components/utilities.js;
+// the extraction track follows the code.
+const utilitiesSource = fs.readFileSync(
+  path.join(__dirname, '..', 'panel', 'js', 'components', 'utilities.js'),
+  'utf8',
+);
 const escapeHtml = new Function(
   'window',
   'document',
   'i18n',
-  `return ${extractFunction('escapeHtml')}`,
+  `return ${extractFunction('escapeHtml', utilitiesSource)}`,
 )(window, document, i18n);
 
 // The extracted helpers close over the `new Function` scope, so the free

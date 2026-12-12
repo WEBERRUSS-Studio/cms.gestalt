@@ -109,7 +109,7 @@ panel/js/app.js::dispatchAction 68
 panel/js/app.js::generateFieldHtml 229
 panel/js/app.js::generateFieldsHtml 33
 panel/js/app.js::generateFieldsHtmlSplit 47
-panel/js/app.js::getFileTypeCategory 31
+panel/js/components/utilities.js::getFileTypeCategory 31
 panel/js/app.js::handleFileUpload 74
 panel/js/app.js::init 38
 panel/js/app.js::initFileDragAndDrop 79
@@ -175,7 +175,7 @@ panel/js/components/userTokenActions.js::showCreateUserModal 38
 panel/js/components/userTokenActions.js::showEditUserModal 39
 panel/js/app.js::showFieldError 38
 panel/js/app.js::showFieldTypeSelector 50
-panel/js/app.js::showToast 60
+panel/js/components/utilities.js::showToast 60
 # 2026-12-12 +1 line: QUALITY-52 wave B — the modal-close button carries a name.
 panel/js/components/userTokenActions.js::showTokenResultModal 33
 panel/js/components/entrySort.js::sortEntries 62
@@ -186,7 +186,7 @@ panel/js/app.js::updateBulkActionBar 38
 # 2026-12-12 +8 lines: QUALITY-52 wave A — the delegated index is normalised
 # (the string index made the duplicate check compare the field against itself).
 panel/js/app.js::updateField 116
-panel/js/app.js::updateToastLiveRegion 36
+panel/js/components/utilities.js::updateToastLiveRegion 36
 panel/js/app.js::updateWizardUI 97
 panel/js/app.js::validateForm 154
 panel/js/app.js::wizardNext 34
