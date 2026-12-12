@@ -156,3 +156,14 @@ wireEscClose 1 seam
 # (56 → 57, pre-declared in the cut's issue — the late-binding idiom cut 4
 # established, this time component → window).
 renderStructureBlock 1 seam
+# 2026-12-12 — GODFILE-22 stage 1 (issue #130): the Translation Overviews moved
+# to components/translationOverviews.js. Four seam rows, all pre-declared in
+# the cut's issue (57 → 61): the two renderers publish themselves for the ctx
+# factories (which call at init time, after the components glob — the
+# late-binding idiom cut 4 established), and app.js publishes the two
+# adjacent-section helpers (renderBulkCreateDropdown, renderQuickCreateButtons)
+# the moved code resolves at call time — the host seams.
+renderCollectionTranslationOverview 1 seam
+renderPageTranslationOverview 1 seam
+renderBulkCreateDropdown 1 seam
+renderQuickCreateButtons 1 seam

@@ -134,7 +134,7 @@ panel/js/app.js::removeField 41
 panel/js/app.js::renderBlueprintEditor 55
 panel/js/app.js::renderChangePasswordPage 42
 panel/js/components/dashboardViews.js::renderCollectionCard 125
-panel/js/app.js::renderCollectionTranslationOverview 147
+panel/js/components/translationOverviews.js::renderCollectionTranslationOverview 147
 panel/js/components/dashboardViews.js::renderDashboard 99
 # 2026-12-12 +2 lines: QUALITY-52 wave A — sr-only labels for the option rows.
 panel/js/app.js::renderFieldConfigPanel 170
@@ -149,7 +149,7 @@ panel/js/components/panelChrome.js::renderLocaleDropdown 61
 # 2026-12-11 +6 lines: v1.3 TASK-06 — FieldConditions.enhance wiring in the page editor.
 panel/js/app.js::renderPageEditor 256
 panel/js/app.js::renderPageLocaleTabs 44
-panel/js/app.js::renderPageTranslationOverview 99
+panel/js/components/translationOverviews.js::renderPageTranslationOverview 99
 panel/js/components/panelChrome.js::renderSearchResults 32
 # 2026-12-12 -17 lines: QUALITY-52 wave A — the input switch extracted into
 # renderStructureFieldInput (inside the limit, unlisted); label association added.
