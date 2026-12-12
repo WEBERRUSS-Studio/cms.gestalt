@@ -62,7 +62,14 @@ core/extensions/extension-manager.php 990
 # 2026-12-11 +67 lines: v1.3 TASK-13 — validateSettingsField(), the manifest
 # key whose declaration IS the save endpoint's contract. Same gate shape as
 # hooks/field_groups; recorded, and this file stays a split candidate.
-core/extensions/manifest-validator.php 800
+# 2026-12-12 — GODFILE-10: manifest-validator.php 800 → 540. The extension-kind
+# gate family left the file (issue #93): the orchestrator + the three gates only
+# the extension manifest answers (field_groups, templates, settings — the three
+# additions the growth notes above recorded) moved to manifest-extension-gates.php
+# (294) as the ManifestExtensionGates trait; the gates BOTH kinds answer —
+# validateBaseFields and the ARCH-07-shared validateHooksField — stayed. Zero
+# substitution; the public surface never moves. The row leaves the list — the
+# "stays a split candidate" notes above are now answered.
 # 2026-12-12 — GODFILE-07: file-service.php 688 → 327 (the row said 689; measured
 # −1 drift). The seam analysis (issue #87) named three reason-coherent cuts:
 # the upload acceptance policy to file-upload.php (211 — store + the four
