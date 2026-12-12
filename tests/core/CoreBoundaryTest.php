@@ -117,7 +117,37 @@ final class CoreBoundaryTest extends TestCase
      * and their direct imports are gone. The synthetic-data test below is
      * what proves the empty list still bites — a clean tree proves nothing.
      */
-    private const KNOWN_VIOLATIONS = [];
+    /**
+     * Known boundary violations — each entry names the task that will remove
+     * it. A listing is a debt record, not an approval (the test's own words).
+     *
+     * MCP-03 (the read tools) rides the content module's services directly.
+     * The designed alternative — the ContentProvider contract — is the
+     * router/renderer shape and deliberately thin: its own docblock refuses
+     * widening for non-Core consumers ("what a site template calls on
+     * $collection … is not Core's contract"). The follow-up that will route
+     * these references away: a module-side MCP read surface (the content
+     * module registering its read tools, or the contract widening by a
+     * maintainer decision) — an ops row of its own, not MCP-03's to invent.
+     */
+    private const KNOWN_VIOLATIONS = [
+        'extensions/mcp/tools.php (mcp) -> gestalt\Collection (content)' => [
+            'removedBy' => 'MCP follow-up row: module-side MCP read surface',
+            'why' => 'MCP-03: the read tools ride the content module services; the provider contract is the router/renderer shape and deliberately thin (its docblock refuses widening for non-Core consumers)',
+        ],
+        'extensions/mcp/tools.php (mcp) -> gestalt\Page (content)' => [
+            'removedBy' => 'MCP follow-up row: module-side MCP read surface',
+            'why' => 'MCP-03: the read tools ride the content module services; the provider contract is the router/renderer shape and deliberately thin (its docblock refuses widening for non-Core consumers)',
+        ],
+        'extensions/mcp/tools.php (mcp) -> gestalt\Revision (content)' => [
+            'removedBy' => 'MCP follow-up row: module-side MCP read surface',
+            'why' => 'MCP-03: the read tools ride the content module services; the provider contract is the router/renderer shape and deliberately thin (its docblock refuses widening for non-Core consumers)',
+        ],
+        'extensions/mcp/tools.php (mcp) -> gestalt\Site (content)' => [
+            'removedBy' => 'MCP follow-up row: module-side MCP read surface',
+            'why' => 'MCP-03: the read tools ride the content module services; the provider contract is the router/renderer shape and deliberately thin (its docblock refuses widening for non-Core consumers)',
+        ],
+    ];
 
     /** `Events::` methods whose first argument is an event/hook name. */
     private const HOOK_CARRYING_METHODS = [

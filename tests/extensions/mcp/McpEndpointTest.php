@@ -22,9 +22,10 @@ use PHPUnit\Framework\TestCase;
  * (docs/mcp-tool-catalog.md §7): expired/revoked/unknown tokens fail with the
  * house error shape BEFORE any tool dispatch; a deactivated extension is
  * inert (404); the protocol version is refused by name; the permission gate
- * is the token-scope ∩ role intersection; the endpoint's own rate-limit
- * bucket answers 429. The registry itself arrives with MCP-03 — until then
- * tools/list answers the empty registry and tools/call refuses unknown tools.
+ * is the token-scope ∩ role intersection (MCP-03 widened the surface to any
+ * MCP name — the per-tool gate is McpReadToolsTest's); the endpoint's own
+ * rate-limit bucket answers 429. The registry landed with MCP-03: tools/list
+ * answers the read slice, tools/call refuses unknown tools (-32602).
  */
 final class McpEndpointTest extends TestCase
 {
@@ -274,10 +275,11 @@ final class McpEndpointTest extends TestCase
         $this->assertNotEmpty($result['serverInfo']['name'] ?? '');
     }
 
-    public function testToolsListAnswersTheEmptyRegistry(): void
+    public function testToolsListAnswersTheReadToolgroup(): void
     {
-        // The registry arrives with MCP-03 — until then the list is honest
-        // and empty (the catalog's method subset, no fabricated tools).
+        // The registry landed with MCP-03 (catalog §4): a read-scoped caller
+        // is answered the catalog's read slice. The scope-filter direction (a
+        // write-only token sees no read tools) is McpReadToolsTest's.
         $this->activate();
         $token = $this->mintToken(['mcp.read']);
         $server = ['HTTP_MCP_PROTOCOL_VERSION' => self::VERSION, 'HTTP_MCP_METHOD' => 'tools/list'];
@@ -286,29 +288,37 @@ final class McpEndpointTest extends TestCase
         $response = $this->spawn($body, $token, $server);
 
         $this->assertSame(200, $response['status'], $response['raw']);
-        $this->assertSame([], $response['body']['result']['tools'] ?? null);
+        $names = array_column($response['body']['result']['tools'] ?? [], 'name');
+        sort($names);
+        $this->assertSame([
+            'get_entry', 'get_globals', 'get_page', 'list_collections',
+            'list_entries', 'list_media', 'list_pages', 'read_blueprint',
+        ], $names);
     }
 
-    public function testToolsCallRefusesUnknownToolsUntilTheRegistryLands(): void
+    public function testToolsCallRefusesUnknownTools(): void
     {
+        // Catalog §7: a tool absent from the catalog answers -32602, by name.
+        // publish_entry is §9's absent-tools list, verbatim in spirit — no
+        // write tool ships in this campaign's read row.
         $this->activate();
         $token = $this->mintToken(['mcp.read', 'mcp.draft.write']);
         $server = [
             'HTTP_MCP_PROTOCOL_VERSION' => self::VERSION,
             'HTTP_MCP_METHOD' => 'tools/call',
-            'HTTP_MCP_NAME' => 'list_entries',
+            'HTTP_MCP_NAME' => 'publish_entry',
         ];
         $body = json_encode([
             'jsonrpc' => '2.0',
             'id' => 3,
             'method' => 'tools/call',
-            'params' => ['name' => 'list_entries', 'arguments' => []],
+            'params' => ['name' => 'publish_entry', 'arguments' => []],
         ]);
 
         $response = $this->spawn($body, $token, $server);
 
         $this->assertSame(-32602, $response['body']['error']['code'] ?? null, $response['raw']);
-        $this->assertStringContainsString('list_entries', (string) ($response['body']['error']['message'] ?? ''));
+        $this->assertStringContainsString('publish_entry', (string) ($response['body']['error']['message'] ?? ''));
     }
 
     public function testAnUnknownMethodIsRefused(): void
@@ -430,11 +440,13 @@ final class McpEndpointTest extends TestCase
 
     public function testARoleWithoutTheGrantIsRefused(): void
     {
-        // The endpoint-level direction of criterion 2: a mitarbeiter-role
-        // user carrying an mcp.read token — the role grants neither MCP name,
-        // so the intersection denies at the surface.
+        // The endpoint-level direction of criterion 2 after MCP-03's widening:
+        // every rung of the role ladder holds mcp.read, so the intersection
+        // that still refuses is the read-only rung's missing draft-write
+        // name — a mitarbeiter user carrying an mcp.draft.write token holds
+        // no effective MCP name and is refused at the surface.
         $this->activate();
-        $token = $this->mintToken(['mcp.read'], 'editor-one');
+        $token = $this->mintToken(['mcp.draft.write'], 'editor-one');
 
         $response = $this->spawn($this->discoverBody(), $token, $this->versionHeader());
 

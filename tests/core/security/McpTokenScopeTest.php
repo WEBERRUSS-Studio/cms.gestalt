@@ -101,21 +101,23 @@ class McpTokenScopeTest extends TestCase
 
     public function testTokenScopeWithoutARoleGrantGrantsNothing(): void
     {
+        // Criterion 2: a token cannot grant what the bound user's role does
+        // not. A mitarbeiter is read-only — the role grants no write
+        // permission. The token carrying entry.create does not make the user
+        // an author: the intersection denies the write, while the MCP read
+        // name (which the role DOES grant, MCP-03's widening) passes.
         SiteConfigFixture::write($this->configFile, [
-            ['username' => 'anna', 'password' => Auth::hash('secret'), 'role' => 'redakteur'],
+            ['username' => 'mio', 'password' => Auth::hash('secret'), 'role' => 'mitarbeiter'],
         ]);
-        // The token carries both MCP names; the redakteur role grants neither
-        // (the role map is the product's decision — MCP-03 widens it if the
-        // interface opens to editors). The intersection must deny.
-        $this->presentToken(['mcp.read', 'mcp.draft.write'], 'anna');
+        $this->presentToken(['mcp.read', 'entry.create'], 'mio');
 
         $this->assertTrue(Auth::check(), 'the token itself is valid');
-        $this->assertFalse(
+        $this->assertTrue(
             Auth::hasPermission('mcp.read'),
-            'a token cannot grant what the bound user\'s role does not'
+            'the role grants the MCP read name (MCP-03 widening)'
         );
         $this->assertFalse(
-            Auth::hasPermission('mcp.draft.write'),
+            Auth::hasPermission('entry.create'),
             'a token cannot grant what the bound user\'s role does not'
         );
     }
@@ -179,6 +181,44 @@ class McpTokenScopeTest extends TestCase
         $this->assertFalse(
             Auth::hasPermission('entry.create'),
             'the token scope bounds the content permissions the tools check too'
+        );
+    }
+
+    // ── The role map itself (MCP-03's widening, pinned) ──
+    //
+    // The MCP names gate the endpoint SURFACE; the domain checks decide
+    // content access through this same map. The widening grants the MCP names
+    // to the roles the campaign names as the audience (the board: "for
+    // editors, token per user"; MCP-07's redactor dogfood) — and nothing else:
+    // a role's tokens reach the MCP surface and no further, because the domain
+    // permissions still intersect. admin short-circuits (unchanged).
+
+    public function testTheReadRolesGrantTheReadPermission(): void
+    {
+        foreach (['redakteur', 'autor', 'mitarbeiter'] as $role) {
+            $this->assertContains(
+                'mcp.read',
+                Auth::getPermissions($role),
+                $role . ' grants mcp.read'
+            );
+        }
+    }
+
+    public function testTheWriteRolesGrantTheDraftWritePermission(): void
+    {
+        // The create/edit rungs of the ladder; the read-only rung does not
+        // (least privilege — a draft-write name it could never exercise).
+        foreach (['redakteur', 'autor'] as $role) {
+            $this->assertContains(
+                'mcp.draft.write',
+                Auth::getPermissions($role),
+                $role . ' grants mcp.draft.write'
+            );
+        }
+        $this->assertNotContains(
+            'mcp.draft.write',
+            Auth::getPermissions('mitarbeiter'),
+            'the read-only role gets no draft-write name'
         );
     }
 }

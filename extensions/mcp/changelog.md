@@ -3,6 +3,30 @@
 All notable changes to this extension are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-12
+
+### Added
+- The read tool group (MCP-03, catalog §4): `list_collections`,
+  `list_entries`, `get_entry`, `list_pages`, `get_page`, `get_globals`,
+  `list_media`, `read_blueprint` — eight read-only tools over the content
+  module's services, answering the panel read paths' field shapes. Lists
+  paginate under the house bounds (default 50, max 100); the locale is an
+  explicit parameter and the house fallback names the locale that answered.
+- The per-tool gate chain: `tools/list` filters by the caller's surface
+  permission (`mcp.read`); `tools/call` checks the tool's surface
+  permission, then its domain permission (the bound user's role read
+  permission, same intersection), before the handler runs. A
+  draft-write-only token sees no read tools and is refused by name.
+- The role map grants the MCP names (the scoped decision MCP-03 named):
+  `mcp.read` to every content-read role (redakteur, autor, mitarbeiter),
+  `mcp.draft.write` to the create/edit rungs (redakteur, autor). The names
+  gate the endpoint surface only — domain checks decide content access.
+
+### Changed
+- The surface gate widened from `mcp.read` alone to "at least one MCP
+  permission" — a write-scoped token now reaches `tools/list` (and sees no
+  read tools) instead of being refused at the door.
+
 ## [0.1.0] - 2026-12-12
 
 ### Added

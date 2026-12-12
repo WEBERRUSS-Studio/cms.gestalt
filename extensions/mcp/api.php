@@ -10,22 +10,27 @@ declare(strict_types=1);
  *
  * Protocol: Streamable HTTP, revision 2026-07-28 pinned (the current MCP
  * revision — stateless: no initialize handshake, version per request).
- * Method subset: server/discover, tools/list, tools/call. The tool registry
- * arrives with MCP-03; until then tools/list answers the empty registry and
- * tools/call refuses unknown tools (-32602) — no fabricated tools.
+ * Method subset: server/discover, tools/list, tools/call. The read-tool
+ * registry (catalog §4) lives in tools.php: tools/list answers it filtered
+ * by the caller's surface permission, tools/call dispatches it.
  *
  * Gate status (ship checklist rule 2), in order:
  *   1. POST only                                           → 405
  *   2. switch contract (Decision 0019): deactivated = inert → 404
  *   3. MCP-Protocol-Version header, refused by name        → 400
  *   4. Origin, when present, must be this server           → 403
- *   5. Auth::requirePermission('mcp.read') — token scope ∩ role
- *                                                          → 401 / 403
+ *   5. Auth + the MCP surface: the caller must hold at least
+ *      one MCP permission (scope ∩ role, Decision 0056;
+ *      MCP-03 widened the pair)                           → 401 / 403
  *   6. MCP tokens must carry a finite expiry (Decision 0056) —
  *      creation and rotation refuse it (ApiTokenManager); this
  *      gate covers tokens the store already holds         → 403
  *   7. the endpoint's own rate-limit bucket               → 429
  *   8. Mcp-Method / Mcp-Name headers, matching the body   → 400
+ *   9. per tool (catalog §2/§4/§7): the tool's surface
+ *      permission gates tools/call by name; the tool's
+ *      domain permission (the bound user's role read
+ *      permission) is checked before the handler runs    → 403
  *
  * Expired/revoked/unknown tokens fail at gate 5 — before any dispatch, in
  * the house error shape; a refusal at the HTTP layer never carries a
@@ -38,6 +43,7 @@ declare(strict_types=1);
  */
 
 require_once dirname(__DIR__, 2) . '/api/bootstrap.php';
+require_once __DIR__ . '/tools.php';
 
 use gestalt\Auth;
 use gestalt\ExtensionManager;
@@ -136,10 +142,20 @@ if ($origin !== '') {
     }
 }
 
-// 5. Auth + permission: token scope ∩ the bound user's role (Decision 0056).
+// 5. Auth + the MCP surface: the endpoint opens to any MCP scope — the
+// caller must hold at least one MCP permission, token scope ∩ the bound
+// user's role (Decision 0056; MCP-03 widened the pair to the role ladder).
 // Refused before any dispatch — expired/revoked/unknown tokens answer the
-// house 401 shape, a missing grant the house 403.
-Auth::requirePermission('mcp.read');
+// house 401, a caller holding no MCP name the house 403. The per-tool
+// surface permission (catalog §2) gates tools/list and tools/call below.
+Auth::require();
+if (!Auth::hasPermission('mcp.read') && !Auth::hasPermission('mcp.draft.write')) {
+    jsonApiResponse([
+        'success' => false,
+        'message' => 'Access denied. This endpoint requires an MCP permission '
+            . '(mcp.read or mcp.draft.write).',
+    ], 403);
+}
 
 // 6. The namespace's own rule, at the surface: a token carrying an mcp.*
 // permission must have a finite expiry (Decision 0056). Creation and
@@ -221,11 +237,24 @@ if ($mcpMethod === 'server/discover') {
 }
 
 if ($mcpMethod === 'tools/list') {
-    // The honest empty registry: the catalog's tools land with MCP-03.
+    // Scope-filtered (criterion 4): a tool is listed only when the caller
+    // holds its surface permission. A draft-write-only token sees no read
+    // tools — and is refused if it calls one by name (below).
+    $tools = [];
+    foreach (mcp_tool_registry() as $name => $tool) {
+        if (!Auth::hasPermission((string) $tool['permission'])) {
+            continue;
+        }
+        $tools[] = [
+            'name' => $name,
+            'description' => $tool['description'],
+            'inputSchema' => $tool['inputSchema'],
+        ];
+    }
     jsonApiResponse([
         'jsonrpc' => '2.0',
         'id' => $id,
-        'result' => ['tools' => [], 'nextCursor' => null],
+        'result' => ['tools' => $tools, 'nextCursor' => null],
     ]);
 }
 
@@ -238,8 +267,33 @@ if ($mcpMethod === 'tools/call') {
             400
         );
     }
-    // Until the registry lands, every tool is unknown by name (catalog §7).
-    jsonApiResponse(mcp_error_envelope($id, -32602, 'Unknown tool: ' . $toolName), 400);
+    $tool = mcp_tool_registry()[$toolName] ?? null;
+    if ($tool === null) {
+        // Catalog §7: a tool absent from the catalog answers -32602, by name.
+        jsonApiResponse(mcp_error_envelope($id, -32602, 'Unknown tool: ' . $toolName), 400);
+    }
+    // 9a. The tool's surface permission (catalog §2): listed only with it,
+    // called only with it — a draft-write-only token is refused by name.
+    if (!Auth::hasPermission((string) $tool['permission'])) {
+        mcp_refuse('Access denied. The tool ' . $toolName . ' requires the '
+            . $tool['permission'] . ' permission.');
+    }
+    // 9b. The tool's domain permission: the bound user's role permission
+    // through the same intersection (criterion 4) — MCP is not a weaker
+    // gate than the panel.
+    if (!Auth::hasPermission((string) $tool['domain'])) {
+        mcp_refuse('Access denied. The tool ' . $toolName . ' requires the '
+            . $tool['domain'] . ' permission.');
+    }
+    $arguments = $payload['params']['arguments'] ?? [];
+    if (!is_array($arguments)) {
+        $arguments = [];
+    }
+    jsonApiResponse([
+        'jsonrpc' => '2.0',
+        'id' => $id,
+        'result' => ($tool['handler'])($arguments),
+    ]);
 }
 
 jsonApiResponse(mcp_error_envelope($id, -32601, 'Method not found'), 404);

@@ -43,6 +43,12 @@ api/trash/show.php content-const 1
 cli/commands/content-migrate-command.php content-const 1
 # cli/commands/make-collection-command.php prints the created directory.
 cli/commands/make-collection-command.php path-accessor 1
+# extensions/mcp/tools.php (MCP-03): the catalog's list rows carry updatedAt —
+# the module has no mtime seam, so the read tools measure the file they read
+# (the entry's own path; the page's content-file candidates). Exception with
+# reason, per the header: the follow-up is a module-side updatedAt seam; this
+# entry then shrinks with the module's own change (Decision 0055 §3).
+extensions/mcp/tools.php path-accessor 2
 
 # --- Inside the store's home: the file implementation itself ---
 # Activity feed: five tree walks (revisions, trash, pages, collections, trash again).

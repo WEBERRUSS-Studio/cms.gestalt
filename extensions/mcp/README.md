@@ -27,9 +27,31 @@ with the bound user's panel role. MCP tokens must carry a finite expiry —
 creation and rotation refuse an indefinite one, and the endpoint refuses
 tokens the store already holds that lack it (the legacy-store gate).
 
+## Tools
+
+The read tool group (MCP-03, catalog §4) — eight read-only tools over the
+content module's services:
+
+| Tool | Domain permission | Reads |
+| --- | --- | --- |
+| `list_collections` | `collection.view` | collections + blueprint field summaries |
+| `list_entries` | `entry.view` | a collection's entries, paginated |
+| `get_entry` | `entry.view` | one entry: fields, body, revision head |
+| `list_pages` | `page.view` | the site's pages, paginated |
+| `get_page` | `page.view` | one page: fields + body |
+| `get_globals` | `entry.view` | every globals collection's field values |
+| `list_media` | `file.view` | uploads as metadata — never binaries |
+| `read_blueprint` | `collection.view` | a collection's blueprint, full definitions |
+
+Lists paginate as `{ page, per_page, total, total_pages, has_more }`
+(default 50, max 100). The locale is an explicit parameter; the house
+fallback names the locale that answered — never a silent substitution.
+A target not found answers as a tool result (`isError`); permission
+refusals stay HTTP-layer (403, catalog §7).
+
 ## Status
 
-The endpoint skeleton gates and refuses per the normed contract
-(`docs/mcp-tool-catalog.md` §7). The tool registry itself arrives with the
-catalog implementation (MCP-03); until then `tools/list` answers the empty
-registry and `tools/call` refuses unknown tools — no fabricated tools.
+The endpoint gates and refuses per the normed contract
+(`docs/mcp-tool-catalog.md` §7); the read tool group is implemented.
+Analysis tools are MCP-04's; draft-write tools MCP-05's — a new tool
+group enters through a new decision (catalog §9).
