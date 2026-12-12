@@ -62,6 +62,13 @@ const dashboardViewsModule = fs.readFileSync(
 	path.join(PANEL, "js", "components", "dashboardViews.js"),
 	"utf8",
 );
+// GODFILE-22 stage 1 (issue #130) moved the translation overviews to
+// components/translationOverviews.js; the count-needle scan below follows
+// the code — the same widening mechanism.
+const translationOverviewsModule = fs.readFileSync(
+	path.join(PANEL, "js", "components", "translationOverviews.js"),
+	"utf8",
+);
 const indexPhp = fs.readFileSync(path.join(PANEL, "index.php"), "utf8");
 const en = JSON.parse(fs.readFileSync(path.join(PANEL, "translations", "en.json"), "utf8"));
 const de = JSON.parse(fs.readFileSync(path.join(PANEL, "translations", "de.json"), "utf8"));
@@ -136,11 +143,17 @@ describe("E40: the literals that had no key are gone from the markup", () => {
 	test("counts are inside the key, not glued onto a translated label", () => {
 		// `i18n.t("x") (n)` renders a value no catalog entry can match, which makes every
 		// such count invisible to a translation audit.
-		const glued = app.match(/i18n\.t\("[a-z0-9._-]+"\)\}\s*\(\$\{[^)]*\}\)/g) || [];
+		const glued =
+			(app + "\n" + translationOverviewsModule).match(
+				/i18n\.t\("[a-z0-9._-]+"\)\}\s*\(\$\{[^)]*\}\)/g,
+			) || [];
 		expect(glued).toEqual([]);
 		// heading.all_pages moved with the /pages list route (QUALITY-02)
 		expect(app + "\n" + pagesRoute).toContain('i18n.t("heading.all_pages", { count: pages.length })');
-		expect(app).toContain('i18n.t("translation.filter_all_count", { count: items.length })');
+		// the translation overviews moved to the component (GODFILE-22 stage 1)
+		expect(app + "\n" + translationOverviewsModule).toContain(
+			'i18n.t("translation.filter_all_count", { count: items.length })',
+		);
 		expect(app).toContain('i18n.t("blueprint.fields_heading", { count: fields.length })');
 	});
 
