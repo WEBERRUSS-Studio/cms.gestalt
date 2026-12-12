@@ -201,3 +201,15 @@ initKeyboardShortcuts 1 seam
 # renderSectionHtml) move with the region to blueprintForm.js — their rows are
 # name-keyed and survive (the cut-11 pattern) (71 -> 72).
 initBlueprintForm 1 seam
+# 2026-12-12 — GODFILE-22 stage 3 (issue #164): the FileArea mass moved to
+# components/fileArea.js + components/bulkOperations.js. The seven publications
+# the regions already made (handleFileUpload, handleFolderRenameKey,
+# toggleFileSelection, toggleSelectAllFiles, clearBulkSelection,
+# toggleEntrySelection, toggleSelectAllEntries) move with them — name-keyed
+# rows survive (the cut-11 pattern). Three new ones, pre-declared here
+# (72 -> 75): filesRoutePath (the bulk-operations module reads it bare at call
+# time), initFileDragAndDrop (the /files route ctx holds it as a bare entry)
+# and updateBulkActionBar (the collections route ctx holds it as a bare entry).
+filesRoutePath 1 cross-file
+initFileDragAndDrop 1 cross-file
+updateBulkActionBar 1 cross-file
