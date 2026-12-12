@@ -1,0 +1,156 @@
+/* ===================================
+   Breadcrumbs
+   =================================== */
+/* @design mod.panel-breadcrumbs */
+/* The title block in the top bar: page title, and directly under it the
+   breadcrumb (moved here from the strip above the content area, which read as
+   a duplicate of the title). No own padding/background — it is a subtitle line
+   now, not a band. display stays default (block) so the [hidden] attribute
+   keeps hiding it when a route sets no crumbs. */
+.top-bar-title {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2px);
+	min-width: 0;
+}
+
+.breadcrumbs {
+	font-size: var(--font-size-sm);
+	color: var(--color-text-light);
+	/* Long crumb trails must not push the top bar's search/actions out. */
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.breadcrumbs .separator {
+	padding: 0 var(--space-4px);
+}
+
+.breadcrumbs a {
+	color: var(--color-primary);
+	text-decoration: none;
+}
+
+.breadcrumbs a:hover {
+	text-decoration: underline;
+}
+
+.breadcrumbs .separator {
+	margin: 0 0.5rem;
+	color: var(--color-text-light);
+}
+
+.breadcrumbs .current {
+	color: var(--color-text);
+	font-weight: var(--font-weight);
+}
+
+/* ===================================
+   Accessibility - Focus Styles
+   =================================== */
+:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: var(--focus-ring-offset);
+}
+
+/* Skip to content link */
+.skip-link {
+	position: absolute;
+	top: -9999px;
+	left: -9999px;
+	background: var(--color-primary);
+	color: var(--color-bg);
+	padding: 0.5rem 1rem;
+	z-index: 1000;
+	text-decoration: none;
+	font-weight: var(--font-weight);
+}
+
+.skip-link:focus {
+	top: 0;
+}
+
+/* ===================================
+   Enhanced Empty States
+   =================================== */
+.empty-state {
+	text-align: center;
+	padding: 3rem 2rem;
+	color: var(--color-text-light);
+}
+
+.empty-state-icon {
+	font-size: var(--font-size-xl);
+	margin-bottom: 1rem;
+	opacity: 0.5;
+}
+
+.empty-state h3 {
+	margin: 0 0 0.5rem;
+	color: var(--color-text);
+	font-size: var(--font-size-heading-m);
+}
+
+.empty-state p {
+	margin: 0 0 1.5rem;
+	max-width: 400px;
+	margin-left: auto;
+	margin-right: auto;
+}
+
+/* ===================================
+   Dashboard Improvements
+   =================================== */
+
+/* Clickable stat cards */
+.stat-card-link {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	text-decoration: none;
+	color: inherit;
+	transition:
+		transform 0.15s ease,
+		box-shadow 0.15s ease;
+}
+
+.stat-card-link:hover {
+	box-shadow: var(--shadow-md);
+	text-decoration: none;
+	color: inherit;
+}
+
+/* Dashboard activity header with page info */
+.dashboard-activity-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 1rem;
+}
+
+.dashboard-activity-header h3 {
+	margin: 0;
+}
+
+.activity-page-info {
+	font-size: var(--font-size-base);
+	color: var(--color-text-light);
+}
+
+/* Pagination inside dashboard */
+.dashboard-pagination {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	justify-content: center;
+	margin-top: 1.5rem;
+	flex-wrap: wrap;
+}
+
+.pagination-pages {
+	display: flex;
+	gap: 0.25rem;
+}
+

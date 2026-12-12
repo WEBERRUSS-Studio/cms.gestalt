@@ -33,6 +33,12 @@ final class PanelStylesheetOrderTest extends TestCase
         'blueprint-form-feedback.css',
         'blueprint-editor.css',
         'blueprint-editor-picker.css',
+        'collections.css',
+        'phases.css',
+        'collection-duplicate.css',
+        'trash-revisions-search.css',
+        'mobile.css',
+        'misc.css',
         'admin.css',
     ];
 
