@@ -231,3 +231,13 @@ decorateFileUsage 1 cross-file
 navigateLightbox 1 cross-file
 closeLightbox 1 cross-file
 setLightboxImages 1 cross-file
+# 2026-12-12 — GODFILE-22 stage 3 (issue #171): the Revision History region
+# moved to components/revisionHistory.js. The openFilePickerDir row above
+# survives — the assignment moves with the region (the app.js tail
+# registration reads it bare at call time); its count is unchanged. Two new
+# ones, pre-declared here (80 -> 82): initRevisionHistory (the cut-1
+# host-seam idiom — app.js hands the module the two API objects in
+# initRoutes) and openFilePickerModal (the block-editor ctx holds it as a
+# bare entry, resolved at ctx-construction time).
+initRevisionHistory 1 cross-file
+openFilePickerModal 1 cross-file

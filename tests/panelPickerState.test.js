@@ -99,11 +99,16 @@ describe("QUALITY-18 slice 3 — picker session state lives in the store", () =>
 
 	test("the read side names the store where the values decide something", () => {
 		// QUALITY-05 wave 3 + block sub-split: the block picker's reads moved
-		// to blockPicker.js, the file picker's stay in app.js — the pin reads
-		// all three sources.
+		// to blockPicker.js. GODFILE-22 stage 3 (issue #171): the file
+		// picker's moved to components/revisionHistory.js — the pin reads
+		// all four sources; the ownership rule does not move.
 		const app = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8")
 			+ fs.readFileSync(path.join(PANEL_JS, "blockEditor.js"), "utf8")
-			+ fs.readFileSync(path.join(PANEL_JS, "blockPicker.js"), "utf8");
+			+ fs.readFileSync(path.join(PANEL_JS, "blockPicker.js"), "utf8")
+			+ fs.readFileSync(
+				path.join(PANEL_JS, "components", "revisionHistory.js"),
+				"utf8",
+			);
 		// The guarded directory write (PanelPickerPathTest pins the same line
 		// from the PHP side), the focus return, and the two target reads.
 		expect(app).toContain('store.set("filePickerDir", candidate, { silent: true })');

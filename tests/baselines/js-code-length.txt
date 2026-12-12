@@ -119,15 +119,15 @@ panel/js/components/fileArea.js::initFileDragAndDrop 79
 panel/js/components/panelChrome.js::initGlobalSearch 79
 panel/js/components/settings.js::initLocaleDragDrop 69
 panel/js/components/panelChrome.js::initLocaleSwitcher 40
-panel/js/app.js::initRoutes 94
+panel/js/app.js::initRoutes 99
 panel/js/app.js::loadGlobalComponents 42
 panel/js/app.js::loadGlobalsCard 52
 panel/js/app.js::loadPreset 55
 panel/js/app.js::markGlobalsFieldErrors 35
 panel/js/components/pageBlueprintEditor.js::openPageBlueprintEditor 63
-panel/js/app.js::openPageRevisionHistory 59
+panel/js/components/revisionHistory.js::openPageRevisionHistory 59
 panel/js/app.js::openPresetModal 61
-panel/js/app.js::openRevisionHistory 56
+panel/js/components/revisionHistory.js::openRevisionHistory 56
 panel/js/components/pageBlueprintEditor.js::pbSaveBlueprint 36
 # 2026-12-11 +5 lines: v1.3 TASK-06 — FieldConditions.enhance wiring in the
 # blueprint preview modal.
@@ -142,7 +142,7 @@ panel/js/components/dashboardViews.js::renderDashboard 99
 # 2026-12-12 +2 lines: QUALITY-52 wave A — sr-only labels for the option rows.
 panel/js/app.js::renderFieldConfigPanel 170
 panel/js/app.js::renderFieldList 41
-panel/js/app.js::renderFilePickerBody 72
+panel/js/components/revisionHistory.js::renderFilePickerBody 72
 panel/js/app.js::renderGlobalsFields 42
 panel/js/components/settings.js::renderLanguagesSettingsTab 99
 # 2026-12-12 +15 lines: QUALITY-52 wave B — the re-render remembers which
@@ -159,14 +159,14 @@ panel/js/components/panelChrome.js::renderSearchResults 32
 panel/js/components/structureFieldHelpers.js::renderStructureBlock 39
 panel/js/components/userTokenActions.js::renderTokenTable 53
 panel/js/components/collectionWizard.js::renderWizardStep3 35
-panel/js/app.js::restoreRevision 31
+panel/js/components/revisionHistory.js::restoreRevision 31
 panel/js/app.js::saveBlueprint 63
 # 2026-12-12 -17 lines: QUALITY-52 wave A — saveEntry's manual FormData loop
 # moved into assembleFormDataPayload (structure-aware, shared with savePage).
 panel/js/app.js::saveEntry 139
 # 2026-12-12 +3 lines: QUALITY-52 wave A — the structure-aware payload note.
 panel/js/app.js::savePage 95
-panel/js/app.js::selectFileForField 49
+panel/js/components/revisionHistory.js::selectFileForField 49
 panel/js/components/collectionActions.js::showCollectionSettings 44
 panel/js/components/collectionWizard.js::showCreateCollectionModal 78
 panel/js/components/fileArea.js::showCreateFolderModal 35

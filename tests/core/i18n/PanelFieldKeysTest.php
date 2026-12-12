@@ -21,6 +21,9 @@ class PanelFieldKeysTest extends TestCase
     // components/collectionWizard.js — the field-type list scans follow the
     // code and read both sources.
     private const WIZARD_JS = __DIR__ . '/../../../panel/js/components/collectionWizard.js';
+    // GODFILE-22 stage 3 (issue #171): the file picker moved to
+    // components/revisionHistory.js — the picker-keys scan follows the code.
+    private const PICKER_JS = __DIR__ . '/../../../panel/js/components/revisionHistory.js';
     private const EN = __DIR__ . '/../../../panel/translations/en.json';
     private const DE = __DIR__ . '/../../../panel/translations/de.json';
 
@@ -45,6 +48,12 @@ class PanelFieldKeysTest extends TestCase
     private static function wizardJs(): string
     {
         return self::appJs() . "\n" . (string) file_get_contents(self::WIZARD_JS);
+    }
+
+    /** The picker's sources: app.js plus the module the picker moved to. */
+    private static function pickerJs(): string
+    {
+        return self::appJs() . "\n" . (string) file_get_contents(self::PICKER_JS);
     }
 
     /**
@@ -145,7 +154,7 @@ class PanelFieldKeysTest extends TestCase
             $this->assertArrayHasKey($key, $de, 'de.json must carry ' . $key);
         }
 
-        $app = self::appJs();
+        $app = self::pickerJs();
         foreach (['file.picker_filter', 'file.picker_none', 'file.picker_none_match', 'file.picker_reject'] as $key) {
             $this->assertStringContainsString(
                 'i18n.t("' . $key . '")',

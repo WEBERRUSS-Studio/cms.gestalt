@@ -26,6 +26,7 @@ use PHPUnit\Framework\TestCase;
 class PanelPickerPathTest extends TestCase
 {
     private const APP_JS = __DIR__ . '/../../../panel/js/app.js';
+    private const PICKER_JS = __DIR__ . '/../../../panel/js/components/revisionHistory.js';
     private const FILE_SERVICE = __DIR__ . '/../../../core/files/file-service-rules.php';
     private const EN = __DIR__ . '/../../../panel/translations/en.json';
     private const DE = __DIR__ . '/../../../panel/translations/de.json';
@@ -35,7 +36,12 @@ class PanelPickerPathTest extends TestCase
 
     private static function appJs(): string
     {
-        return (string) file_get_contents(self::APP_JS);
+        // The picker's sources: app.js plus the module the picker moved to
+        // (GODFILE-22 stage 3, issue #171 — the scan follows the code, the
+        // rule does not move).
+        return (string) file_get_contents(self::APP_JS)
+            ."\n"
+            .(string) file_get_contents(self::PICKER_JS);
     }
 
     /**

@@ -185,6 +185,9 @@ describe('the app.js side — the wiring contract', () => {
     // GODFILE-22 stage 1 (issue #154): the schedulers moved to pageEditor.js —
     // the ctx carries call-time wrappers (the ctx object is constructed before
     // the init assignment); the needle follows the code, the rule does not move.
+    // GODFILE-22 stage 3 (issue #171): openFilePickerModal moved to
+    // components/revisionHistory.js — the ctx entry stays bare and resolves
+    // through the module's publication at ctx-construction time.
     expect(appJs).toContain(
       'scheduleAutosave: (...args) => _scheduleAutosave(...args)',
     );
