@@ -336,3 +336,10 @@ showLogin 1 cross-file
 # and survives: both assignment sites (initial + reassignment) moved with the
 # cluster, the count stays 2.
 renderBlueprintEditor 1 cross-file
+# 2026-12-12 — GODFILE-22 stage 4 (issue #193): the wiring skeleton moved to
+# panel/js/wiring.js. One new one, pre-declared here (111 -> 112): safeText —
+# the ctx factories carry it as a bare entry, the wiring module resolves it
+# through the publication at ctx-construction time. The shortcutsCleanup +
+# _blockEditors + _collectFromDom + blocksToMarkdown rows are name-keyed and
+# survive: both assignment sites moved with the cluster, the counts hold.
+safeText 1 cross-file

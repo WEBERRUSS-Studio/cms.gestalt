@@ -37,6 +37,7 @@ const dirtySource = fs.readFileSync(
 	"utf8",
 );
 const appSource = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8");
+const wiringSource = fs.readFileSync(path.join(PANEL_JS, "wiring.js"), "utf8");
 const indexPhp = fs.readFileSync(
 	path.join(__dirname, "..", "panel", "index.php"),
 	"utf8",
@@ -102,7 +103,7 @@ describe("the seam — publications, the region gone", () => {
 		// the save paths capture + mark. The bare names are unchanged — they
 		// resolve through the window publications at call / init time.
 		expect(appSource).toContain("markClean,");
-		expect(appSource).toContain("setSaveInProgress,");
+		expect(wiringSource).toContain("setSaveInProgress,");
 	});
 });
 

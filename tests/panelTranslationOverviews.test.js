@@ -22,6 +22,7 @@ const moduleSource = fs.readFileSync(
 	"utf8",
 );
 const appSource = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8");
+const wiringSource = fs.readFileSync(path.join(PANEL_JS, "wiring.js"), "utf8");
 
 // tests/setup.js mocks document.getElementById to null; the renderers read
 // contentArea at load time and render into it — the house restoration.
@@ -132,8 +133,8 @@ describe("translationOverviews.js — the module seams (GODFILE-22 stage 1)", ()
 
 	test("the ctx factories keep the bare names — they resolve through the publications", () => {
 		// The factories call at init time, after the components glob.
-		expect(appSource).toContain("renderCollectionTranslationOverview,");
-		expect(appSource).toContain("renderPageTranslationOverview,");
+		expect(wiringSource).toContain("renderCollectionTranslationOverview,");
+		expect(wiringSource).toContain("renderPageTranslationOverview,");
 		expect(moduleSource).toContain(
 			"window.renderCollectionTranslationOverview = renderCollectionTranslationOverview;",
 		);

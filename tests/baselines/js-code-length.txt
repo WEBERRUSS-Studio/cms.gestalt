@@ -120,7 +120,10 @@ panel/js/blueprintForm.js::generateFieldsHtmlSplit 47
 # measurements are unchanged (verbatim move).
 panel/js/components/utilities.js::getFileTypeCategory 31
 panel/js/components/fileArea.js::handleFileUpload 74
-panel/js/app.js::init 38
+# 2026-12-12 — GODFILE-22 stage 4 (issue #193): the wiring skeleton moved to
+# panel/js/wiring.js; the row re-paths into the module (count identical, body
+# verbatim).
+panel/js/wiring.js::init 38
 panel/js/components/fileArea.js::initFileDragAndDrop 79
 panel/js/components/panelChrome.js::initGlobalSearch 79
 panel/js/components/settings.js::initLocaleDragDrop 69
@@ -132,7 +135,10 @@ panel/js/components/panelChrome.js::initLocaleSwitcher 40
 # comment follows the code (+2 lines): the cluster moved to
 # components/blueprintEditor.js, the bare entry resolves through its
 # publication at init time.
-panel/js/app.js::initRoutes 142
+# 2026-12-12 — GODFILE-22 stage 4 (issue #193): the wiring skeleton moved to
+# panel/js/wiring.js; the row re-paths into the module (count identical, body
+# verbatim).
+panel/js/wiring.js::initRoutes 142
 panel/js/components/globalsArea.js::loadGlobalComponents 42
 panel/js/components/globalsArea.js::loadGlobalsCard 52
 panel/js/components/blueprintPresets.js::loadPreset 55

@@ -38,6 +38,7 @@ const moduleSource = fs.readFileSync(
 	"utf8",
 );
 const appSource = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8");
+const wiringSource = fs.readFileSync(path.join(PANEL_JS, "wiring.js"), "utf8");
 const indexPhp = fs.readFileSync(
 	path.join(__dirname, "..", "panel", "index.php"),
 	"utf8",
@@ -99,7 +100,7 @@ describe("the seam — the sections moved, the seam followed", () => {
 
 	test("showApp + showLogin publish for init() (the bare reads)", () => {
 		expect(appSource).not.toContain("function showApp");
-		expect(appSource).toContain("showApp(username);");
+		expect(wiringSource).toContain("showApp(username);");
 		expect(moduleSource).toContain("window.showApp = showApp;");
 		expect(moduleSource).toContain("window.showLogin = showLogin;");
 		expect(typeof window.showApp).toBe("function");

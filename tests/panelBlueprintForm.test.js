@@ -24,6 +24,7 @@ const moduleSource = fs.readFileSync(
 	"utf8",
 );
 const appSource = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8");
+const wiringSource = fs.readFileSync(path.join(PANEL_JS, "wiring.js"), "utf8");
 const indexPhp = fs.readFileSync(
 	path.join(__dirname, "..", "panel", "index.php"),
 	"utf8",
@@ -84,19 +85,20 @@ describe("the seam — publications, the region gone, the wiring", () => {
 		expect(moduleSource).toContain("function generateFieldsHtmlSplit(formSchema, data)");
 	});
 
-	test("fieldOptionRows lives in the save/preview module; app.js injects it via the init", () => {
+	test("fieldOptionRows lives in the save/preview module; the wiring injects it via the init", () => {
 		// GODFILE-22 stage 3 (issue #177): fieldOptionRows moved with the
 		// Blueprint Editor Functions region to components/blueprintSavePreview.js
 		// (it publishes window.fieldOptionRows). The one ctx dependency is
-		// not removed — app.js still injects it via the init, resolved
-		// through the publication at initRoutes time.
+		// not removed — the wiring module (panel/js/wiring.js, GODFILE-22
+		// stage 4) still injects it via the init, resolved through the
+		// publication at initRoutes time.
 		const saveSource = fs.readFileSync(
 			path.join(PANEL_JS, "components", "blueprintSavePreview.js"),
 			"utf8",
 		);
 		expect(saveSource).toContain("function fieldOptionRows(options)");
 		expect(appSource).not.toContain("function fieldOptionRows(options)");
-		expect(appSource).toContain("window.initBlueprintForm({ fieldOptionRows });");
+		expect(wiringSource).toContain("window.initBlueprintForm({ fieldOptionRows });");
 	});
 
 	test("index.php loads the module before the orchestrator", () => {

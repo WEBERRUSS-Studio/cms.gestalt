@@ -42,6 +42,7 @@ const formDataSource = fs.readFileSync(
 	"utf8",
 );
 const appSource = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8");
+const wiringSource = fs.readFileSync(path.join(PANEL_JS, "wiring.js"), "utf8");
 const indexPhp = fs.readFileSync(
 	path.join(__dirname, "..", "panel", "index.php"),
 	"utf8",
@@ -140,8 +141,8 @@ describe("the seam — registrations, publications, the region gone", () => {
 		expect(appSource).not.toContain('registerAction("saveGlobalsCard"');
 		expect(appSource).not.toContain("function assembleFormDataPayload");
 		// The tombstones name the two modules.
-		expect(appSource).toContain("components/globalsArea.js");
-		expect(appSource).toContain("components/formDataPayload.js");
+		expect(wiringSource).toContain("components/globalsArea.js");
+		expect(wiringSource).toContain("components/formDataPayload.js");
 		expect(indexPhp).toContain("glob(__DIR__ . '/js/components/*.js')");
 		// The modules carry the code.
 		expect(globalsSource).toContain("function renderGlobalsFields(formSchema, entryData)");
@@ -154,9 +155,9 @@ describe("the seam — registrations, publications, the region gone", () => {
 	test("the ctx factories read the loaders through the publications (bare, unchanged)", () => {
 		// globalsRouteCtx still lists the two bare entries — they resolve
 		// through the window publications at call time (no app.js change).
-		expect(appSource).toContain("loadGlobalsCard,");
-		expect(appSource).toContain("loadGlobalComponents,");
-		expect(appSource).toContain("const globalsRouteCtx = () => ({");
+		expect(wiringSource).toContain("loadGlobalsCard,");
+		expect(wiringSource).toContain("loadGlobalComponents,");
+		expect(wiringSource).toContain("const globalsRouteCtx = () => ({");
 	});
 });
 

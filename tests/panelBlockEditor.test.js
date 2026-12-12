@@ -30,6 +30,8 @@ const MODULE_PATH = path.join(__dirname, '..', 'panel', 'js', 'blockEditor.js');
 const APP_JS = path.join(__dirname, '..', 'panel', 'js', 'app.js');
 const source = fs.readFileSync(MODULE_PATH, 'utf8');
 const appJs = fs.readFileSync(APP_JS, 'utf8');
+const WIRING_JS = path.join(__dirname, '..', 'panel', 'js', 'wiring.js');
+const wiringJs = fs.readFileSync(WIRING_JS, 'utf8');
 // QUALITY-05 block sub-split: the picker and the popovers moved to their own
 // modules — the registration + retired-handler pins read all three.
 // GODFILE-15 (issue #103): the model, the edit form and the list rendering
@@ -165,9 +167,9 @@ describe('the block editor module — the model helpers, for real', () => {
   });
 });
 
-describe('the app.js side — the wiring contract', () => {
+describe('the wiring.js side — the wiring contract', () => {
   test('initRoutes initialises the module before the first route', () => {
-    expect(appJs).toContain('initBlockEditor(blockEditorCtx())');
+    expect(wiringJs).toContain('initBlockEditor(blockEditorCtx())');
     // The aliases the remaining call sites keep by bare name.
     for (const alias of [
       '_blockEditors = blockEditorApi.state',
@@ -176,25 +178,21 @@ describe('the app.js side — the wiring contract', () => {
       '_collectFromDom = blockEditorApi.collectFromDom',
       '_syncBlocks = blockEditorApi.syncBlocks',
     ]) {
-      expect(appJs).toContain(alias);
+      expect(wiringJs).toContain(alias);
     }
   });
 
   test('the ctx factory carries the borrowed dependencies', () => {
-    expect(appJs).toContain('const blockEditorCtx = () => ({');
+    expect(wiringJs).toContain('const blockEditorCtx = () => ({');
     // GODFILE-22 stage 1 (issue #154): the schedulers moved to pageEditor.js —
     // the ctx carries call-time wrappers (the ctx object is constructed before
     // the init assignment); the needle follows the code, the rule does not move.
     // GODFILE-22 stage 3 (issue #171): openFilePickerModal moved to
     // components/revisionHistory.js — the ctx entry stays bare and resolves
     // through the module's publication at ctx-construction time.
-    expect(appJs).toContain(
-      'scheduleAutosave: (...args) => _scheduleAutosave(...args)',
-    );
-    expect(appJs).toContain(
-      'schedulePreviewUpdate: (...args) => _schedulePreviewUpdate(...args)',
-    );
-    expect(appJs).toContain('openFilePickerModal');
+    expect(wiringJs).toContain('scheduleAutosave: (...args) => _scheduleAutosave(...args)');
+    expect(wiringJs).toContain('schedulePreviewUpdate: (...args) => _schedulePreviewUpdate(...args)');
+    expect(wiringJs).toContain('openFilePickerModal');
   });
 
   test('the subsystem code is gone from app.js', () => {

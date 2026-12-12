@@ -21,6 +21,7 @@ const settingsSource = fs.readFileSync(
 	"utf8",
 );
 const appSource = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8");
+const wiringSource = fs.readFileSync(path.join(PANEL_JS, "wiring.js"), "utf8");
 // GODFILE-22 stage 4 (issue #179): switchSettingsTab moved with the Globals
 // region to components/globalsArea.js — the scan follows the code.
 const globalsAreaSource = fs.readFileSync(
@@ -109,9 +110,7 @@ describe("settings.js — the module seam (GODFILE-17 PR B)", () => {
 		// siteRouteCtx injects them into routes/site.js; switchSettingsTab
 		// (now in components/globalsArea.js, GODFILE-22 stage 4 issue #179)
 		// calls them — both resolve window.SettingsTabs at interaction time.
-		expect(appSource).toContain(
-			"renderGeneralSettingsTab: SettingsTabs.renderGeneralSettingsTab,",
-		);
+		expect(wiringSource).toContain("renderGeneralSettingsTab: SettingsTabs.renderGeneralSettingsTab,");
 		expect(globalsAreaSource).toContain("SettingsTabs.renderGeneralSettingsTab();");
 		expect(globalsAreaSource).toContain("SettingsTabs.renderLanguagesSettingsTab();");
 		expect(globalsAreaSource).toContain("SettingsTabs.renderSystemSettingsTab();");

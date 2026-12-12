@@ -19,6 +19,7 @@ const moduleSource = fs.readFileSync(
 	"utf8",
 );
 const appSource = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8");
+const wiringSource = fs.readFileSync(path.join(PANEL_JS, "wiring.js"), "utf8");
 
 // tests/setup.js mocks document.getElementById to null; the component
 // resolves navLinks at load time and renders into the DOM — the house
@@ -149,8 +150,8 @@ describe("utilities.js — the module seams (GODFILE-22 stage 1)", () => {
 		// The ctx factories keep injecting them — the bare entries resolve
 		// through the publications at ctx-construction time (the escapeHtml
 		// precedent, cut 11).
-		expect(appSource).toContain("fileDisplaySrc,");
-		expect(appSource).toContain("imagePreviewSrc,");
+		expect(wiringSource).toContain("fileDisplaySrc,");
+		expect(wiringSource).toContain("imagePreviewSrc,");
 	});
 
 	test("the components glob wires it", () => {

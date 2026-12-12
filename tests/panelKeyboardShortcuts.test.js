@@ -27,6 +27,7 @@ const moduleSource = fs.readFileSync(
 	"utf8",
 );
 const appSource = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8");
+const wiringSource = fs.readFileSync(path.join(PANEL_JS, "wiring.js"), "utf8");
 // GODFILE-22 stage 4 (issue #183): the Page Actions region — the only reader
 // of the shortcuts cleanup — lives in components/pageActions.js now.
 const pageActionsSource = fs.readFileSync(
@@ -134,12 +135,10 @@ describe("the seam — two publications, the region gone", () => {
 		// GODFILE-22 stage 4 (issue #183): the host let became the window
 		// publication — the declaration + the ctx setter write it, the Page
 		// Actions module's closeModal (the only reader) reads it bare.
-		expect(appSource).toContain("window.shortcutsCleanup = null;");
-		expect(appSource).toContain("window.shortcutsCleanup = fn;");
-		expect(appSource).toContain("const keyboardShortcutsCtx = () => ({");
-		expect(appSource).toContain(
-			"window.initKeyboardShortcuts(keyboardShortcutsCtx());",
-		);
+		expect(wiringSource).toContain("window.shortcutsCleanup = null;");
+		expect(wiringSource).toContain("window.shortcutsCleanup = fn;");
+		expect(wiringSource).toContain("const keyboardShortcutsCtx = () => ({");
+		expect(wiringSource).toContain("window.initKeyboardShortcuts(keyboardShortcutsCtx());");
 		expect(pageActionsSource).toContain(
 			"if (shortcutsCleanup) shortcutsCleanup();",
 		);

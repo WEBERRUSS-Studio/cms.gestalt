@@ -31,6 +31,7 @@ const bulkSource = fs.readFileSync(
 	"utf8",
 );
 const appSource = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8");
+const wiringSource = fs.readFileSync(path.join(PANEL_JS, "wiring.js"), "utf8");
 const indexPhp = fs.readFileSync(
 	path.join(__dirname, "..", "panel", "index.php"),
 	"utf8",
@@ -181,8 +182,8 @@ describe("the seam — registrations, publications, the regions gone", () => {
 		// updateBulkActionBar — both bare entries, resolved at ctx-construction
 		// time through the modules' window publications (the fileDisplaySrc
 		// precedent). The entries stay; only where the name lives changed.
-		expect(appSource).toContain("initFileDragAndDrop,");
-		expect(appSource).toContain("updateBulkActionBar,");
+		expect(wiringSource).toContain("initFileDragAndDrop,");
+		expect(wiringSource).toContain("updateBulkActionBar,");
 		expect(indexPhp).toContain("glob(__DIR__ . '/js/components/*.js')");
 	});
 });

@@ -24,6 +24,7 @@ const fileUsageSource = fs.readFileSync(
 	"utf8",
 );
 const appSource = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8");
+const wiringSource = fs.readFileSync(path.join(PANEL_JS, "wiring.js"), "utf8");
 const indexPhp = fs.readFileSync(
 	path.join(__dirname, "..", "panel", "index.php"),
 	"utf8",
@@ -189,15 +190,15 @@ describe("the seam — registrations, publications, the region gone", () => {
 		expect(appSource).not.toContain("function fetchUsageIndex");
 		expect(appSource).not.toContain("const emptyTrashAll =");
 		// The tombstone names the module.
-		expect(appSource).toContain("panel/js/components/fileUsage.js");
+		expect(wiringSource).toContain("panel/js/components/fileUsage.js");
 		// The module carries the code.
 		expect(fileUsageSource).toContain("function applyFileFilters()");
 		expect(fileUsageSource).toContain("window.invalidateFileUsage =");
 	});
 
 	test("the ctx factories keep their bare entries (resolved via the publications)", () => {
-		expect(appSource).toContain("applyFileFilters,");
-		expect(appSource).toContain("decorateFileUsage,");
+		expect(wiringSource).toContain("applyFileFilters,");
+		expect(wiringSource).toContain("decorateFileUsage,");
 		expect(indexPhp).toContain("glob(__DIR__ . '/js/components/*.js')");
 	});
 });

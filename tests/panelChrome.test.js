@@ -19,6 +19,7 @@ const moduleSource = fs.readFileSync(
 	"utf8",
 );
 const appSource = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8");
+const wiringSource = fs.readFileSync(path.join(PANEL_JS, "wiring.js"), "utf8");
 
 // tests/setup.js mocks the document/window DOM methods; the chrome fixtures
 // and the module's load-time listener registrations need the real DOM — the
@@ -143,9 +144,9 @@ describe("panelChrome.js — the module seam (GODFILE-17 PR D)", () => {
 	});
 
 	test("init() reaches the three init-time helpers through the seam", () => {
-		expect(appSource).toContain("PanelChrome.initGlobalSearch();");
-		expect(appSource).toContain("PanelChrome.initLocaleSwitcher();");
-		expect(appSource).toContain("PanelChrome.checkForUpdateNotification();");
+		expect(wiringSource).toContain("PanelChrome.initGlobalSearch();");
+		expect(wiringSource).toContain("PanelChrome.initLocaleSwitcher();");
+		expect(wiringSource).toContain("PanelChrome.checkForUpdateNotification();");
 	});
 
 	test("the module exports the seam object and registers toggleSidebar", () => {
