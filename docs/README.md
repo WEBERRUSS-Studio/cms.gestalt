@@ -21,6 +21,15 @@ draft-write toolgroups behind two permission names, publish stays a human act;
 the user guide carries the editor's half, the developer guide the tool table,
 and a docs-drift gate keeps that table honest against the live registry.
 
+A second contract sits alongside: [`protected-media.md`](protected-media.md) —
+the normed protected-media spec (Decision
+[0057](../.agents/decisions/0057-protected-media-is-an-extension-with-signed-urls.md)):
+the storage rule, the signed-URL endpoint, the token contract and TTL bounds,
+the no-index header set for success and denial, the Range/streaming contract,
+the directory-scope model and the bypass battery. It is the contract the MEDIA
+rows implement against; protection is no unauthenticated fetch and no search
+indexing, explicitly not DRM.
+
 ## What is authoritative
 
 The guides explain; they are not the source of truth. When a guide disagrees with
