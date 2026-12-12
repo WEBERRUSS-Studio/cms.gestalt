@@ -3,6 +3,26 @@
 All notable changes to this extension are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-12
+
+### Added
+- The analysis tool group (MCP-04, catalog §5): `report_missing_fields`,
+  `report_missing_alt_texts`, `report_locale_gaps`,
+  `report_stale_entries`, `report_duplicates`, `collection_overview` —
+  six deterministic, read-only reports whose results an agent draws
+  conclusions from; the server writes nothing and applies no fix. Every
+  report states its own scope in the result (collection, locale,
+  threshold) and its pagination discloses truncation. No report accepts a
+  write-back parameter (criterion 4 — the analysis-to-drafting hand-off is
+  MCP-05's, called by the agent, never chained server-side).
+- `report_missing_alt_texts` reports every image as missing alt while no
+  media-metadata store exists (measured, MCP-03) — the scope names the
+  absent store rather than the report claiming one. Title/alt values ride
+  MCP-05's store when it lands.
+- The tool registries split by file (`tools.php` read §4, `analysis.php`
+  analysis §5) behind one `mcp_registry()` — the 600-line house ceiling
+  binds every first-party file.
+
 ## [0.2.0] - 2026-12-12
 
 ### Added

@@ -277,8 +277,9 @@ final class McpEndpointTest extends TestCase
 
     public function testToolsListAnswersTheReadToolgroup(): void
     {
-        // The registry landed with MCP-03 (catalog §4): a read-scoped caller
-        // is answered the catalog's read slice. The scope-filter direction (a
+        // The registry landed with MCP-03 (catalog §4) and grew the analysis
+        // slice with MCP-04 (catalog §5): a read-scoped caller is answered the
+        // catalog's full mcp.read slice. The scope-filter direction (a
         // write-only token sees no read tools) is McpReadToolsTest's.
         $this->activate();
         $token = $this->mintToken(['mcp.read']);
@@ -291,8 +292,10 @@ final class McpEndpointTest extends TestCase
         $names = array_column($response['body']['result']['tools'] ?? [], 'name');
         sort($names);
         $this->assertSame([
-            'get_entry', 'get_globals', 'get_page', 'list_collections',
-            'list_entries', 'list_media', 'list_pages', 'read_blueprint',
+            'collection_overview', 'get_entry', 'get_globals', 'get_page',
+            'list_collections', 'list_entries', 'list_media', 'list_pages',
+            'read_blueprint', 'report_duplicates', 'report_locale_gaps',
+            'report_missing_alt_texts', 'report_missing_fields', 'report_stale_entries',
         ], $names);
     }
 

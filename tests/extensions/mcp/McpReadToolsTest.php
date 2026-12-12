@@ -305,8 +305,10 @@ final class McpReadToolsTest extends TestCase
         $names = array_column($response['body']['result']['tools'] ?? [], 'name');
         sort($names);
         $this->assertSame([
-            'get_entry', 'get_globals', 'get_page', 'list_collections',
-            'list_entries', 'list_media', 'list_pages', 'read_blueprint',
+            'collection_overview', 'get_entry', 'get_globals', 'get_page',
+            'list_collections', 'list_entries', 'list_media', 'list_pages',
+            'read_blueprint', 'report_duplicates', 'report_locale_gaps',
+            'report_missing_alt_texts', 'report_missing_fields', 'report_stale_entries',
         ], $names);
     }
 
