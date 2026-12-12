@@ -303,3 +303,17 @@ assembleFormDataPayload 1 cross-file
 captureFormSnapshot 1 cross-file
 markClean 1 cross-file
 setSaveInProgress 1 cross-file
+# 2026-12-12 — GODFILE-22 stage 4 (issue #183): the Page Actions region moved
+# to components/pageActions.js. Six new ones, pre-declared here (107 -> 113):
+# generateSlug + closeModal (the module's publications — collectionsRouteCtx's
+# bare entry and initBlueprintFieldCrud's bare entry resolve through them);
+# shortcutsCleanup (the host let became the publication — the declaration +
+# the ctx setter write it, the module's closeModal reads it bare); the three
+# reassigned block-editor aliases the save reads (the publications sync at
+# their assignment site — the blueprintState precedent).
+shortcutsCleanup 2 cross-file
+_blockEditors 1 cross-file
+_collectFromDom 1 cross-file
+blocksToMarkdown 1 cross-file
+generateSlug 1 cross-file
+closeModal 1 cross-file
