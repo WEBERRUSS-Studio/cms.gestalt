@@ -83,3 +83,13 @@ toggleFileSelection 1 internal
 toggleSelectAllEntries 1 internal
 toggleSelectAllFiles 1 internal
 updateChannelInfo 1 seam
+# 2026-12-12 — GODFILE-14: entryEditor.js's IIFE split by its form sections
+# (issue #101) — the five module namespaces are export seams of classic
+# scripts, the same shape as FormSections/TranslationUX above. The façade
+# keeps window.TranslationUX (its line, unchanged); these five are the new,
+# reviewable seam the split records.
+EntryFields 1 seam
+EntryRender 1 seam
+EntryLocale 1 seam
+EntrySourcePanel 1 seam
+EntryDelegation 1 seam

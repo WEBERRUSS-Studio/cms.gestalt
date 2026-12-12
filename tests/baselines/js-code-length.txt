@@ -208,19 +208,26 @@ panel/js/blockMenu.js::pick 43
 panel/js/blockMenu.js::showBlockMenu 81
 panel/js/blockPicker.js::initBlockPicker 155
 panel/js/blockPicker.js::showBlockPickerAt 60
-panel/js/components/entryEditor.js::EntryEditorModule 960
-panel/js/components/entryEditor.js::calculateTranslationProgress 33
-panel/js/components/entryEditor.js::copyAllFromSource 36
-panel/js/components/entryEditor.js::copyFromDefaultLocale 37
-panel/js/components/entryEditor.js::deleteTranslation 45
-panel/js/components/entryEditor.js::generateFieldsHtmlWithSource 45
-panel/js/components/entryEditor.js::initEventDelegation 39
-panel/js/components/entryEditor.js::renderEntryForm 138
-panel/js/components/entryEditor.js::renderEntryLocaleTabs 105
-panel/js/components/entryEditor.js::switchEntryLocale 42
-panel/js/components/entryEditor.js::switchEntryLocaleWithCreate 69
-panel/js/components/entryEditor.js::updateMissingFieldsIndicator 50
-panel/js/components/entryEditor.js::updateTranslationProgress 38
+# 2026-12-12 — GODFILE-14: the twelve over-limit rows moved with their bodies
+# to the module files (issue #101): entryEditor.js's IIFE split by its form
+# sections into entryFields/entryRender/entryLocale/entrySourcePanel/
+# entryDelegation. Eleven counts held exactly (measured = listed in the new
+# files). One is the named structural adjustment: initEventDelegation 39 → 52 —
+# the two _debounced* consts moved inside the function (call-time resolution
+# under the alphabetical components glob; issue #101). EntryEditorModule 960
+# is deleted: the IIFE is gone, the façade carries no function body.
+panel/js/components/entryDelegation.js::initEventDelegation 52
+panel/js/components/entryFields.js::calculateTranslationProgress 33
+panel/js/components/entryFields.js::generateFieldsHtmlWithSource 45
+panel/js/components/entryLocale.js::copyFromDefaultLocale 37
+panel/js/components/entryLocale.js::deleteTranslation 45
+panel/js/components/entryLocale.js::renderEntryLocaleTabs 105
+panel/js/components/entryLocale.js::switchEntryLocale 42
+panel/js/components/entryLocale.js::switchEntryLocaleWithCreate 69
+panel/js/components/entryRender.js::renderEntryForm 138
+panel/js/components/entryRender.js::updateMissingFieldsIndicator 50
+panel/js/components/entrySourcePanel.js::copyAllFromSource 36
+panel/js/components/entrySourcePanel.js::updateTranslationProgress 38
 panel/js/csrf.js::post 37
 panel/js/i18n.js::applyDataI18n 40
 panel/js/icons.js::icon 35

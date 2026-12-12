@@ -27,6 +27,9 @@ const collectionsRoute = fs.readFileSync(
   'utf8',
 );
 const entryEditor = fs.readFileSync(path.join(PANEL_DIR, 'js', 'components', 'entryEditor.js'), 'utf8');
+// GODFILE-14 (issue #101): the section emitters live in the field module now —
+// the pins follow the code, the rule does not move.
+const entryFields = fs.readFileSync(path.join(PANEL_DIR, 'js', 'components', 'entryFields.js'), 'utf8');
 const formSections = fs.readFileSync(path.join(PANEL_DIR, 'js', 'components', 'formSections.js'), 'utf8');
 const css = fs.readFileSync(path.join(PANEL_DIR, 'css', 'admin.css'), 'utf8');
 
@@ -46,9 +49,10 @@ describe('PANELUI-06: the section structure is real and shared', () => {
     // The old shape was a <div class="form-section-header"> with a nested <h3>.
     expect(app).not.toContain('<div class="form-section-header">');
     expect(entryEditor).not.toContain('<div class="form-section-header">');
+    expect(entryFields).not.toContain('<div class="form-section-header">');
     // app.js has two emitters (stacked + split) — both call the shared renderer.
     expect((app.match(/renderSectionHtml\(currentSection, /g) || []).length).toBe(2);
-    expect(entryEditor).toContain('renderSectionHtml(currentSection, sectionFieldsHtml)');
+    expect(entryFields).toContain('renderSectionHtml(currentSection, sectionFieldsHtml)');
   });
 
   test('the heading font group rule still matches the new structure', () => {

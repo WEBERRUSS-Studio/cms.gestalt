@@ -17,6 +17,10 @@ module.exports = {
 		// GODFILE-13: the api client's domain slices — the wrapper table the
 		// wire-contract specs exercise lives here now; keeping it out of the
 		// report would hide it from the thresholds (the QUALITY-43 rule).
+		// The entry editor's module files (GODFILE-14) stay out with the other
+		// components: the report measures the client core and the state
+		// domains, not the component layer — their nets are the entry specs
+		// and the Playwright editor suite.
 		"panel/js/api/*.js",
 		"panel/js/store.js",
 		// QUALITY-43: the store's domain slices — the code the store specs
