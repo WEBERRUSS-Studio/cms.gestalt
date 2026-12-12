@@ -217,7 +217,13 @@ extensions/password/lib/gate.php 948
 # campaign's first internal cuts (2 488 / 3 387 — verified depth-0 comments
 # outside any @media). Four files + remainder byte-identical to the
 # wave-1-head admin.css.
-panel/css/admin.css 6809
+# 2026-12-12 — GODFILE-19 wave 3 (issue #120): admin.css 6 809 → 4 271 —
+# the collections & phases sections (orig. 3 728–6 265) moved verbatim to
+# collections.css (419), phases.css (537), collection-duplicate.css (457),
+# trash-revisions-search.css (374), mobile.css (595 — the four @media mobile
+# sections stay whole) and misc.css (156); six files + remainder
+# byte-identical to the wave-2-head admin.css.
+panel/css/admin.css 4271
 # 2026-12-12 — GODFILE-13: api.js 768 → 368 (issue #99). The 65-member wrapper
 # table left the file by the endpoint families its own section banners
 # declared: 14 slices in panel/js/api/<domain>.js extend ApiClient.prototype

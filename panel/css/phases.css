@@ -1,0 +1,537 @@
+/* ===================================
+   Phase 2: Drag-and-Drop Upload Zone
+   =================================== */
+
+/* One weight for every dashed affordance in the panel: 1px, the same hairline
+ * the block editor's placeholders draw (.block-empty-state). This was 4px, which
+ * read as a heavy fence — and --color-border is black in the light theme. */
+.drop-zone {
+	border: 1px dashed var(--color-border);
+	border-radius: var(--space-8px);
+	padding: var(--space-48px) var(--space-32px);
+	text-align: center;
+	cursor: pointer;
+	transition:
+		border-color 0.2s,
+		background 0.2s;
+	margin-bottom: var(--space-24px);
+	background: var(--color-bg);
+	/* Button reset — the drop zone is a <button> since QUALITY-52 wave B
+	   (the keyboard upload path). These four keep the div-era look: a button
+	   shrink-wraps, uses buttontext and its UA font-size; the div filled its
+	   container and inherited both. --compact's flex still wins by source
+	   order. */
+	display: block;
+	width: 100%;
+	color: inherit;
+	font-size: inherit;
+}
+
+.drop-zone:hover {
+	border-color: var(--color-primary);
+	background: var(--color-white);
+}
+
+.drop-zone--active {
+	border-color: var(--color-primary);
+	background: var(--color-white);
+	outline: var(--space-4px) solid var(--color-primary);
+}
+
+.drop-zone--compact {
+	padding: var(--space-12px) var(--space-16px);
+	margin-bottom: var(--space-16px);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-8px);
+	/* Override base .drop-zone border: same hairline, subtler colour. */
+	border: 1px dashed var(--color-border-subtle);
+	border-radius: var(--radius-md);
+	background: var(--color-bg-secondary);
+	transition:
+		border-color 0.2s ease,
+		background-color 0.2s ease,
+		transform 0.15s ease;
+}
+
+.drop-zone--compact:hover {
+	border-color: var(--color-muted);
+	background: var(--color-hover);
+	cursor: pointer;
+}
+
+/* Drag-over / active state for compact variant */
+.drop-zone--compact.drop-zone--active {
+	border-color: var(--color-primary);
+	background: var(--color-bg-hover);
+	outline: none;
+}
+
+.drop-zone--compact svg {
+	width: 24px;
+	height: 24px;
+	flex-shrink: 0;
+	color: var(--color-muted);
+	opacity: 0.7;
+	transition:
+		color 0.2s ease,
+		opacity 0.2s ease;
+}
+
+.drop-zone--compact:hover svg {
+	color: var(--color-primary);
+	opacity: 1;
+}
+
+.drop-zone svg {
+	width: var(--space-48px);
+	height: var(--space-48px);
+	margin-bottom: var(--font-size-sm);
+	opacity: 0.4;
+}
+
+.drop-zone p {
+	font-size: var(--font-size-base);
+	color: var(--color-text-light);
+}
+
+.drop-zone--compact p {
+	margin: 0;
+	font-size: var(--font-size-xs);
+	color: var(--color-text-muted);
+	line-height: 1.4;
+	transition: color 0.2s ease;
+}
+
+.drop-zone--compact:hover p {
+	color: var(--color-text);
+}
+
+/* Upload progress */
+.upload-progress {
+	margin-bottom: var(--space-16px);
+}
+
+.upload-progress-item {
+	display: flex;
+	align-items: center;
+	gap: var(--space-12px);
+	padding: var(--space-8px) 0;
+	font-size: var(--font-size-base);
+}
+
+.upload-progress-item .file-name {
+	flex: 1;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.upload-progress-bar {
+	width: 120px;
+	height: var(--space-8px);
+	background: var(--color-border);
+	border-radius: var(--space-4px);
+	overflow: hidden;
+	flex-shrink: 0;
+}
+
+.upload-progress-bar-fill {
+	height: 100%;
+	background: var(--color-primary);
+	border-radius: var(--space-4px);
+	transition: width 0.2s;
+	width: 0%;
+}
+
+.upload-progress-status {
+	width: var(--space-16px);
+	height: var(--space-16px);
+	flex-shrink: 0;
+}
+
+.upload-progress-status.success {
+	color: var(--color-text);
+}
+
+.upload-progress-status.error {
+	color: var(--color-text);
+}
+
+/* ===================================
+   Phase 2: Modal File Picker
+   =================================== */
+
+.file-picker-modal {
+	max-width: 800px;
+}
+
+/* Names the accept declaration the list was filtered by, so the redactor can
+   see why a file is missing (task E29). */
+.file-picker-filter {
+	margin: 0 0 var(--space-8px);
+	padding: var(--space-8px) var(--space-12px);
+	font-size: var(--font-size-small);
+	color: var(--color-text-light);
+	background: var(--color-bg-secondary);
+	border: 1px solid var(--color-border);
+	border-radius: var(--space-4px);
+}
+
+/* Which directory the list shows, every segment clickable (task E30). */
+.file-picker-path {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-4px);
+	margin: 0 0 var(--space-12px);
+}
+
+.file-picker-path-segment {
+	appearance: none;
+	border: 1px solid transparent;
+	background: none;
+	padding: var(--space-4px) var(--space-8px);
+	border-radius: var(--space-4px);
+	font-family: var(--font-family);
+	font-size: var(--font-size-small);
+	color: var(--color-text-light);
+	cursor: pointer;
+}
+
+.file-picker-path-segment:hover {
+	border-color: var(--color-border);
+	color: var(--color-text);
+}
+
+.file-picker-path-segment:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: var(--focus-ring-offset);
+}
+
+.file-picker-path-segment.is-current {
+	color: var(--color-text);
+	font-weight: 600;
+	background: var(--color-bg-secondary);
+	border-color: var(--color-border);
+}
+
+.file-picker-path-separator {
+	color: var(--color-text-light);
+}
+
+/* A folder is a navigation target, not a selection: it reads as a tile with
+   the same box as a file so the grid stays one rhythm. */
+.file-picker-grid .file-folder-item .file-icon {
+	font-size: 22px;
+}
+
+.file-type-badge.folder {
+	background: var(--color-bg-secondary);
+	color: var(--color-text-light);
+}
+
+.file-picker-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+	gap: var(--space-12px);
+	max-height: 60vh;
+	overflow-y: auto;
+	padding: var(--space-8px);
+}
+
+.file-picker-grid .file-item {
+	cursor: pointer;
+}
+
+.file-picker-grid .file-item:hover {
+	border-color: var(--color-primary);
+}
+
+.file-picker-search {
+	margin-bottom: var(--space-16px);
+}
+
+.file-picker-search input {
+	width: 100%;
+	padding: var(--space-8px) var(--space-12px);
+	border: 1px solid var(--color-border);
+	border-radius: var(--space-4px);
+	font-family: var(--font-family);
+	font-size: var(--font-size-base);
+}
+
+/* ===================================
+   Phase 2: Structure Field
+   =================================== */
+
+.structure-field {
+	border: 1px solid var(--color-border);
+	border-radius: var(--space-8px);
+	overflow: hidden;
+}
+
+.structure-blocks {
+	/* Designer 2026-11-26: the wrapper's own padding goes. Literal 0, not
+	   var(--space-0px) — that token does not exist, and a var() to an
+	   undefined custom property makes the declaration invalid at computed-value
+	   time, which is a silent trap rather than a visible error. */
+	padding: 0;
+}
+
+.structure-block {
+	border-radius: var(--space-4px);
+	margin-bottom: var(--space-8px);
+	overflow: hidden;
+}
+
+.structure-block-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: var(--space-8px) var(--space-12px) 0 var(--space-12px);
+	background: var(--color-bg);
+	/* No cursor: grab here. Reorder is real (move up / move down buttons); a grab
+	   cursor promised a drag that never existed and read as a broken control. */
+	user-select: none;
+}
+
+.structure-block-header .structure-block-title,
+.structure-block-header .block-title {
+	font-size: var(--font-size-base);
+	font-weight: var(--font-weight);
+}
+
+.structure-block-header .block-actions {
+	display: flex;
+	gap: var(--space-4px);
+}
+
+.structure-move-btn,
+.structure-remove-btn {
+	background: none;
+	border: none;
+	color: var(--color-muted);
+	cursor: pointer;
+	padding: var(--space-4px);
+	min-width: var(--space-24px);
+	min-height: var(--space-24px);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.structure-move-btn:hover:not(:disabled),
+.structure-remove-btn:hover {
+	color: var(--color-text);
+}
+
+/* A move button that cannot move is shown as disabled instead of silently doing
+   nothing — the first block has no up, the last has no down. Same treatment the
+   blueprint editor's field-reorder controls use. */
+.structure-move-btn:disabled {
+	opacity: 0.3;
+	cursor: default;
+}
+
+.structure-block-content {
+	padding: var(--space-12px) var(--space-24px) var(--space-16px) var(--space-12px);
+}
+
+.structure-block-content .form-field {
+	margin-bottom: var(--font-size-sm);
+}
+
+.structure-block-content .form-field:last-child {
+	margin-bottom: 0;
+}
+
+.structure-add-btn {
+	display: block;
+	/* Measured, not assumed: at width: 100% the 12 px side margins sit on top of
+	   the full width and the button overhangs its row by 12 px at the right; at
+	   width: auto it shrinks to its label (196 px of a 1064 px row). 100% minus
+	   both margins is the row asked for. Token maths, so the pair stays correct
+	   if either value moves. */
+	width: calc(100% - (var(--space-12px) * 2));
+	padding: var(--space-16px);
+	margin: var(--space-12px);
+	background: var(--color-bg);
+	border: 1px dashed var(--color-border);
+	border-radius: var(--space-4px);
+	color: var(--color-text-light);
+	cursor: pointer;
+	font-size: var(--font-size-base);
+	font-family: var(--font-family);
+	/* No trailing margin-top: it used to be var(--space-8px), and sitting after the
+	   margin shorthand above it silently overrode the 12 px top the designer asked for. */
+}
+
+.structure-add-btn:hover {
+	color: var(--color-text);
+	border-color: var(--color-primary);
+}
+
+/* ===================================
+   Phase 2: File Rename
+   =================================== */
+
+.btn-rename {
+	background: none;
+	border: none;
+	color: var(--color-muted);
+	cursor: pointer;
+	padding: var(--space-4px);
+	display: flex;
+	align-items: center;
+}
+
+.btn-rename:hover {
+	color: var(--color-primary);
+}
+
+.btn-rename svg {
+	width: 14px;
+	height: 14px;
+}
+
+.rename-input {
+	width: 100%;
+	padding: var(--space-4px) var(--space-8px);
+	border: 1px solid var(--color-primary);
+	border-radius: var(--space-4px);
+	font-size: var(--font-size-base);
+	font-family: var(--font-family);
+	margin-bottom: var(--space-4px);
+}
+
+/* ===================================
+   Phase 2: Bulk File Operations
+   =================================== */
+
+/* @design cmp.panel-checkbox */
+.file-checkbox {
+	position: absolute;
+	top: var(--space-8px);
+	left: var(--space-8px);
+	z-index: 2;
+	width: 18px;
+	height: 18px;
+	accent-color: var(--color-primary);
+	cursor: pointer;
+}
+
+.file-item {
+	position: relative;
+}
+
+.select-all-wrapper {
+	display: flex;
+	align-items: center;
+	gap: var(--space-8px);
+	font-size: var(--font-size-base);
+}
+
+.select-all-wrapper input {
+	width: 18px;
+	height: 18px;
+	accent-color: var(--color-primary);
+	cursor: pointer;
+}
+
+/* Rendered statically with the files view; only visible with a selection */
+.bulk-action-bar:empty {
+	display: none;
+}
+
+.bulk-action-bar {
+	position: fixed;
+	bottom: var(--space-24px);
+	left: 50%;
+	transform: translateX(-50%);
+	background: var(--color-primary);
+	color: var(--color-white);
+	padding: var(--space-12px) var(--space-24px);
+	border-radius: var(--space-8px);
+	display: flex;
+	align-items: center;
+	gap: var(--space-16px);
+	box-shadow: var(--shadow-lg);
+	z-index: 999;
+	font-size: var(--font-size-base);
+}
+
+.bulk-action-bar .bulk-count {
+	font-weight: var(--font-weight);
+}
+
+.bulk-action-bar button {
+	background: var(--color-white);
+	color: var(--color-primary);
+	border: none;
+	padding: var(--space-4px) var(--space-12px);
+	border-radius: var(--space-4px);
+	cursor: pointer;
+	font-size: var(--font-size-base);
+	font-family: var(--font-family);
+}
+
+.bulk-action-bar button:hover {
+	opacity: 0.85;
+}
+
+.bulk-action-bar button.bulk-danger {
+	background: var(--color-text);
+	color: var(--color-white);
+}
+
+/* ===================================
+   Phase 2: Blueprint Presets
+   =================================== */
+
+.preset-modal {
+	max-width: 600px;
+}
+
+/* E5: der Preset-Picker nutzt das gemeinsame .modal-System. Nur die Breite
+   darf abweichen (mehrere Karten nebeneinander). */
+.preset-modal .modal {
+	max-width: 600px;
+}
+
+.preset-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+	gap: var(--space-12px);
+}
+
+.preset-card {
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-default);
+	padding: var(--space-8px) var(--space-12px);
+	cursor: pointer;
+	transition:
+		border-color 0.15s,
+		background 0.15s;
+}
+
+.preset-card:hover {
+	border-color: var(--color-primary);
+	background: var(--color-bg);
+}
+
+.preset-card h4 {
+	font-size: var(--font-size-base);
+	margin-bottom: var(--space-8px);
+}
+
+.preset-card .preset-fields {
+	font-size: var(--font-size-base);
+	color: var(--color-text-light);
+}
+
+.preset-card .preset-fields li {
+	margin-bottom: var(--space-4px);
+}
+
