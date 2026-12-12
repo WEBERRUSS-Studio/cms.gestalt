@@ -84,10 +84,18 @@ describe("the seam — publications, the region gone, the wiring", () => {
 		expect(moduleSource).toContain("function generateFieldsHtmlSplit(formSchema, data)");
 	});
 
-	test("fieldOptionRows stays in app.js (the blueprint editor still uses it)", () => {
-		// The one ctx dependency is not removed — app.js keeps the function
-		// (the blueprint editor region consumes it) and injects it via the init.
-		expect(appSource).toContain("function fieldOptionRows(options)");
+	test("fieldOptionRows lives in the save/preview module; app.js injects it via the init", () => {
+		// GODFILE-22 stage 3 (issue #177): fieldOptionRows moved with the
+		// Blueprint Editor Functions region to components/blueprintSavePreview.js
+		// (it publishes window.fieldOptionRows). The one ctx dependency is
+		// not removed — app.js still injects it via the init, resolved
+		// through the publication at initRoutes time.
+		const saveSource = fs.readFileSync(
+			path.join(PANEL_JS, "components", "blueprintSavePreview.js"),
+			"utf8",
+		);
+		expect(saveSource).toContain("function fieldOptionRows(options)");
+		expect(appSource).not.toContain("function fieldOptionRows(options)");
 		expect(appSource).toContain("window.initBlueprintForm({ fieldOptionRows });");
 	});
 

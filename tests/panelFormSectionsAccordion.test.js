@@ -102,11 +102,19 @@ describe('PANELUI-06: the FormSections module wires state, not re-renders', () =
     // GODFILE-22 stage 1 (issue #154) moved the page editor subsystem to
     // panel/js/pageEditor.js — renderPageEditor enhances the form there; the
     // scan follows the code.
+    // GODFILE-22 stage 3 (issue #177): the preview site moved with the
+    // Blueprint Editor Functions region to components/blueprintSavePreview.js
+    // — the scan follows the code (the count keeps its meaning).
     const pageEditor = fs.readFileSync(
       path.join(PANEL_DIR, 'js', 'pageEditor.js'),
       'utf8',
     );
-    const combined = app + "\n" + collectionsRoute + "\n" + pageEditor;
+    const blueprintSavePreview = fs.readFileSync(
+      path.join(PANEL_DIR, 'js', 'components', 'blueprintSavePreview.js'),
+      'utf8',
+    );
+    const combined =
+      app + "\n" + collectionsRoute + "\n" + pageEditor + "\n" + blueprintSavePreview;
     const sites = combined.match(/window\.FormSections\?\.enhance\(/g) || [];
     expect(sites.length).toBe(4);
     expect(combined).toContain('`page:${page?.slug || "new"}`');

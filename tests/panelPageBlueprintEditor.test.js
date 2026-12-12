@@ -104,8 +104,18 @@ describe("pageBlueprintEditor.js — the module seams (GODFILE-22 stage 1)", () 
 		expect(appSource).not.toContain("window.filterFilePicker =");
 	});
 
-	test("app.js publishes the host seam next to the definition", () => {
-		expect(appSource).toContain("window.wireEscClose = wireEscClose;");
+	test("the Escape wiring's publication lives with its definition", () => {
+		// GODFILE-22 stage 3 (issue #177): the Esc wiring moved with the
+		// Blueprint Editor Functions region to
+		// components/blueprintFieldRendering.js — its window.wireEscClose
+		// publication moved with the region (the late-binding idiom this
+		// module reads it bare at call time, unchanged).
+		const renderingSource = fs.readFileSync(
+			path.join(PANEL_JS, "components", "blueprintFieldRendering.js"),
+			"utf8",
+		);
+		expect(renderingSource).toContain("window.wireEscClose = wireEscClose;");
+		expect(appSource).not.toContain("window.wireEscClose = wireEscClose;");
 	});
 
 	test("the 6 actions register through the registry", () => {

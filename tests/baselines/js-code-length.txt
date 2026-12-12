@@ -88,7 +88,7 @@
 
 panel/js/api.js::request 126
 panel/js/components/settings.js::addCustomLocale 38
-panel/js/app.js::addField 51
+panel/js/components/blueprintFieldCrud.js::addField 51
 panel/js/app.js::bulkCreateTranslations 73
 panel/js/components/bulkOperations.js::bulkDeleteEntries 38
 panel/js/components/bulkOperations.js::bulkDeleteFiles 36
@@ -119,7 +119,7 @@ panel/js/components/fileArea.js::initFileDragAndDrop 79
 panel/js/components/panelChrome.js::initGlobalSearch 79
 panel/js/components/settings.js::initLocaleDragDrop 69
 panel/js/components/panelChrome.js::initLocaleSwitcher 40
-panel/js/app.js::initRoutes 122
+panel/js/app.js::initRoutes 129
 panel/js/app.js::loadGlobalComponents 42
 panel/js/app.js::loadGlobalsCard 52
 panel/js/components/blueprintPresets.js::loadPreset 55
@@ -131,17 +131,17 @@ panel/js/components/revisionHistory.js::openRevisionHistory 56
 panel/js/components/pageBlueprintEditor.js::pbSaveBlueprint 36
 # 2026-12-11 +5 lines: v1.3 TASK-06 — FieldConditions.enhance wiring in the
 # blueprint preview modal.
-panel/js/app.js::previewBlueprintForm 63
+panel/js/components/blueprintSavePreview.js::previewBlueprintForm 63
 panel/js/components/structureFieldHelpers.js::refreshStructureChrome 43
-panel/js/app.js::removeField 41
-panel/js/app.js::renderBlueprintEditor 58
+panel/js/components/blueprintFieldCrud.js::removeField 41
+panel/js/app.js::renderBlueprintEditor 61
 panel/js/components/passwordChange.js::renderChangePasswordPage 42
 panel/js/components/dashboardViews.js::renderCollectionCard 125
 panel/js/components/translationOverviews.js::renderCollectionTranslationOverview 147
 panel/js/components/dashboardViews.js::renderDashboard 99
 # 2026-12-12 +2 lines: QUALITY-52 wave A — sr-only labels for the option rows.
-panel/js/app.js::renderFieldConfigPanel 170
-panel/js/app.js::renderFieldList 41
+panel/js/components/blueprintFieldRendering.js::renderFieldConfigPanel 170
+panel/js/components/blueprintFieldRendering.js::renderFieldList 41
 panel/js/components/revisionHistory.js::renderFilePickerBody 72
 panel/js/app.js::renderGlobalsFields 42
 panel/js/components/settings.js::renderLanguagesSettingsTab 99
@@ -160,7 +160,7 @@ panel/js/components/structureFieldHelpers.js::renderStructureBlock 39
 panel/js/components/userTokenActions.js::renderTokenTable 53
 panel/js/components/collectionWizard.js::renderWizardStep3 35
 panel/js/components/revisionHistory.js::restoreRevision 31
-panel/js/app.js::saveBlueprint 63
+panel/js/components/blueprintSavePreview.js::saveBlueprint 63
 # 2026-12-12 -17 lines: QUALITY-52 wave A — saveEntry's manual FormData loop
 # moved into assembleFormDataPayload (structure-aware, shared with savePage).
 panel/js/components/entryActions.js::saveEntry 139
@@ -177,7 +177,7 @@ panel/js/components/userTokenActions.js::showCreateTokenModal 49
 panel/js/components/userTokenActions.js::showCreateUserModal 38
 panel/js/components/userTokenActions.js::showEditUserModal 39
 panel/js/components/entryActions.js::showFieldError 38
-panel/js/app.js::showFieldTypeSelector 50
+panel/js/components/blueprintFieldCrud.js::showFieldTypeSelector 50
 panel/js/components/utilities.js::showToast 60
 # 2026-12-12 +1 line: QUALITY-52 wave B — the modal-close button carries a name.
 panel/js/components/userTokenActions.js::showTokenResultModal 33
@@ -191,7 +191,7 @@ panel/js/components/bulkOperations.js::updateBulkActionBar 38
 # bulkOperations.js (5 rows); the measurements are unchanged (verbatim).
 # 2026-12-12 +8 lines: QUALITY-52 wave A — the delegated index is normalised
 # (the string index made the duplicate check compare the field against itself).
-panel/js/app.js::updateField 116
+panel/js/components/blueprintFieldCrud.js::updateField 116
 panel/js/components/utilities.js::updateToastLiveRegion 36
 panel/js/components/collectionWizard.js::updateWizardUI 97
 panel/js/components/entryActions.js::validateForm 154
