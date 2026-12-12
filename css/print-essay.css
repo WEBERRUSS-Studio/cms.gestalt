@@ -1,0 +1,435 @@
+/* ===================================
+   Print Styles
+   =================================== */
+@media print {
+	/* ── Hide non-printable elements ── */
+	.site-header,
+	.site-footer,
+	.nav-toggle,
+	.nav-overlay,
+	.nav-actions,
+	.locale-switcher,
+	.btn,
+	.skip-to-content,
+	.tags-list,
+	.breadcrumb,
+	.entry-back,
+	.entry-tags-section,
+	.entry-info,
+	.entry-header-cta,
+	.demo-index,
+	.home-cta {
+		display: none !important;
+	}
+
+	/* ── Reset body ── */
+	body {
+		font-size: 12pt;
+		line-height: 1.5;
+		color: #000;
+		background: #fff;
+	}
+
+	/* ── Container ── */
+	.container {
+		padding: 0;
+		max-width: 100%;
+	}
+
+	/* ── Links ── */
+	a {
+		color: #000;
+		text-decoration: underline;
+	}
+
+	a[href^="http"]::after {
+		content: " (" attr(href) ")";
+		font-size: 0.75em;
+		color: #666;
+	}
+
+	/* ── Cards ── */
+	.collection-card {
+		break-inside: avoid;
+		page-break-inside: avoid;
+		border: 1px solid #ccc;
+		margin-bottom: var(--space-24px);
+	}
+
+	.collection-card:hover {
+		opacity: 1;
+	}
+
+	/* ── Typography ── */
+	h1,
+	h2,
+	h3 {
+		break-after: avoid;
+		page-break-after: avoid;
+	}
+
+	p,
+	li {
+		break-inside: avoid;
+		page-break-inside: avoid;
+	}
+
+	/* ── Images ── */
+	img {
+		max-width: 100% !important;
+		margin: var(--space-16px) 0 !important;
+		border-radius: 0 !important;
+	}
+
+	/* ── Code ── */
+	pre {
+		white-space: pre-wrap;
+		word-wrap: break-word;
+		border: 1px solid #ccc;
+		padding: var(--space-12px);
+	}
+
+	/* ── Tables ── */
+	table {
+		border-collapse: collapse;
+		width: 100%;
+	}
+
+	th,
+	td {
+		border: 1px solid #ccc;
+		padding: var(--space-8px);
+	}
+
+	/* ── Page breaks ── */
+	@page {
+		margin: 2cm;
+	}
+}
+
+/* ============================================================
+   Essay-Komponenten im Panel-Idiom (admin.css) — seitenübergreifend
+   ============================================================ */
+
+.hero-intro {
+	margin-top: var(--space-32px);
+}
+
+.section-intro {
+	margin-bottom: var(--space-48px);
+}
+
+/* Statische Panel-Miniatur — rein illustrativ, aria-hidden */
+.mock-panel {
+	margin-top: var(--space-48px);
+	max-width: 860px;
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-default);
+	background: var(--color-white);
+	box-shadow: var(--shadow-md);
+	font-size: var(--font-size-sm);
+	overflow: hidden;
+}
+
+.mock-panel-topbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: var(--space-8px) var(--space-12px);
+	border-bottom: 1px solid var(--color-border);
+}
+
+.mock-panel-brand {
+	font-size: var(--font-size-sm);
+	letter-spacing: -0.015em;
+}
+
+.mock-panel-btn {
+	display: inline-block;
+	padding: var(--space-2px) var(--space-8px);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-sm);
+	font-size: var(--font-size-sm);
+}
+
+.mock-panel-btn--primary {
+	background: var(--color-primary);
+	color: var(--color-bg);
+	border-color: var(--color-primary);
+}
+
+.mock-panel-body {
+	display: flex;
+}
+
+.mock-panel-sidebar {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2px);
+	width: 130px;
+	flex-shrink: 0;
+	padding: var(--space-12px) var(--space-8px);
+	border-right: 1px solid var(--color-border);
+}
+
+.mock-panel-nav {
+	padding: var(--space-4px) var(--space-8px);
+	border-radius: var(--radius-sm);
+	color: var(--color-text-light);
+}
+
+.mock-panel-nav--active {
+	background: var(--color-bg-alt);
+	color: var(--color-text);
+}
+
+.mock-panel-main {
+	flex: 1;
+	padding: var(--space-16px);
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-16px);
+	min-width: 0;
+}
+
+.mock-panel-field {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-6px);
+}
+
+.mock-panel-field-label {
+	font-size: 0.65rem;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	color: var(--color-text-light);
+}
+
+.mock-panel-field-input {
+	padding: var(--space-6px) var(--space-8px);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-sm);
+	background: var(--color-bg);
+}
+
+.mock-panel-block {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-6px);
+	padding: var(--space-8px);
+	border: 1px solid var(--color-border-subtle);
+	border-radius: var(--radius-sm);
+}
+
+.mock-panel-block-tag {
+	font-size: 0.65rem;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	color: var(--color-text-light);
+}
+
+.mock-panel-line {
+	display: block;
+	height: 6px;
+	border-radius: 2px;
+	background: var(--color-border-subtle);
+}
+
+.mock-panel-line--short {
+	width: 60%;
+}
+
+.mock-panel-image {
+	display: block;
+	height: 48px;
+	border: 1px dashed var(--color-border-subtle);
+	border-radius: var(--radius-sm);
+	background: var(--color-bg-alt);
+}
+
+/* Funktionen — Karten wie Panel-Stat-Cards */
+/* @design mod.feature-grid */
+.feature-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+	gap: var(--space-16px);
+}
+
+/* @design part.feature-card */
+.feature-card {
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-default);
+	background: var(--color-white);
+	padding: var(--space-20px) var(--space-24px);
+}
+
+/* Verlinkte Karte (z. B. Demo-Übersicht) — Hover wie Panel-Karten */
+.feature-card--link {
+	display: block;
+	text-decoration: none;
+	color: inherit;
+	transition:
+		background 0.15s ease,
+		border-color 0.15s ease;
+}
+
+.feature-card--link:hover {
+	background: var(--color-bg-hover);
+	border-color: var(--color-text);
+}
+
+.feature-card-num {
+	display: block;
+	font-size: var(--font-size-sm);
+	color: var(--color-text-light);
+	font-feature-settings: "tnum";
+	margin-bottom: var(--space-12px);
+}
+
+.feature-card-name {
+	font-size: var(--font-size-md);
+	font-weight: 300;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	margin-bottom: var(--space-8px);
+}
+
+.feature-card-text {
+	font-size: var(--font-size-md);
+	color: var(--color-text-light);
+	line-height: 1.7;
+}
+
+.feature-card-text p {
+	margin-bottom: var(--space-12px);
+}
+
+.feature-card-text p:last-child {
+	margin-bottom: 0;
+}
+
+/* Dateibaum — Fundament */
+.file-tree {
+	margin-top: var(--space-48px);
+	max-width: 720px;
+	padding: var(--space-20px) var(--space-24px);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-default);
+	background: var(--color-white);
+	box-shadow: var(--shadow-sm);
+	font-family: var(--font-family);
+	font-size: var(--font-size-sm);
+	line-height: 1.9;
+	overflow-x: auto;
+}
+
+.closing-actions {
+	display: flex;
+	align-items: center;
+	gap: var(--space-24px);
+	margin-top: var(--space-40px);
+}
+
+/* Entry-Fakten — Zeilen wie Panel-Listen (Events, About, Produktseite) */
+/* @design mod.entry-facts */
+.entry-facts {
+	margin-top: var(--space-48px);
+	max-width: 720px;
+	border-top: 1px solid var(--color-border);
+}
+
+/* @design part.entry-fact */
+.entry-fact {
+	display: grid;
+	grid-template-columns: 200px 1fr;
+	gap: var(--space-24px);
+	padding: var(--space-12px) 0;
+	border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.entry-fact dt {
+	font-size: var(--font-size-sm);
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+}
+
+.entry-fact dd {
+	font-size: var(--font-size-md);
+	color: var(--color-text-light);
+}
+
+/* Vor/Zurück zwischen Einträgen — stiller nächster Schritt */
+.entry-pagination {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: var(--space-16px);
+	max-width: 720px;
+	margin-top: var(--space-48px);
+	padding-top: var(--space-24px);
+	border-top: 1px solid var(--color-border);
+}
+
+.entry-pagination-link {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-6px);
+	text-decoration: none;
+	color: var(--color-text);
+	padding: var(--space-12px);
+	border: 1px solid var(--color-border-subtle);
+	border-radius: var(--radius-default);
+	transition:
+		background 0.15s ease,
+		border-color 0.15s ease;
+}
+
+.entry-pagination-link:hover {
+	background: var(--color-bg-hover);
+	border-color: var(--color-text);
+}
+
+.entry-pagination-link--newer {
+	text-align: right;
+}
+
+.entry-pagination-label {
+	font-size: var(--font-size-sm);
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	color: var(--color-text-light);
+}
+
+.entry-pagination-title {
+	font-size: var(--font-size-md);
+	line-height: 1.4;
+}
+
+@media (max-width: 768px) {
+	.entry-pagination {
+		grid-template-columns: 1fr;
+	}
+
+	.entry-pagination-link--newer {
+		text-align: left;
+	}
+}
+
+@media (max-width: 768px) {
+	.feature-grid {
+		grid-template-columns: 1fr;
+	}
+
+	.entry-fact {
+		grid-template-columns: 1fr;
+		gap: var(--space-8px);
+	}
+
+	.mock-panel-sidebar {
+		width: 90px;
+	}
+
+	.hero-intro {
+		margin-top: var(--space-24px);
+	}
+}
+

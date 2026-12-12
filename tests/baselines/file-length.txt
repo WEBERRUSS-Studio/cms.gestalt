@@ -294,4 +294,8 @@ panel/js/app.js 8989
 # 2026-12-11: QUALITY-43 — store.js (1 334) split into the eleven domain
 # slices behind the façade; the façade measures 165 and every slice stays
 # under the ceiling, so the debt line leaves the list (19 -> 18 entries).
-style.css 4174
+# 2026-12-12: GODFILE-18 — style.css (4 174) split into the thirteen
+# thematic files under css/, every one under the ceiling (the two responsive
+# files carry the halves of the mobile @media block, each wrapped in the
+# same verbatim query); the row leaves the list (4 -> 3 entries) and css/
+# joins FileCohesionRuleTest's ROOTS, so the split files are measured.

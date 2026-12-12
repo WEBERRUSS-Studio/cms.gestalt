@@ -25,10 +25,13 @@ use gestalt\tests\TestCase;
  * comments included): a contributor navigating a file pays for all of it, and
  * a metric that excludes comments can be gamed by removing comments.
  *
- * Scope: the six first-party roots AND the top-level sources the checkout
- * itself carries (`index.php`, `router.php`, and the named `style.css` — a
- * root-level scan is the only way the row's "admin.css AND style.css" pair is
- * both covered; a directory-only scope would miss one half of its own example).
+ * Scope: the seven first-party roots AND the top-level sources the checkout
+ * itself carries (`index.php`, `router.php` — a root-level scan is the only
+ * way to cover them; a directory-only scope would miss the front door).
+ * `css/` joined the roots on 2026-12-12 (GODFILE-18): the frontend
+ * stylesheets, split out of the top-level `style.css` that this test used to
+ * name as its top-level example — the row is gone, the split files are
+ * measured like every other source.
  *
  * The ceiling comes from AGENTS.md ("Max N lines per file"), the same no-drift
  * shape as the method test. Existing debt lives in
@@ -45,7 +48,7 @@ use gestalt\tests\TestCase;
 final class FileCohesionRuleTest extends TestCase
 {
     private const BASELINE = 'tests/baselines/file-length.txt';
-    private const ROOTS = ['core/', 'modules/', 'extensions/', 'api/', 'panel/', 'site/'];
+    private const ROOTS = ['core/', 'modules/', 'extensions/', 'api/', 'panel/', 'site/', 'css/'];
     private const EXTENSIONS = ['php', 'js', 'css'];
 
     public function testTheCeilingComesFromTheRuleDocument(): void
