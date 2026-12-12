@@ -253,3 +253,13 @@ initEntryActions 1 cross-file
 validateForm 1 cross-file
 showFieldError 1 cross-file
 clearAllFieldErrors 1 cross-file
+# 2026-12-12 — GODFILE-22 stage 3 (issue #175): the Blueprint Presets region
+# moved to components/blueprintPresets.js. Three new ones, pre-declared here
+# (86 -> 89): initBlueprintPresets (the host-seam idiom — app.js hands the
+# module the six references in initRoutes), syncBlueprintState (the
+# reassignment site in renderBlueprintEditor keeps the module's state
+# object current) and openPresetModal (app.js attaches it as the Load Preset
+# button's click listener at render time).
+initBlueprintPresets 1 cross-file
+syncBlueprintState 1 cross-file
+openPresetModal 1 cross-file

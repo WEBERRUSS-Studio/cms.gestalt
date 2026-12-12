@@ -134,11 +134,17 @@ describe("E40: the literals that had no key are gone from the markup", () => {
 		// GODFILE-22 stage 3 (issue #162): the wizard's step-4 review moved
 		// to components/collectionWizard.js with its fields_heading site —
 		// the scan follows the code (the count keeps its meaning).
+		// GODFILE-22 stage 3 (issue #175): the presets loader moved to
+		// components/blueprintPresets.js with the fifth site.
 		const collectionWizard = fs.readFileSync(
 			path.join(PANEL, "js", "components", "collectionWizard.js"),
 			"utf8",
 		);
-		const combined = app + "\n" + collectionWizard;
+		const blueprintPresets = fs.readFileSync(
+			path.join(PANEL, "js", "components", "blueprintPresets.js"),
+			"utf8",
+		);
+		const combined = app + "\n" + collectionWizard + "\n" + blueprintPresets;
 		expect(combined).not.toContain("`Fields (${");
 		expect(combined).not.toContain("<h4>Fields (");
 		expect(combined).not.toContain("<strong>Fields (");

@@ -390,7 +390,11 @@
 # + Client-Side Validation region (549 lines: the validation pass, the
 # field-error display, saveEntry, deleteEntry, duplicateEntry) out to
 # components/entryActions.js (600, unlisted). The row tracks the measurement.
-panel/js/app.js 3236
+# 2026-12-12 -220 lines: GODFILE-22 stage 3 (issue #175) — the Blueprint
+# Presets region (243 lines: the preset catalogue, the picker modal with its
+# focus trap, the field-merge loader) out to components/blueprintPresets.js
+# (302, unlisted). The row tracks the measurement.
+panel/js/app.js 3016
 # 2026-12-12 — GODFILE-15: blockEditor.js 1 030 → 523 (issue #103). The row's
 # named follow-up landed: the block model moved to blockModel.js (265 — the
 # pure model + serialization), the edit form to blockEditForm.js (214 —
