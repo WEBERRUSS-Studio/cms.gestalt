@@ -158,7 +158,7 @@ panel/js/components/panelChrome.js::renderSearchResults 32
 # renderStructureFieldInput (inside the limit, unlisted); label association added.
 panel/js/components/structureFieldHelpers.js::renderStructureBlock 39
 panel/js/components/userTokenActions.js::renderTokenTable 53
-panel/js/app.js::renderWizardStep3 35
+panel/js/components/collectionWizard.js::renderWizardStep3 35
 panel/js/app.js::restoreRevision 31
 panel/js/app.js::saveBlueprint 63
 # 2026-12-12 -17 lines: QUALITY-52 wave A — saveEntry's manual FormData loop
@@ -168,7 +168,7 @@ panel/js/app.js::saveEntry 139
 panel/js/app.js::savePage 95
 panel/js/app.js::selectFileForField 49
 panel/js/components/collectionActions.js::showCollectionSettings 44
-panel/js/app.js::showCreateCollectionModal 78
+panel/js/components/collectionWizard.js::showCreateCollectionModal 78
 panel/js/app.js::showCreateFolderModal 35
 panel/js/app.js::showCreatePageModal 46
 # 2026-12-12 +1 line: QUALITY-52 wave B — the modal-close button carries a name.
@@ -190,9 +190,12 @@ panel/js/app.js::updateBulkActionBar 38
 # (the string index made the duplicate check compare the field against itself).
 panel/js/app.js::updateField 116
 panel/js/components/utilities.js::updateToastLiveRegion 36
-panel/js/app.js::updateWizardUI 97
+panel/js/components/collectionWizard.js::updateWizardUI 97
 panel/js/app.js::validateForm 154
-panel/js/app.js::wizardNext 34
+panel/js/components/collectionWizard.js::wizardNext 34
+# 2026-12-12 — GODFILE-22 stage 3 (issue #162): the three over-limit wizard
+# functions moved with the Collection Create Wizard region to
+# components/collectionWizard.js; the measurements are unchanged (verbatim).
 panel/js/blockDragDrop.js::_initDragDrop 102
 panel/js/blockDragDrop.js::initBlockDragDrop 117
 # 2026-12-12 — GODFILE-15 (issue #103): the block model, the edit form and the
