@@ -213,3 +213,12 @@ initBlueprintForm 1 seam
 filesRoutePath 1 cross-file
 initFileDragAndDrop 1 cross-file
 updateBulkActionBar 1 cross-file
+# 2026-12-12 — GODFILE-22 stage 3 (issue #167): the File usage section moved
+# to components/fileUsage.js. The invalidateFileUsage row above survives —
+# the assignment moves with the region (the call-time reads live in
+# fileArea.js / bulkOperations.js); its count is unchanged. Two new ones,
+# pre-declared here (75 -> 77): applyFileFilters and decorateFileUsage — the
+# /files route ctx holds both as bare entries, resolved at ctx-construction
+# time (the fileDisplaySrc precedent).
+applyFileFilters 1 cross-file
+decorateFileUsage 1 cross-file

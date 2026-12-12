@@ -17,9 +17,9 @@
  *
  * Free variables, all window globals resolved at call time: escapeHtml,
  * store, router, showToast, showLoading, hideLoading, showConfirm,
- * registerAction, window.invalidateFileUsage (the File usage section stays
- * in app.js). filesRoutePath resolves bare through the file-area core
- * module's publication.
+ * registerAction, window.invalidateFileUsage (the File usage section moved
+ * to components/fileUsage.js, issue #167). filesRoutePath resolves bare
+ * through the file-area core module's publication.
  */
 (() => {
 	// ── Bulk File Operations ───────────────────────────────────
