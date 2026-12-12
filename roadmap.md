@@ -4,7 +4,7 @@ This page is the short version of where the architecture is going. The settled
 choices are [`.agents/decisions/`](.agents/decisions/); what shipped is
 `changelog.md`. When this page and those disagree, they win.
 
-Current as of main `13231ba9`, 2026-12-11. Version `0.1.0` is the first public
+Current as of main `dddbeebf`, 2026-12-12. Version `0.1.0` is the first public
 release and is not published yet (decision
 [0023](.agents/decisions/0023-first-public-release-is-0-1-0.md)).
 
@@ -35,6 +35,28 @@ versions of this page is **complete in its structural part**:
   [0032](.agents/decisions/0032-update-channel-is-the-release-platform.md)); an
   unpackaged build reports that it can update nothing; release material is
   checked by `tests/core/ReleaseArtifactTest.php`.
+- **The godfile campaign paid the file-length baseline down** — closed
+  2026-12-12. The baseline carried 19 files over the 600-line ceiling
+  (39 127 lines, 27 727 over) when the campaign opened; it ends at
+  **1 file — `panel/js/app.js` at 8 989**, the deliberate exception the
+  maintainer decided under the campaign plan § 4. Eighteen files split into
+  thematic modules, every resulting file ≤600 and unlisted: the content
+  module's nine godfiles, `api.js` (768 → 368 behind 14 endpoint slices),
+  `entryEditor.js` (968 → 66 façade + five modules), `store.js` (paid before
+  the campaign), `app.js`'s four extraction PRs (dialogs, settings, extension
+  cards, panel chrome → `components/`), `style.css` (4 174 → thirteen
+  thematic files) and `admin.css` (10 536 → twenty-four thematic files behind
+  one ordered list, `panel/css-links.php`), plus the password extension's
+  `gate.php` (948 → three domain classes behind the unchanged facade, package
+  0.3.0). Every split moved bodies verbatim; the CSS splits are
+  byte-identity-proved per wave; the ratchets only shrank (the nine
+  panel-global rows added mid-campaign were pre-declared in their issues).
+  **What remains of app.js** — the endgame's honest note: the mass is
+  content-domain and entangled. The clean-shaped regions (API Token Actions,
+  User Actions, Collection Duplication, Entry Sort) and the two named tangles
+  (`fileDisplaySrc`, `handleSaveShortcut`) are the next-seam candidates if a
+  follow-up ever drives it under 600; until then the ratchet keeps the number
+  shrinking.
 
 ## In flight
 
@@ -46,7 +68,9 @@ versions of this page is **complete in its structural part**:
 - **PILLAR-07 wave 4** — the panel-facing endpoints into module services, the
   same move one endpoint at a time.
 - **Quality passes** (`quality-01` and successors) — coverage and rule gates
-  rather than features.
+  rather than features. The godfile campaign closed 2026-12-12 (the record
+  below); the method/function-length ratchets (`code-length.txt` 36 rows,
+  `js-code-length.txt` 134) stay separate campaigns.
 - **MCP editorial interface** — decided 2026-12-11: an editor-facing MCP companion
   scoped to draft writes and read-only analysis (find, edit, revise, check the
   corpus), authenticated by a token per user bound to the panel role. Publishing
