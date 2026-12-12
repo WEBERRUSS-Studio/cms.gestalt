@@ -107,9 +107,18 @@ describe("QUALITY-18 slice 1 — editor dirty/save state lives in the store", ()
 			path.join(PANEL_JS, "components", "entryLocale.js"),
 			"utf8",
 		);
+		// GODFILE-22 stage 1 (issue #154) moved the page locale workflow to
+		// panel/js/pageLocale.js — the two page-locale guards live there now;
+		// the scan follows the code.
+		const pageLocale = fs.readFileSync(
+			path.join(PANEL_JS, "pageLocale.js"),
+			"utf8",
+		);
 
 		const guard = 'store.get("editorDirty") && !store.get("saveInProgress")';
-		expect(app.split(guard).length - 1).toBe(3); // beforeunload + two locale switches
+		expect(
+			(app + pageLocale).split(guard).length - 1,
+		).toBe(3); // beforeunload + two locale switches
 		expect(editor.split(guard).length - 1).toBe(2);
 	});
 });

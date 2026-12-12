@@ -182,8 +182,15 @@ describe('the app.js side — the wiring contract', () => {
 
   test('the ctx factory carries the borrowed dependencies', () => {
     expect(appJs).toContain('const blockEditorCtx = () => ({');
-    expect(appJs).toContain('scheduleAutosave: _scheduleAutosave');
-    expect(appJs).toContain('schedulePreviewUpdate: _schedulePreviewUpdate');
+    // GODFILE-22 stage 1 (issue #154): the schedulers moved to pageEditor.js —
+    // the ctx carries call-time wrappers (the ctx object is constructed before
+    // the init assignment); the needle follows the code, the rule does not move.
+    expect(appJs).toContain(
+      'scheduleAutosave: (...args) => _scheduleAutosave(...args)',
+    );
+    expect(appJs).toContain(
+      'schedulePreviewUpdate: (...args) => _schedulePreviewUpdate(...args)',
+    );
     expect(appJs).toContain('openFilePickerModal');
   });
 

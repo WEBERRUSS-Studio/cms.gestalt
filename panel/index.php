@@ -331,6 +331,11 @@ $panelCss = require __DIR__ . '/css-links.php';
         'icons',
         'theme',
         'app',
+        // GODFILE-22 stage 1 (issue #154): the page editor subsystem —
+        // classic-script modules that publish their init on window;
+        // initRoutes() calls them once, after the block editor aliases.
+        'pageEditor',
+        'pageLocale',
     ];
     ?>
     <?php foreach ($panelScripts as $js): ?>

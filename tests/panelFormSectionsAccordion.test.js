@@ -94,7 +94,14 @@ describe('PANELUI-06: the FormSections module wires state, not re-renders', () =
     // The entry:new and entry:entryId render sites moved to
     // routes/collections.js with the collection routes; the count (4) and the
     // needles are unchanged — the scan now covers both sources.
-    const combined = app + "\n" + collectionsRoute;
+    // GODFILE-22 stage 1 (issue #154) moved the page editor subsystem to
+    // panel/js/pageEditor.js — renderPageEditor enhances the form there; the
+    // scan follows the code.
+    const pageEditor = fs.readFileSync(
+      path.join(PANEL_DIR, 'js', 'pageEditor.js'),
+      'utf8',
+    );
+    const combined = app + "\n" + collectionsRoute + "\n" + pageEditor;
     const sites = combined.match(/window\.FormSections\?\.enhance\(/g) || [];
     expect(sites.length).toBe(4);
     expect(combined).toContain('`page:${page?.slug || "new"}`');

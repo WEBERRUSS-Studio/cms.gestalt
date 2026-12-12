@@ -11,10 +11,13 @@
  * patterns is unchanged: /pages registers after /pages/:slug, as before.
  *
  * Seam decisions:
- * - renderPageEditor stays in app.js — its dependency tree (section/field
- *   renderers) is deep and shared — and arrives injected.
- * - renderPageTranslationOverview stays in app.js — callers outside the
- *   pages routes call it (measured: the translation-overview actions).
+ * - renderPageEditor arrives injected — it lives in panel/js/pageEditor.js
+ *   (GODFILE-22 stage 1, issue #154) and reaches the factory as the
+ *   init-assigned alias.
+ * - renderPageTranslationOverview moved to
+ *   components/translationOverviews.js (GODFILE-22 stage 1, issue #130) and
+ *   publishes itself — callers outside the pages routes resolve it through
+ *   the global.
  * - api stays a bare window global (api.js sets window.api), resolved at
  *   call time exactly as in app.js.
  *

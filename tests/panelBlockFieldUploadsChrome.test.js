@@ -40,6 +40,12 @@ const appJs = fs.readFileSync(
   path.join(__dirname, '..', 'panel', 'js', 'app.js'),
   'utf8',
 );
+// GODFILE-22 stage 1 (issue #154) moved the page editor subsystem to
+// panel/js/pageEditor.js; the scans that reach into it follow the code.
+const pageEditorJs = fs.readFileSync(
+  path.join(__dirname, '..', 'panel', 'js', 'pageEditor.js'),
+  'utf8',
+);
 // QUALITY-02 moved the /files route (the file-browser count markup) to
 // panel/js/routes/files.js — the needles that live in the moved handler
 // scan the module source instead of app.js.
@@ -132,15 +138,21 @@ describe('the block preview toggle is hidden, not removed', () => {
   });
 
   test('both block editors still render the toggle button', () => {
-    const rendered = appJs.match(/class="btn[^"]*btn-preview-toggle/g) || [];
+    // GODFILE-22 stage 1 (issue #154) moved the page editor's toggle into
+    // panel/js/pageEditor.js; the scan follows the code.
+    const rendered =
+      (appJs + '\n' + pageEditorJs).match(/class="btn[^"]*btn-preview-toggle/g) ||
+      [];
     expect(rendered).toHaveLength(2);
   });
 
   test('the handler and the preview pane are still there to switch back on', () => {
     // QUALITY-05 wave 1: off the global namespace — `const NAME = ` +
-    // registerAction, not `window.NAME = `.
-    expect(appJs).toContain('const toggleBlockPreview = ');
-    expect(appJs).toContain('block-preview-pane');
+    // registerAction, not `window.NAME = `. The handler moved with the page
+    // editor (issue #154); the scan follows the code.
+    const combined = appJs + '\n' + pageEditorJs;
+    expect(combined).toContain('const toggleBlockPreview = ');
+    expect(combined).toContain('block-preview-pane');
   });
 });
 
