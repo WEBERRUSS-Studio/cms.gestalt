@@ -203,7 +203,14 @@ extensions/password/lib/gate.php 948
 # leaves the list — the campaign's first split, the process proof).
 # 2026-12-12 +23 lines: QUALITY-52 wave B — button resets for the drop zone
 # and the image thumbnail (both became buttons for the keyboard paths).
-panel/css/admin.css 10536
+# 2026-12-12 — GODFILE-19 wave 1 (issue #116): admin.css 10 536 → 8 561 —
+# the foundation sections (1–1 975) moved verbatim to tokens.css,
+# controls.css, layout.css, lists-editors-dialogs.css and
+# extensions-responsive.css; the five files + the remainder are
+# byte-identical to the original, and panel/css-links.php carries the
+# ordered list (the cascade contract). The campaign: issue #115, five
+# waves; wave 5 deletes this row.
+panel/css/admin.css 8561
 # 2026-12-12 — GODFILE-13: api.js 768 → 368 (issue #99). The 65-member wrapper
 # table left the file by the endpoint families its own section banners
 # declared: 14 slices in panel/js/api/<domain>.js extend ApiClient.prototype

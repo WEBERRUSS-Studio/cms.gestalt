@@ -13,13 +13,9 @@
  * (.page-intro, extension settings) are a different concern and untouched.
  */
 
-const fs = require('fs');
-const path = require('path');
 
-const css = fs.readFileSync(
-  path.join(__dirname, '..', 'panel', 'css', 'admin.css'),
-  'utf8'
-);
+const { readPanelCss } = require('./panelCssSupport');
+const css = readPanelCss();
 
 /** Parse top-level rules: { selector, selectors[], body, decls[] }. */
 function parseRules(source) {

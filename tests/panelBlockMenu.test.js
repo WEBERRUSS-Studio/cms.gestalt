@@ -14,10 +14,8 @@ const source = fs.readFileSync(
   path.join(__dirname, '..', 'panel', 'js', 'blockEditForm.js'),
   'utf8',
 );
-const styles = fs.readFileSync(
-  path.join(__dirname, '..', 'panel', 'css', 'admin.css'),
-  'utf8',
-);
+const { readPanelCss } = require('./panelCssSupport');
+const styles = readPanelCss();
 
 function blockMenuHandler(state) {
   // QUALITY-05 block sub-split: the handler moved to blockMenu.js, where the

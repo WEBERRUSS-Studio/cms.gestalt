@@ -1,0 +1,454 @@
+/* ===================================
+   Main App Layout
+   =================================== */
+#app {
+	display: none;
+	min-height: 100vh;
+}
+
+#app.active {
+	display: flex;
+	min-height: 100vh;
+}
+
+/* Ensure body doesn't interfere with layout */
+body {
+	overflow-x: auto;
+}
+
+/* Sidebar - part of flex layout, not fixed */
+/* @design mod.panel-sidebar */
+.sidebar {
+	width: var(--sidebar-width);
+	background: var(--color-white);
+	color: var(--color-text);
+	position: sticky;
+	top: 0;
+	height: 100vh;
+	display: flex;
+	flex-direction: column;
+	flex-shrink: 0;
+	z-index: 1;
+}
+
+.sidebar-header {
+	padding: var(--space-16px);
+}
+
+.sidebar-header .logo {
+	display: inline-block;
+	text-decoration: none;
+}
+
+.sidebar-header .logo-mark {
+	display: inline-block;
+	height: 24px;
+	aspect-ratio: 81.28 / 24;
+}
+
+.sidebar-nav {
+	flex: 1;
+	padding: var(--space-8px) 0;
+}
+
+.sidebar-nav ul {
+	list-style: none;
+}
+
+.nav-group-label {
+	font-size: var(--font-size-base);
+	text-transform: none;
+	letter-spacing: 0;
+	color: var(--color-text);
+	padding: var(--space-12px) var(--space-16px) var(--space-4px);
+	pointer-events: none;
+}
+
+/* Second group label gets extra top space */
+.nav-group-label ~ .nav-group-label {
+	padding-top: var(--space-24px);
+	margin-top: var(--space-8px);
+}
+
+.sidebar-nav li a {
+	display: flex;
+	align-items: center;
+	gap: var(--space-4px);
+	padding: var(--space-8px) var(--space-16px);
+	color: var(--color-text);
+	text-decoration: none;
+	transition: all 0.15s;
+	font-size: var(--font-size-md);
+}
+
+.sidebar-nav li a svg {
+	width: 16px;
+	height: 16px;
+	opacity: 1;
+	flex-shrink: 0;
+	transition: opacity 0.15s;
+}
+
+.sidebar-nav li a:hover svg {
+	opacity: 0.8;
+}
+
+.sidebar-nav li a.active {
+	background: var(--color-primary);
+	color: var(--color-white);
+	font-weight: var(--font-weight);
+	margin: 0 var(--space-8px);
+	padding: var(--space-8px) var(--space-12px);
+	border-radius: var(--radius-default);
+}
+
+.sidebar-nav li a.active svg {
+	opacity: 1;
+	color: var(--color-white);
+}
+
+.sidebar-footer {
+	padding: var(--space-12px) var(--space-16px);
+	display: flex;
+	align-items: center;
+	gap: var(--space-12px);
+}
+
+.sidebar-footer .username {
+	flex: 1;
+	font-size: var(--font-size-base);
+}
+
+/* Theme toggle switch */
+/* @design cmp.panel-toggle-switch */
+.theme-toggle-switch {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 48px;
+	height: 28px;
+	padding: 0;
+	/* Kein Border/Outline um den Switch — der Track (Pill + Thumb) ist
+	   das sichtbare Element; ein Rahmen drumherum sah aus wie ein
+	   gekaderter Button statt einem Switch. Keyboard-Focus bleibt
+	   ueber :focus-visible (outline). */
+	border: none;
+	border-radius: 14px;
+	background: transparent;
+	cursor: pointer;
+	position: relative;
+	flex-shrink: 0;
+}
+
+.theme-toggle-switch:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: var(--focus-ring-offset);
+}
+
+.theme-toggle-track {
+	position: relative;
+	width: 40px;
+	height: 20px;
+	background: var(--color-bg-secondary);
+	border-radius: 10px;
+	display: flex;
+	align-items: center;
+	padding: var(--space-2px);
+	transition: background 0.2s ease;
+}
+
+.theme-toggle-thumb {
+	width: 16px;
+	height: 16px;
+	background: var(--color-primary);
+	border-radius: 50%;
+	transition: transform 0.2s ease;
+	transform: translateX(0);
+}
+
+/* Dark mode - thumb slides to right. Travel = track-inner - thumb =
+   40px - 4px - 16px = 20px (nicht 24 — sonst 2px ueber die Kante). */
+.theme-toggle-switch[aria-checked="true"] .theme-toggle-thumb {
+	transform: translateX(20px);
+}
+
+.theme-toggle-switch[aria-checked="true"] .theme-toggle-track {
+	background: var(--color-bg-hover);
+}
+
+/* Locale Switcher */
+.locale-switcher {
+	position: relative;
+	display: inline-block;
+}
+
+.locale-switcher-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-8px);
+	padding: var(--space-8px) var(--space-12px);
+	background: transparent;
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-sm);
+	color: var(--color-text);
+	font-size: var(--font-size-base);
+	cursor: pointer;
+	transition: border-color 0.15s ease;
+	min-height: 32px;
+}
+
+.locale-switcher-btn:hover {
+	border-color: var(--color-primary);
+	color: var(--color-primary);
+}
+
+.locale-switcher-btn:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: var(--focus-ring-offset);
+}
+
+.locale-switcher-code {
+	text-transform: uppercase;
+	font-weight: var(--font-weight);
+	font-family: var(--font-mono);
+	font-size: var(--font-size-xs);
+}
+
+.locale-switcher-dropdown {
+	position: absolute;
+	top: calc(100% + 4px);
+	right: 0;
+	background: var(--color-white);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-sm);
+	box-shadow: var(--shadow-md);
+	min-width: 160px;
+	z-index: 100;
+	overflow: hidden;
+}
+
+.locale-switcher-dropdown button {
+	display: flex;
+	align-items: center;
+	gap: var(--space-8px);
+	width: 100%;
+	padding: var(--space-8px) var(--space-12px);
+	background: transparent;
+	border: none;
+	text-align: left;
+	cursor: pointer;
+	font-size: var(--font-size-base);
+	color: var(--color-text);
+	transition: background-color 0.15s ease;
+}
+
+.locale-switcher-dropdown button:hover {
+	background: var(--color-bg-hover);
+}
+
+.locale-switcher-dropdown button[aria-selected="true"] {
+	background: var(--color-primary-bg);
+	color: var(--color-primary);
+	font-weight: var(--font-weight);
+}
+
+.locale-switcher-dropdown button .locale-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--color-muted);
+	flex-shrink: 0;
+}
+
+.locale-switcher-dropdown button[aria-selected="true"] .locale-dot {
+	background: var(--color-primary);
+}
+
+/* Main Content - flex: 1 fills remaining space after sidebar */
+.main-content {
+	flex: 1;
+	min-width: 0;
+}
+
+/* @design mod.panel-top-bar */
+.top-bar {
+	height: var(--topbar-height);
+	background: var(--color-white);
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 0 var(--space-24px);
+	position: sticky;
+	top: 0;
+	z-index: 50;
+}
+
+/* Content scrolling under the sticky top bar fades out instead of being cut
+   off by its edge (designer, 2026-11-26). The band hangs below the bar, so it
+   follows it while stuck and needs no scroll listener. It starts at the bar's
+   OWN surface token: #ffffff in light (the requested white fade), #2a2a2a in
+   dark — a literal white would leave a light smear over the dark panel. */
+.top-bar::after {
+	content: "";
+	position: absolute;
+	top: 100%;
+	left: 0;
+	right: 0;
+	height: var(--space-24px);
+	background: linear-gradient(to bottom, var(--color-white), transparent);
+	pointer-events: none;
+}
+
+.top-bar h2 {
+	font-size: var(--font-size-heading-m);
+	font-weight: var(--font-weight);
+	line-height: 1;
+}
+
+/* Grosse Ueberschriften - Geist Medium (self-hosted, weight 500).
+   Zwei Ebenen, beide Geist 500: Seiten-Titel (heading-m) und Sektions-/Karten-
+   Ueberschriften (heading-s). Das `body`-Praefix sichert den Cascade-Sieg ueber
+   die spezifischen font-weight-Regeln (0,1,2 > 0,1,1) - keine Mischfaelle:
+   Font, Gewicht und Tracking sind pro Ebene identisch, die Ebene wird ueber die
+   Grosse (heading-m vs. heading-s) getrennt. */
+body .login-box h1,
+body .top-bar h2,
+body .page-list-header h3,
+body .extensions-header .header-text h3,
+body .update-header h3,
+body .dashboard-activity h3,
+body .modal-header h3,
+body .confirm-modal h3,
+body .empty-state h3,
+body .pf-title,
+body .extension-name,
+body .extension-title-group h4,
+body .field-config-panel h3,
+body .wizard-content h4,
+body .form-section-header,
+body .pf-section h3,
+body .collection-card h3,
+body .collection-card .card-header h3,
+body .translation-dashboard h2,
+body .translation-dashboard h3 {
+	font-family: var(--font-heading);
+	font-weight: 500;
+	letter-spacing: -0.01em;
+}
+
+/* Sektions-Header ohne explizites font-size (Page-List-Header) auf die Leiter
+   ruesten (heading-s), statt Browser-Default (1.17em = 18.72px). */
+body .page-list-header h3 {
+	font-size: var(--font-size-heading-s);
+}
+
+.top-bar-search {
+	flex: 1;
+	display: flex;
+	justify-content: center;
+	padding: 0 var(--space-16px);
+}
+
+.search-input-wrapper {
+	position: relative;
+	width: 100%;
+	max-width: 400px;
+}
+
+.search-icon {
+	position: absolute;
+	left: var(--space-12px);
+	top: 50%;
+	transform: translateY(-50%);
+	color: var(--color-text-muted);
+	pointer-events: none;
+}
+
+/* @design cmp.panel-search-input */
+.search-input {
+	width: 100%;
+	height: var(--space-40px);
+	padding: 0 var(--space-12px) 0 var(--space-40px);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
+	background: var(--color-white);
+	font-family: var(--font-family);
+	font-size: var(--font-size-base);
+	color: var(--color-text);
+	outline: none;
+	transition:
+		border-color 0.2s,
+		background-color 0.2s;
+}
+
+.search-input:focus {
+	border-color: var(--color-primary);
+	background: var(--color-white);
+}
+
+.search-input::placeholder {
+	color: var(--color-text-muted);
+}
+
+.search-results {
+	position: absolute;
+	top: calc(100% + 4px);
+	left: 0;
+	right: 0;
+	background: var(--color-white);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
+	box-shadow: var(--shadow-popover);
+	max-height: 400px;
+	overflow-y: auto;
+	z-index: 100;
+}
+
+.search-result-item {
+	padding: var(--space-12px) var(--space-12px);
+	cursor: pointer;
+	border-bottom: 1px solid var(--color-border-subtle);
+	transition: background-color 0.15s;
+}
+
+.search-result-item:last-child {
+	border-bottom: none;
+}
+
+.search-result-item:hover,
+.search-result-item.active {
+	background: var(--color-bg-secondary);
+}
+
+.search-result-title {
+	font-size: var(--font-size-base);
+	font-weight: var(--font-weight);
+	color: var(--color-text);
+	margin-bottom: var(--space-2px);
+}
+
+.search-result-meta {
+	font-size: var(--font-size-xs);
+	color: var(--color-text-muted);
+}
+
+.search-result-meta span {
+	margin-right: var(--space-8px);
+}
+
+.search-empty {
+	padding: var(--space-24px) var(--space-12px);
+	text-align: center;
+	color: var(--color-text-muted);
+	font-size: var(--font-size-base);
+}
+
+.top-bar-actions {
+	display: flex;
+	gap: var(--space-12px);
+}
+
+.content-area {
+	padding: var(--space-16px);
+}
+

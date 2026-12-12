@@ -31,7 +31,8 @@ const pagesRoute = fs.readFileSync(
   path.join(PANEL_DIR, 'js', 'routes', 'pages.js'),
   'utf8',
 );
-const css = fs.readFileSync(path.join(PANEL_DIR, 'css', 'admin.css'), 'utf8');
+const { readPanelCss } = require('./panelCssSupport');
+const css = readPanelCss();
 
 /** Parse top-level rules: { selector, selectors[], body, decls[] }. */
 function parseRules(source) {

@@ -16,13 +16,9 @@
  * have painted a ring onto them.
  */
 
-const fs = require('fs');
-const path = require('path');
 
-const rawCss = fs.readFileSync(
-  path.join(__dirname, '..', 'panel', 'css', 'admin.css'),
-  'utf8'
-);
+const { readPanelCss } = require('./panelCssSupport');
+const rawCss = readPanelCss();
 // Comments carry the explanatory prose; blank them (keeping line structure) so
 // a comment above a rule never becomes part of that rule's selector.
 const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));

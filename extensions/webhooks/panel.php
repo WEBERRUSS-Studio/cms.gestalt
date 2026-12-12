@@ -65,7 +65,10 @@ $table = $webhooks === []
     <meta name="csrf-token" content="<?= $e($csrf) ?>">
     <script nonce="<?= $e($nonce) ?>" src="<?= $e($csrfJs) ?>"></script>
     <title>Webhooks — gestalt</title>
-    <link rel="stylesheet" href="../../panel/css/admin.css?v=<?= (int) filemtime(dirname(__DIR__, 2) . '/panel/css/admin.css') ?>">
+    <?php $panelCss = require dirname(__DIR__, 2) . '/panel/css-links.php'; ?>
+    <?php foreach ($panelCss as $sheet): ?>
+    <link rel="stylesheet" href="../../panel/css/<?= $e($sheet) ?>?v=<?= (int) filemtime(dirname(__DIR__, 2) . '/panel/css/' . $sheet) ?>">
+    <?php endforeach; ?>
 </head>
 <body class="pf-standalone">
 <h1 class="pf-title">Webhooks</h1>

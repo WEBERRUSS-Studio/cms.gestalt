@@ -140,6 +140,14 @@ $unlockText = ((int) ($status['sessionMinutes'] ?? 720)) >= 60
     ? (int) round(((int) ($status['sessionMinutes'] ?? 720)) / 60) . ' hours'
     : (int) ($status['sessionMinutes'] ?? 720) . ' minutes';
 
+// The panel's stylesheet list — one source of truth (GODFILE-19 wave 1).
+// This page keeps its link shape verbatim: no cache-bust param.
+$panelCss = require dirname(__DIR__, 2) . '/panel/css-links.php';
+$panelCssLinks = '';
+foreach ($panelCss as $sheet) {
+    $panelCssLinks .= '    <link rel="stylesheet" href="../../panel/css/' . $e($sheet) . '">' . "\n";
+}
+
 if (!$fragment) {
     echo <<<HTML
 <!DOCTYPE html>
@@ -155,8 +163,7 @@ if (!$fragment) {
     <script nonce="{$nonce}" src="{$csrfJs}"></script>
     <!-- follow the panel's theme choice (this page is standalone, no theme.js) -->
     <script nonce="{$nonce}">(function(){var t=localStorage.getItem('gestalt-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);})();</script>
-    <link rel="stylesheet" href="../../panel/css/admin.css">
-</head>
+{$panelCssLinks}</head>
 <body class="pf-standalone">
 HTML;
 }

@@ -20,10 +20,8 @@
 const fs = require('fs');
 const path = require('path');
 
-const rawCss = fs.readFileSync(
-  path.join(__dirname, '..', 'panel', 'css', 'admin.css'),
-  'utf8',
-);
+const { readPanelCss } = require('./panelCssSupport');
+const rawCss = readPanelCss();
 // Comments explain; blank them out (keeping line structure) so a comment
 // above a rule cannot become part of that rule's selector.
 const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
