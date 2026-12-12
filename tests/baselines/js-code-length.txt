@@ -116,7 +116,7 @@ panel/js/app.js::initFileDragAndDrop 79
 panel/js/components/panelChrome.js::initGlobalSearch 79
 panel/js/components/settings.js::initLocaleDragDrop 69
 panel/js/components/panelChrome.js::initLocaleSwitcher 40
-panel/js/app.js::initRoutes 86
+panel/js/app.js::initRoutes 90
 panel/js/app.js::loadGlobalComponents 42
 panel/js/app.js::loadGlobalsCard 52
 panel/js/app.js::loadPreset 55
@@ -205,6 +205,10 @@ panel/js/blockEditor.js::initBlockEditor 449
 # the initBlockEditor 449 precedent.
 panel/js/pageEditor.js::initPageEditor 471
 panel/js/pageLocale.js::initPageLocale 128
+# 2026-12-12 — GODFILE-22 stage 2 (issue #158): the keyboard shortcuts init
+# carries the moved region; listed at its measured count, the initPageEditor
+# 471 / initBlockEditor 449 precedent.
+panel/js/keyboardShortcuts.js::initKeyboardShortcuts 176
 panel/js/blockModel.js::blocksToHtml 77
 panel/js/blockModel.js::safeMarkdown 69
 panel/js/blockRender.js::_renderBlockCard 31

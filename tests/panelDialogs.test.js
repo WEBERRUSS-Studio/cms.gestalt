@@ -20,6 +20,10 @@ const dialogsSource = fs.readFileSync(
 	"utf8",
 );
 const appSource = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8");
+const keyboardSource = fs.readFileSync(
+	path.join(PANEL_JS, "keyboardShortcuts.js"),
+	"utf8",
+);
 
 describe("dialogs.js — the module seam (GODFILE-17 PR A)", () => {
 	test("the region left app.js without a trace", () => {
@@ -31,13 +35,16 @@ describe("dialogs.js — the module seam (GODFILE-17 PR A)", () => {
 		expect(appSource).not.toContain("── Confirmation Dialog ──");
 	});
 
-	test("app.js keeps its two trap call sites, byte-identical", () => {
+	test("the two trap call sites stay byte-identical", () => {
 		// Resolved through window.trapDialogFocus at call time — the lightbox
 		// and the shortcuts modal open long after the components glob ran.
+		// GODFILE-22 stage 2 (issue #158): the shortcuts modal moved to
+		// keyboardShortcuts.js; the lightbox site stays in app.js — the scan
+		// follows the code, the rule does not move.
 		expect(appSource).toContain(
 			"if (overlay) lightboxTrapRelease = trapDialogFocus(overlay, closeLightbox);",
 		);
-		expect(appSource).toContain(
+		expect(keyboardSource).toContain(
 			"const releaseTrap = trapDialogFocus(modal, cleanup);",
 		);
 	});
