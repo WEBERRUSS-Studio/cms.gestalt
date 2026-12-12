@@ -1,0 +1,539 @@
+/* ===================================
+   Essay / Homepage — Digitales Essay
+   =================================== */
+
+/* Raster: Inhalt beginnt linksbündig am Logo (Container-Kante),
+   Lesebreite wird pro Textblock begrenzt — nicht per Zentrierung. */
+/* @design mod.essay-hero */
+.essay-hero {
+	padding: var(--space-96px) var(--space-24px) var(--space-64px);
+	border-bottom: 1px solid var(--color-border);
+}
+
+.essay-hero-sub {
+	font-size: var(--font-size-sm);
+	color: var(--color-text-light);
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	margin-bottom: var(--space-16px);
+}
+
+.essay-hero-headline {
+	font-size: var(--font-size-display);
+	font-weight: 300;
+	line-height: 1.15;
+	letter-spacing: -0.03em;
+	margin-bottom: 0;
+	max-width: 100%;
+}
+
+/* @design mod.essay-section */
+.essay-section {
+	padding: var(--space-80px) var(--space-24px);
+	border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.essay-headline {
+	font-size: var(--font-size-xl);
+	font-weight: 300;
+	line-height: 1.25;
+	letter-spacing: -0.02em;
+	margin-bottom: var(--space-32px);
+	max-width: 720px;
+}
+
+.essay-label {
+	font-size: var(--font-size-sm);
+	color: var(--color-text-light);
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	margin-bottom: var(--space-48px);
+}
+
+/* @design mod.essay-body */
+.essay-body {
+	max-width: 720px;
+}
+
+.essay-body p {
+	font-size: var(--font-size-md);
+	line-height: 1.85;
+	color: var(--color-text);
+	margin-bottom: var(--space-20px);
+}
+
+.essay-body p:last-child {
+	margin-bottom: 0;
+}
+
+/* @design mod.essay-principles */
+.essay-principles {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: var(--space-48px);
+}
+
+/* @design part.essay-principle */
+.essay-principle {
+	border-top: 1px solid var(--color-border);
+	padding-top: var(--space-24px);
+}
+
+.essay-principle-num {
+	display: block;
+	font-size: var(--font-size-sm);
+	color: var(--color-text-light);
+	margin-bottom: var(--space-16px);
+	font-feature-settings: "tnum";
+}
+
+.essay-principle-name {
+	font-size: var(--font-size-md);
+	font-weight: 300;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	margin-bottom: var(--space-12px);
+}
+
+.essay-principle-text {
+	font-size: var(--font-size-md);
+	color: var(--color-text-light);
+	line-height: 1.75;
+}
+
+.essay-principle-text p {
+	margin-bottom: var(--space-12px);
+}
+
+.essay-principle-text p:last-child {
+	margin-bottom: 0;
+}
+
+/* @design mod.essay-closing */
+.essay-closing {
+	padding: var(--space-96px) var(--space-24px) var(--space-128px);
+}
+
+.essay-closing-headline {
+	font-size: var(--font-size-xl);
+	font-weight: 300;
+	line-height: 1.25;
+	letter-spacing: -0.02em;
+	margin-bottom: var(--space-24px);
+}
+
+@media (max-width: 768px) {
+	.essay-hero {
+		padding: var(--space-48px) var(--space-16px) var(--space-40px);
+	}
+
+	.essay-hero-headline {
+		font-size: clamp(1.5rem, 6.5vw, 2rem);
+	}
+
+	.essay-section {
+		padding: var(--space-48px) var(--space-16px);
+	}
+
+	.essay-closing {
+		padding: var(--space-48px) var(--space-16px) var(--space-64px);
+	}
+
+	.essay-principles {
+		grid-template-columns: 1fr;
+		gap: var(--space-32px);
+	}
+
+	.essay-headline {
+		font-size: clamp(1.25rem, 4vw, 1.75rem);
+	}
+
+	.essay-label {
+		margin-bottom: var(--space-24px);
+	}
+
+	.essay-body p {
+		font-size: var(--font-size-md);
+		line-height: 1.7;
+	}
+}
+
+/* ===================================
+   Skip to Content
+   =================================== */
+.skip-to-content {
+	position: absolute;
+	top: -100%;
+	left: var(--space-16px);
+	padding: var(--space-8px) var(--space-16px);
+	background: var(--color-primary);
+	color: var(--color-bg);
+	font-size: var(--font-size-sm);
+	text-decoration: none;
+	border-radius: var(--radius-default);
+	z-index: 100;
+	transition: top 0.15s;
+}
+
+.skip-to-content:focus {
+	top: var(--space-8px);
+}
+
+/* ===================================
+   Locale Switcher
+   =================================== */
+/* @design mod.locale-switcher */
+.locale-switcher {
+	display: flex;
+	border: 1px solid var(--color-border-subtle);
+	border-radius: var(--radius-sm);
+	overflow: hidden;
+}
+
+/* Desktop: locale-switcher in header (outside nav-menu) */
+.locale-switcher-desktop {
+	display: flex;
+	flex-shrink: 0;
+}
+
+/* Mobile: locale-switcher only inside the dropdown menu */
+.locale-switcher-mobile {
+	display: none;
+}
+
+/* @design part.locale-btn */
+.locale-btn {
+	padding: var(--space-2px) var(--space-8px);
+	font-size: var(--font-size-sm);
+	font-family: var(--font-family);
+	text-decoration: none;
+	color: var(--color-text-light);
+	transition:
+		background 0.15s,
+		color 0.15s;
+}
+
+.locale-btn:hover {
+	background: var(--color-bg-alt);
+	color: var(--color-text);
+}
+
+.locale-btn--active {
+	background: var(--color-primary);
+	color: var(--color-bg);
+}
+
+/* ===================================
+   Hamburger / Mobile Nav Toggle
+   =================================== */
+/* display kommt aus dem ersten .nav-toggle-Block + Mobile-Media-Query —
+   hier kein display setzen, sonst überschreibt es das mobile flex. */
+.nav-toggle {
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	gap: 5px;
+	background: none;
+	border: none;
+	cursor: pointer;
+	padding: var(--space-4px);
+	flex-shrink: 0;
+	width: 28px;
+	min-width: 28px;
+	height: 28px;
+}
+
+.nav-toggle span {
+	display: block;
+	width: 20px;
+	height: 2px;
+	background: var(--color-text);
+	border-radius: 1px;
+	transition:
+		transform 0.2s ease,
+		opacity 0.2s ease;
+}
+
+.nav-toggle[aria-expanded="true"] span:nth-child(1) {
+	transform: translateY(7px) rotate(45deg);
+}
+
+.nav-toggle[aria-expanded="true"] span:nth-child(2) {
+	opacity: 0;
+}
+
+.nav-toggle[aria-expanded="true"] span:nth-child(3) {
+	transform: translateY(-7px) rotate(-45deg);
+}
+
+/* ===================================
+   Mobile Nav Override
+   =================================== */
+
+/* ===================================
+   iOS 16px Font-Size Zoom Prevention
+   =================================== */
+@media screen and (max-width: 768px) {
+	input[type="text"],
+	input[type="email"],
+	input[type="password"],
+	input[type="number"],
+	input[type="search"],
+	input[type="tel"],
+	input[type="url"],
+	input[type="date"],
+	input[type="time"],
+	input[type="datetime-local"],
+	input[type="month"],
+	input[type="week"],
+	input[type="color"],
+	textarea,
+	select {
+		font-size: 16px !important;
+	}
+}
+
+/* ===================================
+   Smooth Scroll
+   =================================== */
+html {
+	scroll-behavior: smooth;
+}
+
+/* ── Reduced Motion ── */
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}
+
+/* ===================================
+   Focus Visible Styles
+   =================================== */
+/* ── Skip to Content ── */
+.skip-to-content {
+	position: absolute;
+	top: -100%;
+	left: var(--space-16px);
+	z-index: 9999;
+	padding: var(--space-12px) var(--space-24px);
+	background: var(--color-primary);
+	color: #fff;
+	text-decoration: none;
+	font-weight: 500;
+	border-radius: var(--radius-default);
+	transition: top 0.2s ease;
+}
+
+.skip-to-content:focus {
+	top: var(--space-16px);
+	outline: 2px solid var(--color-primary-foreground);
+	outline-offset: 2px;
+}
+
+/* ── Focus Visible ── */
+*:focus {
+	outline: none;
+}
+
+*:focus-visible {
+	outline: 2px solid var(--color-primary);
+	outline-offset: 2px;
+	border-radius: var(--radius-sm);
+}
+
+/* ── Links ── */
+a:focus-visible {
+	outline: 2px solid var(--color-primary);
+	outline-offset: 4px;
+}
+
+/* ── Buttons ── */
+button:focus-visible,
+.btn:focus-visible {
+	outline: 2px solid var(--color-primary);
+	outline-offset: 2px;
+	box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.1);
+}
+
+/* ── Inputs ── */
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+	outline: none;
+	border-color: var(--color-primary);
+	box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.15);
+}
+
+/* ── Nav Toggle ── */
+.nav-toggle:focus-visible {
+	outline: 2px solid var(--color-primary);
+	outline-offset: 2px;
+}
+
+/* ── Nav Menu Links ── */
+.nav-menu li a:focus-visible {
+	background: var(--color-bg-alt);
+}
+
+/* ===================================
+   Loading / Empty / Error States
+   =================================== */
+/* ── Loading Spinner ── */
+.loading {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: var(--space-64px) 0;
+}
+
+.loading::after {
+	content: "";
+	width: 40px;
+	height: 40px;
+	border: 3px solid var(--color-border);
+	border-top-color: var(--color-primary);
+	border-radius: 50%;
+	animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+/* ── Empty State ── */
+.empty-state {
+	text-align: center;
+	padding: var(--space-64px) var(--space-24px);
+	color: var(--color-text-light);
+}
+
+.empty-state-icon {
+	font-size: 3rem;
+	margin-bottom: var(--space-16px);
+	opacity: 0.5;
+}
+
+.empty-state h3 {
+	font-size: var(--font-size-lg);
+	margin-bottom: var(--space-8px);
+	color: var(--color-text);
+}
+
+.empty-state p {
+	font-size: var(--font-size-md);
+	margin-bottom: var(--space-24px);
+}
+
+/* ── Error State ── */
+.error-state {
+	text-align: center;
+	padding: var(--space-64px) var(--space-24px);
+	background: var(--color-error-bg);
+	border: 1px solid var(--color-error);
+	border-radius: var(--radius-default);
+	color: var(--color-error);
+}
+
+.error-state h3 {
+	font-size: var(--font-size-lg);
+	margin-bottom: var(--space-8px);
+}
+
+.error-state p {
+	margin-bottom: var(--space-24px);
+}
+
+/* ── Skeleton Loading ── */
+.skeleton {
+	background: linear-gradient(
+		90deg,
+		var(--color-bg-alt) 25%,
+		var(--color-border-subtle) 50%,
+		var(--color-bg-alt) 75%
+	);
+	background-size: 200% 100%;
+	animation: shimmer 1.5s ease-in-out infinite;
+	border-radius: var(--radius-sm);
+}
+
+@keyframes shimmer {
+	0% {
+		background-position: 200% 0;
+	}
+	100% {
+		background-position: -200% 0;
+	}
+}
+
+.skeleton-card {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-16px);
+	padding: var(--space-24px);
+	background: var(--color-bg);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-default);
+}
+
+.skeleton-line {
+	height: 16px;
+	border-radius: 4px;
+}
+
+.skeleton-line--short {
+	width: 40%;
+}
+
+.skeleton-line--medium {
+	width: 70%;
+}
+
+.skeleton-line--long {
+	width: 100%;
+}
+
+.skeleton-image {
+	height: 200px;
+	border-radius: var(--radius-default);
+}
+
+/* ===================================
+   Performance Optimizations
+   =================================== */
+/* ── Contain Layout ── */
+.card-grid,
+.card-grid-3,
+.feature-row,
+.demo-index {
+	contain: layout style;
+}
+
+/* ── Transform Layers ── */
+.collection-card,
+.nav-toggle,
+.btn {
+	will-change: transform;
+	transform: translateZ(0);
+}
+
+/* ── Image Optimization ── */
+.card-image img,
+.member-avatar img,
+.file-thumbnail img {
+	content-visibility: auto;
+	contain-intrinsic-size: 300px;
+}
+
+/* ── Reduce Paint ── */
+.collection-card:hover {
+	will-change: opacity;
+}
+

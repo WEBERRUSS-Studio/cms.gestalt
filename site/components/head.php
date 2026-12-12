@@ -37,6 +37,22 @@ $isRtl = Locale::isRtl($locale);
         <?php endforeach; ?>
         <link rel="alternate" hreflang="x-default" href="<?= url("/{$defaultLocale}{$relativePath}") ?>">
     <?php endif; ?>
-    <link rel="stylesheet" href="<?= url('style.css') ?>">
+    <?php /* GODFILE-18: the frontend stylesheets, in cascade order — the
+       order IS the contract (tests/core/SiteHeadStylesheetOrderTest pins
+       it); the two responsive files carry the halves of the original
+       mobile @media block, same query, same rule order. */ ?>
+    <link rel="stylesheet" href="<?= url('css/base.css') ?>">
+    <link rel="stylesheet" href="<?= url('css/components.css') ?>">
+    <link rel="stylesheet" href="<?= url('css/collections.css') ?>">
+    <link rel="stylesheet" href="<?= url('css/content-blocks.css') ?>">
+    <link rel="stylesheet" href="<?= url('css/chrome.css') ?>">
+    <link rel="stylesheet" href="<?= url('css/responsive-a.css') ?>">
+    <link rel="stylesheet" href="<?= url('css/responsive-b.css') ?>">
+    <link rel="stylesheet" href="<?= url('css/entry-detail.css') ?>">
+    <link rel="stylesheet" href="<?= url('css/landing.css') ?>">
+    <link rel="stylesheet" href="<?= url('css/essay-misc.css') ?>">
+    <link rel="stylesheet" href="<?= url('css/print-essay.css') ?>">
+    <link rel="stylesheet" href="<?= url('css/landing-sot-a.css') ?>">
+    <link rel="stylesheet" href="<?= url('css/landing-sot-b.css') ?>">
 </head>
 <body>
