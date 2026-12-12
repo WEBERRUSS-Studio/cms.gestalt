@@ -636,10 +636,16 @@ describe("the wiring in app.js and index.php", () => {
 		);
 	});
 
-	test("index.php loads the modules as classic scripts after app", () => {
-		expect(indexPhp).toContain("'pageEditor',");
-		expect(indexPhp).toContain("'pageLocale',");
+	test("index.php loads the modules as classic scripts before the orchestrator", () => {
+		// The modules borrow nothing at load time; loading them before app.js
+		// keeps app.js's readyState-else init branch safe (initRoutes() there
+		// runs at app.js's parse point, before a later script could load).
 		const appIdx = indexPhp.indexOf("'app',");
-		expect(indexPhp.indexOf("'pageEditor',")).toBeGreaterThan(appIdx);
+		const editorIdx = indexPhp.indexOf("'pageEditor',");
+		const localeIdx = indexPhp.indexOf("'pageLocale',");
+		expect(editorIdx).toBeGreaterThan(-1);
+		expect(localeIdx).toBeGreaterThan(-1);
+		expect(editorIdx).toBeLessThan(appIdx);
+		expect(localeIdx).toBeLessThan(appIdx);
 	});
 });
