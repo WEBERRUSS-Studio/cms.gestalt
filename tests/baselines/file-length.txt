@@ -354,7 +354,12 @@
 # ctx factories keep their bare entries (they resolve through the publications
 # at ctx-construction time, the escapeHtml precedent). The row tracks the
 # measurement.
-panel/js/app.js 6140
+# 2026-12-12 -162 lines: GODFILE-22 stage 2 (issue #158) — the keyboard
+# shortcuts subsystem (172-line region + the 17-line duplicate Ctrl+S section
+# — the cut-12 finding) out to panel/js/keyboardShortcuts.js (220, unlisted —
+# under the limit); the wiring adds the host let, the ctx factory and the init
+# call. The row tracks the measurement.
+panel/js/app.js 5978
 # 2026-12-12 — GODFILE-15: blockEditor.js 1 030 → 523 (issue #103). The row's
 # named follow-up landed: the block model moved to blockModel.js (265 — the
 # pure model + serialization), the edit form to blockEditForm.js (214 —

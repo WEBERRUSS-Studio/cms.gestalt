@@ -338,6 +338,9 @@ $panelCss = require __DIR__ . '/css-links.php';
         // branch of app.js's init guard safe too).
         'pageEditor',
         'pageLocale',
+        // GODFILE-22 stage 2 (issue #158): the keyboard shortcuts subsystem —
+        // same load path; initRoutes() calls its init after the aliases.
+        'keyboardShortcuts',
         'app',
     ];
     ?>

@@ -190,3 +190,8 @@ initPageLocale 1 seam
 # resolve them at call time (68 -> 70).
 fileDisplaySrc 1 seam
 imagePreviewSrc 1 seam
+# 2026-12-12 — GODFILE-22 stage 2 (issue #158): the keyboard shortcuts
+# subsystem's init publishes on window (pre-declared here); the
+# openShortcutsModal row survives name-keyed — the publication moves with
+# the region (the cut-11 pattern) (70 -> 71).
+initKeyboardShortcuts 1 seam
