@@ -2609,6 +2609,20 @@ display: none;
 	border-bottom: 1px solid var(--color-border);
 }
 
+/* Button reset — image thumbnails are <button>s since QUALITY-52 wave B
+   (the lightbox had no keyboard entry: a div with a click action). The UA
+   border/padding are stripped; the bottom separator survives because it is
+   re-declared here, where it outranks the class rule's shorthand-free
+   border-bottom. The non-image thumbnail stays a div — this selector only
+   matches buttons, so no pointer cursor leaks onto them. */
+.file-item button.file-thumbnail {
+	border: 0;
+	border-bottom: 1px solid var(--color-border);
+	padding: 0;
+	cursor: pointer;
+	font: inherit;
+}
+
 .file-item .file-thumbnail img {
 	width: 100%;
 	height: 100%;
@@ -4148,6 +4162,15 @@ display: none;
 		background 0.2s;
 	margin-bottom: var(--space-24px);
 	background: var(--color-bg);
+	/* Button reset — the drop zone is a <button> since QUALITY-52 wave B
+	   (the keyboard upload path). These four keep the div-era look: a button
+	   shrink-wraps, uses buttontext and its UA font-size; the div filled its
+	   container and inherited both. --compact's flex still wins by source
+	   order. */
+	display: block;
+	width: 100%;
+	color: inherit;
+	font-size: inherit;
 }
 
 .drop-zone:hover {

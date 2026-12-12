@@ -93,6 +93,12 @@
 						const input = document.getElementById("file-upload-input");
 						if (input) input.click();
 					},
+					triggerExtensionUpload: () => {
+						const input = document.getElementById(
+							"extension-upload-input",
+						);
+						if (input) input.click();
+					},
 					navigateTo: () => {
 						const url = params.url || "";
 						if (url) window.location.href = url;
@@ -3759,29 +3765,52 @@ ${renderPageDeleteTranslationButton(page)}
 	};
 	registerAction("addCustomLocale", addCustomLocale);
 
+	// ── Ad-hoc modal focus (QUALITY-52 wave B) ─────────────────
+	// The user/token modals are inserted ad-hoc (no trap, no lifecycle
+	// wiring): focus stayed on the trigger while the modal sat open, and
+	// closing dropped it to <body>. openAdhocModal records the opener and
+	// moves focus into the modal's first field; closeAdhocModal hands focus
+	// back when the opener is still on screen. The create-token flow chains
+	// into the result modal, which focuses its own field — the hand-back
+	// lands on the original opener after the result modal closes.
+	const adhocModalOpeners = new Map();
+
+	function openAdhocModal(modalId, html, focusSelector) {
+		adhocModalOpeners.set(modalId, document.activeElement);
+		contentArea.insertAdjacentHTML("beforeend", html);
+		if (focusSelector) document.querySelector(focusSelector)?.focus();
+	}
+
+	function closeAdhocModal(modalId) {
+		const opener = adhocModalOpeners.get(modalId);
+		adhocModalOpeners.delete(modalId);
+		document.getElementById(modalId)?.remove();
+		if (opener && document.contains(opener)) opener.focus();
+	}
+
 	// ── User Actions ─────────────────────────────────────────
 
 	const showCreateUserModal = () => {
-		contentArea.insertAdjacentHTML(
-			"beforeend",
+		openAdhocModal(
+			"create-user-modal",
 			`
             <div class="modal-overlay" id="create-user-modal">
                 <div class="modal">
                     <div class="modal-header">
                         <h3>Create New User</h3>
-                        <button class="modal-close" data-action="closeCreateUserModal">&times;</button>
+                        <button class="modal-close" data-action="closeCreateUserModal" aria-label="${escapeHtml(i18n.t("action.close"))}">&times;</button>
                     </div>
                     <div class="modal-body">
                         <div class="form-field">
-                            <label>Username <span class="required">*</span></label>
+                            <label for="new-user-username">Username <span class="required">*</span></label>
                             <input type="text" id="new-user-username" placeholder="${i18n.t("login.username")}" autofocus>
                         </div>
                         <div class="form-field">
-                            <label>Password <span class="required">*</span></label>
+                            <label for="new-user-password">Password <span class="required">*</span></label>
                             <input type="password" id="new-user-password" placeholder="${i18n.t("user.new_password_placeholder")}">
                         </div>
                         <div class="form-field">
-                            <label>Role</label>
+                            <label for="new-user-role">Role</label>
                             <select id="new-user-role">
                                 <option value="mitarbeiter">Mitarbeiter (nur lesen)</option>
                                 <option value="autor">Autor (erstellen & bearbeiten)</option>
@@ -3796,12 +3825,13 @@ ${renderPageDeleteTranslationButton(page)}
                     </div>
                 </div>
             </div>`,
+			"#new-user-username",
 		);
 	};
 	registerAction("showCreateUserModal", showCreateUserModal);
 
 	const closeCreateUserModal = () => {
-		document.getElementById("create-user-modal")?.remove();
+		closeAdhocModal("create-user-modal");
 	};
 	registerAction("closeCreateUserModal", closeCreateUserModal);
 
@@ -3988,36 +4018,36 @@ ${renderPageDeleteTranslationButton(page)}
 		const existing = document.getElementById("create-token-modal");
 		if (existing) existing.remove();
 
-		contentArea.insertAdjacentHTML(
-			"beforeend",
+		openAdhocModal(
+			"create-token-modal",
 			`
 			<div class="modal-overlay" id="create-token-modal">
 				<div class="modal modal-lg">
 					<div class="modal-header">
 						<h3>${i18n.t("heading.create_api_token")}</h3>
-						<button class="modal-close" data-action="closeCreateTokenModal">&times;</button>
+						<button class="modal-close" data-action="closeCreateTokenModal" aria-label="${escapeHtml(i18n.t("action.close"))}">&times;</button>
 					</div>
 					<div class="modal-body">
 						<form id="create-token-form">
 							<div class="form-field">
-								<label>${i18n.t("token.name")} <span class="required">*</span></label>
+								<label for="token-name">${i18n.t("token.name")} <span class="required">*</span></label>
 								<input type="text" id="token-name" required placeholder="ci-deploy">
 								<small class="hint">${i18n.t("token.name_hint")}</small>
 							</div>
 							<div class="form-field">
-								<label>${i18n.t("token.permissions")}</label>
+								<label for="token-permissions">${i18n.t("token.permissions")}</label>
 								<textarea id="token-permissions" rows="2" placeholder="*">*
 </textarea>
 								<small class="hint">${i18n.t("token.permissions_hint")}</small>
 							</div>
 							<div class="form-row">
 								<div class="form-field">
-									<label>${i18n.t("token.user_id_label")}</label>
+									<label for="token-user">${i18n.t("token.user_id_label")}</label>
 									<input type="text" id="token-user" placeholder="${i18n.t("token.user")}" value="${escapeHtml(window.cms_username || "")}">
 									<small class="hint">${i18n.t("token.user_hint")}</small>
 								</div>
 								<div class="form-field">
-									<label>${i18n.t("token.expires_at_label")}</label>
+									<label for="token-expires">${i18n.t("token.expires_at_label")}</label>
 									<input type="date" id="token-expires">
 									<small class="hint">${i18n.t("token.expires_hint")}</small>
 								</div>
@@ -4030,12 +4060,13 @@ ${renderPageDeleteTranslationButton(page)}
 					</div>
 				</div>
 			</div>`,
+			"#token-name",
 		);
 	};
 	registerAction("showCreateTokenModal", showCreateTokenModal);
 
 	const closeCreateTokenModal = () => {
-		document.getElementById("create-token-modal")?.remove();
+		closeAdhocModal("create-token-modal");
 	};
 	registerAction("closeCreateTokenModal", closeCreateTokenModal);
 
@@ -4081,14 +4112,14 @@ ${renderPageDeleteTranslationButton(page)}
 		const existing = document.getElementById("token-result-modal");
 		if (existing) existing.remove();
 
-		contentArea.insertAdjacentHTML(
-			"beforeend",
+		openAdhocModal(
+			"token-result-modal",
 			`
 			<div class="modal-overlay" id="token-result-modal">
 				<div class="modal modal-lg">
 					<div class="modal-header">
 						<h3>${i18n.t(titleKey)}</h3>
-						<button class="modal-close" data-action="closeTokenResultModal">&times;</button>
+						<button class="modal-close" data-action="closeTokenResultModal" aria-label="${escapeHtml(i18n.t("action.close"))}">&times;</button>
 					</div>
 					<div class="modal-body">
 						<p class="hint">${i18n.t("token.result_hint")}</p>
@@ -4107,12 +4138,13 @@ ${renderPageDeleteTranslationButton(page)}
 					</div>
 				</div>
 			</div>`,
+			"#token-plaintext",
 		);
 	};
 	registerAction("showTokenResultModal", showTokenResultModal);
 
 	const closeTokenResultModal = () => {
-		document.getElementById("token-result-modal")?.remove();
+		closeAdhocModal("token-result-modal");
 	};
 	registerAction("closeTokenResultModal", closeTokenResultModal);
 
@@ -8154,6 +8186,9 @@ ${renderPageDeleteTranslationButton(page)}
 	// one the lightbox has open — lets ArrowLeft/ArrowRight step through them.
 	let lightboxImages = [];
 	let lightboxIndex = -1;
+	// The control that opened the lightbox — close hands focus back to it
+	// (QUALITY-52 wave B: without this, closing dropped focus to <body>).
+	let lightboxTrigger = null;
 
 	function renderLightboxContent(index) {
 		const item = lightboxImages[index];
@@ -8164,16 +8199,29 @@ ${renderPageDeleteTranslationButton(page)}
 		const lightbox = document.querySelector("#image-lightbox .lightbox");
 		if (!lightbox) return;
 
+		// The innerHTML swap below destroys the focused control — remember
+		// which viewer control had focus (close / prev / next) and hand it
+		// back after the re-render, so stepping through images with the
+		// arrows or the nav buttons never drops focus to <body> (QUALITY-52
+		// wave B — the same focus-management class as open/close).
+		const active = document.activeElement;
+		const refocusClass =
+			active && active !== document.body && lightbox.contains(active)
+				? ["lightbox-close", "lightbox-prev", "lightbox-next"].find((c) =>
+						active.classList.contains(c),
+					)
+				: null;
+
 		lightbox.innerHTML = `
-            <button class="lightbox-close" data-action="closeLightbox">
+            <button class="lightbox-close" data-action="closeLightbox" aria-label="${escapeHtml(i18n.t("media.close_lightbox"))}" title="${escapeHtml(i18n.t("media.close_lightbox"))}">
                 ${icon("x", 18)}
             </button>
             ${
 													hasMultiple
-														? `<button class="lightbox-nav lightbox-prev" data-action="navigateLightbox" data-params='{"raw":-1}' title="Previous (←)">
+														? `<button class="lightbox-nav lightbox-prev" data-action="navigateLightbox" data-params='{"raw":-1}' aria-label="${escapeHtml(i18n.t("media.previous_image"))}" title="${escapeHtml(i18n.t("media.previous_image"))}">
                     ${icon("chevron-left", 20)}
                 </button>
-                <button class="lightbox-nav lightbox-next" data-action="navigateLightbox" data-params='{"raw":1}' title="Next (→)">
+                <button class="lightbox-nav lightbox-next" data-action="navigateLightbox" data-params='{"raw":1}' aria-label="${escapeHtml(i18n.t("media.next_image"))}" title="${escapeHtml(i18n.t("media.next_image"))}">
                     ${icon("chevron-right", 20)}
                 </button>`
 														: ""
@@ -8196,10 +8244,13 @@ ${renderPageDeleteTranslationButton(page)}
                     </button>
                 </div>
             </div>`;
+
+		if (refocusClass) lightbox.querySelector("." + refocusClass)?.focus();
 	}
 
-	const openImageLightbox = (index) => {
+	const openImageLightbox = (index, triggerEl) => {
 		if (!lightboxImages[index]) return;
+		lightboxTrigger = triggerEl || null;
 		contentArea.insertAdjacentHTML(
 			"beforeend",
 			`
@@ -8208,6 +8259,10 @@ ${renderPageDeleteTranslationButton(page)}
             </div>`,
 		);
 		renderLightboxContent(index);
+		// Focus enters the viewer: the close button is the first stop, so a
+		// keyboard user lands inside the dialog instead of still standing on
+		// the thumbnail (QUALITY-52 wave B).
+		document.querySelector("#image-lightbox .lightbox-close")?.focus();
 	};
 	registerAction("openImageLightbox", openImageLightbox);
 
@@ -8222,6 +8277,12 @@ ${renderPageDeleteTranslationButton(page)}
 	const closeLightbox = () => {
 		document.getElementById("image-lightbox")?.remove();
 		lightboxIndex = -1;
+		// Focus returns to the control that opened the viewer, when that
+		// control is still on screen.
+		if (lightboxTrigger && document.contains(lightboxTrigger)) {
+			lightboxTrigger.focus();
+		}
+		lightboxTrigger = null;
 	};
 	registerAction("closeLightbox", closeLightbox);
 
@@ -8621,7 +8682,17 @@ ${renderPageDeleteTranslationButton(page)}
 		);
 		if (modals.length > 0) {
 			e.preventDefault();
-			modals[modals.length - 1].remove();
+			const last = modals[modals.length - 1];
+			// The lightbox closes through its own action: a bare remove left the
+			// overlay behind, leaked the viewer state and dropped focus (the
+			// focused close button was removed with the node). closeLightbox
+			// removes the overlay, resets the state and returns focus to the
+			// trigger (QUALITY-52 wave B).
+			if (last.id === "image-lightbox" || last.classList.contains("lightbox")) {
+				closeLightbox();
+			} else {
+				last.remove();
+			}
 		}
 		const bulkBar = document.querySelector(".bulk-action-bar");
 		if (bulkBar && bulkBar.classList.contains("active")) {

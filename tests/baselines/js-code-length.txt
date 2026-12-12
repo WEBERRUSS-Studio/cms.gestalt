@@ -100,7 +100,9 @@ panel/js/app.js::confirmRename 33
 panel/js/app.js::createApiToken 36
 panel/js/app.js::deleteFolder 32
 panel/js/app.js::deletePageTranslation 41
-panel/js/app.js::dispatchAction 62
+# 2026-12-12 +6 lines: QUALITY-52 wave B — the manual-action map carries
+# triggerExtensionUpload (the header upload control became a button).
+panel/js/app.js::dispatchAction 68
 panel/js/app.js::generateFieldHtml 229
 panel/js/app.js::generateFieldsHtml 33
 panel/js/app.js::generateFieldsHtmlSplit 47
@@ -137,7 +139,9 @@ panel/js/app.js::renderFieldList 41
 panel/js/app.js::renderFilePickerBody 72
 panel/js/app.js::renderGlobalsFields 42
 panel/js/app.js::renderLanguagesSettingsTab 99
-panel/js/app.js::renderLightboxContent 42
+# 2026-12-12 +15 lines: QUALITY-52 wave B — the re-render remembers which
+# viewer control had focus and hands it back (the swap used to drop it).
+panel/js/app.js::renderLightboxContent 57
 panel/js/app.js::renderLocaleDropdown 61
 # 2026-12-11 +6 lines: v1.3 TASK-06 — FieldConditions.enhance wiring in the page editor.
 panel/js/app.js::renderPageEditor 256
@@ -161,13 +165,16 @@ panel/js/app.js::showCollectionSettings 44
 panel/js/app.js::showCreateCollectionModal 78
 panel/js/app.js::showCreateFolderModal 35
 panel/js/app.js::showCreatePageModal 46
-panel/js/app.js::showCreateTokenModal 48
-panel/js/app.js::showCreateUserModal 37
+# 2026-12-12 +1 line: QUALITY-52 wave B — the modal-close button carries a name.
+panel/js/app.js::showCreateTokenModal 49
+# 2026-12-12 +1 line: QUALITY-52 wave B — the modal-close button carries a name.
+panel/js/app.js::showCreateUserModal 38
 panel/js/app.js::showEditUserModal 39
 panel/js/app.js::showFieldError 38
 panel/js/app.js::showFieldTypeSelector 50
 panel/js/app.js::showToast 60
-panel/js/app.js::showTokenResultModal 32
+# 2026-12-12 +1 line: QUALITY-52 wave B — the modal-close button carries a name.
+panel/js/app.js::showTokenResultModal 33
 panel/js/app.js::sortEntries 62
 panel/js/app.js::startFolderRename 35
 panel/js/app.js::startRename 36
@@ -191,9 +198,14 @@ panel/js/blockEditor.js::renderBlockEditForm 192
 panel/js/blockEditor.js::safeMarkdown 69
 panel/js/blockMenu.js::_showBubbleMenu 36
 panel/js/blockMenu.js::_showSlashPicker 109
-panel/js/blockMenu.js::initBlockMenu 266
+# 2026-12-12 +43 lines: QUALITY-52 wave B — the nested showBlockMenu gained
+# its keyboard mechanics (focus-in, arrows, Escape/Tab close, focus return);
+# the nested function's span counts in both entries.
+panel/js/blockMenu.js::initBlockMenu 309
 panel/js/blockMenu.js::pick 43
-panel/js/blockMenu.js::showBlockMenu 38
+# 2026-12-12 +43 lines: QUALITY-52 wave B — focus enters the menu on open,
+# arrows move between the enabled items, Escape/Tab close and return focus.
+panel/js/blockMenu.js::showBlockMenu 81
 panel/js/blockPicker.js::initBlockPicker 155
 panel/js/blockPicker.js::showBlockPickerAt 60
 panel/js/components/entryEditor.js::EntryEditorModule 960
@@ -220,8 +232,12 @@ panel/js/routes/collections.js::register 549
 panel/js/routes/collections.js::renderEntriesTable 42
 panel/js/routes/collections.js::renderTranslationsBadges 37
 panel/js/routes/dashboard.js::register 32
-panel/js/routes/extensions.js::register 177
-panel/js/routes/files.js::register 269
+# 2026-12-12 +3 lines: QUALITY-52 wave B — the upload control is a button
+# (the label-wrapped input had no keyboard entry); the input moved out of it.
+panel/js/routes/extensions.js::register 180
+# 2026-12-12 +4 lines: QUALITY-52 wave B — the drop zone and the image
+# thumbnail became buttons (the divs had no keyboard entry).
+panel/js/routes/files.js::register 273
 panel/js/routes/globals.js::register 75
 panel/js/routes/pages.js::register 165
 panel/js/routes/site.js::register 80

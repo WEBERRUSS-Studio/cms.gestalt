@@ -139,19 +139,23 @@ export function register(router, ctx) {
 
 		// drag-and-drop zone — only with upload permission: for read-only
 		// roles a dropzone is a dead affordance (click and drop do nothing).
+		// A <button>, not a div: the div was unreachable by keyboard, so the
+		// upload path had no keyboard entry at all (QUALITY-52 wave B). The
+		// CSS reset in admin.css keeps the look; the drag bindings key off
+		// the id and are element-agnostic.
 		if (store.can("file.create")) {
 			if (files.length === 0 && folders.length === 0) {
 				html += `
-                <div class="drop-zone" id="file-drop-zone" data-action="manual:triggerFileUpload">
+                <button type="button" class="drop-zone" id="file-drop-zone" data-action="manual:triggerFileUpload">
                     ${icon("upload", 24)}
                     <p>${escapeHtml(i18n.t("upload.drop_files"))}</p>
-                </div>`;
+                </button>`;
 			} else {
 				html += `
-                <div class="drop-zone drop-zone--compact" id="file-drop-zone" data-action="manual:triggerFileUpload">
+                <button type="button" class="drop-zone drop-zone--compact" id="file-drop-zone" data-action="manual:triggerFileUpload">
                     ${icon("upload", 20)}
                     <p>${escapeHtml(i18n.t("upload.drop_files_compact"))}</p>
-                </div>`;
+                </button>`;
 			}
 		}
 
@@ -232,7 +236,7 @@ export function register(router, ctx) {
 				html += `
                     <div class="file-item" data-filename="${escapeHtml(file.filename).toLowerCase()}">
                         ${store.can("file.edit") ? `<input type="checkbox" class="file-checkbox" data-filename="${escapeHtml(file.filename)}" data-action-change="fileCheckboxChanged" data-params='{"raw":"${escapeHtml(file.filename)}"}' aria-label="${escapeHtml(i18n.t("files.select_file", { name: file.filename }))}">` : ""}
-                        ${fileType === "image" ? `<div class="file-thumbnail" data-action="openImageLightbox" data-params='{"raw":${lightboxIndex}}' style="cursor:pointer;">${thumbnailHtml}</div>` : `<div class="file-thumbnail">${thumbnailHtml}</div>`}
+                        ${fileType === "image" ? `<button type="button" class="file-thumbnail" data-action="openImageLightbox" data-params='{"raw":${lightboxIndex}}' aria-label="${escapeHtml(i18n.t("files.open_image_preview", { name: file.filename }))}">${thumbnailHtml}</button>` : `<div class="file-thumbnail">${thumbnailHtml}</div>`}
                         <div class="file-info">
                             <div class="file-name" title="${escapeHtml(file.filename)}">${escapeHtml(file.filename)}</div>
                             <div class="file-meta">
