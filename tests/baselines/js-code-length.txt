@@ -96,7 +96,7 @@ panel/js/components/bulkOperations.js::bulkPublishEntries 38
 panel/js/components/bulkOperations.js::bulkUnpublishEntries 33
 panel/js/components/passwordChange.js::changePassword 35
 panel/js/components/extensionUpdateActions.js::checkForUpdates 51
-panel/js/app.js::clearFieldError 33
+panel/js/components/entryActions.js::clearFieldError 33
 panel/js/components/settings.js::clearPageCache 31
 panel/js/components/fileArea.js::confirmFolderRename 31
 panel/js/components/fileArea.js::confirmRename 33
@@ -119,7 +119,7 @@ panel/js/components/fileArea.js::initFileDragAndDrop 79
 panel/js/components/panelChrome.js::initGlobalSearch 79
 panel/js/components/settings.js::initLocaleDragDrop 69
 panel/js/components/panelChrome.js::initLocaleSwitcher 40
-panel/js/app.js::initRoutes 99
+panel/js/app.js::initRoutes 109
 panel/js/app.js::loadGlobalComponents 42
 panel/js/app.js::loadGlobalsCard 52
 panel/js/app.js::loadPreset 55
@@ -163,7 +163,7 @@ panel/js/components/revisionHistory.js::restoreRevision 31
 panel/js/app.js::saveBlueprint 63
 # 2026-12-12 -17 lines: QUALITY-52 wave A — saveEntry's manual FormData loop
 # moved into assembleFormDataPayload (structure-aware, shared with savePage).
-panel/js/app.js::saveEntry 139
+panel/js/components/entryActions.js::saveEntry 139
 # 2026-12-12 +3 lines: QUALITY-52 wave A — the structure-aware payload note.
 panel/js/app.js::savePage 95
 panel/js/components/revisionHistory.js::selectFileForField 49
@@ -176,7 +176,7 @@ panel/js/components/userTokenActions.js::showCreateTokenModal 49
 # 2026-12-12 +1 line: QUALITY-52 wave B — the modal-close button carries a name.
 panel/js/components/userTokenActions.js::showCreateUserModal 38
 panel/js/components/userTokenActions.js::showEditUserModal 39
-panel/js/app.js::showFieldError 38
+panel/js/components/entryActions.js::showFieldError 38
 panel/js/app.js::showFieldTypeSelector 50
 panel/js/components/utilities.js::showToast 60
 # 2026-12-12 +1 line: QUALITY-52 wave B — the modal-close button carries a name.
@@ -194,7 +194,7 @@ panel/js/components/bulkOperations.js::updateBulkActionBar 38
 panel/js/app.js::updateField 116
 panel/js/components/utilities.js::updateToastLiveRegion 36
 panel/js/components/collectionWizard.js::updateWizardUI 97
-panel/js/app.js::validateForm 154
+panel/js/components/entryActions.js::validateForm 154
 panel/js/components/collectionWizard.js::wizardNext 34
 # 2026-12-12 — GODFILE-22 stage 3 (issue #162): the three over-limit wizard
 # functions moved with the Collection Create Wizard region to

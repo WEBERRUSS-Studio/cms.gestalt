@@ -241,3 +241,15 @@ setLightboxImages 1 cross-file
 # bare entry, resolved at ctx-construction time).
 initRevisionHistory 1 cross-file
 openFilePickerModal 1 cross-file
+# 2026-12-12 — GODFILE-22 stage 3 (issue #173): the Entry Actions + Client-
+# Side Validation region moved to components/entryActions.js. The saveEntry
+# row above survives — the assignment moves with the region (routes/
+# collections.js reads it bare at call time); its count is unchanged. Four
+# new ones, pre-declared here (82 -> 86): initEntryActions (the host-seam
+# idiom — app.js hands the module the block-editor API + the three app.js
+# functions) and validateForm, showFieldError, clearAllFieldErrors — the
+# app.js globals code reads them bare at call time.
+initEntryActions 1 cross-file
+validateForm 1 cross-file
+showFieldError 1 cross-file
+clearAllFieldErrors 1 cross-file

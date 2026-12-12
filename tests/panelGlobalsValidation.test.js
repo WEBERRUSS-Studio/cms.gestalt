@@ -5,15 +5,28 @@
  * "Validation failed." and nothing else — 0 marked fields, 0 aria-invalid, focus left
  * on a div. In a 16-field form across 4 sections that is not an answer.
  *
- * These tests run the real panel functions (extracted from app.js) against a form that
- * mirrors the globals markup: plain .form-field controls and a structure group, which
- * has no control named after its field.
+ * These tests run the real panel functions (extracted from the panel sources)
+ * against a form that mirrors the globals markup: plain .form-field controls
+ * and a structure group, which has no control named after its field.
  */
 
 const fs = require("fs");
 const path = require("path");
 
 const APP_JS = path.join(__dirname, "../panel/js/app.js");
+// GODFILE-22 stage 3 (issue #173): the validation trio moved to
+// components/entryActions.js — the extractor reads the composite; the
+// rule does not move.
+const ENTRY_ACTIONS_JS = path.join(
+	__dirname,
+	"../panel/js/components/entryActions.js",
+);
+
+/** The extraction source: app.js plus the module the trio moved to. */
+const PANEL_VALIDATION_SOURCES = () =>
+	fs.readFileSync(APP_JS, "utf8") +
+	"\n" +
+	fs.readFileSync(ENTRY_ACTIONS_JS, "utf8");
 
 function extractFunction(source, name) {
 	const at = source.indexOf(`function ${name}(`);
@@ -36,7 +49,7 @@ function extractFunction(source, name) {
 const NAMES = ["showFieldError", "clearFieldError", "clearAllFieldErrors", "markGlobalsFieldErrors"];
 
 function buildPanelValidation() {
-	const source = fs.readFileSync(APP_JS, "utf8");
+	const source = PANEL_VALIDATION_SOURCES();
 	const bodies = NAMES.map((n) => extractFunction(source, n));
 	// The four functions call each other; declare them in one shared scope.
 	// CSS.escape is a browser global that this jsdom realm does not expose - shimmed.
@@ -80,7 +93,7 @@ describe("globals save reports field errors (E34)", () => {
 	});
 
 	test("the extractor found the real functions", () => {
-		const source = fs.readFileSync(APP_JS, "utf8");
+		const source = PANEL_VALIDATION_SOURCES();
 		for (const name of NAMES) {
 			expect(extractFunction(source, name)).toContain(`function ${name}(`);
 		}
