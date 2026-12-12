@@ -43,6 +43,7 @@ const blueprintEditorSource = fs.readFileSync(
 	"utf8",
 );
 const appSource = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8");
+const wiringSource = fs.readFileSync(path.join(PANEL_JS, "wiring.js"), "utf8");
 const indexPhp = fs.readFileSync(
 	path.join(__dirname, "..", "panel", "index.php"),
 	"utf8",
@@ -133,7 +134,7 @@ describe("the seam — registrations, publications, the region gone", () => {
 		expect(appSource).not.toContain("const loadPreset =");
 		// The tombstone names the module and the two seam calls.
 		expect(appSource).toContain("panel/js/components/blueprintPresets.js");
-		expect(appSource).toContain("window.initBlueprintPresets({");
+		expect(wiringSource).toContain("window.initBlueprintPresets({");
 		// GODFILE-22 stage 4 (issue #191): the sync call rides the cluster
 		// into components/blueprintEditor.js.
 		expect(appSource).toContain("components/blueprintEditor.js");

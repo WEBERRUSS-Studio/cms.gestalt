@@ -62,7 +62,16 @@ final class FileCohesionRuleTest extends TestCase
         $baseline = $this->baseline();
         $measured = $this->measureFiles();
 
-        $this->assertNotEmpty($baseline, 'the baseline is empty — with 18 measured debt entries that would make this test pass vacuously');
+        // The vacuity guard, reshaped 2026-12-12 (GODFILE-22 stage 4, issue
+        // #193): app.js — the last debt entry — came inside the ceiling, so
+        // the debt list ends empty for the first time. What must not pass
+        // vacuously is the MEASUREMENT, not the list: an empty scan surface
+        // (a broken glob, a missed root) would make this test pass with
+        // nothing measured, so the guard now sits on the measured files.
+        $this->assertNotEmpty(
+            $measured,
+            'the scan measured no files — a broken measureFiles() would make this test pass vacuously',
+        );
 
         $new = [];
         foreach ($measured as $path => $lines) {

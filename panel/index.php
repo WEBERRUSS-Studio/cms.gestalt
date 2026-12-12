@@ -346,6 +346,14 @@ $panelCss = require __DIR__ . '/css-links.php';
         // initRoutes() calls initBlueprintForm({ fieldOptionRows }).
         'blueprintForm',
         'app',
+        // GODFILE-22 stage 4 (issue #193): the wiring skeleton — the ctx
+        // factories, the aliases, init(), initRoutes() and the boot guard.
+        // Classic script AFTER the orchestrator (it borrows nothing at load
+        // time; its boot guard rides the same readyState contract — the
+        // scripts run at the end of the body, so the DOMContentLoaded branch
+        // is the one that fires). The dynamic import paths inside initRoutes
+        // stay verbatim because this is a classic script in panel/js/.
+        'wiring',
     ];
     ?>
     <?php foreach ($panelScripts as $js): ?>

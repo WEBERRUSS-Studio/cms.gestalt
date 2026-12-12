@@ -23,6 +23,7 @@ const moduleSource = fs.readFileSync(
 	"utf8",
 );
 const appSource = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8");
+const wiringSource = fs.readFileSync(path.join(PANEL_JS, "wiring.js"), "utf8");
 
 // tests/setup.js mocks document.getElementById to null; the component
 // resolves contentArea and pageTitle at load time and renders into the
@@ -97,17 +98,13 @@ describe("dashboardViews.js — the module seams (GODFILE-22 stage 1)", () => {
 	});
 
 	test("the ctx factories read the moved names through the seam", () => {
-		const cardReads = appSource.match(
+		const cardReads = wiringSource.match(
 			/renderCollectionCard: DashboardViews\.renderCollectionCard,/g,
 		);
 		expect(cardReads).not.toBeNull();
 		expect(cardReads.length).toBe(2); // collections + admin route ctx
-		expect(appSource).toContain(
-			"DASHBOARD_ACTIVITY_LIMIT: DashboardViews.DASHBOARD_ACTIVITY_LIMIT,",
-		);
-		expect(appSource).toContain(
-			"renderDashboard: DashboardViews.renderDashboard,",
-		);
+		expect(wiringSource).toContain("DASHBOARD_ACTIVITY_LIMIT: DashboardViews.DASHBOARD_ACTIVITY_LIMIT,");
+		expect(wiringSource).toContain("renderDashboard: DashboardViews.renderDashboard,");
 	});
 
 	test("the seam object carries the renderers and the limit", () => {

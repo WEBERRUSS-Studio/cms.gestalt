@@ -30,6 +30,7 @@ const pageActionsSource = fs.readFileSync(
 	"utf8",
 );
 const appSource = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8");
+const wiringSource = fs.readFileSync(path.join(PANEL_JS, "wiring.js"), "utf8");
 const indexPhp = fs.readFileSync(
 	path.join(__dirname, "..", "panel", "index.php"),
 	"utf8",
@@ -132,15 +133,15 @@ describe("the seam — registrations, publications, the region gone", () => {
 
 	test("the app.js side of the seam — the publications the bare reads resolve through", () => {
 		// The shortcuts cleanup: declaration + the ctx setter write it.
-		expect(appSource).toContain("window.shortcutsCleanup = null;");
-		expect(appSource).toContain("window.shortcutsCleanup = fn;");
+		expect(wiringSource).toContain("window.shortcutsCleanup = null;");
+		expect(wiringSource).toContain("window.shortcutsCleanup = fn;");
 		// The three reassigned block-editor aliases sync at the assignment site.
-		expect(appSource).toContain("window._blockEditors = _blockEditors;");
-		expect(appSource).toContain("window._collectFromDom = _collectFromDom;");
-		expect(appSource).toContain("window.blocksToMarkdown = blocksToMarkdown;");
+		expect(wiringSource).toContain("window._blockEditors = _blockEditors;");
+		expect(wiringSource).toContain("window._collectFromDom = _collectFromDom;");
+		expect(wiringSource).toContain("window.blocksToMarkdown = blocksToMarkdown;");
 		// The bare reads are unchanged — they resolve through the publications.
-		expect(appSource).toContain("window.initBlueprintFieldCrud({ closeModal });");
-		expect(appSource).toContain("generateSlug,");
+		expect(wiringSource).toContain("window.initBlueprintFieldCrud({ closeModal });");
+		expect(wiringSource).toContain("generateSlug,");
 	});
 });
 

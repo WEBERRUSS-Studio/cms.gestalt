@@ -431,11 +431,13 @@
 # wiring, the Logout button, the Navigation active-state toggle, showApp +
 # showLogin; the six DOM references resolve there against the same static DOM
 # — the utilities.js precedent). Unlisted. The row tracks the measurement.
-# 2026-12-12 -73 lines: GODFILE-22 stage 4 (issue #191) — the Blueprint Editor
-# state cluster moved to components/blueprintEditor.js (112: the state object,
-# its initial publication, renderBlueprintEditor with the reassignment + the
-# presets sync). Unlisted. The row tracks the measurement.
-panel/js/app.js 911
+# 2026-12-12 -497 lines: GODFILE-22 stage 4 (issue #193) — the wiring skeleton
+# moved to panel/js/wiring.js (556, unlisted — under the ceiling: the ctx
+# factories, the aliases, init(), initRoutes() and the boot guard). app.js
+# measured 414 — inside the ceiling for the first time, and the row leaves the
+# list with it: the list ends empty for the first time. The campaign's
+# acceptance (GODFILE-22, issue #130): drive app.js under 600 — done.
+
 # 2026-12-12 — GODFILE-15: blockEditor.js 1 030 → 523 (issue #103). The row's
 # named follow-up landed: the block model moved to blockModel.js (265 — the
 # pure model + serialization), the edit form to blockEditForm.js (214 —

@@ -53,6 +53,7 @@ const blueprintEditorSource = fs.readFileSync(
 	"utf8",
 );
 const appSource = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8");
+const wiringSource = fs.readFileSync(path.join(PANEL_JS, "wiring.js"), "utf8");
 const indexPhp = fs.readFileSync(
 	path.join(__dirname, "..", "panel", "index.php"),
 	"utf8",
@@ -209,10 +210,8 @@ describe("the seam — registrations, publications, the region gone", () => {
 		expect(blueprintEditorSource).toContain(
 			"window.blueprintState = blueprintState;",
 		);
-		expect(appSource).toContain(
-			"window.initBlueprintFieldRendering({ actionRegistry });",
-		);
-		expect(appSource).toContain("window.initBlueprintFieldCrud({ closeModal });");
+		expect(wiringSource).toContain("window.initBlueprintFieldRendering({ actionRegistry });");
+		expect(wiringSource).toContain("window.initBlueprintFieldCrud({ closeModal });");
 		// The tombstones name the three modules.
 		expect(appSource).toContain("components/blueprintFieldRendering.js");
 		expect(appSource).toContain("components/blueprintFieldCrud.js");

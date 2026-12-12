@@ -30,6 +30,7 @@ const localeSource = fs.readFileSync(
 	"utf8",
 );
 const appSource = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8");
+const wiringSource = fs.readFileSync(path.join(PANEL_JS, "wiring.js"), "utf8");
 const indexPhp = fs.readFileSync(
 	path.join(__dirname, "..", "panel", "index.php"),
 	"utf8",
@@ -615,31 +616,26 @@ describe("the locale workflow — entry actions", () => {
 	});
 });
 
-describe("the wiring in app.js and index.php", () => {
-	test("app.js carries the init-assigned aliases and the init calls", () => {
-		expect(appSource).toContain("let _renderPageEditor;");
-		expect(appSource).toContain("let _schedulePreviewUpdate;");
-		expect(appSource).toContain("let _scheduleAutosave;");
-		expect(appSource).toContain(
-			"const pageEditorApi = window.initPageEditor(pageEditorCtx());",
-		);
-		expect(appSource).toContain("window.initPageLocale(pageLocaleCtx());");
-		expect(appSource).toContain("renderPageEditor: _renderPageEditor,");
+describe("the wiring in wiring.js and index.php", () => {
+	test("wiring.js carries the init-assigned aliases and the init calls", () => {
+		expect(wiringSource).toContain("let _renderPageEditor;");
+		expect(wiringSource).toContain("let _schedulePreviewUpdate;");
+		expect(wiringSource).toContain("let _scheduleAutosave;");
+		expect(wiringSource).toContain("const pageEditorApi = window.initPageEditor(pageEditorCtx());");
+		expect(wiringSource).toContain("window.initPageLocale(pageLocaleCtx());");
+		expect(wiringSource).toContain("renderPageEditor: _renderPageEditor,");
 	});
 
 	test("blockEditorCtx wraps the moved schedulers at call time", () => {
-		expect(appSource).toContain(
-			"scheduleAutosave: (...args) => _scheduleAutosave(...args),",
-		);
-		expect(appSource).toContain(
-			"schedulePreviewUpdate: (...args) => _schedulePreviewUpdate(...args),",
-		);
+		expect(wiringSource).toContain("scheduleAutosave: (...args) => _scheduleAutosave(...args),");
+		expect(wiringSource).toContain("schedulePreviewUpdate: (...args) => _schedulePreviewUpdate(...args),");
 	});
 
 	test("index.php loads the modules as classic scripts before the orchestrator", () => {
 		// The modules borrow nothing at load time; loading them before app.js
-		// keeps app.js's readyState-else init branch safe (initRoutes() there
-		// runs at app.js's parse point, before a later script could load).
+		// keeps the wiring's boot guard safe — initRoutes() runs at the parse
+		// point of panel/js/wiring.js (the $panelScripts entry after 'app'),
+		// after every module above it has loaded.
 		const appIdx = indexPhp.indexOf("'app',");
 		const editorIdx = indexPhp.indexOf("'pageEditor',");
 		const localeIdx = indexPhp.indexOf("'pageLocale',");

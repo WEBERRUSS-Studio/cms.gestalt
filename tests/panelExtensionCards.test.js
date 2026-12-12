@@ -21,6 +21,7 @@ const moduleSource = fs.readFileSync(
 	"utf8",
 );
 const appSource = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8");
+const wiringSource = fs.readFileSync(path.join(PANEL_JS, "wiring.js"), "utf8");
 // GODFILE-22 stage 4 (issue #179): switchSettingsTab moved with the Globals
 // region to components/globalsArea.js — the scan follows the code.
 const globalsAreaSource = fs.readFileSync(
@@ -132,12 +133,8 @@ describe("extensionCards.js — the module seam (GODFILE-17 PR C)", () => {
 		// the two route ctxs inject them; switchSettingsTab (now in
 		// components/globalsArea.js, GODFILE-22 stage 4 issue #179) calls the
 		// toggle — the scan follows the code.
-		expect(appSource).toContain(
-			"bindExtensionCardToggles: ExtensionCards.bindExtensionCardToggles,",
-		);
-		expect(appSource).toContain(
-			"extensionDescriptionParts: ExtensionCards.extensionDescriptionParts,",
-		);
+		expect(wiringSource).toContain("bindExtensionCardToggles: ExtensionCards.bindExtensionCardToggles,");
+		expect(wiringSource).toContain("extensionDescriptionParts: ExtensionCards.extensionDescriptionParts,");
 		expect(globalsAreaSource).toContain("ExtensionCards.toggleExtensionCard(card);");
 	});
 
