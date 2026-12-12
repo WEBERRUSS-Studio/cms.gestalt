@@ -145,17 +145,27 @@ describe("translationOverviews.js — the module seams (GODFILE-22 stage 1)", ()
 	});
 
 	test("the adjacent sections publish their host seams next to the definitions", () => {
-		expect(appSource).toContain(
+		// GODFILE-22 stage 4 (issue #185): the adjacent sections moved to
+		// components/translationCreation.js with the rest of the cluster —
+		// the definitions + publications ride with them (the name-keyed
+		// ratchet rows survive); the component resolves them bare at render.
+		const creationSource = fs.readFileSync(
+			path.join(PANEL_JS, "components", "translationCreation.js"),
+			"utf8",
+		);
+		expect(creationSource).toContain(
 			"window.renderBulkCreateDropdown = renderBulkCreateDropdown;",
 		);
-		expect(appSource).toContain(
+		expect(creationSource).toContain(
 			"window.renderQuickCreateButtons = renderQuickCreateButtons;",
 		);
-		// The functions stay in app.js — only the publications are new.
-		expect(appSource).toContain(
+		expect(creationSource).toContain(
 			"function renderBulkCreateDropdown(localeCodes, type) {",
 		);
-		expect(appSource).toContain("function renderQuickCreateButtons(");
+		expect(creationSource).toContain("function renderQuickCreateButtons(");
+		// The cluster left app.js without a trace.
+		expect(appSource).not.toContain("window.renderBulkCreateDropdown");
+		expect(appSource).not.toContain("window.renderQuickCreateButtons");
 	});
 
 	test("the filter action registers through the registry", () => {

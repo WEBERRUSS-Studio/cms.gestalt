@@ -416,7 +416,12 @@
 # region moved to components/pageActions.js (268: the create-page modal with
 # the auto-slug wiring, the generic modal closer, create + delete page, the
 # page save — both branches). Unlisted. The row tracks the measurement.
-panel/js/app.js 1375
+# 2026-12-12 -216 lines: GODFILE-22 stage 4 (issue #185) — the translation-
+# creation cluster (seven adjacent sections) moved to
+# components/translationCreation.js (245: the bulk-create dropdown, the
+# quick-create buttons + toggle, the bulk-create action, the three single
+# translation flows). Unlisted. The row tracks the measurement.
+panel/js/app.js 1159
 # 2026-12-12 — GODFILE-15: blockEditor.js 1 030 → 523 (issue #103). The row's
 # named follow-up landed: the block model moved to blockModel.js (265 — the
 # pure model + serialization), the edit form to blockEditForm.js (214 —
