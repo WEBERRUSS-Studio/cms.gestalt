@@ -109,7 +109,14 @@ describe("E39: dashboard, users, files and settings labels come from the catalog
 	});
 
 	test("the file-type badge label is translated while the category stays the CSS hook", () => {
-		const badge = (app + "\n" + filesRoute).match(/<span class="file-type-badge \$\{escapeHtml\(fileType\)\}">[^<]*<\/span>/g);
+		// GODFILE-22 stage 3 (issue #171): the picker badge moved to
+		// components/revisionHistory.js with the file-picker region — the
+		// scan follows the code, the rule does not move.
+		const revisionHistory = fs.readFileSync(
+			path.join(PANEL, "js", "components", "revisionHistory.js"),
+			"utf8",
+		);
+		const badge = (app + "\n" + filesRoute + "\n" + revisionHistory).match(/<span class="file-type-badge \$\{escapeHtml\(fileType\)\}">[^<]*<\/span>/g);
 		if (!badge || badge.length < 2) {
 			throw new Error(`expected both file-grid and picker badges, found ${badge ? badge.length : 0}`);
 		}

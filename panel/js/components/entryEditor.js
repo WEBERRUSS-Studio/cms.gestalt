@@ -36,8 +36,9 @@ if (document.readyState === "loading") {
 // Actions are registered by their own modules (GODFILE-14): prefixed "tx" to
 // avoid colliding with same-named actions in app.js, e.g. its switchEntryLocale,
 // which navigates the whole page rather than switching locale in place.
-// openRevisionHistory is NOT registered here: app.js registers it at its
-// definition site (QUALITY-05 wave 2 moved the name off the global
+// openRevisionHistory is NOT registered here: its definition site registers
+// it (components/revisionHistory.js as of GODFILE-22 stage 3, issue #171;
+// QUALITY-05 wave 2 moved the name off the global
 // namespace — this file's old `window.registerAction("openRevisionHistory",
 // window.openRevisionHistory)` read the window property back; the comment
 // that motivated it ("not in app.js's whitelist") was stale — the name is
