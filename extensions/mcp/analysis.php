@@ -138,10 +138,12 @@ function mcp_tool_report_missing_alt_texts(array $args): array
 {
     [$limit, $page] = mcp_pagination_args($args);
 
-    // No media-metadata store exists (measured, MCP-03): alt text has no home
-    // until MCP-05's store — so every image reports as missing alt (title and
-    // alt null) and the scope says why. The report never claims a store it
-    // cannot read, and it never claims more than the filesystem knows.
+    // The media-metadata store (MCP-05): alt text has a home now —
+    // CONTENT_DIR/.media-meta.json, written by set_media_metadata. An image
+    // whose stored record carries a non-empty alt is no longer missing; the
+    // scope names what the report can read (the store is "absent" until the
+    // first write creates it — the same reading MCP-04 normed).
+    $store = mcp_media_read_all();
     $listing = FileService::list(UPLOADS_DIR, '', '');
     $files = $listing['body']['data']['files'] ?? [];
     $rows = [];
@@ -149,12 +151,21 @@ function mcp_tool_report_missing_alt_texts(array $args): array
         if (empty($file['isImage'])) {
             continue;
         }
-        $rows[] = ['file' => $file['filename'], 'title' => null, 'alt' => null];
+        $meta = $store[$file['filename']] ?? null;
+        $alt = is_array($meta) ? trim((string) ($meta['alt'] ?? '')) : '';
+        if ($alt !== '') {
+            continue;
+        }
+        $rows[] = [
+            'file'  => $file['filename'],
+            'title' => is_array($meta) ? ($meta['title'] ?? null) : null,
+            'alt'   => null,
+        ];
     }
     usort($rows, fn(array $a, array $b) => strcmp($a['file'], $b['file']));
 
     return [
-        'scope' => ['mediaMetadataStore' => 'absent'],
+        'scope' => ['mediaMetadataStore' => is_file(mcp_media_store_path()) ? 'present' : 'absent'],
         'missing' => array_slice($rows, ($page - 1) * $limit, $limit),
         'pagination' => mcp_pagination_meta(count($rows), $limit, $page),
     ];
@@ -449,10 +460,10 @@ function mcp_analysis_registry(): array
 }
 
 /**
- * The full tool registry: the §4 read slice and the §5 analysis slice, in
- * catalog order. The endpoint dispatches through this one function — the two
- * registries stay separate files because the 600-line house ceiling binds
- * every first-party file (named in the PR).
+ * The full tool registry: the §4 read slice, the §5 analysis slice and the
+ * §6 draft-write slice, in catalog order. The endpoint dispatches through
+ * this one function — the registries stay separate files because the
+ * 600-line house ceiling binds every first-party file (named in the PR).
  *
  * @return array<string, array{
  *     description: string,
@@ -464,5 +475,5 @@ function mcp_analysis_registry(): array
  */
 function mcp_registry(): array
 {
-    return array_merge(mcp_tool_registry(), mcp_analysis_registry());
+    return array_merge(mcp_tool_registry(), mcp_analysis_registry(), mcp_write_registry());
 }

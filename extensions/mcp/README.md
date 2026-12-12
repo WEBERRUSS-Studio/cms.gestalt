@@ -65,12 +65,50 @@ lists and writes nothing:
 Every report states its own scope in the result (collection, locale,
 threshold) and its pagination discloses truncation — a report that sampled
 says so. No report accepts a write-back parameter or an apply step: the
-hand-off from analysis to drafting is MCP-05's tools, called by the agent
-under `mcp.draft.write`, never chained server-side.
+hand-off from analysis to drafting is the draft-write toolgroup's tools,
+called by the agent under `mcp.draft.write`, never chained server-side.
+
+## The draft-write tool group (MCP-05, catalog §6)
+
+Six tools behind `mcp.draft.write`, each gated by the domain permission the
+bound user's role must hold through the same intersection as the panel —
+MCP is not a weaker gate:
+
+| Tool | Domain permission | Acts on |
+| --- | --- | --- |
+| `create_entry_draft` | `entry.create` | a new entry, born draft |
+| `update_entry_draft` | `entry.edit` | a draft entry's fields/body |
+| `create_page_draft` | `page.create` | a new page |
+| `update_page_draft` | `page.edit` | a page's title/fields/body |
+| `set_translation_draft` | `entry.create` | a locale variant, born draft |
+| `set_media_metadata` | `file.edit` | a media file's title/alt/description |
+
+The invariant, enforced at the seam: **an MCP write never changes published
+content in place** — the resulting state is always draft, or the call is
+refused on a published target by name (a tool result, `isError`, catalog
+§7). Every write lands through the content module's own save seams and
+validates against the target blueprint exactly as the panel path does —
+invalid field data is refused with the panel's errors, never coerced or
+partially saved. A write reports the revision it created, so a human
+reviewer sees the agent's pass in the panel's revision history.
+
+Media metadata has a home: `content/.media-meta.json` (the token store's
+confidential, gitignored neighbour) — `set_media_metadata` never touches
+the upload bytes, and `report_missing_alt_texts` reads the store.
+
+Every `tools/call` is audit-logged (catalog §8): actor, tool, target
+(names and ids only), result, timestamp — in `content/mcp_audit.jsonl`.
+Never content bodies, never field values, never token material.
+
+Pages declare no publish state (measured: no status in the model, the
+panel or the frontend) — the page tools report `status: null` rather than
+a fiction, and a page has no published target to refuse.
 
 ## Status
 
 The endpoint gates and refuses per the normed contract
-(`docs/mcp-tool-catalog.md` §7); the read tool group (MCP-03) and the
-analysis tool group (MCP-04) are implemented. Draft-write tools are
-MCP-05's — a new tool group enters through a new decision (catalog §9).
+(`docs/mcp-tool-catalog.md` §7); the read tool group (MCP-03), the
+analysis tool group (MCP-04) and the draft-write toolgroup (MCP-05) are
+implemented. The absent-tools list (catalog §9) is unchanged: publish,
+delete/trash/restore, file upload/delete and structure changes stay human
+acts in the panel — a new tool group enters through a new decision.

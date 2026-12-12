@@ -151,6 +151,30 @@ final class CoreBoundaryTest extends TestCase
             'removedBy' => 'MCP follow-up row: module-side MCP read surface',
             'why' => 'MCP-04: the mtime helper is typed over the module Entry (same follow-up as the MCP-03 entries — one removing task carries all five)',
         ],
+        'extensions/mcp/writes-entries.php (mcp) -> gestalt\Collection (content)' => [
+            'removedBy' => 'MCP follow-up row: module-side MCP surface (read + write)',
+            'why' => 'MCP-05: the draft-write tools ride the content module save seams (Collection::create, Entry::save, Entry::cloneToLocale) — the same follow-up carries the MCP-03/04 entries',
+        ],
+        'extensions/mcp/writes-entries.php (mcp) -> gestalt\Entry (content)' => [
+            'removedBy' => 'MCP follow-up row: module-side MCP surface (read + write)',
+            'why' => 'MCP-05: the write handlers are typed over the module Entry; the variant loader constructs it through the clone seam filename grammar (same follow-up)',
+        ],
+        'extensions/mcp/writes-entries.php (mcp) -> gestalt\EntryFilename (content)' => [
+            'removedBy' => 'MCP follow-up row: module-side MCP surface (read + write)',
+            'why' => 'MCP-05: the variant loader names the variant file through the module filename grammar (EntryFilename::parse + withLocale — the cloneTo pattern); a second grammar would drift (same follow-up)',
+        ],
+        'extensions/mcp/writes-entries.php (mcp) -> gestalt\Revision (content)' => [
+            'removedBy' => 'MCP follow-up row: module-side MCP surface (read + write)',
+            'why' => 'MCP-05: the write result reports the revision head via Revision::getHistory — criterion 3 of the row (same follow-up)',
+        ],
+        'extensions/mcp/writes-pages.php (mcp) -> gestalt\Page (content)' => [
+            'removedBy' => 'MCP follow-up row: module-side MCP surface (read + write)',
+            'why' => 'MCP-05: the page write tools ride the module Page save seam (same follow-up as the MCP-03 Page entry)',
+        ],
+        'extensions/mcp/writes-pages.php (mcp) -> gestalt\Site (content)' => [
+            'removedBy' => 'MCP follow-up row: module-side MCP surface (read + write)',
+            'why' => 'MCP-05: the page write tools ride the module Site (find, newPage, children — the panel create path shape, seam for seam) (same follow-up)',
+        ],
     ];
 
     /** `Events::` methods whose first argument is an event/hook name. */

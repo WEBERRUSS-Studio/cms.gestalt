@@ -315,13 +315,19 @@ final class McpReadToolsTest extends TestCase
     public function testATokenWithoutTheReadPermissionSeesNoReadTools(): void
     {
         // Criterion 4, the list direction: a draft-write-scoped token gets no
-        // reads — the read tools are absent from its tools/list.
+        // reads — the read tools are absent from its tools/list. (MCP-05:
+        // the write toolgroup IS listed for it — the surface filter's other
+        // side, criterion 5 of that row.)
         $token = $this->mintToken(['mcp.draft.write']);
         $response = $this->list($token);
 
         $this->assertSame(200, $response['status'], $response['raw']);
         $names = array_column($response['body']['result']['tools'] ?? [], 'name');
-        $this->assertSame([], $names, 'no read tool is listed for a write-only token');
+        sort($names);
+        $this->assertSame([
+            'create_entry_draft', 'create_page_draft', 'set_media_metadata',
+            'set_translation_draft', 'update_entry_draft', 'update_page_draft',
+        ], $names, 'a write-only token sees the write toolgroup and no read tool');
     }
 
     // ── the read tools, shape by shape ───────────────────
