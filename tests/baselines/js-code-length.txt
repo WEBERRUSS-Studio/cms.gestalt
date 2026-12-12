@@ -129,7 +129,7 @@ panel/js/components/pageBlueprintEditor.js::pbSaveBlueprint 36
 # 2026-12-11 +5 lines: v1.3 TASK-06 — FieldConditions.enhance wiring in the
 # blueprint preview modal.
 panel/js/app.js::previewBlueprintForm 63
-panel/js/app.js::refreshStructureChrome 43
+panel/js/components/structureFieldHelpers.js::refreshStructureChrome 43
 panel/js/app.js::removeField 41
 panel/js/app.js::renderBlueprintEditor 55
 panel/js/app.js::renderChangePasswordPage 42
@@ -153,7 +153,7 @@ panel/js/app.js::renderPageTranslationOverview 99
 panel/js/components/panelChrome.js::renderSearchResults 32
 # 2026-12-12 -17 lines: QUALITY-52 wave A — the input switch extracted into
 # renderStructureFieldInput (inside the limit, unlisted); label association added.
-panel/js/app.js::renderStructureBlock 39
+panel/js/components/structureFieldHelpers.js::renderStructureBlock 39
 panel/js/components/userTokenActions.js::renderTokenTable 53
 panel/js/app.js::renderWizardStep3 35
 panel/js/app.js::restoreRevision 31

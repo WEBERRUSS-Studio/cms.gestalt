@@ -149,3 +149,10 @@ DashboardViews 1 seam
 # time (55 → 56, pre-declared in the cut's issue — the late-binding idiom
 # cut 4 established; it serves the three remaining app.js call sites too).
 wireEscClose 1 seam
+# 2026-12-12 — GODFILE-22 stage 1 (issue #130): the Structure Field Helpers
+# moved to components/structureFieldHelpers.js. The one inbound caller —
+# app.js generateFieldHtml's block markup — resolves the bare name at render
+# time; the component publishes window.renderStructureBlock as the host seam
+# (56 → 57, pre-declared in the cut's issue — the late-binding idiom cut 4
+# established, this time component → window).
+renderStructureBlock 1 seam
