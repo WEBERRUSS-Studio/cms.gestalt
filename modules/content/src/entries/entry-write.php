@@ -1,0 +1,196 @@
+<?php
+
+declare(strict_types=1);
+
+namespace gestalt;
+
+use gestalt\utils\ContentReader;
+
+/**
+ * gestalt - entry write path
+ *
+ * GODFILE-05 split: the write semantics — recordRevision, save (the C55
+ * read-modify-write), fieldsOnDisk, renderFields, saveAs. Reason: these
+ * change when the write policy changes (locking, merge, identity,
+ * revisions); the entry's identity and read path do not.
+ *
+ * The trait is the seam that moves instance-state code with ZERO
+ * substitution: the write path reads and writes five protected properties
+ * (fields, dirty, exists, filename, collection); a class seam would need
+ * a public-surface change, which this campaign forbids. Bodies verbatim —
+ * the C55 merge comments travel with the code they explain.
+ */
+trait EntryWrite
+{
+    public function recordRevision(string $by = 'admin', string $summary = ''): ?Revision
+    {
+        if ($this->collection === null || !$this->collection->revisionsEnabled()) {
+            return null;
+        }
+
+        try {
+            return Revision::save($this->collection, $this, $by, $summary);
+        } catch (\Exception $e) {
+            error_log('[gestalt] Failed to record entry revision: ' . $e->getMessage());
+            return null;
+        }
+    }
+
+    public function save(array $data = [], bool $skipValidation = false): bool|array
+    {
+        // Ensure a stable identity exists for i18n stability
+        if (!$this->has('___id')) {
+            $this->set('___id', bin2hex(random_bytes(16)));
+        }
+
+        // Validate data if provided (callers that pre-validate can pass $skipValidation = true)
+        if (!$skipValidation && !empty($data)) {
+            $validation = $this->validateFields($data);
+            if (!$validation['valid']) {
+                return $validation;
+            }
+        }
+
+        // Server-side conditional field filtering: strip values for fields
+        // whose 'if' conditions evaluate to false. This prevents clients from
+        // saving data for conditionally-hidden fields via direct API calls.
+        if ($this->collection !== null && !empty($data)) {
+            $blueprint = $this->collection->blueprint();
+            $data = $blueprint->filterConditionalFields($data);
+        }
+
+        if ($this->collection !== null && $this->collection->revisionsEnabled() && $this->exists) {
+            $revision = $this->recordRevision();
+            if ($revision === null) {
+                // Revision save failed - log but continue
+                error_log('[gestalt] Failed to record revision for entry: ' . $this->filename);
+            }
+        }
+
+        foreach ($data as $key => $value) {
+            $this->fields[$key] = $value;
+            $this->dirty[$key] = true;
+        }
+
+        $filePath = $this->getFilePath();
+        $dir = dirname($filePath);
+        if (!is_dir($dir)) {
+            try {
+                if (!mkdir($dir, 0755, true)) {
+                    return false;
+                }
+            } catch (\Throwable $e) {
+                Log::error('Failed to create entry directory', ['dir' => $dir, 'error' => $e->getMessage()]);
+                return false;
+            }
+        }
+
+        // Read-modify-write under one lock (C55). The file is re-read HERE, at
+        // the moment of the write, and only what this instance changed is
+        // applied. Before this, a save carried the field set of a copy loaded
+        // earlier and wrote all of it back - so a concurrent save of a
+        // different field was reverted, with a success response. The lock that
+        // wrapped only the write serialised torn files, never concurrent edits.
+        $bytes = withContentWriteLock($filePath, function () use ($filePath) {
+            $onDisk = $this->fieldsOnDisk($filePath);
+
+            // A target that does not exist yet - first save, rename, duplicate, the first
+            // locale copy - has nothing to merge onto: the whole loaded field set IS
+            // the new file, exactly as before this change (saveAs depends on it).
+            $merged = $onDisk === [] ? $this->fields : $onDisk;
+            foreach ($this->dirty as $name => $wasSet) {
+                if (array_key_exists($name, $this->fields)) {
+                    // The format lowercases every field name on read
+                    // (parseContentFile), so the merged key follows suit.
+                    $merged[strtolower($name)] = $this->fields[$name];
+                }
+            }
+
+            // The identity belongs to the file, not to whichever writer is
+            // second: two first saves of a new entry must not mint two ids.
+            if (isset($onDisk['___id'])) {
+                $merged['___id'] = $onDisk['___id'];
+            }
+
+            if (!isset($merged['status'])) {
+                $merged['status'] = 'published';
+            }
+
+            $this->fields = $merged;
+
+            return atomicFilePutContents($filePath, rtrim($this->renderFields($merged)) . "\n");
+        });
+        $result = $bytes !== false;
+        if ($result) {
+            // What this call changed is on disk now; a later save of the same
+            // instance must not push it over a newer edit by someone else (C55).
+            $this->dirty = [];
+            $this->exists = true;
+            if (cache_enabled()) {
+                $this->invalidateCache();
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * The entry's fields as they are on disk at this moment.
+     *
+     * @param string $filePath The entry file.
+     * @return array<string,string> (empty when the file does not exist yet)
+     */
+    protected function fieldsOnDisk(string $filePath): array
+    {
+        // A writer that waited on the lock must not see the previous stat cache.
+        clearstatcache(true, $filePath);
+        $raw = @file_get_contents($filePath);
+
+        return $raw === false ? [] : ContentReader::read($raw);
+    }
+
+    /**
+     * Render the frontmatter file shape.
+     *
+     * The grammar lives in `renderBlockFields()` (core/helpers.php), shared with
+     * `Content` — the two copies used to disagree about arrays, and only the JSON
+     * half round-trips a structure field (E32, QUALITY-25).
+     *
+     * @param array<string,mixed> $fields Field name => value.
+     * @return string File body without the final newline.
+     */
+    protected function renderFields(array $fields): string
+    {
+        return renderBlockFields($fields);
+    }
+
+    public function saveAs(string $newFilename, array $data = []): bool|array
+    {
+        // Validate BEFORE any file operation to prevent data loss
+        if (!empty($data)) {
+            $validation = $this->validateFields($data);
+            if (!$validation['valid']) {
+                return $validation;
+            }
+        }
+
+        // Capture the old path before the filename changes. The old file is only
+        // removed AFTER the new file has been written successfully, so a failed
+        // save (disk full, permissions) can never lose the entry.
+        $oldPath = $this->exists ? $this->getFilePath() : null;
+        $nameChanges = $oldPath !== null && $oldPath !== ($this->directory . '/' . basename($newFilename));
+
+        $this->filename = basename($newFilename);
+        $this->slug = $this->parseFilename($this->filename)['slug'];
+
+        $result = $this->save($data, true); // already validated above
+
+        if ($nameChanges && $result === true && file_exists($oldPath)) {
+            if (!@unlink($oldPath)) {
+                Log::warning('saveAs: failed to remove old entry file', ['old' => $oldPath]);
+            }
+        }
+
+        return $result;
+    }
+}
