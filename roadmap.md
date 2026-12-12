@@ -72,15 +72,16 @@ versions of this page is **complete in its structural part**:
   rather than features. The godfile campaign closed 2026-12-12 (the record
   below); the method/function-length ratchets (`code-length.txt` 36 rows,
   `js-code-length.txt` 134) stay separate campaigns.
-- **MCP editorial interface** — decided 2026-12-11: an editor-facing MCP companion
-  scoped to draft writes and read-only analysis (find, edit, revise, check the
-  corpus), authenticated by a token per user bound to the panel role. Publishing
-  stays a human act in the panel; templates, structure/blueprints and site
-  configuration are out of scope. The first step is recorded — Decision
-  [0056](.agents/decisions/0056-mcp-is-an-editorial-interface.md), tool catalog
-  normed in [docs/mcp-tool-catalog.md](docs/mcp-tool-catalog.md) — and no
-  endpoint exists before the token-scope seam (scope ∩ role, expiry mandatory)
-  is proven; nothing ships as MCP until then.
+- **MCP editorial interface** — decided 2026-12-11 and closed 2026-12-12: an
+  editor-facing MCP companion scoped to draft writes and read-only analysis
+  (find, edit, revise, check the corpus), authenticated by a token per user
+  bound to the panel role; the token's effective permission is the role
+  intersection, expiry mandatory. Publishing stays a human act in the panel;
+  templates, structure/blueprints and site configuration are out of scope.
+  The decision is recorded — Decision
+  [0056](.agents/decisions/0056-mcp-is-an-editorial-interface.md), the tool
+  catalog normed in [docs/mcp-tool-catalog.md](docs/mcp-tool-catalog.md) — and
+  the shipped surface is documented in the user and developer guides.
 
 ## Open decisions, with the cost of each
 
