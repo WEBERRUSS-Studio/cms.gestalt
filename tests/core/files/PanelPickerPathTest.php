@@ -16,7 +16,9 @@ use PHPUnit\Framework\TestCase;
  *   1. The panel only ever sends a directory shape the endpoint accepts. The
  *      containment decision stays on the server (core/files/file-service.php,
  *      behind api/files/index.php since PILLAR-07); the panel guard exists so a
- *      bad string is never sent, not so the panel is trusted.
+ *      bad string is never sent, not so the panel is trusted. GODFILE-07 moved
+ *      the shape declaration to the shared-rules seam (file-service-rules.php)
+ *      — the pin follows the code.
  *   2. The picker strings come from the catalogue, in both locales.
  *
  * The behaviour itself is proven end-to-end in tests/e2e/specs/45-file-picker.spec.js.
@@ -24,7 +26,7 @@ use PHPUnit\Framework\TestCase;
 class PanelPickerPathTest extends TestCase
 {
     private const APP_JS = __DIR__ . '/../../../panel/js/app.js';
-    private const FILE_SERVICE = __DIR__ . '/../../../core/files/file-service.php';
+    private const FILE_SERVICE = __DIR__ . '/../../../core/files/file-service-rules.php';
     private const EN = __DIR__ . '/../../../panel/translations/en.json';
     private const DE = __DIR__ . '/../../../panel/translations/de.json';
 
