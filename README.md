@@ -207,12 +207,13 @@ domains and the `extensions/` layer exist, and their separation is enforced by a
 test rather than by prose. What is actually open — including whether to add a
 static analyser, and the remaining Core content knowledge — is named here.
 **MCP** (Model Context Protocol) as an editorial companion to the
-REST API was decided on 2026-12-11 — scoped to draft writes and read-only
-analysis for editors, token per user bound to the panel role, publishing left
-to humans in the panel, templates and structure out of scope — the decision
-is recorded ([0056](.agents/decisions/0056-mcp-is-an-editorial-interface.md))
+REST API was decided on 2026-12-11 and is built: scoped to draft writes and
+read-only analysis for editors, token per user bound to the panel role,
+publishing left to humans in the panel, templates and structure out of scope —
+the decision is recorded ([0056](.agents/decisions/0056-mcp-is-an-editorial-interface.md))
 and the tool catalog normed
-([docs/mcp-tool-catalog.md](docs/mcp-tool-catalog.md)); it is not built yet.
+([docs/mcp-tool-catalog.md](docs/mcp-tool-catalog.md)); the user and developer
+guides describe the shipped surface.
 Notable changes are recorded in
 [changelog.md](changelog.md); contributing is described in
 [CONTRIBUTING.md](CONTRIBUTING.md).

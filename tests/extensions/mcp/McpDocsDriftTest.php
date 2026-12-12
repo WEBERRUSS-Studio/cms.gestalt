@@ -78,6 +78,13 @@ final class McpDocsDriftTest extends TestCase
         $index = (string) file_get_contents(self::ROOT . '/docs/README.md');
         $this->assertStringNotContainsString('Not built yet', $index);
         $this->assertStringNotContainsString('no MCP interface', $index);
+        // The claim gate's last two surfaces (MCP-07's DoD names them): the
+        // root README and the roadmap stated the interface as unbuilt while
+        // it ships — corrected deliberately, pinned against returning.
+        $readme = (string) file_get_contents(self::ROOT . '/README.md');
+        $this->assertStringNotContainsString('not built yet', $readme);
+        $roadmap = (string) file_get_contents(self::ROOT . '/roadmap.md');
+        $this->assertStringNotContainsString('nothing ships as MCP until then', $roadmap);
     }
 
     // ── extraction ───────────────────────────────────────
