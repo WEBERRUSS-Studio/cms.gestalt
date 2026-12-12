@@ -18,10 +18,13 @@
  * all. This spec pins the idiom where it was missing and refuses its loss.
  *
  * Two legs:
- *   1. Behaviour — `renderTokenTable` is extracted from app.js (the file is a
- *      classic-script IIFE and cannot be imported; see tests/README.md) and run
- *      against a real jsdom tree. The attribute must parse back into the exact
- *      JSON object, hostile name included. Unescaped, the value is cut at the
+ *   1. Behaviour — `renderTokenTable` is extracted from the file that ships
+ *      it (GODFILE-22 stage 1, issue #130: the API Token Actions region —
+ *      with `escapeHtml`, still in app.js — moved verbatim to
+ *      components/userTokenActions.js; the component is a classic-script
+ *      IIFE and cannot be imported, see tests/README.md) and run against a
+ *      real jsdom tree. The attribute must parse back into the exact JSON
+ *      object, hostile name included. Unescaped, the value is cut at the
  *      first `'` and this fails.
  *   2. Tripwire — no shipped panel file may interpolate a bare
  *      `JSON.stringify(…)` into a quoted `data-params` attribute. The scan is
@@ -34,27 +37,31 @@ const path = require("path");
 const PANEL_DIR = path.join(__dirname, "..", "panel", "js");
 const APP_PATH = path.join(PANEL_DIR, "app.js");
 const source = fs.readFileSync(APP_PATH, "utf8");
+// GODFILE-22 stage 1 (issue #130): renderTokenTable ships in the component
+// now — the extraction track follows the code, the gate keeps its meaning.
+const COMPONENT_PATH = path.join(PANEL_DIR, "components", "userTokenActions.js");
+const componentSource = fs.readFileSync(COMPONENT_PATH, "utf8");
 
 /**
- * Brace-match one declaration out of the app.js IIFE.
+ * Brace-match one declaration out of a classic-script IIFE.
  * `start` is the exact declaration text, e.g. "window.renderTokenTable = () => {".
  */
-function extractBlock(start) {
-	const at = source.indexOf(start);
+function extractBlock(start, from = source, label = "panel/js/app.js") {
+	const at = from.indexOf(start);
 	if (at === -1) {
-		throw new Error(`${start} is missing from panel/js/app.js`);
+		throw new Error(`${start} is missing from ${label}`);
 	}
 	let depth = 0;
 	let started = false;
-	for (let i = at; i < source.length; i++) {
-		const ch = source[i];
+	for (let i = at; i < from.length; i++) {
+		const ch = from[i];
 		if (ch === "{") {
 			depth++;
 			started = true;
 		} else if (ch === "}") {
 			depth--;
 			if (started && depth === 0) {
-				return source.slice(at, i + 1);
+				return from.slice(at, i + 1);
 			}
 		}
 	}
@@ -85,10 +92,11 @@ function renderRowHtml(tokens) {
 		"token-empty": makeNode(),
 		"token-list-header": makeNode(),
 	};
-	const body = extractBlock("window.renderTokenTable = () => {").replace(
-		/^window\.renderTokenTable\s*=\s*/,
-		""
-	);
+	const body = extractBlock(
+		"window.renderTokenTable = () => {",
+		componentSource,
+		"panel/js/components/userTokenActions.js",
+	).replace(/^window\.renderTokenTable\s*=\s*/, "");
 	const renderTokenTable = new Function(
 		"store",
 		"i18n",

@@ -312,7 +312,11 @@
 # (components/collectionDuplication.js, 44) and Entry Sort
 # (components/entrySort.js, 74). The follow-up campaign drives app.js under
 # 600; the row tracks the measurement.
-panel/js/app.js 8901
+# 2026-12-12 -423 lines: GODFILE-22 stage 1 (issue #130) — the ad-hoc modal
+# focus trio + User Actions + API Token Actions moved verbatim to
+# components/userTokenActions.js (451, unlisted). The row tracks the
+# measurement.
+panel/js/app.js 8478
 # 2026-12-12 — GODFILE-15: blockEditor.js 1 030 → 523 (issue #103). The row's
 # named follow-up landed: the block model moved to blockModel.js (265 — the
 # pure model + serialization), the edit form to blockEditForm.js (214 —
