@@ -48,6 +48,13 @@ const settingsModule = fs.readFileSync(
 	path.join(PANEL, "js", "components", "settings.js"),
 	"utf8",
 );
+// GODFILE-22 stage 1 (issue #130) moved Collection Actions to
+// components/collectionActions.js; the saveCollectionSettings needle below
+// follows the code — the same widening mechanism.
+const collectionActionsModule = fs.readFileSync(
+	path.join(PANEL, "js", "components", "collectionActions.js"),
+	"utf8",
+);
 const indexPhp = fs.readFileSync(path.join(PANEL, "index.php"), "utf8");
 const en = JSON.parse(fs.readFileSync(path.join(PANEL, "translations", "en.json"), "utf8"));
 const de = JSON.parse(fs.readFileSync(path.join(PANEL, "translations", "de.json"), "utf8"));
@@ -82,8 +89,9 @@ describe("E40: the literals that had no key are gone from the markup", () => {
 		expect(settingsModule).not.toContain(
 			'data-action="saveSiteSettings">Save Settings<',
 		);
-		// the same call site, now translated
-		expect(app).toContain('data-action="saveCollectionSettings" data-params=\'{"raw":"${escapeHtml(name)}"}\'>${escapeHtml(i18n.t("settings.save"))}');
+		// the same call site, now translated — the modal lives in the
+		// component since GODFILE-22 stage 1 (issue #130)
+		expect(collectionActionsModule).toContain('data-action="saveCollectionSettings" data-params=\'{"raw":"${escapeHtml(name)}"}\'>${escapeHtml(i18n.t("settings.save"))}');
 		// the card header lives in the extracted route module
 		expect(siteRoute).toContain('i18n.t("settings.general")');
 		expect(settingsModule).toContain('i18n.t("settings.site_title")');

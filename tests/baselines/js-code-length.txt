@@ -164,7 +164,7 @@ panel/js/app.js::saveEntry 139
 # 2026-12-12 +3 lines: QUALITY-52 wave A — the structure-aware payload note.
 panel/js/app.js::savePage 95
 panel/js/app.js::selectFileForField 49
-panel/js/app.js::showCollectionSettings 44
+panel/js/components/collectionActions.js::showCollectionSettings 44
 panel/js/app.js::showCreateCollectionModal 78
 panel/js/app.js::showCreateFolderModal 35
 panel/js/app.js::showCreatePageModal 46
