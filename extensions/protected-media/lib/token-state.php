@@ -239,7 +239,10 @@ final class TokenState
 
     /**
      * Directory entries: non-empty strings relative to the uploads root,
-     * no traversal segments, no leading slash.
+     * no traversal segments, no leading slash. This row (MEDIA-05) widens
+     * the gate: an entry must live under the protected root (`protected` or
+     * `protected/...`) — the endpoint's root is uploads/protected/, so an
+     * entry outside it could never be served and would mint dead links.
      *
      * @param mixed $raw
      * @return list<string>|string an error string when invalid
@@ -255,9 +258,12 @@ final class TokenState
             if (!is_string($entry)) {
                 return 'protected_dirs entries must be strings';
             }
-            $entry = trim($entry);
+            $entry = rtrim(trim($entry), '/');
             if ($entry === '' || str_contains($entry, '..') || str_starts_with($entry, '/')) {
                 return 'protected_dirs entries must be non-empty relative paths without ".."';
+            }
+            if ($entry !== 'protected' && !str_starts_with($entry, 'protected/')) {
+                return 'protected_dirs entries must live under the protected root (protected/...)';
             }
             $dirs[] = $entry;
         }

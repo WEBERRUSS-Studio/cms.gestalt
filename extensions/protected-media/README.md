@@ -43,7 +43,7 @@ root (`uploads/protected/`) is refused by both shipped server configs
 
 | Key | Type | Default | What it does | Where to change it |
 | --- | --- | --- | --- | --- |
-| `protected_dirs` | list | `[]` | Scope declaration for the render rewrite and the protect/unprotect tooling (later rows). The endpoint protects everything under `uploads/protected/` — this key does not widen or narrow that root | site config / panel settings |
+| `protected_dirs` | list | `[]` | Directories (relative to the uploads root, under `protected/`) whose references the render rewrite signs. The endpoint protects everything under `uploads/protected/` regardless — this key decides which references become working signed URLs | site config / panel settings |
 | `auth_mode` | `signed` \| `session` \| `either` | `signed` | The door: the signature (default), a covered password-gate session, or either | site config / panel settings |
 | `link_ttl` | int (seconds) | `3600` | Signed-URL lifetime; bounds 60 s … 604800 s (1 min … 7 days) | site config / panel settings |
 | `audience_ttl_max` | int (seconds) | `604800` | Cap for audience-link TTLs; floor 60 s, ceiling 31536000 s (1 year) | site config / panel settings |
@@ -78,8 +78,33 @@ settings gate (`updateConfig()`) that validates types and ranges.
 
 ## Hooks used
 
-None in this slice. The render rewrite (MEDIA-05) registers `page.html` and
-`content.markdown`; the manifest's hooks block arrives with it.
+- **`page.html`** (`hooks/page-html.php`) — the render rewrite: every HTML
+  response passes through this filter before send, so protected references
+  become freshly signed URLs at render time. DOM-based walk over
+  `img`/`audio`/`video`/`source` (`src`) and `video` (`poster`) — a protected
+  path appearing as text is never mangled. Public references pass through
+  byte-identical; the filter is idempotent and inert while deactivated (the
+  manager loads hook files only for activated extensions).
+- **`content.markdown` — deliberately not registered** (the row's recorded
+  measurement): every `Str::markdown()`/`Field::html()` call site lands in a
+  page response that passes through `page.html`; no feed/RSS/JSON context
+  renders markdown outside it in this tree. If such a context arrives, the
+  hook is added then — the rewrite is idempotent, so it collides with nothing.
+
+## Cache-TTL guidance (read this before caching pages)
+
+Signed URLs expire (`link_ttl`, default 1 h). A **full-page cache must not
+freeze them**: if a cached page is served past its URLs' expiry, visitors
+meet the endpoint's 410 (the de-indexing signal). Two honest shapes:
+
+- cache full pages for **at most `link_ttl`** — then a cached page's URLs are
+  still valid for the whole cache window;
+- or exclude pages with protected media from full-page caching — the rewrite
+  signs fresh URLs per render, which is the shape the filter assumes.
+
+Fragment caches, CDN edge caches and service workers that store signed URLs
+carry the same rule. The signing key rotation kills every outstanding URL at
+once — a cache holding them serves 403s until it refills.
 
 ## Endpoints
 

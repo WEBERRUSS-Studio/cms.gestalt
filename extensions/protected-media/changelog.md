@@ -4,6 +4,38 @@ All notable changes to this extension are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and the
 version follows [SemVer](https://semver.org/).
 
+## [0.3.0] - 2026-12-12
+
+### Added
+
+- The render rewrite (MEDIA-05): the `page.html` hook rewrites every in-scope
+  media reference in a rendered response to a freshly signed endpoint URL —
+  DOM-based (parse, walk `img`/`audio`/`video`/`source` + `poster`), never
+  string-replace, so a protected path appearing as text is never mangled.
+  Public references pass through byte-identical; the filter is idempotent
+  (an already-signed URL is not a portable reference) and answers `null`
+  when nothing changed.
+- The reference shape is the FileUrls contract: stored references are
+  portable (`/uploads/<scope>/<file>`, root-absolute); panel-inserted URLs
+  carrying the install base are normalized by stripping exactly that base.
+- The config gate widened: `protected_dirs` entries must live under the
+  protected root (`protected` or `protected/...`) — an entry outside it
+  could never be served by the endpoint and would mint dead links.
+- `content.markdown` deliberately NOT registered — measured: every
+  `Str::markdown()`/`Field::html()` call site lands in a page response that
+  passes through `page.html`; no feed/RSS/JSON context renders markdown
+  outside it. The row records the decision either way; the rewrite is
+  idempotent, so adding the hook later collides with nothing.
+
+### Notes
+
+- The rewrite never probes the filesystem (the row's performance shape): a
+  protected reference whose file is missing is signed like any other; the
+  endpoint's 404 is the visible failure, logged there. The only "leave the
+  original" failure is a `sign()` refusal — no half URL, no render exception.
+- Full-page caches must not freeze signed URLs — see the cache-TTL guidance
+  in the README.
+
 ## [0.2.0] - 2026-12-12
 
 ### Added
