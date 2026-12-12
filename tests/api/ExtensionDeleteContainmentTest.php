@@ -30,6 +30,11 @@ use PHPUnit\Framework\TestCase;
  * ExtensionManager::delete() and the manager carries the comparison —
  * testTheEndpointDeletesThroughTheManager() pins the delegation, so lifecycle
  * code cannot be re-inlined into the endpoint without losing the helper.
+ *
+ * GODFILE-11 moved the lifecycle transitions (delete() included) to
+ * core/extensions/extension-lifecycle.php behind the manager's zero-substitution
+ * trait — the pin follows the code: the scan covers the trait file that now
+ * carries delete() and its containment, the rule does not move.
  */
 final class ExtensionDeleteContainmentTest extends TestCase
 {
@@ -41,6 +46,7 @@ final class ExtensionDeleteContainmentTest extends TestCase
         return [
             'api/extensions/delete.php' => (string) file_get_contents($root . '/api/extensions/delete.php'),
             'core/extensions/extension-manager.php' => (string) file_get_contents($root . '/core/extensions/extension-manager.php'),
+            'core/extensions/extension-lifecycle.php' => (string) file_get_contents($root . '/core/extensions/extension-lifecycle.php'),
         ];
     }
 
