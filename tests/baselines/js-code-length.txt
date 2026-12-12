@@ -94,7 +94,7 @@ panel/js/app.js::bulkDeleteEntries 38
 panel/js/app.js::bulkDeleteFiles 36
 panel/js/app.js::bulkPublishEntries 38
 panel/js/app.js::bulkUnpublishEntries 33
-panel/js/app.js::changePassword 35
+panel/js/components/passwordChange.js::changePassword 35
 panel/js/components/extensionUpdateActions.js::checkForUpdates 51
 panel/js/app.js::clearFieldError 33
 panel/js/components/settings.js::clearPageCache 31
@@ -132,7 +132,7 @@ panel/js/app.js::previewBlueprintForm 63
 panel/js/components/structureFieldHelpers.js::refreshStructureChrome 43
 panel/js/app.js::removeField 41
 panel/js/app.js::renderBlueprintEditor 55
-panel/js/app.js::renderChangePasswordPage 42
+panel/js/components/passwordChange.js::renderChangePasswordPage 42
 panel/js/components/dashboardViews.js::renderCollectionCard 125
 panel/js/components/translationOverviews.js::renderCollectionTranslationOverview 147
 panel/js/components/dashboardViews.js::renderDashboard 99
