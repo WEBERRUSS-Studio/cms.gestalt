@@ -1,0 +1,350 @@
+/* ===================================
+   Locale Settings
+   =================================== */
+
+.locale-settings {
+	max-width: 700px;
+	padding: var(--space-20px);
+}
+
+.locale-settings > p {
+	margin-bottom: var(--space-20px);
+}
+
+.locale-list {
+	margin-bottom: var(--space-24px);
+	min-height: 40px;
+}
+
+.locale-item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: var(--space-12px) var(--space-8px);
+	background: var(--color-bg);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-sm);
+	margin-bottom: var(--space-8px);
+	transition:
+		transform 0.15s ease,
+		box-shadow 0.15s ease,
+		opacity 0.15s ease;
+}
+
+.locale-item[draggable="true"] {
+	cursor: grab;
+}
+
+.locale-item[draggable="true"]:active {
+	cursor: grabbing;
+}
+
+.locale-item.dragging {
+	opacity: 0.4;
+	background: var(--color-bg-hover);
+	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+	transform: scale(1.02);
+}
+
+/* Drag Handle */
+.locale-drag-handle {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-4px);
+	padding: var(--space-8px) var(--space-8px);
+	cursor: grab;
+	color: var(--color-muted);
+	user-select: none;
+	touch-action: none;
+}
+
+.locale-drag-handle:hover {
+	color: var(--color-text);
+}
+
+.locale-drag-handle span {
+	display: block;
+	width: 4px;
+	height: 4px;
+	background-color: currentColor;
+	border-radius: 50%;
+}
+
+.locale-info {
+	display: flex;
+	align-items: center;
+	gap: var(--space-12px);
+	flex: 1;
+}
+
+.locale-code {
+	font-weight: var(--font-weight);
+	font-family: var(--font-mono);
+	font-size: var(--font-size-base);
+	color: var(--color-text);
+	min-width: 40px;
+}
+
+.locale-name {
+	color: var(--color-text);
+}
+
+.locale-actions {
+	display: flex;
+	gap: var(--space-8px);
+	flex-wrap: wrap;
+}
+
+/* Locale Badges */
+.locale-badge {
+	display: inline-block;
+	font-size: var(--font-size-xs);
+	font-weight: var(--font-weight);
+	padding: var(--space-2px) var(--space-8px);
+	border-radius: var(--radius-full);
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+}
+
+.locale-badge.default {
+	background: var(--color-accent-bg);
+	color: var(--color-accent);
+}
+
+/* Quick Add Languages */
+.locale-quick-add {
+	margin-bottom: var(--space-24px);
+}
+
+.locale-quick-add h4 {
+	font-size: var(--font-size-base);
+	font-weight: var(--font-weight);
+	margin-bottom: var(--space-12px);
+	color: var(--color-text);
+}
+
+.locale-quick-add-grid {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-12px);
+}
+
+/* Quick Add Button - simple clickable card */
+.locale-quick-add-btn {
+	margin-bottom: 0;
+}
+
+/* Custom Locale Add */
+.locale-custom-add {
+	padding-top: var(--space-20px);
+	border-top: 1px solid var(--color-border);
+}
+
+.locale-custom-add h4 {
+	font-size: var(--font-size-base);
+	font-weight: var(--font-weight);
+	margin-bottom: var(--space-12px);
+	color: var(--color-text);
+}
+
+.locale-custom-add-form {
+	display: flex;
+	gap: var(--space-8px);
+	align-items: flex-end;
+}
+
+.locale-custom-add-form .form-input {
+	flex: 1;
+	min-width: 0;
+}
+
+/* Responsive locale settings */
+@media (max-width: 600px) {
+	.locale-item {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: var(--space-8px);
+	}
+
+	.locale-actions {
+		width: 100%;
+	}
+
+	.locale-custom-add-form {
+		flex-direction: column;
+		align-items: stretch;
+	}
+}
+
+/* ── Locale Tabs in Editors ──────────────────────────────── */
+
+.locale-tabs {
+	display: flex;
+	align-items: center;
+	gap: var(--space-12px);
+	/* 24px left/right (designer, 2026-11-26) so the tabs share the measure of
+	   the form below them; the vertical rhythm stays at 16px. */
+	padding: var(--space-16px) var(--space-24px);
+	border-bottom: 1px solid var(--color-border);
+	margin-bottom: var(--space-16px);
+}
+
+.locale-tabs-label {
+	font-size: var(--font-size-base);
+	font-weight: var(--font-weight);
+	color: var(--color-muted);
+	white-space: nowrap;
+}
+
+.locale-tabs-list {
+	display: flex;
+	gap: var(--space-4px);
+	flex-wrap: wrap;
+}
+
+.locale-tab {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-8px);
+	padding: var(--space-8px) var(--space-12px);
+	font-family: var(--font-family);
+	font-size: var(--font-size-base);
+	font-weight: var(--font-weight);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
+	background: var(--color-bg-secondary);
+	color: var(--color-text-secondary);
+	cursor: pointer;
+	transition: all 0.15s ease;
+}
+
+.locale-tab:hover {
+	background: var(--color-bg-tertiary);
+	border-color: var(--color-border-hover);
+}
+
+.locale-tab.active {
+	background: var(--color-primary);
+	color: white;
+	border-color: var(--color-primary);
+}
+
+.locale-tab .locale-tab-indicator {
+	font-size: var(--font-size-xs);
+	line-height: 1;
+}
+
+.locale-tab.translated .locale-tab-indicator {
+	color: var(--color-success);
+}
+
+.locale-tab.missing .locale-tab-indicator {
+	color: var(--color-muted);
+}
+
+.locale-tab.outdated .locale-tab-indicator {
+	color: var(--color-warning);
+}
+
+.locale-tab.outdated {
+	border-color: rgba(245, 158, 11, 0.4);
+}
+
+.locale-tab.active .locale-tab-indicator {
+	/* keep: beats .locale-tab.in-progress indicator (0,3,0) @10056 — active wins */
+	color: white !important;
+}
+
+.locale-tab-progress {
+	font-size: var(--font-size-xs);
+	opacity: 0.75;
+}
+
+/* ── Locale Back Link (T0-5) ─────────────────────────────── */
+
+.locale-back-link {
+	margin-top: var(--space-8px);
+}
+
+.locale-back-link button {
+	background: none;
+	border: none;
+	color: var(--color-primary);
+	font-size: var(--font-size-xs);
+	cursor: pointer;
+	padding: var(--space-4px) 0;
+	text-decoration: underline;
+	opacity: 0.7;
+	transition: opacity 0.15s ease;
+}
+
+.locale-back-link button:hover {
+	opacity: 1;
+	text-decoration-thickness: 2px;
+}
+
+/* ── Split-Panel Translation View ───────────────────────── */
+
+.editor-container.split-view {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	grid-template-areas:
+		"header   header"
+		"tabs     tabs"
+		"missing  missing"
+		"source   form";
+	gap: 0 var(--space-24px);
+	align-items: start;
+}
+
+.editor-container.split-view .editor-header {
+	grid-area: header;
+}
+
+.editor-container.split-view .locale-tabs,
+.editor-container.split-view .locale-back-link {
+	grid-area: tabs;
+}
+
+.editor-container.split-view .missing-fields-indicator {
+	grid-area: missing;
+}
+
+.editor-container.split-view .translation-source-panel {
+	grid-area: source;
+	position: sticky;
+	top: var(--space-16px);
+	max-height: calc(100vh - 120px);
+	overflow-y: auto;
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
+	padding: var(--space-16px);
+}
+
+.editor-container.split-view #entry-form {
+	grid-area: form;
+}
+
+#split-view-btn.active {
+	background: var(--color-primary);
+	color: #fff;
+	border-color: var(--color-primary);
+}
+
+@media (max-width: 900px) {
+	.editor-container.split-view {
+		grid-template-columns: 1fr;
+		grid-template-areas:
+			"header"
+			"tabs"
+			"missing"
+			"source"
+			"form";
+	}
+
+	.editor-container.split-view .translation-source-panel {
+		position: static;
+		max-height: none;
+	}
+}
+

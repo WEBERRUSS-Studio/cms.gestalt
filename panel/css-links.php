@@ -5,10 +5,10 @@ declare(strict_types=1);
 /**
  * The panel's stylesheet list — ordered, the cascade contract (GODFILE-19).
  *
- * admin.css (10 536 lines) splits into thematic files, five waves; the list
- * order reproduces the original file's line order, so the cascade cannot
- * shift by one rule. During waves 1–4 the list ends with admin.css (the
- * remainder); wave 5 drops it and the baseline row leaves the list.
+ * admin.css (10 536 lines) split into twenty-four thematic files, five waves;
+ * the list order reproduces the original file's line order, so the cascade
+ * never shifted by one rule. Wave 5 (2026-12-12) deleted admin.css and its
+ * baseline row — this list is the whole panel stylesheet now.
  * tests/core/PanelStylesheetOrderTest.php pins the order and the consumers.
  *
  * Consumers: panel/index.php and the two extension settings pages
@@ -37,5 +37,8 @@ return [
     'block-types.css',
     'extension-settings.css',
     'panel-utils.css',
-    'admin.css', // the remainder, until wave 5 (campaign map: issue #115)
+    'locale.css',
+    'translation-badges.css',
+    'translation.css',
+    'translation-fields.css',
 ];

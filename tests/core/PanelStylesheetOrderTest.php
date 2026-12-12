@@ -9,19 +9,19 @@ use PHPUnit\Framework\TestCase;
 /**
  * GODFILE-19 — the panel stylesheet split's permanent net.
  *
- * admin.css (10 536 lines) splits into thematic files, five waves;
+ * admin.css (10 536 lines) split into twenty-four thematic files, five waves;
  * panel/css-links.php carries the ordered list — the cascade contract — and
  * three consumers render it: panel/index.php, the password and the webhooks
  * extension page (the two measured direct admin.css consumers). The list
- * order must reproduce the original file's line order, so the cascade cannot
- * shift by one rule. This test pins the list, the files' shape and the
+ * order reproduced the original file's line order, so the cascade never
+ * shifted by one rule. This test pins the list, the files' shape and the
  * consumers — the GODFILE-18 net's panel twin.
  */
 final class PanelStylesheetOrderTest extends TestCase
 {
     /**
-     * The contract — updated in the same commit as each wave (wave 1 adds
-     * the five foundation files ahead of the admin.css remainder).
+     * The contract — updated in the same commit as each wave; wave 5 dropped
+     * admin.css (the campaign's end state: twenty-four files, no remainder).
      */
     private const STYLESHEETS = [
         'tokens.css',
@@ -44,7 +44,10 @@ final class PanelStylesheetOrderTest extends TestCase
         'block-types.css',
         'extension-settings.css',
         'panel-utils.css',
-        'admin.css',
+        'locale.css',
+        'translation-badges.css',
+        'translation.css',
+        'translation-fields.css',
     ];
 
     /** The three consumers — no hand-written panel stylesheet link survives. */

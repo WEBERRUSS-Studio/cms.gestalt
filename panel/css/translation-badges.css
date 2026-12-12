@@ -1,0 +1,378 @@
+/* ── Translation Badges in List Views ────────────────────── */
+
+.translation-badges {
+	display: flex;
+	gap: var(--space-4px);
+	align-items: center;
+}
+
+.translation-badge {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	font-size: var(--font-size-sm);
+	padding: var(--space-4px) var(--space-8px);
+	border-radius: var(--radius-sm);
+	cursor: pointer;
+	transition: all 0.15s ease;
+	line-height: 1;
+}
+
+.translation-badge:hover {
+	transform: scale(1.2);
+}
+
+.translation-badge.translated {
+	color: var(--color-success);
+	background: rgba(34, 197, 94, 0.1);
+}
+
+.translation-badge.missing {
+	color: var(--color-muted);
+	background: rgba(107, 114, 128, 0.1);
+}
+
+.translation-badge.translated:hover {
+	background: rgba(34, 197, 94, 0.2);
+}
+
+.translation-badge.missing:hover {
+	background: rgba(107, 114, 128, 0.2);
+}
+
+.translation-badge.outdated {
+	color: var(--color-warning);
+	background: rgba(245, 158, 11, 0.1);
+}
+
+.translation-badge.outdated:hover {
+	background: rgba(245, 158, 11, 0.2);
+}
+
+/* Responsive locale tabs */
+@media (max-width: 600px) {
+	.locale-tabs {
+		flex-direction: column;
+		align-items: flex-start;
+	}
+
+	.locale-tabs-list {
+		width: 100%;
+	}
+
+	.locale-tab {
+		padding: var(--space-8px) var(--space-8px);
+		font-size: var(--font-size-xs);
+	}
+
+	/* After the .pf-* base rules on purpose: same specificity, so the
+       later rule must live below them or the base wins. */
+	.pf-grid {
+		grid-template-columns: 1fr;
+	}
+}
+
+/* ── Translation Overview Page ─────────────────────────────── */
+
+.translation-coverage-summary {
+	background: var(--color-bg-card);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-default);
+	padding: var(--space-16px);
+	margin-bottom: var(--space-16px);
+}
+
+.translation-coverage-summary h4 {
+	margin: 0 0 var(--space-12px) 0;
+	font-size: var(--font-size-base);
+	font-weight: var(--font-weight);
+	color: var(--color-text);
+}
+
+.coverage-bars {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-8px);
+}
+
+/* @design part.panel-coverage-bar-item */
+.coverage-bar-item {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: var(--space-8px);
+	align-items: center;
+}
+
+.coverage-bar-label {
+	display: flex;
+	align-items: center;
+	gap: var(--space-8px);
+	font-size: var(--font-size-base);
+}
+
+.coverage-bar-name {
+	font-weight: var(--font-weight);
+	color: var(--color-text);
+}
+
+.coverage-bar-count {
+	color: var(--color-text-light);
+	font-size: var(--font-size-xs);
+}
+
+.coverage-bar-track {
+	height: 8px;
+	background: var(--color-bg-muted);
+	border-radius: var(--radius-sm);
+	overflow: hidden;
+}
+
+.coverage-bar-fill {
+	height: 100%;
+	background: var(--color-accent);
+	border-radius: var(--radius-sm);
+	transition: width 0.3s ease;
+}
+
+.coverage-bar-pct {
+	font-size: var(--font-size-xs);
+	color: var(--color-text-light);
+	text-align: right;
+	min-width: 36px;
+}
+
+/* Translation Matrix Table */
+.translation-matrix-table {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.translation-matrix-table th {
+	text-align: left;
+	padding: var(--space-8px) var(--space-8px);
+	font-size: var(--font-size-xs);
+	font-weight: var(--font-weight);
+	color: var(--color-text-light);
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	border-bottom: 1px solid var(--color-border);
+}
+
+.translation-matrix-table td {
+	padding: var(--space-8px);
+	border-bottom: 1px solid var(--color-border);
+	vertical-align: middle;
+}
+
+.translation-item-title a {
+	color: var(--color-text);
+	text-decoration: none;
+	font-weight: var(--font-weight);
+}
+
+.translation-item-title a:hover {
+	color: var(--color-accent);
+}
+
+/* @design part.panel-translation-cell */
+.translation-cell {
+	text-align: center;
+}
+
+/* @design cmp.panel-translation-status-badge */
+.translation-status-badge {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 24px;
+	border-radius: 50%;
+	font-size: var(--font-size-base);
+	font-weight: var(--font-weight);
+}
+
+.translation-status-badge.exists {
+	color: var(--color-success);
+	background: rgba(34, 197, 94, 0.1);
+	gap: var(--space-4px);
+	padding: var(--space-2px) var(--space-8px);
+	border-radius: 4px;
+	width: auto;
+	font-size: var(--font-size-xs);
+}
+
+.translation-status-badge.missing {
+	color: var(--color-muted);
+	background: rgba(107, 114, 128, 0.05);
+	width: 24px;
+	height: 24px;
+	border-radius: 50%;
+}
+
+/* T2-1: In-progress translation status badge */
+.translation-status-badge.in-progress {
+	color: var(--color-warning);
+	background: rgba(180, 83, 9, 0.1);
+}
+
+.translation-status-badge.outdated {
+	color: var(--color-warning);
+	background: rgba(245, 158, 11, 0.12);
+	gap: var(--space-4px);
+	padding: var(--space-2px) var(--space-8px);
+	border-radius: 4px;
+	width: auto;
+	font-size: var(--font-size-xs);
+	border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.translation-checkmark {
+	font-size: var(--font-size-md);
+	line-height: 1;
+}
+
+.translation-dash {
+	font-size: var(--font-size-lg);
+	line-height: 1;
+}
+
+.translation-status-badge .btn-xs {
+	padding: 1px var(--space-8px);
+	font-size: var(--font-size-xs);
+	line-height: 1.4;
+	border: 1px solid var(--color-border);
+	background: transparent;
+	border-radius: 3px;
+	cursor: pointer;
+	transition: all 0.15s ease;
+}
+
+.translation-status-badge .btn-xs:hover {
+	background: var(--color-primary);
+	color: white;
+	border-color: var(--color-primary);
+}
+
+/* Translation Progress & Missing Fields */
+/* .translation-progress-bar / -fill are defined once, in the "Enhanced Translation
+   Progress" section below, which adds level-danger/level-warning modifiers. */
+
+.missing-fields-indicator {
+	margin: var(--space-8px) 0 var(--space-16px) 0;
+	padding: var(--space-12px) var(--space-16px);
+	background: rgba(245, 158, 11, 0.08);
+	border: 1px solid rgba(245, 158, 11, 0.2);
+	border-radius: var(--radius-default);
+	font-size: var(--font-size-base);
+}
+
+.missing-fields-header {
+	display: flex;
+	align-items: center;
+	gap: var(--space-8px);
+	flex-wrap: wrap;
+}
+
+.missing-fields-icon {
+	font-size: var(--font-size-md);
+}
+
+.missing-fields-text {
+	color: var(--color-muted);
+	flex: 1;
+}
+
+.missing-fields-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-4px);
+	margin-top: var(--space-8px);
+}
+
+.missing-field-tag {
+	display: inline-block;
+	padding: var(--space-2px) var(--space-8px);
+	background: rgba(245, 158, 11, 0.12);
+	color: var(--color-warning);
+	border: 1px solid rgba(245, 158, 11, 0.2);
+	border-radius: 4px;
+	font-size: var(--font-size-xs);
+}
+
+.translation-progress {
+	margin-top: var(--space-4px);
+}
+
+.translation-progress-text {
+	font-size: var(--font-size-xs);
+	color: var(--color-muted);
+	margin-bottom: var(--space-2px);
+}
+
+.translation-actions {
+	white-space: nowrap;
+}
+
+/* Quick Create Dropdown */
+.quick-create-dropdown {
+	position: relative;
+	display: inline-block;
+}
+
+.quick-create-menu {
+	display: none;
+	position: absolute;
+	right: 0;
+	top: 100%;
+	background: var(--color-bg-card);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-default);
+	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+	z-index: 100;
+	min-width: 140px;
+	overflow: hidden;
+}
+
+.quick-create-menu.open {
+	display: block;
+}
+
+.quick-create-menu button {
+	display: block;
+	width: 100%;
+	padding: var(--space-8px) var(--space-8px);
+	background: none;
+	border: none;
+	text-align: left;
+	font-size: var(--font-size-base);
+	color: var(--color-text);
+	cursor: pointer;
+}
+
+.quick-create-menu button:hover {
+	background: var(--color-bg-muted);
+}
+
+/* Responsive translation overview */
+@media (max-width: 768px) {
+	.translation-coverage-summary {
+		padding: var(--space-12px);
+	}
+
+	.coverage-bar-item {
+		grid-template-columns: 1fr;
+		gap: var(--space-4px);
+	}
+
+	.coverage-bar-pct {
+		text-align: left;
+	}
+
+	.translation-matrix-table th:nth-child(3),
+	.translation-matrix-table td:nth-child(3),
+	.translation-matrix-table th:nth-child(n + 4),
+	.translation-matrix-table td:nth-child(n + 4) {
+		display: none;
+	}
+}
+

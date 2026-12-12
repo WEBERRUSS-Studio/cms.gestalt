@@ -22,8 +22,8 @@ declare(strict_types=1);
  *    embeds the fragment inside the extension card and re-injects the script
  *    with its own CSP nonce (see window.__EMBED_BASE__).
  *
- * Shared styling: .pf-* rules in panel/css/admin.css, so the settings
- * look like the panel itself in light and dark theme.
+ * Shared styling: .pf-* rules in the panel stylesheet set (extension-settings.css),
+ * so the settings look like the panel itself in light and dark theme.
  */
 
 require_once dirname(__DIR__, 2) . '/api/bootstrap.php';
