@@ -29,12 +29,17 @@ const rawCss = fs.readFileSync(
 const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
 
 // QUALITY-05 block sub-split: the picker markup moved to blockPicker.js,
-// the block card controls stay in blockEditor.js — the pins read both.
+// the block card controls stay in the block modules — GODFILE-15
+// (issue #103) moved the card renderer to blockRender.js — the pins read
+// all three.
 const appJs = fs.readFileSync(
   path.join(__dirname, '..', 'panel', 'js', 'blockEditor.js'),
   'utf8',
 ) + fs.readFileSync(
   path.join(__dirname, '..', 'panel', 'js', 'blockPicker.js'),
+  'utf8',
+) + fs.readFileSync(
+  path.join(__dirname, '..', 'panel', 'js', 'blockRender.js'),
   'utf8',
 );
 

@@ -32,26 +32,35 @@ const source = fs.readFileSync(MODULE_PATH, 'utf8');
 const appJs = fs.readFileSync(APP_JS, 'utf8');
 // QUALITY-05 block sub-split: the picker and the popovers moved to their own
 // modules — the registration + retired-handler pins read all three.
+// GODFILE-15 (issue #103): the model, the edit form and the list rendering
+// moved to their own modules of the ESM graph — the combined read follows
+// the code (blockRender.js carries the moved call sites and autoGrow).
+const blockRenderJs = fs.readFileSync(
+  path.join(__dirname, '..', 'panel', 'js', 'blockRender.js'), 'utf8');
+const blockModelJs = fs.readFileSync(
+  path.join(__dirname, '..', 'panel', 'js', 'blockModel.js'), 'utf8');
 const combinedSource = source
   + fs.readFileSync(path.join(__dirname, '..', 'panel', 'js', 'blockPicker.js'), 'utf8')
-  + fs.readFileSync(path.join(__dirname, '..', 'panel', 'js', 'blockMenu.js'), 'utf8');
+  + fs.readFileSync(path.join(__dirname, '..', 'panel', 'js', 'blockMenu.js'), 'utf8')
+  + blockRenderJs;
 
-function extractFunction(name, deps) {
-  const at = source.indexOf(`function ${name}(`);
-  if (at === -1) throw new Error(`${name} not found in blockEditor.js`);
-  const open = source.indexOf('{', at);
+function extractFunction(name, deps, src) {
+  const body = src || source;
+  const at = body.indexOf(`function ${name}(`);
+  if (at === -1) throw new Error(`${name} not found in ${src ? 'the given module' : 'blockEditor.js'}`);
+  const open = body.indexOf('{', at);
   let depth = 0;
   let end = -1;
-  for (let i = open; i < source.length; i++) {
-    if (source[i] === '{') depth++;
-    else if (source[i] === '}' && --depth === 0) {
+  for (let i = open; i < body.length; i++) {
+    if (body[i] === '{') depth++;
+    else if (body[i] === '}' && --depth === 0) {
       end = i;
       break;
     }
   }
   if (end === -1) throw new Error(`unbalanced braces for ${name}`);
   const paramNames = Object.keys(deps || {});
-  return new Function(...paramNames, `return ${source.slice(at, end + 1)}`)(
+  return new Function(...paramNames, `return ${body.slice(at, end + 1)}`)(
     ...paramNames.map((k) => deps[k]),
   );
 }
@@ -119,8 +128,10 @@ describe('the block editor module — the init seam', () => {
 });
 
 describe('the block editor module — the model helpers, for real', () => {
-  const genBlockId = extractFunction('genBlockId');
-  const makeBlock = extractFunction('makeBlock', { genBlockId });
+  // GODFILE-15 (issue #103): the model moved to blockModel.js — the
+  // extraction follows the code, the rule does not move.
+  const genBlockId = extractFunction('genBlockId', {}, blockModelJs);
+  const makeBlock = extractFunction('makeBlock', { genBlockId }, blockModelJs);
 
   test('genBlockId mints unique b-prefixed ids', () => {
     const ids = new Set();
@@ -222,9 +233,12 @@ describe('the block sub-split — picker / menu / drag-drop modules (QUALITY-05)
   test('the core call sites use the wired refs, not the moved definitions', () => {
     // addBlockAt closes the picker; the input listeners route the slash
     // command; _renderBlockList wires the drag & drop per editor.
+    // GODFILE-15: the latter two call sites moved to blockRender.js with
+    // their bodies — the combined read carries them; the strings are
+    // verbatim (the module lets carry the same names, issue #103).
     expect(source).toContain('closeBlockPicker();');
-    expect(source).toContain('handleSlashCommand(t.dataset.editorKey');
-    expect(source).toContain('initDragDrop(editorKey);');
+    expect(combinedSource).toContain('handleSlashCommand(t.dataset.editorKey');
+    expect(combinedSource).toContain('initDragDrop(editorKey);');
     // The moved definitions are gone from the core — the pins would break
     // silently if a copy (instead of a move) had been left behind. The
     // _-prefixed form is pinned without the `function` keyword: a call to
@@ -251,6 +265,58 @@ describe('the block sub-split — picker / menu / drag-drop modules (QUALITY-05)
       expect(pickerJs).not.toContain(leaked);
       expect(menuJs).not.toContain(leaked);
       expect(dndJs).not.toContain(leaked);
+    }
+  });
+});
+
+describe('the GODFILE-15 split — model / edit-form / render modules (issue #103)', () => {
+  const formJs = fs.readFileSync(
+    path.join(__dirname, '..', 'panel', 'js', 'blockEditForm.js'), 'utf8');
+
+  test('the core imports and initializes the three new modules', () => {
+    expect(source).toContain('from "./blockModel.js";');
+    expect(source).toContain('from "./blockEditForm.js";');
+    expect(source).toContain('from "./blockRender.js";');
+    expect(source).toContain('initBlockModel({ escapeHtml, i18n });');
+    expect(source).toContain('initBlockEditForm({ escapeHtml, i18n, icon });');
+    expect(source).toContain('initBlockRender({');
+  });
+
+  test('the render module initializes after the subsystems hand back their refs', () => {
+    // The late-bound refs arrive by value: the core assigns them, then calls
+    // initBlockRender — the render calls only ever run after init.
+    const renderAt = source.indexOf('initBlockRender({');
+    const menuAt = source.indexOf('handleSlashCommand = menuApi.handleSlashCommand;');
+    const dndAt = source.indexOf('initDragDrop = dndApi.initDragDrop;');
+    expect(renderAt).toBeGreaterThan(menuAt);
+    expect(renderAt).toBeGreaterThan(dndAt);
+    expect(source).toContain('initDragDrop,\n\t\thandleSlashCommand,');
+  });
+
+  test('the new modules export their functions', () => {
+    expect(blockModelJs).toContain('export function genBlockId(');
+    expect(blockModelJs).toContain('export function makeBlock(');
+    expect(blockModelJs).toContain('export function safeMarkdown(');
+    expect(blockModelJs).toContain('export function blocksToMarkdown(');
+    expect(blockModelJs).toContain('export function blocksToHtml(');
+    expect(formJs).toContain('export function renderBlockEditForm(');
+    expect(blockRenderJs).toContain(
+      'export { _renderBlockCard, _renderBlockList, _initBlockInputListeners, autoGrow };',
+    );
+  });
+
+  test('the moved modules carry no unresolved core internals', () => {
+    // The six mechanical dep-name rewrites (issue #103): blockRender.js
+    // must not carry the core's private names — the deps arrive as clean
+    // module lets. Its own _render* functions are the module's own names
+    // and stay (the shape blockPicker.js's _blockSvgIcon carries).
+    for (const leaked of [
+      '_blockEditors', '_blockContainerOf', 'BLOCK_TYPES',
+      'SUPPORTS_FIELD_SIZING', '_collectFromDom', '_syncBlocks',
+    ]) {
+      expect(blockRenderJs).not.toContain(leaked);
+      expect(blockModelJs).not.toContain(leaked);
+      expect(formJs).not.toContain(leaked);
     }
   });
 });

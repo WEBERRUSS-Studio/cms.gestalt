@@ -19,6 +19,13 @@ const moduleSource = fs.readFileSync(
   path.join(__dirname, '..', 'panel', 'js', 'blockEditor.js'),
   'utf8',
 );
+// GODFILE-15 (issue #103): the model region moved on to blockModel.js —
+// the net reads the module that carries the code now; insertMarkdownBlock
+// (a core action) stays read from blockEditor.js.
+const modelSource = fs.readFileSync(
+  path.join(__dirname, '..', 'panel', 'js', 'blockModel.js'),
+  'utf8',
+);
 
 function extractFunction(name, src) {
   const at = (src || source).indexOf(`function ${name}(`);
@@ -54,7 +61,7 @@ const safeUrl = new Function(
   'document',
   'i18n',
   'escapeHtml',
-  `return ${extractFunction('safeUrl', moduleSource)}`,
+  `return ${extractFunction('safeUrl', modelSource)}`,
 )(window, document, i18n, escapeHtml);
 
 const decodeHtmlEntities = new Function(
@@ -62,7 +69,7 @@ const decodeHtmlEntities = new Function(
   'document',
   'i18n',
   'escapeHtml',
-  `return ${extractFunction('decodeHtmlEntities', moduleSource)}`,
+  `return ${extractFunction('decodeHtmlEntities', modelSource)}`,
 )(window, document, i18n, escapeHtml);
 
 const safeMarkdown = new Function(
@@ -72,7 +79,7 @@ const safeMarkdown = new Function(
   'escapeHtml',
   'safeUrl',
   'decodeHtmlEntities',
-  `return ${extractFunction('safeMarkdown', moduleSource)}`,
+  `return ${extractFunction('safeMarkdown', modelSource)}`,
 )(window, document, i18n, escapeHtml, safeUrl, decodeHtmlEntities);
 
 const blocksToMarkdown = new Function(
@@ -80,7 +87,7 @@ const blocksToMarkdown = new Function(
   'document',
   'i18n',
   'escapeHtml',
-  `return ${extractFunction('blocksToMarkdown', moduleSource)}`,
+  `return ${extractFunction('blocksToMarkdown', modelSource)}`,
 )(window, document, i18n, escapeHtml);
 
 describe('safeUrl', () => {
@@ -243,10 +250,12 @@ describe('the editor preview path', () => {
   });
 
   test('the live block preview renders through safeMarkdown', () => {
-    const at = moduleSource.indexOf('function blocksToHtml(');
+    // GODFILE-15 (issue #103): blocksToHtml moved to blockModel.js — the
+    // read follows the code.
+    const at = modelSource.indexOf('function blocksToHtml(');
     expect(at).toBeGreaterThan(-1);
 
-    const block = moduleSource.slice(at, moduleSource.indexOf('\n\t}', at) > at ? moduleSource.indexOf('\n\t}', at) : at + 4000);
+    const block = modelSource.slice(at, modelSource.indexOf('\n\t}', at) > at ? modelSource.indexOf('\n\t}', at) : at + 4000);
     expect(block).toMatch(/safeMarkdown\(/);
     expect(block).not.toMatch(/marked/);
   });

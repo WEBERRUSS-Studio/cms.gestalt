@@ -33,12 +33,33 @@
  *
  * Characterized by tests/panelBlockEditor.test.js (reads the module, not
  * app.js — the row's DoD) and by the retargeted panelBlockPickerModal
- * spec.
+ * spec. *
+ * GODFILE-15 (issue #103): the row's named follow-up landed — the block
+ * model (blockModel.js), the edit form (blockEditForm.js) and the list
+ * rendering (blockRender.js) moved to their own modules of the ESM graph.
+ * What stays is the state core, the entry-field init, the actions, the
+ * subsystem init and the return API; the borrowed-deps pattern (the lets
+ * below) is the one the new modules carry for their own deps. The init
+ * order: model + edit-form at the top of init, render LAST (after the
+ * subsystems hand back initDragDrop/handleSlashCommand — the render calls
+ * only ever run after init).
  */
 
 import { initBlockPicker } from "./blockPicker.js";
 import { initBlockMenu } from "./blockMenu.js";
 import { initBlockDragDrop } from "./blockDragDrop.js";
+// GODFILE-15: the three new modules of the ESM graph — imported statically,
+// resolved at parse time like the three subsystem imports above.
+import {
+	initBlockModel,
+	genBlockId,
+	makeBlock,
+	safeMarkdown,
+	blocksToMarkdown,
+	blocksToHtml,
+} from "./blockModel.js";
+import { initBlockEditForm } from "./blockEditForm.js";
+import { initBlockRender, _renderBlockList, autoGrow } from "./blockRender.js";
 
 let store, i18n, icon, escapeHtml, showConfirm;
 let scheduleAutosave, schedulePreviewUpdate, openFilePickerModal;
@@ -203,113 +224,11 @@ export function initBlockEditor(ctx) {
 		_syncBlocks(state);
 	}
 
-	function _renderBlockCard(editorKey, _state, block, index) {
-		const typeInfo = BLOCK_TYPES.find((t) => t.type === block.type) || {
-			label: block.type,
-			icon: "square",
-			desc: "",
-		};
-		const k = escapeHtml(editorKey);
-		const id = escapeHtml(block.id);
-		return `
-            <div class="block-wrapper" data-block-id="${id}" data-editor-key="${k}">
-                <button type="button" class="block-between-add" data-action="showBlockPickerAt" data-params='{"key":"${k}","insertIndex":${index}}' title="${escapeHtml(i18n.t("block.add_block_btn"))}" aria-label="${escapeHtml(i18n.t("block.add_after"))}">
-                    <span class="block-between-line"></span>
-                    <span class="block-between-plus">${icon("plus", 14)}</span>
-                    <span class="block-between-line"></span>
-                </button>
-                <div class="block-card block-inline" data-block-id="${id}" data-editor-key="${k}" id="block-card-${id}">
-                    <div class="block-card-gutter">
-                        <span class="block-drag-handle" title="${escapeHtml(i18n.t("block.drag_sort"))}" aria-hidden="true">${icon("grip-vertical", 14)}</span>
-                    </div>
-                    <div class="block-card-inner">
-                        <div class="block-card-body block-inline-body">
-                            ${renderBlockEditForm(block, editorKey)}
-                        </div>
-                    </div>
-                    <div class="block-inline-actions">
-                        <span class="block-type-chip block-type-${block.type}" title="${escapeHtml(i18n.t(typeInfo.label))}">${icon(typeInfo.icon, 13)}<span class="sr-only">${escapeHtml(i18n.t(typeInfo.label))}</span></span>
-                        <button type="button" class="block-kebab-btn" data-action="showBlockMenu" data-params='{"key":"${k}","id":"${id}"}' title="${escapeHtml(i18n.t("block.options"))}" aria-haspopup="menu" aria-label="${escapeHtml(i18n.t("block.options"))}">${icon("more-horizontal", 16)}</button>
-                    </div>
-                </div>
-            </div>`;
-	}
-
-	function _renderBlockList(editorKey, state) {
-		const container = _blockContainerOf(state);
-		if (!container) return;
-		if (state.blocks.length === 0) {
-			// Built with DOM methods (no innerHTML): this branch renders user-facing
-			// copy and must stay free of HTML-string assembly. The icon is a
-			// trusted static SVG from icons.js, imported via DOMParser.
-			const btn = document.createElement("button");
-			btn.type = "button";
-			btn.className = "block-empty-state";
-			btn.dataset.action = "showBlockPickerAt";
-			btn.dataset.params = JSON.stringify({ key: editorKey, insertIndex: 0 });
-			const iconHtml = icon("layout-grid", 40);
-			if (iconHtml) {
-				const parsed = new DOMParser().parseFromString(iconHtml, "image/svg+xml");
-				const svg = parsed.documentElement;
-				if (svg && svg.tagName.toLowerCase() === "svg") {
-					btn.appendChild(document.importNode(svg, true));
-				}
-			}
-			const emptyP = document.createElement("p");
-			emptyP.textContent = i18n.t("block.empty_state");
-			btn.appendChild(emptyP);
-			container.replaceChildren(btn);
-			initDragDrop(editorKey);
-			_initBlockInputListeners(editorKey);
-			return;
-		}
-		container.innerHTML = state.blocks
-			.map((b, i) => _renderBlockCard(editorKey, state, b, i))
-			.join("");
-		// Final "add block" button after the last block
-		container.insertAdjacentHTML(
-			"beforeend",
-			`
-            <button type="button" class="block-add-bottom" data-action="showBlockPickerAt" data-params='{"key":"${escapeHtml(editorKey)}","insertIndex":${state.blocks.length}}'>
-                ${icon("plus", 14)} ${escapeHtml(i18n.t("block.add_block"))}
-            </button>`,
-		);
-		initDragDrop(editorKey);
-		_initBlockInputListeners(editorKey);
-		schedulePreviewUpdate(editorKey);
-		if (!SUPPORTS_FIELD_SIZING) {
-			container.querySelectorAll("textarea").forEach((ta) => {
-				// scrollHeight is 0 while the container is hidden (e.g. inactive
-				// locale tab) — sizing then would collapse the textarea.
-				if (!ta.scrollHeight) return;
-				ta.style.height = "auto";
-				ta.style.height = ta.scrollHeight + "px";
-			});
-		}
-	}
-
-	function _initBlockInputListeners(editorKey) {
-		const state = _blockEditors[editorKey];
-		if (!state) return;
-		const container = _blockContainerOf(state);
-		if (!container || container._blockListenersAttached) return;
-		container._blockListenersAttached = true;
-		// Delegated replacement for the former inline oninput="" handlers —
-		// the CSP (script-src without 'unsafe-inline') silently blocks those.
-		const handler = (e) => {
-			const t = e.target;
-			if (e.type === "input" && t instanceof HTMLTextAreaElement) {
-				autoGrow(t);
-				if (t.dataset.blockId) {
-					handleSlashCommand(t.dataset.editorKey || editorKey, t.dataset.blockId, e);
-				}
-			}
-			schedulePreviewUpdate(editorKey);
-			scheduleAutosave(editorKey);
-		};
-		container.addEventListener("input", handler);
-		container.addEventListener("change", handler);
-	}
+	// GODFILE-15: the model and the edit-form modules take their borrowed
+	// deps now (escapeHtml, i18n, icon) — same call-time story as the lets
+	// above: the functions run only after init completes.
+	initBlockModel({ escapeHtml, i18n });
+	initBlockEditForm({ escapeHtml, i18n, icon });
 
 	const initEntryBlockField = (fieldName, rawJson, rootEl = null) => {
 		let blocks = [];
@@ -349,441 +268,6 @@ export function initBlockEditor(ctx) {
 			const input = el.querySelector('input[type="hidden"]');
 			initEntryBlockField(fieldName, input?.value || "", el);
 		});
-	}
-
-	function genBlockId() {
-		return "b" + Math.random().toString(36).slice(2, 9);
-	}
-
-	function makeBlock(type) {
-		const base = { id: genBlockId(), type };
-		if (type === "text") return { ...base, content: "" };
-		if (type === "heading") return { ...base, level: 2, text: "" };
-		if (type === "image") return { ...base, src: "", alt: "", caption: "" };
-		if (type === "quote") return { ...base, text: "", cite: "" };
-		if (type === "divider") return { ...base };
-		if (type === "code") return { ...base, language: "", content: "" };
-		if (type === "callout") return { ...base, variant: "info", text: "" };
-		if (type === "video") return { ...base, url: "", caption: "" };
-		return { ...base, content: "" };
-	}
-
-	/**
-	 * Decode the entities escapeHtml added (mirrors htmlspecialchars_decode
-	 * in Str::markdown's link/image callbacks).
-	 */
-	function decodeHtmlEntities(str) {
-		return String(str ?? "")
-			.replace(/&amp;/g, "&")
-			.replace(/&lt;/g, "<")
-			.replace(/&gt;/g, ">")
-			.replace(/&quot;/g, '"')
-			.replace(/&#39;/g, "'");
-	}
-
-	/**
-	 * Validate a URL for href/src use. Scheme-bearing URLs are only allowed
-	 * for http/https/mailto (the same policy Str::markdown applies to its
-	 * links and images, plus the video/image blocks which used a bare
-	 * escapeHtml — a `javascript:` URL would have passed through).
-	 * Protocol-relative and relative paths carry no scheme and are allowed.
-	 * @param {string} url
-	 * @returns {string} the URL if safe, else ""
-	 */
-	function safeUrl(url) {
-		const u = String(url ?? "").trim();
-		if (!u) return "";
-		// Decide the scheme on the control-char-stripped form: URL parsers
-		// delete tab/newline before parsing, so "java\tscript:" would
-		// otherwise slip through (same C16 reasoning as Str::markdown).
-		const norm = u.replace(/[\x00-\x1F\x7F]/g, "");
-		const scheme = norm.match(/^([a-z][a-z0-9+.-]*):/i);
-		if (scheme) {
-			const s = scheme[1].toLowerCase();
-			if (s === "http" || s === "https" || s === "mailto") return u;
-			return "";
-		}
-		return u;
-	}
-
-	/**
-	 * Render the Markdown subset the site renderer supports (Str::markdown)
-	 * — headings, hr, paragraphs, unordered lists, bold/italic/strike/code,
-	 * images and links — with raw HTML always escaped. The panel preview
-	 * must show the same safe story as the live site, not raw markup.
-	 * @param {string} text
-	 * @returns {string} HTML
-	 */
-	function safeMarkdown(text) {
-		const t = escapeHtml(String(text ?? ""));
-		const lines = t.split(/\r?\n/);
-		const out = [];
-		let para = [];
-		let list = [];
-		const flushPara = () => {
-			if (para.length) out.push(`<p>${para.join(" ")}</p>`);
-			para = [];
-		};
-		const flushList = () => {
-			if (list.length) out.push(`<ul>${list.join("")}</ul>`);
-			list = [];
-		};
-		const inline = (s) => {
-			s = s.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
-			s = s.replace(/__(.+?)__/g, "<strong>$1</strong>");
-			s = s.replace(/\*(.+?)\*/g, "<em>$1</em>");
-			s = s.replace(/_(.+?)_/g, "<em>$1</em>");
-			s = s.replace(/~~(.+?)~~/g, "<del>$1</del>");
-			s = s.replace(/`(.+?)`/g, "<code>$1</code>");
-			// Images before links so ![alt](src) is not parsed as a link
-			s = s.replace(/!\[(.+?)\]\((.+?)\)/g, (_m, alt, src) => {
-				const raw = decodeHtmlEntities(src);
-				const safe = safeUrl(raw);
-				if (!safe) return escapeHtml(decodeHtmlEntities(alt));
-				return `<img src="${escapeHtml(safe)}" alt="${escapeHtml(decodeHtmlEntities(alt))}">`;
-			});
-			s = s.replace(/\[(.+?)\]\((.+?)\)/g, (_m, label, href) => {
-				const raw = decodeHtmlEntities(href);
-				const safe = safeUrl(raw);
-				if (!safe) return escapeHtml(decodeHtmlEntities(label));
-				return `<a href="${escapeHtml(safe)}">${escapeHtml(decodeHtmlEntities(label))}</a>`;
-			});
-			return s;
-		};
-		for (const rawLine of lines) {
-			const line = rawLine.trim();
-			if (line === "") {
-				flushPara();
-				flushList();
-				continue;
-			}
-			const heading = line.match(/^(#{1,6})\s+(.*)$/);
-			if (heading) {
-				flushPara();
-				flushList();
-				out.push(`<h${heading[1].length}>${inline(heading[2])}</h${heading[1].length}>`);
-				continue;
-			}
-			if (/^(---|\*\*\*|___)$/.test(line)) {
-				flushPara();
-				flushList();
-				out.push("<hr>");
-				continue;
-			}
-			const item = line.match(/^-\s+(.*)$/);
-			if (item) {
-				flushPara();
-				list.push(`<li>${inline(item[1])}</li>`);
-				continue;
-			}
-			flushList();
-			para.push(inline(line));
-		}
-		flushPara();
-		flushList();
-		return out.join("\n");
-	}
-
-	function blocksToMarkdown(blocks) {
-		return blocks
-			.map((b) => {
-				if (b.type === "text") return b.content || "";
-				if (b.type === "heading")
-					return "#".repeat(b.level || 2) + " " + (b.text || "");
-				if (b.type === "image") {
-					const md = b.src ? `![${b.alt || ""}](${b.src})` : "";
-					return b.caption ? md + "\n*" + b.caption + "*" : md;
-				}
-				if (b.type === "quote") {
-					const lines = (b.text || "")
-						.split("\n")
-						.map((l) => "> " + l)
-						.join("\n");
-					return b.cite ? lines + "\n>\n> — " + b.cite : lines;
-				}
-				if (b.type === "divider") return "---";
-				if (b.type === "code")
-					return "```" + (b.language || "") + "\n" + (b.content || "") + "\n```";
-				if (b.type === "callout")
-					return (
-						"> **" + (b.variant || "Info").toUpperCase() + "**: " + (b.text || "")
-					);
-				if (b.type === "video") return b.url ? `[Video](${b.url})` : "";
-				return b.content || "";
-			})
-			.filter(Boolean)
-			.join("\n\n");
-	}
-
-	function blocksToHtml(blocks) {
-		const parse = (t) => safeMarkdown(t);
-		const CALLOUT_ICONS = { info: "ℹ", warning: "⚠", tip: "💡" };
-		return blocks
-			.map((b) => {
-				if (b.type === "text") {
-					return `<div class="block-text">${parse(b.content || "")}</div>`;
-				}
-				if (b.type === "heading") {
-					const lvl = Math.max(2, Math.min(6, b.level || 2));
-					return `<h${lvl}>${escapeHtml(b.text || "")}</h${lvl}>`;
-				}
-				if (b.type === "image") {
-					const safeSrc = safeUrl(b.src);
-					if (!safeSrc) return "";
-					const fig = `<img src="${escapeHtml(safeSrc)}" alt="${escapeHtml(b.alt || "")}">`;
-					const cap = b.caption
-						? `<figcaption>${escapeHtml(b.caption)}</figcaption>`
-						: "";
-					return `<figure class="block-image">${fig}${cap}</figure>`;
-				}
-				if (b.type === "quote") {
-					const cite = b.cite ? `<cite>— ${escapeHtml(b.cite)}</cite>` : "";
-					return `<blockquote class="block-quote"><p>${escapeHtml(b.text || "")}</p>${cite}</blockquote>`;
-				}
-				if (b.type === "divider") {
-					return '<hr class="block-divider">';
-				}
-				if (b.type === "code") {
-					const lang = escapeHtml(b.language || "");
-					const cls = lang ? ` class="language-${lang}"` : "";
-					const langCap = lang
-						? `<figcaption class="block-code-lang">${lang}</figcaption>`
-						: "";
-					return `<figure class="block-code">${langCap}<pre><code${cls}>${escapeHtml(b.content || "")}</code></pre></figure>`;
-				}
-				if (b.type === "callout") {
-					const v = escapeHtml(b.variant || "info");
-					const ico = CALLOUT_ICONS[b.variant] || "ℹ";
-					return `<div class="block-callout block-callout--${v}">
-                    <span class="block-callout-icon">${ico}</span>
-                    <div class="block-callout-text">${parse(b.text || "")}</div>
-                </div>`;
-				}
-				if (b.type === "video") {
-					const safeVideoUrl = safeUrl(b.url);
-					if (!safeVideoUrl) return "";
-					const ytM = safeVideoUrl.match(
-						/(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/,
-					);
-					const vimeoM = safeVideoUrl.match(/vimeo\.com\/(\d+)/);
-					const cap = b.caption
-						? `<figcaption>${escapeHtml(b.caption)}</figcaption>`
-						: "";
-					// No iframes in the editor preview: the panel CSP has no frame-src
-					// (default-src 'self'), so embeds render as blank boxes. Show a
-					// placeholder instead — the real embed happens on the live site.
-					const providerBox = (provider, vid) => `
-                    <figure class="block-video"><div class="block-video-wrapper block-video-placeholder">
-                        <span class="block-video-play">▶</span>
-                        <span class="block-video-provider">${provider}</span>
-                        <span class="block-video-vid">${escapeHtml(vid)}</span>
-                        <span class="block-video-hint">${escapeHtml(i18n.t("block.video_embed_hint"))}</span>
-                    </div>${cap}</figure>`;
-					if (ytM) {
-						return providerBox("YouTube", ytM[1]);
-					}
-					if (vimeoM) {
-						return providerBox("Vimeo", vimeoM[1]);
-					}
-					return `<figure class="block-video"><a href="${escapeHtml(safeVideoUrl)}" class="block-video-link" target="_blank" rel="noopener">▶ ${escapeHtml(safeVideoUrl)}</a>${cap}</figure>`;
-				}
-				return "";
-			})
-			.filter(Boolean)
-			.join("\n");
-	}
-
-	function renderBlockEditForm(block, editorKey) {
-		const ek = escapeHtml(editorKey || "__page__");
-		const bid = block.id;
-
-		if (block.type === "text") {
-			const content = escapeHtml(block.content || "");
-			return `<textarea
-                id="block-content-${bid}"
-                class="block-inline-textarea"
-                data-block-id="${bid}"
-                data-editor-key="${ek}"
-                aria-label="${escapeHtml(i18n.t("block.text"))}"
-                placeholder="${i18n.t("block.textarea_placeholder")}"
-            >${content}</textarea>`;
-		}
-
-		if (block.type === "heading") {
-			const lvl = block.level || 2;
-			const lvlOptions = [2, 3, 4]
-				.map(
-					(n) => `<option value="${n}" ${lvl === n ? "selected" : ""}>${n}</option>`,
-				)
-				.join("");
-			// The H2/H3/H4 button group is the control the author operates; the
-			// select below is only the state mirror _collectFromDom() reads. Left
-			// as a plain select it reaches the a11y tree as an unnamed dropdown, so
-			// it is taken out of the tree and the tab order.
-			return `
-                <div class="block-inline-heading-wrap">
-                    <div class="block-inline-level-bar" id="lvlpick-${bid}" role="group" aria-label="${escapeHtml(i18n.t("block.heading_level"))}">
-                        ${[2, 3, 4]
-																									.map(
-																										(n) =>
-																											`<button type="button"
-                                     data-action="setHeadingLevel" data-params='{"bid":"${bid}","level":${n}}'
-                                     aria-pressed="${lvl === n}"
-                                     class="${lvl === n ? "active" : ""}">H${n}</button>`,
-																									)
-																									.join("")}
-                    </div>
-                    <select id="block-level-${bid}" class="sr-only" tabindex="-1" aria-hidden="true">${lvlOptions}</select>
-                    <input type="text" id="block-text-${bid}"
-                           class="block-inline-heading level-${lvl}"
-                           value="${escapeHtml(block.text || "")}"
-                           aria-label="${escapeHtml(i18n.t("block.heading"))}"
-                           placeholder="${i18n.t("block.heading_placeholder")}">
-                </div>`;
-		}
-
-		if (block.type === "image") {
-			if (!block.src) {
-				return `
-                    <div class="block-inline-image-empty" data-action="openBlockImagePicker" data-params='{"raw":"${bid}"}'>
-                        ${icon("image", 32)}
-                        <span>${escapeHtml(i18n.t("block.image_placeholder"))}</span>
-                        <input type="hidden" id="block-src-${bid}" value="">
-                        <input type="hidden" id="block-alt-${bid}" value="">
-                        <input type="hidden" id="block-caption-${bid}" value="">
-                    </div>`;
-			}
-			return `
-                <figure class="block-inline-image-figure">
-                    <div class="block-inline-image-container">
-                        <img src="${escapeHtml(block.src)}" alt="${escapeHtml(block.alt || "")}">
-                        <div class="block-inline-image-overlay" data-action="openBlockImagePicker" data-params='{"raw":"${bid}"}'>
-                            ${icon("image", 16)} ${escapeHtml(i18n.t("block.image_change"))}
-                        </div>
-                    </div>
-                    <label class="block-field-label" for="block-alt-${bid}">${escapeHtml(i18n.t("block.image_alt_placeholder"))}</label>
-                    <input id="block-alt-${bid}" type="text"
-                           class="block-inline-caption block-inline-alt"
-                           aria-label="${escapeHtml(i18n.t("block.image_alt_placeholder"))}"
-                           placeholder="${i18n.t("block.image_alt_placeholder")}"
-                           value="${escapeHtml(block.alt || "")}">
-                    <label class="block-field-label" for="block-caption-${bid}">${escapeHtml(i18n.t("block.image_caption_placeholder"))}</label>
-                    <input id="block-caption-${bid}" type="text"
-                           class="block-inline-caption"
-                           aria-label="${escapeHtml(i18n.t("block.image_caption_placeholder"))}"
-                           placeholder="${i18n.t("block.image_caption_placeholder")}"
-                           value="${escapeHtml(block.caption || "")}">
-                    <input type="hidden" id="block-src-${bid}" value="${escapeHtml(block.src || "")}">
-                </figure>`;
-		}
-
-		if (block.type === "quote") {
-			return `
-                <blockquote class="block-inline-quote">
-                    <textarea id="block-text-${bid}"
-                              class="block-inline-textarea"
-                              aria-label="${escapeHtml(i18n.t("block.quote"))}"
-                              placeholder="${i18n.t("block.quote_placeholder")}">${escapeHtml(block.text || "")}</textarea>
-                    <footer class="block-inline-quote-footer">
-                        <span class="quote-dash">—</span>
-                        <input id="block-cite-${bid}" type="text"
-                               class="block-inline-cite"
-                               aria-label="${escapeHtml(i18n.t("block.quote_cite_placeholder"))}"
-                               placeholder="${i18n.t("block.quote_cite_placeholder")}"
-                               value="${escapeHtml(block.cite || "")}">
-                    </footer>
-                </blockquote>`;
-		}
-
-		if (block.type === "divider") {
-			return '<hr class="block-inline-divider">';
-		}
-
-		if (block.type === "code") {
-			const langs = [
-				"",
-				"php",
-				"javascript",
-				"typescript",
-				"html",
-				"css",
-				"json",
-				"yaml",
-				"bash",
-				"python",
-				"sql",
-				"rust",
-				"go",
-			];
-			const langOptions = langs
-				.map(
-					(l) =>
-						`<option value="${l}" ${block.language === l ? "selected" : ""}>${l || escapeHtml(i18n.t("block.code_lang_placeholder"))}</option>`,
-				)
-				.join("");
-			return `
-                <div class="block-inline-code">
-                    <div class="block-inline-code-header">
-                        <select id="block-lang-${bid}" class="block-inline-lang-select" aria-label="${escapeHtml(i18n.t("block.code_lang_placeholder"))}">${langOptions}</select>
-                    </div>
-                    <textarea id="block-content-${bid}"
-                              class="block-inline-code-textarea"
-                              aria-label="${escapeHtml(i18n.t("block.code"))}"
-                              placeholder="${i18n.t("block.code_placeholder")}"
-                              spellcheck="false" autocorrect="off" autocapitalize="off">${escapeHtml(block.content || "")}</textarea>
-                </div>`;
-		}
-
-		if (block.type === "callout") {
-			const v = block.variant || "info";
-			const ICONS = { info: "ℹ", warning: "⚠", tip: "💡" };
-			return `
-                <div class="block-inline-callout block-callout--${v}"
-                     id="block-callout-${bid}" data-variant="${v}">
-                    <div class="block-inline-callout-header">
-                        <span class="block-callout-icon">${ICONS[v] || "ℹ"}</span>
-                        <div class="block-inline-callout-types" role="group" aria-label="${escapeHtml(i18n.t("block.callout_variant"))}">
-                            <button type="button" class="${v === "info" ? "active" : ""}"
-                                    data-action="setCalloutVariant" data-params='{"bid":"${bid}","variant":"info"}'
-                                    aria-pressed="${v === "info"}"
-                                    title="Info">ℹ</button>
-                            <button type="button" class="${v === "warning" ? "active" : ""}"
-                                    data-action="setCalloutVariant" data-params='{"bid":"${bid}","variant":"warning"}'
-                                    aria-pressed="${v === "warning"}"
-                                    title="Warnung">⚠</button>
-                            <button type="button" class="${v === "tip" ? "active" : ""}"
-                                    data-action="setCalloutVariant" data-params='{"bid":"${bid}","variant":"tip"}'
-                                    aria-pressed="${v === "tip"}"
-                                    title="Tipp">💡</button>
-                        </div>
-                    </div>
-                    <textarea id="block-text-${bid}"
-                              class="block-inline-textarea block-inline-callout-text-area"
-                              aria-label="${escapeHtml(i18n.t("block.callout"))}"
-                              placeholder="${i18n.t("block.callout_placeholder")}">${escapeHtml(block.text || "")}</textarea>
-                </div>`;
-		}
-
-		if (block.type === "video") {
-			return `
-                <div class="block-inline-video">
-                    <div class="block-inline-video-url-row">
-                        ${icon("play-circle", 16)}
-                        <input id="block-url-${bid}" type="url"
-                               class="block-inline-url-input"
-                               aria-label="${escapeHtml(i18n.t("block.video"))}"
-                               placeholder="${i18n.t("block.video_placeholder")}"
-                               value="${escapeHtml(block.url || "")}">
-                    </div>
-                    <input id="block-caption-${bid}" type="text"
-                           class="block-inline-caption"
-                           aria-label="${escapeHtml(i18n.t("block.caption_placeholder"))}"
-                           placeholder="${i18n.t("block.caption_placeholder")}"
-                           value="${escapeHtml(block.caption || "")}">
-                </div>`;
-		}
-
-		return "";
 	}
 
 	// ── Block Editor Actions (unified) ─────────────────────────────────
@@ -903,19 +387,7 @@ export function initBlockEditor(ctx) {
 	};
 	registerAction("openBlockImagePicker", openBlockImagePicker);
 
-
-
-
 	// ── Inline Block Helpers ──────────────────────────────────────────────────
-
-	const autoGrow = (ta) => {
-		if (SUPPORTS_FIELD_SIZING) return;
-		ta.style.height = "auto";
-		// scrollHeight excludes the border; offsetHeight - clientHeight adds it
-		// back so bordered form textareas don't stay 2px short (scrollbar flicker).
-		ta.style.height =
-			ta.scrollHeight + (ta.offsetHeight - ta.clientHeight) + "px";
-	};
 
 	// Fallback auto-grow for regular form textareas in browsers without CSS
 	// field-sizing (the primary path lives in admin.css). Delegated because
@@ -1011,6 +483,24 @@ export function initBlockEditor(ctx) {
 		scheduleAutosave,
 	});
 	initDragDrop = dndApi.initDragDrop;
+
+	// GODFILE-15: the render module initializes LAST — it receives the
+	// subsystem refs by value (issue #103: no getter façade needed, the
+	// values are assigned two lines above and the render calls only ever
+	// run after init).
+	initBlockRender({
+		blockTypes: BLOCK_TYPES,
+		escapeHtml,
+		i18n,
+		icon,
+		supportsFieldSizing: SUPPORTS_FIELD_SIZING,
+		schedulePreviewUpdate,
+		scheduleAutosave,
+		blockEditors: _blockEditors,
+		blockContainerOf: _blockContainerOf,
+		initDragDrop,
+		handleSlashCommand,
+	});
 
 	return {
 		// The core API the remaining app.js zones share (aliases at init).
