@@ -168,11 +168,32 @@ carried **verbatim** into MEDIA-08's battery:
 
 Moving a file from public `uploads/` into protection is a **content operation,
 not a config flip**: references live in frontmatter fields and Markdown bodies
-across entries and pages. MEDIA-07 owns the tool (`protect`/`unprotect` in the
-extension's CLI/API surface): dry-run report (files, referencing entries, new
-paths), move, reference rewrite **through the shipped creation/save paths**
-(never hand-written files — the importer rule), rollback copy named in the
-report. Unprotect is the same tool backwards. **No silent moves.**
+across entries and pages. MEDIA-07 owns the tool — shipped as
+`cli/gestalt media:protect` / `media:unprotect` (`--scope=<dir> [--dry-run]`):
+
+- **Dry-run first**: files to move, referencing documents (with hit counts),
+  the registration act and the resulting request shape — writes nothing.
+- **Move**: hash-verified before/after, item-level containment (a file that
+  cannot move is named with its reason, the rest continue); a target that
+  exists with different content is a collision, refused by name, never
+  overwritten. Move failures stop the run **before** references move; the
+  re-run converges, a second protect of an in-place scope reports
+  `already protected, 0 moved`.
+- **Reference rewrite through the shipped creation/save paths** (never
+  hand-written files — the importer rule): every rewrite carries a revision,
+  and the pre-write snapshot **is** the rollback history — stated, not
+  hidden; documents whose values do not change are not saved. Legacy
+  `content/pages/*.md` documents have no save path: reported by name, never
+  silently rewritten or silently skipped.
+- **Registration**: the scope joins (or leaves) `protected_dirs`; a site
+  config that shadows the write is named in the report.
+- **Post-condition** (protect only): every moved file is refused by the
+  endpoint without a signature, asserted inside the tool's own verification
+  step; the static deny of `uploads/protected/` is the shipped server
+  configs' half (MEDIA-02), the live probe the bypass battery's (MEDIA-08).
+
+Unprotect is the same tool backwards, and says in plain words that the scope
+is publicly served again. **No silent moves.**
 
 ## 11. The static-export boundary (EXIT-07)
 
