@@ -404,6 +404,9 @@
 		// late-bound like the bare call the handler used to make
 		setBreadcrumbs: (crumbs) => window.setBreadcrumbs(crumbs),
 		getFileTypeCategory,
+		// GODFILE-22 stage 2 (issue #156): fileDisplaySrc moved to
+		// components/utilities.js — the bare entry resolves through the
+		// publication at ctx-construction time (the escapeHtml precedent).
 		fileDisplaySrc,
 		getFileIcon,
 		fileTypeLabel,
@@ -531,6 +534,9 @@
 		renderCollectionCard: DashboardViews.renderCollectionCard,
 		// app.js module-scope functions the handlers call — injected, not moved:
 		// they are shared with the rest of app.js (window actions, other routes)
+		// GODFILE-22 stage 2 (issue #156): imagePreviewSrc is the exception —
+		// it moved to components/utilities.js; the bare entry resolves
+		// through the publication at ctx-construction time.
 		imagePreviewSrc,
 		updateBulkActionBar,
 		initAllEntryBlockFields,
@@ -2660,38 +2666,6 @@
 	 * @param {object} [entryData] - Current entry values (null for new entries)
 	 * @returns {string} HTML for the form field
 	 */
-	/**
-	 * Panel-safe display src for an uploads reference from the files API.
-	 * The API returns portable root-absolute paths ('/uploads/x.jpg'), which
-	 * only resolve when the install lives at the web root. Behind the
-	 * production proxy the project root is a subpath, so route the reference
-	 * through window.BASE_URL (derived proxy-proof from location.pathname,
-	 * decision 0005). Legacy BASE_URL-prefixed values and external URLs pass
-	 * through unchanged — the /uploads/ segment marks the portable part.
-	 */
-	function fileDisplaySrc(url) {
-		if (!url || typeof url !== "string") return url;
-		const uploadsAt = url.indexOf("/uploads/");
-		if (uploadsAt === -1) return url;
-		return (window.BASE_URL || "") + url.slice(uploadsAt);
-	}
-
-	/**
-	 * Resolve an image field value (URL, absolute path, or bare filename)
-	 * to a displayable src for preview thumbnails.
-	 */
-	function imagePreviewSrc(value) {
-		if (!value || typeof value !== "string") return "";
-		if (/^(https?:)?\/\//.test(value)) return value;
-		const base = window.BASE_URL || "";
-		if (value.startsWith("/")) {
-			// Base-relative Pfade (portables Speicherformat, z. B. /uploads/x.jpg)
-			// fürs Preview präfixen; bereits präfixte Alt-Werte unverändert lassen.
-			return base && !value.startsWith(base + "/") ? base + value : value;
-		}
-		return `${base}/uploads/${value}`;
-	}
-
 	function generateFieldHtml(name, schema, entryData) {
 		// Custom fields live in entryData.fields; well-known fields (title, date…) are at top level
 		let value = entryData

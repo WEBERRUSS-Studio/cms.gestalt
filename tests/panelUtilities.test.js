@@ -132,6 +132,27 @@ describe("utilities.js — the module seams (GODFILE-22 stage 1)", () => {
 		expect(typeof registered.copyUrl).toBe("function");
 	});
 
+	test("stage 2: the file/image src helpers publish and left app.js", () => {
+		// GODFILE-22 stage 2 (issue #156): the stage-2 tangle's pure utility
+		// move — both functions live in the component now; app.js's callers
+		// (the field renderer, the Files area, the lightbox, the image-field
+		// preview action) and the two ctx factories resolve through the
+		// publications at call time.
+		expect(typeof window.fileDisplaySrc).toBe("function");
+		expect(typeof window.imagePreviewSrc).toBe("function");
+		expect(moduleSource).toContain("window.fileDisplaySrc = fileDisplaySrc;");
+		expect(moduleSource).toContain(
+			"window.imagePreviewSrc = imagePreviewSrc;",
+		);
+		expect(appSource).not.toContain("function fileDisplaySrc(");
+		expect(appSource).not.toContain("function imagePreviewSrc(");
+		// The ctx factories keep injecting them — the bare entries resolve
+		// through the publications at ctx-construction time (the escapeHtml
+		// precedent, cut 11).
+		expect(appSource).toContain("fileDisplaySrc,");
+		expect(appSource).toContain("imagePreviewSrc,");
+	});
+
 	test("the components glob wires it", () => {
 		const indexSource = fs.readFileSync(
 			path.join(__dirname, "..", "panel", "index.php"),
@@ -370,5 +391,97 @@ describe("copyUrl — evaluated for real", () => {
 		expect(document.querySelector(".toast.success")).not.toBeNull();
 		delete navigator.clipboard;
 		delete document.execCommand;
+	});
+});
+
+describe("file/image src helpers — evaluated for real (GODFILE-22 stage 2)", () => {
+	const originalBase = window.BASE_URL;
+
+	afterEach(() => {
+		window.BASE_URL = originalBase;
+	});
+
+	describe("fileDisplaySrc", () => {
+		test("non-strings pass through untouched", () => {
+			expect(window.fileDisplaySrc(null)).toBe(null);
+			expect(window.fileDisplaySrc("")).toBe("");
+			expect(window.fileDisplaySrc(42)).toBe(42);
+		});
+
+		test("references without /uploads/ pass through", () => {
+			window.BASE_URL = "/gestalt";
+			expect(window.fileDisplaySrc("https://x.io/a.jpg")).toBe(
+				"https://x.io/a.jpg",
+			);
+			expect(window.fileDisplaySrc("/other/path.jpg")).toBe("/other/path.jpg");
+		});
+
+		test("a portable reference routes through BASE_URL", () => {
+			window.BASE_URL = "/gestalt";
+			expect(window.fileDisplaySrc("/uploads/x.jpg")).toBe(
+				"/gestalt/uploads/x.jpg",
+			);
+		});
+
+		test("an empty BASE_URL leaves the reference as-is", () => {
+			window.BASE_URL = "";
+			expect(window.fileDisplaySrc("/uploads/x.jpg")).toBe("/uploads/x.jpg");
+		});
+
+		test("a legacy BASE_URL-prefixed value passes through unchanged", () => {
+			window.BASE_URL = "/gestalt";
+			expect(window.fileDisplaySrc("/gestalt/uploads/x.jpg")).toBe(
+				"/gestalt/uploads/x.jpg",
+			);
+		});
+	});
+
+	describe("imagePreviewSrc", () => {
+		test("non-strings resolve to the empty src", () => {
+			expect(window.imagePreviewSrc(null)).toBe("");
+			expect(window.imagePreviewSrc("")).toBe("");
+			expect(window.imagePreviewSrc(undefined)).toBe("");
+		});
+
+		test("external URLs pass through (http, https, protocol-relative)", () => {
+			window.BASE_URL = "/gestalt";
+			expect(window.imagePreviewSrc("http://x.io/a.jpg")).toBe(
+				"http://x.io/a.jpg",
+			);
+			expect(window.imagePreviewSrc("https://x.io/a.jpg")).toBe(
+				"https://x.io/a.jpg",
+			);
+			expect(window.imagePreviewSrc("//cdn.x.io/a.jpg")).toBe(
+				"//cdn.x.io/a.jpg",
+			);
+		});
+
+		test("a base-relative path gains the BASE_URL prefix", () => {
+			window.BASE_URL = "/gestalt";
+			expect(window.imagePreviewSrc("/uploads/x.jpg")).toBe(
+				"/gestalt/uploads/x.jpg",
+			);
+		});
+
+		test("an already-prefixed value stays unchanged", () => {
+			window.BASE_URL = "/gestalt";
+			expect(window.imagePreviewSrc("/gestalt/uploads/x.jpg")).toBe(
+				"/gestalt/uploads/x.jpg",
+			);
+		});
+
+		test("an empty BASE_URL leaves a base-relative path as-is", () => {
+			window.BASE_URL = "";
+			expect(window.imagePreviewSrc("/uploads/x.jpg")).toBe("/uploads/x.jpg");
+		});
+
+		test("a bare filename resolves under uploads", () => {
+			window.BASE_URL = "/gestalt";
+			expect(window.imagePreviewSrc("avatar.png")).toBe(
+				"/gestalt/uploads/avatar.png",
+			);
+			window.BASE_URL = "";
+			expect(window.imagePreviewSrc("avatar.png")).toBe("/uploads/avatar.png");
+		});
 	});
 });

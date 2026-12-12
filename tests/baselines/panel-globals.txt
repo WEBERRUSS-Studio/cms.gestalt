@@ -184,3 +184,9 @@ acceptAllows 1 seam
 # aliases are assigned (66 -> 68).
 initPageEditor 1 seam
 initPageLocale 1 seam
+# 2026-12-12 — GODFILE-22 stage 2 (issue #156): the file/image src helpers
+# publish on window from components/utilities.js (pre-declared here, the
+# cut-9 enablement-seam pattern): app.js's callers and the two ctx factories
+# resolve them at call time (68 -> 70).
+fileDisplaySrc 1 seam
+imagePreviewSrc 1 seam
