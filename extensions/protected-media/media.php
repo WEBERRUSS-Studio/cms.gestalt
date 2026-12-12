@@ -23,6 +23,15 @@ if (!defined('BASE_PATH')) {
 }
 
 require_once BASE_PATH . '/core/autoloader.php';
+// The wire require set is complete by measurement, not by taste: the audit
+// log on every decision (logDecision → gestalt\Log → site_config_file())
+// lives in core/helpers.php, and this endpoint answers WITHOUT the api
+// bootstrap — a signature is the door, no session (Decision 0057). The live
+// battery of 2026-12-12 caught the missing line: every logged decision
+// fataled after the headers and the signed body never served.
+// BypassBatteryTest replays this require set in a fresh process so the
+// shape cannot return silently.
+require_once BASE_PATH . '/core/helpers.php';
 require_once __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/media-endpoint.php';
 

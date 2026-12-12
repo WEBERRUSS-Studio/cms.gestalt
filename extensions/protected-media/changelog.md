@@ -4,6 +4,38 @@ All notable changes to this extension are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and the
 version follows [SemVer](https://semver.org/).
 
+## [0.5.0] - 2026-12-12
+
+### Added
+
+- The bypass battery + live verification (MEDIA-08): the plan's seven shapes
+  as one named test each (`BypassBatteryTest`) — direct storage URL, unsigned
+  403 + expired 410 with the full header set, tampered path/signature/expiry
+  (traversal, encoding, null-byte, case), crawler simulation, Range slices on
+  audio/video fixtures, the panel read path, public byte-identity — plus the
+  wire-wiring pin the live battery caught (below). The live battery probed a
+  running server on two shapes (Apache on the dev host's worktree route;
+  nginx with the shipped config in containers): storage refused (original +
+  derivative), endpoint unsigned/expired refused with the no-index set and an
+  empty body, fresh signature serves the stored bytes, every decision logged
+  without signature material.
+- The panel settings card (MEDIA-08): `panel.php` (standalone + fragment) +
+  `api.php` — the single write gate (admin permission, CSRF on every write,
+  rate limit; emission the one path): access rules (auth_mode, link_ttl,
+  audience_ttl_max, the protected-directory manager through the one
+  validator) and audience links (create → token once, list, revoke). The card
+  auto-detects through the extensions API — no core change.
+
+### Fixed
+
+- The endpoint's wire require set lacked `core/helpers.php`: every logged
+  decision fataled after the headers (`site_config_file()` undefined — the
+  audit log runs before serving), so over the wire the signed body never
+  served and refusals carried error HTML instead of their empty body. Caught
+  by the live battery on the Apache worktree route (2026-12-12); pinned by
+  `BypassBatteryTest::testTheWireRequireSetCarriesTheLogPathDependency`,
+  which replays the endpoint's own require set in a fresh process.
+
 ## [0.4.0] - 2026-12-12
 
 ### Added
