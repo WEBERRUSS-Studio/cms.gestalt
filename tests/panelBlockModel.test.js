@@ -28,16 +28,18 @@ function extractFunction(name, src) {
 }
 
 const i18n = { t: (k) => k };
-// escapeHtml comes from the real app.js source (jsdom provides document).
-const appSource = fs.readFileSync(
-	path.join(__dirname, '..', 'panel', 'js', 'app.js'),
+// escapeHtml comes from the real source (jsdom provides document). GODFILE-22
+// stage 1 (issue #130) moved the Utilities region — escapeHtml among it — to
+// components/utilities.js; the extraction track follows the code.
+const utilitiesSource = fs.readFileSync(
+	path.join(__dirname, '..', 'panel', 'js', 'components', 'utilities.js'),
 	'utf8',
 );
 const escapeHtml = new Function(
 	'window',
 	'document',
 	'i18n',
-	`return ${extractFunction('escapeHtml', appSource)}`,
+	`return ${extractFunction('escapeHtml', utilitiesSource)}`,
 )(window, document, i18n);
 
 const genBlockId = new Function(

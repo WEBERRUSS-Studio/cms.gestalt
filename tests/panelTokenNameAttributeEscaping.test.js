@@ -68,10 +68,20 @@ function extractBlock(start, from = source, label = "panel/js/app.js") {
 	throw new Error(`${start} braces never balanced`);
 }
 
-// escapeHtml exactly as app.js ships it — the spec must not invent its own escaper.
+// GODFILE-22 stage 1 (issue #130): escapeHtml moved with the Utilities region
+// to components/utilities.js — the extraction track follows the code.
+const UTILITIES_PATH = path.join(PANEL_DIR, "components", "utilities.js");
+const utilitiesSource = fs.readFileSync(UTILITIES_PATH, "utf8");
+
+// escapeHtml exactly as utilities.js ships it — the spec must not invent its own escaper.
 const escapeHtml = new Function(
 	"document",
-	"return " + extractBlock("function escapeHtml(str) {")
+	"return " +
+		extractBlock(
+			"function escapeHtml(str) {",
+			utilitiesSource,
+			"panel/js/components/utilities.js",
+		)
 )(document);
 
 function makeNode() {

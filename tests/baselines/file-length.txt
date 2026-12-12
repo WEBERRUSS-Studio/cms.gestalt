@@ -340,7 +340,10 @@
 # 2026-12-12 -76 lines: GODFILE-22 stage 1 (issue #130) — the Password Change
 # page moved verbatim to components/passwordChange.js (104, unlisted); the two
 # window globals it owned move with it. The row tracks the measurement.
-panel/js/app.js 7063
+# 2026-12-12 -381 lines: GODFILE-22 stage 1 (issue #130) — the Utilities
+# region (387 lines) moved verbatim to components/utilities.js (422, unlisted);
+# every window publication it owned moves with it. The row tracks the measurement.
+panel/js/app.js 6682
 # 2026-12-12 — GODFILE-15: blockEditor.js 1 030 → 523 (issue #103). The row's
 # named follow-up landed: the block model moved to blockModel.js (265 — the
 # pure model + serialization), the edit form to blockEditForm.js (214 —

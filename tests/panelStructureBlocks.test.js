@@ -20,9 +20,11 @@ const path = require('path');
 const { readPanelCss } = require('./panelCssSupport');
 
 // GODFILE-22 stage 1 (issue #130) moved the Structure Field Helpers to
-// components/structureFieldHelpers.js; the extraction track follows the
-// code — the source below is app.js + the component, so every needle
-// (escapeHtml in app.js, the structure helpers in the component) resolves.
+// components/structureFieldHelpers.js and the Utilities region (escapeHtml
+// among it) to components/utilities.js; the extraction track follows the
+// code — the source below is app.js + the components, so every needle
+// (the structure helpers in their component, escapeHtml in utilities.js)
+// resolves.
 const APP_JS = path.join(__dirname, '..', 'panel', 'js', 'app.js');
 const COMPONENT_JS = path.join(
   __dirname,
@@ -32,8 +34,20 @@ const COMPONENT_JS = path.join(
   'components',
   'structureFieldHelpers.js',
 );
+const UTILITIES_JS = path.join(
+  __dirname,
+  '..',
+  'panel',
+  'js',
+  'components',
+  'utilities.js',
+);
 const source =
-  fs.readFileSync(APP_JS, 'utf8') + '\n' + fs.readFileSync(COMPONENT_JS, 'utf8');
+  fs.readFileSync(APP_JS, 'utf8') +
+  '\n' +
+  fs.readFileSync(COMPONENT_JS, 'utf8') +
+  '\n' +
+  fs.readFileSync(UTILITIES_JS, 'utf8');
 
 /**
  * Extract one function/handler by name from app.js.

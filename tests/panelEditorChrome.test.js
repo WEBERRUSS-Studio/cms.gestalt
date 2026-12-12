@@ -236,20 +236,28 @@ describe('the breadcrumb lives under the page title (designer, 2026-11-26)', () 
 });
 
 describe('breadcrumb links stay inside the panel', () => {
-  const app = fs.readFileSync(path.join(PANEL_DIR, 'js', 'app.js'), 'utf8');
+  // GODFILE-22 stage 1 (issue #130) moved the Utilities region — panelHref
+  // and setBreadcrumbs among it — to components/utilities.js; the needles
+  // follow the code, the gate keeps its meaning.
+  const utilities = fs.readFileSync(
+    path.join(PANEL_DIR, 'js', 'components', 'utilities.js'),
+    'utf8',
+  );
 
   test('a root-absolute panel route is rewritten to the hash route', () => {
     // /gestalt-dev/panel/ + "/pages" would hit the site root (404).
-    const fn = app.match(/function panelHref\(href\)\s*\{[\s\S]*?\n\t\}/);
+    const fn = utilities.match(/function panelHref\(href\)\s*\{[\s\S]*?\n\t\}/);
     expect(fn).not.toBeNull();
     // A leading "/" is re-read as "#/…" so the panel's hash router picks it up.
     expect(fn[0]).toMatch(/startsWith\("\/"\)/);
     expect(fn[0]).toMatch(/`#\$\{raw\}`/);
-    expect(app).toContain('link.href = panelHref(crumb.href);');
+    expect(utilities).toContain('link.href = panelHref(crumb.href);');
   });
 
   test('the trail is built with the DOM API, not an HTML string', () => {
-    const fn = app.match(/window\.setBreadcrumbs = function setBreadcrumbs[\s\S]*?\n\t\};/);
+    const fn = utilities.match(
+      /window\.setBreadcrumbs = function setBreadcrumbs[\s\S]*?\n\t\};/,
+    );
     expect(fn).not.toBeNull();
     expect(fn[0]).not.toContain('innerHTML');
     expect(fn[0]).toContain('document.createElement("a")');
