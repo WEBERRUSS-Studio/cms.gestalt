@@ -95,7 +95,7 @@ panel/js/app.js::bulkDeleteFiles 36
 panel/js/app.js::bulkPublishEntries 38
 panel/js/app.js::bulkUnpublishEntries 33
 panel/js/app.js::changePassword 35
-panel/js/app.js::checkForUpdates 51
+panel/js/components/extensionUpdateActions.js::checkForUpdates 51
 panel/js/app.js::clearFieldError 33
 panel/js/components/settings.js::clearPageCache 31
 panel/js/app.js::confirmFolderRename 31

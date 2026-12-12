@@ -19,6 +19,13 @@ const fs = require("fs");
 const path = require("path");
 
 const APP_JS = path.join(__dirname, "../panel/js/app.js");
+// GODFILE-22 stage 1 (issue #130) moved the Update Action Functions to
+// components/extensionUpdateActions.js; the extractor and the catalog scan
+// below follow the code — the same widening mechanism as the route reads.
+const COMPONENT_JS = path.join(
+	__dirname,
+	"../panel/js/components/extensionUpdateActions.js",
+);
 const EN = JSON.parse(
 	fs.readFileSync(path.join(__dirname, "../panel/translations/en.json"), "utf8"),
 );
@@ -61,7 +68,9 @@ function escapeHtml(value) {
  * translations, and a stubbed api. Returns { render, calls }.
  */
 function buildChecker(body, channelInfo) {
-	const source = fs.readFileSync(APP_JS, "utf8");
+	// The helpers and the checker ship in the component since GODFILE-22
+	// stage 1 (issue #130) — the extraction track follows the code.
+	const source = fs.readFileSync(COMPONENT_JS, "utf8");
 	const helpers = [
 		"function updatePayload(",
 		"function updateInstallBlockNotice(",
@@ -249,7 +258,10 @@ describe("Updates page", () => {
 	});
 
 	test("every update.* key the page uses exists in both catalogs", () => {
-		const source = fs.readFileSync(APP_JS, "utf8");
+		// the update actions ship in the component since GODFILE-22 stage 1
+		// (issue #130) — the scan covers both sources.
+		const source =
+			fs.readFileSync(APP_JS, "utf8") + "\n" + fs.readFileSync(COMPONENT_JS, "utf8");
 		const used = new Set(
 			[...source.matchAll(/i18n\.t\("(update\.[a-z_.]+)"/g)].map((m) => m[1]),
 		);
