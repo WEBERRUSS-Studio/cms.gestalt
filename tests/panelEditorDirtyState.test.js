@@ -114,10 +114,17 @@ describe("QUALITY-18 slice 1 — editor dirty/save state lives in the store", ()
 			path.join(PANEL_JS, "pageLocale.js"),
 			"utf8",
 		);
+		// GODFILE-22 stage 4 (issue #181) moved the Dirty State region to
+		// components/dirtyState.js — the beforeunload guard lives there now;
+		// the scan follows the code.
+		const dirtyState = fs.readFileSync(
+			path.join(PANEL_JS, "components", "dirtyState.js"),
+			"utf8",
+		);
 
 		const guard = 'store.get("editorDirty") && !store.get("saveInProgress")';
 		expect(
-			(app + pageLocale).split(guard).length - 1,
+			(app + pageLocale + dirtyState).split(guard).length - 1,
 		).toBe(3); // beforeunload + two locale switches
 		expect(editor.split(guard).length - 1).toBe(2);
 	});

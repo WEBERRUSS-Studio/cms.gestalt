@@ -294,3 +294,12 @@ previewBlueprintForm 1 cross-file
 loadGlobalsCard 1 cross-file
 loadGlobalComponents 1 cross-file
 assembleFormDataPayload 1 cross-file
+# 2026-12-12 — GODFILE-22 stage 4 (issue #181): the Dirty State Tracking
+# region moved to components/dirtyState.js. Three new ones, pre-declared
+# here (104 -> 107): captureFormSnapshot + markClean (the page-editor + entry
+# save paths), setSaveInProgress (the save flow) — read bare at call / init
+# time. checkDirty + the snapshot stay module-internal (the listeners are
+# their only callers).
+captureFormSnapshot 1 cross-file
+markClean 1 cross-file
+setSaveInProgress 1 cross-file
