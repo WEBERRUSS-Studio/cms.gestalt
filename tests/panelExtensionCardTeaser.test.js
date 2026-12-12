@@ -37,6 +37,14 @@ const path = require("path");
 
 const PANEL = path.join(__dirname, "..", "panel");
 const app = fs.readFileSync(path.join(PANEL, "js", "app.js"), "utf8");
+// GODFILE-17 PR C (issue #109) moved the card wiring to
+// components/extensionCards.js; the description split and the card-markup
+// needles below follow the code — the scan is widened, the assertion
+// strength is unchanged (the QUALITY-02 mechanism).
+const extensionCards = fs.readFileSync(
+	path.join(PANEL, "js", "components", "extensionCards.js"),
+	"utf8",
+);
 // QUALITY-02 moved the /extensions route to panel/js/routes/extensions.js;
 // the card-markup needles below cover both sources.
 const extensionsRoute = fs.readFileSync(
@@ -47,15 +55,17 @@ const css = fs.readFileSync(path.join(PANEL, "css", "admin.css"), "utf8");
 const en = JSON.parse(fs.readFileSync(path.join(PANEL, "translations", "en.json"), "utf8"));
 const de = JSON.parse(fs.readFileSync(path.join(PANEL, "translations", "de.json"), "utf8"));
 
-/** Load the shipped split out of app.js (the house pattern for panel helpers). */
+/** Load the shipped split (the house pattern for panel helpers). */
 function loadSplit() {
-	const start = app.indexOf("function extensionDescriptionParts(description) {");
-	if (start === -1) throw new Error("the description split is no longer in app.js");
+	// GODFILE-17 PR C (issue #109): the description split moved to
+	// components/extensionCards.js — the split is read where the code is.
+	const start = extensionCards.indexOf("function extensionDescriptionParts(description) {");
+	if (start === -1) throw new Error("the description split is no longer in components/extensionCards.js");
 	let depth = 0;
-	for (let i = app.indexOf("{", start); i < app.length; i++) {
-		if (app[i] === "{") depth++;
-		if (app[i] === "}" && --depth === 0) {
-			return new Function(`return (${app.slice(start, i + 1)})`)();
+	for (let i = extensionCards.indexOf("{", start); i < extensionCards.length; i++) {
+		if (extensionCards[i] === "{") depth++;
+		if (extensionCards[i] === "}" && --depth === 0) {
+			return new Function(`return (${extensionCards.slice(start, i + 1)})`)();
 		}
 	}
 	throw new Error("the description split is not readable");
@@ -196,12 +206,13 @@ describe("C35: the collapsed card clamps, the open card shows the full text", ()
 
 	test("a card without a settings page still opens for its full description", () => {
 		// the card class moved with the /extensions route (QUALITY-02); the
-		// toggle selectors below stay in app.js (bindExtensionCardToggles)
-		expect(app + "\n" + extensionsRoute).toContain('${hasMore ? " has-more" : ""}');
-		expect(app).toContain('".extension-card.has-settings, .extension-card.has-more"');
+		// toggle selectors moved to components/extensionCards.js (GODFILE-17 PR C,
+		// issue #109 — bindExtensionCardToggles)
+		expect(app + "\n" + extensionsRoute + "\n" + extensionCards).toContain('${hasMore ? " has-more" : ""}');
+		expect(extensionCards).toContain('".extension-card.has-settings, .extension-card.has-more"');
 		// the toggle must not require a settings slot any more
-		expect(app).toContain("if (!card) return;");
-		expect(app).toContain("if (slot) slot.hidden = !open;");
+		expect(extensionCards).toContain("if (!card) return;");
+		expect(extensionCards).toContain("if (slot) slot.hidden = !open;");
 	});
 
 	test("only a card that can open clamps — a card with no toggle stays readable", () => {
@@ -213,7 +224,7 @@ describe("C35: the collapsed card clamps, the open card shows the full text", ()
 
 	test("the affordance of a description-only card carries a catalog key in both locales", () => {
 		// the hint markup moved with the /extensions route (QUALITY-02)
-		expect(app + "\n" + extensionsRoute).toContain('i18n.t(hasSettings ? "extension.settings_label" : "extension.more_label")');
+		expect(app + "\n" + extensionsRoute + "\n" + extensionCards).toContain('i18n.t(hasSettings ? "extension.settings_label" : "extension.more_label")');
 		expect(typeof en["extension.more_label"]).toBe("string");
 		expect(typeof de["extension.more_label"]).toBe("string");
 	});

@@ -260,7 +260,11 @@ panel/css/admin.css 10536
 # and the site forms moved to components/settings.js (409, unlisted): the tab
 # renderers, the locale drag & drop, the cache action, the site/locale form
 # actions. The row tracks the new measurement.
-panel/js/app.js 9458
+# 2026-12-12 -169 lines: GODFILE-17 PR C (issue #109) — the extensions card
+# wiring moved to components/extensionCards.js (217, unlisted): the generator
+# action and the expandable-settings-cards region. The row tracks the new
+# measurement.
+panel/js/app.js 9289
 # 2026-12-12 — GODFILE-15: blockEditor.js 1 030 → 523 (issue #103). The row's
 # named follow-up landed: the block model moved to blockModel.js (265 — the
 # pure model + serialization), the edit form to blockEditForm.js (214 —

@@ -10,8 +10,9 @@
  * spans and the gated actions, the post-render lucide/bind/upload-input
  * wiring, and the error branch.
  *
- * bindExtensionCardToggles and extensionDescriptionParts stay in app.js and
- * arrive injected; api, lucide and window.BASE_URL stay bare globals — the
+ * bindExtensionCardToggles and extensionDescriptionParts moved to
+ * components/extensionCards.js (GODFILE-17 PR C, issue #109) and arrive injected
+ * through the seam; api, lucide and window.BASE_URL stay bare globals — the
  * spec provides them.
  */
 
