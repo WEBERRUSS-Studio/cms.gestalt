@@ -546,90 +546,17 @@
 
 
 	// GODFILE-22 stage 3 (issue #177): the field-type catalogue moved to
-	// components/blueprintFieldRendering.js — the state object below and the
-	// editor renderer stay: the state is reassigned per render, and app.js
-	// publishes it through window.blueprintState.
+	// components/blueprintFieldRendering.js. GODFILE-22 stage 4 (issue #191):
+	// the state object + the editor renderer moved to
+	// components/blueprintEditor.js — the state is still reassigned per
+	// render, the module keeps window.blueprintState current.
 
-	/**
-	 * Blueprint editor state — stored on window for access across functions.
-	 */
-	let blueprintState = {
-		collectionName: "",
-		fields: [],
-		activeFieldIndex: -1,
-		dragIndex: -1,
-	};
-	// GODFILE-22 stage 3 (issue #177): the blueprint-editor modules read
-	// the state object bare — resolved through this publication at call
-	// time. The reassignment site below keeps it current (the docblock
-	// above has said "stored on window" ever since the state outgrew the
-	// IIFE — this makes it so).
-	window.blueprintState = blueprintState;
-
-	/**
-	 * Render the blueprint editor ui.
-	 */
-	function renderBlueprintEditor(collectionName, fields) {
-		blueprintState = {
-			collectionName,
-			fields,
-			activeFieldIndex: fields.length > 0 ? 0 : -1,
-			dragIndex: -1,
-		};
-		// GODFILE-22 stage 3 (issue #175): the presets module holds the state
-		// object — sync the fresh assignment (the module's own publication).
-		window.syncBlueprintState(blueprintState);
-		// GODFILE-22 stage 3 (issue #177): the blueprint-editor modules read
-		// the state bare — keep the publication current.
-		window.blueprintState = blueprintState;
-
-		const html = `
-            <div class="page-list-header">
-                <div>
-                    <button class="btn btn-outline" data-action="router.navigate" data-params='{"url":"/collections/${encodeURIComponent(collectionName)}"}'>← Back to ${escapeHtml(collectionName)}</button>
-                    <h3 style="display:inline;margin-left:var(--space-16px);">Blueprint Editor</h3>
-                </div>
-                <div style="display:flex;gap:var(--space-8px);">
-                    <button class="btn btn-outline" id="load-preset-btn">Load Preset</button>
-                    <button class="btn btn-outline" id="preview-blueprint-btn">Preview Form</button>
-                    <button class="btn btn-success" id="save-blueprint-btn">Save Blueprint</button>
-                </div>
-            </div>
-            <div class="blueprint-editor">
-                <div class="blueprint-editor-sidebar">
-                    <h4>${escapeHtml(i18n.t("blueprint.fields_heading", { count: fields.length }))}</h4>
-                    <div class="blueprint-field-list" id="blueprint-field-list" aria-live="polite">
-                        ${renderFieldList()}
-                    </div>
-                    <button class="add-field-btn" id="add-field-btn">
-                        ${icon("plus", 16)}
-                        Add Field
-                    </button>
-                </div>
-                <div class="blueprint-editor-main" id="blueprint-editor-main">
-                    ${fields.length > 0 ? renderFieldConfigPanel(fields[0], 0) : renderBlueprintEmptyState()}
-                </div>
-            </div>`;
-
-		safeRender(contentArea, html);
-
-		// Attach event listeners
-		document
-			.getElementById("add-field-btn")
-			?.addEventListener("click", showFieldTypeSelector);
-		document
-			.getElementById("save-blueprint-btn")
-			?.addEventListener("click", () => saveBlueprint(collectionName));
-		document
-			.getElementById("preview-blueprint-btn")
-			?.addEventListener("click", () => previewBlueprintForm(collectionName));
-		document
-			.getElementById("load-preset-btn")
-			?.addEventListener("click", openPresetModal);
-
-		// Attach drag and drop to field cards
-		initDragAndDrop();
-	}
+	// GODFILE-22 stage 4 (issue #191): the Blueprint Editor state cluster
+	// moved to components/blueprintEditor.js — the state object, its initial
+	// publication and renderBlueprintEditor (the reassignment + the presets
+	// sync + the window publication keep each other current inside the
+	// module). The collections route ctx + initRoutes resolve the names bare
+	// through the module's publications at call time.
 
 	// GODFILE-22 stage 3 (issue #177): the rest of the Blueprint Editor
 	// Functions region moved to three modules — the rendering surface (the
@@ -831,8 +758,10 @@
 		// GODFILE-22 stage 3 (issue #175): the Blueprint Presets module takes
 		// the six references through its init (the host-seam idiom). The
 		// state object syncs through syncBlueprintState at the reassignment
-		// site in renderBlueprintEditor — the module holds the same object
-		// app.js assigns.
+		// site in renderBlueprintEditor. GODFILE-22 stage 4 (issue #191): the
+		// cluster moved to components/blueprintEditor.js — the bare
+		// blueprintState entry resolves through the module's publication at
+		// init time (the same object; the reassignment site keeps it current).
 		window.initBlueprintPresets({
 			blueprintState,
 			BLUEPRINT_FIELD_TYPES,

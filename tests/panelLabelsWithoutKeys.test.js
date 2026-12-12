@@ -24,6 +24,12 @@ const path = require("path");
 
 const PANEL = path.join(__dirname, "..", "panel");
 const app = fs.readFileSync(path.join(PANEL, "js", "app.js"), "utf8");
+// GODFILE-22 stage 4 (issue #191): the blueprint fields_heading key moved
+// with the editor renderer into components/blueprintEditor.js.
+const blueprintEditorModule = fs.readFileSync(
+	path.join(PANEL, "js", "components", "blueprintEditor.js"),
+	"utf8",
+);
 // QUALITY-02 moved the pages route group to panel/js/routes/pages.js; the
 // count-needle scan below covers both sources (heading.all_pages lives in the
 // module's /pages list handler).
@@ -159,7 +165,11 @@ describe("E40: the literals that had no key are gone from the markup", () => {
 			"\n" +
 			blueprintPresets +
 			"\n" +
-			blueprintFieldCrud;
+			blueprintFieldCrud +
+			// GODFILE-22 stage 4 (issue #191): the editor renderer's heading
+			// moved with the cluster into components/blueprintEditor.js.
+			"\n" +
+			blueprintEditorModule;
 		expect(combined).not.toContain("`Fields (${");
 		expect(combined).not.toContain("<h4>Fields (");
 		expect(combined).not.toContain("<strong>Fields (");
@@ -183,7 +193,9 @@ describe("E40: the literals that had no key are gone from the markup", () => {
 		expect(app + "\n" + translationOverviewsModule).toContain(
 			'i18n.t("translation.filter_all_count", { count: items.length })',
 		);
-		expect(app).toContain('i18n.t("blueprint.fields_heading", { count: fields.length })');
+		expect(app + "\n" + blueprintEditorModule).toContain(
+			'i18n.t("blueprint.fields_heading", { count: fields.length })',
+		);
 	});
 
 	test("the extension filter chip takes its key as a literal so the guard can see it", () => {

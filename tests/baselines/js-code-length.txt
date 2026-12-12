@@ -128,7 +128,11 @@ panel/js/components/panelChrome.js::initLocaleSwitcher 40
 # 2026-12-12 — GODFILE-22 stage 4 (issue #183): initRoutes carries the
 # three block-editor alias publications (+11 lines: the comment + the three
 # window assignments). The row tracks the measurement.
-panel/js/app.js::initRoutes 140
+# 2026-12-12 — GODFILE-22 stage 4 (issue #191): the initBlueprintPresets
+# comment follows the code (+2 lines): the cluster moved to
+# components/blueprintEditor.js, the bare entry resolves through its
+# publication at init time.
+panel/js/app.js::initRoutes 142
 panel/js/components/globalsArea.js::loadGlobalComponents 42
 panel/js/components/globalsArea.js::loadGlobalsCard 52
 panel/js/components/blueprintPresets.js::loadPreset 55
@@ -143,7 +147,10 @@ panel/js/components/pageBlueprintEditor.js::pbSaveBlueprint 36
 panel/js/components/blueprintSavePreview.js::previewBlueprintForm 63
 panel/js/components/structureFieldHelpers.js::refreshStructureChrome 43
 panel/js/components/blueprintFieldCrud.js::removeField 41
-panel/js/app.js::renderBlueprintEditor 61
+# 2026-12-12 — GODFILE-22 stage 4 (issue #191): the cluster moved to
+# components/blueprintEditor.js; the row re-paths into the module (count
+# identical, body verbatim).
+panel/js/components/blueprintEditor.js::renderBlueprintEditor 61
 panel/js/components/passwordChange.js::renderChangePasswordPage 42
 panel/js/components/dashboardViews.js::renderCollectionCard 125
 panel/js/components/translationOverviews.js::renderCollectionTranslationOverview 147

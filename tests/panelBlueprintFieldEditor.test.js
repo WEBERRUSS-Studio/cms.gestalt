@@ -46,6 +46,12 @@ const saveSource = fs.readFileSync(
 	path.join(PANEL_JS, "components", "blueprintSavePreview.js"),
 	"utf8",
 );
+// GODFILE-22 stage 4 (issue #191): the state object + the editor renderer
+// moved to components/blueprintEditor.js.
+const blueprintEditorSource = fs.readFileSync(
+	path.join(PANEL_JS, "components", "blueprintEditor.js"),
+	"utf8",
+);
 const appSource = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8");
 const indexPhp = fs.readFileSync(
 	path.join(__dirname, "..", "panel", "index.php"),
@@ -192,11 +198,17 @@ describe("the seam — registrations, publications, the region gone", () => {
 		expect(appSource).not.toContain("function renderFieldList");
 		expect(appSource).not.toContain("const addField =");
 		expect(appSource).not.toContain("async function saveBlueprint");
-		// The state object and the editor renderer stay.
-		expect(appSource).toContain("let blueprintState = {");
-		expect(appSource).toContain("function renderBlueprintEditor(collectionName, fields)");
-		// The publication lines and the two init calls.
-		expect(appSource).toContain("window.blueprintState = blueprintState;");
+		// GODFILE-22 stage 4 (issue #191): the state object and the editor
+		// renderer moved to components/blueprintEditor.js.
+		expect(appSource).toContain("components/blueprintEditor.js");
+		expect(blueprintEditorSource).toContain("let blueprintState = {");
+		expect(blueprintEditorSource).toContain(
+			"function renderBlueprintEditor(collectionName, fields)",
+		);
+		// The publication lines (initial + reassignment) and the two init calls.
+		expect(blueprintEditorSource).toContain(
+			"window.blueprintState = blueprintState;",
+		);
 		expect(appSource).toContain(
 			"window.initBlueprintFieldRendering({ actionRegistry });",
 		);
