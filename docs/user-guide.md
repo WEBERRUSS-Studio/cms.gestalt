@@ -149,6 +149,35 @@ translation slot shows text in another language rather than nothing.
   development checkout reports the channel instead of offering to update. That
   refusal is a deliberate safety gate, not a bug.
 
+## The MCP editorial interface
+
+An AI agent can work on the site under your own identity through the MCP
+editorial interface: it authenticates with an API token bound to your account
+and exercises only the permissions your role holds — the token never widens
+what you may do.
+
+- **What the agent may do.** Read the corpus — collections, entries, pages,
+  globals, media and blueprints — and run analysis reports: missing fields,
+  media without alt text, locale gaps, stale entries, duplicate titles. It may
+  draft revisions: create or update entry drafts, page drafts, translation
+  drafts, and media metadata.
+- **What stays human.** Publishing, deleting, trashing, restoring, uploading,
+  moving or deleting files, structure changes and user or token administration
+  are not tools at all — they stay acts in the panel. An MCP write never
+  changes published content in place: it creates a draft, or the call refuses
+  on the published target by name.
+- **Where drafts appear.** A drafted revision shows up as a draft in the entry
+  or page editor, like any other draft. Review it and publish it in the panel;
+  the agent never publishes on your behalf.
+- **What the agent did.** The API Tokens page carries an *MCP activity* view:
+  every tool call — who, which tool, against what, with which outcome — newest
+  first, filterable by actor and tool. Never content bodies, never token
+  material.
+- **Minting the token.** API Tokens → Create, then check *MCP working token*:
+  it fills the normed working scope and a 30-day expiry. The token stays bound
+  to the user you choose in the form; rotate and revoke remain the usual token
+  acts.
+
 ## Before going live
 
 The site administrator runs a deployment preflight on the server before the

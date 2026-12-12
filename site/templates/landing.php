@@ -73,7 +73,7 @@ $stackRows = $landingItems('stack_rows');
 if ($stackRows === []) {
     $stackRows = [
         ['component' => 'Engine', 'detail' => 'PHP 8.1+ · Strict Types · PSR-12'],
-        ['component' => 'Intelligence', 'detail' => 'Human-led · Agent-assisted · MCP-ready'],
+        ['component' => 'Intelligence', 'detail' => 'Human-led · Agent-assisted · Editorial MCP interface'],
         ['component' => 'Workflow', 'detail' => 'Design-to-Code ↔ Code-to-Design'],
         ['component' => 'Maintenance', 'detail' => 'Client-ready Panel · Headless by Nature'],
         ['component' => 'Storage', 'detail' => 'Flat Files · Markdown · YAML Blueprints'],
@@ -184,7 +184,7 @@ $landingBr = static fn (string $text): string => nl2br(e($text));
             <p class="landing-eyebrow"><?= e($landingField('agentic_eyebrow', 'Agentic orchestration')) ?></p>
             <h2 class="landing-h2" style="margin-bottom:0"><?= e($landingField('agentic_title', 'Scale the workflow.')) ?></h2>
             <p class="landing-lead"><?= e($landingField('agentic_p1', 'Agents serve as tools for augmentation. By providing a structured “knowledge layer”—comprising decisions, rules, and memory—cms.gestalt allows AI agents to operate within defined constraints.')) ?></p>
-            <p class="landing-lead"><?= e($landingField('agentic_p2', 'They act as skilled assistants, maintaining standards and handling repetition while the user maintains control. Next: Native MCP integration to enable direct interaction with any MCP-enabled design or development tool.')) ?></p>
+            <p class="landing-lead"><?= e($landingField('agentic_p2', 'They act as skilled assistants, maintaining standards and handling repetition while the user maintains control. The editorial MCP interface ships: an agent reads the corpus, runs analysis reports and drafts revisions under its own bound identity — publishing stays a human act in the panel.')) ?></p>
             <div class="landing-cta-row">
                 <a class="landing-btn landing-btn-outline" href="<?= e($landingField('agentic_cta_url', '#')) ?>"><?= e($landingField('agentic_cta_label', 'Read the knowledge layer')) ?></a>
             </div>

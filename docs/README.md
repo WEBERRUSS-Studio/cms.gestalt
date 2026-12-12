@@ -16,8 +16,10 @@ the tripwire bounds they are reported against.
 One contract sits alongside too: [`mcp-tool-catalog.md`](mcp-tool-catalog.md) —
 the normed MCP surface (Decision [0056](../.agents/decisions/0056-mcp-is-an-editorial-interface.md)):
 the two permissions, the transport subset, the tool catalog and the
-absent-tools list. Not built yet — the contract every MCP row implements
-against.
+absent-tools list. The interface implements it — read, analysis and
+draft-write toolgroups behind two permission names, publish stays a human act;
+the user guide carries the editor's half, the developer guide the tool table,
+and a docs-drift gate keeps that table honest against the live registry.
 
 ## What is authoritative
 
@@ -38,13 +40,15 @@ Version `0.1.0` is the first public release and is not published yet, so the
 `0.1.0` section of `changelog.md` carries the `[Unreleased]` heading until the
 publish act (Decision [0023](../.agents/decisions/0023-first-public-release-is-0-1-0.md)).
 
-The guides are current as of **main `59ea1bfb`, 2026-12-09**. That pass reworked
-all three claim by claim against the shipped tree: screen names re-taken from
-`panel/index.php`, contracts re-read from the real manifests and the module
-registry, test counts re-measured, stale statements replaced with what the code
-does now. Anything that does not exist is labelled as such rather than described
-in the present tense: there is **no MCP interface** and **no marketplace** —
-the developer guide says which is which.
+The guides are current as of **main `59ea1bfb`, 2026-12-09**, with the MCP
+surface pass of 2026-12-12 (MCP-07) correcting every MCP claim against the
+shipped tree. That pass reworked all three claim by claim against the shipped
+tree: screen names re-taken from `panel/index.php`, contracts re-read from the
+real manifests and the module registry, test counts re-measured, stale
+statements replaced with what the code does now. Anything that does not exist
+is labelled as such rather than described in the present tense: there is **no
+marketplace** — and the MCP editorial interface is described only where it
+ships, never ahead of it.
 
 ## Contributing to the docs
 

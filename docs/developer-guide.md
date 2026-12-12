@@ -371,6 +371,57 @@ Two verification habits the project paid for:
    (`01-auth.spec.js › logout`) fails on unchanged code too — measure alternately
    against the base commit, ≥8 runs each, before reading anything into it.
 
+## The MCP editorial interface
+
+The extension at `extensions/mcp/` (Decision 0056) exposes the content corpus
+to MCP clients over HTTP: `POST /extensions/mcp/api.php`, a JSON-RPC body,
+the `MCP-Protocol-Version: 2026-07-28` header plus `MCP-Method` (and
+`MCP-Name` for calls), the token via `X-Api-Token`. The transport subset, the
+refusal shapes and the absent-tools list are normed in
+[`mcp-tool-catalog.md`](mcp-tool-catalog.md); the battery that walks them over
+the transport is `tests/extensions/mcp/McpPermissionSlipTest.php`.
+
+The permission universe is exactly two names — `mcp.read` and
+`mcp.draft.write` — and the effective permission is the token scope ∩ the
+bound user's role, the same intersection the panel runs. A token with no MCP
+name never reaches a tool; a role without the name never grants one.
+
+The tool table below mirrors the live registry: `tests/extensions/mcp/`
+`McpDocsDriftTest.php` compares it with `mcp_registry()` and reddens on drift
+in either direction — a tool that exists but is undocumented, or a documented
+tool that no longer exists.
+
+| Tool | Surface | Domain | What it answers |
+| --- | --- | --- | --- |
+| `list_collections` | `mcp.read` | `collection.view` | List the collections with their blueprint field summaries. |
+| `list_entries` | `mcp.read` | `entry.view` | List a collection's entries, newest first, paginated. |
+| `get_entry` | `mcp.read` | `entry.view` | Read one entry: fields, body and the revision head. |
+| `list_pages` | `mcp.read` | `page.view` | List the site's pages, paginated. |
+| `get_page` | `mcp.read` | `page.view` | Read one page: its fields and body. |
+| `get_globals` | `mcp.read` | `entry.view` | Read every globals collection's field values. |
+| `list_media` | `mcp.read` | `file.view` | List the uploads as metadata — never binaries. |
+| `read_blueprint` | `mcp.read` | `collection.view` | Read a collection's blueprint — full field definitions, read-only. |
+| `report_missing_fields` | `mcp.read` | `entry.view` | Report the entries missing required fields — deterministic, read-only. |
+| `report_missing_alt_texts` | `mcp.read` | `file.view` | Report the media images without alt text — metadata only, never binaries. |
+| `report_locale_gaps` | `mcp.read` | `entry.view` | Report the entries missing a translation for a configured locale. |
+| `report_stale_entries` | `mcp.read` | `entry.view` | Report the entries untouched for longer than the threshold — drafts and published. |
+| `report_duplicates` | `mcp.read` | `entry.view` | Report duplicate entry titles and slug collisions within a collection. |
+| `collection_overview` | `mcp.read` | `entry.view` | Count a collection's entries by status and locale. |
+| `create_entry_draft` | `mcp.draft.write` | `entry.create` | Create a draft entry. The entry is born draft; creating never publishes. |
+| `update_entry_draft` | `mcp.draft.write` | `entry.edit` | Update a draft entry — fields and/or body. A published target refuses; published content is never changed in place. |
+| `create_page_draft` | `mcp.draft.write` | `page.create` | Create a page. Pages declare no publish state — the result reports status null (a page exists as soon as it is created). |
+| `update_page_draft` | `mcp.draft.write` | `page.edit` | Update a page — title, fields and/or body. Pages declare no publish state; the result reports status null. |
+| `set_translation_draft` | `mcp.draft.write` | `entry.create` | Set a translation draft: a locale variant born draft (the base is never touched) or an existing draft variant revised. A published variant refuses. |
+| `set_media_metadata` | `mcp.draft.write` | `file.edit` | Set a media file's metadata (title, alt, description). The upload itself is never touched — metadata only. |
+
+Every `tools/call` is audit-recorded (actor, tool, target — names and ids
+only — result, timestamp) in `content/mcp_audit.jsonl`, the file the panel's
+MCP activity view reads. An MCP write never changes published content in
+place: the resulting state is always draft, or the call refuses on a published
+target by name. Publish, delete, trash, restore, file upload/move/delete,
+structure changes and user/token administration stay human acts in the panel —
+the absent-tools list in the catalog is normative and the battery carries it.
+
 ## Known gaps, stated plainly
 
 - **Static analysis runs, and the baseline is the debt ledger.** PHPStan 2.4 at
