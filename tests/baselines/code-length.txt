@@ -63,8 +63,12 @@ core/modules/module-registry.php::tryModule 56
 core/request.php::__construct 117
 core/router.php::routeFrontend 96
 core/router.php::routePanel 60
-core/security/auth.php::attempt 66
-core/security/auth.php::changePassword 90
+# 2026-12-12 — GODFILE-12: the two rows moved with their bodies to the trait
+# files at the same listed counts (measured 66/90 in the new files — the counts
+# held exactly): attempt 66 → auth-credentials.php, changePassword 90 →
+# auth-passwords.php.
+core/security/auth-credentials.php::attempt 66
+core/security/auth-passwords.php::changePassword 90
 core/security/headers.php::security 54
 core/security/ratelimiter.php::attempt 53
 core/security/sanitizer.php::sanitizeSvg 53

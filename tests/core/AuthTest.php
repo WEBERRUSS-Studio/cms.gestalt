@@ -164,10 +164,14 @@ class AuthTest extends TestCase
      * the timing verification. Source-of-record, like
      * tests/api/ResourcePermissionGateTest.php — cheap Argon2 parameters make the
      * timing measurement worthless in CI, so this is what a regression trips on.
+     *
+     * GODFILE-12 moved attempt() and the timing-pad machinery to
+     * core/security/auth-credentials.php (the credentials seam of the Auth
+     * facade) — the pin follows the code, the rule does not move.
      */
     public function testTheLoginMissPathPaysATimingVerification(): void
     {
-        $source = (string) php_strip_whitespace(BASE_PATH . '/core/security/auth.php');
+        $source = (string) php_strip_whitespace(BASE_PATH . '/core/security/auth-credentials.php');
 
         $this->assertMatchesRegularExpression(
             '/if \(!\$usernameMatched\) \{[^}]*verifyAgainstTimingHash\(\$password\)/',
