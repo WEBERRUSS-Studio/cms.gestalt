@@ -76,7 +76,10 @@ showLoading 1 cross-file
 showPrompt 1 cross-file
 showToast 1 cross-file
 showTypeConfirm 1 cross-file
-sortEntries 1 internal
+# 2026-12-12 — GODFILE-22 stage 1 (issue #130): the Entry Sort region moved to
+# components/entrySort.js; the assignment IS the seam, app.js keeps the consumer
+# (the sort select) — the reason column tracks the shape (internal → cross-file).
+sortEntries 1 cross-file
 store 1 seam
 toggleEntrySelection 1 internal
 toggleFileSelection 1 internal
@@ -121,3 +124,9 @@ ExtensionCards 1 seam
 # (51 → 52, pre-declared in issue #111). toggleSidebar needs no row:
 # registerAction is the registry.
 PanelChrome 1 seam
+# 2026-12-12 — GODFILE-22 stage 1 (issue #130): the Collection Duplication region
+# moved to components/collectionDuplication.js; the seam object carries the
+# function for the specs and any future consumer (52 → 53, pre-declared here —
+# the GODFILE-14/PR-B/C shape). The action needs no row: registerAction is the
+# registry.
+CollectionDuplication 1 seam
