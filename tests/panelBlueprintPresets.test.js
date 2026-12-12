@@ -36,6 +36,12 @@ const presetsSource = fs.readFileSync(
 	path.join(PANEL_JS, "components", "blueprintPresets.js"),
 	"utf8",
 );
+// GODFILE-22 stage 4 (issue #191): the state cluster + the reassignment
+// site (the syncBlueprintState call) moved to components/blueprintEditor.js.
+const blueprintEditorSource = fs.readFileSync(
+	path.join(PANEL_JS, "components", "blueprintEditor.js"),
+	"utf8",
+);
 const appSource = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8");
 const indexPhp = fs.readFileSync(
 	path.join(__dirname, "..", "panel", "index.php"),
@@ -128,7 +134,12 @@ describe("the seam — registrations, publications, the region gone", () => {
 		// The tombstone names the module and the two seam calls.
 		expect(appSource).toContain("panel/js/components/blueprintPresets.js");
 		expect(appSource).toContain("window.initBlueprintPresets({");
-		expect(appSource).toContain("window.syncBlueprintState(blueprintState);");
+		// GODFILE-22 stage 4 (issue #191): the sync call rides the cluster
+		// into components/blueprintEditor.js.
+		expect(appSource).toContain("components/blueprintEditor.js");
+		expect(blueprintEditorSource).toContain(
+			"window.syncBlueprintState(blueprintState);",
+		);
 		// The index.php glob loads the component after app.js.
 		expect(indexPhp).toContain("glob(__DIR__ . '/js/components/*.js')");
 		// The module carries the code.

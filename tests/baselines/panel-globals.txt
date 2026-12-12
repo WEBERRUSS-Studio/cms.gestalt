@@ -329,3 +329,10 @@ actionRegistry 1 cross-file
 # fileArea.js precedent).
 showApp 1 cross-file
 showLogin 1 cross-file
+# 2026-12-12 — GODFILE-22 stage 4 (issue #191): the Blueprint Editor state
+# cluster moved to components/blueprintEditor.js. One new one, pre-declared
+# here (110 -> 111): renderBlueprintEditor — the collections route ctx +
+# app.js resolve it bare at call time. The blueprintState row is name-keyed
+# and survives: both assignment sites (initial + reassignment) moved with the
+# cluster, the count stays 2.
+renderBlueprintEditor 1 cross-file
