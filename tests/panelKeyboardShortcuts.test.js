@@ -7,8 +7,9 @@
  * concept (the host-seam idiom): the entangled host functions (navigateLightbox,
  * closeLightbox) + contentArea arrive via ctx; clearBulkSelection/escapeHtml/
  * trapDialogFocus stay bare window globals; the shortcutsCleanup host
- * integration rides a ctx setter (the host keeps the let, closeModal keeps
- * its bare read). The cut-12 duplicate Ctrl+S finding is deduped here: the
+ * integration rides a ctx setter (GODFILE-22 stage 4, issue #183: the host
+ * publishes it on window — the Page Actions module's closeModal keeps its
+ * bare read through the publication). The cut-12 duplicate Ctrl+S finding is deduped here: the
  * load-time section is gone, the dispatcher's branch takes the union
  * (ctrl || meta) — the behaviour matrix is recorded in the issue.
  *
@@ -26,6 +27,12 @@ const moduleSource = fs.readFileSync(
 	"utf8",
 );
 const appSource = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8");
+// GODFILE-22 stage 4 (issue #183): the Page Actions region — the only reader
+// of the shortcuts cleanup — lives in components/pageActions.js now.
+const pageActionsSource = fs.readFileSync(
+	path.join(PANEL_JS, "components", "pageActions.js"),
+	"utf8",
+);
 const indexPhp = fs.readFileSync(
 	path.join(__dirname, "..", "panel", "index.php"),
 	"utf8",
@@ -123,14 +130,19 @@ describe("the seam — two publications, the region gone", () => {
 		expect(appSource).not.toContain("function handleEscapeShortcut");
 	});
 
-	test("the wiring: the host let, the ctx factory, the init call", () => {
-		expect(appSource).toContain("let shortcutsCleanup = null;");
+	test("the wiring: the host publication, the ctx factory, the init call", () => {
+		// GODFILE-22 stage 4 (issue #183): the host let became the window
+		// publication — the declaration + the ctx setter write it, the Page
+		// Actions module's closeModal (the only reader) reads it bare.
+		expect(appSource).toContain("window.shortcutsCleanup = null;");
+		expect(appSource).toContain("window.shortcutsCleanup = fn;");
 		expect(appSource).toContain("const keyboardShortcutsCtx = () => ({");
 		expect(appSource).toContain(
 			"window.initKeyboardShortcuts(keyboardShortcutsCtx());",
 		);
-		// closeModal — the only reader of the host let — keeps its bare read.
-		expect(appSource).toContain("if (shortcutsCleanup) shortcutsCleanup();");
+		expect(pageActionsSource).toContain(
+			"if (shortcutsCleanup) shortcutsCleanup();",
+		);
 	});
 
 	test("index.php loads the module before the orchestrator", () => {

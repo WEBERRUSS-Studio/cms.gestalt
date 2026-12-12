@@ -14,9 +14,10 @@
  *   into it). clearBulkSelection, escapeHtml and trapDialogFocus stay bare
  *   window globals resolved at call time (clearBulkSelection is already a
  *   window global; trapDialogFocus publishes from components/dialogs.js).
- * - The shortcutsCleanup host integration rides a ctx setter: the host
- *   keeps the let (closeModal — the only reader — keeps its bare read);
- *   the module writes it through setShortcutsCleanup. Zero new state seams.
+ * - The shortcutsCleanup host integration rides a ctx setter: the module
+ *   writes it through setShortcutsCleanup, and the host publishes it on
+ *   window (GODFILE-22 stage 4, issue #183: the Page Actions module's
+ *   closeModal — the only reader — reads it bare through the publication).
  * - The openShortcutsModal publication moves with the region — the
  *   panel-globals row is name-keyed and survives (the cut-11 pattern).
  *

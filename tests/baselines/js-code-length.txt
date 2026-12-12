@@ -119,7 +119,10 @@ panel/js/components/fileArea.js::initFileDragAndDrop 79
 panel/js/components/panelChrome.js::initGlobalSearch 79
 panel/js/components/settings.js::initLocaleDragDrop 69
 panel/js/components/panelChrome.js::initLocaleSwitcher 40
-panel/js/app.js::initRoutes 129
+# 2026-12-12 — GODFILE-22 stage 4 (issue #183): initRoutes carries the
+# three block-editor alias publications (+11 lines: the comment + the three
+# window assignments). The row tracks the measurement.
+panel/js/app.js::initRoutes 140
 panel/js/components/globalsArea.js::loadGlobalComponents 42
 panel/js/components/globalsArea.js::loadGlobalsCard 52
 panel/js/components/blueprintPresets.js::loadPreset 55
@@ -165,12 +168,15 @@ panel/js/components/blueprintSavePreview.js::saveBlueprint 63
 # moved into assembleFormDataPayload (structure-aware, shared with savePage).
 panel/js/components/entryActions.js::saveEntry 139
 # 2026-12-12 +3 lines: QUALITY-52 wave A — the structure-aware payload note.
-panel/js/app.js::savePage 95
+# 2026-12-12 — GODFILE-22 stage 4 (issue #183): the Page Actions region moved
+# to components/pageActions.js; the two rows re-path into the module (counts
+# identical, bodies verbatim).
+panel/js/components/pageActions.js::savePage 95
 panel/js/components/revisionHistory.js::selectFileForField 49
 panel/js/components/collectionActions.js::showCollectionSettings 44
 panel/js/components/collectionWizard.js::showCreateCollectionModal 78
 panel/js/components/fileArea.js::showCreateFolderModal 35
-panel/js/app.js::showCreatePageModal 46
+panel/js/components/pageActions.js::showCreatePageModal 46
 # 2026-12-12 +1 line: QUALITY-52 wave B — the modal-close button carries a name.
 panel/js/components/userTokenActions.js::showCreateTokenModal 49
 # 2026-12-12 +1 line: QUALITY-52 wave B — the modal-close button carries a name.
