@@ -108,7 +108,10 @@ panel/js/components/fileArea.js::deleteFolder 32
 panel/js/pageEditor.js::deletePageTranslation 41
 # 2026-12-12 +6 lines: QUALITY-52 wave B — the manual-action map carries
 # triggerExtensionUpload (the header upload control became a button).
-panel/js/app.js::dispatchAction 68
+# 2026-12-12 — GODFILE-22 stage 4 (issue #187): the delegation behavior moved
+# to components/eventDelegation.js; the row re-paths into the module (count
+# identical, body verbatim).
+panel/js/components/eventDelegation.js::dispatchAction 68
 panel/js/blueprintForm.js::generateFieldHtml 229
 panel/js/blueprintForm.js::generateFieldsHtml 33
 panel/js/blueprintForm.js::generateFieldsHtmlSplit 47
