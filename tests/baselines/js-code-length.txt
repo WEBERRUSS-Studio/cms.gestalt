@@ -47,13 +47,16 @@
 # carries 1, store/entries.js 2, store/locales.js 1; the totals are the same
 # 135 bodies at new paths.
 #
-# The four largest are module factories, not methods —
-#   panel/js/blockEditor.js::initBlockEditor 980
-#   panel/js/components/entryEditor.js::EntryEditorModule 960
-#   panel/js/routes/collections.js::register 539
-#   panel/js/routes/files.js::register 269
-# they are the file's whole scope as one body, and they are decomposition work already
-# on the board (QUALITY-05, panel/js/app.js decomposition). They are listed anyway:
+# The four largest are whole-scope bodies, not methods —
+#   panel/js/routes/collections.js::register 549
+#   panel/js/blockEditor.js::initBlockEditor 449
+#   panel/js/blockMenu.js::initBlockMenu 309
+#   panel/js/routes/files.js::register 273
+# (measured 2026-12-12 after GODFILE-14/15: the entryEditor IIFE row left with
+# its split; initBlockEditor 980 → 449 as the model, edit form and list
+# rendering moved to their own modules — issue #103.) They are the file's whole
+# scope as one body, and the decomposition is work already on the board (the
+# godfiles campaign). They are listed anyway:
 # a ratchet that quietly skips its biggest numbers is a ratchet nobody believes.
 #
 # Enforced by tests/panelFunctionLength.test.js:
@@ -189,13 +192,18 @@ panel/js/app.js::validateForm 154
 panel/js/app.js::wizardNext 34
 panel/js/blockDragDrop.js::_initDragDrop 102
 panel/js/blockDragDrop.js::initBlockDragDrop 117
+# 2026-12-12 — GODFILE-15 (issue #103): the block model, the edit form and the
+# list rendering moved to their own modules of the ESM graph — the six rows
+# moved with their bodies at the same measured counts. initBlockEditor was
+# corrected to the re-measured span (the ratchet's documented fix path); the
+# thin module inits carry no rows (under the limit).
+panel/js/blockEditForm.js::renderBlockEditForm 192
 panel/js/blockEditor.js::_collectFromDom 42
-panel/js/blockEditor.js::_renderBlockCard 31
-panel/js/blockEditor.js::_renderBlockList 52
-panel/js/blockEditor.js::blocksToHtml 77
-panel/js/blockEditor.js::initBlockEditor 980
-panel/js/blockEditor.js::renderBlockEditForm 192
-panel/js/blockEditor.js::safeMarkdown 69
+panel/js/blockEditor.js::initBlockEditor 449
+panel/js/blockModel.js::blocksToHtml 77
+panel/js/blockModel.js::safeMarkdown 69
+panel/js/blockRender.js::_renderBlockCard 31
+panel/js/blockRender.js::_renderBlockList 52
 panel/js/blockMenu.js::_showBubbleMenu 36
 panel/js/blockMenu.js::_showSlashPicker 109
 # 2026-12-12 +43 lines: QUALITY-52 wave B — the nested showBlockMenu gained

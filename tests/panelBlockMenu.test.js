@@ -2,13 +2,16 @@ const fs = require('fs');
 const path = require('path');
 
 // QUALITY-05 block sub-split: the menu handler moved to blockMenu.js, the
-// alt-text markup pin stays in blockEditor.js (renderBlockEditForm) — the
-// source reads both.
+// alt-text markup pin follows renderBlockEditForm — GODFILE-15 (issue #103)
+// moved it to blockEditForm.js — the source reads all three.
 const source = fs.readFileSync(
   path.join(__dirname, '..', 'panel', 'js', 'blockEditor.js'),
   'utf8',
 ) + fs.readFileSync(
   path.join(__dirname, '..', 'panel', 'js', 'blockMenu.js'),
+  'utf8',
+) + fs.readFileSync(
+  path.join(__dirname, '..', 'panel', 'js', 'blockEditForm.js'),
   'utf8',
 );
 const styles = fs.readFileSync(

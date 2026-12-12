@@ -254,13 +254,16 @@ panel/css/admin.css 10536
 # release). No new function crosses the code-length ceiling; the modal markup
 # builder split keeps openShortcutsModal inside the function limit.
 panel/js/app.js 10085
-# 2026-12-09: QUALITY-05 wave 3 + block sub-split — the block editor core
-# (state, model, rendering, the block actions). Over the ceiling by design —
-# the sub-split moved the picker (169), the popovers (284) and the drag &
-# drop (131) to their own modules, each under the ceiling and unlisted; the
-# core shrank 1 487 -> 1 030. The remaining mass is the block model +
-# rendering + the edit form — the named follow-up.
-panel/js/blockEditor.js 1030
+# 2026-12-12 — GODFILE-15: blockEditor.js 1 030 → 523 (issue #103). The row's
+# named follow-up landed: the block model moved to blockModel.js (265 — the
+# pure model + serialization), the edit form to blockEditForm.js (214 —
+# renderBlockEditForm, the per-type inline form), the list rendering to
+# blockRender.js (166 — _renderBlockCard/_renderBlockList/
+# _initBlockInputListeners/autoGrow). What stays: the state core, the
+# entry-field init, the actions, the subsystem init and the return API. The
+# three new modules join the ESM graph (blockEditor.js imports them; the
+# blockPicker precedent — no index.php script list). All four files are far
+# under the ceiling; none is listed.
 # 2026-12-12 — GODFILE-14: entryEditor.js 968 → 66 (issue #101). The
 # EntryEditorModule IIFE split by the form sections its own banners declared:
 # entryFields.js (171 — the pure field generation + translation progress),
