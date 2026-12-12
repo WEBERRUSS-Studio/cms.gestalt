@@ -21,6 +21,12 @@ const moduleSource = fs.readFileSync(
 	"utf8",
 );
 const appSource = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8");
+// GODFILE-22 stage 4 (issue #179): switchSettingsTab moved with the Globals
+// region to components/globalsArea.js — the scan follows the code.
+const globalsAreaSource = fs.readFileSync(
+	path.join(PANEL_JS, "components", "globalsArea.js"),
+	"utf8",
+);
 
 // tests/setup.js mocks document.getElementById/querySelectorAll/querySelector
 // and stubs document.addEventListener to DOMContentLoaded-only; the card
@@ -123,14 +129,16 @@ describe("extensionCards.js — the module seam (GODFILE-17 PR C)", () => {
 	});
 
 	test("app.js reaches the helpers through the seam", () => {
-		// the two route ctxs inject them, switchSettingsTab calls the toggle
+		// the two route ctxs inject them; switchSettingsTab (now in
+		// components/globalsArea.js, GODFILE-22 stage 4 issue #179) calls the
+		// toggle — the scan follows the code.
 		expect(appSource).toContain(
 			"bindExtensionCardToggles: ExtensionCards.bindExtensionCardToggles,",
 		);
 		expect(appSource).toContain(
 			"extensionDescriptionParts: ExtensionCards.extensionDescriptionParts,",
 		);
-		expect(appSource).toContain("ExtensionCards.toggleExtensionCard(card);");
+		expect(globalsAreaSource).toContain("ExtensionCards.toggleExtensionCard(card);");
 	});
 
 	test("the module exports the seam object and registers its actions", () => {

@@ -37,6 +37,18 @@ const CRUD_JS = path.join(
 	"blueprintFieldCrud.js",
 );
 const crudSource = fs.readFileSync(CRUD_JS, "utf8");
+// GODFILE-22 stage 4 (issue #179): the two payload helpers moved out of the
+// Globals region to components/formDataPayload.js — the extraction source
+// follows the code (the bodies are byte-identical; only the file changed).
+const FORMDATA_JS = path.join(
+	__dirname,
+	"..",
+	"panel",
+	"js",
+	"components",
+	"formDataPayload.js",
+);
+const formDataSource = fs.readFileSync(FORMDATA_JS, "utf8");
 
 /** Brace-match from the first `{` at/after `at`, slice from `sliceFrom`. */
 function braceMatch(src, at, sliceFrom) {
@@ -52,11 +64,11 @@ function braceMatch(src, at, sliceFrom) {
 	throw new Error(`unbalanced braces at ${sliceFrom}`);
 }
 
-function extractFn(name) {
+function extractFn(name, src = source, label = "app.js") {
 	const needle = `function ${name}(`;
-	const at = source.indexOf(needle);
-	if (at === -1) throw new Error(`${name} not found in app.js`);
-	return braceMatch(source, at, at);
+	const at = src.indexOf(needle);
+	if (at === -1) throw new Error(`${name} not found in ${label}`);
+	return braceMatch(src, at, at);
 }
 
 function extractConst(name, src = source, label = "app.js") {
@@ -75,8 +87,8 @@ describe("assembleFormDataPayload (wave A finding: structure fields)", () => {
 	const build = () =>
 		new Function(
 			"nestStructureInput",
-			"return " + extractFn("assembleFormDataPayload"),
-		)(new Function("return " + extractFn("nestStructureInput"))());
+			"return " + extractFn("assembleFormDataPayload", formDataSource, "formDataPayload.js"),
+		)(new Function("return " + extractFn("nestStructureInput", formDataSource, "formDataPayload.js"))());
 
 	test("bracket-dot keys nest into real blocks, not literal keys", () => {
 		const payload = build()(

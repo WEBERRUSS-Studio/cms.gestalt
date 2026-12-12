@@ -21,6 +21,12 @@ const settingsSource = fs.readFileSync(
 	"utf8",
 );
 const appSource = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8");
+// GODFILE-22 stage 4 (issue #179): switchSettingsTab moved with the Globals
+// region to components/globalsArea.js — the scan follows the code.
+const globalsAreaSource = fs.readFileSync(
+	path.join(PANEL_JS, "components", "globalsArea.js"),
+	"utf8",
+);
 
 // tests/setup.js mocks document.getElementById to null (the API-mock
 // harness); the slot fixtures need the real DOM — the house restoration,
@@ -101,13 +107,14 @@ describe("settings.js — the module seam (GODFILE-17 PR B)", () => {
 
 	test("app.js reaches the renderers through the seam", () => {
 		// siteRouteCtx injects them into routes/site.js; switchSettingsTab
+		// (now in components/globalsArea.js, GODFILE-22 stage 4 issue #179)
 		// calls them — both resolve window.SettingsTabs at interaction time.
 		expect(appSource).toContain(
 			"renderGeneralSettingsTab: SettingsTabs.renderGeneralSettingsTab,",
 		);
-		expect(appSource).toContain("SettingsTabs.renderGeneralSettingsTab();");
-		expect(appSource).toContain("SettingsTabs.renderLanguagesSettingsTab();");
-		expect(appSource).toContain("SettingsTabs.renderSystemSettingsTab();");
+		expect(globalsAreaSource).toContain("SettingsTabs.renderGeneralSettingsTab();");
+		expect(globalsAreaSource).toContain("SettingsTabs.renderLanguagesSettingsTab();");
+		expect(globalsAreaSource).toContain("SettingsTabs.renderSystemSettingsTab();");
 	});
 
 	test("the module exports the seam object and registers its actions", () => {

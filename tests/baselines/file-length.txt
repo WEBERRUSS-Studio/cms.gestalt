@@ -401,7 +401,13 @@
 # type selector, CRUD, drag and drop), components/blueprintSavePreview.js
 # (213: option rows, save, preview) — all unlisted. The state object and
 # renderBlueprintEditor stay. The row tracks the measurement.
-panel/js/app.js 2023
+# 2026-12-12 -371 lines: GODFILE-22 stage 4 (issue #179) — the Globals area
+# moved to components/globalsArea.js (351: the singleton data cards, the
+# components overview, the validation schema, the field-error marking, the
+# form-data collection, the settings-tab switcher) and the two pure payload
+# helpers it carried to components/formDataPayload.js (76: nestStructureInput,
+# assembleFormDataPayload). Both unlisted. The row tracks the measurement.
+panel/js/app.js 1652
 # 2026-12-12 — GODFILE-15: blockEditor.js 1 030 → 523 (issue #103). The row's
 # named follow-up landed: the block model moved to blockModel.js (265 — the
 # pure model + serialization), the edit form to blockEditForm.js (214 —

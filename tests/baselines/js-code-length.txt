@@ -120,10 +120,10 @@ panel/js/components/panelChrome.js::initGlobalSearch 79
 panel/js/components/settings.js::initLocaleDragDrop 69
 panel/js/components/panelChrome.js::initLocaleSwitcher 40
 panel/js/app.js::initRoutes 129
-panel/js/app.js::loadGlobalComponents 42
-panel/js/app.js::loadGlobalsCard 52
+panel/js/components/globalsArea.js::loadGlobalComponents 42
+panel/js/components/globalsArea.js::loadGlobalsCard 52
 panel/js/components/blueprintPresets.js::loadPreset 55
-panel/js/app.js::markGlobalsFieldErrors 35
+panel/js/components/globalsArea.js::markGlobalsFieldErrors 35
 panel/js/components/pageBlueprintEditor.js::openPageBlueprintEditor 63
 panel/js/components/revisionHistory.js::openPageRevisionHistory 59
 panel/js/components/blueprintPresets.js::openPresetModal 61
@@ -143,7 +143,7 @@ panel/js/components/dashboardViews.js::renderDashboard 99
 panel/js/components/blueprintFieldRendering.js::renderFieldConfigPanel 170
 panel/js/components/blueprintFieldRendering.js::renderFieldList 41
 panel/js/components/revisionHistory.js::renderFilePickerBody 72
-panel/js/app.js::renderGlobalsFields 42
+panel/js/components/globalsArea.js::renderGlobalsFields 42
 panel/js/components/settings.js::renderLanguagesSettingsTab 99
 # 2026-12-12 +15 lines: QUALITY-52 wave B — the re-render remembers which
 # viewer control had focus and hands it back (the swap used to drop it).
