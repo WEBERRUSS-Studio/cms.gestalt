@@ -30,7 +30,7 @@ class ContentDomainProvider implements ContentProvider
 
     public function hasContentFile(string $directory): bool
     {
-        return Page::hasContentFile($directory);
+        return PageDiscovery::hasContentFile($directory);
     }
 
     public function page(string $directory, string $slug, ?string $locale): Page
@@ -40,6 +40,6 @@ class ContentDomainProvider implements ContentProvider
 
     public function pageDirectories(): array
     {
-        return Page::contentDirectories();
+        return PageDiscovery::contentDirectories();
     }
 }

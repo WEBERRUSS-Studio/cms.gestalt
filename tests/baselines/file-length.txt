@@ -97,9 +97,12 @@ modules/content/src/entries/blueprint.php 940
 # 627 lines is debt, not a blessing. The cut is recorded in QUALITY-08's seam table
 # (page discovery: numbered-prefix scandir, TTL cache, slug resolution) — split it
 # and delete this line in the change that pays it off.
-# 2026-12-11 +4 lines: Decision 0055 — the directory() docblock marks the path
-# as a serialisation detail, not identity. Documentation growth only.
-modules/content/src/pages/page.php 712
+# 2026-12-12 — GODFILE-03: page.php 712 → 592. The named discovery seam
+# (numbered-prefix scandir, TTL cache, slug resolution) moved verbatim to
+# page-discovery.php (112); the deletion mechanics to page-file-remover.php
+# (90, the QUALITY-08 split-8 sibling of EntryFileRemover). Page keeps
+# per-call delegators; the module's content provider calls the new classes
+# directly. The row leaves the list — the baseline comment above is paid off.
 # 2026-12-11 +2 lines: Decision 0055 — the directory() docblock marks the path
 # as a serialisation detail, not identity. Documentation growth only.
 modules/content/src/entries/collection.php 945
