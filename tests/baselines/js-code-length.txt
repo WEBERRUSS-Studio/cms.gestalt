@@ -100,7 +100,7 @@ panel/js/app.js::clearFieldError 33
 panel/js/components/settings.js::clearPageCache 31
 panel/js/app.js::confirmFolderRename 31
 panel/js/app.js::confirmRename 33
-panel/js/app.js::createApiToken 36
+panel/js/components/userTokenActions.js::createApiToken 36
 panel/js/app.js::deleteFolder 32
 panel/js/app.js::deletePageTranslation 41
 # 2026-12-12 +6 lines: QUALITY-52 wave B — the manual-action map carries
@@ -154,7 +154,7 @@ panel/js/components/panelChrome.js::renderSearchResults 32
 # 2026-12-12 -17 lines: QUALITY-52 wave A — the input switch extracted into
 # renderStructureFieldInput (inside the limit, unlisted); label association added.
 panel/js/app.js::renderStructureBlock 39
-panel/js/app.js::renderTokenTable 53
+panel/js/components/userTokenActions.js::renderTokenTable 53
 panel/js/app.js::renderWizardStep3 35
 panel/js/app.js::restoreRevision 31
 panel/js/app.js::saveBlueprint 63
@@ -169,15 +169,15 @@ panel/js/app.js::showCreateCollectionModal 78
 panel/js/app.js::showCreateFolderModal 35
 panel/js/app.js::showCreatePageModal 46
 # 2026-12-12 +1 line: QUALITY-52 wave B — the modal-close button carries a name.
-panel/js/app.js::showCreateTokenModal 49
+panel/js/components/userTokenActions.js::showCreateTokenModal 49
 # 2026-12-12 +1 line: QUALITY-52 wave B — the modal-close button carries a name.
-panel/js/app.js::showCreateUserModal 38
-panel/js/app.js::showEditUserModal 39
+panel/js/components/userTokenActions.js::showCreateUserModal 38
+panel/js/components/userTokenActions.js::showEditUserModal 39
 panel/js/app.js::showFieldError 38
 panel/js/app.js::showFieldTypeSelector 50
 panel/js/app.js::showToast 60
 # 2026-12-12 +1 line: QUALITY-52 wave B — the modal-close button carries a name.
-panel/js/app.js::showTokenResultModal 33
+panel/js/components/userTokenActions.js::showTokenResultModal 33
 panel/js/components/entrySort.js::sortEntries 62
 panel/js/app.js::startFolderRename 35
 panel/js/app.js::startRename 36
