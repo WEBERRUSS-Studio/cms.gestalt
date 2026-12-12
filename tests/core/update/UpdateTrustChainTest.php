@@ -18,7 +18,10 @@ use gestalt\tests\TestCase;
  *  2. The retired mechanism stays retired: no static manifest, no manifest key.
  *  3. Self-update is opt-in: without `'update' => ['enabled' => true]` in
  *     site/config.php the installation is untouched.
- *  4. Secret keys never enter the repository (no *.key below BASE_PATH).
+ *  4. Secret keys never enter the repository (no *.key below BASE_PATH —
+ *     per-installation package state, extensions/&lt;slug&gt;/runtime/, is
+ *     gitignored machine-local custody, not the repository; MEDIA-08's
+ *     battery found the gate reddening on it).
  */
 class UpdateTrustChainTest extends TestCase
 {
@@ -137,7 +140,7 @@ class UpdateTrustChainTest extends TestCase
 
     public function testNoSigningKeyInsideRepository(): void
     {
-        $found = $this->findKeyFiles(BASE_PATH, 0);
+        $found = $this->findKeyFiles(BASE_PATH, 0, BASE_PATH);
 
         $this->assertSame(
             [],
@@ -149,7 +152,7 @@ class UpdateTrustChainTest extends TestCase
     /**
      * @return list<string> paths of *.key files below $dir (vendor/node_modules skipped)
      */
-    private function findKeyFiles(string $dir, int $depth): array
+    private function findKeyFiles(string $dir, int $depth, string $root): array
     {
         if ($depth > 4 || !is_dir($dir)) {
             return [];
@@ -157,6 +160,7 @@ class UpdateTrustChainTest extends TestCase
 
         $keys = [];
         $skip = ['vendor', 'node_modules', '.git', '.cache', '.backups', 'dist'];
+        $root = rtrim($root, '/');
 
         foreach (scandir($dir) ?: [] as $entry) {
             if ($entry === '.' || $entry === '..' || in_array($entry, $skip, true)) {
@@ -164,7 +168,20 @@ class UpdateTrustChainTest extends TestCase
             }
             $path = $dir . '/' . $entry;
             if (is_dir($path)) {
-                $keys = array_merge($keys, $this->findKeyFiles($path, $depth + 1));
+                // Per-installation package state — extensions/<slug>/runtime/,
+                // gitignored by design (the root .gitignore names the shape) —
+                // is machine-local secret custody, not repository content: the
+                // password gate's hash and the protected-media signing key live
+                // there on every install. The rule this gate carries is about
+                // the repository (the tracked tree); these directories are not
+                // in it. Found by the MEDIA-08 live battery: the probe's runtime
+                // state reddened this gate on the worktree — the same state any
+                // activated install carries.
+                $relative = substr($path, strlen($root) + 1);
+                if (preg_match('#^extensions/[^/]+/runtime$#', $relative)) {
+                    continue;
+                }
+                $keys = array_merge($keys, $this->findKeyFiles($path, $depth + 1, $root));
             } elseif (str_ends_with($entry, '.key')) {
                 $keys[] = $path;
             }

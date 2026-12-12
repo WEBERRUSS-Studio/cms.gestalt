@@ -4,13 +4,14 @@ Signed, revocable access to protected media: the library issues and verifies
 the credentials, the endpoint (`media.php`) is the only door to the protected
 tree, and every response carries the no-index header set.
 
-This package carries two campaign rows of the protected-media work (Decision
-0057): the signing/verification library (MEDIA-03) and the gated media
-endpoint (MEDIA-04). The render rewrite (MEDIA-05), the derivatives
-(MEDIA-06), the protect/unprotect tooling (MEDIA-07) and the bypass battery
-(MEDIA-08) follow on their own rows. The contract every row implements
-against is [`docs/protected-media.md`](../../docs/protected-media.md); the
-decision is [0057](../../.agents/decisions/0057-protected-media-is-an-extension-with-signed-urls.md).
+This package carries the protected-media campaign (Decision 0057): the
+signing/verification library (MEDIA-03), the gated media endpoint (MEDIA-04),
+the render rewrite (MEDIA-05), the derivatives discipline (MEDIA-06), the
+protect/unprotect tooling (MEDIA-07) and the bypass battery + live
+verification (MEDIA-08) — the media board's rows, all merged. The contract
+the campaign implements against is
+[`docs/protected-media.md`](../../docs/protected-media.md); the decision is
+[0057](../../.agents/decisions/0057-protected-media-is-an-extension-with-signed-urls.md).
 
 ## What it does
 
@@ -29,6 +30,20 @@ serving under a pinned memory ceiling, and the full header contract on every
 response — a denial is unindexable too. Deactivated means inert: the
 endpoint answers 404 and the tree's guard stays, so files stay unreachable
 rather than becoming public.
+
+## The proof (MEDIA-08)
+
+"Protected" is a measured fact, not a claim. The bypass battery names every
+shape the plan lists — direct storage URL, unsigned/expired endpoint requests,
+tampered path/signature/expiry (incl. traversal, encoding, null-byte, case),
+crawler simulation, Range slices on audio/video, the panel read path, public
+byte-identity — as one named test each, and the live battery probes a running
+server on two shapes: Apache on the dev host's worktree route, and nginx with
+the shipped config in containers. Measured facts the probes carry: the storage
+shapes (original AND derivative) are refused, the endpoint refuses an unsigned
+and an expired request with the full no-index set and an empty body, a fresh
+signature serves the stored bytes, and every decision lands in the audit log
+without signature material.
 
 ## Install
 
@@ -53,6 +68,24 @@ nothing until told); per-site values live in the machine-local
 `runtime/config.json` (never committed). Every write goes through one
 settings gate (`updateConfig()`) that validates types and ranges.
 
+## Panel card (the operator surface)
+
+The extensions card ships a settings page (`panel.php`, embedded by the panel;
+`api.php` is the single write gate — admin permission, CSRF on every write, a
+rate limit):
+
+- **Access rules** — `auth_mode`, `link_ttl`, `audience_ttl_max` and the
+  protected-directory manager (entries relative to uploads/, under
+  `protected/`). Every save runs through the one validator (`updateConfig()`)
+  — the endpoint shapes the POST, the library decides.
+- **Audience links** — create (the token is answered ONCE and stored as a
+  hash only), list (labels and state — never tokens, never hashes), revoke
+  (every link the audience minted fails immediately; no file signature is
+  touched).
+
+The card and its endpoint are auth-gated and never public: managing media
+protection is not a public need.
+
 ## Library surface
 
 - `TokenService::sign(path, ttl?, now?)` → `{e, s}` — the URL pair; the
@@ -66,8 +99,8 @@ settings gate (`updateConfig()`) that validates types and ranges.
 - `TokenService::createAudience(label, ttl?)` / `listAudiences()` /
   `revokeAudience(id)` / `verifyAudienceToken(token)` — audience links: the
   token is returned once, stored as a hash only; revocation fails links
-  immediately and rotates no file signature. (The panel card that drives
-  issuance and revocation is a handoff: the library methods are the seam it
+  immediately and rotates no file signature. (The panel card drives issuance
+  and revocation through these methods — the library is the seam it
   consumes.)
 - `TokenService::resolveAccess(mode, signatureOk, gateAuthed)` — the one pure
   auth_mode decision; an unknown mode fails closed.
@@ -173,6 +206,12 @@ rewrite dependency).
 - **Deactivated means inert:** the endpoint answers 404 and the protected
   tree's guard stays — files stay unreachable, never become public.
 
+`api.php` — the management endpoint behind the panel card: GET `state`
+(config + audience listing), POST `save-config` / `create-audience` /
+`revoke-audience`. Gate status: admin session, CSRF on every write, a rate
+limit; it is not listed in any `public_paths` — managing media protection is
+never a public need. Emission is the one path (Decision 0052).
+
 ## The protected tree's guard
 
 The extension writes its own deny guard (`Require all denied`) into
@@ -234,6 +273,25 @@ install, when it is missing. The reference rewrite is a **seam** (Decision
 callables), the transport wires the domain implementation
 (`gestalt\ContentReferenceRewriter` — the domain owns the save paths), so
 the extension never reaches a module's classes.
+
+## The honest residual (verbatim)
+
+> An authorized viewer can save what they can see/play; the guarantee being
+> proven is *unauthenticated fetch refused + search indexing refused*.
+
+This is not DRM, in plain words: a visitor who is allowed to watch or listen
+can always keep a copy of what reached their screen. What this package proves
+— by the battery above, on the wire — is the other half: nobody who is not
+allowed gets the bytes, and search engines are told to stay away.
+
+## Static exports carry no protection (EXIT-07)
+
+A static export is frozen HTML plus files; the static host serves them and no
+PHP runs — there is no endpoint, no gate, no signature check. A "protected
+freeze" on plain static hosting is a false claim. If a protected profile of
+the export is ever needed, the precondition is the host's own auth
+(basic-auth / hosting-panel auth), documented as such — this extension's
+guarantee is the live system's.
 
 ## Known limits
 
