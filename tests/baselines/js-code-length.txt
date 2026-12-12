@@ -147,7 +147,7 @@ panel/js/app.js::renderGlobalsFields 42
 panel/js/components/settings.js::renderLanguagesSettingsTab 99
 # 2026-12-12 +15 lines: QUALITY-52 wave B — the re-render remembers which
 # viewer control had focus and hands it back (the swap used to drop it).
-panel/js/app.js::renderLightboxContent 57
+panel/js/components/imageLightbox.js::renderLightboxContent 57
 panel/js/components/panelChrome.js::renderLocaleDropdown 61
 # 2026-12-11 +6 lines: v1.3 TASK-06 — FieldConditions.enhance wiring in the page editor.
 panel/js/pageEditor.js::renderPageEditor 256

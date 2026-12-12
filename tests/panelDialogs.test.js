@@ -39,9 +39,14 @@ describe("dialogs.js — the module seam (GODFILE-17 PR A)", () => {
 		// Resolved through window.trapDialogFocus at call time — the lightbox
 		// and the shortcuts modal open long after the components glob ran.
 		// GODFILE-22 stage 2 (issue #158): the shortcuts modal moved to
-		// keyboardShortcuts.js; the lightbox site stays in app.js — the scan
+		// keyboardShortcuts.js. GODFILE-22 stage 3 (issue #169): the
+		// lightbox site moved to components/imageLightbox.js — the scan
 		// follows the code, the rule does not move.
-		expect(appSource).toContain(
+		const lightboxSource = fs.readFileSync(
+			path.join(PANEL_JS, "components", "imageLightbox.js"),
+			"utf8",
+		);
+		expect(lightboxSource).toContain(
 			"if (overlay) lightboxTrapRelease = trapDialogFocus(overlay, closeLightbox);",
 		);
 		expect(keyboardSource).toContain(

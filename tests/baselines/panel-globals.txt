@@ -222,3 +222,12 @@ updateBulkActionBar 1 cross-file
 # time (the fileDisplaySrc precedent).
 applyFileFilters 1 cross-file
 decorateFileUsage 1 cross-file
+# 2026-12-12 — GODFILE-22 stage 3 (issue #169): the Image Lightbox region moved
+# to components/imageLightbox.js. Three new ones, pre-declared here
+# (77 -> 80): navigateLightbox + closeLightbox (the keyboard-shortcuts ctx
+# holds both as bare entries, resolved at ctx-construction time) and
+# setLightboxImages (the /files route ctx's setter late-binds to it — the
+# viewer's state lives in the module now).
+navigateLightbox 1 cross-file
+closeLightbox 1 cross-file
+setLightboxImages 1 cross-file

@@ -379,7 +379,10 @@
 # section (197 lines: badges, orphan filter, "used by", the cached usage
 # index, the four registry registrations) out to components/fileUsage.js
 # (227, unlisted). The row tracks the measurement.
-panel/js/app.js 4278
+# 2026-12-12 -110 lines: GODFILE-22 stage 3 (issue #169) — the Image Lightbox
+# region (125 lines: the viewer, the focus trap, the focus return) out to
+# components/imageLightbox.js (162, unlisted). The row tracks the measurement.
+panel/js/app.js 4168
 # 2026-12-12 — GODFILE-15: blockEditor.js 1 030 → 523 (issue #103). The row's
 # named follow-up landed: the block model moved to blockModel.js (265 — the
 # pure model + serialization), the edit form to blockEditForm.js (214 —
