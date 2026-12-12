@@ -261,10 +261,18 @@ panel/js/app.js 10085
 # core shrank 1 487 -> 1 030. The remaining mass is the block model +
 # rendering + the edit form — the named follow-up.
 panel/js/blockEditor.js 1030
-# 2026-12-09 +4 lines: QUALITY-05 wave 2 — the stale openRevisionHistory
-# registration comment (the name IS in app.js's list; app.js registers it at
-# its definition site now that it is off the global namespace).
-panel/js/components/entryEditor.js 968
+# 2026-12-12 — GODFILE-14: entryEditor.js 968 → 66 (issue #101). The
+# EntryEditorModule IIFE split by the form sections its own banners declared:
+# entryFields.js (171 — the pure field generation + translation progress),
+# entryRender.js (250 — the form + the missing-fields indicator),
+# entryLocale.js (372 — locale tabs + the workflow, owner of the
+# previous-locale state and the two dirty-state guards), entrySourcePanel.js
+# (171 — the source/reference panels + the progress bar), entryDelegation.js
+# (93 — the debounced wiring + the split view). The façade keeps the load
+# contract, the DOMContentLoaded bootstrap and window.TranslationUX as a
+# getter façade — the 17-key surface verbatim, load-order independent.
+# Bodies verbatim; the cross-module call names resolve through the namespaces.
+# All six files are far under the ceiling; none is listed.
 # 2026-12-11: QUALITY-43 — store.js (1 334) split into the eleven domain
 # slices behind the façade; the façade measures 165 and every slice stays
 # under the ceiling, so the debt line leaves the list (19 -> 18 entries).

@@ -98,9 +98,13 @@ describe("QUALITY-18 slice 1 — editor dirty/save state lives in the store", ()
 		// no save running. If the migration deleted the guard instead of moving
 		// it, the source scan above would still pass — this pin says the guard
 		// must exist and must read the store.
+		//
+		// GODFILE-14: the two guards live in the locale workflow module now —
+		// entryEditor.js's IIFE split by its form sections (issue #101). The
+		// pin follows the code; the rule does not move.
 		const app = fs.readFileSync(path.join(PANEL_JS, "app.js"), "utf8");
 		const editor = fs.readFileSync(
-			path.join(PANEL_JS, "components", "entryEditor.js"),
+			path.join(PANEL_JS, "components", "entryLocale.js"),
 			"utf8",
 		);
 
