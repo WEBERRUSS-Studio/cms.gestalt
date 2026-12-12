@@ -9,6 +9,15 @@
  * updateToastLiveRegion), the loading overlay (showLoading, hideLoading,
  * cancelLoading) and copyUrl.
  *
+ * Stage 2 (issue #156) extends the file family: the file/image src helpers
+ * (fileDisplaySrc, imagePreviewSrc) — the stage-2 tangle's pure utility
+ * move, the map's "the utility moves to its own module first, then the
+ * consumers cut". Both are pure: the only external name is window.BASE_URL
+ * (decision 0005). AST-measured precondition (the cut-11 pattern): zero
+ * load-time references to either name in app.js or any component — every
+ * consumer resolves through the publications at call time, the escapeHtml
+ * precedent.
+ *
  * Seam decision (AST-measured before the move):
  * - The region's only app.js closure reference is navLinks (setActiveNav's
  *   link list): the component resolves it against the same static DOM query
@@ -194,6 +203,48 @@
 	window.getFileTypeCategory = getFileTypeCategory;
 	window.fileTypeLabel = fileTypeLabel;
 	window.acceptAllows = acceptAllows;
+
+	// GODFILE-22 stage 2 (issue #156): the file/image src helpers — the
+	// stage-2 tangle's pure utility move. fileDisplaySrc routes the API's
+	// portable root-absolute uploads references through window.BASE_URL;
+	// imagePreviewSrc resolves an image field value (URL, absolute path, or
+	// bare filename) to a displayable src. app.js's callers (the field
+	// renderer, the Files area, the lightbox, the image-field preview
+	// action) and the two ctx factories resolve them through the
+	// publications at call time.
+	/**
+	 * Panel-safe display src for an uploads reference from the files API.
+	 * The API returns portable root-absolute paths ('/uploads/x.jpg'), which
+	 * only resolve when the install lives at the web root. Behind the
+	 * production proxy the project root is a subpath, so route the reference
+	 * through window.BASE_URL (derived proxy-proof from location.pathname,
+	 * decision 0005). Legacy BASE_URL-prefixed values and external URLs pass
+	 * through unchanged — the /uploads/ segment marks the portable part.
+	 */
+	function fileDisplaySrc(url) {
+		if (!url || typeof url !== "string") return url;
+		const uploadsAt = url.indexOf("/uploads/");
+		if (uploadsAt === -1) return url;
+		return (window.BASE_URL || "") + url.slice(uploadsAt);
+	}
+	window.fileDisplaySrc = fileDisplaySrc;
+
+	/**
+	 * Resolve an image field value (URL, absolute path, or bare filename)
+	 * to a displayable src for preview thumbnails.
+	 */
+	function imagePreviewSrc(value) {
+		if (!value || typeof value !== "string") return "";
+		if (/^(https?:)?\/\//.test(value)) return value;
+		const base = window.BASE_URL || "";
+		if (value.startsWith("/")) {
+			// Base-relative Pfade (portables Speicherformat, z. B. /uploads/x.jpg)
+			// fürs Preview präfixen; bereits präfixte Alt-Werte unverändert lassen.
+			return base && !value.startsWith(base + "/") ? base + value : value;
+		}
+		return `${base}/uploads/${value}`;
+	}
+	window.imagePreviewSrc = imagePreviewSrc;
 
 	// Breadcrumb hrefs are panel routes ("/pages", "/collections/news") and the
 	// panel router is hash-based. A root-absolute href leaves the panel in a
