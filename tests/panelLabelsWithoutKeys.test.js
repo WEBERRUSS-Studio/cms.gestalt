@@ -131,10 +131,18 @@ describe("E40: the literals that had no key are gone from the markup", () => {
 	});
 
 	test("the blueprint sidebar heading is a key at all five sites", () => {
-		expect(app).not.toContain("`Fields (${");
-		expect(app).not.toContain("<h4>Fields (");
-		expect(app).not.toContain("<strong>Fields (");
-		const sites = app.match(/i18n\.t\("blueprint\.fields_heading"/g) || [];
+		// GODFILE-22 stage 3 (issue #162): the wizard's step-4 review moved
+		// to components/collectionWizard.js with its fields_heading site —
+		// the scan follows the code (the count keeps its meaning).
+		const collectionWizard = fs.readFileSync(
+			path.join(PANEL, "js", "components", "collectionWizard.js"),
+			"utf8",
+		);
+		const combined = app + "\n" + collectionWizard;
+		expect(combined).not.toContain("`Fields (${");
+		expect(combined).not.toContain("<h4>Fields (");
+		expect(combined).not.toContain("<strong>Fields (");
+		const sites = combined.match(/i18n\.t\("blueprint\.fields_heading"/g) || [];
 		if (sites.length < 5) {
 			throw new Error(`expected at least 5 blueprint.fields_heading sites, found ${sites.length}`);
 		}

@@ -364,7 +364,12 @@
 # publications) out to panel/js/blueprintForm.js (425, unlisted — under the
 # limit); the wiring adds the init call (fieldOptionRows rides the ctx setter).
 # The row tracks the measurement.
-panel/js/app.js 5607
+# 2026-12-12 -384 lines: GODFILE-22 stage 3 (issue #162) — the Collection
+# Create Wizard (385-line region) out to components/collectionWizard.js (415,
+# unlisted — under the limit); the six registry registrations ride with it and
+# the wizardColNameChanged registration moved from the tail cluster (body
+# verbatim). The row tracks the measurement.
+panel/js/app.js 5223
 # 2026-12-12 — GODFILE-15: blockEditor.js 1 030 → 523 (issue #103). The row's
 # named follow-up landed: the block model moved to blockModel.js (265 — the
 # pure model + serialization), the edit form to blockEditForm.js (214 —

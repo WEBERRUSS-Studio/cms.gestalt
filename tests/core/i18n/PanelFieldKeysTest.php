@@ -17,6 +17,10 @@ use PHPUnit\Framework\TestCase;
 class PanelFieldKeysTest extends TestCase
 {
     private const APP_JS = __DIR__ . '/../../../panel/js/app.js';
+    // GODFILE-22 stage 3 (issue #162): the wizard moved to
+    // components/collectionWizard.js — the field-type list scans follow the
+    // code and read both sources.
+    private const WIZARD_JS = __DIR__ . '/../../../panel/js/components/collectionWizard.js';
     private const EN = __DIR__ . '/../../../panel/translations/en.json';
     private const DE = __DIR__ . '/../../../panel/translations/de.json';
 
@@ -35,6 +39,12 @@ class PanelFieldKeysTest extends TestCase
     private static function appJs(): string
     {
         return (string) file_get_contents(self::APP_JS);
+    }
+
+    /** The wizard's sources: app.js plus the module the wizard moved to. */
+    private static function wizardJs(): string
+    {
+        return self::appJs() . "\n" . (string) file_get_contents(self::WIZARD_JS);
     }
 
     /**
@@ -57,7 +67,7 @@ class PanelFieldKeysTest extends TestCase
 
     public function testWizardOffersEveryBuiltInFieldType(): void
     {
-        $app = self::appJs();
+        $app = self::wizardJs();
 
         // Both wizard steps build their own copy of the list; both must carry
         // the full set.
@@ -80,7 +90,7 @@ class PanelFieldKeysTest extends TestCase
 
     public function testImageFieldLabelIsNotTheBlockKey(): void
     {
-        $app = self::appJs();
+        $app = self::wizardJs();
 
         // Scoped to the wizard lists: the block editor legitimately uses its own
         // block.* keys (its types are blocks, not fields).
