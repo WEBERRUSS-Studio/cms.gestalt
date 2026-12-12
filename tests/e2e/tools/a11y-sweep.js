@@ -1,6 +1,8 @@
 /**
  * A11y sweep tool — QUALITY-46 subtask 1 (sweep, recorded), extended by
- * QUALITY-52 subtask 1 (every registered route) and subtask 5 (target sizes).
+ * QUALITY-52 subtask 1 (every registered route), subtask 5 (target sizes),
+ * subtask 3 (operations jobs) and subtask 4 (one dialog-contract job per
+ * dialog class).
  *
  *   node tests/e2e/tools/a11y-sweep.js              # builds its own instance
  *   E2E_REUSE=1 node tests/e2e/tools/a11y-sweep.js  # reuses a running stack
@@ -158,6 +160,7 @@ const FOCUS_INFO = `(() => {
 		type: el.getAttribute("type") || undefined,
 		action: el.getAttribute("data-action") || undefined,
 		href: el.getAttribute("href") || undefined,
+		params: el.getAttribute("data-params") || undefined,
 		name: textOf(name).slice(0, 60) || undefined,
 		focusVisible: outline || shadow,
 	};
@@ -497,10 +500,12 @@ async function waitForChangedToast(page, prevText) {
 }
 
 /**
- * Tab until a stop matches (by id or data-action); returns the stop index or
- * -1 when the focus left the document or the bound ran out. `backward` walks
- * with Shift+Tab — the editor's save button sits BEFORE the fields in DOM
- * order, so a forward walk from a field can never reach it.
+ * Tab until a stop matches the matcher; returns the stop index or -1 when the
+ * focus left the document for a run or the bound ran out. The matcher's keys
+ * are a conjunction — every given key must match (id, action, href exact;
+ * params a substring of data-params). `backward` walks with Shift+Tab — the
+ * editor's save button sits BEFORE the fields in DOM order, so a forward walk
+ * from a field can never reach it.
  */
 async function tabTo(page, matcher, max = 80, backward = false) {
 	const key = backward ? "Shift+Tab" : "Tab";
@@ -520,11 +525,33 @@ async function tabTo(page, matcher, max = 80, backward = false) {
 			continue;
 		}
 		lostRun = 0;
-		if (matcher.id !== undefined && info.id === matcher.id) return i;
-		if (matcher.action !== undefined && info.action === matcher.action) return i;
-		if (matcher.href !== undefined && info.href === matcher.href) return i;
+		const matches =
+			(matcher.id === undefined || info.id === matcher.id) &&
+			(matcher.action === undefined || info.action === matcher.action) &&
+			(matcher.href === undefined || info.href === matcher.href) &&
+			(matcher.params === undefined ||
+				(info.params || "").includes(matcher.params));
+		if (matches) return i;
 	}
 	return -1;
+}
+
+/**
+ * Press Tab `steps` times and record whether focus stayed inside `selector`
+ * the whole way — a dialog's trap contract. Returns { stayed, escapes },
+ * escapes listing the stop indices where focus left the dialog.
+ */
+async function walkTabInside(page, selector, steps = 6) {
+	const escapes = [];
+	for (let i = 0; i < steps; i++) {
+		await page.keyboard.press("Tab");
+		const inside = await page.evaluate(
+			(sel) => !!document.activeElement?.closest?.(sel),
+			selector,
+		);
+		if (!inside) escapes.push(i);
+	}
+	return { stayed: escapes.length === 0, escapes };
 }
 
 /** Is the entry in the collection's list right now? (the jobs' hard proof) */
@@ -974,13 +1001,32 @@ async function fileUploadJob(browser) {
 	// no keyboard entry at all, so the upload path had none either. Enter on
 	// the focused button opens the picker; the picker's own file selection
 	// (setFiles) is the OS dialog's mechanism, exactly as a user's click.
-	record.dropZoneReached = (await tabTo(page, { id: "file-drop-zone" })) >= 0;
-	if (record.dropZoneReached) {
-		const [chooser] = await Promise.all([
-			page.waitForEvent("filechooser"),
-			page.keyboard.press("Enter"),
-		]);
-		record.chooserOpened = !!chooser;
+	// One attempt records; when the chooser event does not arrive the flow
+	// runs once more. Measured 2026-12-12: the chooser event intermittently
+	// never arrives (2 of 7 observed runs — a jobs-only sweep and a standalone
+	// run; the other 5 arrived), with no console error and focus confirmed on
+	// the button — an intermittent Chromium/Playwright artifact at the
+	// input.click() layer, not a keyboard finding: the identical flow
+	// completes when the event arrives. Both attempts are recorded; the job
+	// passes when a chooser arrived on any attempt.
+	record.attempts = [];
+	let chooser = null;
+	for (let attempt = 1; attempt <= 2 && !chooser; attempt++) {
+		const a = { attempt };
+		a.dropZoneReached = (await tabTo(page, { id: "file-drop-zone" })) >= 0;
+		if (a.dropZoneReached) {
+			const got = page
+				.waitForEvent("filechooser", { timeout: 8000 })
+				.catch(() => null);
+			await page.keyboard.press("Enter");
+			chooser = await got;
+			a.chooserOpened = !!chooser;
+		}
+		record.attempts.push(a);
+	}
+	record.dropZoneReached = record.attempts.some((a) => a.dropZoneReached);
+	record.chooserOpened = !!chooser;
+	if (chooser) {
 		await chooser.setFiles(tmp);
 		record.toast = await waitForChangedToast(page, null);
 	}
@@ -1347,12 +1393,16 @@ async function extensionInstallJob(browser) {
 		a.buttonReached =
 			(await tabTo(page, { action: "manual:triggerExtensionUpload" })) >= 0;
 		if (a.buttonReached) {
-			const [chooser] = await Promise.all([
-				page.waitForEvent("filechooser"),
-				page.keyboard.press("Enter"),
-			]);
+			// The chooser event gets a bounded wait + catch like the file
+			// upload's: a missing event is a recorded miss for this attempt,
+			// not a FATAL — the loop may retry in a fresh context.
+			const chooserPromise = page
+				.waitForEvent("filechooser", { timeout: 8000 })
+				.catch(() => null);
+			await page.keyboard.press("Enter");
+			const chooser = await chooserPromise;
 			a.chooserOpened = !!chooser;
-			await chooser.setFiles(tmp);
+			if (chooser) await chooser.setFiles(tmp);
 			// handleExtensionUpload gates the upload behind showConfirm (measured
 			// 2026-12-12: without confirming, no request ever left the browser).
 			// The dialog opens with focus on Cancel and traps Tab — walk to OK and
@@ -1707,6 +1757,432 @@ function screenSummary(rec) {
 	};
 }
 
+// ── Wave C: one dialog-contract job per dialog class (QUALITY-52 subtask 4) ──
+//
+// QUALITY-46 proved the focus trap by construction — a probe on the confirm
+// dialog and the code that built it. This wave proves each dialog class
+// individually: focus enters, Tab cycles inside, Escape closes, focus returns
+// to the opener. Each job opens its dialog through a keyboard-reached trigger;
+// the ones whose completion re-renders the list record where focus lands after
+// the result (the opener may be gone — measured, not assumed).
+
+/** Does the persistent dialog carry .is-hidden right now? (waitForSelector
+ * waits for VISIBLE by default — an .is-hidden dialog never becomes visible,
+ * so the class check has to be a class check. Measured 2026-12-12.) */
+async function dialogHidden(page, id) {
+	return page.evaluate(
+		(el) => document.getElementById(el)?.classList.contains("is-hidden") === true,
+		id,
+	);
+}
+
+/** Provision a throwaway collection through the panel's API client. */
+async function provisionCollection(page, name) {
+	return page.evaluate(async (n) => {
+		try {
+			const created = await window.api.post(
+				window.api.path("/api/collections/create.php"),
+				{ name: n, title: "E2E Dialog Job", fields: "title" },
+			);
+			return { ok: created?.success !== false };
+		} catch (err) {
+			return { error: err.message };
+		}
+	}, name);
+}
+
+/** Delete a collection through the API (job teardown). "Already gone" is
+ * success — the typeconfirm job's own completion deletes its collection. */
+async function teardownCollection(page, name) {
+	if (!(await collectionInList(page, name))) return true;
+	return page
+		.evaluate(async (n) => {
+			try {
+				await window.api.post(window.api.path("/api/collections/delete.php"), {
+					name: n,
+				});
+				return true;
+			} catch {
+				return false;
+			}
+		}, name)
+		.catch(() => false);
+}
+
+/** Does the collection exist in the API's list right now? */
+async function collectionInList(page, name) {
+	return page.evaluate(async (n) => {
+		const r = await fetch("/api/collections/index.php");
+		const j = await r.json().catch(() => null);
+		const list = j?.data?.collections ?? j?.collections ?? [];
+		return list.some((c) => (c.name ?? c) === n);
+	}, name);
+}
+
+/**
+ * Job: the confirm dialog's contract — focus in, Tab trap, Escape, focus
+ * return. Trigger: the entry list's Delete button (deleteEntry → showConfirm).
+ * The dialog is CANCELLED with Escape, so the entry survives: the job records
+ * that too (a cancelled dialog must have no side effect).
+ */
+async function dialogConfirmJob(browser) {
+	const { context, page } = await panel.openAs(browser, "admin");
+	await panel.goto(page, "#/dashboard");
+	const name = `e2edlgcf${Date.now().toString(36)}`;
+	const record = { job: "dialog confirm — trap/Escape/focus-return", collection: name };
+	record.provisioned = await provisionCollection(page, name);
+	await page.evaluate(async (n) => {
+		await window.api.post(window.api.path("/api/entries/create.php"), {
+			collection: n,
+			title: "dialog confirm probe",
+		});
+	}, name);
+	await panel.goto(page, `#/collections/${encodeURIComponent(name)}`);
+	await page.waitForTimeout(1500);
+	record.deleteButtonReached = (await tabTo(page, { action: "deleteEntry" })) >= 0;
+	if (record.deleteButtonReached) {
+		await page.keyboard.press("Enter");
+		record.dialogOpened = await page
+			.waitForSelector("#confirm-dialog:not(.is-hidden)", { timeout: 3000 })
+			.then(() => true)
+			.catch(() => false);
+		if (record.dialogOpened) {
+			record.focusOnCancel =
+				(await page.evaluate(FOCUS_INFO)).id === "confirm-cancel";
+			record.tabTrap = await walkTabInside(page, "#confirm-dialog", 6);
+			await page.keyboard.press("Escape");
+			record.closedByEscape = await dialogHidden(page, "confirm-dialog");
+			record.focusReturnedToTrigger =
+				(await page.evaluate(FOCUS_INFO)).action === "deleteEntry";
+		}
+		record.entrySurvivesCancel = await entryInList(
+			page,
+			name,
+			await page.evaluate(async (n) => {
+				const r = await fetch(`/api/entries/index.php?collection=${n}`);
+				const j = await r.json().catch(() => null);
+				return (j?.data?.entries || [])[0]?.id ?? null;
+			}, name),
+		);
+	}
+	record.teardown = await teardownCollection(page, name);
+	fs.writeFileSync(
+		path.join(EVIDENCE, "job-dialog-confirm.json"),
+		JSON.stringify(record, null, 2),
+	);
+	console.log("[sweep] job dialog-confirm:", JSON.stringify(record));
+	await context.close();
+	return record;
+}
+
+/**
+ * Job: the prompt dialog's contract, both paths. Trigger: the collections
+ * screen's Duplicate button (duplicateCollection → showPrompt, default value
+ * "<name>-copy"). First pass: Escape cancels — no duplicate, focus returns.
+ * Second pass: type a name, Enter — the duplicate exists (API read-back);
+ * where focus lands after the re-render is recorded, not assumed.
+ */
+async function dialogPromptJob(browser) {
+	const { context, page } = await panel.openAs(browser, "admin");
+	await panel.goto(page, "#/dashboard");
+	const name = `e2edlgpr${Date.now().toString(36)}`;
+	const copyName = `${name}-copy`;
+	const record = { job: "dialog prompt — trap/Escape/focus-return", collection: name };
+	record.provisioned = await provisionCollection(page, name);
+	await panel.goto(page, "#/collections");
+	await page.waitForTimeout(1500);
+	record.triggerReached =
+		(await tabTo(page, { action: "duplicateCollection", params: name })) >= 0;
+	if (record.triggerReached) {
+		await page.keyboard.press("Enter");
+		record.dialogOpened = await page
+			.waitForSelector("#prompt-dialog:not(.is-hidden)", { timeout: 3000 })
+			.then(() => true)
+			.catch(() => false);
+		if (record.dialogOpened) {
+			record.focusOnInput =
+				(await page.evaluate(FOCUS_INFO)).id === "prompt-input";
+			record.defaultValue = await page
+				.inputValue("#prompt-input")
+				.catch(() => null);
+			record.tabTrap = await walkTabInside(page, "#prompt-dialog", 5);
+			await page.keyboard.press("Escape");
+			record.closedByEscape = await dialogHidden(page, "prompt-dialog");
+			record.focusReturnedToTrigger =
+				(await page.evaluate(FOCUS_INFO)).action === "duplicateCollection";
+			record.cancelMadeNoDuplicate = !(await collectionInList(page, copyName));
+		}
+		// Completion pass: the value must arrive.
+		record.triggerReached2 =
+			(await tabTo(page, { action: "duplicateCollection", params: name })) >= 0;
+		if (record.triggerReached2) {
+			await page.keyboard.press("Enter");
+			await page
+				.waitForSelector("#prompt-dialog:not(.is-hidden)", { timeout: 3000 })
+				.catch(() => {});
+			await typeSelectAll(page, copyName);
+			await page.keyboard.press("Enter");
+			await page.waitForTimeout(1200);
+			record.duplicateCreated = await collectionInList(page, copyName);
+			record.focusAfterCompletion = await page.evaluate(FOCUS_INFO);
+		}
+	}
+	record.teardown = await teardownCollection(page, name);
+	await teardownCollection(page, copyName);
+	fs.writeFileSync(
+		path.join(EVIDENCE, "job-dialog-prompt.json"),
+		JSON.stringify(record, null, 2),
+	);
+	console.log("[sweep] job dialog-prompt:", JSON.stringify(record));
+	await context.close();
+	return record;
+}
+
+/**
+ * Job: the typeconfirm dialog's contract and its name gate. Trigger: the
+ * collections screen's Delete button on the throwaway collection (delete-
+ * Collection → showTypeConfirm). Proof chain: focus on the input, OK disabled,
+ * a wrong name keeps it disabled, the exact name enables it, Tab stays inside,
+ * Enter deletes — API read-back — and where focus lands after the list
+ * re-renders (the opener is gone by then) is recorded.
+ */
+async function dialogTypeConfirmJob(browser) {
+	const { context, page } = await panel.openAs(browser, "admin");
+	await panel.goto(page, "#/dashboard");
+	const name = `e2edlgty${Date.now().toString(36)}`;
+	const record = { job: "dialog typeconfirm — trap/Escape/focus-return", collection: name };
+	record.provisioned = await provisionCollection(page, name);
+	await panel.goto(page, "#/collections");
+	await page.waitForTimeout(1500);
+	record.triggerReached =
+		(await tabTo(page, { action: "deleteCollection", params: name })) >= 0;
+	if (record.triggerReached) {
+		await page.keyboard.press("Enter");
+		record.dialogOpened = await page
+			.waitForSelector("#typeconfirm-dialog:not(.is-hidden)", { timeout: 3000 })
+			.then(() => true)
+			.catch(() => false);
+		if (record.dialogOpened) {
+			record.focusOnInput =
+				(await page.evaluate(FOCUS_INFO)).id === "typeconfirm-input";
+			record.okDisabledInitially = await page
+				.evaluate(() => document.getElementById("typeconfirm-ok")?.disabled === true);
+			await typeSelectAll(page, "wrong name");
+			record.okStaysDisabledOnMismatch = await page
+				.evaluate(() => document.getElementById("typeconfirm-ok")?.disabled === true);
+			await typeSelectAll(page, name);
+			record.okEnabledOnMatch = await page
+				.evaluate(() => document.getElementById("typeconfirm-ok")?.disabled === false);
+			record.tabTrap = await walkTabInside(page, "#typeconfirm-dialog", 5);
+			await page.keyboard.press("Enter");
+			record.closedByEnter = await dialogHidden(page, "typeconfirm-dialog");
+			await page.waitForTimeout(1000);
+			record.collectionDeleted = !(await collectionInList(page, name));
+			record.focusAfterCompletion = await page.evaluate(FOCUS_INFO);
+		}
+	}
+	record.teardown = await teardownCollection(page, name);
+	fs.writeFileSync(
+		path.join(EVIDENCE, "job-dialog-typeconfirm.json"),
+		JSON.stringify(record, null, 2),
+	);
+	console.log("[sweep] job dialog-typeconfirm:", JSON.stringify(record));
+	await context.close();
+	return record;
+}
+
+/**
+ * Job: the shortcuts modal's contract. Trigger: the "?" key (the only
+ * keyboard entry it has). Proof chain: the modal opens, focus enters, Tab
+ * cycles inside, Escape closes, focus lands somewhere honest (the opener was
+ * the document body — recorded, not assumed).
+ */
+async function dialogShortcutsJob(browser) {
+	const { context, page } = await panel.openAs(browser, "admin");
+	await panel.goto(page, "#/dashboard");
+	await page.waitForTimeout(1500);
+	const record = { job: "dialog shortcuts — trap/Escape/focus-return" };
+	await page.keyboard.press("?");
+	record.modalOpened = await page
+		.waitForSelector("#shortcuts-modal", { timeout: 3000 })
+		.then(() => true)
+		.catch(() => false);
+	if (record.modalOpened) {
+		record.focusInsideModal = await page.evaluate(() => {
+			const el = document.activeElement;
+			return !!el?.closest?.("#shortcuts-modal");
+		});
+		record.tabTrap = await walkTabInside(page, "#shortcuts-modal", 5);
+		await page.keyboard.press("Escape");
+		record.closedByEscape =
+			(await page.locator("#shortcuts-modal").count()) === 0;
+		record.focusAfterClose = await page.evaluate(FOCUS_INFO);
+	}
+	fs.writeFileSync(
+		path.join(EVIDENCE, "job-dialog-shortcuts.json"),
+		JSON.stringify(record, null, 2),
+	);
+	console.log("[sweep] job dialog-shortcuts:", JSON.stringify(record));
+	await context.close();
+	return record;
+}
+
+/**
+ * Job: the block picker's contract. Trigger: the entry editor's add-block
+ * button (showBlockPickerAt). The picker is built with DOM methods and owns a
+ * document-level Tab/Escape handler; the job proves it: focus enters the
+ * search field, Tab cycles inside, Escape closes, focus returns to the opener.
+ */
+async function dialogBlockPickerJob(browser) {
+	const { context, page } = await panel.openAs(browser, "admin");
+	await panel.goto(page, "#/dashboard");
+	const name = `e2edlgpk${Date.now().toString(36)}`;
+	const record = { job: "dialog block picker — trap/Escape/focus-return", collection: name };
+	record.provisioned = await page.evaluate(async (n) => {
+		try {
+			const created = await window.api.post(
+				window.api.path("/api/collections/create.php"),
+				{ name: n, title: "E2E Dialog Picker", fields: "title" },
+			);
+			const bp = await window.api.get(window.api.path("/api/blueprints/show.php"), {
+				collection: n,
+			});
+			const fields = {
+				...(bp?.data?.fields || {}),
+				blocks: { type: "blocks", label: "Blocks" },
+			};
+			await window.api.post(window.api.path("/api/blueprints/update.php"), {
+				collection: n,
+				blueprint: JSON.stringify({ fields }),
+			});
+			const entry = await window.api.post(
+				window.api.path("/api/entries/create.php"),
+				{
+					collection: n,
+					title: "dialog picker probe",
+					blocks: JSON.stringify([
+						{ id: "b1", type: "text", content: "picker probe one" },
+						{ id: "b2", type: "text", content: "picker probe two" },
+					]),
+				},
+			);
+			const list = await window.api.get(window.api.path("/api/entries/index.php"), {
+				collection: n,
+			});
+			const row = (list?.data?.entries || [])[0];
+			return {
+				created: created?.success !== false,
+				entry: entry?.success !== false,
+				entryId: row?.id ?? null,
+			};
+		} catch (err) {
+			return { error: err.message };
+		}
+	}, name);
+	if (!record.provisioned?.entryId) {
+		record.failed = "provisioning";
+	} else {
+		await panel.goto(
+			page,
+			`#/collections/${encodeURIComponent(name)}/entries/${encodeURIComponent(record.provisioned.entryId)}`,
+		);
+		await page.waitForTimeout(1800);
+		record.triggerReached =
+			(await tabTo(page, { action: "showBlockPickerAt" })) >= 0;
+		if (record.triggerReached) {
+			await page.keyboard.press("Enter");
+			record.pickerOpened = await page
+				.waitForSelector("#block-picker-modal", { timeout: 3000 })
+				.then(() => true)
+				.catch(() => false);
+			if (record.pickerOpened) {
+				record.focusOnSearch =
+					(await page.evaluate(FOCUS_INFO)).id === "block-picker-search";
+				record.tabTrap = await walkTabInside(page, "#block-picker-modal", 6);
+				await page.keyboard.press("Escape");
+				record.closedByEscape =
+					(await page.locator("#block-picker-modal").count()) === 0;
+				record.focusReturnedToTrigger =
+					(await page.evaluate(FOCUS_INFO)).action === "showBlockPickerAt";
+			}
+		}
+	}
+	record.teardown = await teardownCollection(page, name);
+	fs.writeFileSync(
+		path.join(EVIDENCE, "job-dialog-block-picker.json"),
+		JSON.stringify(record, null, 2),
+	);
+	console.log("[sweep] job dialog-block-picker:", JSON.stringify(record));
+	await context.close();
+	return record;
+}
+
+/**
+ * Job: the media (lightbox) dialog's contract. Trigger: a thumbnail button →
+ * Enter (openImageLightbox). Wave B proved focus-in (close button), arrow
+ * stepping and Escape + focus return; this job adds the missing member of the
+ * contract: Tab cycles inside the viewer instead of walking out to the page
+ * behind it.
+ */
+async function dialogMediaJob(browser) {
+	const { context, page } = await panel.openAs(browser, "admin");
+	await panel.goto(page, "#/dashboard");
+	const stamp = Date.now().toString(36);
+	const record = { job: "dialog media — trap/Escape/focus-return" };
+	record.provisioned = await page.evaluate(async (s) => {
+		const out = [];
+		for (const name of [`e2e-dm-${s}-a.svg`, `e2e-dm-${s}-b.svg`]) {
+			const fd = new FormData();
+			fd.append(
+				"file",
+				new Blob(
+					['<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#0ea5e9"/></svg>'],
+					{ type: "image/svg+xml" },
+				),
+				name,
+			);
+			try {
+				const res = await window.api.request(window.api.path("/api/files/upload.php"), {
+					method: "POST",
+					body: fd,
+				});
+				out.push({ name, ok: res?.success !== false });
+			} catch (err) {
+				out.push({ name, error: err.message });
+			}
+		}
+		return out;
+	}, stamp);
+	await panel.goto(page, "#/files");
+	await page.waitForTimeout(1500);
+	record.thumbnailReached = (await tabTo(page, { action: "openImageLightbox" })) >= 0;
+	if (record.thumbnailReached) {
+		await page.keyboard.press("Enter");
+		record.viewerOpened = await page
+			.waitForSelector("#image-lightbox", { timeout: 3000 })
+			.then(() => true)
+			.catch(() => false);
+		if (record.viewerOpened) {
+			record.focusOnCloseButton = await page.evaluate(
+				() => document.activeElement?.classList?.contains("lightbox-close") === true,
+			);
+			record.tabTrap = await walkTabInside(page, "#image-lightbox", 6);
+			await page.keyboard.press("Escape");
+			record.closedByEscape =
+				(await page.locator("#image-lightbox").count()) === 0;
+			record.focusReturnedToTrigger =
+				(await page.evaluate(FOCUS_INFO)).action === "openImageLightbox";
+		}
+	}
+	fs.writeFileSync(
+		path.join(EVIDENCE, "job-dialog-media.json"),
+		JSON.stringify(record, null, 2),
+	);
+	console.log("[sweep] job dialog-media:", JSON.stringify(record));
+	await context.close();
+	return record;
+}
+
 async function main() {
 	fs.mkdirSync(EVIDENCE, { recursive: true });
 	let child = null;
@@ -1814,6 +2290,19 @@ async function main() {
 		summary.jobs.siteSettings = await siteSettingsJob(browser);
 		summary.jobs.changePassword = await changePasswordJob(browser);
 		summary.jobs.updates = await updatesJob(browser);
+
+		// Wave C jobs (QUALITY-52 subtask 4): one dialog-contract proof per
+		// dialog class — confirm, prompt, typeconfirm, shortcuts, block picker,
+		// media. Each opens its dialog through a keyboard-reached trigger and
+		// proves focus-in / Tab trap / Escape / focus return, replacing
+		// QUALITY-46's by-construction step. The throwaway collections each job
+		// provisions are torn down through the API.
+		summary.jobs.dialogConfirm = await dialogConfirmJob(browser);
+		summary.jobs.dialogPrompt = await dialogPromptJob(browser);
+		summary.jobs.dialogTypeConfirm = await dialogTypeConfirmJob(browser);
+		summary.jobs.dialogShortcuts = await dialogShortcutsJob(browser);
+		summary.jobs.dialogBlockPicker = await dialogBlockPickerJob(browser);
+		summary.jobs.dialogMedia = await dialogMediaJob(browser);
 
 		if (!process.env.A11Y_JOBS_ONLY) {
 			const editorScreens = await entryEditorScreen(browser);

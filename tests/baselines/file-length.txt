@@ -171,7 +171,13 @@ panel/js/api.js 768
 # assembleFormDataPayload to keep the latter inside the function limit.
 # 2026-12-12 +71 lines: QUALITY-52 wave B — the ad-hoc modal open/close
 # helpers, the lightbox focus management and the upload trigger's manual action.
-panel/js/app.js 10035
+# 2026-12-12 +50 lines: QUALITY-52 wave C — the dialog-contract fixes the
+# per-dialog jobs measured: the shortcuts modal's focus management (focus in,
+# shared trap, Escape cleanup with focus handback, closeModal hook) and the
+# lightbox's Tab trap (register at open, release at close, replace a stale
+# release). No new function crosses the code-length ceiling; the modal markup
+# builder split keeps openShortcutsModal inside the function limit.
+panel/js/app.js 10085
 # 2026-12-09: QUALITY-05 wave 3 + block sub-split — the block editor core
 # (state, model, rendering, the block actions). Over the ceiling by design —
 # the sub-split moved the picker (169), the popovers (284) and the drag &
