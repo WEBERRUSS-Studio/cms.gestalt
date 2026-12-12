@@ -542,4 +542,136 @@ class ApiTokenManagerTest extends TestCase
         $this->assertContains('rotated:' . $id, $dispatched);
         $this->assertContains('revoked:' . $id, $dispatched);
     }
+
+    // ── MCP-02: the expiry-required namespace (Decision 0056) ──
+    //
+    // An MCP token is a machine-held credential: the editorial interface's
+    // contract is that none lives forever. The rule is enforced where the
+    // credential is born (create) and renewed (rotate), so an indefinite
+    // mcp.* token cannot exist through any path — and the check is
+    // namespace-gated, so every other token keeps its old behaviour exactly.
+
+    public function testCreateRecognisesTheMcpPermissionNames(): void
+    {
+        // PERMISSION_PATTERN accepts the normed names; with a finite expiry
+        // the create succeeds and the scope is stored verbatim.
+        $result = ApiTokenManager::create(
+            'mcp-editor',
+            ['mcp.read', 'mcp.draft.write'],
+            30,
+            'admin'
+        );
+
+        $this->assertSame(
+            ['mcp.read', 'mcp.draft.write'],
+            $result['token']->getPermissions()
+        );
+        $this->assertGreaterThan(time(), $result['token']->getExpiresAt());
+    }
+
+    /**
+     * @return array<string, array{string[], int|null}>
+     */
+    public static function indefiniteMcpShapes(): array
+    {
+        return [
+            'read-only scope, no expiry' => [['mcp.read'], null],
+            'draft-write scope, no expiry' => [['mcp.draft.write'], null],
+            'mixed scope, no expiry' => [['entry.view', 'mcp.read'], null],
+            'read-only scope, zero expiry' => [['mcp.read'], 0],
+            'draft-write scope, zero expiry' => [['mcp.draft.write'], 0],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('indefiniteMcpShapes')]
+    public function testCreateRefusesAnMcpTokenWithoutFiniteExpiry(array $permissions, ?int $days): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        // The refusal names the offending permission and the rule.
+        $this->expectExceptionMessageMatches('/mcp\.(read|draft\.write).*finite expiry/');
+        ApiTokenManager::create('mcp-scopeless', $permissions, $days, 'admin');
+    }
+
+    public function testCreateDoesNotRequireExpiryOutsideTheMcpNamespace(): void
+    {
+        // The rule is namespace-gated: an ordinary token keeps the old
+        // behaviour exactly (MCP-02 acceptance criterion 4).
+        $ordinary = ApiTokenManager::create('ci-deploy', ['entry.view'], null, 'admin');
+        $this->assertSame(0, $ordinary['token']->getExpiresAt());
+
+        $wildcard = ApiTokenManager::create('god-mode', ['*'], null, 'admin');
+        $this->assertSame(0, $wildcard['token']->getExpiresAt());
+    }
+
+    public function testTheExpiryRuleMatchesTheNamespacePrefixNotTheWord(): void
+    {
+        // 'mcpfoo' is not in the 'mcp.' namespace — the prefix is the dot.
+        $result = ApiTokenManager::create('mcpfoo', ['mcpfoo'], null, 'admin');
+        $this->assertSame(0, $result['token']->getExpiresAt());
+    }
+
+    public function testRotateRefusesToExtendAnIndefiniteTokenIntoTheMcpNamespace(): void
+    {
+        // The hole the rotate check closes: an indefinite token gains an
+        // mcp.* permission on rotation — the resulting state is still
+        // indefinite, so the rotation is refused.
+        $id = $this->createToken('legacy')['token']->getId();
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageMatches('/mcp\.read.*finite expiry/');
+        ApiTokenManager::rotate($id, ['entry.view', 'mcp.read'], null);
+    }
+
+    public function testRotateRefusesAnIndefiniteMcpTokenWithZeroExpiry(): void
+    {
+        // expiresInDays = 0 means "keep" on rotation — the stored state is
+        // indefinite (a hand-edit or an older build), so the refusal stands.
+        $id = $this->createToken('legacy-mcp', ['mcp.read'], 30)['token']->getId();
+        $this->writeStoredExpiresAt($id, 0);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageMatches('/finite expiry/');
+        ApiTokenManager::rotate($id, ['mcp.read'], 0);
+    }
+
+    public function testRotateCanGiveAnMcpTokenAFiniteExpiry(): void
+    {
+        // The repair path: a legacy indefinite mcp token (hand-edited store,
+        // an older build) can be rotated INTO compliance — the rotation sets
+        // the expiry and succeeds.
+        $id = $this->createToken('legacy-mcp', ['mcp.read'], 30)['token']->getId();
+        $this->writeStoredExpiresAt($id, 0);
+
+        $result = ApiTokenManager::rotate($id, [], 30);
+        $this->assertNotNull($result);
+        $this->assertGreaterThan(time(), $result['token']->getExpiresAt());
+        $this->assertSame(['mcp.read'], $result['token']->getPermissions());
+    }
+
+    public function testRotateKeepsAFiniteMcpTokenWorking(): void
+    {
+        // Rotation of a compliant mcp token keeps permissions and expiry.
+        $id = $this->createToken('mcp-finite', ['mcp.read', 'mcp.draft.write'], 30)['token']->getId();
+        $before = $this->storedToken($id);
+
+        $result = ApiTokenManager::rotate($id, [], null);
+        $this->assertNotNull($result);
+        $this->assertSame($before['expires_at'], $result['token']->getExpiresAt());
+        $this->assertSame(['mcp.read', 'mcp.draft.write'], $result['token']->getPermissions());
+    }
+
+    /** Reads one stored record straight from the file. */
+    private function storedToken(string $id): array
+    {
+        $stored = json_decode(file_get_contents($this->storageFile), true);
+        return $stored['tokens'][$id] ?? [];
+    }
+
+    /** Writes an expires_at straight into the store — as a hand-edit or an older build would. */
+    private function writeStoredExpiresAt(string $id, int $expiresAt): void
+    {
+        $stored = json_decode(file_get_contents($this->storageFile), true);
+        $stored['tokens'][$id]['expires_at'] = $expiresAt;
+        file_put_contents($this->storageFile, json_encode($stored));
+    }
 }

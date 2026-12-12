@@ -1,0 +1,10 @@
+{
+    "name": "MCP Editorial Interface",
+    "slug": "mcp",
+    "version": "0.1.0",
+    "license": "MIT",
+    "description": "MCP editorial interface (Decision 0056): token-authenticated endpoint for read, analysis and draft-write tools under the editor's own identity. Inert when deactivated. The tool registry arrives with the catalog implementation; until then the endpoint answers the empty registry.",
+    "author": "gestalt",
+    "website": "https://gestalt.dev",
+    "gestalt_min_version": "0.1.0"
+}
