@@ -12,15 +12,28 @@
  *      the document click delegation also fired: one click removed two blocks
  *      (measured 3 -> 2 -> 0).
  *
- * The functions run for real, extracted from panel/js/app.js.
+ * The functions run for real, extracted from the panel sources.
  */
 
 const fs = require('fs');
 const path = require('path');
 const { readPanelCss } = require('./panelCssSupport');
 
+// GODFILE-22 stage 1 (issue #130) moved the Structure Field Helpers to
+// components/structureFieldHelpers.js; the extraction track follows the
+// code — the source below is app.js + the component, so every needle
+// (escapeHtml in app.js, the structure helpers in the component) resolves.
 const APP_JS = path.join(__dirname, '..', 'panel', 'js', 'app.js');
-const source = fs.readFileSync(APP_JS, 'utf8');
+const COMPONENT_JS = path.join(
+  __dirname,
+  '..',
+  'panel',
+  'js',
+  'components',
+  'structureFieldHelpers.js',
+);
+const source =
+  fs.readFileSync(APP_JS, 'utf8') + '\n' + fs.readFileSync(COMPONENT_JS, 'utf8');
 
 /**
  * Extract one function/handler by name from app.js.
@@ -36,7 +49,7 @@ function extract(name, { method = false } = {}) {
   if (!method) {
     const fnNeedle = `function ${name}(`;
     const at = source.indexOf(fnNeedle);
-    if (at === -1) throw new Error(`${name} not found in app.js`);
+    if (at === -1) throw new Error(`${name} not found in the panel sources`);
     return braceMatch(source, at, at);
   }
   const winNeedle = `window.${name} = `;
@@ -46,7 +59,7 @@ function extract(name, { method = false } = {}) {
   }
   const constNeedle = `const ${name} = `;
   const constAt = source.indexOf(constNeedle);
-  if (constAt === -1) throw new Error(`${name} not found in app.js`);
+  if (constAt === -1) throw new Error(`${name} not found in the panel sources`);
   return braceMatch(source, constAt, constAt + constNeedle.length);
 }
 
