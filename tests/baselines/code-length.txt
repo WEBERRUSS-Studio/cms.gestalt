@@ -77,9 +77,15 @@ modules/content/src/entries/blueprint-validator.php::acceptAllows 54
 # in blueprint.php is 11 lines. No entry needed for the latter.
 modules/content/src/entries/blueprint-formatter.php::formSchema 62
 modules/content/src/entries/collection.php::all 51
-modules/content/src/entries/entry.php::sanitizeFields 59
-modules/content/src/entries/entry.php::save 96
-modules/content/src/entries/entry.php::toArray 109
+# 2026-12-12, GODFILE-05: the move pattern, split-3's precedent — the three
+# rows follow the bodies to their new homes at the SAME counts. The measured
+# brace spans are larger than the listed rows (toArray 137, sanitize 61): the
+# pre-split rows already under-listed the bodies (toArray measured 136 against
+# its listed 109), and the gate's floor semantics carry that age across the
+# move — a move may not smuggle in growth, listed counts stay as they were.
+modules/content/src/entries/entry-view.php::toArray 109
+modules/content/src/entries/entry-write.php::save 96
+modules/content/src/entries/entry-sanitizer.php::sanitize 59
 modules/content/src/entries/query-parser.php::parseFilter 56
 # 2026-12-12: GODFILE-02 — calculateRelevance moved verbatim to
 # search-relevance.php::score (the count is the measured one: 119 before,

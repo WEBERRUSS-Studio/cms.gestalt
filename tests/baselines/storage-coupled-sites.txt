@@ -63,9 +63,19 @@ modules/content/src/entries/collection.php path-accessor 1
 modules/content/src/entries/entry-file-remover.php scandir 1
 # EntryFilename: locale-variant scans (availableLocales, completion weights).
 modules/content/src/entries/entry-filename.php scandir 2
-# Entry: template-dir glob for field rendering; getFilePath() is its own spine.
-modules/content/src/entries/entry.php glob 1
-modules/content/src/entries/entry.php path-accessor 5
+# Entry: the two path-accessor sites left are the load path's two reads;
+# the glob and the rest moved out with GODFILE-05 (below).
+modules/content/src/entries/entry.php path-accessor 2
+# GODFILE-05: the view reaches the entry's own file path (the current
+# locale's mtime) and directory (translation-file paths) — four sites.
+modules/content/src/entries/entry-view.php path-accessor 4
+# GODFILE-05: the write path — save() and saveAs() each resolve the
+# entry's file path once.
+modules/content/src/entries/entry-write.php path-accessor 2
+# GODFILE-05: template-cache invalidation globs the template directory.
+modules/content/src/entries/entry-cache.php glob 1
+# GODFILE-05: cloneTo builds the locale variant inside the entry directory.
+modules/content/src/entries/entry-locale-lifecycle.php path-accessor 1
 # Revisions: per-collection revision directories under CONTENT_REVISIONS_DIR.
 modules/content/src/entries/revision.php content-const 7
 modules/content/src/entries/revision.php scandir 5

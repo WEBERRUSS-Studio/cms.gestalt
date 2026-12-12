@@ -14,6 +14,12 @@ use gestalt\utils\ContentReader;
 
 class Entry implements ProviderEntry, ProviderGlobalsEntry
 {
+    // The write path and the cache-key layout live in the traits (GODFILE-05)
+    // — instance-state code moves with zero substitution; the methods stay on
+    // Entry exactly where callers find them.
+    use EntryWrite;
+    use EntryCache;
+
     protected string $directory;
     protected string $filename;
     protected string $slug;
@@ -163,63 +169,20 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
     /**
      * Clone this entry to a new locale.
      *
-     * Creates a new file with the locale suffix and copies all fields.
-     *
-     * @param string $locale Target locale code.
-     * @return self New entry instance for the target locale.
-     */
-    /**
-     * Clone this entry to a new locale.
-     *
      * Copies all fields except those excluded by cloneExcludes in the blueprint.
      * Default excludes: ['date', 'slug']
+     *
+     * The lifecycle lives in EntryLocaleLifecycle::cloneTo() (GODFILE-05) —
+     * the raw field set is handed over, and the copy writes through the
+     * public set() (the equivalence is argued in the seam's docblock and
+     * pinned by EntrySplitSeamsTest).
      *
      * @param string $locale The target locale.
      * @return Entry The cloned entry.
      */
     public function cloneToLocale(string $locale): self
     {
-        if ($this->hasTranslation($locale)) {
-            throw new \RuntimeException("Translation already exists for locale: {$locale}");
-        }
-
-        $parsed = $this->parseFilename($this->filename);
-        $date = $parsed['date'];
-        $slug = $parsed['slug'];
-
-        // Build new filename with locale suffix (grammar: EntryFilename)
-        $newFilename = EntryFilename::withLocale($date, $slug, $locale);
-
-        // Get clone excludes from blueprint
-        $excludes = ['date', 'slug'];
-        if ($this->collection) {
-            $blueprint = $this->collection->blueprint();
-            $blueprintExcludes = $blueprint->cloneExcludes();
-            if (is_array($blueprintExcludes)) {
-                $excludes = $blueprintExcludes;
-            }
-        }
-
-        // Create new entry with same fields (minus excluded ones)
-        $newEntry = new self($this->directory, $newFilename, $this->collection, $locale);
-
-        // Propagate stable ID for i18n stability
-        if ($this->has('___id')) {
-            $newEntry->set('source_id', $this->get('___id'));
-        }
-
-        foreach ($this->fields as $key => $value) {
-            if (!in_array($key, $excludes, true)) {
-                $newEntry->fields[$key] = $value;
-            }
-        }
-
-        // Save to disk to actually create the translation
-        if ($newEntry->save() === false) {
-            throw new \RuntimeException("Failed to create translation file for locale: {$locale}");
-        }
-
-        return $newEntry;
+        return EntryLocaleLifecycle::cloneTo($this, $locale, $this->fields);
     }
 
     protected function parseContentFile(string $raw): void
@@ -289,20 +252,6 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
 
         // 3. Return provided default
         return $default;
-    }
-
-    /**
-     * Resolve the file path of the default-locale variant of this entry, if any.
-     *
-     * Seam keeps the two call sites unchanged (the parseFilename-seam pattern,
-     * split 4): the body lives in EntryLocaleFallback::defaultLocaleFilePath()
-     * (QUALITY-08 split 8).
-     *
-     * @return string|null Absolute file path, or null if no default-locale file exists.
-     */
-    private function defaultLocaleFilePath(): ?string
-    {
-        return EntryLocaleFallback::defaultLocaleFilePath($this->directory, $this->filename);
     }
 
     /**
@@ -484,342 +433,17 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
         return $this->exists;
     }
 
+    /**
+     * The admin view of this entry — identity, well-known fields, the
+     * blueprint field map (raw reads) and the translations panel.
+     *
+     * The composition lives in EntryView::toArray() (GODFILE-05); the raw
+     * field set is handed over — the view reads raw values, never the
+     * i18n fallback chain (see the seam's docblock).
+     */
     public function toArray(): array
     {
-        $currentLocale = $this->locale();
-        $rawId = pathinfo($this->filename, PATHINFO_FILENAME);
-        $allLocales = config('locale.available_locales', ['en']);
-        $localePattern = '/\.(' . implode('|', array_map('preg_quote', $allLocales)) . ')$/';
-
-        $data = [
-            'id' => $rawId,
-            'base_id' => preg_replace($localePattern, '', $rawId),
-            'slug' => $this->slug,
-            'filename' => $this->filename,
-            'locale' => $currentLocale,
-            'url' => $this->url(),
-        ];
-
-        // Maintain backward compatibility: expose well-known fields at top level
-        $data['date'] = $this->get('date', $this->parseFilename($this->filename)['date']);
-        $data['status'] = $this->status();
-        $data['title'] = $this->get('title', '');
-        $data['excerpt'] = $this->get('excerpt', '');
-        $data['content'] = $this->get('content', '');
-        $data['image'] = $this->get('image', '');
-        $data['tags'] = $this->tags();
-
-        // Expose all fields dynamically from blueprint.
-        // Read raw (non-fallback) values here: this feeds the admin edit form and
-        // the completion/missing-fields UI, which both need to reflect what THIS
-        // translation actually contains — not a value borrowed via the i18n
-        // fallback chain, which would hide genuinely untranslated fields from
-        // editors. Frontend rendering should keep using get() directly for the
-        // fallback benefit.
-        if ($this->collection !== null) {
-            $blueprint = $this->collection->blueprint();
-            $data['fields'] = [];
-            foreach ($blueprint->fields() as $fieldName => $fieldConfig) {
-                // Return parsed array for tags fields so the admin input renders correctly
-                if ($fieldConfig['type'] === 'tags') {
-                    $data['fields'][$fieldName] = $this->tags();
-                } elseif ($fieldConfig['type'] === 'structure') {
-                    // E32: a structure field is array-valued by contract. It is
-                    // stored as JSON text; handing the editor a string means it
-                    // renders zero blocks and a later save writes what it read.
-                    $raw = $this->fields[$fieldName] ?? $this->fields[strtolower($fieldName)] ?? null;
-                    if (is_string($raw) && $raw !== '') {
-                        $decoded = json_decode($raw, true);
-                        $data['fields'][$fieldName] = is_array($decoded) ? $decoded : $raw;
-                    } else {
-                        $data['fields'][$fieldName] = $raw;
-                    }
-                } else {
-                    $data['fields'][$fieldName] = $this->fields[$fieldName] ?? $this->fields[strtolower($fieldName)] ?? null;
-                }
-            }
-        } else {
-            $data['fields'] = $this->fields;
-        }
-
-		// Add translation information
-		$availableLocales = $this->getAvailableLocales();
-
-		// Blueprint-driven completion metrics (weighted: required=1.0, optional=0.5)
-		$blueprintCompletion = 0;
-		$hasBlueprint = false;
-		if ($this->collection !== null) {
-			$blueprint = $this->collection->blueprint();
-			$hasBlueprint = true;
-			$totalWeight = 0.0;
-			$filledWeight = 0.0;
-			foreach ($blueprint->fields() as $fieldName => $fieldConfig) {
-				$weight = !empty($fieldConfig['required']) ? 1.0 : 0.5;
-				$totalWeight += $weight;
-				// Read the raw field directly (not via get()): completion must reflect
-				// what this translation itself has filled in, not values inherited
-				// through the i18n fallback chain — otherwise a translation with
-				// entirely blank fields would still show as "complete".
-				$value = $this->fields[$fieldName] ?? $this->fields[strtolower($fieldName)] ?? null;
-				if ($value !== null && $value !== '' && $value !== false) {
-					$filledWeight += $weight;
-				}
-			}
-			$blueprintCompletion = $totalWeight > 0 ? (int) round(($filledWeight / $totalWeight) * 100) : 100;
-		}
-
-		// Outdated detection: compare default-locale file mtime with each translation's mtime
-		$defaultLocale = config('locale.default_locale', 'en');
-		$parsedFn = $this->parseFilename($this->filename);
-		$fileDate = $parsedFn['date'];
-		$fileSlug = $parsedFn['slug'];
-		$srcPath = $this->defaultLocaleFilePath();
-		$sourceMtime = $srcPath !== null ? filemtime($srcPath) : 0;
-
-		$data['translations'] = [];
-		foreach ($allLocales as $locale) {
-			$displayName = config("locale.display_names.{$locale}", $locale);
-			$exists = in_array($locale, $availableLocales);
-			$isCurrentLocale = $locale === $currentLocale;
-			$isDefaultLocale = $locale === $defaultLocale;
-
-			// Blueprint-driven weighted completion percentage
-			$completionPercent = 0;
-			if ($isCurrentLocale && $hasBlueprint) {
-				$completionPercent = $blueprintCompletion;
-			} elseif ($exists && !$isCurrentLocale && $hasBlueprint) {
-				// Calculate actual completion for non-current locale by reading the
-				// translation file's fields directly (entry files are read through
-				// the unified grammar — a previous version of this code read them
-				// as frontmatter only and always fell through to 0%).
-				$transFileForPct = EntryFilename::withLocale($fileDate, $fileSlug, $locale);
-				$transPathForPct = $this->directory . '/' . $transFileForPct;
-				if (is_file($transPathForPct)) {
-					$transRaw = @file_get_contents($transPathForPct);
-					if ($transRaw !== false) {
-						$transFields = ContentReader::read($transRaw);
-						$transTotalWeight = 0.0;
-						$transFilledWeight = 0.0;
-						foreach ($blueprint->fields() as $fieldName => $fieldConfig) {
-							$weight = !empty($fieldConfig['required']) ? 1.0 : 0.5;
-							$transTotalWeight += $weight;
-							$transVal = $transFields[strtolower($fieldName)] ?? null;
-							if ($transVal !== null && $transVal !== '') {
-								$transFilledWeight += $weight;
-							}
-						}
-						$completionPercent = $transTotalWeight > 0 ? (int) round(($transFilledWeight / $transTotalWeight) * 100) : 100;
-					}
-				}
-			}
-
-			// Outdated detection: translation is outdated when source was modified after it
-			$isOutdated = false;
-			if ($exists && !$isDefaultLocale && $sourceMtime > 0) {
-				if ($isCurrentLocale) {
-					$transMtime = is_file($this->getFilePath()) ? filemtime($this->getFilePath()) : 0;
-				} else {
-					$transFile = $fileDate !== '' ? "{$fileDate}.{$fileSlug}.{$locale}.md" : "{$fileSlug}.{$locale}.md";
-					$transPath = $this->directory . '/' . $transFile;
-					$transMtime = is_file($transPath) ? filemtime($transPath) : 0;
-				}
-				$isOutdated = $transMtime > 0 && $sourceMtime > $transMtime;
-			}
-
-			// Status: source | complete | outdated | untranslated
-			if ($isDefaultLocale) {
-				$status = 'source';
-			} elseif (!$exists) {
-				$status = 'untranslated';
-			} elseif ($isOutdated) {
-				$status = 'outdated';
-			} else {
-				$status = 'complete';
-			}
-
-			$data['translations'][$locale] = [
-				'exists' => $exists,
-				'display_name' => $displayName,
-				'completion_percent' => $completionPercent,
-				'is_outdated' => $isOutdated,
-				'status' => $status,
-			];
-		}
-		$data['available_locales'] = $availableLocales;
-
-        return $data;
-    }
-
-    public function recordRevision(string $by = 'admin', string $summary = ''): ?Revision
-    {
-        if ($this->collection === null || !$this->collection->revisionsEnabled()) {
-            return null;
-        }
-
-        try {
-            return Revision::save($this->collection, $this, $by, $summary);
-        } catch (\Exception $e) {
-            error_log('[gestalt] Failed to record entry revision: ' . $e->getMessage());
-            return null;
-        }
-    }
-
-    public function save(array $data = [], bool $skipValidation = false): bool|array
-    {
-        // Ensure a stable identity exists for i18n stability
-        if (!$this->has('___id')) {
-            $this->set('___id', bin2hex(random_bytes(16)));
-        }
-
-        // Validate data if provided (callers that pre-validate can pass $skipValidation = true)
-        if (!$skipValidation && !empty($data)) {
-            $validation = $this->validateFields($data);
-            if (!$validation['valid']) {
-                return $validation;
-            }
-        }
-
-        // Server-side conditional field filtering: strip values for fields
-        // whose 'if' conditions evaluate to false. This prevents clients from
-        // saving data for conditionally-hidden fields via direct API calls.
-        if ($this->collection !== null && !empty($data)) {
-            $blueprint = $this->collection->blueprint();
-            $data = $blueprint->filterConditionalFields($data);
-        }
-
-        if ($this->collection !== null && $this->collection->revisionsEnabled() && $this->exists) {
-            $revision = $this->recordRevision();
-            if ($revision === null) {
-                // Revision save failed - log but continue
-                error_log('[gestalt] Failed to record revision for entry: ' . $this->filename);
-            }
-        }
-
-        foreach ($data as $key => $value) {
-            $this->fields[$key] = $value;
-            $this->dirty[$key] = true;
-        }
-
-        $filePath = $this->getFilePath();
-        $dir = dirname($filePath);
-        if (!is_dir($dir)) {
-            try {
-                if (!mkdir($dir, 0755, true)) {
-                    return false;
-                }
-            } catch (\Throwable $e) {
-                Log::error('Failed to create entry directory', ['dir' => $dir, 'error' => $e->getMessage()]);
-                return false;
-            }
-        }
-
-        // Read-modify-write under one lock (C55). The file is re-read HERE, at
-        // the moment of the write, and only what this instance changed is
-        // applied. Before this, a save carried the field set of a copy loaded
-        // earlier and wrote all of it back - so a concurrent save of a
-        // different field was reverted, with a success response. The lock that
-        // wrapped only the write serialised torn files, never concurrent edits.
-        $bytes = withContentWriteLock($filePath, function () use ($filePath) {
-            $onDisk = $this->fieldsOnDisk($filePath);
-
-            // A target that does not exist yet - first save, rename, duplicate, the first
-            // locale copy - has nothing to merge onto: the whole loaded field set IS
-            // the new file, exactly as before this change (saveAs depends on it).
-            $merged = $onDisk === [] ? $this->fields : $onDisk;
-            foreach ($this->dirty as $name => $wasSet) {
-                if (array_key_exists($name, $this->fields)) {
-                    // The format lowercases every field name on read
-                    // (parseContentFile), so the merged key follows suit.
-                    $merged[strtolower($name)] = $this->fields[$name];
-                }
-            }
-
-            // The identity belongs to the file, not to whichever writer is
-            // second: two first saves of a new entry must not mint two ids.
-            if (isset($onDisk['___id'])) {
-                $merged['___id'] = $onDisk['___id'];
-            }
-
-            if (!isset($merged['status'])) {
-                $merged['status'] = 'published';
-            }
-
-            $this->fields = $merged;
-
-            return atomicFilePutContents($filePath, rtrim($this->renderFields($merged)) . "\n");
-        });
-        $result = $bytes !== false;
-        if ($result) {
-            // What this call changed is on disk now; a later save of the same
-            // instance must not push it over a newer edit by someone else (C55).
-            $this->dirty = [];
-            $this->exists = true;
-            if (cache_enabled()) {
-                $this->invalidateCache();
-            }
-        }
-
-        return $result;
-    }
-
-    /**
-     * The entry's fields as they are on disk at this moment.
-     *
-     * @param string $filePath The entry file.
-     * @return array<string,string> (empty when the file does not exist yet)
-     */
-    protected function fieldsOnDisk(string $filePath): array
-    {
-        // A writer that waited on the lock must not see the previous stat cache.
-        clearstatcache(true, $filePath);
-        $raw = @file_get_contents($filePath);
-
-        return $raw === false ? [] : ContentReader::read($raw);
-    }
-
-    /**
-     * Render the frontmatter file shape.
-     *
-     * The grammar lives in `renderBlockFields()` (core/helpers.php), shared with
-     * `Content` — the two copies used to disagree about arrays, and only the JSON
-     * half round-trips a structure field (E32, QUALITY-25).
-     *
-     * @param array<string,mixed> $fields Field name => value.
-     * @return string File body without the final newline.
-     */
-    protected function renderFields(array $fields): string
-    {
-        return renderBlockFields($fields);
-    }
-
-    public function saveAs(string $newFilename, array $data = []): bool|array
-    {
-        // Validate BEFORE any file operation to prevent data loss
-        if (!empty($data)) {
-            $validation = $this->validateFields($data);
-            if (!$validation['valid']) {
-                return $validation;
-            }
-        }
-
-        // Capture the old path before the filename changes. The old file is only
-        // removed AFTER the new file has been written successfully, so a failed
-        // save (disk full, permissions) can never lose the entry.
-        $oldPath = $this->exists ? $this->getFilePath() : null;
-        $nameChanges = $oldPath !== null && $oldPath !== ($this->directory . '/' . basename($newFilename));
-
-        $this->filename = basename($newFilename);
-        $this->slug = $this->parseFilename($this->filename)['slug'];
-
-        $result = $this->save($data, true); // already validated above
-
-        if ($nameChanges && $result === true && file_exists($oldPath)) {
-            if (!@unlink($oldPath)) {
-                Log::warning('saveAs: failed to remove old entry file', ['old' => $oldPath]);
-            }
-        }
-
-        return $result;
+        return EntryView::toArray($this, $this->fields);
     }
 
     public function isTrashed(): bool
@@ -898,174 +522,16 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
         return $deleted;
     }
 
-    protected function getCollectionName(): string
-    {
-        return $this->collection ? $this->collection->slug() : 'unknown';
-    }
-
-    protected function invalidateCache(): void
-    {
-        $collectionName = $this->getCollectionName();
-        $locale = $this->locale();
-        cache()->forget('entry:' . $collectionName . ':' . $this->filename . ':' . $locale);
-        // Invalidate collection-level caches for ALL locale variants
-        $locales = config('locale.available_locales', ['en']);
-        foreach ($locales as $loc) {
-            cache()->forget('collection:entries:' . $collectionName . ':' . $loc);
-            cache()->forget('collection:published:' . $collectionName . ':' . $loc);
-        }
-        // Invalidate template caches for this entry
-        $this->invalidateTemplateCaches();
-    }
-
-    /**
-     * Invalidate template caches for this entry.
-     * Uses targeted cache invalidation instead of O(n*m) file scanning.
-     */
-    protected function invalidateTemplateCaches(): void
-    {
-        if (!cache_enabled()) {
-            return;
-        }
-
-        $collectionName = $this->getCollectionName();
-
-        $slug = $this->slug();
-
-        // Invalidate all cache entries for this entry and collection
-        // This is O(1) per key instead of O(n*m) file scanning
-        $cache = cache();
-
-        // Entry-specific cache keys
-        $cache->forget('entry:' . $collectionName . ':' . $slug);
-        $cache->forget('entry:published:' . $collectionName . ':' . $slug);
-
-        // Collection cache keys
-        $cache->forget('collection:entries:' . $collectionName);
-        $cache->forget('collection:published:' . $collectionName);
-
-        // Template cache for this entry (all templates). BASE_PATH-anchored
-        // fallback: a __DIR__-relative path would silently point into the wrong
-        // tree if this file ever moves (PILLAR-04: modules/content/src/entries/).
-        $templateDir = defined('SITE_TEMPLATES_DIR') ? SITE_TEMPLATES_DIR : BASE_PATH . '/site/templates';
-        foreach (glob($templateDir . '/*.php') as $templateFile) {
-            $templateKey = md5($templateFile);
-            $cache->forget('template:' . $templateKey . ':' . $slug);
-        }
-    }
-
     public function validateFields(array $data): array
     {
-        if ($this->collection !== null) {
-            $blueprint = $this->collection->blueprint();
-            return $blueprint->validateEntryData($data);
-        }
-
-        // Fallback for entries without a collection (standalone mode)
-        $errors = [];
-
-        foreach ($data as $fieldName => $value) {
-            if (in_array($fieldName, ['title', 'slug']) && ($value === '' || $value === null)) {
-                $errors[$fieldName] = "The {$fieldName} field is required.";
-                continue;
-            }
-
-            if ($fieldName === 'date' && $value !== '') {
-                if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', trim($value))) {
-                    $errors[$fieldName] = 'Date must be in YYYY-MM-DD format.';
-                }
-            }
-
-            if ($fieldName === 'status' && $value !== '') {
-                if (!in_array(strtolower(trim($value)), ['draft', 'published'], true)) {
-                    $errors[$fieldName] = 'Status must be either "draft" or "published".';
-                }
-            }
-
-            if ($fieldName === 'slug') {
-                if (!preg_match('/^[a-z0-9_-]+$/', preg_replace('/[^a-z0-9_-]/', '-', strtolower(trim($value))))) {
-                    $errors[$fieldName] = 'Slug contains invalid characters.';
-                }
-            }
-
-            if ($fieldName === 'image' && $value !== '' && $value !== null) {
-                if (filter_var(trim($value), FILTER_VALIDATE_URL) === false) {
-                    $errors[$fieldName] = 'Image must be a valid URL.';
-                }
-            }
-
-            if (in_array($fieldName, ['title', 'excerpt', 'tags']) && strlen((string)$value) > 255) {
-                $errors[$fieldName] = "The {$fieldName} field must not exceed 255 characters.";
-            }
-
-            if ($fieldName === 'excerpt' && strlen((string)$value) > 500) {
-                $errors[$fieldName] = 'Excerpt must not exceed 500 characters.';
-            }
-        }
-
-        return empty($errors) ? ['valid' => true] : ['valid' => false, 'errors' => $errors];
+        // The rules live in EntryValidation (GODFILE-05): the blueprint
+        // delegation plus the standalone-mode checks.
+        return EntryValidation::fields($this->collection, $data);
     }
 
     public static function sanitizeFields(array $data, ?Blueprint $blueprint = null): array
     {
-        // If a blueprint is provided (e.g. from Collection::create), use it
-        if ($blueprint !== null) {
-            return $blueprint->sanitizeEntryData($data);
-        }
-
-        // Fallback for entries without a blueprint (standalone mode)
-        $sanitized = [];
-
-        foreach ($data as $fieldName => $value) {
-            switch (strtolower($fieldName)) {
-                case 'title':
-                    $sanitized[$fieldName] = Sanitizer::string((string)$value, 255);
-                    break;
-
-                case 'slug':
-                    $sanitized[$fieldName] = Sanitizer::slug((string)$value);
-                    break;
-
-                case 'excerpt':
-                    $sanitized[$fieldName] = Sanitizer::string((string)$value, 500);
-                    break;
-
-                case 'content':
-                    // Decision 0035: a content field is Markdown — stored as
-                    // typed; Str::markdown() escapes at render time.
-                    $sanitized[$fieldName] = (string)$value;
-                    break;
-
-                case 'image':
-                    $sanitized[$fieldName] = Sanitizer::safeUrl((string)$value) ?: '';
-                    break;
-
-                case 'tags':
-                    $sanitized[$fieldName] = Sanitizer::string((string)$value, 255);
-                    break;
-
-                case 'date':
-                    $sanitized[$fieldName] = preg_match('/^\d{4}-\d{2}-\d{2}$/', trim((string)$value)) ? trim($value) : date('Y-m-d');
-                    break;
-
-                case 'status':
-                    $sanitized[$fieldName] = in_array(strtolower(trim((string)$value)), ['draft', 'published'], true)
-                        ? strtolower(trim($value))
-                        : 'published';
-                    break;
-
-                default:
-                    if (is_array($value)) {
-                        $sanitized[$fieldName] = array_map(function ($v) {
-                            return is_string($v) ? Sanitizer::string($v, 255) : $v;
-                        }, $value);
-                    } else {
-                        $sanitized[$fieldName] = Sanitizer::string((string)$value, 500);
-                    }
-                    break;
-            }
-        }
-
-        return $sanitized;
+        // The rules live in EntrySanitizer (GODFILE-05) — pure static.
+        return EntrySanitizer::sanitize($data, $blueprint);
     }
 }
