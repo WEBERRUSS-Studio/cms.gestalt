@@ -307,7 +307,12 @@
 # to components/panelChrome.js (333, unlisted): the locale switcher, the update
 # notification, the global search, the mobile sidebar toggle. The row tracks the
 # new measurement.
-panel/js/app.js 8989
+# 2026-12-12 -88 lines: GODFILE-22 stage 1 (issue #130) — the two clean regions
+# of issue #111's remaining-mass map moved verbatim out: Collection Duplication
+# (components/collectionDuplication.js, 44) and Entry Sort
+# (components/entrySort.js, 74). The follow-up campaign drives app.js under
+# 600; the row tracks the measurement.
+panel/js/app.js 8901
 # 2026-12-12 — GODFILE-15: blockEditor.js 1 030 → 523 (issue #103). The row's
 # named follow-up landed: the block model moved to blockModel.js (265 — the
 # pure model + serialization), the edit form to blockEditForm.js (214 —

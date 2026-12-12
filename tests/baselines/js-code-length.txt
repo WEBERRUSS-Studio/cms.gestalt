@@ -178,7 +178,7 @@ panel/js/app.js::showFieldTypeSelector 50
 panel/js/app.js::showToast 60
 # 2026-12-12 +1 line: QUALITY-52 wave B — the modal-close button carries a name.
 panel/js/app.js::showTokenResultModal 33
-panel/js/app.js::sortEntries 62
+panel/js/components/entrySort.js::sortEntries 62
 panel/js/app.js::startFolderRename 35
 panel/js/app.js::startRename 36
 panel/js/app.js::switchPageToLocaleWithCreate 52
