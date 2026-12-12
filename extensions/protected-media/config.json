@@ -1,0 +1,6 @@
+{
+    "protected_dirs": [],
+    "auth_mode": "signed",
+    "link_ttl": 3600,
+    "audience_ttl_max": 604800
+}
