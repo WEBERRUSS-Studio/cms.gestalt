@@ -11,7 +11,8 @@ use gestalt\tests\TestCase;
 /**
  * Resource permissions — the restriction layered on top of a role.
  *
- * The role map (core/security/auth.php:538-576) decides *what* a role may do
+ * The role map (core/security/auth-permissions.php — the permissions seam of
+ * the Auth facade since GODFILE-12) decides *what* a role may do
  * (`entry.edit`, `page.edit`, …). `resource_permissions` in site/config.php
  * decides *on which* collections/pages it may do it. Two halves of finding 5
  * from the 2026-11-28 audit, both pinned here:

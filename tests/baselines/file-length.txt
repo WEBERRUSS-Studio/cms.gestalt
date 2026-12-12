@@ -106,7 +106,17 @@
 # (182 — the Decision-0052 one response path + the input validators). Both are
 # function hosts require'd from this file — the four entry points never
 # re-point; every global signature is unchanged. The row leaves the list.
-core/security/auth.php 1272
+# 2026-12-12 — GODFILE-12: the largest PHP file split by concern (issue #97):
+# auth.php 1272 → 83 — the facade keeps the config address (Decision 0016) and
+# the two per-request caches; the four concerns named by the row left as
+# zero-substitution traits: AuthSession (353 — cookie hygiene, startSession,
+# check/timeout, identity readers, the API-token identity, logout),
+# AuthCredentials (184 — attempt() + the timing-pad machinery),
+# AuthPermissions (388 — the role gates + the resource-permission layer) and
+# AuthPasswords (371 — the hashing half + the change flow). The code-length
+# rows of attempt (66) and changePassword (90) moved with the bodies at the
+# same listed counts. The public surface never moves; session behaviour is
+# the contract and the auth suite is the net.
 # 2026-12-09: QUALITY-08 apply-side cut — the apply side (applyUpdate,
 # downloadUpdate + helpers) moved to update-applier.php (574 lines, under the
 # ceiling, not listed); updater.php 896 -> 427, under the ceiling — the line
