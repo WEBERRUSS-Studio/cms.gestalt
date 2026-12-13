@@ -8,6 +8,7 @@ use gestalt\Cache;
 use gestalt\Extension;
 use gestalt\ExtensionManager;
 use gestalt\ExportManifestBuilder;
+use gestalt\ExportVerifier;
 use PasswordGate\Gate;
 use PasswordGate\GateGuard;
 
@@ -49,6 +50,13 @@ use PasswordGate\GateGuard;
  * - **Assets from the inventory only (criterion 4).** The manifest's media
  *   inventory is the only asset source — no uploads/ walk, no file the
  *   inventory does not know.
+ * - **Self-contained for the v1 model (the EXIT-08 scope finding).** A freeze
+ *   that renders unstyled and dangles every asset link is not a delivery. The
+ *   theme's static asset roots ({@see ExportVerifier::THEME_ASSET_ROOTS}) ride
+ *   along, and the home alias '/' is rendered to a root index.html — the
+ *   router's own convention, which the manifest measures as no route but every
+ *   template's logo links to. Collection listings and the panel stay out
+ *   (Decision 0061): the verifier lists them as boundaries, never judges them.
  *
  * The injectable seams follow the Decision 0014 pattern: the manager (the
  * ext:* commands' shape) and the uploads root — a test never rides the
@@ -251,6 +259,20 @@ class ExportStaticCommand extends Command
             return 1;
         }
 
+        $themeAssets = $this->copyThemeAssets($staging, $console);
+        if ($themeAssets === false) {
+            $this->removeTree($staging);
+
+            return 1;
+        }
+
+        $home = $this->renderHomeAlias($staging, $console);
+        if ($home === false) {
+            $this->removeTree($staging);
+
+            return 1;
+        }
+
         if (is_dir($out)) {
             @rmdir($out); // validated empty above — an empty target makes room for the move
         }
@@ -262,14 +284,89 @@ class ExportStaticCommand extends Command
         }
 
         $console->info(sprintf(
-            'Export complete — %d routes, %d bytes of HTML, %d media files → %s',
+            'Export complete — %d routes + home alias, %d bytes of HTML, %d media files, %d theme assets → %s',
             count($manifest['routes']),
-            $rendered['bytes'],
+            $rendered['bytes'] + $home['bytes'],
             $media,
+            $themeAssets,
             $out
         ));
 
         return 0;
+    }
+
+    /**
+     * The theme's static assets: the freeze is only self-contained if the
+     * target renders styled. The theme's asset roots are copied whole — the
+     * same directories the live site serves — so every stylesheet, script and
+     * image a template references rides along. The roots are the verifier's
+     * constant: one source of truth for what the freeze carries and what
+     * verification accepts.
+     *
+     * @return int|false  the files copied, or false on a copy failure (the
+     *                    reason is already reported)
+     */
+    private function copyThemeAssets(string $staging, Console $console): int|false
+    {
+        $count = 0;
+        foreach (ExportVerifier::THEME_ASSET_ROOTS as $root) {
+            $source = BASE_PATH . '/' . $root;
+            if (!is_dir($source)) {
+                continue; // a theme without this root — nothing to copy
+            }
+            $items = new \RecursiveIteratorIterator(
+                new \RecursiveDirectoryIterator($source, \FilesystemIterator::SKIP_DOTS),
+            );
+            foreach ($items as $item) {
+                /** @var \SplFileInfo $item */
+                if (!$item->isFile()) {
+                    continue;
+                }
+                $rel = substr($item->getPathname(), strlen($source) + 1);
+                $target = $staging . '/' . $root . '/' . $rel;
+                $dir = dirname($target);
+                if (!is_dir($dir) && !@mkdir($dir, 0777, true) && !is_dir($dir)) {
+                    $console->error('A theme asset directory could not be created in the export: ' . $dir);
+
+                    return false;
+                }
+                if (!@copy($item->getPathname(), $target)) {
+                    $console->error('A theme asset could not be copied: ' . $root . '/' . $rel);
+
+                    return false;
+                }
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+
+    /**
+     * The home alias: the router's '/' convention — the first page directory
+     * rendered at the export root. The manifest does not carry it (it is not a
+     * content route — the builder's measured absence), but a frozen target
+     * needs a root document: every template's logo links to url('/'), and
+     * without a root index.html that link dangles. One fresh process, the
+     * same seam as every route; the rewriter relativises at depth zero.
+     *
+     * @return array{bytes: int}|false  false when the alias failed to render
+     *                                  (the reason is already reported)
+     */
+    private function renderHomeAlias(string $staging, Console $console): array|false
+    {
+        $result = $this->renderRoute('/', $staging . '/index.html');
+        if (!$result['ok']) {
+            $console->error(sprintf(
+                'The home alias / failed to render — the export aborts, nothing moves into place: %s',
+                $result['reason']
+            ));
+
+            return false;
+        }
+        $console->info(sprintf('  / → index.html (%d bytes) — home alias', $result['bytes']));
+
+        return ['bytes' => $result['bytes']];
     }
 
     /**

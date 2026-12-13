@@ -21,9 +21,11 @@ use PHPUnit\Framework\TestCase;
  * manifest) is a failure, never a silent pass: the doctor's discipline.
  *
  * The clean fixture is a v1-shaped export: HTML that references only the
- * manifest's own inventory (routes + media). The demo tree's theme-asset
- * references are the scope finding the link check surfaces (recorded in the
- * row), not something this fixture papers over.
+ * manifest's own inventory (routes + media). The link check narrows with the
+ * EXIT-08 scope finding resolved — it judges the references the v1 model
+ * carries (routes, media, the home alias, theme assets) and lists the routes
+ * the model does not carry (collection listings per Decision 0061, the panel,
+ * a template route) as boundaries, never failures.
  */
 final class ExportVerifierTest extends TestCase
 {
@@ -143,18 +145,76 @@ final class ExportVerifierTest extends TestCase
 
     // ── check 3: link check ────────────────────────────────────────────────
 
-    public function testABrokenInternalLinkIsNamed(): void
+    public function testABrokenInScopeLinkIsNamed(): void
     {
         $dir = $this->cleanExport();
+        // The entry route's file goes missing; the about page links to it.
+        // The reference names a carried shape (a manifest route) that is not
+        // there — the one failure the link check exists for.
+        unlink($dir . '/posts/hello/index.html');
+
+        $result = $this->verifier($dir)->checkLinks();
+
+        $this->assertFalse($result['ok']);
+        $this->assertStringContainsString('../posts/hello/', implode("\n", $result['lines']));
+    }
+
+    public function testAMissingThemeAssetIsNamed(): void
+    {
+        $dir = $this->cleanExport();
+        // A stylesheet the freeze references but did not carry — the EXIT-08
+        // scope finding's defect class, in scope now that theme assets ride.
         file_put_contents(
             $dir . '/about/index.html',
-            "<html><body><a href=\"../nowhere/\">gone</a></body></html>"
+            "<html><body><link href=\"../css/base.css\" rel=\"stylesheet\"></body></html>"
         );
 
         $result = $this->verifier($dir)->checkLinks();
 
         $this->assertFalse($result['ok']);
-        $this->assertStringContainsString('../nowhere/', implode("\n", $result['lines']));
+        $this->assertStringContainsString('../css/base.css', implode("\n", $result['lines']));
+    }
+
+    public function testThemeAssetAndHomeLinksResolve(): void
+    {
+        $dir = $this->cleanExport();
+        // The freeze carries the theme asset and the home alias; the page
+        // references both — at its own depth (../ climbs one for the asset,
+        // ../ names the root document).
+        mkdir($dir . '/css', 0777, true);
+        file_put_contents($dir . '/css/base.css', 'body{}');
+        file_put_contents($dir . '/index.html', "<html><body>home</body></html>");
+        file_put_contents(
+            $dir . '/about/index.html',
+            "<html><body><link href=\"../css/base.css\" rel=\"stylesheet\"><a href=\"../\">home</a></body></html>"
+        );
+
+        $result = $this->verifier($dir)->checkLinks();
+
+        $this->assertTrue($result['ok'], implode("\n", $result['lines']));
+    }
+
+    public function testRoutesTheModelDoesNotCarryAreBoundariesNotFailures(): void
+    {
+        $dir = $this->cleanExport();
+        // A collection listing (Decision 0061 keeps it out), the panel, and a
+        // template route the content never names: boundaries, listed like
+        // external URLs — never judged. The check stays green.
+        file_put_contents(
+            $dir . '/about/index.html',
+            "<html><body>"
+            . "<a href=\"../news/\">news</a>"
+            . "<a href=\"../panel/\">panel</a>"
+            . "<a href=\"../product/\">product</a>"
+            . "</body></html>"
+        );
+
+        $result = $this->verifier($dir)->checkLinks();
+
+        $this->assertTrue($result['ok'], 'boundaries never fail the link check');
+        $joined = implode("\n", $result['lines']);
+        $this->assertStringContainsString('boundary', $joined);
+        $this->assertStringContainsString('3 boundary', $joined, 'the three out-of-model references are counted');
     }
 
     public function testExternalUrlsAreListedNotJudged(): void

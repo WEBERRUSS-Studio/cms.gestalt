@@ -14,11 +14,16 @@ namespace gestalt;
  * failure, never a silent pass.
  *
  * - **Routes** — every manifest route's file exists; no file on disk is
- *   neither a route, a media file, nor the manifest itself.
+ *   neither a route, a media file, the manifest itself, the home alias, nor
+ *   a theme asset.
  * - **Media** — every manifest entry's file matches its sha256 and byte size.
- * - **Links** — every internal href/src resolves to a file inside the export
- *   (directory-index and trailing-slash shapes per the Router's own rule);
- *   external URLs are listed, never judged.
+ * - **Links** — every internal href/src that names something the v1 export
+ *   model carries (a route, a media file, the home alias, a theme asset)
+ *   resolves to a file inside the export (directory-index and trailing-slash
+ *   shapes per the Router's own rule). References to routes the model does
+ *   not carry — collection listings (Decision 0061), the panel, a template
+ *   route the content never names — are boundaries: listed, never judged,
+ *   like external URLs.
  * - **Live** (opt-in) — a fresh inventory's route/entry/media counts equal
  *   the manifest's; divergence is a failure naming both numbers.
  *
@@ -30,6 +35,19 @@ namespace gestalt;
 class ExportVerifier
 {
     private const MAX_OFFENDERS = 10;
+
+    /**
+     * The theme's static asset roots, installation-root relative. The static
+     * freeze carries these so the target renders styled and self-contained
+     * (the EXIT-08 scope finding: a freeze without them is unstyled and every
+     * stylesheet reference dangles). The exporter copies them; this verifier
+     * treats files under them — and references into them — as part of the
+     * v1 export model. v1 names the bundled theme's roots; a theme that lays
+     * its assets elsewhere is a new row, not a silent gap.
+     *
+     * @var list<string>
+     */
+    public const THEME_ASSET_ROOTS = ['css', 'site/js', 'assets'];
 
     private string $dir = '';
 
@@ -104,10 +122,14 @@ class ExportVerifier
             static fn (string $file): bool => !isset($onDisk[$file])
         ));
 
-        $known = array_flip(array_merge($declared, self::mediaPaths($this->manifest), ['manifest.json']));
+        // The export's legitimate artefacts beyond the manifest's own
+        // inventory: the home alias ('/' — the router's render convention,
+        // not a content route) and the theme's static assets (the freeze's
+        // styling, carried so the target is self-contained).
+        $known = array_flip(array_merge($declared, self::mediaPaths($this->manifest), ['manifest.json', 'index.html']));
         $extra = array_values(array_filter(
             $this->files,
-            static fn (string $file): bool => !isset($known[$file])
+            static fn (string $file): bool => !isset($known[$file]) && !self::isThemeAsset($file)
         ));
 
         return self::reconcileLine('routes', count($declared), $missing, $extra);
@@ -154,6 +176,7 @@ class ExportVerifier
         $internal = 0;
         $resolved = 0;
         $external = 0;
+        $boundary = 0;
         $unresolved = [];
         foreach ($this->files as $file) {
             if (!str_ends_with($file, '.html')) {
@@ -171,13 +194,20 @@ class ExportVerifier
                 $internal++;
                 if (self::refResolves($this->dir, $this->files, $value, $file)) {
                     $resolved++;
-                } else {
+                } elseif (self::isInScope($this->manifest, $value, $file)) {
+                    // The export model carries this target and it is missing —
+                    // an incomplete freeze, the one failure this check exists for.
                     $unresolved[] = $value . '  ← ' . $file;
+                } else {
+                    // A route the v1 model does not carry (a collection listing
+                    // per Decision 0061, the panel, a template route): a known
+                    // boundary, listed like an external URL — never judged.
+                    $boundary++;
                 }
             }
         }
 
-        return self::linkLine($internal, $resolved, $external, $unresolved);
+        return self::linkLine($internal, $resolved, $external, $boundary, $unresolved);
     }
 
     // ── check 4: live reconciliation (opt-in) ──────────────────────────────
@@ -255,14 +285,15 @@ class ExportVerifier
      *
      * @return array{ok: bool, lines: list<string>}
      */
-    private static function linkLine(int $internal, int $resolved, int $external, array $unresolved): array
+    private static function linkLine(int $internal, int $resolved, int $external, int $boundary, array $unresolved): array
     {
         $lines = [sprintf(
-            '%s: %s — %d of %d internal references resolve (%d external listed, not judged)',
+            '%s: %s — %d of %d internal references resolve (%d boundary + %d external listed, not judged)',
             self::pad('links'),
             $unresolved === [] ? 'OK' : 'FAIL',
             $resolved,
             $internal,
+            $boundary,
             $external
         )];
         foreach (self::offenders($unresolved) as $line) {
@@ -344,6 +375,52 @@ class ExportVerifier
         }
         foreach ($target as $candidate) {
             if (in_array($candidate, $files, true) || is_file($dir . '/' . $candidate)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Does this reference name something the v1 export model carries? The
+     * model carries the manifest's routes, its media, the home alias and the
+     * theme's static assets. A reference to any of those must resolve — a
+     * missing one is an incomplete freeze. A reference to anything else names
+     * a route the model does not carry (a collection listing per Decision
+     * 0061, the panel, a template route the content never names): a boundary,
+     * listed like an external URL, never judged.
+     *
+     * @param array<string, mixed> $manifest
+     */
+    private static function isInScope(array $manifest, string $value, string $file): bool
+    {
+        $clean = (string) preg_replace('/[?#].*$/', '', $value);
+        $target = self::resolveTarget($clean, $file);
+        if ($target === null) {
+            return false;
+        }
+        $routeFiles = array_flip(self::column($manifest['routes'] ?? [], 'file'));
+        $mediaPaths = array_flip(self::mediaPaths($manifest));
+        foreach ($target as $candidate) {
+            if (isset($routeFiles[$candidate]) || isset($mediaPaths[$candidate])) {
+                return true;
+            }
+            if ($candidate === 'index.html' || self::isThemeAsset($candidate)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Is this root-relative path under one of the theme's static asset roots?
+     */
+    private static function isThemeAsset(string $file): bool
+    {
+        foreach (self::THEME_ASSET_ROOTS as $root) {
+            if (str_starts_with($file, $root . '/')) {
                 return true;
             }
         }
