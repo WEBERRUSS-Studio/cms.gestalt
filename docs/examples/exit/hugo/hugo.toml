@@ -1,0 +1,17 @@
+# The worked example's target site — a minimal Hugo configuration.
+#
+# The export's manifest carries the route list; map-to-hugo.php sets each
+# page's permalink to its route URL, so the target reproduces the source
+# site's URLs exactly. baseURL is the example's own; a real migration sets
+# it to the destination host.
+
+baseURL = 'http://example.org/'
+languageCode = 'en-us'
+title = 'A studio that ships'
+
+# The news section lists by date; entries carry their date in frontmatter.
+[taxonomies]
+  tag = 'tags'
+
+[params]
+  description = 'Rebuilt from a cms.gestalt export — the manifest names every route.'

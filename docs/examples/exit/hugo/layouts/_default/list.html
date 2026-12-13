@@ -1,0 +1,11 @@
+{{ define "main" }}
+<h1>{{ .Title | default "Journal" }}</h1>
+<ul class="posts">
+  {{ range .Pages.ByDate.Reverse }}
+  <li>
+    <a href="{{ .Permalink }}">{{ .Title }}</a>
+    {{ with .Date }}<time datetime="{{ .Format "2006-01-02" }}">{{ .Format "Jan 2, 2006" }}</time>{{ end }}
+  </li>
+  {{ end }}
+</ul>
+{{ end }}

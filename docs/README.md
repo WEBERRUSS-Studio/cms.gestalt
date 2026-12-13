@@ -30,6 +30,16 @@ the directory-scope model and the bypass battery. It is the contract the MEDIA
 rows implement against; protection is no unauthenticated fetch and no search
 indexing, explicitly not DRM.
 
+A third contract sits alongside: [`exit-specification.md`](exit-specification.md)
+— the exit surface's public specification (Decision
+[0061](../.agents/decisions/0061-static-export-is-a-product-surface.md)): the
+manifest schema (normative, v1.0.0, closed key set), the export profiles and the
+protected-freeze honesty clause, the exhaustive public-profile loss list, the
+redaction rule and the versioning contract. A drift pin
+(`ExitSpecificationDocsTest`) holds the documented schema against the builder's
+live output. The worked example — a real export rebuilt with a different static
+site generator — sits in [`examples/exit/`](examples/exit/README.md).
+
 ## What is authoritative
 
 The guides explain; they are not the source of truth. When a guide disagrees with

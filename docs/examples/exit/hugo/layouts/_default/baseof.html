@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="{{ .Language.Lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ if .IsHome }}{{ .Site.Title }}{{ else }}{{ .Title }} — {{ .Site.Title }}{{ end }}</title>
+  <link rel="stylesheet" href="{{ "css/site.css" | relURL }}">
+</head>
+<body>
+  <header>
+    <a class="brand" href="{{ "/" | relURL }}">A studio that ships</a>
+    <nav>
+      <a href="{{ "/" | relURL }}">Home</a>
+      <a href="{{ "/about/" | relURL }}">About</a>
+      <a href="{{ "/news/" | relURL }}">Journal</a>
+    </nav>
+  </header>
+  <main>
+    {{ block "main" . }}{{ end }}
+  </main>
+  <footer>
+    <p>Rebuilt from a cms.gestalt export. <a href="https://example.org/exit-specification/">The specification</a> names every route.</p>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,86 @@
+{
+    "format": "cms-gestalt-exit",
+    "format_version": "1.0.0",
+    "gestalt_version": "0.1.0",
+    "exported_at": "2026-12-13T10:52:25Z",
+    "profile": "public",
+    "locale": {
+        "default": "en",
+        "available": [
+            "en"
+        ]
+    },
+    "routes": [
+        {
+            "url": "/about/",
+            "file": "about/index.html",
+            "source": "content/02.about/index.md",
+            "kind": "page",
+            "locale": "en",
+            "status": "published"
+        },
+        {
+            "url": "/home/",
+            "file": "home/index.html",
+            "source": "content/01.home/index.md",
+            "kind": "page",
+            "locale": "en",
+            "status": "published"
+        },
+        {
+            "url": "/news/about-this-example/",
+            "file": "news/about-this-example/index.html",
+            "source": "content/collections/news/about-this-example.md",
+            "kind": "entry",
+            "locale": "en",
+            "status": "published"
+        },
+        {
+            "url": "/news/hello-world/",
+            "file": "news/hello-world/index.html",
+            "source": "content/collections/news/2026-04-30.hello-world.md",
+            "kind": "entry",
+            "locale": "en",
+            "status": "published"
+        }
+    ],
+    "collections": [
+        {
+            "name": "news",
+            "fields": {
+                "title": "text",
+                "slug": "text",
+                "date": "date",
+                "status": "select",
+                "author": "text",
+                "excerpt": "textarea",
+                "image": "image",
+                "tags": "tags",
+                "content": "markdown"
+            },
+            "entries": 2
+        }
+    ],
+    "media": [
+        {
+            "path": "uploads/studio/cover.svg",
+            "sha256": "1cf55e787db0a6d7b404547749285407ee74db2d3ae12c602029ef668bb6f3c6",
+            "bytes": 240,
+            "alt": "",
+            "used_by": [
+                "/news/hello-world/"
+            ]
+        }
+    ],
+    "url_map": [],
+    "lossy": [
+        "built-in search: host search (a static search service) — or no equivalent",
+        "forms: none exist in core (the named gap); a static target needs a third-party form endpoint",
+        "users / roles (panel login): host basic auth — or no equivalent",
+        "API tokens: no equivalent",
+        "webhooks (extension): no equivalent — target-side automation replaces it",
+        "password gate (extension): host basic auth; the static CLI refuses an installation with an active gate unless --force",
+        "panel editing: no equivalent — content is edited in source and re-exported"
+    ]
+}
+
