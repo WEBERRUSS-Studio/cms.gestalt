@@ -117,6 +117,32 @@ final class StructureCommandTest extends TestCase
         $this->assertStringContainsString('Managed mode disabled', $this->log());
     }
 
+    public function testStatusJsonPinsTheHarnessShape(): void
+    {
+        // The machine-readable face for harnesses/automation (OPR-05); the
+        // human one-liner above stays the default.
+        [$exit, $out] = $this->runCli('managed:status', '--json');
+
+        $this->assertSame(0, $exit);
+        $decoded = json_decode($out, true);
+        $this->assertIsArray($decoded, 'managed:status --json must print valid JSON');
+        $this->assertFalse($decoded['managed']);
+        $this->assertSame('absent', $decoded['state']);
+        $this->assertSame(ManagedMode::flagFile(), $decoded['flag_file']);
+    }
+
+    public function testStatusJsonReportsOnWithTheFlagPresent(): void
+    {
+        file_put_contents(ManagedMode::flagFile(), "<?php return true;\n");
+
+        [$exit, $out] = $this->runCli('managed:status', '--json');
+
+        $this->assertSame(0, $exit);
+        $decoded = json_decode($out, true);
+        $this->assertTrue($decoded['managed']);
+        $this->assertSame('on', $decoded['state']);
+    }
+
     public function testBothSwitchesAreIdempotent(): void
     {
         $this->runCli('managed:on');

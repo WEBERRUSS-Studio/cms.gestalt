@@ -444,6 +444,44 @@ the write, and logs the act; `--dry-run` plans without writing.
 `.backups/collections/<name>/<ts>/` first, and asks the name be retyped
 unless `--yes` — a pipe gets a refusal that points at the flag, never a hang.
 
+### The operator's runtime rules
+
+Measured rules for the terminal channel — recorded here because the
+panel no longer shows the operator where these live.
+
+- **CLI user and file ownership.** In managed mode the panel never writes
+  structure files, so CLI writes cannot lock it out. On an *unmanaged*
+  install both doors write the same files: run the CLI as the webserver's
+  user (`sudo -u www-data php cli/gestalt …`) or align ownership
+  and umask, or the next panel save can fail on a file the CLI created.
+  Measured: the writers move files in atomically (temp + rename) under the
+  process umask; no writer chowns.
+- **Concurrent writes.** Entry writes hold the one content write lock
+  (an flock on `<file>.lock`). Blueprint and collection-config writes are
+  atomic single-file renames: a concurrent pair cannot tear a file, it is
+  last-writer-wins — the same semantics the panel endpoint has (it does
+  not lock either), so the CLI is not a weaker door. A lock would add
+  coordination the panel does not have; the surfaces are safe without one.
+- **`.backups/` retention.** Nothing prunes it automatically: every
+  `blueprint:set`, `collection:config` write and `collection:delete`
+  leaves its previous file under `.backups/`. The directory is denied at
+  the web level, so pruning is safe — `bin/backup.sh`'s rotation covers
+  the archive target, not this directory. Prune by cron or by hand when
+  it grows (OPR-06's runbook carries the procedure).
+- **opcache visibility of `managed:on/off`.** The flag's *existence* is
+  an `is_file()` per request — opcache never touches it — and its content
+  is the constant `return true;`, so both switches take effect without
+  an FPM reload even under `opcache.validate_timestamps=0` (the CLI cannot
+  invalidate FPM's opcache — a different process — and needs none). The
+  one stale case: a *manual content edit* of an existing flag file under
+  `validate_timestamps=0` — reload FPM after it. The PHP default
+  (`validate_timestamps=1`, `revalidate_freq=2`) picks edits up in ~2s.
+- **Refusals are not logged, by decision.** The managed-mode 403 gate
+  sits *before* the rate limiter, so a log line per refusal would hand an
+  unauthenticated caller unbounded log growth on every gated endpoint.
+  The refusal is observable in the webserver's access log, which the
+  operator already rotates.
+
 ### The honest promise — and its non-promise
 
 Managed mode is an **accident guard, not a sandbox**. An operator with

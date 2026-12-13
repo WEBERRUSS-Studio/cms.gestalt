@@ -243,6 +243,48 @@ final class ManagedModeTest extends TestCase
     }
 
     // ==================================================================
+    // state() — the diagnosis for the operator surfaces (OPR-05)
+    // ==================================================================
+
+    public function testStateReadsAbsentWhenTheFlagIsMissing(): void
+    {
+        $this->clearFlag();
+        $this->assertSame('absent', ManagedMode::state());
+    }
+
+    public function testStateReadsOnWhenTheFlagReturnsTrue(): void
+    {
+        $this->writeFlag("<?php return true;\n");
+        $this->assertSame('on', ManagedMode::state());
+        $this->assertTrue(ManagedMode::enabled());
+    }
+
+    public function testStateReadsFalsyWhenTheFlagReturnsNothingTruthy(): void
+    {
+        $this->writeFlag("<?php return false;\n");
+        $this->assertSame('falsy', ManagedMode::state());
+    }
+
+    public function testStateReadsMalformedWhenTheFlagDoesNotParse(): void
+    {
+        // A parse error in an included file is a Throwable since PHP 7 —
+        // state() classifies it, enabled() keeps its warning contract.
+        // ('unreadable' is not tested: chmod cannot hide a file from root.)
+        $this->writeFlag("<?php return true");
+        $this->assertSame('malformed', ManagedMode::state());
+    }
+
+    public function testStateIsPureItLogsNothing(): void
+    {
+        // The diagnosis must not duplicate the runtime warning contract:
+        // repeated state() reads on an anomalous flag stay silent.
+        $this->writeFlag("<?php return false;\n");
+        ManagedMode::state();
+        ManagedMode::state();
+        $this->assertSame('', $this->logContents());
+    }
+
+    // ==================================================================
     // Scaffolding
     // ==================================================================
 
