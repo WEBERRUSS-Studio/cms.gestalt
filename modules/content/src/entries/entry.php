@@ -54,6 +54,12 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
      */
     protected ?array $fallbackOptOuts = null;
 
+    /**
+     * The hash of the file bytes this instance parsed (QUALITY-58) — the
+     * entry cache's validator for the parsed state. Empty until a parse.
+     */
+    protected string $rawHash = '';
+
     public function __construct(string $directory, string $filename, ?Collection $collection = null, ?string $locale = null)
     {
         $this->directory = rtrim($directory, '/\\');
@@ -76,12 +82,14 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
         $locale = $this->locale ?? Locale::current();
         $cacheKey = 'entry:' . ($this->collection ? $this->collection->slug() : 'unknown') . ':' . $this->filename . ':' . $locale;
 
+        // QUALITY-58: the validator is the hash of the file's current bytes,
+        // not its mtime — filemtime has 1-second resolution, and a same-second
+        // write used to validate the stale entry. An entry without the
+        // validator (the legacy mtime shape) is rejected and replaced.
         if (cache_enabled()) {
             $cached = cache()->get($cacheKey);
-            if (is_array($cached) && isset($cached['fields'], $cached['mtime'])) {
-                $filePath = $this->getFilePath();
-                $fileMtime = is_file($filePath) ? filemtime($filePath) : 0;
-                if ($cached['mtime'] == $fileMtime) {
+            if (is_array($cached) && isset($cached['fields'], $cached['v'])) {
+                if ($cached['v'] === contentFileValidator($this->getFilePath())) {
                     $this->fields = $cached['fields'];
                     $this->exists = true;
                     return;
@@ -98,11 +106,14 @@ class Entry implements ProviderEntry, ProviderGlobalsEntry
                 throw new \RuntimeException('Cannot read entry file: ' . $filePath);
             }
             $this->parseContentFile($raw);
+            // The validator hashes exactly the bytes parsed above — validator
+            // and data describe one read of the file.
+            $this->rawHash = hash('xxh128', $raw);
 
             if (cache_enabled()) {
                 cache()->set($cacheKey, [
                     'fields' => $this->fields,
-                    'mtime' => filemtime($filePath),
+                    'v' => $this->rawHash,
                 ]);
             }
         }

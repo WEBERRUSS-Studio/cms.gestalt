@@ -20,8 +20,10 @@ truth. Clone it, branch, open a pull request — that is the whole workflow.
 - **PHP 8.3+**, `declare(strict_types=1);`, PSR-12, no framework. Utilities are
   static helpers in `core/`, one class per file.
 - **Vanilla JS only** in `panel/` — no build step, no framework.
-- **A changelog line** under `[Unreleased]` in `changelog.md`, which is the
-  human-readable record. Git history is the technical one.
+- **A changelog bullet** under `[Unreleased]` in `changelog.md`: one bullet per
+  user-visible change, ≤ 320 characters — user effect first, reference last
+  (`.agents/rules/changelog.md` carries the full rule). Git history is the
+  technical record; the changelog is the human one.
 
 ## The two rules most likely to surprise you
 

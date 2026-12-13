@@ -198,15 +198,15 @@ class EntryView
 
         // Decision 0063: the strong version pair for the write doors —
         // additive keys (PILLAR-07 keeps every existing key byte-identical).
-        // The claim is defined over the fields AS STORED (single source, same
-        // read as the conflict check inside the write lock), so a token minted
-        // at a read door can never disagree byte-wise with a check at a write
-        // door. $rawFields is only the fallback for a target that has no file
-        // yet (first save, duplicate, translation seed).
-        $versionSource = $entry->storedFields();
-        if ($versionSource === []) {
-            $versionSource = $rawFields;
-        }
+        // QUALITY-58: the claim is computed over the SAME map that answers the
+        // view's fields — $rawFields, the entry's loaded state (one read, one
+        // source). A fresh disk read here mixed a stale or lagging content view
+        // with a claim over state the editor never saw, which mints false 409s
+        // under 0063's three-way rule. The write doors keep their fresh reads
+        // (the precondition check inside Entry::save's lock) — the check at the
+        // door stays authoritative. A target with no file yet carries its in-memory state
+        // (first save, duplicate, translation seed) — the same map, no branch.
+        $versionSource = $rawFields;
         $declared = [];
         $collectionForVersion = $entry->collection();
         if ($collectionForVersion !== null) {

@@ -81,12 +81,16 @@ class Page implements ProviderPage
             }
         }
 
-        // Check mtime-based cache first
+        // Check the content-hash cache first (QUALITY-58): the validator is
+        // the hash of the file's current bytes, not its mtime. filemtime has
+        // 1-second resolution — a same-second write used to validate the stale
+        // entry, and writers that bypass this door never invalidated it. An
+        // entry without the validator (the legacy mtime shape) is rejected and
+        // replaced by the next set.
         if (cache_enabled() && is_file($contentFile)) {
             $cached = cache()->get($cacheKey);
-            if ($cached !== null && is_array($cached) && isset($cached['data'], $cached['mtime'])) {
-                $fileMtime = filemtime($contentFile);
-                if ($cached['mtime'] == $fileMtime) {
+            if ($cached !== null && is_array($cached) && isset($cached['data'], $cached['v'])) {
+                if ($cached['v'] === contentFileValidator($contentFile)) {
                     $content = new Content($this->directory, $locale);
                     $content->setData($cached['data']);
                     return $content;
@@ -96,10 +100,12 @@ class Page implements ProviderPage
 
         $content = new Content($this->directory, $locale);
 
-        if (cache_enabled() && is_file($contentFile)) {
+        // The validator hashes exactly the bytes this instance parsed
+        // (Content::rawHash) — validator and data describe one read of the file.
+        if (cache_enabled() && $content->rawHash() !== '') {
             cache()->set($cacheKey, [
                 'data' => $content->toArray(),
-                'mtime' => filemtime($contentFile),
+                'v' => $content->rawHash(),
             ], 3600);
         }
 
@@ -530,8 +536,9 @@ class Page implements ProviderPage
 
         if ($result && cache_enabled()) {
             // Key must match content(): 'page_content:' . md5(directory) . ':' . locale.
-            // The mtime check in content() would catch stale data anyway, but an
-            // explicit forget keeps the cache dir from accumulating dead entries.
+            // The content-hash validator in content() would catch stale data
+            // anyway (QUALITY-58), but an explicit forget keeps the cache dir
+            // from accumulating dead entries.
             foreach (config('locale.available_locales', ['en']) as $loc) {
                 cache()->forget('page_content:' . md5($this->directory) . ':' . $loc);
             }
@@ -591,9 +598,16 @@ class Page implements ProviderPage
 
         // Decision 0063: the strong version pair for the page write door,
         // same contract as entries (additive keys only, PILLAR-07).
+        // QUALITY-58: the claim is computed over the SAME map that answers
+        // 'content' — one read, one source. A fresh disk read here (the old
+        // storedFields()) mixed a cached or lagging content view with a claim
+        // over state the editor never saw, which mints false 409s under 0063's
+        // three-way rule. The write doors keep their fresh reads (Page::save's
+        // precheck, Content::save's lock) — the check at the door stays
+        // authoritative.
         $bpForVersion = $this->blueprint();
         $version = FieldVersion::compute(
-            $this->content ? $this->content->storedFields() : [],
+            $this->content ? $this->content->toArray() : [],
             FieldVersion::declaredForPage($bpForVersion->fieldNames())
         );
 

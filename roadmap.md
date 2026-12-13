@@ -50,14 +50,30 @@ versions of this page is **complete in its structural part**:
   0.3.0). Every split moved bodies verbatim; the CSS splits are
   byte-identity-proved per wave; the ratchets only shrank (the nine
   panel-global rows added mid-campaign were pre-declared in their issues).
-  **app.js is next** — the maintainer's endgame decision (revised
-  2026-12-12) drives it under 600 in the follow-up campaign **GODFILE-22**
+  **app.js was next** — the maintainer's endgame decision (revised
+  2026-12-12) drove it under 600 in the follow-up campaign **GODFILE-22**
   (issue [#130](https://github.com/WEBERRUSS-Studio/cms.gestalt/issues/130),
   plan: issue #111's remaining-mass map): clean seams first (the
   PR-B/C/D pattern), then the two named tangles (`fileDisplaySrc`,
   `handleSaveShortcut`) with their seam designs, then the big masses, and
-  finally the panel-bootstrap skeleton — the architecture act. When it
-  lands, the baseline list ends empty for the first time.
+  finally the panel-bootstrap skeleton — the architecture act. **It landed:**
+  five stages (issues #186–#194) took `app.js` from 8 989 to **414** lines,
+  inside the ceiling for the first time, and the debt list ended empty at the
+  landing. It has regrown since — measured 2026-12-13 the baseline carries
+  two entries again (`page.php` 626, `entryActions.js` 642, each with a dated
+  reason); the ratchet works in both directions and the list is never "done"
+  as a state, only as a measurement.
+- **Full panel keyboard operability — shipped 2026-12-12** (QUALITY-52,
+  issue [#68](https://github.com/WEBERRUSS-Studio/cms.gestalt/issues/68),
+  PRs #69/#71–#75). QUALITY-46 proved the core jobs on the screens it swept;
+  QUALITY-52 extended the sweep to **21 screens** (zero unnamed-control
+  findings), proved **22 keyboard completion jobs** — every editor and
+  operation, read back after completing — fixed two dialog contracts, and
+  re-swept to **0** name/contrast/focus findings. The claims live in
+  [`docs/user-guide.md`](docs/user-guide.md) § "Keyboard operability", made
+  only with that evidence behind it. The one below-minimum target class — the
+  blueprint field-move buttons at 22×14 (WCAG 2.5.8 asks 24 px) — is owned by
+  the designer's token pass and batched there; no agent change is authorized.
 
 ## In flight
 
@@ -105,15 +121,6 @@ versions of this page is **complete in its structural part**:
 - **The panel rule "max 30 lines per function" is unmeasured**, the same failure
   mode the PHP rule had. Cost of fixing: a baseline of its own and new red
   findings; cost of not fixing: the rule stays decorative.
-- **Full panel keyboard operability** (maintainer request, 2026-12-11). QUALITY-46
-  proved the panel's core jobs keyboard-only on the screens it swept — sign-in,
-  entry edit + save, trash + restore, dialogs trapped, merged 2026-12-11. The
-  remaining routes (globals, updates, change-password, the page and blueprint
-  editors, translations, block editor, keyboard-path upload) have no completion
-  proof yet. Cost: extending the sweep to every registered route plus one
-  keyboard completion job per editor and operation, verified by reading the
-  result back; focus-ring and hit-target changes stay designer decisions. The
-  claim "fully operable keyboard-only" is made only with that evidence behind it.
 
 ## Not on the roadmap (stated so it stops being assumed)
 

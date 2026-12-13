@@ -30,6 +30,12 @@ class Content
     protected bool $exists = false;
 
     /**
+     * The hash of the file bytes this instance parsed (QUALITY-58) — the
+     * content cache's validator for the parsed state. Empty until a parse.
+     */
+    protected string $rawHash = '';
+
+    /**
      * Cached fields from the default locale file, used for fallback resolution.
      * Null until first fallback access.
      */
@@ -73,7 +79,20 @@ class Content
                 throw new \RuntimeException("Cannot read content file: {$contentFile}");
             }
             $this->parseContentFile($content);
+            // QUALITY-58: the cache validator hashes exactly the bytes parsed
+            // here — an entry's validator and its data always describe one read.
+            $this->rawHash = hash('xxh128', $content);
         }
+    }
+
+    /**
+     * The hash of the bytes this instance parsed — the content cache's
+     * validator for the parsed state (QUALITY-58). Empty when nothing was
+     * parsed (no file, or a cache-restored instance, which never sets).
+     */
+    public function rawHash(): string
+    {
+        return $this->rawHash;
     }
 
     /**
