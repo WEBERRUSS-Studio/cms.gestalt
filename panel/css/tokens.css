@@ -197,8 +197,14 @@
 	--font-heading: "Geist", "Martian Mono", monospace;
 }
 
-/* Light mode — manual override (overrides system dark preference) */
+/* Light mode — manual override (overrides system dark preference).
+   color-scheme travels with the theme: form controls paint their text from the
+   UA `fieldtext`, which follows the used color scheme — not the tokens. Without
+   this the toggle and the OS can disagree (light theme on a dark OS), and the
+   UA paints light field text onto the light token background: invisible until
+   selected (issue #227). */
 :root[data-theme="light"] {
+	color-scheme: light;
 	--color-primary: #000000;
 	--color-primary-dark: #333333;
 	--color-secondary: #000000;
@@ -298,8 +304,10 @@
 	}
 }
 
-/* Dark mode — manual toggle */
+/* Dark mode — manual toggle. color-scheme travels with the theme — see the
+   note on [data-theme="light"] above (issue #227). */
 :root[data-theme="dark"] {
+	color-scheme: dark;
 	--color-primary: #ffffff;
 	--color-primary-dark: #cccccc;
 	--color-secondary: #ffffff;
