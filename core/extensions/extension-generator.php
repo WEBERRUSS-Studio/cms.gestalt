@@ -14,10 +14,12 @@ use gestalt\ManifestValidator;
  * Decision 0031 put the package layer's mechanics in core/extensions/ —
  * this class knows a package's SHAPE (manifest gate, kebab slug, the
  * publishable README/changelog section set), never a package's name. It is
- * deliberately the single source behind both doors: `cli/gestalt
- * make:extension` (TASK-03) and `api/extensions/generate.php` (this row).
+ * deliberately the single source behind every scaffolding door:
+ * `cli/gestalt make:extension` (TASK-03) is the door today;
+ * `api/extensions/generate.php` was the other and is retired with EXTUX-04
+ * (Decision 0059 — the create/generate act is the operator channel's).
  * A second scaffolder would be two templates drifting apart, so
- * ExtensionGeneratorTest pins the two doors' bytes against each other.
+ * ExtensionGeneratorTest pins the CLI door's bytes against the class's.
  *
  * The row's sketch described gestalt\Plugin, HookManager::listen,
  * plugin.json and version 1.0.0 — none of which the product reads. The

@@ -1,15 +1,16 @@
 /**
- * GODFILE-22 stage 1 — the Extension + Update Action Functions module
- * (issue #130).
+ * GODFILE-22 stage 1 — the Update Action Functions module (issue #130).
  *
- * The two adjacent trailing action clusters of issue #111's remaining-mass
- * map moved verbatim out of app.js into components/extensionUpdateActions.js.
- * The 5 actions reach the module through the registry (captured at require
- * time); the two window globals the regions already owned
- * (handleExtensionUpload, checkForUpdates) move with them. The regions carry
- * no closure reference (measured) — this spec is the cut's net: the seam pins
- * and the behaviour evaluated for real, with the window deps mocked in the
- * shape the module resolves them.
+ * The trailing action cluster of issue #111's remaining-mass map moved
+ * verbatim out of app.js into components/extensionUpdateActions.js. The
+ * extension cluster that shared the file is DELETED with EXTUX-04
+ * (Decision 0059): the lifecycle is the operator channel's (cli/gestalt
+ * ext:*), and the pins below hold that the panel offers no act it. The
+ * update actions reach the module through the registry (captured at require
+ * time); the window global the region owns (checkForUpdates) stays. The
+ * regions carry no closure reference (measured) — this spec is the cut's
+ * net: the seam pins and the behaviour evaluated for real, with the window
+ * deps mocked in the shape the module resolves them.
  */
 
 const fs = require("fs");
@@ -92,23 +93,26 @@ describe("extensionUpdateActions.js — the module seams (GODFILE-22 stage 1)", 
 		expect(appSource).not.toContain("const applyUpdate");
 	});
 
-	test("the 5 actions register through the registry", () => {
-		for (const name of [
+	test("the 2 update actions register through the registry — and no lifecycle act", () => {
+		for (const name of ["downloadUpdate", "applyUpdate"]) {
+			expect(typeof registered.get(name)).toBe("function");
+		}
+		// EXTUX-04 (Decision 0059): the panel offers no lifecycle act —
+		// a registration here would be a button the server refuses to answer.
+		const lifecycle = [
 			"activateExtension",
 			"deactivateExtension",
 			"deleteExtension",
-			"downloadUpdate",
-			"applyUpdate",
-		]) {
-			expect(typeof registered.get(name)).toBe("function");
-		}
+			"generateExtension",
+		].filter((name) => registered.has(name));
+		expect(lifecycle).toEqual([]);
 	});
 
-	test("the two window globals the regions owned move with them", () => {
-		expect(typeof window.handleExtensionUpload).toBe("function");
+	test("the one window global the region owns stays; the upload handler is gone", () => {
 		expect(typeof window.checkForUpdates).toBe("function");
-		expect(moduleSource).toContain("window.handleExtensionUpload = async");
 		expect(moduleSource).toContain("window.checkForUpdates = async");
+		expect(window.handleExtensionUpload).toBeUndefined();
+		expect(moduleSource).not.toContain("handleExtensionUpload");
 	});
 
 	test("the components glob wires it", () => {
@@ -117,104 +121,6 @@ describe("extensionUpdateActions.js — the module seams (GODFILE-22 stage 1)", 
 			"utf8",
 		);
 		expect(indexSource).toContain("glob(__DIR__ . '/js/components/*.js')");
-	});
-});
-
-describe("Extension Action Functions — evaluated for real", () => {
-	test("activateExtension: the success chain toasts and navigates", async () => {
-		api.post.mockResolvedValue({ success: true });
-		await act("activateExtension", "img-alt");
-		expect(api.post).toHaveBeenCalledWith("/api/extensions/activate.php", {
-			slug: "img-alt",
-		});
-		expect(showToast).toHaveBeenCalledWith(
-			'extension.activated{"slug":"img-alt"}',
-			"success",
-		);
-		expect(router.navigate).toHaveBeenCalledWith("#/extensions");
-		expect(showLoading).toHaveBeenCalled();
-		expect(hideLoading).toHaveBeenCalled();
-	});
-
-	test("activateExtension: a thrown error surfaces its message", async () => {
-		api.post.mockRejectedValue(new Error("not writable"));
-		await act("activateExtension", "img-alt");
-		expect(showToast).toHaveBeenCalledWith("not writable", "error");
-		expect(router.navigate).not.toHaveBeenCalled();
-		expect(hideLoading).toHaveBeenCalled();
-	});
-
-	test("deactivateExtension: the success chain", async () => {
-		api.post.mockResolvedValue({ success: true });
-		await act("deactivateExtension", "img-alt");
-		expect(api.post).toHaveBeenCalledWith("/api/extensions/deactivate.php", {
-			slug: "img-alt",
-		});
-		expect(showToast).toHaveBeenCalledWith(
-			'extension.deactivated{"slug":"img-alt"}',
-			"success",
-		);
-	});
-
-	test("deleteExtension: the confirm gate holds the api", async () => {
-		showConfirm.mockResolvedValue(false);
-		await act("deleteExtension", "img-alt", "img-alt");
-		expect(showConfirm).toHaveBeenCalledWith(
-			'extension.delete_confirm{"name":"img-alt"}',
-		);
-		expect(api.post).not.toHaveBeenCalled();
-
-		showConfirm.mockResolvedValue(true);
-		api.post.mockResolvedValue({ success: true });
-		await act("deleteExtension", "img-alt", "img-alt");
-		expect(api.post).toHaveBeenCalledWith("/api/extensions/delete.php", {
-			slug: "img-alt",
-		});
-		expect(router.navigate).toHaveBeenCalledWith("#/extensions");
-	});
-
-	test("handleExtensionUpload: no file, or a refused confirm, uploads nothing", async () => {
-		await window.handleExtensionUpload({ target: { files: [] } });
-		expect(showConfirm).not.toHaveBeenCalled();
-		expect(api.request).not.toHaveBeenCalled();
-
-		showConfirm.mockResolvedValue(false);
-		const file = new File(["zip"], "ext.zip", { type: "application/zip" });
-		await window.handleExtensionUpload({ target: { files: [file] } });
-		expect(api.request).not.toHaveBeenCalled();
-	});
-
-	test("handleExtensionUpload: success installs and re-runs the route", async () => {
-		showConfirm.mockResolvedValue(true);
-		api.request.mockResolvedValue({ success: true });
-		const file = new File(["zip"], "ext.zip", { type: "application/zip" });
-		await window.handleExtensionUpload({ target: { files: [file] } });
-		expect(api.request).toHaveBeenCalledWith("/api/extensions/upload.php", {
-			method: "POST",
-			body: expect.any(FormData),
-		});
-		expect(showToast).toHaveBeenCalledWith(
-			"t:extension.uploaded_installed",
-			"success",
-		);
-		expect(router.navigate).toHaveBeenCalledWith("#/extensions");
-		expect(hideLoading).toHaveBeenCalled();
-	});
-
-	test("handleExtensionUpload: a refused or thrown upload surfaces the error", async () => {
-		showConfirm.mockResolvedValue(true);
-		api.request.mockResolvedValue({ success: false, message: "Bad ZIP." });
-		let file = new File(["zip"], "ext.zip");
-		await window.handleExtensionUpload({ target: { files: [file] } });
-		expect(showToast).toHaveBeenCalledWith("Bad ZIP.", "error");
-
-		api.request.mockRejectedValue(new Error("timeout"));
-		file = new File(["zip"], "ext.zip");
-		await window.handleExtensionUpload({ target: { files: [file] } });
-		expect(showToast).toHaveBeenCalledWith(
-			'error.occurred_detail{"error":"timeout"}',
-			"error",
-		);
 	});
 });
 

@@ -21,12 +21,19 @@ use PHPUnit\Framework\TestCase;
  * a copy edit "simplifies" the confirmation, a docs rewrite drops the bullet
  * — the suite says which one went quiet. It asserts the boundary WORDS
  * (code execution, no sandbox), not one fixed phrasing.
+ *
+ * EXTUX-04 (Decision 0059) retired the panel's upload door: the lifecycle
+ * acts and the install path are the operator channel's (cli/gestalt ext:*).
+ * The panel-side statement moved with it — the #/extensions page names the
+ * server-level boundary in both locales — while the guide and AGENTS.md keep
+ * carrying the execution boundary. The tripwire follows the surface: it pins
+ * the statement where it lives, not one fixed address.
  */
 final class ExtensionTrustStatementTest extends TestCase
 {
     private const ROOT = __DIR__ . '/../..';
 
-    public function testTheUploadConfirmationNamesTheBoundaryInBothLocales(): void
+    public function testThePanelStatesTheBoundaryInBothLocales(): void
     {
         foreach (['en', 'de'] as $locale) {
             $translations = json_decode(
@@ -34,16 +41,14 @@ final class ExtensionTrustStatementTest extends TestCase
                 true,
                 JSON_THROW_ON_ERROR
             );
-            $confirm = $translations['extension.upload_confirm'] ?? '';
+            $notice = $translations['extension.managed_by_operator'] ?? '';
 
-            $this->assertNotSame('', $confirm, "extension.upload_confirm missing in {$locale}.json");
-            $this->assertStringContainsString('{name}', $confirm, "the confirmation must still name the package in {$locale}");
+            $this->assertNotSame('', $notice, "extension.managed_by_operator missing in {$locale}.json");
 
-            // The boundary, in the language of the locale.
-            $codeWord = $locale === 'en' ? 'code' : 'Code';
-            $sandboxWord = $locale === 'en' ? 'sandbox' : 'Sandbox';
-            $this->assertStringContainsString($codeWord, $confirm, "the {$locale} confirmation must say an extension is code");
-            $this->assertStringContainsString($sandboxWord, $confirm, "the {$locale} confirmation must say there is no sandbox");
+            // The boundary the notice states: the lifecycle lives at the
+            // server level — the panel is the settings door (EXTUX-04).
+            $serverWord = $locale === 'en' ? 'server' : 'Server';
+            $this->assertStringContainsString($serverWord, $notice, "the {$locale} notice must name the server-level boundary");
         }
     }
 

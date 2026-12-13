@@ -1,10 +1,13 @@
 /**
  * Usage scenario: extensions and updates.
  *
- * Extension installation runs through the ZIP upload only (decision
- * .agents/decisions/0006). The marketplace machinery is deleted outright
- * (decision 0031 §5 — absence, not a switch): its endpoints answer 404 and the
- * panel carries no catalogue view — the install path is the upload button.
+ * EXTUX-04 (Decision 0059) made the panel the SETTINGS door: the lifecycle
+ * (install, activate, deactivate, delete) and the scaffolding are the
+ * operator channel's (cli/gestalt ext:* / make:extension). The panel page
+ * carries the list, the status, the settings entry and the operator notice —
+ * no act the server would refuse to answer. The marketplace machinery stays
+ * deleted outright (decision 0031 §5 — absence, not a switch): its endpoints
+ * answer 404 and the panel carries no catalogue view.
  */
 
 const { test, expect } = require("../fixtures");
@@ -33,58 +36,22 @@ test.describe("Extensions", () => {
 		);
 	});
 
-	// v1.3 TASK-11 — the panel door onto the one scaffold generator: the
-	// create form on #/extensions POSTs api/extensions/generate.php, and
-	// the new package must arrive in the SAME list, INERT — generation
-	// never activates (activation stays the separate deliberate act the
-	// card buttons above pin).
-	test("the create form generates an inactive package that appears in the list", async ({ page, api }) => {
-		const slug = "e2e-gen-" + Date.now().toString(36);
-
+	// EXTUX-04 (Decision 0059) — the page says who manages the extensions
+	// instead of offering acts: the operator notice renders, and no lifecycle
+	// button or transport input survives on the page.
+	test("the page carries the operator notice and no lifecycle acts", async ({
+		page,
+	}) => {
 		await panel.goto(page, "#/extensions");
-		await expect(page.locator("#extension-generator")).toBeVisible({ timeout: 15000 });
-		await page.fill("#extension-generator-slug", slug);
-		await page.fill("#extension-generator-title", "E2E Generated");
-		await page.click('[data-action="generateExtension"]');
-		await panel.waitForToast(page);
-
-		const card = page.locator(`.extension-card[data-extension="${slug}"]`);
-		await expect(card).toBeVisible({ timeout: 15000 });
-		await expect(card).toHaveAttribute("data-state", "inactive");
-
-		const list = await api.get("/api/extensions/index.php");
-		const made = (list.body?.data?.extensions || []).find((extension) => extension.slug === slug);
-		expect(made, "the generated package is in the API list").toBeTruthy();
-		expect(made.active, "generation never activates").toBe(false);
-	});
-
-	test("a extension can be activated and deactivated", async ({ page, api }) => {		// The bundled hello-world extension ships inactive, so the first click has to
-		// be Activate — assuming the other way round made this test depend on the
-		// order extensions happen to be listed in.
-		await panel.goto(page, "#/extensions");
-		const activate = page.locator('[data-action="activateExtension"]');
-		const deactivate = page.locator('[data-action="deactivateExtension"]');
-		await expect(activate.first().or(deactivate.first()).first()).toBeVisible({
-			timeout: 15000,
-		});
-
-		const pairs =
-			(await activate.count()) > 0
-				? [activate, deactivate]
-				: [deactivate, activate];
-		const [first, second] = pairs;
-		await first.first().click();
-		await panel.waitForToast(page);
-		await expect(second.first()).toBeVisible({ timeout: 15000 });
-		await second.first().click();
-		await panel.waitForToast(page);
-
-		const list = await api.get("/api/extensions/index.php");
-		expect(list.body.success).toBe(true);
-		expect(
-			list.body.data.extensions.some((extension) => extension.name === "Hello World"),
-			"extension still listed",
-		).toBe(true);
+		await expect(page.locator("#content-area")).toContainText(
+			/server level|Serverebene/i,
+			{ timeout: 15000 },
+		);
+		await expect(
+			page.locator(
+				'[data-action="activateExtension"], [data-action="deactivateExtension"], [data-action="deleteExtension"], [data-action="generateExtension"], #extension-upload-input',
+			),
+		).toHaveCount(0);
 	});
 
 	test("the panel carries no marketplace view (decision 0031)", async ({
@@ -99,9 +66,9 @@ test.describe("Extensions", () => {
 		await expect(
 			page.locator('#content-area a[href*="marketplace"]'),
 		).toHaveCount(0);
-		// The install path is the ZIP upload: the header carries its button,
-		// there is no catalogue to browse.
-		await expect(page.locator("#extension-upload-input")).toHaveCount(1);
+		// The install path is the operator channel (EXTUX-04): the header
+		// carries no upload button, there is no catalogue to browse.
+		await expect(page.locator("#extension-upload-input")).toHaveCount(0);
 	});
 
 	test("the marketplace endpoints are gone, per decision 0031", async ({
@@ -116,6 +83,24 @@ test.describe("Extensions", () => {
 			"/api/extensions/marketplace-show.php?slug=seo-optimizer",
 			"/api/extensions/rating.php",
 			"/api/extensions/install.php",
+		]) {
+			const res = await api.get(endpoint);
+			expect(res.status, `${endpoint}: ${JSON.stringify(res.body)}`).toBe(404);
+		}
+	});
+
+	// EXTUX-04 (Decision 0059) — the lifecycle endpoints are deleted, not
+	// gated: a 404 is the answer the server gives a client that still calls
+	// them. The panel-side reduction is pinned by the Jest nets; this pin
+	// proves the server-side half.
+	test("the lifecycle endpoints are gone, per EXTUX-04", async ({ api }) => {
+		for (const endpoint of [
+			"/api/extensions/upload.php",
+			"/api/extensions/generate.php",
+			"/api/extensions/activate.php",
+			"/api/extensions/deactivate.php",
+			"/api/extensions/delete.php",
+			"/api/extensions/user-state.php",
 		]) {
 			const res = await api.get(endpoint);
 			expect(res.status, `${endpoint}: ${JSON.stringify(res.body)}`).toBe(404);

@@ -29,12 +29,6 @@
 						const input = document.getElementById("file-upload-input");
 						if (input) input.click();
 					},
-					triggerExtensionUpload: () => {
-						const input = document.getElementById(
-							"extension-upload-input",
-						);
-						if (input) input.click();
-					},
 					navigateTo: () => {
 						const url = params.url || "";
 						if (url) window.location.href = url;

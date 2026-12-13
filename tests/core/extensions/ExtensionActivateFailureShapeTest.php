@@ -5,9 +5,12 @@ declare(strict_types=1);
 /**
  * The failure shapes of activate() are a contract, not an implementation detail.
  *
- * api/extensions/activate.php branches on two keys — `unmet_dependencies` and
- * `conflicts` — to pick its HTTP status (422 for both, 400 for anything else).
- * The two keys were the reason `phpstan-baseline.neon` carried two
+ * The retired panel endpoint (api/extensions/activate.php, EXTUX-04) branched
+ * on two keys — `unmet_dependencies` and
+ * `conflicts` — to pick its HTTP status (422 for both, 400 for anything else);
+ * the operator channel's `ext:activate` lists each unmet item with the same
+ * keys. The two keys are the lifecycle's contract either way. They were the
+ * reason `phpstan-baseline.neon` carried two
  * `isset.offset` entries for that endpoint (ARCH-12 subtask 5, named there "so
  * nobody baselines them into silence"): the method's docblock promised
  * `array{success: bool, message: string}`, and every shape beyond it was

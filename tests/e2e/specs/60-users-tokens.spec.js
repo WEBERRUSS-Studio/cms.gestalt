@@ -8,6 +8,7 @@
 const { test, expect } = require("../fixtures");
 const panel = require("../lib/panel");
 const cfg = require("../lib/config");
+const instance = require("../lib/instance");
 
 test.describe("Users", () => {
 	test("the list shows every account with its role", async ({ page }) => {
@@ -388,13 +389,12 @@ test.describe("MCP panel surface", () => {
 		sweep,
 	}) => {
 		// 1. Activate the extension (the seed ships it inactive; the switch
-		// contract answers 404 without this).
-		const activated = await api.post("/api/extensions/activate.php", {
-			slug: "mcp",
-		});
-		expect(activated.body.success, JSON.stringify(activated.body)).toBe(true);
+		// contract answers 404 without this). EXTUX-04 (Decision 0059) moved
+		// the lifecycle out of the panel — the door an operator runs is the
+		// instance's own CLI, and that is the door this flow runs.
+		instance.runCli("ext:activate", "mcp", "--yes");
 		sweep.push(async () => {
-			await api.post("/api/extensions/deactivate.php", { slug: "mcp" });
+			instance.runCli("ext:deactivate", "mcp");
 		});
 
 		// 2. The preset gesture: the checkbox fills the normed working scope

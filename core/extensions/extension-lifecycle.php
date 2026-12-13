@@ -93,10 +93,11 @@ trait ExtensionLifecycle
     /**
      * Activate a extension.
      *
-     * The failure shapes are a contract: api/extensions/activate.php branches
-     * on `unmet_dependencies` and `conflicts` to pick 422 over 400, so both
-     * keys are part of the return shape, not extras (pinned by
-     * ExtensionActivateFailureShapeTest).
+     * The failure shapes are a contract: the caller branches on
+     * `unmet_dependencies` and `conflicts` to pick its refusal shape — the
+     * retired panel endpoint chose 422 over 400 with them, `ext:activate`
+     * lists each unmet item — so both keys are part of the return shape, not
+     * extras (pinned by ExtensionActivateFailureShapeTest).
      *
      * @param string $slug Extension slug.
      * @return array{success: bool, message: string, unmet_dependencies?: array<int, string>, conflicts?: array<int, string>}

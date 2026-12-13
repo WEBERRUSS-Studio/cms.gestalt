@@ -9,8 +9,9 @@ use ReflectionClass;
 use gestalt\ExtensionManager;
 
 /**
- * ExtensionManager::delete() — the deletion lifecycle behind
- * api/extensions/delete.php (PILLAR-07 subtask 2).
+ * ExtensionManager::delete() — the deletion lifecycle behind the retired
+ * api/extensions/delete.php (PILLAR-07 subtask 2) and today's
+ * `cli/gestalt ext:remove` (EXTUX-04, Decision 0059).
  *
  * What the endpoint used to carry inline, in order: slug shape -> discovery ->
  * deactivate -> containment -> backup -> uninstall (settings, hook, event) ->

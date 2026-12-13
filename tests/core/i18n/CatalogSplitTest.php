@@ -34,7 +34,7 @@ class CatalogSplitTest extends TestCase
     private const SHARED = [
         'username', 'password', 'nav-pages', 'nav-files', 'nav-trash', 'confirm-title',
         'page-title', 'locale-switcher', 'panel.dashboard', 'translations', 'client',
-        'translated', 'loading', 'extension.activated', 'extension.deactivated', 'page.delete',
+        'translated', 'loading', 'page.delete',
         'translation-missing',
     ];
 

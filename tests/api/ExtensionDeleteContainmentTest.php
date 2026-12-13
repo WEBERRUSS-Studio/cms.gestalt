@@ -23,18 +23,21 @@ use PHPUnit\Framework\TestCase;
  * the PILLAR-07 investigation found it while moving the endpoint's logic behind
  * ExtensionManager::delete().
  *
- * The tripwire scans the endpoint and the manager together, because the
- * containment moves between them (PILLAR-07 subtask 2): at least one of the
+ * The tripwire scans the manager and the lifecycle together, because the
+ * containment moved between them (PILLAR-07 subtask 2): at least one of the
  * two must carry the segment-comparing helper, and neither may carry the
- * bare-prefix form. Since the wiring landed, the endpoint delegates to
- * ExtensionManager::delete() and the manager carries the comparison —
- * testTheEndpointDeletesThroughTheManager() pins the delegation, so lifecycle
- * code cannot be re-inlined into the endpoint without losing the helper.
+ * bare-prefix form — since the wiring landed the manager carries the
+ * comparison, and the operator channel's ext:remove rides it.
  *
  * GODFILE-11 moved the lifecycle transitions (delete() included) to
  * core/extensions/extension-lifecycle.php behind the manager's zero-substitution
  * trait — the pin follows the code: the scan covers the trait file that now
  * carries delete() and its containment, the rule does not move.
+ *
+ * EXTUX-04 (Decision 0059) retired the panel's delete door
+ * (api/extensions/delete.php): the tripwire stays for the manager and the
+ * lifecycle, which the operator channel's ext:remove rides — the deletion
+ * path the audit finding described still exists, its URL door does not.
  */
 final class ExtensionDeleteContainmentTest extends TestCase
 {
@@ -44,7 +47,6 @@ final class ExtensionDeleteContainmentTest extends TestCase
         $root = dirname(__DIR__, 2);
 
         return [
-            'api/extensions/delete.php' => (string) file_get_contents($root . '/api/extensions/delete.php'),
             'core/extensions/extension-manager.php' => (string) file_get_contents($root . '/core/extensions/extension-manager.php'),
             'core/extensions/extension-lifecycle.php' => (string) file_get_contents($root . '/core/extensions/extension-lifecycle.php'),
         ];
@@ -73,18 +75,6 @@ final class ExtensionDeleteContainmentTest extends TestCase
         }
 
         $this->assertTrue($carriesHelper,
-            'neither the endpoint nor the manager compares extension containment with PathValidator::isInsideRoot(');
-    }
-
-    public function testTheEndpointDeletesThroughTheManager(): void
-    {
-        $endpoint = self::sources()['api/extensions/delete.php'];
-
-        $this->assertStringContainsString(
-            '$manager->delete(',
-            $endpoint,
-            'the endpoint must delegate the deletion to ExtensionManager::delete - '
-            . 're-inlining lifecycle code here would drop the segment-comparing containment'
-        );
+            'neither the manager nor the lifecycle compares extension containment with PathValidator::isInsideRoot(');
     }
 }

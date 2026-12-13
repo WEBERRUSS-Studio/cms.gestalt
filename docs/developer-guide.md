@@ -93,18 +93,18 @@ is.
 `deactivation_hook`, `uninstall_hook`); behavior attaches to events. Rules that
 matter when writing one:
 
-- **Install path is a ZIP upload** in the panel (or a manual copy into
-  `extensions/`). Discovery is local only.
+- **Install path is the operator channel** — `cli/gestalt ext:install` (or a
+  manual copy into `extensions/`). Discovery is local only.
 - **Upload means execution**: installing an extension runs its PHP with the
   CMS process's privileges — the extension's capabilities are the installing
-  admin's, and there is no sandbox between the upload and the filesystem. The
+  admin's, and there is no sandbox between the install and the filesystem. The
   only real control is the package's origin, which is exactly why discovery is
   local-only and there is no marketplace (Decisions
   [0006](../.agents/decisions/0006-no-plugin-marketplace.md) and
   [0031](../.agents/decisions/0031-name-the-layers-core-modules-extensions.md)).
-  The panel names this at the moment of the act, in the upload confirmation.
-  `tests/core/ExtensionTrustStatementTest.php` fails if any of the three
-  statements — this guide, the panel copy, `AGENTS.md` — goes quiet.
+  The panel names the server-level boundary on the extensions page, in both
+  locales. `tests/core/ExtensionTrustStatementTest.php` fails if any of the
+  three statements — this guide, the panel copy, `AGENTS.md` — goes quiet.
 - **Deactivated means inert**: no hooks, no routes, no output.
 - **Themes are extensions that declare a `templates` directory.**
   `"templates": "templates"` in the manifest and a `{name}.php` per template
@@ -241,12 +241,12 @@ endpoint; `make:collection` and `make:entry` write through the content
 module (the blueprint format, trash declaration and cache invalidation are
 the shipped ones, not a hand-rolled file); `backup` runs `bin/backup.sh` —
 one backup policy in the product, this command keeps its exit code.
-`make:extension` generates a package that passes the same manifest gate a
-ZIP upload runs, and it is the same generator the extensions panel page
-offers: its create form posts to `api/extensions/generate.php` — one
-generator behind both doors (the two produce byte-identical packages, which
-is a test), and the panel's package arrives inert, activation staying the
-separate act.
+`make:extension` generates a package that passes the same manifest gate
+every install path runs. It is the scaffolding door: the extensions panel
+page used to offer a second one — its create form posted to
+`api/extensions/generate.php` — and that door is retired with EXTUX-04. The
+lifecycle and the scaffolding are the operator channel's
+(`cli/gestalt ext:* / make:extension`); the panel is the settings door.
 
 Three things the feature sketch asked for were decided against, recorded so
 they are not re-sketched: an `init` command (the checkout is the product —

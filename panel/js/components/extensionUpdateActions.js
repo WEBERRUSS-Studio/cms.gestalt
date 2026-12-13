@@ -1,102 +1,26 @@
 /**
- * GODFILE-22 stage 1 — Extension + Update Action Functions (issue #130).
+ * GODFILE-22 stage 1 — Update Action Functions (issue #130).
  *
- * The two adjacent trailing action clusters of issue #111's remaining-mass
- * map moved verbatim out of app.js: the Extension Action Functions
- * (activate/deactivate/delete + the ZIP upload handler, decision 0006's
- * one install path) and the Update Action Functions (the check/download/
- * apply chain). The 5 actions reach the module through the registry
- * (registerAction — the registry needs no seam); the two window globals
- * the regions already owned move with them (window.handleExtensionUpload,
- * window.checkForUpdates — their baseline rows survive: the seam scan
+ * The Update Action Functions (the check/download/apply chain) moved out of
+ * app.js verbatim in the stage-1 wave. The extension action cluster that
+ * shared this file (activate/deactivate/delete + the ZIP upload handler) is
+ * DELETED with EXTUX-04 (Decision 0059): the lifecycle is the operator
+ * channel's (cli/gestalt ext:*), the panel is the settings door — the panel
+ * offers no act the server refuses to answer.
+ *
+ * The actions reach the module through the registry (registerAction — the
+ * registry needs no seam); the window global the region owned stays
+ * (window.checkForUpdates — its baseline row survives: the seam scan
  * covers components/).
  *
  * Free variables, all window globals resolved at call time: escapeHtml,
  * i18n, api, store-free, router, showToast, showConfirm, showLoading,
- * hideLoading, registerAction, FormData, document, window
- * (updateChannelInfo — routes/updates.js assigns it at route run, read
- * here at call time). Measured: the regions carry NO closure reference —
- * zero declared resolutions.
+ * hideLoading, registerAction, document, window (updateChannelInfo —
+ * routes/updates.js assigns it at route run, read here at call time).
+ * Measured: the regions carry NO closure reference — zero declared
+ * resolutions.
  */
 (() => {
-
-	// Extension Action Functions (global)
-	// =====================
-	const activateExtension = async (slug) => {
-		try {
-			showLoading();
-			await api.post(api.path("/api/extensions/activate.php"), { slug });
-			showToast(i18n.t("extension.activated", { slug }), "success");
-			router.navigate("#/extensions");
-		} catch (err) {
-			showToast(err.message || i18n.t("extension.activate_failed"), "error");
-		} finally {
-			hideLoading();
-		}
-	};
-	registerAction("activateExtension", activateExtension);
-
-	const deactivateExtension = async (slug) => {
-		try {
-			showLoading();
-			await api.post(api.path("/api/extensions/deactivate.php"), { slug });
-			showToast(i18n.t("extension.deactivated", { slug }), "success");
-			router.navigate("#/extensions");
-		} catch (err) {
-			showToast(err.message || i18n.t("extension.deactivate_failed"), "error");
-		} finally {
-			hideLoading();
-		}
-	};
-	registerAction("deactivateExtension", deactivateExtension);
-
-	const deleteExtension = async (slug, name) => {
-		if (
-			!(await showConfirm(i18n.t("extension.delete_confirm", { name })))
-		)
-			return;
-		try {
-			showLoading();
-			await api.post(api.path("/api/extensions/delete.php"), { slug });
-			showToast(i18n.t("extension.deleted", { name }), "success");
-			router.navigate("#/extensions");
-		} catch (err) {
-			showToast(err.message || i18n.t("extension.delete_failed"), "error");
-		} finally {
-			hideLoading();
-		}
-	};
-	registerAction("deleteExtension", deleteExtension);
-
-	// ZIP upload — decision 0006's one install path, wired into the #/extensions
-	// header (router.register("/extensions")). navigate() on the current hash
-	// re-runs the route, so the list shows the new extension after a success.
-	window.handleExtensionUpload = async (event) => {
-		const file = event.target.files[0];
-		if (!file) return;
-		if (!(await showConfirm(i18n.t("extension.upload_confirm", { name: file.name })))) return;
-
-		const formData = new FormData();
-		formData.append("extension", file);
-
-		showLoading();
-		try {
-			const res = await api.request(api.path("/api/extensions/upload.php"), {
-				method: "POST",
-				body: formData,
-			});
-			if (res.success) {
-				showToast(i18n.t("extension.uploaded_installed"), "success");
-			} else {
-				showToast(res.message || i18n.t("extension.upload_failed"), "error");
-			}
-		} catch (err) {
-			showToast(i18n.t("error.occurred_detail", { error: err.message }), "error");
-		} finally {
-			hideLoading();
-			router.navigate("#/extensions");
-		}
-	};
 
 	// =====================
 	// Update Action Functions (global)
