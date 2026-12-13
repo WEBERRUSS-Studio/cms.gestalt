@@ -53,6 +53,7 @@ class ContentReader
      */
     public static function read(string $raw): array
     {
+        $raw = self::stripBom($raw);
         if (preg_match(self::FENCE, $raw, $fence)) {
             return self::fromFence($fence[1], (string) substr($raw, strlen($fence[0])));
         }
@@ -73,7 +74,17 @@ class ContentReader
      */
     public static function hasFence(string $raw): bool
     {
-        return preg_match(self::FENCE, $raw) === 1;
+        return preg_match(self::FENCE, self::stripBom($raw)) === 1;
+    }
+
+    /**
+     * A byte-order mark is a file-encoding artifact, never content: left at
+     * byte 0 it blinds the fence (measured 2026-12-13, QUALITY-54 — the whole
+     * frontmatter read as "no fence at byte 0").
+     */
+    private static function stripBom(string $raw): string
+    {
+        return str_starts_with($raw, "\xEF\xBB\xBF") ? substr($raw, 3) : $raw;
     }
 
     /**

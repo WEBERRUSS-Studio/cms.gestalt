@@ -337,6 +337,65 @@ is `core/utils/legacy-format-reader.php` — the converter's read, deleted once
 no installation can hold old content (the scanner test pins that it is the
 last copy).
 
+### The parser input contract
+
+The parsers are hand-rolled by principle — no YAML or Markdown library, no new
+dependency (Decision 0053). What that means, guaranteed and not, is stated
+here once; the net that keeps the statements true is
+`tests/core/utils/ParserAdversarialTest.php` and
+`ParserRoundTripPropertyTest.php` (QUALITY-54). A hostile or exotic input
+produces a **defined answer** — never a warning, a fatal, or a collapsed
+renderer.
+
+**The YAML dialect** (`core/utils/yaml-parser.php`):
+
+- Guaranteed: block mappings at 2-space indentation; `- ` list items; scalars
+  (booleans, numbers, quoted strings, null/`~`); single-line flow mappings
+  (`{ key: value, ... }`, nesting included); literal block scalars (`|-`, `|`,
+  `|+` with their chomping); whole-line `#` comments skipped; CRLF handled; a
+  leading byte-order mark stripped at the entry.
+- Not supported: flow sequences (`[a, b]`), anchors and aliases (`&`/`*`),
+  folded scalars (`>`), multi-line quoted scalars, tab-indented structure
+  (tabs count as characters, not levels — indent with spaces).
+- Graceful degradation, by design: a malformed or unbalanced flow value stays
+  the raw string; a type-lookalike a writer would quote is quoted by the
+  dumper; duplicate keys resolve last-wins.
+- Limits: `MAX_DEPTH = 64` — block nesting past it answers a
+  `_truncation_error` marker; flow nesting past it degrades terminally (the
+  guard's refusal never re-enters — measured: the re-entry once amplified into
+  a memory exhaustion at extreme depth, the fix and the pin are in the same
+  PR).
+
+**The config dumper** (`dumpConfig()` and friends): the writer that pairs with
+the parser — a config read and written again comes back key-for-key for the
+shapes the dumper emits. Two documented limits: comments do not survive a
+round trip (they are not in the parsed config), and newlines inside a scalar
+become spaces (the dialect is line-based).
+
+**The content grammar** (`core/utils/content-reader.php` +
+`core/utils/frontmatter-writer.php`): the fence is a `---` line at byte 0, the
+interior lazy, the closing fence any `---` line; the body maps to `content`
+when the fence carries none. Field names lowercase on read; values keep their
+wire shape (strings). The round-trip property — what the writer emits, the
+reader returns field-for-field — is seeded-property tested over the
+adversarial value pool (Unicode, newlines, `:`, `#`, `---`, quotes,
+backslashes, type-lookalikes, empty, very long).
+
+**The Markdown subset** (`Str::markdown()`, QUALITY-15): headings (`#`–
+`######`), horizontal rules, paragraphs, unordered and ordered lists; inline
+bold/italic/strike/code/link/image with raw HTML escaped first and link URLs
+scheme-checked. Nested lists, tables, blockquotes and fenced code blocks are
+not syntax. Markdown has **no round-trip property** — HTML is lossy — its
+property is *bounded and defined*: pathological input (10⁵ emphasis markers,
+bracket storms, a megabyte line) renders escaped HTML inside a measured time
+bound, and when PCRE's backtrack budget is exhausted the inline chain degrades
+— the escaped text stands — never a fatal.
+
+**The size limits** (two, at two doors): `Config::MAX_INPUT_LENGTH` (10 000)
+truncates query strings on the search paths via `Sanitizer::string()`; the
+content ceiling (1 MB, Decision 0035) truncates the API write path. Both are
+pinned per limit and per path by the corpus test.
+
 ## Managed mode
 
 Managed mode is the installation-level promise: **the panel cannot change the

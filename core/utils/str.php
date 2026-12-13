@@ -222,17 +222,17 @@ class Str
         // callbacks below therefore decode their captures before processing
         // and re-escape the result.
         $text = Html::e($text);
-        $text = preg_replace('/\*\*(.+?)\*\*/', '<strong>$1</strong>', $text);
-        $text = preg_replace('/__(.+?)__/', '<strong>$1</strong>', $text);
-        $text = preg_replace('/\*(.+?)\*/', '<em>$1</em>', $text);
+        $text = self::applyInline($text, '/\*\*(.+?)\*\*/', '<strong>$1</strong>');
+        $text = self::applyInline($text, '/__(.+?)__/', '<strong>$1</strong>');
+        $text = self::applyInline($text, '/\*(.+?)\*/', '<em>$1</em>');
         // _-emphasis bound to word boundaries (QUALITY-15): between word
         // characters an underscore is part of an identifier (entry_name).
-        $text = preg_replace('/(?<![A-Za-z0-9_])_(?=\S)(.+?)(?<=\S)_(?![A-Za-z0-9_])/', '<em>$1</em>', $text);
-        $text = preg_replace('/~~(.+?)~~/', '<del>$1</del>', $text);
+        $text = self::applyInline($text, '/(?<![A-Za-z0-9_])_(?=\S)(.+?)(?<=\S)_(?![A-Za-z0-9_])/', '<em>$1</em>');
+        $text = self::applyInline($text, '/~~(.+?)~~/', '<del>$1</del>');
         // Content is already escaped by the sink above (Html::e(), Decision 0045)
-        $text = preg_replace_callback('/`(.+?)`/', fn($m) => '<code>' . $m[1] . '</code>', $text);
+        $text = self::applyInlineCallback($text, '/`(.+?)`/', fn($m) => '<code>' . $m[1] . '</code>');
         // Images BEFORE links so ![Alt](src) is not parsed as a link
-        $text = preg_replace_callback('/!\[(.+?)\]\((.+?)\)/', function($m) {
+        $text = self::applyInlineCallback($text, '/!\[(.+?)\]\((.+?)\)/', function($m) {
             $alt = htmlspecialchars_decode($m[1], ENT_QUOTES);
             $src = trim(htmlspecialchars_decode($m[2], ENT_QUOTES));
             if (!self::markdownUrlIsSafe($src)) {
@@ -243,8 +243,8 @@ class Str
                 $src = BASE_URL . $src;
             }
             return '<img src="'.Html::e($src).'" alt="'.Html::e($alt).'">';
-        }, $text);
-        $text = preg_replace_callback('/\[(.+?)\]\((.+?)\)/', function($m) {
+        });
+        $text = self::applyInlineCallback($text, '/\[(.+?)\]\((.+?)\)/', function($m) {
             $label = htmlspecialchars_decode($m[1], ENT_QUOTES);
             $href = trim(htmlspecialchars_decode($m[2], ENT_QUOTES));
             if (!self::markdownUrlIsSafe($href)) {
@@ -255,8 +255,29 @@ class Str
                 $href = BASE_URL . $href;
             }
             return '<a href="'.Html::e($href).'">'.Html::e($label).'</a>';
-        }, $text);
+        });
         return $text;
+    }
+
+    /**
+     * One inline pass, guarded (QUALITY-54). preg returns null when PCRE's
+     * backtrack budget is exhausted — hostile input (a megabyte opener over
+     * the lazy quantifiers) does exactly that, measured 2026-12-13 — and the
+     * null would flow down the chain into a TypeError. The escaped text stands
+     * as-is: a defined degradation. Formatting may be skipped or partially
+     * applied on pathological input; live markup never leaks, because the sink
+     * above already escaped everything.
+     */
+    private static function applyInline(string $text, string $pattern, string $replacement): string
+    {
+        $result = preg_replace($pattern, $replacement, $text);
+        return $result === null ? $text : $result;
+    }
+
+    private static function applyInlineCallback(string $text, string $pattern, callable $callback): string
+    {
+        $result = preg_replace_callback($pattern, $callback, $text);
+        return $result === null ? $text : $result;
     }
 
     /**
