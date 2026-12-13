@@ -525,7 +525,7 @@ panel no longer shows the operator where these live.
   leaves its previous file under `.backups/`. The directory is denied at
   the web level, so pruning is safe — `bin/backup.sh`'s rotation covers
   the archive target, not this directory. Prune by cron or by hand when
-  it grows (OPR-06's runbook carries the procedure).
+  it grows (the [Operator Runbook](operator-runbook.md) carries the procedure).
 - **opcache visibility of `managed:on/off`.** The flag's *existence* is
   an `is_file()` per request — opcache never touches it — and its content
   is the constant `return true;`, so both switches take effect without
