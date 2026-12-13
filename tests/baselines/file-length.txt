@@ -476,7 +476,12 @@
 # godfile-wave work (the file carries its seam precedent: page-blueprint.php,
 # page-discovery.php, page-file-remover.php), not this contract row's scope.
 # The line leaves the list when the split pays it off.
-modules/content/src/pages/page.php 626
+# 2026-12-13: QUALITY-58 — page.php 626 → 640. The content-cache validator
+# (contentFileValidator replaces the mtime check in loadContent) and the
+# read-door single source (toArray()'s claim computed over the loaded map)
+# landed with their reason comments; the growth is the fix's and measured.
+# The line leaves the list when the godfile split pays it off.
+modules/content/src/pages/page.php 640
 # 2026-12-13: QUALITY-55 PR C — entryActions.js 600 → 642. Decision 0063's
 # entry-side conflict flow (the capture in saveEntry, resolveEntryConflict
 # with its claim refresh and cache-dropping reload) landed in a file that sat

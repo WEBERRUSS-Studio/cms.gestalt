@@ -231,6 +231,33 @@ if (!function_exists('cache_enabled')) {
     }
 }
 
+if (!function_exists('contentFileValidator')) {
+    /**
+     * The freshness validator of a content cache entry: the hash of the file's
+     * current bytes (QUALITY-58).
+     *
+     * The `page_content:` and `entry:` caches validated by mtime — and
+     * `filemtime()` has 1-second resolution: a write inside the same second as
+     * the cache set produces the same mtime, the stale entry validates, and the
+     * write is invisible. A content hash is sound against that window and
+     * against every writer, including the ones that bypass the page door
+     * entirely (CLI, imports, a direct `Content::save()`): an entry is valid
+     * only while its validator equals the file's current bytes. The check-side
+     * read is the whole cost left on a hit — the parse it replaces is the
+     * expensive half (measured on the row).
+     *
+     * This is a freshness mechanism, not a trust boundary: a writer with
+     * filesystem access to the cache directory already owns the host.
+     *
+     * @return string|null The hash of the file's bytes, null when unreadable.
+     */
+    function contentFileValidator(string $path): ?string
+    {
+        $raw = @file_get_contents($path);
+        return $raw === false ? null : hash('xxh128', $raw);
+    }
+}
+
 if (!function_exists('extension')) {
     /**
      * Get a extension instance by slug or the extension manager.
