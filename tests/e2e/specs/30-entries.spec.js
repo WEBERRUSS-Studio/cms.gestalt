@@ -151,7 +151,16 @@ test.describe("Entries", () => {
 		sweep,
 	}) => {
 		const title = panel.unique("E2E Status");
-		await createEntry(page, NEWS, title);
+		// Decision 0063: the update door requires the version pair the writer
+		// loaded, so the record starts as a draft over the API (the panel
+		// creates it published) and the publish is a real field change, not a
+		// no-op: the old `fields: {...}` shape was never read by update.php.
+		const created = await api.post("/api/entries/create.php", {
+			collection: NEWS,
+			title,
+			status: "draft",
+		});
+		expect(created.status, JSON.stringify(created.body)).toBe(201);
 		const entry = await findEntry(page, NEWS, title);
 		expect(entry).toBeTruthy();
 		sweep.push(async () => {
@@ -161,11 +170,24 @@ test.describe("Entries", () => {
 			});
 		});
 
+		// The claim comes from the same read door the panel loads through.
+		const loaded = await api.get(
+			`/api/entries/show.php?collection=${NEWS}&entryId=${entry.id}`,
+		);
+		expect(loaded.status).toBe(200);
+		const claim = {
+			version: loaded.body.data.entry.version,
+			field_versions: loaded.body.data.entry.field_versions,
+		};
+		expect(typeof claim.version).toBe("string");
+
 		const published = await api.post("/api/entries/update.php", {
 			collection: NEWS,
 			entryId: entry.id,
-			fields: { status: "published" },
+			status: "published",
+			...claim,
 		});
+		expect(published.status, JSON.stringify(published.body)).toBe(200);
 		expect(published.body.success, JSON.stringify(published.body)).toBe(true);
 
 		const after = await api.get(

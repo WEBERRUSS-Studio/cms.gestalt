@@ -13,6 +13,16 @@ use PHPUnit\Framework\TestCase;
  * Decision 0036 (QUALITY-12): two editors changing the SAME field collide as
  * last-write-wins, and the losing value is recoverable from the revisions.
  *
+ * Decision 0063 supersedes 0036 ON THE WIRE: a writer that carries a version
+ * precondition (the API doors) gets a defined 409 for a stale same-field
+ * claim instead of a silent overwrite — pinned by
+ * tests/api/ContentVersionConflictTest.php. The TOKEN-LESS model path this
+ * test exercises — $entry->save($data) without a precondition, as imports,
+ * restores and CLI writers call it — explicitly keeps 0036 semantics: no
+ * claim, no conflict, last write wins with the revision recovery leg intact.
+ * This test stays green and keeps meaning for that path; if the model path
+ * ever grows a claim, this is the record it must supersede.
+ *
  * C55 (`ConcurrentSaveTest`) settled the different-field case — the save
  * merges only what the call changed onto the state on disk, under one named
  * lock. This test pins the remaining case next to it: both editors started

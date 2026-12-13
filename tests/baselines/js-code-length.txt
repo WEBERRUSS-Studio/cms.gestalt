@@ -39,6 +39,12 @@
 #     1  panel/js/routes/updates.js
 #     4  panel/js/store.js
 #
+# 2026-12-13, QUALITY-55: updateEntry 31 -> 41 — Decision 0063's version claim
+# (attach + refresh, ~10 lines) landed in a body that was already over the
+# limit; the claim logic itself lives on the Store façade (store.js) and
+# updatePage came back to 27 with the same helpers, so the growth is measured,
+# not hidden. The debt stays the debt: it leaves when this function splits.
+#
 # 2026-12-11, QUALITY-43: store.js split into the eleven domain slices behind
 # the façade. The three over-limit bodies that moved keep their measured spans
 # and change path: loadEntry 122 and updateEntry 31 to panel/js/store/entries.js,
@@ -303,5 +309,5 @@ panel/js/routes/trash.js::register 95
 panel/js/routes/updates.js::register 55
 panel/js/store.js::constructor 82
 panel/js/store/entries.js::loadEntry 122
-panel/js/store/entries.js::updateEntry 31
+panel/js/store/entries.js::updateEntry 41
 panel/js/store/locales.js::loadLocales 46

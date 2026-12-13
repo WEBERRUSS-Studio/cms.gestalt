@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace gestalt;
 
+use gestalt\utils\FieldVersion;
 use gestalt\utils\YamlParser;
 
 /**
@@ -491,8 +492,26 @@ class Page implements ProviderPage
         return null;
     }
 
-    public function save(array $data = []): bool
+    public function save(array $data = [], ?array $precondition = null): bool|array
     {
+        // Decision 0063: the revision-free refusal — a stale claim is checked
+        // before anything is touched. The authoritative check runs again inside
+        // Content::save()'s lock against the fresh read.
+        if ($precondition !== null && $this->content) {
+            $disk = $this->content->storedFields();
+            $resolution = FieldVersion::resolve(
+                $data,
+                $precondition['fields'],
+                $disk,
+                FieldVersion::declaredForPage($this->blueprint()->fieldNames())
+            );
+            if ($resolution['conflicting'] !== []) {
+                return ['conflict' => ['fields' => $resolution['conflicting'], 'disk' => $disk]];
+            }
+            // Write only the fields this call changed against its claim.
+            $data = $resolution['changed'];
+        }
+
         // Record revision before overwriting (only for existing pages)
         if ($this->content && $this->content->exists()) {
             $this->recordRevision();
@@ -502,7 +521,12 @@ class Page implements ProviderPage
             $this->content()->set($key, $value);
         }
 
-        $result = $this->content()->save();
+        $result = $this->content()->save($precondition, FieldVersion::declaredForPage($this->blueprint()->fieldNames()));
+        if (is_array($result)) {
+            // The lock answered the conflict (the window above) — no merge, no
+            // success. The caller maps it to the 409.
+            return $result;
+        }
 
         if ($result && cache_enabled()) {
             // Key must match content(): 'page_content:' . md5(directory) . ':' . locale.
@@ -565,6 +589,14 @@ class Page implements ProviderPage
         $availableLocales = $this->getAvailableLocales();
         $allLocales = config('locale.available_locales', ['en']);
 
+        // Decision 0063: the strong version pair for the page write door,
+        // same contract as entries (additive keys only, PILLAR-07).
+        $bpForVersion = $this->blueprint();
+        $version = FieldVersion::compute(
+            $this->content ? $this->content->storedFields() : [],
+            FieldVersion::declaredForPage($bpForVersion->fieldNames())
+        );
+
         return [
             'slug'            => $this->slug(),
             'locale'          => $currentLocale,
@@ -573,6 +605,8 @@ class Page implements ProviderPage
             'content'         => $this->content ? $this->content->toArray() : [],
             'hasChildren'     => $this->hasChildren(),
             'available_locales' => $availableLocales,
+            'version'         => $version['token'],
+            'field_versions'  => $version['fields'],
             'translations'    => array_reduce($allLocales, function ($carry, $locale) use ($availableLocales) {
                 $displayName = config("locale.display_names.{$locale}", $locale);
                 $carry[$locale] = [

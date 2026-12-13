@@ -11,6 +11,7 @@ use gestalt\RateLimiter;
 use gestalt\Request;
 use gestalt\Sanitizer;
 use gestalt\Validator;
+use gestalt\utils\FieldVersion;
 
 /**
  * gestalt - API Entries Update
@@ -30,6 +31,23 @@ if ($request->method() !== 'POST' && $request->method() !== 'PUT') {
 }
 
 Csrf::require();
+
+// Decision 0063: the write precondition. Every save carries back the version
+// pair it loaded; a write without a well-formed claim is a defined refusal,
+// never silent last-write-wins (no legacy window: 0.1.0 is unreleased and
+// panel and API ship together). Staleness is not a parse failure — it is the
+// 409, answered at the lock below.
+$precondition = FieldVersion::parsePrecondition(
+    $request->post('version', null),
+    $request->post('field_versions', null)
+);
+if ($precondition === null) {
+    jsonApiError(
+        'The version token is required.',
+        400,
+        ['version' => 'Send the version and field_versions you loaded with this record; load the entry again if you do not have them.']
+    );
+}
 
 $collectionName = Sanitizer::slug($request->post('collection', ''));
 $entryId = validateEntryId($request->post('entryId', $request->post('_slug', '')) ?? '');
@@ -153,7 +171,7 @@ $blueprintFields = $blueprint->fields();
 $allowedCustomFields = array_keys($blueprintFields);
 
 // Add any additional custom fields from POST — whitelist against blueprint-defined fields only.
-$knownFields = ['collection', 'entryId', '_slug', 'title', 'date', 'slug', 'excerpt', 'content', 'image', 'tags', 'status', '_csrf_token', 'blueprint'];
+$knownFields = ['collection', 'entryId', '_slug', 'title', 'date', 'slug', 'excerpt', 'content', 'image', 'tags', 'status', '_csrf_token', 'blueprint', 'version', 'field_versions'];
 foreach ($_POST as $key => $value) {
     if (in_array($key, $knownFields) || str_starts_with($key, '_')) {
         continue;
@@ -249,7 +267,26 @@ if ($slug !== null && trim($slug) !== '' && trim($slug) !== $currentSlug) {
         $newFilename = "{$newSlug}{$localeSuffix}.md";
     }
     $data['slug'] = $newSlug; // Ensure the YAML frontmatter slug matches the new filename
+    // Decision 0063 names the saveAs mechanics a token-LESS path: the claim
+    // the client carries is over the OLD file, and the write target is a new
+    // path — checking the new path's (empty) state would conflict every
+    // rename against its own precondition. Rename stays 0036 semantics.
     $success = $entry->saveAs($newFilename, $data);
+    if (is_array($success) && isset($success['conflict'])) {
+        // Decision 0063: field-aware collision — no write, no revision. The
+        // answer carries what changed, the current state, and a fresh claim
+        // so the client can resolve without a second round trip.
+        $fresh = FieldVersion::compute($success['conflict']['disk'], FieldVersion::declaredForEntry($blueprintFields));
+        jsonApiResponse([
+            'success' => false,
+            'message' => 'Save conflict: these fields changed since you loaded this record: ' . implode(', ', $success['conflict']['fields']) . '.',
+            'errors' => ['fields' => $success['conflict']['fields']],
+            'conflict_fields' => $success['conflict']['fields'],
+            'current' => $success['conflict']['disk'],
+            'version' => $fresh['token'],
+            'field_versions' => $fresh['fields'],
+        ], 409);
+    }
     if (is_array($success)) {
         // Validation error returned before file was touched — no data loss
         jsonApiError('Validation failed.', 422, $success['errors'] ?? [], normalizeFieldErrors($success['errors'] ?? []));
@@ -258,7 +295,19 @@ if ($slug !== null && trim($slug) !== '' && trim($slug) !== $currentSlug) {
         jsonApiError('Failed to save entry to disk. Check file permissions.', 500);
     }
 } else {
-    $result = $entry->save($data, true); // blueprint already validated above
+    $result = $entry->save($data, true, $precondition); // blueprint already validated above
+    if (is_array($result) && isset($result['conflict'])) {
+        $fresh = FieldVersion::compute($result['conflict']['disk'], FieldVersion::declaredForEntry($blueprintFields));
+        jsonApiResponse([
+            'success' => false,
+            'message' => 'Save conflict: these fields changed since you loaded this record: ' . implode(', ', $result['conflict']['fields']) . '.',
+            'errors' => ['fields' => $result['conflict']['fields']],
+            'conflict_fields' => $result['conflict']['fields'],
+            'current' => $result['conflict']['disk'],
+            'version' => $fresh['token'],
+            'field_versions' => $fresh['fields'],
+        ], 409);
+    }
     if (is_array($result)) {
         jsonApiError('Validation failed.', 422, $result['errors'] ?? [], normalizeFieldErrors($result['errors'] ?? []));
     }

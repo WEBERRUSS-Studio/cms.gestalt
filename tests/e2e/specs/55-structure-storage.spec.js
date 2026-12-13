@@ -66,6 +66,19 @@ test.describe("Structure storage", () => {
       existing + "  blocks:\n    type: structure\n    label: Blocks\n",
     );
 
+    // Decision 0063: the update door requires the version pair the writer
+    // loaded. The claim is read AFTER the blueprint change above, so the
+    // declared set it is computed over includes the new `blocks` field — the
+    // same order the panel follows (load record, then save).
+    const loaded = await api.get(`/api/pages/show.php?slug=${SLUG}`);
+    expect(loaded.status, JSON.stringify(loaded.body).slice(0, 200)).toBe(200);
+    const claim = {
+      version: loaded.body.data?.version ?? loaded.body.version,
+      field_versions: loaded.body.data?.field_versions ?? loaded.body.field_versions,
+    };
+    expect(typeof claim.version).toBe("string");
+    expect(claim.field_versions).toBeTruthy();
+
     // A JSON body: Playwright serialises an object as JSON, which is how an API
     // client (not the panel) delivers a structure field — as a real array.
     const blocks = [
@@ -77,6 +90,7 @@ test.describe("Structure storage", () => {
       title: "Structure storage",
       template: "default",
       blocks,
+      ...claim,
     });
     expect(saved.status, JSON.stringify(saved.body).slice(0, 300)).toBe(200);
 

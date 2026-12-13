@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace gestalt;
 
 use gestalt\utils\ContentReader;
+use gestalt\utils\FieldVersion;
 
 /**
  * gestalt - content Manager
@@ -321,7 +322,7 @@ class Content
     /**
      * Write content back to index.md (or index.{locale}.md) in frontmatter format.
      */
-    public function save(): bool
+    public function save(?array $precondition = null, array $declared = []): bool|array
     {
         // Ensure a stable identity exists for i18n stability
         if (!$this->has('___id')) {
@@ -343,8 +344,34 @@ class Content
         // Page::save() writes through, and it had no lock at all: a save that
         // carried the field set of an older copy wrote all of it back and
         // reverted whatever a concurrent writer had changed in between.
-        return withContentWriteLock($contentFile, function () use ($contentFile) {
+        //
+        // Decision 0063: the same field-aware precondition as Entry::save() —
+        // checked inside the lock, against the fresh read, only for the fields
+        // this instance changes. The declared set arrives from the page door
+        // so both sides of the test compute over the same declaration.
+        // Token-less writers keep C55 semantics.
+        return withContentWriteLock($contentFile, function () use ($contentFile, $precondition, $declared) {
             $onDisk = $this->fieldsOnDisk($contentFile);
+
+            if ($precondition !== null) {
+                $incoming = [];
+                foreach ($this->dirty as $name => $wasSet) {
+                    if (array_key_exists($name, $this->fields)) {
+                        $incoming[$name] = $this->fields[$name];
+                    }
+                }
+                $resolution = FieldVersion::resolve(
+                    $incoming,
+                    $precondition['fields'],
+                    $onDisk,
+                    $declared
+                );
+                if ($resolution['conflicting'] !== []) {
+                    return ['conflict' => ['fields' => $resolution['conflicting'], 'disk' => $onDisk]];
+                }
+                // Narrow to what the claim test confirms this instance changed.
+                $this->dirty = array_intersect_key($this->dirty, $resolution['changed']);
+            }
 
             // A target that does not exist yet - first save, the first locale copy -
             // has nothing to merge onto: the whole loaded field set IS the new file.
@@ -380,6 +407,20 @@ class Content
 
             return false;
         });
+    }
+
+    /**
+     * The fields as they are on this file right now, the unparsed view the
+     * version precondition needs (Decision 0063). Page::save() pre-checks a
+     * carried claim with this before touching anything, so a defined refusal
+     * records no revision; the authoritative check still runs inside save()'s
+     * lock, against the fresh read under the lock.
+     *
+     * @return array<string,string> (empty when the file does not exist yet)
+     */
+    public function storedFields(): array
+    {
+        return $this->fieldsOnDisk($this->getContentFilePath());
     }
 
     /**
