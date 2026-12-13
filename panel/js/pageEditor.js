@@ -141,7 +141,7 @@
                         <div class="editor-header-actions">
                             <span class="autosave-status" id="autosave-status" role="status" aria-live="polite"></span>
                             ${
-																													page && store.can("page.blueprint")
+																													page && store.can("page.blueprint") && !store.isManaged()
 																														? `<button class="btn btn-outline" data-action="openPageBlueprintEditor" data-params='{"raw":"${escapeHtml(page.slug)}"}' title="${i18n.t("page.fields_title")}">
                                 ${icon("list-plus", 14)}
                                 ${i18n.t("page.fields")}

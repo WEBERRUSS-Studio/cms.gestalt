@@ -6,6 +6,7 @@ use gestalt\Auth;
 use gestalt\Csrf;
 use gestalt\Headers;
 use gestalt\Locale;
+use gestalt\ManagedMode;
 
 /**
  * gestalt - Admin Panel
@@ -163,7 +164,11 @@ $panelCss = require __DIR__ . '/css-links.php';
                     <li><a href="#/blueprints" class="nav-link" data-route="blueprints"><i data-lucide="clipboard-edit" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-blueprints">Blueprints</span></a></li>
                     <li><a href="#/site" class="nav-link" data-route="site"><i data-lucide="cog" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-site-settings">Settings</span></a></li>
                     <li><a href="#/extensions" class="nav-link" data-route="extensions"><i data-lucide="package" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-extensions">Extensions</span></a></li>
+                    <?php // Managed mode: the update actions are refused at the server —
+                    // the nav item would point at a page that only explains. ?>
+                    <?php if (!ManagedMode::enabled()) : ?>
                     <li><a href="#/updates" class="nav-link" data-route="updates"><i data-lucide="refresh-cw" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-updates">Updates</span></a></li>
+                    <?php endif; ?>
                     <li><a href="#/users" class="nav-link" data-route="users"><i data-lucide="users" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-users">Users</span></a></li>
                     <li><a href="#/api-tokens" class="nav-link" data-route="api-tokens"><i data-lucide="key-round" width="16" height="16" aria-hidden="true"></i><span data-i18n="nav-api-tokens">API Tokens</span></a></li>
                     <?php endif; ?>
@@ -287,6 +292,9 @@ $panelCss = require __DIR__ . '/css-links.php';
         window.cms_is_logged_in      = <?= Auth::check() ? 'true' : 'false' ?>;
         window.cms_username          = <?= json_encode($username) ?>;
         window.cms_role              = <?= json_encode($userRole) ?>;
+        // Managed mode (Decision 0060) — a second, orthogonal condition beside
+        // the role: the store carries it, routes never read this ad hoc.
+        window.cms_managed             = <?= ManagedMode::enabled() ? 'true' : 'false' ?>;
         window.cms_needs_password_change = <?= $needsPasswordChange ? 'true' : 'false' ?>;
         // Permissions from PHP (single source of truth) — replaces duplicate JS permission definitions
         window.cms_permissions       = <?= json_encode(Auth::getPermissions($userRole)) ?>;

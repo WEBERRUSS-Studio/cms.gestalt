@@ -226,3 +226,59 @@ describe("the button wiring", () => {
 		expect(window.initDragAndDrop).toHaveBeenCalledTimes(1);
 	});
 });
+// ==================================================================
+// MGD-05 — the managed read-only view (Decision 0060): the fields stay
+// visible, the write surface is gone; the server refuses the write
+// (MGD-03) and the view explains the state instead of toasting an error.
+// ==================================================================
+
+describe("the managed read-only view", () => {
+	beforeEach(() => {
+		document.body.innerHTML =
+			'<div id="content-area"></div><h1 id="page-title"></h1>';
+		window.setActiveNav = jest.fn();
+		window.setBreadcrumbs = jest.fn();
+		window.store = {
+			loadCollection: jest.fn(async () => true),
+			get: jest.fn((key) =>
+				key === "collectionBlueprint"
+					? { title: { type: "text", label: "Title", required: true } }
+					: null,
+			),
+		};
+	});
+
+	test("the fields render with the managed notice — no write surface", async () => {
+		await window.renderManagedBlueprintReadonly("news");
+		const area = document.getElementById("content-area");
+		expect(area.innerHTML).toContain("managed.notice");
+		expect(area.innerHTML).toContain("managed.blueprint_readonly");
+		expect(area.innerHTML).toContain("[esc:title]");
+		expect(area.innerHTML).toContain("[esc:text]");
+		expect(area.innerHTML).not.toContain("save-blueprint-btn");
+		expect(window.setActiveNav).toHaveBeenCalledWith("collections");
+		expect(window.setBreadcrumbs).toHaveBeenCalledWith([
+			{ label: "Collections", href: "/collections" },
+			{ label: "news", href: "/collections/news" },
+			{ label: "Blueprint" },
+		]);
+		expect(document.getElementById("page-title").textContent).toBe(
+			"page.blueprints",
+		);
+	});
+
+	test("a collection that will not load renders the error shape", async () => {
+		window.store.loadCollection = jest.fn(async () => false);
+		await window.renderManagedBlueprintReadonly("ghost");
+		const area = document.getElementById("content-area");
+		expect(area.innerHTML).toContain("could not be loaded");
+		expect(area.innerHTML).toContain("[esc:ghost]");
+	});
+
+	test("the view publishes beside the editor", () => {
+		expect(typeof window.renderManagedBlueprintReadonly).toBe("function");
+		expect(moduleSource).toContain(
+			"window.renderManagedBlueprintReadonly = renderManagedBlueprintReadonly;",
+		);
+	});
+});

@@ -104,7 +104,7 @@ export function register(router, ctx) {
 		let html = `
             <div class="page-list-header">
                 <h3 data-i18n="heading.all_collections" data-i18n-params='{"count":${collections.length}}'>${escapeHtml(i18n.t("heading.all_collections", { count: collections.length }))}</h3>
-                ${store.can("collection.create") ? `<button class="btn btn-primary" data-action="showCreateCollectionModal">${escapeHtml(i18n.t("collection.new_collection"))}</button>` : ""}
+                ${store.can("collection.create") && !store.isManaged() ? `<button class="btn btn-primary" data-action="showCreateCollectionModal">${escapeHtml(i18n.t("collection.new_collection"))}</button>` : ""}
             </div>
             <div class="collection-grid">`;
 
@@ -518,6 +518,10 @@ export function register(router, ctx) {
 			pageTitle.textContent = i18n.t("page.access_denied");
 			contentArea.innerHTML =
 				'<p class="text-center">You do not have permission to edit blueprints.</p>';
+			return;
+		}
+		if (store.isManaged()) {
+			await renderManagedBlueprintReadonly(name);
 			return;
 		}
 		setActiveNav("collections");

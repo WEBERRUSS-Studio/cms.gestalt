@@ -349,3 +349,9 @@ safeText 1 cross-file
 # time, the same seam renderTokenTable carries (the route module stays
 # render-and-load; the component owns the records).
 renderMcpActivityTable 1 cross-file
+# 2026-12-13 — MGD-05 (Decision 0060): renderManagedBlueprintReadonly — the
+# managed-mode read-only blueprint view (the fields stay visible, the write
+# surface is gone). The collections route calls it bare at call time through
+# this publication — the renderBlueprintEditor seam above carries the same
+# shape; the component owns the view.
+renderManagedBlueprintReadonly 1 cross-file

@@ -56,6 +56,20 @@ describe("Store", () => {
 		expect(testStore.state.role).toBe("admin");
 	});
 
+	// Decision 0060 — managed mode is a second, orthogonal condition: the
+	// state carries it, isManaged() is the accessor, and the flag's absence
+	// is the off state (the suite's default).
+	test("managed mode initializes from window.cms_managed", () => {
+		global.window.cms_managed = true;
+		expect(new Store().isManaged()).toBe(true);
+
+		global.window.cms_managed = false;
+		expect(new Store().isManaged()).toBe(false);
+
+		delete global.window.cms_managed;
+		expect(new Store().isManaged()).toBe(false);
+	});
+
 	// ========================
 	// Test: get() / set()
 	// ========================

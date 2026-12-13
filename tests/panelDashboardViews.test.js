@@ -46,7 +46,7 @@ const i18n = {
 	t: (key, params) => (params ? `${key}${JSON.stringify(params)}` : `t:${key}`),
 };
 const icon = (name) => `<i data-lucide="${name}"></i>`;
-const store = { can: jest.fn(() => true) };
+const store = { can: jest.fn(() => true), isManaged: jest.fn(() => false) };
 const api = { getActivityLog: jest.fn() };
 const showToast = jest.fn();
 const showLoading = jest.fn();
@@ -74,6 +74,8 @@ const pageTitle = document.getElementById("page-title");
 beforeEach(() => {
 	store.can.mockReset();
 	store.can.mockReturnValue(true);
+	store.isManaged.mockReset();
+	store.isManaged.mockReturnValue(false);
 	api.getActivityLog.mockReset();
 	showToast.mockReset();
 	showLoading.mockReset();
@@ -220,6 +222,38 @@ describe("renderCollectionCard — evaluated for real", () => {
 		);
 		expect(html).toContain('field.count_many{"count":3}');
 		expect(html).toContain('href="#/collections/news/blueprint"');
+	});
+
+	// MGD-05: managed mode hides what the server refuses — the structure acts
+	// (settings, duplicate, delete) leave the cards; the read links stay.
+	test("managed: the structure acts leave the cards", () => {
+		store.isManaged.mockReturnValue(true);
+
+		const html = window.DashboardViews.renderCollectionCard(
+			{ name: "news", blueprint: { fieldCount: 4 } },
+			{},
+		);
+		expect(html).not.toContain("showCollectionSettings");
+		expect(html).not.toContain("duplicateCollection");
+		expect(html).not.toContain("deleteCollection");
+		expect(html).toContain('href="#/collections/news"');
+
+		const bpCard = window.DashboardViews.renderCollectionCard(
+			{ name: "news", blueprint: { title: {} } },
+			{ mode: "blueprint" },
+		);
+		expect(bpCard).not.toContain("deleteCollection");
+		expect(bpCard).toContain('href="#/collections/news/blueprint"');
+	});
+
+	test("not managed: the structure acts render as before", () => {
+		const html = window.DashboardViews.renderCollectionCard(
+			{ name: "news", blueprint: { fieldCount: 4 } },
+			{},
+		);
+		expect(html).toContain("showCollectionSettings");
+		expect(html).toContain("duplicateCollection");
+		expect(html).toContain("deleteCollection");
 	});
 
 	test("the globals singleton gets no new-entry button", () => {

@@ -44,6 +44,7 @@ function buildCtx(overrides = {}) {
 	const ctx = {
 		store: {
 			can: jest.fn((perm) => (overrides.isAdmin === false ? false : perm === "admin")),
+			isManaged: jest.fn(() => overrides.managed === true),
 			...(overrides.store || {}),
 		},
 		i18n: { t: jest.fn((key) => key) },
@@ -68,6 +69,8 @@ function captureHandlers(overrides = {}) {
 		get: jest.fn(async () => overrides.apiResult || { success: true, data: { channel: "stable" } }),
 		path: jest.fn((p) => p),
 	};
+	// The panel's window global — the managed branch escapes its i18n output.
+	global.escapeHtml = global.escapeHtml || ((s) => String(s));
 	global.window = global.window || {};
 	global.window.checkForUpdates = jest.fn(async () => {
 		order.push("check");
@@ -96,6 +99,26 @@ describe("updates route module", () => {
 		expect(ctx.setBreadcrumbs).toHaveBeenCalledWith([{ label: "Updates" }]);
 		expect(ctx.contentArea.innerHTML).toContain('id="update-status"');
 		expect(ctx.contentArea.innerHTML).toContain("alert-info");
+	});
+
+	// MGD-05: the update mutations are refused at the server in managed mode
+	// and the nav item is hidden — the route is a deep link now, and a deep
+	// link gets the managed state with a way back, not a dead end.
+	test("managed: the managed state renders and no update check runs", async () => {
+		const { registrations, ctx } = captureHandlers({ managed: true });
+		await findRoute(registrations).handler();
+		expect(ctx.contentArea.innerHTML).toContain("managed.updates_title");
+		expect(ctx.contentArea.innerHTML).toContain("managed.updates_body");
+		expect(ctx.contentArea.innerHTML).toContain("managed.back_to_dashboard");
+		expect(ctx.contentArea.innerHTML).not.toContain('id="update-status"');
+		expect(global.window.checkForUpdates).not.toHaveBeenCalled();
+	});
+
+	test("not managed: the dashboard skeleton renders and the check runs", async () => {
+		const { registrations, ctx } = captureHandlers();
+		await findRoute(registrations).handler();
+		expect(ctx.contentArea.innerHTML).toContain('id="update-status"');
+		expect(global.window.checkForUpdates).toHaveBeenCalled();
 	});
 
 	test("the channel facts land before the card renders (loadUpdateChannelInfo first)", async () => {

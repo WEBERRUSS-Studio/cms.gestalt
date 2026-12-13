@@ -52,7 +52,7 @@ export function register(router, ctx) {
 		let html = `
             <div class="page-list-header">
                 <h3 data-i18n="heading.all_blueprints" data-i18n-params='{"count":${collections.length}}'>${escapeHtml(i18n.t("heading.all_blueprints", { count: collections.length }))}</h3>
-                ${store.can("collection.create") ? `<button class="btn btn-primary" data-action="showCreateCollectionModal">${escapeHtml(i18n.t("blueprint.new_blueprint"))}</button>` : ""}
+                ${store.can("collection.create") && !store.isManaged() ? `<button class="btn btn-primary" data-action="showCreateCollectionModal">${escapeHtml(i18n.t("blueprint.new_blueprint"))}</button>` : ""}
             </div>
             <div class="collection-grid">`;
 
@@ -62,7 +62,7 @@ export function register(router, ctx) {
                     ${icon("align-justify", 48)}
                     <h3 data-i18n="heading.no_blueprints">No blueprints found</h3>
                     <p data-i18n="heading.no_blueprints_desc">Create a collection to get a blueprint editor.</p>
-                    ${store.can("collection.create") ? `<button class="btn btn-primary" data-action="showCreateCollectionModal">${escapeHtml(i18n.t("blueprint.new_blueprint"))}</button>` : ""}
+                    ${store.can("collection.create") && !store.isManaged() ? `<button class="btn btn-primary" data-action="showCreateCollectionModal">${escapeHtml(i18n.t("blueprint.new_blueprint"))}</button>` : ""}
                 </div>`;
 		} else {
 			collections.forEach((col) => {

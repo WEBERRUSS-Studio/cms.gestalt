@@ -105,8 +105,49 @@
 		// Attach drag and drop to field cards
 		initDragAndDrop();
 	}
+	/**
+	 * The read-only blueprint view (Decision 0060, MGD-05) — the managed
+	 * counterpart of renderBlueprintEditor: the fields stay visible, the
+	 * write surface is gone. The server refuses the write (MGD-03); the
+	 * panel explains the state instead of toasting an error.
+	 *
+	 * The DOM references resolve at call time (the utilities idiom) — the
+	 * collections route calls this through the window publication, and the
+	 * component harness drives it with a fixture set per test.
+	 */
+	async function renderManagedBlueprintReadonly(name) {
+		const area = document.getElementById("content-area");
+		const title = document.getElementById("page-title");
+		setActiveNav("collections");
+		if (title) {
+			title.textContent = i18n.t("page.blueprints");
+		}
+		setBreadcrumbs([
+			{ label: "Collections", href: "/collections" },
+			{ label: name, href: `/collections/${name}` },
+			{ label: "Blueprint" },
+		]);
+		if (!(await store.loadCollection(name))) {
+			area.innerHTML =
+				'<div class="blueprint-load-error"><p>Collection “' + escapeHtml(name) + '” could not be loaded.</p><a href="#/collections" class="btn btn-outline">← Back to collections</a></div>';
+			return;
+		}
+		const blueprint = store.get("collectionBlueprint") || {};
+		const rows = Object.entries(blueprint)
+			.map(([field, config]) =>
+				"<tr><td>" + escapeHtml(field) + "</td><td>" + escapeHtml(String(config.type ?? "")) + "</td><td>" + escapeHtml(String(config.label ?? "")) + "</td><td>" + (config.required ? "✓" : "") + "</td></tr>")
+			.join("");
+		area.innerHTML =
+			'<div class="alert alert-info"><strong>' + escapeHtml(i18n.t("managed.notice")) + "</strong><br>" + escapeHtml(i18n.t("managed.blueprint_readonly")) + "</div>" +
+			'<table class="entry-table"><thead><tr><th>Field</th><th>Type</th><th>Label</th><th>Required</th></tr></thead><tbody>' + rows + "</tbody></table>" +
+			'<a href="#/collections" class="btn btn-outline">← Back to collections</a>';
+	}
+
 	// GODFILE-22 stage 4 (issue #191): the publication the collections route
 	// ctx + app.js resolve bare at call time (pre-declared; the
 	// translationCreation.js precedent).
 	window.renderBlueprintEditor = renderBlueprintEditor;
+	// MGD-05: the managed read-only view — the collections route calls it
+	// through this publication (the bare-window idiom above).
+	window.renderManagedBlueprintReadonly = renderManagedBlueprintReadonly;
 })();

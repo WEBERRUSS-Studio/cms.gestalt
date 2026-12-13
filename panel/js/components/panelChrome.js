@@ -141,6 +141,11 @@
 	 * Check for available updates and show a non-intrusive notification.
 	 */
 	async function checkForUpdateNotification() {
+		if (store.isManaged()) {
+			// The toast points at the Updates page — a dead end in managed
+			// mode. The operator channel learns of updates where it acts.
+			return;
+		}
 		// /api/update/info.php requires the admin permission. Without this gate
 		// every login of another role ran into a 403 that api.js had already
 		// logged as a console error — before the "silently fail" below could
