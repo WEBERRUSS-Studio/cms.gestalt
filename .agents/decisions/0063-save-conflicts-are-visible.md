@@ -46,11 +46,19 @@ dialog. Three parts, one contract, no half of it shipped without the other:
 - **File token plus per-field fingerprints.** Reads (`api/entries/show.php`,
   `api/pages/show.php`) carry `version` (file token) and `field_versions` (map field → hash).
   Saves (`api/entries/update.php`, `api/pages/update.php`) carry both back; the per-field map is
-  what makes the collision test **field-aware**.
+  what makes the collision test **field-aware**. The write door's token is recomputed from the
+  post-write disk state (the `toArray` pair), so a client that saves again claims the state its
+  own save produced — no self-conflict.
 - **The check runs inside `withContentWriteLock()`** against the freshly read disk state — the
-  same closure where the C55 merge already re-reads. A field conflicts when the caller's
-  fingerprint for it differs from the disk fingerprint; a field this call does not change can
-  differ all it likes (the merge stays).
+  same closure where the C55 merge already re-reads. The rule is a per-field three-way merge
+  (claim-aware): for each field the call carries, submitted value, the caller's claim, and the
+  disk state meet. A field submitted **as claimed** (untouched) is dropped from the write and the
+  disk value survives — this is what keeps C55 silent even for full-form saves, where the form
+  still shows a newer value nobody touched. A field the caller **changed** (submitted differs from
+  the claim) writes when disk still equals the claim, and **conflicts** when disk moved away from
+  the claim too — divergence on the same field. A submitted field the claim has no fingerprint
+  for conflicts by construction; convergent writes (both moved to the same value) are no-ops,
+  never conflicts.
 - **Defined refusals:** missing or malformed token → **400** ("this write carries no
   precondition"); stale same-field → **409** carrying the current fields and the fresh token
   map, **no write, no revision**. A field removed by a blueprint change conflicts only if this
