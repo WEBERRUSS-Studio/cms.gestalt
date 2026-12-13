@@ -59,7 +59,7 @@ contributor needs to build the product; maintenance and revision history live in
 | **Content & i18n** | `.agents/rules/content-and-i18n.md` | Markdown + YAML frontmatter, locale files, translation keys |
 | **Debugging** | `.agents/rules/debugging.md` | Logs first, reproduce, root-cause, verify |
 | **Core, Modules, Extensions** | `.agents/rules/core-separation.md` | The three pillars: what belongs in Core vs. a module vs. an extension (decision 0031) |
-| **Extensions** | `.agents/rules/extensions.md` | Extension API, ZIP upload only — no marketplace, no marketplace machinery (decisions 0006 as changed by 0031) |
+| **Extensions** | `.agents/rules/extensions.md` | Extension API, local install only (operator channel or manual copy) — no marketplace, no marketplace machinery (decisions 0006 as changed by 0031) |
 
 Version control, the release process and agent orchestration follow the
 conventions stated in this document and in `CONTRIBUTING.md`; the internal rule
@@ -518,8 +518,8 @@ Three pillars — `core/` (mechanics), `modules/` (domains), `extensions/` (hook
 
 - **No marketplace — and no marketplace machinery**: no marketplace is operated (Decision 0006); its remote classes, endpoints, config keys and panel views are **deleted**, not left disabled (Decision 0031 § 5 — landed). A `marketplace_*` switch must not return.
 - **Discovery**: Local only — the `extensions/` directory scan (no remote catalog, ever).
-- **Installation**: Manual ZIP upload in the admin panel (or manual copy into `extensions/`); one upload pipeline for both package kinds, the manifest (`extension.json` / `module.json`) decides the layer.
-- **Trust boundary (QUALITY-10)**: ZIP upload **is** arbitrary PHP execution by design — an extension's capabilities are the admin's, there is no sandbox. The sentence is carried in `docs/developer-guide.md` § Extensions and in the panel's operator notice (both locales); `tests/core/ExtensionTrustStatementTest.php` pins all three places.
+- **Installation**: the operator channel — `cli/gestalt ext:install` (a ZIP or an in-place directory) — or a manual copy into `extensions/`. The extension pipeline installs `extension.json` packages only; a `module.json` package is refused by name (measured: the installer's error message) — the modules layer is discovered from `modules/`, it is not installed through this pipeline.
+- **Trust boundary (QUALITY-10)**: installing an extension **is** arbitrary PHP execution by design — an extension's capabilities are the installing admin's, there is no sandbox. The sentence is carried in `docs/developer-guide.md` § Extensions, in the CLI prompts (`ext:install` states the boundary, `ext:activate` the execution), and in the panel's operator notice (both locales); `tests/core/ExtensionTrustStatementTest.php` pins them.
 - **Storage**: Installed extensions reside in `extensions/`; the layer *runtime* code lives in `core/extensions/` and is Core — it knows a package's shape, never a package's name.
 - **UI**: Referred to as "Extensions" in the admin panel.
 - **Agent rule**: new features are built only by adding files under `modules/` or `extensions/`; a core change a feature forces is a separate core PR — the boundary is enforced by a test (PILLAR-05), not by prose alone.
