@@ -1,0 +1,57 @@
+{
+  "format": "cms-gestalt-exit",
+  "format_version": "1.0.0",
+  "gestalt_version": "0.1.0",
+  "exported_at": "2026-12-13T12:00:00Z",
+  "profile": "public",
+  "locale": {
+    "default": "de",
+    "available": ["de", "en"]
+  },
+  "routes": [
+    {
+      "url": "/about/",
+      "file": "about/index.html",
+      "source": "content/03.about/index.md",
+      "kind": "page",
+      "locale": "de",
+      "status": "published"
+    },
+    {
+      "url": "/news/hello-world/",
+      "file": "news/hello-world/index.html",
+      "source": "content/02.news/hello-world.md",
+      "kind": "entry",
+      "locale": "de",
+      "status": "published"
+    }
+  ],
+  "collections": [
+    {
+      "name": "news",
+      "fields": { "title": "text", "date": "date", "image": "file" },
+      "entries": 42
+    }
+  ],
+  "media": [
+    {
+      "path": "uploads/studio/case.png",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 123456,
+      "alt": "The studio case",
+      "used_by": ["/cases/case/"]
+    }
+  ],
+  "url_map": [
+    { "from": "/alt-pfad/", "to": "/about/" }
+  ],
+  "lossy": [
+    "search: the built-in search backend does not survive — replace with host search",
+    "forms: none exist in core; a static target needs a third-party form endpoint",
+    "users/roles: the panel login does not survive — host basic auth",
+    "api-tokens: no equivalent on a static target",
+    "webhooks: the webhooks extension does not survive — target-side automation replaces it",
+    "password-gate: the password gate does not survive — host basic auth",
+    "panel-editing: no equivalent — content is edited in source and re-exported"
+  ]
+}
