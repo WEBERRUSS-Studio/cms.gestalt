@@ -117,10 +117,18 @@ Saving an existing page keeps a revision of the version it replaces; entries do
 the same as long as their collection has revisions on, which is the default
 (`revisions: true` in the collection's blueprint). Open **Revision history**
 from the page or entry list to see the versions and go back to an earlier one.
-It is a dialog over the list, not a tab inside the editor. If two people edit the
-same field, the last save wins — and the save that overwrote recorded what was
-there before it, so the other version is in the revision history and can be
-restored from there.
+It is a dialog over the list, not a tab inside the editor.
+
+If two people edit the same field, the second save to arrive does not silently
+overwrite: it meets a **conflict dialog** that names the conflicting fields and
+offers three answers — **Keep editing** (your changes stay; the fields carry a
+warning mark that clears when you edit them), **Load their version** (your
+unsaved changes are discarded, after a confirmation), or **Overwrite their
+changes** (your version wins, with their state as the new base). In the page
+editor, autosave pauses while a conflict is unresolved — the status line says
+so — and resumes after a successful save or a reload. Fields only one person
+touched still merge without a word; the dialog only appears when both writers
+changed the same field.
 
 ## Languages
 

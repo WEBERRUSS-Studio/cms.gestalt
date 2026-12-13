@@ -31,6 +31,23 @@ Object.assign(Store.prototype, {
 		return [];
 	},
 
+	/**
+	 * Decision 0063: "Load their version" reloads the record through the
+	 * router — but loadEntry checks the PB-1 cache first, and the cache still
+	 * holds the state THIS session last saw. Dropping the entry's keys makes
+	 * the reload fetch from the server, which is the whole point of the
+	 * answer. (Pages carry no such cache; only entries do.)
+	 */
+	invalidateEntryCache(collectionName, entryId) {
+		const collectionCache = this._entryCache.get(collectionName);
+		if (!collectionCache) return;
+		for (const key of [...collectionCache.keys()]) {
+			if (key.startsWith(entryId + "/")) {
+				collectionCache.delete(key);
+			}
+		}
+	},
+
 	async loadEntry(collectionName, entryId) {
 		this.update({ loading: true, error: null });
 
@@ -219,8 +236,9 @@ Object.assign(Store.prototype, {
 				errors: res.errors || null,
 			};
 		} catch (err) {
-			this.update({ error: err.message, loading: false });
-			return { success: false, message: err.message };
+			// Decision 0063: a conflict rides through with its payload — the
+			// save flow needs it to offer the dialog (Store::_saveFailure).
+			return this._saveFailure(err);
 		}
 	},
 

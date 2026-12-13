@@ -264,6 +264,72 @@
 				{ once: true },
 			);
 		});
+	/**
+	 * Decision 0063 § 2 — the save-conflict dialog: the three decided answers,
+	 * keyboard-only (Tab cycles, Escape is "Keep editing" — the trap's).
+	 *
+	 * Resolves with "keep" | "load" | "overwrite". The default focus is
+	 * "Keep editing": losing local work must never be the accidental answer.
+	 * The body names the record kind and the conflicting fields (i18n keys
+	 * conflict.* — both catalogs carry them).
+	 */
+	window.showSaveConflict = (options = {}) =>
+		new Promise((resolve) => {
+			const dialog = document.getElementById("conflict-dialog");
+			const msgEl = document.getElementById("conflict-message");
+			const keepBtn = document.getElementById("conflict-keep");
+			const loadBtn = document.getElementById("conflict-load");
+			const overwriteBtn = document.getElementById("conflict-overwrite");
+			if (!dialog) {
+				resolve("keep");
+				return;
+			}
+
+			const triggerEl = document.activeElement;
+
+			const kind = options.kind === "page" ? "page" : "entry";
+			const fields = Array.isArray(options.fields) ? options.fields : [];
+			msgEl.textContent = i18n.t("conflict.body", {
+				type:
+					kind === "page"
+						? i18n.t("conflict.type_page")
+						: i18n.t("conflict.type_entry"),
+				fields: fields.join(", ") || "—",
+			});
+			dialog.classList.remove("is-hidden");
+			keepBtn.focus();
+
+			const cleanup = () => {
+				dialog.classList.add("is-hidden");
+				releaseTrap();
+				keepBtn.removeEventListener("click", onKeep);
+				loadBtn.removeEventListener("click", onLoad);
+				overwriteBtn.removeEventListener("click", onOverwrite);
+				triggerEl?.focus();
+			};
+
+			const onKeep = () => {
+				cleanup();
+				resolve("keep");
+			};
+			const onLoad = () => {
+				cleanup();
+				resolve("load");
+			};
+			const onOverwrite = () => {
+				cleanup();
+				resolve("overwrite");
+			};
+
+			keepBtn.addEventListener("click", onKeep);
+			loadBtn.addEventListener("click", onLoad);
+			overwriteBtn.addEventListener("click", onOverwrite);
+			const releaseTrap = trapDialogFocus(dialog, onKeep);
+
+			// Overlay click is NOT an answer here: the three buttons are the
+			// decided surface, a stray click must not pick one.
+		});
+
 	// The export seam (issue #105): the trap crosses the file boundary.
 	window.trapDialogFocus = trapDialogFocus;
 })();

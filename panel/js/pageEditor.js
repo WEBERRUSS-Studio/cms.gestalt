@@ -428,6 +428,11 @@ ${renderPageDeleteTranslationButton(page)}
 
 	const _previewTimers = {};
 	const _autosaveTimers = {};
+	// Decision 0063 § 2: the pause flag is store state (autosavePaused) —
+	// this local remembers whether a pause was ever seen, so the resume only
+	// resets the status after a real pause (a normal save must not wipe the
+	// "✓ saved" display).
+	let _sawAutosavePause = false;
 
 	function _updatePreview(editorKey) {
 		const state = _blockEditors[editorKey];
@@ -489,13 +494,41 @@ ${renderPageDeleteTranslationButton(page)}
 				cls: "saved",
 			},
 			error: { text: "✗ " + i18n.t("autosave.error"), cls: "error" },
+			conflict: {
+				text: "⚠ " + i18n.t("autosave.conflict"),
+				cls: "conflict",
+			},
 		};
 		const s = map[status] || map.idle;
 		el.textContent = s.text;
 		el.className = `autosave-status autosave-${s.cls}`;
 	}
 
+	// Decision 0063 § 2: the save flow pauses autosave through the store flag
+	// (savePage sets autosavePaused); this listener is pageEditor's reaction —
+	// pending timers die, the status says "conflict — autosave paused". The
+	// module keeps its single window publication (the seam pin).
+	store.subscribe?.((state) => {
+		if (state.autosavePaused) {
+			_sawAutosavePause = true;
+			Object.keys(_autosaveTimers).forEach((key) => {
+				clearTimeout(_autosaveTimers[key]);
+				delete _autosaveTimers[key];
+			});
+			_setAutosaveStatus("conflict");
+		} else if (_sawAutosavePause) {
+			_sawAutosavePause = false;
+			_setAutosaveStatus("idle");
+		}
+	});
+
 	function _scheduleAutosave(editorKey) {
+		// While a conflict is unresolved, edits do not restart the timer —
+		// the status keeps saying "paused" (0063 § 2).
+		if (store.get("autosavePaused")) {
+			_setAutosaveStatus("conflict");
+			return;
+		}
 		_setAutosaveStatus("pending");
 		clearTimeout(_autosaveTimers[editorKey]);
 		_autosaveTimers[editorKey] = setTimeout(async () => {
@@ -504,17 +537,22 @@ ${renderPageDeleteTranslationButton(page)}
 				if (editorKey === "__page__") {
 					await savePage({ silent: true });
 				}
-				// Entry autosave is handled inline in the entry form
-				_setAutosaveStatus("saved");
+				// Entry autosave is handled inline in the entry form.
+				// A save that hit a conflict (0063) resolved through the dialog
+				// and paused autosave — the conflict status stands, "saved" must
+				// not overwrite it.
+				if (!store.get("autosavePaused")) {
+					_setAutosaveStatus("saved");
+				}
 			} catch {
 				_setAutosaveStatus("error");
 			}
 		}, 2000);
 	}
-		return {
-			renderPageEditor,
-			schedulePreviewUpdate: _schedulePreviewUpdate,
-			scheduleAutosave: _scheduleAutosave,
-		};
+	return {
+		renderPageEditor,
+		schedulePreviewUpdate: _schedulePreviewUpdate,
+		scheduleAutosave: _scheduleAutosave,
+	};
 	};
 })();

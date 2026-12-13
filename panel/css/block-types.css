@@ -146,6 +146,16 @@
 .autosave-error {
 	color: var(--color-error);
 }
+/* Decision 0063 § 2: the paused-during-conflict status. */
+.autosave-conflict {
+	color: var(--color-warning);
+}
+
+/* The conflict dialog carries three answers, not two — they wrap on narrow
+   screens instead of overflowing the modal. */
+.conflict-actions {
+	flex-wrap: wrap;
+}
 
 /* ── Preview Toggle Button ── */
 /* Hidden on purpose (2026-11-27, operator decision: "erstmal ausblenden"). The

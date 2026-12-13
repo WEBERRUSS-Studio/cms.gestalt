@@ -273,6 +273,10 @@ class ApiClient {
 				failure.status = response.status;
 				failure.errors = data && data.errors ? data.errors : null;
 				failure.fieldErrors = data && data.fieldErrors ? data.fieldErrors : null;
+				// Decision 0063: a 409 carries the conflict itself (conflict_fields,
+				// the fresh claim) — the store layers read it off the body to offer
+				// the decided dialog instead of a toast sentence.
+				failure.body = data;
 				throw failure;
 			}
 

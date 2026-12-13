@@ -90,14 +90,14 @@
 	}
 
 	function handleEscapeShortcut(e) {
-		// The three persistent dialogs are toggled by is-hidden and own their
+		// The persistent dialogs are toggled by is-hidden and own their
 		// Escape (the focus trap cancels them). Removing nodes here destroyed
-		// them for good — measured: a bare Escape removed #typeconfirm-dialog,
-		// and every later type-to-confirm delete aborted silently
-		// (QUALITY-46 F3/F4). Only dynamic overlays and the lightbox are
-		// removed here.
+		// them for good (QUALITY-46 F3/F4); #conflict-dialog joined the set
+		// with Decision 0063 — a hidden one left in the removal set swallowed
+		// the Escape meant for the modal behind it. Only dynamic overlays and
+		// the lightbox are removed here.
 		const modals = document.querySelectorAll(
-			".modal-overlay:not(#confirm-dialog):not(#prompt-dialog):not(#typeconfirm-dialog), .lightbox",
+			".modal-overlay:not(#confirm-dialog):not(#prompt-dialog):not(#typeconfirm-dialog):not(#conflict-dialog), .lightbox",
 		);
 		if (modals.length > 0) {
 			e.preventDefault();

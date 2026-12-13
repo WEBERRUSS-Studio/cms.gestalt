@@ -246,6 +246,23 @@ $panelCss = require __DIR__ . '/css-links.php';
         </div>
     </div>
 
+    <!-- Save Conflict Dialog (Decision 0063 § 2): the three decided answers.
+         Focus starts on "Keep editing"; Escape is that answer (the trap's). -->
+    <div id="conflict-dialog" class="modal-overlay is-hidden">
+        <div class="modal confirm-modal conflict-modal" role="dialog" aria-modal="true" aria-labelledby="conflict-title">
+            <div class="confirm-icon conflict-icon">
+                <i data-lucide="git-merge" width="48" height="48"></i>
+            </div>
+            <h3 id="conflict-title" data-i18n="conflict.title">Save conflict</h3>
+            <p id="conflict-message" class="confirm-message"></p>
+            <div class="confirm-actions conflict-actions">
+                <button class="btn btn-outline" id="conflict-keep" data-i18n="conflict.keep_editing">Keep editing</button>
+                <button class="btn btn-outline" id="conflict-load" data-i18n="conflict.load_theirs">Load their version</button>
+                <button class="btn btn-danger" id="conflict-overwrite" data-i18n="conflict.overwrite">Overwrite their changes</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Prompt Dialog -->
     <div id="prompt-dialog" class="modal-overlay is-hidden">
         <div class="modal confirm-modal" role="dialog" aria-modal="true" aria-labelledby="prompt-title">

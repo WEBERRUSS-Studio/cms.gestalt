@@ -359,6 +359,21 @@
 	color: var(--color-danger);
 }
 
+/* Decision 0063: the fields a save conflict named keep a visible marker that
+   survives the dialog closing and clears when the field is edited (the save
+   flow's delegated input listener removes the class — saveConflict.js). */
+.form-field.field-conflict .form-label,
+.form-field.field-conflict label {
+	color: var(--color-warning);
+}
+
+.form-field.field-conflict input,
+.form-field.field-conflict textarea,
+.form-field.field-conflict select {
+	border-color: var(--color-warning);
+	box-shadow: 0 0 0 1px var(--color-warning);
+}
+
 .form-field.field-error input,
 .form-field.field-error textarea,
 .form-field.field-error select {
