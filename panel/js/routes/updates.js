@@ -28,6 +28,21 @@ export function register(router, ctx) {
 		setActiveNav("updates");
 		pageTitle.textContent = i18n.t("page.updates");
 		setBreadcrumbs([{ label: "Updates" }]);
+
+		if (store.isManaged()) {
+			// The update mutations are refused at the server (MGD-03) and the
+			// nav item is hidden — this route is a deep link now, and a deep
+			// link gets the managed state with a way back, not a dead end.
+			contentArea.innerHTML = `
+				<div class="alert alert-info">
+					<strong>${escapeHtml(i18n.t("managed.updates_title"))}</strong><br>
+					${escapeHtml(i18n.t("managed.updates_body"))}
+				</div>
+				<a href="#/" class="btn btn-outline">${escapeHtml(i18n.t("managed.back_to_dashboard"))}</a>
+			`;
+			return;
+		}
+
 		contentArea.innerHTML = `
 			<div class="page-list-header">
 				<h3>System Updates</h3>

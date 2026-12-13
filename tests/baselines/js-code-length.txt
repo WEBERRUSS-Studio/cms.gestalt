@@ -286,7 +286,7 @@ panel/js/router.js::handleRoute 50
 panel/js/routes/admin.js::register 238
 # 2026-12-11 +10 lines: v1.3 TASK-06 — FieldConditions.enhance at the entry
 # form's two render sites.
-panel/js/routes/collections.js::register 549
+panel/js/routes/collections.js::register 553
 panel/js/routes/collections.js::renderEntriesTable 42
 panel/js/routes/collections.js::renderTranslationsBadges 37
 panel/js/routes/dashboard.js::register 32
@@ -300,8 +300,8 @@ panel/js/routes/globals.js::register 75
 panel/js/routes/pages.js::register 165
 panel/js/routes/site.js::register 80
 panel/js/routes/trash.js::register 95
-panel/js/routes/updates.js::register 40
-panel/js/store.js::constructor 77
+panel/js/routes/updates.js::register 55
+panel/js/store.js::constructor 82
 panel/js/store/entries.js::loadEntry 122
 panel/js/store/entries.js::updateEntry 31
 panel/js/store/locales.js::loadLocales 46

@@ -95,6 +95,7 @@ function buildCtx(overrides = {}) {
 	};
 	const store = {
 		can: jest.fn((perm) => (overrides.denied ? false : ALL_PERMS.includes(perm))),
+		isManaged: jest.fn(() => overrides.managed === true),
 		get: jest.fn((key) => storeState[key]),
 		set: jest.fn(),
 		loadCollections: jest.fn(async () => COLLECTIONS),

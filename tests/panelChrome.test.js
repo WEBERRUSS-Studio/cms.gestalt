@@ -89,6 +89,7 @@ global.window.registerAction = global.registerAction;
 const store = {
 	get: jest.fn(),
 	can: jest.fn(),
+	isManaged: jest.fn(() => false),
 	loadLocales: jest.fn(),
 	setUILocale: jest.fn(),
 	subscribe: jest.fn(),
@@ -246,8 +247,23 @@ describe("the locale switcher, evaluated for real", () => {
 });
 
 describe("the update notification, evaluated for real", () => {
+	beforeEach(() => {
+		store.isManaged.mockReturnValue(false);
+	});
+
 	test("the permission gate refuses before any request", async () => {
 		store.can.mockReturnValue(false);
+		await window.PanelChrome.checkForUpdateNotification();
+		expect(api.get).not.toHaveBeenCalled();
+		expect(showToast).not.toHaveBeenCalled();
+	});
+
+	// MGD-05: the toast points at the Updates page — a dead end in managed
+	// mode (the nav item is hidden, the page only explains). No request, no
+	// toast: the operator channel learns of updates where it acts.
+	test("managed mode: no notification points at the dead-end page", async () => {
+		store.can.mockReturnValue(true);
+		store.isManaged.mockReturnValue(true);
 		await window.PanelChrome.checkForUpdateNotification();
 		expect(api.get).not.toHaveBeenCalled();
 		expect(showToast).not.toHaveBeenCalled();

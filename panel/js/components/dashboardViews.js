@@ -192,7 +192,7 @@
                             <h3><a href="#/collections/${escapeHtml(name)}/blueprint" class="page-title-link">${escapeHtml(name)}</a></h3>
                             <div class="card-mgmt-actions">
                                 ${
-										store.can("collection.delete")
+										store.can("collection.delete") && !store.isManaged()
 										? `<button class="btn btn-danger btn-icon-action" data-action="deleteCollection" data-params='{"raw":"${escapeHtml(name)}"}' title="${escapeHtml(i18n.t("action.delete"))}" data-i18n-attr="title:action.delete">
                                     ${icon("trash-2", 14)}
                                 </button>`
@@ -247,7 +247,7 @@
                             <h3><a href="#/collections/${escapeHtml(name)}" class="page-title-link">${escapeHtml(name)}</a></h3>
                             <div class="card-mgmt-actions">
                                 ${
-																																	store.can("collection.edit")
+																																	store.can("collection.edit") && !store.isManaged()
 																																		? `
                                 <button class="btn btn-outline btn-icon-action" data-action="showCollectionSettings" data-params='{"raw":"${escapeHtml(name)}"}' title="${escapeHtml(i18n.t("panel.settings"))}" data-i18n-attr="title:panel.settings">
                                     ${icon("settings", 14)}
@@ -258,7 +258,7 @@
 																																		: ""
 																																}
                                 ${
-										store.can("collection.delete")
+										store.can("collection.delete") && !store.isManaged()
 										? `<button class="btn btn-danger btn-icon-action" data-action="deleteCollection" data-params='{"raw":"${escapeHtml(name)}"}' title="${escapeHtml(i18n.t("action.delete"))}" data-i18n-attr="title:action.delete">
                                     ${icon("trash-2", 14)}
                                 </button>`

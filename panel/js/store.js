@@ -26,6 +26,11 @@ class Store {
 			user: null,
 			role:
 				typeof window !== "undefined" && window.cms_role ? window.cms_role : "user",
+			// Managed mode (Decision 0060) — a second, orthogonal condition
+			// beside the role: can() stays permission-based, the mode is not
+			// a role. panel/index.php injects window.cms_managed once.
+			managed:
+				typeof window !== "undefined" && window.cms_managed === true,
 			theme: "auto",
 			pages: [],
 			currentPage: null,
@@ -105,6 +110,15 @@ class Store {
 		if (this.state.role === "admin") return true;
 		// Permissions are now a flat array from PHP (single source of truth)
 		return this.permissions.includes(permission);
+	}
+
+	/**
+	 * Managed mode is on (Decision 0060). The accessor routes and components
+	 * read — window.cms_managed stays an injection detail, never an ad-hoc
+	 * read (the QUALITY-43 façade rule).
+	 */
+	isManaged() {
+		return this.state.managed === true;
 	}
 
 	get(key) {

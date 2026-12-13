@@ -101,6 +101,7 @@ function makeStore(overrides = {}) {
 			data[key] = value;
 		}),
 		can: () => true,
+		isManaged: overrides.isManaged || (() => false),
 		setLocale: jest.fn(async (locale) => {
 			data.currentLocale = locale;
 		}),
@@ -266,6 +267,20 @@ describe("renderPageEditor — the block-editor path", () => {
 });
 
 describe("renderPageEditor — the blueprint path", () => {
+	// MGD-05: the blueprint modal entry leaves the editor header in managed
+	// mode — the page editor itself and field help stay.
+	test("managed mode hides the blueprint modal entry", () => {
+		const page = { slug: "about", formSchema: { title: { type: "text" } }, content: {} };
+
+		const plain = initEditor();
+		plain.api.renderPageEditor(page);
+		expect(plain.contentArea.innerHTML).toContain("openPageBlueprintEditor");
+
+		const managed = initEditor({ store: { isManaged: () => true } });
+		managed.api.renderPageEditor(page);
+		expect(managed.contentArea.innerHTML).not.toContain("openPageBlueprintEditor");
+	});
+
 	test("a form schema renders the field editor and primes the schema store", () => {
 		const { api, ctx, store, contentArea, blocks } = initEditor();
 		const formSchema = { title: { type: "text", label: "Title" } };
