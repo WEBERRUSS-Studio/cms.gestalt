@@ -707,6 +707,7 @@ class HtaccessSyntaxTest extends TestCase
         '/content/pages/',
         '/site/',
         '/site/config.php',
+        '/site/managed.php',
         '/.env',
         '/.git',
         '/.git/HEAD',
