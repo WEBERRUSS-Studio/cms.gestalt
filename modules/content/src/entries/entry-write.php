@@ -150,7 +150,21 @@ trait EntryWrite
 
             $this->fields = $merged;
 
-            return atomicFilePutContents($filePath, rtrim($this->renderFields($merged)) . "\n");
+            $written = atomicFilePutContents($filePath, rtrim($this->renderFields($merged)) . "\n");
+
+            // QUALITY-58: the instance reflects what was WRITTEN — the wire
+            // shape, not the submitted shape. The grammar encodes a flat array
+            // as a comma-separated list (encodeBlockFieldValue), so a submitted
+            // ['a','b'] and the stored 'a, b' are two shapes of one value. A
+            // claim read from the instance must fingerprint-match the disk or a
+            // no-op save self-conflicts (0063's no-self-conflict rule); and the
+            // view's parsers (tags()) expect the wire shape, not the submitted
+            // array they were handed on the way in.
+            if ($written !== false) {
+                $this->fields = $this->fieldsOnDisk($filePath);
+            }
+
+            return $written;
         });
         if (is_array($bytes) && isset($bytes['conflict'])) {
             // Decision 0063: the lock answered a collision — nothing was

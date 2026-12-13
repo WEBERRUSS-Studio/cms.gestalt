@@ -269,6 +269,7 @@ php cli/gestalt managed:on | managed:off          # lock/unlock the structure (t
 php cli/gestalt blueprint:show --collection=NAME  # the blueprint as JSON (--page=SLUG)
 php cli/gestalt blueprint:validate --file=JSON    # the panel's rules + orphan report — no write
 php cli/gestalt blueprint:set --file=JSON --collection=NAME [--dry-run]
+php cli/gestalt collection:config --collection=NAME  # show / write _config.yml [--file= | --set=] [--dry-run]
 php cli/gestalt collection:delete --name=NAME     # archives to .backups/ first [--yes]
 ```
 
@@ -433,6 +434,7 @@ php cli/gestalt managed:off                       # remove the flag
 php cli/gestalt blueprint:show --collection=NAME  # the blueprint as JSON (--page=SLUG)
 php cli/gestalt blueprint:validate --file=JSON    # the panel's rules + orphan report — no write
 php cli/gestalt blueprint:set --file=JSON --collection=NAME [--dry-run]
+php cli/gestalt collection:config --collection=NAME  # show / write _config.yml [--dry-run]
 php cli/gestalt collection:delete --name=NAME     # archives to .backups/ before the delete
 ```
 
@@ -518,6 +520,19 @@ managed mode**: the gates refuse admins too; the mode is not a role.
   next request, because the flag is read per request and never cached.
 - **A structure act was refused:** the 403 names managed mode. The refused
   act spends no user's rate-limit bucket — the gate sits before it.
+
+### Backup and restore
+
+`bin/backup.sh` carries the flag as **archived installation state**: the
+archive holds `site/managed.php` (and, where present, the operator trust
+file `site/update-trust.php` — Decision 0064) alongside `site/config.php`
+and the other state version control does not. A restore that dropped the
+flag would bring a managed install back **unmanaged** — `ManagedMode`
+reads silence as mode-off — which is the documented fail-open case, and
+the one `doctor` (OPR-05) is to surface rather than this row to prevent.
+The deliberate opposite is the EXIT-06 source bundle: it **excludes** the
+flag on purpose, because the exited install belongs to the customer.
+Backup includes, bundle excludes — both by decision.
 
 ### The other layer: packages
 

@@ -48,6 +48,11 @@ final class BackupScriptTest extends TestCase
         file_put_contents($this->dir . '/app/content/.cache/derived.json', '{}');
         file_put_contents($this->dir . '/app/uploads/photo.jpg', 'x');
         file_put_contents($this->dir . '/app/site/config.php', "<?php\nreturn [];\n");
+        // OPR-02: the managed flag and the operator trust file are installation
+        // state — a restore must reproduce them or a managed install comes back
+        // unmanaged (fail-open) and its update trust anchor is gone.
+        file_put_contents($this->dir . '/app/site/managed.php', "<?php\nreturn true;\n");
+        file_put_contents($this->dir . '/app/site/update-trust.php', "<?php\nreturn ['ws-2026-05' => 'Zml4dHVyZS1rZXk='];\n");
 
         // The live state version control deliberately does not carry. In a real install
         // these hold the admin password, which extensions are activated, the weather API key
@@ -171,6 +176,42 @@ final class BackupScriptTest extends TestCase
     }
 
     /**
+     * OPR-02 restore drill: a managed install's backup, restored onto a fresh
+     * tree, comes back managed. The drill extracts the archive the way a restore
+     * does and proves the flag survived ENABLED — not by reading the archive
+     * listing (a file can be listed and still not survive the extract), but by
+     * including it from the extracted tree and reading its answer.
+     *
+     * A restore WITHOUT the flag is the documented fail-open case: ManagedMode
+     * reads silence as mode-off, so a managed install restored without its flag
+     * comes back unmanaged. That is OPR-05's doctor check to surface, not this
+     * row to prevent — this row's promise is that the flag is in the archive.
+     */
+    public function testRestoreDrillTheManagedFlagSurvivesRestoreEnabled(): void
+    {
+        $archive = $this->runBackup();
+        $fresh = $this->dir . '/restored';
+        mkdir($fresh, 0755, true);
+
+        exec(sprintf(
+            'tar -xzf %s -C %s 2>/dev/null',
+            escapeshellarg($archive),
+            escapeshellarg($fresh)
+        ), $out, $exit);
+        $this->assertSame(0, $exit, 'the archive must extract for a restore');
+
+        $flag = $fresh . '/site/managed.php';
+        $this->assertFileExists($flag, 'the managed flag must survive the backup→restore round-trip');
+        $this->assertTrue((include $flag), 'the restored flag must read enabled — a managed install restored unmanaged is the fail-open case');
+
+        $trust = $fresh . '/site/update-trust.php';
+        $this->assertFileExists($trust, 'the operator trust file must survive the round-trip (0064 §6)');
+        $keys = include $trust;
+        $this->assertIsArray($keys);
+        $this->assertArrayHasKey('ws-2026-05', $keys, 'the restored trust anchor must carry its key');
+    }
+
+    /**
      * O8 finding 1: the failure guard was installed after the first fallible command
      * (mkdir at line 40, `trap ... ERR` at line 49). A read-only target exited 1 and
      * left the PREVIOUS run's {"status":"ok"} standing — the panel reported a healthy
@@ -287,6 +328,8 @@ final class BackupScriptTest extends TestCase
             'extensions/.settings.json',
             'extensions/open-weather/config.json',
             'extensions/password/runtime/config.json',
+            'site/managed.php',
+            'site/update-trust.php',
         ];
     }
 

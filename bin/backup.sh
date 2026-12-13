@@ -153,6 +153,16 @@ fi
 # the case where the repo is not the source of truth (a live install, a deleted
 # worktree, a clobbered file). The state below is deliberately NOT in version
 # control and cannot be rebuilt from anything else.
+#
+# site/managed.php and site/update-trust.php join (OPR-02, Decision 0064 §6):
+# they are installation state, not code. A restore that dropped the managed flag
+# would bring a managed install back UNMANAGED (ManagedMode reads silence as
+# mode-off — the documented fail-open case OPR-05's doctor surfaces), and one
+# that dropped the trust file would lose the operator's update anchor. add_path
+# only archives what exists, so a self-hosted install without either file packs
+# exactly what it packed before. The deliberate opposite is the EXIT-06 source
+# bundle, which excludes the flag on purpose (the exited install belongs to the
+# customer) — backup includes, bundle excludes, both by decision.
 ARCHIVE_PATHS=(content uploads site/config.php)
 
 add_path() { # relative to APP_DIR, added only when it exists
@@ -161,6 +171,8 @@ add_path() { # relative to APP_DIR, added only when it exists
 
 add_path ".env"
 add_path "extensions/.settings.json"
+add_path "site/managed.php"
+add_path "site/update-trust.php"
 # A extension's config is state (API keys, gate passwords). Its runtime caches are
 # not (weather payloads, feed caches, locks) and stay out.
 while IFS= read -r f; do
