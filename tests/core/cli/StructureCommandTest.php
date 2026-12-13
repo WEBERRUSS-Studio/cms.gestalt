@@ -1,0 +1,462 @@
+<?php
+
+declare(strict_types=1);
+
+namespace gestalt\tests\core\cli;
+
+use gestalt\Collection;
+use gestalt\CLI\Commands;
+use gestalt\CLI\Console;
+use gestalt\Log;
+use gestalt\ManagedMode;
+use gestalt\Site;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * The structure commands of the operator channel (Decision 0060, MGD-04).
+ *
+ * Everything runs in-process through the shipped Console (the
+ * MakeCollectionCommandTest pattern) against the suite's scratch content
+ * copy — tests never write versioned content (Decision 0014). The managed
+ * flag gets the bootstrap's scratch SITE_MANAGED_FILE; every test that
+ * touches it removes it again, so the suite's default (flag absent) holds.
+ */
+final class StructureCommandTest extends TestCase
+{
+    private string $suffix = '';
+
+    private string $logDir = '';
+    private ?string $savedLogDir = null;
+    private ?int $savedMinLevel = null;
+
+    /** Directories this test created under .backups/, removed in tearDown. */
+    private array $backupsToClean = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        require_once BASE_PATH . '/cli/bootstrap.php';
+
+        $this->suffix = substr(md5((string) mt_rand()), 0, 6);
+
+        // Log isolation (the ExtensionCommandTestBase pattern): the commands'
+        // log lines land in a per-test directory, readable for assertions.
+        $this->logDir = TESTS_DIR . '/tmp/cli-structure-' . $this->suffix;
+        $logDir = new \ReflectionProperty(Log::class, 'logDir');
+        $minLevel = new \ReflectionProperty(Log::class, 'minLevel');
+        $this->savedLogDir = $logDir->getValue();
+        $this->savedMinLevel = $minLevel->getValue();
+        $logDir->setValue(null, $this->logDir);
+        $minLevel->setValue(null, Log::INFO);
+    }
+
+    protected function tearDown(): void
+    {
+        $logDir = new \ReflectionProperty(Log::class, 'logDir');
+        $minLevel = new \ReflectionProperty(Log::class, 'minLevel');
+        $logDir->setValue(null, $this->savedLogDir);
+        $minLevel->setValue(null, $this->savedMinLevel);
+
+        // The flag never outlives the test that seeded it — the suite starts
+        // every run with managed mode off and must stay that way between tests.
+        if (is_file(ManagedMode::flagFile())) {
+            @unlink(ManagedMode::flagFile());
+        }
+        foreach ($this->backupsToClean as $dir) {
+            $this->removeTree($dir);
+        }
+
+        parent::tearDown();
+    }
+
+    // ==================================================================
+    // managed:status / managed:on / managed:off
+    // ==================================================================
+
+    public function testStatusReportsOffWithoutTheFlag(): void
+    {
+        [$exit, $out] = $this->runCli('managed:status');
+
+        $this->assertSame(0, $exit);
+        $this->assertStringContainsString('off', $out);
+        $this->assertStringContainsString(ManagedMode::flagFile(), $out);
+        $this->assertFalse(ManagedMode::enabled());
+    }
+
+    public function testStatusReportsOnWithTheFlagPresent(): void
+    {
+        file_put_contents(ManagedMode::flagFile(), "<?php return true;\n");
+
+        [$exit, $out] = $this->runCli('managed:status');
+
+        $this->assertSame(0, $exit);
+        $this->assertStringContainsString('ON', $out);
+        $this->assertTrue(ManagedMode::enabled());
+    }
+
+    public function testOnWritesTheFlagFlipsTheModeAndLogs(): void
+    {
+        [$exit, $out] = $this->runCli('managed:on');
+
+        $this->assertSame(0, $exit);
+        $this->assertStringContainsString('ON', $out);
+        $this->assertTrue(ManagedMode::enabled(), 'managed:on must turn the mode on');
+        $this->assertStringContainsString('Managed mode enabled', $this->log());
+    }
+
+    public function testOffRemovesTheFlagFlipsBackAndLogs(): void
+    {
+        $this->runCli('managed:on');
+
+        [$exit, $out] = $this->runCli('managed:off');
+
+        $this->assertSame(0, $exit);
+        $this->assertStringContainsString('off', $out);
+        $this->assertFalse(ManagedMode::enabled(), 'managed:off must turn the mode off');
+        $this->assertFileDoesNotExist(ManagedMode::flagFile());
+        $this->assertStringContainsString('Managed mode disabled', $this->log());
+    }
+
+    public function testBothSwitchesAreIdempotent(): void
+    {
+        $this->runCli('managed:on');
+        [$exit, $out] = $this->runCli('managed:on');
+        $this->assertSame(0, $exit);
+        $this->assertStringContainsString('already on', $out);
+
+        $this->runCli('managed:off');
+        [$exit, $out] = $this->runCli('managed:off');
+        $this->assertSame(0, $exit);
+        $this->assertStringContainsString('already off', $out);
+    }
+
+    // ==================================================================
+    // blueprint:show
+    // ==================================================================
+
+    public function testShowPagePrintsTheStoredFieldsAsJson(): void
+    {
+        [$exit, $out] = $this->runCli('blueprint:show', '--page=home');
+
+        $this->assertSame(0, $exit);
+        $decoded = json_decode($out, true);
+        $this->assertIsArray($decoded, 'blueprint:show must print valid JSON');
+        $this->assertArrayHasKey('title', $decoded);
+    }
+
+    public function testShowCollectionPrintsTheExportedBlueprint(): void
+    {
+        $name = $this->collection('cli-show');
+
+        [$exit, $out] = $this->runCli('blueprint:show', '--collection=' . $name);
+
+        $this->assertSame(0, $exit);
+        $decoded = json_decode($out, true);
+        $this->assertIsArray($decoded, 'blueprint:show must print valid JSON');
+        $this->assertArrayHasKey('title', $decoded);
+        $this->assertArrayHasKey('story', $decoded);
+    }
+
+    public function testShowNeedsExactlyOneScope(): void
+    {
+        [$exit, , $err] = $this->runCli('blueprint:show');
+        $this->assertSame(1, $exit);
+        $this->assertStringContainsString('exactly one', $err);
+
+        [$exit, , $err] = $this->runCli('blueprint:show', '--page=home', '--collection=news');
+        $this->assertSame(1, $exit);
+        $this->assertStringContainsString('exactly one', $err);
+    }
+
+    public function testShowUnknownTargetErrors(): void
+    {
+        [$exit, , $err] = $this->runCli('blueprint:show', '--page=no-such-page-' . $this->suffix);
+        $this->assertSame(1, $exit);
+        $this->assertStringContainsString('not found', $err);
+
+        [$exit, , $err] = $this->runCli('blueprint:show', '--collection=no-such-' . $this->suffix);
+        $this->assertSame(1, $exit);
+        $this->assertStringContainsString('not found', $err);
+    }
+
+    // ==================================================================
+    // blueprint:validate
+    // ==================================================================
+
+    public function testValidateAcceptsAValidPageBlueprint(): void
+    {
+        $file = $this->blueprintFile(['title' => ['type' => 'text'], 'body' => ['type' => 'markdown']]);
+
+        [$exit, $out] = $this->runCli('blueprint:validate', '--file=' . $file, '--page=home');
+
+        $this->assertSame(0, $exit);
+        $this->assertStringContainsString('valid', $out);
+    }
+
+    public function testValidateRefusesAnUnknownFieldType(): void
+    {
+        $file = $this->blueprintFile(['title' => ['type' => 'wobble']]);
+
+        [$exit, , $err] = $this->runCli('blueprint:validate', '--file=' . $file, '--page=home');
+
+        $this->assertSame(1, $exit);
+        $this->assertStringContainsString('wobble', $err);
+        $this->assertStringContainsString('nothing written', $err);
+    }
+
+    public function testValidateRequiresTheTitleField(): void
+    {
+        $file = $this->blueprintFile(['body' => ['type' => 'markdown']]);
+
+        [$exit, , $err] = $this->runCli('blueprint:validate', '--file=' . $file, '--page=home');
+
+        $this->assertSame(1, $exit);
+        $this->assertStringContainsString('title', $err);
+    }
+
+    public function testACollectionBlueprintFileMustWrapTheFields(): void
+    {
+        // The collection write surface stores the `fields` key — a bare field
+        // map would write an empty blueprint while reporting success.
+        $file = $this->blueprintFile(['title' => ['type' => 'text']]);
+
+        [$exit, , $err] = $this->runCli('blueprint:validate', '--file=' . $file, '--collection=news');
+
+        $this->assertSame(1, $exit);
+        $this->assertStringContainsString('fields', $err);
+    }
+
+    public function testTheOrphanReportCoversACollection(): void
+    {
+        $name = $this->collection('cli-orphan');
+        $collection = Collection::findByName($name);
+        $this->assertNotNull($collection);
+
+        // An entry carrying a field the new blueprint drops.
+        file_put_contents(
+            $collection->directory() . '/dropped-carrier.md',
+            "---\ntitle: Carrier\nstory: Once upon a time.\n---\n\nBody.\n"
+        );
+        Collection::clearCache($name);
+
+        $file = $this->blueprintFile(['fields' => ['title' => ['type' => 'text']]]);
+        [$exit, $out] = $this->runCli('blueprint:validate', '--file=' . $file, '--collection=' . $name);
+
+        $this->assertSame(0, $exit);
+        $this->assertStringContainsString('story', $out);
+        $this->assertStringContainsString('1 entit', $out);
+    }
+
+    public function testTheOrphanReportCoversAPage(): void
+    {
+        $slug = 'bp-orphan-' . $this->suffix;
+        $dir = CONTENT_DIR . '/99.' . $slug;
+        mkdir($dir, 0755, true);
+        file_put_contents(
+            $dir . '/index.md',
+            "---\ntitle: Carrier\ndropped_field: carried once.\n---\n\nBody.\n"
+        );
+        Site::clearCache();
+
+        $file = $this->blueprintFile(['title' => ['type' => 'text']]);
+        [$exit, $out] = $this->runCli('blueprint:validate', '--file=' . $file, '--page=' . $slug);
+
+        $this->assertSame(0, $exit);
+        $this->assertStringContainsString('dropped_field', $out);
+    }
+
+    // ==================================================================
+    // blueprint:set
+    // ==================================================================
+
+    public function testSetDryRunReportsWithoutWriting(): void
+    {
+        $before = (string) file_get_contents(CONTENT_DIR . '/01.home/_fields.yml');
+        $file = $this->blueprintFile(['title' => ['type' => 'text'], 'fresh_field' => ['type' => 'text']]);
+
+        [$exit, $out] = $this->runCli('blueprint:set', '--file=' . $file, '--page=home', '--dry-run');
+
+        $this->assertSame(0, $exit);
+        $this->assertStringContainsString('Dry run', $out);
+        $this->assertStringContainsString('fresh_field', $out);
+        $this->assertSame($before, (string) file_get_contents(CONTENT_DIR . '/01.home/_fields.yml'));
+    }
+
+    public function testSetWritesACollectionBlueprintWithABackup(): void
+    {
+        $name = $this->collection('cli-set');
+        $collection = Collection::findByName($name);
+        $this->assertNotNull($collection);
+        $collection->saveBlueprint(['fields' => ['title' => ['type' => 'text'], 'story' => ['type' => 'markdown']]]);
+
+        $file = $this->blueprintFile(['fields' => ['title' => ['type' => 'text'], 'excerpt' => ['type' => 'textarea']]]);
+        [$exit, $out] = $this->runCli('blueprint:set', '--file=' . $file, '--collection=' . $name);
+
+        $this->assertSame(0, $exit);
+        $this->assertStringContainsString('written', $out);
+
+        // The stored blueprint is the new one…
+        $parsed = \gestalt\utils\YamlParser::parse((string) file_get_contents($collection->directory() . '/_fields.yml'));
+        $stored = $parsed['fields'] ?? [];
+        $this->assertArrayHasKey('excerpt', $stored);
+        $this->assertArrayNotHasKey('story', $stored);
+
+        // …and the previous file lives in .backups/ (the web-denied directory).
+        $this->backupsToClean[] = dirname(CONTENT_DIR) . '/.backups/blueprints/collection/' . $name;
+        $backups = glob($this->backupsToClean[0] . '/*_fields.yml') ?: [];
+        $this->assertNotEmpty($backups, 'the previous blueprint must be backed up');
+        $this->assertStringContainsString('story', (string) file_get_contents($backups[0]));
+        $this->assertStringContainsString('Blueprint updated', $this->log());
+    }
+
+    public function testSetRefusesAnInvalidBlueprintBeforeWriting(): void
+    {
+        $name = $this->collection('cli-setbad');
+        $collection = Collection::findByName($name);
+        $this->assertNotNull($collection);
+        $collection->saveBlueprint(['fields' => ['title' => ['type' => 'text']]]);
+        $before = (string) file_get_contents($collection->directory() . '/_fields.yml');
+
+        $file = $this->blueprintFile(['fields' => ['title' => ['type' => 'wobble']]]);
+        [$exit, , $err] = $this->runCli('blueprint:set', '--file=' . $file, '--collection=' . $name);
+
+        $this->assertSame(1, $exit);
+        $this->assertSame($before, (string) file_get_contents($collection->directory() . '/_fields.yml'));
+        $this->assertFileDoesNotExist(dirname(CONTENT_DIR) . '/.backups/blueprints/collection/' . $name);
+    }
+
+    public function testSetUnknownTargetErrors(): void
+    {
+        $file = $this->blueprintFile(['fields' => ['title' => ['type' => 'text']]]);
+
+        [$exit, , $err] = $this->runCli('blueprint:set', '--file=' . $file, '--collection=no-such-' . $this->suffix);
+
+        $this->assertSame(1, $exit);
+        $this->assertStringContainsString('not found', $err);
+    }
+
+    // ==================================================================
+    // collection:delete
+    // ==================================================================
+
+    public function testDeleteArchivesTheCollectionBeforeRemovingIt(): void
+    {
+        $name = $this->collection('cli-del');
+        $this->runCli('make:entry', $name, '--title=Last Word');
+        $collection = Collection::findByName($name);
+        $this->assertNotNull($collection);
+        $directory = $collection->directory();
+
+        [$exit, $out] = $this->runCli('collection:delete', '--name=' . $name, '--yes');
+
+        $this->assertSame(0, $exit);
+        $this->assertStringContainsString('deleted', $out);
+        $this->assertFileDoesNotExist($directory);
+        $this->assertNull(Collection::findByName($name));
+
+        // The archive carries the collection as it was — the state lives in
+        // .backups/ before the tree goes.
+        $this->backupsToClean[] = dirname(CONTENT_DIR) . '/.backups/collections/' . $name;
+        $archives = glob($this->backupsToClean[0] . '/*') ?: [];
+        $this->assertNotEmpty($archives, 'the collection must be archived before deletion');
+        $this->assertNotEmpty(glob($archives[0] . '/*.md') ?: [], 'the archive must carry the entries');
+        $this->assertStringContainsString('Collection deleted', $this->log());
+    }
+
+    public function testDeleteWithoutYesIsRefusedOnAPipe(): void
+    {
+        // phpunit's stdin is a pipe, never a tty — Console::ask() answers
+        // null, and the refusal points at --yes (EXTUX E6: never silence).
+        $name = $this->collection('cli-delno');
+
+        [$exit, , $err] = $this->runCli('collection:delete', '--name=' . $name);
+
+        $this->assertSame(1, $exit);
+        $this->assertStringContainsString('--yes', $err);
+        $this->assertNotNull(Collection::findByName($name), 'a refused delete must not touch the collection');
+    }
+
+    public function testDeleteUnknownCollectionErrors(): void
+    {
+        [$exit, , $err] = $this->runCli('collection:delete', '--name=no-such-' . $this->suffix, '--yes');
+
+        $this->assertSame(1, $exit);
+        $this->assertStringContainsString('not found', $err);
+    }
+
+    // ==================================================================
+    // Harness
+    // ==================================================================
+
+    /** @return array{0: int, 1: string, 2: string} */
+    private function runCli(string ...$argv): array
+    {
+        // Fresh streams per call: a php://memory stream keeps its position
+        // across writes, so a reused stream would append the second call's
+        // output after the first call's message.
+        $out = fopen('php://memory', 'r+');
+        $err = fopen('php://memory', 'r+');
+
+        $commands = new Commands();
+        foreach ([
+            new \gestalt\CLI\BlueprintSetCommand(),
+            new \gestalt\CLI\BlueprintShowCommand(),
+            new \gestalt\CLI\BlueprintValidateCommand(),
+            new \gestalt\CLI\CollectionDeleteCommand(),
+            new \gestalt\CLI\ManagedOffCommand(),
+            new \gestalt\CLI\ManagedOnCommand(),
+            new \gestalt\CLI\ManagedStatusCommand(),
+            new \gestalt\CLI\MakeCollectionCommand(),
+            new \gestalt\CLI\MakeEntryCommand(),
+        ] as $command) {
+            $commands->register($command);
+        }
+
+        $exit = (new Console($commands, $out, $err))->run(array_merge(['gestalt'], $argv));
+        rewind($out);
+        rewind($err);
+        $outText = (string) stream_get_contents($out);
+        $errText = (string) stream_get_contents($err);
+        fclose($out);
+        fclose($err);
+        return [$exit, $outText, $errText];
+    }
+
+    /** A fresh collection in the scratch content, with title + story fields. */
+    private function collection(string $prefix): string
+    {
+        $name = $prefix . '-' . $this->suffix;
+        [$exit, , $err] = $this->runCli('make:collection', '--name=' . $name, '--fields=title,story');
+        $this->assertSame(0, $exit, 'fixture collection failed: ' . $err);
+        return $name;
+    }
+
+    /** A blueprint JSON file in the scratch tree, removed with the run's tmp. */
+    private function blueprintFile(array $contents): string
+    {
+        $file = TESTS_DIR . '/tmp/bp-' . $this->suffix . '-' . substr(md5(serialize($contents)), 0, 6) . '.json';
+        file_put_contents($file, json_encode($contents, JSON_PRETTY_PRINT));
+        return $file;
+    }
+
+    private function log(): string
+    {
+        $file = $this->logDir . '/' . date('Y-m') . '.log';
+        return is_file($file) ? (string) file_get_contents($file) : '';
+    }
+
+    private function removeTree(string $dir): void
+    {
+        if (!is_dir($dir)) {
+            return;
+        }
+        $items = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST
+        );
+        foreach ($items as $item) {
+            $item->isDir() ? @rmdir($item->getPathname()) : @unlink($item->getPathname());
+        }
+        @rmdir($dir);
+    }
+}

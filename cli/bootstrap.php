@@ -3,7 +3,11 @@
 declare(strict_types=1);
 
 use gestalt\CLI\BackupCommand;
+use gestalt\CLI\BlueprintSetCommand;
+use gestalt\CLI\BlueprintShowCommand;
+use gestalt\CLI\BlueprintValidateCommand;
 use gestalt\CLI\ClearCacheCommand;
+use gestalt\CLI\CollectionDeleteCommand;
 use gestalt\CLI\Commands;
 use gestalt\CLI\ContentMigrateCommand;
 use gestalt\CLI\CreateAdminCommand;
@@ -20,6 +24,9 @@ use gestalt\CLI\MakeEntryCommand;
 use gestalt\CLI\MakeExtensionCommand;
 use gestalt\CLI\MediaProtectCommand;
 use gestalt\CLI\MediaUnprotectCommand;
+use gestalt\CLI\ManagedOffCommand;
+use gestalt\CLI\ManagedOnCommand;
+use gestalt\CLI\ManagedStatusCommand;
 use gestalt\CLI\RestoreCommand;
 
 /**
@@ -80,7 +87,11 @@ require_once BASE_PATH . '/core/autoloader.php';
 require_once BASE_PATH . '/core/version.php';
 require_once BASE_PATH . '/core/helpers.php';
 
+require_once __DIR__ . '/commands/blueprint-set-command.php';
+require_once __DIR__ . '/commands/blueprint-show-command.php';
+require_once __DIR__ . '/commands/blueprint-validate-command.php';
 require_once __DIR__ . '/commands/clear-cache-command.php';
+require_once __DIR__ . '/commands/collection-delete-command.php';
 require_once __DIR__ . '/commands/content-migrate-command.php';
 require_once __DIR__ . '/commands/create-admin-command.php';
 require_once __DIR__ . '/commands/docs-command.php';
@@ -96,11 +107,18 @@ require_once __DIR__ . '/commands/make-entry-command.php';
 require_once __DIR__ . '/commands/make-extension-command.php';
 require_once __DIR__ . '/commands/media-protect-command.php';
 require_once __DIR__ . '/commands/media-unprotect-command.php';
+require_once __DIR__ . '/commands/managed-off-command.php';
+require_once __DIR__ . '/commands/managed-on-command.php';
+require_once __DIR__ . '/commands/managed-status-command.php';
 require_once __DIR__ . '/commands/backup-command.php';
 require_once __DIR__ . '/commands/restore-command.php';
 
 $commands = new Commands();
+$commands->register(new BlueprintSetCommand());
+$commands->register(new BlueprintShowCommand());
+$commands->register(new BlueprintValidateCommand());
 $commands->register(new ClearCacheCommand());
+$commands->register(new CollectionDeleteCommand());
 $commands->register(new ContentMigrateCommand());
 $commands->register(new CreateAdminCommand());
 $commands->register(new DocsCommand());
@@ -116,6 +134,9 @@ $commands->register(new MakeEntryCommand());
 $commands->register(new MakeExtensionCommand());
 $commands->register(new MediaProtectCommand());
 $commands->register(new MediaUnprotectCommand());
+$commands->register(new ManagedOffCommand());
+$commands->register(new ManagedOnCommand());
+$commands->register(new ManagedStatusCommand());
 $commands->register(new BackupCommand());
 $commands->register(new RestoreCommand());
 
