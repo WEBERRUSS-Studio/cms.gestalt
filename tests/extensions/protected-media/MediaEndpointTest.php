@@ -385,16 +385,42 @@ final class MediaEndpointTest extends TestCase
         $this->assertSame('KLMNOPQRST', (string) file_get_contents($this->dir . '/out-slice.bin'));
     }
 
+    /**
+     * The row's note: streaming is fopen/fread chunks, never readfile
+     * whole-file. A 6 MiB fixture through the chunk loop must not grow
+     * the peak anywhere near the file size. The $out seam keeps the
+     * harness's output buffering out too.
+     *
+     * Measured against a CONTROL pass of the same chunk loop, not an
+     * absolute headroom: the allocator grows by a whole chunk (2 MiB)
+     * when no freed bin fits the read buffer, and how many bins the tests
+     * before this one left behind is the harness's state, not the stream's
+     * behaviour. The CI 8.3 runner measured a clean 2 MiB chunk growth
+     * against the old 1 MiB headroom — deterministic, on two runs
+     * (2026-12-13); the merge run of the day before turned red the same
+     * way on 8.4. The control warms the allocator exactly the way serve()
+     * does, so the measured delta is serve()'s own: a whole-file retention
+     * (6 MiB+) still fails the 1 MiB headroom.
+     */
     public function testServeStaysInsideTheMemoryCeiling(): void
     {
-        // The row's note: streaming is fopen/fread chunks, never readfile
-        // whole-file. A 6 MiB fixture through the chunk loop must not grow
-        // the peak anywhere near the file size. Measured as a DELTA over the
-        // baseline (the allocator keeps freed chunks of the 6 MiB fixture;
-        // an absolute ceiling would measure the harness, not the stream).
-        // The $out seam keeps the harness's output buffering out too.
         $big = $this->root . '/studio/big.bin';
         file_put_contents($big, str_repeat('x', 6 * 1024 * 1024));
+
+        // The control: serve()'s loop, hand-rolled, same chunk size — it
+        // leaves the allocator in the state serve() finds anyway.
+        $out = fopen($this->dir . '/out-ctrl.bin', 'wb');
+        $this->assertIsResource($out);
+        $handle = fopen($big, 'rb');
+        while (!feof($handle)) {
+            $chunk = fread($handle, 65536);
+            if ($chunk === false || $chunk === '') {
+                break;
+            }
+            fwrite($out, $chunk);
+        }
+        fclose($handle);
+        fclose($out);
 
         $out = fopen($this->dir . '/out-big.bin', 'wb');
         $this->assertIsResource($out);
