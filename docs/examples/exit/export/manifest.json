@@ -2,7 +2,7 @@
     "format": "cms-gestalt-exit",
     "format_version": "1.0.0",
     "gestalt_version": "0.1.0",
-    "exported_at": "2026-12-13T10:43:08Z",
+    "exported_at": "2026-12-13T10:52:25Z",
     "profile": "public",
     "locale": {
         "default": "en",
@@ -54,6 +54,7 @@
                 "status": "select",
                 "author": "text",
                 "excerpt": "textarea",
+                "image": "image",
                 "tags": "tags",
                 "content": "markdown"
             },
@@ -65,7 +66,7 @@
             "path": "uploads/studio/cover.svg",
             "sha256": "1cf55e787db0a6d7b404547749285407ee74db2d3ae12c602029ef668bb6f3c6",
             "bytes": 240,
-            "alt": "The example cover",
+            "alt": "",
             "used_by": [
                 "/news/hello-world/"
             ]

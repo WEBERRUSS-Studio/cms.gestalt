@@ -30,6 +30,10 @@ blueprint:
       type: textarea
       label: Excerpt
       rows: 3
+    image:
+      type: image
+      label: Cover image
+      accept: image/*
     tags:
       type: tags
       label: Tags

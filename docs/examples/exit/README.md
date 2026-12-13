@@ -60,8 +60,10 @@ php map-to-hugo.php export hugo
 
 It reads each route, injects the route URL as the page's `permalink`, carries
 the Markdown body across verbatim, copies the manifest's media to the target's
-static tree, and makes media references absolute. The target's content tree is a
-function of the export — regenerated, never merged.
+static tree, and normalizes media references to absolute (`/uploads/…` — the
+export's own convention; the rewrite covers exports whose content carries
+relative inline links). The target's content tree is a function of the export —
+regenerated, never merged.
 
 **2. Build the target.**
 
@@ -85,8 +87,9 @@ done
 The example's own build (recorded 2026-12-13, Hugo v0.172.2): **4 routes mapped,
 1 media file copied, 15 pages built**, every route resolving — `/`, `/home/`,
 `/about/`, `/news/`, `/news/hello-world/`, `/news/about-this-example/`, plus the
-tag pages. The undated entry renders; the media reference resolves at page depth
-(`src="/uploads/studio/cover.svg"`).
+tag pages. The undated entry renders; the cover the frontmatter's `image` field
+names renders on the built page (`<img src="/uploads/studio/cover.svg">`), the
+file the manifest lists.
 
 ## What does not survive
 

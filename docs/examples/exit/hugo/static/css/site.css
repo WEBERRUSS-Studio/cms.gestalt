@@ -18,6 +18,7 @@ nav a { margin-left: 1rem; color: var(--accent); text-decoration: none; }
 h1 { font-size: 2rem; line-height: 1.2; }
 .meta { color: #616e7c; font-size: 0.9rem; }
 .excerpt { font-size: 1.1rem; color: #3e4c59; }
+.cover { max-width: 200px; margin: 0.5rem 0; }
 .body img { max-width: 100%; height: auto; border-radius: 6px; }
 .posts { list-style: none; padding: 0; }
 .posts li { padding: 0.4rem 0; border-bottom: 1px solid #e0d9c8; }

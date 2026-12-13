@@ -89,13 +89,14 @@ foreach ($manifest['routes'] as $route) {
     }
 
     // Media references are made absolute so they resolve at any page depth
-    // (the target serves the static tree at the root).
+    // (the target serves the static tree at the root). The export's content
+    // convention is already site-absolute (`/uploads/…`); the rewrite covers
+    // exports whose content carries relative inline links.
     $body = str_replace('](uploads/', '](/uploads/', $body);
 
     // Target path from the route URL: /about/ → about.md, /news/x/ → news/x.md.
     $rel = trim($url, '/');
     $targetFile = $rel === '' ? '_home.md' : $rel . '.md';
-    $targetFile = str_replace('/news/', '/news/', $targetFile); // news/ stays a section
     $dest = $contentDir . '/' . $targetFile;
     @mkdir(dirname($dest), 0777, true);
     file_put_contents($dest, $body);

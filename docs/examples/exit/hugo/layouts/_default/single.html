@@ -3,6 +3,7 @@
   <h1>{{ .Title }}</h1>
   {{ with .Date }}<p class="meta"><time datetime="{{ .Format "2006-01-02" }}">{{ .Format "January 2, 2006" }}</time></p>{{ end }}
   {{ with .Params.excerpt }}<p class="excerpt">{{ . }}</p>{{ end }}
+  {{ with .Params.image }}<img class="cover" src="{{ . }}" alt="">{{ end }}
   <div class="body">{{ .Content }}</div>
 </article>
 {{ end }}
