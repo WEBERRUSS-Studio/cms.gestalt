@@ -24,17 +24,21 @@ enough to run in **other projects without any template change**. Governed by
 learning loop (Decision 0011 — this skill exists so any LLM can take over this
 workflow without repo history).
 
-> **Verified against:** core `2f3e93fe` (main, 2026-12-07) — this skill carried no
-> freshness marker before that date, so the pass that added it is the first re-check
-> on record. Re-checked: `core/extensions/{extension,extension-manager,extension-installer,manifest-validator}.php`;
-> the endpoints `api/extensions/{index,show,upload,activate,deactivate,delete,settings,user-state}.php`;
-> hook names `page.html`, `content.markdown`, `blueprint.field-type.register` in
-> `core/events/hook-names.php`; `extensions/.settings.json` git-ignored; the panel
-> screen `#/extensions` and its ZIP-upload wiring in `panel/js/app.js`; and the three
-> extensions this repository ships (`extensions/hello-world`, `extensions/img-alt`,
-> `extensions/password`). Corrected in the same pass: the exemplars named packages of
-> the private site repository — the public ones are named now, and `updateConfig()`
-> and `useConfigForTests()` were verified to exist in `extensions/password/lib/gate.php`.
+> **Verified against:** core `0f1e48ef` (main, 2026-12-13) — re-checked after the EXTUX
+> campaign (Decision 0059), which moved the lifecycle acts from the admin panel to the
+> operator channel. Re-checked: `core/extensions/{extension,extension-manager,extension-installer,manifest-validator}.php`;
+> the endpoints `api/extensions/{index,show,settings}.php` — `upload`, `generate`,
+> `activate`, `deactivate`, `delete` and `user-state` are deleted (the deleted URLs
+> answer 404, pinned end to end); the lifecycle workflow is the CLI —
+> `cli/commands/ext-*.php` (`ext:list|install|activate|deactivate|remove`) plus
+> `make:extension`; hook names `page.html`, `content.markdown`,
+> `blueprint.field-type.register` in `core/events/hook-names.php`;
+> `extensions/.settings.json` git-ignored; the panel screen `#/extensions` is the
+> settings door (list, status, settings entry, the operator notice); and the
+> extensions this repository ships (`hello-world`, `img-alt`, `password`,
+> `protected-media`, `webhooks`, `mcp`, `demo-theme`). Earlier pass `2f3e93fe`
+> (2026-12-07) named the public exemplars and verified `updateConfig()` and
+> `useConfigForTests()` in `extensions/password/lib/gate.php`.
 >
 > A skill without this line is to be treated as potentially stale: re-check it against
 > `core/extensions/**` before applying any rule that names an API.
@@ -247,7 +251,8 @@ treat the description as a specification, not as code you can read.
   bump.
 - **Changelog Notes** state repo ownership and where project values live —
   future agents must be able to tell generic from site-specific in one read.
-- **Distribution: ZIP upload** into `extensions/` (Decision 0006: no
+- **Distribution: local install** — `cli/gestalt ext:install` (a ZIP or an
+  in-place directory) or a manual copy into `extensions/` (Decision 0006: no
   marketplace operation). Manifest must pass `ManifestValidator`; production
   updates require signed manifests (Decision 0007).
 - **One task = one branch = one PR** (core process). Site-repo extensions
@@ -274,7 +279,7 @@ only). "Can this be published?" was therefore unanswerable from the repo.
 | Section | Content |
 | --- | --- |
 | What it does | one paragraph, and the **first sentence is the summary** — the panel card teasers it (measured census: descriptions 145-583 chars, first sentences 59-341 chars, so a first sentence that is a whole paragraph breaks the card) |
-| Install | copy or ZIP upload into `extensions/`, activate, what activation does |
+| Install | `ext:install` (a ZIP or an in-place directory) or copy into `extensions/`, activate, what activation does |
 | Configuration | a table: key, type, default, what it does, **where to change it** (`config.json` vs site config vs panel) |
 | Hooks used | which hook names from `core/events/hook-names.php`, and what each one does |
 | Endpoints | every public `.php`, its method, and its **gate status** (rule 2 above) |

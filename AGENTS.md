@@ -201,7 +201,7 @@ the six-surface table under "The surfaces an agent works in (ARCH-06)".
 │   ├── files/              # File management
 │   ├── i18n/               # Locale & translation
 │   ├── log/                # Logging
-│   ├── extensions/            # Extension-layer runtime (decision 0031, PILLAR-03; ZIP upload, no marketplace)
+│   ├── extensions/            # Extension-layer runtime (decision 0031, PILLAR-03; local install only, no marketplace)
 │   ├── modules/               # Module-layer runtime: ModuleRegistry — knows the shape, never a name (decision 0031, PILLAR-02)
 │   ├── security/           # Auth, CSRF, Sanitizer, Validator, Headers, RateLimiter
 │   ├── helpers/            # JSON response helper
