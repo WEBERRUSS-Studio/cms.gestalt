@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace gestalt\CLI;
 
+use gestalt\ManagedMode;
+
 /**
  * doctor — the deployment preflight as a door (QUALITY-48).
  *
@@ -43,6 +45,20 @@ class DoctorCommand extends Command
 
         $ok = true;
         foreach (self::installChecks($root) as $result) {
+            $ok = self::report($result, $console) && $ok;
+        }
+
+        // --expect-managed (OPR-05): the expectation is the caller's, not a
+        // marker in the install — a marker would be a second source of truth
+        // that can drift from the flag, and travels with a copied install.
+        // The check reads the flag at its one address (ManagedMode::state).
+        if (isset($flags['expect-managed'])) {
+            $state = ManagedMode::state();
+            $result = $state === 'on'
+                ? ['ok' => true, 'lines' => ['OK — managed mode is on (' . ManagedMode::flagFile() . ')']]
+                : ['ok' => false, 'lines' => ['FAIL — expected managed mode, but the flag ('
+                    . ManagedMode::flagFile() . ') reads ' . $state
+                    . ' — this install runs UNMANAGED (structure acts are open to the panel)']];
             $ok = self::report($result, $console) && $ok;
         }
 

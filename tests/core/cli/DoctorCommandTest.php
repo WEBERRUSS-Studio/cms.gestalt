@@ -108,6 +108,37 @@ final class DoctorCommandTest extends TestCase
         $this->assertStringNotContainsString('FAIL', $out);
     }
 
+    public function testExpectManagedFailsLoudlyWithoutTheFlag(): void
+    {
+        // The scratch flag is absent by suite default — the managed-intended
+        // install without its flag becomes loud here (OPR-05).
+        [$exit, $out] = $this->runCli('--root=' . $this->root, '--expect-managed');
+        $this->assertSame(1, $exit);
+        $this->assertStringContainsString('UNMANAGED', $out);
+        $this->assertStringContainsString('reads absent', $out);
+    }
+
+    public function testExpectManagedIsGreenOnAManagedInstall(): void
+    {
+        $flag = site_managed_file();
+        file_put_contents($flag, "<?php return true;\n");
+        try {
+            [$exit, $out] = $this->runCli('--root=' . $this->root, '--expect-managed');
+            $this->assertSame(0, $exit);
+            $this->assertStringContainsString('managed mode is on', $out);
+        } finally {
+            @unlink($flag);
+        }
+    }
+
+    public function testPlainDoctorIsUnaffectedByTheFlagState(): void
+    {
+        // Without --expect-managed the flag changes nothing — silence is the
+        // normal state of every unmanaged install, doctor stays green.
+        [$exit] = $this->runCli('--root=' . $this->root);
+        $this->assertSame(0, $exit);
+    }
+
     public function testTheFileLevelModePrintsTheProbeInstruction(): void
     {
         [$exit, $out] = $this->runCli('--root=' . $this->root);

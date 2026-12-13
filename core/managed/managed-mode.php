@@ -69,6 +69,33 @@ final class ManagedMode
     }
 
     /**
+     * The flag's state as a diagnosis, for the operator surfaces (doctor,
+     * managed:status --json). Pure: no logging, no behaviour change — the
+     * per-request path stays enabled(), whose warning lines are the runtime
+     * contract (missing/malformed = off + one warning).
+     *
+     * @return string one of: on | absent | unreadable | malformed | falsy
+     */
+    public static function state(): string
+    {
+        $file = site_managed_file();
+
+        if (!is_file($file)) {
+            return 'absent'; // The normal state of every unmanaged install.
+        }
+        if (!is_readable($file)) {
+            return 'unreadable';
+        }
+        try {
+            $flag = include $file;
+        } catch (\Throwable $error) {
+            return 'malformed';
+        }
+
+        return $flag ? 'on' : 'falsy';
+    }
+
+    /**
      * The flag's path — the one address, through the site_managed_file()
      * helper (constant first, then SITE_DIR, then the install-root fallback).
      */

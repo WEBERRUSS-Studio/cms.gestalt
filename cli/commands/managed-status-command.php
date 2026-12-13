@@ -27,9 +27,21 @@ class ManagedStatusCommand extends Command
 
     public function execute(array $args, Console $console): int
     {
-        self::parse($args);
+        [$positional, $flags] = self::parse($args);
 
         $file = ManagedMode::flagFile();
+
+        // --json: the shape for harnesses and automation (OPR-05). The
+        // human one-liner below stays the default.
+        if (isset($flags['json'])) {
+            $state = ManagedMode::state();
+            $console->info(json_encode([
+                'managed' => $state === 'on',
+                'state' => $state,
+                'flag_file' => $file,
+            ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+            return 0;
+        }
 
         if (ManagedMode::enabled()) {
             $console->info("Managed mode: ON — {$file} present.");
