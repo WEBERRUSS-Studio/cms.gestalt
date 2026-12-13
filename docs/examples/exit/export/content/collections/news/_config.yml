@@ -1,0 +1,38 @@
+name: Journal
+template: news
+entryTemplate: news-item
+softDeletes: true
+revisions: true
+blueprint:
+  fields:
+    title:
+      type: text
+      label: Title
+      required: true
+    slug:
+      type: text
+      label: Slug
+    date:
+      type: date
+      label: Date
+      default: today
+    status:
+      type: select
+      label: Status
+      default: published
+      options:
+        published: Published
+        draft: Draft
+    author:
+      type: text
+      label: Author
+    excerpt:
+      type: textarea
+      label: Excerpt
+      rows: 3
+    tags:
+      type: tags
+      label: Tags
+    content:
+      type: markdown
+      label: Content (Markdown)
