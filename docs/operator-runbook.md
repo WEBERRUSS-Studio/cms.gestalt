@@ -1,0 +1,233 @@
+# Operator Runbook
+
+This runbook is how a person — you — runs, updates, backs up, and hands over a
+cms.gestalt installation. It is written for an operator with shell access and
+no insider knowledge: every command below exists in the shipped source, and
+the product is designed so the operator role is transferable. Taking the role
+over needs no one's permission, and leaving it is a mechanism, not a
+negotiation.
+
+For the architecture behind these surfaces — the pillars, the content provider
+contract, the managed-mode gates — read the [Developer Guide](developer-guide.md).
+This runbook is the procedural layer; the guide is the explanatory one.
+
+## Prerequisites
+
+- **Shell access** to the host, as a user who can read and write the
+  installation directory.
+- **PHP 8.3 or newer** — the floor; CI holds 8.3 and 8.4. Check with `php -v`.
+- **The shipped server configs.** The webserver denies `.backups/`, `site/`
+  and the other state directories at the server level; those deny rules are
+  part of what `doctor` checks.
+- **Writable directories.** `content/`, `uploads/`, `site/` and the runtime
+  cache must be writable by the PHP user. `doctor` reports what is not.
+- **The CLI.** Every command below runs as `php cli/gestalt <command>` from
+  the installation root.
+
+## Check health before you act
+
+```
+php cli/gestalt doctor                   # PHP floor, extensions, writable dirs, site config, deny rules
+php cli/gestalt doctor --expect-managed  # the same, failing loudly if managed mode is off when you expect it on
+php cli/gestalt managed:status           # on/off, the flag path, an effect summary
+php cli/gestalt managed:status --json    # the same shape, for automation
+```
+
+`doctor` is the preflight: it names what is wrong before you act on it.
+`--expect-managed` is for the operator who expects the mode on and wants a
+loud, named failure when it is not — the expectation is yours, not a marker
+the install keeps.
+
+## Managed mode
+
+Managed mode is the installation-level promise: **the panel cannot change the
+installation's structure.** The switch is a file — `site/managed.php` — whose
+existence is the mode. Only the CLI writes it; the panel has no write path to
+it, and the site config never carries the flag: one door, one flag. See
+[Decision 0060](../.agents/decisions/0060-managed-mode-is-installation-level-the-operator-is-a-channel.md).
+
+```
+php cli/gestalt managed:on      # write the flag (atomic temp + rename)
+php cli/gestalt managed:off     # remove the flag
+php cli/gestalt managed:status  # on/off, flag path, effect summary
+```
+
+### The honest promise — and its non-promise
+
+Managed mode is an **accident guard, not a sandbox.** An operator with
+filesystem access can change anything: that access is full authority by
+definition, and the mode does not pretend otherwise. What it guards against is
+the panel door — every admin session, including `admin` — from changing
+structure by accident or by habit. **The admin role is not a boundary in
+managed mode.** (Decision 0060.)
+
+## The lifecycle
+
+Structural acts, from the terminal. The panel refuses them on a managed
+install (Decision 0060), so these are the operator's door:
+
+```
+php cli/gestalt blueprint:show --collection=NAME      # the blueprint as JSON (--page=SLUG too)
+php cli/gestalt blueprint:validate --file=JSON        # the panel's rules + orphan report — no write
+php cli/gestalt blueprint:set --file=JSON --collection=NAME [--dry-run]
+php cli/gestalt collection:config --collection=NAME   # show / write _config.yml (--file= / --set=) [--dry-run]
+php cli/gestalt collection:delete --name=NAME         # archives to .backups/ first [--yes]
+php cli/gestalt make:collection --name=NAME [--title=] [--fields=]
+php cli/gestalt make:entry COLLECTION --title=...
+```
+
+`blueprint:validate` and `blueprint:set` carry the panel's own rules — the CLI
+is never the weakest write path. `blueprint:set` writes a backup to
+`.backups/blueprints/` before the write and logs the act; `--dry-run` plans
+without writing. `collection:delete` asks for the name to be retyped unless
+`--yes`, so a pipe gets a refusal that points at the flag, never a hang.
+
+Extensions are managed from the same terminal door (Decision
+[0059](../.agents/decisions/0059-extensions-are-managed-from-the-terminal.md)):
+
+```
+php cli/gestalt ext:list             # installed extensions (--json for the agent shape)
+php cli/gestalt ext:install ZIP|DIR  # install from a ZIP or an in-place directory
+php cli/gestalt ext:activate SLUG    # activate
+php cli/gestalt ext:deactivate SLUG  # deactivate
+php cli/gestalt ext:remove SLUG      # remove
+```
+
+## Update
+
+Managed mode gates the mutating update endpoints: the panel's update door
+returns 403 on a managed install, by design. You update through one of two
+paths, and **neither reopens the panel.**
+
+**The signed channel** — for a non-git install with a reachable, trusted
+release channel:
+
+```
+php cli/gestalt update:status         # version, update switch, blocked reason, backups
+php cli/gestalt update:check          # is a newer version reachable?
+php cli/gestalt update:apply VERSION  # backup → swap → run core migrations
+php cli/gestalt update:rollback       # restore the latest backup
+```
+
+Two switches are yours. `update.enabled` (in `site/config.php`) is the
+self-update switch — `update:apply` refuses while it is off, and says so. A
+**git checkout blocks self-update**: on a git install `update:apply` reports
+the checkout and points at git (below). The signed channel's trust anchor is
+the union you own — the code pin plus `site/update-trust.php` (Decision
+[0064](../.agents/decisions/0064-update-trust-anchor-is-operator-owned.md)).
+
+**The git-deploy path** — the vendor-free fallback; no platform, no studio
+key, no signed channel:
+
+```
+php cli/gestalt backup /path/to/backup-target  # back up first — the mode flag and trust file ride along
+git pull                                       # your git remote; the public repo is the vendor-free source
+# the one Migrator brings content/.migrations.json up to the pulled version
+# smoke: the site renders, the panel loads, update:status reports the new version
+```
+
+**Migrations are the load-bearing detail.** A core migration is a file in
+`core/migrations/`; the applier runs every pending migration in the version
+gap after the swap and records each in `content/.migrations.json`. On the git
+path the same `Migrator` runs after the pull — there is no separate migration
+command.
+
+## Backup and restore
+
+`php cli/gestalt backup <target-dir>` runs `bin/backup.sh`: it tars
+`content/`, `uploads/`, `site/config.php` and the live state that version
+control deliberately does not carry — **including the managed-mode flag
+(`site/managed.php`) and the operator trust file (`site/update-trust.php`)**.
+A backup that dropped the flag would restore a managed install **unmanaged**,
+which is why the flag rides along (Decision 0064).
+
+```
+php cli/gestalt backup /path/to/backup-target                                   # create an archive (daily/weekly rotation)
+php cli/gestalt restore --archive=/path/to/gestalt-YYYY-MM-DD.tar.gz            # verify only
+php cli/gestalt restore --archive=/path/to/gestalt-YYYY-MM-DD.tar.gz --yes [--into=DIR]  # extract
+```
+
+`restore` verifies the archive by default and extracts only with `--yes`.
+**Test your restore.** A backup you have never restored is a hope, not a plan.
+
+### The `.backups/` directory
+
+Every `blueprint:set`, `collection:config` write and `collection:delete`
+leaves its previous file under `.backups/`. Nothing prunes it automatically.
+The directory is denied at the web level, so pruning is safe —
+`bin/backup.sh`'s rotation covers the archive target, not this directory.
+Prune by cron or by hand when it grows: list the candidates, review them, then
+remove what you confirm.
+
+```
+find .backups -type f -mtime +30     # candidates older than 30 days — review, then remove
+```
+
+## Recovery
+
+- **Operator unreachable, structure frozen:** that is the mode working. The
+  one action is `managed:off` from the CLI.
+- **CLI unreachable:** the flag is a file — `site/managed.php`. Removing it
+  turns the mode off; the panel and API return to their unmanaged gates on the
+  next request, because the flag is read per request and never cached.
+- **A structure act was refused:** the 403 names managed mode. The refused act
+  spends no user's rate-limit bucket — the gate sits before it.
+
+## Exit
+
+Leaving is a mechanism. The export commands pack the installation so it can be
+carried elsewhere or frozen for the public:
+
+```
+php cli/gestalt export:manifest --out=DIR                             # the exit manifest of the live installation
+php cli/gestalt export:source [--out=FILE.zip] [--max-mb=N]           # the source master bundle
+php cli/gestalt export:static --out=DIR [--profile=public] [--force]  # the public static freeze
+php cli/gestalt export:verify --dir=DIR [--live]                      # prove an export matches its manifest
+```
+
+The source bundle **excludes** the managed-mode flag on purpose: the exited
+install belongs to whoever takes it. Backup includes the flag; the bundle
+excludes it — both by decision.
+
+## Handover checklist
+
+Taking the role over — from a previous operator, between operators, or to a
+customer-side operator. Work top to bottom; each line is a state to confirm,
+not a value to copy. Placeholders in this runbook are never your real
+hostnames, paths, or secrets.
+
+- [ ] **Server and shell access** confirmed for the new operator, on the host
+      that runs the installation.
+- [ ] **`.env` secrets rotated.** The new operator's access does not inherit
+      the previous one's secrets: rotate every value in `.env` (database
+      credentials, API keys, mail credentials) and confirm the install reads
+      the new set.
+- [ ] **`site/config.php` and admin users reviewed.** Confirm the config is
+      the install's own, not a development leftover. List the admin users;
+      remove anyone who should not hold the role, and create the new
+      operator's account with `create:admin` (it takes `--user=`, `--password=`
+      and `--role=admin`).
+- [ ] **A backup exists and restores.** `php cli/gestalt backup <target>`,
+      then `restore --archive=…` (verify) and, on a scratch target if you can,
+      `--yes` (extract). The archive carries the mode flag and the trust file.
+- [ ] **The update path is known and trusted.** If the install is a git
+      checkout, the git-deploy path above is the route. If it uses the signed
+      channel, confirm `update.enabled` and that the trust anchor
+      (`site/update-trust.php`, Decision 0064) is the new operator's to own.
+- [ ] **Extension states reviewed.** `php cli/gestalt ext:list` — confirm every
+      installed extension is accounted for and wanted.
+- [ ] **Domains and TLS reviewed.** Confirm the installation's domain(s) and
+      their certificates are the new operator's to manage; renew or reissue as
+      needed.
+- [ ] **The `managed:off` decision made.** Does the new operator want managed
+      mode on (the panel frozen from structure) or off? `managed:on` /
+      `managed:off` — the choice is theirs, and it is reversible.
+- [ ] **Health is green.** `php cli/gestalt doctor` — and
+      `doctor --expect-managed` if the mode is expected on — reports clean.
+- [ ] **Optional: an exit bundle as a sanity snapshot.**
+      `php cli/gestalt export:source` — a snapshot that proves the install can
+      be carried out, taken before the handover completes.
+
+When every line is confirmed, the role has changed hands. Nothing above needed
+a previous operator's permission, and nothing in it is a lock: the new operator
+can take the installation further, or walk away from it, on their own terms.
