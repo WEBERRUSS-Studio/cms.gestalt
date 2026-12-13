@@ -92,12 +92,18 @@ final class ExportVerifyCommandTest extends TestCase
     public function testAPlantedDefectTurnsTheVerifyRed(): void
     {
         $dir = $this->cleanExport();
-        file_put_contents($dir . '/about/index.html', '<html><body><a href="../nowhere/">gone</a></body></html>');
+        // The narrowed link check (the EXIT-08 scope finding) judges only
+        // references the v1 model carries. A theme asset the freeze references
+        // but did not carry is exactly that — an incomplete freeze, named.
+        file_put_contents(
+            $dir . '/about/index.html',
+            '<html><body><link href="../css/base.css" rel="stylesheet"></body></html>'
+        );
 
         [$exit, $out] = $this->runVerify('--dir=' . $dir);
 
         $this->assertSame(1, $exit, $out);
-        $this->assertStringContainsString('../nowhere/', $out);
+        $this->assertStringContainsString('../css/base.css', $out);
         $this->assertStringContainsString('FAIL — verify', $out);
     }
 

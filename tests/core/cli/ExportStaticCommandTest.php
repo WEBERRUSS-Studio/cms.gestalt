@@ -7,6 +7,7 @@ namespace gestalt\tests\core\cli;
 use gestalt\Application;
 use gestalt\Cache;
 use gestalt\CLI\ExportStaticCommand;
+use gestalt\ExportVerifier;
 use PasswordGate\Gate;
 use PasswordGate\GateGuard;
 use ReflectionProperty;
@@ -25,6 +26,11 @@ require_once __DIR__ . '/ExtensionCommandTestBase.php';
  * is relative and base-independent (2), the refusals come by name before
  * the first write (3), media rides the inventory only (4), the report
  * carries a line per route plus totals and the exit codes hold (5).
+ *
+ * The EXIT-08 scope finding adds the freeze's self-containment: the home
+ * alias '/' renders to a root index.html (the router's convention, not a
+ * content route — the manifest does not carry it) and the theme's static
+ * asset roots ride along, so the target renders styled.
  *
  * Isolation follows the Decision 0014 pattern: the content fixture rides
  * the suite's CONTENT_DIR scratch, the uploads root is injectable (never
@@ -289,6 +295,66 @@ final class ExportStaticCommandTest extends ExtensionCommandTestBase
         $this->assertStringContainsString('/' . $this->pageSlug . '/ →', $out);
         $this->assertStringContainsString('Export complete — ', $out);
         $this->assertFileDoesNotExist($outDir . '.staging', 'the staging tree moved into place');
+    }
+
+    // ── the EXIT-08 scope finding: self-contained for the v1 model ─────────
+
+    public function testTheFreezeCarriesTheHomeAliasAndTheThemeAssets(): void
+    {
+        $outDir = $this->tmp . '/export';
+
+        [$exit, $out, $err] = $this->runExport($this->uploads, '--out=' . $outDir);
+        $this->assertSame(0, $exit, $err . $out);
+
+        // The home alias: the router's '/' convention rendered to the root
+        // document. Every template's logo links to url('/') — without the
+        // alias that link dangles in the freeze.
+        $this->assertFileExists($outDir . '/index.html', 'the home alias renders to the root document');
+        $this->assertNotSame(
+            '',
+            trim((string) file_get_contents($outDir . '/index.html')),
+            'the home alias carries a body'
+        );
+        $this->assertStringContainsString('/ → index.html', $out);
+        $this->assertStringContainsString('home alias', $out);
+
+        // The manifest's key set is closed at 1.0.0: the alias and the theme
+        // assets are export artefacts, not content inventory — no route
+        // claims the root.
+        $manifest = $this->readManifest($outDir);
+        foreach ($manifest['routes'] as $route) {
+            $this->assertNotSame('/', $route['url'], 'the home alias is not a content route');
+        }
+
+        // The theme asset roots: copied whole from the installation root, so
+        // the target renders styled — byte-identical to what the live site
+        // serves. The roots are the verifier's constant: one source of truth.
+        $carried = 0;
+        foreach (ExportVerifier::THEME_ASSET_ROOTS as $root) {
+            $source = BASE_PATH . '/' . $root;
+            if (!is_dir($source)) {
+                continue;
+            }
+            $items = new \RecursiveIteratorIterator(
+                new \RecursiveDirectoryIterator($source, \FilesystemIterator::SKIP_DOTS),
+            );
+            foreach ($items as $item) {
+                /** @var \SplFileInfo $item */
+                if (!$item->isFile()) {
+                    continue;
+                }
+                $rel = substr($item->getPathname(), strlen($source) + 1);
+                $this->assertFileExists($outDir . '/' . $root . '/' . $rel, 'the theme asset rides: ' . $root . '/' . $rel);
+                $this->assertSame(
+                    (string) file_get_contents($item->getPathname()),
+                    (string) file_get_contents($outDir . '/' . $root . '/' . $rel),
+                    $root . '/' . $rel . ' is byte-identical to the source'
+                );
+                $carried++;
+            }
+        }
+        $this->assertGreaterThan(0, $carried, 'the fixture installation carries theme assets');
+        $this->assertStringContainsString((string) $carried . ' theme assets', $out, 'the report counts them');
     }
 
     // ── acceptance 2: relative targets, base-independent ──────────────────
