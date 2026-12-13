@@ -121,6 +121,13 @@ modules/content/src/entries/revision.php scandir 5
 modules/content/src/entries/trashed-entry.php content-const 8
 modules/content/src/entries/trashed-entry.php path-accessor 2
 modules/content/src/entries/trashed-entry.php scandir 4
+# EXIT-02 (Decision 0061): the manifest builder is the inventory reader —
+# it resolves route sources against the content root (one CONTENT_DIR read)
+# and builds an entry's locale-variant file from the entry's own directory
+# (one ->directory() read). The builder is the module serving the export,
+# not a tool reaching paths; the exception carries its reason per the header.
+modules/content/src/exports/export-manifest-builder.php content-const 1
+modules/content/src/exports/export-manifest-builder.php path-accessor 1
 # TXT importer lists its source directory (the import door, not the store).
 modules/content/src/imports/txt-importer.php scandir 1
 # Content migrator walks every store tree it rewrites (legacy format cut, 0050).
