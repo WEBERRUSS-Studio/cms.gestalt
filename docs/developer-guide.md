@@ -110,7 +110,7 @@ matter when writing one:
   `tests/core/ExtensionTrustStatementTest.php` fails if any of the statements
   — this guide, the CLI prompts, the panel copy, `AGENTS.md` — goes quiet.
 - **Deactivated means inert**: no hooks, no routes, no output.
-- **Themes are extensions that declare a `templates` directory.**
+- **Design extensions are extensions that declare a `templates` directory.**
   `"templates": "templates"` in the manifest and a `{name}.php` per template
   name in that directory — every frontend render resolves through
   `Router::templateFile()`, and an activated package may answer from its own
@@ -118,7 +118,9 @@ matter when writing one:
   only). No code required; a package may also hook `template.file` itself for
   logic a directory cannot express. Assets ride the same rule — everything in
   the package except `runtime/` is web-servable. The shipped reference is
-  `extensions/demo-theme/` (v1.3 TASK-14).
+  `extensions/demo-design/` (v1.3 TASK-14; named "design extension" by
+  Decision 0066 — a WordPress theme corresponds to a design extension in
+  cms.gestalt).
 - **The vocabulary is `core/events/hook-names.php`.** It is complete in both
   directions: every event the software dispatches is declared there, and every
   declared event is dispatched by something — a name nothing fires is not a

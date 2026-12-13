@@ -93,7 +93,7 @@ final class ExportVerifyCommandTest extends TestCase
     {
         $dir = $this->cleanExport();
         // The narrowed link check (the EXIT-08 scope finding) judges only
-        // references the v1 model carries. A theme asset the freeze references
+        // references the v1 model carries. A design asset the freeze references
         // but did not carry is exactly that — an incomplete freeze, named.
         file_put_contents(
             $dir . '/about/index.html',

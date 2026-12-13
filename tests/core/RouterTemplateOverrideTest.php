@@ -28,7 +28,7 @@ use PHPUnit\Framework\TestCase;
  */
 final class RouterTemplateOverrideTest extends TestCase
 {
-    private string $themeDir = '';
+    private string $designDir = '';
 
     private string $name = '';
 
@@ -38,8 +38,8 @@ final class RouterTemplateOverrideTest extends TestCase
     protected function setUp(): void
     {
         $this->name = 't14probe' . substr(md5(uniqid('', true)), 0, 8);
-        $this->themeDir = TESTS_DIR . '/tmp/t14-theme-' . $this->name;
-        mkdir($this->themeDir, 0777, true);
+        $this->designDir = TESTS_DIR . '/tmp/t14-design-' . $this->name;
+        mkdir($this->designDir, 0777, true);
     }
 
     protected function tearDown(): void
@@ -47,7 +47,7 @@ final class RouterTemplateOverrideTest extends TestCase
         foreach ($this->listeners as [$event, $listener]) {
             Events::removeListener($event, $listener);
         }
-        exec('rm -rf ' . escapeshellarg($this->themeDir));
+        exec('rm -rf ' . escapeshellarg($this->designDir));
     }
 
     private function register(\Closure $listener): void
@@ -64,10 +64,10 @@ final class RouterTemplateOverrideTest extends TestCase
         return $method->invoke($router, $name);
     }
 
-    public function testAThemeFileInsideTheInstallWinsOverTheDefault(): void
+    public function testADesignFileInsideTheInstallWinsOverTheDefault(): void
     {
-        $candidate = $this->themeDir . '/' . $this->name . '.php';
-        file_put_contents($candidate, "<?php // theme\n");
+        $candidate = $this->designDir . '/' . $this->name . '.php';
+        file_put_contents($candidate, "<?php // design override\n");
         $name = $this->name;
         $this->register(static function (?string $value, mixed $data) use ($candidate, $name): ?string {
             return (is_array($data) && ($data['name'] ?? '') === $name) ? $candidate : null;
@@ -75,7 +75,7 @@ final class RouterTemplateOverrideTest extends TestCase
 
         // The name exists nowhere in site/templates — only the filter can answer.
         $this->assertFileDoesNotExist(SITE_TEMPLATES_DIR . '/' . $this->name . '.php');
-        $this->assertSame(realpath($candidate), $this->templateFile($this->name), 'a theme-provided template resolves');
+        $this->assertSame(realpath($candidate), $this->templateFile($this->name), 'a design-provided template resolves');
     }
 
     public function testAFilterCannotWalkOutsideTheInstall(): void
@@ -92,7 +92,7 @@ final class RouterTemplateOverrideTest extends TestCase
     public function testABrokenFilterValueFallsBackToTheDefault(): void
     {
         $default = realpath(SITE_TEMPLATES_DIR . '/news.php');
-        $missing = $this->themeDir . '/nope.php';
+        $missing = $this->designDir . '/nope.php';
         $this->register(static function (?string $value, mixed $data) use ($missing): ?string {
             return (is_array($data) && ($data['name'] ?? '') === 'news') ? $missing : null;
         });

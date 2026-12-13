@@ -430,7 +430,7 @@ class ApiTokenManager
         // HTML attribute (panel/js/app.js, renderTokenTable) and the API hands it
         // back verbatim. Escaping on output is the renderer's job; refusing the
         // characters that close an attribute or open a tag at creation time is
-        // what stops every other reader (CLI, theme, export) from having to be
+        // what stops every other reader (CLI, extensions, export) from having to be
         // clever. `&` is deliberately allowed — it is escaped, not structural.
         if (preg_match('/[<>"\'\x00-\x1F\x7F]/', $name) === 1) {
             throw new \InvalidArgumentException(

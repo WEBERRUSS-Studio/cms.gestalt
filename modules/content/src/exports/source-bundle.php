@@ -8,7 +8,7 @@ namespace gestalt;
  * EXIT-06 — the source bundle (Decision 0061, the row's acceptance).
  *
  * The bundle is the customer's master copy: everything needed to
- * re-instantiate the site elsewhere — content, the site templates and theme,
+ * re-instantiate the site elsewhere — content, the site templates and design,
  * the manifest, and the media the manifest inventories — minus secrets. The
  * static export is its rendered output; the bundle is the way back into a
  * live system.

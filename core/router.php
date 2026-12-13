@@ -476,7 +476,7 @@ class Router
             }
         }
 
-        // Theme seam (v1.3 TASK-14): the resolved path passes the generic
+        // Design seam (v1.3 TASK-14, Decision 0066): the resolved path passes the generic
         // `template.file` filter — an activated extension may override the
         // template, by declaring a `templates` directory (config) or a hook
         // file for this event (code). The filtered value is never trusted:

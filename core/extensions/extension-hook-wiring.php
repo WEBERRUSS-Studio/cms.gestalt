@@ -151,8 +151,9 @@ class ExtensionHookWiring
             }
         }
 
-        // A theme that declares templates but no hook file still needs its
-        // lookup — the directory half of the composite, guarded like the file half.
+        // A design extension that declares templates but no hook file still
+        // needs its lookup — the directory half of the composite, guarded
+        // like the file half.
         $key = $extension->slug() . '|' . HookNames::TEMPLATE_FILE;
         if (!isset(self::$manifestHooksLoaded[$key])) {
             $this->requireTemplateFileHook($extension, null);

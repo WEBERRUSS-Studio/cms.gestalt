@@ -19,7 +19,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - **The third multi-role pass lands four rows, and records what it measured already paid** (QUALITY-41 … QUALITY-44).
 - **The same day's product pass adds five rows and the platform's own publication** (QUALITY-45 … QUALITY-49, UPDATE-02).
 - **Decision 0048: one public history on GitHub, the filtered branch retires — QUALITY-50 sequences it** (superseding 0029 at cutover).
-- **A theme is an extension with a template directory — the template-override seam, v1.3 TASK-14** (`HookNames::TEMPLATE_FILE`, `Router::templateFile`, `ManifestValidator::validateTemplatesField`, `Extension::templatesDir`, the composite registration in `extension-hook-wiring.php`.
+- **A design extension is an extension with a template directory — the template-override seam, v1.3 TASK-14** (`HookNames::TEMPLATE_FILE`, `Router::templateFile`, `ManifestValidator::validateTemplatesField`, `Extension::templatesDir`, the composite registration in `extension-hook-wiring.php`.
 - **Content arrives through a named seam — v1.3 TASK-16** (`modules/content/src/imports/` — `ContentImporter`, `ImportRegistry`, `ImporterBase`, `TxtImporter`, `WxrImporter`; `cli/commands/import-command.php`; `docs/migrations/wordpress-example.yml`.
 - **Blueprint documentation that cannot go stale, because it holds no schema of its own — v1.3 TASK-15** (`modules/content/src/docs/blueprint-docs.php`, `cli/commands/docs-command.php`, `api/blueprints/docs.php`, `BlueprintDocsTest` + `DocsCommandTest` + `BlueprintDocsEndpointTest`).
 - **The extensions page can create a package — the panel door onto the one generator, v1.3 TASK-11** (`core/extensions/extension-generator.php`, `api/extensions/generate.php`, `panel/js/components/extensionGenerator.js`.
@@ -70,6 +70,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 
 - **The dependency-audit gate exists** (QUALITY-09).
 ### Changed
+- **A theme is now called a design extension — the shipped reference is renamed `demo-theme` → `demo-design`** (Decision 0066 — category `design`, slug renamed pre-release, no migration).
 - **One API response path — the wave series closes: every folder converted, the baseline ends at the four named exceptions** (QUALITY-41, wave PRs #35–#47 + the import residual #48, issue #33).
 - **The autoloader follows its contract instead of guessing — dead shapes out, a symbol check in, duplicate module basenames refused** (QUALITY-42).
 - **The content format is YAML frontmatter — the migration stack lands in five tasks and the hard cut ships** (FORMAT-01 … FORMAT-05, Decision [0050](.agents/decisions/0050-content-format-is-yaml-frontmatter.md)).

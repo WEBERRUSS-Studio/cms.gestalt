@@ -1,15 +1,15 @@
-/* Demo Theme stylesheet (v1.3 TASK-14).
+/* Demo Design stylesheet (v1.3 TASK-14, renamed per Decision 0066).
    Served straight from the package directory — everything under
    extensions/<slug>/ except runtime/ is web-servable by the shipped
-   server rules, which is how a theme ships css and js without a
-   pipeline. */
+   server rules, which is how a design extension ships css and js
+   without a pipeline. */
 
-.demo-theme-article {
+.demo-design-article {
     border-left: 2px solid var(--accent, #444);
     padding-left: 1rem;
 }
 
-.demo-theme-badge {
+.demo-design-badge {
     font-size: 0.6875rem;
     letter-spacing: 0.08em;
     text-transform: uppercase;

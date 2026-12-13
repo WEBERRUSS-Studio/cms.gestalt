@@ -15,7 +15,7 @@ use PHPUnit\Framework\TestCase;
  *
  * Decision 0010 is the house rule this rides: behavior delivered by config,
  * zero template code in consuming packages. The manifest names the
- * directory; Core registers the lookup listener itself — a theme author
+ * directory; Core registers the lookup listener itself — a design author
  * writes template files, not PHP.
  *
  * Fixture mechanics are ExtensionHookLoadOnceTest's: own temp instance,
@@ -33,14 +33,14 @@ final class ExtensionTemplateOverrideTest extends TestCase
     {
         $uniq = substr(md5(uniqid('', true)), 0, 8);
 
-        $this->instanceDir = sys_get_temp_dir() . '/gestalt-theme-' . $uniq;
+        $this->instanceDir = sys_get_temp_dir() . '/gestalt-design-' . $uniq;
         $this->extensionsDir = $this->instanceDir . '/extensions';
-        $this->slug = 'themeprobe' . $uniq;
+        $this->slug = 'designprobe' . $uniq;
 
         mkdir($this->extensionsDir . '/' . $this->slug . '/templates', 0777, true);
         file_put_contents(
             $this->extensionsDir . '/' . $this->slug . '/templates/news.php',
-            "<?php // theme override\n"
+            "<?php // design override\n"
         );
     }
 
@@ -52,7 +52,7 @@ final class ExtensionTemplateOverrideTest extends TestCase
     private function writeManifest(string $templatesValue = 'templates'): void
     {
         file_put_contents($this->extensionsDir . '/' . $this->slug . '/extension.json', json_encode([
-            'name' => 'Theme Probe',
+            'name' => 'Design Probe',
             'slug' => $this->slug,
             'version' => '1.0.0',
             'gestalt_min_version' => '0.1.0',
@@ -84,7 +84,7 @@ final class ExtensionTemplateOverrideTest extends TestCase
         return $manager;
     }
 
-    public function testAnActivatedThemeOverridesTheSiteTemplate(): void
+    public function testAnActivatedDesignOverridesTheSiteTemplate(): void
     {
         $this->writeManifest();
         $this->writeActivated();
@@ -95,11 +95,11 @@ final class ExtensionTemplateOverrideTest extends TestCase
         $this->assertSame(
             realpath($this->extensionsDir . '/' . $this->slug . '/templates/news.php'),
             $filtered,
-            'the theme file wins over the site template'
+            'the design file wins over the site template'
         );
     }
 
-    public function testADeactivatedThemeNeverOverrides(): void
+    public function testADeactivatedDesignNeverOverrides(): void
     {
         $this->writeManifest();
         // No .settings.json — the extension is installed but not activated.
@@ -110,7 +110,7 @@ final class ExtensionTemplateOverrideTest extends TestCase
         $this->assertSame($default, $filtered, 'inactive packages are inert (the switch contract)');
     }
 
-    public function testATemplateTheThemeDoesNotShipKeepsTheDefault(): void
+    public function testATemplateTheDesignDoesNotShipKeepsTheDefault(): void
     {
         $this->writeManifest();
         $this->writeActivated();
@@ -118,7 +118,7 @@ final class ExtensionTemplateOverrideTest extends TestCase
         $default = '/some/site/templates/about.php';
         $filtered = $this->manager()->filterEvent(HookNames::TEMPLATE_FILE, $default, ['name' => 'about']);
 
-        $this->assertSame($default, $filtered, 'a theme that is silent about a template changes nothing');
+        $this->assertSame($default, $filtered, 'a design extension that is silent about a template changes nothing');
     }
 
     public function testAMissingNameLeavesTheValueAlone(): void
@@ -175,7 +175,7 @@ final class ExtensionTemplateOverrideTest extends TestCase
         $this->assertTrue(symlink($evil, $dir . '/templates'), 'the escape is a symlinked templates dir');
 
         file_put_contents($dir . '/extension.json', json_encode([
-            'name' => 'Theme Escape Probe',
+            'name' => 'Design Escape Probe',
             'slug' => $slug,
             'version' => '1.0.0',
             'gestalt_min_version' => '0.1.0',
@@ -198,23 +198,23 @@ final class ExtensionTemplateOverrideTest extends TestCase
         $this->writeActivated();
         $manager = $this->manager();
 
-        $theme = realpath($this->extensionsDir . '/' . $this->slug . '/templates/news.php');
-        $before = count($this->themeListeners());
+        $design = realpath($this->extensionsDir . '/' . $this->slug . '/templates/news.php');
+        $before = count($this->designListeners());
 
         $first = $manager->filterEvent(HookNames::TEMPLATE_FILE, 'a', ['name' => 'news']);
         $second = $manager->filterEvent(HookNames::TEMPLATE_FILE, 'b', ['name' => 'news']);
 
         // C34 load-once discipline applies to this listener too: every
         // dispatch resolves, but one package registers one lookup.
-        $this->assertSame($theme, $first);
-        $this->assertSame($theme, $second);
-        $this->assertSame($before + 1, count($this->themeListeners()), 'one listener per package, not per dispatch');
+        $this->assertSame($design, $first);
+        $this->assertSame($design, $second);
+        $this->assertSame($before + 1, count($this->designListeners()), 'one listener per package, not per dispatch');
     }
 
     /**
      * @return array<int,array<string,mixed>>
      */
-    private function themeListeners(): array
+    private function designListeners(): array
     {
         // Listeners registered by THIS probe are identifiable because the
         // scratch package path appears in their closure scope.

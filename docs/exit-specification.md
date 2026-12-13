@@ -46,7 +46,7 @@ php cli/gestalt export:source   --out=<zip>     # the source bundle — the way 
 - **The static freeze** — rendered HTML, hosted without PHP. The maintenance
   obligation while content stays intact is approximately zero; re-freeze is the
   update path (the export is generated, never patched).
-- **The source bundle** — the master copy: content, templates, theme, the manifest
+- **The source bundle** — the master copy: content, templates, design, the manifest
   — with an exclusion list (config, secrets, caches, locks). The way back is the
   bundle, not the HTML.
 

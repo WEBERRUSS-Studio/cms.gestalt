@@ -29,7 +29,7 @@ require_once __DIR__ . '/ExtensionCommandTestBase.php';
  *
  * The EXIT-08 scope finding adds the freeze's self-containment: the home
  * alias '/' renders to a root index.html (the router's convention, not a
- * content route — the manifest does not carry it) and the theme's static
+ * content route — the manifest does not carry it) and the design's static
  * asset roots ride along, so the target renders styled.
  *
  * Isolation follows the Decision 0014 pattern: the content fixture rides
@@ -318,7 +318,7 @@ final class ExportStaticCommandTest extends ExtensionCommandTestBase
         $this->assertStringContainsString('/ → index.html', $out);
         $this->assertStringContainsString('home alias', $out);
 
-        // The manifest's key set is closed at 1.0.0: the alias and the theme
+        // The manifest's key set is closed at 1.0.0: the alias and the design
         // assets are export artefacts, not content inventory — no route
         // claims the root.
         $manifest = $this->readManifest($outDir);
@@ -326,11 +326,11 @@ final class ExportStaticCommandTest extends ExtensionCommandTestBase
             $this->assertNotSame('/', $route['url'], 'the home alias is not a content route');
         }
 
-        // The theme asset roots: copied whole from the installation root, so
+        // The design asset roots: copied whole from the installation root, so
         // the target renders styled — byte-identical to what the live site
         // serves. The roots are the verifier's constant: one source of truth.
         $carried = 0;
-        foreach (ExportVerifier::THEME_ASSET_ROOTS as $root) {
+        foreach (ExportVerifier::DESIGN_ASSET_ROOTS as $root) {
             $source = BASE_PATH . '/' . $root;
             if (!is_dir($source)) {
                 continue;
@@ -344,7 +344,7 @@ final class ExportStaticCommandTest extends ExtensionCommandTestBase
                     continue;
                 }
                 $rel = substr($item->getPathname(), strlen($source) + 1);
-                $this->assertFileExists($outDir . '/' . $root . '/' . $rel, 'the theme asset rides: ' . $root . '/' . $rel);
+                $this->assertFileExists($outDir . '/' . $root . '/' . $rel, 'the design asset rides: ' . $root . '/' . $rel);
                 $this->assertSame(
                     (string) file_get_contents($item->getPathname()),
                     (string) file_get_contents($outDir . '/' . $root . '/' . $rel),
@@ -353,8 +353,8 @@ final class ExportStaticCommandTest extends ExtensionCommandTestBase
                 $carried++;
             }
         }
-        $this->assertGreaterThan(0, $carried, 'the fixture installation carries theme assets');
-        $this->assertStringContainsString((string) $carried . ' theme assets', $out, 'the report counts them');
+        $this->assertGreaterThan(0, $carried, 'the fixture installation carries design assets');
+        $this->assertStringContainsString((string) $carried . ' design assets', $out, 'the report counts them');
     }
 
     // ── acceptance 2: relative targets, base-independent ──────────────────

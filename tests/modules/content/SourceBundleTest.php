@@ -11,7 +11,7 @@ use PHPUnit\Framework\TestCase;
  * EXIT-06 — the source bundle (Decision 0061, the row's acceptance).
  *
  * The bundle is the customer's master copy: content, the site templates and
- * theme, the manifest, and the media the manifest inventories — minus secrets.
+ * design, the manifest, and the media the manifest inventories — minus secrets.
  * These tests pin the policy: an allowlist by construction, a denylist asserted
  * with poisoned fixtures (the ReleaseArtifactTest lesson — a defect whose only
  * symptom is a credential two directories deep is not reviewable, it is
@@ -86,7 +86,7 @@ final class SourceBundleTest extends TestCase
         $this->assertContains('content/99.' . $this->pageSlug . '/index.md', $paths, 'the content tree');
         $this->assertContains('site/templates/page.php', $paths, 'the site templates');
         $this->assertContains('site/config.example.php', $paths, 'the config skeleton rides, the secret does not');
-        $this->assertContains('css/base.css', $paths, 'the theme css');
+        $this->assertContains('css/base.css', $paths, 'the design css');
         $this->assertContains('uploads/studio/case.png', $paths, 'media via the manifest inventory');
         $this->assertContains('manifest.json', $paths, 'the manifest the bundle carries');
     }
