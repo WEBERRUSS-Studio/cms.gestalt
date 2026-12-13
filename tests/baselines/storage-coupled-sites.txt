@@ -64,6 +64,14 @@ cli/commands/blueprint-validate-command.php path-accessor 2
 # .backups root hangs off the install root, derived from CONTENT_DIR.
 cli/commands/collection-delete-command.php content-const 1
 cli/commands/collection-delete-command.php path-accessor 1
+# cli/commands/collection-config-command.php (OPR-04): the config door
+# backs up `_config.yml` before every write — the backup path and the
+# config file path have no module-level operation (the same reason
+# collection-delete is listed above). The .backups root hangs off the
+# install root, derived from CONTENT_DIR. Exception with reason, per the
+# header (Decision 0055 §3).
+cli/commands/collection-config-command.php content-const 1
+cli/commands/collection-config-command.php path-accessor 1
 # extensions/mcp/tools.php (MCP-03): the catalog's list rows carry updatedAt —
 # the module has no mtime seam, so the read tools measure the file they read
 # (the entry's own path; the page's content-file candidates). Exception with

@@ -385,6 +385,102 @@ final class StructureCommandTest extends TestCase
     }
 
     // ==================================================================
+    // collection:config (OPR-04)
+    // ==================================================================
+
+    public function testConfigShowPrintsTheFileConfigAsJson(): void
+    {
+        $name = $this->collection('cli-cfgshow');
+
+        [$exit, $out] = $this->runCli('collection:config', '--collection=' . $name);
+
+        $this->assertSame(0, $exit);
+        $decoded = json_decode($out, true);
+        $this->assertIsArray($decoded, 'collection:config must print valid JSON');
+        $this->assertArrayHasKey('name', $decoded);
+    }
+
+    public function testConfigShowNeedsACollection(): void
+    {
+        [$exit, , $err] = $this->runCli('collection:config');
+        $this->assertSame(1, $exit);
+        $this->assertStringContainsString('--collection=', $err);
+    }
+
+    public function testConfigWriteChangesTheConfigWithABackup(): void
+    {
+        $name = $this->collection('cli-cfgwrite');
+        $collection = Collection::findByName($name);
+        $this->assertNotNull($collection);
+        $configFile = $collection->directory() . '/_config.yml';
+        $before = (string) file_get_contents($configFile);
+
+        [$exit, $out] = $this->runCli(
+            'collection:config',
+            '--collection=' . $name,
+            '--set=' . json_encode(['name' => 'Cli Config', 'softDeletes' => true])
+        );
+
+        $this->assertSame(0, $exit);
+        $this->assertStringContainsString('written', $out);
+        $this->assertNotSame($before, (string) file_get_contents($configFile), 'the config file must change');
+
+        // The change is readable through the module surface…
+        $config = Collection::findByName($name)->fileConfig();
+        $this->assertSame('Cli Config', $config['name'] ?? null);
+        $this->assertTrue($config['softDeletes'] ?? false, 'a declared softDeletes must not be lost (C44)');
+
+        // …and the previous file lives in .backups/ (the web-denied directory).
+        $this->backupsToClean[] = dirname(CONTENT_DIR) . '/.backups/collections/' . $name;
+        $backups = glob($this->backupsToClean[0] . '/*_config.yml') ?: [];
+        $this->assertNotEmpty($backups, 'the previous config must be backed up');
+        $this->assertStringContainsString('Collection config updated', $this->log());
+    }
+
+    public function testConfigDryRunReportsWithoutWriting(): void
+    {
+        $name = $this->collection('cli-cfgdry');
+        $collection = Collection::findByName($name);
+        $this->assertNotNull($collection);
+        $configFile = $collection->directory() . '/_config.yml';
+        $before = (string) file_get_contents($configFile);
+
+        [$exit, $out] = $this->runCli(
+            'collection:config',
+            '--collection=' . $name,
+            '--set=' . json_encode(['name' => 'Dry Name']),
+            '--dry-run'
+        );
+
+        $this->assertSame(0, $exit);
+        $this->assertStringContainsString('Dry run', $out);
+        $this->assertSame($before, (string) file_get_contents($configFile), 'a dry run must not write');
+    }
+
+    public function testConfigRefusesInvalidJsonWithoutWriting(): void
+    {
+        $name = $this->collection('cli-cfgbad');
+        $collection = Collection::findByName($name);
+        $this->assertNotNull($collection);
+        $configFile = $collection->directory() . '/_config.yml';
+        $before = (string) file_get_contents($configFile);
+
+        [$exit, , $err] = $this->runCli('collection:config', '--collection=' . $name, '--set=not-json{');
+
+        $this->assertSame(1, $exit);
+        $this->assertStringContainsString('JSON object', $err);
+        $this->assertSame($before, (string) file_get_contents($configFile), 'a refused write must not touch the file');
+        $this->assertFileDoesNotExist(dirname(CONTENT_DIR) . '/.backups/collections/' . $name);
+    }
+
+    public function testConfigUnknownCollectionErrors(): void
+    {
+        [$exit, , $err] = $this->runCli('collection:config', '--collection=no-such-' . $this->suffix);
+        $this->assertSame(1, $exit);
+        $this->assertStringContainsString('not found', $err);
+    }
+
+    // ==================================================================
     // Harness
     // ==================================================================
 
@@ -402,6 +498,7 @@ final class StructureCommandTest extends TestCase
             new \gestalt\CLI\BlueprintSetCommand(),
             new \gestalt\CLI\BlueprintShowCommand(),
             new \gestalt\CLI\BlueprintValidateCommand(),
+            new \gestalt\CLI\CollectionConfigCommand(),
             new \gestalt\CLI\CollectionDeleteCommand(),
             new \gestalt\CLI\ManagedOffCommand(),
             new \gestalt\CLI\ManagedOnCommand(),

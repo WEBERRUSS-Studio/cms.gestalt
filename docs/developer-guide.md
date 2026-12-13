@@ -269,6 +269,7 @@ php cli/gestalt managed:on | managed:off          # lock/unlock the structure (t
 php cli/gestalt blueprint:show --collection=NAME  # the blueprint as JSON (--page=SLUG)
 php cli/gestalt blueprint:validate --file=JSON    # the panel's rules + orphan report — no write
 php cli/gestalt blueprint:set --file=JSON --collection=NAME [--dry-run]
+php cli/gestalt collection:config --collection=NAME  # show / write _config.yml [--file= | --set=] [--dry-run]
 php cli/gestalt collection:delete --name=NAME     # archives to .backups/ first [--yes]
 ```
 
@@ -433,6 +434,7 @@ php cli/gestalt managed:off                       # remove the flag
 php cli/gestalt blueprint:show --collection=NAME  # the blueprint as JSON (--page=SLUG)
 php cli/gestalt blueprint:validate --file=JSON    # the panel's rules + orphan report — no write
 php cli/gestalt blueprint:set --file=JSON --collection=NAME [--dry-run]
+php cli/gestalt collection:config --collection=NAME  # show / write _config.yml [--dry-run]
 php cli/gestalt collection:delete --name=NAME     # archives to .backups/ before the delete
 ```
 
