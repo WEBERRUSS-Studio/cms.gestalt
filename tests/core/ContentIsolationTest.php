@@ -26,6 +26,14 @@ use gestalt\tests\TestCase;
 final class ContentIsolationTest extends TestCase
 {
     /**
+     * The save probe's footprint (collection directory, revision directory),
+     * removed in tearDown — see the cleanup's comment there.
+     *
+     * @var array<int,string>
+     */
+    private array $probeDirs = [];
+
+    /**
      * Files allowed to name the real content path: the entry points that
      * *define* CONTENT_DIR, and one fallback for a context where the constant
      * is not defined at all.
@@ -74,6 +82,10 @@ final class ContentIsolationTest extends TestCase
 
         $collectionName = 'isolation-probe-' . uniqid();
         $collectionDir = CONTENT_COLLECTIONS_DIR . '/' . $collectionName;
+        // Recorded before the write: tearDown removes the footprint even when
+        // an assertion below fails mid-test.
+        $this->probeDirs[] = $collectionDir;
+        $this->probeDirs[] = CONTENT_REVISIONS_DIR . '/' . $collectionName;
         $this->assertTrue(mkdir($collectionDir, 0777, true));
         file_put_contents(
             $collectionDir . '/_config.yml',
@@ -141,6 +153,42 @@ final class ContentIsolationTest extends TestCase
             $gitignore,
             'The test scratch tree must stay out of git, otherwise the next run commits its residue.',
         );
+    }
+
+    protected function tearDown(): void
+    {
+        // The probe's footprint leaves with it. A leftover collection is a
+        // leftover route surface: every later test in the run scans the same
+        // scratch tree, and once undated entries are routable (EXIT-10) a
+        // stray collection whose entries have no renderable template answers
+        // 404 — measured: the export tests died rendering the probe route.
+        // The scratch is run-scoped (tests/tmp/, gitignored); that never meant
+        // tests after this one inherit the probe.
+        foreach ($this->probeDirs as $dir) {
+            $this->removeTree($dir);
+        }
+        $this->probeDirs = [];
+
+        parent::tearDown();
+    }
+
+    /**
+     * Recursive removal of one directory tree; a missing path is a no-op.
+     */
+    private function removeTree(string $dir): void
+    {
+        if (!is_dir($dir)) {
+            return;
+        }
+        $items = scandir($dir) ?: [];
+        foreach ($items as $item) {
+            if ($item === '.' || $item === '..') {
+                continue;
+            }
+            $path = $dir . '/' . $item;
+            is_dir($path) ? $this->removeTree($path) : @unlink($path);
+        }
+        @rmdir($dir);
     }
 
     /**

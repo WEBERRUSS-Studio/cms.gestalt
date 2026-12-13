@@ -193,6 +193,37 @@ final class EntryFilenameTest extends TestCase
         $this->assertEqualsCanonicalizing(['de', 'fr', 'en'], $locales, 'the base file contributes the configured default locale');
     }
 
+    public function testAnUndatedBaseFileContributesTheDefaultLocale(): void
+    {
+        // EXIT-10: the default-file branch used to require a date — an undated
+        // entry with no locale variants answered [], and the manifest's route
+        // inventory dropped it while the router served it. The entry's own
+        // file is the contribution, not the date.
+        touch($this->testDir . '/slug-only.md');
+
+        $locales = EntryFilename::availableLocales($this->testDir, 'slug-only.md', null);
+        $this->assertSame(['en'], $locales, 'the undated base file contributes the configured default locale');
+    }
+
+    public function testAnUndatedEntryWithVariantsSeesBaseAndVariants(): void
+    {
+        touch($this->testDir . '/slug-only.md');
+        touch($this->testDir . '/slug-only.de.md');
+
+        $locales = EntryFilename::availableLocales($this->testDir, 'slug-only.md', null);
+        $this->assertEqualsCanonicalizing(['en', 'de'], $locales, 'the base contributes the default, the variants ride alongside');
+    }
+
+    public function testAnUndatedEntryWithoutItsBaseFileSeesOnlyVariants(): void
+    {
+        // The contribution is the file's presence — a missing base contributes
+        // nothing, the variants ride on their own.
+        touch($this->testDir . '/slug-only.de.md');
+
+        $locales = EntryFilename::availableLocales($this->testDir, 'slug-only.md', null);
+        $this->assertSame(['de'], $locales, 'the variant rides; the missing base contributes nothing');
+    }
+
     public function testAvailableLocalesFindsOrphanedTranslationsByStableId(): void
     {
         // QUALITY-26 FLIPPED this test: the secondary scan used to search for
