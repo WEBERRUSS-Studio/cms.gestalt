@@ -88,7 +88,8 @@ class ExtensionInstallCommand extends Command
 
     private function installDirectory(string $source, array $flags, Console $console): int
     {
-        $extensionsDir = (defined('BASE_PATH') ? BASE_PATH : \dirname(__DIR__, 2)) . '/extensions';
+        $manager = $this->manager ?? ExtensionManager::instance();
+        $extensionsDir = $manager->extensionsDir();
         $real = realpath($source);
         $base = realpath($extensionsDir);
 
@@ -129,7 +130,6 @@ class ExtensionInstallCommand extends Command
         }
 
         $slug = (string) $manifest['slug'];
-        $manager = $this->manager ?? ExtensionManager::instance();
 
         // Collision check: the slug may belong to ANOTHER installation (a ZIP
         // install, a different directory) — that refusal stays. A discovery
