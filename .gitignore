@@ -13,8 +13,9 @@ tests/core/content/ and core/content/, silently hiding new files from git
 # Default output of bin/export-gitea-pulls.php — forge discussion text, not source
 /.gitea-pull-export/
 
-# Site configuration (contains credentials)
+# Site configuration (contains credentials) + the managed-mode flag (Decision 0060)
 site/config.php
+site/managed.php
 
 # Environment overrides
 .env

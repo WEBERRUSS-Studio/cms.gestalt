@@ -119,6 +119,17 @@ if (!defined('TESTS_DIR')) {
 if (!defined('SITE_DIR')) {
     define('SITE_DIR', BASE_PATH . '/site');
 }
+if (!defined('SITE_MANAGED_FILE')) {
+    // Decision 0060: the managed-mode flag gets the same scratch isolation as
+    // the site config (the Decision 0016 pattern) — the suite never reads or
+    // writes the real installation state. Every run starts with the flag
+    // absent: a leftover from an interrupted run would silently turn the mode
+    // on for the next one.
+    define('SITE_MANAGED_FILE', TESTS_DIR . '/tmp/site/managed.php');
+    if (is_file(SITE_MANAGED_FILE)) {
+        @unlink(SITE_MANAGED_FILE);
+    }
+}
 if (!defined('PANEL_DIR')) {
     define('PANEL_DIR', BASE_PATH . '/panel');
 }
