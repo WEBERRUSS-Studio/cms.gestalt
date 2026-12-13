@@ -200,6 +200,6 @@ is publicly served again. **No silent moves.**
 This board protects the **live** system. A *static export* of a protected site
 cannot inherit signed-URL protection: a signature verifies against the live
 key through the live endpoint, and an export has neither. What a static export
-*can* carry is the host-level half — basic-auth on the storage tree — which
-stays the exit board's EXIT-07 decision to own. Live-system protection ≠
-static protection; the exit board cites this boundary either way it lands.
+*can* carry is the host-level half — basic-auth on the storage tree — which is
+the protected-freeze decision's landing (0062): the host's auth is the
+protection, named as such. Live-system protection ≠ static protection.
