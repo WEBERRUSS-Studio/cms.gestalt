@@ -72,7 +72,8 @@ shipped. The Core (`core/`) carries the mechanics — parsing, routing, discover
 the event and hook registry with its `{domain}.{action}` naming — plus the runtime
 of both package layers, and names no package. `modules/` holds the feature domains
 (`content`, `shop`); `extensions/` holds the hook behaviour (`hello-world`, `img-alt`,
-`password`), installed by ZIP upload, attached through hooks, inert while deactivated.
+`password`), installed at the server level — the operator channel or a manual
+copy — attached through hooks, inert while deactivated.
 The separation is enforced by a test (`tests/core/CoreBoundaryTest.php`), not by
 prose; what is still open is named in the Roadmap section below.
 

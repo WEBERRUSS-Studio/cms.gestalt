@@ -7,7 +7,7 @@
  *   F3  Escape closes the open dialog (prompt included)
  *   F4  a bare Escape never destroys the persistent dialogs
  *   F5  the controls that had no keyboard entry at all are buttons (wave B:
- *       the upload drop zone, the lightbox thumbnail, the extension upload)
+ *       the upload drop zone, the lightbox thumbnail)
  *   F6  the shortcuts modal keeps the dialog contract (wave C: focus in,
  *       Tab trap, Escape closes, focus returns)
  *   F7  the lightbox keeps the dialog contract (wave C: Tab trap on top of

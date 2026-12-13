@@ -173,6 +173,39 @@ matter when writing one:
   one (installed code runs with the admin's capabilities — Decision 0010), and
   a key nobody reads is decoration (Decision 0039, ARCH-04).
 
+#### The operator channel — and what the panel is not
+
+**The panel configures extensions; it does not introduce them.** Installation,
+activation, deactivation and removal are the operator channel's:
+
+| Command | What it does |
+| --- | --- |
+| `cli/gestalt ext:list` | lists the installed packages and their activation state (`--json` for machines) |
+| `cli/gestalt ext:install <zip\|dir>` | installs a package — shows the manifest and the boundary sentence, then asks (`--yes` skips the ask, never the sentence) |
+| `cli/gestalt ext:activate <slug>` | activates — names the code execution before it runs (`--yes` skips the ask, not the note) |
+| `cli/gestalt ext:deactivate <slug>` | deactivates — stopping code is the safe direction, so no confirm |
+| `cli/gestalt ext:remove <slug>` | removes — asks for the slug retyped |
+| `cli/gestalt make:extension <slug>` | scaffolds a package that passes the same manifest gate every install path runs |
+
+**Updating a package.** The installer refuses collisions on purpose — the
+refusal is the overwrite protection, and no update path exists (measured). A
+ZIP install updates by `ext:remove` + `ext:install`, or by the documented
+copy-over (a package directory is plain files); a git-installed package
+updates by `git pull` in its own tree.
+
+**Recovering without the panel.** The panel cannot activate, deactivate or
+remove anything any more — and it does not need to: `ext:deactivate <slug>`
+stops a misbehaving package (its hooks detach; deactivated means inert),
+moving the package directory aside stops it harder, and the activation state
+is one git-ignored file — `extensions/.settings.json` — an operator can edit
+when every other door is shut.
+
+**Who holds `admin`.** The settings door is admin-gated — by design. An
+installed package's code runs with the installing admin's capabilities (there
+is no sandbox), so `admin` is the trust decision, not a settings convenience:
+a customer who should tune settings gets a scoped role, and the settings form
+is tuned by whoever already holds that trust.
+
 #### Hardening the host around installed extensions
 
 The product builds no sandbox and will not pretend otherwise — so the
