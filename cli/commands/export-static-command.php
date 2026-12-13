@@ -52,7 +52,7 @@ use PasswordGate\GateGuard;
  *   inventory does not know.
  * - **Self-contained for the v1 model (the EXIT-08 scope finding).** A freeze
  *   that renders unstyled and dangles every asset link is not a delivery. The
- *   theme's static asset roots ({@see ExportVerifier::THEME_ASSET_ROOTS}) ride
+ *   design's static asset roots ({@see ExportVerifier::DESIGN_ASSET_ROOTS}) ride
  *   along, and the home alias '/' is rendered to a root index.html — the
  *   router's own convention, which the manifest measures as no route but every
  *   template's logo links to. Collection listings and the panel stay out
@@ -259,8 +259,8 @@ class ExportStaticCommand extends Command
             return 1;
         }
 
-        $themeAssets = $this->copyThemeAssets($staging, $console);
-        if ($themeAssets === false) {
+        $designAssets = $this->copyDesignAssets($staging, $console);
+        if ($designAssets === false) {
             $this->removeTree($staging);
 
             return 1;
@@ -284,11 +284,11 @@ class ExportStaticCommand extends Command
         }
 
         $console->info(sprintf(
-            'Export complete — %d routes + home alias, %d bytes of HTML, %d media files, %d theme assets → %s',
+            'Export complete — %d routes + home alias, %d bytes of HTML, %d media files, %d design assets → %s',
             count($manifest['routes']),
             $rendered['bytes'] + $home['bytes'],
             $media,
-            $themeAssets,
+            $designAssets,
             $out
         ));
 
@@ -296,8 +296,8 @@ class ExportStaticCommand extends Command
     }
 
     /**
-     * The theme's static assets: the freeze is only self-contained if the
-     * target renders styled. The theme's asset roots are copied whole — the
+     * The design's static assets: the freeze is only self-contained if the
+     * target renders styled. The design's asset roots are copied whole — the
      * same directories the live site serves — so every stylesheet, script and
      * image a template references rides along. The roots are the verifier's
      * constant: one source of truth for what the freeze carries and what
@@ -306,13 +306,13 @@ class ExportStaticCommand extends Command
      * @return int|false  the files copied, or false on a copy failure (the
      *                    reason is already reported)
      */
-    private function copyThemeAssets(string $staging, Console $console): int|false
+    private function copyDesignAssets(string $staging, Console $console): int|false
     {
         $count = 0;
-        foreach (ExportVerifier::THEME_ASSET_ROOTS as $root) {
+        foreach (ExportVerifier::DESIGN_ASSET_ROOTS as $root) {
             $source = BASE_PATH . '/' . $root;
             if (!is_dir($source)) {
-                continue; // a theme without this root — nothing to copy
+                continue; // a design without this root — nothing to copy
             }
             $items = new \RecursiveIteratorIterator(
                 new \RecursiveDirectoryIterator($source, \FilesystemIterator::SKIP_DOTS),
@@ -326,12 +326,12 @@ class ExportStaticCommand extends Command
                 $target = $staging . '/' . $root . '/' . $rel;
                 $dir = dirname($target);
                 if (!is_dir($dir) && !@mkdir($dir, 0777, true) && !is_dir($dir)) {
-                    $console->error('A theme asset directory could not be created in the export: ' . $dir);
+                    $console->error('A design asset directory could not be created in the export: ' . $dir);
 
                     return false;
                 }
                 if (!@copy($item->getPathname(), $target)) {
-                    $console->error('A theme asset could not be copied: ' . $root . '/' . $rel);
+                    $console->error('A design asset could not be copied: ' . $root . '/' . $rel);
 
                     return false;
                 }

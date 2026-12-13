@@ -10,10 +10,11 @@ use PHPUnit\Framework\TestCase;
 /**
  * The `templates` manifest key (v1.3 TASK-14).
  *
- * A theme is not a third package layer — Decision 0031 knows two package
- * kinds, and a theme is an extension that ships template overrides. The
- * row's sketch wanted core/themes/, THEMES_DIR, theme.json and a
- * ThemeManager; that would be a second installer, a second activation
+ * A design extension is not a third package layer — Decision 0031 knows
+ * two package kinds, and a design extension is an extension that ships
+ * template overrides (Decision 0066: "design", not "theme"). The row's
+ * sketch wanted a separate layer (core/themes/, THEMES_DIR, theme.json, a
+ * ThemeManager); that would be a second installer, a second activation
  * store and a second truth. What ships instead: the extension manifest
  * declares a package-relative `templates` directory and Core overrides
  * through it (HookNames::TEMPLATE_FILE).
@@ -27,8 +28,8 @@ final class ManifestTemplatesKeyTest extends TestCase
     private function base(array $extra = []): array
     {
         return array_merge([
-            'name' => 'Theme Probe',
-            'slug' => 'theme-probe',
+            'name' => 'Design Probe',
+            'slug' => 'design-probe',
             'version' => '1.0.0',
         ], $extra);
     }
@@ -64,13 +65,13 @@ final class ManifestTemplatesKeyTest extends TestCase
         }
     }
 
-    public function testAModuleMayNotDeclareThemes(): void
+    public function testAModuleMayNotDeclareTemplates(): void
     {
         // The three pillars stay answerable: a module is a domain, an
         // extension is behaviour — overrides belong to the behaviour layer.
         $result = ManifestValidator::validateModuleManifest([
-            'name' => 'Theme Module',
-            'slug' => 'theme-module',
+            'name' => 'Design Module',
+            'slug' => 'design-module',
             'version' => '1.0.0',
             'content-provider' => 'gestalt\\ContentProvider',
             'templates' => 'templates',

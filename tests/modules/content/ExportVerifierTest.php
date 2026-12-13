@@ -23,7 +23,7 @@ use PHPUnit\Framework\TestCase;
  * The clean fixture is a v1-shaped export: HTML that references only the
  * manifest's own inventory (routes + media). The link check narrows with the
  * EXIT-08 scope finding resolved — it judges the references the v1 model
- * carries (routes, media, the home alias, theme assets) and lists the routes
+ * carries (routes, media, the home alias, design assets) and lists the routes
  * the model does not carry (collection listings per Decision 0061, the panel,
  * a template route) as boundaries, never failures.
  */
@@ -163,7 +163,7 @@ final class ExportVerifierTest extends TestCase
     {
         $dir = $this->cleanExport();
         // A stylesheet the freeze references but did not carry — the EXIT-08
-        // scope finding's defect class, in scope now that theme assets ride.
+        // scope finding's defect class, in scope now that design assets ride.
         file_put_contents(
             $dir . '/about/index.html',
             "<html><body><link href=\"../css/base.css\" rel=\"stylesheet\"></body></html>"
@@ -178,7 +178,7 @@ final class ExportVerifierTest extends TestCase
     public function testThemeAssetAndHomeLinksResolve(): void
     {
         $dir = $this->cleanExport();
-        // The freeze carries the theme asset and the home alias; the page
+        // The freeze carries the design asset and the home alias; the page
         // references both — at its own depth (../ climbs one for the asset,
         // ../ names the root document).
         mkdir($dir . '/css', 0777, true);

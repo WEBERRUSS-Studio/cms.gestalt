@@ -36,7 +36,7 @@ workflow without repo history).
 > `extensions/.settings.json` git-ignored; the panel screen `#/extensions` is the
 > settings door (list, status, settings entry, the operator notice); and the
 > extensions this repository ships (`hello-world`, `img-alt`, `password`,
-> `protected-media`, `webhooks`, `mcp`, `demo-theme`). Earlier pass `2f3e93fe`
+> `protected-media`, `webhooks`, `mcp`, `demo-design`). Earlier pass `2f3e93fe`
 > (2026-12-07) named the public exemplars and verified `updateConfig()` and
 > `useConfigForTests()` in `extensions/password/lib/gate.php`.
 >

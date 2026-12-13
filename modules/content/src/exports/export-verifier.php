@@ -15,10 +15,10 @@ namespace gestalt;
  *
  * - **Routes** — every manifest route's file exists; no file on disk is
  *   neither a route, a media file, the manifest itself, the home alias, nor
- *   a theme asset.
+ *   a design asset.
  * - **Media** — every manifest entry's file matches its sha256 and byte size.
  * - **Links** — every internal href/src that names something the v1 export
- *   model carries (a route, a media file, the home alias, a theme asset)
+ *   model carries (a route, a media file, the home alias, a design asset)
  *   resolves to a file inside the export (directory-index and trailing-slash
  *   shapes per the Router's own rule). References to routes the model does
  *   not carry — collection listings (Decision 0061), the panel, a template
@@ -37,17 +37,17 @@ class ExportVerifier
     private const MAX_OFFENDERS = 10;
 
     /**
-     * The theme's static asset roots, installation-root relative. The static
+     * The design's static asset roots, installation-root relative. The static
      * freeze carries these so the target renders styled and self-contained
      * (the EXIT-08 scope finding: a freeze without them is unstyled and every
      * stylesheet reference dangles). The exporter copies them; this verifier
      * treats files under them — and references into them — as part of the
-     * v1 export model. v1 names the bundled theme's roots; a theme that lays
+     * v1 export model. v1 names the bundled design's roots; a design extension that lays
      * its assets elsewhere is a new row, not a silent gap.
      *
      * @var list<string>
      */
-    public const THEME_ASSET_ROOTS = ['css', 'site/js', 'assets'];
+    public const DESIGN_ASSET_ROOTS = ['css', 'site/js', 'assets'];
 
     private string $dir = '';
 
@@ -124,7 +124,7 @@ class ExportVerifier
 
         // The export's legitimate artefacts beyond the manifest's own
         // inventory: the home alias ('/' — the router's render convention,
-        // not a content route) and the theme's static assets (the freeze's
+        // not a content route) and the design's static assets (the freeze's
         // styling, carried so the target is self-contained).
         $known = array_flip(array_merge($declared, self::mediaPaths($this->manifest), ['manifest.json', 'index.html']));
         $extra = array_values(array_filter(
@@ -385,7 +385,7 @@ class ExportVerifier
     /**
      * Does this reference name something the v1 export model carries? The
      * model carries the manifest's routes, its media, the home alias and the
-     * theme's static assets. A reference to any of those must resolve — a
+     * design's static assets. A reference to any of those must resolve — a
      * missing one is an incomplete freeze. A reference to anything else names
      * a route the model does not carry (a collection listing per Decision
      * 0061, the panel, a template route the content never names): a boundary,
@@ -415,11 +415,11 @@ class ExportVerifier
     }
 
     /**
-     * Is this root-relative path under one of the theme's static asset roots?
+     * Is this root-relative path under one of the design's static asset roots?
      */
     private static function isThemeAsset(string $file): bool
     {
-        foreach (self::THEME_ASSET_ROOTS as $root) {
+        foreach (self::DESIGN_ASSET_ROOTS as $root) {
             if (str_starts_with($file, $root . '/')) {
                 return true;
             }

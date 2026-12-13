@@ -194,9 +194,10 @@ trait ManifestExtensionGates
     /**
      * Validate the optional `templates` field (v1.3 TASK-14).
      *
-     * A theme is an extension that ships template overrides — Decision 0031
-     * knows two package kinds and the row's separate theme layer would have
-     * been a third installer, a third activation store, a third truth. The
+     * A design extension is an extension that ships template overrides —
+     * Decision 0031 knows two package kinds and a separate design layer
+     * would have been a third installer, a third activation store, a third
+     * truth (named "design extension" by Decision 0066, not "theme"). The
      * manifest names one package-relative directory; the override itself is
      * Core mechanics (HookNames::TEMPLATE_FILE at the Router door). The path
      * gate mirrors hooks: relative, no traversal. Containment is re-checked

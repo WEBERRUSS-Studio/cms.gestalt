@@ -11,7 +11,7 @@ use gestalt\SourceBundle;
  * export:source — the master bundle door (EXIT-06, Decision 0061).
  *
  * `export:source [--out=FILE.zip] [--max-mb=N]` packs everything needed to
- * re-instantiate the site elsewhere — content, the site templates and theme,
+ * re-instantiate the site elsewhere — content, the site templates and design,
  * the manifest, and the media the manifest inventories — minus secrets. The
  * bundle is the customer's master copy; the static export is its rendered
  * output.
