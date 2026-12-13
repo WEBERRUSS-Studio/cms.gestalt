@@ -190,8 +190,18 @@ Object.assign(Store.prototype, {
 				...data,
 				locale: this.state.currentLocale || undefined,
 			};
+			// Decision 0063: every save carries back the version pair the
+			// record was loaded with — the write precondition. The store owns
+			// the claim (Store façade) so every path (explicit save, bulk,
+			// script) rides it without knowing about it. A record loaded
+			// before this contract carries no claim; the endpoint's 400 sends
+			// the editor to reload.
+			this._versionClaimPayload(payload, this.state.currentEntry);
 			const res = await api.updateEntry(collectionName, entryId, payload);
 			if (res.success) {
+				// The save moved the token on disk; the next save must claim
+				// the NEW state or it conflicts with its own writer.
+				this._refreshVersionClaim("currentEntry", res.data && res.data.data);
 				// PB-1: Invalidate cache on save
 				const currentLocale = this.state.currentLocale;
 				const collectionCache = this._entryCache.get(collectionName);

@@ -139,6 +139,39 @@ class Store {
 		this.notify();
 	}
 
+	/**
+	 * Decision 0063 — the save path's version claim, owned once here because
+	 * every save path rides it. Attach the loaded record's version pair to a
+	 * save payload; a record that carries no claim sends none, and the
+	 * endpoint's defined 400 sends the editor to reload (no legacy window:
+	 * 0.1.0 is unreleased and panel and API ship together).
+	 */
+	_versionClaimPayload(payload, record) {
+		if (record && record.version) {
+			payload.version = record.version;
+			payload.field_versions = record.field_versions;
+		}
+		return payload;
+	}
+
+	/**
+	 * Decision 0063 — the success response carries the fresh pair computed
+	 * from disk; the next save must claim THAT state or it conflicts with its
+	 * own writer. A response without a fresh pair leaves the claim untouched.
+	 */
+	_refreshVersionClaim(stateKey, fresh) {
+		const current = this.state[stateKey];
+		if (current && fresh && fresh.version) {
+			this.update({
+				[stateKey]: {
+					...current,
+					version: fresh.version,
+					field_versions: fresh.field_versions,
+				},
+			});
+		}
+	}
+
 	subscribe(callback) {
 		this.listeners.push(callback);
 		return () => {

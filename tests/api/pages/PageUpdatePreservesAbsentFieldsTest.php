@@ -145,7 +145,31 @@ YAML);
      */
     private function postUpdate(array $post): void
     {
-        $post = array_merge(['_slug' => 'home', '_csrf_token' => 'testtoken'], $post);
+        // Decision 0063: the endpoint refuses writes that carry no version
+        // claim. The harness claims the CURRENT stored state (the equivalent
+        // of a client that just loaded the page), which is the honest happy
+        // path for these PANELUI-08 merge claims — staleness has its own
+        // suite (ContentVersionConflictTest).
+        //
+        // Deliberately NOT via new Page(): Page's constructor runs
+        // loadContent(), which populates the mtime-keyed page_content cache —
+        // and a child write inside the same second keeps the same mtime, so
+        // the later read would serve stale fields. ContentReader over the raw
+        // bytes is the same canonical map (fieldsOnDisk uses exactly this),
+        // and the blueprint names are read from _fields.yml directly.
+        $stored = \gestalt\utils\ContentReader::read(
+            (string) file_get_contents($this->pageDir . '/index.md')
+        );
+        $bpRaw = \gestalt\utils\YamlParser::parse((string) file_get_contents($this->pageDir . '/_fields.yml'));
+        $declared = \gestalt\utils\FieldVersion::declaredForPage(array_keys($bpRaw['fields'] ?? []));
+        $version = \gestalt\utils\FieldVersion::compute($stored, $declared);
+
+        $post = array_merge([
+            '_slug' => 'home',
+            '_csrf_token' => 'testtoken',
+            'version' => $version['token'],
+            'field_versions' => $version['fields'],
+        ], $post);
 
         file_put_contents(
             $this->dir . '/child.php',

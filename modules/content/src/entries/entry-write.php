@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace gestalt;
 
 use gestalt\utils\ContentReader;
+use gestalt\utils\FieldVersion;
 
 /**
  * gestalt - entry write path
@@ -36,7 +37,7 @@ trait EntryWrite
         }
     }
 
-    public function save(array $data = [], bool $skipValidation = false): bool|array
+    public function save(array $data = [], bool $skipValidation = false, ?array $precondition = null): bool|array
     {
         // Ensure a stable identity exists for i18n stability
         if (!$this->has('___id')) {
@@ -59,19 +60,6 @@ trait EntryWrite
             $data = $blueprint->filterConditionalFields($data);
         }
 
-        if ($this->collection !== null && $this->collection->revisionsEnabled() && $this->exists) {
-            $revision = $this->recordRevision();
-            if ($revision === null) {
-                // Revision save failed - log but continue
-                error_log('[gestalt] Failed to record revision for entry: ' . $this->filename);
-            }
-        }
-
-        foreach ($data as $key => $value) {
-            $this->fields[$key] = $value;
-            $this->dirty[$key] = true;
-        }
-
         $filePath = $this->getFilePath();
         $dir = dirname($filePath);
         if (!is_dir($dir)) {
@@ -91,8 +79,52 @@ trait EntryWrite
         // earlier and wrote all of it back - so a concurrent save of a
         // different field was reverted, with a success response. The lock that
         // wrapped only the write serialised torn files, never concurrent edits.
-        $bytes = withContentWriteLock($filePath, function () use ($filePath) {
+        //
+        // Decision 0063: a wire writer that carries a version precondition is
+        // checked HERE, against this fresh read, before the revision and before
+        // the merge. A stale same-field claim returns a conflict answer with the
+        // disk state — no write, no revision. Token-less writers (imports,
+        // restore, CLI) carry no claim and keep C55/0036 semantics unchanged.
+        // The revision moved inside the lock for every writer: same snapshot,
+        // same order relative to the merge, now serialized with the write.
+        $bytes = withContentWriteLock($filePath, function () use ($filePath, $data, $precondition) {
             $onDisk = $this->fieldsOnDisk($filePath);
+
+            if ($precondition !== null) {
+                $declared = FieldVersion::declaredForEntry(
+                    $this->collection !== null ? $this->collection->blueprint()->fields() : []
+                );
+                $resolution = FieldVersion::resolve(
+                    $data,
+                    $precondition['fields'],
+                    $onDisk,
+                    $declared
+                );
+                if ($resolution['conflicting'] !== []) {
+                    return ['conflict' => ['fields' => $resolution['conflicting'], 'disk' => $onDisk]];
+                }
+                // Only the fields this call actually changed against its own
+                // claim are written: a full-form save that carries someone
+                // else's newer field untouched merges it through (C55, made
+                // claim-aware).
+                $data = $resolution['changed'];
+            }
+
+            if ($this->collection !== null && $this->collection->revisionsEnabled() && $this->exists) {
+                $revision = $this->recordRevision();
+                if ($revision === null) {
+                    // Revision save failed - log but continue
+                    error_log('[gestalt] Failed to record revision for entry: ' . $this->filename);
+                }
+            }
+
+            // The instance takes this call's values only after the revision
+            // recorded the state it replaces (the recovery leg of 0036, kept
+            // whole by 0063) and after any precondition check.
+            foreach ($data as $key => $value) {
+                $this->fields[$key] = $value;
+                $this->dirty[$key] = true;
+            }
 
             // A target that does not exist yet - first save, rename, duplicate, the first
             // locale copy - has nothing to merge onto: the whole loaded field set IS
@@ -120,6 +152,11 @@ trait EntryWrite
 
             return atomicFilePutContents($filePath, rtrim($this->renderFields($merged)) . "\n");
         });
+        if (is_array($bytes) && isset($bytes['conflict'])) {
+            // Decision 0063: the lock answered a collision — nothing was
+            // written, so nothing about this instance's state may move.
+            return $bytes;
+        }
         $result = $bytes !== false;
         if ($result) {
             // What this call changed is on disk now; a later save of the same
@@ -132,6 +169,19 @@ trait EntryWrite
         }
 
         return $result;
+    }
+
+    /**
+     * The fields as they are on this entry's file right now — the unparsed,
+     * disk-canonical view the version precondition hashes (Decision 0063).
+     * Every door that mints or checks a claim reads through this, so a claim
+     * minted at one door can never disagree byte-wise with a check at another.
+     *
+     * @return array<string,string> (empty when the file does not exist yet)
+     */
+    public function storedFields(): array
+    {
+        return $this->fieldsOnDisk($this->getFilePath());
     }
 
     /**

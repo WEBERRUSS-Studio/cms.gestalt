@@ -79,8 +79,14 @@ Object.assign(Store.prototype, {
 				...data,
 				locale: this.state.currentLocale || undefined,
 			};
+			// Decision 0063: the page write door carries the same precondition
+			// as entries — explicit saves AND the block editor's autosave ride
+			// this one seam; the claim itself lives on the Store façade.
+			this._versionClaimPayload(payload, this.state.currentPage);
 			const res = await api.updatePage(slug, payload);
 			if (res.success) {
+				// The next autosave claims the state THIS save produced.
+				this._refreshVersionClaim("currentPage", res.data);
 				await this.loadPages();
 				this.set("loading", false);
 				return res;

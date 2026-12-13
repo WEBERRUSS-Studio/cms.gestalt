@@ -108,8 +108,11 @@ modules/content/src/entries/entry.php path-accessor 2
 # locale's mtime) and directory (translation-file paths) — four sites.
 modules/content/src/entries/entry-view.php path-accessor 4
 # GODFILE-05: the write path — save() and saveAs() each resolve the
-# entry's file path once.
-modules/content/src/entries/entry-write.php path-accessor 2
+# entry's file path once. 2026-12-13, QUALITY-55: storedFields() — the
+# disk-canonical read Decision 0063's claim is computed over — resolves it a
+# third time. Inside the module that owns the storage: the growth the boundary
+# test names as debt, not a new consumer outside it.
+modules/content/src/entries/entry-write.php path-accessor 3
 # GODFILE-05: template-cache invalidation globs the template directory.
 modules/content/src/entries/entry-cache.php glob 1
 # GODFILE-05: cloneTo builds the locale variant inside the entry directory.

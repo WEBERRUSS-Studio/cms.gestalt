@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace gestalt;
 
 use gestalt\utils\ContentReader;
+use gestalt\utils\FieldVersion;
 
 /**
  * gestalt - entry admin view
@@ -194,6 +195,26 @@ class EntryView
             ];
         }
         $data['available_locales'] = $availableLocales;
+
+        // Decision 0063: the strong version pair for the write doors —
+        // additive keys (PILLAR-07 keeps every existing key byte-identical).
+        // The claim is defined over the fields AS STORED (single source, same
+        // read as the conflict check inside the write lock), so a token minted
+        // at a read door can never disagree byte-wise with a check at a write
+        // door. $rawFields is only the fallback for a target that has no file
+        // yet (first save, duplicate, translation seed).
+        $versionSource = $entry->storedFields();
+        if ($versionSource === []) {
+            $versionSource = $rawFields;
+        }
+        $declared = [];
+        $collectionForVersion = $entry->collection();
+        if ($collectionForVersion !== null) {
+            $declared = $collectionForVersion->blueprint()->fields();
+        }
+        $version = FieldVersion::compute($versionSource, FieldVersion::declaredForEntry($declared));
+        $data['version'] = $version['token'];
+        $data['field_versions'] = $version['fields'];
 
         return $data;
     }

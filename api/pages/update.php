@@ -10,6 +10,7 @@ use gestalt\RateLimiter;
 use gestalt\Request;
 use gestalt\Sanitizer;
 use gestalt\Site;
+use gestalt\utils\FieldVersion;
 
 /**
  * gestalt - API Pages Update
@@ -32,6 +33,20 @@ if ($request->method() !== 'POST' && $request->method() !== 'PUT') {
 
 // Validate CSRF token
 Csrf::require();
+
+// Decision 0063: the write precondition — same contract as entries. Missing
+// or malformed claim → defined 400; staleness answers at the save below.
+$precondition = FieldVersion::parsePrecondition(
+    $request->post('version', null),
+    $request->post('field_versions', null)
+);
+if ($precondition === null) {
+    jsonApiResponse([
+        'success' => false,
+        'message' => 'The version token is required.',
+        'errors' => ['version' => 'Send the version and field_versions you loaded with this page; load the page again if you do not have them.'],
+    ], 400);
+}
 
 // Get input data - sanitized (structural fields only; blueprint fields collected after page load)
 $slug = Sanitizer::slug($request->post('_slug', ''));
@@ -161,7 +176,24 @@ if ($defaultLocaleFields) {
     // Preserve fields from the default locale that are not being overridden by POST data.
     $data = array_merge($defaultLocaleFields, $data);
 }
-$success = $page->save($data);
+$success = $page->save($data, $precondition);
+if (is_array($success) && isset($success['conflict'])) {
+    // Decision 0063: field-aware collision — no merge, and the pre-save check
+    // made sure no revision was recorded. Current state + fresh claim.
+    $fresh = FieldVersion::compute(
+        $success['conflict']['disk'],
+        FieldVersion::declaredForPage($page->blueprint()->fieldNames())
+    );
+    jsonApiResponse([
+        'success' => false,
+        'message' => 'Save conflict: these fields changed since you loaded this page: ' . implode(', ', $success['conflict']['fields']) . '.',
+        'errors' => ['fields' => $success['conflict']['fields']],
+        'conflict_fields' => $success['conflict']['fields'],
+        'current' => $success['conflict']['disk'],
+        'version' => $fresh['token'],
+        'field_versions' => $fresh['fields'],
+    ], 409);
+}
 if (!$success) {
     jsonApiResponse(['success' => false, 'message' => 'Failed to save page to disk. Check file permissions.'], 500);
 }

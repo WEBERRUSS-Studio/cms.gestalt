@@ -468,3 +468,12 @@
 # files carry the halves of the mobile @media block, each wrapped in the
 # same verbatim query); the row leaves the list (4 -> 3 entries) and css/
 # joins FileCohesionRuleTest's ROOTS, so the split files are measured.
+# 2026-12-13: QUALITY-55 — page.php 600 → 626. Decision 0063's page-side claim
+# wiring (the revision-free refusal check in save(), the conflict pass-through
+# from Content::save()'s lock, the version pair in toArray()) landed in a file
+# that sat exactly at the ceiling after GODFILE-03 split it 712 → 592. The
+# growth is the feature's and measured; the split back under the ceiling is
+# godfile-wave work (the file carries its seam precedent: page-blueprint.php,
+# page-discovery.php, page-file-remover.php), not this contract row's scope.
+# The line leaves the list when the split pays it off.
+modules/content/src/pages/page.php 626
