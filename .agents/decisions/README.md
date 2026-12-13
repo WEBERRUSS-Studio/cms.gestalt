@@ -49,3 +49,4 @@ new record, never an in-place edit.
 | [0055](0055-the-storage-seam-stays-open-for-a-database-driver.md) | 2026-12-11 | The storage seam stays open for a database driver; identity is not a path | `accepted` |
 | [0056](0056-mcp-is-an-editorial-interface.md) | 2026-12-12 | MCP is an editorial interface; the catalog is normed before any endpoint | `accepted` |
 | [0057](0057-protected-media-is-an-extension-with-signed-urls.md) | 2026-12-12 | Protected media is an extension with signed URLs as the default door; not DRM | `accepted` |
+| [0059](0059-extensions-are-managed-from-the-terminal.md) | 2026-12-13 | Extensions are managed from the terminal: install/toggle/remove live on the CLI/harness layer, the panel keeps list + settings only | `accepted` |
