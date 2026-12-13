@@ -66,12 +66,16 @@ class EntryValidation
                 }
             }
 
-            if (in_array($fieldName, ['title', 'excerpt', 'tags']) && strlen((string)$value) > 255) {
-                $errors[$fieldName] = "The {$fieldName} field must not exceed 255 characters.";
-            }
-
-            if ($fieldName === 'excerpt' && strlen((string)$value) > 500) {
-                $errors[$fieldName] = 'Excerpt must not exceed 500 characters.';
+            if (in_array($fieldName, ['title', 'excerpt', 'tags'])) {
+                // A (string) cast on array fields warns and measures the
+                // literal "Array"; the cap counts the joined payload instead.
+                $text = is_array($value) ? implode(',', $value) : (string)$value;
+                if (strlen($text) > 255) {
+                    $errors[$fieldName] = "The {$fieldName} field must not exceed 255 characters.";
+                }
+                if ($fieldName === 'excerpt' && strlen($text) > 500) {
+                    $errors[$fieldName] = 'Excerpt must not exceed 500 characters.';
+                }
             }
         }
 
