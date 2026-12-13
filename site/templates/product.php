@@ -43,7 +43,7 @@
         <?php endif; ?>
 
         <div class="entry-content content">
-            <?= Str::markdown($entry->get('content')) ?>
+            <?= Str::markdown((string) $entry->get('content')) ?>
         </div>
 
         <?php if ($entry->get('features', '')): ?>
