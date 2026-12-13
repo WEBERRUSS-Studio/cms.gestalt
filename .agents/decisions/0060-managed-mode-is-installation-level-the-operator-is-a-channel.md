@@ -16,9 +16,9 @@ list — the gated endpoints join the pinned operator-surface list),
 [0052](0052-one-api-response-path-the-jsonapi-helpers-emit.md) (the refusal uses the one
 API response path, no new wire fields),
 [0014](0014-test-suite-never-writes-versioned-content.md) (the CLI tests never write
-versioned content — injectable paths, fixtures in `tests/tmp/`),
-[0016](0016-test-suite-never-writes-the-site-config.md) (the site-config scratch copy —
-the flag file follows the same isolation pattern),
+versioned content — injectable paths, fixtures in `tests/tmp/`; the site-config scratch
+copy is the same isolation pattern applied to installation state, and the flag file
+inherits it),
 [0049](0049-every-pull-request-traces-back-to-a-forge-issue.md) (every PR traces to an
 issue), the ops board `.agents/tasks/managed/` (MGD-01…06)
 
