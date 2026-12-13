@@ -463,6 +463,19 @@ managed mode**: the gates refuse admins too; the mode is not a role.
 - **A structure act was refused:** the 403 names managed mode. The refused
   act spends no user's rate-limit bucket — the gate sits before it.
 
+### Backup and restore
+
+`bin/backup.sh` carries the flag as **archived installation state**: the
+archive holds `site/managed.php` (and, where present, the operator trust
+file `site/update-trust.php` — Decision 0064) alongside `site/config.php`
+and the other state version control does not. A restore that dropped the
+flag would bring a managed install back **unmanaged** — `ManagedMode`
+reads silence as mode-off — which is the documented fail-open case, and
+the one `doctor` (OPR-05) is to surface rather than this row to prevent.
+The deliberate opposite is the EXIT-06 source bundle: it **excludes** the
+flag on purpose, because the exited install belongs to the customer.
+Backup includes, bundle excludes — both by decision.
+
 ### The other layer: packages
 
 Extension lifecycle in a managed installation is the extensions campaign's
