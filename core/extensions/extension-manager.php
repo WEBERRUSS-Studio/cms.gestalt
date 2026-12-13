@@ -115,6 +115,19 @@ class ExtensionManager
     }
 
     /**
+     * The tree this manager discovers from.
+     *
+     * Additive accessor (EXTUX-03): the `ext:install` directory form checks
+     * its source against THIS, not against a recomputed BASE_PATH join — an
+     * injected (temp-bound) manager answers its own tree, the default
+     * instance() answers BASE_PATH/extensions exactly as before.
+     */
+    public function extensionsDir(): string
+    {
+        return $this->extensionsDir;
+    }
+
+    /**
      * Discover all extensions in the extensions directory.
      * Scans subdirectories for valid extension.json manifests.
      *
