@@ -29,6 +29,9 @@ if (!defined('SITE_DIR')) {
 if (!defined('SITE_CONFIG_FILE')) {
     define('SITE_CONFIG_FILE', SITE_DIR . '/config.php');
 }
+if (!defined('SITE_MANAGED_FILE')) {
+    define('SITE_MANAGED_FILE', SITE_DIR . '/managed.php');
+}
 if (!defined('PANEL_DIR')) {
     define('PANEL_DIR', BASE_PATH . '/panel');
 }

@@ -197,6 +197,29 @@ if (!function_exists('site_config_file')) {
     }
 }
 
+if (!function_exists('site_managed_file')) {
+    /**
+     * The one address of the managed-mode flag (Decision 0060).
+     *
+     * SITE_MANAGED_FILE is defined by every entry point that defines SITE_DIR,
+     * and the test suite points it at a scratch path: the suite never reads or
+     * writes the real installation state (the Decision 0016 isolation pattern
+     * applied to the flag). ManagedMode is the only reader in core/; the CLI
+     * is the only writer (managed:on|off, MGD-04). A hand-built
+     * SITE_DIR . '/managed.php' silently bypasses the scratch copy.
+     */
+    function site_managed_file(): string
+    {
+        if (defined('SITE_MANAGED_FILE')) {
+            return SITE_MANAGED_FILE;
+        }
+        if (defined('SITE_DIR')) {
+            return SITE_DIR . '/managed.php';
+        }
+        return __DIR__ . '/../site/managed.php';
+    }
+}
+
 if (!function_exists('withSiteConfigLock')) {
     /**
      * Run a read-modify-write of site/config.php under an exclusive lock.
