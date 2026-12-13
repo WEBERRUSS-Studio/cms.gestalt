@@ -92,7 +92,17 @@
 # `a != function () {…}` measured `a@2=3` on main @ 7201105e — body right, name
 # invented (QUALITY-36).
 
-panel/js/api.js::request 126
+# 2026-12-13, QUALITY-55 PR C (Decision 0063 § 2 — the 409 UX): listed
+# functions moved. request 126 -> 130 (the failure carries .body so the 409
+# envelope reaches the store); saveEntry 139 -> 150 (the conflict capture;
+# the dialog flow itself lives in resolveEntryConflict, and the store's
+# _saveFailure shrank updateEntry's catch — 41 -> 42 is the one comment line
+# naming it); savePage 95 -> 81 (the result handling moved into
+# applySaveResult, shared by both save branches); initPageEditor 471 -> 509
+# (the autosave pause: store-flag subscriber, schedule guard, timer guard —
+# no new window publication, the seam pin holds); constructor 82 -> 87 (the
+# autosavePaused key rides the save-adjacent state).
+panel/js/api.js::request 130
 panel/js/components/settings.js::addCustomLocale 38
 panel/js/components/blueprintFieldCrud.js::addField 51
 # 2026-12-12 — GODFILE-22 stage 4 (issue #185): the translation-creation
@@ -191,12 +201,12 @@ panel/js/components/revisionHistory.js::restoreRevision 31
 panel/js/components/blueprintSavePreview.js::saveBlueprint 63
 # 2026-12-12 -17 lines: QUALITY-52 wave A — saveEntry's manual FormData loop
 # moved into assembleFormDataPayload (structure-aware, shared with savePage).
-panel/js/components/entryActions.js::saveEntry 139
+panel/js/components/entryActions.js::saveEntry 150
 # 2026-12-12 +3 lines: QUALITY-52 wave A — the structure-aware payload note.
 # 2026-12-12 — GODFILE-22 stage 4 (issue #183): the Page Actions region moved
 # to components/pageActions.js; the two rows re-path into the module (counts
 # identical, bodies verbatim).
-panel/js/components/pageActions.js::savePage 95
+panel/js/components/pageActions.js::savePage 81
 panel/js/components/revisionHistory.js::selectFileForField 49
 panel/js/components/collectionActions.js::showCollectionSettings 44
 panel/js/components/collectionWizard.js::showCreateCollectionModal 78
@@ -243,7 +253,7 @@ panel/js/blockEditor.js::initBlockEditor 449
 # 2026-12-12 — GODFILE-22 stage 1 (issue #154): the page editor subsystem's
 # init functions carry the moved regions; listed at their measured counts,
 # the initBlockEditor 449 precedent.
-panel/js/pageEditor.js::initPageEditor 471
+panel/js/pageEditor.js::initPageEditor 509
 panel/js/pageLocale.js::initPageLocale 128
 # 2026-12-12 — GODFILE-22 stage 2 (issue #158): the keyboard shortcuts init
 # carries the moved region; listed at its measured count, the initPageEditor
@@ -307,7 +317,7 @@ panel/js/routes/pages.js::register 165
 panel/js/routes/site.js::register 80
 panel/js/routes/trash.js::register 95
 panel/js/routes/updates.js::register 55
-panel/js/store.js::constructor 82
+panel/js/store.js::constructor 87
 panel/js/store/entries.js::loadEntry 122
-panel/js/store/entries.js::updateEntry 41
+panel/js/store/entries.js::updateEntry 42
 panel/js/store/locales.js::loadLocales 46

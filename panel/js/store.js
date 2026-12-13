@@ -66,6 +66,11 @@ class Store {
 			// anywhere in panel/js, comments included — that is the point.)
 			editorDirty: false,
 			saveInProgress: false,
+			// Decision 0063 § 2 — a save conflict pauses the page editor's
+			// autosave; the flag is store state (the dirtyState precedent) and
+			// pageEditor subscribes to it, so the module keeps its single
+			// publication (the seam pin in tests/panelPageEditor.test.js).
+			autosavePaused: false,
 			// Picker session state (QUALITY-18 slice 3). The seven slots below
 			// were window-scoped underscore globals too — app.js-only UI ephemera
 			// that decide what a picker targets, what it offers, and where it
@@ -170,6 +175,43 @@ class Store {
 				},
 			});
 		}
+	}
+
+	/**
+	 * Decision 0063 — the 409's decided payload, or null when the error is
+	 * not a save conflict. Both write doors read this so the shape the
+	 * conflict flow depends on lives in one place.
+	 */
+	_conflictPayload(err) {
+		if (err && err.status === 409 && err.body && err.body.conflict_fields) {
+			return {
+				fields: err.body.conflict_fields,
+				current: err.body.current || {},
+				version: err.body.version || null,
+				field_versions: err.body.field_versions || null,
+			};
+		}
+		return null;
+	}
+
+	/**
+	 * Decision 0063 — the shared catch path of updateEntry/updatePage: a
+	 * conflict rides through with its payload (the save flow offers the
+	 * dialog), every other failure keeps the old {success, message} shape.
+	 */
+	_saveFailure(err) {
+		this.update({ error: err.message, loading: false });
+		const conflict = this._conflictPayload(err);
+		if (conflict) {
+			return {
+				success: false,
+				message: err.message,
+				errors: err.body.errors || null,
+				status: 409,
+				conflict,
+			};
+		}
+		return { success: false, message: err.message };
 	}
 
 	subscribe(callback) {

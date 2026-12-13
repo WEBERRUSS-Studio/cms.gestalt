@@ -48,6 +48,9 @@ window.registerAction = jest.fn((name, fn) => {
 });
 const store = {
 	get: jest.fn(),
+	// Decision 0063: the save flow's autosave-pause flag rides the store
+	// (savePage sets/clears autosavePaused) — the mock carries the method.
+	set: jest.fn(),
 	loadSiteConfig: jest.fn(async () => {}),
 	createPage: jest.fn(async () => ({ success: true })),
 	updatePage: jest.fn(async () => ({ success: true })),

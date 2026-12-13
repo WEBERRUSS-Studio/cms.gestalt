@@ -144,6 +144,52 @@
 	};
 	registerAction("createPage", createPage);
 
+	/**
+	 * The result handling both save branches share (Decision 0063 § 2):
+	 * success → toast + clean marker, and a paused autosave resumes;
+	 * conflict → autosave pauses first, then the decided dialog (SaveConflict);
+	 * failure → the silent path throws (the autosave timer's catch turns it
+	 * into the error status), the explicit path toasts.
+	 */
+	/** The 409's fresh pair becomes the store's claim (overwrite path). */
+	const refreshPageClaim = (conflict) => {
+		const current = store.get("currentPage");
+		if (!current) return;
+		store.update({
+			currentPage: {
+				...current,
+				version: conflict.version,
+				field_versions: conflict.field_versions,
+			},
+		});
+	};
+
+	const applySaveResult = async (result, silent) => {
+		if (result?.success) {
+			if (!silent) showToast(i18n.t("toast.page_saved"), "success");
+			markClean();
+			// 0063 § 2: only a successful save (or a reload) ends the pause.
+			store.set("autosavePaused", false);
+			return;
+		}
+		if (result?.conflict) {
+			await window.SaveConflict.handle(result.conflict, {
+				kind: "page",
+				formEl: document.getElementById("entry-form"),
+				pause: () => store.set("autosavePaused", true),
+				resume: () => store.set("autosavePaused", false),
+				refreshClaim: refreshPageClaim,
+				reload: () => router.refresh(),
+				retry: () => window.savePage({ silent: false }),
+			});
+			return;
+		}
+		if (silent) {
+			throw new Error(result?.message || "save failed");
+		}
+		showToast(result?.message || i18n.t("toast.save_error"), "error");
+	};
+
 	window.savePage = async (options = {}) => {
 		const silent = options.silent === true;
 		const currentPage = store.get("currentPage");
@@ -194,14 +240,7 @@
 			const slug = document.getElementById("page-slug")?.value.trim();
 			const result = await store.updatePage(slug, payload);
 
-			if (result?.success) {
-				if (!silent) showToast(i18n.t("toast.page_saved"), "success");
-				markClean();
-			} else if (silent) {
-				throw new Error(result?.message || "save failed");
-			} else {
-				showToast(result?.message || i18n.t("toast.save_error"), "error");
-			}
+			await applySaveResult(result, silent);
 		} else {
 			// Existing block editor save — unchanged
 			const _pageState = _blockEditors["__page__"];
@@ -229,14 +268,7 @@
 				blocks,
 			});
 
-			if (result?.success) {
-				if (!silent) showToast(i18n.t("toast.page_saved"), "success");
-				markClean();
-			} else if (silent) {
-				throw new Error(result?.message || "save failed");
-			} else {
-				showToast(result?.message || i18n.t("toast.save_error"), "error");
-			}
+			await applySaveResult(result, silent);
 		}
 	};
 

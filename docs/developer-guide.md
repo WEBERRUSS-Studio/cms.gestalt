@@ -496,6 +496,17 @@ to the same terminal door. Neither duplicates the other.
   `tests/core/ApiGateCoverageTest.php` enforces the shape at token level; a new
   endpoint without a gate is red, and every exemption names a reason and an
   expiry.
+- **Saves carry the version they were loaded with** (Decision 0063). The two
+  write doors — `api/entries/update.php` and `api/pages/update.php` — require
+  the `version` + `field_versions` pair the writer loaded; both come from the
+  matching show door (`entries/show.php`, `pages/show.php`), and the panel's
+  store attaches and refreshes them automatically. The comparison is
+  per-field: a field only one writer touched merges silently (the three-way
+  rule), a field both touched answers **409** with `conflict_fields`, the
+  server's current values and a fresh claim — the panel turns that into the
+  conflict dialog, not a toast. A missing or malformed pair answers **400**
+  (reload the record); the token-less model path keeps the pre-0063 semantics,
+  and both are pinned (`ContentVersionConflictTest`, `SameFieldConcurrencyTest`).
 - **Namespaced files must qualify global classes.** `catch (Throwable $e)` inside
   `namespace gestalt` refers to `gestalt\Throwable` and never matches;
   `string|DateTime` fatals on return. Write `\Throwable`, `\DateTime`, or

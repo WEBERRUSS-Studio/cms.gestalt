@@ -470,6 +470,11 @@
 			}
 		}
 
+		// Decision 0063 § 2: a conflict is captured here and resolved AFTER
+		// the save-in-progress window closes — the overwrite retry re-enters
+		// saveEntry, and its debounce guard reads exactly this flag.
+		let conflictResult = null;
+
 		setSaveInProgress(true);
 		showLoading();
 		try {
@@ -506,6 +511,8 @@
 							: "/collections/" + collectionName,
 					);
 				}
+			} else if (result?.conflict) {
+				conflictResult = result.conflict;
 			} else {
 				// Display validation errors
 				const message = result?.message || "Operation failed.";
@@ -525,6 +532,41 @@
 			setSaveInProgress(false);
 			hideLoading();
 		}
+
+		if (conflictResult) {
+			await resolveEntryConflict(conflictResult, collectionName, entryId, form);
+		}
+	};
+
+	/**
+	 * Decision 0063 § 2 — the entry side of the decided conflict flow. Entries
+	 * carry no autosave timer, so there is nothing to pause; "load their
+	 * version" drops the PB-1 cache and reloads through the router (the cache
+	 * would serve the state this session last saw), "overwrite" refreshes the
+	 * claim from the 409's fresh pair and re-sends the form.
+	 */
+	const resolveEntryConflict = async (conflict, collectionName, entryId, form) => {
+		await window.SaveConflict.handle(conflict, {
+			kind: "entry",
+			formEl: form,
+			refreshClaim: (fresh) => {
+				const current = store.get("currentEntry");
+				if (current) {
+					store.update({
+						currentEntry: {
+							...current,
+							version: fresh.version,
+							field_versions: fresh.field_versions,
+						},
+					});
+				}
+			},
+			reload: () => {
+				store.invalidateEntryCache(collectionName, entryId);
+				return router.refresh();
+			},
+			retry: () => window.saveEntry(collectionName, entryId),
+		});
 	};
 
 	const deleteEntry = async (collectionName, entryId) => {

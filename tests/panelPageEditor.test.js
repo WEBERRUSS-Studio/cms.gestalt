@@ -94,12 +94,26 @@ function makeStore(overrides = {}) {
 		siteConfig: { templates: { default: "Default", landing: "Landing" } },
 		...overrides,
 	};
+	// Decision 0063 § 2: the autosave pause is store state — the module
+	// subscribes to the flag, so the mock carries subscribe/notify and a
+	// non-silent set (the real store's shape).
+	const listeners = [];
 	return {
 		data,
 		get: (key) => data[key],
-		set: jest.fn((key, value) => {
+		set: jest.fn((key, value, options = {}) => {
 			data[key] = value;
+			if (!options.silent) {
+				listeners.forEach((cb) => cb(data));
+			}
 		}),
+		subscribe: (cb) => {
+			listeners.push(cb);
+			return () => {
+				const i = listeners.indexOf(cb);
+				if (i >= 0) listeners.splice(i, 1);
+			};
+		},
 		can: () => true,
 		isManaged: overrides.isManaged || (() => false),
 		setLocale: jest.fn(async (locale) => {
@@ -431,6 +445,38 @@ describe("the autosave lifecycle", () => {
 		api.scheduleAutosave("entry-42");
 		await jest.advanceTimersByTimeAsync(2000);
 		expect(savePage).not.toHaveBeenCalled();
+	});
+
+	test("a conflict pause kills pending timers and holds the status (0063 § 2)", async () => {
+		jest.useFakeTimers();
+		const { api, store } = initEditor();
+		const status = document.createElement("span");
+		status.id = "autosave-status";
+		document.body.appendChild(status);
+
+		// A pending autosave, then the save flow pauses through the flag:
+		// the pending timer dies, the status says "conflict".
+		api.scheduleAutosave("__page__");
+		expect(status.className).toBe("autosave-status autosave-pending");
+		store.set("autosavePaused", true);
+		expect(status.className).toBe("autosave-status autosave-conflict");
+		await jest.advanceTimersByTimeAsync(2000);
+		expect(savePage).not.toHaveBeenCalled();
+
+		// Edits do not restart the timer while the pause stands.
+		api.scheduleAutosave("__page__");
+		await jest.advanceTimersByTimeAsync(2000);
+		expect(savePage).not.toHaveBeenCalled();
+		expect(status.className).toBe("autosave-status autosave-conflict");
+
+		// A successful save (or a reload) resumes — and only after a REAL
+		// pause: the status goes idle, the next edit schedules again.
+		store.set("autosavePaused", false);
+		expect(status.className).toBe("autosave-status autosave-idle");
+		api.scheduleAutosave("__page__");
+		expect(status.className).toBe("autosave-status autosave-pending");
+		await jest.advanceTimersByTimeAsync(2000);
+		expect(savePage).toHaveBeenCalledWith({ silent: true });
 	});
 
 	test("a missing status element is tolerated", async () => {

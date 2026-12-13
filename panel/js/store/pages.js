@@ -94,8 +94,9 @@ Object.assign(Store.prototype, {
 			this.update({ error: res.message, loading: false });
 			return { success: false, message: res.message || "Unknown error" };
 		} catch (err) {
-			this.update({ error: err.message, loading: false });
-			return { success: false, message: err.message };
+			// Decision 0063: a conflict rides through with its payload — the
+			// save flow needs it to offer the dialog (Store::_saveFailure).
+			return this._saveFailure(err);
 		}
 	},
 

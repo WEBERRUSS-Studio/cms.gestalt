@@ -72,6 +72,14 @@ showLoading 1 cross-file
 showPrompt 1 cross-file
 showToast 1 cross-file
 showTypeConfirm 1 cross-file
+# 2026-12-13 — QUALITY-55 / Decision 0063 § 2: the save-conflict surface.
+# showSaveConflict (dialogs.js) and SaveConflict (components/saveConflict.js)
+# are the dialog + flow seam the two save paths read — both resolve bare at
+# call time (the dirtyState pattern). The autosave pause is NOT a publication:
+# it is store state (autosavePaused) pageEditor subscribes to, so the module
+# keeps its single window publication (the seam pin).
+showSaveConflict 1 cross-file
+SaveConflict 1 cross-file
 # 2026-12-12 — GODFILE-22 stage 1 (issue #130): the Entry Sort region moved to
 # components/entrySort.js; the assignment IS the seam, app.js keeps the consumer
 # (the sort select) — the reason column tracks the shape (internal → cross-file).

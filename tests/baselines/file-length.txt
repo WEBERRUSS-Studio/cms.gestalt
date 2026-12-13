@@ -477,3 +477,11 @@
 # page-discovery.php, page-file-remover.php), not this contract row's scope.
 # The line leaves the list when the split pays it off.
 modules/content/src/pages/page.php 626
+# 2026-12-13: QUALITY-55 PR C — entryActions.js 600 → 642. Decision 0063's
+# entry-side conflict flow (the capture in saveEntry, resolveEntryConflict
+# with its claim refresh and cache-dropping reload) landed in a file that sat
+# exactly at the ceiling. The growth is the feature's and measured; the split
+# is godfile-wave work (entryActions/entryEditor/entryFields are one
+# subsystem the wave decomposes together), not this UX row's scope. The line
+# leaves the list when the split pays it off.
+panel/js/components/entryActions.js 642
