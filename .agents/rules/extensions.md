@@ -2,7 +2,7 @@
 
 Extensions of the extension pillar (Decision [0031](../decisions/0031-name-the-layers-core-modules-extensions.md)). The rename is complete (PILLAR-03): the layer is physically called `extensions/`, the manifest `extension.json`, the panel label "Extensions".
 
-- **Installation: ZIP upload** in the panel or manual copy into `extensions/`. **No marketplace, no machinery for it** — Decision [0006](../decisions/0006-no-plugin-marketplace.md), changed by [0031](../decisions/0031-name-the-layers-core-modules-extensions.md): the marketplace classes, endpoints, config keys and panel views are deleted, not deactivated. A `marketplace_*` switch must not return.
+- **Installation: the operator channel** — `cli/gestalt ext:install` (a ZIP or an in-place directory) — or manual copy into `extensions/`. **No marketplace, no machinery for it** — Decision [0006](../decisions/0006-no-plugin-marketplace.md), changed by [0031](../decisions/0031-name-the-layers-core-modules-extensions.md): the marketplace classes, endpoints, config keys and panel views are deleted, not deactivated. A `marketplace_*` switch must not return.
 - **Anatomy:** a directory `extensions/<slug>/` with:
   - `extension.json` — the manifest (name, slug, version, gestalt_min_version, hooks …), validated by `ManifestValidator` (one validator for both package kinds; the kind is decided by the manifest present: `extension.json` vs `module.json`)
   - `index.php` — bootstrap, procedural (no classes at package level): lifecycle functions `{slug}_activate` / `{slug}_deactivate` / `{slug}_uninstall`, called by the generic dispatch (`function_exists` on the derived name); its own libraries under their own namespace in `lib/` (the pattern: `PasswordGate\Gate`)

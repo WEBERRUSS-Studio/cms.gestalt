@@ -24,10 +24,14 @@ use PHPUnit\Framework\TestCase;
  *
  * EXTUX-04 (Decision 0059) retired the panel's upload door: the lifecycle
  * acts and the install path are the operator channel's (cli/gestalt ext:*).
- * The panel-side statement moved with it — the #/extensions page names the
- * server-level boundary in both locales — while the guide and AGENTS.md keep
- * carrying the execution boundary. The tripwire follows the surface: it pins
- * the statement where it lives, not one fixed address.
+ * EXTUX-05 re-anchors the sentence on the surface that carries the act
+ * today: the developer guide states it, the CLI prompts state it where the
+ * operator consents (ext:install — the boundary sentence; ext:activate —
+ * the execution note), the panel's operator notice names the server-level
+ * boundary in both locales, and AGENTS.md links it for every agent working
+ * in the tree. The tripwire follows the surface: it pins the statement
+ * where it lives, not one fixed address — and the WORDS (code, sandbox),
+ * not one fixed phrasing.
  */
 final class ExtensionTrustStatementTest extends TestCase
 {
@@ -52,11 +56,44 @@ final class ExtensionTrustStatementTest extends TestCase
         }
     }
 
+    /**
+     * EXTUX-05: the consent moved to the CLI, it did not disappear — the
+     * install confirm carries the boundary sentence and the activate
+     * confirm carries the execution note. The pins read the prompt surfaces
+     * (the BOUNDARY constant and the info calls), never the docblocks, and
+     * assert the boundary WORDS, not one fixed phrasing.
+     */
+    public function testTheCliPromptsCarryTheBoundary(): void
+    {
+        $install = (string) file_get_contents(self::ROOT . '/cli/commands/ext-install-command.php');
+        $activate = (string) file_get_contents(self::ROOT . '/cli/commands/ext-activate-command.php');
+
+        $this->assertMatchesRegularExpression(
+            '/\$console->info\(self::BOUNDARY\)/',
+            $install,
+            'the install confirm must print the boundary sentence'
+        );
+        $this->assertMatchesRegularExpression(
+            "/const BOUNDARY = '([^']+)'/",
+            $install,
+            'the install command must carry the boundary sentence constant'
+        );
+        $boundary = preg_match("/const BOUNDARY = '([^']+)'/", $install, $m) === 1 ? $m[1] : '';
+        $this->assertStringContainsString('code', $boundary, 'the boundary sentence must say an extension is code');
+        $this->assertStringContainsString('sandbox', $boundary, 'the boundary sentence must say there is no sandbox');
+
+        $this->assertMatchesRegularExpression(
+            '/\$console->info\([^;]*\bcode\b[^;]*\);/',
+            $activate,
+            'the activate confirm must tell the operator that activation runs code'
+        );
+    }
+
     public function testTheDeveloperGuideStatesTheTrustBoundary(): void
     {
         $guide = (string) file_get_contents(self::ROOT . '/docs/developer-guide.md');
 
-        $this->assertStringContainsString('Upload means execution', $guide);
+        $this->assertStringContainsString('Install means execution', $guide);
         $this->assertStringContainsString('no sandbox', $guide);
     }
 
@@ -84,5 +121,10 @@ final class ExtensionTrustStatementTest extends TestCase
 
         $this->assertStringContainsString('arbitrary PHP execution', $agents);
         $this->assertStringContainsString('ExtensionTrustStatementTest', $agents, 'AGENTS.md must point at the guard that keeps the sentence in place');
+        // EXTUX-05: the trust line names the anchors the sentence lives on —
+        // a line that points at a confirmation dialog that no longer exists
+        // is worse than no line.
+        $this->assertStringContainsString('ext:install', $agents, 'the trust line must name the CLI prompts');
+        $this->assertStringContainsString('ext:activate', $agents);
     }
 }

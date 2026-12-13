@@ -95,16 +95,20 @@ matter when writing one:
 
 - **Install path is the operator channel** — `cli/gestalt ext:install` (or a
   manual copy into `extensions/`). Discovery is local only.
-- **Upload means execution**: installing an extension runs its PHP with the
+- **Install means execution**: installing an extension runs its PHP with the
   CMS process's privileges — the extension's capabilities are the installing
   admin's, and there is no sandbox between the install and the filesystem. The
   only real control is the package's origin, which is exactly why discovery is
   local-only and there is no marketplace (Decisions
   [0006](../.agents/decisions/0006-no-plugin-marketplace.md) and
   [0031](../.agents/decisions/0031-name-the-layers-core-modules-extensions.md)).
-  The panel names the server-level boundary on the extensions page, in both
-  locales. `tests/core/ExtensionTrustStatementTest.php` fails if any of the
-  three statements — this guide, the panel copy, `AGENTS.md` — goes quiet.
+  The consent lives at the act, in the CLI: `ext:install` shows the manifest
+  and the boundary sentence before it writes anything; `ext:activate` names
+  the code execution. The panel's old upload confirmation is gone by design —
+  the consent moved to the CLI, it did not disappear — and the panel names
+  the server-level boundary on the extensions page, in both locales.
+  `tests/core/ExtensionTrustStatementTest.php` fails if any of the statements
+  — this guide, the CLI prompts, the panel copy, `AGENTS.md` — goes quiet.
 - **Deactivated means inert**: no hooks, no routes, no output.
 - **Themes are extensions that declare a `templates` directory.**
   `"templates": "templates"` in the manifest and a `{name}.php` per template
