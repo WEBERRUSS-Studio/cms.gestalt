@@ -82,6 +82,10 @@ final class ExportManifestBuilderTest extends TestCase
         mkdir($b, 0777, true);
         file_put_contents($b . '/_config.yml', "name: Builder B\nblueprint:\n  fields:\n    title:\n      type: text\n");
         file_put_contents($b . '/2026-02-01.solo.md', "---\ntitle: Solo\nstatus: published\n---\nSolo body.\n");
+        // EXIT-10: an undated entry — slug-only filename, no date prefix. The
+        // route inventory used to drop it (availableLocales answered [] for an
+        // undated base file) while the router served it.
+        file_put_contents($b . '/standalone.md', "---\ntitle: Standalone\nstatus: published\n---\nStandalone body.\n");
 
         // The two-locale page.
         $page = $dir . '/98.' . $this->pageSlug;
@@ -212,6 +216,11 @@ final class ExportManifestBuilderTest extends TestCase
         $this->assertContains('/' . $this->collectionA . '/gamma/', $urls);
         $this->assertNotContains('/' . $this->collectionA . '/beta/', $urls, 'v1 exports published content only');
         $this->assertContains('/' . $this->collectionB . '/solo/', $urls);
+        $this->assertContains(
+            '/' . $this->collectionB . '/standalone/',
+            $urls,
+            'the undated entry carries its route — the inventory is the router\'s read path (EXIT-10)'
+        );
         $this->assertContains('/' . $this->pageSlug . '/', $urls);
         $this->assertContains('/de/' . $this->pageSlug . '/', $urls);
     }
@@ -259,7 +268,7 @@ final class ExportManifestBuilderTest extends TestCase
         $this->assertSame(['title' => 'text', 'body' => 'markdown'], $byName[$this->collectionA]['fields']);
         $this->assertSame(['title' => 'text'], $byName[$this->collectionB]['fields']);
         $this->assertSame(2, $byName[$this->collectionA]['entries'], 'alpha + gamma; beta is a draft');
-        $this->assertSame(1, $byName[$this->collectionB]['entries']);
+        $this->assertSame(2, $byName[$this->collectionB]['entries'], 'solo + standalone (EXIT-10: the undated entry counts, as it always did)');
     }
 
     public function testMediaCountEqualsTheUploadsTree(): void

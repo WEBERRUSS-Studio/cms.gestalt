@@ -136,15 +136,36 @@ final class EntryFilename
         // occurrence). Dead local, deleted with this record, not carried into
         // the new home.
         $parsed = self::parse($filename);
-        $slug = $parsed['slug'];
-        $date = $parsed['date'];
 
-        // The base pattern without locale: support both "date.slug" and "date-slug" formats
         $locales = [];
-        if (!is_dir($directory)) {
-            return $locales;
+        if (is_dir($directory)) {
+            $locales = self::scanByFilename($directory, $parsed['slug'], $parsed['date']);
         }
 
+        // Secondary scan: If this entry has a stable ID, search for any file that references it as source_id.
+        // This prevents "orphaned" translations if the slug/filename changed.
+        if ($stableId !== null) {
+            $locales = array_merge($locales, self::scanByStableId($directory, $stableId));
+        }
+
+        return array_values(array_unique($locales));
+    }
+
+    /**
+     * The primary scan of availableLocales(): the directory walk answering an
+     * entry's locales from filenames alone — dated variants, undated variants,
+     * and the base file ("date.slug", "date-slug" and "slug" shapes). Extracted
+     * because availableLocales() measured 55 lines once the undated base file
+     * contributed the default locale (EXIT-10 — the date used to be required,
+     * so an undated entry answered [] and the manifest's route inventory
+     * dropped it while the router served it): the same split shape
+     * scanByStableId() took, back under the 50-line method rule.
+     *
+     * @return string[] Locale codes found by filename.
+     */
+    private static function scanByFilename(string $directory, string $slug, string $date): array
+    {
+        $locales = [];
         foreach (scandir($directory) as $file) {
             if ($file === '.' || $file === '..') {
                 continue;
@@ -163,19 +184,18 @@ final class EntryFilename
             elseif ($date === '' && preg_match('/^' . preg_quote($slug, '/') . '\.(' . self::LOCALE_PAIR . self::LOCALE_REGION . ')$/', $fileName, $match)) {
                 $locales[] = $match[1];
             }
-            // Match default file without locale suffix (both date.slug and date-slug)
-            elseif ($date !== '' && (preg_match('/^' . preg_quote($date, '/') . '[.\-]' . preg_quote($slug, '/') . '$/', $fileName))) {
+            // Match the base file — the entry's own file, dated or undated.
+            // The file's presence is the default-locale contribution, not the
+            // date (EXIT-10).
+            elseif (
+                ($date !== '' && preg_match('/^' . preg_quote($date, '/') . '[.\-]' . preg_quote($slug, '/') . '$/', $fileName))
+                || ($date === '' && $fileName === $slug)
+            ) {
                 $locales[] = config('locale.default_locale', 'en');
             }
         }
 
-        // Secondary scan: If this entry has a stable ID, search for any file that references it as source_id.
-        // This prevents "orphaned" translations if the slug/filename changed.
-        if ($stableId !== null) {
-            $locales = array_merge($locales, self::scanByStableId($directory, $stableId));
-        }
-
-        return array_values(array_unique($locales));
+        return $locales;
     }
 
     /**

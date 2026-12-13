@@ -73,9 +73,11 @@ final class EntryLocaleBehaviourTest extends TestCase
 
     public function testGetAvailableLocalesSeesTheFileFamily(): void
     {
-        // Dated on purpose: the primary scan only contributes the configured
-        // default locale for a DATED base file (pinned as-is — an undated base
-        // file adds nothing, the locale variants are all it sees).
+        // Dated on purpose: the base file contributes the configured default
+        // locale. EXIT-10 extended the contribution to undated base files —
+        // the file's presence is what counts, not the date (the primary scan
+        // used to require a date, so an undated entry answered [] and the
+        // manifest's route inventory dropped it while the router served it).
         file_put_contents($this->testDir . '/2024-07-05.news-item.md', "---\ntitle: Base\n---\n");
         file_put_contents($this->testDir . '/2024-07-05.news-item.de.md', "---\ntitle: Basis\n---\n");
 
@@ -142,10 +144,10 @@ final class EntryLocaleBehaviourTest extends TestCase
         $this->assertFileExists($this->testDir . '/news-item.de.md', 'the translation is orphaned but on disk');
 
         $locales = $entry->getAvailableLocales();
-        $this->assertSame(
-            ['de'],
+        $this->assertEqualsCanonicalizing(
+            ['en', 'de'],
             $locales,
-            'the orphaned translation is reported: the secondary scan answers to the block shape'
+            'the orphaned translation is reported — and the renamed base file now contributes its own locale (EXIT-10: the base file\'s presence is the contribution, dated or not)'
         );
     }
 
