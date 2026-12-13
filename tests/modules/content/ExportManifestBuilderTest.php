@@ -307,7 +307,12 @@ final class ExportManifestBuilderTest extends TestCase
         );
         $this->assertSame(16, $deduped[0]['bytes'], 'the shared content size');
         $this->assertSame(hash('sha256', 'CASE-CONTENT-AAA'), $deduped[0]['sha256']);
-        $this->assertSame('The studio case', $deduped[0]['alt'], 'the alt rides the first non-empty image reference');
+        // The references are sorted by document path before the alt is
+        // mined: "2026-01-01.alpha.de.md" sorts before "2026-01-01.alpha.md",
+        // so the German document's alt is the deterministic answer — the
+        // norm that keeps the alt machine-independent (CI caught the
+        // unsorted first, which rode directory-scan order).
+        $this->assertSame('Der Studio-Fall', $deduped[0]['alt'], 'the alt rides the first non-empty image reference in document-path order');
     }
 
     public function testOrphansAreReportedNotHidden(): void

@@ -497,6 +497,9 @@ class ExportManifestBuilder
      * alt: the first non-empty alt text a Markdown image reference to the
      * file carries (v1's source — the block system's alt and an image field's
      * alt are not mined here; a richer source is a new record, not a guess).
+     * The references are sorted by document path first: FileUsage hands them
+     * over in directory-scan order, and "first" over an unsorted list would
+     * make the alt machine-dependent — the determinism rule holds here too.
      *
      * @param array<int, array{path: string, title: string}> $references
      * @param array<string, string> $documents
@@ -504,8 +507,10 @@ class ExportManifestBuilder
     private static function altFor(string $basename, array $references, array $documents): string
     {
         $pattern = '/!\[([^\]]*)\]\([^)]*' . preg_quote($basename, '/') . '[^)]*\)/';
-        foreach ($references as $reference) {
-            $body = $documents[$reference['path']] ?? '';
+        $paths = array_column($references, 'path');
+        sort($paths);
+        foreach ($paths as $path) {
+            $body = $documents[$path] ?? '';
             if (preg_match($pattern, $body, $match) === 1 && trim($match[1]) !== '') {
                 return trim($match[1]);
             }
