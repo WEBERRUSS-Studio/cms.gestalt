@@ -76,6 +76,10 @@ PROTECTED_PATHS=(
     "/content/pages/"
     "/site/"
     "/site/config.php"
+    # The managed-mode flag (MGD-06): its existence IS the mode. The /site/
+    # rule covers the directory; the file probe pins the shape the way
+    # config.php's does.
+    "/site/managed.php"
     "/.env"
     # The git worktree pointer: a FILE named .git, no trailing slash — the shape
     # `^\.git/` missed (measured 2026-12-07: 200, 89 B, absolute installation

@@ -504,6 +504,8 @@ blueprint:
 5. **Sanitizer**: Input/output sanitization via `Sanitizer` class
 6. **Headers**: Security headers set by `Headers::security()`
 
+**Managed mode** (Decision [0060](.agents/decisions/0060-managed-mode-is-installation-level-the-operator-is-a-channel.md)) is the installation-level structure lock: the existence of `site/managed.php` — written only by `cli/gestalt`, never by the panel, never a site-config key — makes the API refuse structure acts (403, admins included: **the `admin` role is not a boundary in the mode**, it is not a role) and the panel show the locked surfaces read-only. Structure changes go through the CLI channel (`managed:*`, `blueprint:show|validate|set`, `collection:delete`); do not move the flag into the site config — one door, one flag. The mode is an accident guard, not a sandbox: filesystem access remains full authority by definition.
+
 ### Cache
 
 - Runtime cache lives in `.cache/` (MD5-named `.cache` files)

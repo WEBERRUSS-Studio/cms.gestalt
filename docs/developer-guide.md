@@ -3,7 +3,7 @@
 For people changing Core, writing a module or an extension, or operating the
 server this runs on. Assumes you can read PHP and have a checkout.
 
-Current as of main `59ea1bfb`, 2026-12-09. The binding rules are `AGENTS.md`
+Current as of main `8b670f8c`, 2026-12-13. The binding rules are `AGENTS.md`
 (development repository — see the note on `bin/` under Verification) and
 [`.agents/rules/`](../.agents/rules/); decisions are
 [`.agents/decisions/`](../.agents/decisions/). Where this page and those
@@ -227,6 +227,12 @@ php cli/gestalt import wordpress --file=export.xml --collection=blog   # content
 php cli/gestalt backup /var/backups/gestalt
 php cli/gestalt restore --archive=…tar.gz    # lists; writes only with --yes [--into=]
 php cli/gestalt doctor [--url=<base-url>]    # deployment preflight — step 0 of going live
+php cli/gestalt managed:status                    # managed mode: on/off, flag path, effect
+php cli/gestalt managed:on | managed:off          # lock/unlock the structure (the flag file)
+php cli/gestalt blueprint:show --collection=NAME  # the blueprint as JSON (--page=SLUG)
+php cli/gestalt blueprint:validate --file=JSON    # the panel's rules + orphan report — no write
+php cli/gestalt blueprint:set --file=JSON --collection=NAME [--dry-run]
+php cli/gestalt collection:delete --name=NAME     # archives to .backups/ first [--yes]
 ```
 
 The rules live where they already live: `create:admin` applies the password
@@ -293,6 +299,83 @@ uploads and the lock sidecars are left alone. The old grammar's frozen home
 is `core/utils/legacy-format-reader.php` — the converter's read, deleted once
 no installation can hold old content (the scanner test pins that it is the
 last copy).
+
+## Managed mode
+
+Managed mode is the installation-level promise: **the panel cannot change the
+installation's structure.** The switch is a file — `site/managed.php` — whose
+existence is the mode. Only `cli/gestalt` writes it; the panel has no write
+path to it (a test pins the absence), and the site config never carries the
+flag: one door, one flag, no second spelling (Decision
+[0060](../.agents/decisions/0060-managed-mode-is-installation-level-the-operator-is-a-channel.md)).
+
+### What the mode changes
+
+The API refuses structure acts with a 403 whose message names the mode —
+ten endpoints: `api/pages/blueprint.php` (POST only — the GET read stays),
+`api/blueprints/update.php`, `api/collections/{create,delete,duplicate,update}.php`,
+`api/update/{apply,schedule,rollback,download}.php`. Every read stays
+readable — the mode freezes structure, it does not hide content. The list is
+one list: `MANAGED_GATED` in `tests/core/ApiGateCoverageTest.php` pins the
+ten surfaces, and a new structure endpoint that joins neither that list nor
+the read list fails the gate.
+`tests/api/ManagedGateEndpointsTest.php` proves the 403 contract (the exact
+wire keys) and that reads stay open with the flag on.
+
+The panel follows the server: structure acts leave the UI, and deep links to
+locked surfaces render a managed read-only state with a way back instead of
+an error toast — the collections' blueprints render their fields read-only,
+the Updates page explains that the operator applies updates. The panel side
+is pinned end to end by `tests/e2e/specs/94-managed.spec.js`.
+
+### The operator channel
+
+```
+php cli/gestalt managed:status                     # on/off, flag path, effect summary
+php cli/gestalt managed:on                        # write the flag (atomic temp+rename)
+php cli/gestalt managed:off                       # remove the flag
+php cli/gestalt blueprint:show --collection=NAME  # the blueprint as JSON (--page=SLUG)
+php cli/gestalt blueprint:validate --file=JSON    # the panel's rules + orphan report — no write
+php cli/gestalt blueprint:set --file=JSON --collection=NAME [--dry-run]
+php cli/gestalt collection:delete --name=NAME     # archives to .backups/ before the delete
+```
+
+`blueprint:validate` carries the panel's own rules for pages **and**
+collections — the CLI is never the weakest write path. `blueprint:set`
+validates, writes a backup to `.backups/blueprints/<scope>/<target>/` before
+the write, and logs the act; `--dry-run` plans without writing.
+`collection:delete` archives the whole collection to
+`.backups/collections/<name>/<ts>/` first, and asks the name be retyped
+unless `--yes` — a pipe gets a refusal that points at the flag, never a hang.
+
+### The honest promise — and its non-promise
+
+Managed mode is an **accident guard, not a sandbox**. An operator with
+filesystem access can change anything: that access is full authority by
+definition, and the mode does not pretend otherwise. What it guards against
+is the panel door — every admin session, including `admin` — from changing
+structure by accident or by habit. **The admin role is not a boundary in
+managed mode**: the gates refuse admins too; the mode is not a role.
+
+### Recovery runbook
+
+- **Operator unreachable, structure frozen:** that is the mode working. The
+  one action is `managed:off` from the CLI.
+- **CLI unreachable:** the flag is a file — `site/managed.php`. Removing it
+  turns the mode off; panel and API return to their unmanaged gates on the
+  next request, because the flag is read per request and never cached.
+- **A structure act was refused:** the 403 names managed mode. The refused
+  act spends no user's rate-limit bucket — the gate sits before it.
+
+### The other layer: packages
+
+Extension lifecycle in a managed installation is the extensions campaign's
+answer — Decision
+[0059](../.agents/decisions/0059-extensions-are-managed-from-the-terminal.md):
+the `ext:*` commands manage extensions from the terminal. Two layers, named
+once each: this mode freezes **structure** (blueprints, collections, updates);
+0059 moves the **package** lifecycle (install, activate, deactivate, remove)
+to the same terminal door. Neither duplicates the other.
 
 ## Conventions that bite
 

@@ -26,9 +26,17 @@ typography/geometry → CSS → pixel diff) is
 [`design-to-cms-gestalt`](../design-to-cms-gestalt/SKILL.md) and is **not** duplicated here.
 Extension mechanics are [`cms-gestalt-extension`](../cms-gestalt-extension/SKILL.md).
 
-> **Verified against:** core `2f3e93fe` (main, 2026-12-07). A skill without this
+> **Verified against:** core `8b670f8c` (main, 2026-12-13). A skill without this
 > line is to be treated as potentially stale: re-check it against `core/**` before
 > applying any rule that names an API (see § Self-iteration).
+>
+> What the 2026-12-13 pass re-checked (MGD-06, managed mode): the blueprint
+> workflow's doors — in a managed installation the panel's blueprint editor
+> and the blueprint POST are refused (`MANAGED_GATED` in
+> `tests/core/ApiGateCoverageTest.php`, gates in MGD-03), and the terminal
+> channel (`cli/gestalt managed:status|on|off`, `blueprint:show|validate|set`,
+> `collection:delete`) is the write path; the blueprint file formats and the
+> precedence table in § Phase 1 are unchanged by the mode.
 >
 > What the 2026-12-07 pass re-checked, and what it corrected: the field-type list
 > against `FieldRegistry::DEFAULT_TYPES`; the helper names `component()`, `__()`,
@@ -106,6 +114,14 @@ extension). What is unusual is a single page doing *everything* on its own.
 Page blueprints have their own allowed type subset and their own permission
 (`page.blueprint`, admin only, asserted in `api/pages/blueprint.php`): editors change
 content, not structure.
+
+**A managed installation changes the door, not the format.** When
+`site/managed.php` exists (managed mode — Decision 0060), the panel's
+blueprint editor and the blueprint POST are refused: structure is written
+from the terminal — `cli/gestalt blueprint:show|validate|set` for pages and
+collections, carrying the same rules the panel carries (the CLI is never the
+weakest write path). Check `cli/gestalt managed:status` before promising
+panel editing; the sources and precedence above are identical either way.
 
 ### 1.2 Field-type vocabulary — only what the registry actually knows
 
