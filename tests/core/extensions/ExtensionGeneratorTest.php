@@ -14,7 +14,9 @@ use PHPUnit\Framework\TestCase;
  * generator behind `cli/gestalt make:extension` — its scaffold passes the
  * same ManifestValidator a ZIP upload runs. A second generator in the panel
  * would be two scaffolders drifting apart, so the generator class is the
- * single source and the panel endpoint (and the CLI) are doors onto it.
+ * single source; the panel endpoint was one door onto it and is retired
+ * (EXTUX-04, Decision 0059), the CLI is the door that remains. The pins
+ * below hold the class's shape and the CLI door's equality with it.
  *
  * The sketch's shape was corrected before implementing: `gestalt\Plugin`,
  * `HookManager::listen`, `PLUGINS_DIR`, `plugin.json` and a version `1.0.0`
@@ -110,15 +112,16 @@ final class ExtensionGeneratorTest extends TestCase
         \gestalt\extensions\ExtensionGenerator::generate('../../evil', '', '', $this->dir);
     }
 
-    public function testBothDoorsProduceTheSamePackageBytes(): void
+    public function testTheCliDoorProducesTheSameBytesAsTheClass(): void
     {
-        // "One generator, two doors" is the promise of this row — pin it
-        // byte-wise. The CLI door (TASK-03) and the panel door (the API
-        // endpoint) must not grow their own templates.
+        // "One generator, no second template" is the promise — pin it
+        // byte-wise. The CLI door (TASK-03) and a direct class call (the shape
+        // any future door would ride) must not grow their own templates; the
+        // panel endpoint door is retired (EXTUX-04, Decision 0059).
         $dirCli = $this->dir . '/cli-side';
-        $dirPanel = $this->dir . '/panel-side';
+        $dirClass = $this->dir . '/class-side';
         mkdir($dirCli, 0777, true);
-        mkdir($dirPanel, 0777, true);
+        mkdir($dirClass, 0777, true);
 
         $commands = require BASE_PATH . '/cli/bootstrap.php';
         $command = $commands->get('make:extension');
@@ -130,16 +133,16 @@ final class ExtensionGeneratorTest extends TestCase
         $exit = $console->run(['gestalt', 'make:extension', '--name=same-pkg', '--title=Same Pkg', '--description=One text.', "--target=$dirCli"]);
         $this->assertSame(0, $exit);
 
-        \gestalt\extensions\ExtensionGenerator::generate('same-pkg', 'Same Pkg', 'One text.', $dirPanel);
+        \gestalt\extensions\ExtensionGenerator::generate('same-pkg', 'Same Pkg', 'One text.', $dirClass);
 
         $this->assertFileExists($dirCli . '/same-pkg/extension.json');
         $this->assertSame(
             file_get_contents($dirCli . '/same-pkg/extension.json'),
-            file_get_contents($dirPanel . '/same-pkg/extension.json')
+            file_get_contents($dirClass . '/same-pkg/extension.json')
         );
         $this->assertSame(
             file_get_contents($dirCli . '/same-pkg/README.md'),
-            file_get_contents($dirPanel . '/same-pkg/README.md')
+            file_get_contents($dirClass . '/same-pkg/README.md')
         );
     }
 }

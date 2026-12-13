@@ -1,15 +1,18 @@
 /**
  * GODFILE-17 PR C — the extensions wiring module (issue #109).
  *
- * Two regions moved verbatim out of app.js: the generator action and the
- * "Extensions: expandable settings cards" region (the toggle/schema/filter
- * wiring + the settings-saved reload listener + the C35 description split).
+ * The "Extensions: expandable settings cards" region moved verbatim out of
+ * app.js (the toggle/schema/filter wiring + the settings-saved reload
+ * listener + the C35 description split). The generator action that shared
+ * the module is DELETED with EXTUX-04 (Decision 0059): the create/generate
+ * door is the operator channel's — the pins below hold that no
+ * lifecycle-shaped action registers here.
  * The module is a classic-script IIFE (no ESM syntax), so require() executes
  * it exactly as the components glob does — the strongest net shape the house
  * carries. This spec is the row's AC-3 net: the seam pins and the behaviour
  * evaluated for real, with the window deps (api/i18n/escapeHtml/toast/
- * loading/router/lucide/ExtensionGenerator/ExtensionSettings) mocked in the
- * shape the module resolves them.
+ * loading/router/lucide/ExtensionSettings) mocked in the shape the module
+ * resolves them.
  */
 
 const fs = require("fs");
@@ -68,7 +71,6 @@ const showLoading = jest.fn();
 const hideLoading = jest.fn();
 const lucide = { createIcons: jest.fn() };
 const ExtensionSettings = { render: jest.fn() };
-const ExtensionGenerator = { readForm: jest.fn() };
 
 global.i18n = i18n;
 global.api = api;
@@ -79,7 +81,6 @@ global.showLoading = showLoading;
 global.hideLoading = hideLoading;
 global.lucide = lucide;
 global.window.ExtensionSettings = ExtensionSettings;
-global.window.ExtensionGenerator = ExtensionGenerator;
 global.fetch = jest.fn();
 // jsdom ships no CSS object; the settings-saved listener uses CSS.escape for
 // the slug selector. Provide the shape the module resolves — the test slugs
@@ -110,7 +111,6 @@ beforeEach(() => {
 	hideLoading.mockReset();
 	lucide.createIcons.mockReset();
 	ExtensionSettings.render.mockReset();
-	ExtensionGenerator.readForm.mockReset();
 	global.fetch.mockReset();
 });
 
@@ -143,13 +143,12 @@ describe("extensionCards.js — the module seam (GODFILE-17 PR C)", () => {
 		expect(typeof window.ExtensionCards.toggleExtensionCard).toBe("function");
 		expect(typeof window.ExtensionCards.bindExtensionCardToggles).toBe("function");
 		expect(typeof window.ExtensionCards.extensionDescriptionParts).toBe("function");
-		for (const name of [
-			"generateExtension",
-			"toggleExtensionSettings",
-			"filterExtensionCards",
-		]) {
+		for (const name of ["toggleExtensionSettings", "filterExtensionCards"]) {
 			expect(registered.has(name)).toBe(true);
 		}
+		// EXTUX-04 (Decision 0059): the generator action is gone with the
+		// panel door — nothing lifecycle-shaped registers here.
+		expect(registered.has("generateExtension")).toBe(false);
 		// The fragment loader and the filter stay module-internal (the toggle
 		// and the registry reach them).
 		expect(moduleSource).not.toContain("window.loadExtensionSettings");
@@ -317,45 +316,6 @@ describe("filterExtensionCards, evaluated for real", () => {
 		registered.get("filterExtensionCards")("all");
 		expect(cards[0].style.display).toBe("");
 		expect(document.getElementById("extension-filter-empty").hidden).toBe(true);
-	});
-});
-
-describe("generateExtension, evaluated for real", () => {
-	test("a missing name refuses with a toast, no request", async () => {
-		ExtensionGenerator.readForm.mockReturnValue(null);
-		await registered.get("generateExtension")();
-		expect(showToast).toHaveBeenCalledWith(
-			"t:extension.generate_name_required",
-			"error",
-		);
-		expect(api.post).not.toHaveBeenCalled();
-
-		ExtensionGenerator.readForm.mockReturnValue({ name: "" });
-		await registered.get("generateExtension")();
-		expect(api.post).not.toHaveBeenCalled();
-	});
-
-	test("success toasts and navigates back to the list", async () => {
-		ExtensionGenerator.readForm.mockReturnValue({ name: "My Ext" });
-		api.post.mockResolvedValue({ success: true });
-		await registered.get("generateExtension")();
-		expect(api.post).toHaveBeenCalledWith("/api/extensions/generate.php", {
-			name: "My Ext",
-		});
-		expect(showToast).toHaveBeenCalledWith(
-			'extension.generated_ok{"name":"My Ext"}',
-			"success",
-		);
-		expect(router.navigate).toHaveBeenCalledWith("#/extensions");
-		expect(hideLoading).toHaveBeenCalled();
-	});
-
-	test("a refused generation keeps the view — the typed name survives", async () => {
-		ExtensionGenerator.readForm.mockReturnValue({ name: "My Ext" });
-		api.post.mockResolvedValue({ success: false, message: "Name taken" });
-		await registered.get("generateExtension")();
-		expect(showToast).toHaveBeenCalledWith("Name taken", "error");
-		expect(router.navigate).not.toHaveBeenCalled();
 	});
 });
 

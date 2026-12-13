@@ -82,6 +82,28 @@ function instancePath(...segments) {
 }
 
 /**
+ * Run the instance's own CLI — the operator channel (cli/gestalt) — against
+ * the instance. EXTUX-04 (Decision 0059) moved the extension lifecycle out
+ * of the panel: a spec that needs an extension active no longer POSTs an
+ * endpoint that no longer exists, it runs the door an operator runs. The CLI
+ * boots core-only (no vendor), and the instance copy carries cli/ + core/.
+ * Throws on a non-zero exit — a failed act is a failed test, not a skip.
+ */
+function runCli(...args) {
+	const res = spawnSync(
+		cfg.PHP_BIN,
+		[path.join(cfg.INSTANCE_DIR, "cli", "gestalt"), ...args],
+		{ cwd: cfg.INSTANCE_DIR, encoding: "utf8" },
+	);
+	if (res.status !== 0) {
+		throw new Error(
+			`cli gestalt ${args.join(" ")} fehlgeschlagen: ${res.stderr || res.stdout}`,
+		);
+	}
+	return res.stdout;
+}
+
+/**
  * A tiny SVG as the fixture upload: the panel renders thumbnails through GD,
  * and GD is not guaranteed in the test environment — a vector is never scaled,
  * so the test does not hinge on a missing extension.
@@ -248,6 +270,7 @@ module.exports = {
 	flushContentCache,
 	emptyDir,
 	instancePath,
+	runCli,
 	// exported for tests/e2eInstanceCopyBoundary.test.js — the filter fs.cp is
 	// handed is the thing that decides what an instance holds, so it is asserted
 	// directly rather than through the list it reads.

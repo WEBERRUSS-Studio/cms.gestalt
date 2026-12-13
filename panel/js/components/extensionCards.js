@@ -6,16 +6,19 @@
  * component, decision 0031 §5) — the name stays deleted, the module takes
  * the seam's name instead (the ExtensionCards shape).
  *
- * Two regions moved verbatim out of app.js: the generator action
- * (8 870-8 896 — generateExtension + its TASK-11 comment) and the
- * "Extensions: expandable settings cards" region (9 076-9 218 — getPanelNonce,
- * loadExtensionSettings, toggleExtensionCard with the schema branch,
- * bindExtensionCardToggles, the toggle/filter actions, the panel:settings-saved
- * reload listener, extensionDescriptionParts).
+ * Two regions moved verbatim out of app.js: the "Extensions: expandable
+ * settings cards" region (9 076-9 218 — getPanelNonce, loadExtensionSettings,
+ * toggleExtensionCard with the schema branch, bindExtensionCardToggles, the
+ * toggle/filter actions, the panel:settings-saved reload listener,
+ * extensionDescriptionParts). The generator action (8 870-8 896) moved too
+ * and is DELETED with EXTUX-04 (Decision 0059): the create/generate door is
+ * the operator channel's (cli/gestalt make:extension / ext:install), and so
+ * is the activate/deactivate/delete/upload cluster in
+ * extensionUpdateActions.js — the panel is the settings door.
  *
  * Free variables measured: every dep is a window global, a built-in or an
- * existing component seam — ExtensionGenerator/ExtensionSettings (the
- * components' seam rows), lucide, store-free api/i18n/escapeHtml/
+ * existing component seam — ExtensionSettings (the component's seam row),
+ * lucide, store-free api/i18n/escapeHtml/
  * showToast/showLoading/hideLoading, registerAction, and router (the global
  * lexical binding from router.js). contentArea is the module's own capture of
  * the static #content-area element (the component runs at end of body — same
@@ -27,41 +30,10 @@
  * the module through window.ExtensionCards (the GODFILE-14/PR-B shape — the
  * module's one new global row, pre-declared in issue #109). The actions need
  * no seam: registerAction is the registry.
- *
- * The deliberate boundary (issue #109): the activate/deactivate/delete/upload
- * action cluster stays in app.js — PR D's remaining-mass analysis decides its
- * fate (measured: no cross-calls with the moved code).
  */
 
 (() => {
 	const contentArea = document.getElementById("content-area");
-	// v1.3 TASK-11 — create form on #/extensions (window.ExtensionGenerator
-	// renders it). The act posts to the panel door onto the one PHP
-	// generator; the new package lands INERT and the list re-renders it as
-	// an inactive card, so activating stays a separate deliberate act.
-	// On refusal the view stays put — the typed name is not thrown away.
-	const generateExtension = async () => {
-		const form = window.ExtensionGenerator?.readForm(document.getElementById("extension-generator"));
-		if (!form || !form.name) {
-			showToast(i18n.t("extension.generate_name_required"), "error");
-			return;
-		}
-		showLoading();
-		try {
-			const res = await api.post(api.path("/api/extensions/generate.php"), form);
-			if (res.success) {
-				showToast(i18n.t("extension.generated_ok", { name: form.name }), "success");
-				router.navigate("#/extensions");
-			} else {
-				showToast(res.message || i18n.t("extension.generate_failed"), "error");
-			}
-		} catch (err) {
-			showToast(i18n.t("error.occurred_detail", { error: err.message }), "error");
-		} finally {
-			hideLoading();
-		}
-	};
-	registerAction("generateExtension", generateExtension);
 
 	// ── Extensions: expandable settings cards ────────────────────────────
 	// A extension card with a settings page expands on click and embeds the

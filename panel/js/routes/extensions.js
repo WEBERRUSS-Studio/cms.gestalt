@@ -10,6 +10,11 @@
  * 
  * Characterized by tests/panelExtensionsRoute.test.js, written against
  * this seam before the move.
+ *
+ * EXTUX-04 (Decision 0059): the panel is the SETTINGS door. The upload,
+ * generator and activate/deactivate/delete acts moved to the operator
+ * channel (cli/gestalt ext:*) — the page says so instead of offering what
+ * the server no longer answers.
  */
 
 export function register(router, ctx) {
@@ -63,25 +68,16 @@ export function register(router, ctx) {
                 <button class="btn btn-sm extension-filter-btn${filter === "all" ? " active" : ""}" data-filter="${filter}" data-action="filterExtensionCards" data-params='{"raw":"${filter}"}'>${escapeHtml(i18n.t(key, { count }))}</button>
             `;
 
-			// v1.3 TASK-11 — the create form. The component ships as
-			// window.ExtensionGenerator (panel/js/components/ auto-load);
-			// the GENERATOR is the PHP class behind both doors, this is the
-			// form only. Without the component the list still renders.
-			const generatorForm = window.ExtensionGenerator
-				? window.ExtensionGenerator.formHtml((key, vars) => i18n.t(key, vars))
-				: "";
+			// v1.3 TASK-11 — the create form lived here; EXTUX-04 (Decision
+			// 0059) moved every structure act to the operator channel.
 
 			let html = `
                 <div class="page-list-header">
                     <h3>${escapeHtml(i18n.t("extension.count", { count: sorted.length }))}</h3>
                     <span class="text-muted">${escapeHtml(i18n.t("extension.count_active", { count: activeCount }))} · ${escapeHtml(i18n.t("extension.count_inactive", { count: inactiveCount }))}</span>
                     <span class="text-muted">CMS ${escapeHtml(cmsVersion)}</span>
-                    <button type="button" class="btn btn-primary btn-sm" data-action="manual:triggerExtensionUpload">
-                        <i data-lucide="upload" width="16" height="16" aria-hidden="true"></i>
-                        <span>${escapeHtml(i18n.t("extension.upload_btn"))}</span>
-                    </button>
-                    <input type="file" id="extension-upload-input" accept=".zip" style="display:none;">
                 </div>
+                <p class="text-muted">${escapeHtml(i18n.t("extension.managed_by_operator"))}</p>
                 <div class="extension-filter-row" role="group">
                     ${filterChip("all", "extension.filter_all_count", sorted.length)}
                     ${filterChip("active", "extension.filter_active_count", activeCount)}
@@ -91,7 +87,6 @@ export function register(router, ctx) {
                     ${icon("package", 48)}
                     <p>${escapeHtml(i18n.t("extension.filter_empty"))}</p>
                 </div>
-                ${generatorForm}
             `;
 
 			if (sorted.length === 0) {
@@ -99,7 +94,7 @@ export function register(router, ctx) {
                     <div class="empty-state">
                         ${icon("layers", 48)}
                         <h4>No extensions installed</h4>
-                        <p>Place extensions in the <code>extensions/</code> directory to see them here.</p>
+                        <p>Install them at the server level: <code>cli/gestalt ext:install</code> — they appear here once installed.</p>
                     </div>
                 `;
 			} else {
@@ -134,8 +129,10 @@ export function register(router, ctx) {
 					const statusPill = isActive
 						? `<span class="extension-status extension-status-active"><span class="extension-status-dot" aria-hidden="true"></span>${escapeHtml(i18n.t("extension.status_active"))}</span>`
 						: `<span class="extension-status extension-status-inactive">${escapeHtml(i18n.t("extension.status_inactive"))}</span>`;
-					// Delete ist destruktiv und lauert nicht in der Primaerreihe:
-					// nur als Icon-Button, Confirm-Dialog bleibt (siehe deleteExtension).
+					// EXTUX-04 (Decision 0059): no action buttons — the
+					// lifecycle (activate/deactivate/delete/install) is the
+					// operator channel's; the card carries status, version and
+					// the settings entry only.
 					html += `
                         <div class="extension-card ${isActive ? "extension-active" : "extension-inactive"} ${hasSettings ? "has-settings" : ""}${hasMore ? " has-more" : ""}" data-extension="${escapeHtml(p.slug)}" data-state="${isActive ? "active" : "inactive"}">
                             <div class="extension-header">
@@ -148,18 +145,6 @@ export function register(router, ctx) {
                                     </span>
                                     ${hasSettings || hasMore ? `<span class="extension-settings-hint">${escapeHtml(i18n.t(hasSettings ? "extension.settings_label" : "extension.more_label"))}<i data-lucide="chevron-down" class="extension-chevron" width="16" height="16" aria-hidden="true"></i></span>` : ""}
                                 </button>
-                                <div class="extension-actions">
-                                    ${
-																			isActive
-																				? `
-                                        <button class="btn btn-sm btn-outline" data-action="deactivateExtension" data-params='{"raw":"${escapeHtml(p.slug)}"}'>${escapeHtml(i18n.t("extension.action_deactivate"))}</button>
-                                    `
-																				: `
-                                        <button class="btn btn-sm btn-primary" data-action="activateExtension" data-params='{"raw":"${escapeHtml(p.slug)}"}' ${isCompatible ? "" : "disabled"}>${escapeHtml(i18n.t("extension.action_activate"))}</button>
-                                    `
-																		}
-                                    <button class="btn btn-sm btn-outline extension-delete-btn" data-action="deleteExtension" data-params='{"slug":"${escapeHtml(p.slug)}","name":"${escapeHtml(p.name)}"}' aria-label="${escapeHtml(i18n.t("extension.delete_aria", { name: p.name }))}" title="${escapeHtml(i18n.t("extension.action_delete"))}"><i data-lucide="trash-2" width="16" height="16" aria-hidden="true"></i></button>
-                                </div>
                             </div>
                             ${p.description ? `<p class="extension-description">${escapeHtml(descriptionParts.teaser)}${hasMore ? `<span class="extension-description-more"> ${escapeHtml(descriptionParts.rest)}</span>` : ""}</p>` : ""}
                             ${hasSettings
@@ -177,14 +162,6 @@ export function register(router, ctx) {
 			safeRender(contentArea, html);
 			lucide.createIcons();
 			bindExtensionCardToggles();
-			// ZIP upload is the install path (decision 0006): the header button
-			// (a <button> since QUALITY-52 wave B — the label-wrapped input was
-			// unreachable by keyboard) opens the transport input via
-			// manual:triggerExtensionUpload; bound here, CSP-safe (no inline
-			// handlers).
-			document
-				.getElementById("extension-upload-input")
-				?.addEventListener("change", (e) => window.handleExtensionUpload(e));
 		} catch (err) {
 			contentArea.innerHTML = `<div class="alert alert-error">${escapeHtml(i18n.t("error.failed_load_extensions", { error: err.message }))}</div>`;
 		} finally {

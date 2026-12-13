@@ -41,9 +41,6 @@ FieldConditions 1 seam
 # 2026-12-11: v1.3 TASK-13 — the schema settings form; classic script seam,
 # loaded by panel/index.php's component glob like its siblings.
 ExtensionSettings 1 seam
-# 2026-12-11: v1.3 TASK-11 — the extension create form; same component glob,
-# one assignment (window.ExtensionGenerator), reads only elsewhere.
-ExtensionGenerator 1 seam
 TranslationUX 1 seam
 api 1 seam
 changePassword 1 cross-file
@@ -54,7 +51,6 @@ filterFilePicker 1 internal
 generateFieldHtml 1 cross-file
 generateFieldsHtml 1 cross-file
 generateFieldsHtmlSplit 1 cross-file
-handleExtensionUpload 1 cross-file
 handleFileUpload 1 internal
 handleFolderRenameKey 1 internal
 hideLoading 1 cross-file

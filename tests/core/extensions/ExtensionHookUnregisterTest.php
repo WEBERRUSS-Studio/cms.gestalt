@@ -13,8 +13,9 @@ use gestalt\ExtensionManager;
  * `deactivate()` calls `unregisterExtensionHooks()`, which only cleared the
  * Extension object's own registry. The listener that `requireHookFile()` put into
  * `Events` stayed there: `Events::$listeners` is static, so for the rest of the
- * process the "deactivated" extension's hook kept running. The panel hits exactly
- * this shape - `api/extensions/deactivate.php` deactivates and the same request
+ * process the "deactivated" extension's hook kept running. The panel hit exactly
+ * this shape - the retired `api/extensions/deactivate.php` deactivated and the
+ * same request
  * keeps filtering, and a deactivate + activate round-trip in one request
  * re-registers nothing while the stale listener keeps serving.
  *

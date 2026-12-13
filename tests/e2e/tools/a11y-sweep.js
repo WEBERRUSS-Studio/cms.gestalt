@@ -44,7 +44,7 @@
  *     editor jobs (page edit+save, blueprint edit+save, globals edit+save
  *     with a self-provisioned collection, page-translation create); and the
  *     Wave B operation jobs (file upload, block reorder + picker, lightbox,
- *     user create, API-token create, extension install path, site-settings
+ *     user create, API-token create, site-settings
  *     save, change-password with revert, updates) — each completed
  *     keyboard-only and verified by reading the result back.
  *
@@ -923,68 +923,6 @@ async function pageTranslationJob(browser) {
 // lightbox images) run through the panel's own API client — window.api
 // carries the CSRF retry — and are setup, never the proven act.
 
-/**
- * A minimal stored (no-compression) ZIP carrying one extension.json — the
- * package shape the install endpoint documents. The container's PHP has no
- * ZipArchive (measured 2026-12-11), so the server rejects at extraction
- * regardless; the builder exists so the job attempts a REAL package, not a
- * placeholder file.
- */
-const CRC_TABLE = (() => {
-	const t = new Uint32Array(256);
-	for (let n = 0; n < 256; n++) {
-		let c = n;
-		for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-		t[n] = c;
-	}
-	return t;
-})();
-
-function crc32(buf) {
-	let c = 0xffffffff;
-	for (const b of buf) c = CRC_TABLE[(c ^ b) & 0xff] ^ (c >>> 8);
-	return (c ^ 0xffffffff) >>> 0;
-}
-
-function buildMinimalZip(dirName, manifest) {
-	const content = Buffer.from(JSON.stringify(manifest, null, 2) + "\n", "utf8");
-	const nameBuf = Buffer.from(`${dirName}/extension.json`, "utf8");
-	const crc = crc32(content);
-
-	const local = Buffer.alloc(30);
-	local.writeUInt32LE(0x04034b50, 0); // local file header signature
-	local.writeUInt16LE(20, 4); // version needed
-	local.writeUInt16LE(0, 8); // method: stored
-	local.writeUInt16LE(0, 10); // mod time
-	local.writeUInt16LE(0x21, 12); // mod date: 1980-01-01 (the DOS epoch)
-	local.writeUInt32LE(crc, 14);
-	local.writeUInt32LE(content.length, 18);
-	local.writeUInt32LE(content.length, 22);
-	local.writeUInt16LE(nameBuf.length, 26);
-
-	const central = Buffer.alloc(46);
-	central.writeUInt32LE(0x02014b50, 0); // central directory signature
-	central.writeUInt16LE(20, 4); // version made by
-	central.writeUInt16LE(20, 6); // version needed
-	central.writeUInt16LE(0, 10); // method: stored
-	central.writeUInt16LE(0, 12); // mod time
-	central.writeUInt16LE(0x21, 14); // mod date: 1980-01-01
-	central.writeUInt32LE(crc, 16);
-	central.writeUInt32LE(content.length, 20);
-	central.writeUInt32LE(content.length, 24);
-	central.writeUInt16LE(nameBuf.length, 28);
-	central.writeUInt32LE(0, 42); // local header offset
-
-	const eocd = Buffer.alloc(22);
-	eocd.writeUInt32LE(0x06054b50, 0); // end-of-central-directory signature
-	eocd.writeUInt16LE(1, 8); // entries on this disk
-	eocd.writeUInt16LE(1, 10); // total entries
-	eocd.writeUInt32LE(46 + nameBuf.length, 12); // central directory size
-	eocd.writeUInt32LE(30 + nameBuf.length + content.length, 16); // central offset
-
-	return Buffer.concat([local, nameBuf, content, central, nameBuf, eocd]);
-}
-
 /** Keyboard job: the files screen's upload path — keyboard to the picker. */
 async function fileUploadJob(browser) {
 	const { context, page } = await panel.openAs(browser, "admin");
@@ -1338,126 +1276,6 @@ async function apiTokenCreateJob(browser) {
 }
 
 /**
- * Keyboard job: the extensions install flow's keyboard path. The header
- * upload control is a button since this wave (the label-wrapped display:none
- * input had no keyboard entry). The container's PHP has no ZipArchive
- * (measured 2026-12-11), so the server answers the upload with its documented
- * "ZIP extension is required" rejection — the job records that limit by name:
- * the keyboard path is what this job proves; the install itself is
- * environment-blocked, not keyboard-blocked.
- */
-async function extensionInstallJob(browser) {
-	const record = {
-		job: "keyboard-only extension install path",
-		limit:
-			"container PHP has no ZipArchive — the server's documented rejection is the install endpoint's answer (environment, not a keyboard finding)",
-	};
-	const zip = buildMinimalZip("e2e-kbd-ext", {
-		slug: "e2e-kbd-ext",
-		name: "E2E Keyboard Extension",
-		version: "0.0.1",
-	});
-	const tmp = path.join(os.tmpdir(), `e2e-kbd-ext-${Date.now()}.zip`);
-	fs.writeFileSync(tmp, zip);
-	const serverAnswers = [];
-	// One keyboard flow per attempt, each in a FRESH browser context (a
-	// transport reset). Measured 2026-12-12: inside the sweep's context the
-	// upload POST deterministically never reached the listener (zero Accepted
-	// in the server log for the whole window; net::ERR_ALPN_NEGOTIATION_FAILED
-	// on plain http), while 11 of 11 standalone flows reached it — the trigger
-	// is context-level state, not the keyboard path or the product. Both
-	// attempts are recorded; the keyboard path is complete when the server
-	// ANSWERED on any attempt — a job that never reached the endpoint proves
-	// nothing about it.
-	const runAttempt = async (attempt) => {
-		const { context, page } = await panel.openAs(browser, "admin");
-		await panel.goto(page, "#/extensions");
-		await page.waitForTimeout(1500);
-		const a = { attempt, freshContext: attempt > 1 };
-		const failures = [];
-		const onFailed = (req) => {
-			if (req.url().includes("/api/extensions/upload.php")) {
-				failures.push(req.failure()?.errorText ?? "unknown");
-			}
-		};
-		const onResp = (res) => {
-			if (res.url().includes("/api/extensions/upload.php")) {
-				res
-					.json()
-					.then((b) => serverAnswers.push({ attempt, status: res.status(), body: b }))
-					.catch(() => serverAnswers.push({ attempt, status: res.status() }));
-			}
-		};
-		page.on("requestfailed", onFailed);
-		page.on("response", onResp);
-		a.buttonReached =
-			(await tabTo(page, { action: "manual:triggerExtensionUpload" })) >= 0;
-		if (a.buttonReached) {
-			// The chooser event gets a bounded wait + catch like the file
-			// upload's: a missing event is a recorded miss for this attempt,
-			// not a FATAL — the loop may retry in a fresh context.
-			const chooserPromise = page
-				.waitForEvent("filechooser", { timeout: 8000 })
-				.catch(() => null);
-			await page.keyboard.press("Enter");
-			const chooser = await chooserPromise;
-			a.chooserOpened = !!chooser;
-			if (chooser) await chooser.setFiles(tmp);
-			// handleExtensionUpload gates the upload behind showConfirm (measured
-			// 2026-12-12: without confirming, no request ever left the browser).
-			// The dialog opens with focus on Cancel and traps Tab — walk to OK and
-			// press Enter, the same keyboard path a user takes.
-			a.confirmDialogReached = await page
-				.waitForSelector("#confirm-dialog:not(.is-hidden)", { timeout: 3000 })
-				.then(() => true)
-				.catch(() => false);
-			if (a.confirmDialogReached) {
-				a.confirmOkReached = (await tabTo(page, { id: "confirm-ok" })) >= 0;
-				if (a.confirmOkReached) {
-					await page.keyboard.press("Enter");
-				}
-			}
-			a.toast = await waitForChangedToast(page, null);
-			await page.waitForTimeout(500);
-		}
-		a.failure = failures[0] ?? null;
-		a.reachedServer = serverAnswers.some((u) => u.attempt === attempt);
-		a.serverAnswer = a.reachedServer
-			? serverAnswers[serverAnswers.length - 1]
-			: null;
-		page.off("requestfailed", onFailed);
-		page.off("response", onResp);
-		await context.close();
-		return a;
-	};
-	record.attempts = [];
-	let reachedServer = false;
-	for (let attempt = 1; attempt <= 2 && !reachedServer; attempt++) {
-		const a = await runAttempt(attempt);
-		reachedServer = a.reachedServer;
-		record.attempts.push(a);
-	}
-	fs.unlinkSync(tmp);
-	const last = record.attempts[record.attempts.length - 1];
-	record.buttonReached = record.attempts.some((a) => a.buttonReached);
-	record.chooserOpened = record.attempts.some((a) => a.chooserOpened);
-	record.confirmDialogReached = record.attempts.some((a) => a.confirmDialogReached);
-	record.confirmOkReached = record.attempts.some((a) => a.confirmOkReached);
-	record.toast = last.toast ?? null;
-	record.failure = last.failure ?? null;
-	record.serverAnswers = serverAnswers;
-	record.keyboardPathComplete = record.attempts.some(
-		(a) => a.buttonReached && a.chooserOpened && a.confirmOkReached && a.reachedServer,
-	);
-	record.installCompleted = serverAnswers.some((u) => u.body?.success === true);
-	fs.writeFileSync(
-		path.join(EVIDENCE, "job-extension-install.json"),
-		JSON.stringify(record, null, 2),
-	);
-	console.log("[sweep] job extension-install:", JSON.stringify(record));
-	return record;
-}
-
 /** Keyboard job: the site settings form, saved and read back. */
 async function siteSettingsJob(browser) {
 	const { context, page } = await panel.openAs(browser, "admin");
@@ -2275,8 +2093,10 @@ async function main() {
 
 		// Wave B jobs (QUALITY-52 subtask 3): the operations screens' completion
 		// proofs — file upload, block reorder + picker, lightbox, user create,
-		// API-token create, extension install path, site settings, change
-		// password, updates. Each keyboard-only, each read back through an API;
+		// API-token create, site settings, change password, updates. Each
+		// keyboard-only, each read back through an API; the extension install
+		// job left with the panel's install door (EXTUX-04, Decision 0059 —
+		// the lifecycle is the operator channel's).
 		// the ones that touch shared state (change-password) revert themselves.
 		// The order is safe as listed because change-password refreshes the
 		// saved session state — its server-side session_regenerate_id would
@@ -2286,7 +2106,6 @@ async function main() {
 		summary.jobs.lightbox = await lightboxJob(browser);
 		summary.jobs.userCreate = await userCreateJob(browser);
 		summary.jobs.apiTokenCreate = await apiTokenCreateJob(browser);
-		summary.jobs.extensionInstall = await extensionInstallJob(browser);
 		summary.jobs.siteSettings = await siteSettingsJob(browser);
 		summary.jobs.changePassword = await changePasswordJob(browser);
 		summary.jobs.updates = await updatesJob(browser);

@@ -7,8 +7,12 @@
  * handler before the move: nav/title/breadcrumbs, the API payload unwrap
  * (body.data || body), the alphabetical locale-aware sort, the filter chips
  * carrying catalog counts (the E40 needle), the card rendering with status
- * spans and the gated actions, the post-render lucide/bind/upload-input
- * wiring, and the error branch.
+ * spans, the post-render lucide/bind wiring, and the error branch.
+ *
+ * EXTUX-04 (Decision 0059) reduced the page: the upload button, the
+ * generator form and the activate/deactivate/delete buttons are gone — the
+ * lifecycle is the operator channel's. The pins below hold the reduced
+ * state: the list, the settings entry, the operator notice, no doors.
  *
  * bindExtensionCardToggles and extensionDescriptionParts moved to
  * components/extensionCards.js (GODFILE-17 PR C, issue #109) and arrive injected
@@ -181,11 +185,15 @@ describe("extensions route module", () => {
 		expect(html).toContain("First sentence.");
 		expect(html).toContain("extension-status-active");
 		expect(html).toContain("extension-status-inactive");
-		expect(html).toContain('data-action="deleteExtension"');
+		// EXTUX-04: the settings entry stays, the lifecycle buttons are gone.
+		expect(html).toContain('data-action="toggleExtensionSettings"');
 		expect(html).toContain('data-settings-url="http://test/zebra/panel.php?fragment=1"');
+		expect(html).not.toContain('data-action="deleteExtension"');
+		expect(html).not.toContain('data-action="activateExtension"');
+		expect(html).not.toContain('data-action="deactivateExtension"');
 	});
 
-	test("post-render wiring: lucide icons, card toggles and the upload input", async () => {
+	test("post-render wiring: lucide icons and card toggles", async () => {
 		const { registrations, ctx } = captureHandlers(payloadOf(EXTENSIONS));
 		await findRoute(registrations).handler();
 		expect(global.lucide.createIcons).toHaveBeenCalled();
@@ -203,31 +211,27 @@ describe("extensions route module", () => {
 		expect(ctx.hideLoading).toHaveBeenCalled();
 	});
 
-	// v1.3 TASK-11 — the create form lives on this page. The component
-	// (panel/js/components/extensionGenerator.js) ships as window.
-	// ExtensionGenerator; the route renders its formHtml below the filter
-	// row and must degrade to "no form" if the component did not load —
-	// the page stays listable even without the generator.
-	describe("the extension generator form is offered on the page", () => {
-		test("with the component loaded, the rendered page carries the create form", async () => {
+	// EXTUX-04 (Decision 0059) — the page carries no create/upload/toggle
+	// doors: the lifecycle is the operator channel's, and the page explains
+	// that with the managed_by_operator notice instead.
+	describe("the reduction — no doors, a notice", () => {
+		test("the rendered page carries the operator notice and no acts", async () => {
 			const { registrations, ctx } = captureHandlers(payloadOf(EXTENSIONS));
-			global.window.ExtensionGenerator = {
-				formHtml: (t) => `<div id="extension-generator"><button data-action="generateExtension">${t("extension.generate_btn")}</button></div>`,
-			};
 			await findRoute(registrations).handler();
 			const html = ctx.safeRender.mock.calls[0][1];
-			expect(html).toContain('data-action="generateExtension"');
-			expect(html).toContain("extension.generate_btn");
-			delete global.window.ExtensionGenerator;
+			expect(html).toContain("extension.managed_by_operator");
+			expect(html).not.toContain("extension-upload-input");
+			expect(html).not.toContain("manual:triggerExtensionUpload");
+			expect(html).not.toContain('data-action="generateExtension"');
+			expect(html).not.toContain("extension-generator");
+			expect(html).not.toContain("extension.upload_btn");
 		});
 
-		test("without the component the list still renders, minus the form", async () => {
-			const { registrations, ctx } = captureHandlers(payloadOf(EXTENSIONS));
-			delete global.window.ExtensionGenerator;
+		test("the empty state points at the operator channel", async () => {
+			const { registrations, ctx } = captureHandlers(payloadOf([]));
 			await findRoute(registrations).handler();
 			const html = ctx.safeRender.mock.calls[0][1];
-			expect(html).toContain('data-extension="zebra"');
-			expect(html).not.toContain('data-action="generateExtension"');
+			expect(html).toContain("cli/gestalt ext:install");
 		});
 	});
 });

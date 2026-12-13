@@ -38,7 +38,7 @@ class BackupCleanup
      *
      * C21 — the contract, measured in tests/core/utils/BackupCleanupTest.php:
      *  - `maxCount` counts **per type** (the name before '_YYYY-MM-DD_HH-MM-SS',
-     *    e.g. one type per extension in api/extensions/delete.php). A global count let a
+     *    e.g. one type per extension in the extension-delete backup path). A global count let a
      *    busy extension's churn delete another extension's last restore point.
      *  - The newest backup **of every type** is always preserved, so an age sweep
      *    can never wipe a type entirely.

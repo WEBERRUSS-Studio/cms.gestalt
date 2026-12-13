@@ -111,7 +111,7 @@ panel/js/pageEditor.js::deletePageTranslation 41
 # 2026-12-12 — GODFILE-22 stage 4 (issue #187): the delegation behavior moved
 # to components/eventDelegation.js; the row re-paths into the module (count
 # identical, body verbatim).
-panel/js/components/eventDelegation.js::dispatchAction 68
+panel/js/components/eventDelegation.js::dispatchAction 62
 panel/js/blueprintForm.js::generateFieldHtml 229
 panel/js/blueprintForm.js::generateFieldsHtml 33
 panel/js/blueprintForm.js::generateFieldsHtmlSplit 47
@@ -292,7 +292,7 @@ panel/js/routes/collections.js::renderTranslationsBadges 37
 panel/js/routes/dashboard.js::register 32
 # 2026-12-12 +3 lines: QUALITY-52 wave B — the upload control is a button
 # (the label-wrapped input had no keyboard entry); the input moved out of it.
-panel/js/routes/extensions.js::register 180
+panel/js/routes/extensions.js::register 152
 # 2026-12-12 +4 lines: QUALITY-52 wave B — the drop zone and the image
 # thumbnail became buttons (the divs had no keyboard entry).
 panel/js/routes/files.js::register 273

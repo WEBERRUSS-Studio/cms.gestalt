@@ -75,7 +75,7 @@ final class MarketplaceStaysGoneTest extends TestCase
         $this->assertStringNotContainsString('extension_platform', $example);
     }
 
-    public function testThePanelCatalogCarriesNoMarketplaceKeyAndKeepsTheUploadPath(): void
+    public function testThePanelCatalogCarriesNoMarketplaceKeyAndNoInstallPath(): void
     {
         $root = dirname(__DIR__, 3);
         $en = json_decode((string) file_get_contents($root . '/panel/translations/en.json'), true, 512, JSON_THROW_ON_ERROR);
@@ -84,10 +84,12 @@ final class MarketplaceStaysGoneTest extends TestCase
             $this->assertStringNotContainsString('marketplace', strtolower((string) $key));
         }
 
-        // The install path is the ZIP upload: its labels must stay in the
-        // catalog after the marketplace browser view was deleted.
+        // EXTUX-04 (Decision 0059): the install path left the panel with the
+        // upload door — the catalog keeps no marketplace key AND no
+        // install-path key; the operator channel (cli/gestalt ext:*) is the
+        // install path now.
         foreach (['extension.upload_btn', 'extension.upload_confirm', 'extension.uploaded_installed', 'extension.upload_failed'] as $key) {
-            $this->assertArrayHasKey($key, $en, "upload-path label lost: {$key}");
+            $this->assertArrayNotHasKey($key, $en, "install-path label survived the reduction: {$key}");
         }
 
         // QUALITY-02 (2026-12-06) moved the /extensions view out of app.js to
@@ -98,8 +100,8 @@ final class MarketplaceStaysGoneTest extends TestCase
         foreach (glob($root . '/panel/js/routes/*.js') ?: [] as $routeFile) {
             $panelJs .= "\n" . (string) file_get_contents($routeFile);
         }
-        $this->assertStringContainsString('extension-upload-input', $panelJs, 'the #/extensions view must carry the upload button');
-        $this->assertStringContainsString('handleExtensionUpload', $panelJs);
+        $this->assertStringNotContainsString('extension-upload-input', $panelJs, 'the panel must carry no upload transport');
+        $this->assertStringNotContainsString('handleExtensionUpload', $panelJs);
         $this->assertStringNotContainsString('window.Extensions', $panelJs, 'the deleted marketplace component must stay deleted');
     }
 }
