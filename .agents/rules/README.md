@@ -7,16 +7,22 @@ Curated rule set for cms.gestalt. One file = one topic: imperative rules, a shor
 
 `.agents/` is split (2026-12-07). The rules an outsider needs to build **modules,
 extensions and templates** for this CMS are published; the rules that run **this
-project's own development** are not. `bin/publish-paths.txt` is the authority — this
-table is its readable mirror, and `tests/core/PublishPathsTest.php` fails if the two
-ever disagree.
+project's own development** are not.
+
+The split's old machinery — a `bin/publish-paths.txt` allowlist plus
+`tests/core/PublishPathsTest.php` — retired with Decision 0048 (2026-12-11):
+there is one public history now, and the separation lives in the **content**.
+Internal operational knowledge (task boards, orchestration notes) is authored in
+the ops repository and never pushed here; tracked files are scrubbed at writing
+time, not filtered at publish time. This table's internal column names the
+topics that stay out; it is a reading guide, not an enforcement mechanism.
 
 | Published | Internal (exists, not published — do not link to it from published files) |
 | --- | --- |
 | `00-prime-directive.md` | `agent-orchestration.md` — task panel, subtasks, model routing |
 | `naming-and-structure.md` | `version-control.md` — branch and commit mechanics of this repository |
 | `php.md` | `release-process.md` — version bump, tag, CI of this project |
-| `javascript.md` | `changelog.md` — how this project writes its changelog |
+| `javascript.md` | `changelog.md` — how this project writes its changelog (written 2026-12-13, QUALITY-56) |
 | `css.md` | `README.md` — this file's own maintenance history |
 | `security.md` | |
 | `robustness.md` | |
@@ -49,6 +55,13 @@ the public half exists for.
   or Decision 0002 in the published decision set).
 - Rule changes with broad reach → additionally a decision record in `../decisions/`.
 - Rule files stay lean (target ≤ 80 lines). When a file grows: split it.
+
+## Revision 2026-12-13 (QUALITY-56: the changelog rule gets its file)
+
+| Change | Where |
+| --- | --- |
+| `changelog.md` — the format rule the index always named, written at last: one bullet per user-visible change, ≤ 320 characters, four sections, `[Unreleased]` until the publish act, released sections immutable | `changelog.md`; `CONTRIBUTING.md` carries the short form |
+| The retired publication machinery (`bin/publish-paths.txt`, `tests/core/PublishPathsTest.php`) no longer cited as the authority — Decision 0048 moved the separation from branch to content | this file's zone section |
 
 ## Revision 2026-12-07 (two-zone split, language of the published half)
 
