@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use gestalt\Auth;
 use gestalt\Csrf;
+use gestalt\ManagedMode;
 use gestalt\RateLimiter;
 use gestalt\Request;
 use gestalt\Updater;
@@ -23,6 +24,10 @@ require_once __DIR__ . '/../bootstrap.php';
 
 
 Auth::requirePermission('admin');
+
+// Decision 0060: managed mode refuses installation updates through the panel
+// (E6); check/info/log stay readable — an update notice is not an act.
+ManagedMode::requireOff();
 
 // Rate limiting
 $userId = session_id();

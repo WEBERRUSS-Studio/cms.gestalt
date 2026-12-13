@@ -5,6 +5,7 @@ declare(strict_types=1);
 use gestalt\Auth;
 use gestalt\Collection;
 use gestalt\Csrf;
+use gestalt\ManagedMode;
 use gestalt\RateLimiter;
 use gestalt\Request;
 use gestalt\Sanitizer;
@@ -27,6 +28,10 @@ require_once __DIR__ . '/../bootstrap.php';
 
 
 Auth::requirePermission('collection.edit');
+
+// Decision 0060: managed mode refuses structure acts through the panel; the
+// read endpoints stay open (E4).
+ManagedMode::requireOff();
 
 $request = Request::create();
 if ($request->method() !== 'POST' && $request->method() !== 'PUT') {

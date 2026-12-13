@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use gestalt\Auth;
 use gestalt\Csrf;
+use gestalt\ManagedMode;
 use gestalt\RateLimiter;
 use gestalt\Request;
 use gestalt\Sanitizer;
@@ -67,6 +68,12 @@ if ($request->method() === 'GET') {
 if ($request->method() !== 'POST') {
     jsonApiResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
 }
+
+// Decision 0060 (E4): in managed mode the blueprint READ stays open — the
+// GET branch above answers as before — and only the write is refused. The
+// gate sits after the method checks, before CSRF and the rate limit: a
+// refused act spends no authenticated user's bucket.
+ManagedMode::requireOff();
 
 Csrf::require();
 

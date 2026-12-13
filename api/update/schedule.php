@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use gestalt\Auth;
 use gestalt\Csrf;
+use gestalt\ManagedMode;
 use gestalt\Updater;
 
 /**
@@ -21,6 +22,10 @@ require_once __DIR__ . '/../bootstrap.php';
 
 // Require admin permission
 Auth::requirePermission('admin');
+
+// Decision 0060: managed mode refuses installation updates through the panel
+// (E6); check/info/log stay readable — an update notice is not an act.
+ManagedMode::requireOff();
 
 try {
     $input = json_decode(file_get_contents('php://input'), true) ?: [];
