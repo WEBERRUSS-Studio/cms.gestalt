@@ -106,18 +106,25 @@ Three rules a migration needs that the schema table alone does not carry:
 ## Profiles
 
 - **`public`** — v1, buildable today. A site with no active password gate.
-- **`protected`** — out of v1. Its shape (host-auth precondition vs. gated-media
-  endpoint vs. no protected profile) is the protected-freeze decision's, decided
-  there, never assumed here.
+- **`protected`** — out of v1, and decided: the shape is a **host-auth precondition,
+  documented**. The export format carries one profile. A frozen site gets no
+  application-level protection, ever; if you freeze a protected installation, host-level
+  auth (`htpasswd` / hosting-panel auth) over the frozen tree is the protection — the
+  hosting provider's mechanism, named as such. Protected media does not ride the freeze:
+  it stays on the live runtime behind the live system's signed-URL door.
+  [0062](../.agents/decisions/0062-the-protected-freeze-is-a-host-auth-precondition.md)
+  is the decision; the honesty clause below is its reason.
 
 ### The protected-freeze honesty clause (normative)
 
 A static export carries **no** application-level protection. Static hosting has
 no PHP gate, and direct media URLs bypass a page gate even on the live system.
-The protected profile requires that decision's mechanism; until it exists, this
-specification never claims protection a static host cannot give. **v1 freezes
-public sites only — and says so.** The static CLI refuses an installation with
-an active password gate unless `--force` is given, and the refusal is recorded.
+This is not a gap awaiting a fix: the protected-freeze decision (0062, above)
+fixed the profile's shape — the host's auth is the protection, named as such —
+and this specification never claims protection a static host cannot give.
+**v1 freezes public sites only — and says so.** The static CLI refuses an
+installation with an active password gate unless `--force` is given, and the
+refusal is recorded.
 
 ## The loss list (public profile, exhaustive)
 
