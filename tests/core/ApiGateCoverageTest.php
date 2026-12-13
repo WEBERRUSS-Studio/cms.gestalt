@@ -22,7 +22,7 @@ use PHPUnit\Framework\TestCase;
  * `Auth::require*` gate being the intended public entry points. That is a
  * measurement of today's discipline; this test is the gate.
  *
- * Three rules:
+ * Four rules:
  *   1. Every endpoint loads `api/bootstrap.php` — the file's session start and
  *      class aliases. An endpoint that loads some other path has no gate at
  *      all, however many `Auth::` calls it spells correctly. This rule found a
@@ -37,6 +37,12 @@ use PHPUnit\Framework\TestCase;
  *      `Auth::requireRole`) unless it is on `PUBLIC_ENDPOINTS`.
  *   3. Every mutating endpoint calls a CSRF gate (`Csrf::require`,
  *      `Csrf::validateRequest`) unless it is on `CSRF_EXEMPT`.
+ *   4. Every structure surface calls the managed gate (`ManagedMode::requireOff`)
+ *      unless it is on `MANAGED_READS` — Decision 0060's promise: in managed
+ *      mode no panel act changes structure or updates the installation. The
+ *      pinned `MANAGED_GATED` list names the operator surface; a listed file
+ *      that loses the check fails, and a structure file that joins neither
+ *      list fails — a new structure endpoint cannot ship without the gate.
  *
  * Allow-lists (the `CoreBoundaryTest` machinery, deliberately the same shape):
  * an entry names why it is exempt and when the exemption expires — `permanent`
@@ -66,6 +72,13 @@ use PHPUnit\Framework\TestCase;
  *   - This catches OMISSION, not a wrong permission string:
  *     `Auth::requirePermission('page.edit')` is never checked against a role
  *     matrix here — that stays review work (board note).
+ *   - Rule 4's scope is the structure directories (`api/blueprints/`,
+ *     `api/collections/`, `api/update/`) plus `api/pages/blueprint.php`:
+ *     content endpoints stay free (Decision 0060 E2), and `api/extensions/*`
+ *     is Decision 0059's surface, not this gate's. A future structure
+ *     endpoint that writes structure files from OUTSIDE those directories is
+ *     the named limit — the pinned `MANAGED_GATED` list is the review record
+ *     that catches it, the way rules 2/3 catch a wrong permission string.
  */
 final class ApiGateCoverageTest extends TestCase
 {
@@ -138,6 +151,89 @@ final class ApiGateCoverageTest extends TestCase
     ];
 
     // ==================================================================
+    // Rule 4 — the managed gate (Decision 0060, MGD-03)
+    // ==================================================================
+
+    /** Methods that constitute a managed gate. */
+    private const MANAGED_GATE_METHODS = ['requireOff'];
+
+    /**
+     * The pinned operator-surface list: the endpoints managed mode refuses
+     * for everyone, admin included — the mode is not a role (Decision 0060
+     * E1/E7). A listed file that loses `ManagedMode::requireOff()` fails the
+     * run; the list only shrinks.
+     *
+     * @var array<string, array{expires: string, why: string}>
+     */
+    private const MANAGED_GATED = [
+        'api/pages/blueprint.php' => [
+            'expires' => 'permanent',
+            'why' => 'the page-blueprint write — the gate sits after the GET branch, the read stays (E4).',
+        ],
+        'api/blueprints/update.php' => [
+            'expires' => 'permanent',
+            'why' => 'the collection-blueprint write (_fields.yml) — a structure act.',
+        ],
+        'api/collections/create.php' => [
+            'expires' => 'permanent',
+            'why' => 'collection creation is structure; the CLI make:collection stays the create path (E5).',
+        ],
+        'api/collections/delete.php' => [
+            'expires' => 'permanent',
+            'why' => 'collection deletion is a hard delete (measured) — structure, CLI collection:delete archives first.',
+        ],
+        'api/collections/duplicate.php' => [
+            'expires' => 'permanent',
+            'why' => 'duplication writes a new collection tree — structure.',
+        ],
+        'api/collections/update.php' => [
+            'expires' => 'permanent',
+            'why' => 'collection configuration (_config.yml) is structure.',
+        ],
+        'api/update/apply.php' => [
+            'expires' => 'permanent',
+            'why' => 'update mutation; update.enabled stays the operator second switch (E6).',
+        ],
+        'api/update/schedule.php' => [
+            'expires' => 'permanent',
+            'why' => 'update mutation (the apply branch) — managed mode refuses the act, not the notice.',
+        ],
+        'api/update/rollback.php' => [
+            'expires' => 'permanent',
+            'why' => 'update mutation — structure of the installation itself.',
+        ],
+        'api/update/download.php' => [
+            'expires' => 'permanent',
+            'why' => 'update mutation — downloads the release the mutation applies.',
+        ],
+    ];
+
+    /**
+     * The structure-directory reads that stay ungated: the promise is about
+     * CHANGING structure, not about hiding it (Decision 0060 E4). An entry
+     * that gains the gate or vanishes goes stale and fails — the list only
+     * shrinks.
+     *
+     * @var array<string, array{expires: string, why: string}>
+     */
+    private const MANAGED_READS = [
+        'api/blueprints/docs.php' => ['expires' => 'permanent', 'why' => 'blueprint documentation read.'],
+        'api/blueprints/index.php' => ['expires' => 'permanent', 'why' => 'blueprint overview read.'],
+        'api/blueprints/show.php' => ['expires' => 'permanent', 'why' => 'collection-blueprint read.'],
+        'api/collections/index.php' => ['expires' => 'permanent', 'why' => 'collection list read.'],
+        'api/collections/show.php' => ['expires' => 'permanent', 'why' => 'collection read.'],
+        'api/update/check.php' => ['expires' => 'permanent', 'why' => 'an update notice is not an act (E6).'],
+        'api/update/info.php' => ['expires' => 'permanent', 'why' => 'an update notice is not an act (E6).'],
+        'api/update/log.php' => ['expires' => 'permanent', 'why' => 'an update notice is not an act (E6).'],
+    ];
+
+    /** The directories whose files are structure surfaces (rule 4's scope). */
+    private const MANAGED_STRUCTURE_DIRS = ['api/blueprints/', 'api/collections/', 'api/update/'];
+
+    /** Structure surfaces outside those directories. */
+    private const MANAGED_STRUCTURE_FILES = ['api/pages/blueprint.php'];
+
+    // ==================================================================
     // Infrastructure
     // ==================================================================
 
@@ -197,16 +293,18 @@ final class ApiGateCoverageTest extends TestCase
      * The gate scan, extracted so it can be driven with synthetic sources:
      * a green run over the real tree proves nothing about the scanner.
      *
-     * @return array{auth: list<string>, csrf: list<string>, write: bool}
+     * @return array{auth: list<string>, csrf: list<string>, managed: list<string>, write: bool}
      */
     private static function scanSource(string $source): array
     {
         $authNames = self::classNames($source, 'Auth');
         $csrfNames = self::classNames($source, 'Csrf');
+        $managedNames = self::classNames($source, 'ManagedMode');
 
         $tokens = self::meaningfulTokens($source);
         $auth = [];
         $csrf = [];
+        $managed = [];
         $write = false;
         $n = count($tokens);
 
@@ -225,6 +323,8 @@ final class ApiGateCoverageTest extends TestCase
                 $auth[] = $member;
             } elseif (in_array($short, $csrfNames, true) && !in_array($member, $csrf, true)) {
                 $csrf[] = $member;
+            } elseif (in_array($short, $managedNames, true) && !in_array($member, $managed, true)) {
+                $managed[] = $member;
             }
         }
 
@@ -236,7 +336,7 @@ final class ApiGateCoverageTest extends TestCase
             }
         }
 
-        return ['auth' => $auth, 'csrf' => $csrf, 'write' => $write];
+        return ['auth' => $auth, 'csrf' => $csrf, 'managed' => $managed, 'write' => $write];
     }
 
     /**
@@ -391,6 +491,38 @@ final class ApiGateCoverageTest extends TestCase
         return $gaps;
     }
 
+    /** @return list<string> */
+    private static function measureManagedGaps(): array
+    {
+        $gaps = [];
+        foreach (self::endpointFiles() as $file) {
+            $inStructure = in_array($file, self::MANAGED_STRUCTURE_FILES, true);
+            foreach (self::MANAGED_STRUCTURE_DIRS as $dir) {
+                if (str_starts_with($file, $dir)) {
+                    $inStructure = true;
+                    break;
+                }
+            }
+            if (!$inStructure) {
+                continue;
+            }
+
+            $managed = array_intersect(self::scanFile($file)['managed'], self::MANAGED_GATE_METHODS);
+            if ($managed !== []) {
+                continue; // Gated — operator surface.
+            }
+
+            // Not gated: measured either way, the diff tells the two apart —
+            // a file on MANAGED_READS is exempt, and a MANAGED_READS entry
+            // that gains the gate or vanishes goes stale (the list only
+            // shrinks, exactly as rules 2/3 measure the ungated files).
+            $gaps[] = $file . ' is a structure surface with no ManagedMode::requireOff() gate';
+        }
+        sort($gaps);
+
+        return $gaps;
+    }
+
     /**
      * @param list<string> $measured
      * @param array<string, mixed> $allowed keyed by file, the first word of a violation
@@ -425,7 +557,7 @@ final class ApiGateCoverageTest extends TestCase
     }
 
     // ==================================================================
-    // Tests — the three rules
+    // Tests — the four rules
     // ==================================================================
 
     public function testEveryEndpointLoadsTheApiBootstrap(): void
@@ -466,6 +598,49 @@ final class ApiGateCoverageTest extends TestCase
         );
     }
 
+    public function testEveryStructureEndpointIsGatedOrANamedRead(): void
+    {
+        $diff = self::diffViolations(self::measureManagedGaps(), self::MANAGED_READS);
+
+        $this->assertSame(
+            [],
+            $diff['unknown'],
+            "structure surfaces without ManagedMode::requireOff() and outside MANAGED_READS — Decision 0060's\n"
+                . "promise is about every structure act; a new endpoint that changes structure or updates the\n"
+                . "installation joins MANAGED_GATED (and the gate), a read joins MANAGED_READS with a reason:\n  "
+                . implode("\n  ", $diff['unknown'])
+        );
+        $this->assertSame(
+            [],
+            $diff['stale'],
+            "MANAGED_READS entries that no longer measure as ungated reads — the list only shrinks: a read\n"
+                . "that gained the gate, or a file that vanished, corrects the list in the same PR:\n  "
+                . implode("\n  ", $diff['stale'])
+        );
+    }
+
+    public function testThePinnedOperatorSurfaceCarriesTheManagedGate(): void
+    {
+        // The pinned list is the review record: a listed file that loses
+        // ManagedMode::requireOff() fails here, and a listed file that is no
+        // longer tracked fails through scanFile().
+        $ungated = [];
+        foreach (array_keys(self::MANAGED_GATED) as $file) {
+            $managed = array_intersect(self::scanFile($file)['managed'], self::MANAGED_GATE_METHODS);
+            if ($managed === []) {
+                $ungated[] = $file;
+            }
+        }
+
+        $this->assertSame(
+            [],
+            $ungated,
+            "MANAGED_GATED entries without ManagedMode::requireOff() — the mode is not a role, the gate\n"
+                . "refuses admin too; restoring the check is the only repair:\n  "
+                . implode("\n  ", $ungated)
+        );
+    }
+
     // ==================================================================
     // Tests — the scanner itself
     // ==================================================================
@@ -481,6 +656,20 @@ final class ApiGateCoverageTest extends TestCase
         $this->assertSame(['require'], $flags['auth'], 'Auth::require() was not seen — reserved-word token');
         $this->assertSame(['require'], $flags['csrf'], 'Csrf::require() was not seen — reserved-word token');
         $this->assertTrue($flags['write'], "'POST' literal did not classify the file as mutating");
+    }
+
+    public function testTheScannerSeesTheManagedGateAcrossSpellings(): void
+    {
+        // Rule 4's detection rides the same token scan as rules 2/3: the
+        // short name, the fully qualified name and a `use … as` alias are
+        // all the gate; a ManagedMode call that is not requireOff is not.
+        $flags = self::scanSource("<?php\nuse gestalt\\ManagedMode as M;\nManagedMode::requireOff();\nM::requireOff();\n\\gestalt\\ManagedMode::requireOff();\nManagedMode::enabled();\n");
+
+        $this->assertSame(
+            ['requireOff', 'enabled'],
+            $flags['managed'],
+            'the managed-gate scan mis-read the call spellings'
+        );
     }
 
     /** @return array<string, array{0: string, 1: list<string>}> */
