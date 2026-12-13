@@ -1,7 +1,10 @@
 # 0036 — Same-field concurrent saves are last-write-wins, with revision recovery
 
 **Date:** 2026-12-08
-**Status:** accepted
+**Status:** superseded by [0063](0063-save-conflicts-are-visible.md) (2026-12-13) — the wire
+doors became field-aware 409s; this record's merge semantics (C55), its revision-before-write
+recovery and its decision for token-less writers (imports, restore, CLI) survive in 0063. The
+body below stands as written — history is not rewritten.
 **Deciders:** agent (scoped session autonomy, decision made with reasons recorded) — the
 maintainer may re-open; the record then gets a successor, not an edit
 **Related:** QUALITY-12 (`.agents/tasks/quality/QUALITY-12-same-field-concurrency.md`),
