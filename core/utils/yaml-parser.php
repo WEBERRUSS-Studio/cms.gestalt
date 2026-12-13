@@ -33,6 +33,12 @@ class YamlParser
      */
     public static function parse(string $yaml): array
     {
+        // A byte-order mark is a file-encoding artifact, never content: left
+        // in, it pollutes the first key (measured 2026-12-13, QUALITY-54).
+        if (str_starts_with($yaml, "\xEF\xBB\xBF")) {
+            $yaml = substr($yaml, 3);
+        }
+
         $lines = [];
         $rawLines = explode("\n", $yaml);
         $count = count($rawLines);
@@ -272,8 +278,14 @@ class YamlParser
                 (str_starts_with($key, "'") && str_ends_with($key, "'"))) {
                 $key = substr($key, 1, -1);
             }
+            // A nested flow the guard refuses (depth past MAX_DEPTH) or that
+            // is malformed stays the raw string — the dialect's degradation.
+            // The refusal must be terminal: a `?? parseScalar()` fallback
+            // would re-enter from depth 0 and re-split the remainder at every
+            // refusal, an amplification that exhausted memory at flow depth
+            // 20000 (measured 2026-12-13, QUALITY-54).
             $result[$key] = str_starts_with($raw, '{')
-                ? self::parseFlowMapping($raw, $depth + 1) ?? self::parseScalar($raw)
+                ? self::parseFlowMapping($raw, $depth + 1) ?? $raw
                 : self::parseScalar($raw);
         }
 
