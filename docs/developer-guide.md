@@ -446,6 +446,62 @@ the write, and logs the act; `--dry-run` plans without writing.
 `.backups/collections/<name>/<ts>/` first, and asks the name be retyped
 unless `--yes` — a pipe gets a refusal that points at the flag, never a hang.
 
+### The update path
+
+Managed mode gates the mutating update endpoints (MGD-03): the panel's
+update door returns 403 on a managed install, by design. The operator
+updates through one of two paths, and **neither reopens the panel**.
+
+**The signed channel (the `update:*` commands).** The same applier the web
+updater drives — check, backup, swap, migrate, rollback — on the terminal:
+
+```
+php cli/gestalt update:status                    # version, update.enabled, blocked reason, backups
+php cli/gestalt update:check                     # is a newer version reachable?
+php cli/gestalt update:apply <version>           # backup → swap → run core migrations
+php cli/gestalt update:rollback                  # restore the latest backup
+```
+
+Two switches are the operator's, and the commands surface them rather than
+hiding them:
+
+- `update.enabled` (in `site/config.php`) is the self-update switch;
+  `update:apply` refuses while it is off, and says so.
+- **A git checkout blocks self-update.** On a git install the signed channel
+  is not the path — `update:apply` reports the checkout and points at git
+  (below). The signed channel is for non-git installs with a reachable, trusted
+  release channel; its trust anchor is the union the operator owns (Decision
+  0064): the code pin plus `site/update-trust.php`.
+
+**Migrations are the load-bearing detail.** A core migration is a file in
+`core/migrations/<from>_to_<to>-<slug>.php`; the applier runs every pending
+migration in the version gap after the file swap, and records each in
+`content/.migrations.json` (user-owned). `update:apply` drives that run and
+prints what it applied. On the git path the same `Migrator` runs after the
+pull — there is no separate migration command because the applier and the
+git runbook both call the one `Migrator::run()`.
+
+**The git-deploy runbook (the vendor-free fallback).** A managed install that
+is a git checkout updates with git — no platform, no studio key, no signed
+channel:
+
+```
+# 1. back up the install (the mode flag and the trust file ride along)
+php cli/gestalt backup
+# 2. pull the new version
+#    (the operator's git remote of choice; the public repo is the vendor-free source)
+git pull
+# 3. run the core migrations the new version carries — the one Migrator the
+#    applier uses brings content/.migrations.json up to the pulled version
+# 4. smoke: the site renders, the panel loads, update:status reports the new version
+```
+
+The git path needs no studio-only credential, host, or knowledge: the source
+is the public repository, and the migration run is the one `Migrator` the
+applier uses. **The panel door stays closed throughout** — the update happens
+on the filesystem and the terminal; the panel's update endpoints keep
+returning 403 on a managed install, and nothing here reopens them.
+
 ### The honest promise — and its non-promise
 
 Managed mode is an **accident guard, not a sandbox**. An operator with
