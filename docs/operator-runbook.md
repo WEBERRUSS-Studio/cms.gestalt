@@ -145,7 +145,31 @@ self-update switch — `update:apply` refuses while it is off, and says so. A
 **git checkout blocks self-update**: on a git install `update:apply` reports
 the checkout and points at git (below). The signed channel's trust anchor is
 the union you own — the code pin plus `site/update-trust.php` (Decision
-[0064](../.agents/decisions/0064-update-trust-anchor-is-operator-owned.md)).
+[0064](../.agents/decisions/0064-update-trust-anchor-is-operator-owned.md)):
+
+```
+php cli/gestalt update-trust:list                    # the operator anchor's contents
+php cli/gestalt update-trust:add KEY_ID BASE64-PUB   # pin an additional key (validated, backed up, logged)
+php cli/gestalt update-trust:remove KEY_ID           # retire an operator-pinned key
+```
+
+The CLI is the only writer of the anchor file; the panel has no path to it.
+Adding a key whose id the code also pins with different material is refused —
+a collision fails closed, it never silently overrides the official pin.
+
+**Key custody and loss.** The release signing key pair is generated with
+`bin/generate-update-keys.php`; its secret half lives ONLY as a CI secret of
+the product repository and as one offline copy (password manager plus a
+second medium) — never in the repository, the webroot or an artifact. The
+public half is pinned in `core/version.php` (`CMS_UPDATE_TRUSTED_KEYS`) and
+optionally added per installation with `update-trust:add`. **If the secret is
+lost, no release signed with it can ever be verified again** — existing
+installations keep running, but the channel dies with that key id and every
+installation must pin a new key (a fresh pair, a new `ws-YYYY-NN` id) before
+the next release is published. Rotation honours the overlap rule: pin the
+incoming key **before** a release signed with it arrives; retire the outgoing
+one only after the overlap closes. An installation cannot learn a new key
+from the very host it verifies against.
 
 **The git-deploy path** — the vendor-free fallback; no platform, no studio
 key, no signed channel:

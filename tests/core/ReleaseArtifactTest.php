@@ -224,6 +224,10 @@ class ReleaseArtifactTest extends TestCase
             'api/bootstrap.php',
             'panel/index.php',
             'site/config.example.php',
+            // OPR-03: `cli/gestalt backup` runs bin/backup.sh and reports
+            // "the install is incomplete" when it is absent — the ZIP must
+            // carry the file the shipped command calls.
+            'bin/backup.sh',
             'extensions/password/config.json',
             'extensions/password/extension.json',
             'content/01.home/index.md',

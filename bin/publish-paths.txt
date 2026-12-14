@@ -1,0 +1,89 @@
+# cms.gestalt — what goes into an installation, in one list
+#
+# One reader: bin/build-release.sh builds the install ZIP from every `release`
+# path. The list is a git pathspec allowlist: which AREA ships is this file's
+# decision, which FILE exactly is git's (Decision 0025: a release contains what
+# git tracks, never the filesystem — two release defects came from asking the
+# filesystem instead).
+#
+# Since the single-public-history cutover (Decision 0048), tracked history IS
+# the published history — there is no second, filtered publish step. What this
+# file decides today is one thing: what an installation needs. Every tracked
+# top-level path still names a scope here, and PublishPathsTest fails when a
+# new top-level path appears unnamed: a boundary nobody had to decide about is
+# a boundary nobody looked at.
+#
+# One line per path:  <scope>  <path>
+#
+#   release   software an installation needs — the ZIP
+#   public    not in an installation: tests, CI, contributor docs, manifests
+#   -         subtracted from the release scope: a path INSIDE a released area
+#             that an installation must not receive
+#
+# A denylist for the ZIP was measured to be unusable here: 150 distinct
+# top-level paths have existed in this repository's history, among them a 40 MB
+# tool cache, another CMS's full source tree, and a customer's photography.
+# The allowlist never has to know what the past contained (Decision 0029).
+#
+# Paths are git pathspecs relative to the repository root. A directory name
+# means "everything tracked inside it".
+
+# --- Software an installation needs -----------------------------------------
+release  index.php
+release  router.php
+release  router-entry.php
+release  .htaccess
+release  LICENSE
+release  THIRD-PARTY-NOTICES.md
+release  nginx.conf
+release  core
+release  api
+# The CLI (cli/gestalt) is an installation's operator door (Decision 0060:
+# managed installs act through it); bin/backup.sh is what `gestalt backup`
+# runs — an install without bin/ reports "the install is incomplete" (OPR-03).
+release  cli
+release  bin
+release  panel
+release  assets
+release  extensions
+release  modules
+release  content
+release  site/templates
+release  site/components
+release  site/translations
+release  site/fields
+release  site/fonts
+release  site/js
+release  site/config.example.php
+release  uploads/.htaccess
+
+# --- Public in the repository, not part of an installation -------------------
+public   README.md
+public   AGENTS.md
+public   project.md
+public   roadmap.md
+public   changelog.md
+public   SECURITY.md
+public   CONTRIBUTING.md
+public   docs
+public   .env.example
+public   .gitignore
+public   composer.json
+public   composer.lock
+public   package.json
+public   package-lock.json
+public   jest.config.js
+public   phpunit.xml.dist
+# The static-analysis gate is part of the check surface a contributor runs
+# (StaticAnalysisGateTest and PhpFloorTest read these files from the tree).
+public   phpstan.neon.dist
+public   phpstan-baseline.neon
+public   phpstan-bootstrap.php
+public   tests
+public   ci
+public   .github
+# Since the cutover (Decision 0048) the whole `.agents/` foundation in this
+# tree is public goods — rules, skills, and the decision records the rules
+# cite. Internal knowledge (audits, notes, memory, plans, boards) lives in a
+# private zone that never merges here (AGENTS.md, knowledge-layer rule).
+public   .agents

@@ -9,6 +9,7 @@ The full technical history lives in Git history and the version history in the c
 The first public release is planned as `0.1.0`; it is not published yet, so this section stays `[Unreleased]` until the publish act.
 
 ### Added
+- **The update trust anchor meets a live key — the operator door `cli/gestalt update-trust:list | add | remove`, the union resolution refusing a key_id collision, and the product signing key pinned in `CMS_UPDATE_TRUSTED_KEYS`; the release tooling now guards the real artifact** (REL-03, Decision 0064; PR #406).
 - **The revision dialog diffs — every version grows a "What changed" button rendering the field-level diff between neighbours (0063 fingerprints as the oracle, bounded line diff for long text), and the restore confirm names what the restore would undo** (issue #403).
 - **`ext:diff <dir-a> <dir-b>` — compares two installations' extension sets (slug, version, activation), exits 1 on drift, `--json` for the agent shape: promotion safety without a dashboard** (issue #399).
 - **The entry editor docks the real template render — "Preview in panel" opens the signed draft link in a frame under the header, re-signing on refresh; the new-tab link and the block editor's approximation stay, and the user guide says which preview is which** (issue #401).

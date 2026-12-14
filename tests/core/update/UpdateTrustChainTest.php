@@ -55,8 +55,17 @@ class UpdateTrustChainTest extends TestCase
         );
         $this->assertIsArray(CMS_UPDATE_TRUSTED_KEYS);
 
-        // Empty is the shipped state and it is not a hole: with no anchor, no
-        // package can verify, so no update is ever applied (fail closed).
+        // REL-03: the anchor is no longer empty — the product's signing key is
+        // pinned, so a shipped update can verify. Empty would mean the update
+        // channel ships without an anchor (fail closed, but silent).
+        $this->assertNotSame(
+            [],
+            CMS_UPDATE_TRUSTED_KEYS,
+            'the shipped anchor carries the product signing key (REL-03)'
+        );
+
+        // Each entry must still be well formed: a pinned key is strict base64
+        // of exactly one ed25519 public key.
         foreach (CMS_UPDATE_TRUSTED_KEYS as $keyId => $publicKey) {
             $raw = base64_decode((string) $publicKey, true);
 

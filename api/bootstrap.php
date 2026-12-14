@@ -70,6 +70,9 @@ if (!defined('SITE_CONFIG_FILE')) {
 if (!defined('SITE_MANAGED_FILE')) {
     define('SITE_MANAGED_FILE', SITE_DIR . '/managed.php');
 }
+if (!defined('SITE_UPDATE_TRUST_FILE')) {
+    define('SITE_UPDATE_TRUST_FILE', SITE_DIR . '/update-trust.php');
+}
 if (!defined('PANEL_DIR')) {
     define('PANEL_DIR', BASE_PATH . '/panel');
 }

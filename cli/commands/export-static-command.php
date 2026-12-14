@@ -72,6 +72,7 @@ class ExportStaticCommand extends Command
      */
     private const FIXED_CONSTANTS = [
         'BASE_PATH', 'SITE_DIR', 'SITE_CONFIG_FILE', 'SITE_MANAGED_FILE',
+        'SITE_UPDATE_TRUST_FILE',
         'UPLOADS_DIR', 'MEDIA_DIR', 'SITE_TEMPLATES_DIR', 'SITE_COMPONENTS_DIR',
         'CACHE_DIR',
     ];
