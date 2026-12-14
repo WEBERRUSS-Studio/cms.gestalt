@@ -114,6 +114,7 @@ Extensions are managed from the same terminal door (Decision
 
 ```
 php cli/gestalt ext:list             # installed extensions (--json for the agent shape)
+php cli/gestalt ext:diff DIR-A DIR-B # compare two installations' extensions (exit 1 on drift)
 php cli/gestalt ext:install ZIP|DIR  # install from a ZIP or an in-place directory
 php cli/gestalt ext:activate SLUG    # activate
 php cli/gestalt ext:deactivate SLUG  # deactivate

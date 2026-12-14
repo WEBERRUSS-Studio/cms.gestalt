@@ -70,13 +70,22 @@ abstract class ExtensionCommandTestBase extends TestCase
      */
     protected function manager(): ExtensionManager
     {
+        return $this->managerFor($this->extensionsDir);
+    }
+
+    /**
+     * The same temp-bound manager for ANY extensions directory — ext:diff
+     * (STG-03) compares two trees, so the reflection pattern is per-directory.
+     */
+    protected function managerFor(string $extensionsDir): ExtensionManager
+    {
         $reflection = new ReflectionClass(ExtensionManager::class);
         /** @var ExtensionManager $manager */
         $manager = $reflection->newInstanceWithoutConstructor();
 
         foreach ([
-            'extensionsDir' => $this->extensionsDir,
-            'settingsFile' => $this->extensionsDir . '/.settings.json',
+            'extensionsDir' => $extensionsDir,
+            'settingsFile' => $extensionsDir . '/.settings.json',
             'userStateFile' => $this->tmp . '/.user-state.json',
         ] as $property => $value) {
             // No setAccessible(): not needed since PHP 8.1, deprecated in 8.5.
@@ -91,10 +100,13 @@ abstract class ExtensionCommandTestBase extends TestCase
      *
      * @param array<string, mixed> $overrides Manifest fields layered over the
      *                                       minimal valid manifest.
+     * @param string|null $base  Write into this directory instead of the
+     *                           primary extensions tree (a second installation
+     *                           for ext:diff).
      */
-    protected function writeExtension(string $dirName, array $overrides = [], bool $withBootstrap = false): string
+    protected function writeExtension(string $dirName, array $overrides = [], bool $withBootstrap = false, ?string $base = null): string
     {
-        $dir = $this->extensionsDir . '/' . $dirName;
+        $dir = ($base ?? $this->extensionsDir) . '/' . $dirName;
         mkdir($dir, 0755, true);
 
         $manifest = array_merge([
