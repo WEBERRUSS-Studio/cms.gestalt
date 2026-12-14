@@ -222,9 +222,9 @@ class Renderer
         // Echo mode ($return=false): output is emitted by require, no string
         // payload is returned — '' keeps the string|false contract.
         $name = basename($name);
-        $componentFile = $this->componentsDir . '/' . $name . '.php';
+        $componentFile = $this->findComponent($name);
 
-        if (!file_exists($componentFile)) {
+        if ($componentFile === null) {
             return false;
         }
 
@@ -247,6 +247,44 @@ class Renderer
 
         require $componentFile;
         return '';
+    }
+
+    /**
+     * The component resolution chain — Decision 0067 R1's sentence in one
+     * seam (DES-03): site/components (the installation's override) first,
+     * then the active design extensions that declare a `components`
+     * directory, in activation order (the order ext:list prints: the
+     * registry's discovery order). A nested call re-enters this same seam —
+     * the global component() helper builds no second door, and there is no
+     * caller-origin parameter anywhere.
+     *
+     * The shipped template half of R1 predates this row (TASK-14, the
+     * `template.file` filter): its site layer is still the starter default,
+     * not yet the deliberate override — the pilot (DES-06) moves the
+     * starter templates into a default package and collapses the ambiguity.
+     * Recorded in the DES-03 row; not silently special-cased here.
+     *
+     * @return string|null the file to render, null when no layer ships it
+     */
+    protected function findComponent(string $name): ?string
+    {
+        $dirs = [$this->componentsDir];
+
+        foreach (ExtensionManager::instance()->getActivated() as $extension) {
+            $dir = $extension->componentsDir();
+            if ($dir !== '') {
+                $dirs[] = $dir;
+            }
+        }
+
+        foreach ($dirs as $dir) {
+            $candidate = $dir . DIRECTORY_SEPARATOR . $name . '.php';
+            if (file_exists($candidate)) {
+                return $candidate;
+            }
+        }
+
+        return null;
     }
 
     /**

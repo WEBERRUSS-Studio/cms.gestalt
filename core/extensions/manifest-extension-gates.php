@@ -124,6 +124,7 @@ trait ManifestExtensionGates
         $errors = array_merge($errors, self::validateFieldGroupsField($manifest));
         $errors = array_merge($errors, self::validateSettingsField($manifest));
         $errors = array_merge($errors, self::validateTemplatesField($manifest));
+        $errors = array_merge($errors, self::validateComponentsField($manifest));
 
         // --- lifecycle hook names (optional, non-empty strings) ---
         foreach (['activation_hook', 'deactivation_hook', 'uninstall_hook'] as $field) {
@@ -220,6 +221,39 @@ trait ManifestExtensionGates
         $trimmed = trim($value);
         if (strpos($trimmed, '..') !== false || $trimmed[0] === '/' || preg_match('#^[a-zA-Z0-9._/-]+$#', $trimmed) !== 1) {
             return ['Field "templates" contains an invalid directory path: "' . $value . '". Must be a package-relative path without traversal.'];
+        }
+
+        return [];
+    }
+
+
+    /**
+     * Validate the optional `components` field (DES-03).
+     *
+     * The component half of Decision 0067 R1: a design extension may declare
+     * one package-relative directory whose `{name}.php` files join the
+     * component resolution chain behind Renderer::findComponent — site
+     * override first, active packages in activation order after it, nested
+     * calls through the same seam. Same shape rule as templates: relative,
+     * no traversal; containment is re-checked at every lookup.
+     *
+     * @param array<string, mixed> $manifest
+     * @return array<int, string>
+     */
+    private static function validateComponentsField(array $manifest): array
+    {
+        if (!array_key_exists('components', $manifest)) {
+            return [];
+        }
+
+        $value = $manifest['components'];
+        if (!is_string($value) || trim($value) === '') {
+            return ['Field "components" must be a non-empty package-relative directory path when present.'];
+        }
+
+        $trimmed = trim($value);
+        if (strpos($trimmed, '..') !== false || $trimmed[0] === '/' || preg_match('#^[a-zA-Z0-9._/-]+$#', $trimmed) !== 1) {
+            return ['Field "components" contains an invalid directory path: "' . $value . '". Must be a package-relative path without traversal.'];
         }
 
         return [];

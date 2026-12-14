@@ -121,6 +121,17 @@ matter when writing one:
   `extensions/demo-design/` (v1.3 TASK-14; named "design extension" by
   Decision 0066 — a WordPress theme corresponds to a design extension in
   cms.gestalt).
+- **A design package may also declare `"components": "components"`** (DES-03):
+  one package-relative directory whose `{name}.php` files join the component
+  resolution chain — the whole rule in one sentence (Decision 0067 R1): *a
+  template or component resolves: `site/` override → active design extensions
+  in activation order → core/site default; nested calls follow the same
+  chain.* The component half is that sentence exactly
+  (`Renderer::findComponent`, pinned by `ComponentResolutionChainTest`); the
+  template half shipped before the rule and its site layer is still the
+  starter default, not yet the deliberate override — the pilot (DES-06)
+  moves the starter templates into a default package and the two halves
+  converge.
 - **The vocabulary is `core/events/hook-names.php`.** It is complete in both
   directions: every event the software dispatches is declared there, and every
   declared event is dispatched by something — a name nothing fires is not a

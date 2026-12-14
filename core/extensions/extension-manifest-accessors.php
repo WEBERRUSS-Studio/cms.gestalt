@@ -105,9 +105,27 @@ trait ExtensionManifestAccessors
      * lookup re-derives containment from the package path on every request —
      * a hand-edited manifest cannot point the resolver outside the package.
      */
+    /**
+     * Absolute path of the component-override directory this package declares
+     * (DES-03, Decision 0067 R1), or '' when it declares none or the directory
+     * is absent. Same containment rule as templatesDir(): the manifest value
+     * is install-validated, but every lookup re-derives containment from the
+     * package path — a hand-edited manifest cannot point the chain outside
+     * the package.
+     */
+    public function componentsDir(): string
+    {
+        return $this->declaredPackageDir('components');
+    }
+
     public function templatesDir(): string
     {
-        $declared = $this->manifest['templates'] ?? '';
+        return $this->declaredPackageDir('templates');
+    }
+
+    private function declaredPackageDir(string $key): string
+    {
+        $declared = $this->manifest[$key] ?? '';
         if (!is_string($declared) || trim($declared) === '') {
             return '';
         }
