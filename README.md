@@ -181,6 +181,9 @@ every URL maps to a real file on disk — and the shipped `.htaccess` and
 dependency inventory from being served as plain text. Subdirectories are
 supported; the base path is detected.
 
+The full feature list, by role — editor, designer, developer, operator,
+integrator, agent — is catalogued in [`docs/features.md`](docs/features.md).
+
 ## Tech stack
 
 | Component | Technology |
