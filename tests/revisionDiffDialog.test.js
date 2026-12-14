@@ -137,3 +137,5 @@ describe("revisionHistory.js — the diff seam (EDT-06)", () => {
 		expect(message).toContain("title");
 	});
 });
+
+// ci: synchronize nudge for the revision-diff PR
