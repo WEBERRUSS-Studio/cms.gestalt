@@ -421,6 +421,7 @@ class RateLimiter
         fclose($resource);  // fclose automatically releases the flock
     }
 
+
     /**
      * Record a rate limit attempt and check if it's within limits.
      * Uses sliding window with file-based persistence.
@@ -442,8 +443,8 @@ class RateLimiter
         $resource = @fopen($file, 'c+');
         if ($resource === false) {
             self::$stats['fail_open']++;
-            error_log('[RATE-LIMIT] Failed to open rate limit file: ' . $file . ' — allowing request');
-            return true; // Cannot open file — allow and fail silently
+            RateLimitAlarm::raise('cannot open counter file', $file);
+            return true; // fail open, loudly but bounded — Decision 0068
         }
 
         // SEC-02: mode before content. `c+` creates at umask rights (0644 on a
@@ -456,8 +457,8 @@ class RateLimiter
         if (!flock($resource, LOCK_EX)) {
             self::$stats['fail_open']++;
             fclose($resource);
-            error_log('[RATE-LIMIT] Failed to acquire lock for: ' . $file . ' — allowing request');
-            return true; // Cannot lock — allow and fail silently
+            RateLimitAlarm::raise('cannot lock counter file', $file);
+            return true; // fail open, loudly but bounded — Decision 0068
         }
 
         // Load existing timestamps (under lock)
@@ -588,5 +589,8 @@ class RateLimiter
             'blocked' => 0,
             'fail_open' => 0,
         ];
+        // The alarm window is process state like the stats are — a fresh
+        // process starts with no alarm debt (Decision 0068).
+        RateLimitAlarm::reset();
     }
 }
