@@ -10,6 +10,11 @@ codebase and must do a real job in it: content work, design work, code work, or 
 | [`developer-guide.md`](developer-guide.md) | Core/module/extension developers | The three pillars, how discovery and the provider contract work, how to test and ship |
 | [`operator-runbook.md`](operator-runbook.md) | Operators, whoever runs the install | Running, updating, backing up, recovering and handing over an installation — the procedural layer beside the developer guide |
 
+One catalog sits alongside: [`features.md`](features.md) — the feature list by
+role (editor, designer, developer, operator, integrator, agent, visitor). It
+is an index, not a second source of truth: every line links to the guide,
+decision, contract or code that owns the detail.
+
 One record sits alongside the guides: [`performance.md`](performance.md) — the
 measured performance numbers with their method, the reproduction command, and
 the tripwire bounds they are reported against.
