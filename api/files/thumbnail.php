@@ -12,13 +12,23 @@ use gestalt\Request;
  *
  * Generates and serves a thumbnail for an uploaded image file.
  * Returns the thumbnail as a JPEG image or JSON error.
+ *
+ * SEC-09 (assessment F12): the door is the file.view RESOURCE permission —
+ * the same one api/files/index.php, usage.php and usage-index.php carry —
+ * not bare login. And the cache posture of this authenticated route is
+ * decided and pinned by the row: every image byte it answers carries
+ * `Cache-Control: private, max-age=86400` — the browser may cache across
+ * the panel session, no shared cache may ever hold session-gated content
+ * (measured before the fix: `public` on the thumbnail, the bootstrap's
+ * no-store leftover on the SVG and fallback branches — three postures
+ * on one endpoint).
  */
 
 // Bootstrap gestalt core
 require_once __DIR__ . '/../bootstrap.php';
 
-// Require authentication
-Auth::require();
+// Gate: the file.view permission (SEC-09) — like every sibling file endpoint.
+Auth::requirePermission('file.view');
 
 $request = Request::create();
 $filename = $request->get('filename', '');
@@ -56,8 +66,9 @@ try {
 
     // Skip thumbnail for svg (vector format)
     if ($file->extension() === 'svg') {
-        // Serve the original SVG instead
+        // Serve the original SVG instead — same authenticated door, same posture (SEC-09).
         header('Content-Type: image/svg+xml');
+        header('Cache-Control: private, max-age=86400');
         readfile($file->path());
         exit;
     }
@@ -71,11 +82,12 @@ try {
     $thumbPath = $file->thumbnailPath();
     if (file_exists($thumbPath)) {
         header('Content-Type: image/jpeg');
-        header('Cache-Control: public, max-age=86400'); // Cache for 1 day
+        header('Cache-Control: private, max-age=86400'); // SEC-09: private, named — never public behind a session
         readfile($thumbPath);
     } else {
         // Fallback: serve original if thumbnail generation failed
         header('Content-Type: ' . $file->mimeType());
+        header('Cache-Control: private, max-age=86400');
         readfile($file->path());
     }
 } catch (\Exception $e) {
