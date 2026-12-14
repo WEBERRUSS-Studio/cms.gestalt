@@ -96,12 +96,32 @@ final class BlueprintValidatorTest extends TestCase
             'many' => ['type' => 'multiselect', 'label' => 'Many', 'options' => $options],
         ]);
 
-        $result = $validator->validate(['one' => 'zzz', 'many' => ['a', 'zzz']]);
+        $prev = \gestalt\Locale::current();
+        try {
+            \gestalt\Locale::set('en');
+            $result = $validator->validate(['one' => 'zzz', 'many' => ['a', 'zzz']]);
+            $this->assertSame(
+                [
+                    'one: One is not one of the allowed options — the option set lives in the collection\'s blueprint; ask the site admin to add it.',
+                    'many: Many contains zzz, which is not one of the allowed options — the option set lives in the collection\'s blueprint; ask the site admin to add it.',
+                ],
+                $result['errors']
+            );
 
-        $this->assertSame(
-            ['one: One has an invalid value.', 'many: Many contains an invalid value: zzz.'],
-            $result['errors']
-        );
+            // EDT-08 / Decision 0083: the same door, in the editor's locale.
+            \gestalt\Locale::set('de');
+            $de = $validator->validate(['one' => 'zzz', 'many' => ['a', 'zzz']]);
+            $this->assertSame(
+                [
+                    'one: One ist keine der erlaubten Optionen — der Options-Satz lebt in der Collection-Blueprint; bitte den Site-Admin, ihn zu ergänzen.',
+                    'many: Many enthält zzz, das nicht zu den erlaubten Optionen gehört — der Options-Satz lebt in der Collection-Blueprint; bitte den Site-Admin, ihn zu ergänzen.',
+                ],
+                $de['errors']
+            );
+        } finally {
+            \gestalt\Locale::set($prev);
+        }
+
         $this->assertTrue($validator->validate(['one' => 'a', 'many' => ['a', 'b']])['valid']);
     }
 

@@ -156,7 +156,7 @@ describe("field rendering with help text (E33)", () => {
 		expect(control).not.toBeNull();
 	});
 
-	test.each(TYPES.filter(([type]) => type !== "markdown"))(
+	test.each(TYPES.filter(([type]) => type !== "markdown" && type !== "select" && type !== "multiselect"))(
 		"%s: without help there is no dangling aria-describedby",
 		(type, schema) => {
 			const html = generateFieldHtml("probe_field", { ...schema, label: "Probe" }, {});
@@ -164,6 +164,28 @@ describe("field rendering with help text (E33)", () => {
 			host.innerHTML = html;
 			expect(host.querySelector("[aria-describedby]")).toBeNull();
 			expect(host.querySelector(".help-text")).toBeNull();
+		},
+	);
+
+	// EDT-08 / Decision 0083: a select/multiselect without blueprint help still
+	// names its door — the option set is structure the admin edits, so the
+	// default hint renders and the aria link is to a real element, never dangling.
+	test.each([["select"], ["multiselect"]])(
+		"%s: without blueprint help the field names its admin door",
+		(type) => {
+			const html = generateFieldHtml("probe_field", { type, label: "Probe", options: { a: "A" } }, {});
+			const host = document.createElement("div");
+			host.innerHTML = html;
+
+			const help = host.querySelector(".help-text");
+			expect(help).not.toBeNull();
+			expect(help.id).toBe("field-probe_field-help");
+			// This factory's i18n.t returns the key; the real strings live in
+			// panel/translations/{en,de}.json under it.
+			expect(help.textContent).toBe("field.select_options_hint");
+
+			const described = host.querySelector('[aria-describedby="field-probe_field-help"]');
+			expect(described).not.toBeNull();
 		},
 	);
 
