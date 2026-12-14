@@ -230,7 +230,7 @@ class ManifestValidator
         // (main/activation) is not. "field_groups" joins the list: reusable
         // field groups are a package add-on (v1.3 TASK-05); the content
         // domain declares its fields in its collections' blueprints.
-        foreach (['main', 'dependencies', 'conflicts', 'multi_user', 'allowed_roles', 'activation_hook', 'deactivation_hook', 'uninstall_hook', 'field_groups', 'settings', 'templates'] as $field) {
+        foreach (['main', 'dependencies', 'conflicts', 'multi_user', 'allowed_roles', 'activation_hook', 'deactivation_hook', 'uninstall_hook', 'field_groups', 'settings', 'templates', 'components'] as $field) {
             if (array_key_exists($field, $manifest)) {
                 $errors[] = 'Field "' . $field . '" belongs to extension.json — module manifests do not carry it.';
             }
