@@ -16,4 +16,18 @@ RemoveType .php .phtml .phar
     Require all denied
 </FilesMatch>
 
+# Decision 0070 (SEC-10): every static response from this tree answers a CSP
+# that lets it fetch NOTHING and nosniff. The harm measured (F7): a
+# direct-opened /uploads/*.svg keeps its https: image references by design
+# and, as a same-origin document, fetches them from the victim's connection
+# (tracking, IP leak). The response header closes exactly that path: the
+# sanitizer boundary stands, the embed path is unaffected (a subresource
+# response's CSP does not govern the embedding document — the page's own
+# img-src 'self' does). 'always': error statuses carry it too. The IfModule
+# wrapper keeps a host without mod_headers from 500ing the whole tree.
+<IfModule mod_headers.c>
+    Header always set Content-Security-Policy "default-src 'none'"
+    Header always set X-Content-Type-Options "nosniff"
+</IfModule>
+
 Options -ExecCGI -Indexes

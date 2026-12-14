@@ -166,6 +166,8 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 
 ### Security
 
+- **Static `uploads/` responses answer `Content-Security-Policy: default-src 'none'` + `X-Content-Type-Options: nosniff` in both shipped server configs — a direct-opened SVG can fetch nothing, while its external references and every `<img>` embed stay legal** (Decision 0070, #322).
+
 - **A password rotation now kills every stale credential of that user — other browser sessions die at the auth door, and the user's API tokens are dropped and named in the answer; an admin reset does the same to the target and finally stamps the change** (SEC-07, Decision 0069, #315).
 
 - **A leaked credential can be cut by the administrator now — the token surface is consistent per role: admin sees and revokes any token (foreign rows marked, the confirm names the owner), rotate stays owner-only, every revoke leaves an audit line** (SEC-06, #313).
