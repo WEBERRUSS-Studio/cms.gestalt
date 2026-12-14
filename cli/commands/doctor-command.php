@@ -94,6 +94,7 @@ class DoctorCommand extends Command
             DoctorChecks::writableDirs($root),
             DoctorChecks::siteConfig($root),
             DoctorChecks::trustedProxies($root),
+            DoctorChecks::uploadMimeMap($root),
         ];
     }
 
