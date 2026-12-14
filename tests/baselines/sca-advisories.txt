@@ -1,0 +1,10 @@
+# SCA advisory baseline (SEC-08) — shrink-only.
+#
+# bin/sca-baseline.sh fails on any advisory NOT listed here (at the gate's
+# floor: composer high/critical/unrated, npm high/critical) and on any listed
+# entry that no longer measures. Tolerating a finding means naming it here
+# with a reason; the list only ever shrinks.
+#
+# Grammar:
+#   composer|<package>|<advisoryId>|<severity>
+#   npm|<package>|<severity>
