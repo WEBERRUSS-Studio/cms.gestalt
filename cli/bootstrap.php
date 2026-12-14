@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use gestalt\CLI\BackupCommand;
+use gestalt\CLI\PublishScheduledCommand;
 use gestalt\CLI\BlueprintSetCommand;
 use gestalt\CLI\BlueprintShowCommand;
 use gestalt\CLI\BlueprintValidateCommand;
@@ -129,6 +130,7 @@ require_once __DIR__ . '/commands/managed-on-command.php';
 require_once __DIR__ . '/commands/managed-status-command.php';
 require_once __DIR__ . '/commands/backup-command.php';
 require_once __DIR__ . '/commands/restore-command.php';
+require_once __DIR__ . '/commands/publish-scheduled-command.php';
 
 $commands = new Commands();
 $commands->register(new BlueprintSetCommand());
@@ -166,5 +168,6 @@ $commands->register(new ManagedOnCommand());
 $commands->register(new ManagedStatusCommand());
 $commands->register(new BackupCommand());
 $commands->register(new RestoreCommand());
+$commands->register(new PublishScheduledCommand());
 
 return $commands;

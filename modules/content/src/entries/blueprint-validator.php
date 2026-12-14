@@ -67,6 +67,19 @@ class BlueprintValidator
             }
         }
 
+        // The scheduled-publishing door (EDT-02, Decision 0075): scheduling is
+        // declaration-driven — a status of "scheduled" needs a publish_at the
+        // blueprint declared. This is the one seam every caller passes (the
+        // endpoints validate here, not only the model), so the refusal rides
+        // every transport and the cron leg only ever meets the field where
+        // the blueprint promised it.
+        if (isset($data['status'])
+            && strtolower(trim((string) $data['status'])) === 'scheduled'
+            && !isset($this->fields['publish_at'])) {
+            $errors['status'][]
+                = 'Scheduling needs a publish_at field; this collection does not declare one.';
+        }
+
         // Normalize: convert nested arrays to flat indexed array for consistency
         $normalized = [];
         foreach ($errors as $field => $messages) {
@@ -111,6 +124,7 @@ class BlueprintValidator
             'select' => $this->validateSelect($label, $value, $field, $errors),
             'multiselect' => $this->validateMultiSelect($label, $value, $field, $errors),
             'date'  => $this->validateDateType($label, $value, $errors),
+            'datetime' => $this->validateDatetimeType($label, $value, $errors),
             'image' => $this->validateImageType($label, $value, $errors, $field),
             'file'  => $this->validateFileType($label, $value, $errors, $field),
             'tel'   => $this->validateTelType($label, $value, $errors),
@@ -166,6 +180,32 @@ class BlueprintValidator
         // primitive built for the actual claim: (month, day, year).
         if (!checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
             $errors[] = "{$label} is not a valid calendar date.";
+        }
+    }
+
+    /**
+     * The datetime type (EDT-02, Decision 0075): `YYYY-MM-DDTHH:MM` with a
+     * seconds part tolerated — the wall time as written, no timezone stored
+     * and none implied. The calendar check is the same checkdate() primitive
+     * the date type's QUALITY-24 fix established; the time part is shape-
+     * checked, and `T25:99` is as refused as `2024-02-31` is.
+     */
+    protected function validateDatetimeType(string $label, mixed $value, array &$errors): void
+    {
+        if (!is_string($value) || $value === '') {
+            return;
+        }
+
+        $value = trim($value);
+
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(:\d{2})?$/', $value, $m) !== 1) {
+            $errors[] = "{$label} must be a valid datetime in YYYY-MM-DDTHH:MM format.";
+            return;
+        }
+
+        if (!checkdate((int) $m[2], (int) $m[3], (int) $m[1])
+            || (int) $m[4] > 23 || (int) $m[5] > 59) {
+            $errors[] = "{$label} is not a valid calendar datetime.";
         }
     }
 

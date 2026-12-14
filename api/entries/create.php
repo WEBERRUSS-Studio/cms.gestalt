@@ -53,7 +53,7 @@ $validator = new Validator([
     'content'    => [],
     'image'      => ['url', 'maxLength:500'],
     'tags'       => ['maxLength:255'],
-    'status'     => ['in:draft,published'],
+    'status'     => ['in:draft,published,scheduled'],
 ]);
 
 // Validate locale if provided
@@ -95,7 +95,7 @@ $excerpt = Sanitizer::string($request->post('excerpt', ''), 500);
 $content = (string) $request->post('content', '');
 $image = Sanitizer::string($request->post('image', ''), 255);
 $tags = Sanitizer::string($request->post('tags', ''), 255);
-$status = in_array($request->post('status', 'published'), ['draft', 'published'], true) ? $request->post('status', 'published') : 'published';
+$status = in_array($request->post('status', 'published'), ['draft', 'published', 'scheduled'], true) ? $request->post('status', 'published') : 'published';
 
 if ($collectionName === '') {
     jsonApiError('Collection name is required.', 400, ['collection' => 'A collection name is required.']);
@@ -138,7 +138,7 @@ $data = [
     'content' => $content,
     'image' => $image,
     'tags' => $tags,
-    'status' => $status === 'draft' ? 'draft' : 'published',
+    'status' => $status,
 ];
 
 // Add locale if provided

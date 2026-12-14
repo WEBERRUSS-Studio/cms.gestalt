@@ -221,7 +221,13 @@ export function register(router, ctx) {
                             ${thumbHtml}<a href="#/collections/${escapeHtml(name)}/entries/${escapeHtml(entryId)}" class="page-title-link">${escapeHtml(title)}</a>
                         </td>
                         <td>${escapeHtml(date)}</td>
-                        <td><span class="entry-status ${escapeHtml(status)}">${escapeHtml(status)}</span></td>
+                        <td><span class="entry-status ${escapeHtml(status)}">${escapeHtml(status)}</span>${
+							status === "scheduled" && entry.fields?.publish_at
+								? ` <span class="entry-next-fire">${escapeHtml(
+										i18n.t("entry.scheduled_for", { time: entry.fields.publish_at }),
+									)}</span>`
+								: ""
+						}</td>
                         ${locales.length > 1 ? `<td>${renderTranslationsBadges(entry)}</td>` : ""}
                         <td>
                             <div class="page-actions">

@@ -491,6 +491,7 @@
     "autosave.saved": "Gespeichert",
     "autosave.error": "Fehler beim Speichern",
     "autosave.conflict": "Konflikt — Auto-Speichern pausiert",
+    "entry.scheduled_for": "erscheint {time}",
     "presence.being_edited": "Wird gerade von {users} bearbeitet",
     "presence.since": "seit {time}",
     "presence.takeover": "Übernehmen",

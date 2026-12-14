@@ -23,6 +23,10 @@ blueprint:
       options:
         published: Veröffentlicht
         draft: Entwurf
+        scheduled: Geplant
+    publish_at:
+      type: datetime
+      label: Veröffentlichung am
     author:
       type: text
       label: Autor/in

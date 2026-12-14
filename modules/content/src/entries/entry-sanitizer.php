@@ -69,7 +69,7 @@ class EntrySanitizer
                     break;
 
                 case 'status':
-                    $sanitized[$fieldName] = in_array(strtolower(trim((string)$value)), ['draft', 'published'], true)
+                    $sanitized[$fieldName] = in_array(strtolower(trim((string)$value)), ['draft', 'published', 'scheduled'], true)
                         ? strtolower(trim($value))
                         : 'published';
                     break;

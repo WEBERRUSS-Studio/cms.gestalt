@@ -73,7 +73,7 @@ $postTags = $request->post('tags', null);
 $tags = $postTags !== null ? Sanitizer::string($postTags, 255) : null;
 // Sanitize status to only allow known values
 $postStatus = $request->post('status', null);
-$status = in_array($postStatus, ['draft', 'published', 'archived'], true) ? $postStatus : null;
+$status = in_array($postStatus, ['draft', 'published', 'archived', 'scheduled'], true) ? $postStatus : null;
 
 // Validate locale if provided
 if ($locale !== null && $locale !== '') {
@@ -100,7 +100,7 @@ Auth::requireResourcePermission('collection', $collectionName);
 $validationData = [];
 $validationRules = [
     'date'   => ['regex:/^\d{4}-\d{2}-\d{2}$/'],
-    'status' => ['in:draft,published'],
+    'status' => ['in:draft,published,scheduled'],
 ];
 
 if ($date !== null) $validationData['date'] = $date;
@@ -115,7 +115,7 @@ if (!empty($validationData)) {
 
 // Sanitize status value
 if ($status !== null) {
-    $status = in_array($status, ['draft', 'published'], true) ? $status : 'published';
+    $status = in_array($status, ['draft', 'published', 'scheduled'], true) ? $status : 'published';
 }
 
 // Rate limit: 60 attempts per 60 seconds

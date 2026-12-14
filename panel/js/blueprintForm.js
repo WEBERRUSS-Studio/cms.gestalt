@@ -133,6 +133,13 @@
 				inputHtml = `<input type="date" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${readonly} ${ariaInvalid}${ariaDescribedby}>`;
 				break;
 
+			// EDT-02 (Decision 0075): the written wall time — value and input
+			// both speak YYYY-MM-DDTHH:MM; no timezone is stored or implied.
+			case "datetime":
+			case "datetime-local":
+				inputHtml = `<input type="datetime-local" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${readonly} ${ariaInvalid}${ariaDescribedby}>`;
+				break;
+
 			case "time":
 				inputHtml = `<input type="time" name="${escapeHtml(name)}" id="field-${escapeHtml(name)}" value="${escapeHtml(value)}" ${required} ${readonly} ${ariaInvalid}${ariaDescribedby}>`;
 				break;
