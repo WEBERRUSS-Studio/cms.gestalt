@@ -20,6 +20,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class CreateAdminCommandTest extends TestCase
 {
+    use \gestalt\tests\SiteConfigHygiene;
+
     /** @var resource */
     private $out;
     /** @var resource */
@@ -29,6 +31,7 @@ final class CreateAdminCommandTest extends TestCase
 
     protected function setUp(): void
     {
+        $this->protectSiteConfig();
         // The command classes live next to the entry point (cli/commands/) and
         // load through the same bootstrap the binary uses.
         require_once BASE_PATH . '/cli/bootstrap.php';
@@ -45,6 +48,8 @@ final class CreateAdminCommandTest extends TestCase
     {
         fclose($this->out);
         fclose($this->err);
+        // QUALITY-69: the config bytes go back before anything else reads them.
+        $this->restoreSiteConfig();
     }
 
     private function runCli(array $argv): array

@@ -22,11 +22,14 @@ use PHPUnit\Framework\TestCase;
  */
 class AuthApiTokenTest extends TestCase
 {
+    use \gestalt\tests\SiteConfigHygiene;
+
     private string $configFile;
     private string $storageFile;
 
     protected function setUp(): void
     {
+        $this->protectSiteConfig();
         $this->configFile = SITE_CONFIG_FILE;
 
         $baseDir = sys_get_temp_dir() . '/gestalt-auth-token-' . uniqid();
@@ -52,6 +55,9 @@ class AuthApiTokenTest extends TestCase
         if (is_dir($baseDir) && strpos($baseDir, 'gestalt-auth-token-') !== false) {
             rmdir($baseDir);
         }
+
+        // QUALITY-69: the config bytes go back before anything else reads them.
+        $this->restoreSiteConfig();
 
         parent::tearDown();
     }

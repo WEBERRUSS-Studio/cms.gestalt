@@ -27,11 +27,14 @@ use gestalt\tests\TestCase;
  */
 class AuthResourcePermissionTest extends TestCase
 {
+    use \gestalt\tests\SiteConfigHygiene;
+
     private const PASSWORD = 'resource-permission-test-password';
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->protectSiteConfig();
         // Auth::$user is a per-process cache; without this the previous test's
         // user answers the next test's permission question.
         Auth::logout();
@@ -42,6 +45,8 @@ class AuthResourcePermissionTest extends TestCase
     {
         Auth::logout();
         $this->clearSession();
+        // QUALITY-69: the config bytes go back before anything else reads them.
+        $this->restoreSiteConfig();
         parent::tearDown();
     }
 
