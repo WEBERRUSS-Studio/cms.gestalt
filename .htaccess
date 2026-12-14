@@ -135,6 +135,19 @@ RewriteRule ^tests/ - [F,L]
 # URL layer must not depend on that one line — both shipped configs deny it,
 # pinned by tests/core/HtaccessSyntaxTest.php and probed below.
 RewriteRule ^cli/ - [F,L]
+# The product's own code roots (SEC-01, audit F3/F5): the deny class was closed
+# for tests/ and cli/ but left open for these — measured 2026-12-14 a stock
+# Apache served core/helpers.php and bin/secret-scan.sh as plain text. coverage/
+# (test reports carry absolute installation paths) and dist/ (build output) do
+# not exist on a running install yet — the rule is written before the directory
+# does, which is the cheap half of the lesson the probe list keeps re-teaching.
+# Nothing under these four roots is ever loaded by URL: index.php is the only
+# entry point and it lives at the root.
+RewriteRule ^core/ - [F,L]
+RewriteRule ^bin/ - [F,L]
+RewriteRule ^modules/ - [F,L]
+RewriteRule ^coverage/ - [F,L]
+RewriteRule ^dist/ - [F,L]
 
 # Extension per-install state — a product deny, not a host one. Measured
 # 2026-12-11 on the live stack with every rule above in place:
