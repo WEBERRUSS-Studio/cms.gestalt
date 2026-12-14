@@ -32,6 +32,9 @@ final class RouterTemplateOverrideTest extends TestCase
 
     private string $name = '';
 
+    /** @var list<string> planted site templates to unlink */
+    private array $planted = [];
+
     /** @var array<int,array{0:string,1:callable}> listeners to remove */
     private array $listeners = [];
 
@@ -48,6 +51,23 @@ final class RouterTemplateOverrideTest extends TestCase
             Events::removeListener($event, $listener);
         }
         exec('rm -rf ' . escapeshellarg($this->designDir));
+        foreach ($this->planted as $file) {
+            @unlink($file);
+        }
+    }
+
+    /**
+     * A site template of this run, as the resolved default the two refusal
+     * pins fall back to (DES-06: shipped defaults live in packages now, so
+     * the anchor is planted rather than shipped).
+     */
+    private function plantSiteTemplate(): string
+    {
+        $file = SITE_TEMPLATES_DIR . '/' . $this->name . '.php';
+        file_put_contents($file, "<?php // planted anchor\n");
+        $this->planted[] = $file;
+
+        return (string) realpath($file);
     }
 
     private function register(\Closure $listener): void
@@ -80,24 +100,30 @@ final class RouterTemplateOverrideTest extends TestCase
 
     public function testAFilterCannotWalkOutsideTheInstall(): void
     {
-        $default = realpath(SITE_TEMPLATES_DIR . '/news.php');
-        $this->assertNotFalse($default, 'the shipped news template anchors this test');
-        $this->register(static function (?string $value, mixed $data): ?string {
-            return (is_array($data) && ($data['name'] ?? '') === 'news') ? '/etc/passwd' : null;
+        // DES-06 note: 'news' no longer anchors in site/ — the shipped news
+        // template is the default-design package's, and the package's own
+        // chain listener would answer this name too. The anchor is a planted
+        // site template of this run instead: the door under test (a resolved
+        // site default vs a hostile filter value) is unchanged.
+        $anchor = $this->plantSiteTemplate();
+        $name = $this->name;
+        $this->register(static function (?string $value, mixed $data) use ($name): ?string {
+            return (is_array($data) && ($data['name'] ?? '') === $name) ? '/etc/passwd' : null;
         });
 
-        $this->assertSame($default, $this->templateFile('news'), 'a path outside the installation never wins');
+        $this->assertSame($anchor, $this->templateFile($name), 'a path outside the installation never wins');
     }
 
     public function testABrokenFilterValueFallsBackToTheDefault(): void
     {
-        $default = realpath(SITE_TEMPLATES_DIR . '/news.php');
+        $anchor = $this->plantSiteTemplate();
         $missing = $this->designDir . '/nope.php';
-        $this->register(static function (?string $value, mixed $data) use ($missing): ?string {
-            return (is_array($data) && ($data['name'] ?? '') === 'news') ? $missing : null;
+        $name = $this->name;
+        $this->register(static function (?string $value, mixed $data) use ($missing, $name): ?string {
+            return (is_array($data) && ($data['name'] ?? '') === $name) ? $missing : null;
         });
 
-        $this->assertSame($default, $this->templateFile('news'), 'a filtered path that is not a file is refused');
+        $this->assertSame($anchor, $this->templateFile($name), 'a filtered path that is not a file is refused');
     }
 
     public function testTheFilterSeesTheNormalNameGate(): void

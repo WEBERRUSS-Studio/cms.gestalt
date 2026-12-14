@@ -14,7 +14,9 @@ namespace gestalt;
  * lifecycle calls. The manager keeps the public entry points
  * (`dispatchEvent()`/`filterEvent()` — every event call site reads through
  * them) and delegates to a wiring instance bound per call, the same shape as
- * `stateStore()` since split #2.
+ * `stateStore()` since split #2. The wiring gates on the Extension's
+ * RESOLVED activation state (DES-06) — the settings store is the manager's
+ * concern, no longer handed down.
  *
  * Hard-won shapes that live here and travel with the code:
  *  - C34: a hook file is read at most once per process — require_once answers
@@ -60,12 +62,9 @@ class ExtensionHookWiring
     /** @var array<string, Extension> The extensions to consider, bound per call. */
     private array $extensions;
 
-    private ExtensionStateStore $stateStore;
-
-    public function __construct(array $extensions, ExtensionStateStore $stateStore)
+    public function __construct(array $extensions)
     {
         $this->extensions = $extensions;
-        $this->stateStore = $stateStore;
     }
 
     /**
@@ -198,10 +197,14 @@ class ExtensionHookWiring
      */
     private function loadManifestHooksForEvent(string $event): void
     {
-        $settings = $this->stateStore->readSettings();
-
-        foreach ($this->extensions as $slug => $extension) {
-            if (empty($settings[$slug]['activated'])) {
+        // DES-06: the gate is the RESOLVED activation state the manager
+        // computed (explicit settings, or trust-listed default_activated) —
+        // never the raw settings file. Gating on the file made a
+        // default-activated design silent to this filter (measured: pages
+        // answered 404 on a fresh install even though Router-side
+        // activation said active).
+        foreach ($this->extensions as $extension) {
+            if (!$extension->isActivated()) {
                 continue;
             }
 

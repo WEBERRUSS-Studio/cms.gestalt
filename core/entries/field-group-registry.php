@@ -162,13 +162,28 @@ class FieldGroupRegistry
             $settings = is_array($decoded) ? $decoded : [];
         }
 
+        // DES-06: activation is RESOLVED state, the manager's rule mirrored
+        // here (this registry reads the tree itself): explicit settings wins,
+        // and with no entry a default_activated package fires only on the
+        // operator's trust list. Module manifests cannot carry the default
+        // (the gate blocklist), so modules keep the explicit-activation rule.
+        $verified = config('extensions.verified', []);
+
         foreach (scandir($this->packagesDir) ?: [] as $entry) {
             if ($entry === '.' || $entry === '..' || str_starts_with($entry, '.')) {
                 continue;
             }
             $packageDir = $this->packagesDir . '/' . $entry;
             $manifest = $this->readPackageManifest($packageDir);
-            if ($manifest === null || empty($settings[$entry]['activated'])) {
+            if ($manifest === null) {
+                continue;
+            }
+            $activated = array_key_exists($entry, $settings)
+                ? !empty($settings[$entry]['activated'])
+                : (is_array($verified)
+                    && in_array($entry, $verified, true)
+                    && !empty($manifest['default_activated']));
+            if (!$activated) {
                 continue; // deactivated means inert
             }
             $this->registerPackageGroups($entry, $packageDir, (array) ($manifest['field_groups'] ?? []));

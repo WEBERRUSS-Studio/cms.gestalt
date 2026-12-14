@@ -9,6 +9,7 @@ The full technical history lives in Git history and the version history in the c
 The first public release is planned as `0.1.0`; it is not published yet, so this section stays `[Unreleased]` until the publish act.
 
 ### Added
+- **The product's starter design now ships as the `default-design` extension — 16 templates, 7 components and the stylesheet tree leave `site/`, and a shipped package may ask for activation with only the operator's trust list granting it** (issue #335, Decision 0071, 0067 pilot).
 - **The freeze carries what the design declares — manifest `assets` roots ride the static export and the verifier reads the same list** (issue #333, Decision 0067 R3).
 - **A package's templates and components are web-denied by the host, not by a per-file convention — one rule in both shipped configs plus the travelling layer guard, probed on Apache and nginx** (issue #331, Decision 0067 R2).
 - **Design packages can ship components — the manifest `components` key and the one-sentence resolution chain: site override → active packages in activation order, nested calls the same way** (issue #329, Decision 0067 R1).

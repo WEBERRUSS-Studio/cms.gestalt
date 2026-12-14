@@ -91,6 +91,53 @@ final class SourceBundleTest extends TestCase
         $this->assertContains('manifest.json', $paths, 'the manifest the bundle carries');
     }
 
+    public function testActiveDesignPackageRootsRideTheBundleAndInactiveOnesDoNot(): void
+    {
+        // DES-06: the design is a package now — the exit spec's master copy
+        // carries "content, templates, design"; the bundle walks the ACTIVE
+        // packages' declared roots and leaves inactive ones out (R4).
+        $pkg = $this->root . '/extensions/designdesign';
+        mkdir($pkg . '/templates', 0777, true);
+        mkdir($pkg . '/components', 0777, true);
+        mkdir($pkg . '/css', 0777, true);
+        file_put_contents($pkg . '/extension.json', (string) json_encode([
+            'name' => 'Design Design', 'slug' => 'designdesign', 'version' => '1.0.0',
+            'gestalt_min_version' => '0.1.0',
+            'templates' => 'templates', 'components' => 'components', 'assets' => ['css'],
+        ]));
+        file_put_contents($pkg . '/templates/page.php', '<html>pkg-template</html>');
+        file_put_contents($pkg . '/components/head.php', '<head>pkg</head>');
+        file_put_contents($pkg . '/css/skin.css', 'body{}');
+
+        mkdir($this->root . '/extensions/plainpkg/css', 0777, true);
+        file_put_contents($this->root . '/extensions/plainpkg/extension.json', (string) json_encode([
+            'name' => 'Plain', 'slug' => 'plainpkg', 'version' => '1.0.0',
+            'gestalt_min_version' => '0.1.0', 'assets' => ['css'],
+        ]));
+        file_put_contents($this->root . '/extensions/plainpkg/css/off.css', 'X{}');
+        file_put_contents($this->root . '/extensions/.settings.json', (string) json_encode([
+            'designdesign' => ['activated' => true],
+            'plainpkg' => ['activated' => false],
+        ]));
+
+        $reflection = new \ReflectionClass(\gestalt\ExtensionManager::class);
+        $manager = $reflection->newInstanceWithoutConstructor();
+        foreach ([
+            'extensionsDir' => $this->root . '/extensions',
+            'settingsFile' => $this->root . '/extensions/.settings.json',
+            'userStateFile' => $this->tmp . '/user-state.json',
+        ] as $property => $value) {
+            $reflection->getProperty($property)->setValue($manager, $value);
+        }
+
+        $paths = self::paths((new SourceBundle(CONTENT_DIR, $this->root, $this->uploads, $manager))->plan($this->manifest()));
+
+        $this->assertContains('extensions/designdesign/templates/page.php', $paths, 'the package template is the master copy now');
+        $this->assertContains('extensions/designdesign/components/head.php', $paths, 'the package component rides');
+        $this->assertContains('extensions/designdesign/css/skin.css', $paths, 'the declared asset root rides');
+        $this->assertNotContains('extensions/plainpkg/css/off.css', $paths, 'an inactive package stays inert in the bundle too (R4)');
+    }
+
     // ── the denylist, asserted with poisoned fixtures ──────────────────────
 
     public function testTheDenylistKeepsSecretsAndStateOut(): void

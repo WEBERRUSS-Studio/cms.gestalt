@@ -71,6 +71,13 @@ class ExtensionTrustTest extends TestCase
     {
         // Core names no extension: an installation that has not configured
         // the list trusts nothing — the safe direction for a trust flag.
+        // DES-06 note: the test bootstrap gives the test installation the
+        // config.example.php shape (the starter design must resolve), so the
+        // pin plants the ABSENCE of the key itself.
+        $config = $this->appConfig();
+        unset($config['extensions']['verified']);
+        $this->setAppConfig($config);
+
         $this->writeExtension('hello-world', []);
 
         $extension = $this->manager()->discover()['hello-world'] ?? null;

@@ -10,6 +10,9 @@ use gestalt\utils\ContentReader;
  * gestalt - entry
  *
  * Represents a single content entry within a collection.
+ *
+ * @method string title() Field accessor via __call (content field 'title').
+ * @method string excerpt() Field accessor via __call (content field 'excerpt').
  */
 
 class Entry implements ProviderEntry, ProviderGlobalsEntry

@@ -1,5 +1,19 @@
 <?php
+
 use gestalt\Locale;
+
+/**
+ * Render scope contract (DES-06): the renderer injects the variables a
+ * template or component reads. `extensions/` is a phpstan-analysed path,
+ * so these @var lines are the contract the static-analysis gate reads —
+ * the packaged presentation declares what the doors hand it, instead of
+ * an isset-guard per file.
+ *
+ * @var \gestalt\Site $site The installation's site surface — always present.
+ * @var \gestalt\Page|null $page The page being rendered, for page doors.
+ * @var \gestalt\Collection|null $collection The collection, for entry doors.
+ * @var string|null $locale Current locale, defaulted below.
+ */
 
 $locale = $locale ?? $site->option('site.language', 'en');
 $pageTitle = isset($page) ? e($page->title()) : (isset($collection) ? e($collection->name()) : '');
@@ -41,18 +55,18 @@ $isRtl = Locale::isRtl($locale);
        order IS the contract (tests/core/SiteHeadStylesheetOrderTest pins
        it); the two responsive files carry the halves of the original
        mobile @media block, same query, same rule order. */ ?>
-    <link rel="stylesheet" href="<?= url('css/base.css') ?>">
-    <link rel="stylesheet" href="<?= url('css/components.css') ?>">
-    <link rel="stylesheet" href="<?= url('css/collections.css') ?>">
-    <link rel="stylesheet" href="<?= url('css/content-blocks.css') ?>">
-    <link rel="stylesheet" href="<?= url('css/chrome.css') ?>">
-    <link rel="stylesheet" href="<?= url('css/responsive-a.css') ?>">
-    <link rel="stylesheet" href="<?= url('css/responsive-b.css') ?>">
-    <link rel="stylesheet" href="<?= url('css/entry-detail.css') ?>">
-    <link rel="stylesheet" href="<?= url('css/landing.css') ?>">
-    <link rel="stylesheet" href="<?= url('css/essay-misc.css') ?>">
-    <link rel="stylesheet" href="<?= url('css/print-essay.css') ?>">
-    <link rel="stylesheet" href="<?= url('css/landing-sot-a.css') ?>">
-    <link rel="stylesheet" href="<?= url('css/landing-sot-b.css') ?>">
+    <link rel="stylesheet" href="<?= url('extensions/default-design/css/base.css') ?>">
+    <link rel="stylesheet" href="<?= url('extensions/default-design/css/components.css') ?>">
+    <link rel="stylesheet" href="<?= url('extensions/default-design/css/collections.css') ?>">
+    <link rel="stylesheet" href="<?= url('extensions/default-design/css/content-blocks.css') ?>">
+    <link rel="stylesheet" href="<?= url('extensions/default-design/css/chrome.css') ?>">
+    <link rel="stylesheet" href="<?= url('extensions/default-design/css/responsive-a.css') ?>">
+    <link rel="stylesheet" href="<?= url('extensions/default-design/css/responsive-b.css') ?>">
+    <link rel="stylesheet" href="<?= url('extensions/default-design/css/entry-detail.css') ?>">
+    <link rel="stylesheet" href="<?= url('extensions/default-design/css/landing.css') ?>">
+    <link rel="stylesheet" href="<?= url('extensions/default-design/css/essay-misc.css') ?>">
+    <link rel="stylesheet" href="<?= url('extensions/default-design/css/print-essay.css') ?>">
+    <link rel="stylesheet" href="<?= url('extensions/default-design/css/landing-sot-a.css') ?>">
+    <link rel="stylesheet" href="<?= url('extensions/default-design/css/landing-sot-b.css') ?>">
 </head>
 <body>

@@ -51,6 +51,7 @@ class ExtensionListCommand extends Command
                 'slug' => $slug,
                 'name' => $extension->name(),
                 'version' => $extension->version(),
+                'kind' => $extension->isDesignExtension() ? 'design' : 'extension',
                 'active' => $extension->isActivated(),
                 'compatible' => $compatible,
                 'reason' => $reason,
@@ -72,12 +73,13 @@ class ExtensionListCommand extends Command
             return 0;
         }
 
-        $console->info(sprintf('%-24s %-10s %-10s %s', 'SLUG', 'VERSION', 'STATE', 'COMPATIBLE'));
+        $console->info(sprintf('%-24s %-10s %-10s %-9s %s', 'SLUG', 'VERSION', 'KIND', 'STATE', 'COMPATIBLE'));
         foreach ($rows as $row) {
             $console->info(sprintf(
-                '%-24s %-10s %-10s %s',
+                '%-24s %-10s %-10s %-9s %s',
                 $row['slug'],
                 $row['version'],
+                $row['kind'],
                 $row['active'] ? 'active' : 'inactive',
                 $row['compatible'] ? 'yes' : 'no — ' . $row['reason']
             ));

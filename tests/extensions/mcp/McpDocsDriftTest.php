@@ -71,7 +71,7 @@ final class McpDocsDriftTest extends TestCase
     public function testTheCorrectedClaimsStayCorrected(): void
     {
         // The landing's future-tense MCP claims, pinned against returning.
-        $landing = (string) file_get_contents(self::ROOT . '/site/templates/landing.php');
+        $landing = (string) file_get_contents(self::ROOT . '/extensions/default-design/templates/landing.php');
         $this->assertStringNotContainsString('MCP-ready', $landing);
         $this->assertStringNotContainsString('Next: Native MCP integration', $landing);
         // The docs index's "not built yet" / "no MCP interface" pair.

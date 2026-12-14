@@ -48,7 +48,9 @@ use gestalt\tests\TestCase;
 final class FileCohesionRuleTest extends TestCase
 {
     private const BASELINE = 'tests/baselines/file-length.txt';
-    private const ROOTS = ['core/', 'modules/', 'extensions/', 'api/', 'panel/', 'site/', 'css/'];
+    // DES-06 moved the starter stylesheets into the default-design package:
+    // the old css/ root is gone, and the extensions/ root scans what moved.
+    private const ROOTS = ['core/', 'modules/', 'extensions/', 'api/', 'panel/', 'site/'];
     private const EXTENSIONS = ['php', 'js', 'css'];
 
     public function testTheCeilingComesFromTheRuleDocument(): void

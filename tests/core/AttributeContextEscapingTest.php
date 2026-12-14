@@ -75,12 +75,22 @@ final class AttributeContextEscapingTest extends TestCase
     private function echoes(): array
     {
         $found = [];
-        $nodes = new \RecursiveIteratorIterator(
-            new \RecursiveDirectoryIterator(BASE_PATH . '/site', \FilesystemIterator::SKIP_DOTS)
-        );
-        foreach ($nodes as $node) {
-            if ($node->isFile() && $node->getExtension() === 'php') {
-                $files[] = $node->getPathname();
+        // DES-06: presentation moved — the scan follows the files. site/ is
+        // the override door, and every package's templates/ and components/
+        // directories are presentation surfaces of the same question.
+        $roots = [BASE_PATH . '/site'];
+        foreach (glob(BASE_PATH . '/extensions/*/{templates,components}', GLOB_BRACE) ?: [] as $dir) {
+            $roots[] = $dir;
+        }
+        $files = [];
+        foreach ($roots as $root) {
+            $nodes = new \RecursiveIteratorIterator(
+                new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS)
+            );
+            foreach ($nodes as $node) {
+                if ($node->isFile() && $node->getExtension() === 'php') {
+                    $files[] = $node->getPathname();
+                }
             }
         }
         $files = array_values(array_unique($files));

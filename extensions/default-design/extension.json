@@ -1,0 +1,13 @@
+{
+    "name": "Default Design",
+    "slug": "default-design",
+    "version": "1.0.0",
+    "license": "MIT",
+    "description": "The product's starter design as the first real design extension (DES-06, Decision 0067): 16 templates, 7 components, the full stylesheet tree. The site keeps identity and overrides only; the design activates out of the box under the operator's trust list, and ext:deactivate is the rollback.",
+    "author": "WEBERRUSS Studio",
+    "gestalt_min_version": "0.1.0",
+    "templates": "templates",
+    "components": "components",
+    "assets": ["css"],
+    "default_activated": true
+}

@@ -98,7 +98,7 @@ class ExtensionManager
      */
     private function hookWiring(): \gestalt\ExtensionHookWiring
     {
-        return new \gestalt\ExtensionHookWiring($this->getAll(), $this->stateStore());
+        return new \gestalt\ExtensionHookWiring($this->getAll());
     }
 
     /**
@@ -179,7 +179,14 @@ class ExtensionManager
             }
             $seenSlugs[$slug] = $extensionPath;
 
-            $activated = !empty($settings[$slug]['activated']);
+            // DES-06: an explicit settings entry is always the operator's act
+            // and stands — including activated:false against a default. With
+            // no entry yet, a manifest default fires ONLY for a package the
+            // operator's trust list names (0031 §2, 0064, SEC-3's reach rule).
+            $verified = $this->isAllowlisted($slug);
+            $activated = array_key_exists($slug, $settings)
+                ? !empty($settings[$slug]['activated'])
+                : ($verified && !empty($manifest['default_activated']));
             // Verified is assigned by the server, never by the extension: the
             // manifest's own "verified" key is ignored (audit SEC-3) and only
             // reported, so a tampered or naive ZIP cannot mark itself trusted.
@@ -189,12 +196,10 @@ class ExtensionManager
                     'declared' => $manifest['verified'],
                 ]);
             }
-            $verified = $this->isAllowlisted($slug);
-
             $extension = new Extension($slug, $extensionPath, $manifest, $activated, $verified);
             $this->extensions[$slug] = $extension;
 
-            if ($activated) {
+            if ($activated && isset($settings[$slug])) {
                 $this->warnOnContentDrift($extension, $settings[$slug]);
             }
         }

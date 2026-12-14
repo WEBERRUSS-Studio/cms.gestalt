@@ -10,9 +10,9 @@ use gestalt\utils\YamlParser;
 /**
  * gestalt - page
  *
- * Represents a single page in the site hierarchy.
+ * Represents a single page in the site hierarchy. Field accessors travel
+ * through __call; names documented on ProviderPage.
  */
-
 class Page implements ProviderPage
 {
     protected string $directory;
