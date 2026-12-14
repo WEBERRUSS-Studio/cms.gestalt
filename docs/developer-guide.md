@@ -239,6 +239,7 @@ activation, deactivation and removal are the operator channel's:
 | Command | What it does |
 | --- | --- |
 | `cli/gestalt ext:list` | lists the installed packages and their activation state (`--json` for machines) |
+| `cli/gestalt ext:diff <dir-a> <dir-b>` | compares two installations' extension sets — slug, version, activation; exit 1 on drift, `--json` for machines |
 | `cli/gestalt ext:install <zip\|dir>` | installs a package — shows the manifest and the boundary sentence, then asks (`--yes` skips the ask, never the sentence) |
 | `cli/gestalt ext:activate <slug>` | activates — names the code execution before it runs (`--yes` skips the ask, not the note) |
 | `cli/gestalt ext:deactivate <slug>` | deactivates — stopping code is the safe direction, so no confirm |
