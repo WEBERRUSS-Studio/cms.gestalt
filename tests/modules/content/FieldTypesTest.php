@@ -37,6 +37,7 @@ final class FieldTypesTest extends TestCase
         'email'       => ['', 'email'],
         'url'         => ['', 'url'],
         'date'        => ['', 'date'],
+        'datetime'    => ['', 'datetime-local'],
         'time'        => ['', 'time'],
         'checkbox'    => [false, 'checkbox'],
         'select'      => [null, 'select'],
@@ -103,7 +104,7 @@ final class FieldTypesTest extends TestCase
             FieldTypes::register();
             $this->assertSame(array_keys(self::BUNDLED), $seen, 'every bundled type announces itself through the documented hook');
             FieldTypes::register();
-            $this->assertCount(18, $seen, 'the second call must not re-announce');
+            $this->assertCount(19, $seen, 'the second call must not re-announce');
         } finally {
             \gestalt\Events::removeListener('blueprint.field-type.register', $listener);
         }

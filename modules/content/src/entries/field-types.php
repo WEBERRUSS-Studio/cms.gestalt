@@ -57,6 +57,7 @@ class FieldTypes
             'email'       => ['default' => '', 'input' => 'email'],
             'url'         => ['default' => '', 'input' => 'url'],
             'date'        => ['default' => '', 'input' => 'date'],
+            'datetime'    => ['default' => '', 'input' => 'datetime-local'],
             'time'        => ['default' => '', 'input' => 'time'],
             'checkbox'    => ['default' => false, 'input' => 'checkbox'],
             'select'      => ['default' => null, 'input' => 'select'],

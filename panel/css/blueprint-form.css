@@ -327,6 +327,17 @@
 	color: var(--color-warning);
 }
 
+.entry-status.scheduled {
+	background: var(--color-info-bg);
+	color: var(--color-info);
+}
+
+.entry-next-fire {
+	margin-left: var(--space-8px);
+	color: var(--color-text-light);
+	font-size: var(--font-size-base);
+}
+
 /* Validation errors */
 /* Field error message styling */
 .field-error-message {

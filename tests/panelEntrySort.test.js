@@ -138,6 +138,48 @@ describe("sortEntries — evaluated for real", () => {
 		expect(tbody.innerHTML).toContain('data-action="deleteEntry"');
 	});
 
+	// EDT-02 (Decision 0075): the scheduled state is visible in the list —
+	// the badge AND the next-fire value the operator's cron will publish at.
+	test("a scheduled entry carries the badge and the next-fire value", () => {
+		const originalT = i18n.t;
+		const params = [];
+		i18n.t = (key, p) => {
+			params.push(p);
+			return `t:${key}`;
+		};
+		try {
+			store.get.mockReturnValue([
+				{
+					title: "Soon",
+					date: "2026-04-01",
+					status: "scheduled",
+					slug: "soon",
+					fields: { publish_at: "2026-04-15T09:30" },
+				},
+			]);
+			window.sortEntries("news", "title-asc");
+			expect(tbody.innerHTML).toContain('class="entry-status scheduled"');
+			expect(tbody.innerHTML).toContain('class="entry-next-fire"');
+			expect(tbody.innerHTML).toContain("t:entry.scheduled_for");
+			expect(params).toEqual(
+				expect.arrayContaining([{ time: "2026-04-15T09:30" }]),
+			);
+		} finally {
+			i18n.t = originalT;
+		}
+	});
+
+	test("the collections route renders the same scheduled leg", () => {
+		// The list route owns its own row template; the next-fire sentence is
+		// the same seam, pinned so the two templates cannot drift apart.
+		const routeSource = fs.readFileSync(
+			path.join(PANEL_JS, "routes", "collections.js"),
+			"utf8",
+		);
+		expect(routeSource).toContain("entry-next-fire");
+		expect(routeSource).toContain("entry.scheduled_for");
+	});
+
 	test("the actions honour the store's permissions", () => {
 		store.can.mockReturnValue(false);
 		store.get.mockReturnValue([entries[0]]);

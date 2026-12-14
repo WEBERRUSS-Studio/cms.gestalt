@@ -16,6 +16,9 @@ return [
         'title' => 'My Site',
         'debug' => false,
         'homepage' => 'home',
+        // Pins the timezone publish:scheduled decides "passed" in (Decision 0075);
+        // publish_at itself is stored as written, no offset, no conversion.
+        'timezone' => 'Europe/Berlin',
     ],
 
     'users' => [

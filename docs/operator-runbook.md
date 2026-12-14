@@ -193,6 +193,26 @@ remove what you confirm.
 find .backups -type f -mtime +30     # candidates older than 30 days — review, then remove
 ```
 
+## Scheduled publishing (the cron leg)
+
+An entry with `status: scheduled` and a `publish_at` datetime publishes
+itself — but only when cron runs it. Nothing in the CMS keeps a clock;
+if this line never runs, scheduled entries simply stay scheduled (Decision 0075).
+
+```
+# publish scheduled entries whose publish_at has passed (every 15 minutes):
+*/15 * * * * cd /var/www/gestalt && php cli/gestalt publish:scheduled
+```
+
+The flip rides the normal save path — one revision, cache invalidation,
+the `entry.updated` hook (so webhooks hear it), and one log line per entry.
+The wall time is stored as written; `site.timezone` in the site config pins
+the timezone "passed" is decided in, otherwise the PHP default stands.
+
+```
+php cli/gestalt publish:scheduled --dry-run   # name what WOULD publish, write nothing
+```
+
 ## Recovery
 
 - **Operator unreachable, structure frozen:** that is the mode working. The
