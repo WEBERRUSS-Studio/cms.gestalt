@@ -14,6 +14,11 @@ use PHPUnit\Framework\TestCase;
  */
 class RateLimiterTest extends TestCase
 {
+
+    private ?string $errorLogPrevious = null;
+
+    private string $errorLogFile = '';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -110,19 +115,10 @@ class RateLimiterTest extends TestCase
     // Test: Logging
     // ========================
 
-    public function testFailOpenLogsWhenFileCannotBeOpened(): void
-    {
-        // Verify that the RateLimiter class has the expected logging behavior
-        // by examining the code structure
-        $reflection = new \ReflectionClass(RateLimiter::class);
-        $content = file_get_contents($reflection->getFileName());
-        
-        // Verify that error_log is called in the attempt method
-        $this->assertStringContainsString('error_log', $content);
-        $this->assertStringContainsString('[RATE-LIMIT]', $content);
-        $this->assertStringContainsString('Failed to open rate limit file', $content);
-        $this->assertStringContainsString('Failed to acquire lock', $content);
-    }
+    // testFailOpenLogsWhenFileCannotBeOpened (a source-text grep for the
+    // error_log call) was retired by Decision 0068: the fail-open alarm now
+    // has behaviour pins of its own — allowed request, one bounded alarm per
+    // window, no client data in the line (see the SEC-04 section below).
 
     public function testFailOpenIncrementsFailOpenStat(): void
     {
@@ -313,6 +309,107 @@ class RateLimiterTest extends TestCase
 
         $this->assertFileDoesNotExist($old,
             'the served-tree rate-limit directory must not survive an upgrade (SEC-02)');
+    }
+
+    // ========================
+    // SEC-04 — fail-open with a bounded alarm (Decision 0068)
+    // ========================
+
+    public function testAFailedStoreAllowsTheRequestAndAlarmsExactlyOnce(): void
+    {
+        $log = $this->captureErrorLog();
+        $dir = $this->rateLimitDir();
+        $mode = fileperms($dir) & 0777;
+        chmod($dir, 0500); // readable, not writable: fopen('c+') cannot create
+
+        try {
+            for ($i = 0; $i < 6; $i++) {
+                $this->assertTrue(
+                    RateLimiter::attempt('sec04-store-down-' . $i, 5, 60),
+                    'Decision 0068: a broken store must not lock every editor out'
+                );
+            }
+            $this->assertSame(6, RateLimiter::getStats()['fail_open']);
+
+            $written = (string) @file_get_contents($log);
+            $this->assertSame(1, substr_count($written, '[RATE-LIMIT]'),
+                'six store failures answer ONE alarm — a failing store must not flood the log');
+            $this->assertStringContainsString('rate_limits', $written,
+                'the alarm names the store path — the operator has to find the broken directory');
+        } finally {
+            chmod($dir, $mode);
+            $this->releaseErrorLog();
+        }
+    }
+
+    public function testTheAlarmCarriesTheSuppressedCountIntoTheNextWindow(): void
+    {
+        $log = $this->captureErrorLog();
+        $dir = $this->rateLimitDir();
+        $mode = fileperms($dir) & 0777;
+        chmod($dir, 0500);
+
+        try {
+            for ($i = 0; $i < 4; $i++) {
+                RateLimiter::attempt('sec04-window-' . $i, 5, 60);
+            }
+
+            // Roll the alarm window back (61 s: the constant in the limiter), so
+            // the next failure raises the next window's alarm.
+            $prop = new \ReflectionProperty(\gestalt\RateLimitAlarm::class, 'lastAlarm');
+            $prop->setAccessible(true);
+            $prop->setValue(null, time() - 61);
+            RateLimiter::attempt('sec04-window-again', 5, 60);
+
+            $written = (string) @file_get_contents($log);
+            $this->assertSame(2, substr_count($written, '[RATE-LIMIT]'));
+            $this->assertStringContainsString('3 more', $written,
+                'the suppressed count is carried forward — the count is never lost');
+        } finally {
+            chmod($dir, $mode);
+            $this->releaseErrorLog();
+        }
+    }
+
+    public function testTheAlarmNeverNamesTheClient(): void
+    {
+        $log = $this->captureErrorLog();
+        $dir = $this->rateLimitDir();
+        $mode = fileperms($dir) & 0777;
+        chmod($dir, 0500);
+
+        try {
+            // A key that carries an address (RFC 5737 documentation range): the
+            // bucket key may name a client — the alarm line may not.
+            RateLimiter::attempt('login:203.0.113.9', 5, 60);
+
+            $written = (string) @file_get_contents($log);
+            $this->assertStringContainsString('[RATE-LIMIT]', $written);
+            $this->assertStringNotContainsString('203.0.113.9', $written,
+                'Decision 0068 D3: the alarm names store and reason, never client data');
+        } finally {
+            chmod($dir, $mode);
+            $this->releaseErrorLog();
+        }
+    }
+
+    /** Point error_log() at a capture file (the limiter logs via error_log()). */
+    private function captureErrorLog(): string
+    {
+        $this->errorLogFile = sys_get_temp_dir() . '/gestalt-failopen-' . bin2hex(random_bytes(6)) . '.log';
+        $this->errorLogPrevious = ini_set('error_log', $this->errorLogFile);
+
+        return $this->errorLogFile;
+    }
+
+    private function releaseErrorLog(): void
+    {
+        if ($this->errorLogFile !== '') {
+            ini_set('error_log', (string) $this->errorLogPrevious);
+            @unlink($this->errorLogFile);
+            $this->errorLogFile = '';
+            $this->errorLogPrevious = null;
+        }
     }
 
     private function rateLimitFile(string $name): string
