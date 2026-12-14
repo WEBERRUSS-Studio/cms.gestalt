@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace gestalt\CLI;
 
 use gestalt\ExportVerifier;
+use gestalt\ExtensionManager;
 
 /**
  * export:verify — the export's reconciliation door (EXIT-04, Decision 0061).
@@ -27,7 +28,10 @@ use gestalt\ExportVerifier;
  */
 class ExportVerifyCommand extends Command
 {
-    public function __construct(private readonly ?string $uploadsDir = null)
+    public function __construct(
+        private readonly ?string $uploadsDir = null,
+        private readonly ?ExtensionManager $manager = null,
+    )
     {
     }
 
@@ -64,7 +68,7 @@ class ExportVerifyCommand extends Command
 
         $live = ($flags['live'] ?? false) === true || ($flags['live'] ?? '') === 'true';
 
-        $verifier = new ExportVerifier($this->uploadsDir);
+        $verifier = new ExportVerifier($this->uploadsDir, $this->manager);
         $verifier->load($dir);
 
         $console->info('export:verify — ' . $dir);

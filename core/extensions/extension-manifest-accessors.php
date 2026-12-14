@@ -123,6 +123,57 @@ trait ExtensionManifestAccessors
         return $this->declaredPackageDir('templates');
     }
 
+    /**
+     * The design asset roots this package declares (DES-05, Decision 0067
+     * R3), INSTALL-relative: `extensions/<slug>/<root>`. The slug namespaces
+     * the path, so two packages declaring the same relative root never
+     * collide — that is the export mapping sentence. A declared root that
+     * does not exist on disk, or whose realpath leaves the package, is inert
+     * — the same containment rule as templatesDir().
+     *
+     * @return list<string>
+     */
+    public function assetRoots(): array
+    {
+        return array_map(
+            fn (string $entry): string => 'extensions/' . $this->slug() . '/' . $entry,
+            $this->assetRootEntries()
+        );
+    }
+
+    /**
+     * The same declaration, PACKAGE-relative — what the static export joins
+     * onto the manager's tree to find the bytes (the install-relative name
+     * says where they land in the freeze).
+     *
+     * @return list<string>
+     */
+    public function assetRootEntries(): array
+    {
+        $declared = $this->manifest['assets'] ?? [];
+        if (!is_array($declared)) {
+            return [];
+        }
+
+        $roots = [];
+        foreach ($declared as $entry) {
+            if (!is_string($entry) || trim($entry) === '') {
+                continue;
+            }
+
+            $candidate = $this->path . DIRECTORY_SEPARATOR . trim($entry);
+            $real = realpath($candidate);
+            $pkg = realpath($this->path);
+            if ($real === false || $pkg === false || !PathValidator::isInsideRoot($real, $pkg) || !is_dir($real)) {
+                continue; // inert: absent or escaping — the templatesDir rule
+            }
+
+            $roots[] = trim($entry, '/');
+        }
+
+        return $roots;
+    }
+
     private function declaredPackageDir(string $key): string
     {
         $declared = $this->manifest[$key] ?? '';

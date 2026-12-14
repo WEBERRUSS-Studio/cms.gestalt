@@ -306,11 +306,34 @@ class ExportStaticCommand extends Command
      * @return int|false  the files copied, or false on a copy failure (the
      *                    reason is already reported)
      */
+    /**
+     * One source of truth (DES-05, R3): the freeze carries exactly the roots
+     * the verifier accepts — the bundled constant plus the ACTIVE design
+     * packages' declared roots, through the verifier's own collection.
+     *
+     * @return list<string>
+     */
+    /** The manager's extensions tree — what a declared package root hangs under. */
+    private function managerRoot(): string
+    {
+        return ($this->manager ?? ExtensionManager::instance())->extensionsDir();
+    }
+
+    private function verifierDesignRoots(): array
+    {
+        return (new ExportVerifier(null, $this->manager ?? ExtensionManager::instance()))->designAssetRoots();
+    }
+
     private function copyDesignAssets(string $staging, Console $console): int|false
     {
         $count = 0;
-        foreach (ExportVerifier::DESIGN_ASSET_ROOTS as $root) {
-            $source = BASE_PATH . '/' . $root;
+        foreach ($this->verifierDesignRoots() as $root) {
+            // Bundled roots sit at the install root; a package root sits in
+            // the MANAGER's tree (the injection seam of Decision 0014) and
+            // lands at its install-relative name — the mapping sentence.
+            $source = str_starts_with($root, 'extensions/')
+                ? (string) preg_replace('#^extensions/#', rtrim($this->managerRoot(), '/') . '/', $root, 1)
+                : BASE_PATH . '/' . $root;
             if (!is_dir($source)) {
                 continue; // a design without this root — nothing to copy
             }

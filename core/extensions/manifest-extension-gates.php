@@ -125,6 +125,7 @@ trait ManifestExtensionGates
         $errors = array_merge($errors, self::validateSettingsField($manifest));
         $errors = array_merge($errors, self::validateTemplatesField($manifest));
         $errors = array_merge($errors, self::validateComponentsField($manifest));
+        $errors = array_merge($errors, self::validateAssetsField($manifest));
 
         // --- lifecycle hook names (optional, non-empty strings) ---
         foreach (['activation_hook', 'deactivation_hook', 'uninstall_hook'] as $field) {
@@ -259,6 +260,43 @@ trait ManifestExtensionGates
         return [];
     }
 
+
+    /**
+     * Validate the optional `assets` field (DES-03 companion, Decision 0067 R3).
+     *
+     * A list of package-relative directories whose files the static export
+     * must carry: packages declare, the verifier collects — the freeze and
+     * the verification read the SAME declaration list, no second list in
+     * Core or the content module (R3's point). Same path gate as templates
+     * and components; containment is re-derived at every collection.
+     *
+     * @param array<string, mixed> $manifest
+     * @return array<int, string>
+     */
+    private static function validateAssetsField(array $manifest): array
+    {
+        if (!array_key_exists('assets', $manifest)) {
+            return [];
+        }
+
+        $value = $manifest['assets'];
+        if (!is_array($value) || array_keys($value) !== range(0, count($value) - 1)) {
+            return ['Field "assets" must be a list of package-relative directory paths when present.'];
+        }
+
+        foreach ($value as $entry) {
+            if (!is_string($entry) || trim($entry) === '') {
+                return ['Field "assets" must be a list of non-empty package-relative directory paths.'];
+            }
+
+            $trimmed = trim($entry);
+            if (strpos($trimmed, '..') !== false || $trimmed[0] === '/' || preg_match('#^[a-zA-Z0-9._/-]+$#', $trimmed) !== 1) {
+                return ['Field "assets" contains an invalid directory path: "' . $entry . '". Must be a package-relative path without traversal.'];
+            }
+        }
+
+        return [];
+    }
 
     /**
      * Validate the optional `settings` field (v1.3 TASK-13).

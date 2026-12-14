@@ -107,8 +107,39 @@ final class ExportVerifyCommandTest extends TestCase
         $this->assertStringContainsString('FAIL — verify', $out);
     }
 
-    public function testTheLiveFlagRunsTheReconciliation(): void
+    // ── DES-05 — package assets are part of the freeze model ──────────────
+
+    public function testAPackageAssetInTheFreezeVerifiesGreen(): void
     {
+        $dir = $this->cleanExport();
+        mkdir($dir . '/extensions/probedesign/css', 0777, true);
+        file_put_contents($dir . '/extensions/probedesign/css/skin.css', 'A{}');
+        file_put_contents(
+            $dir . '/about/index.html',
+            '<html><body><link href="../extensions/probedesign/css/skin.css" rel="stylesheet"></body></html>'
+        );
+
+        [$exit, $out] = $this->runVerifyWithPackage('--dir=' . $dir);
+
+        $this->assertSame(0, $exit, $out);
+        $this->assertStringContainsString('OK — verify', $out);
+    }
+
+    public function testAReferencedPackageAssetTheFreezeMissesTurnsTheVerifyRed(): void
+    {
+        $dir = $this->cleanExport();
+        file_put_contents(
+            $dir . '/about/index.html',
+            '<html><body><link href="../extensions/probedesign/css/skin.css" rel="stylesheet"></body></html>'
+        );
+
+        [$exit, $out] = $this->runVerifyWithPackage('--dir=' . $dir);
+
+        $this->assertSame(1, $exit, $out);
+        $this->assertStringContainsString('../extensions/probedesign/css/skin.css', $out, 'the missing asset is named');
+    }
+
+    public function testTheLiveFlagRunsTheReconciliation(): void    {
         [$exit, $out] = $this->runVerify('--dir=' . $this->cleanExport(), '--live');
 
         // The fixture manifest is hand-built, so the live inventory will not
@@ -152,6 +183,32 @@ final class ExportVerifyCommandTest extends TestCase
     private function runVerify(string ...$args): array
     {
         return $this->runCli(new ExportVerifyCommand(), 'export:verify', ...$args);
+    }
+
+    /**
+     * The same door with a temp-bound manager: one active design package
+     * declaring `css` — the DES-05 declaration list the verifier collects.
+     */
+    private function runVerifyWithPackage(string ...$args): array
+    {
+        $tree = $this->tmp . '/pkg-tree';
+        mkdir($tree . '/probedesign/css', 0777, true);
+        file_put_contents($tree . '/probedesign/extension.json', json_encode([
+            'name' => 'Probe Design',
+            'slug' => 'probedesign',
+            'version' => '1.0.0',
+            'gestalt_min_version' => '0.1.0',
+            'assets' => ['css'],
+        ]));
+        file_put_contents($tree . '/.settings.json', json_encode(['probedesign' => ['activated' => true]]));
+
+        $reflection = new \ReflectionClass(\gestalt\ExtensionManager::class);
+        $manager = $reflection->newInstanceWithoutConstructor();
+        foreach (['extensionsDir' => $tree, 'settingsFile' => $tree . '/.settings.json', 'userStateFile' => $tree . '/user-state.json'] as $property => $value) {
+            $reflection->getProperty($property)->setValue($manager, $value);
+        }
+
+        return $this->runCli(new ExportVerifyCommand(null, $manager), 'export:verify', ...$args);
     }
 
     /**

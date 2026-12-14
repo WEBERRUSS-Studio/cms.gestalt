@@ -1,10 +1,11 @@
 {
     "name": "Demo Design",
     "slug": "demo-design",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "license": "MIT",
     "description": "Reference design extension: overrides one template and serves its own stylesheet, through the manifest templates directory. Inert when deactivated — the design is just an extension.",
     "author": "WEBERRUSS Studio",
     "gestalt_min_version": "0.1.0",
-    "templates": "templates"
+    "templates": "templates",
+    "assets": ["css"]
 }
