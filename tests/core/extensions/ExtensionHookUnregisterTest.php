@@ -112,7 +112,31 @@ class ExtensionHookUnregisterTest extends \PHPUnit\Framework\TestCase
         self::assertSame(1, $this->runs(), 'the re-activated extension runs its hook once per event');
     }
 
-    // ── 3. The hook file stays read-once (C34 must not regress) ───────────
+    // ── 3. The deactivate/activate/discover round-trip ─────────────────────
+
+    public function testDeactivateActivateDiscoverRoundTripRewiresTheDoor(): void
+    {
+        $this->writeExtension();
+        $manager = $this->manager();
+
+        // activate → the eager registration; discover → the lazy path hears it too
+        self::assertTrue($manager->activate($this->slug)['success']);
+        self::assertSame('a|ran', $manager->filterEvent($this->event, 'a'));
+
+        self::assertTrue($manager->deactivate($this->slug)['success']);
+        self::assertSame('a', $manager->filterEvent($this->event, 'a'), 'deactivated: the door is silent');
+
+        // The acceptance's round-trip: re-activation re-wires, discover runs
+        // the NEW listener exactly once — the guard never outlived its listener
+        // (QUALITY-69; the churn shapes around this live in
+        // WiringGuardLivenessTest).
+        self::assertTrue($manager->activate($this->slug)['success']);
+        self::assertSame('a|ran', $manager->filterEvent($this->event, 'a'));
+        self::assertCount(1, Events::getListeners($this->event), 'exactly one listener after the round-trip');
+        self::assertSame(2, $this->runs(), 'the hook ran once before and once after the round-trip');
+    }
+
+    // ── 4. The hook file stays read-once (C34 must not regress) ───────────
 
     public function testReActivationDoesNotReadTheHookFileAgain(): void
     {

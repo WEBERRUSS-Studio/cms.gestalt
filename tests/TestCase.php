@@ -10,17 +10,27 @@ use gestalt\tests\Support\TestEnvironment;
 
 abstract class TestCase extends PHPUnitTestCase
 {
+    use SiteConfigHygiene;
+
     protected TestEnvironment $env;
 
     protected function setUp(): void
     {
         parent::setUp();
+        // QUALITY-69: protect the scratch config BEFORE any subclass body can
+        // write it — every class that inherits this base hands the bytes back
+        // in its tearDown, clobberers included (SiteConfigIsolationTest and
+        // friends write the scratch file without thinking of the next class).
+        $this->protectSiteConfig();
         $this->env = new TestEnvironment();
         $this->env->setUp();
     }
 
     protected function tearDown(): void
     {
+        // The subclass body ran before this point (it chains parent::tearDown
+        // last); the bytes go back before anything else reads them.
+        $this->restoreSiteConfig();
         $this->env->tearDown();
         parent::tearDown();
     }

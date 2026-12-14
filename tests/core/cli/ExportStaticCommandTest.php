@@ -40,6 +40,8 @@ require_once __DIR__ . '/ExtensionCommandTestBase.php';
  */
 final class ExportStaticCommandTest extends ExtensionCommandTestBase
 {
+    use \gestalt\tests\SiteConfigHygiene;
+
     private string $suffix = '';
 
     private string $uploads = '';
@@ -55,6 +57,9 @@ final class ExportStaticCommandTest extends ExtensionCommandTestBase
 
     protected function setUp(): void
     {
+        // QUALITY-69 hygiene first: the bytes this class may disturb are
+        // captured before the trust self-heal below writes anything.
+        $this->protectSiteConfig();
         // DES-06: the render children read the scratch config per process;
         // an earlier test's config save can drop the trust list — re-assert
         // the fresh-install shape before any export runs (same rule as
@@ -97,6 +102,9 @@ final class ExportStaticCommandTest extends ExtensionCommandTestBase
         $this->removeFixture();
         Cache::instance()->forget('content_directories');
         $this->writeConfig($this->configBackup);
+        // QUALITY-69: byte-level restore is the last word — the semantic
+        // writeConfig above may drop the fixture marker or the trust shape.
+        $this->restoreSiteConfig();
 
         parent::tearDown();
     }

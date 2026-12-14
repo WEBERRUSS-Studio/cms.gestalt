@@ -31,11 +31,14 @@ use PHPUnit\Framework\TestCase;
  */
 class McpTokenScopeTest extends TestCase
 {
+    use \gestalt\tests\SiteConfigHygiene;
+
     private string $configFile;
     private string $storageFile;
 
     protected function setUp(): void
     {
+        $this->protectSiteConfig();
         $this->configFile = SITE_CONFIG_FILE;
 
         $baseDir = sys_get_temp_dir() . '/gestalt-mcp-scope-' . uniqid();
@@ -60,6 +63,9 @@ class McpTokenScopeTest extends TestCase
         if (is_dir($baseDir) && str_contains($baseDir, 'gestalt-mcp-scope-')) {
             rmdir($baseDir);
         }
+
+        // QUALITY-69: the config bytes go back before anything else reads them.
+        $this->restoreSiteConfig();
 
         parent::tearDown();
     }

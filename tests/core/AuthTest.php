@@ -14,6 +14,8 @@ use gestalt\tests\TestCase;
  */
 class AuthTest extends TestCase
 {
+    use \gestalt\tests\SiteConfigHygiene;
+
     /** Die Config des Laufs — der Kratzbaum, nie site/config.php (Decision 0016). */
     private string $configFile = '';
 
@@ -21,6 +23,7 @@ class AuthTest extends TestCase
     {
         parent::setUp();
 
+        $this->protectSiteConfig();
         $this->configFile = SITE_CONFIG_FILE;
         $this->clearSession();
     }
@@ -28,6 +31,8 @@ class AuthTest extends TestCase
     protected function tearDown(): void
     {
         $this->clearSession();
+        // QUALITY-69: the config bytes go back before anything else reads them.
+        $this->restoreSiteConfig();
         parent::tearDown();
     }
 

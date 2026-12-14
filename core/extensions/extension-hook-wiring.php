@@ -189,6 +189,36 @@ class ExtensionHookWiring
     }
 
     /**
+     * Is this extension's registered listener for an event still alive in the
+     * process-global dispatcher?
+     *
+     * QUALITY-69: the load-once guard saves a lookup, it must not outlive its
+     * listener. The registry alone cannot answer — a direct
+     * Events::removeListener (churn, or what once() uses) leaves the registry
+     * entry standing while the dispatcher forgot the callback. The dispatcher
+     * is the source of truth; the guard only decides whether to ask.
+     *
+     * @param Extension $extension The extension to check.
+     * @param string    $event     The event whose listeners to inspect.
+     * @return bool
+     */
+    private static function listenerAlive(Extension $extension, string $event): bool
+    {
+        $registered = $extension->getHookListeners($event);
+        if ($registered === []) {
+            return false;
+        }
+        foreach ($registered as $listener) {
+            foreach (Events::getListeners($event) as $item) {
+                if ($item['listener'] === $listener) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
      * Require the manifest hook files of activated extensions that listen to an
      * event, once per process.
      *
@@ -242,9 +272,14 @@ class ExtensionHookWiring
     private function requireHookFile(Extension $extension, string $event, string $hookFile): void
     {
         $key = $extension->slug() . '|' . $event;
-        if (isset(self::$manifestHooksLoaded[$key])) {
+        if (isset(self::$manifestHooksLoaded[$key]) && self::listenerAlive($extension, $event)) {
             return;
         }
+        // QUALITY-69: the guard saves a lookup, it never decides wiring alone —
+        // a guard whose listener is gone from the dispatcher (direct churn) or
+        // never got one (the failure paths below) releases, so the next attempt
+        // wires again.
+        unset(self::$manifestHooksLoaded[$key]);
         self::$manifestHooksLoaded[$key] = true;
 
         $fullPath = $extension->path() . DIRECTORY_SEPARATOR . $hookFile;
@@ -255,6 +290,7 @@ class ExtensionHookWiring
                 'event' => $event,
                 'file' => $fullPath,
             ]);
+            unset(self::$manifestHooksLoaded[$key]); // no listener was registered — the guard goes with it
             return;
         }
 
@@ -266,6 +302,7 @@ class ExtensionHookWiring
                 'event' => $event,
                 'error' => $e->getMessage(),
             ]);
+            unset(self::$manifestHooksLoaded[$key]);
             return;
         }
 
@@ -275,6 +312,7 @@ class ExtensionHookWiring
                 'event' => $event,
                 'file' => $fullPath,
             ]);
+            unset(self::$manifestHooksLoaded[$key]);
             return;
         }
 
@@ -300,9 +338,14 @@ class ExtensionHookWiring
     private function requireTemplateFileHook(Extension $extension, ?string $hookFile): void
     {
         $key = $extension->slug() . '|' . HookNames::TEMPLATE_FILE;
-        if (isset(self::$manifestHooksLoaded[$key])) {
+        if (isset(self::$manifestHooksLoaded[$key]) && self::listenerAlive($extension, HookNames::TEMPLATE_FILE)) {
             return;
         }
+        // QUALITY-69, same rule as requireHookFile: a guard whose composite
+        // listener is gone from the dispatcher must not block re-wiring — the
+        // template door is the one event whose loss is invisible until a
+        // template name resolves to nothing (measured on the DES-07 full run).
+        unset(self::$manifestHooksLoaded[$key]);
 
         $templatesDir = $extension->templatesDir();
         if (($hookFile === null || $hookFile === '') && $templatesDir === '') {
@@ -316,6 +359,7 @@ class ExtensionHookWiring
 
         $lookup = $templatesDir === '' ? null : self::templateLookupCallback($templatesDir);
         if ($fileCallback === null && $lookup === null) {
+            unset(self::$manifestHooksLoaded[$key]); // no listener — the guard goes with it
             return;
         }
 
