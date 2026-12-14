@@ -115,8 +115,9 @@ return [
         // same docker network and a public hop in front of it:
         //   'trusted_proxies' => ['172.16.0.0/12', '10.0.0.0/8'],
         // Without it, every visitor behind that proxy shares ONE rate-limit
-        // bucket (login: 5 per 300 s) — one person's retries lock out the whole
-        // site. With a range that is too wide (a public network), any client can
+        // bucket (login: 10 per 60 s, extensions/password/login.php) — one
+        // person's retries lock out the whole site. With a range that is too
+        // wide (a public network), any client can
         // pick its own bucket by sending the header. Only addresses you control
         // belong here; the chain is read right to left, skipping these.
         'trusted_proxies' => [],

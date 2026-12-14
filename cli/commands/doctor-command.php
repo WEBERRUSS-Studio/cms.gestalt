@@ -93,6 +93,7 @@ class DoctorCommand extends Command
             DoctorChecks::gd(),
             DoctorChecks::writableDirs($root),
             DoctorChecks::siteConfig($root),
+            DoctorChecks::trustedProxies($root),
         ];
     }
 
