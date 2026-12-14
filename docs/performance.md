@@ -97,6 +97,13 @@ slower paths, the 2.0 ms floor carries page-render (its bound is 0.48 + 2.0 =
 the fastest) — the scale this tripwire was built for. The rule travels in the
 test's header.
 
+Enforcement is the uninstrumented PHPUnit job only: the whole tripwire file
+skips under coverage instrumentation, because PCOV per-call overhead is
+measurement noise in both directions — it collapsed the cached/uncached ratio
+(1.9× vs 3.3×) and inflated search-warm to 24.7 ms against the 19 ms bound
+(PR #386's Coverage job). A bound that reddens under instrumentation gates
+nothing.
+
 ### In-process (N = 300) — dev host vs CI runner
 
 | Path | Dev host median (ms) | Runner median of 5 (ms) | Runner max (ms) | Tripwire bound |
