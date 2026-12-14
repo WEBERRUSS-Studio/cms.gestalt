@@ -32,6 +32,17 @@ final class StructureCommandTest extends TestCase
     /** Directories this test created under .backups/, removed in tearDown. */
     private array $backupsToClean = [];
 
+    /**
+     * Fixture state in the suite's scratch content — removed in tearDown,
+     * remembered in the statics for the final no-trace pin (QUALITY-70
+     * root 1: a left-behind `cli-orphan-*` collection poisons the next
+     * class's content inventory — the export's render child 404s on it).
+     */
+    private array $createdCollections = [];
+    private array $createdPages = [];
+    private static array $seenCollections = [];
+    private static array $seenPages = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -64,6 +75,37 @@ final class StructureCommandTest extends TestCase
         }
         foreach ($this->backupsToClean as $dir) {
             $this->removeTree($dir);
+        }
+
+        // QUALITY-70 root 1 (second face): the fixture collections and pages
+        // this class writes into the SUITE's scratch content through the real
+        // commands and mkdir go back — left behind, a reversed-order run puts
+        // `/cli-orphan-*/dropped-carrier/` into the export inventory and the
+        // render child answers 404 (measured: the same 7 export tests red).
+        foreach ($this->createdCollections as $name) {
+            if (!in_array($name, self::$seenCollections, true)) {
+                self::$seenCollections[] = $name;
+            }
+            $dir = CONTENT_DIR . '/collections/' . $name;
+            if (is_dir($dir)) {
+                $this->removeTree($dir);
+            }
+            Collection::clearCache($name);
+        }
+        $this->createdCollections = [];
+        cache()->forget('collections:list');
+
+        foreach ($this->createdPages as $dir) {
+            if (!in_array($dir, self::$seenPages, true)) {
+                self::$seenPages[] = $dir;
+            }
+            if (is_dir($dir)) {
+                $this->removeTree($dir);
+            }
+        }
+        $this->createdPages = [];
+        if (self::$seenPages !== []) {
+            Site::clearCache();
         }
 
         parent::tearDown();
@@ -277,6 +319,7 @@ final class StructureCommandTest extends TestCase
     {
         $slug = 'bp-orphan-' . $this->suffix;
         $dir = CONTENT_DIR . '/99.' . $slug;
+        $this->createdPages[] = $dir;
         mkdir($dir, 0755, true);
         file_put_contents(
             $dir . '/index.md',
@@ -506,6 +549,40 @@ final class StructureCommandTest extends TestCase
         $this->assertStringContainsString('not found', $err);
     }
 
+    /**
+     * Standing pin (QUALITY-70 root 1, second face): the fixture collections
+     * and pages this class writes into the scratch content are gone when the
+     * class is done — declared last, so it runs after every fixture and its
+     * tearDown. Measured shape: a left-behind `cli-orphan-…` collection
+     * answers the next class's content inventory, and the export's render
+     * child 404s on its `dropped-carrier` route (7 export tests red in
+     * the reversed run).
+     */
+    public function testFixturesLeaveNoTraceInScratchContent(): void
+    {
+        $this->assertNotEmpty(
+            self::$seenCollections,
+            'the earlier tests must have created fixture collections to clean up'
+        );
+
+        foreach (self::$seenCollections as $name) {
+            $this->assertDirectoryDoesNotExist(
+                CONTENT_DIR . '/collections/' . $name,
+                "collection {$name} is still in the scratch content — the next class sees it"
+            );
+            $this->assertNull(
+                Collection::findByName($name),
+                "collection {$name} still resolves through the shipped model"
+            );
+        }
+        foreach (self::$seenPages as $dir) {
+            $this->assertDirectoryDoesNotExist(
+                $dir,
+                "fixture page {$dir} is still in the scratch content"
+            );
+        }
+    }
+
     // ==================================================================
     // Harness
     // ==================================================================
@@ -551,6 +628,7 @@ final class StructureCommandTest extends TestCase
         $name = $prefix . '-' . $this->suffix;
         [$exit, , $err] = $this->runCli('make:collection', '--name=' . $name, '--fields=title,story');
         $this->assertSame(0, $exit, 'fixture collection failed: ' . $err);
+        $this->createdCollections[] = $name;
         return $name;
     }
 

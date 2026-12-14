@@ -32,6 +32,15 @@ use gestalt\FileService;
 use gestalt\Locale;
 use gestalt\Sanitizer;
 
+// mcp_registry() lives in THIS file and merges the other two registries — so
+// this file loads what that function merges. The endpoint's require order
+// (api.php) is convention, not enforcement: a loader that reaches this file
+// alone hit `Call to undefined function mcp_write_registry()` (measured on the
+// reversed-order suite run, QUALITY-70 root 2). require_once is idempotent —
+// the endpoint's own requires below this point stay exactly as they are.
+require_once __DIR__ . '/tools.php';
+require_once __DIR__ . '/writes.php';
+
 /**
  * The stale report's threshold: a positive integer number of days (criterion:
  * the caller supplies it; a missing or non-positive one refuses by name, the

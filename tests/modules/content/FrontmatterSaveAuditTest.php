@@ -37,6 +37,16 @@ final class FrontmatterSaveAuditTest extends TestCase
 {
     private string $testDir;
 
+    /**
+     * The one collection this class creates in the suite's scratch content
+     * (the create()-door test) — QUALITY-70 root 1, third face: left behind,
+     * its routes answer the next class's inventory and the export's render
+     * child 404s on the created route of a left-behind `fm-audit-…`
+     * collection (measured on the reversed run).
+     */
+    private string $createdCollection = '';
+    private static string $seenCollection = '';
+
     protected function setUp(): void
     {
         $this->testDir = sys_get_temp_dir() . '/gestalt-fm-audit-' . uniqid();
@@ -46,6 +56,17 @@ final class FrontmatterSaveAuditTest extends TestCase
     protected function tearDown(): void
     {
         $this->removeDirectory($this->testDir);
+
+        if ($this->createdCollection !== '') {
+            self::$seenCollection = $this->createdCollection;
+            $dir = CONTENT_DIR . '/collections/' . $this->createdCollection;
+            if (is_dir($dir)) {
+                $this->removeDirectory($dir);
+            }
+            \gestalt\Collection::clearCache($this->createdCollection);
+            cache()->forget('collections:list');
+            $this->createdCollection = '';
+        }
     }
 
     private function removeDirectory(string $dir): void
@@ -104,7 +125,8 @@ final class FrontmatterSaveAuditTest extends TestCase
     public function testCollectionCreateWritesFrontmatter(): void
     {
         // The door entry duplication and the importers ride on (doors 3 + 7).
-        $collection = Collection::fromConfig('fm-audit-' . uniqid(), []);
+        $this->createdCollection = 'fm-audit-' . uniqid();
+        $collection = Collection::fromConfig($this->createdCollection, []);
         $collection->createDirectory();
         $entry = $collection->create(['title' => 'Created']);
 
@@ -150,6 +172,24 @@ final class FrontmatterSaveAuditTest extends TestCase
             '$entry->save(',
             $restore,
             'api/revisions/restore.php must write through Entry::save()'
+        );
+    }
+
+    /**
+     * Standing pin (QUALITY-70 root 1, third face): the create()-door's
+     * scratch collection is gone when the class is done — declared last, so
+     * it runs after the door test and its tearDown.
+     */
+    public function testCreatedCollectionLeavesNoTraceInScratchContent(): void
+    {
+        $this->assertNotSame('', self::$seenCollection, 'the door test must have created a collection');
+        $this->assertDirectoryDoesNotExist(
+            CONTENT_DIR . '/collections/' . self::$seenCollection,
+            'the create()-door collection is still in the scratch content — the next class sees it'
+        );
+        $this->assertNull(
+            Collection::findByName(self::$seenCollection),
+            'the create()-door collection still resolves through the shipped model'
         );
     }
 }
