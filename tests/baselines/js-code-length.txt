@@ -121,7 +121,6 @@ panel/js/components/fileArea.js::confirmFolderRename 31
 panel/js/components/fileArea.js::confirmRename 33
 panel/js/components/userTokenActions.js::createApiToken 47
 panel/js/components/fileArea.js::deleteFolder 32
-panel/js/pageEditor.js::deletePageTranslation 41
 # 2026-12-12 +6 lines: QUALITY-52 wave B — the manual-action map carries
 # triggerExtensionUpload (the header upload control became a button).
 # 2026-12-12 — GODFILE-22 stage 4 (issue #187): the delegation behavior moved
@@ -188,8 +187,8 @@ panel/js/components/settings.js::renderLanguagesSettingsTab 99
 panel/js/components/imageLightbox.js::renderLightboxContent 57
 panel/js/components/panelChrome.js::renderLocaleDropdown 61
 # 2026-12-11 +6 lines: v1.3 TASK-06 — FieldConditions.enhance wiring in the page editor.
-panel/js/pageEditor.js::renderPageEditor 268
-panel/js/pageEditor.js::renderPageLocaleTabs 44
+# (The two rows that grew — renderPageEditor 268 and renderPageLocaleTabs 44 —
+# were deleted at QUALITY-64 wave 2; see the dated note lower in this file.)
 panel/js/components/translationOverviews.js::renderPageTranslationOverview 99
 panel/js/components/panelChrome.js::renderSearchResults 32
 # 2026-12-12 -17 lines: QUALITY-52 wave A — the input switch extracted into
@@ -253,8 +252,19 @@ panel/js/blockEditor.js::initBlockEditor 449
 # 2026-12-12 — GODFILE-22 stage 1 (issue #154): the page editor subsystem's
 # init functions carry the moved regions; listed at their measured counts,
 # the initBlockEditor 449 precedent.
-panel/js/pageEditor.js::initPageEditor 521
-panel/js/pageLocale.js::initPageLocale 128
+# 2026-12-14 — QUALITY-64 wave 2 (assessment F32): the page editor split.
+# initPageEditor 521 became the ctx-in it (destructure + wiring + subscribe +
+# return); renderPageEditor 268 split into the two editor renderers with
+# their header/action/panel/progress renderers; renderPageLocaleTabs 44
+# split per tab; deletePageTranslation 41 crossed to the locale zone
+# (pageLocale.js, split at the confirm — the file-size rule). Four rows
+# deleted — pageEditor.js measures no over-limit body at 599 lines. All
+# bodies verbatim; the single-window-publication seam pins held on both files.
+# 2026-12-14 +51 lines: QUALITY-64 wave 2 — deletePageTranslation crossed to
+# the locale zone (pageLocale.js) with the pageEditor file-size split; the
+# host body grows by the move. The moved pair measure 16 and 24 themselves —
+# under the limit, so they list nowhere. Debt stays debt.
+panel/js/pageLocale.js::initPageLocale 179
 # 2026-12-12 — GODFILE-22 stage 2 (issue #158): the keyboard shortcuts init
 # carries the moved region; listed at its measured count, the initPageEditor
 # 471 / initBlockEditor 449 precedent.

@@ -215,22 +215,26 @@ describe("the seam — one publication per module", () => {
 });
 
 describe("the registration contract", () => {
-	test("initPageEditor registers the three region actions and returns the API", () => {
+	test("initPageEditor registers the two preview actions and returns the API", () => {
 		const { api } = initEditor();
+		// QUALITY-64 wave 2: deletePageTranslation crossed to the locale
+		// zone (pageLocale.js, the file-size rule); the preview pair stays.
 		expect(
 			registerAction.mock.calls.map((c) => c[0]).sort(),
-		).toEqual(["deletePageTranslation", "setPreviewWidth", "toggleBlockPreview"]);
+		).toEqual(["setPreviewWidth", "toggleBlockPreview"]);
 		expect(typeof api.renderPageEditor).toBe("function");
 		expect(typeof api.schedulePreviewUpdate).toBe("function");
 		expect(typeof api.scheduleAutosave).toBe("function");
 	});
 
-	test("initPageLocale registers the four locale actions", () => {
+	test("initPageLocale registers the five locale actions", () => {
 		initLocale();
+		// +deletePageTranslation: QUALITY-64 wave 2 carried it here.
 		expect(
 			registerAction.mock.calls.map((c) => c[0]).sort(),
 		).toEqual([
 			"createEntryTranslationFromEditor",
+			"deletePageTranslation",
 			"switchEntryLocale",
 			"switchPageToLocale",
 			"switchPageToLocaleWithCreate",
@@ -489,15 +493,17 @@ describe("the autosave lifecycle", () => {
 });
 
 describe("deletePageTranslation", () => {
+	// QUALITY-64 wave 2: the flow crossed to pageLocale.js (the file-size
+	// rule), so these pins drive initLocale now — behavior unchanged.
 	test("the default locale is a no-op — no confirm, no delete", async () => {
-		const { ctx, store } = initEditor();
+		const { ctx, store } = initLocale();
 		await handler("deletePageTranslation")("about");
 		expect(ctx.showConfirm).not.toHaveBeenCalled();
 		expect(store.deletePage).not.toHaveBeenCalled();
 	});
 
 	test("a declined confirm aborts", async () => {
-		const { ctx, store } = initEditor({
+		const { ctx, store } = initLocale({
 			store: { currentLocale: "de" },
 			ctx: { showConfirm: jest.fn(async () => false) },
 		});
@@ -510,7 +516,7 @@ describe("deletePageTranslation", () => {
 	});
 
 	test("a confirmed delete clears the dirty flag and returns to the default locale", async () => {
-		const { ctx, store } = initEditor({ store: { currentLocale: "de" } });
+		const { ctx, store } = initLocale({ store: { currentLocale: "de" } });
 		await handler("deletePageTranslation")("about");
 		expect(store.deletePage).toHaveBeenCalledWith("about", "de");
 		expect(showToast).toHaveBeenCalledWith("translation.deleted", "success");
@@ -521,7 +527,7 @@ describe("deletePageTranslation", () => {
 	});
 
 	test("a failed delete surfaces the API message", async () => {
-		const { store } = initEditor({ store: { currentLocale: "de" } });
+		const { store } = initLocale({ store: { currentLocale: "de" } });
 		store.deletePage.mockImplementation(async () => ({
 			success: false,
 			message: "nope",
@@ -531,7 +537,7 @@ describe("deletePageTranslation", () => {
 	});
 
 	test("a thrown delete surfaces the error message", async () => {
-		const { store } = initEditor({ store: { currentLocale: "de" } });
+		const { store } = initLocale({ store: { currentLocale: "de" } });
 		store.deletePage.mockImplementation(async () => {
 			throw new Error("kaboom");
 		});
