@@ -138,6 +138,17 @@
 														: ""
 												}
                         ${
+													// EDT-04: the real render, docked in the panel — the
+													// same signed URL the new-tab link carries, in a frame
+													// under the header; refresh re-signs via the show door.
+													entryId && entryData?.url
+														? `<button type="button" class="btn btn-outline" data-action="toggleEntryPreview" data-params='{"collectionName":"${escapeHtml(collectionName)}","entryId":"${escapeHtml(entryId)}","url":"${escapeHtml(entryData.previewUrl || entryData.url)}"}' title="${escapeHtml(i18n.t("entry.preview_in_panel_hint"))}">
+                             ${icon("eye", 14)}
+                             ${escapeHtml(i18n.t("entry.preview_in_panel"))}
+                         </button>`
+														: ""
+												}
+                        ${
 													entryId
 														? `<button class="btn btn-outline" data-action="openRevisionHistory" data-params='{"collectionName":"${escapeHtml(collectionName)}","entryId":"${escapeHtml(entryId)}"}' title="Revision History">
                             ${icon("rotate-ccw", 14)}

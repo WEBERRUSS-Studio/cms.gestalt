@@ -307,7 +307,7 @@ panel/js/components/entryLocale.js::deleteTranslation 45
 panel/js/components/entryLocale.js::renderEntryLocaleTabs 105
 panel/js/components/entryLocale.js::switchEntryLocale 42
 panel/js/components/entryLocale.js::switchEntryLocaleWithCreate 69
-panel/js/components/entryRender.js::renderEntryForm 138
+panel/js/components/entryRender.js::renderEntryForm 149
 panel/js/components/entryRender.js::updateMissingFieldsIndicator 50
 panel/js/components/entrySourcePanel.js::copyAllFromSource 36
 panel/js/components/entrySourcePanel.js::updateTranslationProgress 38
