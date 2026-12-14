@@ -302,9 +302,13 @@ panel/js/router.js::handleRoute 50
 panel/js/routes/admin.js::register 238
 # 2026-12-11 +10 lines: v1.3 TASK-06 — FieldConditions.enhance at the entry
 # form's two render sites.
-panel/js/routes/collections.js::register 568
-panel/js/routes/collections.js::renderEntriesTable 48
-panel/js/routes/collections.js::renderTranslationsBadges 37
+# 2026-12-14 — QUALITY-64 (assessment F32): the collections route group
+# split. register 568 became a ten-line registration seam; the six handler
+# bodies became named module renderers, and renderEntriesTable 48 /
+# renderTranslationsBadges 37 split into per-row and per-badge renderers.
+# Every body measures under the limit — the three rows are deleted. The
+# characterization spec compiles the whole module now (register(router, ctx)
+# is still the seam); its pins are unchanged.
 panel/js/routes/dashboard.js::register 32
 # 2026-12-12 +3 lines: QUALITY-52 wave B — the upload control is a button
 # (the label-wrapped input had no keyboard entry); the input moved out of it.

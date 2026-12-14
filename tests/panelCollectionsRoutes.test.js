@@ -24,6 +24,12 @@
  * QUALITY-18 slice 2 moved it into the store, so the spec pins the
  * store.set call instead. The moved handlers' own module state
  * (_slugManuallyEdited) travels with the module.
+ *
+ * QUALITY-64 (2026-12-14) moved the six handler bodies out of register()
+ * into named module functions, so the seam compiles the whole module:
+ * `export` is stripped as the only ESM marker (the module imports nothing),
+ * and register is taken out of the compiled body. Every pin below still
+ * drives register(router, ctx) and the registered handlers, unchanged.
  */
 
 const fs = require("fs");
@@ -32,25 +38,7 @@ const path = require("path");
 const MODULE_PATH = path.join(__dirname, "..", "panel", "js", "routes", "collections.js");
 const source = fs.readFileSync(MODULE_PATH, "utf8");
 
-function extractFunction(name) {
-	const at = source.indexOf(`function ${name}(`);
-	if (at === -1) throw new Error(`${name}() is missing from routes/collections.js`);
-	let depth = 0;
-	let started = false;
-	for (let i = at; i < source.length; i++) {
-		const ch = source[i];
-		if (ch === "{") {
-			depth++;
-			started = true;
-		} else if (ch === "}") {
-			depth--;
-			if (started && depth === 0) return source.slice(at, i + 1);
-		}
-	}
-	throw new Error(`${name}() braces never balanced`);
-}
-
-const register = new Function("return " + extractFunction("register"))();
+const register = new Function(`${source.replace(/^export\s+/gm, "")}\nreturn register;`)();
 
 const ALL_PERMS = [
 	"collection.view",
