@@ -414,7 +414,7 @@ require_once "tests/bootstrap.php";
 - **Strict typing**: Always `declare(strict_types=1);`
 - **Static helpers**: Utility classes (Arr, Str, Html) use static methods
 - **No external frameworks**: Pure PHP, no Laravel/Symfony dependencies
-- **Max 50 lines per method** — split longer methods
+- **Max 50 lines per method** — split longer methods; the gate counts named bodies only: anonymous callbacks are not measured — the hole is kept deliberately and recorded, with its measurements, in `.agents/rules/php.md` (QUALITY-65)
 - **Max 600 lines per file** — new first-party PHP/JS/CSS files stay under it; existing oversized files are debt in `tests/baselines/file-length.txt` and that list may only shrink (`tests/core/FileCohesionRuleTest.php`, QUALITY-07). The method limit protects a single body; this one protects the file as the unit someone reads — a 300-line subsystem added inside an 11 000-line `app.js` satisfies the first rule and violates the house rule.
 - **Code must be understandable by humans** — no tricky one-liners, deep nesting, or magic numbers
 
@@ -442,7 +442,7 @@ Follow a strict Test-Driven Development workflow:
 - **API client**: `panel/js/api.js` — wraps fetch with auth headers; all paths must end in `.php`
 - **i18n**: `t('key')` from `panel/js/i18n.js`
 - **Icons**: `icon('name', size)` from `panel/js/icons.js` (lucide)
-- **Max 30 lines per function** — split otherwise
+- **Max 30 lines per function** — split otherwise; the gate counts named bodies only: anonymous callbacks are not measured — the hole is kept deliberately and recorded, with its measurements, in `.agents/rules/javascript.md` (QUALITY-65)
 - **async/await instead of .then()/.catch()** — linear code flow is more readable
 
 ### Content Files

@@ -35,8 +35,14 @@
  * `window.f = function`, an object/class member `f() {}` or `f: () => {}`. A
  * callback passed straight into a call is skipped: it is an argument to a call
  * site, not a unit someone navigates to by name. That is the same line
- * CodeLengthRuleTest draws for PHP closures, and its hole is recorded in the row:
- * a 200-line anonymous callback is invisible to this gate.
+ * CodeLengthRuleTest draws for PHP closures, and QUALITY-65 (2026-12-14)
+ * measured this hole and chose to keep it, named: 142 block-bodied callbacks
+ * sat over the limit — largest components/entryActions.js 618, wiring.js 533,
+ * pageEditor.js 520 and 509 — a hidden mass of 18 619 lines. The mass is the
+ * initializer/registration shape, not unnamed logic debt: the QUALITY-64
+ * extraction wave renames those units into named bodies this gate counts. The
+ * exception sentence is pinned by the test that names it, so the hole cannot
+ * drift back into invisibility.
  *
  * The scanner is shipped rather than a parser dependency (vanilla-first; the only
  * parser in node_modules is jest's own @babel/parser, not a declared dependency).
@@ -556,6 +562,18 @@ function measured(src) {
 describe("the JS function-length rule", () => {
 	it("reads its limit from the rule document", () => {
 		expect(ruleLimit()).toBe(30);
+	});
+
+	it("names the callback exception in the rule documents (QUALITY-65)", () => {
+		// Option 2 of the row: the hole stays open and must stay named —
+		// every document stating this limit states the exception too, in
+		// this exact phrase, so the hole cannot silently become invisible
+		// again. The PHP gate pins the same phrase for its documents.
+		for (const doc of ["AGENTS.md", ".agents/rules/javascript.md"]) {
+			expect(fs.readFileSync(path.join(REPO, doc), "utf8")).toContain(
+				"anonymous callbacks are not measured"
+			);
+		}
 	});
 
 	it("counts the body span, comments and signature excluded", () => {
