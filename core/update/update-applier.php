@@ -178,6 +178,14 @@ class UpdateApplier
         $staged = $this->staging->stagePackage($zipPath, $stagingDir, $realBaseDir,
             fn (string $filename): bool => $this->isUserOwnedFile($filename));
         if (($staged['error'] ?? null) !== null) {
+            // QUALITY-66 — the audit hook named at declaration time finally
+            // fires: an attempt that reached staging and failed is an update
+            // that failed (the input refusals above stay silent — they are
+            // answers, not failed attempts).
+            Events::dispatch(
+                HookNames::UPDATE_FAILED,
+                ['version' => $version, 'message' => (string) ($staged['error']['message'] ?? 'Update failed.')]
+            );
             // Security refusals roll the backup back; extraction failures
             // before any write only cleaned staging (the flag carries it).
             if ($staged['rollback']) {
@@ -317,6 +325,10 @@ class UpdateApplier
         Log::error(
             'Update swap failed, rolling back',
             ['version' => $version, 'applied' => $applied, 'total' => $total]
+        );
+        Events::dispatch(
+            HookNames::UPDATE_FAILED,
+            ['version' => $version, 'message' => 'Update swap failed. Changes rolled back.']
         );
         $this->staging->cleanupStaging($stagingDir);
         $this->backup->restoreBackup($backupPath);
