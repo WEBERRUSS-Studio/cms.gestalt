@@ -31,6 +31,15 @@ use gestalt\tests\TestCase;
  * Existing debt lives in tests/baselines/code-length.txt and the list may only
  * shrink — a body that comes down to the limit must have its line deleted in
  * the same change that fixed it.
+ *
+ * The scanner measures named bodies only — closures and arrow functions are
+ * skipped, an argument to a call site rather than a unit someone navigates to.
+ * QUALITY-65 (assessment F33, 2026-12-14) measured that hole and chose to keep
+ * it, named: 2 closures sat over the limit (modules/content/src/entries/
+ * entry-write.php 78 lines, modules/content/src/content/content.php 56), a
+ * hidden mass of 134 lines. The exception is pinned by
+ * testTheRuleDocumentsNameTheCallbackException — the hole may stay open, it
+ * may not drift back into invisibility.
  */
 final class CodeLengthRuleTest extends TestCase
 {
@@ -40,6 +49,22 @@ final class CodeLengthRuleTest extends TestCase
     public function testTheLimitComesFromTheRuleDocument(): void
     {
         $this->assertGreaterThan(0, $this->ruleLimit(), 'AGENTS.md must state the limit in the form "Max N lines per method"');
+    }
+
+    public function testTheRuleDocumentsNameTheCallbackException(): void
+    {
+        // QUALITY-65 (assessment F33), option 2: the gates measure named
+        // bodies only and the anonymous-callback hole stays open — so the
+        // exception must be named in the rule documents, in this exact
+        // phrase. If the sentence is dropped anywhere, this test reddens:
+        // the hole may stay, it may not become invisible again.
+        foreach (['AGENTS.md', '.agents/rules/php.md'] as $doc) {
+            $this->assertStringContainsString(
+                'anonymous callbacks are not measured',
+                (string) file_get_contents($this->repoRoot() . '/' . $doc),
+                $doc . ' must name the callback exception (QUALITY-65)'
+            );
+        }
     }
 
     public function testNoBodyExceedsTheLimitUnlessItIsListed(): void
