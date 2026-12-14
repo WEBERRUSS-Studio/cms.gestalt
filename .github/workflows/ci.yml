@@ -246,3 +246,33 @@ jobs:
         # a violation reports location, shape and value length, never the
         # value. Exit 1 refuses the push.
         run: bash bin/secret-scan.sh
+
+  sca:
+    name: Dependency audit (SCA baseline)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.4'
+          extensions: json
+          tools: composer:v2
+
+      - name: Set up Node
+        uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a
+        with:
+          node-version: '22'
+
+      - name: Advisory scan against the shrink-only baseline
+        # SEC-08 (assessment F9): the audit gate (bin/security-audit.sh,
+        # SecurityAuditGateTest) skips when the runner has no egress, and no
+        # job ran an advisory scan at all. GitHub-hosted runners carry egress,
+        # so this job is the leg that cannot skip: composer audit over
+        # composer.lock and npm audit over package-lock.json, findings diffed
+        # against tests/baselines/sca-advisories.txt — a NEW advisory reddens,
+        # a STALE baseline entry reddens (the list only shrinks). Floor as in
+        # the gate: composer high/critical/unrated, npm high/critical.
+        run: bash bin/sca-baseline.sh
