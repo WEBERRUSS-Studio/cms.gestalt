@@ -124,7 +124,10 @@ php cli/gestalt ext:remove SLUG      # remove
 
 Managed mode gates the mutating update endpoints: the panel's update door
 returns 403 on a managed install, by design. You update through one of two
-paths, and **neither reopens the panel.**
+paths, and **neither reopens the panel.** For `0.1.0` the day-one path is
+**git-deploy** (below): the signed channel debuts with its trust anchor, its
+first signed artifact and its operator drill (Decision
+[0072](../.agents/decisions/0072-the-010-update-story-git-deploy-primary-channel-promised.md)).
 
 **The signed channel** — for a non-git install with a reachable, trusted
 release channel:

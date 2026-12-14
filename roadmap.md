@@ -30,8 +30,9 @@ versions of this page is **complete in its structural part**:
 - **Core separation is a test, not a promise** — `tests/core/CoreBoundaryTest.php`
   fails when Core names a package (including, since PR #52, a package's cache-key
   roots).
-- **Core hardening** — the update channel verifies a minisign signature against
-  keys the installation pins (`CMS_UPDATE_TRUSTED_KEYS`, decision
+- **Core hardening** — the update channel verifies a sodium **Ed25519 signature over
+  the artifact's hex SHA-256** against keys the installation pins (`CMS_UPDATE_TRUSTED_KEYS`,
+  decision
   [0032](.agents/decisions/0032-update-channel-is-the-release-platform.md)); an
   unpackaged build reports that it can update nothing; release material is
   checked by `tests/core/ReleaseArtifactTest.php`.
