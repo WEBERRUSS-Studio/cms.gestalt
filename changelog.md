@@ -10,6 +10,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 
 ### Added
 - **`ext:diff <dir-a> <dir-b>` — compares two installations' extension sets (slug, version, activation), exits 1 on drift, `--json` for the agent shape: promotion safety without a dashboard** (issue #399).
+- **The entry editor docks the real template render — "Preview in panel" opens the signed draft link in a frame under the header, re-signing on refresh; the new-tab link and the block editor's approximation stay, and the user guide says which preview is which** (issue #401).
 - **Select and multiselect fields name their admin door — a read-only hint under the field, and a validation error that points at the collection's blueprint instead of a raw "invalid value", in the editor's locale (en + de)** (issue #397).
 - **Asset variants — size presets in site config, generated lazily into `uploads/.image-variants/` and named by the source's content hash; an image field gains an optional focus point, clicked into the panel preview** (EDT-03, Decision 0077; `image_variant()`, `ImageVariants`, `doctor` names the GD skip).
 - **The public API surface gains a machine-readable contract — `docs/api/openapi.json`, generated from the endpoint files and pinned against drift, describing exactly Decision 0073's 18 named read endpoints and nothing else** (API-02; `tests/fixtures/api/build-openapi.php`).
