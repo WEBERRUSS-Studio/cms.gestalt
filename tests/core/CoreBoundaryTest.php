@@ -118,62 +118,65 @@ final class CoreBoundaryTest extends TestCase
      * what proves the empty list still bites — a clean tree proves nothing.
      */
     /**
-     * Known boundary violations — each entry names the task that will remove
-     * it. A listing is a debt record, not an approval (the test's own words).
-     *
-     * MCP-03 (the read tools) rides the content module's services directly.
-     * The designed alternative — the ContentProvider contract — is the
-     * router/renderer shape and deliberately thin: its own docblock refuses
-     * widening for non-Core consumers ("what a site template calls on
-     * $collection … is not Core's contract"). The follow-up that will route
-     * these references away: a module-side MCP read surface (the content
-     * module registering its read tools, or the contract widening by a
-     * maintainer decision) — an ops row of its own, not MCP-03's to invent.
+    /**
+     * Known boundary violations — each entry names its ending. A listing is
+     * a debt record, not an approval (the test's own words) — EXCEPT the
+     * ratified block below: the eleven MCP entries are Decision 0076, the
+     * content domain's editorial interface riding the content module's
+     * PUBLIC model classes (0031 § 2, verbatim: "the public model classes of
+     * modules/content/ are contract, not internals"). They are nature, not
+     * debt — the removedBy field names the record instead of a task. What
+     * stays protected, unchanged: every NEW extension→module reference still
+     * reddens the diff (both ratchet directions armed), module INTERNALS
+     * remain off-limits to every extension, and rule 1 keeps Core ignorant
+     * of every package by name. The refused alternative stays measured: the
+     * ContentProvider contract is the router/renderer shape and its own
+     * docblock refuses widening for non-Core consumers.
      */
     private const KNOWN_VIOLATIONS = [
         'extensions/mcp/tools.php (mcp) -> gestalt\Collection (content)' => [
-            'removedBy' => 'MCP follow-up row: module-side MCP read surface',
-            'why' => 'MCP-03: the read tools ride the content module services; the provider contract is the router/renderer shape and deliberately thin (its docblock refuses widening for non-Core consumers)',
+            'removedBy' => 'Decision 0076 (ratified — nature, not debt)',
+            'why' => 'MCP-03 read tools on the content module\'s PUBLIC model classes — Decision 0031 § 2: the public model classes of modules/content/ are contract, not internals; the ContentProvider alternative stays refused (router/renderer shape, its docblock refuses widening)',
         ],
         'extensions/mcp/tools.php (mcp) -> gestalt\Page (content)' => [
-            'removedBy' => 'MCP follow-up row: module-side MCP read surface',
-            'why' => 'MCP-03: the read tools ride the content module services; the provider contract is the router/renderer shape and deliberately thin (its docblock refuses widening for non-Core consumers)',
+            'removedBy' => 'Decision 0076 (ratified — nature, not debt)',
+            'why' => 'MCP-03 read tools on the content module\'s PUBLIC model classes — Decision 0031 § 2: the public model classes of modules/content/ are contract, not internals; the ContentProvider alternative stays refused (router/renderer shape, its docblock refuses widening)',
         ],
         'extensions/mcp/tools.php (mcp) -> gestalt\Revision (content)' => [
-            'removedBy' => 'MCP follow-up row: module-side MCP read surface',
-            'why' => 'MCP-03: the read tools ride the content module services; the provider contract is the router/renderer shape and deliberately thin (its docblock refuses widening for non-Core consumers)',
+            'removedBy' => 'Decision 0076 (ratified — nature, not debt)',
+            'why' => 'MCP-03 read tools on the content module\'s PUBLIC model classes — Decision 0031 § 2: the public model classes of modules/content/ are contract, not internals; the ContentProvider alternative stays refused (router/renderer shape, its docblock refuses widening)',
         ],
         'extensions/mcp/tools.php (mcp) -> gestalt\Site (content)' => [
-            'removedBy' => 'MCP follow-up row: module-side MCP read surface',
-            'why' => 'MCP-03: the read tools ride the content module services; the provider contract is the router/renderer shape and deliberately thin (its docblock refuses widening for non-Core consumers)',
+            'removedBy' => 'Decision 0076 (ratified — nature, not debt)',
+            'why' => 'MCP-03 read tools on the content module\'s PUBLIC model classes — Decision 0031 § 2: the public model classes of modules/content/ are contract, not internals; the ContentProvider alternative stays refused (router/renderer shape, its docblock refuses widening)',
         ],
         'extensions/mcp/tools.php (mcp) -> gestalt\Entry (content)' => [
-            'removedBy' => 'MCP follow-up row: module-side MCP read surface',
-            'why' => 'MCP-04: the mtime helper is typed over the module Entry (same follow-up as the MCP-03 entries — one removing task carries all five)',
+            'removedBy' => 'Decision 0076 (ratified — nature, not debt)',
+            'why' => 'MCP-04: the mtime helper is typed over the module Entry — public class, ratified by Decision 0076 (0031 § 2: public model classes are contract)',
         ],
         'extensions/mcp/writes-entries.php (mcp) -> gestalt\Collection (content)' => [
-            'removedBy' => 'MCP follow-up row: module-side MCP surface (read + write)',
-            'why' => 'MCP-05: the draft-write tools ride the content module save seams (Collection::create, Entry::save, Entry::cloneToLocale) — the same follow-up carries the MCP-03/04 entries',
+            'removedBy' => 'Decision 0076 (ratified — nature, not debt)',
+            'why' => 'MCP-05: the draft-write tools ride the content module save seams (Collection::create, Entry::save, Entry::cloneToLocale) — public surface, the same classes the panel transports consume (Decision 0076)',
         ],
         'extensions/mcp/writes-entries.php (mcp) -> gestalt\Entry (content)' => [
-            'removedBy' => 'MCP follow-up row: module-side MCP surface (read + write)',
-            'why' => 'MCP-05: the write handlers are typed over the module Entry; the variant loader constructs it through the clone seam filename grammar (same follow-up)',
+            'removedBy' => 'Decision 0076 (ratified — nature, not debt)',
+            'why' => 'MCP-05: the write handlers are typed over the module Entry; the variant loader constructs it through the clone seam filename grammar — public surface (Decision 0076)',
         ],
         'extensions/mcp/writes-entries.php (mcp) -> gestalt\EntryFilename (content)' => [
-            'removedBy' => 'MCP follow-up row: module-side MCP surface (read + write)',
-            'why' => 'MCP-05: the variant loader names the variant file through the module filename grammar (EntryFilename::parse + withLocale — the cloneTo pattern); a second grammar would drift (same follow-up)',
+            'removedBy' => 'Decision 0076 (ratified — nature, not debt)',
+            'why' => 'MCP-05: the variant loader names the variant file through the module filename grammar (EntryFilename::parse + withLocale — the cloneTo pattern); a second grammar would drift — public surface (Decision 0076)',
         ],
         'extensions/mcp/writes-entries.php (mcp) -> gestalt\Revision (content)' => [
-            'removedBy' => 'MCP follow-up row: module-side MCP surface (read + write)',
-            'why' => 'MCP-05: the write result reports the revision head via Revision::getHistory — criterion 3 of the row (same follow-up)',
+            'removedBy' => 'Decision 0076 (ratified — nature, not debt)',
+            'why' => 'MCP-05: the write result reports the revision head via Revision::getHistory — criterion 3 of the row; public surface (Decision 0076)',
         ],
         'extensions/mcp/writes-pages.php (mcp) -> gestalt\Page (content)' => [
-            'removedBy' => 'MCP follow-up row: module-side MCP surface (read + write)',
-            'why' => 'MCP-05: the page write tools ride the module Page save seam (same follow-up as the MCP-03 Page entry)',
+            'removedBy' => 'Decision 0076 (ratified — nature, not debt)',
+            'why' => 'MCP-05: the page write tools ride the module Page save seam — public surface, event listeners already receive Page objects (Decision 0076, 0031 § 2)',
         ],
         'extensions/mcp/writes-pages.php (mcp) -> gestalt\Site (content)' => [
-            'removedBy' => 'MCP follow-up row: module-side MCP surface (read + write)',
-            'why' => 'MCP-05: the page write tools ride the module Site (find, newPage, children — the panel create path shape, seam for seam) (same follow-up)',
+            'removedBy' => 'Decision 0076 (ratified — nature, not debt)',
+            'why' => 'MCP-05: the page write tools ride the module Site (find, newPage, children — the panel create path shape, seam for seam) — public surface (Decision 0076)',
         ],
     ];
 
