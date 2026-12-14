@@ -9,31 +9,26 @@
  *
  * QUALITY-64 (2026-12-14, assessment F32): the 568-line register() body
  * became the registration seam it was meant to be — six registrations in
- * source order — and the six handler bodies became named module functions,
- * with the entry-table/badge/slug/form wiring split into named renderers so
- * every body sits under the js-code-length limit (three ratchet rows gone).
- * The bodies moved verbatim — the old destructured closure names now
- * resolve through ctx at the top of each body; the template literals carry
- * their original whitespace, byte for byte.
+ * source order — and the handler bodies became named module functions, the
+ * entry-table/badge/slug/form wiring split until every body sits under the
+ * js-code-length limit (three ratchet rows gone). Bodies verbatim; the old
+ * destructured closure names resolve through ctx at each body's top.
  *
  * Seam decisions:
  * - The renderers the handlers delegate to (renderCollectionCard,
  *   renderBlueprintEditor, renderCollectionTranslationOverview) and the
  *   app.js module-scope functions they call (generateSlug,
- *   updateBulkActionBar, …) stay in app.js — they are shared with window
- *   actions and other routes — and arrive injected via ctx.
+ *   updateBulkActionBar, …) stay in app.js and arrive injected via ctx.
  *   GODFILE-22 stage 3 (issue #164): updateBulkActionBar moved to
- *   components/bulkOperations.js with the FileArea mass — the ctx entry
- *   stays bare and resolves through the module's window publication at
- *   ctx-construction time (the stage-2 imagePreviewSrc precedent).
+ *   components/bulkOperations.js — the ctx entry stays bare and resolves
+ *   through that module's window publication (the stage-2 precedent).
  * - api, TranslationUX and saveEntry are window globals (api.js sets
  *   window.api; app.js assigns window.saveEntry) — bare references, resolved
  *   at call time exactly as in app.js.
  * - _slugManuallyEdited (old app.js:3712) moved into register() with the two
  *   entry handlers that own it, and out to module scope with QUALITY-64: the
  *   module is a singleton per page load and register() runs once per
- *   initRoutes, so both handlers keep sharing one flag — the same semantics
- *   the IIFE scope gave them.
+ *   initRoutes, so both handlers keep sharing one flag.
  *
  * Characterized by tests/panelCollectionsRoutes.test.js, written against this
  * seam before the move; the spec compiles the whole module and still drives
@@ -53,15 +48,12 @@ export function register(router, ctx) {
 }
 
 // ── Collection Routes ────────────────────────────────────
-
-// The denial face the five guarded handlers each carried inline.
 function denyAccess(ctx, message) {
 	ctx.pageTitle.textContent = ctx.i18n.t("page.access_denied");
 	ctx.contentArea.innerHTML = `<p class="text-center">${message}</p>`;
 }
 
-// The two load-failure faces of the index handler: the load throwing, or the
-// store carrying an error after it. hideLoading keeps its old call position.
+// Index load failure faces: the throw, then the store error after it.
 function collectionsLoadFailureHtml(ctx, errorText) {
 	return `<div class="alert alert-error">${ctx.escapeHtml(ctx.i18n.t("error.failed_load_collections", { error: errorText }))}</div>`;
 }
@@ -153,7 +145,6 @@ async function renderCollectionsIndex(ctx) {
 	ctx.hideLoading();
 }
 
-// The old renderTranslationsColumnHeader arrow of the collection handler.
 function translationsColumnHeaderHtml(ctx, locales) {
 	if (locales.length <= 1) return "";
 	return `<th>${ctx.escapeHtml(ctx.i18n.t("translations"))}</th>`;
@@ -412,8 +403,7 @@ function wireSlugAutoGeneration(ctx, initialManual, allowEmptyRegenerate) {
 	}
 }
 
-// Save-button wiring + the CSP submit guard + the form snapshot, shared by
-// both entry editors.
+// Save-button wiring + CSP submit guard + form snapshot, shared by both editors.
 function wireEntryFormSave(ctx, name, saveId) {
 	document
 		.getElementById("save-entry-btn")
