@@ -54,9 +54,21 @@ final class RenderRewrite
 
         libxml_use_internal_errors(true);
         try {
-            $dom = new \DOMDocument();
-            $dom->encoding = 'UTF-8';
-            if (!$dom->loadHTML($html, \LIBXML_HTML_NOIMPLIED | \LIBXML_HTML_NODEFDTD)) {
+            // The wrapper is not cosmetic: libxml 2.9's saveHTML() serialises
+            // only the first root of a multi-root fragment (measured on the
+            // CI image's bookworm base: "<img …><p>stays.</p>" came back as
+            // the img alone, issue #391), so the fragment loads inside a
+            // marker div and serialises per child — the shape
+            // core/security/sanitizer.php carries and measured there.
+            $wrapped = '<?xml encoding="UTF-8"><div class="_pm_rewrite_wrapper">' . $html . '</div>';
+            $dom = new \DOMDocument('1.0', 'UTF-8');
+            if (!$dom->loadHTML($wrapped, \LIBXML_HTML_NOIMPLIED | \LIBXML_HTML_NODEFDTD)) {
+                return null;
+            }
+            libxml_clear_errors();
+
+            $wrapper = $dom->getElementsByTagName('div')->item(0);
+            if ($wrapper === null) {
                 return null;
             }
 
@@ -85,9 +97,12 @@ final class RenderRewrite
                 }
             }
 
-            $out = $dom->saveHTML();
+            $out = '';
+            foreach ($wrapper->childNodes as $child) {
+                $out .= $dom->saveHTML($child);
+            }
 
-            return $changed && is_string($out) && $out !== '' ? $out : null;
+            return $changed && $out !== '' ? $out : null;
         } finally {
             libxml_use_internal_errors(false);
         }
