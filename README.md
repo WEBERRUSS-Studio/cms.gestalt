@@ -99,10 +99,37 @@ and closed to modification inside the foundation.
 **Agent safety is a property of this shape.** If an agent only ever writes inside
 `modules/` and `extensions/`, the blast radius of a mistake is bounded by the
 sandbox the architecture provides, and the context it needs to work is one
-directory rather than the whole tree. The design layer — templates in `site/`,
-panel in `panel/` — sits alongside: templates are reactive to content and carry
-no feature logic, stylesheets are driven by design tokens rather than literals,
-and a token change propagates through the whole visual language.
+directory rather than the whole tree.
+
+**The design layer sits alongside, not inside.** Presentation is its own layer:
+decision
+[0031](.agents/decisions/0031-name-the-layers-core-modules-extensions.md) names
+two package kinds and no third, and `CoreBoundaryTest` holds that line. `site/`
+is the site's overlay — fields, fonts, JS, translations, and any deliberate
+template or component override — while the design itself ships as a design
+package: `default-design` carries 16 templates, 7 components and 4 178 lines of
+CSS, `demo-design` a starter set; templates are reactive to content and carry no
+feature logic, and deactivating the design package falls back to Core's
+no-template boundary — the design is the presentation. Stylesheets are driven by
+design tokens rather than literals — the spacing ladder of decision
+[0012](.agents/decisions/0012-spacing-ladder-variables-and-optical-corrections.md),
+50 custom properties in `default-design/css/base.css` — so a token change
+propagates through the whole visual language, and the panel's chrome follows the
+same discipline under its own ratchet
+(`tests/panelCssTokenRatchet.test.js`). Resolution is one sentence (decision
+[0067](.agents/decisions/0067-design-extensions-resolve-at-runtime-under-a-site-contract.md)
+R1): a template or component resolves `site/` override → active design
+extensions in activation order → core/site default, and nested calls follow the
+same chain. The layer is guarded at the server, not in code: the shipped Apache
+and nginx configs deny direct execution under package presentation roots,
+mirroring the `site/` denial, and a signed, expiring preview token renders the
+live site through an inactive design package (`cli/gestalt ext:preview`,
+decision 0067 D3). The designer's doors are committed too: the design-to-code
+workflow lives as the skill
+[`.agents/skills/design-to-cms-gestalt/`](.agents/skills/design-to-cms-gestalt/SKILL.md),
+reading measured values from Penpot or FigCraft boards instead of estimating,
+and [`docs/designer-guide.md`](docs/designer-guide.md) is written for designers
+who do not write PHP.
 
 **Where this stands today** (measured 2026-12-14): all three pillars are built and
 shipped. The Core (`core/`) carries the mechanics — parsing, routing, discovery,
