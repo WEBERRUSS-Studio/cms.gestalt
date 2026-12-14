@@ -25,8 +25,13 @@ final class FileUpload
 
     private const DEFAULT_ALLOWED_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp', 'pdf'];
 
-    /** Extension → MIME types finfo must confirm for uploads (C51). */
-    private const UPLOAD_MIME_TYPES = [
+    /**
+     * Extension → MIME types finfo must confirm for uploads (C51). Public
+     * since SEC-05: the gate refuses allowed extensions this map does not
+     * know (no expectations, no content check), and `doctor` lists them —
+     * both need the shape without copying it.
+     */
+    public const UPLOAD_MIME_TYPES = [
         'jpg'  => ['image/jpeg'],
         'jpeg' => ['image/jpeg'],
         'png'  => ['image/png'],
@@ -115,9 +120,25 @@ final class FileUpload
         return null;
     }
 
-    /** finfo sniff: undetectable type, or a type the extension does not allow. */
+    /** finfo sniff: unmapped extension, undetectable type, or a type the extension does not allow. */
     private static function mimeRefusal(string $tmpName, string $extension): ?array
     {
+        // SEC-05 (assessment F8): an allowlist extension this map does not
+        // know has no expectations to compare against — finfo cannot verify
+        // what has no expectation. The old guard skipped the gate for those,
+        // so widening the allowlist silently degraded the shipped security
+        // property (`.phar` with any content passed). Fail closed: refuse,
+        // name the extension and the map.
+        $expectedMimes = self::UPLOAD_MIME_TYPES[$extension] ?? null;
+        if ($expectedMimes === null) {
+            return ['status' => 400, 'body' => [
+                'success' => false,
+                'message' => 'file type verification is not configured for this extension.',
+                'errors' => ['file' => "The allowed extension '$extension' has no entry in the shipped upload MIME map — "
+                    . 'the content gate cannot verify it, so the upload is refused.'],
+            ]];
+        }
+
         // Validate MIME type using finfo to prevent file type spoofing.
         $finfo = finfo_open(FILEINFO_MIME_TYPE);
         $mimeType = $finfo ? finfo_file($finfo, $tmpName) : null;
@@ -132,8 +153,7 @@ final class FileUpload
             ]];
         }
 
-        $expectedMimes = self::UPLOAD_MIME_TYPES[$extension] ?? [];
-        if (!empty($expectedMimes) && !in_array($mimeType, $expectedMimes, true)) {
+        if (!in_array($mimeType, $expectedMimes, true)) {
             return ['status' => 400, 'body' => [
                 'success' => false,
                 'message' => 'file type mismatch. The file extension does not match its actual content.',

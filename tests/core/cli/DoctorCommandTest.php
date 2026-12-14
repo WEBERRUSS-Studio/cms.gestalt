@@ -286,6 +286,42 @@ final class DoctorCommandTest extends TestCase
             'a declared posture must not repeat the warning');
     }
 
+    // ========================
+    // SEC-05 — the upload allowlist against the MIME map
+    // ========================
+
+    public function testAnUnmappedAllowlistExtensionWarnsNamingIt(): void
+    {
+        file_put_contents(
+            $this->root . '/site/config.php',
+            "<?php\n\nreturn ['upload' => ['allowedExtensions' => ['jpg', 'txt']]];\n"
+        );
+
+        [$exit, $out] = $this->runCli('--root=' . $this->root);
+
+        $this->assertSame(0, $exit, $out);
+        $this->assertStringContainsString('txt', $out, 'the warning names the unmapped extension');
+        $this->assertStringContainsString('refused at the content gate', $out,
+            'the warning names the consequence, not just the key');
+        $this->assertStringNotContainsString('jpg', $out,
+            'a mapped extension is not part of the warning');
+        $this->assertStringNotContainsString('FAIL', $out);
+    }
+
+    public function testAMappedAllowlistAnswersSilently(): void
+    {
+        file_put_contents(
+            $this->root . '/site/config.php',
+            "<?php\n\nreturn ['upload' => ['allowedExtensions' => ['jpg', 'pdf']]];\n"
+        );
+
+        [$exit, $out] = $this->runCli('--root=' . $this->root);
+
+        $this->assertSame(0, $exit, $out);
+        $this->assertStringContainsString('every one mapped', $out);
+        $this->assertStringNotContainsString('WARN — upload', $out);
+    }
+
     private function removeDir(string $dir): void
     {
         if (!is_dir($dir)) {

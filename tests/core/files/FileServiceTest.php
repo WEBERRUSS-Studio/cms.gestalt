@@ -547,6 +547,27 @@ final class FileServiceTest extends TestCase
         unlink($entry['tmp_name']);
     }
 
+    public function testStoreRefusesAnAllowedExtensionWithoutAMapEntry(): void
+    {
+        // SEC-05 (assessment F8), measured before the fix: an operator-widened
+        // allowlist extension with no UPLOAD_MIME_TYPES entry SKIPPED the finfo
+        // gate entirely — .phar with any content passed. Fail closed now: the
+        // gate cannot run without expectations, so it refuses and names both.
+        $config = ['allowedExtensions' => ['phar'], 'maxFileSize' => 10485760];
+        $entry = $this->uploadEntry('payload.phar', 'GIF89a not really a phar');
+
+        $result = \gestalt\FileService::store($this->root, $entry, '', $config);
+
+        $this->assertSame(400, $result['status']);
+        $this->assertStringContainsString('phar', $result['body']['errors']['file'],
+            'the refusal names the unmapped extension');
+        $this->assertStringContainsString('map', $result['body']['errors']['file'],
+            'the refusal names the missing map — the operator has to find the fix');
+        $this->assertFileDoesNotExist($this->root . '/payload.phar',
+            'an unmapped extension must never reach the store');
+        unlink($entry['tmp_name']);
+    }
+
     public function testStoreRefusesAnUnparseableSvg(): void
     {
         // A well-formed SVG carrying scripts is SANITIZED (the allowlist rebuild
@@ -567,11 +588,14 @@ final class FileServiceTest extends TestCase
 
     public function testStoreRefusesAnInvalidSubdirectory(): void
     {
-        // The mime gate only applies to extensions the upload config maps to an
-        // expected type; 'txt' has no expected mime, so the refusal under test
-        // is the subdirectory one — in upload.php's order, after the mime gate.
-        $config = ['allowedExtensions' => ['txt'], 'maxFileSize' => 10485760];
-        $entry = $this->uploadEntry('a.txt', 'x');
+        // The refusal under test is the subdirectory one — in upload.php's
+        // order, after the mime gate. Since SEC-05 an unmapped extension is
+        // refused AT the gate, so the entry rides a mapped extension with
+        // genuine bytes (1x1 GIF: finfo answers image/gif) to reach the
+        // subdirectory check at all.
+        $config = ['allowedExtensions' => ['gif'], 'maxFileSize' => 10485760];
+        $gif = base64_decode('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7');
+        $entry = $this->uploadEntry('a.gif', $gif);
 
         $result = \gestalt\FileService::store($this->root, $entry, '../outside', $config);
 

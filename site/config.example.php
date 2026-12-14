@@ -65,6 +65,13 @@ return [
 
     'upload' => [
         // Never add executable types (php, phar, html, ...) here.
+        //
+        // Every allowed extension must have an entry in the shipped MIME map
+        // (FileUpload::UPLOAD_MIME_TYPES): the content gate compares what
+        // finfo sniffs against that entry, and an extension without one is
+        // REFUSED at the gate — an unverifiable allowlist entry never widens
+        // the gate (SEC-05). `php cli/gestalt doctor` lists allowlist
+        // extensions the map does not know.
         'allowedExtensions' => ['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp', 'pdf'],
         'maxFileSize' => 10485760, // 10 MB
     ],

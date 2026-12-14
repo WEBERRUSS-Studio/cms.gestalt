@@ -226,4 +226,42 @@ final class DoctorChecks
             'WARN — behind a direct Apache an empty list is correct; a too-wide value costs spoofable attribution (any client picks its own bucket).',
         ]];
     }
+
+    /**
+     * SEC-05 — the upload allowlist against the shipped MIME map. The content
+     * gate compares the finfo sniff against the map entry for the extension;
+     * an allowlist entry the map does not know is refused at the gate (the
+     * gate cannot verify what has no expectations). The check names those
+     * entries so the operator learns it from doctor, not from failed uploads.
+     *
+     * @return array{ok: bool, lines: list<string>}
+     */
+    public static function uploadMimeMap(string $root): array
+    {
+        $config = is_file($root . '/site/config.php') ? @include $root . '/site/config.php' : [];
+        $allowed = is_array($config) ? ($config['upload']['allowedExtensions'] ?? null) : null;
+        if (!is_array($allowed) || $allowed === []) {
+            return ['ok' => true, 'lines' => [
+                'OK — upload allowlist uses the shipped default — every entry is mapped',
+            ]];
+        }
+
+        $mapped = array_keys(\gestalt\FileUpload::UPLOAD_MIME_TYPES);
+        $unmapped = array_values(array_diff(
+            array_map(static fn($v): string => strtolower(trim((string) $v)), $allowed),
+            $mapped
+        ));
+
+        if ($unmapped === []) {
+            return ['ok' => true, 'lines' => [
+                'OK — upload allowlist: ' . count($allowed) . ' extensions, every one mapped',
+            ]];
+        }
+
+        return ['ok' => true, 'lines' => [
+            'WARN — upload.allowedExtensions lists ' . implode(', ', $unmapped)
+                . ' with no entry in the shipped MIME map — uploads of those extensions are refused at the content gate.',
+            'WARN — widen the map entry in code or drop the extension; an unmapped allowlist entry never widens the gate (SEC-05).',
+        ]];
+    }
 }
