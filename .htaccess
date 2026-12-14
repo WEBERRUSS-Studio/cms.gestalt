@@ -162,6 +162,17 @@ RewriteRule ^dist/ - [F,L]
 # reaches worktree depths. Pinned by tests/core/HtaccessSyntaxTest.php.
 RewriteRule ^extensions/[^/]+/runtime/ - [F,L]
 
+# DES-04 (Decision 0067 R2) — a package's PRESENTATION roots are not URL
+# doors: templates and components answer through the render scope (the
+# router / component chain), never a direct request. site/ PHP is denied
+# the same way; extensions/ was the open half — every package template
+# was directly executable PHP, protected only by a per-file convention
+# inside each template that any partner package can ship wrong. The rule
+# names presentation roots, not declared endpoints: the webhooks api.php
+# precedent keeps answering. The layer guard in extensions/.htaccess
+# carries the same refusal for hosts that ship neither root config.
+RewriteRule ^extensions/[^/]+/(templates|components)/ - [F,L]
+
 # The protected media tree — originals and derivatives of media that left the
 # public uploads/ scope (Decision 0057, spec docs/protected-media.md § 1). The
 # extension's endpoint is the only door: a direct URL to an original or a

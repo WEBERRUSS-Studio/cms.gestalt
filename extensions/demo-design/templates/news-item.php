@@ -8,14 +8,17 @@
  * second templating engine. Same scope as the site template it replaces:
  * $entry, $collection.
  *
- * The guard is not ceremony: a package's .php is web-reachable by the
- * shipped rules (only runtime/ is denied), and site/ .php is refused by
- * both shipped configs — a design template must answer the direct hit
- * itself, where the render scope is absent.
+ * No self-guard (DES-04, Decision 0067 R2): the shipped host rules refuse
+ * direct execution of presentation roots — Apache root config, the
+ * extensions/.htaccess layer guard, and the nginx reference all deny this
+ * path, so a package needs no per-file convention to stay safe. This file
+ * is the dogfood proof: it answers ONLY through the render scope. (The
+ * isset assert below is the SCOPE CONTRACT for the static-analysis gate —
+ * `extensions/` is an analysed path — not the old web guard: it answers
+ * nothing to the web, it only stops a scope-less include.)
  */ ?>
 <?php
 if (!isset($entry, $collection)) {
-    http_response_code(403);
     exit;
 }
 ?>
