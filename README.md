@@ -101,35 +101,34 @@ and closed to modification inside the foundation.
 sandbox the architecture provides, and the context it needs to work is one
 directory rather than the whole tree.
 
-**The design layer sits alongside, not inside.** Presentation is its own layer:
-decision
-[0031](.agents/decisions/0031-name-the-layers-core-modules-extensions.md) names
-two package kinds and no third, and `CoreBoundaryTest` holds that line. `site/`
-is the site's overlay — fields, fonts, JS, translations, and any deliberate
-template or component override — while the design itself ships as a design
-package: `default-design` carries 16 templates, 7 components and 4 178 lines of
-CSS, `demo-design` a starter set; templates are reactive to content and carry no
-feature logic, and deactivating the design package falls back to Core's
-no-template boundary — the design is the presentation. Stylesheets are driven by
-design tokens rather than literals — the spacing ladder of decision
-[0012](.agents/decisions/0012-spacing-ladder-variables-and-optical-corrections.md),
-50 custom properties in `default-design/css/base.css` — so a token change
-propagates through the whole visual language, and the panel's chrome follows the
-same discipline under its own ratchet
-(`tests/panelCssTokenRatchet.test.js`). Resolution is one sentence (decision
-[0067](.agents/decisions/0067-design-extensions-resolve-at-runtime-under-a-site-contract.md)
-R1): a template or component resolves `site/` override → active design
-extensions in activation order → core/site default, and nested calls follow the
-same chain. The layer is guarded at the server, not in code: the shipped Apache
-and nginx configs deny direct execution under package presentation roots,
-mirroring the `site/` denial, and a signed, expiring preview token renders the
-live site through an inactive design package (`cli/gestalt ext:preview`,
-decision 0067 D3). The designer's doors are committed too: the design-to-code
-workflow lives as the skill
-[`.agents/skills/design-to-cms-gestalt/`](.agents/skills/design-to-cms-gestalt/SKILL.md),
-reading measured values from Penpot or FigCraft boards instead of estimating,
-and [`docs/designer-guide.md`](docs/designer-guide.md) is written for designers
-who do not write PHP.
+**The design layer.**
+
+Your design is a layer of its own, and it sits beside the three pillars — not
+inside them.
+
+- **It ships as packages.** `site/` is your overlay: fields, fonts, JS,
+  translations, and any template or component you deliberately override. The
+  design itself is a package — `default-design` arrives with 16 templates,
+  7 components and over 4 000 lines of CSS; `demo-design` is a starter.
+  Templates react to content and carry no logic of their own; switch the
+  package off and you land on Core's no-template state. The design is the
+  presentation, nothing more.
+- **It runs on tokens, not literals.** Spacing, colour and type come from
+  design tokens — the spacing ladder and ~50 custom properties in
+  `default-design/css/base.css`. Change one token and the whole visual language
+  moves with it. The panel's own chrome is held to the same rule.
+- **It resolves in one rule.** A template or component resolves: your `site/`
+  override first, then the active design packages in activation order, then the
+  core default. Nested calls follow the same chain. No exceptions, no special
+  cases.
+- **It is guarded at the server.** Package templates are not web-reachable —
+  the shipped Apache and nginx configs deny them exactly as they deny `site/`.
+  And you can render the live site through a design package that isn't even
+  active, over a signed, expiring preview link.
+- **It is built with you, not for you.** The design-to-code workflow is a
+  shipped skill that reads measured values straight from Penpot or FigCraft
+  boards — no estimating. And `docs/designer-guide.md` is written for designers
+  who never touch PHP.
 
 **Where this stands today** (measured 2026-12-14): all three pillars are built and
 shipped. The Core (`core/`) carries the mechanics — parsing, routing, discovery,
