@@ -49,10 +49,34 @@ async function loginViaUi(page, username, password) {
 	await page.click('button[type="submit"]');
 }
 
-/** Log in with a role's stored credentials. */
+/**
+ * Log in with a role's stored credentials.
+ *
+ * The chain is awaited phase by phase (issue #395): the credential POST
+ * gets its own response wait, so a refused or failing login fails here
+ * with its status and body instead of surfacing as a timeout on a view
+ * further down; the boot wait is the suite's existing budget; whatever
+ * a test asserts after login measures that test's promise, not this
+ * chain.
+ */
 async function login(page, role) {
 	const user = USERS[role];
+	const pending = page.waitForResponse(
+		(res) => res.url().endsWith("/api/login.php"),
+		{ timeout: 30_000 },
+	);
 	await loginViaUi(page, user.username, user.password);
+	const response = await pending;
+	if (!response.ok()) {
+		const body = await response.text().catch(() => "");
+		throw new Error(
+			`login as ${user.username} answered ${response.status()}: ${body.slice(0, 300)}`,
+		);
+	}
+	// The app screen is active once init() has locales and translations
+	// (wiring.js); that is the same 15 s the rest of the suite gives a
+	// boot. The forced-change form renders right after it.
+	await waitForApp(page);
 	return page;
 }
 

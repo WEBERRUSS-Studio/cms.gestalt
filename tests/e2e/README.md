@@ -34,7 +34,12 @@ E2E_KEEP_UP=1 node tests/e2e/tools/stack.js      # http://127.0.0.1:8123/panel/
 ```
 
 Artifacts (screenshots, traces, `error-context.md`) land in
-`tests/e2e/.e2e-artifacts/`, which is git-ignored.
+`tests/e2e/.e2e-artifacts/`, which is git-ignored. The config's `trace` option
+reaches only the fixture's own contexts; contexts a test builds by hand
+(`browser.newContext()`) are traced by the probe fixture for every page handed
+to `attach()`, and a failed test's traces are attached into the same directory
+(issue #395). A workflow rerun deletes the previous attempt's artifacts — take
+them before rerunning a red job.
 
 ## How it is isolated
 

@@ -162,6 +162,8 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 - **Core mechanics no longer name the content domain — the boundary-test allow-list is empty** (PILLAR-08, Groups B+C).
 
 ### Fixed
+- **`panel.login()` awaits the credential POST itself — a refused login fails with its status and body where it happens, not as a timeout on a view further down — and hand-built contexts are traced, so a failed auth run produces its artifact** (issue #395).
+- **The boot guard's ctx factories resolve component globals at call time — the wrapper pattern the schedulers already used — so a starved host dropping component script fetches no longer stops the boot with a cryptic `escapeHtml is not defined`** (issue #395).
 - **Three hostile-input outages in the hand-rolled parsers, each fixed red-first with its measurement** (QUALITY-54, the parser-hardening row under Decision 0053's "no YAML or Markdown library" principle).
 - **Extension runtime state was served to the open web** (v1.3 TASK-07 security groundwork, `extensions/.htaccess`, `HtaccessSyntaxTest`).
 - **The locale policy answered the wrong list on every API request** (QUALITY-39).
