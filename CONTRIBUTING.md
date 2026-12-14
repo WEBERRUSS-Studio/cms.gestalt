@@ -13,10 +13,16 @@ truth. Clone it, branch, open a pull request — that is the whole workflow.
 
 ## What a change needs
 
-- **Tests.** The suite is the contract: PHPUnit for PHP (`php vendor/bin/phpunit`),
-  Jest for panel JS (`npx jest`), Playwright for the panel end to end
-  (`npx playwright test`, single worker by design — the content base is a flat file
-  tree). A change to behaviour without a test will not pass review.
+- **Tests.** The suite is the contract, and CI runs every gate: PHPUnit for
+  PHP (`php vendor/bin/phpunit`, on PHP 8.3 and 8.4), Jest for panel JS
+  (`npx jest --ci --coverage` — the 70 % global coverage floor in
+  `jest.config.js` is enforced), Playwright for the panel end to end
+  (`npx playwright test`, single worker by design — the content base is a flat
+  file tree). Three standing gates ride alongside: PHPStan static analysis
+  (`vendor/bin/phpstan analyse`), the secret scan over tree, history and commit
+  messages (`bin/secret-scan.sh`), and the dependency audit against a baseline
+  (`bin/sca-baseline.sh` — a new advisory reddens the run until it is fixed or
+  baselined). A change to behaviour without a test will not pass review.
 - **PHP 8.3+**, `declare(strict_types=1);`, PSR-12, no framework. Utilities are
   static helpers in `core/`, one class per file.
 - **Vanilla JS only** in `panel/` — no build step, no framework.

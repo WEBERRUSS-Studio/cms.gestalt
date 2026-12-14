@@ -13,7 +13,7 @@ effects on disk.
 
 ## In CI
 
-The `E2E (panel, Playwright)` job of `.gitea/workflows/ci.yml` runs the whole
+The `E2E (panel, Playwright)` job of `.github/workflows/ci.yml` runs the whole
 suite on every push and pull request (added by C42 — before it, no job ran this
 suite, which is how two red cases survived four months). The job installs the
 browsers with `npx playwright install --with-deps chromium`; locally the same

@@ -4,28 +4,25 @@
 #   docker build -f ci/php-ci.Dockerfile --build-arg PHP_VERSION=8.4 -t gestalt/php-ci:8.4 .
 #   docker build -f ci/php-ci.Dockerfile --build-arg PHP_VERSION=8.3 -t gestalt/php-ci:8.3 .
 #
-# Used by the Gitea runner labels:
-#   ci-php:docker://gestalt/php-ci:8.4       ordinary PHP checks (current baseline)
-#   ci-php-site:docker://gestalt/php-ci:8.3  weberruss.studio — production parity
+# Consumer history: the archived forge's runners pulled these tags through
+# their labels — ci-php (8.4) for the ordinary PHP checks, ci-php-site (8.3)
+# for production parity with the live site, which ran PHP 8.3.33 (nginx
+# `x-powered-by`, measured 2026-10-03; the rule below about testing an
+# environment nobody uses applies to a live deployment too). The GitHub gate
+# installs from the lock files, so the image is no longer a gate leg; it stays
+# as the reproducible toolchain definition — 8.4 for the current baseline,
+# 8.3 for the production-parity record — and ci/ensure-ci-image.sh plus
+# EnsureCiImageTest keep it buildable and drift-free.
 # One Dockerfile per PHP line on purpose: a second file would be a second
 # definition of the same toolchain, which is how the EOL-Node gate (see below)
 # stayed red-for-the-wrong-reason in one copy while the other was fixed.
-# The site gate pins 8.3 because the live site runs PHP 8.3.33 (nginx
-# `x-powered-by`, measured 2026-10-03 in weberruss.studio
-# docs/audits/2026-10-03-d94-page-performance.md) — the rule below about
-# testing an environment nobody uses applies to a live deployment too.
-# After a rebuild of a tag the runner picks it up on the next job — no
-# runner config change. Keep the tags: the labels refer to them by name.
-# After a rebuild of this tag the runner picks it up on the next job — no
-# runner config change. Keep the tag: the label refers to it by name.
 #
-# vendor/ is BAKED INTO THE IMAGE at /opt/cms-vendor on purpose:
-#  - this host's job containers (docker user-defined bridges) cannot complete
-#    TLS handshakes to api.github.com (where packagist dist zips live), while
-#    the default bridge (used during image builds) can;
-#  - act mounts the repo as a docker VOLUME at /workspace/daniel/cms.gestalt,
-#    so a pre-existing vendor dir there would be shadowed — the workflow
-#    copies /opt/cms-vendor into place instead (see .gitea/workflows/ci.yml).
+# vendor/ is BAKED INTO THE IMAGE at /opt/cms-vendor — the shape the forge's
+# runners needed: their job containers could not complete TLS handshakes to
+# api.github.com (where packagist dist zips live) while the default bridge
+# used during image builds can, and their workflow copied /opt/cms-vendor into
+# the workspace instead of installing. GitHub-hosted runners install from the
+# lock files; the bake keeps the image runnable offline.
 # Rebuild this image when composer.lock changes.
 # Node 22 LTS, copied from the official image rather than taken from apt.
 # The base image's apt nodejs is v20.19.2: EOL since 2026-04, and not what the
@@ -50,7 +47,7 @@ RUN ln -sf /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 
 # pcov ships via pecl (not in docker-php-ext-install's catalog) and stays
 # disabled by default (conf.d drop-in) — the coverage job enables it per run
-# with `php -d pcov.enabled=1` (see .gitea/workflows/ci.yml).
+# with `php -d pcov.enabled=1` (see .github/workflows/ci.yml).
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libzip-dev libicu-dev git \
     && rm -rf /var/lib/apt/lists/* \
