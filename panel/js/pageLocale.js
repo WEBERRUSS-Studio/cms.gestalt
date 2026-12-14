@@ -2,8 +2,10 @@
  * The page locale workflow (GODFILE-22 stage 1, issue #154).
  *
  * The locale zone of the R6 region (124 lines @ d1da1cfe, 1 537–1 660) —
- * switchPageToLocale, switchPageToLocaleWithCreate, switchEntryLocale and
- * createEntryTranslationFromEditor, four registered actions — moved verbatim
+ * switchPageToLocale, switchPageToLocaleWithCreate, switchEntryLocale,
+ * createEntryTranslationFromEditor and deletePageTranslation, five registered
+ * actions — moved verbatim (the last one carried from pageEditor.js at
+ * QUALITY-64, the file-size rule)
  * out of the app.js IIFE into its own classic-script module (the load
  * contract and the seam decision are documented in panel/js/pageEditor.js's
  * header; the two zones are registry-decoupled, measured).
@@ -147,5 +149,56 @@
 		}
 	};
 	registerAction("createEntryTranslationFromEditor", createEntryTranslationFromEditor);
+
+	// The page translation delete, carried from pageEditor.js at QUALITY-64
+	// (the file-size rule, and this is the locale zone's fifth action — the
+	// data-action seam from the editor header is unchanged). Split at the
+	// move: the guard + confirm here, the act in performPageTranslationDelete.
+	const deletePageTranslation = async (slug) => {
+		const currentLocale = store.get("currentLocale");
+		const defaultLocale = store.get("defaultLocale") || "en";
+		if (!currentLocale || currentLocale === defaultLocale) return;
+		const localeObj = (store.get("availableLocales") || []).find(
+			(l) => l.code === currentLocale,
+		);
+		if (
+			!(await showConfirm(
+				i18n.t("translation.confirm_delete", {
+					name: localeObj?.name || currentLocale,
+					code: currentLocale,
+				}),
+				i18n.t("translation.delete"),
+			))
+		)
+			return;
+		await performPageTranslationDelete(slug, currentLocale, defaultLocale);
+	};
+	registerAction("deletePageTranslation", deletePageTranslation);
+
+	const performPageTranslationDelete = async (slug, currentLocale, defaultLocale) => {
+		showLoading();
+		try {
+			const result = await store.deletePage(slug, currentLocale);
+			if (result?.success) {
+				showToast(i18n.t("translation.deleted"), "success");
+				// Clear the dirty flag so the locale switch below doesn't prompt
+				// about unsaved changes on a translation that no longer exists.
+				store.set("editorDirty", false, { silent: true });
+				// setLocale triggers router.refresh(), re-rendering the editor
+				// in the default locale.
+				await store.setLocale(defaultLocale);
+			} else {
+				showToast(
+					result?.message || i18n.t("translation.delete_failed"),
+					"error",
+					5000,
+				);
+			}
+		} catch (err) {
+			showToast(err.message || i18n.t("translation.delete_failed"), "error", 5000);
+		} finally {
+			hideLoading();
+		}
+	};
 	};
 })();
