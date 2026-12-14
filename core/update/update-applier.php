@@ -37,11 +37,15 @@ class UpdateApplier
     /** @var \Closure(string, string, int): void */
     private \Closure $logUpdate;
 
+    /** The verify-then-stage seam (QUALITY-63). */
+    private UpdateStaging $staging;
+
     public function __construct(Updater $updater, UpdateBackup $backup, \Closure $logUpdate)
     {
         $this->updater = $updater;
         $this->backup = $backup;
         $this->logUpdate = $logUpdate;
+        $this->staging = new UpdateStaging();
     }
 
     /**
@@ -146,6 +150,11 @@ class UpdateApplier
      * @param string $version Version to apply.
      * @return array{success: bool, message: string, backup?: string}
      */
+    /**
+     * The apply flow's orchestrator (QUALITY-63): named seams only — the
+     * staging half is UpdateStaging, the swap/rollback decision lives here.
+     * The flow is written out in apply-flow.md next to this file.
+     */
     public function applyUpdate(string $version): array
     {
         if (($blocked = $this->updater->selfUpdateBlockedReason()) !== null) {
@@ -157,149 +166,115 @@ class UpdateApplier
         // from. (The PHP constants in this request still hold the old values.)
         $fromCode = Migrator::versionCode(GESTALT_VERSION);
 
-        $tempDir = $this->updatesDir();
+        $pre = $this->preflight($version);
+        if (($pre['error'] ?? null) !== null) {
+            return $pre['error'];
+        }
+        $zipPath = $pre['zipPath'];
+        $realBaseDir = $pre['realBaseDir'];
+        $backupPath = $pre['backupPath'];
+        $stagingDir = $pre['stagingDir'];
 
+        $staged = $this->staging->stagePackage($zipPath, $stagingDir, $realBaseDir,
+            fn (string $filename): bool => $this->isUserOwnedFile($filename));
+        if (($staged['error'] ?? null) !== null) {
+            // Security refusals roll the backup back; extraction failures
+            // before any write only cleaned staging (the flag carries it).
+            if ($staged['rollback']) {
+                $this->backup->restoreBackup($backupPath);
+            }
+            return $staged['error'];
+        }
+
+        $swap = $this->swapStagedFiles($staged['stagedFiles']);
+        if ($swap['failed']) {
+            return $this->rollbackSwap($stagingDir, $backupPath, $version, $swap['applied'], count($staged['stagedFiles']));
+        }
+
+        $this->staging->cleanupStaging($stagingDir);
+        return $this->finishApplied($zipPath, $version, $swap['applied'], $fromCode, $backupPath);
+    }
+
+    /**
+     * The pre-flight, in the original order and with the original answers:
+     * package verification, the base directory the swap may write inside,
+     * the PHP version gate, the backup (BEFORE any change), and the staging
+     * directory Phase 1 extracts into. Either the error to answer or every
+     * path the next seams need.
+     *
+     * @return array<string,mixed>
+     */
+    private function preflight(string $version): array
+    {
+        // The SemVer gate comes before the path derivation — the derivation
+        // throws on a malformed version, and the answer must stay a refusal
+        // (pinned: "an invalid version is refused before anything else").
         if (!ManifestValidator::isValidSemVer($version)) {
-            return ['success' => false, 'message' => 'An update version must be a valid SemVer string.'];
+            return ['error' => ['success' => false, 'message' => 'An update version must be a valid SemVer string.']];
         }
 
         $zipPath = $this->updatePackagePath($version);
-
-        if (!is_file($zipPath)) {
-            return ['success' => false, 'message' => 'Update package not found. Download it first.'];
+        if (($error = $this->staging->verifyPackage($version, $zipPath)) !== null) {
+            return ['error' => $error];
         }
 
-        // TOCTOU protection: verify the ZIP hash hasn't changed since download.
-        // Read the sidecar hash file and compare against current file hash.
-        $hashSidecar = $zipPath . '.sha256';
-        if (is_file($hashSidecar)) {
-            $expectedHash = trim(file_get_contents($hashSidecar));
-            $currentHash = hash_file('sha256', $zipPath);
-            if ($currentHash !== false && $expectedHash !== '' && !hash_equals($expectedHash, $currentHash)) {
-                return ['success' => false, 'message' => 'Update package integrity check failed. The file may have been tampered with.'];
-            }
+        $realBaseDir = $this->validatedBaseDir();
+        if ($realBaseDir === false) {
+            return ['error' => ['success' => false, 'message' => 'Invalid base directory.']];
         }
 
-        // Check PHP ZIP extension
-        if (!class_exists('ZipArchive')) {
-            return ['success' => false, 'message' => 'ZIP extension is required to apply updates.'];
-        }
-
-        // Validate base directory
-        $baseDir = defined('BASE_PATH') ? BASE_PATH : __DIR__ . DIRECTORY_SEPARATOR . '..';
-        $realBaseDir = realpath($baseDir);
-        if ($realBaseDir === false || !is_dir($realBaseDir)) {
-            return ['success' => false, 'message' => 'Invalid base directory.'];
-        }
-
-        // Check PHP version compatibility before proceeding
         $phpCheck = $this->checkPhpVersionCompatibility();
         if (!$phpCheck['compatible']) {
-            return [
-                'success' => false,
-                'message' => $phpCheck['message'],
-            ];
+            return ['error' => ['success' => false, 'message' => $phpCheck['message']]];
         }
 
         // Create backup before any changes
         $backupPath = $this->backup->createBackup();
         if ($backupPath === false) {
-            return ['success' => false, 'message' => 'Failed to create backup. Aborting update.'];
+            return ['error' => ['success' => false, 'message' => 'Failed to create backup. Aborting update.']];
         }
 
         // Phase 1: Extract to staging directory (non-destructive)
-        $stagingDir = $tempDir . DIRECTORY_SEPARATOR . 'staging-' . $version . '-' . uniqid();
-        if (!is_dir($stagingDir)) {
-            @mkdir($stagingDir, 0755, true);
+        $stagingDir = $this->staging->createStagingDir($this->updatesDir(), $version);
+        if ($stagingDir === null) {
+            return ['error' => ['success' => false, 'message' => 'Failed to create staging directory. Aborting update.']];
         }
 
-        if (!is_dir($stagingDir)) {
-            return ['success' => false, 'message' => 'Failed to create staging directory. Aborting update.'];
+        return ['zipPath' => $zipPath, 'realBaseDir' => $realBaseDir, 'backupPath' => $backupPath, 'stagingDir' => $stagingDir];
+    }
+
+    /**
+     * The installation side of the pre-flight: the base directory the staged
+     * files may land inside, resolved once. False means "no swap may even be
+     * planned" — the caller answers 'Invalid base directory.'.
+     */
+    private function validatedBaseDir(): string|false
+    {
+        // Validate base directory
+        $baseDir = defined('BASE_PATH') ? BASE_PATH : __DIR__ . DIRECTORY_SEPARATOR . '..';
+        $realBaseDir = realpath($baseDir);
+        if ($realBaseDir === false || !is_dir($realBaseDir)) {
+            return false;
         }
 
-        $zip = new \ZipArchive();
+        return $realBaseDir;
+    }
 
-        if ($zip->open($zipPath) !== true) {
-            $this->cleanupStaging($stagingDir);
-            return ['success' => false, 'message' => 'Failed to open update package.'];
-        }
-
-        $stagedFiles = [];
-        $skipped = [];
-
-        for ($i = 0; $i < $zip->numFiles; $i++) {
-            $filename = $zip->getNameIndex($i);
-
-            if ($filename === false) {
-                continue;
-            }
-
-            // Security: prevent path traversal and null bytes
-            if (strpos($filename, '..') !== false || strpos($filename, "\0") !== false) {
-                $zip->close();
-                $this->cleanupStaging($stagingDir);
-                $this->backup->restoreBackup($backupPath);
-                return ['success' => false, 'message' => 'Invalid update package (path traversal detected).'];
-            }
-
-            // Security: reject absolute paths
-            if (strpos($filename, '/') === 0 || strpos($filename, '\\') === 0) {
-                $zip->close();
-                $this->cleanupStaging($stagingDir);
-                $this->backup->restoreBackup($backupPath);
-                return ['success' => false, 'message' => 'Invalid update package (absolute path detected).'];
-            }
-
-            // Security: protect user-owned data from being overwritten
-            if ($this->isUserOwnedFile($filename)) {
-                $skipped[] = $filename;
-                continue;
-            }
-
-            // Ensure the file path is within base directory
-            $targetPath = $realBaseDir . DIRECTORY_SEPARATOR . $filename;
-            $realTargetPath = realpath(dirname($targetPath));
-            if ($realTargetPath === false || strpos($realTargetPath, $realBaseDir) !== 0) {
-                $zip->close();
-                $this->cleanupStaging($stagingDir);
-                $this->backup->restoreBackup($backupPath);
-                return ['success' => false, 'message' => 'Invalid update package (file outside base directory).'];
-            }
-
-            // Write to staging directory instead of live filesystem
-            $stagedPath = $stagingDir . DIRECTORY_SEPARATOR . $filename;
-            $stagedDir = dirname($stagedPath);
-            if (!is_dir($stagedDir)) {
-                @mkdir($stagedDir, 0755, true);
-            }
-
-            $content = $zip->getFromIndex($i);
-            if ($content !== false) {
-                if (file_put_contents($stagedPath, $content) !== false) {
-                    $stagedFiles[] = [
-                        'staged' => $stagedPath,
-                        'target' => $targetPath,
-                    ];
-                }
-            }
-        }
-
-        // Log warnings for skipped user-owned files
-        if (!empty($skipped)) {
-            Log::warning(
-                'Update package contained user-owned files that were skipped',
-                ['skipped' => $skipped]
-            );
-        }
-        $zip->close();
-
-        if (count($stagedFiles) === 0) {
-            // No files to apply — clean up and roll back
-            $this->cleanupStaging($stagingDir);
-            return ['success' => false, 'message' => 'No files were extracted. Update aborted.'];
-        }
-
-        // Phase 2: Atomic swap — move staged files into place using rename()
+    /**
+     * Phase 2 of the apply flow: move every staged file onto its target,
+     * rename() first and a copy/unlink fallback when the two directories
+     * cross filesystems. Returns how many landed and whether the walk
+     * stopped early.
+     *
+     * ($applied === 0 is unreachable here: $failed false means the loop
+     * completed, and every completed iteration incremented — the count
+     * guard in the staging seam proved the list non-empty. ARCH-13 batch 3.)
+     *
+     * @param list<array{staged: string, target: string}> $stagedFiles
+     * @return array{applied: int, failed: bool}
+     */
+    private function swapStagedFiles(array $stagedFiles): array
+    {
         $applied = 0;
         $failed = false;
 
@@ -330,24 +305,36 @@ class UpdateApplier
             }
         }
 
-        // Phase 3: Cleanup and error handling
-        // ($applied === 0 is unreachable here: $failed false means the loop
-        // completed, and every completed iteration incremented — the count
-        // guard above proved the list non-empty. ARCH-13 batch 3.)
-        if ($failed) {
-            // Swap failed — clean up staging and roll back from backup
-            Log::error(
-                'Update swap failed, rolling back',
-                ['version' => $version, 'applied' => $applied, 'total' => count($stagedFiles)]
-            );
-            $this->cleanupStaging($stagingDir);
-            $this->backup->restoreBackup($backupPath);
-            return ['success' => false, 'message' => 'Update swap failed. Changes rolled back.'];
-        }
+        return ['applied' => $applied, 'failed' => $failed];
+    }
 
-        // Success — clean up staging directory
-        $this->cleanupStaging($stagingDir);
+    /**
+     * The failure arm of Phase 3: name the roll in the error log, clear the
+     * staging directory, restore the backup, answer the fixed message.
+     */
+    private function rollbackSwap(string $stagingDir, string $backupPath, string $version, int $applied, int $total): array
+    {
+        Log::error(
+            'Update swap failed, rolling back',
+            ['version' => $version, 'applied' => $applied, 'total' => $total]
+        );
+        $this->staging->cleanupStaging($stagingDir);
+        $this->backup->restoreBackup($backupPath);
+        return ['success' => false, 'message' => 'Update swap failed. Changes rolled back.'];
+    }
 
+    /**
+     * The success tail of the apply flow: cache flush, the update log, the
+     * consumed package, then Phase 4 — migrations, everything the file swap
+     * could not touch (content shapes, permissions, generated data).
+     * Idempotent, gated on the version gap and recorded in
+     * content/.migrations.json, so a repeated or partially applied update
+     * never runs a step twice.
+     *
+     * @return array<string,mixed>
+     */
+    private function finishApplied(string $zipPath, string $version, int $applied, int $fromCode, string $backupPath): array
+    {
         // Clear cache
         cache()->flush();
 
@@ -357,10 +344,6 @@ class UpdateApplier
         // Clean up downloaded package
         @unlink($zipPath);
 
-        // Phase 4: migrations — everything the file swap could not touch
-        // (content shapes, permissions, generated data). Idempotent, gated on
-        // the version gap and recorded in content/.migrations.json, so a
-        // repeated or partially applied update never runs a step twice.
         $migrations = (new Migrator())->run($fromCode, Migrator::versionCode($version));
 
         // Dispatch event
@@ -462,24 +445,6 @@ class UpdateApplier
      *
      * @param string $stagingDir Path to the staging directory.
      */
-    private function cleanupStaging(string $stagingDir): void
-    {
-        if (!is_dir($stagingDir)) {
-            return;
-        }
-
-        $files = array_diff(scandir($stagingDir), ['.', '..']);
-        foreach ($files as $file) {
-            $path = $stagingDir . DIRECTORY_SEPARATOR . $file;
-            if (is_dir($path)) {
-                $this->cleanupStaging($path);
-            } else {
-                @unlink($path);
-            }
-        }
-        @rmdir($stagingDir);
-    }
-
     /**
      * Check if a file path in the update ZIP belongs to user-owned data.
      *
