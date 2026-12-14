@@ -747,6 +747,12 @@ answers the three questions an outside consumer asks, in the integrator's words:
   reshape it a major ahead. The ops and auth endpoints (`tokens/*`,
   `update/*`, `users/*` mutations, `login`, `logout`, `csrf-token`,
   `activity`, `cache`, `rate-limit-stats`) are not public surface at all.
+- **The machine-readable contract for that list: `docs/api/openapi.json`.**
+  Generated from the endpoint files — every parameter it names is one the
+  endpoint reads, every error code one the file contains — with
+  `php tests/fixtures/api/build-openapi.php`, and reddened on drift by
+  `tests/core/ApiOpenApiDocsTest`. It describes the named list, never the
+  panel surface beside it.
 - **Deprecations are public and slow.** A deprecated wire shape is
   announced in the changelog with its removal version, the panel and the
   MCP catalog move in the announcement release, removal lands no earlier
