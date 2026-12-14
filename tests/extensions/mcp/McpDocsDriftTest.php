@@ -113,10 +113,14 @@ final class McpDocsDriftTest extends TestCase
     /** @return string[] the registry's tool names, sorted */
     private function registryNames(): array
     {
-        if (!function_exists('mcp_registry')) {
-            foreach (self::REGISTRY_FILES as $file) {
-                require_once self::ROOT . $file;
-            }
+        // QUALITY-70 root 2: load the registry files unconditionally — the
+        // old `function_exists('mcp_registry')` lump-guard assumed all three
+        // arrive together, but other classes load analysis.php alone, so a
+        // reversed-order run reached mcp_registry() with writes.php never
+        // loaded (undefined function). require_once is idempotent; the guard
+        // bought nothing and lied about the state.
+        foreach (self::REGISTRY_FILES as $file) {
+            require_once self::ROOT . $file;
         }
         $names = array_keys(mcp_registry());
         sort($names);

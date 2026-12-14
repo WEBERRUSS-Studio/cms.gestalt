@@ -167,4 +167,36 @@ final class McpToolRegistryTest extends TestCase
             }
         }
     }
+
+    /**
+     * mcp_registry() is self-contained (QUALITY-70 root 2, red-first): the
+     * function lives in analysis.php, so loading THAT file alone must make it
+     * callable. Measured on the reversed-order suite run — a class loaded
+     * analysis.php without writes.php, and mcp_registry() died with `Call to
+     * undefined function mcp_write_registry()`. The child process is the
+     * proof: no suite bootstrap, no earlier require, just the one file.
+     */
+    public function testAnalysisPhpAloneMakesMcpRegistryCallable(): void
+    {
+        $file = dirname(__DIR__, 3) . '/extensions/mcp/analysis.php';
+        $code = 'require ' . var_export($file, true) . ';'
+            . '$r = mcp_registry();'
+            . 'echo count($r), PHP_EOL;';
+
+        $proc = proc_open(
+            [PHP_BINARY, '-r', $code],
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes
+        );
+        $this->assertIsResource($proc);
+        $stdout = (string) stream_get_contents($pipes[1]);
+        $stderr = (string) stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $exit = proc_close($proc);
+
+        $this->assertSame(0, $exit, 'analysis.php alone must carry mcp_registry(): ' . $stderr);
+        $count = (int) trim($stdout);
+        $this->assertGreaterThan(0, $count, 'the registry answers with its tools');
+    }
 }
