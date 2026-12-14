@@ -209,6 +209,86 @@ describe('the wiring.js side — the wiring contract', () => {
   });
 });
 
+// tests/setup.js mocks document.getElementById to null — the collector spec
+// below drives real DOM lookups. The house restoration (panelPageEditor.js's
+// spec carries the same shape).
+const proto = Object.getPrototypeOf(document);
+global.document.getElementById = (id) => proto.getElementById.call(document, id);
+global.document.querySelector = (sel) => proto.querySelector.call(document, sel);
+global.document.querySelectorAll = (sel) =>
+	proto.querySelectorAll.call(document, sel);
+
+describe('the collector split — the whole chain for real (QUALITY-64 wave 3)', () => {
+	// The 42-line _collectFromDom chain became two collectors; this spec
+	// runs the whole dispatch for real (extracted functions, jsdom inputs)
+	// so a dropped branch or a lost _syncBlocks call goes red.
+	const sync = extractFunction('_syncBlocks', {});
+	const secondary = extractFunction('collectSecondaryBlockType', {});
+	const one = extractFunction('collectBlockFromDom', {
+		collectSecondaryBlockType: secondary,
+	});
+	const collect = extractFunction('_collectFromDom', {
+		collectBlockFromDom: one,
+		_syncBlocks: sync,
+	});
+
+	test('every field-carrying block type collects, and the JSON syncs', () => {
+		const mk = (id, value, attrs = {}) => {
+			const el = document.createElement('input');
+			el.id = id;
+			el.value = value;
+			for (const [k, v] of Object.entries(attrs)) el.dataset[k] = v;
+			document.body.appendChild(el);
+		};
+		mk('sync-json', '');
+		mk('block-content-t1', 'text body');
+		mk('block-level-h1', '3');
+		mk('block-text-h1', 'Heading text');
+		mk('block-src-i1', '/media/a.jpg');
+		mk('block-alt-i1', 'alt text');
+		mk('block-caption-i1', 'caption');
+		mk('block-text-q1', 'quoted');
+		mk('block-cite-q1', 'author');
+		mk('block-lang-c1', 'php');
+		mk('block-content-c1', 'echo 1;');
+		mk('block-callout-x1', '', { variant: 'tip' });
+		mk('block-text-x1', 'callout text');
+		mk('block-url-v1', 'https://example.test/v');
+		mk('block-caption-v1', 'video caption');
+
+		const state = {
+			syncInputId: 'sync-json',
+			syncInputEl: null,
+			blocks: [
+				{ id: 't1', type: 'text', content: '' },
+				{ id: 'h1', type: 'heading', level: 2, text: '' },
+				{ id: 'i1', type: 'image', src: '', alt: '', caption: '' },
+				{ id: 'q1', type: 'quote', text: '', cite: '' },
+				{ id: 'c1', type: 'code', language: '', content: '' },
+				{ id: 'x1', type: 'callout', variant: 'info', text: '' },
+				{ id: 'v1', type: 'video', url: '', caption: '' },
+				{ id: 'd1', type: 'divider' },
+			],
+		};
+		collect(state);
+
+		const [t, h, img, q, c, co, v, d] = state.blocks;
+		expect(t.content).toBe('text body');
+		expect(h).toMatchObject({ level: 3, text: 'Heading text' });
+		expect(img).toMatchObject({ src: '/media/a.jpg', alt: 'alt text', caption: 'caption' });
+		expect(q).toMatchObject({ text: 'quoted', cite: 'author' });
+		expect(c).toMatchObject({ language: 'php', content: 'echo 1;' });
+		expect(co).toMatchObject({ variant: 'tip', text: 'callout text' });
+		expect(v).toMatchObject({ url: 'https://example.test/v', caption: 'video caption' });
+		expect(d).toEqual({ id: 'd1', type: 'divider' });
+		// The old inline chain ended in _syncBlocks — the dispatch must too.
+		expect(document.getElementById('sync-json').value).toBe(
+			JSON.stringify(state.blocks),
+		);
+		document.body.innerHTML = '';
+	});
+});
+
 describe('the block sub-split — picker / menu / drag-drop modules (QUALITY-05)', () => {
   const pickerJs = fs.readFileSync(
     path.join(__dirname, '..', 'panel', 'js', 'blockPicker.js'), 'utf8');
@@ -298,7 +378,9 @@ describe('the GODFILE-15 split — model / edit-form / render modules (issue #10
     const dndAt = source.indexOf('initDragDrop = dndApi.initDragDrop;');
     expect(renderAt).toBeGreaterThan(menuAt);
     expect(renderAt).toBeGreaterThan(dndAt);
-    expect(source).toContain('initDragDrop,\n\t\thandleSlashCommand,');
+    // QUALITY-64 wave 3: the render init moved to module scope with the
+    // split — one tab, not two. The order rule the pin guards is unchanged.
+    expect(source).toContain('initDragDrop,\n\thandleSlashCommand,');
   });
 
   test('the new modules export their functions', () => {

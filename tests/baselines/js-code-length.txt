@@ -184,6 +184,14 @@ panel/js/components/globalsArea.js::renderGlobalsFields 42
 panel/js/components/settings.js::renderLanguagesSettingsTab 99
 # 2026-12-12 +15 lines: QUALITY-52 wave B — the re-render remembers which
 # viewer control had focus and hands it back (the swap used to drop it).
+# 2026-12-14 — QUALITY-64 wave 3 (assessment F32): the block editor split.
+# initBlockEditor 449 became the ctx-in it (two-line ctx destructure + the
+# model/edit-form inits + wireBlockEditorActions + wireFormTextareaAutoGrow
+# + initBlockSubsystems + the core-API return); _collectFromDom 42 split at
+# the type chain (collectBlockFromDom + collectSecondaryBlockType). Two rows
+# deleted — blockEditor.js measures no over-limit body at 536 lines. Bodies
+# verbatim (one tab de-indent for the module-scope move); the ten-action and
+# core-API seam pins held.
 panel/js/components/imageLightbox.js::renderLightboxContent 57
 panel/js/components/panelChrome.js::renderLocaleDropdown 61
 # 2026-12-11 +6 lines: v1.3 TASK-06 — FieldConditions.enhance wiring in the page editor.
@@ -247,8 +255,6 @@ panel/js/blockDragDrop.js::initBlockDragDrop 117
 # corrected to the re-measured span (the ratchet's documented fix path); the
 # thin module inits carry no rows (under the limit).
 panel/js/blockEditForm.js::renderBlockEditForm 192
-panel/js/blockEditor.js::_collectFromDom 42
-panel/js/blockEditor.js::initBlockEditor 449
 # 2026-12-12 — GODFILE-22 stage 1 (issue #154): the page editor subsystem's
 # init functions carry the moved regions; listed at their measured counts,
 # the initBlockEditor 449 precedent.
