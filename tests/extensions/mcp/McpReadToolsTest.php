@@ -44,8 +44,10 @@ final class McpReadToolsTest extends TestCase
         mkdir($this->dir . '/uploads', 0777, true);
         $repo = dirname(__DIR__, 3);
         foreach (scandir($repo) ?: [] as $entry) {
-            if ($entry === '.' || $entry === '..') {
-                continue;
+            if ($entry === '.' || $entry === '..' || $entry === '.cache') {
+                    // .cache (SEC-02): the rate-limit store lives here — a symlinked
+                    // .cache shares one bucket between every sandbox in the suite.
+                    continue;
             }
             if ($entry === 'extensions' || $entry === 'content' || $entry === 'uploads') {
                 continue; // real dirs created above

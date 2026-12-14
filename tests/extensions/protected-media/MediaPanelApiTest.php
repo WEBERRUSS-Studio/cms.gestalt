@@ -32,8 +32,10 @@ final class MediaPanelApiTest extends TestCase
         mkdir($this->dir . '/extensions/protected-media/runtime', 0777, true);
         $repo = dirname(__DIR__, 3);
         foreach (scandir($repo) ?: [] as $entry) {
-            if ($entry === '.' || $entry === '..' || $entry === 'extensions') {
-                continue;
+            if ($entry === '.' || $entry === '..' || $entry === 'extensions' || $entry === '.cache') {
+                    // .cache (SEC-02): the rate-limit store lives here — a symlinked
+                    // .cache shares one bucket between every sandbox in the suite.
+                    continue;
             }
             symlink($repo . '/' . $entry, $this->dir . '/' . $entry);
         }

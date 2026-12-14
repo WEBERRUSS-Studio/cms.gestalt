@@ -43,8 +43,10 @@ final class McpEndpointTest extends TestCase
         mkdir($this->dir . '/content', 0777, true);
         $repo = dirname(__DIR__, 3);
         foreach (scandir($repo) ?: [] as $entry) {
-            if ($entry === '.' || $entry === '..') {
-                continue;
+            if ($entry === '.' || $entry === '..' || $entry === '.cache') {
+                    // .cache (SEC-02): the rate-limit store lives here — a symlinked
+                    // .cache shares one bucket between every sandbox in the suite.
+                    continue;
             }
             if ($entry === 'extensions' || $entry === 'content') {
                 continue; // real dirs created above (settings file / token storage)
@@ -466,7 +468,7 @@ final class McpEndpointTest extends TestCase
         // Pre-seed the endpoint's bucket to the limit: the next call is the
         // one that must be refused (RATE_LIMITING_DISABLED in the child keeps
         // the bootstrap's global bucket out of the measurement).
-        $bucketFile = $this->dir . '/core/cache/rate_limits/' . md5('rate:mcp:call') . '.json';
+        $bucketFile = $this->dir . '/.cache/rate_limits/' . md5('rate:mcp:call') . '.json';
         $bucketDir = dirname($bucketFile);
         if (!is_dir($bucketDir)) {
             mkdir($bucketDir, 0777, true);

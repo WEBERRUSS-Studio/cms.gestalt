@@ -64,8 +64,10 @@ final class McpPermissionSlipTest extends TestCase
         mkdir($this->dir . '/content/collections/news', 0777, true);
         $repo = dirname(__DIR__, 3);
         foreach (scandir($repo) ?: [] as $entry) {
-            if ($entry === '.' || $entry === '..' || $entry === 'extensions' || $entry === 'content') {
-                continue;
+            if ($entry === '.' || $entry === '..' || $entry === 'extensions' || $entry === 'content' || $entry === '.cache') {
+                    // .cache (SEC-02): the rate-limit store lives here — a symlinked
+                    // .cache shares one bucket between every sandbox in the suite.
+                    continue;
             }
             if ($entry === 'core') {
                 mkdir($this->dir . '/core', 0777, true);
@@ -362,7 +364,7 @@ final class McpPermissionSlipTest extends TestCase
         // Pre-seed the bucket to the limit: the next call is the one refused
         // (the child's RATE_LIMITING_DISABLED keeps the bootstrap's global
         // bucket out of the measurement).
-        $bucketFile = $this->dir . '/core/cache/rate_limits/' . md5('rate:mcp:call') . '.json';
+        $bucketFile = $this->dir . '/.cache/rate_limits/' . md5('rate:mcp:call') . '.json';
         if (!is_dir(dirname($bucketFile))) {
             mkdir(dirname($bucketFile), 0777, true);
         }

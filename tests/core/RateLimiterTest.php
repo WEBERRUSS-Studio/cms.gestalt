@@ -30,7 +30,7 @@ class RateLimiterTest extends TestCase
 
     private function cleanupRateLimitFiles(): void
     {
-        $dir = dirname(__DIR__, 2) . '/core/cache/rate_limits';
+        $dir = $this->rateLimitStoreDir();
         if (is_dir($dir)) {
             foreach (glob($dir . '/*.json') as $file) {
                 @unlink($file);
@@ -193,7 +193,7 @@ class RateLimiterTest extends TestCase
 
     public function testCleanupRemovesOldFiles(): void
     {
-        $dir = dirname(__DIR__, 2) . '/core/cache/rate_limits';
+        $dir = $this->rateLimitDir();
         $testFile = $dir . '/test_cleanup.json';
         
         // Create a file with old modification time
@@ -251,12 +251,68 @@ class RateLimiterTest extends TestCase
 
     private function rateLimitDir(): string
     {
-        $dir = dirname(__DIR__, 2) . '/core/cache/rate_limits';
+        $dir = $this->rateLimitStoreDir();
         if (!is_dir($dir)) {
             mkdir($dir, 0770, true);
         }
 
         return $dir;
+    }
+
+    /**
+     * Where the limiter's default store lives (SEC-02): under the CACHE_DIR
+     * dot root the shipped configs refuse at any depth — never inside the
+     * served tree, where core/cache/rate_limits/ files were world-readable.
+     */
+    private function rateLimitStoreDir(): string
+    {
+        return (defined('CACHE_DIR') ? CACHE_DIR : dirname(__DIR__, 2) . '/.cache') . '/rate_limits';
+    }
+
+    public function testTheStoreLivesUnderTheRefusedCacheRoot(): void
+    {
+        $ref = new \ReflectionMethod(\gestalt\RateLimiter::class, 'initRateLimitDir');
+        $ref->invoke(null);
+        $prop = new \ReflectionProperty(\gestalt\RateLimiter::class, 'rateLimitDir');
+        $prop->setAccessible(true);
+        $dir = (string) $prop->getValue(null);
+
+        $this->assertStringContainsString('/.cache/rate_limits', $dir,
+            'the rate-limit store must live under the .cache dot root (SEC-02)');
+        $this->assertStringNotContainsString('/core/cache', $dir,
+            'the rate-limit store must not sit inside the served tree (SEC-02)');
+    }
+
+    public function testCountersAreWrittenAtMode0600(): void
+    {
+        $key = 'sec02-' . bin2hex(random_bytes(6));
+        $this->assertTrue(\gestalt\RateLimiter::attempt($key, 5, 300));
+
+        $file = $this->rateLimitStoreDir() . '/' . md5('rate:' . $key) . '.json';
+        $this->assertFileExists($file, 'attempt() must write its counter under the cache root');
+        $this->assertSame(0600, fileperms($file) & 0777,
+            'counters are secrets of the requesting address — written mode must be 0600 (SEC-02)');
+    }
+
+    public function testStaleCountersUnderTheServedTreeAreDroppedOnUpgrade(): void
+    {
+        // Migration decision (SEC-02 row): stale counters under core/cache/ are
+        // dropped — TTLs are minutes, loss is acceptable and stated.
+        $old = dirname(__DIR__, 2) . '/core/cache/rate_limits';
+        @mkdir($old, 0770, true);
+        file_put_contents($old . '/stale.json', json_encode(['timestamps' => [time() - 7200]]));
+
+        // The migration runs inside initRateLimitDir once per process; call the
+        // same act the init performs.
+        $ref = new \ReflectionMethod(\gestalt\RateLimiter::class, 'dropServedTreeStore');
+        $ref->setAccessible(true);
+        $ref->invoke(null);
+
+        $key = 'sec02-mig-' . bin2hex(random_bytes(6));
+        \gestalt\RateLimiter::attempt($key, 5, 300);
+
+        $this->assertFileDoesNotExist($old,
+            'the served-tree rate-limit directory must not survive an upgrade (SEC-02)');
     }
 
     private function rateLimitFile(string $name): string

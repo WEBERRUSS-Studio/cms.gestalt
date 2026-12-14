@@ -284,12 +284,48 @@ class RateLimiter
     protected static function initRateLimitDir(): void
     {
         if (!isset(self::$rateLimitDir)) {
-            $cacheDir = defined('BASE_PATH') ? BASE_PATH . '/core/cache' : __DIR__ . '/../cache';
-            self::$rateLimitDir = $cacheDir . '/rate_limits';
+            // SEC-02 (audit F4): the store used to sit at BASE_PATH/core/cache/
+            // rate_limits — inside the served tree, files at umask mode, and
+            // the shipped nginx served .json happily. The dot root CACHE_DIR
+            // (BASE_PATH/.cache) is the one cache home both shipped configs
+            // already refuse at any depth, and the same place auth-credentials
+            // and the preview keys already keep their state (the relocation
+            // logic of the preview-key fix).
+            $base = defined('CACHE_DIR')
+                ? CACHE_DIR
+                : (defined('BASE_PATH') ? BASE_PATH . '/.cache' : __DIR__ . '/../../.cache');
+            self::$rateLimitDir = $base . '/rate_limits';
             if (!is_dir(self::$rateLimitDir)) {
                 mkdir(self::$rateLimitDir, 0770, true);
             }
+            self::dropServedTreeStore();
         }
+    }
+
+    /**
+     * Upgrade migration (SEC-02): stale counters under core/cache/rate_limits
+     * are dropped. The decision is on the board row — window TTLs are minutes,
+     * so losing the old files costs a few extra seconds of fresh counters and
+     * the served tree keeps no limiter state at all.
+     */
+    private static function dropServedTreeStore(): void
+    {
+        $old = (defined('BASE_PATH') ? BASE_PATH : dirname(__DIR__, 2)) . '/core/cache/rate_limits';
+        if (!is_dir($old)) {
+            return;
+        }
+        // scandir, not glob('*'): the sweep's dot marker (.cleanup) must go too,
+        // or the served-tree directory survives the migration name-hidden.
+        foreach ((array) scandir($old) as $entry) {
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+            $file = $old . '/' . $entry;
+            if (is_file($file)) {
+                @unlink($file);
+            }
+        }
+        @rmdir($old);
     }
 
     /**
@@ -409,6 +445,13 @@ class RateLimiter
             error_log('[RATE-LIMIT] Failed to open rate limit file: ' . $file . ' — allowing request');
             return true; // Cannot open file — allow and fail silently
         }
+
+        // SEC-02: mode before content. `c+` creates at umask rights (0644 on a
+        // stock host), and the counter file names another address's exact
+        // lockout timestamps — so the mode is tightened the instant the handle
+        // exists, before any byte is written, and re-tightened on every use
+        // (the preview-key discipline in core/security/preview.php).
+        @chmod($file, 0600);
 
         if (!flock($resource, LOCK_EX)) {
             self::$stats['fail_open']++;
