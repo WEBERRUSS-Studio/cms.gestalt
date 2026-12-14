@@ -166,6 +166,11 @@ supported; the base path is detected.
    the site with the product's protected-path list. A check that cannot reach
    the server is a failure, never a silent pass. Without `--url` it checks the
    shipped configs at file level and prints the instruction to probe.
+6. **How this install gets its fixes, on day one:** the **git-deploy path**
+   under [Update](#update) is the primary update path for `0.1.0`; the signed
+   channel debuts with its trust anchor, its first signed artifact and its
+   operator drill (decision
+   [0072](.agents/decisions/0072-the-010-update-story-git-deploy-primary-channel-promised.md)).
 
 ## Server configuration
 
