@@ -42,6 +42,9 @@ FieldConditions 1 seam
 # loaded by panel/index.php's component glob like its siblings.
 ExtensionSettings 1 seam
 TranslationUX 1 seam
+# 2026-12-14: EDT-01 — the edit-presence claim banner; classic script seam,
+# loaded by panel/index.php's component glob like its siblings.
+EditPresence 1 seam
 api 1 seam
 changePassword 1 cross-file
 checkForUpdates 1 cross-file

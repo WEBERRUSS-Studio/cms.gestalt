@@ -48,6 +48,7 @@ final class PanelStylesheetOrderTest extends TestCase
         'translation-badges.css',
         'translation.css',
         'translation-fields.css',
+        'presence.css',
     ];
 
     /** The three consumers — no hand-written panel stylesheet link survives. */

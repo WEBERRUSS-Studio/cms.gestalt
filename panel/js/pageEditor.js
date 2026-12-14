@@ -319,6 +319,18 @@ ${renderPageDeleteTranslationButton(page)}
 				.addEventListener("click", () => savePage());
 			_renderBlockList("__page__", _blockEditors["__page__"]);
 		}
+
+		// EDT-01 (Decision 0074): an existing page is claimed while its editor
+		// is open; a create has no document to claim. Presence only — the
+		// autosave and the 0063 merge do not know this call exists.
+		if (page?.slug) {
+			window.EditPresence?.open(
+				"page",
+				page.slug,
+				{},
+				`#/pages/${encodeURIComponent(page.slug)}`,
+			);
+		}
 	}
 
 	/**
