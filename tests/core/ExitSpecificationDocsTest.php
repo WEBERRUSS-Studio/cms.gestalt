@@ -21,7 +21,12 @@ use PHPUnit\Framework\TestCase;
  *
  * The example manifest is builder output, not hand-written — the second test
  * regenerates it from the committed fixture content and compares, so the
- * example a stranger follows is the builder's current answer.
+ * example a stranger follows is the builder's current answer. The builder is
+ * self-contained end to end: content constants AND its own locale fixture
+ * (docs/examples/exit/export/site-config.php) — a live install config, with
+ * other locales than the example's, must not reach the manifest (QUALITY-60,
+ * measured 2026-12-13: the untracked `site/config.php` of the dev host was
+ * the suite's single failure).
  */
 final class ExitSpecificationDocsTest extends TestCase
 {
@@ -153,6 +158,28 @@ final class ExitSpecificationDocsTest extends TestCase
         self::assertSame(['from', 'to'], $documented['objects']['url_map'] ?? [],
             'the documented url_map[] shape drifted from {from, to}');
         self::assertIsArray($manifest['url_map'], 'the builder\'s url_map is not an array');
+    }
+
+    public function testTheExampleCarriesItsOwnLocaleFixture(): void
+    {
+        // The builder's self-containment, pinned from the outside: the example
+        // tree carries a locale fixture and the built locale block is exactly
+        // that fixture — whatever the install's `site/config.php` says.
+        $fixture = self::ROOT . '/docs/examples/exit/export/site-config.php';
+        self::assertFileExists($fixture, 'the example lost its locale fixture');
+        $config = include $fixture;
+        self::assertIsArray($config);
+
+        $manifest = $this->builderManifest();
+        self::assertSame($config['locale']['default_locale'], $manifest['locale']['default'],
+            'the example\'s built default locale is not its own fixture\'s');
+        $expected = $config['locale']['available_locales'];
+        $expected[] = $config['locale']['default_locale'];
+        $expected = array_values(array_unique($expected));
+        sort($expected);
+        self::assertSame($expected, $manifest['locale']['available'],
+            'the example\'s built available locales are not its own fixture\'s — '
+            . 'an install config is reaching the example');
     }
 
     public function testTheExampleManifestIsTheBuildersCurrentAnswer(): void
