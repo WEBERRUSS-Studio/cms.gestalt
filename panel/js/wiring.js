@@ -138,9 +138,20 @@
 	const blockEditorCtx = () => ({
 		store,
 		i18n,
-		icon,
-		escapeHtml,
-		showConfirm,
+		// Issue #395: a bare shorthand reads the global at CONSTRUCTION time —
+		// initRoutes() builds this ctx on its first line, and when a component
+		// script's fetch failed under a starved host (measured: 34 of 47 panel
+		// component scripts status -1 on one document), window.escapeHtml was
+		// not yet published and the boot guard died with a cryptic ReferenceError
+		// before init() ever ran. The two schedulers below already resolve at call
+		// time for the same reason; escapeHtml joins them.
+		escapeHtml: (...args) => window.escapeHtml(...args),
+		// Same construction-time fragility, same call-time resolution: both are
+		// published by component scripts (dialogs.js, icons.js is a panel
+		// script but the guard must not depend on load order surviving a starved
+		// host).
+		showConfirm: (...args) => window.showConfirm(...args),
+		icon: (...args) => window.icon(...args),
 		// GODFILE-22 stage 1 (issue #154): the schedulers moved to
 		// pageEditor.js. This ctx object is constructed before that module's
 		// init assigns the aliases — the wrappers resolve them at call time

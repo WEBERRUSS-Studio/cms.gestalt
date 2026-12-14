@@ -27,7 +27,7 @@ const IGNORED_CONSOLE = [/Failed to load resource/i, /net::ERR_/i];
 
 const test = base.test.extend({
 	probe: [
-		async ({ page }, use) => {
+		async ({ page }, use, testInfo) => {
 			const problems = [];
 			const allowed = [];
 			const record = (text) => {
@@ -35,7 +35,25 @@ const test = base.test.extend({
 					problems.push(text);
 				}
 			};
+			// The config's `trace` option reaches the fixture's own contexts
+			// only. Tests that build their own context through browser.newContext()
+			// (the auth specs' anonymous pages) had no trace at all — their failed
+			// runs produced no artifact to diagnose with (issue #395). Every page
+			// handed to attach() gets its context traced from now on; on a failed
+			// test the traces land in the output dir, which CI uploads.
+			const started = new Map();
+			let traceSeq = 0;
 			const attach = (target) => {
+				const ctx = target.context ? target.context() : null;
+				if (ctx && ctx !== page.context() && !started.has(ctx)) {
+					started.set(
+						ctx,
+						ctx.tracing
+							.start({ screenshots: true, snapshots: true })
+							.then(() => true)
+							.catch(() => false),
+					);
+				}
 				target.on("console", (msg) => {
 					if (msg.type() !== "error") {
 						return;
@@ -49,6 +67,29 @@ const test = base.test.extend({
 			};
 			attach(page);
 			await use({ problems, attach, allow: (re) => allowed.push(re) });
+			const failed = testInfo.status !== testInfo.expectedStatus;
+			for (const [ctx, start] of started) {
+				// A context whose start() never landed has no trace to stop —
+				// calling stop() on it would throw into the report.
+				if (!(await start)) {
+					continue;
+				}
+				try {
+					if (failed) {
+						traceSeq += 1;
+						const file = testInfo.outputPath(`trace-${traceSeq}.zip`);
+						await ctx.tracing.stop({ path: file });
+						await testInfo.attach(`trace-${traceSeq}`, {
+							path: file,
+							contentType: "application/zip",
+						});
+					} else {
+						await ctx.tracing.stop();
+					}
+				} catch {
+					// A context the test already closed carries no trace to save.
+				}
+			}
 			expect(
 				problems,
 				`unexpected console errors/exceptions:\n  ${problems.join("\n  ")}`,
