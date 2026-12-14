@@ -81,6 +81,7 @@ The first public release is planned as `0.1.0`; it is not published yet, so this
 
 ### Removed
 - **The bundled `shop` example module leaves the tree — `modules/` ships the `content` domain only** (issue #378). Discovery, the co-location rule and the manifest contract are unchanged; the wiring proof moved to a fixture module tree, and the developer guide carries a hypothetical manifest.
+- **The starter design's commerce demo surface leaves with it — three product templates, the dead `/product`+`/products` footer links, the header nav entry, two back links, eight commerce translation keys and three orphaned CSS rules go; the design ships 13 templates** (issue #388).
 
 ### Changed
 - **A theme is now called a design extension — the shipped reference is renamed `demo-theme` → `demo-design`** (Decision 0066 — category `design`, slug renamed pre-release, no migration).

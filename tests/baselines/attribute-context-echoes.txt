@@ -25,8 +25,8 @@
 #                 inside the ternary ($bodyClass ? ' ' . e($bodyClass) : '').
 #
 # The blind spot is named in the test's docblock: an echo whose variable was escaped
-# somewhere else looks unescaped here, and a getter that only *decides* between constants
-# (product.php [class] … === 'true' ? … : …) is not counted as content-derived.
+# somewhere else looks unescaped here, and a getter that only *decides* between
+# constants is not counted as content-derived.
 #
 # One line per measured occurrence, repeated when a site occurs more than once:
 #   <path> [<attr>] <?= <body> ?>
@@ -41,9 +41,6 @@ extensions/default-design/templates/news.php [href] $item->url()
 extensions/default-design/templates/portfolio-item.php [href] $collection->url()
 extensions/default-design/templates/portfolio-item.php [href] $collection->url()
 extensions/default-design/templates/portfolio.php [href] $item->url()
-extensions/default-design/templates/product.php [href] $collection->url()
-extensions/default-design/templates/product.php [href] $collection->url()
-extensions/default-design/templates/products.php [href] $item->url()
 extensions/default-design/templates/team-member.php [href] $collection->url()
 extensions/default-design/templates/team-member.php [href] $collection->url()
 extensions/default-design/templates/team.php [href] $member->url()
@@ -64,8 +61,6 @@ extensions/default-design/templates/events.php [class] $i === 0 ? ' collection-c
 extensions/default-design/templates/landing.php [class] $rowKey === $lastKey ? ' landing-table-row-last' : ''
 extensions/default-design/templates/news.php [class] $i === 0 ? ' collection-card--featured' : ''
 extensions/default-design/templates/portfolio.php [class] $i === 0 ? ' collection-card--featured' : ''
-extensions/default-design/templates/product.php [class] $entry->get('inStock') === 'true' ? 'entry-availability--in' : 'entry-availability--out'
-extensions/default-design/templates/products.php [class] $i === 0 ? ' collection-card--featured' : ''
 extensions/default-design/components/head.php [content] $description
 extensions/default-design/components/entry-pagination.php [aria-label] __('pagination-newer')
 extensions/default-design/components/entry-pagination.php [aria-label] __('pagination-older')
@@ -74,4 +69,3 @@ extensions/default-design/components/header.php [aria-label] __('locale-switcher
 extensions/default-design/components/header.php [aria-label] __('open-menu')
 extensions/default-design/components/header.php [data-label-close] __('close-menu')
 extensions/default-design/components/header.php [data-label-open] __('open-menu')
-extensions/default-design/templates/product.php [href] __('contact-email')

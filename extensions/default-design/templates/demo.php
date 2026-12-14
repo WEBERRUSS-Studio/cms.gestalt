@@ -89,7 +89,6 @@ use gestalt\Str; ?>
         <?php endif; ?>
         <div class="closing-actions">
             <a href="<?= url('panel/') ?>" class="btn btn-outline"><?= __('open-panel') ?></a>
-            <a href="<?= url(gestalt\Locale::urlFor('/product')) ?>" class="back-link"><?= __('nav-product') ?></a>
         </div>
     </section>
     <?php endif; ?>

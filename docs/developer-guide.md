@@ -137,7 +137,7 @@ matter when writing one:
   and the `template.file` chain, pinned by `ComponentResolutionChainTest`).
   The pilot closed the template half's ambiguity (DES-06, verified against
   the product tree): the starter design ships as the `default-design`
-  extension — 16 templates, 7 components, the whole stylesheet tree — and
+  extension — 13 templates, 7 components, the whole stylesheet tree — and
   `site/templates/` and `site/components/` are the override door they always
   claimed to be: they ship no PHP of their own. What the installation puts
   there is a deliberate override and nothing else.
