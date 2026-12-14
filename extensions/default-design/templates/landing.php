@@ -1,5 +1,11 @@
 <?php
 /**
+ * Render scope contract (DES-06): the doors hand this file these variables;
+ * `extensions/` is a phpstan-analysed path, so this @var block is the scope the
+ * static gate reads — the declaration, not a guard.
+ * @var \gestalt\Page $page
+ */
+/**
  * Landing template — SOT: FigCraft "page.landing" (03 · Landing).
  * Messprotokoll: removed with design/ on 2026-12-11; values stand in style.css.
  *
@@ -8,8 +14,12 @@
  * Decorative, non-editable chrome: the panel mockup component — a picture
  * of the product, not content. (The topology artwork was removed 2026-12-11.)
  */
-/** @var \gestalt\Page $page Injected by the page renderer for page templates. */
-$page = $page ?? new \gestalt\Page('', 'landing');
+// Scope contract (DES-06): the page renderer injects $page — a page
+// template without it answers nothing. The old `?? new Page(...)` fallback
+// was the direct-URL-execution era's residue: the shipped host rules refuse
+// that door (DES-04) and Core's renderer always supplies the scope, so the
+// fallback only smuggled a module-class reference into a presentation
+// package (CoreBoundary caught it the day the template became one).
 
 $landingField = static function (string $key, string $default) use ($page): string {
     $value = (string) $page->$key();

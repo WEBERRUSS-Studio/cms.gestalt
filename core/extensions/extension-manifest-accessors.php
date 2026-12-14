@@ -133,6 +133,19 @@ trait ExtensionManifestAccessors
      *
      * @return list<string>
      */
+    /**
+     * Decision 0066's definition as one call (named by DES-06's ext:list
+     * category): a design extension declares a `templates` directory or
+     * listens on `template.file`. The directory half re-derives containment
+     * (templatesDir's rule) — a manifest that names an absent directory
+     * does not design anything.
+     */
+    public function isDesignExtension(): bool
+    {
+        return $this->templatesDir() !== ''
+            || array_key_exists('template.file', $this->hooks());
+    }
+
     public function assetRoots(): array
     {
         return array_map(

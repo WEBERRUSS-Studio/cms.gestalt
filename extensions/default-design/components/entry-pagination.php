@@ -1,4 +1,11 @@
 <?php
+/**
+ * Render scope contract (DES-06): the doors hand this file these variables;
+ * `extensions/` is a phpstan-analysed path, so this @var block is the scope the
+ * static gate reads — the declaration, not a guard.
+ * @var \gestalt\Collection $collection
+ * @var \gestalt\Entry $entry
+ */
 
 /**
  * Vor/Zurück-Navigation zwischen Einträgen einer Collection —

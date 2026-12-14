@@ -70,7 +70,7 @@ final class ExtensionListCommandTest extends ExtensionCommandTestBase
 
         $bySlug = array_column($rows, null, 'slug');
         $this->assertSame(
-            ['slug', 'name', 'version', 'active', 'compatible', 'reason', 'dependencies', 'conflicts'],
+            ['slug', 'name', 'version', 'kind', 'active', 'compatible', 'reason', 'dependencies', 'conflicts'],
             array_keys($bySlug['alpha'])
         );
         $this->assertTrue($bySlug['alpha']['compatible']);
@@ -79,5 +79,27 @@ final class ExtensionListCommandTest extends ExtensionCommandTestBase
         $this->assertFalse($bySlug['beta']['compatible']);
         $this->assertIsString($bySlug['beta']['reason']);
         $this->assertSame(['ghost-extension'], $bySlug['beta']['dependencies']);
+    }
+
+    public function testDesignExtensionsAreNamedByTheirKind(): void
+    {
+        // Decision 0066's definition: a design extension declares a
+        // `templates` directory (or listens on template.file). ext:list
+        // names the category (DES-06 acceptance — the pilot package must
+        // read as a design, not as an anonymous extension).
+        $dir = $this->writeExtension('designdemo', ['templates' => 'templates']);
+        mkdir($dir . '/templates', 0777, true);
+        $this->writeExtension('plain');
+
+        [$exit, $out] = $this->runCli(new ExtensionListCommand($this->manager()), 'ext:list', '--json');
+        $this->assertSame(0, $exit);
+        $bySlug = array_column(json_decode($out, true) ?: [], null, 'slug');
+
+        $this->assertSame('design', $bySlug['designdemo']['kind']);
+        $this->assertSame('extension', $bySlug['plain']['kind']);
+
+        [$exit, $text] = $this->runCli(new ExtensionListCommand($this->manager()), 'ext:list');
+        $this->assertSame(0, $exit);
+        $this->assertMatchesRegularExpression('/designdemo\s+\S+\s+design/', $text, 'the human table carries the category too');
     }
 }

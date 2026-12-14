@@ -30,6 +30,16 @@ class SiteConfigFixture
      * @return string the path written
      * @throws \RuntimeException when the file cannot be replaced
      */
+    /** Atomically write a whole config array (fixture marker included). */
+    private static function writeRaw(string $file, array $config): void
+    {
+        if (is_file($file) && !is_writable($file) && !@unlink($file)) {
+            return;
+        }
+        $php = "<?php\n\n// " . self::MARKER . "\n\nreturn " . var_export($config, true) . ";\n";
+        @file_put_contents($file, $php);
+    }
+
     public static function write(string $file, array $users = [], array $extra = []): string
     {
         $dir = dirname($file);

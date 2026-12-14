@@ -160,7 +160,7 @@ Decide this before drawing, because it decides who can edit what later:
 | one fixed screen (home, contact) | a **page** with its own template |
 | many items sharing a form (news, events, references) | a **collection** with a blueprint and an entry template |
 | site-wide values (footer, contact data) | **globals** |
-| a repeated part inside several screens (card, teaser, nav item) | a **component** in `site/components/`, rendered with `component()` |
+| a repeated part inside several screens (card, teaser, nav item) | a **component** — the shipped starter design provides them in its `default-design` package; an override goes in `site/components/`, rendered with `component()` |
 
 The board should show the state an editor can reach. A screen whose text is
 outlined, or a card drawn four times instead of once as a component, is a board

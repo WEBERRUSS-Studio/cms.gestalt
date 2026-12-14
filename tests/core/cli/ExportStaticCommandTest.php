@@ -55,6 +55,19 @@ final class ExportStaticCommandTest extends ExtensionCommandTestBase
 
     protected function setUp(): void
     {
+        // DES-06: the render children read the scratch config per process;
+        // an earlier test's config save can drop the trust list — re-assert
+        // the fresh-install shape before any export runs (same rule as
+        // tests/bootstrap.php, inline here for the same autoload reason).
+        $cfg = is_file(SITE_CONFIG_FILE) ? (array) require SITE_CONFIG_FILE : null;
+        if ($cfg !== null && ($cfg['extensions']['verified'] ?? null) === null) {
+            $example = (array) require SITE_DIR . '/config.example.php';
+            if (($example['extensions']['verified'] ?? []) !== []) {
+                $cfg['extensions']['verified'] = $example['extensions']['verified'];
+                @file_put_contents(SITE_CONFIG_FILE, "<?php\n\nreturn " . var_export($cfg, true) . ";\n");
+            }
+        }
+
         parent::setUp();
 
         $this->suffix = substr(uniqid(), -8);
@@ -445,7 +458,7 @@ final class ExportStaticCommandTest extends ExtensionCommandTestBase
         // stylesheets — the same value every route carries, at its own
         // depth.
         $pageHtml = (string) file_get_contents($subDir . '/' . $this->pageSlug . '/index.html');
-        $this->assertStringContainsString('href="../css/base.css"', $pageHtml);
+        $this->assertStringContainsString('href="../extensions/default-design/css/base.css"', $pageHtml);
 
         // The plain run: the override comes out first — a run that rode the
         // base would prove nothing.

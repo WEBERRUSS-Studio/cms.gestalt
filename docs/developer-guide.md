@@ -132,12 +132,14 @@ matter when writing one:
   resolution chain — the whole rule in one sentence (Decision 0067 R1): *a
   template or component resolves: `site/` override → active design extensions
   in activation order → core/site default; nested calls follow the same
-  chain.* The component half is that sentence exactly
-  (`Renderer::findComponent`, pinned by `ComponentResolutionChainTest`); the
-  template half shipped before the rule and its site layer is still the
-  starter default, not yet the deliberate override — the pilot (DES-06)
-  moves the starter templates into a default package and the two halves
-  converge.
+  chain.* Both halves are now that sentence exactly (`Renderer::findComponent`
+  and the `template.file` chain, pinned by `ComponentResolutionChainTest`).
+  The pilot closed the template half's ambiguity (DES-06, verified against
+  the product tree): the starter design ships as the `default-design`
+  extension — 16 templates, 7 components, the whole stylesheet tree — and
+  `site/templates/` and `site/components/` are the override door they always
+  claimed to be: they ship no PHP of their own. What the installation puts
+  there is a deliberate override and nothing else.
 - **…and `"assets": ["css"]`** (DES-05, Decision 0067 R3): the package-relative
   roots the static export must carry. Packages declare, the verifier collects —
   `export:static` copies the declared roots of ACTIVE packages and
@@ -145,6 +147,16 @@ matter when writing one:
   package asset exports at the same root-relative path it serves online,
   `extensions/<slug>/<root>/…` — the slug is the namespace, no rewrite, no
   collision. `demo-design` declares `"css"` as the dogfood.
+- **`default_activated` is an ask, not a switch** (DES-06): the shipped
+  starter design must answer on a fresh install — pages resolving to nothing
+  would be a broken product — so `default-design` declares
+  `"default_activated": true`. The default fires ONLY while the slug sits on
+  the installation's `extensions.verified` trust list (Decision 0031 §2, the
+  same reach rule that keeps `verified` out of every manifest, audit SEC-3):
+  an installed package never activates itself. Explicit state always wins —
+  `ext:deactivate` is final until `ext:activate`, and activation is resolved
+  state everywhere (the template filter, the component chain and the field-group
+  registry all gate on the resolved value, never on the raw settings file).
 - **The vocabulary is `core/events/hook-names.php`.** It is complete in both
   directions: every event the software dispatches is declared there, and every
   declared event is dispatched by something — a name nothing fires is not a

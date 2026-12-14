@@ -126,6 +126,7 @@ trait ManifestExtensionGates
         $errors = array_merge($errors, self::validateTemplatesField($manifest));
         $errors = array_merge($errors, self::validateComponentsField($manifest));
         $errors = array_merge($errors, self::validateAssetsField($manifest));
+        $errors = array_merge($errors, self::validateDefaultActivatedField($manifest));
 
         // --- lifecycle hook names (optional, non-empty strings) ---
         foreach (['activation_hook', 'deactivation_hook', 'uninstall_hook'] as $field) {
@@ -293,6 +294,33 @@ trait ManifestExtensionGates
             if (strpos($trimmed, '..') !== false || $trimmed[0] === '/' || preg_match('#^[a-zA-Z0-9._/-]+$#', $trimmed) !== 1) {
                 return ['Field "assets" contains an invalid directory path: "' . $entry . '". Must be a package-relative path without traversal.'];
             }
+        }
+
+        return [];
+    }
+
+    /**
+     * Validate the optional `default_activated` field (DES-06 pilot).
+     *
+     * The shipped starter design must answer on a fresh install — an
+     * installation whose pages say "No template found" is a broken product.
+     * The manifest may therefore declare an activation DEFAULT; the default
+     * only ever fires for packages on the operator's trust list
+     * (extensions.verified, decision 0031 §2), so an installed package
+     * cannot make itself live — the same reach-audit rule that keeps the
+     * manifest away from `verified` itself (SEC-3, decision 0064).
+     *
+     * @param array<string, mixed> $manifest
+     * @return array<int, string>
+     */
+    private static function validateDefaultActivatedField(array $manifest): array
+    {
+        if (!array_key_exists('default_activated', $manifest)) {
+            return [];
+        }
+
+        if (!is_bool($manifest['default_activated'])) {
+            return ['Field "default_activated" must be a boolean when present.'];
         }
 
         return [];

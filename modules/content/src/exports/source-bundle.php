@@ -61,7 +61,48 @@ final class SourceBundle
         private readonly string $contentDir,
         private readonly string $root = BASE_PATH,
         private readonly ?string $uploadsDir = null,
+        private readonly ?ExtensionManager $manager = null,
     ) {
+    }
+
+    /**
+     * The install-relative presentation and asset roots of ACTIVE design
+     * packages (DES-06: the design is a package, and the exit spec's
+     * master copy carries content, templates and design — the bundle must
+     * not silently drop the latter). Inactive packages are inert (R4);
+     * containment is re-derived against the bundle's own root, and the
+     * injected manager is the Decision 0014 seam.
+     *
+     * @return list<string>
+     */
+    private function activeDesignRoots(): array
+    {
+        $manager = $this->manager ?? ExtensionManager::instance();
+
+        $absolute = [];
+        foreach ($manager->getActivated() as $extension) {
+            foreach ([$extension->templatesDir(), $extension->componentsDir()] as $dir) {
+                if ($dir !== '') {
+                    $absolute[] = $dir;
+                }
+            }
+            foreach ($extension->assetRoots() as $rel) {
+                $absolute[] = $this->root . '/' . $rel;
+            }
+        }
+
+        $roots = [];
+        $rootReal = realpath($this->root);
+        foreach ($absolute as $dir) {
+            $real = realpath($dir);
+            if ($real === false || $rootReal === false
+                || !str_starts_with($real, $rootReal . DIRECTORY_SEPARATOR)) {
+                continue;
+            }
+            $roots[] = str_replace(DIRECTORY_SEPARATOR, '/', substr($real, strlen($rootReal) + 1));
+        }
+
+        return array_values(array_unique($roots));
     }
 
     /**
@@ -86,6 +127,10 @@ final class SourceBundle
         $this->walk($this->contentDir, 'content', $files, $exclusions);
         $this->walk($this->root . '/site', 'site', $files, $exclusions);
         $this->walk($this->root . '/css', 'css', $files, $exclusions);
+
+        foreach ($this->activeDesignRoots() as $rel) {
+            $this->walk($this->root . '/' . $rel, $rel, $files, $exclusions);
+        }
         $this->media($manifest, $uploadsDir, $files, $exclusions);
 
         // The manifest is the bundle's own inventory — carried, not walked.

@@ -36,10 +36,11 @@ use gestalt\tests\TestCase;
  *
  * Fixture notes, both measured here rather than assumed:
  *  - The renders use scratch templates under site/templates named after this
- *    run, not the real ones: a real page template pulls site/components/header.php,
+ *    run, not the real ones: a real page template pulls the package's header component,
  *    which declares a global function, and rendering two full pages in one PHP
  *    process fatals with "Cannot redeclare function isActiveNav()".
- *  - The traversal target is site/components/header.php reached with two "..".
+ *  - The traversal target is the package's components/header.php, reached
+ *    through the templates dir with three ".." (DES-06 moved it).
  *    In this checkout `site/templates/..` does not resolve to the project root
  *    (subvolume boundary: `ls site/templates/../.cache` fails while
  *    `ls site/templates/../../core/version.php` succeeds), so the one-level form
@@ -49,7 +50,9 @@ use gestalt\tests\TestCase;
 final class RouterPageTemplateTraversalTest extends TestCase
 {
     /** A PHP file outside site/templates that outputs markup when included. */
-    private const OUTSIDE_TEMPLATE = '../../site/components/header';
+    // DES-06 moved the components into the default-design package; the
+    // traversal target follows the file, the depth rule is unchanged.
+    private const OUTSIDE_TEMPLATE = '../../extensions/default-design/components/header';
 
     private string $run;
     private string $pageDir;

@@ -83,7 +83,7 @@ return [
         // extensions that ship with this release; add your own slugs. Core
         // names no slug as a default (decision 0031 §2) — an installation
         // that does not set this key trusts nothing.
-        'verified' => ['hello-world', 'img-alt'],
+        'verified' => ['hello-world', 'img-alt', 'demo-design', 'default-design'],
     ],
 
     'update' => [

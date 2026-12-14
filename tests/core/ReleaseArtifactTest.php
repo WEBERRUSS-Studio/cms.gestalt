@@ -311,7 +311,11 @@ class ReleaseArtifactTest extends TestCase
         $missing = [];
 
         foreach ($shipped as $path) {
-            if (!str_starts_with($path, 'site/templates/') || !str_ends_with($path, '.php')) {
+            // DES-06: the starter templates moved into the default-design
+            // package — the door this pins is any shipped template calling
+            // a component, wherever either lives.
+            if (!str_ends_with($path, '.php')
+                || !preg_match('#(site/templates/|/templates/)#', $path)) {
                 continue;
             }
 
@@ -320,9 +324,13 @@ class ReleaseArtifactTest extends TestCase
             preg_match_all("/component\(\s*'([^']+)'/", $source, $calls);
 
             foreach (array_unique($calls[1]) as $name) {
-                $file = 'site/components/' . $name . '.php';
-                if (!in_array($file, $shipped, true)) {
-                    $missing[] = "{$path} calls component('{$name}'), but {$file} is not in the package";
+                $shippedHere = array_filter(
+                    $shipped,
+                    static fn (string $p): bool => str_ends_with($p, '/components/' . $name . '.php')
+                        || str_starts_with($p, 'site/components/' . $name . '.php')
+                );
+                if ($shippedHere === []) {
+                    $missing[] = "{$path} calls component('{$name}'), but no components/{$name}.php is in the package";
                 }
             }
         }

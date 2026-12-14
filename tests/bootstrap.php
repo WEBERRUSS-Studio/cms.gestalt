@@ -187,6 +187,26 @@ if (!defined('SITE_COMPONENTS_DIR')) {
         @copy($real, $scratch);
     }
 
+    // DES-06: the test run gets the fresh-install config SHAPE. The starter
+    // design package (extensions/default-design, shipped default_activated)
+    // resolves presentation only while its slug sits on the trust list, and
+    // the render/export child processes read this scratch file per process
+    // — exactly as a production install reads the site/config.php copied
+    // from config.example.php. The list comes from the shipped example,
+    // never a core or test constant; a config that already carries the key
+    // keeps its own value, so "an installation that trusts nothing" stays
+    // testable. Inline, not a Support class: the composer autoload map on
+    // this host resolves Support classes to another checkout's copy.
+    $scratchConfig = is_file($scratch) ? (array) require $scratch : null;
+    if ($scratchConfig !== null && ($scratchConfig['extensions']['verified'] ?? null) === null) {
+        $example = is_file(SITE_DIR . '/config.example.php') ? (array) require SITE_DIR . '/config.example.php' : [];
+        $verified = $example['extensions']['verified'] ?? [];
+        if ($verified !== []) {
+            $scratchConfig['extensions']['verified'] = $verified;
+            @file_put_contents($scratch, "<?php\n\nreturn " . var_export($scratchConfig, true) . ";\n");
+        }
+    }
+
     define('SITE_CONFIG_FILE', $scratch);
 
     // Same rule as the content scratch: a shutdown handler belongs to the process

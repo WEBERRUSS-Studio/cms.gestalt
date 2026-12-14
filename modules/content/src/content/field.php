@@ -129,35 +129,15 @@ class Field
     }
 
     /**
-     * Get a component partial
+     * Get a component partial — THE chain, not a second door (DES-06
+     * exposed this method as one: it resolved `site/components` alone, so
+     * a packaged design was invisible to fields. Decision 0067 R1 says a
+     * nested call follows the same resolution chain, and the global
+     * component() helper is that chain's one entry — delegate, don't
+     * re-implement).
      */
     public function component(string $name, array $data = [], bool $return = true): string|false
     {
-        // BASE_PATH-anchored, never __DIR__-relative: the file's location inside
-        // the tree must not decide where site/components lives (PILLAR-04 moves
-        // this file to modules/content/src/content/; SITE_COMPONENTS_DIR is
-        // defined by every host context — index.php, api/bootstrap, tests).
-        $componentsDir = defined('SITE_COMPONENTS_DIR') ? SITE_COMPONENTS_DIR : BASE_PATH . '/site/components';
-        $componentPath = $componentsDir . '/' . basename($name) . '.php';
-        
-        if (!file_exists($componentPath)) {
-            return false;
-        }
-
-        // Safe variable injection: only allow alphanumeric keys to be extracted
-        foreach ($data as $key => $value) {
-            if (preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $key)) {
-                ${$key} = $value;
-            }
-        }
-
-        if ($return) {
-            ob_start();
-            require $componentPath;
-            return ob_get_clean();
-        }
-        
-        require $componentPath;
-        return '';
+        return component($name, $data, $return);
     }
 }

@@ -10,12 +10,43 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Decision 0003 (Fassung 3) — "components" vocabulary: Renderer::component(),
- * the global component() helper and Field::component() resolve components from
- * site/components/. The former snippet and part helpers are gone for good
- * — hard rename, no alias.
+ * the global component() helper and Field::component() resolve components
+ * through the ONE chain (Decision 0067 R1: site/ override → active design
+ * extensions — DES-06 moved the starter components into the default-design
+ * package). The former snippet and part helpers are gone for good — hard
+ * rename, no alias.
+ *
+ * The tests render the real starter components, so they pin the
+ * fresh-install trust shape for this class: an earlier test's config write
+ * can leave the process without the trust list, and an untrusted default
+ * is inert — the same rule the package obeys.
  */
 final class ComponentTest extends TestCase
 {
+    /** @var array<string, mixed>|null */
+    private ?array $savedConfig = null;
+
+    protected function setUp(): void
+    {
+        $property = new \ReflectionProperty(\gestalt\Application::class, 'config');
+        $this->savedConfig = (array) $property->getValue(app());
+        $config = $this->savedConfig;
+        $config['extensions']['verified'] = ['default-design'];
+        $property->setValue(app(), $config);
+
+        // Activation is resolved at discover() time — re-read the tree so
+        // the package's state follows this class's config.
+        \gestalt\ExtensionManager::instance()->discover();
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->savedConfig !== null) {
+            (new \ReflectionProperty(\gestalt\Application::class, 'config'))->setValue(app(), $this->savedConfig);
+            \gestalt\ExtensionManager::instance()->discover();
+        }
+    }
+
     public function testLegacyFunctionsAreGone(): void
     {
         $this->assertFalse(function_exists('snippet'), 'the old snippet helper must be gone (hard rename, no alias)');
@@ -81,13 +112,15 @@ final class ComponentTest extends TestCase
         $this->assertFalse($field->component('no-such-component'));
     }
 
-    public function testDemoComponentsExistForTemplates(): void
+    public function testDesignComponentsExistForTemplates(): void
     {
-        // The demo templates call component('head') & co — the files must exist
-        $dir = defined('SITE_COMPONENTS_DIR') ? SITE_COMPONENTS_DIR : dirname(__DIR__, 3) . '/site/components';
+        // The starter templates call component('head') & co — since DES-06
+        // these files live in the default-design package, resolved through
+        // the R1 chain, not in site/components any more.
+        $dir = dirname(__DIR__, 3) . '/extensions/default-design/components';
 
         foreach (['head', 'header', 'footer', 'blocks', 'essay-section-head', 'entry-pagination'] as $name) {
-            $this->assertFileExists($dir . '/' . $name . '.php', "demo component $name must exist");
+            $this->assertFileExists($dir . '/' . $name . '.php', "design component $name must exist");
         }
     }
 }

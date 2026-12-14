@@ -125,6 +125,51 @@ final class FieldGroupPackagesTest extends TestCase
         $this->assertFalse($registry->has('seo'), 'deactivated means inert — no groups either');
     }
 
+    public function testADefaultActivatedTrustedPackageRegistersItsGroup(): void
+    {
+        // DES-06: activation is RESOLVED state everywhere. A shipped design
+        // or field-pack with default_activated answers on a fresh install —
+        // the registry's gate must follow the same rule the manager applies:
+        // no settings entry, but trusted + default asked means active.
+        $root = BASE_PATH . '/tests/tmp/fg-default-' . substr(uniqid(), -8);
+        $this->scratch[] = $root;
+        $fields = $root . '/fields';
+        $packages = $root . '/extensions';
+        mkdir($fields, 0o777, true);
+        mkdir("$packages/seo-default/field_groups", 0o777, true);
+        file_put_contents("$packages/seo-default/field_groups/seo.yml", "fields:\n  seo_title:\n    type: text\n    label: SEO Title\n");
+        file_put_contents("$packages/seo-default/extension.json", json_encode([
+            'name' => 'Seo Default',
+            'slug' => 'seo-default',
+            'version' => '1.0.0',
+            'field_groups' => ['seo' => 'field_groups/seo.yml'],
+            'default_activated' => true,
+        ]));
+        // No .settings.json — the fresh-install state.
+
+        $property = new \ReflectionProperty(\gestalt\Application::class, 'config');
+        $saved = (array) $property->getValue(app());
+        $config = $saved;
+        $config['extensions']['verified'] = ['seo-default'];
+        $property->setValue(app(), $config);
+
+        try {
+            $registry = $this->registry($fields, $packages)->load();
+            $this->assertTrue(
+                $registry->has('seo'),
+                'a trusted default-activated package registers its groups without any settings file'
+            );
+
+            // And without the trust list the same package is inert.
+            $config['extensions']['verified'] = [];
+            $property->setValue(app(), $config);
+            $unguarded = $this->registry($fields, $packages)->load();
+            $this->assertFalse($unguarded->has('seo'), 'an untrusted default self-activation registers nothing');
+        } finally {
+            $property->setValue(app(), $saved);
+        }
+    }
+
     public function testTheProjectFileWinsOverAPackageGroupOfTheSameSlug(): void
     {
         $root = BASE_PATH . '/tests/tmp/fg-packages-' . uniqid();

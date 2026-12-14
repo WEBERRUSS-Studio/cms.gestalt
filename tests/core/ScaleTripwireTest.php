@@ -124,8 +124,22 @@ final class ScaleTripwireTest extends TestCase
 
     private static ?ScaleFixture $fixture = null;
 
+    /** @var array<string, mixed>|null */
+    private static ?array $savedConfig = null;
+
     public static function setUpBeforeClass(): void
     {
+        // DES-06: the fixture pages render through the starter design, which
+        // lives in the default-design package and resolves only under the
+        // fresh-install trust shape (the suite shares one process-wide app
+        // config; an earlier test's write can have dropped the list).
+        $property = new \ReflectionProperty(\gestalt\Application::class, 'config');
+        self::$savedConfig = (array) $property->getValue(app());
+        $config = self::$savedConfig;
+        $config['extensions']['verified'] = ['default-design'];
+        $property->setValue(app(), $config);
+        \gestalt\ExtensionManager::instance()->discover();
+
         self::$fixture = new ScaleFixture(
             CONTENT_COLLECTIONS_DIR,
             CONTENT_REVISIONS_DIR,
@@ -138,6 +152,11 @@ final class ScaleTripwireTest extends TestCase
     {
         self::$fixture?->remove();
         self::$fixture = null;
+        if (self::$savedConfig !== null) {
+            (new \ReflectionProperty(\gestalt\Application::class, 'config'))->setValue(app(), self::$savedConfig);
+            \gestalt\ExtensionManager::instance()->discover();
+            self::$savedConfig = null;
+        }
         Cache::instance()->flush();
     }
 
